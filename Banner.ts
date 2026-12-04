@@ -3,23 +3,27 @@
 /**
  * Astryx's `Banner`, ported from Astryx 0.7.17 `Banner/Banner.tsx` to an
  * Effect UI view function: a header filled in the status color, holding the
- * status icon, the title and description, and any end content. The styles
- * are copied, since Astryx keeps them private; the end area's edge
- * compensation is `Layout/edgeCompensation.stylex.ts`'s `edgeCompSlot` at
- * `--spacing-2`, copied as a static style.
+ * status icon, the title and description, and any end content, over an
+ * optional card-background area for `children`. The styles are copied, since
+ * Astryx keeps them private; the end area's edge compensation is
+ * `Layout/edgeCompensation.stylex.ts`'s `edgeCompSlot` at `--spacing-2`,
+ * copied as a static style.
  *
  * `role: "alert"` lands on the title and description, with `aria-label`, so
  * the controls in the end area are not read as part of the alert; any other
  * role lands on the frame.
  *
+ * `children` always show, as with Astryx's `collapsible={false}`.
+ *
  * Left out: the dismiss button and its own hidden state, which an app gives
- * as end content tied to its own state; `children` in the card area below
- * the header, and the toggle that collapses them.
+ * as end content tied to its own state; the toggle that collapses
+ * `children`, with its own open state.
  */
 
 import type { BannerContainer, BannerStatus } from "@astryxdesign/core/Banner";
 import { stableClassName } from "@astryxdesign/core/naming";
 import {
+  borderVars,
   colorVars,
   fontWeightVars,
   radiusVars,
@@ -62,6 +66,12 @@ const styles = stylex.create({
   },
   headerCardStandalone: {
     borderRadius: `var(--_banner-radius, ${radiusVars["--radius-container"]})`,
+  },
+  headerCardWithContent: {
+    borderStartStartRadius: `var(--_banner-radius, ${radiusVars["--radius-container"]})`,
+    borderStartEndRadius: `var(--_banner-radius, ${radiusVars["--radius-container"]})`,
+    borderEndStartRadius: 0,
+    borderEndEndRadius: 0,
   },
   headerCentered: {
     alignItems: "center",
@@ -127,6 +137,24 @@ const styles = stylex.create({
       ":has(> [data-astryx-edge-comp]:last-child)": `calc(-1 * ${spacingVars["--spacing-2"]})`,
     },
   },
+  contentArea: {
+    backgroundColor: colorVars["--color-background-card"],
+    paddingBlock: spacingVars["--spacing-3"],
+    paddingInline: spacingVars["--spacing-4"],
+    borderInlineStartWidth: borderVars["--border-width"],
+    borderInlineEndWidth: borderVars["--border-width"],
+    borderBlockEndWidth: borderVars["--border-width"],
+    borderInlineStartStyle: "solid",
+    borderInlineEndStyle: "solid",
+    borderBlockEndStyle: "solid",
+    borderInlineStartColor: colorVars["--color-border"],
+    borderInlineEndColor: colorVars["--color-border"],
+    borderBlockEndColor: colorVars["--color-border"],
+  },
+  contentAreaCard: {
+    borderEndStartRadius: `var(--_banner-radius, ${radiusVars["--radius-container"]})`,
+    borderEndEndRadius: `var(--_banner-radius, ${radiusVars["--radius-container"]})`,
+  },
 });
 
 const FORCED_OUTLINE = {
@@ -183,6 +211,8 @@ export interface BannerProps<M> {
   readonly icon?: View.Content<M> | undefined;
   /** Actions at the header's end, such as a `Button` or several. */
   readonly endContent?: View.Content<M> | View.Children<M, never> | undefined;
+  /** Drawn below the header, in a card-background area. */
+  readonly children?: View.Content<M> | View.Children<M, never> | undefined;
   /** `card` by default, with rounded corners; `section` is square. */
   readonly container?: BannerContainer | undefined;
   /** The resting shadow, `none` by default. */
@@ -199,6 +229,11 @@ const isChildren = <M>(
   content: View.Content<M> | View.Children<M, never>,
 ): content is View.Children<M, never> => Array.isArray(content);
 
+const childrenOf = <M>(
+  content: View.Content<M> | View.Children<M, never> | undefined,
+): View.Children<M, never> =>
+  content === undefined ? [] : isChildren(content) ? content : [content];
+
 /** A status message with Astryx's look. Returns the frame's builder. */
 export const Banner = <M>(
   h: Html.H<M>,
@@ -210,13 +245,10 @@ export const Banner = <M>(
   const isCard = container === "card";
   const isAlert = props.role === "alert";
   const hasDescription = props.description !== undefined;
-  const end: View.Children<M, never> =
-    props.endContent === undefined
-      ? []
-      : isChildren(props.endContent)
-        ? props.endContent
-        : [props.endContent];
+  const end = childrenOf(props.endContent);
   const hasEnd = end.length > 0;
+  const content = childrenOf(props.children);
+  const hasContent = content.length > 0;
   const div = (styled: stylex.StyleXArray<unknown>) =>
     withStyleX(elementOf(h, "div"), styled);
   return withStyleX(
@@ -239,7 +271,10 @@ export const Banner = <M>(
           styles.header,
           !hasDescription && hasEnd && styles.headerCentered,
           statusStyles[status],
-          isCard && styles.headerCardStandalone,
+          isCard &&
+            (hasContent
+              ? styles.headerCardWithContent
+              : styles.headerCardStandalone),
         ]),
         "banner",
         { container, status },
@@ -277,5 +312,11 @@ export const Banner = <M>(
           ),
         hasEnd && div([styles.endArea, styles.endAreaInset]).children(...end),
       ),
+      hasContent &&
+        withThemeProps(
+          div([styles.contentArea, isCard && styles.contentAreaCard]),
+          "banner-content",
+          { container, status },
+        ).children(...content),
     );
 };

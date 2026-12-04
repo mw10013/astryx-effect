@@ -81,6 +81,7 @@ const propsOf = (node: Node): object =>
       : node.component === "Banner"
         ? {
             ...node.props,
+            collapsible: false,
             endContent: node.props.endContent?.map((button) =>
               createElement(D.Button, { ...button, key: button.label }),
             ),

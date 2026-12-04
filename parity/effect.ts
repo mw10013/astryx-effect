@@ -85,6 +85,9 @@ const render = <M>(h: Html.H<M>, node: Node): View.Content<M> => {
     return Banner(h, {
       ...props,
       endContent: endContent?.map((button) => Button(h, button)),
+      children: node.children.map((child) =>
+        typeof child === "string" ? child : render(h, child),
+      ),
     });
   }
   if (node.component === "TopNavItem") {

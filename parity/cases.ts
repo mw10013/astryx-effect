@@ -106,10 +106,9 @@ type IconButtonProps = Omit<
 
 type SpinnerProps = Omit<PortSpinnerProps, "xstyle">;
 type IconProps = Omit<PortIconProps, "xstyle">;
-// Text title and description, and Buttons as the end content.
 type BannerProps = Omit<
   PortBannerProps<never>,
-  "xstyle" | "title" | "description" | "icon" | "endContent"
+  "xstyle" | "title" | "description" | "icon" | "endContent" | "children"
 > & {
   readonly title: string;
   readonly description?: string | undefined;
@@ -221,7 +220,7 @@ export type Node =
   | {
       readonly component: "Banner";
       readonly props: BannerProps;
-      readonly children: readonly [];
+      readonly children: readonly Child[];
     }
   | {
       readonly component: "Spinner";
@@ -450,7 +449,10 @@ const navItem = (props: Partial<TopNavItemProps> = {}): Node => ({
   children: [],
 });
 
-const banner = (props: Partial<BannerProps> = {}): Node => ({
+const banner = (
+  props: Partial<BannerProps> = {},
+  ...children: Child[]
+): Node => ({
   component: "Banner",
   props: {
     status: "error",
@@ -458,7 +460,7 @@ const banner = (props: Partial<BannerProps> = {}): Node => ({
     description: "Downloads is read-only",
     ...props,
   },
-  children: [],
+  children,
 });
 const BANNER_STATUSES = [
   "info",
@@ -1079,6 +1081,41 @@ export const CASES: readonly Case[] = [
     id: "banner-alert",
     width: W,
     node: banner({ role: "alert", "aria-label": "Action failed" }),
+  },
+  ...BANNER_STATUSES.map((status) => ({
+    id: `banner-content-${status}`,
+    width: W,
+    node: banner({ status }, text("Details below the header.")),
+  })),
+  ...BANNER_CONTAINERS.map((container) => ({
+    id: `banner-content-container-${container}`,
+    width: W,
+    node: banner({ container, endContent: DISMISS }, text("One detail.")),
+  })),
+  {
+    id: "banner-content-elevated",
+    width: W,
+    node: vstack(
+      { padding: 6 },
+      banner({ elevation: "med" }, text("One detail.")),
+    ),
+  },
+  {
+    id: "banner-content-rows",
+    width: 400,
+    node: banner(
+      {
+        status: "success",
+        title: "Upload ready",
+        description: undefined,
+        endContent: DISMISS,
+      },
+      vstack(
+        { gap: 3 },
+        text("https://example.com/i/one.png"),
+        text("example dot com/i/one", { type: "supporting" }),
+      ),
+    ),
   },
   // The ring is drawn at rest: the screenshot stops its turn.
   ...SPINNER_SIZES.map((size) => ({
