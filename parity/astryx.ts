@@ -27,7 +27,13 @@ import {
 } from "react";
 import { createRoot } from "react-dom/client";
 
-import { behaviorOf } from "./behavior.ts";
+import {
+  type BehaviorNode,
+  behaviorOf,
+  initialOwned,
+  type Owned,
+  stateOf,
+} from "./behavior.ts";
 import { boxes } from "./boxes.ts";
 import type { Child, DialogProps, Node } from "./cases.ts";
 
@@ -110,6 +116,9 @@ const D = {
   LayoutFooter,
   HStack,
   Button,
+  TextInput,
+  SegmentedControl,
+  SegmentedControlItem,
 } as unknown as Record<string, ComponentType<Record<string, unknown>>>;
 
 const withoutHasClose = <
@@ -169,18 +178,70 @@ const render = (child: Child): ReactNode =>
           ...child.children.map(render),
         );
 
-const Behavior = ({ props }: { readonly props: DialogProps }) => {
-  const [isOpen, setOpen] = useState(false);
-  return [
-    createElement(D.Button, {
-      key: "trigger",
-      label: "Open dialog",
-      onClick: () => {
-        setOpen(true);
-      },
-    }),
-    createElement("div", { key: "dialog" }, dialog(props, isOpen, setOpen)),
-  ];
+const Behavior = ({ node }: { readonly node: BehaviorNode }) => {
+  const [owned, setOwned] = useState(() => initialOwned(node));
+  const change = (next: Partial<Owned>) => {
+    setOwned((current) => ({ ...current, ...next }));
+  };
+  const subject =
+    node.component === "Dialog"
+      ? [
+          createElement(D.Button, {
+            key: "trigger",
+            label: "Open dialog",
+            onClick: () => {
+              change({ isOpen: true });
+            },
+          }),
+          createElement(
+            "div",
+            { key: "dialog" },
+            dialog(node.props, owned.isOpen, (isOpen) => {
+              change({ isOpen });
+            }),
+          ),
+        ]
+      : node.component === "Button"
+        ? createElement(D.Button, {
+            ...node.props,
+            onClick: () => {
+              setOwned((current) => ({
+                ...current,
+                presses: current.presses + 1,
+              }));
+            },
+          })
+        : node.component === "TextInput"
+          ? createElement(D.TextInput, {
+              ...node.props,
+              value: owned.value,
+              onChange: (value: string) => {
+                change({ value });
+              },
+            })
+          : createElement(
+              D.SegmentedControl,
+              {
+                ...node.props,
+                value: owned.value,
+                onChange: (value: string) => {
+                  change({ value });
+                },
+              },
+              ...node.children.map((item) =>
+                createElement(D.SegmentedControlItem, {
+                  ...item.props,
+                  key: item.props.value,
+                }),
+              ),
+            );
+  return createElement(
+    "div",
+    { "data-behavior-state": stateOf(node, owned) },
+    createElement("button", { key: "before" }, "Before"),
+    subject,
+    createElement("button", { key: "after" }, "After"),
+  );
 };
 
 const behavior = behaviorOf();
@@ -188,6 +249,6 @@ if (behavior === undefined) {
   for (const [item, box] of boxes()) createRoot(box).render(render(item.node));
 } else {
   createRoot(behavior.box).render(
-    createElement(Behavior, { props: behavior.props }),
+    createElement(Behavior, { node: behavior.node }),
   );
 }

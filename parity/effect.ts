@@ -23,7 +23,7 @@ import { TextInput } from "#astryx-effect/TextInput.ts";
 import { TopNavItem } from "#astryx-effect/TopNavItem.ts";
 import { VStack } from "#astryx-effect/VStack.ts";
 
-import { behaviorOf } from "./behavior.ts";
+import { behaviorNode, behaviorOf, initialOwned, stateOf } from "./behavior.ts";
 import { boxes } from "./boxes.ts";
 import { CASES, type DialogProps, type Node } from "./cases.ts";
 
@@ -144,32 +144,63 @@ const Case = Html.component({
 
 const BehaviorMessage = UiSchema.TaggedEnum({
   OpenChanged: { isOpen: Schema.Boolean },
+  Pressed: {},
+  ValueChanged: { value: Schema.String },
 });
 
 const Behavior = Html.component({
   name: "Behavior",
   props: Schema.Struct({ id: Schema.String }),
-  model: Schema.Struct({ isOpen: Schema.Boolean }),
+  model: Schema.Struct({
+    isOpen: Schema.Boolean,
+    presses: Schema.Number,
+    value: Schema.String,
+  }),
   message: BehaviorMessage,
 }).make({
-  init: () => ({ isOpen: false }),
-  update: (_, message) => ({ isOpen: message.isOpen }),
-  view: (h, { isOpen }) => {
-    const item = CASES.find(({ id }) => id === h.props.id);
-    if (item?.node.component !== "Dialog") {
-      throw new Error(`no dialog case ${h.props.id}`);
-    }
-    return h.div.children(
-      Button(h, {
-        label: "Open dialog",
-        onClick: BehaviorMessage.OpenChanged({ isOpen: true }),
-      }),
-      h.div.children(
-        dialog(h, item.node.props, isOpen, (next) =>
-          BehaviorMessage.OpenChanged({ isOpen: next }),
-        ),
-      ),
-    );
+  init: ({ props }) => initialOwned(behaviorNode(props.id)),
+  update: ($, message) =>
+    BehaviorMessage.match(message, {
+      OpenChanged: ({ isOpen }) => $.evolve({ isOpen }),
+      Pressed: () => $.evolve({ presses: $.model.presses + 1 }),
+      ValueChanged: ({ value }) => $.evolve({ value }),
+    }),
+  view: (h, owned) => {
+    const node = behaviorNode(h.props.id);
+    const onValue = (value: string) => BehaviorMessage.ValueChanged({ value });
+    const subject =
+      node.component === "Dialog"
+        ? [
+            Button(h, {
+              label: "Open dialog",
+              onClick: BehaviorMessage.OpenChanged({ isOpen: true }),
+            }),
+            h.div.children(
+              dialog(h, node.props, owned.isOpen, (isOpen) =>
+                BehaviorMessage.OpenChanged({ isOpen }),
+              ),
+            ),
+          ]
+        : node.component === "Button"
+          ? Button(h, { ...node.props, onClick: BehaviorMessage.Pressed() })
+          : node.component === "TextInput"
+            ? TextInput(h, {
+                ...node.props,
+                value: owned.value,
+                onChange: onValue,
+              })
+            : SegmentedControl(
+                h,
+                { ...node.props, value: owned.value, onChange: onValue },
+                node.children.map((item) => item.props),
+              );
+    return h.div
+      .attr("data-behavior-state", stateOf(node, owned))
+      .children(
+        h.button.children("Before"),
+        subject,
+        h.button.children("After"),
+      );
   },
 });
 
