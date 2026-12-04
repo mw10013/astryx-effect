@@ -1,7 +1,9 @@
 import { assert, describe, it } from "@effect/vitest";
 import * as Html from "effect/ui/html/Html";
 
+import { Button } from "./Button.ts";
 import { HStack } from "./HStack.ts";
+import { IconButton } from "./IconButton.ts";
 import { Stack } from "./Stack.ts";
 import { Text } from "./Text.ts";
 
@@ -44,5 +46,31 @@ describe("Text", () => {
       Text(h, { maxLines: 3 }).elementAttrs.style,
       "-webkit-line-clamp:3",
     );
+  });
+});
+
+describe("Button", () => {
+  it("carries Astryx's theme class and data attributes", () => {
+    const { elementAttrs, tag } = Button(h, {
+      label: "Delete",
+      variant: "destructive",
+    });
+    assert.strictEqual(tag, "button");
+    assert.include(elementAttrs.class.split(" "), "astryx-button");
+    assert.strictEqual(elementAttrs["data-variant"], "destructive");
+    assert.strictEqual(elementAttrs["data-size"], "md");
+    assert.strictEqual(elementAttrs.type, "button");
+    assert.isUndefined(elementAttrs["aria-label"]);
+  });
+
+  it("names an icon-only button with its label", () => {
+    const { elementAttrs } = IconButton(h, {
+      label: "Close",
+      icon: "×",
+      variant: "ghost",
+      size: "sm",
+    });
+    assert.strictEqual(elementAttrs["aria-label"], "Close");
+    assert.strictEqual(elementAttrs["data-astryx-edge-comp"], "");
   });
 });

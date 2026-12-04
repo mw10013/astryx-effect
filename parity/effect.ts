@@ -6,8 +6,10 @@ import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
 
+import { Button } from "#astryx-effect/Button.ts";
 import { Card } from "#astryx-effect/Card.ts";
 import { HStack } from "#astryx-effect/HStack.ts";
+import { IconButton } from "#astryx-effect/IconButton.ts";
 import { SegmentedControl } from "#astryx-effect/SegmentedControl.ts";
 import { Stack } from "#astryx-effect/Stack.ts";
 import { Text } from "#astryx-effect/Text.ts";
@@ -24,6 +26,8 @@ const render = <M>(h: Html.H<M>, node: Node): View.Content<M> => {
       node.children.map((item) => item.props),
     );
   }
+  if (node.component === "Button") return Button(h, node.props);
+  if (node.component === "IconButton") return IconButton(h, node.props);
   if (node.component === "SegmentedControlItem") {
     throw new Error("a SegmentedControlItem outside its SegmentedControl");
   }

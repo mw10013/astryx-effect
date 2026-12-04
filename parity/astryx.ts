@@ -1,6 +1,8 @@
 /** Draws every parity case with real Astryx, in React. */
+import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { HStack } from "@astryxdesign/core/HStack";
+import { IconButton } from "@astryxdesign/core/IconButton";
 import {
   SegmentedControl,
   SegmentedControlItem,
@@ -16,6 +18,8 @@ import type { Child, Node } from "./cases.ts";
 
 // The table's props are the ports', whose names and values match Astryx's.
 const COMPONENTS = {
+  Button,
+  IconButton,
   Card,
   Stack,
   HStack,

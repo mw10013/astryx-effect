@@ -20,11 +20,18 @@ import {
 } from "@astryxdesign/core/Text/text.stylex";
 
 import type {
+  ButtonElevation,
+  ButtonSize,
+  ButtonVariant,
+  ButtonProps as PortButtonProps,
+} from "#astryx-effect/Button.ts";
+import type {
   CardElevation,
   CardVariant,
   CardProps as PortCardProps,
 } from "#astryx-effect/Card.ts";
 import type { HStackProps as PortHStackProps } from "#astryx-effect/HStack.ts";
+import type { IconButtonProps as PortIconButtonProps } from "#astryx-effect/IconButton.ts";
 import type {
   SegmentedControlItemProps as PortSegmentedControlItemProps,
   SegmentedControlProps as PortSegmentedControlProps,
@@ -55,6 +62,19 @@ type SegmentedControlItemProps = Omit<
   PortSegmentedControlItemProps<never>,
   "icon"
 > & { readonly icon?: string | undefined };
+
+// Without `onClick` and `xstyle`; text icons and end content.
+type ButtonProps = Omit<
+  PortButtonProps<never>,
+  "xstyle" | "onClick" | "icon" | "endContent"
+> & {
+  readonly icon?: string | undefined;
+  readonly endContent?: string | undefined;
+};
+type IconButtonProps = Omit<
+  PortIconButtonProps<never>,
+  "xstyle" | "onClick" | "icon"
+> & { readonly icon: string };
 
 export type Child = string | Node;
 
@@ -88,6 +108,16 @@ export type Node =
       readonly component: "SegmentedControl";
       readonly props: SegmentedControlProps;
       readonly children: readonly SegmentedControlItemNode[];
+    }
+  | {
+      readonly component: "Button";
+      readonly props: ButtonProps;
+      readonly children: readonly [];
+    }
+  | {
+      readonly component: "IconButton";
+      readonly props: IconButtonProps;
+      readonly children: readonly [];
     }
   | SegmentedControlItemNode;
 
@@ -211,6 +241,34 @@ const CARD_ELEVATIONS = [
   "med",
   "high",
 ] as const satisfies readonly CardElevation[];
+
+const button = (props: ButtonProps): Node => ({
+  component: "Button",
+  props,
+  children: [],
+});
+const iconButton = (props: IconButtonProps): Node => ({
+  component: "IconButton",
+  props,
+  children: [],
+});
+const BUTTON_VARIANTS = [
+  "primary",
+  "secondary",
+  "ghost",
+  "destructive",
+] as const satisfies readonly ButtonVariant[];
+const BUTTON_SIZES = [
+  "sm",
+  "md",
+  "lg",
+] as const satisfies readonly ButtonSize[];
+const BUTTON_ELEVATIONS = [
+  "low",
+  "med",
+  "high",
+] as const satisfies readonly ButtonElevation[];
+const STAR = "★";
 
 const three = () => [text("One"), text("Two"), text("Three")];
 /** Three texts of different heights, so cross-axis alignment shows. */
@@ -487,4 +545,70 @@ export const CASES: readonly Case[] = [
       text("After the card"),
     ),
   },
+  ...BUTTON_VARIANTS.flatMap((variant) =>
+    BUTTON_SIZES.flatMap((size) => [
+      {
+        id: `button-${variant}-${size}`,
+        width: W,
+        node: button({ label: "Save changes", variant, size }),
+      },
+      {
+        id: `button-${variant}-${size}-icon`,
+        width: W,
+        node: button({ label: "Star", icon: STAR, variant, size }),
+      },
+      {
+        id: `icon-button-${variant}-${size}`,
+        width: W,
+        node: iconButton({ label: "Star", icon: STAR, variant, size }),
+      },
+    ]),
+  ),
+  ...BUTTON_VARIANTS.flatMap((variant) => [
+    {
+      id: `button-${variant}-disabled`,
+      width: W,
+      node: button({ label: "Save changes", variant, isDisabled: true }),
+    },
+    {
+      id: `icon-button-${variant}-disabled`,
+      width: W,
+      node: iconButton({
+        label: "Star",
+        icon: STAR,
+        variant,
+        isDisabled: true,
+      }),
+    },
+  ]),
+  {
+    id: "button-icon-only-prop",
+    width: W,
+    node: button({ label: "Star", icon: STAR, isIconOnly: true }),
+  },
+  {
+    id: "button-end-content",
+    width: W,
+    node: button({ label: "Next", endContent: "→" }),
+  },
+  {
+    id: "button-width",
+    width: W,
+    node: button({ label: "Wide", width: 240 }),
+  },
+  {
+    // `maxWidth: 100%` and the label's ellipsis cut a long label.
+    id: "button-narrow",
+    width: 120,
+    node: button({ label: LONG }),
+  },
+  // Padded, so the shadow falls inside the screenshot.
+  ...BUTTON_ELEVATIONS.map((elevation) => ({
+    id: `button-elevation-${elevation}`,
+    width: W,
+    node: vstack(
+      { padding: 6, hAlign: "start" },
+      button({ label: "Floating", elevation }),
+    ),
+  })),
 ];

@@ -30,9 +30,21 @@ const LEFT_OUT = new Set([
   "hasCapsize",
 ]);
 
+/** Button's async loading, its link mode, and its React click handler. */
+const BUTTON_LEFT_OUT = [
+  "isLoading",
+  "isInterruptible",
+  "clickAction",
+  "href",
+  "as",
+  "target",
+  "rel",
+] as const;
+
 /**
  * Each port, its file, its props' type arguments (every tag its `as` takes,
- * or any message), and props the port takes that the CLI leaves unlisted.
+ * or any message), props the port takes that the CLI leaves unlisted, and
+ * props of that component alone the port leaves out.
  */
 const PORTS = [
   { name: "Stack", file: "Stack.ts", args: "StackElement" },
@@ -46,6 +58,20 @@ const PORTS = [
     name: "SegmentedControlItem",
     file: "SegmentedControl.ts",
     args: "unknown",
+  },
+  {
+    name: "Button",
+    file: "Button.ts",
+    args: "unknown",
+    unlisted: ["xstyle"],
+    leftOut: BUTTON_LEFT_OUT,
+  },
+  {
+    name: "IconButton",
+    file: "IconButton.ts",
+    args: "unknown",
+    unlisted: ["xstyle"],
+    leftOut: BUTTON_LEFT_OUT,
   },
 ] as const;
 
@@ -68,7 +94,14 @@ const assertions = (port: (typeof PORTS)[number]) => {
       prop: groups?.prop ?? "",
       type: groups?.type ?? "",
     }))
-    .filter(({ prop }) => !LEFT_OUT.has(prop));
+    .filter(
+      ({ prop }) =>
+        !LEFT_OUT.has(prop) &&
+        !(
+          "leftOut" in port &&
+          (port.leftOut as readonly string[]).includes(prop)
+        ),
+    );
   const keys = [
     ...props.map(({ prop }) => prop),
     ...("unlisted" in port ? port.unlisted : []),

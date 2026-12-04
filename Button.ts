@@ -1,0 +1,354 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * Astryx's `Button`, ported from Astryx 0.7.17 `Button/Button.tsx` to an
+ * Effect UI view function. The styles are copied from that file, which keeps
+ * them private; the focus ring, the hover overlay and the icon box are
+ * Astryx's exported ones. The ghost variant's pressed fill is copied from
+ * `ToggleButton/ToggleButton.tsx`, Astryx's ghost Button that stays pressed.
+ *
+ * Astryx decides the disabled look from its props. Here the look follows the
+ * element's state, `:disabled` or `aria-disabled="true"`, because a kit part
+ * dressed as a Button, such as a `Toolbar` item, disables itself. The ghost
+ * pressed fill follows the kit's `data-pressed` (a `Toggle` or `ToggleGroup`
+ * item) and `data-active` (a `Tabs` tab).
+ *
+ * Left out: `isLoading`, `isInterruptible` and `clickAction`; `href`, `as`,
+ * `target` and `rel`; `ButtonGroup` and `InputGroup` styles; the touch press
+ * that Astryx's press controller writes as `data-astryx-press`, with its press
+ * layer and wider touch target; the tooltip for a cut-off label.
+ */
+
+import type { ButtonSize, ButtonVariant } from "@astryxdesign/core/Button";
+import { iconBoxSizeStyles } from "@astryxdesign/core/Icon/IconSize.stylex";
+import { EDGE_COMP_ATTR } from "@astryxdesign/core/Layout/edgeCompensation.stylex";
+import {
+  colorVars,
+  durationVars,
+  easeVars,
+  focusVars,
+  fontWeightVars,
+  radiusVars,
+  shadowVars,
+  sizeVars,
+  spacingVars,
+  typeScaleVars,
+} from "@astryxdesign/core/theme/tokens.stylex";
+import type { SizeValue } from "@astryxdesign/core/utils";
+import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
+import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
+import * as stylex from "@stylexjs/stylex";
+import type * as Html from "effect/ui/html/Html";
+import type * as View from "effect/ui/View";
+
+import {
+  elementOf,
+  type ElementOf,
+  withStyleX,
+  withThemeProps,
+} from "./internal.ts";
+
+export type { ButtonSize, ButtonVariant } from "@astryxdesign/core/Button";
+
+/**
+ * The button's own popup is open. A press does not scale it then, so the
+ * popup anchors to the button at rest.
+ */
+const POPUP_OPEN =
+  '[aria-expanded="true"][aria-haspopup]:not([aria-haspopup="false"])';
+
+/** A kit part's on state: a pressed `Toggle` or a selected `Tabs` tab. */
+const PRESSED = ":is([data-pressed],[data-active])";
+
+const FORCED_COLORS = "@media (forced-colors: active)";
+
+// Copied from Astryx 0.7.17 `Button/Button.tsx`.
+const styles = stylex.create({
+  base: {
+    "--button-focus-offset": focusVars["--focus-outline-offset"],
+    outlineOffset: {
+      default: "0",
+      ":focus-visible": "var(--button-focus-offset)",
+    },
+    position: "relative",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacingVars["--spacing-2"],
+    paddingBlock: spacingVars["--spacing-2"],
+    paddingInline: spacingVars["--spacing-3"],
+    borderWidth: 0,
+    borderStyle: "none",
+    borderRadius: `var(--_button-radius, ${radiusVars["--radius-element"]})`,
+    fontFamily: "inherit",
+    fontSize: typeScaleVars["--text-label-size"],
+    lineHeight: typeScaleVars["--text-label-leading"],
+    fontWeight: fontWeightVars["--font-weight-medium"],
+    whiteSpace: "nowrap",
+    minWidth: 0,
+    maxWidth: "100%",
+    cursor: {
+      default: "pointer",
+      ':is(:disabled,[aria-disabled="true"])': "default",
+    },
+    transitionProperty: {
+      default: "background-image, background-color, color, opacity, transform",
+      [POPUP_OPEN]: "background-image, background-color, color, opacity",
+    },
+    transitionDuration: {
+      default: durationVars["--duration-fast"],
+      "@media (prefers-reduced-motion: reduce)": "0s",
+    },
+    transitionTimingFunction: easeVars["--ease-standard"],
+  },
+  pressable: {
+    transform: {
+      default: "scale(1)",
+      [`:active:where(:not(:disabled,[aria-disabled="true"],${POPUP_OPEN}))`]: {
+        default: "scale(0.98)",
+        "@media (pointer: coarse)": "scale(1)",
+        "@media (prefers-reduced-motion: reduce) and (pointer: coarse)":
+          "scale(1)",
+        "@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))":
+          "scale(1)",
+      },
+    },
+  },
+  // Astryx's `disabled`, set by the element's state rather than a prop.
+  disabled: {
+    opacity: {
+      default: null,
+      ':is(:disabled,[aria-disabled="true"])': 0.5,
+    },
+  },
+  iconOnly: {
+    "--button-icon-only-aspect": "1 / 1",
+    aspectRatio: "var(--button-icon-only-aspect)",
+    paddingInline: 0,
+    paddingBlock: 0,
+    flexShrink: 0,
+    maxWidth: "none",
+  },
+  endContentWrapper: {
+    display: "inline-flex",
+    alignItems: "center",
+    color: "inherit",
+  },
+  iconWrapper: {
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  contentWrapper: {
+    display: "flex",
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: "auto",
+    alignSelf: "stretch",
+    flexDirection: "inherit",
+    flexWrap: "inherit",
+    alignItems: "inherit",
+    justifyContent: "inherit",
+    gap: "inherit",
+    minWidth: 0,
+  },
+  labelText: {
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    minWidth: 0,
+  },
+});
+
+// Copied from Astryx 0.7.17 `Button/Button.tsx`.
+const sizeStyles = stylex.create({
+  sm: { height: `max(${sizeVars["--size-element-sm"]}, 1lh)` },
+  md: { height: `max(${sizeVars["--size-element-md"]}, 1lh)` },
+  lg: { height: `max(${sizeVars["--size-element-lg"]}, 1lh)` },
+});
+
+// Copied from Astryx 0.7.17 `Button/Button.tsx`.
+const iconOnlySizeStyles = stylex.create({
+  sm: { height: sizeVars["--size-element-sm"] },
+  md: { height: sizeVars["--size-element-md"] },
+  lg: { height: sizeVars["--size-element-lg"] },
+});
+
+// Copied from Astryx 0.7.17 `Button/Button.tsx`.
+const elevationStyles = stylex.create({
+  none: { boxShadow: "none" },
+  low: { boxShadow: shadowVars["--shadow-low"] },
+  med: { boxShadow: shadowVars["--shadow-med"] },
+  high: { boxShadow: shadowVars["--shadow-high"] },
+});
+
+export type ButtonElevation = keyof typeof elevationStyles;
+
+// Copied from Astryx 0.7.17 `Button/Button.tsx`; the ghost variant's pressed
+// arms from `ToggleButton/ToggleButton.tsx`.
+const variants = stylex.create({
+  primary: {
+    backgroundColor: colorVars["--color-accent"],
+    color: colorVars["--color-on-accent"],
+    "--_button-fill": colorVars["--color-accent"],
+    "--_button-on-fill": colorVars["--color-on-accent"],
+  },
+  secondary: {
+    backgroundColor: colorVars["--color-neutral"],
+    color: colorVars["--color-text-primary"],
+  },
+  ghost: {
+    forcedColorAdjust: { default: null, [PRESSED]: "none" },
+    backgroundColor: {
+      default: "transparent",
+      [PRESSED]: {
+        default: colorVars["--color-overlay-pressed"],
+        [FORCED_COLORS]: "Highlight",
+      },
+    },
+    color: {
+      default: colorVars["--color-text-primary"],
+      [PRESSED]: {
+        default: colorVars["--color-text-primary"],
+        [FORCED_COLORS]: "HighlightText",
+      },
+    },
+  },
+  destructive: {
+    backgroundColor: colorVars["--color-error"],
+    color: colorVars["--color-on-error"],
+    "--_button-fill": colorVars["--color-error"],
+    "--_button-on-fill": colorVars["--color-on-error"],
+    borderColor: {
+      default: null,
+      [FORCED_COLORS]: "CanvasText",
+    },
+    outlineColor: {
+      default: null,
+      ":focus-visible": colorVars["--color-error"],
+    },
+  },
+});
+
+// Copied from Astryx 0.7.17 `Button/Button.tsx`: a solid variant's edge in
+// forced colors, which discard its fill.
+const forcedColorsEdge = stylex.create({
+  standalone: {
+    borderWidth: { default: 0, [FORCED_COLORS]: "1px" },
+    borderStyle: { default: "none", [FORCED_COLORS]: "solid" },
+    borderColor: { default: null, [FORCED_COLORS]: "ButtonText" },
+  },
+});
+
+const iconSizeByButtonSize = {
+  sm: "sm",
+  md: "sm",
+  lg: "md",
+} as const satisfies Record<ButtonSize, keyof typeof iconBoxSizeStyles>;
+
+export interface ButtonProps<M> {
+  /** The visible text, or the `aria-label` when `isIconOnly`. */
+  readonly label: string;
+  /** `secondary` by default. */
+  readonly variant?: ButtonVariant | undefined;
+  /** `md` by default. */
+  readonly size?: ButtonSize | undefined;
+  /** The resting shadow, `none` by default. */
+  readonly elevation?: ButtonElevation | undefined;
+  /** The native `type`, `button` by default. */
+  readonly type?: "button" | "submit" | "reset" | undefined;
+  readonly name?: string | undefined;
+  readonly value?: string | number | readonly string[] | undefined;
+  /** The `id` of the form the button submits. */
+  readonly form?: string | undefined;
+  /** Sets the native `disabled`, which dims the button. */
+  readonly isDisabled?: boolean | undefined;
+  /** Drawn before the label, in a box of the button's icon size. */
+  readonly icon?: View.Content<M> | string | undefined;
+  /** A square button that draws only `icon`, named by `label`. */
+  readonly isIconOnly?: boolean | undefined;
+  /** Numbers are pixels; strings are used as written. */
+  readonly width?: SizeValue | undefined;
+  /** Drawn after the label; left out when `isIconOnly`. */
+  readonly endContent?: View.Content<M> | string | undefined;
+  /** The native `title`, where Astryx draws a tooltip. */
+  readonly tooltip?: string | undefined;
+  /** The message a click sends. */
+  readonly onClick?: M | undefined;
+  /** StyleX styles merged after the button's own. */
+  readonly xstyle?: stylex.StyleXStyles | undefined;
+}
+
+const size = (value: SizeValue | undefined) =>
+  typeof value === "number" ? `${String(value)}px` : value;
+
+/**
+ * A button with Astryx's look. Returns the `<button>`'s builder with its
+ * label and icon drawn, so the caller chains attributes and handlers, not
+ * children. A kit part that dresses a button, such as `Menu`'s `trigger`,
+ * `Dialog`'s `close` or `Toolbar`'s `button`, takes the result as its element.
+ */
+export const Button = <M>(
+  h: Html.H<M>,
+  props: ButtonProps<M>,
+): ElementOf<M, "button"> => {
+  const variant = props.variant ?? "secondary";
+  const buttonSize = props.size ?? "md";
+  const elevation = props.elevation ?? "none";
+  const isIconOnly = props.isIconOnly === true;
+  const isSolid = variant !== "ghost";
+  const iconSize = iconSizeByButtonSize[buttonSize];
+  const button = withStyleX(
+    withThemeProps(elementOf(h, "button"), "button", {
+      variant,
+      size: buttonSize,
+      elevation,
+    }),
+    [
+      focusOutlineStyles.focusVisible,
+      styles.base,
+      isIconOnly ? iconOnlySizeStyles[buttonSize] : sizeStyles[buttonSize],
+      isIconOnly && styles.iconOnly,
+      interactionOverlayStyles.backgroundImage,
+      styles.disabled,
+      styles.pressable,
+      elevationStyles[elevation],
+      isSolid && forcedColorsEdge.standalone,
+      variants[variant],
+      props.xstyle,
+    ],
+    { width: size(props.width) },
+  )
+    .attr("type", props.type ?? "button")
+    .attr("name", props.name)
+    .attr("value", props.value === undefined ? undefined : String(props.value))
+    .attr("form", props.form)
+    .attr("title", props.tooltip)
+    .attr(
+      "aria-label",
+      isIconOnly && props.label !== "" ? props.label : undefined,
+    )
+    .attr(EDGE_COMP_ATTR, variant === "ghost" ? "" : undefined)
+    .disabled(props.isDisabled === true)
+    .children(
+      withStyleX(elementOf(h, "span"), styles.contentWrapper).children(
+        props.icon !== undefined &&
+          withStyleX(elementOf(h, "span"), [
+            styles.iconWrapper,
+            iconBoxSizeStyles[iconSize],
+          ]).children(props.icon),
+        !isIconOnly &&
+          withStyleX(elementOf(h, "span"), styles.labelText).children(
+            props.label,
+          ),
+        !isIconOnly &&
+          props.endContent !== undefined &&
+          withStyleX(elementOf(h, "span"), styles.endContentWrapper).children(
+            props.endContent,
+          ),
+      ),
+    );
+  return props.onClick === undefined
+    ? button
+    : button.on("click", props.onClick);
+};
