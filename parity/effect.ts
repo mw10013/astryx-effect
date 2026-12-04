@@ -6,6 +6,7 @@ import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
 
+import { Banner } from "#astryx-effect/Banner.ts";
 import { Button } from "#astryx-effect/Button.ts";
 import { Card } from "#astryx-effect/Card.ts";
 import { Dialog, DialogHeader } from "#astryx-effect/Dialog.ts";
@@ -36,7 +37,7 @@ const dialog = <M>(h: Html.H<M>, props: DialogProps) =>
     h,
     {
       ...props.dialog,
-      isInline: true,
+      isInline: props.isModal !== true,
       isOpen: true,
       onOpenChange: () => undefined,
     },
@@ -79,6 +80,13 @@ const render = <M>(h: Html.H<M>, node: Node): View.Content<M> => {
   if (node.component === "Dialog") return dialog(h, node.props);
   if (node.component === "Spinner") return Spinner(h, node.props);
   if (node.component === "Icon") return Icon(h, node.props);
+  if (node.component === "Banner") {
+    const { endContent, ...props } = node.props;
+    return Banner(h, {
+      ...props,
+      endContent: endContent?.map((button) => Button(h, button)),
+    });
+  }
   if (node.component === "TopNavItem") {
     const { icon, ...props } = node.props;
     return TopNavItem(h, {

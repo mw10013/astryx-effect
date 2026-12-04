@@ -21,6 +21,12 @@ import {
 import { ChevronDown, Compass, Ellipsis, Folder, type IconNode } from "lucide";
 
 import type {
+  BannerContainer,
+  BannerElevation,
+  BannerStatus,
+  BannerProps as PortBannerProps,
+} from "#astryx-effect/Banner.ts";
+import type {
   ButtonElevation,
   ButtonSize,
   ButtonVariant,
@@ -100,6 +106,15 @@ type IconButtonProps = Omit<
 
 type SpinnerProps = Omit<PortSpinnerProps, "xstyle">;
 type IconProps = Omit<PortIconProps, "xstyle">;
+// Text title and description, and Buttons as the end content.
+type BannerProps = Omit<
+  PortBannerProps<never>,
+  "xstyle" | "title" | "description" | "icon" | "endContent"
+> & {
+  readonly title: string;
+  readonly description?: string | undefined;
+  readonly endContent?: readonly ButtonProps[] | undefined;
+};
 // A Lucide icon, which each host draws as its Icon at `sm`.
 type TopNavItemProps = Omit<PortTopNavItemProps<never>, "xstyle" | "icon"> & {
   readonly icon?: IconNode | undefined;
@@ -113,16 +128,18 @@ type TextInputProps = Omit<
 >;
 
 /**
- * A dialog drawn in place, `isInline`, as Astryx draws one for its docs: a
- * modal one sits in the top layer, which a case's box can't hold. Its content
- * is Astryx's `Layout`: a `DialogHeader`, the body in a `LayoutContent`, and
- * the buttons in a `LayoutFooter`.
+ * A dialog drawn in place, `isInline`, as Astryx draws one for its docs, or
+ * `isModal`, open in the top layer over a backdrop, which the script
+ * screenshots across the viewport. Its content is Astryx's `Layout`: a
+ * `DialogHeader`, the body in a `LayoutContent`, and the buttons in a
+ * `LayoutFooter`.
  */
 export interface DialogProps {
   readonly dialog: Pick<
     PortDialogProps<never>,
-    "width" | "maxHeight" | "padding"
+    "width" | "maxHeight" | "padding" | "variant" | "position"
   >;
+  readonly isModal?: boolean | undefined;
   /** Its `onOpenChange` draws the close button. */
   readonly header?:
     | (Omit<
@@ -199,6 +216,11 @@ export type Node =
   | {
       readonly component: "TopNavItem";
       readonly props: TopNavItemProps;
+      readonly children: readonly [];
+    }
+  | {
+      readonly component: "Banner";
+      readonly props: BannerProps;
       readonly children: readonly [];
     }
   | {
@@ -427,6 +449,33 @@ const navItem = (props: Partial<TopNavItemProps> = {}): Node => ({
   props: { label: "Stash", href: "#stash", ...props },
   children: [],
 });
+
+const banner = (props: Partial<BannerProps> = {}): Node => ({
+  component: "Banner",
+  props: {
+    status: "error",
+    title: "Action failed",
+    description: "Downloads is read-only",
+    ...props,
+  },
+  children: [],
+});
+const BANNER_STATUSES = [
+  "info",
+  "warning",
+  "error",
+  "success",
+] as const satisfies readonly BannerStatus[];
+const BANNER_CONTAINERS = [
+  "card",
+  "section",
+] as const satisfies readonly BannerContainer[];
+const BANNER_ELEVATIONS = [
+  "low",
+  "med",
+  "high",
+] as const satisfies readonly BannerElevation[];
+const DISMISS = [{ label: "Dismiss" }] as const satisfies ButtonProps[];
 
 const BODY =
   "The whole folder moves to the Trash, with every image and note in it.";
@@ -976,6 +1025,61 @@ export const CASES: readonly Case[] = [
       navItem({ label: "Review", href: "#review" }),
     ),
   },
+  ...BANNER_STATUSES.map((status) => ({
+    id: `banner-status-${status}`,
+    width: W,
+    node: banner({ status }),
+  })),
+  ...BANNER_CONTAINERS.map((container) => ({
+    id: `banner-container-${container}`,
+    width: W,
+    node: banner({ container, endContent: DISMISS }),
+  })),
+  // Padded, so the shadow falls inside the screenshot.
+  ...BANNER_ELEVATIONS.map((elevation) => ({
+    id: `banner-elevation-${elevation}`,
+    width: W,
+    node: vstack({ padding: 6 }, banner({ elevation })),
+  })),
+  {
+    id: "banner-title-only",
+    width: W,
+    node: banner({ description: undefined }),
+  },
+  {
+    // A title with actions and no description centers in the row.
+    id: "banner-single-line",
+    width: W,
+    node: banner({ description: undefined, endContent: DISMISS }),
+  },
+  {
+    id: "banner-ghost-end",
+    width: W,
+    node: banner({ endContent: [{ label: "Retry", variant: "ghost" }] }),
+  },
+  {
+    id: "banner-actions",
+    width: 400,
+    node: banner({
+      status: "warning",
+      endContent: [
+        { label: "Cancel", variant: "ghost" },
+        { label: "Discard" },
+        { label: "Save", variant: "primary" },
+      ],
+    }),
+  },
+  {
+    // The end area wraps below the text when the row is too narrow.
+    id: "banner-narrow",
+    width: 200,
+    node: banner({ description: LONG, endContent: DISMISS }),
+  },
+  {
+    id: "banner-alert",
+    width: W,
+    node: banner({ role: "alert", "aria-label": "Action failed" }),
+  },
   // The ring is drawn at rest: the screenshot stops its turn.
   ...SPINNER_SIZES.map((size) => ({
     id: `spinner-size-${size}`,
@@ -1060,5 +1164,44 @@ export const CASES: readonly Case[] = [
     id: "dialog-long-title",
     width: 400,
     node: dialog({ header: { ...HEADER, title: LONG } }),
+  },
+  // Modal: the frame's fill, corners and shadow over the backdrop. A
+  // centered dialog's height is whole pixels, since text at a fractional top
+  // rasterizes a pixel apart in the two top layers.
+  {
+    id: "dialog-modal",
+    width: 400,
+    node: dialog({ isModal: true, header: { title: "Trash folder?" } }),
+  },
+  {
+    id: "dialog-modal-width-560",
+    width: 560,
+    node: dialog({
+      isModal: true,
+      header: { title: "Trash folder?", hasClose: true },
+      dialog: { width: 560 },
+    }),
+  },
+  {
+    id: "dialog-modal-max-height",
+    width: 400,
+    node: dialog({
+      isModal: true,
+      dialog: { maxHeight: 160 },
+      body: `${BODY} ${BODY} ${BODY}`,
+    }),
+  },
+  {
+    id: "dialog-modal-position",
+    width: 400,
+    node: dialog({
+      isModal: true,
+      dialog: { position: { top: 40, start: 40 } },
+    }),
+  },
+  {
+    id: "dialog-modal-fullscreen",
+    width: 400,
+    node: dialog({ isModal: true, dialog: { variant: "fullscreen" } }),
   },
 ];

@@ -1,4 +1,5 @@
 /** Draws every parity case with real Astryx, in React. */
+import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
@@ -69,6 +70,7 @@ const COMPONENTS = {
   Spinner,
   Icon,
   TopNavItem,
+  Banner,
 } as unknown as Record<Node["component"], ComponentType<object>>;
 
 const propsOf = (node: Node): object =>
@@ -76,18 +78,25 @@ const propsOf = (node: Node): object =>
     ? { ...node.props, onChange: () => undefined }
     : node.component === "Icon"
       ? { ...node.props, icon: lucide(node.props.icon) }
-      : node.component === "TopNavItem"
+      : node.component === "Banner"
         ? {
             ...node.props,
-            icon:
-              node.props.icon === undefined
-                ? undefined
-                : createElement(Icon, {
-                    icon: lucide(node.props.icon),
-                    size: "sm",
-                  }),
+            endContent: node.props.endContent?.map((button) =>
+              createElement(D.Button, { ...button, key: button.label }),
+            ),
           }
-        : node.props;
+        : node.component === "TopNavItem"
+          ? {
+              ...node.props,
+              icon:
+                node.props.icon === undefined
+                  ? undefined
+                  : createElement(Icon, {
+                      icon: lucide(node.props.icon),
+                      size: "sm",
+                    }),
+            }
+          : node.props;
 
 // The cases' props are the ports', which leave optional props `undefined`.
 const D = {
@@ -112,7 +121,7 @@ const dialog = (props: DialogProps): ReactNode =>
     D.Dialog,
     {
       ...props.dialog,
-      isInline: true,
+      isInline: props.isModal !== true,
       isOpen: true,
       onOpenChange: () => undefined,
     },

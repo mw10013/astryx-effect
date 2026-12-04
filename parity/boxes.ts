@@ -1,14 +1,31 @@
 import { type Case, CASES } from "./cases.ts";
 
 /**
+ * A case that draws a modal dialog, in the top layer over the whole page,
+ * which a box can't hold. `scripts/parity.ts` opens each on a page of its
+ * own and screenshots the viewport.
+ */
+export const isModal = (item: Case) =>
+  item.node.component === "Dialog" && item.node.props.isModal === true;
+
+/**
  * Appends one box per case to `#cases`, the element `scripts/parity.ts`
  * screenshots, and pairs each with its case. Both pages build the boxes with
  * this same DOM code, so only the case inside differs between them.
+ *
+ * With `?case=<id>`, the page draws that case alone; without, it draws every
+ * case but the modal ones, whose ids it lists in `<html data-modal-cases>`.
  */
 export const boxes = (): readonly (readonly [Case, HTMLElement])[] => {
   const main = document.querySelector("#cases");
   if (main === null) throw new Error("the page has no #cases");
-  return CASES.map((item) => {
+  const only = new URLSearchParams(location.search).get("case");
+  document.documentElement.dataset.modalCases = CASES.filter(isModal)
+    .map(({ id }) => id)
+    .join(" ");
+  return CASES.filter((item) =>
+    only === null ? !isModal(item) : item.id === only,
+  ).map((item) => {
     const box = document.createElement("div");
     box.dataset.case = item.id;
     box.style.width = `${String(item.width)}px`;

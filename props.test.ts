@@ -96,6 +96,15 @@ const PORTS = [
   // The glyph is a Lucide `IconNode`; registry names and their `variant`
   // are left out.
   { name: "Icon", file: "Icon.ts", leftOut: ["variant"] },
+  // `role` and `aria-label`, where Astryx takes DOM props. The dismiss
+  // button, and children in a collapsible card area, are left out.
+  {
+    name: "Banner",
+    file: "Banner.ts",
+    args: "unknown",
+    unlisted: ["role", "aria-label"],
+    leftOut: ["isDismissable", "onDismiss", "dismissLabel", "collapsible"],
+  },
   // TopNavItem's custom link component.
   {
     name: "TopNavItem",

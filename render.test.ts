@@ -3,8 +3,10 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlServer from "effect/ui/html/HtmlServer";
+import type * as View from "effect/ui/View";
 import { ChevronDown } from "lucide";
 
+import { Banner } from "./Banner.ts";
 import { Button } from "./Button.ts";
 import { HStack } from "./HStack.ts";
 import { Icon } from "./Icon.ts";
@@ -128,6 +130,34 @@ describe("TopNavItem", () => {
   });
 });
 
+describe("Banner", () => {
+  it("puts an alert's role and name on its message, not its actions", async () => {
+    const html = await renderView((h) =>
+      Banner(h, {
+        status: "error",
+        title: "Action failed",
+        description: "Locked",
+        role: "alert",
+        "aria-label": "Action failed",
+        endContent: Button(h, { label: "Dismiss" }),
+      }),
+    );
+    const alert =
+      /<div [^>]*role="alert" aria-label="Action failed"><div [^>]*>Action failed<\/div> <div [^>]*>Locked<\/div><\/div>/u.exec(
+        html,
+      );
+    assert.isNotNull(alert);
+    assert.include(
+      html.slice((alert?.index ?? 0) + (alert?.[0].length ?? 0)),
+      "Dismiss",
+    );
+    assert.notMatch(
+      html,
+      /<div data-container="card" data-elevation="none" [^>]*role=/u,
+    );
+  });
+});
+
 describe("Spinner", () => {
   it("is a progressbar named Loading, or by its label", () => {
     const ring = Spinner(h, { size: "lg" });
@@ -144,7 +174,7 @@ describe("Spinner", () => {
   });
 });
 
-const renderTextInput = (props: TextInputProps<never>) =>
+const renderView = (view: (h: Html.H<never>) => View.Content<never>) =>
   Effect.runPromise(
     HtmlServer.renderToHtml(
       Html.component({
@@ -154,11 +184,14 @@ const renderTextInput = (props: TextInputProps<never>) =>
       }).make({
         init: () => ({}),
         update: ($) => $.model,
-        view: (h) => TextInput(h, props),
+        view,
       }),
       {},
     ),
   ).then(({ html }) => html);
+
+const renderTextInput = (props: TextInputProps<never>) =>
+  renderView((h) => TextInput(h, props));
 
 const attrOf = (html: string, tag: string, name: string) =>
   new RegExp(`<${tag} [^>]*\\s${name}="(?<value>[^"]*)"`, "u").exec(html)
