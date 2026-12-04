@@ -18,7 +18,7 @@ import {
   sizeStyles,
   weightStyles,
 } from "@astryxdesign/core/Text/text.stylex";
-import { ChevronDown, Compass, Ellipsis, Folder } from "lucide";
+import { ChevronDown, Compass, Ellipsis, Folder, type IconNode } from "lucide";
 
 import type {
   ButtonElevation,
@@ -66,6 +66,7 @@ import type {
   TextInputStatusType,
   TextInputStatusVariant,
 } from "#astryx-effect/TextInput.ts";
+import type { TopNavItemProps as PortTopNavItemProps } from "#astryx-effect/TopNavItem.ts";
 import type { VStackProps as PortVStackProps } from "#astryx-effect/VStack.ts";
 
 // Props without `xstyle`, which each host compiles on its own; any tag.
@@ -99,6 +100,10 @@ type IconButtonProps = Omit<
 
 type SpinnerProps = Omit<PortSpinnerProps, "xstyle">;
 type IconProps = Omit<PortIconProps, "xstyle">;
+// A Lucide icon, which each host draws as its Icon at `sm`.
+type TopNavItemProps = Omit<PortTopNavItemProps<never>, "xstyle" | "icon"> & {
+  readonly icon?: IconNode | undefined;
+};
 
 // Without `onChange`, which each host wires on its own, the caller's
 // element and the StyleX styles.
@@ -189,6 +194,11 @@ export type Node =
   | {
       readonly component: "Icon";
       readonly props: IconProps;
+      readonly children: readonly [];
+    }
+  | {
+      readonly component: "TopNavItem";
+      readonly props: TopNavItemProps;
       readonly children: readonly [];
     }
   | {
@@ -411,6 +421,12 @@ const ICON_COLORS = [
   "success",
   "purple",
 ] as const satisfies readonly IconColor[];
+
+const navItem = (props: Partial<TopNavItemProps> = {}): Node => ({
+  component: "TopNavItem",
+  props: { label: "Stash", href: "#stash", ...props },
+  children: [],
+});
 
 const BODY =
   "The whole folder moves to the Trash, with every image and note in it.";
@@ -922,6 +938,42 @@ export const CASES: readonly Case[] = [
       { gap: 2, vAlign: "center" },
       icon({ size: "sm" }),
       text("Folder", { type: "label" }),
+    ),
+  },
+  {
+    id: "top-nav-item",
+    width: W,
+    node: navItem(),
+  },
+  {
+    id: "top-nav-item-selected",
+    width: W,
+    node: navItem({ isSelected: true }),
+  },
+  {
+    id: "top-nav-item-disabled",
+    width: W,
+    node: navItem({ isDisabled: true }),
+  },
+  {
+    id: "top-nav-item-icon",
+    width: W,
+    node: navItem({ icon: Folder, isSelected: true }),
+  },
+  {
+    id: "top-nav-item-icon-only",
+    width: W,
+    node: navItem({ icon: Compass, label: "Explore", isIconOnly: true }),
+  },
+  {
+    // A row of items, as a header draws them.
+    id: "top-nav-item-row",
+    width: W,
+    node: hstack(
+      { gap: 1, vAlign: "center" },
+      navItem({ isSelected: true }),
+      navItem({ label: "Downloads", href: "#downloads" }),
+      navItem({ label: "Review", href: "#review" }),
     ),
   },
   // The ring is drawn at rest: the screenshot stops its turn.

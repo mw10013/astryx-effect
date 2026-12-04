@@ -14,6 +14,7 @@ import { Spinner } from "@astryxdesign/core/Spinner";
 import { Stack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
+import { TopNavItem } from "@astryxdesign/core/TopNav";
 import { VStack } from "@astryxdesign/core/VStack";
 import type { IconNode } from "lucide";
 import {
@@ -67,6 +68,7 @@ const COMPONENTS = {
   TextInput,
   Spinner,
   Icon,
+  TopNavItem,
 } as unknown as Record<Node["component"], ComponentType<object>>;
 
 const propsOf = (node: Node): object =>
@@ -74,7 +76,18 @@ const propsOf = (node: Node): object =>
     ? { ...node.props, onChange: () => undefined }
     : node.component === "Icon"
       ? { ...node.props, icon: lucide(node.props.icon) }
-      : node.props;
+      : node.component === "TopNavItem"
+        ? {
+            ...node.props,
+            icon:
+              node.props.icon === undefined
+                ? undefined
+                : createElement(Icon, {
+                    icon: lucide(node.props.icon),
+                    size: "sm",
+                  }),
+          }
+        : node.props;
 
 // The cases' props are the ports', which leave optional props `undefined`.
 const D = {

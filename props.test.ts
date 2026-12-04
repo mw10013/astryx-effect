@@ -96,6 +96,14 @@ const PORTS = [
   // The glyph is a Lucide `IconNode`; registry names and their `variant`
   // are left out.
   { name: "Icon", file: "Icon.ts", leftOut: ["variant"] },
+  // TopNavItem's custom link component.
+  {
+    name: "TopNavItem",
+    file: "TopNavItem.ts",
+    args: "unknown",
+    unlisted: ["xstyle"],
+    leftOut: ["as"],
+  },
   // `element` takes the caller's `h.input`, where Astryx takes a `ref`.
   {
     name: "TextInput",

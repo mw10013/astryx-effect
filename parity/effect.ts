@@ -18,6 +18,7 @@ import { Spinner } from "#astryx-effect/Spinner.ts";
 import { Stack } from "#astryx-effect/Stack.ts";
 import { Text } from "#astryx-effect/Text.ts";
 import { TextInput } from "#astryx-effect/TextInput.ts";
+import { TopNavItem } from "#astryx-effect/TopNavItem.ts";
 import { VStack } from "#astryx-effect/VStack.ts";
 
 import { boxes } from "./boxes.ts";
@@ -78,6 +79,13 @@ const render = <M>(h: Html.H<M>, node: Node): View.Content<M> => {
   if (node.component === "Dialog") return dialog(h, node.props);
   if (node.component === "Spinner") return Spinner(h, node.props);
   if (node.component === "Icon") return Icon(h, node.props);
+  if (node.component === "TopNavItem") {
+    const { icon, ...props } = node.props;
+    return TopNavItem(h, {
+      ...props,
+      icon: icon === undefined ? undefined : Icon(h, { icon, size: "sm" }),
+    });
+  }
   if (node.component === "SegmentedControlItem") {
     throw new Error("a SegmentedControlItem outside its SegmentedControl");
   }

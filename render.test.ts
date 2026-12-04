@@ -13,6 +13,7 @@ import { Spinner } from "./Spinner.ts";
 import { Stack } from "./Stack.ts";
 import { Text } from "./Text.ts";
 import { TextInput, type TextInputProps } from "./TextInput.ts";
+import { TopNavItem } from "./TopNavItem.ts";
 
 // The components' `h`, outside a component.
 const h = Html.tags as unknown as Html.H<never>;
@@ -102,6 +103,28 @@ describe("Icon", () => {
     assert.strictEqual(named.elementAttrs.role, "img");
     assert.strictEqual(named.elementAttrs["aria-label"], "More");
     assert.isUndefined(named.elementAttrs["aria-hidden"]);
+  });
+});
+
+describe("TopNavItem", () => {
+  it("marks the current page and keeps a disabled item's tab stop", () => {
+    const current = TopNavItem(h, {
+      label: "Stash",
+      href: "/stash",
+      isSelected: true,
+    });
+    assert.strictEqual(current.tag, "a");
+    assert.strictEqual(current.elementAttrs.href, "/stash");
+    assert.strictEqual(current.elementAttrs["aria-current"], "page");
+    assert.strictEqual(current.elementAttrs["data-selected"], "selected");
+    const disabled = TopNavItem(h, {
+      label: "Stash",
+      href: "/stash",
+      isDisabled: true,
+    });
+    assert.isUndefined(disabled.elementAttrs.href);
+    assert.strictEqual(disabled.elementAttrs.role, "link");
+    assert.strictEqual(disabled.elementAttrs.tabindex, "0");
   });
 });
 

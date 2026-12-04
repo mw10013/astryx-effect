@@ -1,0 +1,138 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * Astryx's `TopNavItem` as it draws in a top bar, ported from Astryx 0.7.17
+ * `TopNav/TopNavItem.tsx` to an Effect UI view function: an `<a>` in the
+ * secondary text color, the overlay on hover, and the selected page filled in
+ * neutral. Its styles are copied, since Astryx keeps them private; the focus
+ * ring and the overlay are Astryx's exported ones. The disabled look is
+ * copied from the exported `NavItem/navItemStyles.stylex.ts`, so it sits in
+ * the same layer as the color it replaces.
+ *
+ * A disabled item keeps its tab stop as a link without `href`, as Astryx's
+ * does. A click handler goes on the returned builder.
+ *
+ * Left out: the drawer look inside a mobile `TopNav`; the action mode, a
+ * `TopNavItem` without `href` that acts as a button; `as`, `target` and
+ * `rel`; the touch press.
+ */
+
+import {
+  colorVars,
+  durationVars,
+  easeVars,
+  fontWeightVars,
+  radiusVars,
+  spacingVars,
+  typeScaleVars,
+} from "@astryxdesign/core/theme/tokens.stylex";
+import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
+import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
+import * as stylex from "@stylexjs/stylex";
+import type * as Html from "effect/ui/html/Html";
+import type * as View from "effect/ui/View";
+
+import {
+  elementOf,
+  type ElementOf,
+  withStyleX,
+  withThemeProps,
+} from "./internal.ts";
+
+// Copied from Astryx 0.7.17 `TopNav/TopNavItem.tsx`.
+const styles = stylex.create({
+  base: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: spacingVars["--spacing-2"],
+    paddingBlock: spacingVars["--spacing-1-5"],
+    paddingInline: spacingVars["--spacing-3"],
+    borderRadius: radiusVars["--radius-element"],
+    fontSize: typeScaleVars["--text-label-size"],
+    lineHeight: typeScaleVars["--text-label-leading"],
+    fontWeight: fontWeightVars["--font-weight-medium"],
+    color: colorVars["--color-text-secondary"],
+    textDecoration: "none",
+    cursor: {
+      default: "pointer",
+      ':is(:disabled,[aria-disabled="true"])': "default",
+    },
+    transitionProperty: "background-color, color",
+    transitionDuration: durationVars["--duration-fast"],
+    transitionTimingFunction: easeVars["--ease-standard"],
+  },
+  selected: {
+    color: colorVars["--color-text-primary"],
+    fontWeight: fontWeightVars["--font-weight-semibold"],
+    backgroundColor: {
+      default: colorVars["--color-neutral"],
+      ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
+        "@media (hover: hover)": colorVars["--color-neutral"],
+      },
+      ":active": colorVars["--color-neutral"],
+      '[data-astryx-press="on"]': colorVars["--color-neutral"],
+      '[data-astryx-press="fading"]': colorVars["--color-neutral"],
+    },
+    backgroundImage: {
+      default: null,
+      '[data-astryx-press="on"]': "none",
+      '[data-astryx-press="fading"]': "none",
+    },
+  },
+  iconOnly: {
+    paddingInline: spacingVars["--spacing-2"],
+  },
+  // Copied from Astryx 0.7.17 `NavItem/navItemStyles.stylex.ts`.
+  disabled: {
+    color: colorVars["--color-text-disabled"],
+    cursor: "default",
+    pointerEvents: "none",
+  },
+});
+
+export interface TopNavItemProps<M> {
+  /** The visible text, or the `aria-label` when `isIconOnly`. */
+  readonly label: string;
+  readonly href?: string | undefined;
+  /** The current page: `aria-current="page"`, filled in neutral. */
+  readonly isSelected?: boolean | undefined;
+  /** A link without `href` that keeps its tab stop. */
+  readonly isDisabled?: boolean | undefined;
+  /** Draws only `icon`, named by `label`. */
+  readonly isIconOnly?: boolean | undefined;
+  /** Drawn before the label. */
+  readonly icon?: View.Content<M> | undefined;
+  /** StyleX styles merged after the item's own. */
+  readonly xstyle?: stylex.StyleXStyles | undefined;
+}
+
+/** A top bar's link with Astryx's look. Returns the `<a>`'s builder. */
+export const TopNavItem = <M>(
+  h: Html.H<M>,
+  props: TopNavItemProps<M>,
+): ElementOf<M, "a"> => {
+  const isSelected = props.isSelected === true;
+  const isDisabled = props.isDisabled === true;
+  const isIconOnly = props.isIconOnly === true;
+  return withStyleX(
+    withThemeProps(elementOf(h, "a"), "top-nav-item", {
+      selected: isSelected ? "selected" : undefined,
+    }),
+    [
+      focusOutlineStyles.focusVisible,
+      styles.base,
+      interactionOverlayStyles.backgroundColor,
+      isSelected && styles.selected,
+      isDisabled && styles.disabled,
+      isIconOnly && styles.iconOnly,
+      props.xstyle,
+    ],
+  )
+    .attr("href", isDisabled ? undefined : props.href)
+    .attr("aria-label", isIconOnly ? props.label : undefined)
+    .attr("aria-current", isSelected ? "page" : undefined)
+    .attr("role", isDisabled ? "link" : undefined)
+    .attr("aria-disabled", isDisabled ? "true" : undefined)
+    .attr("tabindex", isDisabled ? "0" : undefined)
+    .children(props.icon, isIconOnly ? null : props.label);
+};
