@@ -45,14 +45,16 @@ const PORTS = [
   {
     name: "Button",
     file: "Button.ts",
+    lookProps: "ButtonLookProps",
     args: "unknown",
-    unlisted: ["xstyle", "element"],
+    unlisted: ["xstyle"],
   },
   {
     name: "IconButton",
     file: "IconButton.ts",
+    lookProps: "IconButtonLookProps",
     args: "unknown",
-    unlisted: ["xstyle", "element"],
+    unlisted: ["xstyle"],
   },
   { name: "Spinner", file: "Spinner.ts" },
   { name: "Icon", file: "Icon.ts" },
@@ -202,10 +204,14 @@ describe("astryx-effect props", () => {
       const source = [
         `import type { StackElement } from ${JSON.stringify(path.join(ROOT, "astryx-effect/Stack.ts"))};`,
         `import type { TextElement } from ${JSON.stringify(path.join(ROOT, "astryx-effect/Text.ts"))};`,
-        ...PORTS.flatMap((port) => [
-          `import type { ${port.name}Props } from ${JSON.stringify(path.join(ROOT, "astryx-effect", port.file))};`,
-          `type ${port.name}All = ${port.name}Props${"args" in port ? `<${port.args}>` : ""};`,
-        ]),
+        ...PORTS.flatMap((port) => {
+          const props =
+            "lookProps" in port ? port.lookProps : `${port.name}Props`;
+          return [
+            `import type { ${props} } from ${JSON.stringify(path.join(ROOT, "astryx-effect", port.file))};`,
+            `type ${port.name}All = ${props}${"args" in port ? `<${port.args}>` : ""};`,
+          ];
+        }),
         "type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;",
         "type Expect<T extends true> = T;",
         ...PORTS.flatMap((port) => assertions(port, omittedProps(port) ?? {})),

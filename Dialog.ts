@@ -542,7 +542,7 @@ export const DialogHeader = <M>(
     variant: "ghost" satisfies ButtonVariant,
     icon: closeIcon(h),
     isIconOnly: true,
-    onClick: close,
+    onPress: close,
   });
   return LayoutHeader(
     h,

@@ -18,6 +18,7 @@ import {
   sizeStyles,
   weightStyles,
 } from "@astryxdesign/core/Text/text.stylex";
+import type * as KitButton from "effect/ui/kit/Button";
 import { ChevronDown, Compass, Ellipsis, Folder, type IconNode } from "lucide";
 
 import type {
@@ -28,9 +29,9 @@ import type {
 } from "#astryx-effect/Banner.ts";
 import type {
   ButtonElevation,
+  ButtonLookProps,
   ButtonSize,
   ButtonVariant,
-  ButtonProps as PortButtonProps,
 } from "#astryx-effect/Button.ts";
 import type {
   CardElevation,
@@ -47,7 +48,7 @@ import type {
   IconSize,
   IconProps as PortIconProps,
 } from "#astryx-effect/Icon.ts";
-import type { IconButtonProps as PortIconButtonProps } from "#astryx-effect/IconButton.ts";
+import type { IconButtonLookProps } from "#astryx-effect/IconButton.ts";
 import type {
   SegmentedControlItemProps as PortSegmentedControlItemProps,
   SegmentedControlProps as PortSegmentedControlProps,
@@ -91,18 +92,18 @@ type SegmentedControlItemProps = Omit<
   "icon"
 > & { readonly icon?: string | undefined };
 
-// Without `onClick` and `xstyle`; text icons and end content.
-type ButtonProps = Omit<
-  PortButtonProps<never>,
-  "xstyle" | "onClick" | "icon" | "endContent"
+export type ButtonProps = Omit<
+  ButtonLookProps<never>,
+  "xstyle" | "icon" | "endContent"
 > & {
   readonly icon?: string | undefined;
   readonly endContent?: string | undefined;
+  readonly props?: KitButton.ButtonProps | undefined;
 };
-type IconButtonProps = Omit<
-  PortIconButtonProps<never>,
-  "xstyle" | "onClick" | "icon"
-> & { readonly icon: string };
+type IconButtonProps = Omit<IconButtonLookProps<never>, "xstyle" | "icon"> & {
+  readonly icon: string;
+  readonly props?: KitButton.ButtonProps | undefined;
+};
 
 type SpinnerProps = Omit<PortSpinnerProps, "xstyle">;
 type IconProps = Omit<PortIconProps, "xstyle">;
@@ -267,6 +268,22 @@ export interface ExpectedDiff {
   readonly reason: string;
   readonly isBug?: boolean;
 }
+
+/**
+ * A node whose component owns state, which the gallery draws live: an
+ * input's or a control's value, or a modal dialog's open state.
+ */
+export type LiveNode = Extract<
+  Node,
+  { readonly component: "TextInput" | "SegmentedControl" | "Dialog" }
+>;
+
+export const liveNode = ({ node }: Case): LiveNode | undefined =>
+  node.component === "TextInput" ||
+  node.component === "SegmentedControl" ||
+  (node.component === "Dialog" && node.props.isModal === true)
+    ? node
+    : undefined;
 
 export interface Case {
   /** Names the case's screenshot, so keep it stable. */
@@ -836,7 +853,11 @@ export const CASES: readonly Case[] = [
     {
       id: `button-${variant}-disabled`,
       width: W,
-      node: button({ label: "Save changes", variant, isDisabled: true }),
+      node: button({
+        label: "Save changes",
+        variant,
+        props: { disabled: true },
+      }),
     },
     {
       id: `icon-button-${variant}-disabled`,
@@ -845,7 +866,7 @@ export const CASES: readonly Case[] = [
         label: "Star",
         icon: STAR,
         variant,
-        isDisabled: true,
+        props: { disabled: true },
       }),
     },
   ]),
@@ -869,7 +890,7 @@ export const CASES: readonly Case[] = [
       label: "Save changes",
       variant: "primary",
       isLoading: true,
-      isDisabled: true,
+      props: { disabled: true },
     }),
   },
   {

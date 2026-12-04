@@ -1,8 +1,8 @@
 /**
  * Serves the two parity pages, `astryx.html` and `effect.html`, for
- * `scripts/parity.ts` and `scripts/parity-behavior.ts`, and `gallery.html`,
- * which draws both sides live, for `scripts/parity-gallery.ts`. It is apart
- * from the app's vite.config.ts, so the app's dev server stays as it is.
+ * `scripts/parity.ts`, and `gallery.html`, which draws both sides live, for
+ * `scripts/parity-gallery.ts`. It is apart from the app's vite.config.ts, so
+ * the app's dev server stays as it is.
  */
 import stylex from "@stylexjs/unplugin";
 import { defineConfig, type PluginOption } from "vite-plus";

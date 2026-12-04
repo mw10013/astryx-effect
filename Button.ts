@@ -2,36 +2,33 @@
 
 /**
  * Astryx's `Button`, ported from Astryx 0.7.17 `Button/Button.tsx` and built
- * on the kit's `Button`, which owns the press, the disabled state and the
- * native `type`. The styles are copied from Astryx's file, which keeps them
- * private; the focus ring, the hover overlay and the icon box are Astryx's
- * exported ones. The ghost variant's pressed fill is copied from
+ * on the kit's `Button`. The styles are copied from Astryx's file, which keeps
+ * them private; the focus ring, the hover overlay and the icon box are
+ * Astryx's exported ones. The ghost variant's pressed fill is copied from
  * `ToggleButton/ToggleButton.tsx`, Astryx's ghost Button that stays pressed.
  *
- * A disabled button, like Astryx's, stays focusable: the kit's
- * `focusableWhenDisabled` sets `aria-disabled` and cancels its clicks. So the
- * press is `onClick`; a click handler chained on the result throws at render.
+ * The behavior props, `props` and `onPress`, are the kit's, as
+ * `effect/ui/kit/Button` documents them. The look props keep Astryx's names.
+ *
+ * Without `element`, `isLoading` is the kit's pending state: disabled and
+ * focusable. A button the caller disables stays as the caller set it, as
+ * Astryx's `isDisabled` wins over its `isLoading`. The caller's `update`
+ * still ignores the message a form submit can send while it is busy, as the
+ * kit asks.
+ *
  * A button that dresses a kit part, passed as `element`, stays off the kit's
  * `Button`, which would overwrite the part's own disabled state: the part
- * owns its press, and `onClick` is a plain click handler beside it.
- * `isDisabled` dims the button, and so does a kit part dressed as a Button,
- * such as a `Toolbar` item, that disables it with `:disabled` or
+ * owns its press and its disabled state, and the caller chains a click the
+ * part does not send. It dims when the part disables it with `:disabled` or
  * `aria-disabled="true"`. The ghost pressed fill follows the kit's
  * `data-pressed` (a `Toggle` or `ToggleGroup` item) and `data-active` (a
  * `Tabs` tab).
  *
- * A loading button is busy: disabled to the kit, so it sends no press, but
- * it keeps its look, sets `aria-busy` and draws a `Spinner` over its hidden
- * content.
- *
- * Each button keeps a polite live region, as Astryx's does, that says
- * "Loading" while it is busy.
- *
- * Left out: the localized loading text; Astryx's immediate "Loading" when a
- * button drawn idle turns busy, which here comes a frame later; `ButtonGroup`
- * and `InputGroup` styles; the touch press that Astryx's press controller
- * writes as `data-astryx-press`, with its press layer and wider touch target;
- * the tooltip for a cut-off label.
+ * Left out: the polite live region that says "Loading" (the kit asks the
+ * caller for a `role="status"` element instead); `ButtonGroup` and
+ * `InputGroup` styles; the touch press that Astryx's press controller writes
+ * as `data-astryx-press`, with its press layer and wider touch target; the
+ * tooltip for a cut-off label.
  */
 
 import type { ButtonSize, ButtonVariant } from "@astryxdesign/core/Button";
@@ -53,11 +50,8 @@ import type { SizeValue } from "@astryxdesign/core/utils";
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
 import * as stylex from "@stylexjs/stylex";
-import * as Effect from "effect/Effect";
-import * as Component from "effect/ui/Component";
 import type * as Html from "effect/ui/html/Html";
 import * as KitButton from "effect/ui/kit/Button";
-import * as Mount from "effect/ui/Mount";
 import type * as View from "effect/ui/View";
 
 import {
@@ -69,7 +63,6 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { Spinner } from "./Spinner.ts";
-import { visuallyHiddenStyles } from "./visuallyHidden.ts";
 
 export type { ButtonSize, ButtonVariant } from "@astryxdesign/core/Button";
 
@@ -143,9 +136,6 @@ const styles = stylex.create({
       ':is(:disabled,[aria-disabled="true"]:not([aria-busy="true"]))': 0.5,
     },
   },
-  dimmed: {
-    opacity: 0.5,
-  },
   iconOnly: {
     "--button-icon-only-aspect": "1 / 1",
     aspectRatio: "var(--button-icon-only-aspect)",
@@ -186,7 +176,7 @@ const styles = stylex.create({
 });
 
 // Copied from Astryx 0.7.17 `Button/Button.tsx`: the overlay and hidden
-// content of an `isLoading` button, which shows at once.
+// content of an `isLoading` button.
 const loadingStyles = stylex.create({
   hiddenContent: {
     color: "transparent",
@@ -288,7 +278,8 @@ const iconSizeByButtonSize = {
   lg: "md",
 } as const satisfies Record<ButtonSize, keyof typeof iconBoxSizeStyles>;
 
-export interface ButtonProps<M> {
+/** The props that draw the button, with Astryx's names and values. */
+export interface ButtonLookProps<M> {
   /** The visible text, or the `aria-label` when `isIconOnly`. */
   readonly label: string;
   /** `secondary` by default. */
@@ -297,15 +288,14 @@ export interface ButtonProps<M> {
   readonly size?: ButtonSize | undefined;
   /** The resting shadow, `none` by default. */
   readonly elevation?: ButtonElevation | undefined;
-  /** The native `type`, `button` by default. */
-  readonly type?: "button" | "submit" | "reset" | undefined;
   readonly name?: string | undefined;
   readonly value?: string | number | readonly string[] | undefined;
   /** The `id` of the form the button submits. */
   readonly form?: string | undefined;
-  /** Dims the button and cancels its clicks. */
-  readonly isDisabled?: boolean | undefined;
-  /** Busy: a spinner over the hidden content, and no `onClick`. */
+  /**
+   * Busy: a spinner over the hidden content, and `aria-busy`. Without
+   * `element`, the kit's pending state too: disabled and focusable.
+   */
   readonly isLoading?: boolean | undefined;
   /** Drawn before the label, in a box of the button's icon size. */
   readonly icon?: View.Content<M> | string | undefined;
@@ -317,54 +307,40 @@ export interface ButtonProps<M> {
   readonly endContent?: View.Content<M> | string | undefined;
   /** The native `title`, where Astryx draws a tooltip. */
   readonly tooltip?: string | undefined;
-  /** The message a press sends, unless the button is disabled or busy. */
-  readonly onClick?: M | undefined;
   /** StyleX styles merged after the button's own. */
   readonly xstyle?: stylex.StyleXStyles | undefined;
-  /**
-   * The `<button>` a kit part made from the caller's `h.button`, such as
-   * `Menu`'s `trigger` or `Toolbar`'s `button`, to dress as this button.
-   */
-  readonly element?: ElementOf<M, "button"> | undefined;
 }
 
-const LOADING = "Loading";
-
-const nextFrame = Effect.callback<number>((resume) => {
-  const frame = requestAnimationFrame((time) => {
-    resume(Effect.succeed(time));
-  });
-  return Effect.sync(() => {
-    cancelAnimationFrame(frame);
-  });
-});
+type KitButtonOptions<M> = NonNullable<
+  Parameters<typeof KitButton.Button<M>>[1]
+>;
 
 /**
- * Screen readers skip a live region that arrives holding its text, so the
- * text waits a frame, as Astryx 0.7.17's `isLiveRegionReady` makes it wait.
+ * The kit's `props` and `onPress`, or `element`: the `<button>` a kit part
+ * made from the caller's `h.button`, such as `Menu`'s `trigger` or
+ * `Toolbar`'s `button`, which owns its press and disabled state.
  */
-const RevealLoading = Mount.make(
-  "Button.RevealLoading",
-  {},
-  (region: HTMLSpanElement) =>
-    Effect.gen(function* () {
-      const text = region.firstChild;
-      if (!(text instanceof Text)) return Component.noop;
-      text.data = "";
-      yield* nextFrame;
-      text.data = LOADING;
-      return Component.noop;
-    }),
-);
+export type ButtonBehaviorProps<M> =
+  | (Pick<KitButtonOptions<M>, "props" | "onPress"> & {
+      readonly element?: undefined;
+    })
+  | {
+      readonly element: ElementOf<M, "button">;
+      readonly props?: undefined;
+      readonly onPress?: undefined;
+    };
+
+export type ButtonProps<M> = ButtonLookProps<M> & ButtonBehaviorProps<M>;
 
 const size = (value: SizeValue | undefined) =>
   typeof value === "number" ? `${String(value)}px` : value;
 
 /**
- * A button with Astryx's look. Returns the `<button>`'s builder with its
- * label and icon drawn, so the caller chains attributes, not children or a
- * click. A kit part that dresses a button, such as `Menu`'s `trigger`,
- * `Dialog`'s `close` or `Toolbar`'s `button`, comes in as `element`.
+ * A button with Astryx's look and the kit's behavior. Returns the
+ * `<button>`'s builder with its label and icon drawn, so the caller chains
+ * attributes, not children, and a click only beside `element`. A kit part
+ * that dresses a button, such as `Menu`'s `trigger`, `Dialog`'s `close` or
+ * `Toolbar`'s `button`, comes in as `element`.
  */
 export const Button = <M>(
   h: Html.H<M>,
@@ -375,16 +351,8 @@ export const Button = <M>(
   const elevation = props.elevation ?? "none";
   const isIconOnly = props.isIconOnly === true;
   const isSolid = variant !== "ghost";
-  const isDisabled = props.isDisabled === true;
   const isLoading = props.isLoading === true;
   const iconSize = iconSizeByButtonSize[buttonSize];
-  const liveRegion = withStyleX(
-    elementOf(h, "span"),
-    visuallyHiddenStyles.visuallyHidden,
-  )
-    .attr("role", "status")
-    .attr("aria-live", "polite")
-    .children(isLoading && LOADING);
   const button = withStyleX(
     withThemeProps(props.element ?? elementOf(h, "button"), "button", {
       variant,
@@ -398,7 +366,6 @@ export const Button = <M>(
       isIconOnly && styles.iconOnly,
       interactionOverlayStyles.backgroundImage,
       styles.disabled,
-      isDisabled && styles.dimmed,
       styles.pressable,
       elevationStyles[elevation],
       isSolid && forcedColorsEdge.standalone,
@@ -407,7 +374,7 @@ export const Button = <M>(
     ],
     { width: size(props.width) },
   )
-    .attr("name", isDisabled ? undefined : props.name)
+    .attr("name", props.name)
     .attr("value", props.value === undefined ? undefined : String(props.value))
     .attr("form", props.form)
     .attr("title", props.tooltip)
@@ -445,28 +412,15 @@ export const Button = <M>(
               props.endContent,
             ),
         ),
-      isLoading ? liveRegion.onMount(RevealLoading()) : liveRegion,
     );
-  if (props.element !== undefined) {
-    const typed =
-      props.type === undefined ? button : button.attr("type", props.type);
-    const dressed = isDisabled
-      ? typed.disabled(true)
-      : isLoading
-        ? typed.attr("aria-disabled", "true")
-        : typed;
-    return props.onClick === undefined || isLoading
-      ? dressed
-      : dressed.on("click", props.onClick);
-  }
+  if (props.element !== undefined) return button;
   return KitButton.Button(h, {
     element: button,
-    props: {
-      disabled: isDisabled || isLoading,
-      focusableWhenDisabled: true,
-      type: props.type,
-    },
-    onPress: props.onClick,
+    props:
+      isLoading && props.props?.disabled !== true
+        ? { ...props.props, disabled: true, focusableWhenDisabled: true }
+        : props.props,
+    onPress: props.onPress,
   });
 };
 
@@ -475,7 +429,7 @@ export const buttonActionOmissions = {
   clickAction: {
     rule: "react-runtime",
     reason:
-      "An async handler whose promise drives the loading state; `onClick` sends a message and `isLoading` shows busy.",
+      "An async handler whose promise drives the loading state; `onPress` sends a message and `isLoading` shows busy.",
   },
   isInterruptible: {
     rule: "react-runtime",
@@ -491,6 +445,12 @@ export const buttonActionOmissions = {
   },
   target: { rule: "out-of-scope", reason: "Belongs to `href`." },
   rel: { rule: "out-of-scope", reason: "Belongs to `href`." },
+  isDisabled: {
+    rule: "kit-owns-it",
+    reason: "The kit's `props.disabled`, with `focusableWhenDisabled`.",
+  },
+  onClick: { rule: "kit-owns-it", reason: "The kit's `onPress`." },
+  type: { rule: "kit-owns-it", reason: "The kit's `props.type`." },
 } satisfies OmittedProps;
 
 export const ButtonOmittedProps = {

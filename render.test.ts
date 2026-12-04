@@ -85,7 +85,7 @@ describe("Button", () => {
     assert.strictEqual(elementAttrs["data-astryx-edge-comp"], "");
   });
 
-  it("stays focusable while loading, busy and named by its label", async () => {
+  it("is the kit's pending state while loading: busy, focusable, named by its label", async () => {
     const html = await renderView((h) =>
       Button(h, { label: "Save", isLoading: true }),
     );
@@ -93,15 +93,35 @@ describe("Button", () => {
     assert.strictEqual(attrOf(html, "button", "aria-disabled"), "true");
     assert.strictEqual(attrOf(html, "button", "aria-label"), "Save");
     assert.notMatch(html, /<button [^>]*\sdisabled[\s=>]/u);
+    assert.notInclude(html, 'role="status"');
   });
 
-  it("stays focusable while disabled, as Astryx's does", async () => {
+  it("keeps the caller's disabled over loading, as Astryx's isDisabled wins", async () => {
     const html = await renderView((h) =>
-      Button(h, { label: "Save", name: "save", isDisabled: true }),
+      Button(h, { label: "Save", isLoading: true, props: { disabled: true } }),
+    );
+    assert.match(html, /<button [^>]*\sdisabled[\s=>]/u);
+    assert.isUndefined(attrOf(html, "button", "aria-disabled"));
+    assert.strictEqual(attrOf(html, "button", "aria-busy"), "true");
+  });
+
+  it("is natively disabled, out of the tab order, by default", async () => {
+    const html = await renderView((h) =>
+      Button(h, { label: "Save", props: { disabled: true } }),
+    );
+    assert.match(html, /<button [^>]*\sdisabled[\s=>]/u);
+    assert.isUndefined(attrOf(html, "button", "aria-disabled"));
+    assert.isUndefined(attrOf(html, "button", "aria-busy"));
+  });
+
+  it("stays focusable while disabled with focusableWhenDisabled", async () => {
+    const html = await renderView((h) =>
+      Button(h, {
+        label: "Save",
+        props: { disabled: true, focusableWhenDisabled: true },
+      }),
     );
     assert.strictEqual(attrOf(html, "button", "aria-disabled"), "true");
-    assert.isUndefined(attrOf(html, "button", "aria-busy"));
-    assert.isUndefined(attrOf(html, "button", "name"));
     assert.notMatch(html, /<button [^>]*\sdisabled[\s=>]/u);
   });
 
@@ -122,11 +142,14 @@ describe("Button", () => {
     assert.include(tab, "Tab");
   });
 
-  it("refuses a chained click; the press is onClick", () => {
+  it("refuses a chained click once the kit handles clicks", () => {
     assert.throws(
       () =>
         View.build(
-          Button(h, { label: "Save" }).on("click", () => undefined),
+          Button(h, {
+            label: "Save",
+            props: { focusableWhenDisabled: true },
+          }).on("click", () => undefined),
           [],
         ),
       /Send the message from onPress/u,

@@ -1,30 +1,22 @@
 /**
  * Draws every parity case twice, live, with Astryx on the left and the port
- * on the right, for looking at states and behavior by eye. A case whose
- * component owns state (a button's presses, an input's or a control's value,
- * a modal dialog's open state) draws in the behavior harness, between its
- * `Before` and `After` buttons, so it works as in an app; the rest draw as on
+ * on the right, for looking at states by eye. A case whose component owns
+ * state (an input's or a control's value, a modal dialog's open state) draws
+ * in a component that keeps it, so it works as in an app; the rest draw as on
  * the parity pages. An inline dialog is drawn open, and the kit's dialog
  * takes Escape across its whole document, so each side of one draws on its
  * own parity page in a frame, where it cannot keep Escape from the other
  * side's modal. `?q=` holds the filter.
  */
 import * as astryx from "./astryx.ts";
-import { BEHAVIOR_CASES, type Intended } from "./behavior.ts";
 import type { Renderer } from "./boxes.ts";
-import { type Case, CASES } from "./cases.ts";
+import { type Case, CASES, liveNode } from "./cases.ts";
 import * as effect from "./effect.ts";
 
 const SIDES = [
   ["Astryx", "astryx.html", astryx],
   ["Port", "effect.html", effect],
 ] as const satisfies readonly (readonly [string, string, Renderer])[];
-
-const isLive = ({ node }: Case) =>
-  node.component === "Button" ||
-  node.component === "TextInput" ||
-  node.component === "SegmentedControl" ||
-  (node.component === "Dialog" && node.props.isModal === true);
 
 const isInlineDialog = ({ node }: Case) =>
   node.component === "Dialog" && node.props.isModal !== true;
@@ -61,11 +53,6 @@ const element = <K extends keyof HTMLElementTagNameMap>(
   return created;
 };
 
-const where = (entry: Intended) =>
-  entry.field === "aria"
-    ? `aria, ${entry.side} only: ${entry.line}`
-    : `${entry.field}, step ${String(entry.step)}`;
-
 const notes = (item: Case) => {
   const rows: (readonly [string, string, boolean])[] = [];
   if (item.state !== undefined) {
@@ -83,17 +70,6 @@ const notes = (item: Case) => {
       item.expectedDiff.reason,
       item.expectedDiff.isBug === true,
     ]);
-  }
-  for (const behavior of BEHAVIOR_CASES.filter(
-    (candidate) => candidate.case === item.id,
-  )) {
-    for (const entry of behavior.intended) {
-      rows.push([
-        entry.isBug === true ? "intended (bug)" : "intended",
-        `${behavior.id}, ${where(entry)}: ${entry.reason}`,
-        entry.isBug === true,
-      ]);
-    }
   }
   const list = element("dl");
   for (const [term, detail, isBug] of rows) {
@@ -124,8 +100,8 @@ const row = (item: Case) => {
     const box = element("div");
     box.style.width = `${String(item.width)}px`;
     side.append(box);
-    if (isLive(item)) renderer.drawLive(item.id, box);
-    else renderer.draw(item, box);
+    if (liveNode(item) === undefined) renderer.draw(item, box);
+    else renderer.drawLive(item, box);
   }
   return section;
 };

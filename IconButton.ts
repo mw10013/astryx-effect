@@ -8,16 +8,23 @@
 import type * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
 
-import { Button, type ButtonProps } from "./Button.ts";
+import {
+  Button,
+  type ButtonBehaviorProps,
+  type ButtonLookProps,
+} from "./Button.ts";
 import type { ElementOf } from "./internal.ts";
 
-export interface IconButtonProps<M> extends Omit<
-  ButtonProps<M>,
+export interface IconButtonLookProps<M> extends Omit<
+  ButtonLookProps<M>,
   "isIconOnly" | "endContent" | "icon"
 > {
   /** The icon the button draws; `label` names it. */
   readonly icon: View.Content<M> | string;
 }
+
+export type IconButtonProps<M> = IconButtonLookProps<M> &
+  ButtonBehaviorProps<M>;
 
 /** A square button that draws only its icon, named by `label`. */
 export const IconButton = <M>(

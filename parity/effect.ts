@@ -23,11 +23,12 @@ import { TextInput } from "#astryx-effect/TextInput.ts";
 import { TopNavItem } from "#astryx-effect/TopNavItem.ts";
 import { VStack } from "#astryx-effect/VStack.ts";
 
-import { behaviorNode, initialOwned, stateOf } from "./behavior.ts";
 import {
   type Case as CaseItem,
   CASES,
   type DialogProps,
+  type LiveNode,
+  liveNode,
   type Node,
 } from "./cases.ts";
 
@@ -146,65 +147,58 @@ const Case = Html.component({
   },
 });
 
-const BehaviorMessage = UiSchema.TaggedEnum({
+const LiveMessage = UiSchema.TaggedEnum({
   OpenChanged: { isOpen: Schema.Boolean },
-  Pressed: {},
   ValueChanged: { value: Schema.String },
 });
 
-const Behavior = Html.component({
-  name: "Behavior",
+const liveNodeOf = (id: string): LiveNode => {
+  const item = CASES.find((candidate) => candidate.id === id);
+  const node = item === undefined ? undefined : liveNode(item);
+  if (node === undefined) throw new Error(`no live case ${id}`);
+  return node;
+};
+
+const Live = Html.component({
+  name: "Live",
   props: Schema.Struct({ id: Schema.String }),
-  model: Schema.Struct({
-    isOpen: Schema.Boolean,
-    presses: Schema.Number,
-    value: Schema.String,
-  }),
-  message: BehaviorMessage,
+  model: Schema.Struct({ isOpen: Schema.Boolean, value: Schema.String }),
+  message: LiveMessage,
 }).make({
-  init: ({ props }) => initialOwned(behaviorNode(props.id)),
+  init: ({ props }) => {
+    const node = liveNodeOf(props.id);
+    return {
+      isOpen: false,
+      value: node.component === "Dialog" ? "" : node.props.value,
+    };
+  },
   update: ($, message) =>
-    BehaviorMessage.match(message, {
+    LiveMessage.match(message, {
       OpenChanged: ({ isOpen }) => $.evolve({ isOpen }),
-      Pressed: () => $.evolve({ presses: $.model.presses + 1 }),
       ValueChanged: ({ value }) => $.evolve({ value }),
     }),
-  view: (h, owned) => {
-    const node = behaviorNode(h.props.id);
-    const onValue = (value: string) => BehaviorMessage.ValueChanged({ value });
-    const subject =
-      node.component === "Dialog"
-        ? [
-            Button(h, {
-              label: "Open dialog",
-              onClick: BehaviorMessage.OpenChanged({ isOpen: true }),
-            }),
-            h.div.children(
-              dialog(h, node.props, owned.isOpen, (isOpen) =>
-                BehaviorMessage.OpenChanged({ isOpen }),
-              ),
-            ),
-          ]
-        : node.component === "Button"
-          ? Button(h, { ...node.props, onClick: BehaviorMessage.Pressed() })
-          : node.component === "TextInput"
-            ? TextInput(h, {
-                ...node.props,
-                value: owned.value,
-                onChange: onValue,
-              })
-            : SegmentedControl(
-                h,
-                { ...node.props, value: owned.value, onChange: onValue },
-                node.children.map((item) => item.props),
-              );
-    return h.div
-      .attr("data-behavior-state", stateOf(node, owned))
-      .children(
-        h.button.children("Before"),
-        subject,
-        h.button.children("After"),
+  view: (h, model) => {
+    const node = liveNodeOf(h.props.id);
+    const onChange = (value: string) => LiveMessage.ValueChanged({ value });
+    if (node.component === "Dialog") {
+      return h.div.children(
+        Button(h, {
+          label: "Open dialog",
+          onPress: LiveMessage.OpenChanged({ isOpen: true }),
+        }),
+        dialog(h, node.props, model.isOpen, (isOpen) =>
+          LiveMessage.OpenChanged({ isOpen }),
+        ),
       );
+    }
+    if (node.component === "TextInput") {
+      return TextInput(h, { ...node.props, value: model.value, onChange });
+    }
+    return SegmentedControl(
+      h,
+      { ...node.props, value: model.value, onChange },
+      node.children.map((item) => item.props),
+    );
   },
 });
 
@@ -215,9 +209,9 @@ export const draw = (item: CaseItem, box: HTMLElement) => {
   }).pipe(Layer.launch, Effect.runFork);
 };
 
-export const drawLive = (caseId: string, box: HTMLElement) => {
-  BrowserHost.mount(Behavior, { id: caseId }, box, {
+export const drawLive = (item: CaseItem, box: HTMLElement) => {
+  BrowserHost.mount(Live, { id: item.id }, box, {
     head: false,
-    key: caseId,
+    key: item.id,
   }).pipe(Layer.launch, Effect.runFork);
 };

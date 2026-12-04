@@ -28,13 +28,14 @@ import {
 import { createRoot } from "react-dom/client";
 
 import {
-  type BehaviorNode,
-  behaviorNode,
-  initialOwned,
-  type Owned,
-  stateOf,
-} from "./behavior.ts";
-import type { Case, Child, DialogProps, Node } from "./cases.ts";
+  type ButtonProps,
+  type Case,
+  type Child,
+  type DialogProps,
+  type LiveNode,
+  liveNode,
+  type Node,
+} from "./cases.ts";
 
 /**
  * A Lucide glyph as the SVG component Astryx's `Icon` takes, drawn with
@@ -80,31 +81,42 @@ const COMPONENTS = {
   Banner,
 } as unknown as Record<Node["component"], ComponentType<object>>;
 
+const toAstryxButtonProps = ({ props, ...look }: ButtonProps) => ({
+  ...look,
+  isDisabled: props?.disabled,
+  type: props?.type,
+});
+
 const propsOf = (node: Node): object =>
-  node.component === "TextInput"
-    ? { ...node.props, onChange: () => undefined }
-    : node.component === "Icon"
-      ? { ...node.props, icon: lucide(node.props.icon) }
-      : node.component === "Banner"
-        ? {
-            ...node.props,
-            collapsible: false,
-            endContent: node.props.endContent?.map((button) =>
-              createElement(D.Button, { ...button, key: button.label }),
-            ),
-          }
-        : node.component === "TopNavItem"
+  node.component === "Button" || node.component === "IconButton"
+    ? toAstryxButtonProps(node.props)
+    : node.component === "TextInput"
+      ? { ...node.props, onChange: () => undefined }
+      : node.component === "Icon"
+        ? { ...node.props, icon: lucide(node.props.icon) }
+        : node.component === "Banner"
           ? {
               ...node.props,
-              icon:
-                node.props.icon === undefined
-                  ? undefined
-                  : createElement(Icon, {
-                      icon: lucide(node.props.icon),
-                      size: "sm",
-                    }),
+              collapsible: false,
+              endContent: node.props.endContent?.map((button) =>
+                createElement(D.Button, {
+                  ...toAstryxButtonProps(button),
+                  key: button.label,
+                }),
+              ),
             }
-          : node.props;
+          : node.component === "TopNavItem"
+            ? {
+                ...node.props,
+                icon:
+                  node.props.icon === undefined
+                    ? undefined
+                    : createElement(Icon, {
+                        icon: lucide(node.props.icon),
+                        size: "sm",
+                      }),
+              }
+            : node.props;
 
 // The cases' props are the ports', which leave optional props `undefined`.
 const D = {
@@ -159,7 +171,10 @@ const dialog = (
                 D.HStack,
                 { gap: 2, hAlign: "end" },
                 ...props.footer.buttons.map((button) =>
-                  createElement(D.Button, { ...button, key: button.label }),
+                  createElement(D.Button, {
+                    ...toAstryxButtonProps(button),
+                    key: button.label,
+                  }),
                 ),
               ),
             ),
@@ -177,69 +192,40 @@ const render = (child: Child): ReactNode =>
           ...child.children.map(render),
         );
 
-const Behavior = ({ node }: { readonly node: BehaviorNode }) => {
-  const [owned, setOwned] = useState(() => initialOwned(node));
-  const change = (next: Partial<Owned>) => {
-    setOwned((current) => ({ ...current, ...next }));
-  };
-  const subject =
-    node.component === "Dialog"
-      ? [
-          createElement(D.Button, {
-            key: "trigger",
-            label: "Open dialog",
-            onClick: () => {
-              change({ isOpen: true });
-            },
-          }),
-          createElement(
-            "div",
-            { key: "dialog" },
-            dialog(node.props, owned.isOpen, (isOpen) => {
-              change({ isOpen });
-            }),
-          ),
-        ]
-      : node.component === "Button"
-        ? createElement(D.Button, {
-            ...node.props,
-            onClick: () => {
-              setOwned((current) => ({
-                ...current,
-                presses: current.presses + 1,
-              }));
-            },
-          })
-        : node.component === "TextInput"
-          ? createElement(D.TextInput, {
-              ...node.props,
-              value: owned.value,
-              onChange: (value: string) => {
-                change({ value });
-              },
-            })
-          : createElement(
-              D.SegmentedControl,
-              {
-                ...node.props,
-                value: owned.value,
-                onChange: (value: string) => {
-                  change({ value });
-                },
-              },
-              ...node.children.map((item) =>
-                createElement(D.SegmentedControlItem, {
-                  ...item.props,
-                  key: item.props.value,
-                }),
-              ),
-            );
+const Live = ({ node }: { readonly node: LiveNode }) => {
+  const [isOpen, setOpen] = useState(false);
+  const [value, setValue] = useState(
+    node.component === "Dialog" ? "" : node.props.value,
+  );
+  if (node.component === "Dialog") {
+    return createElement(
+      "div",
+      null,
+      createElement(D.Button, {
+        label: "Open dialog",
+        onClick: () => {
+          setOpen(true);
+        },
+      }),
+      dialog(node.props, isOpen, setOpen),
+    );
+  }
+  if (node.component === "TextInput") {
+    return createElement(D.TextInput, {
+      ...node.props,
+      value,
+      onChange: setValue,
+    });
+  }
   return createElement(
-    "div",
-    { "data-behavior-state": stateOf(node, owned) },
-    createElement("button", { key: "before" }, "Before"),
-    subject,
-    createElement("button", { key: "after" }, "After"),
+    D.SegmentedControl,
+    { ...node.props, value, onChange: setValue },
+    ...node.children.map((item) =>
+      createElement(D.SegmentedControlItem, {
+        ...item.props,
+        key: item.props.value,
+      }),
+    ),
   );
 };
 
@@ -247,8 +233,8 @@ export const draw = (item: Case, box: HTMLElement) => {
   createRoot(box).render(render(item.node));
 };
 
-export const drawLive = (caseId: string, box: HTMLElement) => {
-  createRoot(box).render(
-    createElement(Behavior, { node: behaviorNode(caseId) }),
-  );
+export const drawLive = (item: Case, box: HTMLElement) => {
+  const node = liveNode(item);
+  if (node === undefined) throw new Error(`no live case ${item.id}`);
+  createRoot(box).render(createElement(Live, { node }));
 };
