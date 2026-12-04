@@ -173,7 +173,7 @@ describe("Icon", () => {
 });
 
 describe("TopNavItem", () => {
-  it("marks the current page and keeps a disabled item's tab stop", () => {
+  it("draws the current page selected and keeps a disabled item's tab stop", () => {
     const current = TopNavItem(h, {
       label: "Stash",
       href: "/stash",
@@ -181,7 +181,6 @@ describe("TopNavItem", () => {
     });
     assert.strictEqual(current.tag, "a");
     assert.strictEqual(current.elementAttrs.href, "/stash");
-    assert.strictEqual(current.elementAttrs["aria-current"], "page");
     assert.strictEqual(current.elementAttrs["data-selected"], "selected");
     const disabled = TopNavItem(h, {
       label: "Stash",

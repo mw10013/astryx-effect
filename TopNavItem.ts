@@ -94,7 +94,7 @@ export interface TopNavItemProps<M> {
   /** The visible text, or the `aria-label` when `isIconOnly`. */
   readonly label: string;
   readonly href?: string | undefined;
-  /** The current page: `aria-current="page"`, filled in neutral. */
+  /** The current page, filled in neutral. `NavigationLinks.link` sets its `aria-current`. */
   readonly isSelected?: boolean | undefined;
   /** A link without `href` that keeps its tab stop. */
   readonly isDisabled?: boolean | undefined;
@@ -142,7 +142,6 @@ export const TopNavItem = <M>(
   )
     .attr("href", isDisabled ? undefined : props.href)
     .attr("aria-label", isIconOnly ? props.label : undefined)
-    .attr("aria-current", isSelected ? "page" : undefined)
     .attr("role", isDisabled ? "link" : undefined)
     .attr("aria-disabled", isDisabled ? "true" : undefined)
     .attr("tabindex", isDisabled ? "0" : undefined)
