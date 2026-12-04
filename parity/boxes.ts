@@ -10,8 +10,10 @@ export const isModal = (item: Case) =>
 
 /**
  * Appends one box per case to `#cases`, the element `scripts/parity.ts`
- * screenshots, and pairs each with its case. Both pages build the boxes with
- * this same DOM code, so only the case inside differs between them.
+ * screenshots, and pairs each with its case. A case's state rides on its box
+ * as `data-state`, its JSON, for the script to apply, and an expected
+ * difference's reason as `data-expected-diff`. Both pages build the
+ * boxes with this same DOM code, so only the case inside differs between them.
  *
  * With `?case=<id>`, the page draws that case alone; without, it draws every
  * case but the modal ones, whose ids it lists in `<html data-modal-cases>`.
@@ -28,6 +30,10 @@ export const boxes = (): readonly (readonly [Case, HTMLElement])[] => {
   ).map((item) => {
     const box = document.createElement("div");
     box.dataset.case = item.id;
+    if (item.state !== undefined)
+      box.dataset.state = JSON.stringify(item.state);
+    if (item.expectedDiff !== undefined)
+      box.dataset.expectedDiff = item.expectedDiff.reason;
     box.style.width = `${String(item.width)}px`;
     main.append(box);
     return [item, box] as const;

@@ -14,6 +14,10 @@ export default defineConfig({
     // in the same layer as in the app.
     stylex.vite({
       dev: true,
+      // Debug keys (`color-k<hash>`) differ from the keys Astryx was built
+      // with, so `stylex.props` would keep a port's rule beside the Astryx rule
+      // that should replace it, and the `app` layer would win.
+      debug: false,
       classNamePrefix: "app",
       useCSSLayers: { prefix: "app" },
     }) as PluginOption,

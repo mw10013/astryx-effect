@@ -240,12 +240,42 @@ export interface SegmentedControlItemNode {
   readonly children: readonly [];
 }
 
+/**
+ * A pseudo-class `scripts/parity.ts` puts on one element of the case before
+ * its screenshot, the same on both pages. It forces `hover`, and `active`
+ * with `hover` as a mouse press has it, through CDP; `focus-visible` is real keyboard focus, so each side's focus
+ * handlers run and `:focus-within` follows, as a keyboard user sees it.
+ */
+export type PseudoState = "hover" | "focus-visible" | "active";
+
+/**
+ * `target` is the accessible name of the control the state lands on, unique
+ * in the case, which both sides share whatever their DOM and roles. A focus
+ * target is the control Tab reaches.
+ */
+export interface CaseState {
+  readonly pseudo: PseudoState;
+  readonly target: string;
+}
+
+/**
+ * A difference the port keeps for now, with its #51 rule. `scripts/parity.ts`
+ * fails when the case stops differing, so a fixed one must drop it. `isBug`
+ * marks one the port should fix.
+ */
+export interface ExpectedDiff {
+  readonly reason: string;
+  readonly isBug?: boolean;
+}
+
 export interface Case {
   /** Names the case's screenshot, so keep it stable. */
   readonly id: string;
   /** The width of the box the case draws in, in pixels. */
   readonly width: number;
   readonly node: Node;
+  readonly state?: CaseState | undefined;
+  readonly expectedDiff?: ExpectedDiff | undefined;
 }
 
 const keys = <K extends string>(record: Readonly<Record<K, unknown>>) =>
@@ -508,6 +538,15 @@ const tall = () => [
 ];
 
 const W = 320;
+
+const STATES = [
+  "hover",
+  "focus-visible",
+  "active",
+] as const satisfies readonly PseudoState[];
+/** Padded, so a focus ring outside the control falls inside the screenshot. */
+const ringRoom = (child: Node): Node =>
+  vstack({ padding: 2, hAlign: "start" }, child);
 
 export const CASES: readonly Case[] = [
   ...GAPS.map((gap) => ({
@@ -1241,4 +1280,66 @@ export const CASES: readonly Case[] = [
     width: 400,
     node: dialog({ isModal: true, dialog: { variant: "fullscreen" } }),
   },
+  ...STATES.flatMap((pseudo) => [
+    ...BUTTON_VARIANTS.flatMap((variant) => [
+      {
+        id: `button-${variant}-${pseudo}`,
+        width: W,
+        node: ringRoom(button({ label: "Save changes", variant })),
+        state: { pseudo, target: "Save changes" },
+      },
+      {
+        id: `icon-button-${variant}-${pseudo}`,
+        width: W,
+        node: ringRoom(iconButton({ label: "Star", icon: STAR, variant })),
+        state: { pseudo, target: "Star" },
+      },
+    ]),
+    {
+      // Focus lands on the selected segment, the group's one tab stop; a
+      // pointer presses one that is not selected.
+      id: `segmented-${pseudo}`,
+      width: W,
+      node: ringRoom(
+        segmented({ value: "medium", label: "Size" }, ...SEGMENTS),
+      ),
+      state: {
+        pseudo,
+        target: pseudo === "focus-visible" ? "Medium" : "Small",
+      },
+      ...(pseudo === "focus-visible" && {
+        expectedDiff: {
+          reason:
+            "Astryx shows its arrow-key hint popover on first keyboard focus; the port leaves it out until SegmentedControl takes Astryx's radiogroup and arrow keys (#51 step 4b)",
+          isBug: true,
+        },
+      }),
+    },
+    {
+      id: `top-nav-item-${pseudo}`,
+      width: W,
+      node: ringRoom(navItem()),
+      state: { pseudo, target: "Stash" },
+    },
+    {
+      id: `top-nav-item-selected-${pseudo}`,
+      width: W,
+      node: ringRoom(navItem({ isSelected: true })),
+      state: { pseudo, target: "Stash" },
+    },
+    {
+      id: `text-input-${pseudo}`,
+      width: W,
+      node: ringRoom(textInput()),
+      state: { pseudo, target: "Name" },
+    },
+    {
+      id: `text-input-status-error-${pseudo}`,
+      width: W,
+      node: ringRoom(
+        textInput({ status: { type: "error", message: "Taken" } }),
+      ),
+      state: { pseudo, target: "Name" },
+    },
+  ]),
 ];
