@@ -1,0 +1,121 @@
+/**
+ * Holds each port's prop names and value sets to the ones
+ * `vp run astryx component <Name>` prints for the installed Astryx.
+ * The test writes those props as type assertions over the ports' `*Props`
+ * and type-checks them, so it reads the real types. Rerun it after an Astryx
+ * upgrade: a prop Astryx adds, drops or retypes fails here until the port
+ * follows or `LEFT_OUT` names it.
+ */
+import { execFileSync } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
+
+import { assert, describe, it } from "@effect/vitest";
+
+const ROOT = path.join(import.meta.dirname, "..");
+const CLI = path.join(
+  ROOT,
+  "node_modules/@astryxdesign/cli/clients/cli/bin/astryx.mjs",
+);
+const CHECK_DIR = path.join(ROOT, "node_modules/.tmp/astryx-effect-props");
+
+/** React-only props, and the Astryx features the ports leave out. */
+const LEFT_OUT = new Set([
+  "children",
+  "className",
+  "style",
+  "ref",
+  "id",
+  "hasTruncateTooltip",
+  "hasCapsize",
+]);
+
+/** Each port, its file, and the tags its `as` takes. */
+const PORTS = [
+  { name: "Stack", element: "StackElement", file: "Stack.ts" },
+  { name: "HStack", element: "StackElement", file: "Stack.ts" },
+  { name: "VStack", element: "StackElement", file: "Stack.ts" },
+  { name: "Text", element: "TextElement", file: "Text.ts" },
+] as const;
+
+const LITERALS =
+  /^(?:'[^']*'|-?\d+(?:\.\d+)?)(?: \| (?:'[^']*'|-?\d+(?:\.\d+)?))*$/u;
+
+/** Type aliases that fail to compile where a port's props differ from Astryx's. */
+const assertions = ({ name }: (typeof PORTS)[number]) => {
+  const out = execFileSync("node", [CLI, "component", name], {
+    encoding: "utf8",
+  });
+  // A component's props sit under `## Props`, or under `### <Name>` where one
+  // page documents several (`Stack` holds `HStack`, `VStack` and `StackItem`).
+  const sections = out.split(/^(?<heading>#+ .*)$/mu);
+  const heading = sections.includes(`### ${name}`) ? `### ${name}` : "## Props";
+  const section = sections[sections.indexOf(heading) + 1] ?? "";
+  const props = [...section.matchAll(/^- `(?<prop>\w+)`: `(?<type>[^`]*)`/gmu)]
+    .map(({ groups }) => ({
+      prop: groups?.prop ?? "",
+      type: groups?.type ?? "",
+    }))
+    .filter(({ prop }) => !LEFT_OUT.has(prop));
+  const keys = props.map(({ prop }) => JSON.stringify(prop)).join(" | ");
+  return [
+    `type ${name}Keys = Expect<Equal<keyof ${name}All, ${keys}>>;`,
+    // A type Astryx names (`SizeValue`, `boolean`) is checked by name only;
+    // Stack's `as` takes a subset of React's `ElementType`.
+    ...props
+      .filter(({ type }) => LITERALS.test(type))
+      .map(
+        ({ prop, type }) =>
+          `type ${name}_${prop} = Expect<Equal<NonNullable<${name}All[${JSON.stringify(prop)}]>, ${type}>>;`,
+      ),
+  ];
+};
+
+describe("astryx-effect props", () => {
+  it(
+    "match the names and values Astryx's CLI prints",
+    { timeout: 60_000 },
+    () => {
+      const source = [
+        ...PORTS.flatMap(({ name, element, file }) => [
+          `import type { ${name}Props } from ${JSON.stringify(path.join(ROOT, "astryx-effect", `${name}.ts`))};`,
+          `import type { ${element} as ${name}Element } from ${JSON.stringify(path.join(ROOT, "astryx-effect", file))};`,
+          // Every tag, so `as` holds them all.
+          `type ${name}All = ${name}Props<${name}Element>;`,
+        ]),
+        "type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;",
+        "type Expect<T extends true> = T;",
+        ...PORTS.flatMap(assertions),
+        "export {};",
+      ].join("\n");
+      mkdirSync(CHECK_DIR, { recursive: true });
+      writeFileSync(path.join(CHECK_DIR, "check.ts"), source);
+      writeFileSync(
+        path.join(CHECK_DIR, "tsconfig.json"),
+        JSON.stringify({
+          extends: path.join(ROOT, "tsconfig.json"),
+          compilerOptions: { noUnusedLocals: false },
+          include: ["check.ts"],
+          // The root excludes node_modules, where this check is written.
+          exclude: [],
+        }),
+      );
+      let errors = "";
+      try {
+        execFileSync(
+          path.join(ROOT, "node_modules/.bin/tsc"),
+          ["-p", path.join(CHECK_DIR, "tsconfig.json")],
+          { encoding: "utf8" },
+        );
+      } catch (error) {
+        errors = String((error as { stdout?: unknown }).stdout);
+      }
+      // The failing lines name the alias, `<Port>_<prop>` or `<Port>Keys`.
+      const lines = source.split("\n");
+      const failed = [...errors.matchAll(/check\.ts\((?<line>\d+),/gu)].map(
+        ({ groups }) => lines[Number(groups?.line) - 1],
+      );
+      assert.strictEqual(errors, "", failed.join("\n"));
+    },
+  );
+});
