@@ -542,6 +542,7 @@ export const DialogHeader = <M>(
     variant: "ghost" satisfies ButtonVariant,
     icon: closeIcon(h),
     isIconOnly: true,
+    onClick: close,
   });
   return LayoutHeader(
     h,
@@ -600,13 +601,7 @@ export const DialogHeader = <M>(
             compensateBlock && headerStyles.endBlockEdgeCompensation,
             compensateInline && headerStyles.endInlineEdgeCompensation,
           ],
-        ).children(
-          props.endContent,
-          hasClose &&
-            (close === undefined
-              ? closeButton
-              : closeButton.on("click", close)),
-        ),
+        ).children(props.endContent, hasClose && closeButton),
     ),
   );
 };

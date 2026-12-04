@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlServer from "effect/ui/html/HtmlServer";
-import type * as View from "effect/ui/View";
+import * as View from "effect/ui/View";
 import { ChevronDown } from "lucide";
 
 import { Banner } from "./Banner.ts";
@@ -60,7 +60,7 @@ describe("Text", () => {
 });
 
 describe("Button", () => {
-  it("carries Astryx's theme class and data attributes", () => {
+  it("carries Astryx's theme class and data attributes", async () => {
     const { elementAttrs, tag } = Button(h, {
       label: "Delete",
       variant: "destructive",
@@ -69,8 +69,9 @@ describe("Button", () => {
     assert.include(elementAttrs.class.split(" "), "astryx-button");
     assert.strictEqual(elementAttrs["data-variant"], "destructive");
     assert.strictEqual(elementAttrs["data-size"], "md");
-    assert.strictEqual(elementAttrs.type, "button");
     assert.isUndefined(elementAttrs["aria-label"]);
+    const html = await renderView((h) => Button(h, { label: "Delete" }));
+    assert.strictEqual(attrOf(html, "button", "type"), "button");
   });
 
   it("names an icon-only button with its label", () => {
@@ -84,12 +85,52 @@ describe("Button", () => {
     assert.strictEqual(elementAttrs["data-astryx-edge-comp"], "");
   });
 
-  it("stays focusable while loading, busy and named by its label", () => {
-    const { elementAttrs } = Button(h, { label: "Save", isLoading: true });
-    assert.strictEqual(elementAttrs["aria-busy"], "true");
-    assert.strictEqual(elementAttrs["aria-disabled"], "true");
-    assert.strictEqual(elementAttrs["aria-label"], "Save");
-    assert.isUndefined(elementAttrs.disabled);
+  it("stays focusable while loading, busy and named by its label", async () => {
+    const html = await renderView((h) =>
+      Button(h, { label: "Save", isLoading: true }),
+    );
+    assert.strictEqual(attrOf(html, "button", "aria-busy"), "true");
+    assert.strictEqual(attrOf(html, "button", "aria-disabled"), "true");
+    assert.strictEqual(attrOf(html, "button", "aria-label"), "Save");
+    assert.notMatch(html, /<button [^>]*\sdisabled[\s=>]/u);
+  });
+
+  it("stays focusable while disabled, as Astryx's does", async () => {
+    const html = await renderView((h) =>
+      Button(h, { label: "Save", name: "save", isDisabled: true }),
+    );
+    assert.strictEqual(attrOf(html, "button", "aria-disabled"), "true");
+    assert.isUndefined(attrOf(html, "button", "aria-busy"));
+    assert.isUndefined(attrOf(html, "button", "name"));
+    assert.notMatch(html, /<button [^>]*\sdisabled[\s=>]/u);
+  });
+
+  it("keeps a kit part's own disabled state", async () => {
+    const html = await renderView((h) =>
+      HStack(h).children(
+        Button(h, { label: "Menu", element: h.button.disabled(true) }),
+        Button(h, {
+          label: "Tab",
+          element: h.button.attr("aria-disabled", "true"),
+        }),
+      ),
+    );
+    const [menu, tab] = html.split("</button>");
+    assert.match(menu ?? "", /<button(?=[^>]*\sdisabled[\s=>])[^>]*>/u);
+    assert.include(menu, "Menu");
+    assert.match(tab ?? "", /<button(?=[^>]*\saria-disabled="true")[^>]*>/u);
+    assert.include(tab, "Tab");
+  });
+
+  it("refuses a chained click; the press is onClick", () => {
+    assert.throws(
+      () =>
+        View.build(
+          Button(h, { label: "Save" }).on("click", () => undefined),
+          [],
+        ),
+      /Send the message from onPress/u,
+    );
   });
 });
 

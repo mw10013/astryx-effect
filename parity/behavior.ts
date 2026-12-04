@@ -169,7 +169,13 @@ export const BEHAVIOR_CASES: readonly BehaviorCase[] = [
     steps: [{ press: "Open dialog" }, { press: "Close" }],
     intended: [INITIAL_FOCUS],
   },
-  ...(["button-primary-md", "button-primary-loading"] as const).map((item) => ({
+  ...(
+    [
+      "button-primary-md",
+      "button-primary-loading",
+      "button-primary-disabled",
+    ] as const
+  ).map((item) => ({
     id: `${item}-keyboard`,
     case: item,
     subject: BUTTON,
