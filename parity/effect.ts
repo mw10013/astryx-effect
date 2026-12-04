@@ -4,6 +4,7 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
+import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
 import { Banner } from "#astryx-effect/Banner.ts";
@@ -22,6 +23,7 @@ import { TextInput } from "#astryx-effect/TextInput.ts";
 import { TopNavItem } from "#astryx-effect/TopNavItem.ts";
 import { VStack } from "#astryx-effect/VStack.ts";
 
+import { behaviorOf } from "./behavior.ts";
 import { boxes } from "./boxes.ts";
 import { CASES, type DialogProps, type Node } from "./cases.ts";
 
@@ -32,14 +34,19 @@ const withoutHasClose = <
   ...rest
 }: T) => rest;
 
-const dialog = <M>(h: Html.H<M>, props: DialogProps) =>
+const dialog = <M>(
+  h: Html.H<M>,
+  props: DialogProps,
+  isOpen = true,
+  onOpenChange: (isOpen: boolean) => M | undefined = () => undefined,
+) =>
   Dialog(
     h,
     {
       ...props.dialog,
       isInline: props.isModal !== true,
-      isOpen: true,
-      onOpenChange: () => undefined,
+      isOpen,
+      onOpenChange,
     },
     (parts) =>
       Layout(h, {
@@ -48,9 +55,7 @@ const dialog = <M>(h: Html.H<M>, props: DialogProps) =>
             ? undefined
             : DialogHeader(h, parts, {
                 ...withoutHasClose(props.header),
-                onOpenChange: props.header.hasClose
-                  ? () => undefined
-                  : undefined,
+                onOpenChange: props.header.hasClose ? onOpenChange : undefined,
               }),
         content: LayoutContent(h).children(props.body),
         footer:
@@ -137,9 +142,48 @@ const Case = Html.component({
   },
 });
 
-for (const [item, box] of boxes()) {
-  BrowserHost.mount(Case, { id: item.id }, box, {
+const BehaviorMessage = UiSchema.TaggedEnum({
+  OpenChanged: { isOpen: Schema.Boolean },
+});
+
+const Behavior = Html.component({
+  name: "Behavior",
+  props: Schema.Struct({ id: Schema.String }),
+  model: Schema.Struct({ isOpen: Schema.Boolean }),
+  message: BehaviorMessage,
+}).make({
+  init: () => ({ isOpen: false }),
+  update: (_, message) => ({ isOpen: message.isOpen }),
+  view: (h, { isOpen }) => {
+    const item = CASES.find(({ id }) => id === h.props.id);
+    if (item?.node.component !== "Dialog") {
+      throw new Error(`no dialog case ${h.props.id}`);
+    }
+    return h.div.children(
+      Button(h, {
+        label: "Open dialog",
+        onClick: BehaviorMessage.OpenChanged({ isOpen: true }),
+      }),
+      h.div.children(
+        dialog(h, item.node.props, isOpen, (next) =>
+          BehaviorMessage.OpenChanged({ isOpen: next }),
+        ),
+      ),
+    );
+  },
+});
+
+const behavior = behaviorOf();
+if (behavior === undefined) {
+  for (const [item, box] of boxes()) {
+    BrowserHost.mount(Case, { id: item.id }, box, {
+      head: false,
+      key: item.id,
+    }).pipe(Layer.launch, Effect.runFork);
+  }
+} else {
+  BrowserHost.mount(Behavior, { id: behavior.case }, behavior.box, {
     head: false,
-    key: item.id,
+    key: behavior.case,
   }).pipe(Layer.launch, Effect.runFork);
 }

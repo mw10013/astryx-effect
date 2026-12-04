@@ -23,9 +23,11 @@ import {
   createElement,
   type ReactNode,
   type SVGProps,
+  useState,
 } from "react";
 import { createRoot } from "react-dom/client";
 
+import { behaviorOf } from "./behavior.ts";
 import { boxes } from "./boxes.ts";
 import type { Child, DialogProps, Node } from "./cases.ts";
 
@@ -117,14 +119,18 @@ const withoutHasClose = <
   ...rest
 }: T) => rest;
 
-const dialog = (props: DialogProps): ReactNode =>
+const dialog = (
+  props: DialogProps,
+  isOpen = true,
+  onOpenChange: (isOpen: boolean) => void = () => undefined,
+): ReactNode =>
   createElement(
     D.Dialog,
     {
       ...props.dialog,
       isInline: props.isModal !== true,
-      isOpen: true,
-      onOpenChange: () => undefined,
+      isOpen,
+      onOpenChange,
     },
     createElement(D.Layout, {
       header:
@@ -132,7 +138,7 @@ const dialog = (props: DialogProps): ReactNode =>
           ? undefined
           : createElement(D.DialogHeader, {
               ...withoutHasClose(props.header),
-              onOpenChange: props.header.hasClose ? () => undefined : undefined,
+              onOpenChange: props.header.hasClose ? onOpenChange : undefined,
             }),
       content: createElement(D.LayoutContent, null, props.body),
       footer:
@@ -163,4 +169,25 @@ const render = (child: Child): ReactNode =>
           ...child.children.map(render),
         );
 
-for (const [item, box] of boxes()) createRoot(box).render(render(item.node));
+const Behavior = ({ props }: { readonly props: DialogProps }) => {
+  const [isOpen, setOpen] = useState(false);
+  return [
+    createElement(D.Button, {
+      key: "trigger",
+      label: "Open dialog",
+      onClick: () => {
+        setOpen(true);
+      },
+    }),
+    createElement("div", { key: "dialog" }, dialog(props, isOpen, setOpen)),
+  ];
+};
+
+const behavior = behaviorOf();
+if (behavior === undefined) {
+  for (const [item, box] of boxes()) createRoot(box).render(render(item.node));
+} else {
+  createRoot(behavior.box).render(
+    createElement(Behavior, { props: behavior.props }),
+  );
+}
