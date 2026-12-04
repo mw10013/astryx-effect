@@ -82,12 +82,12 @@ type HStackProps = Omit<PortHStackProps<StackElement>, "xstyle">;
 type VStackProps = Omit<PortVStackProps<StackElement>, "xstyle">;
 type TextProps = Omit<PortTextProps<TextElement>, "xstyle">;
 type CardProps = Omit<PortCardProps, "xstyle">;
-// Without `onChange`, which each host wires on its own; a text icon.
-type SegmentedControlProps = Omit<
+// Without `onEmit` and `key`, which each host wires on its own; a text icon.
+export type SegmentedControlProps = Omit<
   PortSegmentedControlProps<never>,
-  "xstyle" | "onChange"
+  "xstyle" | "onEmit" | "key"
 >;
-type SegmentedControlItemProps = Omit<
+export type SegmentedControlItemProps = Omit<
   PortSegmentedControlItemProps<never>,
   "icon"
 > & { readonly icon?: string | undefined };
@@ -120,11 +120,11 @@ type TopNavItemProps = Omit<PortTopNavItemProps<never>, "xstyle" | "icon"> & {
   readonly icon?: IconNode | undefined;
 };
 
-// Without `onChange`, which each host wires on its own, the caller's
+// Without `onUpdate`, which each host wires on its own, the caller's
 // element and the StyleX styles.
-type TextInputProps = Omit<
+export type TextInputProps = Omit<
   PortTextInputProps<never>,
-  "onChange" | "element" | "containerXstyle" | "controlXstyle"
+  "onUpdate" | "element" | "containerXstyle" | "controlXstyle"
 >;
 
 /**
@@ -430,11 +430,21 @@ const BUTTON_ELEVATIONS = [
 ] as const satisfies readonly ButtonElevation[];
 const STAR = "★";
 
-const textInput = (props: Partial<TextInputProps> = {}): Node => ({
+type TextInputCase = Partial<Omit<TextInputProps, "props">> & {
+  readonly props?: Partial<TextInputProps["props"]> | undefined;
+};
+const textInput = ({ props, ...look }: TextInputCase = {}): Node => ({
   component: "TextInput",
-  props: { label: "Name", value: "Ada Lovelace", ...props },
+  props: { label: "Name", ...look, props: { value: "Ada Lovelace", ...props } },
   children: [],
 });
+const textInputStatus = (
+  type: TextInputStatusType,
+  message?: string,
+): TextInputCase =>
+  type === "error"
+    ? { props: { invalid: true }, error: message }
+    : { status: { type, message } };
 const TEXT_INPUT_SIZES = [
   "sm",
   "md",
@@ -739,16 +749,19 @@ export const CASES: readonly Case[] = [
   ...SEGMENTED_SIZES.map((size) => ({
     id: `segmented-size-${size}`,
     width: W,
-    node: segmented({ value: "medium", label: "Size", size }, ...SEGMENTS),
+    node: segmented(
+      { props: { value: "medium" }, label: "Size", size },
+      ...SEGMENTS,
+    ),
   })),
   {
     id: "segmented-item-disabled",
     width: W,
     node: segmented(
-      { value: "small", label: "Size" },
+      { props: { value: "small" }, label: "Size" },
       ...SEGMENTS.map((item) => ({
         ...item,
-        isDisabled: item.value === "large",
+        disabled: item.value === "large",
       })),
     ),
   },
@@ -756,7 +769,7 @@ export const CASES: readonly Case[] = [
     id: "segmented-disabled",
     width: W,
     node: segmented(
-      { value: "small", label: "Size", isDisabled: true },
+      { props: { value: "small", disabled: true }, label: "Size" },
       ...SEGMENTS,
     ),
   },
@@ -764,20 +777,20 @@ export const CASES: readonly Case[] = [
     id: "segmented-fill",
     width: W,
     node: segmented(
-      { value: "large", label: "Size", layout: "fill" },
+      { props: { value: "large" }, label: "Size", layout: "fill" },
       ...SEGMENTS,
     ),
   },
   {
     id: "segmented-narrow",
     width: 120,
-    node: segmented({ value: "small", label: "Size" }, ...SEGMENTS),
+    node: segmented({ props: { value: "small" }, label: "Size" }, ...SEGMENTS),
   },
   {
     id: "segmented-icon",
     width: W,
     node: segmented(
-      { value: "grid", label: "View" },
+      { props: { value: "grid" }, label: "View" },
       { value: "grid", label: "Grid", icon: "▦" },
       { value: "list", label: "List", icon: "☰", isLabelHidden: true },
     ),
@@ -938,13 +951,13 @@ export const CASES: readonly Case[] = [
       {
         id: `text-input-status-${statusVariant}-${type}`,
         width: W,
-        node: textInput({ status: { type }, statusVariant }),
+        node: textInput({ ...textInputStatus(type), statusVariant }),
       },
       {
         id: `text-input-status-${statusVariant}-${type}-message`,
         width: W,
         node: textInput({
-          status: { type, message: `The ${type} message` },
+          ...textInputStatus(type, `The ${type} message`),
           statusVariant,
           description: "As it appears on your profile",
         }),
@@ -955,7 +968,7 @@ export const CASES: readonly Case[] = [
     // The message box tucks under half the input's height.
     id: `text-input-status-message-size-${size}`,
     width: W,
-    node: textInput({ size, status: { type: "error", message: "Taken" } }),
+    node: textInput({ size, ...textInputStatus("error", "Taken") }),
   })),
   {
     // A long unbroken message wraps inside the field.
@@ -970,8 +983,8 @@ export const CASES: readonly Case[] = [
     id: "text-input-status-message-disabled",
     width: W,
     node: textInput({
-      isDisabled: true,
-      status: { type: "error", message: "Taken" },
+      props: { disabled: true, invalid: true },
+      error: "Taken",
     }),
   },
   {
@@ -982,17 +995,20 @@ export const CASES: readonly Case[] = [
   {
     id: "text-input-placeholder",
     width: W,
-    node: textInput({ value: "", placeholder: "Full name" }),
+    node: textInput({ props: { value: "" }, placeholder: "Full name" }),
   },
   {
     id: "text-input-disabled",
     width: W,
-    node: textInput({ isDisabled: true, description: "Locked" }),
+    node: textInput({ props: { disabled: true }, description: "Locked" }),
   },
   {
     id: "text-input-disabled-placeholder",
     width: W,
-    node: textInput({ isDisabled: true, value: "", placeholder: "Full name" }),
+    node: textInput({
+      props: { disabled: true, value: "" },
+      placeholder: "Full name",
+    }),
   },
   {
     id: "text-input-read-only",
@@ -1024,7 +1040,7 @@ export const CASES: readonly Case[] = [
     // `minWidth: 0` on the field and the input lets the row shrink them.
     id: "text-input-narrow",
     width: 120,
-    node: textInput({ value: LONG }),
+    node: textInput({ props: { value: LONG } }),
   },
   ...ICON_SIZES.map((size) => ({
     id: `icon-size-${size}`,
@@ -1322,7 +1338,7 @@ export const CASES: readonly Case[] = [
       id: `segmented-${pseudo}`,
       width: W,
       node: ringRoom(
-        segmented({ value: "medium", label: "Size" }, ...SEGMENTS),
+        segmented({ props: { value: "medium" }, label: "Size" }, ...SEGMENTS),
       ),
       state: {
         pseudo,
@@ -1331,8 +1347,7 @@ export const CASES: readonly Case[] = [
       ...(pseudo === "focus-visible" && {
         expectedDiff: {
           reason:
-            "Astryx shows its arrow-key hint popover on first keyboard focus; the port leaves it out until it ports useKeyboardHint, with its anchored layer and Kbd",
-          isBug: true,
+            "Astryx shows its arrow-key hint popover on first keyboard focus; the kit's RadioGroup has no hint, and the port takes the kit's behavior as it is",
         },
       }),
     },
@@ -1357,9 +1372,7 @@ export const CASES: readonly Case[] = [
     {
       id: `text-input-status-error-${pseudo}`,
       width: W,
-      node: ringRoom(
-        textInput({ status: { type: "error", message: "Taken" } }),
-      ),
+      node: ringRoom(textInput(textInputStatus("error", "Taken"))),
       state: { pseudo, target: "Name" },
     },
   ]),

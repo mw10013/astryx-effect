@@ -32,36 +32,33 @@ import {
   type Node,
 } from "./cases.ts";
 
-const withoutHasClose = <
-  T extends { readonly hasClose?: boolean | undefined },
->({
-  hasClose: _,
-  ...rest
-}: T) => rest;
-
+// An inline dialog leaves focus where it is, as Astryx's inline dialog does.
 const dialog = <M>(
   h: Html.H<M>,
   props: DialogProps,
   isOpen = true,
-  onOpenChange: (isOpen: boolean) => M | undefined = () => undefined,
+  closed?: M,
 ) =>
   Dialog(
     h,
     {
       ...props.dialog,
-      isInline: props.isModal !== true,
-      isOpen,
-      onOpenChange,
+      props:
+        props.isModal === true
+          ? { open: isOpen }
+          : { open: isOpen, topLayer: false, initialFocus: false },
+      onEmit: {
+        RequestedOpen: () => undefined,
+        RequestedClose: () => closed,
+        Settled: () => undefined,
+      },
     },
     (parts) =>
       Layout(h, {
         header:
           props.header === undefined
             ? undefined
-            : DialogHeader(h, parts, {
-                ...withoutHasClose(props.header),
-                onOpenChange: props.header.hasClose ? onOpenChange : undefined,
-              }),
+            : DialogHeader(h, parts, props.header),
         content: LayoutContent(h).children(props.body),
         footer:
           props.footer === undefined
@@ -80,7 +77,7 @@ const render = <M>(h: Html.H<M>, node: Node): View.Content<M> => {
   if (node.component === "SegmentedControl") {
     return SegmentedControl(
       h,
-      { ...node.props, onChange: () => undefined },
+      node.props,
       node.children.map((item) => item.props),
     );
   }
@@ -169,7 +166,7 @@ const Live = Html.component({
     const node = liveNodeOf(props.id);
     return {
       isOpen: false,
-      value: node.component === "Dialog" ? "" : node.props.value,
+      value: node.component === "Dialog" ? "" : (node.props.props.value ?? ""),
     };
   },
   update: ($, message) =>
@@ -179,24 +176,36 @@ const Live = Html.component({
     }),
   view: (h, model) => {
     const node = liveNodeOf(h.props.id);
-    const onChange = (value: string) => LiveMessage.ValueChanged({ value });
+    const changed = ({ value }: { readonly value: string }) =>
+      LiveMessage.ValueChanged({ value });
     if (node.component === "Dialog") {
       return h.div.children(
         Button(h, {
           label: "Open dialog",
           onPress: LiveMessage.OpenChanged({ isOpen: true }),
         }),
-        dialog(h, node.props, model.isOpen, (isOpen) =>
-          LiveMessage.OpenChanged({ isOpen }),
+        dialog(
+          h,
+          node.props,
+          model.isOpen,
+          LiveMessage.OpenChanged({ isOpen: false }),
         ),
       );
     }
     if (node.component === "TextInput") {
-      return TextInput(h, { ...node.props, value: model.value, onChange });
+      return TextInput(h, {
+        ...node.props,
+        props: { ...node.props.props, value: model.value },
+        onUpdate: changed,
+      });
     }
     return SegmentedControl(
       h,
-      { ...node.props, value: model.value, onChange },
+      {
+        ...node.props,
+        props: { ...node.props.props, value: model.value },
+        onEmit: { Picked: changed },
+      },
       node.children.map((item) => item.props),
     );
   },

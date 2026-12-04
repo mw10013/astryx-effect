@@ -7,6 +7,10 @@
  * over the kit's `RadioGroup`. The styles are copied from those files, which
  * keep them private; the focus ring and the hover overlay are Astryx's
  * exported ones.
+ *
+ * The behavior props, `props`, `onEmit` and each item's `value`, `disabled`
+ * and `readOnly`, are the kit's, as `effect/ui/kit/RadioGroup` documents
+ * them. The look props keep Astryx's names.
  */
 
 import {
@@ -23,6 +27,7 @@ import {
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
 import * as stylex from "@stylexjs/stylex";
+import * as Schema from "effect/Schema";
 import type * as Html from "effect/ui/html/Html";
 import * as RadioGroup from "effect/ui/kit/RadioGroup";
 import type * as View from "effect/ui/View";
@@ -37,24 +42,38 @@ import {
 export type SegmentedControlSize = "sm" | "md" | "lg";
 export type SegmentedControlLayout = "hug" | "fill";
 
-export interface SegmentedControlProps<M, V extends string = string> {
-  /** The selected segment's value. */
-  readonly value: V;
-  /** The message for a newly selected segment; `undefined` sends none. */
-  readonly onChange: (value: V) => M | undefined;
+/** The props that draw the control, with Astryx's names and values. */
+export interface SegmentedControlLookProps {
   /** The group's `aria-label`, never drawn. */
   readonly label: string;
   /** `md` by default. */
   readonly size?: SegmentedControlSize | undefined;
   /** `hug` sizes to the segments; `fill` stretches them across the container. */
   readonly layout?: SegmentedControlLayout | undefined;
-  /** Disables and dims every segment. */
-  readonly isDisabled?: boolean | undefined;
   /** Why the control is disabled, shown as the native `title` while it is. */
   readonly disabledMessage?: string | undefined;
   /** StyleX styles merged after the control's own. */
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
+
+/**
+ * The kit's `RadioGroup` options: `props` without `items`, which the items
+ * argument gives, `onEmit` and `key`.
+ */
+export interface SegmentedControlBehaviorProps<
+  M,
+  V extends string,
+> extends Pick<
+  View.Child.Options<never, RadioGroup.RadioGroupEvents<V>, M>,
+  "key" | "onEmit"
+> {
+  readonly props: Omit<RadioGroup.RadioGroupProps<V>, "items">;
+}
+
+export type SegmentedControlProps<
+  M,
+  V extends string = string,
+> = SegmentedControlLookProps & SegmentedControlBehaviorProps<M, V>;
 
 export const SegmentedControlOmittedProps = {
   children: {
@@ -62,19 +81,33 @@ export const SegmentedControlOmittedProps = {
     reason:
       "`SegmentedControlItem` elements; the items are the third argument.",
   },
+  value: { rule: "kit-owns-it", reason: "The kit's `props.value`." },
+  onChange: { rule: "kit-owns-it", reason: "The kit's `Picked` event." },
+  isDisabled: { rule: "kit-owns-it", reason: "The kit's `props.disabled`." },
 } satisfies OmittedProps;
 
-export interface SegmentedControlItemProps<M, V extends string = string> {
-  readonly value: V;
+/** The props that draw a segment, with Astryx's names. */
+export interface SegmentedControlItemLookProps<M> {
   /** The segment's text, or its `aria-label` when `isLabelHidden`. */
   readonly label: string;
   readonly isLabelHidden?: boolean | undefined;
   /** Drawn before the label. */
   readonly icon?: View.Content<M> | string | undefined;
-  readonly isDisabled?: boolean | undefined;
 }
 
-export const SegmentedControlItemOmittedProps = {} satisfies OmittedProps;
+/** One segment: the kit's `RadioGroupItem` and its look. */
+export type SegmentedControlItemProps<
+  M,
+  V extends string = string,
+> = RadioGroup.RadioGroupItem<V> & SegmentedControlItemLookProps<M>;
+
+export const SegmentedControlItemOmittedProps = {
+  value: { rule: "kit-owns-it", reason: "The kit's `RadioGroupItem` value." },
+  isDisabled: {
+    rule: "kit-owns-it",
+    reason: "The kit's `RadioGroupItem` `disabled`.",
+  },
+} satisfies OmittedProps;
 
 // Copied from Astryx 0.7.17 `SegmentedControl/SegmentedControl.tsx`.
 const controlStyles = stylex.create({
@@ -219,88 +252,104 @@ const iconSizeStyles = stylex.create({
 });
 
 /**
- * One choice among a few segments. Draws the kit's `RadioGroup`, as Astryx
- * draws a radiogroup: Tab reaches the selected segment, the arrow keys move
- * to the next segment and select it, wrapping at the ends, and a click
- * selects. Each selection sends `onChange` with its value. The items are the
- * third argument, where Astryx takes `SegmentedControlItem` children.
+ * Makes a segmented control whose value and `Picked` event use the supplied
+ * string-valued schema, over the kit's `makeRadioGroup`. Make it once at
+ * module level: each call makes a new component.
+ *
+ * The control draws the kit's `RadioGroup`, as Astryx draws a radiogroup:
+ * Tab reaches the selected segment, the arrow keys move to the next segment
+ * and pick it, wrapping at the ends, and a click picks. Each pick emits the
+ * kit's `Picked`. The items are the third argument, where Astryx takes
+ * `SegmentedControlItem` children.
  *
  * It has no sliding selection, touch press feedback, wider touch target or
  * arrow-key hint, and `disabledMessage` is a `title`, not a tooltip.
  */
-export const SegmentedControl = <M, V extends string = string>(
-  h: Html.H<M>,
-  props: SegmentedControlProps<M, V>,
-  items: readonly SegmentedControlItemProps<M, V>[],
-) => {
-  const size = props.size ?? "md";
-  const isFill = props.layout === "fill";
-  const isDisabled = props.isDisabled === true;
-  return RadioGroup.RadioGroup(h, {
-    props: {
-      value: props.value,
-      items: items.map((item) => ({
-        value: item.value,
-        disabled: item.isDisabled,
-      })),
-      disabled: isDisabled,
-    },
-    onEmit: { Picked: ({ value }) => props.onChange(value as V) },
-    view: (group) =>
-      group
-        .root(
-          withStyleX(
-            withThemeProps(elementOf(h, "div"), "segmented-control", { size }),
-            [
-              controlStyles.container,
-              controlSizeStyles[size],
-              isFill && controlStyles.fill,
-              isDisabled && controlStyles.disabled,
-              props.xstyle,
-            ],
-          )
-            .attr("aria-label", props.label)
-            .attr("title", isDisabled ? props.disabledMessage : undefined),
-        )
-        .children(
-          items.map((item) => {
-            const isSelected = item.value === props.value;
-            const isItemDisabled = isDisabled || item.isDisabled === true;
-            const isLabelHidden = item.isLabelHidden === true;
-            const button = withStyleX(elementOf(h, "button"), [
-              focusOutlineStyles.focusVisible,
-              itemStyles.base,
-              itemSizeStyles[size],
-              isFill && itemStyles.fill,
-              isLabelHidden && itemStyles.iconOnly,
-              isSelected && itemStyles.selected,
-              !isSelected &&
-                !isItemDisabled &&
-                interactionOverlayStyles.backgroundColor,
-              isItemDisabled && itemStyles.disabled,
-            ]).attr("aria-label", isLabelHidden ? item.label : undefined);
-            // After the part, so Astryx's `data-disabled="disabled"` replaces
-            // the kit's empty flag.
-            return withThemeProps(
-              group.radio({ element: button, value: item.value }),
-              "segmented-control-item",
-              {
+export const makeSegmentedControl = <V extends string>(options: {
+  readonly value: Schema.Codec<V, string>;
+}) => {
+  const Group = RadioGroup.makeRadioGroup(options);
+  return <M>(
+    h: Html.H<M>,
+    props: SegmentedControlProps<M, V>,
+    items: readonly SegmentedControlItemProps<M, V>[],
+  ) => {
+    const size = props.size ?? "md";
+    const isFill = props.layout === "fill";
+    const isDisabled = props.props.disabled === true;
+    return Group(h, {
+      key: props.key,
+      props: {
+        ...props.props,
+        items: items.map(({ value, disabled, readOnly }) => ({
+          value,
+          disabled,
+          readOnly,
+        })),
+      },
+      onEmit: props.onEmit,
+      view: (group) =>
+        group
+          .root(
+            withStyleX(
+              withThemeProps(elementOf(h, "div"), "segmented-control", {
                 size,
-                selected: isSelected ? "selected" : undefined,
-                disabled: isItemDisabled ? "disabled" : undefined,
-              },
-            ).children(
-              item.icon !== undefined &&
-                withStyleX(elementOf(h, "span"), [
-                  itemStyles.icon,
-                  iconSizeStyles[size],
-                ]).children(item.icon),
-              !isLabelHidden &&
-                withStyleX(elementOf(h, "span"), itemStyles.labelText).children(
-                  item.label,
-                ),
-            );
-          }),
-        ),
-  });
+              }),
+              [
+                controlStyles.container,
+                controlSizeStyles[size],
+                isFill && controlStyles.fill,
+                isDisabled && controlStyles.disabled,
+                props.xstyle,
+              ],
+            )
+              .attr("aria-label", props.label)
+              .attr("title", isDisabled ? props.disabledMessage : undefined),
+          )
+          .children(
+            items.map((item) => {
+              const isSelected = item.value === props.props.value;
+              const isItemDisabled = isDisabled || item.disabled === true;
+              const isLabelHidden = item.isLabelHidden === true;
+              const button = withStyleX(elementOf(h, "button"), [
+                focusOutlineStyles.focusVisible,
+                itemStyles.base,
+                itemSizeStyles[size],
+                isFill && itemStyles.fill,
+                isLabelHidden && itemStyles.iconOnly,
+                isSelected && itemStyles.selected,
+                !isSelected &&
+                  !isItemDisabled &&
+                  interactionOverlayStyles.backgroundColor,
+                isItemDisabled && itemStyles.disabled,
+              ]).attr("aria-label", isLabelHidden ? item.label : undefined);
+              // After the part, so Astryx's `data-disabled="disabled"`
+              // replaces the kit's empty flag.
+              return withThemeProps(
+                group.radio({ element: button, value: item.value }),
+                "segmented-control-item",
+                {
+                  size,
+                  selected: isSelected ? "selected" : undefined,
+                  disabled: isItemDisabled ? "disabled" : undefined,
+                },
+              ).children(
+                item.icon !== undefined &&
+                  withStyleX(elementOf(h, "span"), [
+                    itemStyles.icon,
+                    iconSizeStyles[size],
+                  ]).children(item.icon),
+                !isLabelHidden &&
+                  withStyleX(
+                    elementOf(h, "span"),
+                    itemStyles.labelText,
+                  ).children(item.label),
+              );
+            }),
+          ),
+    });
+  };
 };
+
+/** A segmented control over string values, as the kit's `RadioGroup`. */
+export const SegmentedControl = makeSegmentedControl({ value: Schema.String });

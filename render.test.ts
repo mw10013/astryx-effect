@@ -264,9 +264,8 @@ describe("TextInput", () => {
   it("names the input by its label and describes it", async () => {
     const html = await renderTextInput({
       label: "Name",
-      value: "Ada",
+      props: { value: "Ada", invalid: true },
       description: "Shown on your profile",
-      status: { type: "error" },
       isRequired: true,
     });
     const id = attrOf(html, "input", "id");
@@ -283,18 +282,20 @@ describe("TextInput", () => {
   });
 
   it("describes the input by its status message", async () => {
-    for (const status of [
-      { type: "error", message: "Taken" },
-      { type: "warning", message: "Already used once" },
+    for (const [message, props] of [
+      ["Taken", { props: { value: "Ada", invalid: true }, error: "Taken" }],
+      [
+        "Already used once",
+        {
+          props: { value: "Ada" },
+          status: { type: "warning", message: "Already used once" },
+        },
+      ],
     ] as const) {
-      const html = await renderTextInput({
-        label: "Name",
-        value: "Ada",
-        status,
-      });
+      const html = await renderTextInput({ label: "Name", ...props });
       const id = attrOf(html, "input", "aria-describedby");
       assert.isDefined(id);
-      assert.match(html, new RegExp(`id="${id}"[^>]*>${status.message}<`, "u"));
+      assert.match(html, new RegExp(`id="${id}"[^>]*>${message}<`, "u"));
       assert.notInclude(html, "Invalid value");
     }
   });
@@ -302,9 +303,8 @@ describe("TextInput", () => {
   it("keeps a disabled error's message and describes the input by it", async () => {
     const html = await renderTextInput({
       label: "Name",
-      value: "Ada",
-      isDisabled: true,
-      status: { type: "error", message: "Taken" },
+      props: { value: "Ada", disabled: true, invalid: true },
+      error: "Taken",
     });
     const id = attrOf(html, "input", "aria-describedby");
     assert.isDefined(id);
@@ -314,8 +314,7 @@ describe("TextInput", () => {
   it("disables the input natively and drops its name", async () => {
     const html = await renderTextInput({
       label: "Name",
-      value: "",
-      isDisabled: true,
+      props: { value: "", disabled: true },
       htmlName: "name",
     });
     assert.match(html, /<input [^>]*disabled/u);

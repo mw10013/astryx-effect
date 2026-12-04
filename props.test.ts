@@ -1,7 +1,8 @@
 /**
  * Holds each port's prop names and value sets to the ones
  * `vp run astryx component <Name>` prints for the installed Astryx.
- * The test writes those props as type assertions over the ports' `*Props`
+ * The test writes those props as type assertions over the ports' `*Props`,
+ * or an interactive port's `*LookProps`, whose behavior props are the kit's,
  * and type-checks them, so it reads the real types. Rerun it after an Astryx
  * upgrade: a prop Astryx adds, drops or retypes fails here until the port
  * follows or `LEFT_OUT` names it.
@@ -34,12 +35,17 @@ const PORTS = [
   { name: "HStack", file: "HStack.ts", args: "StackElement" },
   { name: "VStack", file: "VStack.ts", args: "StackElement" },
   { name: "Text", file: "Text.ts", args: "TextElement" },
-  { name: "SegmentedControl", file: "SegmentedControl.ts", args: "unknown" },
+  {
+    name: "SegmentedControl",
+    file: "SegmentedControl.ts",
+    lookProps: "SegmentedControlLookProps",
+  },
   // Card takes Astryx's `BaseProps` `xstyle`, which its CLI page omits.
   { name: "Card", file: "Card.ts", unlisted: ["xstyle"] },
   {
     name: "SegmentedControlItem",
     file: "SegmentedControl.ts",
+    lookProps: "SegmentedControlItemLookProps",
     args: "unknown",
   },
   {
@@ -70,24 +76,30 @@ const PORTS = [
     args: "unknown",
     unlisted: ["xstyle"],
   },
-  // `element` takes the caller's `h.input`, where Astryx takes a `ref`.
   {
     name: "TextInput",
     file: "TextInput.ts",
-    args: "unknown",
-    unlisted: ["element"],
+    lookProps: "TextInputLookProps",
     // Astryx's `tooltip` placement draws a tooltip, which is not ported.
     narrowed: { statusVariant: "'attached' | 'detached'" },
   },
-  // `role`, `element`, `initialFocus` and `key`, where Astryx takes DOM
-  // props, a React key or its own autofocus rules.
+  // `element` takes the caller's `h.div` for the popup, where Astryx takes
+  // DOM props.
   {
     name: "Dialog",
     file: "Dialog.ts",
+    lookProps: "DialogLookProps",
     args: "unknown",
-    unlisted: ["xstyle", "role", "element", "initialFocus", "key"],
+    unlisted: ["xstyle", "element"],
   },
-  { name: "DialogHeader", file: "Dialog.ts", args: "unknown" },
+  // `hasClose` draws the kit's `close` part, where Astryx draws a close
+  // button for `onOpenChange`.
+  {
+    name: "DialogHeader",
+    file: "Dialog.ts",
+    args: "unknown",
+    unlisted: ["hasClose"],
+  },
   {
     name: "Layout",
     file: "Layout.ts",

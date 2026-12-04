@@ -8,19 +8,21 @@
  * `Field/inputStyles.stylex.ts`, `FieldStatus/FieldStatus.tsx` and
  * `VisuallyHidden/VisuallyHidden.tsx`.
  *
- * The kit gives the behavior. `Field` points the label at the input, the
- * input at its description and error, and marks an error invalid. `Input`
- * shows `value` and sends `onChange` on every edit.
+ * The behavior props, `props`, `onUpdate`, `error` and `element`, are the
+ * kit's, as `effect/ui/kit/Field` and `effect/ui/kit/Input` document them.
+ * The look props keep Astryx's names. `Field` points the label at the input,
+ * the input at its description and error, and marks an invalid field.
+ * `Input` shows `props.value` and sends `onUpdate` on every edit.
  *
  * Unlike Astryx's, a disabled input is natively `disabled`, as the kit's
  * `Input` makes it, so it leaves the tab order; Astryx keeps it focusable
  * with `aria-disabled`, and its focus ring for that case is left out.
  *
- * A status message draws in Astryx's message box, which the input points
- * at. An error's box is the kit's error, a live `role="alert"`, and a
- * warning's or a success's is `role="status"`, where Astryx speaks each
- * through its own live regions. A disabled field keeps its message, but the
- * kit marks no disabled field invalid.
+ * An invalid field draws Astryx's error look, and `error` in Astryx's
+ * message box: the kit's error, a live `role="alert"`. A `status` message, a
+ * warning's or a success's, draws in the same box with `role="status"`,
+ * where Astryx speaks each through its own live regions. A disabled field
+ * keeps its message, but the kit marks no disabled field invalid.
  *
  * Left out: the message box's entry animation; a click on the wrapper or the
  * description focusing the input; `InputGroup` and `FormLayout` placement.
@@ -63,6 +65,8 @@ export type TextInputType =
   | "url";
 export type TextInputSize = "sm" | "md" | "lg";
 export type TextInputStatusType = "error" | "warning" | "success";
+/** The status an invalid field leaves to `status`; `props.invalid` is the error. */
+export type TextInputLookStatusType = Exclude<TextInputStatusType, "error">;
 export type TextInputStatusVariant = "attached" | "detached";
 export type EnterKeyHint =
   | "enter"
@@ -424,13 +428,10 @@ const labelStyles = stylex.create({
   },
 });
 
-export interface TextInputProps<M> {
+/** The props that draw the field, with Astryx's names and values. */
+export interface TextInputLookProps {
   /** Names the input; always drawn, visually hidden when `isLabelHidden`. */
   readonly label: string;
-  /** What the input shows. The caller stores what `onChange` sends. */
-  readonly value: string;
-  /** The message an edit sends, from the value left in the input. */
-  readonly onChange?: ((value: string) => M | undefined) | undefined;
   /** The native `type`, `text` by default. */
   readonly type?: TextInputType | undefined;
   /** `md` by default. */
@@ -442,18 +443,16 @@ export interface TextInputProps<M> {
   readonly isOptional?: boolean | undefined;
   /** Shows "Required" after the label and sets `aria-required`. */
   readonly isRequired?: boolean | undefined;
-  /** Dims the field and sets the native `disabled`. */
-  readonly isDisabled?: boolean | undefined;
   /** Sets the native `readonly`: shown at full opacity, not editable. */
   readonly isReadOnly?: boolean | undefined;
   readonly placeholder?: string | undefined;
   /**
-   * Colors the border; an error also marks the input invalid. A `message`
-   * draws below the input, which it describes.
+   * Colors the border of a valid field. A `message` draws below the input,
+   * which it describes.
    */
   readonly status?:
     | {
-        readonly type: TextInputStatusType;
+        readonly type: TextInputLookStatusType;
         readonly message?: string | undefined;
       }
     | undefined;
@@ -483,6 +482,17 @@ export interface TextInputProps<M> {
   readonly containerXstyle?: stylex.StyleXStyles | undefined;
   /** StyleX styles for the bordered box around the input. */
   readonly controlXstyle?: stylex.StyleXStyles | undefined;
+}
+
+type InputOptions<M> = Parameters<typeof Input.Input<M>>[1];
+
+/** The kit's `Input` and `Field` options, and the text of `Field`'s error. */
+export interface TextInputBehaviorProps<M> {
+  /** `Input`'s `value` and `disabled`, and `Field`'s `invalid`. */
+  readonly props: Input.InputProps & Pick<Field.FieldProps, "invalid">;
+  readonly onUpdate?: InputOptions<M>["onUpdate"];
+  /** The kit's error part while `props.invalid`; "Invalid value", hidden, when left out. */
+  readonly error?: string | undefined;
   /**
    * The caller's `h.input`, to set a ref or stack a kit part on it, such as
    * `Dialog`'s `initialFocus`. `h.input` when left out.
@@ -490,11 +500,19 @@ export interface TextInputProps<M> {
   readonly element?: Input.InputElement<M> | undefined;
 }
 
+export type TextInputProps<M> = TextInputLookProps & TextInputBehaviorProps<M>;
+
 export const TextInputOmittedProps = {
+  value: { rule: "kit-owns-it", reason: "`Input`'s `props.value`." },
+  onChange: { rule: "kit-owns-it", reason: "`Input`'s `onUpdate`." },
+  isDisabled: {
+    rule: "kit-owns-it",
+    reason: "`Input`'s and `Field`'s `props.disabled`.",
+  },
   changeAction: {
     rule: "react-runtime",
     reason:
-      "An async handler whose promise drives the pending state; `onChange` sends a message.",
+      "An async handler whose promise drives the pending state; `onUpdate` sends a message.",
   },
   isLoading: {
     rule: "out-of-scope",
@@ -556,13 +574,15 @@ const size = (value: SizeValue | undefined) =>
 export const TextInput = <M>(h: Html.H<M>, props: TextInputProps<M>) => {
   const inputSize = props.size ?? "md";
   const isLabelHidden = props.isLabelHidden === true;
-  const isDisabled = props.isDisabled === true;
+  const isDisabled = props.props.disabled === true;
   const isReadOnly = props.isReadOnly === true;
   const isOptional = props.isOptional === true;
   const isRequired = props.isRequired === true && !isOptional;
-  const status = props.status?.type;
-  const message = props.status?.message ?? "";
-  const isError = status === "error";
+  const isError = props.props.invalid === true;
+  const status: TextInputStatusType | undefined = isError
+    ? "error"
+    : props.status?.type;
+  const message = (isError ? props.error : props.status?.message) ?? "";
   const isAttached = props.statusVariant !== "detached";
   const { description } = props;
   // A warning's or a success's message box, or a disabled error's, which the
@@ -571,7 +591,7 @@ export const TextInput = <M>(h: Html.H<M>, props: TextInputProps<M>) => {
   return Field.Field(h, {
     props: {
       disabled: isDisabled,
-      invalid: isError ? true : undefined,
+      invalid: props.props.invalid,
       described: description !== undefined,
     },
     view: (field) => {
@@ -632,11 +652,8 @@ export const TextInput = <M>(h: Html.H<M>, props: TextInputProps<M>) => {
                 : undefined,
             ),
         ),
-        props: { value: props.value, disabled: isDisabled },
-        onUpdate:
-          props.onChange === undefined
-            ? undefined
-            : ({ value }) => props.onChange?.(value),
+        props: { value: props.props.value, disabled: isDisabled },
+        onUpdate: props.onUpdate,
       });
       const control = withStyleX(
         withThemeProps(elementOf(h, "div"), "text-input", {

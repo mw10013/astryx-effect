@@ -8,14 +8,17 @@
  * layer resets Astryx keeps private and the `close` glyph of
  * `Icon/defaultIcons.tsx` are copied.
  *
- * The kit gives the behavior. Astryx's `<dialog>` is the kit's popup, in the
- * top layer, over a backdrop that stands for `::backdrop`; the popup keeps
- * the native modal dialog's box, fixed to the viewport and centered by
- * `margin: auto`. The kit's focus rules stand: focus moves to the kit's
+ * The behavior props, `key`, `props` and `onEmit`, and the parts the content
+ * draws with are the kit's, as `effect/ui/kit/Dialog` and
+ * `effect/ui/kit/AlertDialog` document them. The look props keep Astryx's
+ * names. Astryx's `<dialog>` is the kit's popup, in the top layer, over a
+ * backdrop that stands for `::backdrop`; the popup keeps the native modal
+ * dialog's box, fixed to the viewport and centered by `margin: auto`. The
+ * kit's focus and dismissal rules stand: focus moves to the kit's
  * `initialFocus` part or the first field, not to the header's title, and
- * returns where it came from on close. `purpose` maps to the kit's pointer
- * dismissal, and a `required` dialog ignores every close the kit asks for.
- * `isInline` draws the kit's dialog in place, in Astryx's inline wrapper.
+ * returns where it came from on close; a dialog closes when the caller
+ * changes `open` after `RequestedClose`. A dialog with `topLayer: false`
+ * draws in place, in Astryx's inline wrapper, with no backdrop.
  *
  * Left out: the entrance's direction from the trigger (it rises from below,
  * Astryx's direction when nothing opened it) and the settled open of a dialog
@@ -73,7 +76,6 @@ import { LayoutHeader } from "./Layout.ts";
 import { Text } from "./Text.ts";
 
 export type DialogVariant = "standard" | "fullscreen";
-export type DialogPurpose = "required" | "form" | "info";
 
 /** The kit dialog's parts, which a dialog's content draws its title with. */
 export type DialogParts = KitAlertDialog.AlertDialogParts;
@@ -232,11 +234,8 @@ const MAX_WIDTH = `min(100%, calc(100dvw - ${GUTTER} - ${GUTTER}))`;
 const cssSize = (value: number | string) =>
   typeof value === "number" ? `${String(value)}px` : value;
 
-export interface DialogProps<M> {
-  /** Whether the dialog shows. The caller stores what `onOpenChange` sends. */
-  readonly isOpen: boolean;
-  /** The message a request to open or close sends, as `purpose` allows. */
-  readonly onOpenChange: (isOpen: boolean) => M | undefined;
+/** The props that draw the dialog, with Astryx's names and values. */
+export interface DialogLookProps<M> {
   /** The preferred width, 400 by default. Numbers are pixels. */
   readonly width?: number | string | undefined;
   /** `75dvh` by default. Numbers are pixels. */
@@ -245,77 +244,90 @@ export interface DialogProps<M> {
   readonly position?: DialogPosition | undefined;
   /** `standard` by default; `fullscreen` fills the viewport. */
   readonly variant?: DialogVariant | undefined;
-  /**
-   * `info`, the default, closes on Escape and a press outside; `form` on
-   * Escape only; `required` on neither.
-   */
-  readonly purpose?: DialogPurpose | undefined;
   /** The padding inside the dialog, on the spacing scale; the theme's when left out. */
   readonly padding?: SpacingStep | undefined;
-  /** Draws the dialog in place, with no backdrop, not modal and taking no focus. */
-  readonly isInline?: boolean | undefined;
-  /** `alertdialog` for a confirmation; `required` dialogs are one too. */
-  readonly role?: "dialog" | "alertdialog" | undefined;
-  /** The kit's `initialFocus`: `false` focuses the dialog itself on open. */
-  readonly initialFocus?: boolean | undefined;
   /**
-   * The caller's `h.div` for the dialog's box, to set an attribute or a
-   * handler on it, such as a keydown that hears keys while the box itself has
-   * focus. `h.div` when left out.
+   * The caller's `h.div` for the popup, to set an attribute or a handler on
+   * it, such as a keydown that hears keys while the popup itself has focus.
+   * `h.div` when left out.
    */
   readonly element?: ElementOf<M, "div"> | undefined;
-  /** Tells two dialogs drawn under one parent apart. */
-  readonly key?: string | undefined;
   /** StyleX styles merged after the dialog's own. */
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
+
+/** The kit `Dialog`'s `key`, `props` and `onEmit`. */
+export type DialogProps<M> = DialogLookProps<M> &
+  Pick<
+    View.Child.Options<KitDialog.DialogProps, KitDialog.DialogEvents, M>,
+    "key" | "props" | "onEmit"
+  >;
+
+/** The kit `AlertDialog`'s `key`, `props` and `onEmit`. */
+export type AlertDialogProps<M> = DialogLookProps<M> &
+  Pick<
+    View.Child.Options<
+      KitAlertDialog.AlertDialogProps,
+      KitDialog.DialogEvents,
+      M
+    >,
+    "key" | "props" | "onEmit"
+  >;
 
 export const DialogOmittedProps = {
   children: {
     rule: "kit-owns-it",
     reason: "The third argument draws the content from the kit's parts.",
   },
+  isOpen: { rule: "kit-owns-it", reason: "The kit's `props.open`." },
+  onOpenChange: {
+    rule: "kit-owns-it",
+    reason: "The kit's `RequestedOpen` and `RequestedClose` events.",
+  },
+  purpose: {
+    rule: "kit-owns-it",
+    reason:
+      "The kit's `props.disablePointerDismissal`, an `onEmit` that refuses a close, or `AlertDialog`.",
+  },
+  isInline: {
+    rule: "kit-owns-it",
+    reason: "The kit's `props.topLayer: false`.",
+  },
 } satisfies OmittedProps;
 
-/**
- * A modal dialog with Astryx's look. `view` draws its content, usually a
- * `Layout` with a `DialogHeader`, from the kit's parts.
- */
-export const Dialog = <M>(
+const drawDialog = <M>(
   h: Html.H<M>,
-  props: DialogProps<M>,
+  look: DialogLookProps<M>,
+  isInline: boolean,
   view: (dialog: DialogParts) => View.Content<M>,
 ) => {
-  const variant = props.variant ?? "standard";
-  const purpose = props.purpose ?? "info";
-  const isInline = props.isInline === true;
+  const variant = look.variant ?? "standard";
   const isFullscreen = variant === "fullscreen";
-  const isAlert = props.role === "alertdialog" || purpose === "required";
-  const { padding } = props;
+  const { padding } = look;
   const maxHeight = isFullscreen
     ? undefined
-    : cssSize(props.maxHeight ?? "75dvh");
+    : cssSize(look.maxHeight ?? "75dvh");
   const sizing = isFullscreen
     ? {}
     : {
-        width: cssSize(props.width ?? 400),
+        width: cssSize(look.width ?? 400),
         "max-width": MAX_WIDTH,
         "max-height": maxHeight,
       };
   const position =
-    props.position === undefined || isFullscreen
+    look.position === undefined || isFullscreen
       ? {}
       : {
           margin: "0",
-          top: cssSize(props.position.top ?? "auto"),
-          bottom: cssSize(props.position.bottom ?? "auto"),
-          "inset-inline-start": cssSize(props.position.start ?? "auto"),
-          "inset-inline-end": cssSize(props.position.end ?? "auto"),
+          top: cssSize(look.position.top ?? "auto"),
+          bottom: cssSize(look.position.bottom ?? "auto"),
+          "inset-inline-start": cssSize(look.position.start ?? "auto"),
+          "inset-inline-end": cssSize(look.position.end ?? "auto"),
         };
   const token = spacingStepToToken[padding ?? 4] as SpacingToken;
   const ownPadding = padding !== undefined && padding !== 4;
   const containerMaxHeight = maxHeight === undefined ? {} : { maxHeight };
-  const draw = (dialog: DialogParts) => {
+  return (dialog: DialogParts) => {
     const inner = withStyleX(elementOf(h, "div"), [
       styles.inner,
       ...container(
@@ -338,7 +350,7 @@ export const Dialog = <M>(
     const popup = dialog
       .popup(
         withStyleX(
-          withThemeProps(props.element ?? elementOf(h, "div"), "dialog", {
+          withThemeProps(look.element ?? elementOf(h, "div"), "dialog", {
             variant,
           }),
           isInline
@@ -348,7 +360,7 @@ export const Dialog = <M>(
                 styles.inlineWrapper,
                 overlayPaddingReset.reset,
                 isFullscreen && styles.fullscreen,
-                props.xstyle,
+                look.xstyle,
               ]
             : [
                 focusOutlineStyles.focusVisible,
@@ -359,7 +371,7 @@ export const Dialog = <M>(
                 overlayPaddingReset.reset,
                 isFullscreen && styles.fullscreen,
                 isFullscreen && styles.fullscreenOpen,
-                props.xstyle,
+                look.xstyle,
               ],
           { ...sizing, ...position },
         ),
@@ -375,31 +387,41 @@ export const Dialog = <M>(
         ),
     );
   };
-  const options = {
-    key: props.key,
-    props: {
-      open: props.isOpen,
-      initialFocus: isInline ? false : props.initialFocus,
-      topLayer: !isInline,
-    },
-    onEmit: {
-      RequestedOpen: () => props.onOpenChange(true),
-      RequestedClose: () =>
-        purpose === "required" ? undefined : props.onOpenChange(false),
-      Settled: () => undefined,
-    },
-    view: draw,
-  };
-  return isAlert
-    ? KitAlertDialog.AlertDialog(h, options)
-    : KitDialog.Dialog(h, {
-        ...options,
-        props: {
-          ...options.props,
-          disablePointerDismissal: purpose !== "info",
-        },
-      });
 };
+
+/**
+ * The kit's `Dialog` with Astryx's look. `view` draws its content, usually a
+ * `Layout` with a `DialogHeader`, from the kit's parts.
+ */
+export const Dialog = <M>(
+  h: Html.H<M>,
+  props: DialogProps<M>,
+  view: (dialog: DialogParts) => View.Content<M>,
+) =>
+  KitDialog.Dialog(h, {
+    key: props.key,
+    props: props.props,
+    onEmit: props.onEmit,
+    view: drawDialog(h, props, props.props.topLayer === false, view),
+  });
+
+/**
+ * The kit's `AlertDialog` with Astryx's `Dialog` look: a modal
+ * `role="alertdialog"` that a press outside does not ask to close. Not
+ * Astryx's `AlertDialog`, whose title and buttons are fixed props; `view`
+ * draws the content from the kit's parts, as for `Dialog`.
+ */
+export const AlertDialog = <M>(
+  h: Html.H<M>,
+  props: AlertDialogProps<M>,
+  view: (dialog: DialogParts) => View.Content<M>,
+) =>
+  KitAlertDialog.AlertDialog(h, {
+    key: props.key,
+    props: props.props,
+    onEmit: props.onEmit,
+    view: drawDialog(h, props, false, view),
+  });
 
 const TITLE_OFFSET = "--_dialog-header-title-offset";
 const END_OFFSET = "--_dialog-header-end-offset";
@@ -494,8 +516,8 @@ export interface DialogHeaderProps<M> {
   readonly title: View.Content<M> | string;
   /** Drawn under the title in smaller secondary text; describes the dialog. */
   readonly subtitle?: View.Content<M> | string | undefined;
-  /** The message the close button sends; no button when left out. */
-  readonly onOpenChange?: ((isOpen: boolean) => M | undefined) | undefined;
+  /** Draws a close button, the kit's `close` part. */
+  readonly hasClose?: boolean | undefined;
   /** Drawn before the title, such as a back button. */
   readonly startContent?: View.Content<M> | undefined;
   /** Drawn after the title, before the close button. */
@@ -506,7 +528,13 @@ export interface DialogHeaderProps<M> {
   readonly hasDivider?: boolean | undefined;
 }
 
-export const DialogHeaderOmittedProps = {} satisfies OmittedProps;
+export const DialogHeaderOmittedProps = {
+  onOpenChange: {
+    rule: "kit-owns-it",
+    reason:
+      "The close button is the kit's `close` part, which emits `RequestedClose`; `hasClose` draws it.",
+  },
+} satisfies OmittedProps;
 
 const isDrawn = (content: unknown) =>
   content !== undefined &&
@@ -517,15 +545,15 @@ const isDrawn = (content: unknown) =>
 /**
  * A dialog's header, in a `LayoutHeader`: the title, its subtitle, and a close
  * button. `dialog` is the kit's parts `Dialog` hands its view, so the title
- * names the dialog. Returns the header's root builder.
+ * names the dialog and the close button is its `close` part. Returns the
+ * header's root builder.
  */
 export const DialogHeader = <M>(
   h: Html.H<M>,
   dialog: DialogParts,
   props: DialogHeaderProps<M>,
 ): ElementOf<M, "div"> => {
-  const hasClose = props.onOpenChange !== undefined;
-  const close = props.onOpenChange?.(false);
+  const hasClose = props.hasClose === true;
   const hasEnd = isDrawn(props.endContent) || hasClose;
   const compensation = props.endContentEdgeCompensation;
   const compensateBlock =
@@ -536,14 +564,6 @@ export const DialogHeader = <M>(
     compensation === undefined
       ? hasClose
       : compensation === "inline" || compensation === "all";
-  const closeButton = Button(h, {
-    label: "Close",
-    tooltip: "Close",
-    variant: "ghost" satisfies ButtonVariant,
-    icon: closeIcon(h),
-    isIconOnly: true,
-    onPress: close,
-  });
   return LayoutHeader(
     h,
     { hasDivider: props.hasDivider },
@@ -601,7 +621,18 @@ export const DialogHeader = <M>(
             compensateBlock && headerStyles.endBlockEdgeCompensation,
             compensateInline && headerStyles.endInlineEdgeCompensation,
           ],
-        ).children(props.endContent, hasClose && closeButton),
+        ).children(
+          props.endContent,
+          hasClose &&
+            Button(h, {
+              label: "Close",
+              tooltip: "Close",
+              variant: "ghost" satisfies ButtonVariant,
+              icon: closeIcon(h),
+              isIconOnly: true,
+              element: dialog.close(h.button),
+            }),
+        ),
     ),
   );
 };

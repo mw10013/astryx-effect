@@ -35,6 +35,9 @@ import {
   type LiveNode,
   liveNode,
   type Node,
+  type SegmentedControlItemProps,
+  type SegmentedControlProps,
+  type TextInputProps,
 } from "./cases.ts";
 
 /**
@@ -87,36 +90,70 @@ const toAstryxButtonProps = ({ props, ...look }: ButtonProps) => ({
   type: props?.type,
 });
 
+const toAstryxTextInputProps = ({
+  props,
+  error,
+  status,
+  ...look
+}: TextInputProps) => ({
+  ...look,
+  value: props.value,
+  isDisabled: props.disabled,
+  status: props.invalid === true ? { type: "error", message: error } : status,
+});
+
+const toAstryxSegmentedControlProps = ({
+  props,
+  ...look
+}: SegmentedControlProps) => ({
+  ...look,
+  value: props.value,
+  isDisabled: props.disabled,
+});
+
+const toAstryxSegmentedControlItemProps = ({
+  disabled,
+  readOnly: _,
+  ...look
+}: SegmentedControlItemProps) => ({ ...look, isDisabled: disabled });
+
 const propsOf = (node: Node): object =>
   node.component === "Button" || node.component === "IconButton"
     ? toAstryxButtonProps(node.props)
     : node.component === "TextInput"
-      ? { ...node.props, onChange: () => undefined }
-      : node.component === "Icon"
-        ? { ...node.props, icon: lucide(node.props.icon) }
-        : node.component === "Banner"
-          ? {
-              ...node.props,
-              collapsible: false,
-              endContent: node.props.endContent?.map((button) =>
-                createElement(D.Button, {
-                  ...toAstryxButtonProps(button),
-                  key: button.label,
-                }),
-              ),
-            }
-          : node.component === "TopNavItem"
-            ? {
-                ...node.props,
-                icon:
-                  node.props.icon === undefined
-                    ? undefined
-                    : createElement(Icon, {
-                        icon: lucide(node.props.icon),
-                        size: "sm",
-                      }),
-              }
-            : node.props;
+      ? { ...toAstryxTextInputProps(node.props), onChange: () => undefined }
+      : node.component === "SegmentedControl"
+        ? {
+            ...toAstryxSegmentedControlProps(node.props),
+            onChange: () => undefined,
+          }
+        : node.component === "SegmentedControlItem"
+          ? toAstryxSegmentedControlItemProps(node.props)
+          : node.component === "Icon"
+            ? { ...node.props, icon: lucide(node.props.icon) }
+            : node.component === "Banner"
+              ? {
+                  ...node.props,
+                  collapsible: false,
+                  endContent: node.props.endContent?.map((button) =>
+                    createElement(D.Button, {
+                      ...toAstryxButtonProps(button),
+                      key: button.label,
+                    }),
+                  ),
+                }
+              : node.component === "TopNavItem"
+                ? {
+                    ...node.props,
+                    icon:
+                      node.props.icon === undefined
+                        ? undefined
+                        : createElement(Icon, {
+                            icon: lucide(node.props.icon),
+                            size: "sm",
+                          }),
+                  }
+                : node.props;
 
 // The cases' props are the ports', which leave optional props `undefined`.
 const D = {
@@ -195,7 +232,7 @@ const render = (child: Child): ReactNode =>
 const Live = ({ node }: { readonly node: LiveNode }) => {
   const [isOpen, setOpen] = useState(false);
   const [value, setValue] = useState(
-    node.component === "Dialog" ? "" : node.props.value,
+    node.component === "Dialog" ? "" : (node.props.props.value ?? ""),
   );
   if (node.component === "Dialog") {
     return createElement(
@@ -212,17 +249,17 @@ const Live = ({ node }: { readonly node: LiveNode }) => {
   }
   if (node.component === "TextInput") {
     return createElement(D.TextInput, {
-      ...node.props,
+      ...toAstryxTextInputProps(node.props),
       value,
       onChange: setValue,
     });
   }
   return createElement(
     D.SegmentedControl,
-    { ...node.props, value, onChange: setValue },
+    { ...toAstryxSegmentedControlProps(node.props), value, onChange: setValue },
     ...node.children.map((item) =>
       createElement(D.SegmentedControlItem, {
-        ...item.props,
+        ...toAstryxSegmentedControlItemProps(item.props),
         key: item.props.value,
       }),
     ),
