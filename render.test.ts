@@ -1,11 +1,15 @@
 import { assert, describe, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
+import * as HtmlServer from "effect/ui/html/HtmlServer";
 
 import { Button } from "./Button.ts";
 import { HStack } from "./HStack.ts";
 import { IconButton } from "./IconButton.ts";
 import { Stack } from "./Stack.ts";
 import { Text } from "./Text.ts";
+import { TextInput, type TextInputProps } from "./TextInput.ts";
 
 // The components' `h`, outside a component.
 const h = Html.tags as unknown as Html.H<never>;
@@ -72,5 +76,59 @@ describe("Button", () => {
     });
     assert.strictEqual(elementAttrs["aria-label"], "Close");
     assert.strictEqual(elementAttrs["data-astryx-edge-comp"], "");
+  });
+});
+
+const renderTextInput = (props: TextInputProps<never>) =>
+  Effect.runPromise(
+    HtmlServer.renderToHtml(
+      Html.component({
+        name: "Form",
+        model: Schema.Struct({}),
+        message: Schema.Never,
+      }).make({
+        init: () => ({}),
+        update: ($) => $.model,
+        view: (h) => TextInput(h, props),
+      }),
+      {},
+    ),
+  ).then(({ html }) => html);
+
+const attrOf = (html: string, tag: string, name: string) =>
+  new RegExp(`<${tag} [^>]*\\s${name}="(?<value>[^"]*)"`, "u").exec(html)
+    ?.groups?.value;
+
+describe("TextInput", () => {
+  it("names the input by its label and describes it", async () => {
+    const html = await renderTextInput({
+      label: "Name",
+      value: "Ada",
+      description: "Shown on your profile",
+      status: { type: "error" },
+      isRequired: true,
+    });
+    const id = attrOf(html, "input", "id");
+    assert.isDefined(id);
+    assert.strictEqual(attrOf(html, "label", "for"), id);
+    assert.strictEqual(attrOf(html, "input", "aria-invalid"), "true");
+    assert.strictEqual(attrOf(html, "input", "aria-required"), "true");
+    assert.include(html, 'value="Ada"');
+    const describedBy = attrOf(html, "input", "aria-describedby") ?? "";
+    const [description, error] = describedBy.split(" ");
+    assert.include(html, `id="${description}"`);
+    assert.match(html, new RegExp(`id="${error}"[^>]*>Invalid value<`, "u"));
+    assert.include(html, "Required");
+  });
+
+  it("disables the input natively and drops its name", async () => {
+    const html = await renderTextInput({
+      label: "Name",
+      value: "",
+      isDisabled: true,
+      htmlName: "name",
+    });
+    assert.match(html, /<input [^>]*disabled/u);
+    assert.isUndefined(attrOf(html, "input", "name"));
   });
 });

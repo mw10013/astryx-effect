@@ -45,6 +45,11 @@ import type {
   TextProps as PortTextProps,
   TextElement,
 } from "#astryx-effect/Text.ts";
+import type {
+  TextInputProps as PortTextInputProps,
+  TextInputSize,
+  TextInputStatusType,
+} from "#astryx-effect/TextInput.ts";
 import type { VStackProps as PortVStackProps } from "#astryx-effect/VStack.ts";
 
 // Props without `xstyle`, which each host compiles on its own; any tag.
@@ -75,6 +80,13 @@ type IconButtonProps = Omit<
   PortIconButtonProps<never>,
   "xstyle" | "onClick" | "icon"
 > & { readonly icon: string };
+
+// Without `onChange`, which each host wires on its own, the caller's
+// element and the StyleX styles.
+type TextInputProps = Omit<
+  PortTextInputProps<never>,
+  "onChange" | "element" | "containerXstyle" | "controlXstyle"
+>;
 
 export type Child = string | Node;
 
@@ -117,6 +129,11 @@ export type Node =
   | {
       readonly component: "IconButton";
       readonly props: IconButtonProps;
+      readonly children: readonly [];
+    }
+  | {
+      readonly component: "TextInput";
+      readonly props: TextInputProps;
       readonly children: readonly [];
     }
   | SegmentedControlItemNode;
@@ -269,6 +286,22 @@ const BUTTON_ELEVATIONS = [
   "high",
 ] as const satisfies readonly ButtonElevation[];
 const STAR = "★";
+
+const textInput = (props: Partial<TextInputProps> = {}): Node => ({
+  component: "TextInput",
+  props: { label: "Name", value: "Ada Lovelace", ...props },
+  children: [],
+});
+const TEXT_INPUT_SIZES = [
+  "sm",
+  "md",
+  "lg",
+] as const satisfies readonly TextInputSize[];
+const TEXT_INPUT_STATUSES = [
+  "error",
+  "warning",
+  "success",
+] as const satisfies readonly TextInputStatusType[];
 
 const three = () => [text("One"), text("Two"), text("Three")];
 /** Three texts of different heights, so cross-axis alignment shows. */
@@ -611,4 +644,66 @@ export const CASES: readonly Case[] = [
       button({ label: "Floating", elevation }),
     ),
   })),
+  ...TEXT_INPUT_SIZES.map((size) => ({
+    id: `text-input-size-${size}`,
+    width: W,
+    node: textInput({ size }),
+  })),
+  ...TEXT_INPUT_STATUSES.map((type) => ({
+    id: `text-input-status-${type}`,
+    width: W,
+    node: textInput({ status: { type } }),
+  })),
+  {
+    id: "text-input-description",
+    width: W,
+    node: textInput({ description: "As it appears on your profile" }),
+  },
+  {
+    id: "text-input-placeholder",
+    width: W,
+    node: textInput({ value: "", placeholder: "Full name" }),
+  },
+  {
+    id: "text-input-disabled",
+    width: W,
+    node: textInput({ isDisabled: true, description: "Locked" }),
+  },
+  {
+    id: "text-input-disabled-placeholder",
+    width: W,
+    node: textInput({ isDisabled: true, value: "", placeholder: "Full name" }),
+  },
+  {
+    id: "text-input-read-only",
+    width: W,
+    node: textInput({ isReadOnly: true }),
+  },
+  {
+    id: "text-input-required",
+    width: W,
+    node: textInput({ isRequired: true }),
+  },
+  {
+    id: "text-input-optional",
+    width: W,
+    node: textInput({ isOptional: true }),
+  },
+  {
+    // The label and description take no space, so the input sits at the top.
+    id: "text-input-label-hidden",
+    width: W,
+    node: textInput({ isLabelHidden: true, description: "Hidden too" }),
+  },
+  {
+    id: "text-input-width",
+    width: W,
+    node: textInput({ width: 200 }),
+  },
+  {
+    // `minWidth: 0` on the field and the input lets the row shrink them.
+    id: "text-input-narrow",
+    width: 120,
+    node: textInput({ value: LONG }),
+  },
 ];

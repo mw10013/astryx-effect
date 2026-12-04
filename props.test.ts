@@ -42,6 +42,27 @@ const BUTTON_LEFT_OUT = [
 ] as const;
 
 /**
+ * TextInput's status message, icon and placement; its async, loading and key
+ * callbacks; its tooltips, icon and clear button; and the class and inline
+ * style props of its parts.
+ */
+const TEXT_INPUT_LEFT_OUT = [
+  "statusVariant",
+  "changeAction",
+  "isLoading",
+  "onEnter",
+  "onKeyDown",
+  "disabledMessage",
+  "labelTooltip",
+  "startIcon",
+  "hasClear",
+  "containerClassName",
+  "containerStyle",
+  "controlClassName",
+  "controlStyle",
+] as const;
+
+/**
  * Each port, its file, its props' type arguments (every tag its `as` takes,
  * or any message), props the port takes that the CLI leaves unlisted, and
  * props of that component alone the port leaves out.
@@ -72,6 +93,14 @@ const PORTS = [
     args: "unknown",
     unlisted: ["xstyle"],
     leftOut: BUTTON_LEFT_OUT,
+  },
+  // `element` takes the caller's `h.input`, where Astryx takes a `ref`.
+  {
+    name: "TextInput",
+    file: "TextInput.ts",
+    args: "unknown",
+    unlisted: ["element"],
+    leftOut: TEXT_INPUT_LEFT_OUT,
   },
 ] as const;
 

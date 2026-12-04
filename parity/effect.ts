@@ -13,6 +13,7 @@ import { IconButton } from "#astryx-effect/IconButton.ts";
 import { SegmentedControl } from "#astryx-effect/SegmentedControl.ts";
 import { Stack } from "#astryx-effect/Stack.ts";
 import { Text } from "#astryx-effect/Text.ts";
+import { TextInput } from "#astryx-effect/TextInput.ts";
 import { VStack } from "#astryx-effect/VStack.ts";
 
 import { boxes } from "./boxes.ts";
@@ -28,6 +29,7 @@ const render = <M>(h: Html.H<M>, node: Node): View.Content<M> => {
   }
   if (node.component === "Button") return Button(h, node.props);
   if (node.component === "IconButton") return IconButton(h, node.props);
+  if (node.component === "TextInput") return TextInput(h, node.props);
   if (node.component === "SegmentedControlItem") {
     throw new Error("a SegmentedControlItem outside its SegmentedControl");
   }

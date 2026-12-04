@@ -9,6 +9,7 @@ import {
 } from "@astryxdesign/core/SegmentedControl";
 import { Stack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { type ComponentType, createElement, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -27,14 +28,24 @@ const COMPONENTS = {
   Text,
   SegmentedControl,
   SegmentedControlItem,
+  TextInput,
 } as unknown as Record<Node["component"], ComponentType<object>>;
+
+/**
+ * The port draws a status as Astryx's `detached` one without a message, with
+ * no status icon, so the TextInput cases ask Astryx for that.
+ */
+const propsOf = (node: Node): object =>
+  node.component === "TextInput"
+    ? { ...node.props, statusVariant: "detached", onChange: () => undefined }
+    : node.props;
 
 const render = (child: Child): ReactNode =>
   typeof child === "string"
     ? child
     : createElement(
         COMPONENTS[child.component],
-        child.props,
+        propsOf(child),
         ...child.children.map(render),
       );
 
