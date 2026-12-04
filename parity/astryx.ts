@@ -31,13 +31,9 @@ const COMPONENTS = {
   TextInput,
 } as unknown as Record<Node["component"], ComponentType<object>>;
 
-/**
- * The port draws a status as Astryx's `detached` one without a message, with
- * no status icon, so the TextInput cases ask Astryx for that.
- */
 const propsOf = (node: Node): object =>
   node.component === "TextInput"
-    ? { ...node.props, statusVariant: "detached", onChange: () => undefined }
+    ? { ...node.props, onChange: () => undefined }
     : node.props;
 
 const render = (child: Child): ReactNode =>

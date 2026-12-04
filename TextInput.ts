@@ -5,7 +5,8 @@
  * to an Effect UI view function over the kit's `Field` and `Input`. The
  * styles are copied from that file and from the ones it draws with, which
  * Astryx keeps private: `Field/Field.tsx`, `Field/FieldLabel.tsx`,
- * `Field/inputStyles.stylex.ts` and `VisuallyHidden/VisuallyHidden.tsx`.
+ * `Field/inputStyles.stylex.ts`, `FieldStatus/FieldStatus.tsx` and
+ * `VisuallyHidden/VisuallyHidden.tsx`.
  *
  * The kit gives the behavior. `Field` points the label at the input, the
  * input at its description and error, and marks an error invalid. `Input`
@@ -15,10 +16,14 @@
  * `Input` makes it, so it leaves the tab order; Astryx keeps it focusable
  * with `aria-disabled`, and its focus ring for that case is left out.
  *
- * Left out: `status.message` with its message box, `statusVariant` and the
- * status icon (a status draws as Astryx's `detached` status without a
- * message: the border and, for an error, the hidden "Invalid value"); the
- * `onEnter` and `onKeyDown` callbacks, as a form's submit handles Enter;
+ * A status message draws in Astryx's message box, which the input points
+ * at. An error's box is the kit's error, a live `role="alert"`, and a
+ * warning's or a success's is `role="status"`, where Astryx speaks each
+ * through its own live regions. A disabled field keeps its message, but the
+ * kit marks no disabled field invalid.
+ *
+ * Left out: the `tooltip` status variant; the message box's entry animation;
+ * the `onEnter` and `onKeyDown` callbacks, as a form's submit handles Enter;
  * `changeAction` and `isLoading`; `disabledMessage`, `labelTooltip`,
  * `startIcon` and `hasClear`; a click on the wrapper or the description
  * focusing the input; `InputGroup` and `FormLayout` placement.
@@ -44,6 +49,7 @@ import * as Field from "effect/ui/kit/Field";
 import * as Input from "effect/ui/kit/Input";
 
 import { elementOf, withStyleX, withThemeProps } from "./internal.ts";
+import { StatusIcon } from "./statusIcon.ts";
 
 export type TextInputType =
   | "text"
@@ -54,6 +60,7 @@ export type TextInputType =
   | "url";
 export type TextInputSize = "sm" | "md" | "lg";
 export type TextInputStatusType = "error" | "warning" | "success";
+export type TextInputStatusVariant = "attached" | "detached";
 export type EnterKeyHint =
   | "enter"
   | "done"
@@ -289,6 +296,72 @@ const fieldStyles = stylex.create({
       ':has(> [data-size="lg"])': `calc(${sizeVars["--size-element-lg"]} / 2)`,
     },
   },
+  attachedStatusLayer: {
+    position: "relative",
+    zIndex: -1,
+  },
+});
+
+const ATTACHED_OVERLAP = `var(--_field-status-overlap, ${spacingVars["--spacing-1-5"]})`;
+
+// Copied from Astryx 0.7.17 `FieldStatus/FieldStatus.tsx`.
+const statusStyles = stylex.create({
+  base: {
+    outlineWidth: { default: null, "@media (forced-colors: active)": "1px" },
+    outlineStyle: { default: null, "@media (forced-colors: active)": "solid" },
+    outlineColor: {
+      default: null,
+      "@media (forced-colors: active)": "CanvasText",
+    },
+    outlineOffset: { default: null, "@media (forced-colors: active)": "-1px" },
+    fontFamily: typographyVars["--font-family-body"],
+    fontSize: typeScaleVars["--text-supporting-size"],
+    lineHeight: typeScaleVars["--text-supporting-leading"],
+    overflowWrap: "anywhere",
+    "--_astryx-text-overflow-wrap": "anywhere",
+  },
+  attached: {
+    marginTop: `calc(-1 * ${ATTACHED_OVERLAP})`,
+    paddingBlockStart: `calc(${ATTACHED_OVERLAP} + ${spacingVars["--spacing-2"]})`,
+    paddingBlockEnd: spacingVars["--spacing-2"],
+    paddingInline: spacingVars["--spacing-2"],
+    borderEndStartRadius: radiusVars["--radius-element"],
+    borderEndEndRadius: radiusVars["--radius-element"],
+    pointerEvents: "none",
+  },
+  detached: {
+    marginTop: spacingVars["--spacing-1"],
+    paddingBlock: spacingVars["--spacing-2"],
+    paddingInline: spacingVars["--spacing-2"],
+    borderRadius: radiusVars["--radius-element"],
+  },
+  detachedContent: {
+    display: "flex",
+    alignItems: "flex-start",
+    gap: spacingVars["--spacing-1"],
+  },
+  detachedIcon: {
+    display: "inline-flex",
+    alignItems: "center",
+    height: `calc(${typeScaleVars["--text-supporting-size"]} * ${typeScaleVars["--text-supporting-leading"]})`,
+    flexShrink: 0,
+  },
+});
+
+// Copied from Astryx 0.7.17 `FieldStatus/FieldStatus.tsx`.
+const statusColorStyles = stylex.create({
+  warning: {
+    backgroundColor: colorVars["--color-warning-muted"],
+    color: colorVars["--color-on-warning-muted"],
+  },
+  error: {
+    backgroundColor: colorVars["--color-error-muted"],
+    color: colorVars["--color-on-error-muted"],
+  },
+  success: {
+    backgroundColor: colorVars["--color-success-muted"],
+    color: colorVars["--color-on-success-muted"],
+  },
 });
 
 // Copied from Astryx 0.7.17 `Field/FieldLabel.tsx`.
@@ -390,8 +463,21 @@ export interface TextInputProps<M> {
   /** Sets the native `readonly`: shown at full opacity, not editable. */
   readonly isReadOnly?: boolean | undefined;
   readonly placeholder?: string | undefined;
-  /** Colors the border; an error also marks the input invalid. */
-  readonly status?: { readonly type: TextInputStatusType } | undefined;
+  /**
+   * Colors the border; an error also marks the input invalid. A `message`
+   * draws below the input, which it describes.
+   */
+  readonly status?:
+    | {
+        readonly type: TextInputStatusType;
+        readonly message?: string | undefined;
+      }
+    | undefined;
+  /**
+   * `attached`, the default, draws the message box under the input and the
+   * status icon in it; `detached` draws the box apart, with its own icon.
+   */
+  readonly statusVariant?: TextInputStatusVariant | undefined;
   readonly hasAutoFocus?: boolean | undefined;
   /** The native `name`, left out while disabled. */
   readonly htmlName?: string | undefined;
@@ -439,8 +525,13 @@ export const TextInput = <M>(h: Html.H<M>, props: TextInputProps<M>) => {
   const isOptional = props.isOptional === true;
   const isRequired = props.isRequired === true && !isOptional;
   const status = props.status?.type;
+  const message = props.status?.message ?? "";
   const isError = status === "error";
+  const isAttached = props.statusVariant !== "detached";
   const { description } = props;
+  // A warning's or a success's message box, or a disabled error's, which the
+  // kit draws no error for.
+  const statusId = h.id("text-input-status", props.label);
   return Field.Field(h, {
     props: {
       disabled: isDisabled,
@@ -497,7 +588,13 @@ export const TextInput = <M>(h: Html.H<M>, props: TextInputProps<M>) => {
             .attr("readonly", flag(isReadOnly))
             .attr("autofocus", flag(props.hasAutoFocus === true))
             .attr("data-autofocus", flag(props.hasAutoFocus === true))
-            .attr("aria-required", isRequired ? "true" : undefined),
+            .attr("aria-required", isRequired ? "true" : undefined)
+            .attr(
+              "aria-describedby",
+              message !== "" && !(isError && !isDisabled)
+                ? statusId
+                : undefined,
+            ),
         ),
         props: { value: props.value, disabled: isDisabled },
         onUpdate:
@@ -523,7 +620,66 @@ export const TextInput = <M>(h: Html.H<M>, props: TextInputProps<M>) => {
             statusHoverShadowStyles[status],
           props.controlXstyle,
         ],
-      ).children(input);
+      ).children(
+        input,
+        status !== undefined &&
+          isAttached &&
+          withThemeProps(
+            StatusIcon(h, status, "md", status),
+            "input-status-icon",
+            { size: "md", status },
+          ),
+      );
+      const statusBox =
+        status === undefined || message === ""
+          ? null
+          : withStyleX(
+              withThemeProps(
+                (isError ? field.error(h.div) : undefined) ??
+                  h.div.attr("id", statusId).attr("role", "status"),
+                "field-status",
+                { type: status, variant: isAttached ? "attached" : "detached" },
+              ),
+              [
+                statusStyles.base,
+                isAttached ? statusStyles.attached : statusStyles.detached,
+                statusColorStyles[status],
+                isAttached && fieldStyles.attachedStatusLayer,
+              ],
+            ).children(
+              isAttached
+                ? message
+                : withStyleX(
+                    elementOf(h, "span"),
+                    statusStyles.detachedContent,
+                  ).children(
+                    withStyleX(
+                      elementOf(h, "span"),
+                      statusStyles.detachedIcon,
+                    ).children(
+                      withThemeProps(
+                        StatusIcon(h, status, "sm", "inherit"),
+                        "field-status-icon",
+                        { type: status },
+                      ),
+                    ),
+                    h.span.children(message),
+                  ),
+            );
+      // Astryx's fallback for an error without a message, so assistive
+      // technology hears the error. Not an alert, as Astryx's isn't.
+      const fallback =
+        isError &&
+        message === "" &&
+        field
+          .error(
+            withStyleX(
+              elementOf(h, "span"),
+              visuallyHiddenStyles.visuallyHidden,
+            ),
+          )
+          ?.attr("role", undefined)
+          .children("Invalid value");
       return withStyleX(
         withThemeProps(field.root(h.div), "field", {}),
         [
@@ -545,24 +701,12 @@ export const TextInput = <M>(h: Html.H<M>, props: TextInputProps<M>) => {
                 isLabelHidden && labelStyles.srOnly,
               ]).children(description),
             ),
-        withStyleX(
-          elementOf(h, "div"),
-          fieldStyles.inputStatusWrapper,
-        ).children(
-          control,
-          // Astryx's fallback for an error without a message, so assistive
-          // technology hears the error. Not an alert, as Astryx's isn't.
-          isError &&
-            field
-              .error(
-                withStyleX(
-                  elementOf(h, "span"),
-                  visuallyHiddenStyles.visuallyHidden,
-                ),
-              )
-              ?.attr("role", undefined)
-              .children("Invalid value"),
-        ),
+        isAttached
+          ? withStyleX(
+              elementOf(h, "div"),
+              fieldStyles.inputStatusWrapper,
+            ).children(control, fallback, statusBox)
+          : [control, fallback, statusBox],
       );
     },
   });

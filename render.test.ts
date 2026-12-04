@@ -121,6 +121,35 @@ describe("TextInput", () => {
     assert.include(html, "Required");
   });
 
+  it("describes the input by its status message", async () => {
+    for (const status of [
+      { type: "error", message: "Taken" },
+      { type: "warning", message: "Already used once" },
+    ] as const) {
+      const html = await renderTextInput({
+        label: "Name",
+        value: "Ada",
+        status,
+      });
+      const id = attrOf(html, "input", "aria-describedby");
+      assert.isDefined(id);
+      assert.match(html, new RegExp(`id="${id}"[^>]*>${status.message}<`, "u"));
+      assert.notInclude(html, "Invalid value");
+    }
+  });
+
+  it("keeps a disabled error's message and describes the input by it", async () => {
+    const html = await renderTextInput({
+      label: "Name",
+      value: "Ada",
+      isDisabled: true,
+      status: { type: "error", message: "Taken" },
+    });
+    const id = attrOf(html, "input", "aria-describedby");
+    assert.isDefined(id);
+    assert.match(html, new RegExp(`id="${id}"[^>]*>Taken<`, "u"));
+  });
+
   it("disables the input natively and drops its name", async () => {
     const html = await renderTextInput({
       label: "Name",

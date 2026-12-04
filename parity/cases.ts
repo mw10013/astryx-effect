@@ -49,6 +49,7 @@ import type {
   TextInputProps as PortTextInputProps,
   TextInputSize,
   TextInputStatusType,
+  TextInputStatusVariant,
 } from "#astryx-effect/TextInput.ts";
 import type { VStackProps as PortVStackProps } from "#astryx-effect/VStack.ts";
 
@@ -302,6 +303,10 @@ const TEXT_INPUT_STATUSES = [
   "warning",
   "success",
 ] as const satisfies readonly TextInputStatusType[];
+const TEXT_INPUT_STATUS_VARIANTS = [
+  "attached",
+  "detached",
+] as const satisfies readonly TextInputStatusVariant[];
 
 const three = () => [text("One"), text("Two"), text("Three")];
 /** Three texts of different heights, so cross-axis alignment shows. */
@@ -649,11 +654,47 @@ export const CASES: readonly Case[] = [
     width: W,
     node: textInput({ size }),
   })),
-  ...TEXT_INPUT_STATUSES.map((type) => ({
-    id: `text-input-status-${type}`,
+  ...TEXT_INPUT_STATUS_VARIANTS.flatMap((statusVariant) =>
+    TEXT_INPUT_STATUSES.flatMap((type) => [
+      {
+        id: `text-input-status-${statusVariant}-${type}`,
+        width: W,
+        node: textInput({ status: { type }, statusVariant }),
+      },
+      {
+        id: `text-input-status-${statusVariant}-${type}-message`,
+        width: W,
+        node: textInput({
+          status: { type, message: `The ${type} message` },
+          statusVariant,
+          description: "As it appears on your profile",
+        }),
+      },
+    ]),
+  ),
+  ...TEXT_INPUT_SIZES.map((size) => ({
+    // The message box tucks under half the input's height.
+    id: `text-input-status-message-size-${size}`,
     width: W,
-    node: textInput({ status: { type } }),
+    node: textInput({ size, status: { type: "error", message: "Taken" } }),
   })),
+  {
+    // A long unbroken message wraps inside the field.
+    id: "text-input-status-message-long",
+    width: 120,
+    node: textInput({
+      status: { type: "warning", message: LONG },
+      statusVariant: "detached",
+    }),
+  },
+  {
+    id: "text-input-status-message-disabled",
+    width: W,
+    node: textInput({
+      isDisabled: true,
+      status: { type: "error", message: "Taken" },
+    }),
+  },
   {
     id: "text-input-description",
     width: W,

@@ -42,12 +42,10 @@ const BUTTON_LEFT_OUT = [
 ] as const;
 
 /**
- * TextInput's status message, icon and placement; its async, loading and key
- * callbacks; its tooltips, icon and clear button; and the class and inline
+ * TextInput's async, loading and key callbacks; its tooltips, icon and clear button; and the class and inline
  * style props of its parts.
  */
 const TEXT_INPUT_LEFT_OUT = [
-  "statusVariant",
   "changeAction",
   "isLoading",
   "onEnter",
@@ -64,8 +62,9 @@ const TEXT_INPUT_LEFT_OUT = [
 
 /**
  * Each port, its file, its props' type arguments (every tag its `as` takes,
- * or any message), props the port takes that the CLI leaves unlisted, and
- * props of that component alone the port leaves out.
+ * or any message), props the port takes that the CLI leaves unlisted, props
+ * of that component alone the port leaves out, and props whose value set the
+ * port narrows, with the values it keeps.
  */
 const PORTS = [
   { name: "Stack", file: "Stack.ts", args: "StackElement" },
@@ -101,11 +100,18 @@ const PORTS = [
     args: "unknown",
     unlisted: ["element"],
     leftOut: TEXT_INPUT_LEFT_OUT,
+    // The `tooltip` placement is left out.
+    narrowed: { statusVariant: "'attached' | 'detached'" },
   },
 ] as const;
 
 const LITERALS =
   /^(?:'[^']*'|-?\d+(?:\.\d+)?)(?: \| (?:'[^']*'|-?\d+(?:\.\d+)?))*$/u;
+
+const narrowed = (port: (typeof PORTS)[number], prop: string) =>
+  "narrowed" in port
+    ? (port.narrowed as Readonly<Record<string, string>>)[prop]
+    : undefined;
 
 /** Type aliases that fail to compile where a port's props differ from Astryx's. */
 const assertions = (port: (typeof PORTS)[number]) => {
@@ -145,7 +151,7 @@ const assertions = (port: (typeof PORTS)[number]) => {
       .filter(({ type }) => LITERALS.test(type))
       .map(
         ({ prop, type }) =>
-          `type ${name}_${prop} = Expect<Equal<NonNullable<${name}All[${JSON.stringify(prop)}]>, ${type}>>;`,
+          `type ${name}_${prop} = Expect<Equal<NonNullable<${name}All[${JSON.stringify(prop)}]>, ${narrowed(port, prop) ?? type}>>;`,
       ),
   ];
 };
