@@ -1,0 +1,23 @@
+<!doctype html>
+<html data-astryx-theme="neutral" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Parity gallery</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./gallery.css" />
+  </head>
+  <body>
+    <header>
+      <input
+        id="filter"
+        type="search"
+        placeholder="Filter by id or component"
+        aria-label="Filter"
+      />
+      <output id="count"></output>
+    </header>
+    <main id="rows"></main>
+    <script type="module" src="./gallery.ts"></script>
+  </body>
+</html>

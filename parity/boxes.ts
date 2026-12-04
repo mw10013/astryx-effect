@@ -1,3 +1,4 @@
+import { behaviorOf } from "./behavior.ts";
 import { type Case, CASES } from "./cases.ts";
 
 /**
@@ -38,4 +39,23 @@ export const boxes = (): readonly (readonly [Case, HTMLElement])[] => {
     main.append(box);
     return [item, box] as const;
   });
+};
+
+/** How one side draws a case: as the table has it, or live in its harness. */
+export interface Renderer {
+  readonly draw: (item: Case, box: HTMLElement) => void;
+  readonly drawLive: (caseId: string, box: HTMLElement) => void;
+}
+
+/**
+ * Draws one side's parity page: the case `?behavior=<id>` names in its
+ * harness, or else the boxes.
+ */
+export const page = ({ draw, drawLive }: Renderer) => {
+  const behavior = behaviorOf();
+  if (behavior === undefined) {
+    for (const [item, box] of boxes()) draw(item, box);
+  } else {
+    drawLive(behavior.case, behavior.box);
+  }
 };

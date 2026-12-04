@@ -8,6 +8,11 @@
   </head>
   <body>
     <main id="cases"></main>
-    <script type="module" src="./astryx.ts"></script>
+    <script type="module">
+      import * as astryx from "./astryx.ts";
+      import { page } from "./boxes.ts";
+
+      page(astryx);
+    </script>
   </body>
 </html>

@@ -23,9 +23,13 @@ import { TextInput } from "#astryx-effect/TextInput.ts";
 import { TopNavItem } from "#astryx-effect/TopNavItem.ts";
 import { VStack } from "#astryx-effect/VStack.ts";
 
-import { behaviorNode, behaviorOf, initialOwned, stateOf } from "./behavior.ts";
-import { boxes } from "./boxes.ts";
-import { CASES, type DialogProps, type Node } from "./cases.ts";
+import { behaviorNode, initialOwned, stateOf } from "./behavior.ts";
+import {
+  type Case as CaseItem,
+  CASES,
+  type DialogProps,
+  type Node,
+} from "./cases.ts";
 
 const withoutHasClose = <
   T extends { readonly hasClose?: boolean | undefined },
@@ -204,17 +208,16 @@ const Behavior = Html.component({
   },
 });
 
-const behavior = behaviorOf();
-if (behavior === undefined) {
-  for (const [item, box] of boxes()) {
-    BrowserHost.mount(Case, { id: item.id }, box, {
-      head: false,
-      key: item.id,
-    }).pipe(Layer.launch, Effect.runFork);
-  }
-} else {
-  BrowserHost.mount(Behavior, { id: behavior.case }, behavior.box, {
+export const draw = (item: CaseItem, box: HTMLElement) => {
+  BrowserHost.mount(Case, { id: item.id }, box, {
     head: false,
-    key: behavior.case,
+    key: item.id,
   }).pipe(Layer.launch, Effect.runFork);
-}
+};
+
+export const drawLive = (caseId: string, box: HTMLElement) => {
+  BrowserHost.mount(Behavior, { id: caseId }, box, {
+    head: false,
+    key: caseId,
+  }).pipe(Layer.launch, Effect.runFork);
+};

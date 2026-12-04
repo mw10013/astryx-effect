@@ -29,13 +29,12 @@ import { createRoot } from "react-dom/client";
 
 import {
   type BehaviorNode,
-  behaviorOf,
+  behaviorNode,
   initialOwned,
   type Owned,
   stateOf,
 } from "./behavior.ts";
-import { boxes } from "./boxes.ts";
-import type { Child, DialogProps, Node } from "./cases.ts";
+import type { Case, Child, DialogProps, Node } from "./cases.ts";
 
 /**
  * A Lucide glyph as the SVG component Astryx's `Icon` takes, drawn with
@@ -244,11 +243,12 @@ const Behavior = ({ node }: { readonly node: BehaviorNode }) => {
   );
 };
 
-const behavior = behaviorOf();
-if (behavior === undefined) {
-  for (const [item, box] of boxes()) createRoot(box).render(render(item.node));
-} else {
-  createRoot(behavior.box).render(
-    createElement(Behavior, { node: behavior.node }),
+export const draw = (item: Case, box: HTMLElement) => {
+  createRoot(box).render(render(item.node));
+};
+
+export const drawLive = (caseId: string, box: HTMLElement) => {
+  createRoot(box).render(
+    createElement(Behavior, { node: behaviorNode(caseId) }),
   );
-}
+};

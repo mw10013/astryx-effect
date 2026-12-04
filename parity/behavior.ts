@@ -261,5 +261,5 @@ export const behaviorOf = () => {
   const box = document.createElement("div");
   box.dataset.behavior = id;
   main.append(box);
-  return { case: behavior.case, node: behaviorNode(behavior.case), box };
+  return { case: behavior.case, box };
 };

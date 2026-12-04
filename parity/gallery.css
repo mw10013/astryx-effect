@@ -1,0 +1,108 @@
+/* The gallery's frame; every case inside draws as on the parity pages. */
+body {
+  background: var(--color-background-body);
+  color: var(--color-text-primary);
+  font-family: var(--font-family-body);
+  font-size: 14px;
+}
+
+body > header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 16px;
+  background: var(--color-background-body);
+  border-bottom: 1px solid var(--color-border);
+}
+
+#filter {
+  width: 320px;
+  padding: 6px 8px;
+  color: inherit;
+  background: var(--color-background-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+}
+
+#count,
+.row dd,
+.side > h3 {
+  color: var(--color-text-secondary);
+}
+
+.row {
+  padding: 16px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.row > h2 {
+  font-family: var(--font-family-code);
+  font-size: 14px;
+}
+
+.row dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 12px;
+  margin-top: 4px;
+}
+
+.row dt {
+  color: var(--color-text-secondary);
+}
+
+.row dd[data-bug] {
+  color: var(--color-text-error);
+}
+
+.sides {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  gap: 32px;
+  margin-top: 12px;
+}
+
+/* A parity page in a frame, less the 16px padding of its `#cases`. */
+.frame {
+  margin: -16px;
+  overflow: hidden;
+}
+
+.frame > iframe {
+  display: block;
+  height: 800px;
+  border: 0;
+}
+
+.side > h3 {
+  margin-bottom: 6px;
+  font-size: 12px;
+}
+
+/* A live case's harness, in one line under the state it owns. */
+[data-behavior-state] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+[data-behavior-state]::before {
+  content: attr(data-behavior-state);
+  flex-basis: 100%;
+  margin-bottom: 6px;
+  font-family: var(--font-family-code);
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+/* The harness's plain `Before` and `After` buttons, apart from the case. */
+[data-behavior-state] > :is(:first-child, :last-child) {
+  margin-inline: 8px;
+  padding: 2px 6px;
+  color: var(--color-text-secondary);
+  border: 1px dashed var(--color-border);
+  border-radius: 4px;
+}

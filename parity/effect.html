@@ -8,6 +8,11 @@
   </head>
   <body>
     <main id="cases"></main>
-    <script type="module" src="./effect.ts"></script>
+    <script type="module">
+      import { page } from "./boxes.ts";
+      import * as effect from "./effect.ts";
+
+      page(effect);
+    </script>
   </body>
 </html>
