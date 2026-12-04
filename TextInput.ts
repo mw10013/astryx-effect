@@ -52,6 +52,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { StatusIcon } from "./statusIcon.ts";
+import { visuallyHiddenStyles } from "./visuallyHidden.ts";
 
 export type TextInputType =
   | "text"
@@ -420,25 +421,6 @@ const labelStyles = stylex.create({
     lineHeight: typeScaleVars["--text-supporting-leading"],
     fontWeight: fontWeightVars["--font-weight-normal"],
     color: colorVars["--color-text-secondary"],
-  },
-});
-
-// Copied from Astryx 0.7.17 `VisuallyHidden/VisuallyHidden.tsx`.
-const visuallyHiddenStyles = stylex.create({
-  visuallyHidden: {
-    position: "absolute",
-    width: 1,
-    height: 1,
-    margin: -1,
-    padding: 0,
-    overflow: "hidden",
-    clip: "rect(0, 0, 0, 0)",
-    whiteSpace: "nowrap",
-    borderStyle: "none",
-    insetBlockStart: 0,
-    insetInlineStart: 0,
-    pointerEvents: "none",
-    userSelect: "none",
   },
 });
 

@@ -18,10 +18,14 @@
  * content. It drops its own `onClick` then; a click handler the caller chains
  * still runs, so its `update` ignores a click while busy.
  *
- * Left out: the live region that says "Loading"; `ButtonGroup` and
- * `InputGroup` styles; the touch press that Astryx's press controller writes
- * as `data-astryx-press`, with its press layer and wider touch target; the
- * tooltip for a cut-off label.
+ * Each button keeps a polite live region, as Astryx's does, that says
+ * "Loading" while it is busy.
+ *
+ * Left out: the localized loading text; Astryx's immediate "Loading" when a
+ * button drawn idle turns busy, which here comes a frame later; `ButtonGroup`
+ * and `InputGroup` styles; the touch press that Astryx's press controller
+ * writes as `data-astryx-press`, with its press layer and wider touch target;
+ * the tooltip for a cut-off label.
  */
 
 import type { ButtonSize, ButtonVariant } from "@astryxdesign/core/Button";
@@ -43,7 +47,10 @@ import type { SizeValue } from "@astryxdesign/core/utils";
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
 import * as stylex from "@stylexjs/stylex";
+import * as Effect from "effect/Effect";
+import * as Component from "effect/ui/Component";
 import type * as Html from "effect/ui/html/Html";
+import * as Mount from "effect/ui/Mount";
 import type * as View from "effect/ui/View";
 
 import {
@@ -55,6 +62,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { Spinner } from "./Spinner.ts";
+import { visuallyHiddenStyles } from "./visuallyHidden.ts";
 
 export type { ButtonSize, ButtonVariant } from "@astryxdesign/core/Button";
 
@@ -307,6 +315,35 @@ export interface ButtonProps<M> {
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
 
+const LOADING = "Loading";
+
+const nextFrame = Effect.callback<number>((resume) => {
+  const frame = requestAnimationFrame((time) => {
+    resume(Effect.succeed(time));
+  });
+  return Effect.sync(() => {
+    cancelAnimationFrame(frame);
+  });
+});
+
+/**
+ * Screen readers skip a live region that arrives holding its text, so the
+ * text waits a frame, as Astryx 0.7.17's `isLiveRegionReady` makes it wait.
+ */
+const RevealLoading = Mount.make(
+  "Button.RevealLoading",
+  {},
+  (region: HTMLSpanElement) =>
+    Effect.gen(function* () {
+      const text = region.firstChild;
+      if (!(text instanceof Text)) return Component.noop;
+      text.data = "";
+      yield* nextFrame;
+      text.data = LOADING;
+      return Component.noop;
+    }),
+);
+
 const size = (value: SizeValue | undefined) =>
   typeof value === "number" ? `${String(value)}px` : value;
 
@@ -328,6 +365,13 @@ export const Button = <M>(
   const isDisabled = props.isDisabled === true;
   const isLoading = props.isLoading === true;
   const iconSize = iconSizeByButtonSize[buttonSize];
+  const liveRegion = withStyleX(
+    elementOf(h, "span"),
+    visuallyHiddenStyles.visuallyHidden,
+  )
+    .attr("role", "status")
+    .attr("aria-live", "polite")
+    .children(isLoading && LOADING);
   const button = withStyleX(
     withThemeProps(elementOf(h, "button"), "button", {
       variant,
@@ -390,6 +434,7 @@ export const Button = <M>(
               props.endContent,
             ),
         ),
+      isLoading ? liveRegion.onMount(RevealLoading()) : liveRegion,
     );
   return props.onClick === undefined || isLoading
     ? button

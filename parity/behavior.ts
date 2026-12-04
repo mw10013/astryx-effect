@@ -61,14 +61,6 @@ const TOOLTIP = {
   reason:
     "Astryx shows its tooltip on focus; the port draws the native title, rule 4 (Button.ts)",
 } as const;
-const LIVE_REGION = {
-  field: "aria",
-  side: "astryx",
-  line: "- status",
-  isBug: true,
-  reason:
-    "Astryx Button keeps a polite live region that announces loading; the port only sets aria-busy, rule 2",
-} as const;
 
 export const BEHAVIOR_CASES: readonly BehaviorCase[] = [
   {
@@ -83,7 +75,7 @@ export const BEHAVIOR_CASES: readonly BehaviorCase[] = [
       "Shift+Tab",
       "Escape",
     ],
-    intended: [INITIAL_FOCUS, TOOLTIP, LIVE_REGION],
+    intended: [INITIAL_FOCUS, TOOLTIP],
   },
   {
     id: "dialog-escape-over-tooltip",
@@ -92,7 +84,6 @@ export const BEHAVIOR_CASES: readonly BehaviorCase[] = [
     intended: [
       INITIAL_FOCUS,
       TOOLTIP,
-      LIVE_REGION,
       {
         field: "isOpen",
         step: 2,
@@ -109,7 +100,7 @@ export const BEHAVIOR_CASES: readonly BehaviorCase[] = [
     id: "dialog-close-button",
     case: "dialog-modal-width-560",
     steps: ["open", { press: "Close" }],
-    intended: [INITIAL_FOCUS, LIVE_REGION],
+    intended: [INITIAL_FOCUS],
   },
 ];
 
