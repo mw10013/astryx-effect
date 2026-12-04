@@ -9,6 +9,7 @@ import {
   SegmentedControl,
   SegmentedControlItem,
 } from "@astryxdesign/core/SegmentedControl";
+import { Spinner } from "@astryxdesign/core/Spinner";
 import { Stack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
@@ -31,6 +32,7 @@ const COMPONENTS = {
   SegmentedControl,
   SegmentedControlItem,
   TextInput,
+  Spinner,
 } as unknown as Record<Node["component"], ComponentType<object>>;
 
 const propsOf = (node: Node): object =>

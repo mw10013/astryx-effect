@@ -49,6 +49,13 @@ export const withStyleX = <B extends Styled<B>>(
   return Object.values(merged).some(Boolean) ? classed.style(merged) : classed;
 };
 
+/**
+ * The class of one `stylex.props` call, for an element whose styles are all
+ * static, such as an SVG shape, whose builder `withStyleX` does not take.
+ */
+export const classOf = (styles: stylex.StyleXArray<unknown>): string =>
+  stylex.props(styles as never).className ?? "";
+
 /** `listStyle` → `data-list-style`, as Astryx's `themeDataAttributeName`. */
 const dataName = (prop: string): `data-${string}` =>
   `data-${prop.replaceAll(/(?<before>[a-z0-9])(?<upper>[A-Z])/gu, "$<before>-$<upper>").toLowerCase()}`;

@@ -42,6 +42,11 @@ import type {
   SegmentedControlSize,
 } from "#astryx-effect/SegmentedControl.ts";
 import type {
+  SpinnerProps as PortSpinnerProps,
+  SpinnerShade,
+  SpinnerSize,
+} from "#astryx-effect/Spinner.ts";
+import type {
   StackProps as PortStackProps,
   StackElement,
 } from "#astryx-effect/Stack.ts";
@@ -85,6 +90,8 @@ type IconButtonProps = Omit<
   PortIconButtonProps<never>,
   "xstyle" | "onClick" | "icon"
 > & { readonly icon: string };
+
+type SpinnerProps = Omit<PortSpinnerProps, "xstyle">;
 
 // Without `onChange`, which each host wires on its own, the caller's
 // element and the StyleX styles.
@@ -170,6 +177,11 @@ export type Node =
   | {
       readonly component: "TextInput";
       readonly props: TextInputProps;
+      readonly children: readonly [];
+    }
+  | {
+      readonly component: "Spinner";
+      readonly props: SpinnerProps;
       readonly children: readonly [];
     }
   | {
@@ -347,6 +359,24 @@ const TEXT_INPUT_STATUS_VARIANTS = [
   "attached",
   "detached",
 ] as const satisfies readonly TextInputStatusVariant[];
+
+const spinner = (props: SpinnerProps = {}): Node => ({
+  component: "Spinner",
+  props,
+  children: [],
+});
+const SPINNER_SIZES = [
+  "sm",
+  "md",
+  "lg",
+  "xl",
+] as const satisfies readonly SpinnerSize[];
+const SPINNER_SHADES = [
+  "default",
+  "subtle",
+  "onMedia",
+  "inherit",
+] as const satisfies readonly SpinnerShade[];
 
 const BODY =
   "The whole folder moves to the Trash, with every image and note in it.";
@@ -679,6 +709,34 @@ export const CASES: readonly Case[] = [
       }),
     },
   ]),
+  // A spinner over the hidden label, in the variant's own colors.
+  ...BUTTON_VARIANTS.flatMap((variant) => [
+    {
+      id: `button-${variant}-loading`,
+      width: W,
+      node: button({ label: "Save changes", variant, isLoading: true }),
+    },
+    {
+      id: `icon-button-${variant}-loading`,
+      width: W,
+      node: iconButton({ label: "Star", icon: STAR, variant, isLoading: true }),
+    },
+  ]),
+  {
+    id: "button-loading-disabled",
+    width: W,
+    node: button({
+      label: "Save changes",
+      variant: "primary",
+      isLoading: true,
+      isDisabled: true,
+    }),
+  },
+  {
+    id: "button-loading-lg-icon",
+    width: W,
+    node: button({ label: "Star", icon: STAR, size: "lg", isLoading: true }),
+  },
   {
     id: "button-icon-only-prop",
     width: W,
@@ -806,6 +864,22 @@ export const CASES: readonly Case[] = [
     id: "text-input-narrow",
     width: 120,
     node: textInput({ value: LONG }),
+  },
+  // The ring is drawn at rest: the screenshot stops its turn.
+  ...SPINNER_SIZES.map((size) => ({
+    id: `spinner-size-${size}`,
+    width: W,
+    node: spinner({ size }),
+  })),
+  ...SPINNER_SHADES.map((shade) => ({
+    id: `spinner-shade-${shade}`,
+    width: W,
+    node: spinner({ size: "xl", shade }),
+  })),
+  {
+    id: "spinner-label",
+    width: W,
+    node: spinner({ size: "lg", label: "Loading images" }),
   },
   ...DIALOG_WIDTHS.map((width) => ({
     id: `dialog-width-${String(width)}`,

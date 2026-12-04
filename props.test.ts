@@ -32,7 +32,6 @@ const LEFT_OUT = new Set([
 
 /** Button's async loading, its link mode, and its React click handler. */
 const BUTTON_LEFT_OUT = [
-  "isLoading",
   "isInterruptible",
   "clickAction",
   "href",
@@ -93,6 +92,7 @@ const PORTS = [
     unlisted: ["xstyle"],
     leftOut: BUTTON_LEFT_OUT,
   },
+  { name: "Spinner", file: "Spinner.ts" },
   // `element` takes the caller's `h.input`, where Astryx takes a `ref`.
   {
     name: "TextInput",

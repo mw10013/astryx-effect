@@ -7,6 +7,7 @@ import * as HtmlServer from "effect/ui/html/HtmlServer";
 import { Button } from "./Button.ts";
 import { HStack } from "./HStack.ts";
 import { IconButton } from "./IconButton.ts";
+import { Spinner } from "./Spinner.ts";
 import { Stack } from "./Stack.ts";
 import { Text } from "./Text.ts";
 import { TextInput, type TextInputProps } from "./TextInput.ts";
@@ -76,6 +77,30 @@ describe("Button", () => {
     });
     assert.strictEqual(elementAttrs["aria-label"], "Close");
     assert.strictEqual(elementAttrs["data-astryx-edge-comp"], "");
+  });
+
+  it("stays focusable while loading, busy and named by its label", () => {
+    const { elementAttrs } = Button(h, { label: "Save", isLoading: true });
+    assert.strictEqual(elementAttrs["aria-busy"], "true");
+    assert.strictEqual(elementAttrs["aria-disabled"], "true");
+    assert.strictEqual(elementAttrs["aria-label"], "Save");
+    assert.isUndefined(elementAttrs.disabled);
+  });
+});
+
+describe("Spinner", () => {
+  it("is a progressbar named Loading, or by its label", () => {
+    const ring = Spinner(h, { size: "lg" });
+    assert.strictEqual(ring.elementAttrs.role, "progressbar");
+    assert.strictEqual(ring.elementAttrs["aria-label"], "Loading");
+    assert.strictEqual(ring.elementAttrs["data-size"], "lg");
+    assert.strictEqual(
+      ring.elementAttrs.style,
+      "width:var(--_spinner-box-size, 24px);height:var(--_spinner-box-size, 24px)",
+    );
+    const labelled = Spinner(h, { label: "Loading images" });
+    assert.strictEqual(labelled.tag, "div");
+    assert.include(labelled.elementAttrs.class.split(" "), "astryx-spinner");
   });
 });
 

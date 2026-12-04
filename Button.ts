@@ -13,7 +13,13 @@
  * pressed fill follows the kit's `data-pressed` (a `Toggle` or `ToggleGroup`
  * item) and `data-active` (a `Tabs` tab).
  *
- * Left out: `isLoading`, `isInterruptible` and `clickAction`; `href`, `as`,
+ * A loading button is busy, not disabled: it keeps its look and focus, sets
+ * `aria-busy` and `aria-disabled`, and draws a `Spinner` over its hidden
+ * content. It drops its own `onClick` then; a click handler the caller chains
+ * still runs, so its `update` ignores a click while busy.
+ *
+ * Left out: `isInterruptible` and `clickAction`; the live region that says
+ * "Loading"; `href`, `as`,
  * `target` and `rel`; `ButtonGroup` and `InputGroup` styles; the touch press
  * that Astryx's press controller writes as `data-astryx-press`, with its press
  * layer and wider touch target; the tooltip for a cut-off label.
@@ -47,6 +53,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { Spinner } from "./Spinner.ts";
 
 export type { ButtonSize, ButtonVariant } from "@astryxdesign/core/Button";
 
@@ -114,11 +121,12 @@ const styles = stylex.create({
       },
     },
   },
-  // Astryx's `disabled`, set by the element's state rather than a prop.
+  // Astryx's `disabled`, set by the element's state rather than a prop. A
+  // loading button is `aria-disabled` but keeps its look.
   disabled: {
     opacity: {
       default: null,
-      ':is(:disabled,[aria-disabled="true"])': 0.5,
+      ':is(:disabled,[aria-disabled="true"]:not([aria-busy="true"]))': 0.5,
     },
   },
   iconOnly: {
@@ -157,6 +165,23 @@ const styles = stylex.create({
     overflow: "hidden",
     textOverflow: "ellipsis",
     minWidth: 0,
+  },
+});
+
+// Copied from Astryx 0.7.17 `Button/Button.tsx`: the overlay and hidden
+// content of an `isLoading` button, which shows at once.
+const loadingStyles = stylex.create({
+  hiddenContent: {
+    color: "transparent",
+  },
+  spinnerOverlay: {
+    position: "absolute",
+    top: 0,
+    insetInlineStart: 0,
+    insetInlineEnd: 0,
+    bottom: 0,
+    display: "grid",
+    placeItems: "center",
   },
 });
 
@@ -263,6 +288,8 @@ export interface ButtonProps<M> {
   readonly form?: string | undefined;
   /** Sets the native `disabled`, which dims the button. */
   readonly isDisabled?: boolean | undefined;
+  /** Busy: a spinner over the hidden content, and no click. */
+  readonly isLoading?: boolean | undefined;
   /** Drawn before the label, in a box of the button's icon size. */
   readonly icon?: View.Content<M> | string | undefined;
   /** A square button that draws only `icon`, named by `label`. */
@@ -297,6 +324,8 @@ export const Button = <M>(
   const elevation = props.elevation ?? "none";
   const isIconOnly = props.isIconOnly === true;
   const isSolid = variant !== "ghost";
+  const isDisabled = props.isDisabled === true;
+  const isLoading = props.isLoading === true;
   const iconSize = iconSizeByButtonSize[buttonSize];
   const button = withStyleX(
     withThemeProps(elementOf(h, "button"), "button", {
@@ -326,29 +355,42 @@ export const Button = <M>(
     .attr("title", props.tooltip)
     .attr(
       "aria-label",
-      isIconOnly && props.label !== "" ? props.label : undefined,
+      (isIconOnly && props.label !== "") || (isLoading && !isIconOnly)
+        ? props.label
+        : undefined,
     )
+    .attr("aria-busy", isLoading ? "true" : undefined)
+    .attr("aria-disabled", isLoading && !isDisabled ? "true" : undefined)
     .attr(EDGE_COMP_ATTR, variant === "ghost" ? "" : undefined)
-    .disabled(props.isDisabled === true)
+    .disabled(isDisabled)
     .children(
-      withStyleX(elementOf(h, "span"), styles.contentWrapper).children(
-        props.icon !== undefined &&
-          withStyleX(elementOf(h, "span"), [
-            styles.iconWrapper,
-            iconBoxSizeStyles[iconSize],
-          ]).children(props.icon),
-        !isIconOnly &&
-          withStyleX(elementOf(h, "span"), styles.labelText).children(
-            props.label,
-          ),
-        !isIconOnly &&
-          props.endContent !== undefined &&
-          withStyleX(elementOf(h, "span"), styles.endContentWrapper).children(
-            props.endContent,
-          ),
-      ),
+      isLoading &&
+        withStyleX(elementOf(h, "span"), loadingStyles.spinnerOverlay)
+          .attr("aria-hidden", "true")
+          .children(Spinner(h, { size: "sm", shade: "inherit" })),
+      withStyleX(elementOf(h, "span"), [
+        styles.contentWrapper,
+        isLoading && loadingStyles.hiddenContent,
+      ])
+        .attr("aria-hidden", isLoading ? "true" : undefined)
+        .children(
+          props.icon !== undefined &&
+            withStyleX(elementOf(h, "span"), [
+              styles.iconWrapper,
+              iconBoxSizeStyles[iconSize],
+            ]).children(props.icon),
+          !isIconOnly &&
+            withStyleX(elementOf(h, "span"), styles.labelText).children(
+              props.label,
+            ),
+          !isIconOnly &&
+            props.endContent !== undefined &&
+            withStyleX(elementOf(h, "span"), styles.endContentWrapper).children(
+              props.endContent,
+            ),
+        ),
     );
-  return props.onClick === undefined
+  return props.onClick === undefined || isLoading
     ? button
     : button.on("click", props.onClick);
 };
