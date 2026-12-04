@@ -1,8 +1,10 @@
 /** Draws every parity case with real Astryx, in React. */
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
+import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
 import { HStack } from "@astryxdesign/core/HStack";
 import { IconButton } from "@astryxdesign/core/IconButton";
+import { Layout, LayoutContent, LayoutFooter } from "@astryxdesign/core/Layout";
 import {
   SegmentedControl,
   SegmentedControlItem,
@@ -15,7 +17,7 @@ import { type ComponentType, createElement, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { boxes } from "./boxes.ts";
-import type { Child, Node } from "./cases.ts";
+import type { Child, DialogProps, Node } from "./cases.ts";
 
 // The table's props are the ports', whose names and values match Astryx's.
 const COMPONENTS = {
@@ -36,13 +38,68 @@ const propsOf = (node: Node): object =>
     ? { ...node.props, onChange: () => undefined }
     : node.props;
 
+// The cases' props are the ports', which leave optional props `undefined`.
+const D = {
+  Dialog,
+  DialogHeader,
+  Layout,
+  LayoutContent,
+  LayoutFooter,
+  HStack,
+  Button,
+} as unknown as Record<string, ComponentType<Record<string, unknown>>>;
+
+const withoutHasClose = <
+  T extends { readonly hasClose?: boolean | undefined },
+>({
+  hasClose: _,
+  ...rest
+}: T) => rest;
+
+const dialog = (props: DialogProps): ReactNode =>
+  createElement(
+    D.Dialog,
+    {
+      ...props.dialog,
+      isInline: true,
+      isOpen: true,
+      onOpenChange: () => undefined,
+    },
+    createElement(D.Layout, {
+      header:
+        props.header === undefined
+          ? undefined
+          : createElement(D.DialogHeader, {
+              ...withoutHasClose(props.header),
+              onOpenChange: props.header.hasClose ? () => undefined : undefined,
+            }),
+      content: createElement(D.LayoutContent, null, props.body),
+      footer:
+        props.footer === undefined
+          ? undefined
+          : createElement(
+              D.LayoutFooter,
+              { hasDivider: props.footer.hasDivider },
+              createElement(
+                D.HStack,
+                { gap: 2, hAlign: "end" },
+                ...props.footer.buttons.map((button) =>
+                  createElement(D.Button, { ...button, key: button.label }),
+                ),
+              ),
+            ),
+    }),
+  );
+
 const render = (child: Child): ReactNode =>
   typeof child === "string"
     ? child
-    : createElement(
-        COMPONENTS[child.component],
-        propsOf(child),
-        ...child.children.map(render),
-      );
+    : child.component === "Dialog"
+      ? dialog(child.props)
+      : createElement(
+          COMPONENTS[child.component],
+          propsOf(child),
+          ...child.children.map(render),
+        );
 
 for (const [item, box] of boxes()) createRoot(box).render(render(item.node));

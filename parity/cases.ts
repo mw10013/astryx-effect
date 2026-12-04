@@ -30,6 +30,10 @@ import type {
   CardVariant,
   CardProps as PortCardProps,
 } from "#astryx-effect/Card.ts";
+import type {
+  DialogHeaderProps as PortDialogHeaderProps,
+  DialogProps as PortDialogProps,
+} from "#astryx-effect/Dialog.ts";
 import type { HStackProps as PortHStackProps } from "#astryx-effect/HStack.ts";
 import type { IconButtonProps as PortIconButtonProps } from "#astryx-effect/IconButton.ts";
 import type {
@@ -89,6 +93,37 @@ type TextInputProps = Omit<
   "onChange" | "element" | "containerXstyle" | "controlXstyle"
 >;
 
+/**
+ * A dialog drawn in place, `isInline`, as Astryx draws one for its docs: a
+ * modal one sits in the top layer, which a case's box can't hold. Its content
+ * is Astryx's `Layout`: a `DialogHeader`, the body in a `LayoutContent`, and
+ * the buttons in a `LayoutFooter`.
+ */
+export interface DialogProps {
+  readonly dialog: Pick<
+    PortDialogProps<never>,
+    "width" | "maxHeight" | "padding"
+  >;
+  /** Its `onOpenChange` draws the close button. */
+  readonly header?:
+    | (Omit<
+        PortDialogHeaderProps<never>,
+        "title" | "subtitle" | "onOpenChange" | "startContent" | "endContent"
+      > & {
+        readonly title: string;
+        readonly subtitle?: string | undefined;
+        readonly hasClose?: boolean | undefined;
+      })
+    | undefined;
+  readonly body: string;
+  readonly footer?:
+    | {
+        readonly buttons: readonly ButtonProps[];
+        readonly hasDivider?: boolean | undefined;
+      }
+    | undefined;
+}
+
 export type Child = string | Node;
 
 export type Node =
@@ -135,6 +170,11 @@ export type Node =
   | {
       readonly component: "TextInput";
       readonly props: TextInputProps;
+      readonly children: readonly [];
+    }
+  | {
+      readonly component: "Dialog";
+      readonly props: DialogProps;
       readonly children: readonly [];
     }
   | SegmentedControlItemNode;
@@ -307,6 +347,26 @@ const TEXT_INPUT_STATUS_VARIANTS = [
   "attached",
   "detached",
 ] as const satisfies readonly TextInputStatusVariant[];
+
+const BODY =
+  "The whole folder moves to the Trash, with every image and note in it.";
+const HEADER = {
+  title: "Trash folder?",
+  subtitle: "Stash/models/model-001",
+  hasClose: true,
+} as const;
+const FOOTER = {
+  buttons: [
+    { label: "Cancel", variant: "ghost" },
+    { label: "Move to Trash", variant: "destructive" },
+  ],
+} as const satisfies DialogProps["footer"];
+const dialog = (props: Partial<DialogProps> = {}): Node => ({
+  component: "Dialog",
+  props: { dialog: {}, header: HEADER, body: BODY, footer: FOOTER, ...props },
+  children: [],
+});
+const DIALOG_WIDTHS = [320, 560, 720] as const;
 
 const three = () => [text("One"), text("Two"), text("Three")];
 /** Three texts of different heights, so cross-axis alignment shows. */
@@ -746,5 +806,74 @@ export const CASES: readonly Case[] = [
     id: "text-input-narrow",
     width: 120,
     node: textInput({ value: LONG }),
+  },
+  ...DIALOG_WIDTHS.map((width) => ({
+    id: `dialog-width-${String(width)}`,
+    width,
+    node: dialog({ dialog: { width } }),
+  })),
+  {
+    // Astryx's default width, 400.
+    id: "dialog-default",
+    width: 400,
+    node: dialog(),
+  },
+  ...([2, 6] as const).map((padding) => ({
+    id: `dialog-padding-${String(padding)}`,
+    width: 400,
+    node: dialog({ dialog: { padding } }),
+  })),
+  {
+    id: "dialog-title-only",
+    width: 400,
+    node: dialog({ header: { title: "Rename folder" } }),
+  },
+  {
+    id: "dialog-no-close",
+    width: 400,
+    node: dialog({
+      header: { title: "Rename folder", subtitle: "Stash/models/model-001" },
+    }),
+  },
+  {
+    id: "dialog-dividers",
+    width: 400,
+    node: dialog({
+      header: { ...HEADER, hasDivider: true },
+      footer: { ...FOOTER, hasDivider: true },
+    }),
+  },
+  {
+    // Without a header or footer, the content takes the outer padding.
+    id: "dialog-body-only",
+    width: 400,
+    node: {
+      component: "Dialog",
+      props: { dialog: {}, body: BODY },
+      children: [],
+    },
+  },
+  {
+    id: "dialog-no-footer",
+    width: 400,
+    node: {
+      component: "Dialog",
+      props: { dialog: {}, header: HEADER, body: BODY },
+      children: [],
+    },
+  },
+  {
+    // The content scrolls inside the dialog's maximum height.
+    id: "dialog-max-height",
+    width: 400,
+    node: dialog({
+      dialog: { maxHeight: 160 },
+      body: `${BODY} ${BODY} ${BODY}`,
+    }),
+  },
+  {
+    id: "dialog-long-title",
+    width: 400,
+    node: dialog({ header: { ...HEADER, title: LONG } }),
   },
 ];

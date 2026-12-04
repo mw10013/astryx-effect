@@ -8,8 +8,10 @@ import type * as View from "effect/ui/View";
 
 import { Button } from "#astryx-effect/Button.ts";
 import { Card } from "#astryx-effect/Card.ts";
+import { Dialog, DialogHeader } from "#astryx-effect/Dialog.ts";
 import { HStack } from "#astryx-effect/HStack.ts";
 import { IconButton } from "#astryx-effect/IconButton.ts";
+import { Layout, LayoutContent, LayoutFooter } from "#astryx-effect/Layout.ts";
 import { SegmentedControl } from "#astryx-effect/SegmentedControl.ts";
 import { Stack } from "#astryx-effect/Stack.ts";
 import { Text } from "#astryx-effect/Text.ts";
@@ -17,7 +19,48 @@ import { TextInput } from "#astryx-effect/TextInput.ts";
 import { VStack } from "#astryx-effect/VStack.ts";
 
 import { boxes } from "./boxes.ts";
-import { CASES, type Node } from "./cases.ts";
+import { CASES, type DialogProps, type Node } from "./cases.ts";
+
+const withoutHasClose = <
+  T extends { readonly hasClose?: boolean | undefined },
+>({
+  hasClose: _,
+  ...rest
+}: T) => rest;
+
+const dialog = <M>(h: Html.H<M>, props: DialogProps) =>
+  Dialog(
+    h,
+    {
+      ...props.dialog,
+      isInline: true,
+      isOpen: true,
+      onOpenChange: () => undefined,
+    },
+    (parts) =>
+      Layout(h, {
+        header:
+          props.header === undefined
+            ? undefined
+            : DialogHeader(h, parts, {
+                ...withoutHasClose(props.header),
+                onOpenChange: props.header.hasClose
+                  ? () => undefined
+                  : undefined,
+              }),
+        content: LayoutContent(h).children(props.body),
+        footer:
+          props.footer === undefined
+            ? undefined
+            : LayoutFooter(
+                h,
+                { hasDivider: props.footer.hasDivider },
+                HStack(h, { gap: 2, hAlign: "end" }).children(
+                  props.footer.buttons.map((button) => Button(h, button)),
+                ),
+              ),
+      }),
+  );
 
 const render = <M>(h: Html.H<M>, node: Node): View.Content<M> => {
   if (node.component === "SegmentedControl") {
@@ -30,6 +73,7 @@ const render = <M>(h: Html.H<M>, node: Node): View.Content<M> => {
   if (node.component === "Button") return Button(h, node.props);
   if (node.component === "IconButton") return IconButton(h, node.props);
   if (node.component === "TextInput") return TextInput(h, node.props);
+  if (node.component === "Dialog") return dialog(h, node.props);
   if (node.component === "SegmentedControlItem") {
     throw new Error("a SegmentedControlItem outside its SegmentedControl");
   }

@@ -103,6 +103,26 @@ const PORTS = [
     // The `tooltip` placement is left out.
     narrowed: { statusVariant: "'attached' | 'detached'" },
   },
+  // `role`, `element`, `initialFocus` and `key`, where Astryx takes DOM
+  // props, a React key or its own autofocus rules.
+  {
+    name: "Dialog",
+    file: "Dialog.ts",
+    args: "unknown",
+    unlisted: ["xstyle", "role", "element", "initialFocus", "key"],
+  },
+  { name: "DialogHeader", file: "Dialog.ts", args: "unknown" },
+  // Layout's side panels and content width, and the dividers' React context.
+  {
+    name: "Layout",
+    file: "Layout.ts",
+    args: "unknown",
+    unlisted: ["xstyle"],
+    leftOut: ["start", "end", "contentWidth", "defaultHasDividers"],
+  },
+  { name: "LayoutHeader", file: "Layout.ts", unlisted: ["xstyle"] },
+  { name: "LayoutContent", file: "Layout.ts", unlisted: ["xstyle"] },
+  { name: "LayoutFooter", file: "Layout.ts", unlisted: ["xstyle"] },
 ] as const;
 
 const LITERALS =
