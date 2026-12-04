@@ -4,7 +4,7 @@
  * Astryx's `SegmentedControl` and `SegmentedControlItem`, ported from Astryx
  * 0.7.17 `SegmentedControl/SegmentedControl.tsx` and
  * `SegmentedControl/SegmentedControlItem.tsx` to an Effect UI view function
- * over the kit's `ToggleGroup`. The styles are copied from those files, which
+ * over the kit's `RadioGroup`. The styles are copied from those files, which
  * keep them private; the focus ring and the hover overlay are Astryx's
  * exported ones.
  */
@@ -24,7 +24,7 @@ import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex
 import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
 import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
-import * as ToggleGroup from "effect/ui/kit/ToggleGroup";
+import * as RadioGroup from "effect/ui/kit/RadioGroup";
 import type * as View from "effect/ui/View";
 
 import {
@@ -84,14 +84,13 @@ const controlStyles = stylex.create({
     display: "inline-flex",
     alignItems: "center",
     width: "fit-content",
-    // Astryx's segments are `[role="radio"]`; the kit's are `[aria-pressed]`.
     maxWidth: {
       default: "none",
-      ":has([aria-pressed]:not([aria-label]))": "100%",
+      ':has([role="radio"]:not([aria-label]))': "100%",
     },
     minWidth: {
       default: "auto",
-      ":has([aria-pressed]:not([aria-label]))": 0,
+      ':has([role="radio"]:not([aria-label]))': 0,
     },
     gap: spacingVars["--spacing-0-5"],
     "--_segmented-control-padding": spacingVars["--spacing-0-5"],
@@ -220,15 +219,12 @@ const iconSizeStyles = stylex.create({
 });
 
 /**
- * One choice among a few segments. Draws a `ToggleGroup` of one pressed item
- * at a time: Tab reaches the group once, the arrow keys move between the
- * segments, and a click on another segment sends `onChange` with its value.
- * The items are the third argument, where Astryx takes
- * `SegmentedControlItem` children.
+ * One choice among a few segments. Draws the kit's `RadioGroup`, as Astryx
+ * draws a radiogroup: Tab reaches the selected segment, the arrow keys move
+ * to the next segment and select it, wrapping at the ends, and a click
+ * selects. Each selection sends `onChange` with its value. The items are the
+ * third argument, where Astryx takes `SegmentedControlItem` children.
  *
- * Unlike Astryx's, the group is a `role="group"` of pressed buttons, the
- * kit's markup, not a radio group. Focus moves without selecting, and Tab
- * returns to the segment focused last, or the first, not the selected one.
  * It has no sliding selection, touch press feedback, wider touch target or
  * arrow-key hint, and `disabledMessage` is a `title`, not a tooltip.
  */
@@ -240,19 +236,16 @@ export const SegmentedControl = <M, V extends string = string>(
   const size = props.size ?? "md";
   const isFill = props.layout === "fill";
   const isDisabled = props.isDisabled === true;
-  return ToggleGroup.ToggleGroup(h, {
+  return RadioGroup.RadioGroup(h, {
     props: {
-      value: [props.value],
+      value: props.value,
       items: items.map((item) => ({
         value: item.value,
         disabled: item.isDisabled,
       })),
       disabled: isDisabled,
     },
-    // The kit sends `[]` for a press on the pressed segment, which changes
-    // nothing. Its values are the items', so each is a `V`.
-    onEmit: ({ value: [value] }) =>
-      value === undefined ? undefined : props.onChange(value as V),
+    onEmit: { Picked: ({ value }) => props.onChange(value as V) },
     view: (group) =>
       group
         .root(
@@ -289,7 +282,7 @@ export const SegmentedControl = <M, V extends string = string>(
             // After the part, so Astryx's `data-disabled="disabled"` replaces
             // the kit's empty flag.
             return withThemeProps(
-              group.item({ element: button, value: item.value }),
+              group.radio({ element: button, value: item.value }),
               "segmented-control-item",
               {
                 size,

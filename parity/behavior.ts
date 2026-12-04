@@ -123,45 +123,6 @@ const TOOLTIP = {
     "Astryx shows its tooltip on focus; the port draws the native title, rule 4 (Button.ts)",
 } as const;
 
-const ROLES = {
-  reason:
-    "Astryx's segments are radios in a radiogroup, the port's pressed buttons in a group; the kit's RadioGroup draws Astryx's, rule 2",
-  isBug: true,
-} as const;
-const TAB_STOP = {
-  reason:
-    "Tab reaches Astryx's selected segment but the port's first, and Enter or Space there selects it, rule 2",
-  isBug: true,
-} as const;
-const ARROWS = {
-  reason:
-    "Astryx's arrow keys move and select, wrapping at the ends; the port's only move focus, rule 2",
-  isBug: true,
-} as const;
-const SEGMENTS = ["Small", "Medium", "Large"];
-
-const segmentRoles = (selected: string): Intended[] => [
-  ...[
-    '- radiogroup "Size"',
-    "required: false",
-    ...SEGMENTS.map((name) =>
-      name === selected ? `- radio "${name}" [checked]` : `- radio "${name}"`,
-    ),
-  ].map((line) => ({ field: "aria", side: "astryx", line, ...ROLES }) as const),
-  ...[
-    '- group "Size"',
-    ...SEGMENTS.map((name) =>
-      name === selected ? `- button "${name}" [pressed]` : `- button "${name}"`,
-    ),
-  ].map((line) => ({ field: "aria", side: "effect", line, ...ROLES }) as const),
-];
-
-const segmentSteps = (
-  field: "state" | "focus",
-  steps: readonly number[],
-  why: { readonly reason: string; readonly isBug: boolean },
-): Intended[] => steps.map((step) => ({ field, step, ...why }));
-
 const DIALOG = "Trash folder?";
 const BUTTON = "Save changes";
 
@@ -254,33 +215,21 @@ export const BEHAVIOR_CASES: readonly BehaviorCase[] = [
       "Tab",
       "Shift+Tab",
     ],
-    intended: [
-      ...segmentRoles("Medium"),
-      ...segmentSteps("focus", [1], TAB_STOP),
-      ...segmentSteps("state", [2, 3, 4, 5, 6], ARROWS),
-      ...segmentSteps("focus", [2, 3, 4, 6], ARROWS),
-    ],
+    intended: [],
   },
   {
     id: "segmented-enter-space",
     case: "segmented-size-md",
     subject: "Size",
     steps: [{ focus: "Before" }, "Tab", "Enter", "Space"],
-    intended: [
-      ...segmentRoles("Medium"),
-      ...segmentSteps("focus", [1, 2, 3], TAB_STOP),
-      ...segmentSteps("state", [2, 3], TAB_STOP),
-    ],
+    intended: [],
   },
   {
     id: "segmented-click",
     case: "segmented-size-md",
     subject: "Size",
     steps: [{ click: "Large" }, { click: "Large" }, "Tab", "Shift+Tab"],
-    intended: [
-      ...segmentRoles("Large"),
-      ...segmentSteps("focus", [0, 1, 3], ROLES),
-    ],
+    intended: [],
   },
 ];
 

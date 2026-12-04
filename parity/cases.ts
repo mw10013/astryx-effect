@@ -1310,7 +1310,7 @@ export const CASES: readonly Case[] = [
       ...(pseudo === "focus-visible" && {
         expectedDiff: {
           reason:
-            "Astryx shows its arrow-key hint popover on first keyboard focus; the port leaves it out until SegmentedControl takes Astryx's radiogroup and arrow keys (#51 step 4b)",
+            "Astryx shows its arrow-key hint popover on first keyboard focus; the port leaves it out until it ports useKeyboardHint, with its anchored layer and Kbd",
           isBug: true,
         },
       }),
