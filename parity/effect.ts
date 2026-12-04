@@ -7,6 +7,7 @@ import * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
 
 import { HStack } from "#astryx-effect/HStack.ts";
+import { SegmentedControl } from "#astryx-effect/SegmentedControl.ts";
 import { Stack } from "#astryx-effect/Stack.ts";
 import { Text } from "#astryx-effect/Text.ts";
 import { VStack } from "#astryx-effect/VStack.ts";
@@ -15,6 +16,16 @@ import { boxes } from "./boxes.ts";
 import { CASES, type Node } from "./cases.ts";
 
 const render = <M>(h: Html.H<M>, node: Node): View.Content<M> => {
+  if (node.component === "SegmentedControl") {
+    return SegmentedControl(
+      h,
+      { ...node.props, onChange: () => undefined },
+      node.children.map((item) => item.props),
+    );
+  }
+  if (node.component === "SegmentedControlItem") {
+    throw new Error("a SegmentedControlItem outside its SegmentedControl");
+  }
   const children = node.children.map((child) =>
     typeof child === "string" ? child : render(h, child),
   );

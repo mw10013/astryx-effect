@@ -1,5 +1,9 @@
 /** Draws every parity case with real Astryx, in React. */
 import { HStack } from "@astryxdesign/core/HStack";
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from "@astryxdesign/core/SegmentedControl";
 import { Stack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
@@ -10,10 +14,14 @@ import { boxes } from "./boxes.ts";
 import type { Child, Node } from "./cases.ts";
 
 // The table's props are the ports', whose names and values match Astryx's.
-const COMPONENTS = { Stack, HStack, VStack, Text } as unknown as Record<
-  Node["component"],
-  ComponentType<object>
->;
+const COMPONENTS = {
+  Stack,
+  HStack,
+  VStack,
+  Text,
+  SegmentedControl,
+  SegmentedControlItem,
+} as unknown as Record<Node["component"], ComponentType<object>>;
 
 const render = (child: Child): ReactNode =>
   typeof child === "string"

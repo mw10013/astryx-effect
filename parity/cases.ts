@@ -21,6 +21,11 @@ import {
 
 import type { HStackProps as PortHStackProps } from "#astryx-effect/HStack.ts";
 import type {
+  SegmentedControlItemProps as PortSegmentedControlItemProps,
+  SegmentedControlProps as PortSegmentedControlProps,
+  SegmentedControlSize,
+} from "#astryx-effect/SegmentedControl.ts";
+import type {
   StackProps as PortStackProps,
   StackElement,
 } from "#astryx-effect/Stack.ts";
@@ -35,6 +40,15 @@ type StackProps = Omit<PortStackProps<StackElement>, "xstyle">;
 type HStackProps = Omit<PortHStackProps<StackElement>, "xstyle">;
 type VStackProps = Omit<PortVStackProps<StackElement>, "xstyle">;
 type TextProps = Omit<PortTextProps<TextElement>, "xstyle">;
+// Without `onChange`, which each host wires on its own; a text icon.
+type SegmentedControlProps = Omit<
+  PortSegmentedControlProps<never>,
+  "xstyle" | "onChange"
+>;
+type SegmentedControlItemProps = Omit<
+  PortSegmentedControlItemProps<never>,
+  "icon"
+> & { readonly icon?: string | undefined };
 
 export type Child = string | Node;
 
@@ -58,7 +72,19 @@ export type Node =
       readonly component: "Text";
       readonly props: TextProps;
       readonly children: readonly Child[];
-    };
+    }
+  | {
+      readonly component: "SegmentedControl";
+      readonly props: SegmentedControlProps;
+      readonly children: readonly SegmentedControlItemNode[];
+    }
+  | SegmentedControlItemNode;
+
+export interface SegmentedControlItemNode {
+  readonly component: "SegmentedControlItem";
+  readonly props: SegmentedControlItemProps;
+  readonly children: readonly [];
+}
 
 export interface Case {
   /** Names the case's screenshot, so keep it stable. */
@@ -117,6 +143,29 @@ const vstack = (props: VStackProps, ...children: Child[]): Node => ({
   props,
   children,
 });
+
+const segmented = (
+  props: SegmentedControlProps,
+  ...items: SegmentedControlItemProps[]
+): Node => ({
+  component: "SegmentedControl",
+  props,
+  children: items.map((item) => ({
+    component: "SegmentedControlItem",
+    props: item,
+    children: [],
+  })),
+});
+const SEGMENTS = [
+  { value: "small", label: "Small" },
+  { value: "medium", label: "Medium" },
+  { value: "large", label: "Large" },
+] as const;
+const SEGMENTED_SIZES = [
+  "sm",
+  "md",
+  "lg",
+] as const satisfies readonly SegmentedControlSize[];
 
 const three = () => [text("One"), text("Two"), text("Three")];
 /** Three texts of different heights, so cross-axis alignment shows. */
@@ -298,5 +347,51 @@ export const CASES: readonly Case[] = [
     id: "text-as-p",
     width: W,
     node: text("A paragraph", { as: "p", type: "large" }),
+  },
+  ...SEGMENTED_SIZES.map((size) => ({
+    id: `segmented-size-${size}`,
+    width: W,
+    node: segmented({ value: "medium", label: "Size", size }, ...SEGMENTS),
+  })),
+  {
+    id: "segmented-item-disabled",
+    width: W,
+    node: segmented(
+      { value: "small", label: "Size" },
+      ...SEGMENTS.map((item) => ({
+        ...item,
+        isDisabled: item.value === "large",
+      })),
+    ),
+  },
+  {
+    id: "segmented-disabled",
+    width: W,
+    node: segmented(
+      { value: "small", label: "Size", isDisabled: true },
+      ...SEGMENTS,
+    ),
+  },
+  {
+    id: "segmented-fill",
+    width: W,
+    node: segmented(
+      { value: "large", label: "Size", layout: "fill" },
+      ...SEGMENTS,
+    ),
+  },
+  {
+    id: "segmented-narrow",
+    width: 120,
+    node: segmented({ value: "small", label: "Size" }, ...SEGMENTS),
+  },
+  {
+    id: "segmented-icon",
+    width: W,
+    node: segmented(
+      { value: "grid", label: "View" },
+      { value: "grid", label: "Grid", icon: "▦" },
+      { value: "list", label: "List", icon: "☰", isLabelHidden: true },
+    ),
   },
 ];

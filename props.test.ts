@@ -30,12 +30,21 @@ const LEFT_OUT = new Set([
   "hasCapsize",
 ]);
 
-/** Each port, its file, and the tags its `as` takes. */
+/**
+ * Each port, its file, and its props' type arguments: every tag its `as`
+ * takes, or any message.
+ */
 const PORTS = [
-  { name: "Stack", element: "StackElement", file: "Stack.ts" },
-  { name: "HStack", element: "StackElement", file: "Stack.ts" },
-  { name: "VStack", element: "StackElement", file: "Stack.ts" },
-  { name: "Text", element: "TextElement", file: "Text.ts" },
+  { name: "Stack", file: "Stack.ts", args: "StackElement" },
+  { name: "HStack", file: "HStack.ts", args: "StackElement" },
+  { name: "VStack", file: "VStack.ts", args: "StackElement" },
+  { name: "Text", file: "Text.ts", args: "TextElement" },
+  { name: "SegmentedControl", file: "SegmentedControl.ts", args: "unknown" },
+  {
+    name: "SegmentedControlItem",
+    file: "SegmentedControl.ts",
+    args: "unknown",
+  },
 ] as const;
 
 const LITERALS =
@@ -77,11 +86,11 @@ describe("astryx-effect props", () => {
     { timeout: 60_000 },
     () => {
       const source = [
-        ...PORTS.flatMap(({ name, element, file }) => [
-          `import type { ${name}Props } from ${JSON.stringify(path.join(ROOT, "astryx-effect", `${name}.ts`))};`,
-          `import type { ${element} as ${name}Element } from ${JSON.stringify(path.join(ROOT, "astryx-effect", file))};`,
-          // Every tag, so `as` holds them all.
-          `type ${name}All = ${name}Props<${name}Element>;`,
+        `import type { StackElement } from ${JSON.stringify(path.join(ROOT, "astryx-effect/Stack.ts"))};`,
+        `import type { TextElement } from ${JSON.stringify(path.join(ROOT, "astryx-effect/Text.ts"))};`,
+        ...PORTS.flatMap(({ name, file, args }) => [
+          `import type { ${name}Props } from ${JSON.stringify(path.join(ROOT, "astryx-effect", file))};`,
+          `type ${name}All = ${name}Props<${args}>;`,
         ]),
         "type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;",
         "type Expect<T extends true> = T;",
