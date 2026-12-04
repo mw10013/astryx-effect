@@ -1,0 +1,57 @@
+/** Draws every parity case with the port, in Effect UI. */
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Schema from "effect/Schema";
+import * as BrowserHost from "effect/ui/html/BrowserHost";
+import * as Html from "effect/ui/html/Html";
+import type * as View from "effect/ui/View";
+
+import { HStack } from "#astryx-effect/HStack.ts";
+import { Stack } from "#astryx-effect/Stack.ts";
+import { Text } from "#astryx-effect/Text.ts";
+import { VStack } from "#astryx-effect/VStack.ts";
+
+import { boxes } from "./boxes.ts";
+import { CASES, type Node } from "./cases.ts";
+
+const render = <M>(h: Html.H<M>, node: Node): View.Content<M> => {
+  const children = node.children.map((child) =>
+    typeof child === "string" ? child : render(h, child),
+  );
+  switch (node.component) {
+    case "Stack": {
+      return Stack(h, node.props).children(...children);
+    }
+    case "HStack": {
+      return HStack(h, node.props).children(...children);
+    }
+    case "VStack": {
+      return VStack(h, node.props).children(...children);
+    }
+    case "Text": {
+      return Text(h, node.props).children(...children);
+    }
+  }
+};
+
+const Case = Html.component({
+  name: "Case",
+  props: Schema.Struct({ id: Schema.String }),
+  model: Schema.Struct({}),
+  message: Schema.Never,
+}).make({
+  init: () => ({}),
+  update: ($) => $.model,
+  view: (h) => {
+    const item = CASES.find(({ id }) => id === h.props.id);
+    if (item === undefined) throw new Error(`no case ${h.props.id}`);
+    return render(h, item.node);
+  },
+});
+
+for (const [item, box] of boxes()) {
+  BrowserHost.mount(Case, { id: item.id }, box, {
+    head: false,
+    key: item.id,
+  }).pipe(Layer.launch, Effect.runFork);
+}

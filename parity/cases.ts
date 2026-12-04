@@ -1,0 +1,302 @@
+/**
+ * The parity cases: each draws one component with real Astryx (`astryx.ts`)
+ * and with the port (`effect.ts`), and `scripts/parity.ts` diffs the two
+ * screenshots. Both pages read this one table, so their cases cannot drift.
+ *
+ * The value lists come from Astryx's own style modules where it exports them,
+ * so a value Astryx adds gets a case.
+ */
+import { spacingStepToToken } from "@astryxdesign/core/Layout/padding.stylex";
+import type {
+  SpacingStep,
+  StackCrossAlignment,
+  StackMainAlignment,
+} from "@astryxdesign/core/Stack/stack.stylex";
+import {
+  colorStyles,
+  sizeByTypeStyles,
+  sizeStyles,
+  weightStyles,
+} from "@astryxdesign/core/Text/text.stylex";
+
+import type { HStackProps as PortHStackProps } from "#astryx-effect/HStack.ts";
+import type {
+  StackProps as PortStackProps,
+  StackElement,
+} from "#astryx-effect/Stack.ts";
+import type {
+  TextProps as PortTextProps,
+  TextElement,
+} from "#astryx-effect/Text.ts";
+import type { VStackProps as PortVStackProps } from "#astryx-effect/VStack.ts";
+
+// Props without `xstyle`, which each host compiles on its own; any tag.
+type StackProps = Omit<PortStackProps<StackElement>, "xstyle">;
+type HStackProps = Omit<PortHStackProps<StackElement>, "xstyle">;
+type VStackProps = Omit<PortVStackProps<StackElement>, "xstyle">;
+type TextProps = Omit<PortTextProps<TextElement>, "xstyle">;
+
+export type Child = string | Node;
+
+export type Node =
+  | {
+      readonly component: "Stack";
+      readonly props: StackProps;
+      readonly children: readonly Child[];
+    }
+  | {
+      readonly component: "HStack";
+      readonly props: HStackProps;
+      readonly children: readonly Child[];
+    }
+  | {
+      readonly component: "VStack";
+      readonly props: VStackProps;
+      readonly children: readonly Child[];
+    }
+  | {
+      readonly component: "Text";
+      readonly props: TextProps;
+      readonly children: readonly Child[];
+    };
+
+export interface Case {
+  /** Names the case's screenshot, so keep it stable. */
+  readonly id: string;
+  /** The width of the box the case draws in, in pixels. */
+  readonly width: number;
+  readonly node: Node;
+}
+
+const keys = <K extends string>(record: Readonly<Record<K, unknown>>) =>
+  Object.keys(record) as K[];
+
+// The record's keys are the steps as strings, "0.5" among them.
+const GAPS = Object.keys(spacingStepToToken)
+  .map(Number)
+  .toSorted((a, b) => a - b) as SpacingStep[];
+const TYPES = keys(sizeByTypeStyles);
+const COLORS = keys(colorStyles);
+const SIZES = keys(sizeStyles);
+const WEIGHTS = keys(weightStyles);
+const CROSS = [
+  "start",
+  "center",
+  "end",
+  "stretch",
+] as const satisfies readonly StackCrossAlignment[];
+const MAIN = [
+  "start",
+  "center",
+  "end",
+  "between",
+  "around",
+  "evenly",
+] as const satisfies readonly StackMainAlignment[];
+
+const LONG =
+  "A long line of text that runs well past the width of its box and gets cut";
+
+const text = (children: string, props: TextProps = {}): Node => ({
+  component: "Text",
+  props,
+  children: [children],
+});
+const stack = (props: StackProps, ...children: Child[]): Node => ({
+  component: "Stack",
+  props,
+  children,
+});
+const hstack = (props: HStackProps, ...children: Child[]): Node => ({
+  component: "HStack",
+  props,
+  children,
+});
+const vstack = (props: VStackProps, ...children: Child[]): Node => ({
+  component: "VStack",
+  props,
+  children,
+});
+
+const three = () => [text("One"), text("Two"), text("Three")];
+/** Three texts of different heights, so cross-axis alignment shows. */
+const tall = () => [
+  text("Tall", { type: "display-2" }),
+  text("Body"),
+  text("Small", { type: "supporting" }),
+];
+
+const W = 320;
+
+export const CASES: readonly Case[] = [
+  ...GAPS.map((gap) => ({
+    id: `hstack-gap-${String(gap)}`,
+    width: W,
+    node: hstack({ gap }, ...three()),
+  })),
+  ...GAPS.map((gap) => ({
+    id: `vstack-gap-${String(gap)}`,
+    width: W,
+    node: vstack({ gap }, ...three()),
+  })),
+  ...CROSS.map((vAlign) => ({
+    id: `hstack-valign-${vAlign}`,
+    width: W,
+    node: hstack({ gap: 2, vAlign }, ...tall()),
+  })),
+  ...MAIN.map((hAlign) => ({
+    id: `hstack-halign-${hAlign}`,
+    width: W,
+    node: hstack({ hAlign }, ...three()),
+  })),
+  ...CROSS.map((hAlign) => ({
+    id: `vstack-halign-${hAlign}`,
+    width: W,
+    node: vstack({ gap: 1, hAlign }, ...three()),
+  })),
+  ...MAIN.map((vAlign) => ({
+    id: `vstack-valign-${vAlign}`,
+    width: W,
+    node: vstack({ height: 160, vAlign }, ...three()),
+  })),
+  {
+    id: "stack-horizontal-align",
+    width: W,
+    node: stack(
+      { direction: "horizontal", justify: "end", align: "center", gap: 2 },
+      ...tall(),
+    ),
+  },
+  {
+    id: "stack-padding",
+    width: W,
+    node: stack({ padding: 4 }, text("Padding 4")),
+  },
+  {
+    id: "stack-padding-axes",
+    width: W,
+    node: stack(
+      { padding: 1, paddingInline: 6, paddingBlockEnd: 8 },
+      text("Inline 6, block-start 1, block-end 8"),
+    ),
+  },
+  {
+    id: "stack-padding-edges",
+    width: W,
+    node: stack(
+      {
+        paddingInlineStart: 10,
+        paddingInlineEnd: 0.5,
+        paddingBlockStart: 3,
+        paddingBlockEnd: 1.5,
+      },
+      text("Each edge its own step"),
+    ),
+  },
+  {
+    id: "hstack-wrap",
+    width: 160,
+    node: hstack(
+      { gap: 2, wrap: "wrap" },
+      ...["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot"].map((word) =>
+        text(word),
+      ),
+    ),
+  },
+  {
+    id: "vstack-sizes",
+    width: W,
+    node: vstack(
+      { width: 200, minHeight: 120, maxWidth: "50%", hAlign: "end" },
+      ...three(),
+    ),
+  },
+  {
+    // The text after the stack shows through any overflow the stack lets out.
+    id: "vstack-scrollable",
+    width: W,
+    node: vstack(
+      {},
+      vstack(
+        { height: 60, isScrollable: true, gap: 2 },
+        ...three(),
+        text("Four"),
+      ),
+      text("After the stack"),
+    ),
+  },
+  {
+    id: "vstack-nested",
+    width: W,
+    node: vstack(
+      { gap: 3, padding: 2 },
+      text("Heading", { type: "display-3" }),
+      hstack(
+        { gap: 1, vAlign: "center" },
+        text("Label", { type: "label" }),
+        text("supporting", { type: "supporting" }),
+      ),
+      text(LONG, { maxLines: 2 }),
+    ),
+  },
+  ...TYPES.map((type) => ({
+    id: `text-type-${type}`,
+    width: W,
+    node: text("The quick brown fox 0123", { type }),
+  })),
+  ...COLORS.map((color) => ({
+    id: `text-color-${color}`,
+    width: W,
+    node: text("The quick brown fox", { color }),
+  })),
+  ...SIZES.map((size) => ({
+    id: `text-size-${size}`,
+    width: W,
+    node: text("Size", { size }),
+  })),
+  ...WEIGHTS.map((weight) => ({
+    id: `text-weight-${weight}`,
+    width: W,
+    node: text("Weight", { weight }),
+  })),
+  {
+    id: "text-maxlines-1",
+    width: 200,
+    node: text(LONG, { maxLines: 1 }),
+  },
+  {
+    id: "text-maxlines-2",
+    width: 200,
+    node: text(LONG, { maxLines: 2 }),
+  },
+  {
+    id: "text-maxlines-1-break-word",
+    width: 200,
+    node: text(LONG, { maxLines: 1, wordBreak: "break-word" }),
+  },
+  ...(["center", "end"] as const).map((justify) => ({
+    id: `text-justify-${justify}`,
+    width: W,
+    node: text("Justified", { justify, display: "block" }),
+  })),
+  {
+    id: "text-strikethrough",
+    width: W,
+    node: text("Struck through", { hasStrikethrough: true }),
+  },
+  {
+    id: "text-tabular-numbers",
+    width: W,
+    node: text("1111 8888", { hasTabularNumbers: true }),
+  },
+  {
+    id: "text-balance",
+    width: 200,
+    node: text(LONG, { textWrap: "balance" }),
+  },
+  {
+    id: "text-as-p",
+    width: W,
+    node: text("A paragraph", { as: "p", type: "large" }),
+  },
+];

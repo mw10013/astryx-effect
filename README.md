@@ -6,4 +6,6 @@ The styles are Astryx's own: the functions call its exported StyleX modules, suc
 
 This folder imports nothing from the app. `props.test.ts` checks each function's prop names and values against `vp run astryx component <Name>`.
 
+`vp run parity` checks the look. It draws every case in `parity/cases.ts` twice, once with Astryx's React components and once with these functions, on two pages with the same CSS, then screenshots each case on both and compares the pixels. It writes the screenshots and `summary.md` to `.parity/`, and exits 1 when any case differs. Add a case to the table when you port a component or a prop.
+
 One difference from Astryx: the app's StyleX sits in `@layer app`, below the theme's `@layer astryx-theme`. A property the theme sets on a component, such as `Text`'s color through `data-color`, beats the same property in `xstyle`. Use `xstyle` for layout, as Astryx's docs advise, and a component prop for color and type.

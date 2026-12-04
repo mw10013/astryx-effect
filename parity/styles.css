@@ -1,0 +1,15 @@
+/* The app's CSS (ui/styles.css), so both pages draw as the app does. */
+@layer reset, astryx-base, app, astryx-theme;
+
+@import "@astryxdesign/core/reset.css";
+@import "@astryxdesign/core/astryx.css";
+@import "@astryxdesign/theme-neutral/theme.css";
+
+/* The frame both pages share; each case draws in its own box. */
+#cases {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 16px;
+}
