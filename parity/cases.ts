@@ -18,6 +18,7 @@ import {
   sizeStyles,
   weightStyles,
 } from "@astryxdesign/core/Text/text.stylex";
+import { ChevronDown, Compass, Ellipsis, Folder } from "lucide";
 
 import type {
   ButtonElevation,
@@ -35,6 +36,11 @@ import type {
   DialogProps as PortDialogProps,
 } from "#astryx-effect/Dialog.ts";
 import type { HStackProps as PortHStackProps } from "#astryx-effect/HStack.ts";
+import type {
+  IconColor,
+  IconSize,
+  IconProps as PortIconProps,
+} from "#astryx-effect/Icon.ts";
 import type { IconButtonProps as PortIconButtonProps } from "#astryx-effect/IconButton.ts";
 import type {
   SegmentedControlItemProps as PortSegmentedControlItemProps,
@@ -92,6 +98,7 @@ type IconButtonProps = Omit<
 > & { readonly icon: string };
 
 type SpinnerProps = Omit<PortSpinnerProps, "xstyle">;
+type IconProps = Omit<PortIconProps, "xstyle">;
 
 // Without `onChange`, which each host wires on its own, the caller's
 // element and the StyleX styles.
@@ -177,6 +184,11 @@ export type Node =
   | {
       readonly component: "TextInput";
       readonly props: TextInputProps;
+      readonly children: readonly [];
+    }
+  | {
+      readonly component: "Icon";
+      readonly props: IconProps;
       readonly children: readonly [];
     }
   | {
@@ -377,6 +389,28 @@ const SPINNER_SHADES = [
   "onMedia",
   "inherit",
 ] as const satisfies readonly SpinnerShade[];
+
+const icon = (props: Partial<IconProps> = {}): Node => ({
+  component: "Icon",
+  props: { icon: ChevronDown, ...props },
+  children: [],
+});
+const ICON_SIZES = [
+  "xsm",
+  "sm",
+  "md",
+  "lg",
+] as const satisfies readonly IconSize[];
+const ICON_COLORS = [
+  "inherit",
+  "primary",
+  "secondary",
+  "disabled",
+  "accent",
+  "error",
+  "success",
+  "purple",
+] as const satisfies readonly IconColor[];
 
 const BODY =
   "The whole folder moves to the Trash, with every image and note in it.";
@@ -864,6 +898,31 @@ export const CASES: readonly Case[] = [
     id: "text-input-narrow",
     width: 120,
     node: textInput({ value: LONG }),
+  },
+  ...ICON_SIZES.map((size) => ({
+    id: `icon-size-${size}`,
+    width: W,
+    node: icon({ size }),
+  })),
+  ...ICON_COLORS.map((color) => ({
+    id: `icon-color-${color}`,
+    width: W,
+    node: icon({ color, size: "lg" }),
+  })),
+  ...Object.entries({ Folder, Compass, Ellipsis }).map(([name, glyph]) => ({
+    id: `icon-glyph-${name.toLowerCase()}`,
+    width: W,
+    node: icon({ icon: glyph, size: "lg", label: name }),
+  })),
+  {
+    // Beside a label, as the path draws its root folder.
+    id: "icon-in-button",
+    width: W,
+    node: hstack(
+      { gap: 2, vAlign: "center" },
+      icon({ size: "sm" }),
+      text("Folder", { type: "label" }),
+    ),
   },
   // The ring is drawn at rest: the screenshot stops its turn.
   ...SPINNER_SIZES.map((size) => ({

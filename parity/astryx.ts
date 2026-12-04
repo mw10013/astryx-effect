@@ -3,6 +3,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
 import { HStack } from "@astryxdesign/core/HStack";
+import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { Layout, LayoutContent, LayoutFooter } from "@astryxdesign/core/Layout";
 import {
@@ -14,11 +15,43 @@ import { Stack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
-import { type ComponentType, createElement, type ReactNode } from "react";
+import type { IconNode } from "lucide";
+import {
+  type ComponentType,
+  createElement,
+  type ReactNode,
+  type SVGProps,
+} from "react";
 import { createRoot } from "react-dom/client";
 
 import { boxes } from "./boxes.ts";
 import type { Child, DialogProps, Node } from "./cases.ts";
+
+/**
+ * A Lucide glyph as the SVG component Astryx's `Icon` takes, drawn with
+ * Lucide's own attributes, as `lucide-react` draws it.
+ */
+const lucide =
+  (node: IconNode) =>
+  (props: SVGProps<SVGSVGElement>): ReactNode =>
+    createElement(
+      "svg",
+      {
+        xmlns: "http://www.w3.org/2000/svg",
+        width: 24,
+        height: 24,
+        viewBox: "0 0 24 24",
+        fill: "none",
+        stroke: "currentColor",
+        strokeWidth: 2,
+        strokeLinecap: "round",
+        strokeLinejoin: "round",
+        ...props,
+      },
+      ...node.map(([tag, attributes], index) =>
+        createElement(tag, { ...attributes, key: index }),
+      ),
+    );
 
 // The table's props are the ports', whose names and values match Astryx's.
 const COMPONENTS = {
@@ -33,12 +66,15 @@ const COMPONENTS = {
   SegmentedControlItem,
   TextInput,
   Spinner,
+  Icon,
 } as unknown as Record<Node["component"], ComponentType<object>>;
 
 const propsOf = (node: Node): object =>
   node.component === "TextInput"
     ? { ...node.props, onChange: () => undefined }
-    : node.props;
+    : node.component === "Icon"
+      ? { ...node.props, icon: lucide(node.props.icon) }
+      : node.props;
 
 // The cases' props are the ports', which leave optional props `undefined`.
 const D = {

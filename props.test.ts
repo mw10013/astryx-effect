@@ -93,6 +93,9 @@ const PORTS = [
     leftOut: BUTTON_LEFT_OUT,
   },
   { name: "Spinner", file: "Spinner.ts" },
+  // The glyph is a Lucide `IconNode`; registry names and their `variant`
+  // are left out.
+  { name: "Icon", file: "Icon.ts", leftOut: ["variant"] },
   // `element` takes the caller's `h.input`, where Astryx takes a `ref`.
   {
     name: "TextInput",

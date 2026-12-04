@@ -10,6 +10,7 @@ import { Button } from "#astryx-effect/Button.ts";
 import { Card } from "#astryx-effect/Card.ts";
 import { Dialog, DialogHeader } from "#astryx-effect/Dialog.ts";
 import { HStack } from "#astryx-effect/HStack.ts";
+import { Icon } from "#astryx-effect/Icon.ts";
 import { IconButton } from "#astryx-effect/IconButton.ts";
 import { Layout, LayoutContent, LayoutFooter } from "#astryx-effect/Layout.ts";
 import { SegmentedControl } from "#astryx-effect/SegmentedControl.ts";
@@ -76,6 +77,7 @@ const render = <M>(h: Html.H<M>, node: Node): View.Content<M> => {
   if (node.component === "TextInput") return TextInput(h, node.props);
   if (node.component === "Dialog") return dialog(h, node.props);
   if (node.component === "Spinner") return Spinner(h, node.props);
+  if (node.component === "Icon") return Icon(h, node.props);
   if (node.component === "SegmentedControlItem") {
     throw new Error("a SegmentedControlItem outside its SegmentedControl");
   }

@@ -3,9 +3,11 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlServer from "effect/ui/html/HtmlServer";
+import { ChevronDown } from "lucide";
 
 import { Button } from "./Button.ts";
 import { HStack } from "./HStack.ts";
+import { Icon } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
 import { Spinner } from "./Spinner.ts";
 import { Stack } from "./Stack.ts";
@@ -85,6 +87,21 @@ describe("Button", () => {
     assert.strictEqual(elementAttrs["aria-disabled"], "true");
     assert.strictEqual(elementAttrs["aria-label"], "Save");
     assert.isUndefined(elementAttrs.disabled);
+  });
+});
+
+describe("Icon", () => {
+  it("draws a Lucide glyph with Astryx's theme attributes, hidden unless named", () => {
+    const glyph = Icon(h, { icon: ChevronDown, size: "sm" });
+    assert.strictEqual(glyph.tag, "svg");
+    assert.include(glyph.elementAttrs.class.split(" "), "astryx-icon");
+    assert.strictEqual(glyph.elementAttrs["data-size"], "sm");
+    assert.strictEqual(glyph.elementAttrs["data-color"], "inherit");
+    assert.strictEqual(glyph.elementAttrs["aria-hidden"], "true");
+    const named = Icon(h, { icon: ChevronDown, label: "More" });
+    assert.strictEqual(named.elementAttrs.role, "img");
+    assert.strictEqual(named.elementAttrs["aria-label"], "More");
+    assert.isUndefined(named.elementAttrs["aria-hidden"]);
   });
 });
 
