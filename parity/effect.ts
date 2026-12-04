@@ -6,6 +6,7 @@ import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
 
+import { Card } from "#astryx-effect/Card.ts";
 import { HStack } from "#astryx-effect/HStack.ts";
 import { SegmentedControl } from "#astryx-effect/SegmentedControl.ts";
 import { Stack } from "#astryx-effect/Stack.ts";
@@ -30,6 +31,9 @@ const render = <M>(h: Html.H<M>, node: Node): View.Content<M> => {
     typeof child === "string" ? child : render(h, child),
   );
   switch (node.component) {
+    case "Card": {
+      return Card(h, node.props).children(...children);
+    }
     case "Stack": {
       return Stack(h, node.props).children(...children);
     }

@@ -31,8 +31,8 @@ const LEFT_OUT = new Set([
 ]);
 
 /**
- * Each port, its file, and its props' type arguments: every tag its `as`
- * takes, or any message.
+ * Each port, its file, its props' type arguments (every tag its `as` takes,
+ * or any message), and props the port takes that the CLI leaves unlisted.
  */
 const PORTS = [
   { name: "Stack", file: "Stack.ts", args: "StackElement" },
@@ -40,6 +40,8 @@ const PORTS = [
   { name: "VStack", file: "VStack.ts", args: "StackElement" },
   { name: "Text", file: "Text.ts", args: "TextElement" },
   { name: "SegmentedControl", file: "SegmentedControl.ts", args: "unknown" },
+  // Card takes Astryx's `BaseProps` `xstyle`, which its CLI page omits.
+  { name: "Card", file: "Card.ts", unlisted: ["xstyle"] },
   {
     name: "SegmentedControlItem",
     file: "SegmentedControl.ts",
@@ -51,7 +53,8 @@ const LITERALS =
   /^(?:'[^']*'|-?\d+(?:\.\d+)?)(?: \| (?:'[^']*'|-?\d+(?:\.\d+)?))*$/u;
 
 /** Type aliases that fail to compile where a port's props differ from Astryx's. */
-const assertions = ({ name }: (typeof PORTS)[number]) => {
+const assertions = (port: (typeof PORTS)[number]) => {
+  const { name } = port;
   const out = execFileSync("node", [CLI, "component", name], {
     encoding: "utf8",
   });
@@ -66,7 +69,12 @@ const assertions = ({ name }: (typeof PORTS)[number]) => {
       type: groups?.type ?? "",
     }))
     .filter(({ prop }) => !LEFT_OUT.has(prop));
-  const keys = props.map(({ prop }) => JSON.stringify(prop)).join(" | ");
+  const keys = [
+    ...props.map(({ prop }) => prop),
+    ...("unlisted" in port ? port.unlisted : []),
+  ]
+    .map((prop) => JSON.stringify(prop))
+    .join(" | ");
   return [
     `type ${name}Keys = Expect<Equal<keyof ${name}All, ${keys}>>;`,
     // A type Astryx names (`SizeValue`, `boolean`) is checked by name only;
@@ -88,9 +96,9 @@ describe("astryx-effect props", () => {
       const source = [
         `import type { StackElement } from ${JSON.stringify(path.join(ROOT, "astryx-effect/Stack.ts"))};`,
         `import type { TextElement } from ${JSON.stringify(path.join(ROOT, "astryx-effect/Text.ts"))};`,
-        ...PORTS.flatMap(({ name, file, args }) => [
-          `import type { ${name}Props } from ${JSON.stringify(path.join(ROOT, "astryx-effect", file))};`,
-          `type ${name}All = ${name}Props<${args}>;`,
+        ...PORTS.flatMap((port) => [
+          `import type { ${port.name}Props } from ${JSON.stringify(path.join(ROOT, "astryx-effect", port.file))};`,
+          `type ${port.name}All = ${port.name}Props${"args" in port ? `<${port.args}>` : ""};`,
         ]),
         "type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;",
         "type Expect<T extends true> = T;",
