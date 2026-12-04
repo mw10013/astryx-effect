@@ -1,0 +1,594 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * The field around Astryx's text controls, `TextInput` and `TextArea`, over
+ * the kit's `Field`: the label, the description, the message box, and the
+ * bordered box's shared looks. Ported from Astryx 0.7.17 `Field/Field.tsx`,
+ * `Field/FieldLabel.tsx`, `Field/inputStyles.stylex.ts`,
+ * `Field/textEntryTraits.ts` and `FieldStatus/FieldStatus.tsx`, which Astryx
+ * keeps private.
+ *
+ * `Field` points the label at the control, the control at its description
+ * and error, and marks an invalid field. An invalid field draws Astryx's
+ * error look, and `error` in Astryx's message box: the kit's error, a live
+ * `role="alert"`. A `status` message, a warning's or a success's, draws in
+ * the same box with `role="status"`, where Astryx speaks each through its
+ * own live regions. A disabled field keeps its message, but the kit marks no
+ * disabled field invalid.
+ *
+ * The description is a polite live region, where neither Astryx's nor the
+ * kit's is, so a hint that follows the value, such as the name a value
+ * saves as, is read as it changes; a description that never changes is
+ * never read out.
+ *
+ * Left out: the message box's entry animation; a click on the wrapper or the
+ * description focusing the control; `InputGroup` and `FormLayout` placement.
+ */
+
+import {
+  borderVars,
+  colorVars,
+  durationVars,
+  easeVars,
+  fontWeightVars,
+  radiusVars,
+  shadowVars,
+  sizeVars,
+  spacingVars,
+  typeScaleVars,
+  typographyVars,
+} from "@astryxdesign/core/theme/tokens.stylex";
+import type { SizeValue } from "@astryxdesign/core/utils";
+import * as stylex from "@stylexjs/stylex";
+import type * as Html from "effect/ui/html/Html";
+import * as Field from "effect/ui/kit/Field";
+
+import {
+  elementOf,
+  type ElementOf,
+  withStyleX,
+  withThemeProps,
+} from "./internal.ts";
+import { StatusIcon } from "./statusIcon.ts";
+import { visuallyHiddenStyles } from "./visuallyHidden.ts";
+
+export type FieldStatusType = "error" | "warning" | "success";
+/** The status an invalid field leaves to `status`; `props.invalid` is the error. */
+export type FieldLookStatusType = Exclude<FieldStatusType, "error">;
+export type FieldStatusVariant = "attached" | "detached";
+export type EnterKeyHint =
+  | "enter"
+  | "done"
+  | "go"
+  | "next"
+  | "previous"
+  | "search"
+  | "send";
+export type InputMode =
+  | "none"
+  | "text"
+  | "tel"
+  | "url"
+  | "email"
+  | "numeric"
+  | "decimal"
+  | "search";
+export type AutoCapitalize =
+  | "off"
+  | "none"
+  | "on"
+  | "sentences"
+  | "words"
+  | "characters";
+
+const COARSE = "@media (pointer: coarse)";
+const NOT_DISABLED_HOVER =
+  ':hover:not(:focus-within):where(:not(:disabled,[aria-disabled="true"]))';
+const FOCUS_RING = `inset 0px 0px 0px 2px ${colorVars["--color-accent-muted"]}`;
+
+// Copied from Astryx 0.7.17 `Field/inputStyles.stylex.ts`.
+export const wrapperStyles = stylex.create({
+  base: {
+    boxSizing: "border-box",
+    position: "relative",
+    zIndex: 1,
+    display: "flex",
+    alignItems: "center",
+    gap: spacingVars["--spacing-2"],
+    paddingBlock: spacingVars["--spacing-1"],
+    paddingInline: spacingVars["--spacing-2"],
+    borderWidth: borderVars["--border-width"],
+    borderStyle: "solid",
+    borderColor: {
+      default: colorVars["--color-border-emphasized"],
+      ":focus-within": {
+        default: colorVars["--color-accent"],
+        "@media (forced-colors: active)": "Highlight",
+      },
+    },
+    "--_field-radius": radiusVars["--radius-element"],
+    borderRadius: "var(--_field-radius)",
+    backgroundColor: colorVars["--color-background-surface"],
+    transitionProperty: "border-color, box-shadow",
+    transitionDuration: {
+      default: durationVars["--duration-fast"],
+      "@media (prefers-reduced-motion: reduce)": "0s",
+    },
+    transitionTimingFunction: easeVars["--ease-standard"],
+    boxShadow: {
+      default: "none",
+      [NOT_DISABLED_HOVER]: {
+        "@media (hover: hover)": `inset 0px 0px 0px 2px color-mix(in srgb, ${colorVars["--color-border-emphasized"]} 30%, transparent)`,
+      },
+      ":focus-within": FOCUS_RING,
+    },
+    outline: "none",
+  },
+  disabled: {
+    cursor: "default",
+    opacity: 0.5,
+    borderColor: colorVars["--color-border-emphasized"],
+    boxShadow: "none",
+  },
+  textField: {
+    transitionDuration: {
+      default: durationVars["--duration-fast"],
+      "@media (prefers-reduced-motion: reduce)": "0s",
+      [COARSE]: "0s",
+    },
+  },
+});
+
+// Copied from Astryx 0.7.17 `Field/inputStyles.stylex.ts`: its status border
+// and focus-within border, which set the same colors.
+export const statusBorderStyles = stylex.create({
+  warning: {
+    borderColor: {
+      default: colorVars["--color-border-warning"],
+      ":focus-within": {
+        default: colorVars["--color-border-warning"],
+        "@media (forced-colors: active)": "Highlight",
+      },
+    },
+  },
+  error: {
+    borderColor: {
+      default: colorVars["--color-border-error"],
+      ":focus-within": {
+        default: colorVars["--color-border-error"],
+        "@media (forced-colors: active)": "Highlight",
+      },
+    },
+  },
+  success: {
+    borderColor: {
+      default: colorVars["--color-border-success"],
+      ":focus-within": {
+        default: colorVars["--color-border-success"],
+        "@media (forced-colors: active)": "Highlight",
+      },
+    },
+  },
+});
+
+// Copied from Astryx 0.7.17 `Field/inputStyles.stylex.ts`.
+export const statusHoverShadowStyles = stylex.create({
+  warning: {
+    boxShadow: {
+      default: "none",
+      [NOT_DISABLED_HOVER]: {
+        "@media (hover: hover)": shadowVars["--shadow-inset-warning"],
+      },
+      ":focus-within": FOCUS_RING,
+    },
+  },
+  error: {
+    boxShadow: {
+      default: "none",
+      [NOT_DISABLED_HOVER]: {
+        "@media (hover: hover)": shadowVars["--shadow-inset-error"],
+      },
+      ":focus-within": FOCUS_RING,
+    },
+  },
+  success: {
+    boxShadow: {
+      default: "none",
+      [NOT_DISABLED_HOVER]: {
+        "@media (hover: hover)": shadowVars["--shadow-inset-success"],
+      },
+      ":focus-within": FOCUS_RING,
+    },
+  },
+});
+
+// Copied from Astryx 0.7.17 `Field/Field.tsx`.
+const fieldStyles = stylex.create({
+  container: {
+    display: "flex",
+    flexDirection: "column",
+    isolation: "isolate",
+    minWidth: 0,
+  },
+  containerGap: {
+    gap: spacingVars["--spacing-1"],
+  },
+  inputStatusWrapper: {
+    display: "flex",
+    flexDirection: "column",
+    isolation: "isolate",
+    "--_field-status-overlap": {
+      default: `calc(${sizeVars["--size-element-md"]} / 2)`,
+      ':has(> [data-size="sm"])': `calc(${sizeVars["--size-element-sm"]} / 2)`,
+      ':has(> [data-size="lg"])': `calc(${sizeVars["--size-element-lg"]} / 2)`,
+    },
+  },
+  attachedStatusLayer: {
+    position: "relative",
+    zIndex: -1,
+  },
+  // Not Astryx's: a field the caller stretches with `containerXstyle`
+  // passes the room on to the control; inert in a field of its own height.
+  stretch: {
+    flexGrow: 1,
+    minHeight: 0,
+  },
+});
+
+const ATTACHED_OVERLAP = `var(--_field-status-overlap, ${spacingVars["--spacing-1-5"]})`;
+
+// Copied from Astryx 0.7.17 `FieldStatus/FieldStatus.tsx`.
+const statusStyles = stylex.create({
+  base: {
+    outlineWidth: { default: null, "@media (forced-colors: active)": "1px" },
+    outlineStyle: { default: null, "@media (forced-colors: active)": "solid" },
+    outlineColor: {
+      default: null,
+      "@media (forced-colors: active)": "CanvasText",
+    },
+    outlineOffset: { default: null, "@media (forced-colors: active)": "-1px" },
+    fontFamily: typographyVars["--font-family-body"],
+    fontSize: typeScaleVars["--text-supporting-size"],
+    lineHeight: typeScaleVars["--text-supporting-leading"],
+    overflowWrap: "anywhere",
+    "--_astryx-text-overflow-wrap": "anywhere",
+  },
+  attached: {
+    marginTop: `calc(-1 * ${ATTACHED_OVERLAP})`,
+    paddingBlockStart: `calc(${ATTACHED_OVERLAP} + ${spacingVars["--spacing-2"]})`,
+    paddingBlockEnd: spacingVars["--spacing-2"],
+    paddingInline: spacingVars["--spacing-2"],
+    borderEndStartRadius: radiusVars["--radius-element"],
+    borderEndEndRadius: radiusVars["--radius-element"],
+    pointerEvents: "none",
+  },
+  detached: {
+    marginTop: spacingVars["--spacing-1"],
+    paddingBlock: spacingVars["--spacing-2"],
+    paddingInline: spacingVars["--spacing-2"],
+    borderRadius: radiusVars["--radius-element"],
+  },
+  detachedContent: {
+    display: "flex",
+    alignItems: "flex-start",
+    gap: spacingVars["--spacing-1"],
+  },
+  detachedIcon: {
+    display: "inline-flex",
+    alignItems: "center",
+    height: `calc(${typeScaleVars["--text-supporting-size"]} * ${typeScaleVars["--text-supporting-leading"]})`,
+    flexShrink: 0,
+  },
+});
+
+// Copied from Astryx 0.7.17 `FieldStatus/FieldStatus.tsx`.
+const statusColorStyles = stylex.create({
+  warning: {
+    backgroundColor: colorVars["--color-warning-muted"],
+    color: colorVars["--color-on-warning-muted"],
+  },
+  error: {
+    backgroundColor: colorVars["--color-error-muted"],
+    color: colorVars["--color-on-error-muted"],
+  },
+  success: {
+    backgroundColor: colorVars["--color-success-muted"],
+    color: colorVars["--color-on-success-muted"],
+  },
+});
+
+// Copied from Astryx 0.7.17 `Field/FieldLabel.tsx`.
+const labelStyles = stylex.create({
+  labelGroup: {
+    display: "flex",
+    flexDirection: "column",
+  },
+  labelGroupHidden: {
+    display: "contents",
+  },
+  label: {
+    display: "flex",
+    alignItems: "center",
+    gap: spacingVars["--spacing-1"],
+    fontFamily: typographyVars["--font-family-body"],
+    fontSize: typeScaleVars["--text-label-size"],
+    lineHeight: typeScaleVars["--text-label-leading"],
+    fontWeight: fontWeightVars["--font-weight-semibold"],
+    color: colorVars["--color-text-primary"],
+    cursor: {
+      default: "pointer",
+      ':is(:disabled,[aria-disabled="true"])': "default",
+    },
+  },
+  labelDisabled: {
+    color: colorVars["--color-text-disabled"],
+    cursor: "default",
+  },
+  srOnly: {
+    borderStyle: "none",
+    clip: "rect(0, 0, 0, 0)",
+    height: 1,
+    insetInlineStart: 0,
+    margin: -1,
+    overflow: "hidden",
+    padding: 0,
+    pointerEvents: "none",
+    position: "absolute",
+    top: 0,
+    userSelect: "none",
+    whiteSpace: "nowrap",
+    width: 1,
+  },
+  optionalRequired: {
+    fontWeight: fontWeightVars["--font-weight-normal"],
+    fontSize: typeScaleVars["--text-supporting-size"],
+    lineHeight: typeScaleVars["--text-supporting-leading"],
+    color: colorVars["--color-text-secondary"],
+  },
+  description: {
+    fontFamily: typographyVars["--font-family-body"],
+    fontSize: typeScaleVars["--text-supporting-size"],
+    lineHeight: typeScaleVars["--text-supporting-leading"],
+    fontWeight: fontWeightVars["--font-weight-normal"],
+    color: colorVars["--color-text-secondary"],
+  },
+});
+
+/** The look props of a text field, with Astryx's names and values. */
+export interface FieldLookProps {
+  /** Names the control; always drawn, visually hidden when `isLabelHidden`. */
+  readonly label: string;
+  readonly isLabelHidden?: boolean | undefined;
+  /** Drawn between the label and the control, which it describes. */
+  readonly description?: string | undefined;
+  /** Shows "Optional" after the label; wins over `isRequired`. */
+  readonly isOptional?: boolean | undefined;
+  /** Shows "Required" after the label and sets `aria-required`. */
+  readonly isRequired?: boolean | undefined;
+  /**
+   * Colors the border of a valid field. A `message` draws below the control,
+   * which it describes.
+   */
+  readonly status?:
+    | {
+        readonly type: FieldLookStatusType;
+        readonly message?: string | undefined;
+      }
+    | undefined;
+  /**
+   * `attached`, the default, draws the message box under the control and the
+   * status icon in it; `detached` draws the box apart, with its own icon.
+   */
+  readonly statusVariant?: FieldStatusVariant | undefined;
+  /** The whole field's width. Numbers are pixels; strings are used as written. */
+  readonly width?: SizeValue | undefined;
+  /** StyleX styles for the field: the label, the control and the status. */
+  readonly containerXstyle?: stylex.StyleXStyles | undefined;
+  /** StyleX styles for the bordered box around the control. */
+  readonly controlXstyle?: stylex.StyleXStyles | undefined;
+}
+
+/** The touch-keyboard props of Astryx's `Field/textEntryTraits.ts`. */
+export interface TextEntryLookProps {
+  /** The native `enterkeyhint`. */
+  readonly enterKeyHint?: EnterKeyHint | undefined;
+  /** The native `inputmode`. */
+  readonly inputMode?: InputMode | undefined;
+  /** The native `autocapitalize`. */
+  readonly autoCapitalize?: AutoCapitalize | undefined;
+  /** The native `autocorrect`, `on` or `off`. */
+  readonly hasAutoCorrect?: boolean | undefined;
+}
+
+interface Attributed<B> {
+  readonly attr: (name: string, value: string | undefined) => B;
+}
+
+/** Writes the touch-keyboard props as their native attributes. */
+export const withTextEntry = <B extends Attributed<B>>(
+  element: B,
+  props: TextEntryLookProps,
+): B =>
+  element
+    .attr("enterkeyhint", props.enterKeyHint)
+    .attr("inputmode", props.inputMode)
+    .attr("autocapitalize", props.autoCapitalize)
+    .attr(
+      "autocorrect",
+      props.hasAutoCorrect === undefined
+        ? undefined
+        : props.hasAutoCorrect
+          ? "on"
+          : "off",
+    );
+
+type FieldParts = Parameters<Parameters<typeof Field.Field>[1]["view"]>[0];
+
+/** What the field tells the control it draws. */
+export interface FieldControl {
+  /** The kit's `control` part, for the `<input>` or `<textarea>`. */
+  readonly control: FieldParts["control"];
+  readonly status: FieldStatusType | undefined;
+  readonly isAttached: boolean;
+  readonly isDisabled: boolean;
+  readonly isRequired: boolean;
+  /**
+   * The message box's id while it describes the control and the kit doesn't:
+   * a warning's or a success's message, or a disabled error's.
+   */
+  readonly describedBy: string | undefined;
+}
+
+const size = (value: SizeValue | undefined) =>
+  typeof value === "number" ? `${String(value)}px` : value;
+
+/**
+ * A labelled text field with Astryx's look. Draws the label, the
+ * description when there is one, the bordered box that `control` draws, and
+ * the message box; the kit's `Field` keeps whether its control has focus, so
+ * a view that draws several gives each its own place in the tree.
+ */
+export const TextField = <M>(
+  h: Html.H<M>,
+  options: {
+    readonly id: string;
+    readonly key?: string | undefined;
+    readonly look: FieldLookProps;
+    readonly props: {
+      readonly disabled?: boolean | undefined;
+      readonly invalid?: boolean | undefined;
+    };
+    readonly error?: string | undefined;
+    readonly control: (field: FieldControl) => ElementOf<M, "div">;
+  },
+) => {
+  const { look } = options;
+  const isLabelHidden = look.isLabelHidden === true;
+  const isDisabled = options.props.disabled === true;
+  const isOptional = look.isOptional === true;
+  const isRequired = look.isRequired === true && !isOptional;
+  const isError = options.props.invalid === true;
+  const status: FieldStatusType | undefined = isError
+    ? "error"
+    : look.status?.type;
+  const message = (isError ? options.error : look.status?.message) ?? "";
+  const isAttached = look.statusVariant !== "detached";
+  const { description } = look;
+  const statusId = h.id(`${options.id}-status`, look.label);
+  return Field.Field(h, {
+    key: options.key,
+    props: {
+      disabled: isDisabled,
+      invalid: options.props.invalid,
+      described: description !== undefined,
+    },
+    view: (field) => {
+      const marker = isOptional ? "Optional" : isRequired ? "Required" : null;
+      const label = withStyleX(
+        withThemeProps(field.label(h.label), "field-label", {}),
+        [
+          labelStyles.label,
+          isDisabled && labelStyles.labelDisabled,
+          isLabelHidden && labelStyles.srOnly,
+        ],
+      ).children(
+        look.label,
+        marker !== null &&
+          withStyleX(
+            elementOf(h, "span"),
+            labelStyles.optionalRequired,
+          ).children(
+            h.span.attr("aria-hidden", "true").children(" ∙ "),
+            marker,
+          ),
+      );
+      const control = options.control({
+        control: field.control,
+        status,
+        isAttached,
+        isDisabled,
+        isRequired,
+        describedBy:
+          message !== "" && !(isError && !isDisabled) ? statusId : undefined,
+      });
+      const statusBox =
+        status === undefined || message === ""
+          ? null
+          : withStyleX(
+              withThemeProps(
+                (isError ? field.error(h.div) : undefined) ??
+                  h.div.attr("id", statusId).attr("role", "status"),
+                "field-status",
+                { type: status, variant: isAttached ? "attached" : "detached" },
+              ),
+              [
+                statusStyles.base,
+                isAttached ? statusStyles.attached : statusStyles.detached,
+                statusColorStyles[status],
+                isAttached && fieldStyles.attachedStatusLayer,
+              ],
+            ).children(
+              isAttached
+                ? message
+                : withStyleX(
+                    elementOf(h, "span"),
+                    statusStyles.detachedContent,
+                  ).children(
+                    withStyleX(
+                      elementOf(h, "span"),
+                      statusStyles.detachedIcon,
+                    ).children(
+                      withThemeProps(
+                        StatusIcon(h, status, "sm", "inherit"),
+                        "field-status-icon",
+                        { type: status },
+                      ),
+                    ),
+                    h.span.children(message),
+                  ),
+            );
+      // Astryx's fallback for an error without a message, so assistive
+      // technology hears the error. Not an alert, as Astryx's isn't.
+      const fallback =
+        isError &&
+        message === "" &&
+        field
+          .error(
+            withStyleX(
+              elementOf(h, "span"),
+              visuallyHiddenStyles.visuallyHidden,
+            ),
+          )
+          ?.attr("role", undefined)
+          .children("Invalid value");
+      return withStyleX(
+        withThemeProps(field.root(h.div), "field", {}),
+        [
+          fieldStyles.container,
+          !isLabelHidden && fieldStyles.containerGap,
+          look.containerXstyle,
+        ],
+        { width: size(look.width) },
+      ).children(
+        description === undefined
+          ? label
+          : withStyleX(elementOf(h, "div"), [
+              labelStyles.labelGroup,
+              isLabelHidden && labelStyles.labelGroupHidden,
+            ]).children(
+              label,
+              withStyleX(field.description(h.span), [
+                labelStyles.description,
+                isLabelHidden && labelStyles.srOnly,
+              ]).children(description),
+            ),
+        isAttached
+          ? withStyleX(elementOf(h, "div"), [
+              fieldStyles.inputStatusWrapper,
+              fieldStyles.stretch,
+            ]).children(control, fallback, statusBox)
+          : [control, fallback, statusBox],
+      );
+    },
+  });
+};

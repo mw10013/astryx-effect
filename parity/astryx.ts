@@ -14,6 +14,7 @@ import {
 import { Spinner } from "@astryxdesign/core/Spinner";
 import { Stack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
+import { TextArea } from "@astryxdesign/core/TextArea";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { TopNavItem } from "@astryxdesign/core/TopNav";
 import { VStack } from "@astryxdesign/core/VStack";
@@ -37,6 +38,7 @@ import {
   type Node,
   type SegmentedControlItemProps,
   type SegmentedControlProps,
+  type TextAreaProps,
   type TextInputProps,
 } from "./cases.ts";
 
@@ -78,6 +80,7 @@ const COMPONENTS = {
   SegmentedControl,
   SegmentedControlItem,
   TextInput,
+  TextArea,
   Spinner,
   Icon,
   TopNavItem,
@@ -95,7 +98,7 @@ const toAstryxTextInputProps = ({
   error,
   status,
   ...look
-}: TextInputProps) => ({
+}: TextInputProps | TextAreaProps) => ({
   ...look,
   value: props.value,
   isDisabled: props.disabled,
@@ -120,7 +123,7 @@ const toAstryxSegmentedControlItemProps = ({
 const propsOf = (node: Node): object =>
   node.component === "Button" || node.component === "IconButton"
     ? toAstryxButtonProps(node.props)
-    : node.component === "TextInput"
+    : node.component === "TextInput" || node.component === "TextArea"
       ? { ...toAstryxTextInputProps(node.props), onChange: () => undefined }
       : node.component === "SegmentedControl"
         ? {
@@ -165,6 +168,7 @@ const D = {
   HStack,
   Button,
   TextInput,
+  TextArea,
   SegmentedControl,
   SegmentedControlItem,
 } as unknown as Record<string, ComponentType<Record<string, unknown>>>;
@@ -247,8 +251,8 @@ const Live = ({ node }: { readonly node: LiveNode }) => {
       dialog(node.props, isOpen, setOpen),
     );
   }
-  if (node.component === "TextInput") {
-    return createElement(D.TextInput, {
+  if (node.component === "TextInput" || node.component === "TextArea") {
+    return createElement(D[node.component], {
       ...toAstryxTextInputProps(node.props),
       value,
       onChange: setValue,

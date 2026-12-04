@@ -83,6 +83,13 @@ const PORTS = [
     // Astryx's `tooltip` placement draws a tooltip, which is not ported.
     narrowed: { statusVariant: "'attached' | 'detached'" },
   },
+  {
+    name: "TextArea",
+    file: "TextArea.ts",
+    lookProps: "TextAreaLookProps",
+    // Astryx's `tooltip` placement draws a tooltip, which is not ported.
+    narrowed: { statusVariant: "'attached' | 'detached'" },
+  },
   // `element` takes the caller's `h.div` for the popup, where Astryx takes
   // DOM props.
   {
