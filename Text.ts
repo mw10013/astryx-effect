@@ -80,7 +80,7 @@ export const TextOmittedProps = {
   hasTruncateTooltip: {
     rule: "out-of-scope",
     reason:
-      "No tooltip with the whole text of a cut line; set a `title` where it matters.",
+      "No tooltip with the whole text of a cut line: the kit's `Tooltip` triggers only on a button or a link, so set a `title` where it matters.",
   },
   hasCapsize: {
     rule: "out-of-scope",

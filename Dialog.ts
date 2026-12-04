@@ -74,6 +74,7 @@ import {
 } from "./internal.ts";
 import { LayoutHeader } from "./Layout.ts";
 import { Text } from "./Text.ts";
+import { Tooltip } from "./Tooltip.ts";
 
 export type DialogVariant = "standard" | "fullscreen";
 
@@ -624,13 +625,18 @@ export const DialogHeader = <M>(
         ).children(
           props.endContent,
           hasClose &&
-            Button(h, {
-              label: "Close",
-              tooltip: "Close",
-              variant: "ghost" satisfies ButtonVariant,
-              icon: closeIcon(h),
-              isIconOnly: true,
-              element: dialog.close(h.button),
+            Tooltip(h, {
+              key: "close",
+              content: "Close",
+              view: (tooltip) =>
+                Button(h, {
+                  label: "Close",
+                  tooltip: tooltip.trigger,
+                  variant: "ghost" satisfies ButtonVariant,
+                  icon: closeIcon(h),
+                  isIconOnly: true,
+                  element: dialog.close(h.button),
+                }),
             }),
         ),
     ),

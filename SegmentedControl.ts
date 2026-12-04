@@ -263,7 +263,9 @@ const iconSizeStyles = stylex.create({
  * `SegmentedControlItem` children.
  *
  * It has no sliding selection, touch press feedback, wider touch target or
- * arrow-key hint, and `disabledMessage` is a `title`, not a tooltip.
+ * arrow-key hint. `disabledMessage` is a `title` on the group, not a
+ * tooltip: the kit's `Tooltip` triggers only on a button or a link, and a
+ * disabled group's segments take no focus.
  */
 export const makeSegmentedControl = <V extends string>(options: {
   readonly value: Schema.Codec<V, string>;

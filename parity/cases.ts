@@ -168,6 +168,18 @@ export interface DialogProps {
     | undefined;
 }
 
+/**
+ * A tooltip around a button, which the case opens with keyboard focus on the
+ * button. `side` and `align` are the kit's, where Astryx takes `placement`
+ * `above` or `below` and `alignment`.
+ */
+export interface TooltipProps {
+  readonly content: string;
+  readonly side?: "top" | "bottom" | undefined;
+  readonly align?: "start" | "center" | undefined;
+  readonly button: ButtonProps;
+}
+
 export type Child = string | Node;
 
 export type Node =
@@ -246,6 +258,11 @@ export type Node =
       readonly props: DialogProps;
       readonly children: readonly [];
     }
+  | {
+      readonly component: "Tooltip";
+      readonly props: TooltipProps;
+      readonly children: readonly [];
+    }
   | SegmentedControlItemNode;
 
 export interface SegmentedControlItemNode {
@@ -270,6 +287,8 @@ export type PseudoState = "hover" | "focus-visible" | "active";
 export interface CaseState {
   readonly pseudo: PseudoState;
   readonly target: string;
+  /** The state opens a popover, which the screenshot waits for. */
+  readonly opensPopover?: boolean | undefined;
 }
 
 /**
@@ -597,6 +616,15 @@ const dialog = (props: Partial<DialogProps> = {}): Node => ({
   children: [],
 });
 const DIALOG_WIDTHS = [320, 560, 720] as const;
+/**
+ * A modal dialog with nothing to type in focuses its first control, the
+ * close button, and the page has had no pointer yet, so the focus is
+ * `:focus-visible` and the kit's tooltip opens on it.
+ */
+const CLOSE_TOOLTIP = {
+  reason:
+    "The kit's dialog focuses the close button on open, and the kit's tooltip opens on keyboard-visible focus; Astryx's opens only for focus the user moved",
+} as const satisfies ExpectedDiff;
 
 const three = () => [text("One"), text("Two"), text("Three")];
 /** Three texts of different heights, so cross-axis alignment shows. */
@@ -616,6 +644,29 @@ const STATES = [
 /** Padded, so a focus ring outside the control falls inside the screenshot. */
 const ringRoom = (child: Node): Node =>
   vstack({ padding: 2, hAlign: "start" }, child);
+
+/**
+ * Room above and below for the tooltip, off the page's edges. Aligned to the
+ * start, where both sides place it at the button's own edge, a whole pixel
+ * in from the box's, so its text rasterizes alike; centered, the button is
+ * centered too.
+ */
+const tooltip = (props: Partial<TooltipProps> = {}): Node =>
+  vstack(
+    { padding: 10, hAlign: props.align === "center" ? "center" : "start" },
+    {
+      component: "Tooltip",
+      props: {
+        content: "Move to Trash",
+        button: { label: "Trash", variant: "secondary" },
+        align: "start",
+        ...props,
+      },
+      children: [],
+    },
+  );
+const LONG_TOOLTIP =
+  "Send the selection, or the folder when nothing is selected, and a prompt to ChatGPT, then keep the replies beside the originals";
 
 export const CASES: readonly Case[] = [
   ...GAPS.map((gap) => ({
@@ -1403,6 +1454,7 @@ export const CASES: readonly Case[] = [
   },
   {
     id: "dialog-modal-width-560",
+    expectedDiff: CLOSE_TOOLTIP,
     width: 560,
     node: dialog({
       isModal: true,
@@ -1412,6 +1464,7 @@ export const CASES: readonly Case[] = [
   },
   {
     id: "dialog-modal-max-height",
+    expectedDiff: CLOSE_TOOLTIP,
     width: 400,
     node: dialog({
       isModal: true,
@@ -1421,6 +1474,7 @@ export const CASES: readonly Case[] = [
   },
   {
     id: "dialog-modal-position",
+    expectedDiff: CLOSE_TOOLTIP,
     width: 400,
     node: dialog({
       isModal: true,
@@ -1429,9 +1483,37 @@ export const CASES: readonly Case[] = [
   },
   {
     id: "dialog-modal-fullscreen",
+    expectedDiff: CLOSE_TOOLTIP,
     width: 400,
     node: dialog({ isModal: true, dialog: { variant: "fullscreen" } }),
   },
+  ...(
+    [
+      ["tooltip-top", tooltip(), undefined],
+      ["tooltip-bottom", tooltip({ side: "bottom" }), undefined],
+      [
+        "tooltip-center",
+        tooltip({ align: "center" }),
+        "The kit centers the popup by its whole-pixel width, so it sits a tenth of a pixel from Astryx's, and its text rasterizes apart",
+      ],
+      // Too tall for the room above: it flips below, wrapped at 300px.
+      [
+        "tooltip-long",
+        tooltip({ content: LONG_TOOLTIP, align: "center" }),
+        undefined,
+      ],
+    ] as const
+  ).map(([id, node, reason]) => ({
+    id,
+    width: 400,
+    node,
+    state: {
+      pseudo: "focus-visible" as const,
+      target: "Trash",
+      opensPopover: true,
+    },
+    ...(reason !== undefined && { expectedDiff: { reason } }),
+  })),
   ...STATES.flatMap((pseudo) => [
     ...BUTTON_VARIANTS.flatMap((variant) => [
       {

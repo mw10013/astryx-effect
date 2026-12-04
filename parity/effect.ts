@@ -21,6 +21,7 @@ import { Stack } from "#astryx-effect/Stack.ts";
 import { Text } from "#astryx-effect/Text.ts";
 import { TextArea } from "#astryx-effect/TextArea.ts";
 import { TextInput } from "#astryx-effect/TextInput.ts";
+import { Tooltip } from "#astryx-effect/Tooltip.ts";
 import { TopNavItem } from "#astryx-effect/TopNavItem.ts";
 import { VStack } from "#astryx-effect/VStack.ts";
 
@@ -87,6 +88,17 @@ const render = <M>(h: Html.H<M>, node: Node): View.Content<M> => {
   if (node.component === "TextInput") return TextInput(h, node.props);
   if (node.component === "TextArea") return TextArea(h, node.props);
   if (node.component === "Dialog") return dialog(h, node.props);
+  if (node.component === "Tooltip") {
+    const { content, side, align, button } = node.props;
+    return Tooltip(h, {
+      content,
+      props: {
+        ...(side !== undefined && { side }),
+        ...(align !== undefined && { align }),
+      },
+      view: (tooltip) => Button(h, { ...button, tooltip: tooltip.trigger }),
+    });
+  }
   if (node.component === "Spinner") return Spinner(h, node.props);
   if (node.component === "Icon") return Icon(h, node.props);
   if (node.component === "Banner") {

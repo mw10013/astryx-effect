@@ -16,6 +16,7 @@ import { Stack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { TextInput } from "@astryxdesign/core/TextInput";
+import { Tooltip } from "@astryxdesign/core/Tooltip";
 import { TopNavItem } from "@astryxdesign/core/TopNav";
 import { VStack } from "@astryxdesign/core/VStack";
 import type { IconNode } from "lucide";
@@ -40,6 +41,7 @@ import {
   type SegmentedControlProps,
   type TextAreaProps,
   type TextInputProps,
+  type TooltipProps,
 } from "./cases.ts";
 
 /**
@@ -222,16 +224,29 @@ const dialog = (
     }),
   );
 
+const tooltip = ({ content, side, align, button }: TooltipProps): ReactNode =>
+  createElement(
+    Tooltip,
+    {
+      content,
+      placement: side === "bottom" ? "below" : "above",
+      ...(align !== undefined && { alignment: align }),
+    },
+    createElement(D.Button, toAstryxButtonProps(button)),
+  );
+
 const render = (child: Child): ReactNode =>
   typeof child === "string"
     ? child
     : child.component === "Dialog"
       ? dialog(child.props)
-      : createElement(
-          COMPONENTS[child.component],
-          propsOf(child),
-          ...child.children.map(render),
-        );
+      : child.component === "Tooltip"
+        ? tooltip(child.props)
+        : createElement(
+            COMPONENTS[child.component],
+            propsOf(child),
+            ...child.children.map(render),
+          );
 
 const Live = ({ node }: { readonly node: LiveNode }) => {
   const [isOpen, setOpen] = useState(false);

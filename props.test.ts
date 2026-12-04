@@ -107,6 +107,7 @@ const PORTS = [
     args: "unknown",
     unlisted: ["hasClose"],
   },
+  { name: "Tooltip", file: "Tooltip.ts", lookProps: "TooltipLookProps" },
   {
     name: "Layout",
     file: "Layout.ts",

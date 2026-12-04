@@ -218,11 +218,11 @@ export const TextAreaOmittedProps = {
   },
   disabledMessage: {
     rule: "out-of-scope",
-    reason: "A tooltip; no tooltip is ported.",
+    reason: "A tooltip on the field, which no caller in the app shows.",
   },
   labelTooltip: {
     rule: "out-of-scope",
-    reason: "A tooltip; no tooltip is ported.",
+    reason: "A tooltip beside the label, which no caller in the app shows.",
   },
   startIcon: {
     rule: "out-of-scope",

@@ -29,6 +29,11 @@
  * `InputGroup` styles; the touch press that Astryx's press controller writes
  * as `data-astryx-press`, with its press layer and wider touch target; the
  * tooltip for a cut-off label.
+ *
+ * Astryx's `tooltip` string draws a tooltip from the button itself. Here a
+ * `Tooltip` around the button draws it, and `tooltip` takes the kit's
+ * `trigger` part, which the button applies to its `<button>`, its `element`
+ * included.
  */
 
 import type { ButtonSize, ButtonVariant } from "@astryxdesign/core/Button";
@@ -63,6 +68,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { Spinner } from "./Spinner.ts";
+import type { TooltipTrigger } from "./Tooltip.ts";
 
 export type { ButtonSize, ButtonVariant } from "@astryxdesign/core/Button";
 
@@ -305,8 +311,6 @@ export interface ButtonLookProps<M> {
   readonly width?: SizeValue | undefined;
   /** Drawn after the label; left out when `isIconOnly`. */
   readonly endContent?: View.Content<M> | string | undefined;
-  /** The native `title`, where Astryx draws a tooltip. */
-  readonly tooltip?: string | undefined;
   /** StyleX styles merged after the button's own. */
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
@@ -320,7 +324,7 @@ type KitButtonOptions<M> = NonNullable<
  * made from the caller's `h.button`, such as `Menu`'s `trigger` or
  * `Toolbar`'s `button`, which owns its press and disabled state.
  */
-export type ButtonBehaviorProps<M> =
+export type ButtonBehaviorProps<M> = (
   | (Pick<KitButtonOptions<M>, "props" | "onPress"> & {
       readonly element?: undefined;
     })
@@ -328,7 +332,11 @@ export type ButtonBehaviorProps<M> =
       readonly element: ElementOf<M, "button">;
       readonly props?: undefined;
       readonly onPress?: undefined;
-    };
+    }
+) & {
+  /** The `trigger` part of the `Tooltip` that describes the button. */
+  readonly tooltip?: TooltipTrigger | undefined;
+};
 
 export type ButtonProps<M> = ButtonLookProps<M> & ButtonBehaviorProps<M>;
 
@@ -353,8 +361,9 @@ export const Button = <M>(
   const isSolid = variant !== "ghost";
   const isLoading = props.isLoading === true;
   const iconSize = iconSizeByButtonSize[buttonSize];
+  const base = props.element ?? elementOf(h, "button");
   const button = withStyleX(
-    withThemeProps(props.element ?? elementOf(h, "button"), "button", {
+    withThemeProps(props.tooltip?.(base) ?? base, "button", {
       variant,
       size: buttonSize,
       elevation,
@@ -377,7 +386,6 @@ export const Button = <M>(
     .attr("name", props.name)
     .attr("value", props.value === undefined ? undefined : String(props.value))
     .attr("form", props.form)
-    .attr("title", props.tooltip)
     .attr(
       "aria-label",
       (isIconOnly && props.label !== "") || (isLoading && !isIconOnly)
@@ -451,6 +459,11 @@ export const buttonActionOmissions = {
   },
   onClick: { rule: "kit-owns-it", reason: "The kit's `onPress`." },
   type: { rule: "kit-owns-it", reason: "The kit's `props.type`." },
+  tooltip: {
+    rule: "kit-owns-it",
+    reason:
+      "A `Tooltip` around the button draws it; `tooltip` takes the tooltip's `trigger` part.",
+  },
 } satisfies OmittedProps;
 
 export const ButtonOmittedProps = {
