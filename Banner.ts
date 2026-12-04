@@ -12,12 +12,6 @@
  * `role: "alert"` lands on the title and description, with `aria-label`, so
  * the controls in the end area are not read as part of the alert; any other
  * role lands on the frame.
- *
- * `children` always show, as with Astryx's `collapsible={false}`.
- *
- * Left out: the dismiss button and its own hidden state, which an app gives
- * as end content tied to its own state; the toggle that collapses
- * `children`, with its own open state.
  */
 
 import type { BannerContainer, BannerStatus } from "@astryxdesign/core/Banner";
@@ -38,6 +32,7 @@ import type * as View from "effect/ui/View";
 import {
   elementOf,
   type ElementOf,
+  type OmittedProps,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
@@ -224,6 +219,27 @@ export interface BannerProps<M> {
   /** StyleX styles merged after the frame's own. */
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
+
+export const BannerOmittedProps = {
+  isDismissable: {
+    rule: "out-of-scope",
+    reason:
+      "The dismiss button and its own hidden state; an app draws it as `endContent` tied to its state.",
+  },
+  onDismiss: {
+    rule: "out-of-scope",
+    reason: "Belongs to `isDismissable`.",
+  },
+  dismissLabel: {
+    rule: "out-of-scope",
+    reason: "Belongs to `isDismissable`.",
+  },
+  collapsible: {
+    rule: "out-of-scope",
+    reason:
+      "The toggle that collapses `children`, with its own open state; `children` always show.",
+  },
+} satisfies OmittedProps;
 
 const isChildren = <M>(
   content: View.Content<M> | View.Children<M, never>,

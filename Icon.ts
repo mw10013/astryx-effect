@@ -9,9 +9,6 @@
  *
  * Astryx sizes an icon by its slot, such as a Button's, when `size` is left
  * out. Effect UI has no such context, so the caller names the size.
- *
- * Left out: registry names such as `'close'` and their `variant`; the status
- * glyphs a port needs are in `statusIcon.ts`.
  */
 
 import {
@@ -23,7 +20,12 @@ import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
 import type { IconNode } from "lucide";
 
-import { classOf, withThemeProps } from "./internal.ts";
+import {
+  classOf,
+  type OmittedProps,
+  sharedOmissions,
+  withThemeProps,
+} from "./internal.ts";
 
 export type { IconSize } from "@astryxdesign/core/Icon/IconSize.stylex";
 
@@ -103,6 +105,17 @@ export interface IconProps {
   /** StyleX styles merged after the icon's own. */
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
+
+export const IconOmittedProps = {
+  variant: {
+    rule: "out-of-scope",
+    reason:
+      "A registry glyph's variant; the glyph is a Lucide `IconNode`, and the status glyphs are in `statusIcon.ts`.",
+  },
+  className: sharedOmissions.className,
+  style: sharedOmissions.style,
+  ref: sharedOmissions.ref,
+} satisfies OmittedProps;
 
 /** A Lucide icon with Astryx's size, color and theme attributes. */
 export const Icon = <M>(h: Html.H<M>, props: IconProps) => {

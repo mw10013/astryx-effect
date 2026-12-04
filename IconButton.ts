@@ -24,3 +24,5 @@ export const IconButton = <M>(
   h: Html.H<M>,
   props: IconButtonProps<M>,
 ): ElementOf<M, "button"> => Button(h, { ...props, isIconOnly: true });
+
+export { buttonActionOmissions as IconButtonOmittedProps } from "./Button.ts";

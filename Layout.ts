@@ -12,12 +12,10 @@
  * variable the content reads. A content always uses the outer inline
  * padding, as Astryx's does without side panels.
  *
- * Left out: the `start` and `end` panels and `contentWidth`, with the
- * container queries that align to it; `defaultHasDividers`, a React context;
- * the scroll region's role and label that `LayoutContent` adds while it
- * overflows; the block bleed and corner variables a `Table` reads; the
- * `data-container` attribute naming the container a region sits in, which
- * the theme does not read.
+ * Left out: the scroll region's role and label that `LayoutContent` adds
+ * while it overflows; the block bleed and corner variables a `Table` reads;
+ * the `data-container` attribute naming the container a region sits in,
+ * which the theme does not read.
  */
 
 import {
@@ -40,6 +38,8 @@ import type * as View from "effect/ui/View";
 import {
   elementOf,
   type ElementOf,
+  type OmittedProps,
+  sharedOmissions,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
@@ -223,6 +223,32 @@ export interface LayoutProps<M> {
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
 
+export const LayoutOmittedProps = {
+  start: {
+    rule: "out-of-scope",
+    reason: "The start side panel, with the container queries that align it.",
+  },
+  end: {
+    rule: "out-of-scope",
+    reason: "The end side panel, with the container queries that align it.",
+  },
+  contentWidth: {
+    rule: "out-of-scope",
+    reason: "The content width the side panels align to.",
+  },
+  defaultHasDividers: {
+    rule: "react-runtime",
+    reason:
+      "A React context default for the regions' dividers; each region takes `hasDivider`.",
+  },
+  children: {
+    rule: "out-of-scope",
+    reason:
+      "Free children in place of the regions; `header`, `content` and `footer` draw them.",
+  },
+  ref: sharedOmissions.ref,
+} satisfies OmittedProps;
+
 /**
  * A header, a content and a footer stacked, each region drawn with
  * `LayoutHeader`, `LayoutContent` and `LayoutFooter`. Returns the root's
@@ -368,3 +394,19 @@ export const LayoutContent = <M>(
   ])
     .attr("role", props.role)
     .attr("aria-label", props.label);
+
+const edgeOmissions = {
+  children: {
+    rule: "kit-owns-it",
+    reason: "The third argument draws the region's content.",
+  },
+  ref: sharedOmissions.ref,
+} satisfies OmittedProps;
+
+export const LayoutHeaderOmittedProps = edgeOmissions;
+export const LayoutFooterOmittedProps = edgeOmissions;
+
+export const LayoutContentOmittedProps = {
+  children: sharedOmissions.children,
+  ref: sharedOmissions.ref,
+} satisfies OmittedProps;

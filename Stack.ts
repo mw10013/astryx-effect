@@ -27,6 +27,8 @@ import type * as Html from "effect/ui/html/Html";
 import {
   elementOf,
   type ElementOf,
+  type OmittedProps,
+  sharedOmissions,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
@@ -103,6 +105,13 @@ export interface StackProps<
   /** The cross axis (`align-items`) in either direction. */
   readonly align?: StackCrossAlignment | undefined;
 }
+
+export const StackOmittedProps = {
+  children: sharedOmissions.children,
+  className: sharedOmissions.className,
+  style: sharedOmissions.style,
+  ref: sharedOmissions.ref,
+} satisfies OmittedProps;
 
 const size = (value: SizeValue | undefined) =>
   typeof value === "number" ? `${String(value)}px` : value;

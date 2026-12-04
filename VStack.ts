@@ -35,3 +35,5 @@ export const VStack = <M, T extends StackElement = "div">(
     hAlign: hAlign ?? align,
     vAlign: vAlign ?? justify,
   });
+
+export { StackOmittedProps as VStackOmittedProps } from "./Stack.ts";

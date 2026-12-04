@@ -30,6 +30,8 @@ import type * as Html from "effect/ui/html/Html";
 import {
   elementOf,
   type ElementOf,
+  type OmittedProps,
+  sharedOmissions,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
@@ -186,6 +188,10 @@ export interface CardProps {
   /** StyleX styles merged after the card's own. */
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
+
+export const CardOmittedProps = {
+  children: sharedOmissions.children,
+} satisfies OmittedProps;
 
 const size = (value: SizeValue | undefined) =>
   typeof value === "number" ? `${String(value)}px` : value;

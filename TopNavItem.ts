@@ -13,8 +13,7 @@
  * does. A click handler goes on the returned builder.
  *
  * Left out: the drawer look inside a mobile `TopNav`; the action mode, a
- * `TopNavItem` without `href` that acts as a button; `as`, `target` and
- * `rel`; the touch press.
+ * `TopNavItem` without `href` that acts as a button; the touch press.
  */
 
 import {
@@ -35,6 +34,7 @@ import type * as View from "effect/ui/View";
 import {
   elementOf,
   type ElementOf,
+  type OmittedProps,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
@@ -105,6 +105,18 @@ export interface TopNavItemProps<M> {
   /** StyleX styles merged after the item's own. */
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
+
+export const TopNavItemOmittedProps = {
+  children: {
+    rule: "out-of-scope",
+    reason: "Custom content in place of the label; `label` and `icon` draw it.",
+  },
+  as: {
+    rule: "react-runtime",
+    reason:
+      "A custom link component, such as a router's; the item is an `<a>`.",
+  },
+} satisfies OmittedProps;
 
 /** A top bar's link with Astryx's look. Returns the `<a>`'s builder. */
 export const TopNavItem = <M>(

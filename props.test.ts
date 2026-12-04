@@ -12,6 +12,8 @@ import path from "node:path";
 
 import { assert, describe, it } from "@effect/vitest";
 
+import type { OmittedProps } from "./internal.ts";
+
 const ROOT = path.join(import.meta.dirname, "..");
 const CLI = path.join(
   ROOT,
@@ -19,51 +21,13 @@ const CLI = path.join(
 );
 const CHECK_DIR = path.join(ROOT, "node_modules/.tmp/astryx-effect-props");
 
-/** React-only props, and the Astryx features the ports leave out. */
-const LEFT_OUT = new Set([
-  "children",
-  "className",
-  "style",
-  "ref",
-  "id",
-  "hasTruncateTooltip",
-  "hasCapsize",
-]);
-
-/** Button's async loading, its link mode, and its React click handler. */
-const BUTTON_LEFT_OUT = [
-  "isInterruptible",
-  "clickAction",
-  "href",
-  "as",
-  "target",
-  "rel",
-] as const;
-
-/**
- * TextInput's async, loading and key callbacks; its tooltips, icon and clear button; and the class and inline
- * style props of its parts.
- */
-const TEXT_INPUT_LEFT_OUT = [
-  "changeAction",
-  "isLoading",
-  "onEnter",
-  "onKeyDown",
-  "disabledMessage",
-  "labelTooltip",
-  "startIcon",
-  "hasClear",
-  "containerClassName",
-  "containerStyle",
-  "controlClassName",
-  "controlStyle",
-] as const;
+const modules: Readonly<Record<string, Readonly<Record<string, unknown>>>> =
+  import.meta.glob(["./*.ts", "!./*.test.ts"], { eager: true });
 
 /**
  * Each port, its file, its props' type arguments (every tag its `as` takes,
- * or any message), props the port takes that the CLI leaves unlisted, props
- * of that component alone the port leaves out, and props whose value set the
- * port narrows, with the values it keeps.
+ * or any message), props the port takes that the CLI leaves unlisted, and
+ * props whose value set the port narrows, with the values it keeps.
  */
 const PORTS = [
   { name: "Stack", file: "Stack.ts", args: "StackElement" },
@@ -83,33 +47,26 @@ const PORTS = [
     file: "Button.ts",
     args: "unknown",
     unlisted: ["xstyle"],
-    leftOut: BUTTON_LEFT_OUT,
   },
   {
     name: "IconButton",
     file: "IconButton.ts",
     args: "unknown",
     unlisted: ["xstyle"],
-    leftOut: BUTTON_LEFT_OUT,
   },
   { name: "Spinner", file: "Spinner.ts" },
-  // The glyph is a Lucide `IconNode`; registry names and their `variant`
-  // are left out.
-  { name: "Icon", file: "Icon.ts", leftOut: ["variant"] },
+  { name: "Icon", file: "Icon.ts" },
   {
     name: "Banner",
     file: "Banner.ts",
     args: "unknown",
-    unlisted: ["role", "aria-label", "children"],
-    leftOut: ["isDismissable", "onDismiss", "dismissLabel", "collapsible"],
+    unlisted: ["role", "aria-label"],
   },
-  // TopNavItem's custom link component.
   {
     name: "TopNavItem",
     file: "TopNavItem.ts",
     args: "unknown",
     unlisted: ["xstyle"],
-    leftOut: ["as"],
   },
   // `element` takes the caller's `h.input`, where Astryx takes a `ref`.
   {
@@ -117,8 +74,7 @@ const PORTS = [
     file: "TextInput.ts",
     args: "unknown",
     unlisted: ["element"],
-    leftOut: TEXT_INPUT_LEFT_OUT,
-    // The `tooltip` placement is left out.
+    // Astryx's `tooltip` placement draws a tooltip, which is not ported.
     narrowed: { statusVariant: "'attached' | 'detached'" },
   },
   // `role`, `element`, `initialFocus` and `key`, where Astryx takes DOM
@@ -130,13 +86,11 @@ const PORTS = [
     unlisted: ["xstyle", "role", "element", "initialFocus", "key"],
   },
   { name: "DialogHeader", file: "Dialog.ts", args: "unknown" },
-  // Layout's side panels and content width, and the dividers' React context.
   {
     name: "Layout",
     file: "Layout.ts",
     args: "unknown",
     unlisted: ["xstyle"],
-    leftOut: ["start", "end", "contentWidth", "defaultHasDividers"],
   },
   { name: "LayoutHeader", file: "Layout.ts", unlisted: ["xstyle"] },
   { name: "LayoutContent", file: "Layout.ts", unlisted: ["xstyle"] },
@@ -151,9 +105,14 @@ const narrowed = (port: (typeof PORTS)[number], prop: string) =>
     ? (port.narrowed as Readonly<Record<string, string>>)[prop]
     : undefined;
 
-/** Type aliases that fail to compile where a port's props differ from Astryx's. */
-const assertions = (port: (typeof PORTS)[number]) => {
-  const { name } = port;
+type Port = (typeof PORTS)[number];
+
+const printed = new Map<string, readonly { prop: string; type: string }[]>();
+
+/** The props `vp run astryx component <Name>` prints, with their types. */
+const astryxProps = (name: string) => {
+  const cached = printed.get(name);
+  if (cached !== undefined) return cached;
   const out = execFileSync("node", [CLI, "component", name], {
     encoding: "utf8",
   });
@@ -162,19 +121,31 @@ const assertions = (port: (typeof PORTS)[number]) => {
   const sections = out.split(/^(?<heading>#+ .*)$/mu);
   const heading = sections.includes(`### ${name}`) ? `### ${name}` : "## Props";
   const section = sections[sections.indexOf(heading) + 1] ?? "";
-  const props = [...section.matchAll(/^- `(?<prop>\w+)`: `(?<type>[^`]*)`/gmu)]
-    .map(({ groups }) => ({
-      prop: groups?.prop ?? "",
-      type: groups?.type ?? "",
-    }))
-    .filter(
-      ({ prop }) =>
-        !LEFT_OUT.has(prop) &&
-        !(
-          "leftOut" in port &&
-          (port.leftOut as readonly string[]).includes(prop)
-        ),
-    );
+  const props = [
+    ...section.matchAll(/^- `(?<prop>\w+)`: `(?<type>[^`]*)`/gmu),
+  ].map(({ groups }) => ({
+    prop: groups?.prop ?? "",
+    type: groups?.type ?? "",
+  }));
+  printed.set(name, props);
+  return props;
+};
+
+const omittedProps = (port: Port): OmittedProps | undefined =>
+  modules[`./${port.file}`]?.[`${port.name}OmittedProps`] as
+    | OmittedProps
+    | undefined;
+
+/**
+ * Type aliases that fail to compile where a port's props differ from
+ * Astryx's, each named for its port and prop: `<Port>_takes_<prop>` for a
+ * prop neither taken nor listed, `<Port>_omits_<prop>` for a listed prop the
+ * port takes, and `<Port>Keys` for any other difference in names.
+ */
+const assertions = (port: Port, omitted: OmittedProps) => {
+  const { name } = port;
+  const all = astryxProps(name);
+  const props = all.filter(({ prop }) => !Object.hasOwn(omitted, prop));
   const keys = [
     ...props.map(({ prop }) => prop),
     ...("unlisted" in port ? port.unlisted : []),
@@ -183,6 +154,14 @@ const assertions = (port: (typeof PORTS)[number]) => {
     .join(" | ");
   return [
     `type ${name}Keys = Expect<Equal<keyof ${name}All, ${keys}>>;`,
+    ...props.map(
+      ({ prop }) =>
+        `type ${name}_takes_${prop} = Expect<${JSON.stringify(prop)} extends keyof ${name}All ? true : false>;`,
+    ),
+    ...Object.keys(omitted).map(
+      (prop) =>
+        `type ${name}_omits_${prop} = Expect<${JSON.stringify(prop)} extends keyof ${name}All ? false : true>;`,
+    ),
     // A type Astryx names (`SizeValue`, `boolean`) is checked by name only;
     // Stack's `as` takes a subset of React's `ElementType`.
     ...props
@@ -196,6 +175,27 @@ const assertions = (port: (typeof PORTS)[number]) => {
 
 describe("astryx-effect props", () => {
   it(
+    "list as omitted only props Astryx's CLI prints",
+    { timeout: 60_000 },
+    () => {
+      const stale = PORTS.flatMap((port) => {
+        const omitted = omittedProps(port);
+        if (omitted === undefined) {
+          return [`${port.file} exports no ${port.name}OmittedProps`];
+        }
+        const props = new Set(astryxProps(port.name).map(({ prop }) => prop));
+        return Object.keys(omitted)
+          .filter((prop) => !props.has(prop))
+          .map(
+            (prop) =>
+              `${port.name}OmittedProps.${prop}: Astryx has no such prop`,
+          );
+      });
+      assert.strictEqual(stale.join("\n"), "");
+    },
+  );
+
+  it(
     "match the names and values Astryx's CLI prints",
     { timeout: 60_000 },
     () => {
@@ -208,7 +208,7 @@ describe("astryx-effect props", () => {
         ]),
         "type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;",
         "type Expect<T extends true> = T;",
-        ...PORTS.flatMap(assertions),
+        ...PORTS.flatMap((port) => assertions(port, omittedProps(port) ?? {})),
         "export {};",
       ].join("\n");
       mkdirSync(CHECK_DIR, { recursive: true });
@@ -233,7 +233,8 @@ describe("astryx-effect props", () => {
       } catch (error) {
         errors = String((error as { stdout?: unknown }).stdout);
       }
-      // The failing lines name the alias, `<Port>_<prop>` or `<Port>Keys`.
+      // The failing lines name the alias: `<Port>_takes_<prop>`,
+      // `<Port>_omits_<prop>`, `<Port>_<prop>` or `<Port>Keys`.
       const lines = source.split("\n");
       const failed = [...errors.matchAll(/check\.ts\((?<line>\d+),/gu)].map(
         ({ groups }) => lines[Number(groups?.line) - 1],

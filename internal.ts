@@ -76,3 +76,45 @@ export const withThemeProps = <B extends Styled<B>>(
   }
   return element.class(stableClassName(component)).attrs(data);
 };
+
+/**
+ * Why a port leaves out an Astryx prop, after the rules for a difference in
+ * #51: the prop needs React's runtime, Astryx's feature is out of the port's
+ * scope, or Effect UI's kit or builder already does its job.
+ */
+export type OmissionRule = "react-runtime" | "out-of-scope" | "kit-owns-it";
+
+export interface Omission {
+  readonly rule: OmissionRule;
+  readonly reason: string;
+}
+
+/**
+ * The Astryx props one component leaves out, keyed by the name
+ * `vp run astryx component <Name>` prints. Each port exports one as
+ * `<Name>OmittedProps`, and `props.test.ts` fails on an Astryx prop the
+ * component neither takes nor lists, and on a listed prop it takes or Astryx
+ * no longer has.
+ */
+export type OmittedProps = Readonly<Record<string, Omission>>;
+
+/** The omissions many ports share, for the same reason everywhere. */
+export const sharedOmissions = {
+  children: {
+    rule: "kit-owns-it",
+    reason: "The caller chains `.children(...)` on the returned builder.",
+  },
+  className: {
+    rule: "kit-owns-it",
+    reason:
+      "A class goes on the returned builder; `xstyle` takes StyleX styles.",
+  },
+  style: {
+    rule: "kit-owns-it",
+    reason: "An inline style goes on the returned builder.",
+  },
+  ref: {
+    rule: "react-runtime",
+    reason: "A React ref; the returned builder is the element.",
+  },
+} as const satisfies OmittedProps;

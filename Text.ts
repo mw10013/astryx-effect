@@ -28,6 +28,8 @@ import type * as Html from "effect/ui/html/Html";
 import {
   elementOf,
   type ElementOf,
+  type OmittedProps,
+  sharedOmissions,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
@@ -69,6 +71,23 @@ export interface TextProps<T extends TextElement = "span"> {
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
 
+export const TextOmittedProps = {
+  children: sharedOmissions.children,
+  id: {
+    rule: "kit-owns-it",
+    reason: "An attribute on the returned builder.",
+  },
+  hasTruncateTooltip: {
+    rule: "out-of-scope",
+    reason:
+      "No tooltip with the whole text of a cut line; set a `title` where it matters.",
+  },
+  hasCapsize: {
+    rule: "out-of-scope",
+    reason: "Capsize's trim of the space above and below the line box.",
+  },
+} satisfies OmittedProps;
+
 const DEFAULT_COLOR: Partial<Record<TextType, TextColor>> = {
   supporting: "secondary",
   inherit: "inherit",
@@ -77,10 +96,6 @@ const DEFAULT_COLOR: Partial<Record<TextType, TextColor>> = {
 /**
  * Text in one of the theme's types. Returns the builder, so the caller chains
  * `.children(...)`.
- *
- * Unlike Astryx's `Text`, a text cut by `maxLines` shows no tooltip with the
- * whole text: the port has no `hasTruncateTooltip`. Set a `title` where the
- * whole text matters. `hasCapsize` is left out too.
  */
 export const Text = <M, T extends TextElement = "span">(
   h: Html.H<M>,

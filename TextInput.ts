@@ -22,11 +22,8 @@
  * through its own live regions. A disabled field keeps its message, but the
  * kit marks no disabled field invalid.
  *
- * Left out: the `tooltip` status variant; the message box's entry animation;
- * the `onEnter` and `onKeyDown` callbacks, as a form's submit handles Enter;
- * `changeAction` and `isLoading`; `disabledMessage`, `labelTooltip`,
- * `startIcon` and `hasClear`; a click on the wrapper or the description
- * focusing the input; `InputGroup` and `FormLayout` placement.
+ * Left out: the message box's entry animation; a click on the wrapper or the
+ * description focusing the input; `InputGroup` and `FormLayout` placement.
  */
 
 import {
@@ -48,7 +45,12 @@ import type * as Html from "effect/ui/html/Html";
 import * as Field from "effect/ui/kit/Field";
 import * as Input from "effect/ui/kit/Input";
 
-import { elementOf, withStyleX, withThemeProps } from "./internal.ts";
+import {
+  elementOf,
+  type OmittedProps,
+  withStyleX,
+  withThemeProps,
+} from "./internal.ts";
 import { StatusIcon } from "./statusIcon.ts";
 
 export type TextInputType =
@@ -505,6 +507,58 @@ export interface TextInputProps<M> {
    */
   readonly element?: Input.InputElement<M> | undefined;
 }
+
+export const TextInputOmittedProps = {
+  changeAction: {
+    rule: "react-runtime",
+    reason:
+      "An async handler whose promise drives the pending state; `onChange` sends a message.",
+  },
+  isLoading: {
+    rule: "out-of-scope",
+    reason: "The spinner that shows `changeAction` pending.",
+  },
+  onEnter: {
+    rule: "kit-owns-it",
+    reason: "A form's submit handles Enter.",
+  },
+  onKeyDown: {
+    rule: "kit-owns-it",
+    reason: "A key handler goes on the caller's `element`.",
+  },
+  disabledMessage: {
+    rule: "out-of-scope",
+    reason: "A tooltip; no tooltip is ported.",
+  },
+  labelTooltip: {
+    rule: "out-of-scope",
+    reason: "A tooltip; no tooltip is ported.",
+  },
+  startIcon: {
+    rule: "out-of-scope",
+    reason: "The icon inside the field, before the text.",
+  },
+  hasClear: {
+    rule: "out-of-scope",
+    reason: "The button inside the field that clears it.",
+  },
+  containerClassName: {
+    rule: "kit-owns-it",
+    reason: "`containerXstyle` takes StyleX styles.",
+  },
+  containerStyle: {
+    rule: "kit-owns-it",
+    reason: "`containerXstyle` takes StyleX styles.",
+  },
+  controlClassName: {
+    rule: "kit-owns-it",
+    reason: "A class goes on the caller's `element`.",
+  },
+  controlStyle: {
+    rule: "kit-owns-it",
+    reason: "An inline style goes on the caller's `element`.",
+  },
+} satisfies OmittedProps;
 
 const flag = (on: boolean) => (on ? "" : undefined);
 

@@ -28,6 +28,7 @@ import {
   classOf,
   elementOf,
   type ElementOf,
+  type OmittedProps,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
@@ -178,6 +179,8 @@ export interface SpinnerProps {
   /** StyleX styles merged after the spinner's own. */
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
+
+export const SpinnerOmittedProps = {} satisfies OmittedProps;
 
 /**
  * An animated loading indicator, a `progressbar` named "Loading" unless

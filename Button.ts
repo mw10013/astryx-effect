@@ -18,11 +18,10 @@
  * content. It drops its own `onClick` then; a click handler the caller chains
  * still runs, so its `update` ignores a click while busy.
  *
- * Left out: `isInterruptible` and `clickAction`; the live region that says
- * "Loading"; `href`, `as`,
- * `target` and `rel`; `ButtonGroup` and `InputGroup` styles; the touch press
- * that Astryx's press controller writes as `data-astryx-press`, with its press
- * layer and wider touch target; the tooltip for a cut-off label.
+ * Left out: the live region that says "Loading"; `ButtonGroup` and
+ * `InputGroup` styles; the touch press that Astryx's press controller writes
+ * as `data-astryx-press`, with its press layer and wider touch target; the
+ * tooltip for a cut-off label.
  */
 
 import type { ButtonSize, ButtonVariant } from "@astryxdesign/core/Button";
@@ -50,6 +49,8 @@ import type * as View from "effect/ui/View";
 import {
   elementOf,
   type ElementOf,
+  type OmittedProps,
+  sharedOmissions,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
@@ -394,3 +395,36 @@ export const Button = <M>(
     ? button
     : button.on("click", props.onClick);
 };
+
+/** The Astryx props `Button` and `IconButton` both leave out. */
+export const buttonActionOmissions = {
+  clickAction: {
+    rule: "react-runtime",
+    reason:
+      "An async handler whose promise drives the loading state; `onClick` sends a message and `isLoading` shows busy.",
+  },
+  isInterruptible: {
+    rule: "react-runtime",
+    reason: "Belongs to `clickAction`.",
+  },
+  href: {
+    rule: "out-of-scope",
+    reason: "Link mode; a link is a `TopNavItem` or the caller's `h.a`.",
+  },
+  as: {
+    rule: "react-runtime",
+    reason: "A custom element or link component; the button is a `<button>`.",
+  },
+  target: { rule: "out-of-scope", reason: "Belongs to `href`." },
+  rel: { rule: "out-of-scope", reason: "Belongs to `href`." },
+} satisfies OmittedProps;
+
+export const ButtonOmittedProps = {
+  ...buttonActionOmissions,
+  children: {
+    rule: "out-of-scope",
+    reason:
+      "Custom content in place of the label; `label`, `icon` and `endContent` draw it.",
+  },
+  ref: sharedOmissions.ref,
+} satisfies OmittedProps;

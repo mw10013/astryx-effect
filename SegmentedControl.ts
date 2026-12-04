@@ -27,7 +27,12 @@ import type * as Html from "effect/ui/html/Html";
 import * as ToggleGroup from "effect/ui/kit/ToggleGroup";
 import type * as View from "effect/ui/View";
 
-import { elementOf, withStyleX, withThemeProps } from "./internal.ts";
+import {
+  elementOf,
+  type OmittedProps,
+  withStyleX,
+  withThemeProps,
+} from "./internal.ts";
 
 export type SegmentedControlSize = "sm" | "md" | "lg";
 export type SegmentedControlLayout = "hug" | "fill";
@@ -51,6 +56,14 @@ export interface SegmentedControlProps<M, V extends string = string> {
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
 
+export const SegmentedControlOmittedProps = {
+  children: {
+    rule: "react-runtime",
+    reason:
+      "`SegmentedControlItem` elements; the items are the third argument.",
+  },
+} satisfies OmittedProps;
+
 export interface SegmentedControlItemProps<M, V extends string = string> {
   readonly value: V;
   /** The segment's text, or its `aria-label` when `isLabelHidden`. */
@@ -60,6 +73,8 @@ export interface SegmentedControlItemProps<M, V extends string = string> {
   readonly icon?: View.Content<M> | string | undefined;
   readonly isDisabled?: boolean | undefined;
 }
+
+export const SegmentedControlItemOmittedProps = {} satisfies OmittedProps;
 
 // Copied from Astryx 0.7.17 `SegmentedControl/SegmentedControl.tsx`.
 const controlStyles = stylex.create({

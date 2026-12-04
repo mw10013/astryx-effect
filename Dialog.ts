@@ -65,6 +65,7 @@ import { Button } from "./Button.ts";
 import {
   elementOf,
   type ElementOf,
+  type OmittedProps,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
@@ -268,6 +269,13 @@ export interface DialogProps<M> {
   /** StyleX styles merged after the dialog's own. */
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
+
+export const DialogOmittedProps = {
+  children: {
+    rule: "kit-owns-it",
+    reason: "The third argument draws the content from the kit's parts.",
+  },
+} satisfies OmittedProps;
 
 /**
  * A modal dialog with Astryx's look. `view` draws its content, usually a
@@ -497,6 +505,8 @@ export interface DialogHeaderProps<M> {
   /** A border under the header. */
   readonly hasDivider?: boolean | undefined;
 }
+
+export const DialogHeaderOmittedProps = {} satisfies OmittedProps;
 
 const isDrawn = (content: unknown) =>
   content !== undefined &&
