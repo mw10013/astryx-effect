@@ -28,5 +28,5 @@
     "alchemy.run.ts",
     "vite.config.ts"
   ],
-  "exclude": ["node_modules"]
+  "exclude": ["node_modules", "site/dist"]
 }
