@@ -63,7 +63,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
-import { visuallyHiddenStyles } from "./visuallyHidden.ts";
+import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
 export type SideNavItemSize = "sm" | "md" | "lg";
 

@@ -27,7 +27,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { visuallyHiddenStyles } from "./visuallyHidden.ts";
+import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
 // Copied from Astryx 0.7.19 `SideNav/SideNavSection.tsx`.
 const styles = stylex.create({
