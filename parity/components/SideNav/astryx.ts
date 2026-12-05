@@ -41,7 +41,8 @@ export const renderers: Renderers = {
     );
   },
   SideNavItem: (node, render) => {
-    const { actions, isOpen, ...props } = node.props;
+    // Astryx's rows read the collapsed state from their SideNav.
+    const { actions, isOpen, isNavCollapsed: _rail, ...props } = node.props;
     return createElement(
       loose(SideNavItem),
       {

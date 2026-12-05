@@ -79,6 +79,7 @@ export const SideNavRail = Html.component({
                 icon,
                 href: `#${label}`,
                 isSelected: label === model.page,
+                isNavCollapsed: model.isCollapsed,
               }).on("click", SideNavRailMessage.PressedPage({ page: label }), {
                 preventDefault: true,
               }),

@@ -29,16 +29,21 @@
  * the row's end, after the toggle, and the row draws the focus ring while the
  * link inside it has focus.
  *
- * On a collapsed `SideNav`'s rail, which the nav's `data-collapsed` drives
- * in CSS, the row draws its icon alone in a square, its label visually
- * hidden so it still names the row; a row without an icon, its end content,
- * actions, toggle and nested rows are not drawn.
+ * On a collapsed `SideNav`'s rail, which the nav's `data-collapsed` drives in
+ * CSS, the row draws its icon alone in a square, its label visually hidden so
+ * it still names the row; a row without an icon, its end content, actions,
+ * toggle and nested rows are not drawn. Astryx's rows read the collapsed state
+ * from React context, which a view function has none of, so the caller passes
+ * it to each top-level row as `isNavCollapsed`. There the link or button is
+ * the trigger of a `Tooltip` holding the label, on its end side, which
+ * hovering it or focusing it by keyboard shows.
  *
- * Left out: the rail's label tooltip and the popover that opens a collapsed
- * row's children; closing the phone drawer on a click; the touch
- * press; the small size Astryx hands the controls in `actions`, which the
- * caller sets on each; the nested group's height motion, which here is the
- * kit panel's.
+ * Left out: the popover that opens a collapsed row's children; hovering a
+ * disabled rail row, which takes no pointer, shows no tooltip, since the kit's
+ * trigger is the button and Astryx's row is not one; closing the phone drawer
+ * on a click; the touch press; the small size Astryx hands the controls in
+ * `actions`, which the caller sets on each; the nested group's height motion,
+ * which here is the kit panel's.
  */
 
 import { navItemStyles } from "@astryxdesign/core/NavItem/navItemStyles.stylex";
@@ -71,6 +76,7 @@ import {
 } from "./internal.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { sideNavMarker } from "./sideNavMarker.stylex.ts";
+import { Tooltip } from "./Tooltip.ts";
 import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
 export type SideNavItemSize = "sm" | "md" | "lg";
@@ -346,6 +352,13 @@ export interface SideNavItemProps<M> {
    * `props` and `onEmit`.
    */
   readonly collapsible?: SideNavItemCollapsible<M> | undefined;
+  /**
+   * The `SideNav` is collapsed to its rail, the state its `collapsible`
+   * holds. Pass it to the top-level rows, which then show their label in a
+   * tooltip. The label and `href` name that tooltip's instance, so two such
+   * rows under one component differ in one of them.
+   */
+  readonly isNavCollapsed?: boolean | undefined;
   /** StyleX styles merged after the row's own. */
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
@@ -460,12 +473,21 @@ const drawItem = <M>(
         : isRowTrigger && disclosure !== undefined
           ? disclosure.trigger(button())
           : button();
+  const labelled =
+    props.isNavCollapsed === true && icon !== undefined
+      ? Tooltip(h, {
+          key: `side-nav-item-${props.label}-${props.href ?? ""}`,
+          content: props.label,
+          props: { side: "inline-end" },
+          view: ({ trigger }) => trigger(control.children(...content)),
+        })
+      : control.children(...content);
   const row = hasRowWrapper
     ? withStyleX(themed("div"), [
         hasActions && focusOutlineStyles.focusWithinFirstChild,
         ...rowLook,
       ]).children(
-        control.children(...content),
+        labelled,
         hasOwnToggle
           ? disclosure
               .trigger(
@@ -487,7 +509,7 @@ const drawItem = <M>(
             )
           : null,
       )
-    : control.children(...content);
+    : labelled;
   const labelId = h.id("side-nav-item-label", props.label);
   const group = withStyleX(elementOf(h, "div"), [
     indentStyles.group,
