@@ -5,7 +5,7 @@ import code from "./FormTwoColumn.ts?raw";
 
 export const template: Template = {
   slug: "form-two-column",
-  name: "Form, two columns",
+  name: "Form - Two-column",
   description:
     "A marketing contact page: a headline and picture beside a form card, over a strip of contact addresses.",
   code,

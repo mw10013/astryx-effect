@@ -7,7 +7,7 @@ import code from "./Dashboard.ts?raw";
 
 export const template: Template = {
   slug: "dashboard",
-  name: "Analytics dashboard",
+  name: "Dashboard - Analytics",
   description:
     "An analytics dashboard with an active-users chart, metric cards with sparklines, demographic breakdowns and top-pages and top-events tables.",
   code,

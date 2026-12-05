@@ -7,7 +7,7 @@ import code from "./LoginCard.ts?raw";
 
 export const template: Template = {
   slug: "login-card",
-  name: "Login card",
+  name: "Login - Card",
   description:
     "A sign-in card with an inline password error, Apple and Google sign-in, and links to sign up and the terms.",
   code,

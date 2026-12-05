@@ -5,7 +5,7 @@ import code from "./LoginPage.ts?raw";
 
 export const template: Template = {
   slug: "login",
-  name: "Login",
+  name: "Login - Basic",
   description:
     "A centered sign-in card that checks both fields are filled and shows a loading button while it signs in.",
   code,

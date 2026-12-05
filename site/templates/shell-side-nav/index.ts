@@ -7,7 +7,7 @@ import code from "./ShellSideNav.ts?raw";
 
 export const template: Template = {
   slug: "shell-side-nav",
-  name: "Shell, side nav",
+  name: "Shell - Left Sidebar",
   description:
     "An AI assistant's app shell: a collapsible, resizable side nav of workspaces and conversations beside a chat.",
   code,
