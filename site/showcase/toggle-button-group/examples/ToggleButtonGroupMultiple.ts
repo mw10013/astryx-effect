@@ -1,9 +1,18 @@
+import { svg } from "astryx-effect/glyph.ts";
 import { Icon } from "astryx-effect/Icon.ts";
 import { ToggleButtonGroup } from "astryx-effect/ToggleButtonGroup.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import { Italic, Strikethrough, Underline } from "lucide";
+import {
+  Italic as ItalicSvg,
+  Strikethrough as StrikethroughSvg,
+  Underline as UnderlineSvg,
+} from "lucide-static";
+
+const Italic = svg(ItalicSvg);
+const Strikethrough = svg(StrikethroughSvg);
+const Underline = svg(UnderlineSvg);
 
 const ToggleButtonGroupMultipleMessage = UiSchema.TaggedEnum({
   ToggledFormat: { value: Schema.Array(Schema.String) },

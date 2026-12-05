@@ -1,3 +1,4 @@
+import { svg } from "astryx-effect/glyph.ts";
 import { Icon } from "astryx-effect/Icon.ts";
 import { IconButton } from "astryx-effect/IconButton.ts";
 import { SideNav } from "astryx-effect/SideNav.ts";
@@ -5,7 +6,17 @@ import { SideNavItem } from "astryx-effect/SideNavItem.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import { Building2, Pin, PinOff, User } from "lucide";
+import {
+  Building2 as Building2Svg,
+  PinOff as PinOffSvg,
+  Pin as PinSvg,
+  User as UserSvg,
+} from "lucide-static";
+
+const Building2 = svg(Building2Svg);
+const Pin = svg(PinSvg);
+const PinOff = svg(PinOffSvg);
+const User = svg(UserSvg);
 
 const WORKSPACES = [
   { name: "Personal", icon: User, chats: ["Trip ideas", "Reading list"] },

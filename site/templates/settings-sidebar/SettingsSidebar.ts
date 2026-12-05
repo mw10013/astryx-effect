@@ -10,6 +10,7 @@ import { Button } from "astryx-effect/Button.ts";
 import { Card } from "astryx-effect/Card.ts";
 import { Center } from "astryx-effect/Center.ts";
 import { Divider } from "astryx-effect/Divider.ts";
+import { type Glyph, svg } from "astryx-effect/glyph.ts";
 import { Heading } from "astryx-effect/Heading.ts";
 import { HStack } from "astryx-effect/HStack.ts";
 import { Icon } from "astryx-effect/Icon.ts";
@@ -31,22 +32,36 @@ import * as Select from "effect/ui/kit/Select";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 import {
-  ArrowLeft,
-  Bell,
-  Briefcase,
-  ChevronRight,
-  CreditCard,
-  FileText,
-  Globe,
-  type IconNode,
-  Lock,
-  Monitor,
-  Share2,
-  ShieldCheck,
-  SquarePen,
-  User,
-  Wrench,
-} from "lucide";
+  ArrowLeft as ArrowLeftSvg,
+  Bell as BellSvg,
+  Briefcase as BriefcaseSvg,
+  ChevronRight as ChevronRightSvg,
+  CreditCard as CreditCardSvg,
+  FileText as FileTextSvg,
+  Globe as GlobeSvg,
+  Lock as LockSvg,
+  Monitor as MonitorSvg,
+  Share2 as Share2Svg,
+  ShieldCheck as ShieldCheckSvg,
+  SquarePen as SquarePenSvg,
+  User as UserSvg,
+  Wrench as WrenchSvg,
+} from "lucide-static";
+
+const ArrowLeft = svg(ArrowLeftSvg);
+const Bell = svg(BellSvg);
+const Briefcase = svg(BriefcaseSvg);
+const ChevronRight = svg(ChevronRightSvg);
+const CreditCard = svg(CreditCardSvg);
+const FileText = svg(FileTextSvg);
+const Globe = svg(GlobeSvg);
+const Lock = svg(LockSvg);
+const Monitor = svg(MonitorSvg);
+const Share2 = svg(Share2Svg);
+const ShieldCheck = svg(ShieldCheckSvg);
+const SquarePen = svg(SquarePenSvg);
+const User = svg(UserSvg);
+const Wrench = svg(WrenchSvg);
 
 const NARROW_QUERY = "(max-width: 768px)";
 
@@ -361,7 +376,7 @@ const choiceRow = (
   );
 };
 
-const iconBox = <M>(h: Html.H<M>, icon: IconNode) =>
+const iconBox = <M>(h: Html.H<M>, icon: Glyph) =>
   Center(h, { width: 48, height: 48, xstyle: styles.iconBox }).children(
     Icon(h, { icon }),
   );
@@ -635,7 +650,7 @@ export const SettingsSidebar = Html.component({
       ),
     );
 
-    const faq = (icon: IconNode, title: string, body: string) =>
+    const faq = (icon: Glyph, title: string, body: string) =>
       HStack(h, { gap: 3, vAlign: "start" }).children(
         iconBox(h, icon),
         labelAndValue(h, title, body),

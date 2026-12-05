@@ -4,6 +4,7 @@ import { Card } from "astryx-effect/Card.ts";
 import { Center } from "astryx-effect/Center.ts";
 import { CheckboxInput } from "astryx-effect/CheckboxInput.ts";
 import { Divider } from "astryx-effect/Divider.ts";
+import { svg } from "astryx-effect/glyph.ts";
 import { Grid } from "astryx-effect/Grid.ts";
 import { HStack } from "astryx-effect/HStack.ts";
 import { Icon } from "astryx-effect/Icon.ts";
@@ -20,7 +21,15 @@ import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as Select from "effect/ui/kit/Select";
 import * as UiSchema from "effect/ui/UiSchema";
-import { Hand, Rocket, SlidersHorizontal } from "lucide";
+import {
+  Hand as HandSvg,
+  Rocket as RocketSvg,
+  SlidersHorizontal as SlidersHorizontalSvg,
+} from "lucide-static";
+
+const Hand = svg(HandSvg);
+const Rocket = svg(RocketSvg);
+const SlidersHorizontal = svg(SlidersHorizontalSvg);
 
 const CampaignGoal = Schema.Literals([
   "Brand Awareness",

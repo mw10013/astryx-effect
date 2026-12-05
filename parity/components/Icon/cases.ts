@@ -1,5 +1,11 @@
-import { ChevronDown, Compass, Ellipsis, Folder } from "lucide";
+import {
+  ChevronDown as ChevronDownSvg,
+  Compass as CompassSvg,
+  Ellipsis as EllipsisSvg,
+  Folder as FolderSvg,
+} from "lucide-static";
 
+import { svg } from "#astryx-effect/glyph.ts";
 import type {
   IconColor,
   IconSize,
@@ -7,6 +13,11 @@ import type {
 } from "#astryx-effect/Icon.ts";
 import type { Case, Node } from "#parity/cases.ts";
 import { hstack, text, W } from "#parity/shared/cases.ts";
+
+const ChevronDown = svg(ChevronDownSvg);
+const Compass = svg(CompassSvg);
+const Ellipsis = svg(EllipsisSvg);
+const Folder = svg(FolderSvg);
 
 type IconProps = Omit<PortIconProps, "xstyle">;
 

@@ -5,7 +5,6 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
 } from "@astryxdesign/core/DropdownMenu";
-import type { IconNode } from "lucide";
 import {
   type ComponentType,
   createElement,
@@ -13,6 +12,7 @@ import {
   type SVGProps,
 } from "react";
 
+import type { Glyph, GlyphNode } from "#astryx-effect/glyph.ts";
 import type { NodeOf } from "#parity/cases.ts";
 
 import type { MenuOption } from "./cases.ts";
@@ -24,30 +24,41 @@ import type { MenuOption } from "./cases.ts";
 export const loose = (component: unknown) =>
   component as ComponentType<Record<string, unknown>>;
 
-/**
- * A Lucide glyph as the SVG component Astryx's `Icon` takes, drawn with
- * Lucide's own attributes, as `lucide-react` draws it.
- */
-export const lucide =
-  (node: IconNode) =>
+/** An SVG attribute as React names it: `stroke-width` is `strokeWidth`. */
+const reactName = (name: string) =>
+  /^(?:aria|data)-/u.test(name)
+    ? name
+    : name.replaceAll(/[-:](?<letter>[a-z])/gu, (_, letter: string) =>
+        letter.toUpperCase(),
+      );
+
+const reactAttrs = (attrs: Readonly<Record<string, string>>) =>
+  Object.fromEntries(
+    Object.entries(attrs).map(([name, value]) => [reactName(name), value]),
+  );
+
+const reactNode = (
+  [tag, attrs, children = []]: GlyphNode,
+  key: number,
+): ReactNode =>
+  createElement(
+    tag,
+    { ...reactAttrs(attrs), key },
+    ...children.map((child, index) => reactNode(child, index)),
+  );
+
+/** A glyph as the SVG component Astryx's `Icon` takes. */
+export const glyphComponent =
+  (glyph: Glyph) =>
   (props: SVGProps<SVGSVGElement>): ReactNode =>
     createElement(
       "svg",
       {
         xmlns: "http://www.w3.org/2000/svg",
-        width: 24,
-        height: 24,
-        viewBox: "0 0 24 24",
-        fill: "none",
-        stroke: "currentColor",
-        strokeWidth: 2,
-        strokeLinecap: "round",
-        strokeLinejoin: "round",
+        ...reactAttrs(glyph.attrs),
         ...props,
       },
-      ...node.map(([tag, attributes], index) =>
-        createElement(tag, { ...attributes, key: index }),
-      ),
+      ...glyph.nodes.map((node, index) => reactNode(node, index)),
     );
 
 export const toAstryxButtonProps = ({

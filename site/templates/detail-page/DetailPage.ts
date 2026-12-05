@@ -8,6 +8,7 @@ import { Card } from "astryx-effect/Card.ts";
 import { Collapsible } from "astryx-effect/Collapsible.ts";
 import { AlertDialog, DialogHeader } from "astryx-effect/Dialog.ts";
 import { Divider } from "astryx-effect/Divider.ts";
+import { svg } from "astryx-effect/glyph.ts";
 import { Heading } from "astryx-effect/Heading.ts";
 import { HStack } from "astryx-effect/HStack.ts";
 import { Icon } from "astryx-effect/Icon.ts";
@@ -36,15 +37,24 @@ import * as KitDialog from "effect/ui/kit/Dialog";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 import {
-  ArrowLeft,
-  Calendar,
-  Columns3,
-  Flag,
-  Funnel,
-  Heart,
-  SquarePen,
-  ThumbsUp,
-} from "lucide";
+  ArrowLeft as ArrowLeftSvg,
+  Calendar as CalendarSvg,
+  Columns3 as Columns3Svg,
+  Flag as FlagSvg,
+  Funnel as FunnelSvg,
+  Heart as HeartSvg,
+  SquarePen as SquarePenSvg,
+  ThumbsUp as ThumbsUpSvg,
+} from "lucide-static";
+
+const ArrowLeft = svg(ArrowLeftSvg);
+const Calendar = svg(CalendarSvg);
+const Columns3 = svg(Columns3Svg);
+const Flag = svg(FlagSvg);
+const Funnel = svg(FunnelSvg);
+const Heart = svg(HeartSvg);
+const SquarePen = svg(SquarePenSvg);
+const ThumbsUp = svg(ThumbsUpSvg);
 
 const NARROW_QUERY = "(max-width: 1024px)";
 const REFUND_DIALOG_ID = "detail-page-refund";

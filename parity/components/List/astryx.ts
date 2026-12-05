@@ -3,7 +3,7 @@ import { List, ListItem } from "@astryxdesign/core/List";
 import { createElement } from "react";
 
 import type { Renderers } from "#parity/astryx.ts";
-import { loose, lucide } from "#parity/shared/astryx.ts";
+import { glyphComponent, loose } from "#parity/shared/astryx.ts";
 
 const noop = () => undefined;
 
@@ -21,7 +21,7 @@ export const renderers: Renderers = {
               startContent === undefined
                 ? undefined
                 : createElement(Icon, {
-                    icon: lucide(startContent),
+                    icon: glyphComponent(startContent),
                     size: "sm",
                   }),
             onClick: isPressable === true ? noop : undefined,

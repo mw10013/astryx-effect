@@ -6,7 +6,7 @@ import {
 import { createElement } from "react";
 
 import type { Renderers } from "#parity/astryx.ts";
-import { loose, lucide } from "#parity/shared/astryx.ts";
+import { glyphComponent, loose } from "#parity/shared/astryx.ts";
 
 export const renderers: Renderers = {
   MetadataList: (node, render) =>
@@ -22,7 +22,10 @@ export const renderers: Renderers = {
             icon:
               icon === undefined
                 ? undefined
-                : createElement(Icon, { icon: lucide(icon), size: "sm" }),
+                : createElement(Icon, {
+                    icon: glyphComponent(icon),
+                    size: "sm",
+                  }),
           },
           render(children[0]),
         ),

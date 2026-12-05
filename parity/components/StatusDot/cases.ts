@@ -1,5 +1,6 @@
-import { Check, type IconNode } from "lucide";
+import { Check as CheckSvg } from "lucide-static";
 
+import { type Glyph, svg } from "#astryx-effect/glyph.ts";
 import type {
   StatusDotProps as PortStatusDotProps,
   StatusDotVariant,
@@ -7,9 +8,11 @@ import type {
 import type { Case, Node } from "#parity/cases.ts";
 import { hstack, text, W } from "#parity/shared/cases.ts";
 
+const Check = svg(CheckSvg);
+
 // A Lucide icon, which each host draws as its Icon at `xsm`.
 type StatusDotProps = Omit<PortStatusDotProps<never>, "xstyle" | "icon"> & {
-  readonly icon?: IconNode | undefined;
+  readonly icon?: Glyph | undefined;
 };
 
 declare module "#parity/cases.ts" {

@@ -1,10 +1,23 @@
-import { Folder, type IconNode, Inbox, Settings, Sparkles, Star } from "lucide";
+import {
+  Folder as FolderSvg,
+  Inbox as InboxSvg,
+  Settings as SettingsSvg,
+  Sparkles as SparklesSvg,
+  Star as StarSvg,
+} from "lucide-static";
 
+import { type Glyph, svg } from "#astryx-effect/glyph.ts";
 import type { SideNavHeadingProps as PortSideNavHeadingProps } from "#astryx-effect/SideNavHeading.ts";
 import type { SideNavItemProps as PortSideNavItemProps } from "#astryx-effect/SideNavItem.ts";
 import type { SideNavSectionProps as PortSideNavSectionProps } from "#astryx-effect/SideNavSection.ts";
 import type { Case, Child, Node } from "#parity/cases.ts";
 import { ringRoom, STATES, text, W } from "#parity/shared/cases.ts";
+
+const Folder = svg(FolderSvg);
+const Inbox = svg(InboxSvg);
+const Settings = svg(SettingsSvg);
+const Sparkles = svg(SparklesSvg);
+const Star = svg(StarSvg);
 
 // Lucide icons, which both hosts draw; the end content as text, the actions
 // as a node; `collapsible` as the open state alone, which each host passes
@@ -119,7 +132,7 @@ const sideNav = (props: SideNavProps, ...children: Child[]): Node => ({
   children: props.isCollapsed === true ? children.map(onRail) : children,
 });
 
-const icons: Readonly<Record<string, IconNode>> = {
+const icons: Readonly<Record<string, Glyph>> = {
   Inbox,
   Starred: Star,
   Projects: Folder,

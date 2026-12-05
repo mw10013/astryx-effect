@@ -1,5 +1,6 @@
-import { Compass, Folder, type IconNode } from "lucide";
+import { Compass as CompassSvg, Folder as FolderSvg } from "lucide-static";
 
+import { type Glyph, svg } from "#astryx-effect/glyph.ts";
 import type {
   TabListLookProps,
   TabListSize,
@@ -7,6 +8,9 @@ import type {
 } from "#astryx-effect/TabList.ts";
 import type { Case, Node, NodeOf } from "#parity/cases.ts";
 import { ringRoom, STATES, W } from "#parity/shared/cases.ts";
+
+const Compass = svg(CompassSvg);
+const Folder = svg(FolderSvg);
 
 /** The selected tab's `value`, which the kit's `props.value` holds. */
 type TabListProps = Omit<TabListLookProps, "xstyle"> & {
@@ -19,7 +23,7 @@ type TabProps = Omit<
   "xstyle" | "icon" | "selectedIcon" | "endContent"
 > & {
   readonly value: string;
-  readonly icon?: IconNode | undefined;
+  readonly icon?: Glyph | undefined;
 };
 
 declare module "#parity/cases.ts" {

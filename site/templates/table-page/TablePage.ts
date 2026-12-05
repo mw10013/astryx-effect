@@ -4,6 +4,7 @@ import { Banner } from "astryx-effect/Banner.ts";
 import { Button } from "astryx-effect/Button.ts";
 import { Divider } from "astryx-effect/Divider.ts";
 import { EmptyState } from "astryx-effect/EmptyState.ts";
+import { svg } from "astryx-effect/glyph.ts";
 import { Heading } from "astryx-effect/Heading.ts";
 import { HStack } from "astryx-effect/HStack.ts";
 import { Icon } from "astryx-effect/Icon.ts";
@@ -26,7 +27,9 @@ import { VStack } from "astryx-effect/VStack.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import { Download } from "lucide";
+import { Download as DownloadSvg } from "lucide-static";
+
+const Download = svg(DownloadSvg);
 
 type LineCategory = "design" | "development" | "content" | "project";
 

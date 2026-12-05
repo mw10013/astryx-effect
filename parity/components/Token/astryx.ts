@@ -3,7 +3,7 @@ import { Token } from "@astryxdesign/core/Token";
 import { createElement } from "react";
 
 import type { Renderers } from "#parity/astryx.ts";
-import { loose, lucide } from "#parity/shared/astryx.ts";
+import { glyphComponent, loose } from "#parity/shared/astryx.ts";
 
 const noop = () => undefined;
 
@@ -15,7 +15,7 @@ export const renderers: Renderers = {
       icon:
         icon === undefined
           ? undefined
-          : createElement(Icon, { icon: lucide(icon), size: "xsm" }),
+          : createElement(Icon, { icon: glyphComponent(icon), size: "xsm" }),
       onClick: isPressable === true ? noop : undefined,
       onRemove: isRemovable === true ? noop : undefined,
     });

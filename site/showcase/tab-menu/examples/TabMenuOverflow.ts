@@ -1,3 +1,4 @@
+import { svg } from "astryx-effect/glyph.ts";
 import { HStack } from "astryx-effect/HStack.ts";
 import { makeTabList } from "astryx-effect/TabList.ts";
 import { TabMenu } from "astryx-effect/TabMenu.ts";
@@ -6,7 +7,10 @@ import { VStack } from "astryx-effect/VStack.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import { Archive, Settings } from "lucide";
+import { Archive as ArchiveSvg, Settings as SettingsSvg } from "lucide-static";
+
+const Archive = svg(ArchiveSvg);
+const Settings = svg(SettingsSvg);
 
 const Pane = Schema.Literals(["overview", "activity", "settings", "archive"]);
 

@@ -1,5 +1,6 @@
-import { Search } from "lucide";
+import { Search as SearchSvg } from "lucide-static";
 
+import { svg } from "#astryx-effect/glyph.ts";
 import type {
   TypeaheadOptions as PortTypeaheadOptions,
   TypeaheadSize,
@@ -13,6 +14,8 @@ import {
   vstack,
   W,
 } from "#parity/shared/cases.ts";
+
+const Search = svg(SearchSvg);
 
 // Without `onEmit` and `key`, which each host wires on its own, and the
 // StyleX styles.

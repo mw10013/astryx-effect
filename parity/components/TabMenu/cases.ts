@@ -1,8 +1,12 @@
-import { Archive, type IconNode, Settings } from "lucide";
+import { Archive as ArchiveSvg, Settings as SettingsSvg } from "lucide-static";
 
+import { type Glyph, svg } from "#astryx-effect/glyph.ts";
 import type { TabListSize } from "#astryx-effect/TabList.ts";
 import type { Case, CaseState, Node } from "#parity/cases.ts";
 import { STATES, vstack } from "#parity/shared/cases.ts";
+
+const Archive = svg(ArchiveSvg);
+const Settings = svg(SettingsSvg);
 
 /**
  * A strip of `tabs` with a `TabMenu` of `options` after them, `value`
@@ -17,7 +21,7 @@ interface TabMenuProps {
   readonly options: readonly {
     readonly value: string;
     readonly label: string;
-    readonly icon?: IconNode | undefined;
+    readonly icon?: Glyph | undefined;
   }[];
 }
 

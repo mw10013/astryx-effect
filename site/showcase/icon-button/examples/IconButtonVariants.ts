@@ -1,9 +1,20 @@
+import { svg } from "astryx-effect/glyph.ts";
 import { HStack } from "astryx-effect/HStack.ts";
 import { Icon } from "astryx-effect/Icon.ts";
 import { IconButton } from "astryx-effect/IconButton.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
-import { Pencil, Plus, Settings, Trash } from "lucide";
+import {
+  Pencil as PencilSvg,
+  Plus as PlusSvg,
+  Settings as SettingsSvg,
+  Trash as TrashSvg,
+} from "lucide-static";
+
+const Pencil = svg(PencilSvg);
+const Plus = svg(PlusSvg);
+const Settings = svg(SettingsSvg);
+const Trash = svg(TrashSvg);
 
 export const IconButtonVariants = Html.component({
   name: "IconButtonVariants",

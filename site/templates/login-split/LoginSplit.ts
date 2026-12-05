@@ -6,6 +6,7 @@ import { Card } from "astryx-effect/Card.ts";
 import { Center } from "astryx-effect/Center.ts";
 import { Divider } from "astryx-effect/Divider.ts";
 import { EmptyState } from "astryx-effect/EmptyState.ts";
+import { svg } from "astryx-effect/glyph.ts";
 import { Grid } from "astryx-effect/Grid.ts";
 import { HStack } from "astryx-effect/HStack.ts";
 import { Icon } from "astryx-effect/Icon.ts";
@@ -21,7 +22,13 @@ import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import { CircleCheck, Grid2x2Plus } from "lucide";
+import {
+  CircleCheck as CircleCheckSvg,
+  Grid2x2Plus as Grid2x2PlusSvg,
+} from "lucide-static";
+
+const CircleCheck = svg(CircleCheckSvg);
+const Grid2x2Plus = svg(Grid2x2PlusSvg);
 
 const COVER_IMAGE_URL =
   "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%20preserveAspectRatio%3D%22xMidYMid%20slice%22%3E%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%23808080%22%20fill-opacity%3D%220.12%22%2F%3E%3Cg%20transform%3D%22translate%28200%20150%29%22%20fill%3D%22none%22%20stroke%3D%22%23808080%22%20stroke-opacity%3D%220.55%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%22-44%22%20y%3D%22-44%22%20width%3D%2288%22%20height%3D%2288%22%20rx%3D%2216%22%2F%3E%3Ccircle%20cx%3D%2218%22%20cy%3D%22-18%22%20r%3D%222.5%22%20fill%3D%22%23808080%22%20fill-opacity%3D%220.55%22%20stroke%3D%22none%22%2F%3E%3Cpath%20d%3D%22M-34%2030%20L-8%200%20L10%2018%20L20%208%20L34%2024%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E";

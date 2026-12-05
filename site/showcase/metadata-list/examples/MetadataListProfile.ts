@@ -1,12 +1,23 @@
 import { Badge } from "astryx-effect/Badge.ts";
 import { Card } from "astryx-effect/Card.ts";
+import { svg } from "astryx-effect/glyph.ts";
 import { Icon } from "astryx-effect/Icon.ts";
 import { Link } from "astryx-effect/Link.ts";
 import { MetadataList } from "astryx-effect/MetadataList.ts";
 import { Text } from "astryx-effect/Text.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
-import { Calendar, Mail, Shield, User } from "lucide";
+import {
+  Calendar as CalendarSvg,
+  Mail as MailSvg,
+  Shield as ShieldSvg,
+  User as UserSvg,
+} from "lucide-static";
+
+const Calendar = svg(CalendarSvg);
+const Mail = svg(MailSvg);
+const Shield = svg(ShieldSvg);
+const User = svg(UserSvg);
 
 export const MetadataListProfile = Html.component({
   name: "MetadataListProfile",

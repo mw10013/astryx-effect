@@ -1,9 +1,20 @@
+import { svg } from "astryx-effect/glyph.ts";
 import { SideNav } from "astryx-effect/SideNav.ts";
 import { SideNavItem } from "astryx-effect/SideNavItem.ts";
 import { Text } from "astryx-effect/Text.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
-import { Archive, Inbox, Send, Star } from "lucide";
+import {
+  Archive as ArchiveSvg,
+  Inbox as InboxSvg,
+  Send as SendSvg,
+  Star as StarSvg,
+} from "lucide-static";
+
+const Archive = svg(ArchiveSvg);
+const Inbox = svg(InboxSvg);
+const Send = svg(SendSvg);
+const Star = svg(StarSvg);
 
 export const SideNavIcons = Html.component({
   name: "SideNavIcons",

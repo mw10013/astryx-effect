@@ -10,7 +10,7 @@ import iconSizesCode from "./examples/IconSizes.ts?raw";
 export const showcase: Showcase = {
   slug: "icon",
   name: "Icon",
-  description: "A Lucide icon with the theme's size and color.",
+  description: "Any icon library's glyph with the theme's size and color.",
   examples: [
     {
       id: "sizes",

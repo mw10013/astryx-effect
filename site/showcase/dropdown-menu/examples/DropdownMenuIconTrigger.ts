@@ -1,4 +1,5 @@
 import { DropdownMenu } from "astryx-effect/DropdownMenu.ts";
+import { svg } from "astryx-effect/glyph.ts";
 import { HStack } from "astryx-effect/HStack.ts";
 import { Icon } from "astryx-effect/Icon.ts";
 import { IconButton } from "astryx-effect/IconButton.ts";
@@ -6,7 +7,9 @@ import { Text } from "astryx-effect/Text.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import { Ellipsis } from "lucide";
+import { Ellipsis as EllipsisSvg } from "lucide-static";
+
+const Ellipsis = svg(EllipsisSvg);
 
 const actions = [
   { value: "open", label: "Open in new pane" },

@@ -1,11 +1,18 @@
 import { Button } from "astryx-effect/Button.ts";
+import { svg } from "astryx-effect/glyph.ts";
 import { Icon } from "astryx-effect/Icon.ts";
 import { Text } from "astryx-effect/Text.ts";
 import { Toolbar } from "astryx-effect/Toolbar.ts";
 import { VStack } from "astryx-effect/VStack.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
-import { ChevronLeft, Share } from "lucide";
+import {
+  ChevronLeft as ChevronLeftSvg,
+  Share as ShareSvg,
+} from "lucide-static";
+
+const ChevronLeft = svg(ChevronLeftSvg);
+const Share = svg(ShareSvg);
 
 export const ToolbarThreeLanes = Html.component({
   name: "ToolbarThreeLanes",

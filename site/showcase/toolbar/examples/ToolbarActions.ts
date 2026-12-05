@@ -1,4 +1,5 @@
 import { Button } from "astryx-effect/Button.ts";
+import { svg } from "astryx-effect/glyph.ts";
 import { Icon } from "astryx-effect/Icon.ts";
 import { Text } from "astryx-effect/Text.ts";
 import { Toolbar } from "astryx-effect/Toolbar.ts";
@@ -6,7 +7,15 @@ import { VStack } from "astryx-effect/VStack.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import { Copy, FolderInput, Trash2 } from "lucide";
+import {
+  Copy as CopySvg,
+  FolderInput as FolderInputSvg,
+  Trash2 as Trash2Svg,
+} from "lucide-static";
+
+const Copy = svg(CopySvg);
+const FolderInput = svg(FolderInputSvg);
+const Trash2 = svg(Trash2Svg);
 
 const Action = Schema.Literals(["copy", "move", "trash"]);
 

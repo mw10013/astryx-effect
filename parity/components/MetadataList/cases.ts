@@ -1,9 +1,18 @@
-import { Calendar, type IconNode, Mail, User } from "lucide";
+import {
+  Calendar as CalendarSvg,
+  Mail as MailSvg,
+  User as UserSvg,
+} from "lucide-static";
 
+import { type Glyph, svg } from "#astryx-effect/glyph.ts";
 import type { MetadataListProps as PortMetadataListProps } from "#astryx-effect/MetadataList.ts";
 import type { MetadataListItemProps as PortMetadataListItemProps } from "#astryx-effect/MetadataListItem.ts";
 import type { Case, Child, Node, NodeOf } from "#parity/cases.ts";
 import { hstack, text, W } from "#parity/shared/cases.ts";
+
+const Calendar = svg(CalendarSvg);
+const Mail = svg(MailSvg);
+const User = svg(UserSvg);
 
 type MetadataListProps = Omit<
   PortMetadataListProps<never>,
@@ -18,7 +27,7 @@ type MetadataListItemProps = Omit<
   PortMetadataListItemProps<never>,
   "xstyle" | "icon" | "children"
 > & {
-  readonly icon?: IconNode | undefined;
+  readonly icon?: Glyph | undefined;
 };
 
 declare module "#parity/cases.ts" {

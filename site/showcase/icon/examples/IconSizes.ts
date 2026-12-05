@@ -1,8 +1,11 @@
+import { svg } from "astryx-effect/glyph.ts";
 import { HStack } from "astryx-effect/HStack.ts";
 import { Icon } from "astryx-effect/Icon.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
-import { Star } from "lucide";
+import { Star as StarSvg } from "lucide-static";
+
+const Star = svg(StarSvg);
 
 export const IconSizes = Html.component({
   name: "IconSizes",

@@ -1,12 +1,16 @@
-import { Compass, Folder, type IconNode } from "lucide";
+import { Compass as CompassSvg, Folder as FolderSvg } from "lucide-static";
 
+import { type Glyph, svg } from "#astryx-effect/glyph.ts";
 import type { TopNavItemProps as PortTopNavItemProps } from "#astryx-effect/TopNavItem.ts";
 import type { Case, Node } from "#parity/cases.ts";
 import { hstack, ringRoom, STATES, W } from "#parity/shared/cases.ts";
 
+const Compass = svg(CompassSvg);
+const Folder = svg(FolderSvg);
+
 // A Lucide icon, which each host draws as its Icon at `sm`.
 type TopNavItemProps = Omit<PortTopNavItemProps<never>, "xstyle" | "icon"> & {
-  readonly icon?: IconNode | undefined;
+  readonly icon?: Glyph | undefined;
 };
 
 declare module "#parity/cases.ts" {

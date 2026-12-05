@@ -1,10 +1,21 @@
+import { svg } from "astryx-effect/glyph.ts";
 import { Icon } from "astryx-effect/Icon.ts";
 import { ToggleButton } from "astryx-effect/ToggleButton.ts";
 import { VStack } from "astryx-effect/VStack.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import { Bell, BellOff, Pin, PinOff } from "lucide";
+import {
+  BellOff as BellOffSvg,
+  Bell as BellSvg,
+  PinOff as PinOffSvg,
+  Pin as PinSvg,
+} from "lucide-static";
+
+const Bell = svg(BellSvg);
+const BellOff = svg(BellOffSvg);
+const Pin = svg(PinSvg);
+const PinOff = svg(PinOffSvg);
 
 const Size = Schema.Literals(["sm", "md", "lg"]);
 

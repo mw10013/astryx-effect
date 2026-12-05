@@ -1,17 +1,20 @@
-import { type IconNode, Star } from "lucide";
+import { Star as StarSvg } from "lucide-static";
 
 import type {
   BadgeVariant,
   BadgeProps as PortBadgeProps,
 } from "#astryx-effect/Badge.ts";
+import { type Glyph, svg } from "#astryx-effect/glyph.ts";
 import type { Case, Node } from "#parity/cases.ts";
 import { hstack, LONG, text, W } from "#parity/shared/cases.ts";
+
+const Star = svg(StarSvg);
 
 // A text or number label, and a Lucide icon, which each host draws as its
 // Icon at `sm`.
 type BadgeProps = Omit<PortBadgeProps<never>, "xstyle" | "label" | "icon"> & {
   readonly label: string | number;
-  readonly icon?: IconNode | undefined;
+  readonly icon?: Glyph | undefined;
 };
 
 declare module "#parity/cases.ts" {

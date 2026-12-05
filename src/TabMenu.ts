@@ -45,9 +45,9 @@ import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as KitMenu from "effect/ui/kit/Menu";
 import * as UiSchema from "effect/ui/UiSchema";
-import type { IconNode } from "lucide";
 
 import { DefaultIcon } from "./defaultIcon.ts";
+import type { Glyph } from "./glyph.ts";
 import { Icon } from "./Icon.ts";
 import {
   elementOf,
@@ -64,8 +64,8 @@ import { tabScope } from "./tabMarkers.stylex";
 export interface TabMenuOption<V extends string = string> {
   readonly value: V;
   readonly label: string;
-  /** A Lucide glyph drawn before the label. */
-  readonly icon?: IconNode | undefined;
+  /** A glyph drawn before the label. */
+  readonly icon?: Glyph | undefined;
 }
 
 /** The props that draw the menu, with Astryx's names. */

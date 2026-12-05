@@ -1,5 +1,6 @@
-import { type IconNode, Star } from "lucide";
+import { Star as StarSvg } from "lucide-static";
 
+import { type Glyph, svg } from "#astryx-effect/glyph.ts";
 import type {
   TokenLookProps as PortTokenLookProps,
   TokenColor,
@@ -8,13 +9,15 @@ import type {
 import type { Case, Node } from "#parity/cases.ts";
 import { LONG, STATES, W } from "#parity/shared/cases.ts";
 
+const Star = svg(StarSvg);
+
 // A Lucide icon each host draws as its Icon at `xsm`, text end content, and
 // flags for the two actions in place of their handlers.
 type TokenProps = Omit<
   PortTokenLookProps<never>,
   "xstyle" | "icon" | "endContent"
 > & {
-  readonly icon?: IconNode | undefined;
+  readonly icon?: Glyph | undefined;
   readonly endContent?: string | undefined;
   readonly isPressable?: boolean | undefined;
   readonly isRemovable?: boolean | undefined;
