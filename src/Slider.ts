@@ -312,12 +312,31 @@ const styles = stylex.create({
 
 // The value tooltip's surface, copied from Astryx 0.7.19
 // `Tooltip/useTooltip.tsx`, placed as Astryx's `above` and `start`
-// placements place it, a spacing step from the thumb.
+// placements place it, a spacing step from the thumb. A zero-size flex box
+// at the thumb's edge centers the surface by layout, as anchor positioning
+// places Astryx's, so it lands on whole pixels.
 const tooltipStyles = stylex.create({
-  bubble: {
+  anchor: {
     position: "absolute",
-    display: { default: "none", ":is(:hover > *)": "block" },
+    display: { default: "none", ":is(:hover > *)": "flex" },
+    justifyContent: "center",
+    alignItems: "center",
     pointerEvents: "none",
+  },
+  above: {
+    bottom: `calc(100% + ${spacingVars["--spacing-1"]})`,
+    left: "50%",
+    width: 0,
+  },
+  start: {
+    insetInlineEnd: `calc(100% + ${spacingVars["--spacing-1"]})`,
+    top: "50%",
+    height: 0,
+  },
+  shown: {
+    display: "flex",
+  },
+  bubble: {
     whiteSpace: "nowrap",
     backgroundColor: colorVars["--color-background-inverted"],
     color: colorVars["--color-background-surface"],
@@ -327,19 +346,6 @@ const tooltipStyles = stylex.create({
     lineHeight: typeScaleVars["--text-body-leading"],
     paddingBlock: spacingVars["--spacing-1"],
     paddingInline: spacingVars["--spacing-2"],
-  },
-  above: {
-    bottom: `calc(100% + ${spacingVars["--spacing-1"]})`,
-    left: "50%",
-    translate: "-50% 0",
-  },
-  start: {
-    insetInlineEnd: `calc(100% + ${spacingVars["--spacing-1"]})`,
-    top: "50%",
-    translate: "0 -50%",
-  },
-  shown: {
-    display: "block",
   },
 });
 
@@ -548,12 +554,17 @@ export const Slider = <M>(h: Html.H<M>, props: SliderProps<M>) => {
               .children(
                 valueDisplay === "tooltip" &&
                   withStyleX(elementOf(h, "span"), [
-                    tooltipStyles.bubble,
+                    tooltipStyles.anchor,
                     isHorizontal ? tooltipStyles.above : tooltipStyles.start,
                     isActive && tooltipStyles.shown,
                   ])
                     .attr("aria-hidden", "true")
-                    .children(format(shown)),
+                    .children(
+                      withStyleX(
+                        elementOf(h, "span"),
+                        tooltipStyles.bubble,
+                      ).children(format(shown)),
+                    ),
               );
           });
           const reserve = "0".repeat(longestText(format, min, max, step));
