@@ -14,12 +14,32 @@ const icon = (glyph: IconNode | undefined) =>
   glyph === undefined ? undefined : lucide(glyph);
 
 export const renderers: Renderers = {
-  SideNav: (node, render) =>
-    createElement(
+  SideNav: (node, render) => {
+    const { header, footerIcons, isCollapsed, hasButton, width, ...props } =
+      node.props;
+    return createElement(
       loose(SideNav),
-      { ...node.props },
+      {
+        ...props,
+        header:
+          header === undefined || typeof header === "string"
+            ? header
+            : render(header),
+        footerIcons:
+          footerIcons === undefined ? undefined : render(footerIcons),
+        collapsible:
+          isCollapsed === undefined
+            ? undefined
+            : {
+                isCollapsed,
+                onCollapsedChange: () => undefined,
+                ...(hasButton === undefined ? {} : { hasButton }),
+              },
+        resizable: width === undefined ? undefined : { defaultWidth: width },
+      },
       ...node.children.map(render),
-    ),
+    );
+  },
   SideNavItem: (node, render) => {
     const { actions, isOpen, ...props } = node.props;
     return createElement(

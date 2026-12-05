@@ -8,9 +8,12 @@
  * link; beside end content, the link stops before it. The styles are copied,
  * since Astryx keeps them private.
  *
+ * On a collapsed `SideNav`'s rail, which the nav's `data-collapsed` drives
+ * in CSS, the heading draws its icon alone, its text visually hidden so it
+ * still names the link; without an icon it is not drawn.
+ *
  * Left out: the heading's menu and the links on its lines (see
- * `SideNavHeadingOmittedProps`); the icon alone, with its tooltip, on a
- * collapsed `SideNav`'s icon rail; the touch press.
+ * `SideNavHeadingOmittedProps`); the rail icon's tooltip; the touch press.
  */
 
 import {
@@ -31,12 +34,19 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { sideNavMarker } from "./sideNavMarker.stylex.ts";
 
-// Copied from Astryx 0.7.19 `SideNav/SideNavHeading.tsx`.
+// Copied from Astryx 0.7.19 `SideNav/SideNavHeading.tsx`. On the rail the
+// heading draws its icon alone, centred, with its text visually hidden so
+// it still names the link; without an icon it is not on the rail.
 const styles = stylex.create({
   root: {
     display: "flex",
     alignItems: "center",
+    justifyContent: {
+      default: null,
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: "center",
+    },
     gap: spacingVars["--spacing-2"],
     minHeight: spacingVars["--spacing-8"],
     paddingInlineStart: {
@@ -75,6 +85,34 @@ const styles = stylex.create({
     flexDirection: "column",
     flex: 1,
     minWidth: 0,
+    position: {
+      default: null,
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: "absolute",
+    },
+    width: {
+      default: null,
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: 1,
+    },
+    height: {
+      default: null,
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: 1,
+    },
+    margin: {
+      default: null,
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: -1,
+    },
+    overflow: {
+      default: null,
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: "hidden",
+    },
+    clipPath: {
+      default: null,
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: "inset(50%)",
+    },
+    whiteSpace: {
+      default: null,
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: "nowrap",
+    },
   },
   superheading: {
     fontSize: typeScaleVars["--text-supporting-size"],
@@ -112,6 +150,10 @@ const styles = stylex.create({
   linkBesideEndContent: {
     display: "flex",
     alignItems: "center",
+    justifyContent: {
+      default: null,
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: "center",
+    },
     alignSelf: "stretch",
     gap: spacingVars["--spacing-2"],
     flexGrow: 1,
@@ -121,9 +163,34 @@ const styles = stylex.create({
   },
   headerEndContent: {
     flexShrink: 0,
-    display: "flex",
+    display: {
+      default: "flex",
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: "none",
+    },
     alignItems: "center",
     marginInlineStart: "auto",
+  },
+});
+
+// Astryx's `rootCollapsed`: a linked heading drops its inline padding on
+// the rail. A heading without an icon is not on the rail.
+const railStyles = stylex.create({
+  link: {
+    paddingInlineStart: {
+      default: spacingVars["--spacing-2"],
+      ":has(.astryx-nav-icon)": 0,
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: 0,
+    },
+    paddingInlineEnd: {
+      default: spacingVars["--spacing-2"],
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: 0,
+    },
+  },
+  withoutIcon: {
+    display: {
+      default: "flex",
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: "none",
+    },
   },
 });
 
@@ -213,6 +280,7 @@ export const SideNavHeading = <M, R = never>(
   ) =>
     withStyleX(withThemeProps(elementOf(h, tag), "side-nav-heading", {}), [
       look,
+      icon === null && railStyles.withoutIcon,
       props.xstyle,
     ]);
   if (props.headingHref === undefined)
@@ -222,10 +290,11 @@ export const SideNavHeading = <M, R = never>(
       focusOutlineStyles.focusVisible,
       styles.root,
       styles.menuTrigger,
+      railStyles.link,
     ])
       .attr("href", props.headingHref)
       .children(icon, text);
-  return root("div", [styles.root]).children(
+  return root("div", [styles.root, railStyles.link]).children(
     withStyleX(elementOf(h, "a"), [
       focusOutlineStyles.focusVisible,
       styles.linkBesideEndContent,

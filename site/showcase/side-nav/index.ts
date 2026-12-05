@@ -6,6 +6,8 @@ import { SideNavNested } from "./examples/SideNavNested.ts";
 import sideNavNestedCode from "./examples/SideNavNested.ts?raw";
 import { SideNavPages } from "./examples/SideNavPages.ts";
 import sideNavPagesCode from "./examples/SideNavPages.ts?raw";
+import { SideNavRail } from "./examples/SideNavRail.ts";
+import sideNavRailCode from "./examples/SideNavRail.ts?raw";
 import { SideNavSections } from "./examples/SideNavSections.ts";
 import sideNavSectionsCode from "./examples/SideNavSections.ts?raw";
 import { SideNavStates } from "./examples/SideNavStates.ts";
@@ -15,7 +17,7 @@ export const showcase: Showcase = {
   slug: "side-nav",
   name: "SideNav",
   description:
-    "A side navigation landmark of SideNavItem rows, grouped in SideNavSections under a SideNavHeading, with the current page filled in neutral.",
+    "A side navigation landmark of SideNavItem rows, grouped in SideNavSections under a SideNavHeading, with the current page filled in neutral. It collapses to an icon rail and resizes by its edge.",
   examples: [
     {
       id: "pages",
@@ -56,6 +58,14 @@ export const showcase: Showcase = {
         "Each workspace row opens and closes its chats; each chat has a pin button at its end, and the row rings while its link has focus.",
       code: sideNavNestedCode,
       render: (h) => SideNavNested(h, {}),
+    },
+    {
+      id: "rail",
+      title: "Collapse and resize",
+      description:
+        "The button in the footer narrows the nav to an icon rail, and the handle on its end edge resizes it by drag or arrow keys; the model holds both.",
+      code: sideNavRailCode,
+      render: (h) => SideNavRail(h, {}),
     },
   ],
 };

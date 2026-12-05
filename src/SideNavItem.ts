@@ -29,8 +29,13 @@
  * the row's end, after the toggle, and the row draws the focus ring while the
  * link inside it has focus.
  *
- * Left out: the icon-only rail of a collapsed `SideNav`, with its tooltip
- * and its submenu popover; closing the phone drawer on a click; the touch
+ * On a collapsed `SideNav`'s rail, which the nav's `data-collapsed` drives
+ * in CSS, the row draws its icon alone in a square, its label visually
+ * hidden so it still names the row; a row without an icon, its end content,
+ * actions, toggle and nested rows are not drawn.
+ *
+ * Left out: the rail's label tooltip and the popover that opens a collapsed
+ * row's children; closing the phone drawer on a click; the touch
  * press; the small size Astryx hands the controls in `actions`, which the
  * caller sets on each; the nested group's height motion, which here is the
  * kit panel's.
@@ -65,32 +70,61 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
+import { sideNavMarker } from "./sideNavMarker.stylex.ts";
 import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
 export type SideNavItemSize = "sm" | "md" | "lg";
 
-// Copied from Astryx 0.7.19 `SideNav/SideNavItem.tsx`.
+// Copied from Astryx 0.7.19 `SideNav/SideNavItem.tsx`, with the rail look
+// keyed on the `SideNav` root's `data-collapsed` where Astryx draws a separate collapsed row.
 const styles = stylex.create({
   root: {
     display: "flex",
     flexDirection: "column",
     width: "100%",
   },
+  // On the rail the label names the row's icon, as Astryx's `aria-label`.
   label: {
     flex: 1,
     minWidth: 0,
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
+    position: {
+      default: null,
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: "absolute",
+    },
+    width: {
+      default: null,
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: 1,
+    },
+    height: {
+      default: null,
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: 1,
+    },
+    margin: {
+      default: null,
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: -1,
+    },
+    clipPath: {
+      default: null,
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: "inset(50%)",
+    },
   },
   endContent: {
     flexShrink: 0,
-    display: "flex",
+    display: {
+      default: "flex",
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: "none",
+    },
     alignItems: "center",
   },
   actions: {
     flexShrink: 0,
-    display: "flex",
+    display: {
+      default: "flex",
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: "none",
+    },
     alignItems: "center",
     gap: spacingVars["--spacing-1"],
     pointerEvents: "auto",
@@ -100,7 +134,10 @@ const styles = stylex.create({
     minWidth: 0,
   },
   expandChevron: {
-    display: "inline-flex",
+    display: {
+      default: "inline-flex",
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: "none",
+    },
     alignItems: "center",
     justifyContent: "center",
     width: spacingVars["--spacing-6"],
@@ -123,7 +160,10 @@ const styles = stylex.create({
   expandToggle: {
     width: sizeVars["--size-element-sm"],
     height: sizeVars["--size-element-sm"],
-    display: "inline-flex",
+    display: {
+      default: "inline-flex",
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: "none",
+    },
     alignItems: "center",
     justifyContent: "center",
     flexShrink: 0,
@@ -161,6 +201,57 @@ const styles = stylex.create({
     cursor: {
       default: "pointer",
       ':is(:disabled,[aria-disabled="true"])': "default",
+    },
+  },
+});
+
+// Astryx's `itemCollapsed`: on the rail a row holds its icon alone in a
+// square. The row's own inline padding centres the 16px icon in it.
+const railStyles = stylex.create({
+  sm: {
+    width: {
+      default: "100%",
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]:
+        sizeVars["--size-element-sm"],
+    },
+    justifyContent: {
+      default: null,
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: "center",
+    },
+  },
+  md: {
+    width: {
+      default: "100%",
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]:
+        sizeVars["--size-element-md"],
+    },
+    justifyContent: {
+      default: null,
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: "center",
+    },
+  },
+  lg: {
+    width: {
+      default: "100%",
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]:
+        sizeVars["--size-element-lg"],
+    },
+    justifyContent: {
+      default: null,
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: "center",
+    },
+  },
+  // A row without an icon, and nested rows, are not on the rail.
+  hidden: {
+    display: {
+      default: null,
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: "none",
+    },
+  },
+  rootWithoutIcon: {
+    display: {
+      default: "flex",
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: "none",
     },
   },
 });
@@ -334,6 +425,7 @@ const drawItem = <M>(
     navItemStyles[size],
     isSelected && navItemStyles.selected,
     isDisabled && navItemStyles.disabled,
+    railStyles[size],
   ];
   const themed = <T extends "a" | "button" | "div">(tag: T) =>
     withThemeProps(elementOf(h, tag), "side-nav-item", {
@@ -400,6 +492,7 @@ const drawItem = <M>(
   const group = withStyleX(elementOf(h, "div"), [
     indentStyles.group,
     disclosure !== undefined && panelStyles.panel,
+    railStyles.hidden,
   ])
     .attr("role", "group")
     .attr("aria-labelledby", labelId);
@@ -419,6 +512,7 @@ const drawItem = <M>(
     : null;
   return withStyleX(elementOf(h, "div"), [
     styles.root,
+    icon === undefined && railStyles.rootWithoutIcon,
     hasChildren && indentStyles.handDown,
     props.xstyle,
   ]).children(row, drawnGroup);

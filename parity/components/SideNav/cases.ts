@@ -33,9 +33,15 @@ type SideNavHeadingProps = Omit<
   readonly headerEndContent?: string | undefined;
 };
 
+// The header as text or a node; `collapsible` and `resizable` as their
+// state alone, which each host passes its own way.
 interface SideNavProps {
-  readonly header?: string | undefined;
+  readonly header?: string | Node | undefined;
   readonly footer?: string | undefined;
+  readonly footerIcons?: Node | undefined;
+  readonly isCollapsed?: boolean | undefined;
+  readonly hasButton?: boolean | undefined;
+  readonly width?: number | undefined;
 }
 
 declare module "#parity/cases.ts" {
@@ -113,6 +119,18 @@ const icons: Readonly<Record<string, IconNode>> = {
 const rows = () =>
   Object.entries(icons).map(([label, icon], index) =>
     item({ label, href: `#${label}`, icon, isSelected: index === 0 }),
+  );
+
+const railNav = (props: SideNavProps) =>
+  sideNav(
+    { header: heading({ headingHref: "#home", icon: navIcon }), ...props },
+    section({ title: "Menu" }, ...rows().slice(0, 2)),
+    section({ title: "Library", endContent: "4" }, ...rows().slice(2)),
+    item({ label: "No icon", href: "#none" }),
+    item(
+      { label: "Projects", icon: Folder, isOpen: true, actions: moreButton },
+      ...nested(),
+    ),
   );
 
 export const cases: readonly Case[] = [
@@ -270,6 +288,77 @@ export const cases: readonly Case[] = [
       section({ title: "Library" }, ...rows().slice(2)),
     ),
   },
+  ...[false, true].map((isCollapsed) => ({
+    id: `side-nav-collapsible${isCollapsed ? "-collapsed" : ""}`,
+    width: 300,
+    node: railNav({ isCollapsed }),
+  })),
+  {
+    id: "side-nav-collapsed-footer-icons",
+    width: 300,
+    node: railNav({ isCollapsed: true, footerIcons: moreButton }),
+  },
+  {
+    id: "side-nav-collapsed-no-button",
+    width: 300,
+    node: railNav({ isCollapsed: true, hasButton: false }),
+  },
+  {
+    id: "side-nav-collapsed-heading",
+    width: 300,
+    node: sideNav(
+      { isCollapsed: true, header: heading({ icon: navIcon }) },
+      item({ icon: Inbox }),
+    ),
+  },
+  {
+    id: "side-nav-collapsed-heading-end",
+    width: 300,
+    node: sideNav(
+      {
+        isCollapsed: true,
+        header: heading({
+          headingHref: "#home",
+          icon: navIcon,
+          headerEndContent: "Beta",
+        }),
+      },
+      item({ icon: Inbox, size: "sm" }),
+      item({ icon: Star, size: "lg" }),
+    ),
+  },
+  {
+    id: "side-nav-resizable",
+    width: 400,
+    node: sideNav({ width: 320 }, ...rows()),
+  },
+  {
+    id: "side-nav-resizable-collapsed",
+    width: 400,
+    node: sideNav({ width: 320, isCollapsed: true }, ...rows()),
+  },
+  ...(["focus-visible", "hover"] as const).flatMap((pseudo) => [
+    {
+      id: `side-nav-collapse-button-${pseudo}`,
+      width: 300,
+      node: sideNav({ isCollapsed: false }, ...rows()),
+      state: { pseudo, target: "Collapse sidebar" },
+    },
+    {
+      id: `side-nav-rail-item-${pseudo}`,
+      width: 300,
+      node: sideNav({ isCollapsed: true }, ...rows()),
+      state: { pseudo, target: "Starred" },
+      ...(pseudo === "focus-visible"
+        ? {
+            expectedDiff: {
+              reason:
+                "Astryx shows the rail row's label tooltip on keyboard focus, which the port leaves out; the rail, the row's square and its focus ring match",
+            },
+          }
+        : {}),
+    },
+  ]),
   ...(["focus-visible", "hover"] as const).flatMap((pseudo) => [
     {
       id: `side-nav-item-actions-${pseudo}`,
