@@ -1,0 +1,476 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * Astryx's chart layout, from `@astryxdesign/charts` 0.1.9 `layout.ts` and
+ * each mark's `resolve`: the shared x and y scales, the y domain policy,
+ * stacking, bar grouping, and one point per series per row. Pure, with no
+ * Effect UI.
+ *
+ * x is laid out against `W`, the plot width: the measured width once the
+ * chart has one, and 1 before that, so x positions are fractions of the plot
+ * and the chart's SVG stretches them across any width. y is in pixels, since
+ * the height is a prop. With a measured width the numbers are Astryx's own.
+ *
+ * The linear and band arithmetic is `d3-scale`'s, written out: `d3-scale`
+ * costs more than the few lines it would replace. Ticks and stacking are
+ * `d3-array`'s and `d3-shape`'s, as in Astryx.
+ *
+ * Left out: the categorical y band scale (`yBandKey`), which only the
+ * heatmap uses.
+ */
+import { tickIncrement, ticks } from "d3-array";
+import { stack, stackOffsetNone, stackOrderNone } from "d3-shape";
+
+import type { BarMark, Mark } from "./chartMarks.ts";
+
+/** One row of chart data: the x field and each series' field. */
+export type ChartRow = Readonly<Record<string, number | string | null>>;
+
+/** How the y domain is derived when `yDomain` is not set. */
+export type YBaseline = "auto" | "zero" | "data";
+
+export interface ChartMargin {
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly left: number;
+}
+
+export interface LayoutInput {
+  readonly data: readonly ChartRow[];
+  readonly xKey: string;
+  readonly series: readonly Mark[];
+  readonly height?: number | undefined;
+  readonly margin?: Partial<ChartMargin> | undefined;
+  readonly yBaseline?: YBaseline | undefined;
+  readonly yDomain?: readonly [number, number] | undefined;
+  readonly xDomain?: readonly [number, number] | undefined;
+}
+
+export interface LinearScale {
+  readonly _tag: "linear";
+  readonly domain: readonly [number, number];
+  readonly range: readonly [number, number];
+  /** The position of a value; `NaN` for `NaN`. */
+  readonly at: (value: number) => number;
+  /** d3's ticks over the domain, about `count` of them. */
+  readonly ticks: (count: number) => readonly number[];
+}
+
+export interface BandScale {
+  readonly _tag: "band";
+  readonly domain: readonly string[];
+  readonly step: number;
+  readonly bandwidth: number;
+  /** The start of a category's band; `undefined` outside the domain. */
+  readonly at: (value: string) => number | undefined;
+}
+
+export type XScale = LinearScale | BandScale;
+
+/**
+ * A series' position at one row: `x` and `y` at the value, `y0` at its
+ * baseline (zero, or the layer below in a stack). A missing value is `NaN`.
+ */
+export interface ChartPoint {
+  readonly x: number;
+  readonly y: number;
+  readonly y0: number;
+}
+
+/** One series laid out: a point per row of `data`, in order. */
+export type SeriesLayout =
+  | {
+      readonly mark: Exclude<Mark, BarMark>;
+      readonly points: readonly ChartPoint[];
+    }
+  | {
+      readonly mark: BarMark;
+      readonly points: readonly ChartPoint[];
+      /** The bar's width: the band, or its slot when grouped. */
+      readonly barWidth: number;
+      /** Whether no bar of its stack sits above it, so its corners round. */
+      readonly isTopOfStack: boolean;
+    };
+
+export interface Layout {
+  /** The chart's measured width, or `null` before the mount reports it. */
+  readonly width: number | null;
+  readonly margin: ChartMargin;
+  /** `W`: the plot width in pixels once measured, 1 before. */
+  readonly plotWidth: number;
+  readonly plotHeight: number;
+  readonly x: XScale;
+  readonly y: LinearScale;
+  readonly series: readonly SeriesLayout[];
+}
+
+export const DEFAULT_HEIGHT = 300;
+export const DEFAULT_MARGIN: ChartMargin = {
+  top: 24,
+  right: 24,
+  bottom: 32,
+  left: 48,
+};
+
+/**
+ * Fraction of the data range added above and below for charts with no bar
+ * or area, so endpoints and curve overshoot don't touch the plot edges.
+ */
+const CONTINUOUS_HEADROOM = 0.08;
+const BAND_PADDING = 0.2;
+const NICE_COUNT = 10;
+const DEFAULT_DOT_RADIUS = 4;
+const LINE_DOT_RADIUS = 3;
+const BAR_GUTTER = 0.05;
+
+const finiteOr = (value: number, fallback: number) =>
+  Number.isFinite(value) ? value : fallback;
+
+const isFiniteDomain = (
+  domain: readonly [number, number] | undefined,
+): domain is readonly [number, number] =>
+  domain !== undefined &&
+  Number.isFinite(domain[0]) &&
+  Number.isFinite(domain[1]);
+
+/** `d3-scale`'s two-stop linear map, with its interpolation order. */
+const linearScale = (
+  domain: readonly [number, number],
+  range: readonly [number, number],
+): LinearScale => {
+  const [d0, d1] = domain;
+  const [from, fromRange, to, toRange] =
+    d1 < d0 ? [d1, range[1], d0, range[0]] : [d0, range[0], d1, range[1]];
+  const span = to - from;
+  const constant = Number.isNaN(span) ? Number.NaN : 0.5;
+  return {
+    _tag: "linear",
+    domain,
+    range,
+    at: (value) => {
+      if (Number.isNaN(value)) return Number.NaN;
+      const t = span === 0 ? constant : (value - from) / span;
+      return fromRange * (1 - t) + toRange * t;
+    },
+    ticks: (count) => ticks(d0, d1, count),
+  };
+};
+
+/** `d3-scale`'s `linear.nice()`: widens the domain to round tick steps. */
+const nice = (domain: readonly [number, number]): readonly [number, number] => {
+  const reversed = domain[1] < domain[0];
+  let [start, stop] = reversed ? [domain[1], domain[0]] : domain;
+  let previous: number | undefined;
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const step = tickIncrement(start, stop, NICE_COUNT);
+    if (step === previous) return reversed ? [stop, start] : [start, stop];
+    if (step > 0) {
+      start = Math.floor(start / step) * step;
+      stop = Math.ceil(stop / step) * step;
+    } else if (step < 0) {
+      start = Math.ceil(start * step) / step;
+      stop = Math.floor(stop * step) / step;
+    } else break;
+    previous = step;
+  }
+  return domain;
+};
+
+/** `d3-scale`'s `scaleBand().padding(p)` over `[0, width]`. */
+const bandScale = (
+  values: readonly string[],
+  width: number,
+  padding: number,
+): BandScale => {
+  const domain = [...new Set(values)];
+  const count = domain.length;
+  const step = width / Math.max(1, count - padding + padding * 2);
+  const start = (width - step * (count - padding)) * 0.5;
+  const index = new Map(domain.map((value, i) => [value, i]));
+  return {
+    _tag: "band",
+    domain,
+    step,
+    bandwidth: step * (1 - padding),
+    at: (value) => {
+      const i = index.get(value);
+      return i === undefined ? undefined : start + step * i;
+    },
+  };
+};
+
+/**
+ * The finite extent of a numeric column. An empty or all-equal extent
+ * widens, so the scale never collapses onto one pixel.
+ */
+const finiteExtent = (values: readonly number[]): [number, number] => {
+  let lo = Number.POSITIVE_INFINITY;
+  let hi = Number.NEGATIVE_INFINITY;
+  for (const value of values) {
+    if (Number.isFinite(value)) {
+      lo = Math.min(lo, value);
+      hi = Math.max(hi, value);
+    }
+  }
+  if (!Number.isFinite(lo) || !Number.isFinite(hi)) return [0, 1];
+  if (lo === hi) {
+    const pad = Math.abs(lo) * 0.5 || 1;
+    return [lo - pad, hi + pad];
+  }
+  return [lo, hi];
+};
+
+const isStackable = (
+  mark: Mark,
+): mark is Extract<Mark, { readonly stack?: unknown }> =>
+  mark._tag === "area" || mark._tag === "bar";
+
+/** A mark's stack. An empty name stacks nothing, as in Astryx. */
+const stackOf = (mark: Mark) =>
+  isStackable(mark) && mark.stack !== "" ? mark.stack : undefined;
+
+/** How far a mark draws past its x, so the linear range insets by it. */
+const xOverhang = (mark: Mark) => {
+  if (mark._tag === "dot")
+    return Math.max(
+      0,
+      finiteOr(mark.radius ?? DEFAULT_DOT_RADIUS, DEFAULT_DOT_RADIUS),
+    );
+  if (mark._tag === "line" && mark.dots === true) return LINE_DOT_RADIUS;
+  return 0;
+};
+
+const xScaleOf = (
+  input: LayoutInput,
+  plotWidth: number,
+  isMeasured: boolean,
+): XScale => {
+  const values = input.data.map((row) => row[input.xKey]);
+  const isNumeric =
+    values.length > 0 && values.every((value) => typeof value === "number");
+  const isCategorical = values.some(
+    (value) => typeof value === "string" && Number.isNaN(Number(value)),
+  );
+  // An inset in pixels has no meaning in fractions of the plot, so the first
+  // paint has none.
+  const inset = isMeasured
+    ? Math.min(plotWidth / 2, Math.max(0, ...input.series.map(xOverhang)))
+    : 0;
+  const range = [inset, plotWidth - inset] as const;
+  if (isFiniteDomain(input.xDomain) && !isCategorical)
+    return linearScale(input.xDomain, range);
+  if (isNumeric) return linearScale(nice(finiteExtent(values)), range);
+  return bandScale(values.map(String), plotWidth, BAND_PADDING);
+};
+
+/** The y domain: explicit, or from every series' values and `yBaseline`. */
+const yDomainOf = (
+  input: LayoutInput,
+  stacks: ReadonlyMap<string, readonly string[]>,
+): { readonly domain: readonly [number, number]; readonly isNice: boolean } => {
+  if (isFiniteDomain(input.yDomain))
+    return { domain: input.yDomain, isNice: false };
+  let lo = Number.POSITIVE_INFINITY;
+  let hi = Number.NEGATIVE_INFINITY;
+  const include = (value: number) => {
+    lo = Math.min(lo, value);
+    hi = Math.max(hi, value);
+  };
+  // A stack spans every running total of its layers, from 0.
+  const stacked = new Set<string>();
+  for (const keys of stacks.values()) {
+    for (const key of keys) stacked.add(key);
+    for (const row of input.data) {
+      let total = 0;
+      include(total);
+      for (const key of keys) {
+        const value = row[key];
+        if (typeof value === "number" && Number.isFinite(value)) {
+          total += value;
+          include(total);
+        }
+      }
+    }
+  }
+  const keys = new Set(input.series.map((mark) => mark.key));
+  for (const row of input.data)
+    for (const key of keys) {
+      const value = row[key];
+      if (
+        !stacked.has(key) &&
+        typeof value === "number" &&
+        Number.isFinite(value)
+      )
+        include(value);
+    }
+  if (!Number.isFinite(lo) || !Number.isFinite(hi)) [lo, hi] = [0, 1];
+  if (lo === hi) {
+    const pad = Math.abs(lo) * 0.5 || 1;
+    [lo, hi] = [lo - pad, hi + pad];
+  }
+  const baseline = input.yBaseline ?? "auto";
+  if (baseline === "zero") {
+    const extent = Math.max(Math.abs(lo), Math.abs(hi));
+    return { domain: [-extent, extent], isNice: true };
+  }
+  if (baseline === "data") return { domain: [lo, hi], isNice: true };
+  const includesZero = input.series.some(
+    (mark) => mark._tag === "area" || mark._tag === "bar",
+  );
+  if (includesZero)
+    return { domain: [Math.min(lo, 0), Math.max(hi, 0)], isNice: true };
+  const pad = (hi - lo || 1) * CONTINUOUS_HEADROOM;
+  return { domain: [lo - pad, hi + pad], isNice: true };
+};
+
+/** The x of a row's value: a band's center, or the linear position. */
+const xOf = (row: ChartRow, xKey: string, x: XScale) => {
+  const raw = row[xKey];
+  if (x._tag === "band") return (x.at(String(raw)) ?? 0) + x.bandwidth / 2;
+  const value = typeof raw === "number" ? raw : Number(raw);
+  return Number.isFinite(value) ? x.at(value) : Number.NaN;
+};
+
+const valueOf = (row: ChartRow, key: string) => {
+  const raw = row[key];
+  return typeof raw === "number" && Number.isFinite(raw) ? raw : Number.NaN;
+};
+
+/**
+ * Lays out `input` for a chart `width` pixels wide, or for the first paint
+ * when `width` is `null`.
+ */
+export const layout = (input: LayoutInput, width: number | null): Layout => {
+  const margin = { ...DEFAULT_MARGIN, ...input.margin };
+  const height = Math.max(0, finiteOr(input.height ?? DEFAULT_HEIGHT, 0));
+  const plotHeight = Math.max(
+    0,
+    finiteOr(height - margin.top - margin.bottom, 0),
+  );
+  const plotWidth =
+    width === null
+      ? 1
+      : Math.max(0, finiteOr(width - margin.left - margin.right, 0));
+  const { data, xKey, series } = input;
+
+  // Each stack's layers by name, bottom first, and each bar group's slots.
+  const stacks = new Map<string, string[]>();
+  const groups = new Map<string, string[]>();
+  for (const mark of series) {
+    const name = stackOf(mark);
+    if (name !== undefined)
+      stacks.set(name, [...(stacks.get(name) ?? []), mark.key]);
+    if (mark._tag === "bar" && mark.group !== undefined && mark.group !== "") {
+      const slots = groups.get(mark.group) ?? [];
+      const slot = mark.stack ?? mark.key;
+      if (!slots.includes(slot)) groups.set(mark.group, [...slots, slot]);
+    }
+  }
+
+  const x = xScaleOf(input, plotWidth, width !== null);
+  const yDomain = yDomainOf(input, stacks);
+  const y = linearScale(
+    yDomain.isNice ? nice(yDomain.domain) : yDomain.domain,
+    [plotHeight, 0],
+  );
+
+  const layers = new Map<string, readonly (readonly [number, number])[]>();
+  for (const keys of stacks.values())
+    for (const layer of stack<ChartRow>()
+      .keys(keys)
+      .order(stackOrderNone)
+      .offset(stackOffsetNone)(data))
+      layers.set(
+        layer.key,
+        layer.map(([y0, y1]) => [y0, y1] as const),
+      );
+  const tops = new Set([...stacks.values()].map((keys) => keys.at(-1)));
+
+  const pointsOf = (
+    mark: Mark,
+    xAt: (row: ChartRow) => number,
+  ): ChartPoint[] => {
+    // An area or a bar takes the layer of its key, as Astryx's do.
+    const layer = isStackable(mark) ? layers.get(mark.key) : undefined;
+    return data.map((row, i) => {
+      const offset = layer?.[i];
+      return layer === undefined
+        ? { x: xAt(row), y: y.at(valueOf(row, mark.key)), y0: y.at(0) }
+        : {
+            x: xAt(row),
+            y: offset === undefined ? Number.NaN : y.at(offset[1]),
+            y0: offset === undefined ? Number.NaN : y.at(offset[0]),
+          };
+    });
+  };
+
+  return {
+    width,
+    margin,
+    plotWidth,
+    plotHeight,
+    x,
+    y,
+    series: series.map((mark): SeriesLayout => {
+      if (mark._tag === "bar") {
+        const isTopOfStack = stackOf(mark) === undefined || tops.has(mark.key);
+        if (x._tag !== "band")
+          return { mark, points: [], barWidth: 0, isTopOfStack };
+        const slots =
+          mark.group === undefined ? undefined : groups.get(mark.group);
+        const gutter = x.bandwidth * BAR_GUTTER;
+        const barWidth =
+          slots === undefined
+            ? x.bandwidth
+            : Math.max(
+                0,
+                (x.bandwidth - gutter * (slots.length - 1)) / slots.length,
+              );
+        const barOffset =
+          slots === undefined
+            ? 0
+            : slots.indexOf(mark.stack ?? mark.key) * (barWidth + gutter);
+        const points = pointsOf(mark, (row) => {
+          const start = x.at(String(row[xKey]));
+          return start === undefined
+            ? Number.NaN
+            : start + barOffset + barWidth / 2;
+        });
+        return { mark, points, barWidth, isTopOfStack };
+      }
+      const points = pointsOf(mark, (row) => xOf(row, xKey, x));
+      return {
+        mark,
+        points:
+          mark._tag === "dot" && mark.dodge === true && width !== null
+            ? dodge(points, xOverhang(mark))
+            : points,
+      };
+    }),
+  };
+};
+
+/**
+ * Spreads dots that share an x side by side, centered on it, as Astryx's
+ * `dot({dodge: true})` does. Spacing is in pixels, so the first paint skips it.
+ */
+const dodge = (points: readonly ChartPoint[], radius: number): ChartPoint[] => {
+  const columns = new Map<number, number[]>();
+  points.forEach((point, i) => {
+    if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
+    const column = Math.round(point.x);
+    columns.set(column, [...(columns.get(column) ?? []), i]);
+  });
+  const shift = new Map<number, number>();
+  const spacing = radius * 2 + 1;
+  for (const indexes of columns.values()) {
+    if (indexes.length < 2) continue;
+    const mid = (indexes.length - 1) / 2;
+    indexes.forEach((index, slot) => shift.set(index, (slot - mid) * spacing));
+  }
+  return points.map((point, i) => ({
+    ...point,
+    x: point.x + (shift.get(i) ?? 0),
+  }));
+};

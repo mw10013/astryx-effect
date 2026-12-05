@@ -1,0 +1,213 @@
+import { assert, describe, it } from "@effect/vitest";
+
+import {
+  type ChartRow,
+  type Layout,
+  layout,
+  type LayoutInput,
+} from "./chartLayout.ts";
+import { area, bar, line } from "./chartMarks.ts";
+
+// Expected values are Astryx 0.1.9 `computeLayout`'s for the same input, in a
+// 600 px chart with the default margins: a 528 x 244 plot.
+const WIDTH = 600;
+const MONTHS: readonly ChartRow[] = [
+  { month: "Jan", a: 12, b: 5, c: -4 },
+  { month: "Feb", a: 19, b: 9, c: 3 },
+  { month: "Mar", a: 7, b: 14, c: -8 },
+  { month: "Apr", a: 23, b: 6, c: 6 },
+];
+
+const run = (input: Partial<LayoutInput>, width: number | null = WIDTH) =>
+  layout({ data: MONTHS, xKey: "month", series: [line("a")], ...input }, width);
+
+const points = (result: Layout, index = 0) =>
+  (result.series[index]?.points ?? []).map(({ x, y, y0 }) => [x, y, y0]);
+
+const barOf = (result: Layout, index: number) => {
+  const series = result.series[index];
+  if (series?.mark._tag !== "bar" || !("barWidth" in series))
+    throw new Error(`series ${String(index)} is no bar`);
+  return series;
+};
+
+describe("chartLayout", () => {
+  describe("y domain", () => {
+    it("pads a line-only chart by 8% of its range, then rounds to nice ticks", () => {
+      assert.deepStrictEqual(run({}).y.domain, [4, 26]);
+    });
+
+    it("starts bars and areas at zero", () => {
+      assert.deepStrictEqual(run({ series: [bar("a")] }).y.domain, [0, 24]);
+      assert.deepStrictEqual(run({ series: [area("a")] }).y.domain, [0, 24]);
+    });
+
+    it("centers zero for yBaseline zero", () => {
+      assert.deepStrictEqual(run({ yBaseline: "zero" }).y.domain, [-25, 25]);
+    });
+
+    it("fits the data for yBaseline data", () => {
+      assert.deepStrictEqual(run({ yBaseline: "data" }).y.domain, [6, 24]);
+    });
+
+    it("takes an explicit yDomain as given, without nice rounding", () => {
+      const result = run({ yDomain: [0, 33] });
+      assert.deepStrictEqual(result.y.domain, [0, 33]);
+      assert.strictEqual(result.y.at(33), 0);
+      assert.strictEqual(result.y.at(0), 244);
+    });
+
+    it("ignores a yDomain that is not finite", () => {
+      assert.deepStrictEqual(
+        run({ yDomain: [0, Number.NaN] }).y.domain,
+        [4, 26],
+      );
+    });
+  });
+
+  describe("degenerate extents", () => {
+    it("falls back to 0 to 1 with no data", () => {
+      assert.deepStrictEqual(run({ data: [] }).y.domain, [-0.1, 1.1]);
+    });
+
+    it("widens a single value by half of it", () => {
+      const result = run({ data: [{ month: 5, a: 8 }] });
+      assert.deepStrictEqual(result.y.domain, [3, 13]);
+      assert.deepStrictEqual(result.x.domain, [2.5, 7.5]);
+      assert.deepStrictEqual(points(result), [[264, 122, 317.2]]);
+    });
+
+    it("widens an all-zero series by one", () => {
+      const result = run({
+        data: [
+          { month: 1, a: 0 },
+          { month: 2, a: 0 },
+        ],
+      });
+      assert.deepStrictEqual(result.y.domain, [-1.2, 1.2]);
+    });
+
+    it("keeps an explicit xDomain with no data", () => {
+      const result = run({ data: [], xDomain: [0, 10] });
+      assert.strictEqual(result.x._tag, "linear");
+      assert.deepStrictEqual(result.x.domain, [0, 10]);
+    });
+
+    it("leaves a gap where a value is missing or not a number", () => {
+      const result = run({
+        data: [
+          { month: 1, a: 3 },
+          { month: 4, a: null },
+          { month: 9, a: 9 },
+        ],
+        series: [line("a", { dots: true })],
+      });
+      const [first, gap, last] = points(result);
+      assert.deepStrictEqual(
+        first,
+        [3, 226.57142857142858, 331.14285714285717],
+      );
+      assert.isTrue(Number.isNaN(gap?.[1]));
+      assert.deepStrictEqual(
+        last,
+        [525, 17.42857142857142, 331.14285714285717],
+      );
+    });
+  });
+
+  describe("x scale", () => {
+    it("puts each category in a band with 20% padding", () => {
+      const { x } = run({});
+      assert.strictEqual(x._tag, "band");
+      assert.deepStrictEqual(x.domain, ["Jan", "Feb", "Mar", "Apr"]);
+      assert.strictEqual(x._tag === "band" && x.step, 125.71428571428571);
+      assert.strictEqual(x._tag === "band" && x.bandwidth, 100.57142857142857);
+    });
+
+    it("draws a line at each band's center", () => {
+      assert.deepStrictEqual(points(run({})), [
+        [75.42857142857144, 155.27272727272728, 288.3636363636364],
+        [201.14285714285717, 77.63636363636365, 288.3636363636364],
+        [326.85714285714283, 210.72727272727272, 288.3636363636364],
+        [452.57142857142856, 33.27272727272727, 288.3636363636364],
+      ]);
+    });
+
+    it("insets a linear range by a line's dot radius", () => {
+      const { x } = run({
+        data: [
+          { month: 1, a: 3 },
+          { month: 9, a: 9 },
+        ],
+        series: [line("a", { dots: true })],
+      });
+      assert.deepStrictEqual(x._tag === "linear" && x.range, [3, 525]);
+    });
+  });
+
+  describe("stacking and grouping", () => {
+    it("stacks each layer on the one below, a negative one downward", () => {
+      const result = run({
+        series: [bar("a", { stack: "s" }), bar("c", { stack: "s" })],
+      });
+      assert.deepStrictEqual(result.y.domain, [-5, 30]);
+      assert.deepStrictEqual(points(result, 1), [
+        [75.42857142857144, 153.37142857142857, 125.48571428571427],
+        [201.14285714285717, 55.771428571428565, 76.68571428571428],
+        [326.85714285714283, 216.1142857142857, 160.34285714285716],
+        [452.57142857142856, 6.971428571428573, 48.79999999999999],
+      ]);
+      assert.isFalse(barOf(result, 0).isTopOfStack);
+      assert.isTrue(barOf(result, 1).isTopOfStack);
+    });
+
+    it("stacks areas from zero", () => {
+      const result = run({
+        data: MONTHS.slice(0, 2),
+        series: [area("a", { stack: "s" }), area("b", { stack: "s" })],
+      });
+      assert.deepStrictEqual(result.y.domain, [0, 28]);
+      assert.deepStrictEqual(points(result, 1), [
+        [144.00000000000003, 95.85714285714288, 139.42857142857142],
+        [384, 0, 78.42857142857142],
+      ]);
+    });
+
+    it("splits a band between a group's bars with 5% gutters", () => {
+      const result = run({
+        series: [bar("a", { group: "g" }), bar("b", { group: "g" })],
+      });
+      assert.strictEqual(barOf(result, 0).barWidth, 47.77142857142857);
+      assert.strictEqual(points(result, 0)[0]?.[0], 49.02857142857145);
+      assert.strictEqual(points(result, 1)[0]?.[0], 101.82857142857145);
+    });
+  });
+
+  describe("before the width is measured", () => {
+    it("lays x out in fractions of the plot and y in pixels", () => {
+      const first = run({}, null);
+      const measured = run({});
+      assert.strictEqual(first.plotWidth, 1);
+      assert.strictEqual(first.width, null);
+      first.series[0]?.points.forEach((point, i) => {
+        const after = measured.series[0]?.points[i];
+        assert.closeTo(point.x, (after?.x ?? 0) / 528, 1e-12);
+        assert.strictEqual(point.y, after?.y);
+      });
+    });
+
+    it("insets nothing, since a pixel inset has no fraction", () => {
+      const { x } = run(
+        {
+          data: [
+            { month: 1, a: 3 },
+            { month: 9, a: 9 },
+          ],
+          series: [line("a", { dots: true })],
+        },
+        null,
+      );
+      assert.deepStrictEqual(x._tag === "linear" && x.range, [0, 1]);
+    });
+  });
+});

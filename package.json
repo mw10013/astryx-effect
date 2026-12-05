@@ -43,6 +43,8 @@
   "dependencies": {
     "@astryxdesign/core": "0.7.19",
     "@stylexjs/stylex": "0.19.2",
+    "d3-array": "3.2.4",
+    "d3-shape": "3.2.0",
     "effect": "4.2.0",
     "lucide": "1.76.0"
   },
@@ -55,10 +57,14 @@
     "@effect/vitest": "4.2.0",
     "@mw10013/rigging": "catalog:",
     "@stylexjs/unplugin": "0.19.2",
+    "@types/d3-array": "3.2.2",
+    "@types/d3-scale": "4.0.9",
+    "@types/d3-shape": "3.1.8",
     "@types/node": "catalog:",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "alchemy": "2.0.0-beta.87",
+    "d3-scale": "4.0.2",
     "playwright": "1.64.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
