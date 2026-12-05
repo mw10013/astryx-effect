@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Copied from Astryx 0.7.18 `motion/reducedMotion.stylex.ts`, which it keeps
+ * Copied from Astryx 0.7.19 `motion/reducedMotion.stylex.ts`, which it keeps
  * private: the factor a transform's duration takes, zero under a theme that
  * reduces motion for everyone.
  */

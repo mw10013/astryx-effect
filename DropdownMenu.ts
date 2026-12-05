@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `DropdownMenu`, its look ported from Astryx 0.7.18
+ * Astryx's `DropdownMenu`, its look ported from Astryx 0.7.19
  * `DropdownMenu/DropdownMenu.tsx` and `Popover/usePopover.tsx`, and drawn on
  * the kit's `Menu`. The rows are `menuRows.ts`'s, shared with `ContextMenu`.
  *
@@ -54,7 +54,7 @@ import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 const MENU_MAX_BLOCK_SIZE = `min(300px, ${layerViewportInset.maxBlockSize})`;
 const MENU_MAX_BLOCK_SIZE_FALLBACK = `min(300px, ${layerViewportInset.maxBlockSizeFallback})`;
 
-// Copied from Astryx 0.7.18 `DropdownMenu/DropdownMenu.tsx`: `dropdown` is
+// Copied from Astryx 0.7.19 `DropdownMenu/DropdownMenu.tsx`: `dropdown` is
 // the menu, `popoverMatchTrigger` its layer's width.
 const styles = stylex.create({
   dropdown: {
@@ -107,7 +107,7 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.18 `Popover/usePopover.tsx`: the popover's surface.
+// Copied from Astryx 0.7.19 `Popover/usePopover.tsx`: the popover's surface.
 const surfaceStyles = stylex.create({
   surface: {
     position: "relative",

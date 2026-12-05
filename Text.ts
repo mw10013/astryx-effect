@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-/** Astryx's `Text`, ported from Astryx 0.7.18 `Text/Text.tsx`. */
+/** Astryx's `Text`, ported from Astryx 0.7.19 `Text/Text.tsx`. */
 
 import {
   colorStyles,

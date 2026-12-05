@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Copied from Astryx 0.7.18 `TabList/tab.markers.stylex.ts`, which it keeps
+ * Copied from Astryx 0.7.19 `TabList/tab.markers.stylex.ts`, which it keeps
  * private: the tab whose hover and press its hover layer reads.
  */
 

@@ -2,7 +2,7 @@
 
 /**
  * Astryx's `SegmentedControl` and `SegmentedControlItem`, ported from Astryx
- * 0.7.18 `SegmentedControl/SegmentedControl.tsx` and
+ * 0.7.19 `SegmentedControl/SegmentedControl.tsx` and
  * `SegmentedControl/SegmentedControlItem.tsx` to an Effect UI view function
  * over the kit's `RadioGroup`. The styles are copied from those files, which
  * keep them private; the focus ring and the hover overlay are Astryx's
@@ -109,7 +109,7 @@ export const SegmentedControlItemOmittedProps = {
   },
 } satisfies OmittedProps;
 
-// Copied from Astryx 0.7.18 `SegmentedControl/SegmentedControl.tsx`.
+// Copied from Astryx 0.7.19 `SegmentedControl/SegmentedControl.tsx`.
 const controlStyles = stylex.create({
   container: {
     position: "relative",
@@ -139,7 +139,7 @@ const controlStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.18 `SegmentedControl/SegmentedControl.tsx`.
+// Copied from Astryx 0.7.19 `SegmentedControl/SegmentedControl.tsx`.
 const controlSizeStyles = stylex.create({
   sm: {
     "--_segmented-control-radius": radiusVars["--radius-element"],
@@ -155,7 +155,7 @@ const controlSizeStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.18 `SegmentedControl/SegmentedControlItem.tsx`.
+// Copied from Astryx 0.7.19 `SegmentedControl/SegmentedControlItem.tsx`.
 const itemStyles = stylex.create({
   base: {
     position: "relative",
@@ -223,7 +223,7 @@ const itemStyles = stylex.create({
 const CONCENTRIC_RADIUS =
   "max(0px, calc(var(--_segmented-control-radius) - var(--_segmented-control-padding)))";
 
-// Copied from Astryx 0.7.18 `SegmentedControl/SegmentedControlItem.tsx`.
+// Copied from Astryx 0.7.19 `SegmentedControl/SegmentedControlItem.tsx`.
 const itemSizeStyles = stylex.create({
   sm: {
     height: `max(calc(${sizeVars["--size-element-sm"]} - 4px), 1lh)`,
@@ -244,7 +244,7 @@ const itemSizeStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.18 `SegmentedControl/SegmentedControlItem.tsx`.
+// Copied from Astryx 0.7.19 `SegmentedControl/SegmentedControlItem.tsx`.
 const iconSizeStyles = stylex.create({
   sm: { width: "14px", height: "14px" },
   md: { width: "16px", height: "16px" },

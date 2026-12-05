@@ -2,7 +2,7 @@
 
 /**
  * Astryx's built-in glyphs, which a component draws by name when no theme
- * registers its own, copied from Astryx 0.7.18 `Icon/defaultIcons.tsx` and
+ * registers its own, copied from Astryx 0.7.19 `Icon/defaultIcons.tsx` and
  * drawn in a registry icon's box at `sm`.
  */
 
@@ -21,7 +21,7 @@ const GLYPHS = {
 
 export type DefaultIconName = keyof typeof GLYPHS;
 
-// Copied from Astryx 0.7.18 `Icon/Icon.tsx`: a registry icon's box at `sm`,
+// Copied from Astryx 0.7.19 `Icon/Icon.tsx`: a registry icon's box at `sm`,
 // and the colors it takes here.
 const styles = stylex.create({
   span: {

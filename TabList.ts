@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `TabList` and `Tab`, their look ported from Astryx 0.7.18
+ * Astryx's `TabList` and `Tab`, their look ported from Astryx 0.7.19
  * `TabList/TabList.tsx` and `TabList/Tab.tsx`, and drawn on the kit's
  * `Tabs`. The styles are copied from those files, which keep them private;
  * the focus ring and the press overlay are Astryx's exported ones.
@@ -143,7 +143,7 @@ const INDICATOR_BLEED = "calc(-1 * var(--_tab-indicator-bottom, -1px))";
 const BLOCK_END_BLEED = `max(${BLEED}, ${INDICATOR_BLEED})`;
 const SCROLL_EDGE_INSET = `calc(${BLEED} + ${spacingVars["--spacing-8"]})`;
 
-// Copied from Astryx 0.7.18 `TabList/TabList.tsx`.
+// Copied from Astryx 0.7.19 `TabList/TabList.tsx`.
 const listStyles = stylex.create({
   nav: {
     display: "flex",
@@ -202,7 +202,7 @@ const listStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.18 `TabList/Tab.tsx`.
+// Copied from Astryx 0.7.19 `TabList/Tab.tsx`.
 const tabStyles = stylex.create({
   base: {
     position: "relative",

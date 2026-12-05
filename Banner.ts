@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Banner`, ported from Astryx 0.7.18 `Banner/Banner.tsx` to an
+ * Astryx's `Banner`, ported from Astryx 0.7.19 `Banner/Banner.tsx` to an
  * Effect UI view function: a header filled in the status color, holding the
  * status icon, the title and description, and any end content, over an
  * optional card-background area for `children`. The styles are copied, since
@@ -40,7 +40,7 @@ import { StatusIcon } from "./statusIcon.ts";
 
 export type { BannerContainer, BannerStatus } from "@astryxdesign/core/Banner";
 
-// Copied from Astryx 0.7.18 `Banner/Banner.tsx`.
+// Copied from Astryx 0.7.19 `Banner/Banner.tsx`.
 const styles = stylex.create({
   root: {
     display: "flex",
@@ -162,7 +162,7 @@ const FORCED_OUTLINE = {
   outlineOffset: { default: null, "@media (forced-colors: active)": "-1px" },
 } as const;
 
-// Copied from Astryx 0.7.18 `Banner/Banner.tsx`.
+// Copied from Astryx 0.7.19 `Banner/Banner.tsx`.
 const statusStyles = stylex.create({
   info: {
     backgroundColor: colorVars["--color-info-muted"],
@@ -186,7 +186,7 @@ const statusStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.18 `Banner/Banner.tsx`.
+// Copied from Astryx 0.7.19 `Banner/Banner.tsx`.
 const elevationStyles = stylex.create({
   none: { boxShadow: "none" },
   low: { boxShadow: shadowVars["--shadow-low"] },

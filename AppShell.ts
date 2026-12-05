@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `AppShell`, ported from Astryx 0.7.18 `AppShell/AppShell.tsx` to
+ * Astryx's `AppShell`, ported from Astryx 0.7.19 `AppShell/AppShell.tsx` to
  * an Effect UI view function, drawn on this folder's `Layout`,
  * `LayoutHeader` and `LayoutContent`, as Astryx's is on its own. The styles
  * are copied from that file, which keeps them private; the focus ring and the
@@ -67,7 +67,7 @@ const FocusMainOnClick = Mount.makeStream(
     ),
 );
 
-// Copied from Astryx 0.7.18 `AppShell/AppShell.tsx`.
+// Copied from Astryx 0.7.19 `AppShell/AppShell.tsx`.
 const styles = stylex.create({
   root: {
     display: "flex",
@@ -128,7 +128,7 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.18 `Layout/layoutReset.ts`, which Astryx keeps
+// Copied from Astryx 0.7.19 `Layout/layoutReset.ts`, which Astryx keeps
 // private: what `overlayPaddingReset` leaves of the layout variables.
 const resetBeyondOverlays = stylex.create({
   root: {

@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `ContextMenu`, its look ported from Astryx 0.7.18
+ * Astryx's `ContextMenu`, its look ported from Astryx 0.7.19
  * `ContextMenu/ContextMenu.tsx` and drawn on the kit's `ContextMenu`. The
  * rows are `menuRows.ts`'s, shared with `DropdownMenu`.
  *
@@ -50,7 +50,7 @@ import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 
 export type ContextMenuSize = MenuSize;
 
-// Copied from Astryx 0.7.18 `ContextMenu/ContextMenu.tsx`: `trigger` is the
+// Copied from Astryx 0.7.19 `ContextMenu/ContextMenu.tsx`: `trigger` is the
 // area, `menu` the surface, `popover` its layer's width.
 const styles = stylex.create({
   trigger: {

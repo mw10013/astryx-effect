@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Popover`, its look ported from Astryx 0.7.18 `Popover/Popover.tsx`
+ * Astryx's `Popover`, its look ported from Astryx 0.7.19 `Popover/Popover.tsx`
  * and `Popover/usePopover.tsx`, and drawn on the kit's `Popover`. The
  * surface's styles are copied from those files, which keep them private; the
  * entrance is Astryx's exported `layerAnimations`.
@@ -46,7 +46,7 @@ import {
 } from "./internal.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 
-// Copied from Astryx 0.7.18: `anchorWrapper` from `Popover/Popover.tsx`, the
+// Copied from Astryx 0.7.19: `anchorWrapper` from `Popover/Popover.tsx`, the
 // box around the trigger; `surface` and `contentWrapper` from
 // `Popover/usePopover.tsx`; `surfaceViewportFit` and `matchTrigger` from
 // `Popover/Popover.tsx`, where `matchTrigger` reads CSS anchor sizing and
@@ -116,7 +116,7 @@ const ENTRANCE = {
   "inline-end": layerAnimations.end,
 } as const satisfies Record<KitPopover.PopoverSide, unknown>;
 
-// Copied from Astryx 0.7.18 `Layer/clampInlineSize.ts`: keywords cannot sit
+// Copied from Astryx 0.7.19 `Layer/clampInlineSize.ts`: keywords cannot sit
 // inside `min()`, so they stay as written.
 const INTRINSIC_WIDTHS = new Set([
   "auto",

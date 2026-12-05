@@ -2,7 +2,7 @@
 
 /**
  * The rows `DropdownMenu` and `ContextMenu` share, their look ported from
- * Astryx 0.7.18 `DropdownMenu/DropdownMenuItem.tsx`,
+ * Astryx 0.7.19 `DropdownMenu/DropdownMenuItem.tsx`,
  * `DropdownMenu/DropdownMenuRadioItem.tsx`,
  * `DropdownMenu/DropdownMenuDivider.tsx`,
  * `DropdownMenu/menuRowCorners.stylex.ts`, `Item/Item.tsx`,
@@ -71,7 +71,7 @@ export type MenuRowParts = Pick<
   "item" | "separator" | "radioGroup" | "radioItem"
 >;
 
-// Copied from Astryx 0.7.18 `Item/Item.tsx`.
+// Copied from Astryx 0.7.19 `Item/Item.tsx`.
 const itemStyles = stylex.create({
   root: {
     display: "flex",
@@ -119,7 +119,7 @@ const itemStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.18 `DropdownMenu/DropdownMenuItem.tsx`; `radioRoot`
+// Copied from Astryx 0.7.19 `DropdownMenu/DropdownMenuItem.tsx`; `radioRoot`
 // is `DropdownMenu/DropdownMenuRadioItem.tsx`'s `root`.
 const rowStyles = stylex.create({
   root: {
@@ -183,7 +183,7 @@ const rowStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.18 `DropdownMenu/DropdownMenuItem.tsx`.
+// Copied from Astryx 0.7.19 `DropdownMenu/DropdownMenuItem.tsx`.
 const rowSizeStyles = stylex.create({
   sm: {
     paddingBlock: spacingVars["--spacing-1"],
@@ -198,7 +198,7 @@ const rowSizeStyles = stylex.create({
 const corner = (logical: string, physical: string) =>
   `max(0px, calc(var(--_dropdown-menu-radius-${logical}, var(--_dropdown-menu-radius-${physical}, var(--_dropdown-menu-radius, ${spacingVars["--spacing-2"]}))) - var(--_dropdown-menu-padding, ${spacingVars["--spacing-1"]})))`;
 
-// Copied from Astryx 0.7.18 `DropdownMenu/menuRowCorners.stylex.ts`.
+// Copied from Astryx 0.7.19 `DropdownMenu/menuRowCorners.stylex.ts`.
 const cornerStyles = stylex.create({
   root: {
     borderStartStartRadius: {
@@ -220,7 +220,7 @@ const cornerStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.18 `DropdownMenu/DropdownMenuRadioGroup.tsx`.
+// Copied from Astryx 0.7.19 `DropdownMenu/DropdownMenuRadioGroup.tsx`.
 const radioGroupStyles = stylex.create({
   group: {
     display: "flex",
@@ -229,7 +229,7 @@ const radioGroupStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.18 `Divider/Divider.tsx`, a horizontal subtle
+// Copied from Astryx 0.7.19 `Divider/Divider.tsx`, a horizontal subtle
 // divider, and `DropdownMenu/DropdownMenuDivider.tsx`'s margin.
 const dividerStyles = stylex.create({
   root: {
@@ -246,7 +246,7 @@ const dividerStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.18 `Indicator/RadioIndicator.tsx`, without the
+// Copied from Astryx 0.7.19 `Indicator/RadioIndicator.tsx`, without the
 // tint a hovered row gives it.
 const radioStyles = stylex.create({
   circle: {

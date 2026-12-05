@@ -3,7 +3,7 @@
 /**
  * The field around Astryx's form controls, `TextInput`, `TextArea` and
  * `Selector`, over the kit's `Field`: the label, the description, the message box, and the
- * bordered box's shared looks. Ported from Astryx 0.7.18 `Field/Field.tsx`,
+ * bordered box's shared looks. Ported from Astryx 0.7.19 `Field/Field.tsx`,
  * `Field/FieldLabel.tsx`, `Field/inputStyles.stylex.ts`,
  * `Field/textEntryTraits.ts` and `FieldStatus/FieldStatus.tsx`, which Astryx
  * keeps private.
@@ -87,7 +87,7 @@ const NOT_DISABLED_HOVER =
   ':hover:not(:focus-within):where(:not(:disabled,[aria-disabled="true"]))';
 const FOCUS_RING = `inset 0px 0px 0px 2px ${colorVars["--color-accent-muted"]}`;
 
-// Copied from Astryx 0.7.18 `Field/inputStyles.stylex.ts`.
+// Copied from Astryx 0.7.19 `Field/inputStyles.stylex.ts`.
 export const wrapperStyles = stylex.create({
   base: {
     boxSizing: "border-box",
@@ -140,7 +140,7 @@ export const wrapperStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.18 `Field/inputStyles.stylex.ts`: its status border
+// Copied from Astryx 0.7.19 `Field/inputStyles.stylex.ts`: its status border
 // and focus-within border, which set the same colors.
 export const statusBorderStyles = stylex.create({
   warning: {
@@ -172,7 +172,7 @@ export const statusBorderStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.18 `Field/inputStyles.stylex.ts`.
+// Copied from Astryx 0.7.19 `Field/inputStyles.stylex.ts`.
 export const statusHoverShadowStyles = stylex.create({
   warning: {
     boxShadow: {
@@ -203,7 +203,7 @@ export const statusHoverShadowStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.18 `Field/Field.tsx`.
+// Copied from Astryx 0.7.19 `Field/Field.tsx`.
 const fieldStyles = stylex.create({
   container: {
     display: "flex",
@@ -238,7 +238,7 @@ const fieldStyles = stylex.create({
 
 const ATTACHED_OVERLAP = `var(--_field-status-overlap, ${spacingVars["--spacing-1-5"]})`;
 
-// Copied from Astryx 0.7.18 `FieldStatus/FieldStatus.tsx`.
+// Copied from Astryx 0.7.19 `FieldStatus/FieldStatus.tsx`.
 const statusStyles = stylex.create({
   base: {
     outlineWidth: { default: null, "@media (forced-colors: active)": "1px" },
@@ -282,7 +282,7 @@ const statusStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.18 `FieldStatus/FieldStatus.tsx`.
+// Copied from Astryx 0.7.19 `FieldStatus/FieldStatus.tsx`.
 const statusColorStyles = stylex.create({
   warning: {
     backgroundColor: colorVars["--color-warning-muted"],
@@ -298,7 +298,7 @@ const statusColorStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.18 `Field/FieldLabel.tsx`.
+// Copied from Astryx 0.7.19 `Field/FieldLabel.tsx`.
 const labelStyles = stylex.create({
   labelGroup: {
     display: "flex",

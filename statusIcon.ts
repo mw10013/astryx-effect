@@ -2,7 +2,7 @@
 
 /**
  * Astryx's status glyphs as its `Icon` draws a registry name, ported from
- * Astryx 0.7.18 `Icon/Icon.tsx` (`IconFromRegistry`) and
+ * Astryx 0.7.19 `Icon/Icon.tsx` (`IconFromRegistry`) and
  * `Icon/defaultIcons.tsx`: a sized, colored `<span>` around a 1em `<svg>`.
  * Decorative, as an `Icon` without a `label` is. Only the sizes and colors
  * the status icons use are copied.
@@ -16,7 +16,7 @@ import { elementOf, withStyleX, withThemeProps } from "./internal.ts";
 
 export type StatusType = "error" | "warning" | "success" | "info";
 
-// Copied from Astryx 0.7.18 `Icon/defaultIcons.tsx`.
+// Copied from Astryx 0.7.19 `Icon/defaultIcons.tsx`.
 const GLYPHS: Record<StatusType, string> = {
   success:
     "M12 3a9 9 0 100 18 9 9 0 000-18zm4.06 6.56a.75.75 0 00-1.12-1l-3.94 4.4-1.94-1.94a.75.75 0 00-1.06 1.06l2.5 2.5a.75.75 0 001.09-.03l4.47-5z",
@@ -27,7 +27,7 @@ const GLYPHS: Record<StatusType, string> = {
     "M10.29 3.86L2.07 19.05A2 2 0 003.78 22h16.44a2 2 0 001.71-2.95L13.71 3.86a2 2 0 00-3.42 0zM12 9a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0112 9zm0 9a1 1 0 100-2 1 1 0 000 2z",
 };
 
-// Copied from Astryx 0.7.18 `Icon/Icon.tsx`.
+// Copied from Astryx 0.7.19 `Icon/Icon.tsx`.
 const styles = stylex.create({
   span: {
     display: "inline-flex",
@@ -37,7 +37,7 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.18 `Icon/Icon.tsx`: `registrySizeStyles`.
+// Copied from Astryx 0.7.19 `Icon/Icon.tsx`: `registrySizeStyles`.
 const sizeStyles = stylex.create({
   sm: {
     width: "var(--_icon-width, 1rem)",
@@ -51,7 +51,7 @@ const sizeStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.18 `Icon/Icon.tsx`.
+// Copied from Astryx 0.7.19 `Icon/Icon.tsx`.
 const colorStyles = stylex.create({
   success: { color: colorVars["--color-icon-success"] },
   error: { color: colorVars["--color-icon-error"] },

@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Toolbar`, its look ported from Astryx 0.7.18
+ * Astryx's `Toolbar`, its look ported from Astryx 0.7.19
  * `Toolbar/Toolbar.tsx` and the `Section/Section.tsx` around it, and drawn
  * on the kit's `Toolbar`. The padding is Astryx's own `container()`.
  *
@@ -48,7 +48,7 @@ export type ToolbarDivider = "top" | "bottom" | "start" | "end";
 
 const BLOCK_PADDING = 2 as const;
 
-// Copied from Astryx 0.7.18 `Section/Section.tsx`.
+// Copied from Astryx 0.7.19 `Section/Section.tsx`.
 const sectionStyles = stylex.create({
   outer: {
     marginInlineStart: "calc(-1 * var(--container-padding-inline-start, 0px))",
@@ -71,14 +71,14 @@ const sectionStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.18 `Section/Section.tsx`.
+// Copied from Astryx 0.7.19 `Section/Section.tsx`.
 const variantStyles = stylex.create({
   section: { backgroundColor: colorVars["--color-background-surface"] },
   transparent: { backgroundColor: "transparent" },
   muted: { backgroundColor: colorVars["--color-background-muted"] },
 });
 
-// Copied from Astryx 0.7.18 `Section/Section.tsx`.
+// Copied from Astryx 0.7.19 `Section/Section.tsx`.
 const dividerStyles = stylex.create({
   top: {
     borderTopWidth: 1,
@@ -102,7 +102,7 @@ const dividerStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.18 `Toolbar/Toolbar.tsx`, without the rules for a
+// Copied from Astryx 0.7.19 `Toolbar/Toolbar.tsx`, without the rules for a
 // lane that holds an `OverflowList`.
 const styles = stylex.create({
   baseFlex: {
