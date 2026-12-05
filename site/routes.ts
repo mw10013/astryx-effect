@@ -23,3 +23,7 @@ export const homeHref = () => AppRoute.Home.href();
 
 export const componentHref = (slug: string) =>
   AppRoute.Component.href({ params: { slug } });
+
+/** A path no page has, so it renders `NotFound`. */
+export const notFoundHref = () =>
+  AppRoute.NotFound.href({ params: { "*": "404" } });
