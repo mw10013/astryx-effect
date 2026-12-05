@@ -700,9 +700,9 @@ export const CodeBlock = <M>(
         size,
         language: languageAttr,
       }).children(
-        props.title ?? "",
-        props.title !== undefined && languageLabel !== undefined ? " — " : "",
-        languageLabel ?? "",
+        [props.title, languageLabel]
+          .filter((part) => part !== undefined)
+          .join(" — "),
       ),
     ),
     hasControls && div(styles.headerControls).children(...controls),
