@@ -115,6 +115,18 @@ const PORTS = [
     args: "unknown",
   },
   {
+    name: "RadioList",
+    file: "RadioList.ts",
+    lookProps: "RadioListLookProps",
+    // Astryx prints `data-testid`, which the check cannot list.
+  },
+  {
+    name: "RadioListItem",
+    file: "RadioList.ts",
+    lookProps: "RadioListItemLookProps",
+    args: "unknown",
+  },
+  {
     name: "TextArea",
     file: "TextArea.ts",
     lookProps: "TextAreaLookProps",
