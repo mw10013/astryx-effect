@@ -57,7 +57,7 @@ import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { Spinner } from "./Spinner.ts";
 import { StatusIcon } from "./statusIcon.ts";
 import { switchScope } from "./switchMarkers.stylex";
-import { visuallyHiddenStyles } from "./visuallyHidden.ts";
+import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
 export type SwitchSize = "sm" | "md";
 export type SwitchLabelPosition = "start" | "end";
