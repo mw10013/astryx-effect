@@ -15,6 +15,7 @@
     "#scripts/*": "./scripts/*"
   },
   "exports": {
+    "./package.json": "./package.json",
     "./*": "./src/*"
   },
   "scripts": {
