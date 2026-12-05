@@ -12,14 +12,13 @@
  * The thumbnail is a group named by `label` and `alt`, as Astryx names it.
  * Without `alt` the picture is decorative and hidden.
  *
- * The picture is the kit's `Avatar`, which loads `src` and reports it
- * loading, loaded or failed, so a changed `src` gets a fresh load as
- * Astryx's failed-`src` state does. A thumbnail with a `src`, or with
- * `onPress` and `label`, holds an instance, so two under one parent each
- * need a `key`; it is prefixed, so it never meets an `Avatar`'s or a
- * `Tooltip`'s key there. While the picture
- * loads, and on the server, the box stays empty where Astryx draws the
- * `<img>` the browser is still fetching.
+ * The `<img>` is drawn from the first render, on the server too. As
+ * Astryx does, the thumbnail holds the `src` that failed in its own Model,
+ * so a changed `src` gets a fresh load. A mount reads each `src` with
+ * `decode()`, which settles whether the picture failed before the page
+ * hydrated or after, since Effect UI's `<img>` has no `error` event. A
+ * thumbnail with a `src`, or with `onPress` and `label`, holds an instance,
+ * so two under one parent each need a `key`.
  *
  * `onPress` makes the picture the kit's `Button`, named "Open …", with
  * Astryx's hover overlay; it stays focusable and inert while `isLoading` or
@@ -45,9 +44,13 @@ import {
 } from "@astryxdesign/core/theme/tokens.stylex";
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import * as stylex from "@stylexjs/stylex";
-import type * as Html from "effect/ui/html/Html";
-import * as KitAvatar from "effect/ui/kit/Avatar";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+import * as Html from "effect/ui/html/Html";
 import * as KitButton from "effect/ui/kit/Button";
+import * as Mount from "effect/ui/Mount";
+import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
 import { Button } from "./Button.ts";
@@ -66,8 +69,9 @@ import { Tooltip } from "./Tooltip.ts";
 // Copied from Astryx 0.7.19 `Thumbnail/Thumbnail.tsx`, without the press
 // controller's arms. The remove button's `opacity` is the port's: Astryx's
 // `Button` dims only for its own `isDisabled`, not for the `aria-disabled`
-// the thumbnail gives it, so it keeps its scrim inside the dimmed thumbnail. `contents` is the port's: the kit avatar's root, which
-// draws nothing and passes the corner radius on to the layers inside it.
+// the thumbnail gives it, so it keeps its scrim inside the dimmed thumbnail.
+// `contents` is the port's: the picture's box, which draws nothing and
+// passes the corner radius on to the layers inside it.
 const styles = stylex.create({
   root: {
     position: "relative",
@@ -351,16 +355,77 @@ const accessibleName = (props: ThumbnailLookProps): string =>
     ? `${props.label} — ${props.alt}`
     : (props.label ?? props.alt ?? "Thumbnail");
 
+/** Astryx's `ImagePlaceholder`, in a box that centers it. */
+const placeholder = <M>(h: Html.H<M>) =>
+  withStyleX(elementOf(h, "span"), styles.placeholder).children(
+    h.svg
+      .attrs({
+        width: "24",
+        height: "24",
+        viewBox: "0 0 24 24",
+        fill: "currentColor",
+        "aria-hidden": "true",
+      })
+      .children(h.path.attr("d", PLACEHOLDER_PATH)),
+  );
+
+/** Reports each `src` of the `<img>` that fails to load or decode. */
+const WatchImage = Mount.makeStream(
+  "Thumbnail.WatchImage",
+  { args: { src: Schema.String } },
+  (img: HTMLImageElement, _args, changes) =>
+    changes.pipe(
+      Stream.mapEffect(({ src }) =>
+        Effect.promise(() =>
+          img.decode().then(
+            () => undefined,
+            () => src,
+          ),
+        ),
+      ),
+      Stream.filter((src): src is string => src !== undefined),
+    ),
+);
+
+const PictureMessage = UiSchema.TaggedEnum({
+  FailedImage: { src: Schema.String },
+});
+
 /**
- * The picture once the kit's `Avatar` has loaded it: its status, and its
- * `image` part, which draws the `<img>` only once it has loaded.
+ * The picture and its inset border, or the placeholder once `src` has
+ * failed. `alt` is empty for a decorative picture.
  */
-interface Picture {
-  readonly status: KitAvatar.AvatarImageLoadingStatus;
-  readonly image: <M>(
-    img: KitAvatar.AvatarImg<M>,
-  ) => KitAvatar.AvatarImg<M> | undefined;
-}
+const Picture = Html.component({
+  name: "AstryxThumbnailPicture",
+  props: Schema.Struct({ src: Schema.String, alt: Schema.String }),
+  model: Schema.Struct({ failedSrc: Schema.NullOr(Schema.String) }),
+  message: PictureMessage,
+  restore: false,
+}).make({
+  init: () => ({ failedSrc: null }),
+  update: {
+    FailedImage: ($, { src }) => $.evolve({ failedSrc: () => src }),
+  },
+  view: (h, model) => {
+    const { src, alt } = h.props;
+    if (model.failedSrc === src) return placeholder(h);
+    return withStyleX(elementOf(h, "span"), styles.contents).children(
+      h.img
+        .class(classOf(styles.image))
+        .attrs(
+          alt === ""
+            ? { src, alt, role: "presentation", "aria-hidden": "true" }
+            : { src, alt },
+        )
+        .onMount(
+          WatchImage({ src }).pipe(
+            Mount.map((failed) => PictureMessage.FailedImage({ src: failed })),
+          ),
+        ),
+      withStyleX(elementOf(h, "span"), styles.insetBorder),
+    );
+  },
+});
 
 /**
  * A square preview of a picture. Returns the group's builder with its
@@ -379,18 +444,6 @@ export const Thumbnail = <M>(h: Html.H<M>, props: ThumbnailProps<M> = {}) => {
   const isDecorative = alt === undefined || alt === "";
   const span = (style: stylex.StyleXArray<unknown>) =>
     withStyleX(elementOf(h, "span"), style);
-
-  const placeholder = span(styles.placeholder).children(
-    h.svg
-      .attrs({
-        width: "24",
-        height: "24",
-        viewBox: "0 0 24 24",
-        fill: "currentColor",
-        "aria-hidden": "true",
-      })
-      .children(h.path.attr("d", PLACEHOLDER_PATH)),
-  );
 
   const openButton = (imageContent: View.Children<M, never>) => {
     const element = withStyleX(elementOf(h, "button"), [
@@ -434,35 +487,17 @@ export const Thumbnail = <M>(h: Html.H<M>, props: ThumbnailProps<M> = {}) => {
       }),
     );
 
-  const content = (picture: Picture | undefined) => {
-    const hasError = picture?.status === "error";
-    const showImage = hasSrc && !hasError;
-    const imageContent = [
-      picture?.image(
-        h.img
-          .class(classOf(styles.image))
-          .attrs(
-            isDecorative
-              ? { alt: "", role: "presentation", "aria-hidden": "true" }
-              : { alt },
-          ),
-      ),
-      isLoading &&
-        !hasSrc &&
-        span(skeletonStyles.root).attr("aria-hidden", "true"),
-      ((!isLoading && !hasSrc) || hasError) && placeholder,
-    ];
-    return [
-      ...(onPress === undefined ? imageContent : [openButton(imageContent)]),
-      showImage && span(styles.insetBorder),
-      isLoading &&
-        hasSrc &&
-        span(styles.uploadOverlay)
-          .attr("aria-hidden", "true")
-          .children(Spinner(h, { size: "sm", shade: "onMedia" })),
-      removeButton,
-    ];
-  };
+  const imageContent = [
+    hasSrc &&
+      Picture(h, {
+        key: instanceKey,
+        props: { src, alt: isDecorative ? "" : alt },
+      }),
+    isLoading &&
+      !hasSrc &&
+      span(skeletonStyles.root).attr("aria-hidden", "true"),
+    !isLoading && !hasSrc && placeholder(h),
+  ];
 
   return withStyleX(withThemeProps(elementOf(h, "div"), "thumbnail", {}), [
     styles.root,
@@ -478,19 +513,13 @@ export const Thumbnail = <M>(h: Html.H<M>, props: ThumbnailProps<M> = {}) => {
         isInteractive && styles.overlay,
         isHoverReveal && revealStyles.container,
       ]).children(
-        hasSrc
-          ? KitAvatar.Avatar(h, {
-              key: instanceKey,
-              props: { src },
-              view: (avatar) =>
-                avatar.root(span(styles.contents)).children(
-                  content({
-                    status: avatar.imageLoadingStatus,
-                    image: avatar.image,
-                  }),
-                ),
-            })
-          : content(undefined),
+        ...(onPress === undefined ? imageContent : [openButton(imageContent)]),
+        isLoading &&
+          hasSrc &&
+          span(styles.uploadOverlay)
+            .attr("aria-hidden", "true")
+            .children(Spinner(h, { size: "sm", shade: "onMedia" })),
+        removeButton,
       ),
     );
 };
