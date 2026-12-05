@@ -1,7 +1,6 @@
 import { stackItem } from "@astryxdesign/core/Stack/stackItem.stylex";
 import { colorVars, spacingVars } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
-import { Banner } from "astryx-effect/Banner.ts";
 import { Button } from "astryx-effect/Button.ts";
 import { Card } from "astryx-effect/Card.ts";
 import { Center } from "astryx-effect/Center.ts";
@@ -14,6 +13,7 @@ import { Link } from "astryx-effect/Link.ts";
 import { Section } from "astryx-effect/Section.ts";
 import { Text } from "astryx-effect/Text.ts";
 import { TextInput } from "astryx-effect/TextInput.ts";
+import { showToast, ToastProvider } from "astryx-effect/Toast.ts";
 import { VStack } from "astryx-effect/VStack.ts";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -42,7 +42,6 @@ const NARROW = "@container login-split (max-width: 511px)";
 const styles = stylex.create({
   // A standalone auth page paints its own body background: no host shell.
   page: {
-    position: "relative",
     backgroundColor: colorVars["--color-background-body"],
   },
   cardWrap: { width: "100%", maxWidth: 1000, marginInline: "auto" },
@@ -57,14 +56,6 @@ const styles = stylex.create({
   },
   image: { width: "100%", order: { default: 0, [NARROW]: -1 } },
   coverImage: { width: "100%", height: "100%", objectFit: "cover" },
-  // Stands in for Astryx's toast: the repo has no Toast port yet.
-  toast: {
-    position: "absolute",
-    insetBlockEnd: spacingVars["--spacing-6"],
-    insetInline: spacingVars["--spacing-6"],
-    marginInline: "auto",
-    maxWidth: 360,
-  },
 });
 
 const Provider = Schema.Literals(["Apple", "Google"]);
@@ -75,7 +66,6 @@ const LoginSplitMessage = UiSchema.TaggedEnum({
   PressedLogin: {},
   SucceededLogin: {},
   PressedProviderLogin: { provider: Provider },
-  ExpiredToast: { id: Schema.Number },
 });
 
 // Stands in for the request a real page would send. The demo always succeeds.
@@ -84,16 +74,6 @@ const LogIn = Command.make("LoginSplit.LogIn", {}, () =>
     Effect.sleep(Duration.seconds(2)),
     LoginSplitMessage.SucceededLogin(),
   ),
-);
-
-const ExpireToast = Command.make(
-  "LoginSplit.ExpireToast",
-  { args: { id: Schema.Number } },
-  ({ id }) =>
-    Effect.as(
-      Effect.sleep(Duration.seconds(4)),
-      LoginSplitMessage.ExpiredToast({ id }),
-    ),
 );
 
 const logo = <M>(h: Html.H<M>, src: string) =>
@@ -107,9 +87,6 @@ export const LoginSplit = Html.component({
     loginFailed: Schema.Boolean,
     isLoading: Schema.Boolean,
     isSuccess: Schema.Boolean,
-    toast: Schema.NullOr(
-      Schema.Struct({ id: Schema.Number, body: Schema.String }),
-    ),
   }),
   message: LoginSplitMessage,
 }).make({
@@ -119,7 +96,6 @@ export const LoginSplit = Html.component({
     loginFailed: false,
     isLoading: false,
     isSuccess: false,
-    toast: null,
   }),
   update: ($, message) => {
     switch (message._tag) {
@@ -146,18 +122,13 @@ export const LoginSplit = Html.component({
       }
       case "PressedProviderLogin": {
         // Demo only: replace this toast with the call that starts sign-in.
-        const id = ($.model.toast?.id ?? 0) + 1;
-        return $.evolve({
-          toast: () => ({
-            id,
+        return $.send(
+          ToastProvider,
+          showToast({
             body: `Demo: ${message.provider} sign-in would start here`,
+            uniqueID: `sign-in-${message.provider.toLowerCase()}`,
           }),
-        }).run(ExpireToast.make({ id }));
-      }
-      case "ExpiredToast": {
-        return $.model.toast?.id === message.id
-          ? $.evolve({ toast: () => null })
-          : $.model;
+        );
       }
     }
   },
@@ -334,17 +305,6 @@ export const LoginSplit = Html.component({
               ".",
             ),
           ),
-        ),
-        // Always in the tree, so a screen reader hears the toast appear.
-        h.div.attr("role", "status").children(
-          model.toast === null
-            ? null
-            : Banner(h, {
-                status: "info",
-                title: model.toast.body,
-                elevation: "high",
-                xstyle: styles.toast,
-              }),
         ),
       );
   },

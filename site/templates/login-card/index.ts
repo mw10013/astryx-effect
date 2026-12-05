@@ -1,3 +1,5 @@
+import { ToastViewport } from "astryx-effect/Toast.ts";
+
 import type { Template } from "#site/templates.ts";
 
 import { LoginCard } from "./LoginCard.ts";
@@ -9,5 +11,6 @@ export const template: Template = {
   description:
     "A sign-in card with an inline password error, Apple and Google sign-in, and links to sign up and the terms.",
   code,
-  render: (h) => LoginCard(h, {}),
+  // The page shows toasts, so it sits inside a ToastViewport.
+  render: (h) => ToastViewport(h, { view: () => LoginCard(h, {}) }),
 };
