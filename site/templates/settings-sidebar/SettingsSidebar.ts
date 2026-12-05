@@ -13,7 +13,7 @@ import { Divider } from "astryx-effect/Divider.ts";
 import { Heading } from "astryx-effect/Heading.ts";
 import { HStack } from "astryx-effect/HStack.ts";
 import { Icon } from "astryx-effect/Icon.ts";
-import { Layout, LayoutContent } from "astryx-effect/Layout.ts";
+import { Layout, LayoutContent, LayoutPanel } from "astryx-effect/Layout.ts";
 import { Link } from "astryx-effect/Link.ts";
 import { List } from "astryx-effect/List.ts";
 import { Selector } from "astryx-effect/Selector.ts";
@@ -49,35 +49,11 @@ import {
 } from "lucide";
 
 const NARROW_QUERY = "(max-width: 768px)";
-const CONTENT_WIDTH = "1200px";
 
 const styles = stylex.create({
   // Anchors the page to the viewport height so the sidebar and content fill
   // the screen, as Astryx's template does.
   fillViewport: { minHeight: "100dvh" },
-  // Astryx's Layout with a `start` panel and `contentWidth={1200}`: the panel
-  // sits on the 1200px frame's start edge and the content runs to the far
-  // edge, its children kept inside the frame. The repo's Layout has no side
-  // panels yet, so the row is drawn here.
-  middle: {
-    display: "flex",
-    height: "100%",
-    boxSizing: "border-box",
-    containerType: "inline-size",
-    paddingInlineStart: `max(0px, calc((100% - ${CONTENT_WIDTH}) / 2))`,
-  },
-  // Astryx's `LayoutPanel hasDivider padding={0}`.
-  panel: {
-    boxSizing: "border-box",
-    flexShrink: 0,
-    overflow: "auto",
-    borderInlineEndWidth: 1,
-    borderInlineEndStyle: "solid",
-    borderInlineEndColor: colorVars["--color-border"],
-  },
-  content: {
-    paddingInlineEnd: `max(var(--container-padding-inline-end, 0px), calc(100cqi - ${CONTENT_WIDTH} + var(--container-padding-inline-end, 0px)))`,
-  },
   iconBox: {
     borderRadius: radiusVars["--radius-container"],
     backgroundColor: colorVars["--color-background-surface"],
@@ -812,11 +788,7 @@ export const SettingsSidebar = Html.component({
     };
     const title = SECTION_TITLES[activeNav];
 
-    const content = LayoutContent(h, {
-      role: "main",
-      padding: 4,
-      xstyle: isNarrow ? undefined : styles.content,
-    }).children(
+    const content = LayoutContent(h, { role: "main", padding: 4 }).children(
       VStack(h, { gap: 0 }).children(
         isNarrow
           ? Toolbar(h, {
@@ -851,21 +823,12 @@ export const SettingsSidebar = Html.component({
 
     return Layout(h, {
       height: "fill",
+      contentWidth: 1200,
       xstyle: styles.fillViewport,
-      content: isNarrow
-        ? content
-        : h.div
-            .class(stylex.props(styles.middle).className ?? "")
-            .children(
-              h.div
-                .class(stylex.props(styles.panel).className ?? "")
-                .children(navList),
-              h.div
-                .class(
-                  stylex.props(...stackItem({ size: "fill" })).className ?? "",
-                )
-                .children(content),
-            ),
+      start: isNarrow
+        ? undefined
+        : LayoutPanel(h, { hasDivider: true, padding: 0 }).children(navList),
+      content,
     });
   },
 });

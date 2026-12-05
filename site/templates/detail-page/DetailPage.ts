@@ -27,6 +27,7 @@ import {
   LayoutContent,
   LayoutFooter,
   LayoutHeader,
+  LayoutPanel,
 } from "astryx-effect/Layout.ts";
 import { Link } from "astryx-effect/Link.ts";
 import { List } from "astryx-effect/List.ts";
@@ -57,8 +58,6 @@ import {
 } from "lucide";
 
 const NARROW_QUERY = "(max-width: 1024px)";
-const CONTENT_WIDTH = "1000px";
-const PANEL_WIDTH = "320px";
 const REFUND_DIALOG_ID = "detail-page-refund";
 
 const PRODUCT_IMAGE =
@@ -172,22 +171,6 @@ type PanelSection = typeof PanelSection.Type;
 const styles = stylex.create({
   // Anchors the page to the viewport height, as Astryx's `height="fill"`.
   fillViewport: { minHeight: "100dvh" },
-  // Astryx's Layout `end` panel inside `contentWidth`: the content and the
-  // panel share the centered 1000px frame. The Layout port has no side
-  // panels yet, so the row is drawn here.
-  middle: { height: "100%", overflow: "auto" },
-  row: {
-    display: "flex",
-    maxWidth: CONTENT_WIDTH,
-    marginInline: "auto",
-  },
-  // Astryx's `LayoutPanel width={320} padding={4}`.
-  panel: {
-    boxSizing: "border-box",
-    flexShrink: 0,
-    width: PANEL_WIDTH,
-    padding: spacingVars["--spacing-4"],
-  },
   // Astryx's `rtlStyles.mirror`, which its package does not export alone.
   mirror: { transform: { default: null, ':is([dir="rtl"] *)': "scaleX(-1)" } },
   // Pulls the rows' inset back so their content lines up with the heading,
@@ -434,8 +417,6 @@ export const DetailPage = Html.component({
         ),
     });
 
-    // The style is Astryx's `contentWidth={1000}`, which the Layout port
-    // leaves out.
     const header = LayoutHeader(
       h,
       {
@@ -537,7 +518,7 @@ export const DetailPage = Html.component({
             }),
         ),
       ),
-    ).style({ "--layout-content-width": CONTENT_WIDTH });
+    );
 
     const items = Section(
       h,
@@ -866,41 +847,34 @@ export const DetailPage = Html.component({
       );
     };
 
-    const content = fill(
-      LayoutContent(h, { role: "main", isScrollable: false }).children(
-        VStack(h, { gap: 4 }).children(
-          items,
-          invoice,
-          timeline,
-          // Narrow: the order details follow the main column.
-          model.isNarrow &&
-            VStack(h, { gap: 4 }).children(
-              Heading(h, { level: 2 }).children("Order details"),
-              panelContent(3),
-            ),
-        ),
+    const content = LayoutContent(h, { role: "main" }).children(
+      VStack(h, { gap: 4 }).children(
+        items,
+        invoice,
+        timeline,
+        // Narrow: the order details follow the main column.
+        model.isNarrow &&
+          VStack(h, { gap: 4 }).children(
+            Heading(h, { level: 2 }).children("Order details"),
+            panelContent(3),
+          ),
       ),
     );
 
     return Layout(h, {
       height: "fill",
       xstyle: styles.fillViewport,
+      contentWidth: 1000,
       header,
-      content: h.div
-        .class(className(styles.middle))
-        .children(
-          h.div
-            .class(className(styles.row))
-            .children(
-              content,
-              !model.isNarrow &&
-                model.isPanelOpen &&
-                h.div
-                  .class(className(styles.panel))
-                  .attr("role", "complementary")
-                  .children(panelContent(2)),
-            ),
-        ),
+      content,
+      end:
+        !model.isNarrow && model.isPanelOpen
+          ? LayoutPanel(h, {
+              width: 320,
+              padding: 4,
+              role: "complementary",
+            }).children(panelContent(2))
+          : undefined,
     });
   },
 });

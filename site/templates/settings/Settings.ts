@@ -13,7 +13,12 @@ import { Grid } from "astryx-effect/Grid.ts";
 import { Heading } from "astryx-effect/Heading.ts";
 import { HStack } from "astryx-effect/HStack.ts";
 import { Icon } from "astryx-effect/Icon.ts";
-import { Layout, LayoutContent, LayoutHeader } from "astryx-effect/Layout.ts";
+import {
+  Layout,
+  LayoutContent,
+  LayoutHeader,
+  LayoutPanel,
+} from "astryx-effect/Layout.ts";
 import { List } from "astryx-effect/List.ts";
 import { makeTabList } from "astryx-effect/TabList.ts";
 import { Text } from "astryx-effect/Text.ts";
@@ -83,10 +88,7 @@ const NARROW = "@container settings (max-width: 768px)";
 const styles = stylex.create({
   page: { containerType: "inline-size", containerName: "settings" },
   title: { minWidth: 0 },
-  sideNav: {
-    flexShrink: 0,
-    display: { default: null, [NARROW]: "none" },
-  },
+  sideNav: { display: { default: null, [NARROW]: "none" } },
   tabNav: { display: { default: "none", [NARROW]: "flex" } },
   search: { position: "relative" },
   searchIcon: {
@@ -361,6 +363,7 @@ export const Settings = Html.component({
       );
     return Layout(h, {
       height: "fill",
+      contentWidth: 1440,
       xstyle: styles.page,
       header: LayoutHeader(
         h,
@@ -374,93 +377,87 @@ export const Settings = Html.component({
           search,
         ),
       ),
-      content: HStack(h, { height: "100%" }).children(
-        VStack(h, {
-          width: 260,
-          padding: 2,
-          isScrollable: true,
-          xstyle: styles.sideNav,
-        }).children(
-          List(
-            h,
-            { density: "balanced" },
-            NavItem.literals.map((item) => ({
-              label: item,
-              isSelected: item === CURRENT_NAV,
-              onPress: SettingsMessage.PressedNavItem({ item }),
-            })),
-          ),
+      start: LayoutPanel(h, {
+        hasDivider: false,
+        width: 260,
+        padding: 2,
+        xstyle: styles.sideNav,
+      }).children(
+        List(
+          h,
+          { density: "balanced" },
+          NavItem.literals.map((item) => ({
+            label: item,
+            isSelected: item === CURRENT_NAV,
+            onPress: SettingsMessage.PressedNavItem({ item }),
+          })),
         ),
-        LayoutContent(h, {
-          role: "main",
-          padding: 4,
-          xstyle: stackItem({ size: "fill" }),
-        }).children(
-          VStack(h, { gap: 4 }).children(
-            // Mobile: the sidebar nav collapses to a horizontal, centered
-            // tab bar above the content.
-            VStack(h, { hAlign: "center", xstyle: styles.tabNav }).children(
-              NavTabList(
-                h,
-                {
-                  "aria-label": "Settings",
-                  props: { value: CURRENT_NAV },
-                  onEmit: {
-                    Selected: ({ value }) =>
-                      SettingsMessage.PressedNavItem({ item: value }),
-                  },
+      ),
+      content: LayoutContent(h, { role: "main", padding: 4 }).children(
+        VStack(h, { gap: 4 }).children(
+          // Mobile: the sidebar nav collapses to a horizontal, centered
+          // tab bar above the content.
+          VStack(h, { hAlign: "center", xstyle: styles.tabNav }).children(
+            NavTabList(
+              h,
+              {
+                "aria-label": "Settings",
+                props: { value: CURRENT_NAV },
+                onEmit: {
+                  Selected: ({ value }) =>
+                    SettingsMessage.PressedNavItem({ item: value }),
                 },
-                NavItem.literals.map((item) => ({ value: item, label: item })),
+              },
+              NavItem.literals.map((item) => ({ value: item, label: item })),
+            ),
+          ),
+          section(
+            "basic",
+            "Basic information",
+            "View and update your personal details and account information.",
+            4,
+            [
+              input("username", "Username"),
+              input("firstName", "First name"),
+              input("lastName", "Last name"),
+              input("email", "Email address"),
+            ],
+          ),
+          Divider(h),
+          section(
+            "password",
+            "Change password",
+            "Update your password to keep your account secure.",
+            4,
+            [
+              input("currentPassword", "Verify current password", "password"),
+              input("newPassword", "New password", "password"),
+              input("confirmPassword", "Confirm password", "password"),
+            ],
+          ),
+          Divider(h),
+          section(
+            "advanced",
+            "Advanced settings",
+            "Configure detailed account preferences and security options.",
+            5,
+            [
+              checkbox(
+                "dataExport",
+                "Data Export Access",
+                "Allow export of personal data and backups.",
               ),
-            ),
-            section(
-              "basic",
-              "Basic information",
-              "View and update your personal details and account information.",
-              4,
-              [
-                input("username", "Username"),
-                input("firstName", "First name"),
-                input("lastName", "Last name"),
-                input("email", "Email address"),
-              ],
-            ),
-            Divider(h),
-            section(
-              "password",
-              "Change password",
-              "Update your password to keep your account secure.",
-              4,
-              [
-                input("currentPassword", "Verify current password", "password"),
-                input("newPassword", "New password", "password"),
-                input("confirmPassword", "Confirm password", "password"),
-              ],
-            ),
-            Divider(h),
-            section(
-              "advanced",
-              "Advanced settings",
-              "Configure detailed account preferences and security options.",
-              5,
-              [
-                checkbox(
-                  "dataExport",
-                  "Data Export Access",
-                  "Allow export of personal data and backups.",
-                ),
-                checkbox(
-                  "adminMembers",
-                  "Allow Admin to Add Members",
-                  "Admins can invite and manage members.",
-                ),
-                checkbox(
-                  "twoFactor",
-                  "Enable Two-Factor Authentication",
-                  "Require 2FA for added account security.",
-                ),
-              ],
-            ),
+              checkbox(
+                "adminMembers",
+                "Allow Admin to Add Members",
+                "Admins can invite and manage members.",
+              ),
+              checkbox(
+                "twoFactor",
+                "Enable Two-Factor Authentication",
+                "Require 2FA for added account security.",
+              ),
+            ],
           ),
         ),
       ),
