@@ -121,6 +121,7 @@ const shootModal = async (
 /** The roles a state target can have, Astryx's or the port's. */
 const CONTROLS = [
   "button",
+  "checkbox",
   "link",
   "radio",
   "textbox",
