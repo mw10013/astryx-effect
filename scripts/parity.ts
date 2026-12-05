@@ -127,6 +127,7 @@ const CONTROLS = [
   "combobox",
   "tab",
   "switch",
+  "slider",
 ] as const;
 
 /**
