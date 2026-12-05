@@ -1,15 +1,5 @@
 import { stackItem } from "@astryxdesign/core/Stack/stackItem.stylex";
-import {
-  colorVars,
-  durationVars,
-  easeVars,
-  fontWeightVars,
-  radiusVars,
-  sizeVars,
-  spacingVars,
-  typeScaleVars,
-} from "@astryxdesign/core/theme/tokens.stylex";
-import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
+import { spacingVars } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
 import { Avatar } from "astryx-effect/Avatar.ts";
 import { Badge } from "astryx-effect/Badge.ts";
@@ -18,7 +8,6 @@ import { Card } from "astryx-effect/Card.ts";
 import { Collapsible } from "astryx-effect/Collapsible.ts";
 import { AlertDialog, DialogHeader } from "astryx-effect/Dialog.ts";
 import { Divider } from "astryx-effect/Divider.ts";
-import { DropdownMenu } from "astryx-effect/DropdownMenu.ts";
 import { Heading } from "astryx-effect/Heading.ts";
 import { HStack } from "astryx-effect/HStack.ts";
 import { Icon } from "astryx-effect/Icon.ts";
@@ -35,6 +24,7 @@ import { MetadataList } from "astryx-effect/MetadataList.ts";
 import { ProgressBar } from "astryx-effect/ProgressBar.ts";
 import { Section } from "astryx-effect/Section.ts";
 import { makeTabList } from "astryx-effect/TabList.ts";
+import { TabMenu } from "astryx-effect/TabMenu.ts";
 import { Text } from "astryx-effect/Text.ts";
 import { Thumbnail } from "astryx-effect/Thumbnail.ts";
 import { showToast, ToastProvider } from "astryx-effect/Toast.ts";
@@ -48,7 +38,6 @@ import type * as View from "effect/ui/View";
 import {
   ArrowLeft,
   Calendar,
-  ChevronDown,
   Columns3,
   Flag,
   Funnel,
@@ -159,7 +148,6 @@ const TABS = [
   { value: "timeline", label: "Timeline" },
 ] as const;
 
-/** Astryx's `TabMenu label="More"`: the tabs that overflow into a menu. */
 const MENU_TABS = [
   { value: "customer", label: "Customer" },
   { value: "analysis", label: "Analysis" },
@@ -179,46 +167,6 @@ const styles = stylex.create({
   // Astryx's `isFullBleed` lines the first tab's text up with the content;
   // here the strip shares its row with the menu tab, so only its start bleeds.
   tabStrip: { marginInlineStart: `calc(-1 * ${spacingVars["--spacing-3"]})` },
-  // Astryx's `TabMenu` trigger, a `size="lg"` tab with a chevron.
-  menuTab: {
-    position: "relative",
-    display: "inline-flex",
-    alignItems: "center",
-    gap: spacingVars["--spacing-1"],
-    flexShrink: 0,
-    minHeight: sizeVars["--size-element-lg"],
-    paddingInline: spacingVars["--spacing-3"],
-    borderWidth: 0,
-    borderRadius: radiusVars["--radius-element"],
-    backgroundColor: {
-      default: "transparent",
-      ":hover": colorVars["--color-overlay-hover"],
-      ":active": colorVars["--color-overlay-pressed"],
-    },
-    fontFamily: "inherit",
-    fontSize: typeScaleVars["--text-label-size"],
-    lineHeight: typeScaleVars["--text-label-leading"],
-    fontWeight: fontWeightVars["--font-weight-normal"],
-    color: colorVars["--color-text-secondary"],
-    whiteSpace: "nowrap",
-    cursor: "pointer",
-    transitionProperty: "color, background-color",
-    transitionDuration: durationVars["--duration-fast"],
-    transitionTimingFunction: easeVars["--ease-standard"],
-  },
-  menuTabSelected: {
-    color: colorVars["--color-text-primary"],
-    fontWeight: fontWeightVars["--font-weight-semibold"],
-  },
-  menuTabIndicator: {
-    position: "absolute",
-    bottom: -1,
-    insetInlineStart: spacingVars["--spacing-3"],
-    insetInlineEnd: spacingVars["--spacing-3"],
-    height: 2,
-    borderRadius: radiusVars["--radius-full"],
-    backgroundColor: colorVars["--color-accent"],
-  },
 });
 
 const className = (...styled: readonly (stylex.StyleXStyles | false)[]) =>
@@ -248,7 +196,6 @@ const DEMO_TOASTS: Record<DemoAction, string> = {
 const DetailPageMessage = UiSchema.TaggedEnum({
   ChangedViewport: { isNarrow: Schema.Boolean },
   SelectedTab: { value: OrderTab },
-  RequestedTabMenu: { open: Schema.Boolean },
   PressedPanelToggle: {},
   ToggledPanelSection: { section: PanelSection, open: Schema.Boolean },
   RequestedRefundDialog: { open: Schema.Boolean },
@@ -264,7 +211,6 @@ export const DetailPage = Html.component({
     // reads well at every width, and the browser then reports its own.
     isNarrow: Schema.Boolean,
     activeTab: OrderTab,
-    isTabMenuOpen: Schema.Boolean,
     isPanelOpen: Schema.Boolean,
     openSections: Schema.Struct({
       notes: Schema.Boolean,
@@ -278,16 +224,13 @@ export const DetailPage = Html.component({
   init: () => ({
     isNarrow: true,
     activeTab: "details" as const,
-    isTabMenuOpen: false,
     isPanelOpen: true,
     openSections: { notes: true, customer: true, fraud: true },
     isRefundDialogOpen: false,
   }),
   update: {
     ChangedViewport: ($, { isNarrow }) => $.evolve({ isNarrow }),
-    SelectedTab: ($, { value }) =>
-      $.evolve({ activeTab: value, isTabMenuOpen: false }),
-    RequestedTabMenu: ($, { open }) => $.evolve({ isTabMenuOpen: open }),
+    SelectedTab: ($, { value }) => $.evolve({ activeTab: value }),
     PressedPanelToggle: ($) => $.evolve({ isPanelOpen: !$.model.isPanelOpen }),
     ToggledPanelSection: ($, { section, open }) =>
       $.evolve({ openSections: { ...$.model.openSections, [section]: open } }),
@@ -369,53 +312,6 @@ export const DetailPage = Html.component({
         onPress: DetailPageMessage.PressedDemoAction({ action: "edit" }),
       }),
     ];
-
-    const menuTab = MENU_TABS.find(({ value }) => value === model.activeTab);
-    const tabMenu = DropdownMenu(h, {
-      props: {
-        open: model.isTabMenuOpen,
-        items: MENU_TABS.map((tab) => ({
-          ...tab,
-          checked: tab.value === model.activeTab,
-        })),
-      },
-      onEmit: {
-        RequestedOpen: () => DetailPageMessage.RequestedTabMenu({ open: true }),
-        RequestedClose: () =>
-          DetailPageMessage.RequestedTabMenu({ open: false }),
-        Picked: ({ value }) =>
-          Schema.is(OrderTab)(value)
-            ? DetailPageMessage.SelectedTab({ value })
-            : undefined,
-        Highlighted: () => undefined,
-        RequestedQuery: () => undefined,
-        Settled: () => undefined,
-      },
-      items: [
-        {
-          type: "radio-group",
-          label: "More",
-          items: MENU_TABS.map(({ value }) => ({ value })),
-        },
-      ],
-      renderTrigger: ({ trigger }) =>
-        trigger({
-          element: h.button.class(
-            className(
-              focusOutlineStyles.focusVisible,
-              styles.menuTab,
-              menuTab !== undefined && styles.menuTabSelected,
-            ),
-          ),
-        }).children(
-          menuTab?.label ?? "More",
-          Icon(h, { icon: ChevronDown, size: "sm", color: "inherit" }),
-          menuTab !== undefined &&
-            h.span
-              .class(className(styles.menuTabIndicator))
-              .attr("aria-hidden", "true"),
-        ),
-    });
 
     const header = LayoutHeader(
       h,
@@ -504,7 +400,16 @@ export const DetailPage = Html.component({
                 },
                 TABS,
               ),
-              tabMenu,
+              TabMenu(h, {
+                label: "More",
+                value: model.activeTab,
+                size: "lg",
+                options: MENU_TABS,
+                onEmit: {
+                  Selected: ({ value }) =>
+                    DetailPageMessage.SelectedTab({ value }),
+                },
+              }),
             ),
           ),
           !model.isNarrow &&
