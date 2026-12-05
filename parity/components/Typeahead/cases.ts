@@ -129,6 +129,7 @@ export const cases: readonly Case[] = [
     expectedDiff: {
       reason:
         "Astryx's token is a button whose box clips the label before its ellipsis; the port's token is static, so its label ellipsizes",
+      maxPixels: 95,
     },
   },
   ...TYPEAHEAD_SIZES.map((size) => ({
@@ -159,6 +160,7 @@ export const cases: readonly Case[] = [
     expectedDiff: {
       reason:
         "Astryx highlights the first entry of the list focus opens; the kit's combobox highlights on typing, and a list it opens without typing starts with none",
+      maxPixels: 8727,
     },
   },
   ...STATES.map((pseudo) => ({

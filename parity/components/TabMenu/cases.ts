@@ -111,6 +111,7 @@ export const cases: readonly Case[] = [
     expectedDiff: {
       reason:
         "Astryx shows its arrow-key hint popover on first keyboard focus in the strip; the kit's Tabs has no hint, and the port takes the kit's behavior as it is",
+      maxPixels: 4759,
     },
   },
 ];

@@ -66,6 +66,7 @@ export const cases: readonly Case[] = [
     expectedDiff: {
       reason:
         '32 pixels inside one 7px glyph of the header\'s "typescript", antialiased a shade apart; the text, its separator and every box match, and one text node or three draws the same',
+      maxPixels: 32,
     },
   },
   {
