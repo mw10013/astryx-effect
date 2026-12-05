@@ -18,30 +18,68 @@
  * Left out: the categorical y band scale (`yBandKey`), which only the
  * heatmap uses.
  */
-import { tickIncrement, ticks } from "d3-array";
-import { stack, stackOffsetNone, stackOrderNone } from "d3-shape";
 
-import type { BarMark, Mark } from "./chartMarks.ts";
+import { tickIncrement, ticks } from "d3-array";
+import {
+  curveLinear,
+  curveMonotoneX,
+  curveNatural,
+  curveStep,
+  line,
+  stack,
+  stackOffsetNone,
+  stackOrderNone,
+} from "d3-shape";
+import * as Schema from "effect/Schema";
+
+import { seriesColors } from "./chartColors.ts";
+import type {
+  AreaMark,
+  BarMark,
+  Curve,
+  DotMark,
+  LineMark,
+  Mark,
+} from "./chartMarks.ts";
 
 /** One row of chart data: the x field and each series' field. */
-export type ChartRow = Readonly<Record<string, number | string | null>>;
+export const ChartRow = Schema.Record(
+  Schema.String,
+  Schema.NullOr(Schema.Union([Schema.Number, Schema.String])),
+);
+export type ChartRow = typeof ChartRow.Type;
 
-/** How the y domain is derived when `yDomain` is not set. */
-export type YBaseline = "auto" | "zero" | "data";
+/** How the y domain is derived when `yDomain` is not set. Default `auto`. */
+export const YBaseline = Schema.Literals(["auto", "zero", "data"]);
+export type YBaseline = typeof YBaseline.Type;
 
-export interface ChartMargin {
-  readonly top: number;
-  readonly right: number;
-  readonly bottom: number;
-  readonly left: number;
-}
+/** The plot's inset from the chart's edges, in pixels. */
+export const ChartMargin = Schema.Struct({
+  top: Schema.Number,
+  right: Schema.Number,
+  bottom: Schema.Number,
+  left: Schema.Number,
+});
+export type ChartMargin = typeof ChartMargin.Type;
+
+/** A margin override: each side given replaces the default's. */
+export const ChartMarginInput = Schema.Struct({
+  top: Schema.optional(Schema.Number),
+  right: Schema.optional(Schema.Number),
+  bottom: Schema.optional(Schema.Number),
+  left: Schema.optional(Schema.Number),
+});
+export type ChartMarginInput = typeof ChartMarginInput.Type;
+
+/** An explicit `[min, max]`. */
+export const ChartDomain = Schema.Tuple([Schema.Number, Schema.Number]);
 
 export interface LayoutInput {
   readonly data: readonly ChartRow[];
   readonly xKey: string;
   readonly series: readonly Mark[];
   readonly height?: number | undefined;
-  readonly margin?: Partial<ChartMargin> | undefined;
+  readonly margin?: ChartMarginInput | undefined;
   readonly yBaseline?: YBaseline | undefined;
   readonly yDomain?: readonly [number, number] | undefined;
   readonly xDomain?: readonly [number, number] | undefined;
@@ -78,15 +116,27 @@ export interface ChartPoint {
   readonly y0: number;
 }
 
-/** One series laid out: a point per row of `data`, in order. */
+/**
+ * One series laid out: a point per row of `data`, in order, and its color,
+ * its own or a palette slot.
+ */
 export type SeriesLayout =
   | {
-      readonly mark: Exclude<Mark, BarMark>;
+      readonly mark: LineMark;
       readonly points: readonly ChartPoint[];
+      readonly color: string;
+      /** The line's path `d`, broken where a point is missing. */
+      readonly path: string;
+    }
+  | {
+      readonly mark: AreaMark | DotMark;
+      readonly points: readonly ChartPoint[];
+      readonly color: string;
     }
   | {
       readonly mark: BarMark;
       readonly points: readonly ChartPoint[];
+      readonly color: string;
       /** The bar's width: the band, or its slot when grouped. */
       readonly barWidth: number;
       /** Whether no bar of its stack sits above it, so its corners round. */
@@ -96,6 +146,8 @@ export type SeriesLayout =
 export interface Layout {
   /** The chart's measured width, or `null` before the mount reports it. */
   readonly width: number | null;
+  /** The chart's height in pixels: `height`, or 0 when it is not finite. */
+  readonly height: number;
   readonly margin: ChartMargin;
   /** `W`: the plot width in pixels once measured, 1 before. */
   readonly plotWidth: number;
@@ -123,6 +175,25 @@ const NICE_COUNT = 10;
 const DEFAULT_DOT_RADIUS = 4;
 const LINE_DOT_RADIUS = 3;
 const BAR_GUTTER = 0.05;
+
+const CURVES = {
+  linear: curveLinear,
+  monotone: curveMonotoneX,
+  natural: curveNatural,
+  step: curveStep,
+} as const;
+
+/** A point draws only where both of its coordinates are finite. */
+export const isDrawn = (point: ChartPoint) =>
+  Number.isFinite(point.x) && Number.isFinite(point.y);
+
+/** `d3-shape`'s line through the drawn points, as Astryx's `linePath`. */
+const linePath = (points: readonly ChartPoint[], curve: Curve) =>
+  line<ChartPoint>()
+    .defined(isDrawn)
+    .x((point) => point.x)
+    .y((point) => point.y)
+    .curve(CURVES[curve])(points) ?? "";
 
 const finiteOr = (value: number, fallback: number) =>
   Number.isFinite(value) ? value : fallback;
@@ -342,7 +413,12 @@ const valueOf = (row: ChartRow, key: string) => {
  * when `width` is `null`.
  */
 export const layout = (input: LayoutInput, width: number | null): Layout => {
-  const margin = { ...DEFAULT_MARGIN, ...input.margin };
+  const margin: ChartMargin = {
+    top: input.margin?.top ?? DEFAULT_MARGIN.top,
+    right: input.margin?.right ?? DEFAULT_MARGIN.right,
+    bottom: input.margin?.bottom ?? DEFAULT_MARGIN.bottom,
+    left: input.margin?.left ?? DEFAULT_MARGIN.left,
+  };
   const height = Math.max(0, finiteOr(input.height ?? DEFAULT_HEIGHT, 0));
   const plotHeight = Math.max(
     0,
@@ -386,6 +462,7 @@ export const layout = (input: LayoutInput, width: number | null): Layout => {
         layer.map(([y0, y1]) => [y0, y1] as const),
       );
   const tops = new Set([...stacks.values()].map((keys) => keys.at(-1)));
+  const colors = seriesColors(series.map((mark) => mark.color));
 
   const pointsOf = (
     mark: Mark,
@@ -407,16 +484,27 @@ export const layout = (input: LayoutInput, width: number | null): Layout => {
 
   return {
     width,
+    height,
     margin,
     plotWidth,
     plotHeight,
     x,
     y,
-    series: series.map((mark): SeriesLayout => {
+    series: series.map((mark, index): SeriesLayout => {
+      const color = colors[index] ?? "";
+      if (mark._tag === "line") {
+        const points = pointsOf(mark, (row) => xOf(row, xKey, x));
+        return {
+          mark,
+          points,
+          color,
+          path: linePath(points, mark.curve ?? "linear"),
+        };
+      }
       if (mark._tag === "bar") {
         const isTopOfStack = stackOf(mark) === undefined || tops.has(mark.key);
         if (x._tag !== "band")
-          return { mark, points: [], barWidth: 0, isTopOfStack };
+          return { mark, points: [], color, barWidth: 0, isTopOfStack };
         const slots =
           mark.group === undefined ? undefined : groups.get(mark.group);
         const gutter = x.bandwidth * BAR_GUTTER;
@@ -437,11 +525,12 @@ export const layout = (input: LayoutInput, width: number | null): Layout => {
             ? Number.NaN
             : start + barOffset + barWidth / 2;
         });
-        return { mark, points, barWidth, isTopOfStack };
+        return { mark, points, color, barWidth, isTopOfStack };
       }
       const points = pointsOf(mark, (row) => xOf(row, xKey, x));
       return {
         mark,
+        color,
         points:
           mark._tag === "dot" && mark.dodge === true && width !== null
             ? dodge(points, xOverhang(mark))
