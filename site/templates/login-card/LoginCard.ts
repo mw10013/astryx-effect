@@ -1,6 +1,5 @@
-import { colorVars, spacingVars } from "@astryxdesign/core/theme/tokens.stylex";
+import { colorVars } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
-import { Banner } from "astryx-effect/Banner.ts";
 import { Button } from "astryx-effect/Button.ts";
 import { Card } from "astryx-effect/Card.ts";
 import { Center } from "astryx-effect/Center.ts";
@@ -10,6 +9,7 @@ import { Icon } from "astryx-effect/Icon.ts";
 import { Link } from "astryx-effect/Link.ts";
 import { Text } from "astryx-effect/Text.ts";
 import { TextInput } from "astryx-effect/TextInput.ts";
+import { showToast, ToastProvider } from "astryx-effect/Toast.ts";
 import { VStack } from "astryx-effect/VStack.ts";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -74,7 +74,6 @@ const LoginCardMessage = UiSchema.TaggedEnum({
   PressedLogin: {},
   RejectedLogin: {},
   PressedProviderLogin: { provider: Provider },
-  ExpiredToast: { id: Schema.Number },
 });
 
 // Stands in for the request a real page would send. The demo always rejects.
@@ -85,31 +84,10 @@ const LogIn = Command.make("LoginCard.LogIn", {}, () =>
   ),
 );
 
-const TOAST_DURATION = Duration.seconds(4);
-
-const ExpireToast = Command.make(
-  "LoginCard.ExpireToast",
-  { args: { id: Schema.Number } },
-  ({ id }) =>
-    Effect.as(
-      Effect.sleep(TOAST_DURATION),
-      LoginCardMessage.ExpiredToast({ id }),
-    ),
-);
-
 const styles = stylex.create({
   // A standalone auth page paints its own body background: no host shell.
   page: {
-    position: "relative",
     backgroundColor: colorVars["--color-background-body"],
-  },
-  // Stands in for Astryx's toast: the repo has no Toast port yet.
-  toast: {
-    position: "absolute",
-    insetBlockEnd: spacingVars["--spacing-6"],
-    insetInline: spacingVars["--spacing-6"],
-    marginInline: "auto",
-    maxWidth: 360,
   },
 });
 
@@ -120,9 +98,6 @@ export const LoginCard = Html.component({
     password: Schema.String,
     loginFailed: Schema.Boolean,
     isLoading: Schema.Boolean,
-    toast: Schema.NullOr(
-      Schema.Struct({ id: Schema.Number, body: Schema.String }),
-    ),
   }),
   message: LoginCardMessage,
 }).make({
@@ -131,7 +106,6 @@ export const LoginCard = Html.component({
     password: "",
     loginFailed: false,
     isLoading: false,
-    toast: null,
   }),
   update: ($, message) => {
     switch (message._tag) {
@@ -158,18 +132,13 @@ export const LoginCard = Html.component({
       }
       case "PressedProviderLogin": {
         // Demo only: replace this toast with the call that starts sign-in.
-        const id = ($.model.toast?.id ?? 0) + 1;
-        return $.evolve({
-          toast: () => ({
-            id,
+        return $.send(
+          ToastProvider,
+          showToast({
             body: `Demo: ${message.provider} sign-in would start here`,
+            uniqueID: `sign-in-${message.provider.toLowerCase()}`,
           }),
-        }).run(ExpireToast.make({ id }));
-      }
-      case "ExpiredToast": {
-        return $.model.toast?.id === message.id
-          ? $.evolve({ toast: () => null })
-          : $.model;
+        );
       }
     }
   },
@@ -300,17 +269,6 @@ export const LoginCard = Html.component({
               ".",
             ),
           ),
-        ),
-        // Always in the tree, so a screen reader hears the toast appear.
-        h.div.attr("role", "status").children(
-          model.toast === null
-            ? null
-            : Banner(h, {
-                status: "info",
-                title: model.toast.body,
-                elevation: "high",
-                xstyle: styles.toast,
-              }),
         ),
       ),
 });
