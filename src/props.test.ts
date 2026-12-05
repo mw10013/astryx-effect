@@ -77,6 +77,12 @@ const PORTS = [
     args: "unknown",
     unlisted: ["xstyle"],
   },
+  {
+    name: "Token",
+    file: "Token.ts",
+    lookProps: "TokenLookProps",
+    args: "unknown",
+  },
   { name: "Divider", file: "Divider.ts", args: "unknown" },
   {
     name: "ProgressBar",
