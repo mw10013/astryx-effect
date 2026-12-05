@@ -35,6 +35,7 @@ import { ProgressBar } from "astryx-effect/ProgressBar.ts";
 import { Section } from "astryx-effect/Section.ts";
 import { makeTabList } from "astryx-effect/TabList.ts";
 import { Text } from "astryx-effect/Text.ts";
+import { Thumbnail } from "astryx-effect/Thumbnail.ts";
 import { showToast, ToastProvider } from "astryx-effect/Toast.ts";
 import { VStack } from "astryx-effect/VStack.ts";
 import * as Schema from "effect/Schema";
@@ -195,29 +196,6 @@ const styles = stylex.create({
   // Astryx's `isFullBleed` lines the first tab's text up with the content;
   // here the strip shares its row with the menu tab, so only its start bleeds.
   tabStrip: { marginInlineStart: `calc(-1 * ${spacingVars["--spacing-3"]})` },
-  // Astryx's `Thumbnail`: a 64px square picture in an inset border.
-  thumbnail: {
-    position: "relative",
-    width: 64,
-    aspectRatio: "1",
-    flexShrink: 0,
-    borderRadius: radiusVars["--radius-element"],
-    overflow: "hidden",
-    backgroundColor: colorVars["--color-neutral"],
-  },
-  thumbnailImage: {
-    display: "block",
-    width: "100%",
-    height: "100%",
-    objectFit: "cover",
-  },
-  thumbnailBorder: {
-    position: "absolute",
-    inset: 0,
-    borderRadius: "inherit",
-    boxShadow: `inset 0 0 0 1px ${colorVars["--color-border"]}`,
-    pointerEvents: "none",
-  },
   // Astryx's `TabMenu` trigger, a `size="lg"` tab with a chevron.
   menuTab: {
     position: "relative",
@@ -599,17 +577,11 @@ export const DetailPage = Html.component({
                 ),
               ),
             ),
-            startContent: h.div
-              .class(className(styles.thumbnail))
-              .attr("role", "group")
-              .attr("aria-label", product.name)
-              .children(
-                h.img
-                  .attr("src", PRODUCT_IMAGE)
-                  .attr("alt", product.name)
-                  .class(className(styles.thumbnailImage)),
-                h.div.class(className(styles.thumbnailBorder)),
-              ),
+            startContent: Thumbnail(h, {
+              src: PRODUCT_IMAGE,
+              alt: product.name,
+              label: product.name,
+            }),
             endContent: VStack(h, { gap: 0, hAlign: "end" }).children(
               Text(h, { type: "body", weight: "bold", maxLines: 1 }).children(
                 fmt(product.price * product.qty),
