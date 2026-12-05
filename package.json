@@ -33,6 +33,7 @@
     "site:build": "vp build --config site/vite.config.ts",
     "parity": "vpx scripts/parity.ts",
     "parity:gallery": "vpx scripts/parity-gallery.ts",
+    "icons": "vpx scripts/icons.ts",
     "astryx": "node node_modules/@astryxdesign/cli/clients/cli/bin/astryx.mjs",
     "astryx:style-diff": "vpx scripts/astryx-style-diff.ts",
     "deploy:staging": "alchemy deploy --stage staging --yes",
