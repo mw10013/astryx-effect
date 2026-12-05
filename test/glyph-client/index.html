@@ -1,0 +1,36 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>glyph: client mount</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Effect from "effect/Effect";
+      import * as Layer from "effect/Layer";
+      import * as Schema from "effect/Schema";
+      import * as BrowserHost from "effect/ui/html/BrowserHost";
+      import * as Html from "effect/ui/html/Html";
+
+      import { drawGlyph, svg } from "../../src/glyph.ts";
+
+      const glyph = svg(
+        `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 24 24"><defs><path id="dot" d="M0 0h4v4H0z"/></defs><use xlink:href="#dot" x="10" y="10"/></svg>`,
+      );
+      const Glyph = Html.component({
+        name: "Glyph",
+        model: Schema.Struct({}),
+        message: Schema.Never,
+      }).make({
+        init: () => ({}),
+        update: ($) => $.model,
+        view: (h) => drawGlyph(h, glyph, { width: "24", height: "24" }),
+      });
+      BrowserHost.mount(Glyph, {}, document.querySelector("#mounted"), {
+        head: false,
+        key: "glyph",
+      }).pipe(Layer.launch, Effect.runFork);
+    </script>
+  </body>
+</html>
