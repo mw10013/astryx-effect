@@ -1,10 +1,4 @@
 import { stackItem } from "@astryxdesign/core/Stack/stackItem.stylex";
-import {
-  colorVars,
-  radiusVars,
-  shadowVars,
-  spacingVars,
-} from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
 import { Button } from "astryx-effect/Button.ts";
 import { CheckboxInput } from "astryx-effect/CheckboxInput.ts";
@@ -12,7 +6,6 @@ import { Divider } from "astryx-effect/Divider.ts";
 import { Grid } from "astryx-effect/Grid.ts";
 import { Heading } from "astryx-effect/Heading.ts";
 import { HStack } from "astryx-effect/HStack.ts";
-import { Icon } from "astryx-effect/Icon.ts";
 import {
   Layout,
   LayoutContent,
@@ -24,9 +17,11 @@ import { makeTabList } from "astryx-effect/TabList.ts";
 import { Text } from "astryx-effect/Text.ts";
 import { TextInput } from "astryx-effect/TextInput.ts";
 import { showToast, ToastProvider } from "astryx-effect/Toast.ts";
+import { Typeahead } from "astryx-effect/Typeahead.ts";
 import { VStack } from "astryx-effect/VStack.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
+import * as Combobox from "effect/ui/kit/Combobox";
 import * as UiSchema from "effect/ui/UiSchema";
 import { Search } from "lucide";
 
@@ -48,20 +43,15 @@ const CURRENT_NAV: NavItem = "Profile";
 const NavTabList = makeTabList({ value: NavItem });
 
 const SETTINGS_ITEMS = [
-  "Username",
-  "First name",
-  "Last name",
-  "Email address",
-  "Change password",
-  "Data Export Access",
-  "Allow Admin to Add Members",
-  "Two-Factor Authentication",
+  { value: "1", label: "Username" },
+  { value: "2", label: "First name" },
+  { value: "3", label: "Last name" },
+  { value: "4", label: "Email address" },
+  { value: "5", label: "Change password" },
+  { value: "6", label: "Data Export Access" },
+  { value: "7", label: "Allow Admin to Add Members" },
+  { value: "8", label: "Two-Factor Authentication" },
 ];
-
-const matchingSettings = (query: string) =>
-  SETTINGS_ITEMS.filter((label) =>
-    label.toLowerCase().includes(query.toLowerCase()),
-  );
 
 /** The text fields, by their Model key. */
 const TextField = Schema.Literals([
@@ -90,32 +80,6 @@ const styles = stylex.create({
   title: { minWidth: 0 },
   sideNav: { display: { default: null, [NARROW]: "none" } },
   tabNav: { display: { default: "none", [NARROW]: "flex" } },
-  search: { position: "relative" },
-  searchIcon: {
-    position: "absolute",
-    insetInlineStart: spacingVars["--spacing-3"],
-    insetBlockStart: "50%",
-    transform: "translateY(-50%)",
-    display: "flex",
-    pointerEvents: "none",
-    zIndex: 1,
-  },
-  searchControl: {
-    paddingInlineStart: `calc(${spacingVars["--spacing-3"]} + 16px + ${spacingVars["--spacing-2"]})`,
-  },
-  // The results' surface is Popover's, below the field and as wide.
-  searchResults: {
-    position: "absolute",
-    insetBlockStart: "100%",
-    insetInline: 0,
-    marginBlockStart: spacingVars["--spacing-1"],
-    padding: spacingVars["--spacing-1"],
-    zIndex: 1,
-    backgroundColor: colorVars["--color-background-popover"],
-    color: colorVars["--color-text-primary"],
-    borderRadius: radiusVars["--radius-container"],
-    boxShadow: shadowVars["--shadow-low"],
-  },
 });
 
 const SaveGroup = Schema.Literals(["basic", "password", "advanced"]);
@@ -133,13 +97,7 @@ const SettingsMessage = UiSchema.TaggedEnum({
   ToggledSetting: { setting: Toggle, checked: Schema.Boolean },
   PressedNavItem: { item: NavItem },
   PressedSave: { group: SaveGroup },
-  ChangedSearchQuery: { value: Schema.String },
-  FocusedSearch: {},
-  LeftSearch: {},
-  PressedSearchResults: {},
-  MovedSearchHighlight: { step: Schema.Literals([-1, 1]) },
-  PressedEscapeInSearch: {},
-  PickedSearchResult: { label: Schema.String },
+  PickedSearchResult: { value: Combobox.ComboboxValue },
 });
 
 export const Settings = Html.component({
@@ -155,9 +113,7 @@ export const Settings = Html.component({
     dataExport: Schema.Boolean,
     adminMembers: Schema.Boolean,
     twoFactor: Schema.Boolean,
-    searchQuery: Schema.String,
-    isSearchOpen: Schema.Boolean,
-    highlightedResult: Schema.Number,
+    searchValue: Combobox.ComboboxValue,
   }),
   message: SettingsMessage,
 }).make({
@@ -172,9 +128,7 @@ export const Settings = Html.component({
     dataExport: false,
     adminMembers: false,
     twoFactor: false,
-    searchQuery: "",
-    isSearchOpen: false,
-    highlightedResult: 0,
+    searchValue: null,
   }),
   update: ($, message) => {
     switch (message._tag) {
@@ -207,44 +161,8 @@ export const Settings = Html.component({
           }),
         );
       }
-      case "PressedSearchResults": {
-        return $.model;
-      }
-      case "ChangedSearchQuery": {
-        return $.evolve({
-          searchQuery: () => message.value,
-          isSearchOpen: () => true,
-          highlightedResult: () => 0,
-        });
-      }
-      case "FocusedSearch": {
-        return $.evolve({ isSearchOpen: () => true });
-      }
-      case "LeftSearch":
-      case "PressedEscapeInSearch": {
-        return $.evolve({
-          isSearchOpen: () => false,
-          highlightedResult: () => 0,
-        });
-      }
-      case "MovedSearchHighlight": {
-        const count = matchingSettings($.model.searchQuery).length;
-        return count === 0
-          ? $.model
-          : $.evolve({
-              isSearchOpen: () => true,
-              highlightedResult: (index) =>
-                $.model.isSearchOpen
-                  ? (index + message.step + count) % count
-                  : 0,
-            });
-      }
       case "PickedSearchResult": {
-        return $.evolve({
-          searchQuery: () => message.label,
-          isSearchOpen: () => false,
-          highlightedResult: () => 0,
-        });
+        return $.evolve({ searchValue: () => message.value });
       }
     }
   },
@@ -293,74 +211,21 @@ export const Settings = Html.component({
           ),
         ),
       );
-    const results = matchingSettings(model.searchQuery);
-    const highlighted = model.isSearchOpen
-      ? results[model.highlightedResult]
-      : undefined;
-    // Astryx's Typeahead, which has no port: the field lists the matching
-    // settings below it while it has focus.
-    const search = h.div
-      .class(stylex.props(styles.search).className ?? "")
-      .on("focusin", () => SettingsMessage.FocusedSearch())
-      .on("focusout", ({ within }) =>
-        within ? undefined : SettingsMessage.LeftSearch(),
-      )
-      .children(
-        h.span
-          .class(stylex.props(styles.searchIcon).className ?? "")
-          .children(Icon(h, { icon: Search, color: "secondary" })),
-        TextInput(h, {
-          key: "search",
-          label: "Search",
-          isLabelHidden: true,
-          placeholder: "Search settings...",
-          autoComplete: "off",
-          controlXstyle: styles.searchControl,
-          props: { value: model.searchQuery },
-          onUpdate: ({ value }) =>
-            SettingsMessage.ChangedSearchQuery({ value }),
-          element: h.input.on("keydown", ({ key }) => {
-            switch (key) {
-              case "ArrowDown": {
-                return SettingsMessage.MovedSearchHighlight({ step: 1 });
-              }
-              case "ArrowUp": {
-                return SettingsMessage.MovedSearchHighlight({ step: -1 });
-              }
-              case "Enter": {
-                return highlighted === undefined
-                  ? undefined
-                  : SettingsMessage.PickedSearchResult({ label: highlighted });
-              }
-              case "Escape": {
-                return SettingsMessage.PressedEscapeInSearch();
-              }
-              default: {
-                return undefined;
-              }
-            }
-          }),
-        }),
-        model.isSearchOpen &&
-          results.length > 0 &&
-          // Keeps focus in the field while a result is pressed.
-          h.div
-            .class(stylex.props(styles.searchResults).className ?? "")
-            .on("mousedown", () => SettingsMessage.PressedSearchResults(), {
-              preventDefault: true,
-            })
-            .children(
-              List(
-                h,
-                { density: "compact" },
-                results.map((label, index) => ({
-                  label,
-                  isSelected: index === model.highlightedResult,
-                  onPress: SettingsMessage.PickedSearchResult({ label }),
-                })),
-              ),
-            ),
-      );
+    const search = Typeahead(h, {
+      key: "search",
+      label: "Search",
+      isLabelHidden: true,
+      hasEntriesOnFocus: true,
+      startIcon: Search,
+      props: {
+        items: SETTINGS_ITEMS,
+        value: model.searchValue,
+        placeholder: "Search settings...",
+      },
+      onEmit: {
+        Picked: ({ value }) => SettingsMessage.PickedSearchResult({ value }),
+      },
+    });
     return Layout(h, {
       height: "fill",
       contentWidth: 1440,
