@@ -96,7 +96,7 @@ export interface SideNavItemProps<M> {
   /** The glyph in place of `icon` while the item is selected. */
   readonly selectedIcon?: IconNode | undefined;
   /** Passive content after the label, such as a count. */
-  readonly endContent?: View.Content<M> | undefined;
+  readonly endContent?: View.Input<M>;
   /** `md` by default. */
   readonly size?: SideNavItemSize | undefined;
   /** StyleX styles merged after the row's own. */
@@ -152,7 +152,10 @@ export const SideNavItem = <M>(
           color: isSelected ? "inherit" : isDisabled ? "disabled" : "secondary",
         }),
     withStyleX(elementOf(h, "span"), [styles.label]).children(props.label),
-    props.endContent === undefined
+    props.endContent === undefined ||
+    props.endContent === null ||
+    props.endContent === false ||
+    props.endContent === ""
       ? null
       : withStyleX(elementOf(h, "span"), [styles.endContent]).children(
           props.endContent,

@@ -89,20 +89,24 @@ const styles = stylex.create({
   },
 });
 
+/** Astryx's `isRenderable`: no nullish, boolean or empty-string content. */
 const isDrawn = (content: unknown) =>
-  content !== undefined && content !== null && content !== false;
+  content !== undefined &&
+  content !== null &&
+  typeof content !== "boolean" &&
+  content !== "";
 
 export interface SideNavProps<M, R = never> {
   /** The items, in the region that scrolls. */
   readonly children?: View.Input<M, R>;
   /** Above the items, such as a product name. */
-  readonly header?: View.Content<M, R> | undefined;
+  readonly header?: View.Input<M, R>;
   /** Below the header, such as a create button. */
-  readonly topContent?: View.Content<M, R> | undefined;
+  readonly topContent?: View.Input<M, R>;
   /** Below the items, above the icon row. */
-  readonly footer?: View.Content<M, R> | undefined;
+  readonly footer?: View.Input<M, R>;
   /** A row of icon buttons at the bottom. */
-  readonly footerIcons?: View.Content<M, R> | undefined;
+  readonly footerIcons?: View.Input<M, R>;
   /** StyleX styles merged after the nav's own. */
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
