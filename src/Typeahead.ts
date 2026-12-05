@@ -56,7 +56,6 @@ import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as KitCombobox from "effect/ui/kit/Combobox";
 import * as UiSchema from "effect/ui/UiSchema";
-import type { IconNode } from "lucide";
 
 import { Button } from "./Button.ts";
 import { DefaultIcon } from "./defaultIcon.ts";
@@ -70,6 +69,7 @@ import {
   TextField,
   wrapperStyles,
 } from "./field.ts";
+import type { Glyph } from "./glyph.ts";
 import { Icon } from "./Icon.ts";
 import {
   elementOf,
@@ -442,8 +442,8 @@ type HeldOptions<M> = Parameters<typeof HeldTypeahead<M>>[1];
 export interface TypeaheadLookProps extends FieldLookProps {
   /** `md` by default. */
   readonly size?: TypeaheadSize | undefined;
-  /** The Lucide glyph drawn before the input, such as `Search`. */
-  readonly startIcon?: IconNode | undefined;
+  /** The glyph drawn before the input, such as `svg(Search)`. */
+  readonly startIcon?: Glyph | undefined;
   /** The button that clears the value; `true` by default. */
   readonly hasClear?: boolean | undefined;
   /** The list's text when nothing matches; "No results found" by default. */

@@ -3,7 +3,7 @@ import { Tab, TabList, TabMenu } from "@astryxdesign/core/TabList";
 import { createElement } from "react";
 
 import type { Renderers } from "#parity/astryx.ts";
-import { loose, lucide } from "#parity/shared/astryx.ts";
+import { glyphComponent, loose } from "#parity/shared/astryx.ts";
 
 export const renderers: Renderers = {
   TabMenu: ({ props: { value, size, label, tabs, options } }) =>
@@ -22,7 +22,7 @@ export const renderers: Renderers = {
             icon === undefined
               ? undefined
               : createElement(Icon, {
-                  icon: lucide(icon),
+                  icon: glyphComponent(icon),
                   size: "sm",
                   color: "secondary",
                 }),

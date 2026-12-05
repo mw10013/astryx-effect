@@ -3,7 +3,7 @@ import { createElement } from "react";
 
 import type { Renderers } from "#parity/astryx.ts";
 import type { NodeOf } from "#parity/cases.ts";
-import { loose, lucide } from "#parity/shared/astryx.ts";
+import { glyphComponent, loose } from "#parity/shared/astryx.ts";
 
 const toAstryxTypeaheadProps = ({
   props,
@@ -15,7 +15,7 @@ const toAstryxTypeaheadProps = ({
   const items = props.items.map(({ value, label }) => ({ id: value, label }));
   return {
     ...look,
-    startIcon: startIcon === undefined ? undefined : lucide(startIcon),
+    startIcon: startIcon === undefined ? undefined : glyphComponent(startIcon),
     searchSource: createStaticSource(items),
     value: items.find((item) => item.id === props.value) ?? null,
     placeholder: props.placeholder,

@@ -12,6 +12,20 @@ The components live in `src/`. `src/props.test.ts` checks each function's prop n
 
 One difference from Astryx: the consuming app's StyleX sits in `@layer app`, below the theme's `@layer astryx-theme`. A property the theme sets on a component, such as `Text`'s color through `data-color`, beats the same property in `xstyle`. Use `xstyle` for layout, as Astryx's docs advise, and a component prop for color and type. StyleX's `debug` stays off in dev: its keys (`color-k<hash>`) differ from those Astryx was built with, so `stylex.props` would keep a port's rule beside the Astryx rule that should replace it, and `@layer app` would win.
 
+`Icon` draws a glyph from any icon library. `svg(source)`, from `src/glyph.ts`, reads the `.svg` file the library ships into a `Glyph`, keeping the `<svg>`'s own paint, so a fill set draws solid and a stroke set keeps its stroke width. Read each glyph once, at module level:
+
+```ts
+import { svg } from "astryx-effect/glyph.ts";
+import { Icon } from "astryx-effect/Icon.ts";
+import { X as XSvg } from "lucide-static";
+
+const X = svg(XSvg);
+
+Icon(h, { icon: X, size: "sm" });
+```
+
+The site and the parity pages take Lucide's glyphs from `lucide-static`, pinned to the version the Astryx side's `lucide-react` draws.
+
 ## Commands
 
 ```sh

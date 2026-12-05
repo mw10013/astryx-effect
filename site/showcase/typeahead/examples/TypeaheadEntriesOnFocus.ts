@@ -1,9 +1,12 @@
+import { svg } from "astryx-effect/glyph.ts";
 import { Typeahead } from "astryx-effect/Typeahead.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as Combobox from "effect/ui/kit/Combobox";
 import * as UiSchema from "effect/ui/UiSchema";
-import { Search } from "lucide";
+import { Search as SearchSvg } from "lucide-static";
+
+const Search = svg(SearchSvg);
 
 const SETTINGS = [
   { value: "username", label: "Username" },

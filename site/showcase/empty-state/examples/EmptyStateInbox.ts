@@ -1,13 +1,16 @@
 import { Button } from "astryx-effect/Button.ts";
 import { Card } from "astryx-effect/Card.ts";
 import { EmptyState } from "astryx-effect/EmptyState.ts";
+import { svg } from "astryx-effect/glyph.ts";
 import { Icon } from "astryx-effect/Icon.ts";
 import { Text } from "astryx-effect/Text.ts";
 import { VStack } from "astryx-effect/VStack.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import { Inbox } from "lucide";
+import { Inbox as InboxSvg } from "lucide-static";
+
+const Inbox = svg(InboxSvg);
 
 const EmptyStateInboxMessage = UiSchema.TaggedEnum({
   Composed: {},

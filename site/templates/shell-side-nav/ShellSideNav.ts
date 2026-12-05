@@ -9,6 +9,7 @@ import { Card } from "astryx-effect/Card.ts";
 import { AlertDialog } from "astryx-effect/Dialog.ts";
 import { Divider } from "astryx-effect/Divider.ts";
 import { DropdownMenu } from "astryx-effect/DropdownMenu.ts";
+import { type Glyph, svg } from "astryx-effect/glyph.ts";
 import { Heading } from "astryx-effect/Heading.ts";
 import { HStack } from "astryx-effect/HStack.ts";
 import { Icon } from "astryx-effect/Icon.ts";
@@ -29,18 +30,28 @@ import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 import {
-  BookOpen,
-  Building2,
-  CircleUser,
-  Code,
-  Ellipsis,
-  type IconNode,
-  Plus,
-  Search,
-  Settings,
-  Sparkles,
-  User,
-} from "lucide";
+  BookOpen as BookOpenSvg,
+  Building2 as Building2Svg,
+  CircleUser as CircleUserSvg,
+  Code as CodeSvg,
+  Ellipsis as EllipsisSvg,
+  Plus as PlusSvg,
+  Search as SearchSvg,
+  Settings as SettingsSvg,
+  Sparkles as SparklesSvg,
+  User as UserSvg,
+} from "lucide-static";
+
+const BookOpen = svg(BookOpenSvg);
+const Building2 = svg(Building2Svg);
+const CircleUser = svg(CircleUserSvg);
+const Code = svg(CodeSvg);
+const Ellipsis = svg(EllipsisSvg);
+const Plus = svg(PlusSvg);
+const Search = svg(SearchSvg);
+const Settings = svg(SettingsSvg);
+const Sparkles = svg(SparklesSvg);
+const User = svg(UserSvg);
 
 const NAV_WIDTH = { default: 300, min: 220, max: 420 } as const;
 
@@ -55,7 +66,7 @@ interface Conversation {
 
 interface Workspace {
   readonly name: WorkspaceName;
-  readonly icon: IconNode;
+  readonly icon: Glyph;
   readonly chats: readonly Conversation[];
 }
 
@@ -268,7 +279,7 @@ const section = <M>(
 const linkItem = <M>(
   h: Html.H<M>,
   model: Model,
-  { label, icon }: { readonly label: string; readonly icon: IconNode },
+  { label, icon }: { readonly label: string; readonly icon: Glyph },
 ) =>
   SideNavItem(h, {
     label,

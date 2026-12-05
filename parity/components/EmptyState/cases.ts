@@ -1,8 +1,11 @@
-import { type IconNode, Inbox } from "lucide";
+import { Inbox as InboxSvg } from "lucide-static";
 
 import type { EmptyStateProps as PortEmptyStateProps } from "#astryx-effect/EmptyState.ts";
+import { type Glyph, svg } from "#astryx-effect/glyph.ts";
 import type { Case, Child, Node } from "#parity/cases.ts";
 import { W } from "#parity/shared/cases.ts";
+
+const Inbox = svg(InboxSvg);
 
 // A Lucide icon, which each host draws as its Icon at `lg`, and the actions
 // as the node's children.
@@ -10,7 +13,7 @@ type EmptyStateProps = Omit<
   PortEmptyStateProps<never>,
   "xstyle" | "icon" | "actions"
 > & {
-  readonly icon?: IconNode | undefined;
+  readonly icon?: Glyph | undefined;
 };
 
 declare module "#parity/cases.ts" {

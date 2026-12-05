@@ -1,10 +1,21 @@
 import { Button } from "astryx-effect/Button.ts";
+import { svg } from "astryx-effect/glyph.ts";
 import { Icon } from "astryx-effect/Icon.ts";
 import { Toolbar } from "astryx-effect/Toolbar.ts";
 import { VStack } from "astryx-effect/VStack.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
-import { Bold, Italic, Strikethrough, Underline } from "lucide";
+import {
+  Bold as BoldSvg,
+  Italic as ItalicSvg,
+  Strikethrough as StrikethroughSvg,
+  Underline as UnderlineSvg,
+} from "lucide-static";
+
+const Bold = svg(BoldSvg);
+const Italic = svg(ItalicSvg);
+const Strikethrough = svg(StrikethroughSvg);
+const Underline = svg(UnderlineSvg);
 
 const STYLES = [
   { value: "bold", label: "Bold", icon: Bold },

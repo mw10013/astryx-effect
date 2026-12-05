@@ -2,10 +2,10 @@
 
 /**
  * Astryx's `Icon` in component mode, ported from Astryx 0.7.19
- * `Icon/Icon.tsx`: the glyph is a Lucide `IconNode`, the icon set Astryx's
- * neutral theme draws from, drawn as Lucide draws it, with Astryx's size,
- * color and theme attributes on the `<svg>`. The colors are copied, since
- * Astryx keeps them private; the sizes are its exported `iconSizeStyles`.
+ * `Icon/Icon.tsx`: the glyph is any icon library's `<svg>`, read with `svg`,
+ * drawn with its own paint and Astryx's size, color and theme attributes.
+ * The colors are copied, since Astryx keeps them private; the sizes are its
+ * exported `iconSizeStyles`.
  *
  * Astryx sizes an icon by its slot, such as a Button's, when `size` is left
  * out. Effect UI has no such context, so the caller names the size.
@@ -18,8 +18,8 @@ import {
 import { colorVars } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
-import type { IconNode } from "lucide";
 
+import { drawGlyph, type Glyph } from "./glyph.ts";
 import {
   classOf,
   type OmittedProps,
@@ -62,37 +62,9 @@ const colorStyles = stylex.create({
 
 export type IconColor = keyof typeof colorStyles;
 
-/** The SVG attributes Lucide sets on every icon it draws. */
-export const LUCIDE_ATTRIBUTES = {
-  xmlns: "http://www.w3.org/2000/svg",
-  width: "24",
-  height: "24",
-  viewBox: "0 0 24 24",
-  fill: "none",
-  stroke: "currentColor",
-  "stroke-width": "2",
-  "stroke-linecap": "round",
-  "stroke-linejoin": "round",
-} as const;
-
-const SHAPES = [
-  "path",
-  "circle",
-  "ellipse",
-  "line",
-  "polyline",
-  "polygon",
-  "rect",
-] as const;
-
-type Shape = (typeof SHAPES)[number];
-
-const isShape = (tag: string): tag is Shape =>
-  (SHAPES as readonly string[]).includes(tag);
-
 export interface IconProps {
-  /** The Lucide glyph, such as `ChevronDown` from `lucide`. */
-  readonly icon: IconNode;
+  /** The glyph, such as `svg(ChevronDown)` with `ChevronDown` from `lucide-static`. */
+  readonly icon: Glyph;
   /** `inherit` by default, the text color around it. */
   readonly color?: IconColor | undefined;
   /** `md` by default. */
@@ -110,20 +82,26 @@ export const IconOmittedProps = {
   variant: {
     rule: "out-of-scope",
     reason:
-      "A registry glyph's variant; the glyph is a Lucide `IconNode`, and the status glyphs are in `statusIcon.ts`.",
+      "A registry glyph's variant; the glyph is an `svg` `Glyph`, and the status glyphs are in `statusIcon.ts`.",
   },
   className: sharedOmissions.className,
   style: sharedOmissions.style,
   ref: sharedOmissions.ref,
 } satisfies OmittedProps;
 
-/** A Lucide icon with Astryx's size, color and theme attributes. */
+/** A glyph with Astryx's size, color and theme attributes. */
 export const Icon = <M>(h: Html.H<M>, props: IconProps) => {
   const size = props.size ?? "md";
   const color = props.color ?? "inherit";
   const isNamed = props.label !== undefined && props.label !== "";
   return withThemeProps(
-    h.svg.class(
+    drawGlyph(
+      h,
+      props.icon,
+      isNamed
+        ? { role: "img", "aria-label": props.label ?? "" }
+        : { "aria-hidden": "true" },
+    ).class(
       classOf([
         styles.root,
         colorStyles[color],
@@ -133,26 +111,5 @@ export const Icon = <M>(h: Html.H<M>, props: IconProps) => {
     ),
     "icon",
     { size, color },
-  )
-    .attrs(
-      isNamed
-        ? { ...LUCIDE_ATTRIBUTES, role: "img", "aria-label": props.label ?? "" }
-        : { ...LUCIDE_ATTRIBUTES, "aria-hidden": "true" },
-    )
-    .children(
-      props.icon.flatMap(([tag, attributes]) =>
-        isShape(tag)
-          ? [
-              h[tag].attrs(
-                Object.fromEntries(
-                  Object.entries(attributes).map(([name, value]) => [
-                    name,
-                    String(value),
-                  ]),
-                ),
-              ),
-            ]
-          : [],
-      ),
-    );
+  );
 };

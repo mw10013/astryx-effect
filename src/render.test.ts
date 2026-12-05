@@ -4,11 +4,11 @@ import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlServer from "effect/ui/html/HtmlServer";
 import * as View from "effect/ui/View";
-import { ChevronDown } from "lucide";
 
 import { Banner } from "./Banner.ts";
 import { Button } from "./Button.ts";
 import { CodeBlock } from "./CodeBlock.ts";
+import { svg } from "./glyph.ts";
 import { HStack } from "./HStack.ts";
 import { Icon } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
@@ -161,17 +161,59 @@ describe("Button", () => {
 });
 
 describe("Icon", () => {
-  it("draws a Lucide glyph with Astryx's theme attributes, hidden unless named", () => {
-    const glyph = Icon(h, { icon: ChevronDown, size: "sm" });
-    assert.strictEqual(glyph.tag, "svg");
-    assert.include(glyph.elementAttrs.class.split(" "), "astryx-icon");
-    assert.strictEqual(glyph.elementAttrs["data-size"], "sm");
-    assert.strictEqual(glyph.elementAttrs["data-color"], "inherit");
-    assert.strictEqual(glyph.elementAttrs["aria-hidden"], "true");
-    const named = Icon(h, { icon: ChevronDown, label: "More" });
-    assert.strictEqual(named.elementAttrs.role, "img");
-    assert.strictEqual(named.elementAttrs["aria-label"], "More");
-    assert.isUndefined(named.elementAttrs["aria-hidden"]);
+  // Lucide's `chevron-down.svg` and Tabler's filled `circle-check.svg`, as
+  // each library ships them.
+  const ChevronDown = svg(`<svg
+  class="lucide lucide-chevron-down"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="m6 9 6 6 6-6" />
+</svg>`);
+  const TablerFilledCircleCheck = svg(`<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="currentColor"
+  class="icon icon-tabler icons-tabler-filled icon-tabler-circle-check"
+>
+  <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+  <path d="M17 3.34a10 10 0 1 1 -14.995 8.984l-.005 -.324l.005 -.324a10 10 0 0 1 14.995 -8.336zm-1.293 5.953a1 1 0 0 0 -1.32 -.083l-.094 .083l-3.293 3.292l-1.293 -1.292l-.094 -.083a1 1 0 0 0 -1.403 1.403l.083 .094l2 2l.094 .083a1 1 0 0 0 1.226 0l.094 -.083l4 -4l.083 -.094a1 1 0 0 0 -.083 -1.32z" />
+</svg>`);
+
+  const svgOf = (icon: Parameters<typeof Icon>[1]) =>
+    renderView((h) => Icon(h, icon)).then(
+      (html) => /<svg[^>]*>/u.exec(html)?.[0] ?? html,
+    );
+  const attr = (tag: string, name: string) =>
+    new RegExp(`\\s${name}="(?<value>[^"]*)"`, "u").exec(tag)?.groups?.value;
+
+  it("draws a glyph with Astryx's theme attributes, hidden unless named", async () => {
+    const glyph = await svgOf({ icon: ChevronDown, size: "sm" });
+    assert.include(attr(glyph, "class")?.split(" ") ?? [], "astryx-icon");
+    assert.strictEqual(attr(glyph, "data-size"), "sm");
+    assert.strictEqual(attr(glyph, "data-color"), "inherit");
+    assert.strictEqual(attr(glyph, "aria-hidden"), "true");
+    assert.strictEqual(attr(glyph, "stroke"), "currentColor");
+    const named = await svgOf({ icon: ChevronDown, label: "More" });
+    assert.strictEqual(attr(named, "role"), "img");
+    assert.strictEqual(attr(named, "aria-label"), "More");
+    assert.isUndefined(attr(named, "aria-hidden"));
+  });
+
+  it("draws a fill set solid, not as an outline", async () => {
+    const glyph = await svgOf({ icon: TablerFilledCircleCheck });
+    assert.strictEqual(attr(glyph, "fill"), "currentColor");
+    assert.isUndefined(attr(glyph, "stroke"));
+    assert.isUndefined(attr(glyph, "stroke-width"));
   });
 });
 

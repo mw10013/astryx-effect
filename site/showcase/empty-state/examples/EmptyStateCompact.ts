@@ -1,11 +1,14 @@
 import { Button } from "astryx-effect/Button.ts";
 import { Card } from "astryx-effect/Card.ts";
 import { EmptyState } from "astryx-effect/EmptyState.ts";
+import { svg } from "astryx-effect/glyph.ts";
 import { HStack } from "astryx-effect/HStack.ts";
 import { Icon } from "astryx-effect/Icon.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
-import { FolderOpen } from "lucide";
+import { FolderOpen as FolderOpenSvg } from "lucide-static";
+
+const FolderOpen = svg(FolderOpenSvg);
 
 export const EmptyStateCompact = Html.component({
   name: "EmptyStateCompact",

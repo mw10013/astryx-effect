@@ -4,14 +4,14 @@ import {
   SideNavItem,
   SideNavSection,
 } from "@astryxdesign/core/SideNav";
-import type { IconNode } from "lucide";
 import { createElement } from "react";
 
+import type { Glyph } from "#astryx-effect/glyph.ts";
 import type { Renderers } from "#parity/astryx.ts";
-import { loose, lucide } from "#parity/shared/astryx.ts";
+import { glyphComponent, loose } from "#parity/shared/astryx.ts";
 
-const icon = (glyph: IconNode | undefined) =>
-  glyph === undefined ? undefined : lucide(glyph);
+const icon = (glyph: Glyph | undefined) =>
+  glyph === undefined ? undefined : glyphComponent(glyph);
 
 export const renderers: Renderers = {
   SideNav: (node, render) => {

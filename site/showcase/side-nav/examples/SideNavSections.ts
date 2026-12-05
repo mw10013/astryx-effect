@@ -1,3 +1,4 @@
+import { svg } from "astryx-effect/glyph.ts";
 import { Icon } from "astryx-effect/Icon.ts";
 import { NavIcon } from "astryx-effect/NavIcon.ts";
 import { SideNav } from "astryx-effect/SideNav.ts";
@@ -7,7 +8,19 @@ import { SideNavSection } from "astryx-effect/SideNavSection.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import { BookOpen, Plus, Search, Sparkles, Star } from "lucide";
+import {
+  BookOpen as BookOpenSvg,
+  Plus as PlusSvg,
+  Search as SearchSvg,
+  Sparkles as SparklesSvg,
+  Star as StarSvg,
+} from "lucide-static";
+
+const BookOpen = svg(BookOpenSvg);
+const Plus = svg(PlusSvg);
+const Search = svg(SearchSvg);
+const Sparkles = svg(SparklesSvg);
+const Star = svg(StarSvg);
 
 const MENU = [
   { label: "New chat", icon: Plus },

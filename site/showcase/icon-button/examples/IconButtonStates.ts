@@ -1,9 +1,16 @@
+import { svg } from "astryx-effect/glyph.ts";
 import { HStack } from "astryx-effect/HStack.ts";
 import { Icon } from "astryx-effect/Icon.ts";
 import { IconButton } from "astryx-effect/IconButton.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
-import { Download, RefreshCw } from "lucide";
+import {
+  Download as DownloadSvg,
+  RefreshCw as RefreshCwSvg,
+} from "lucide-static";
+
+const Download = svg(DownloadSvg);
+const RefreshCw = svg(RefreshCwSvg);
 
 export const IconButtonStates = Html.component({
   name: "IconButtonStates",

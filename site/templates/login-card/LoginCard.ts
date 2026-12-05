@@ -4,6 +4,7 @@ import { Button } from "astryx-effect/Button.ts";
 import { Card } from "astryx-effect/Card.ts";
 import { Center } from "astryx-effect/Center.ts";
 import { Divider } from "astryx-effect/Divider.ts";
+import { svg } from "astryx-effect/glyph.ts";
 import { Heading } from "astryx-effect/Heading.ts";
 import { Icon } from "astryx-effect/Icon.ts";
 import { Link } from "astryx-effect/Link.ts";
@@ -17,7 +18,9 @@ import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import { Package } from "lucide";
+import { Package as PackageSvg } from "lucide-static";
+
+const Package = svg(PackageSvg);
 
 // Brand sign-in marks: Lucide has neither.
 const AppleIcon = <M>(h: Html.H<M>) =>

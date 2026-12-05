@@ -83,9 +83,9 @@ import * as KitPopover from "effect/ui/kit/Popover";
 import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
-import type { IconNode } from "lucide";
 
 import { DefaultIcon } from "./defaultIcon.ts";
+import type { Glyph } from "./glyph.ts";
 import { Icon } from "./Icon.ts";
 import {
   elementOf,
@@ -454,10 +454,10 @@ export interface SideNavItemProps<M> {
   readonly isSelected?: boolean | undefined;
   /** A button with `aria-disabled` that keeps its tab stop. */
   readonly isDisabled?: boolean | undefined;
-  /** A Lucide glyph before the label. */
-  readonly icon?: IconNode | undefined;
+  /** A glyph before the label. */
+  readonly icon?: Glyph | undefined;
   /** The glyph in place of `icon` while the item is selected. */
-  readonly selectedIcon?: IconNode | undefined;
+  readonly selectedIcon?: Glyph | undefined;
   /** Passive content after the label, such as a count. */
   readonly endContent?: View.Input<M>;
   /** `md` by default. */

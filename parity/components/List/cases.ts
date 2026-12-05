@@ -1,5 +1,10 @@
-import { type IconNode, Inbox, Settings, User } from "lucide";
+import {
+  Inbox as InboxSvg,
+  Settings as SettingsSvg,
+  User as UserSvg,
+} from "lucide-static";
 
+import { type Glyph, svg } from "#astryx-effect/glyph.ts";
 import type {
   ListDensity,
   ListEdge,
@@ -9,6 +14,10 @@ import type {
 import type { ListItemLookProps } from "#astryx-effect/ListItem.ts";
 import type { Case, Node, NodeOf } from "#parity/cases.ts";
 import { STATES, W } from "#parity/shared/cases.ts";
+
+const Inbox = svg(InboxSvg);
+const Settings = svg(SettingsSvg);
+const User = svg(UserSvg);
 
 type ListProps = Omit<PortListProps<never>, "xstyle" | "header"> & {
   readonly header?: string | undefined;
@@ -22,7 +31,7 @@ type ListItemProps = Omit<
 > & {
   readonly label: string;
   readonly description?: string | undefined;
-  readonly startContent?: IconNode | undefined;
+  readonly startContent?: Glyph | undefined;
   readonly endContent?: string | undefined;
   readonly isPressable?: boolean | undefined;
 };

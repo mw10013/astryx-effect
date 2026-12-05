@@ -1,9 +1,12 @@
 import { Button } from "astryx-effect/Button.ts";
+import { svg } from "astryx-effect/glyph.ts";
 import { HStack } from "astryx-effect/HStack.ts";
 import { Icon } from "astryx-effect/Icon.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
-import { Plus } from "lucide";
+import { Plus as PlusSvg } from "lucide-static";
+
+const Plus = svg(PlusSvg);
 
 export const ButtonSizes = Html.component({
   name: "ButtonSizes",

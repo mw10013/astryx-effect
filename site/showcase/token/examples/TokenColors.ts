@@ -1,10 +1,14 @@
+import { svg } from "astryx-effect/glyph.ts";
 import { HStack } from "astryx-effect/HStack.ts";
 import { Icon } from "astryx-effect/Icon.ts";
 import { Token } from "astryx-effect/Token.ts";
 import { VStack } from "astryx-effect/VStack.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
-import { Hash, Tag } from "lucide";
+import { Hash as HashSvg, Tag as TagSvg } from "lucide-static";
+
+const Hash = svg(HashSvg);
+const Tag = svg(TagSvg);
 
 const COLORS = [
   "default",

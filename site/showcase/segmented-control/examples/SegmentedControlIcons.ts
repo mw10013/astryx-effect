@@ -1,10 +1,19 @@
+import { svg } from "astryx-effect/glyph.ts";
 import { Icon } from "astryx-effect/Icon.ts";
 import { SegmentedControl } from "astryx-effect/SegmentedControl.ts";
 import { VStack } from "astryx-effect/VStack.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import { Monitor, Moon, Sun } from "lucide";
+import {
+  Monitor as MonitorSvg,
+  Moon as MoonSvg,
+  Sun as SunSvg,
+} from "lucide-static";
+
+const Monitor = svg(MonitorSvg);
+const Moon = svg(MoonSvg);
+const Sun = svg(SunSvg);
 
 const SegmentedControlIconsMessage = UiSchema.TaggedEnum({
   PickedTheme: { value: Schema.String },

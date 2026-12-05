@@ -1,9 +1,18 @@
 import { Badge } from "astryx-effect/Badge.ts";
+import { svg } from "astryx-effect/glyph.ts";
 import { HStack } from "astryx-effect/HStack.ts";
 import { Icon } from "astryx-effect/Icon.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
-import { BadgeCheck, Clock, Star } from "lucide";
+import {
+  BadgeCheck as BadgeCheckSvg,
+  Clock as ClockSvg,
+  Star as StarSvg,
+} from "lucide-static";
+
+const BadgeCheck = svg(BadgeCheckSvg);
+const Clock = svg(ClockSvg);
+const Star = svg(StarSvg);
 
 export const BadgeIcon = Html.component({
   name: "BadgeIcon",

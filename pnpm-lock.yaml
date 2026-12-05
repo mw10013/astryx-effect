@@ -48,9 +48,6 @@ importers:
       effect:
         specifier: 4.2.0
         version: 4.2.0
-      lucide:
-        specifier: 1.76.0
-        version: 1.76.0
     devDependencies:
       '@alchemy.run/cloudflare':
         specifier: 2.0.0-beta.87
@@ -100,6 +97,9 @@ importers:
       d3-scale:
         specifier: 4.0.2
         version: 4.0.2
+      lucide-static:
+        specifier: 1.76.0
+        version: 1.76.0
       playwright:
         specifier: 1.64.1
         version: 1.64.1
@@ -2271,8 +2271,8 @@ packages:
       '@types/react':
         optional: true
 
-  lucide@1.76.0:
-    resolution: {integrity: sha512-70XF2WJ156zj40BnibNXNnE9yq5Cf8tegPRgiryAXQHOZXBZV66jqqFluT+Td1weQNrhkURr/cQum2ReAJsydg==}
+  lucide-static@1.76.0:
+    resolution: {integrity: sha512-8izOkC4xBdjtiIF641S1a21rEZP2DXiAcaRFYMXxwxnaFmgUUqLgelmRMxrNenjuW2pUJZIXEpOMuUcVyadF5Q==}
 
   lz-string@1.5.0:
     resolution: {integrity: sha512-h5bgJWpxJNswbU7qCrV0tIKQCaS3blPDrqKWx+QxzuzL1zGUzij9XCWLrSLsJPu5t+eWA/ycetzYAO5IOMcWAQ==}
@@ -4419,7 +4419,7 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.0
 
-  lucide@1.76.0: {}
+  lucide-static@1.76.0: {}
 
   lz-string@1.5.0: {}
 

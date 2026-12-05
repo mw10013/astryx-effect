@@ -4,6 +4,7 @@ import { Banner } from "astryx-effect/Banner.ts";
 import { Button } from "astryx-effect/Button.ts";
 import { Card } from "astryx-effect/Card.ts";
 import { Center } from "astryx-effect/Center.ts";
+import { svg } from "astryx-effect/glyph.ts";
 import { Heading } from "astryx-effect/Heading.ts";
 import { Icon } from "astryx-effect/Icon.ts";
 import { Text } from "astryx-effect/Text.ts";
@@ -15,7 +16,9 @@ import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import { Package } from "lucide";
+import { Package as PackageSvg } from "lucide-static";
+
+const Package = svg(PackageSvg);
 
 const LoginPageMessage = UiSchema.TaggedEnum({
   ChangedEmail: { value: Schema.String },

@@ -1,3 +1,4 @@
+import { svg } from "astryx-effect/glyph.ts";
 import { Icon } from "astryx-effect/Icon.ts";
 import { makeTabList } from "astryx-effect/TabList.ts";
 import { Text } from "astryx-effect/Text.ts";
@@ -5,7 +6,15 @@ import { VStack } from "astryx-effect/VStack.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import { Archive, Inbox, Send } from "lucide";
+import {
+  Archive as ArchiveSvg,
+  Inbox as InboxSvg,
+  Send as SendSvg,
+} from "lucide-static";
+
+const Archive = svg(ArchiveSvg);
+const Inbox = svg(InboxSvg);
+const Send = svg(SendSvg);
 
 const Mailbox = Schema.Literals(["inbox", "sent", "archive"]);
 

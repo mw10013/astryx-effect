@@ -1,4 +1,5 @@
 import { Card } from "astryx-effect/Card.ts";
+import { svg } from "astryx-effect/glyph.ts";
 import { Icon } from "astryx-effect/Icon.ts";
 import { List } from "astryx-effect/List.ts";
 import { Text } from "astryx-effect/Text.ts";
@@ -6,7 +7,19 @@ import { VStack } from "astryx-effect/VStack.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import { Bell, ChevronRight, CreditCard, Lock, User } from "lucide";
+import {
+  Bell as BellSvg,
+  ChevronRight as ChevronRightSvg,
+  CreditCard as CreditCardSvg,
+  Lock as LockSvg,
+  User as UserSvg,
+} from "lucide-static";
+
+const Bell = svg(BellSvg);
+const ChevronRight = svg(ChevronRightSvg);
+const CreditCard = svg(CreditCardSvg);
+const Lock = svg(LockSvg);
+const User = svg(UserSvg);
 
 const SECTIONS = [
   { label: "Profile", description: "Name, photo and bio", icon: User },

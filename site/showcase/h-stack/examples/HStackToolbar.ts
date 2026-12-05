@@ -1,10 +1,13 @@
 import { Button } from "astryx-effect/Button.ts";
+import { svg } from "astryx-effect/glyph.ts";
 import { HStack } from "astryx-effect/HStack.ts";
 import { Icon } from "astryx-effect/Icon.ts";
 import { Text } from "astryx-effect/Text.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
-import { Inbox } from "lucide";
+import { Inbox as InboxSvg } from "lucide-static";
+
+const Inbox = svg(InboxSvg);
 
 export const HStackToolbar = Html.component({
   name: "HStackToolbar",

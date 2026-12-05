@@ -3,7 +3,7 @@ import { TopNavItem } from "@astryxdesign/core/TopNav";
 import { createElement } from "react";
 
 import type { Renderers } from "#parity/astryx.ts";
-import { loose, lucide } from "#parity/shared/astryx.ts";
+import { glyphComponent, loose } from "#parity/shared/astryx.ts";
 
 export const renderers: Renderers = {
   TopNavItem: (node) =>
@@ -12,6 +12,9 @@ export const renderers: Renderers = {
       icon:
         node.props.icon === undefined
           ? undefined
-          : createElement(Icon, { icon: lucide(node.props.icon), size: "sm" }),
+          : createElement(Icon, {
+              icon: glyphComponent(node.props.icon),
+              size: "sm",
+            }),
     }),
 };

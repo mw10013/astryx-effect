@@ -1,4 +1,5 @@
 import { Card } from "astryx-effect/Card.ts";
+import { svg } from "astryx-effect/glyph.ts";
 import { HStack } from "astryx-effect/HStack.ts";
 import { Icon } from "astryx-effect/Icon.ts";
 import { IconButton } from "astryx-effect/IconButton.ts";
@@ -11,7 +12,19 @@ import { Text } from "astryx-effect/Text.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
-import { Folder, Inbox, Settings, Sparkles, Star } from "lucide";
+import {
+  Folder as FolderSvg,
+  Inbox as InboxSvg,
+  Settings as SettingsSvg,
+  Sparkles as SparklesSvg,
+  Star as StarSvg,
+} from "lucide-static";
+
+const Folder = svg(FolderSvg);
+const Inbox = svg(InboxSvg);
+const Settings = svg(SettingsSvg);
+const Sparkles = svg(SparklesSvg);
+const Star = svg(StarSvg);
 
 const PAGES = [
   { label: "Inbox", icon: Inbox },

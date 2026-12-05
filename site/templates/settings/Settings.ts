@@ -3,6 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 import { Button } from "astryx-effect/Button.ts";
 import { CheckboxInput } from "astryx-effect/CheckboxInput.ts";
 import { Divider } from "astryx-effect/Divider.ts";
+import { svg } from "astryx-effect/glyph.ts";
 import { Grid } from "astryx-effect/Grid.ts";
 import { Heading } from "astryx-effect/Heading.ts";
 import { HStack } from "astryx-effect/HStack.ts";
@@ -23,7 +24,9 @@ import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as Combobox from "effect/ui/kit/Combobox";
 import * as UiSchema from "effect/ui/UiSchema";
-import { Search } from "lucide";
+import { Search as SearchSvg } from "lucide-static";
+
+const Search = svg(SearchSvg);
 
 const NavItem = Schema.Literals([
   "Profile",

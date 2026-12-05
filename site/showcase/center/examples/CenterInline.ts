@@ -1,9 +1,12 @@
 import { Center } from "astryx-effect/Center.ts";
+import { svg } from "astryx-effect/glyph.ts";
 import { Icon } from "astryx-effect/Icon.ts";
 import { Text } from "astryx-effect/Text.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
-import { Star } from "lucide";
+import { Star as StarSvg } from "lucide-static";
+
+const Star = svg(StarSvg);
 
 export const CenterInline = Html.component({
   name: "CenterInline",

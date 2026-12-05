@@ -4,6 +4,7 @@ import * as stylex from "@stylexjs/stylex";
 import { Button } from "astryx-effect/Button.ts";
 import { Card } from "astryx-effect/Card.ts";
 import { Divider } from "astryx-effect/Divider.ts";
+import { svg } from "astryx-effect/glyph.ts";
 import { Grid } from "astryx-effect/Grid.ts";
 import { Heading } from "astryx-effect/Heading.ts";
 import { HStack } from "astryx-effect/HStack.ts";
@@ -25,7 +26,15 @@ import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
-import { ArrowDown, ArrowUp, type IconNode, RefreshCw } from "lucide";
+import {
+  ArrowDown as ArrowDownSvg,
+  ArrowUp as ArrowUpSvg,
+  RefreshCw as RefreshCwSvg,
+} from "lucide-static";
+
+const ArrowDown = svg(ArrowDownSvg);
+const ArrowUp = svg(ArrowUpSvg);
+const RefreshCw = svg(RefreshCwSvg);
 
 // ============= DATA =============
 
@@ -392,16 +401,9 @@ const classOf = (...style: readonly stylex.StyleXStyles[]) =>
 // ============= CHART COMPONENTS =============
 
 // Heroicons' solid `StopIcon`: Lucide's square is an outline.
-const STOP: IconNode = [
-  [
-    "path",
-    {
-      d: "M4.5 7.5a3 3 0 0 1 3-3h9a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-9a3 3 0 0 1-3-3v-9Z",
-      fill: "currentColor",
-      stroke: "none",
-    },
-  ],
-];
+const STOP = svg(
+  '<svg viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M4.5 7.5a3 3 0 0 1 3-3h9a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-9a3 3 0 0 1-3-3v-9Z" clip-rule="evenodd" /></svg>',
+);
 
 const Swatch = <M>(h: Html.H<M>, color: DataColor) =>
   Icon(h, { icon: STOP, size: "xsm", xstyle: dataColors[color] });
