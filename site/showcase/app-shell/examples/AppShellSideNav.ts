@@ -1,3 +1,4 @@
+import * as stylex from "@stylexjs/stylex";
 import { AppShell } from "astryx-effect/AppShell.ts";
 import { Card } from "astryx-effect/Card.ts";
 import { HStack } from "astryx-effect/HStack.ts";
@@ -16,6 +17,8 @@ const AppShellSideNavMessage = UiSchema.TaggedEnum({
   Picked: { page: Page },
 });
 
+const styles = stylex.create({ frame: { height: 360 } });
+
 export const AppShellSideNav = Html.component({
   name: "AppShellSideNav",
   model: Schema.Struct({ page: Page }),
@@ -26,6 +29,7 @@ export const AppShellSideNav = Html.component({
   view: (h, model) =>
     Card(h, { padding: 0, width: 720 }).children(
       AppShell(h, {
+        xstyle: styles.frame,
         contentPadding: 6,
         topNav: HStack(h, { paddingInline: 4, paddingBlock: 3 }).children(
           Text(h, { type: "label", weight: "semibold" }).children("Acme"),
@@ -44,6 +48,6 @@ export const AppShellSideNav = Html.component({
         children: Text(h, { color: "secondary" }).children(
           `${model.page}: the side nav sits beside the content, which the elevated variant raises with a rounded corner.`,
         ),
-      }).style({ height: "360px" }),
+      }),
     ),
 });

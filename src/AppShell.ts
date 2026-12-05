@@ -14,20 +14,43 @@
  * Main's id is the view's own, so a shell nested in another's main, as a
  * template previewed on the docs site, does not repeat it.
  *
- * Left out: the mobile nav drawer, with the breakpoint below which the side
- * nav moves into it (see `AppShellOmittedProps`), so the side nav stays
- * inline at every width; the TopNav's phone bar and the drawer's toggle,
- * which a TopNav draws from the shell's mobile context; the side nav's rail
- * motion, which a collapsible `SideNav` reads from the shell; main as a
- * keyboard stop, with its own focus ring, while its content overflows; the
- * `display: contents` wrapper that keeps main in place across breakpoints,
- * which draws no box.
+ * Below Astryx's default `md` point, 768px, the side nav leaves the layout
+ * for a drawer, the kit's `Drawer`, as `effect/ui/kit/Drawer` documents it:
+ * modal, with focus held inside, closed by Escape, a press on the backdrop,
+ * its close button or a swipe toward its edge, and focus back on the toggle.
+ * A menu button at the inline end opens it, after the top nav or in a bar of
+ * its own above main, and the drawer slides in from that end, as Astryx's
+ * `side: 'auto'` puts it beside its toggle. Picking a row closes it: a click
+ * on a link, or on a side nav row that is not a disclosure, except a
+ * modified click on a link, as Astryx's `useCloseMobileDrawerOnActivate`
+ * rules. The shell holds the width and the open state in its own Model, so
+ * the server draws the wide layout, and a phone hides the inline side nav in
+ * CSS until the page's script reads the width, as Astryx's unread layout
+ * does. Main keeps its place in the tree across the point, in a wrapper that
+ * draws no box outside the elevated desktop layout and the phone bar, so the
+ * page's components keep their state. Above the point the layout is
+ * unchanged.
+ *
+ * Left out: the `mobileNav` configuration (see `AppShellOmittedProps`); the
+ * TopNav's phone bar, which keeps its heading and end content and moves its
+ * items into the drawer, so the top nav stays as drawn and the toggle sits
+ * after it; the side nav's top bar and drawer modes, which draw its heading
+ * and footer icons in the bar and its rows without its frame, so the drawer
+ * holds the whole side nav, at the side nav's own width, not Astryx's 320px;
+ * the swipe's direction in a right-to-left page, which stays rightward; the
+ * side nav's rail motion, which a collapsible `SideNav` reads from the
+ * shell; main as a keyboard stop, with its own focus ring, while its content
+ * overflows.
  */
 
+import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
 import { overlayPaddingReset } from "@astryxdesign/core/Layout/padding.stylex";
 import type { SpacingStep } from "@astryxdesign/core/Stack/stack.stylex";
 import {
+  borderVars,
   colorVars,
+  durationVars,
+  easeVars,
   fontWeightVars,
   radiusVars,
   spacingVars,
@@ -38,10 +61,15 @@ import * as stylex from "@stylexjs/stylex";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import type * as Html from "effect/ui/html/Html";
+import * as Html from "effect/ui/html/Html";
+import * as HtmlSubscription from "effect/ui/html/HtmlSubscription";
+import * as KitDrawer from "effect/ui/kit/Drawer";
 import * as Mount from "effect/ui/Mount";
+import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
+import { DefaultIcon } from "./defaultIcon.ts";
+import { IconButton } from "./IconButton.ts";
 import {
   elementOf,
   type OmittedProps,
@@ -49,6 +77,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { Layout, LayoutContent, LayoutHeader, LayoutPanel } from "./Layout.ts";
+import { reducedMotionTransform } from "./reducedMotion.stylex";
 
 export type AppShellVariant = "wash" | "surface" | "section" | "elevated";
 export type AppShellHeight = "fill" | "auto";
@@ -148,6 +177,17 @@ const styles = stylex.create({
     borderStartStartRadius: radiusVars["--radius-page"],
     pointerEvents: "none",
   },
+  // Keeps main in place across the breakpoint; outside the elevated desktop
+  // layout and the phone bar it draws no box.
+  contentWrapper: { display: "contents" },
+  mobileContentWrapper: {
+    display: "flex",
+    flexDirection: "column",
+    flex: 1,
+    minHeight: 0,
+    minWidth: 0,
+    height: "100%",
+  },
   elevatedContentWrapper: {
     position: "relative",
     display: "flex",
@@ -186,6 +226,118 @@ const styles = stylex.create({
   panelAutoFill: {
     flex: 1,
     overflow: "auto",
+  },
+  autoMobileTopBar: {
+    display: "flex",
+    alignItems: "center",
+    height: spacingVars["--spacing-12"],
+    paddingInline: spacingVars["--spacing-2"],
+  },
+  barStickyBelowHeader: { top: "var(--_app-shell-header-height, 0px)" },
+  // Below the point the side nav is in the drawer, and its emptied panel stays
+  // in the tree so main keeps its place. Until the page's script reads the
+  // width, a phone shows the server's wide layout without its side nav.
+  sideNavBelowPoint: {
+    display: { default: null, "@media (width < 768px)": "none" },
+  },
+  sideNavStickyBelowPoint: {
+    display: { default: "flex", "@media (width < 768px)": "none" },
+  },
+});
+
+// Copied from Astryx 0.7.19 `TopNav/TopNav.tsx`, the phone bar's toggle end.
+const mobileBarStyles = stylex.create({
+  bar: { display: "flex", alignItems: "center" },
+  start: { flex: "1 1 auto", minWidth: 0 },
+  end: {
+    display: "flex",
+    alignItems: "center",
+    flexShrink: 0,
+    marginInlineStart: "auto",
+    paddingInline: spacingVars["--spacing-2"],
+  },
+  pushEnd: { marginInlineStart: "auto" },
+});
+
+// Copied from Astryx 0.7.19 `MobileNav/MobileNav.tsx`, for the end side, with
+// the kit's backdrop part for `::backdrop` and its starting and ending styles
+// for `@starting-style` and the close.
+const drawerStyles = stylex.create({
+  backdrop: {
+    position: "fixed",
+    inset: 0,
+    backgroundColor: colorVars["--color-overlay"],
+    opacity: {
+      default: "calc(1 - var(--drawer-swipe-progress, 0))",
+      ":is([data-starting-style], [data-ending-style])": 0,
+    },
+    transitionProperty: "opacity",
+    transitionDuration: {
+      default: durationVars["--duration-medium"],
+      "@media (prefers-reduced-motion: reduce)": "0.01s",
+    },
+    transitionTimingFunction: easeVars["--ease-standard"],
+  },
+  drawer: {
+    "--_mobile-nav-offscreen": {
+      default: "100%",
+      ':is([dir="rtl"] *)': "-100%",
+    },
+    position: "fixed",
+    top: 0,
+    bottom: 0,
+    insetInlineEnd: 0,
+    width: "fit-content",
+    maxWidth: "85vw",
+    display: "flex",
+    flexDirection: "column",
+    backgroundColor: colorVars["--color-background-surface"],
+    color: colorVars["--color-text-primary"],
+    boxSizing: "border-box",
+    overflow: "hidden",
+    borderInlineStartWidth: borderVars["--border-width"],
+    borderInlineStartStyle: "solid",
+    borderInlineStartColor: colorVars["--color-border"],
+    outline: "none",
+    transform: {
+      default: "translateX(var(--drawer-swipe-movement-x, 0px))",
+      ":is([data-starting-style], [data-ending-style])":
+        "translateX(var(--_mobile-nav-offscreen))",
+    },
+    transitionProperty: "transform",
+    transitionDuration: {
+      default: `calc(${durationVars["--duration-medium"]} * ${reducedMotionTransform.factor} + ${reducedMotionTransform.settle})`,
+      "@media (prefers-reduced-motion: reduce)": "0.01s",
+    },
+    transitionTimingFunction: easeVars["--ease-standard"],
+  },
+  header: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    minHeight: spacingVars["--spacing-12"],
+    paddingInline: spacingVars["--spacing-2"],
+    flexShrink: 0,
+    borderBlockEndWidth: borderVars["--border-width"],
+    borderBlockEndStyle: "solid",
+    borderBlockEndColor: colorVars["--color-border"],
+  },
+  content: {
+    display: "flex",
+    flexDirection: "column",
+    flex: 1,
+    minHeight: 0,
+    overflowY: "auto",
+    overflowX: "hidden",
+    overscrollBehavior: "contain",
+  },
+});
+
+// Copied from Astryx 0.7.19 `Layer/layerStructureReset.stylex.ts`.
+const layerStructureReset = stylex.create({
+  reset: {
+    "--step-connector-gap": "initial",
+    "--_astryx-text-overflow-wrap": "initial",
   },
 });
 
@@ -252,19 +404,123 @@ export const AppShellOmittedProps = {
   mobileNav: {
     rule: "out-of-scope",
     reason:
-      "The phone drawer of the nav slots, with its toggle, breakpoint and open state (Astryx's `useAppShellMobile`); the side nav stays inline and the top nav wraps at phone width instead.",
+      "The phone drawer's configuration: turning it off, its breakpoint, a controlled open state, the toggle's placement and custom drawer content. The shell draws Astryx's default, the side nav in a drawer below `md`, and holds its open state itself.",
   },
 } satisfies OmittedProps;
+
+/** Astryx's default `md` point, below which the side nav moves to a drawer. */
+const MOBILE_QUERY = "(width < 768px)";
+
+/**
+ * Whether a click in the drawer picks a row: a link, unless the click is
+ * modified, or a side nav row that is not a disclosure, as Astryx's
+ * `useCloseMobileDrawerOnActivate` closes after a drawer row's activation.
+ */
+const isPick = (event: MouseEvent) => {
+  if (!(event.target instanceof Element)) return false;
+  const control = event.target.closest("a[href], button");
+  if (control === null || control.hasAttribute("aria-disabled")) return false;
+  if (control.matches("a[href]")) {
+    const isModified =
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey;
+    return !isModified || event.defaultPrevented;
+  }
+  return (
+    !control.hasAttribute("aria-expanded") &&
+    control.matches(
+      ".astryx-side-nav-item, .astryx-side-nav-item > button:first-child",
+    )
+  );
+};
+
+const PickedRow = Mount.makeStream(
+  "AppShell.PickedRow",
+  {},
+  (content: HTMLElement) =>
+    Stream.fromEventListener<MouseEvent>(content, "click").pipe(
+      Stream.filter(isPick),
+    ),
+);
+
+const AppShellMessage = UiSchema.TaggedEnum({
+  ChangedAppShellWidth: { isMobile: Schema.Boolean },
+  RequestedOpenAppShellNav: {},
+  RequestedCloseAppShellNav: {},
+});
+
+/**
+ * The kit's `Drawer` with the shell's width and the drawer's open state in
+ * its Model. It grants each request, and a width at or above the point
+ * closes the drawer. Its parts are the kit's, with whether the width is a
+ * phone's and `pickCloses`, which closes the drawer when a row is picked.
+ */
+const HeldNav = Html.component({
+  name: "AstryxAppShell",
+  model: Schema.Struct({ isMobile: Schema.Boolean, open: Schema.Boolean }),
+  message: AppShellMessage,
+  restore: false,
+}).make({
+  init: () => ({ isMobile: false, open: false }),
+  update: {
+    ChangedAppShellWidth: ($, { isMobile }) =>
+      $.evolve({ isMobile, open: (open) => open && isMobile }),
+    RequestedOpenAppShellNav: ($) => $.evolve({ open: true }),
+    RequestedCloseAppShellNav: ($) => $.evolve({ open: false }),
+  },
+  subscriptions: () => [
+    HtmlSubscription.onMediaQuery(MOBILE_QUERY, (isMobile) =>
+      AppShellMessage.ChangedAppShellWidth({ isMobile }),
+    ),
+  ],
+  parts: (p, model) =>
+    p.child(KitDrawer.Drawer, {
+      props: { open: model.open, swipeDirection: "right" },
+      onEmit: {
+        RequestedOpen: () => AppShellMessage.RequestedOpenAppShellNav(),
+        RequestedClose: () => AppShellMessage.RequestedCloseAppShellNav(),
+        Settled: () => undefined,
+        Snapped: () => undefined,
+      },
+      parts: (drawer) => ({
+        ...drawer,
+        isMobile: model.isMobile,
+        pickCloses: p.part("div", (b) =>
+          b.onMount(
+            PickedRow().pipe(
+              Mount.map(() => AppShellMessage.RequestedCloseAppShellNav()),
+            ),
+          ),
+        ),
+      }),
+    }),
+});
+
+type NavParts = Parameters<
+  NonNullable<Parameters<typeof HeldNav>[1]["view"]>
+>[0];
 
 /**
  * The page's frame: a skip link, the `banner` and `topNav` slots in a
  * `banner` landmark, the `sideNav` slot beside the content, and `children` in
- * the `main` region. Returns the root's builder with every region drawn;
- * chain attributes on it, not children.
+ * the `main` region. Below 768px the side nav moves into a drawer that a menu
+ * button in the header opens.
  */
 export const AppShell = <M, R = never>(
   h: Html.H<M>,
   props: AppShellProps<M, R>,
+) =>
+  isDrawn(props.sideNav)
+    ? HeldNav(h, { view: (nav) => drawShell(h, props, nav) })
+    : drawShell(h, props, undefined);
+
+const drawShell = <M, R>(
+  h: Html.H<M>,
+  props: AppShellProps<M, R>,
+  nav: NavParts | undefined,
 ) => {
   const variant = props.variant ?? "elevated";
   const height = props.height ?? "fill";
@@ -272,12 +528,23 @@ export const AppShell = <M, R = never>(
   const hasTopNav = isDrawn(props.topNav);
   const hasBanner = isDrawn(props.banner);
   const hasSideNav = isDrawn(props.sideNav);
-  const isElevatedCorner = variant === "elevated" && hasTopNav && hasSideNav;
+  const isMobile = nav?.isMobile === true;
+  const isElevatedCorner =
+    variant === "elevated" && hasTopNav && hasSideNav && !isMobile;
   const mainId = h.id("app-shell-main");
   const navAreaStyle = navAreaStyles[variant];
   const headerAreaStyle =
     navAreaStyle ??
     (isAuto && variant === "section" ? styles.navAreaSurface : undefined);
+  const toggle =
+    nav !== undefined && isMobile
+      ? IconButton(h, {
+          label: "Open navigation",
+          variant: "ghost",
+          icon: DefaultIcon(h, "menu", "inherit"),
+          element: nav.trigger(elementOf(h, "button")),
+        }).attr("data-testid", "mobile-nav-toggle")
+      : undefined;
   const header =
     hasTopNav || hasBanner
       ? withStyleX(
@@ -302,9 +569,54 @@ export const AppShell = <M, R = never>(
                       navAreaStyle,
                     ]).children(props.banner)
                   : null,
-                hasTopNav ? props.topNav : null,
+                hasTopNav
+                  ? nav === undefined
+                    ? props.topNav
+                    : withStyleX(
+                        elementOf(h, "div"),
+                        mobileBarStyles.bar,
+                      ).children(
+                        withStyleX(
+                          elementOf(h, "div"),
+                          mobileBarStyles.start,
+                        ).children(props.topNav),
+                        toggle === undefined
+                          ? null
+                          : withStyleX(
+                              elementOf(h, "div"),
+                              mobileBarStyles.end,
+                            ).children(toggle),
+                      )
+                  : null,
               ],
             ),
+          )
+      : undefined;
+  const mobileTopBar =
+    toggle !== undefined && !hasTopNav
+      ? withStyleX(
+          withThemeProps(elementOf(h, "div"), "app-shell-header", { variant }),
+          [
+            headerAreaStyle,
+            isAuto && styles.headerSticky,
+            styles.headerSafeAreaSides,
+            header === undefined && styles.headerSafeAreaTop,
+            isAuto && header !== undefined && styles.barStickyBelowHeader,
+          ],
+        )
+          .attr("role", header === undefined ? "banner" : undefined)
+          .children(
+            LayoutHeader(h, { padding: 0, hasDivider: variant === "section" }, [
+              withStyleX(elementOf(h, "div"), styles.autoMobileTopBar)
+                .attr("role", "navigation")
+                .attr("aria-label", "Mobile navigation")
+                .children(
+                  withStyleX(
+                    elementOf(h, "div"),
+                    mobileBarStyles.pushEnd,
+                  ).children(toggle),
+                ),
+            ]),
           )
       : undefined;
   const sideNavPanel = hasSideNav
@@ -317,11 +629,12 @@ export const AppShell = <M, R = never>(
             navAreaStyle,
             isAuto && (navAreaStyle ?? styles.navAreaSurface),
             isAuto && styles.panelAutoFill,
+            styles.sideNavBelowPoint,
           ],
         }),
         "app-shell-sidenav",
         { variant },
-      ).children(props.sideNav)
+      ).children(isMobile ? null : props.sideNav)
     : undefined;
   const main = LayoutContent(h, {
     padding: props.contentPadding ?? 0,
@@ -335,9 +648,46 @@ export const AppShell = <M, R = never>(
       styles.mainSafeAreaEnd,
     ],
   })
+    .key("app-shell-main")
     .attr("id", mainId)
     .attr("tabindex", "-1")
     .children(props.children);
+  const drawer =
+    nav !== undefined && isMobile
+      ? nav.portal(elementOf(h, "div"))?.children(
+          nav.backdrop(withStyleX(elementOf(h, "div"), drawerStyles.backdrop)),
+          nav
+            .popup(
+              withStyleX(
+                withThemeProps(elementOf(h, "div"), "mobile-nav-drawer", {
+                  side: "end",
+                }),
+                [
+                  layerTextReset.reset,
+                  layerStructureReset.reset,
+                  overlayPaddingReset.reset,
+                  drawerStyles.drawer,
+                ],
+              ),
+            )
+            .attr("aria-label", "Navigation")
+            .children(
+              withStyleX(elementOf(h, "div"), drawerStyles.header).children(
+                IconButton(h, {
+                  label: "Close navigation",
+                  variant: "ghost",
+                  icon: DefaultIcon(h, "close", "inherit"),
+                  element: nav.close(elementOf(h, "button")),
+                }),
+              ),
+              nav
+                .pickCloses(
+                  withStyleX(elementOf(h, "div"), drawerStyles.content),
+                )
+                .children(props.sideNav),
+            ),
+        )
+      : undefined;
   return withStyleX(
     withThemeProps(elementOf(h, "div"), "app-shell", { variant }),
     [
@@ -363,18 +713,28 @@ export const AppShell = <M, R = never>(
       header,
       start:
         sideNavPanel !== undefined && isAuto
-          ? withStyleX(elementOf(h, "div"), [styles.sideNavSticky]).children(
-              sideNavPanel,
-            )
+          ? withStyleX(elementOf(h, "div"), [
+              styles.sideNavSticky,
+              styles.sideNavStickyBelowPoint,
+            ]).children(sideNavPanel)
           : sideNavPanel,
-      content: isElevatedCorner
-        ? withStyleX(elementOf(h, "div"), [
-            styles.elevatedContentWrapper,
-          ]).children(
-            withStyleX(elementOf(h, "div"), [styles.elevatedBackdrop]),
-            main,
-          )
-        : main,
+      content: withStyleX(
+        elementOf(h, "div"),
+        isElevatedCorner
+          ? styles.elevatedContentWrapper
+          : mobileTopBar === undefined
+            ? styles.contentWrapper
+            : styles.mobileContentWrapper,
+      )
+        .key("app-shell-content")
+        .children(
+          isElevatedCorner
+            ? withStyleX(elementOf(h, "div"), [styles.elevatedBackdrop])
+            : null,
+          mobileTopBar,
+          main,
+        ),
     }),
+    drawer,
   );
 };

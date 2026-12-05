@@ -33,7 +33,7 @@ export const showcase: Showcase = {
       id: "side-nav",
       title: "Side nav",
       description:
-        "A side nav beside the content, under the top nav. Pick a page to move the selection.",
+        "A side nav beside the content, under the top nav. Pick a page to move the selection. Below 768px the side nav moves into a drawer that the menu button opens.",
       code: appShellSideNavCode,
       render: (h) => AppShellSideNav(h, {}),
     },
