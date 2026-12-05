@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * The field around Astryx's text controls, `TextInput` and `TextArea`, over
- * the kit's `Field`: the label, the description, the message box, and the
+ * The field around Astryx's form controls, `TextInput`, `TextArea` and
+ * `Selector`, over the kit's `Field`: the label, the description, the message box, and the
  * bordered box's shared looks. Ported from Astryx 0.7.17 `Field/Field.tsx`,
  * `Field/FieldLabel.tsx`, `Field/inputStyles.stylex.ts`,
  * `Field/textEntryTraits.ts` and `FieldStatus/FieldStatus.tsx`, which Astryx
@@ -42,6 +42,7 @@ import type { SizeValue } from "@astryxdesign/core/utils";
 import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
 import * as Field from "effect/ui/kit/Field";
+import type * as View from "effect/ui/View";
 
 import {
   elementOf,
@@ -428,6 +429,8 @@ type FieldParts = Parameters<Parameters<typeof Field.Field>[1]["view"]>[0];
 export interface FieldControl {
   /** The kit's `control` part, for the `<input>` or `<textarea>`. */
   readonly control: FieldParts["control"];
+  /** The kit's `member` part, for the trigger of a field with `label`. */
+  readonly member: FieldParts["member"];
   readonly status: FieldStatusType | undefined;
   readonly isAttached: boolean;
   readonly isDisabled: boolean;
@@ -443,10 +446,15 @@ const size = (value: SizeValue | undefined) =>
   typeof value === "number" ? `${String(value)}px` : value;
 
 /**
- * A labelled text field with Astryx's look. Draws the label, the
- * description when there is one, the bordered box that `control` draws, and
- * the message box; the kit's `Field` keeps whether its control has focus, so
- * a view that draws several gives each its own place in the tree.
+ * A labelled field with Astryx's look. Draws the label, the description
+ * when there is one, the bordered box that `control` draws, and the message
+ * box; the kit's `Field` keeps whether its control has focus, so a view that
+ * draws several gives each its own place in the tree.
+ *
+ * With `label`, the control's own label part, the field takes the kit's
+ * `focusWithin` shape for a control whose focus moves into a popup: the root
+ * is the `focusWithin` wrapper, and `control` draws its trigger with
+ * `member`.
  */
 export const TextField = <M>(
   h: Html.H<M>,
@@ -459,7 +467,9 @@ export const TextField = <M>(
       readonly invalid?: boolean | undefined;
     };
     readonly error?: string | undefined;
-    readonly control: (field: FieldControl) => ElementOf<M, "div">;
+    /** The control's own label part, in place of the field's `<label>`. */
+    readonly label?: ElementOf<M, "div"> | undefined;
+    readonly control: (field: FieldControl) => View.Input<M>;
   },
 ) => {
   const { look } = options;
@@ -485,7 +495,11 @@ export const TextField = <M>(
     view: (field) => {
       const marker = isOptional ? "Optional" : isRequired ? "Required" : null;
       const label = withStyleX(
-        withThemeProps(field.label(h.label), "field-label", {}),
+        withThemeProps(
+          options.label ?? field.label(h.label),
+          "field-label",
+          {},
+        ),
         [
           labelStyles.label,
           isDisabled && labelStyles.labelDisabled,
@@ -504,6 +518,7 @@ export const TextField = <M>(
       );
       const control = options.control({
         control: field.control,
+        member: field.member,
         status,
         isAttached,
         isDisabled,
@@ -562,7 +577,13 @@ export const TextField = <M>(
           ?.attr("role", undefined)
           .children("Invalid value");
       return withStyleX(
-        withThemeProps(field.root(h.div), "field", {}),
+        withThemeProps(
+          field.root(
+            options.label === undefined ? h.div : field.focusWithin(h.div),
+          ),
+          "field",
+          {},
+        ),
         [
           fieldStyles.container,
           !isLabelHidden && fieldStyles.containerGap,
@@ -582,12 +603,14 @@ export const TextField = <M>(
                 isLabelHidden && labelStyles.srOnly,
               ]).children(description),
             ),
-        isAttached
-          ? withStyleX(elementOf(h, "div"), [
-              fieldStyles.inputStatusWrapper,
-              fieldStyles.stretch,
-            ]).children(control, fallback, statusBox)
-          : [control, fallback, statusBox],
+        ...(isAttached
+          ? [
+              withStyleX(elementOf(h, "div"), [
+                fieldStyles.inputStatusWrapper,
+                fieldStyles.stretch,
+              ]).children(control, fallback, statusBox),
+            ]
+          : [control, fallback, statusBox]),
       );
     },
   });

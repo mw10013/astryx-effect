@@ -55,6 +55,10 @@ import type {
   SegmentedControlSize,
 } from "#astryx-effect/SegmentedControl.ts";
 import type {
+  SelectorOptions as PortSelectorOptions,
+  SelectorSize,
+} from "#astryx-effect/Selector.ts";
+import type {
   SpinnerProps as PortSpinnerProps,
   SpinnerShade,
   SpinnerSize,
@@ -133,6 +137,10 @@ export type TextInputProps = Omit<
 export type TextAreaProps = Omit<
   PortTextAreaProps<never>,
   "onUpdate" | "element" | "containerXstyle" | "controlXstyle"
+>;
+export type SelectorProps = Omit<
+  PortSelectorOptions<never>,
+  "key" | "onEmit" | "containerXstyle" | "controlXstyle"
 >;
 
 /**
@@ -234,6 +242,11 @@ export type Node =
       readonly children: readonly [];
     }
   | {
+      readonly component: "Selector";
+      readonly props: SelectorProps;
+      readonly children: readonly [];
+    }
+  | {
       readonly component: "Icon";
       readonly props: IconProps;
       readonly children: readonly [];
@@ -289,6 +302,8 @@ export interface CaseState {
   readonly target: string;
   /** The state opens a popover, which the screenshot waits for. */
   readonly opensPopover?: boolean | undefined;
+  /** A key pressed on the focused target, such as Enter to open a select. */
+  readonly key?: string | undefined;
 }
 
 /**
@@ -520,6 +535,29 @@ const TEXT_AREA_SIZES = [
   "md",
   "lg",
 ] as const satisfies readonly TextAreaSize[];
+
+type SelectorCase = Partial<Omit<SelectorProps, "props">> & {
+  readonly props?: Partial<SelectorProps["props"]> | undefined;
+};
+const REFERENCES = [
+  { value: "none", label: "None" },
+  { value: "own", label: "This folder's prompt" },
+  { value: "portrait", label: "Portrait, window light" },
+];
+const selector = ({ props, ...look }: SelectorCase = {}): Node => ({
+  component: "Selector",
+  props: {
+    label: "Reference",
+    ...look,
+    props: { items: REFERENCES, value: "own", ...props },
+  },
+  children: [],
+});
+const SELECTOR_SIZES = [
+  "sm",
+  "md",
+  "lg",
+] as const satisfies readonly SelectorSize[];
 
 const spinner = (props: SpinnerProps = {}): Node => ({
   component: "Spinner",
@@ -1514,6 +1552,81 @@ export const CASES: readonly Case[] = [
     },
     ...(reason !== undefined && { expectedDiff: { reason } }),
   })),
+  ...SELECTOR_SIZES.map((size) => ({
+    id: `selector-size-${size}`,
+    width: W,
+    node: selector({ size }),
+  })),
+  ...TEXT_INPUT_STATUS_VARIANTS.flatMap((statusVariant) =>
+    TEXT_INPUT_STATUSES.map((type) => ({
+      id: `selector-status-${statusVariant}-${type}`,
+      width: W,
+      node: selector({
+        ...(type === "error"
+          ? { props: { invalid: true }, error: `The ${type} message` }
+          : { status: { type, message: `The ${type} message` } }),
+        statusVariant,
+      }),
+    })),
+  ),
+  {
+    id: "selector-description",
+    width: W,
+    node: selector({ description: "Copied into the prompt" }),
+  },
+  {
+    id: "selector-placeholder",
+    width: W,
+    node: selector({ props: { value: null, placeholder: "Pick a prompt" } }),
+  },
+  {
+    id: "selector-disabled",
+    width: W,
+    node: selector({ props: { disabled: true } }),
+  },
+  {
+    id: "selector-read-only",
+    width: W,
+    node: selector({ props: { readOnly: true } }),
+  },
+  {
+    id: "selector-required",
+    width: W,
+    node: selector({ isRequired: true }),
+  },
+  {
+    id: "selector-label-hidden",
+    width: W,
+    node: selector({ isLabelHidden: true }),
+  },
+  {
+    id: "selector-width",
+    width: W,
+    node: selector({ width: 200 }),
+  },
+  {
+    // A long value ellipsizes before the chevron.
+    id: "selector-long",
+    width: 200,
+    node: selector({ props: { value: "portrait" } }),
+  },
+  ...SELECTOR_SIZES.map((size) => ({
+    // Enter opens the list over the trigger, the selected option over the
+    // value, with the keyboard's ring on it.
+    id: `selector-open-${size}`,
+    width: W,
+    node: vstack({ padding: 10, hAlign: "start" }, selector({ size })),
+    state: {
+      pseudo: "focus-visible" as const,
+      target: "Reference",
+      opensPopover: true,
+      key: "Enter",
+    },
+    expectedDiff: {
+      reason:
+        "The kit lays the selected option's text exactly over the trigger's value; Astryx's overlay lands it a border width higher, so the list sits a pixel apart",
+    },
+  })),
   ...STATES.flatMap((pseudo) => [
     ...BUTTON_VARIANTS.flatMap((variant) => [
       {
@@ -1571,6 +1684,18 @@ export const CASES: readonly Case[] = [
       width: W,
       node: ringRoom(textInput(textInputStatus("error", "Taken"))),
       state: { pseudo, target: "Name" },
+    },
+    {
+      id: `selector-${pseudo}`,
+      width: W,
+      node: ringRoom(selector()),
+      state: { pseudo, target: "Reference" },
+      ...(pseudo !== "focus-visible" && {
+        expectedDiff: {
+          reason:
+            "CDP forces the state on the combobox alone: here it is the bordered box, which draws its hover ring; Astryx's is a button inside the box, whose ring a real pointer shows and a forced one does not",
+        },
+      }),
     },
     {
       id: `text-area-${pseudo}`,

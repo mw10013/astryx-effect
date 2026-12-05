@@ -11,6 +11,7 @@ import {
   SegmentedControl,
   SegmentedControlItem,
 } from "@astryxdesign/core/SegmentedControl";
+import { Selector } from "@astryxdesign/core/Selector";
 import { Spinner } from "@astryxdesign/core/Spinner";
 import { Stack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
@@ -39,6 +40,7 @@ import {
   type Node,
   type SegmentedControlItemProps,
   type SegmentedControlProps,
+  type SelectorProps,
   type TextAreaProps,
   type TextInputProps,
   type TooltipProps,
@@ -83,6 +85,7 @@ const COMPONENTS = {
   SegmentedControlItem,
   TextInput,
   TextArea,
+  Selector,
   Spinner,
   Icon,
   TopNavItem,
@@ -107,6 +110,22 @@ const toAstryxTextInputProps = ({
   status: props.invalid === true ? { type: "error", message: error } : status,
 });
 
+const toAstryxSelectorProps = ({
+  props,
+  error,
+  status,
+  ...look
+}: SelectorProps) => ({
+  ...look,
+  options: props.items,
+  value: props.value ?? undefined,
+  placeholder: props.placeholder,
+  isDisabled: props.disabled,
+  isReadOnly: props.readOnly,
+  status: props.invalid === true ? { type: "error", message: error } : status,
+  onChange: () => undefined,
+});
+
 const toAstryxSegmentedControlProps = ({
   props,
   ...look
@@ -127,38 +146,40 @@ const propsOf = (node: Node): object =>
     ? toAstryxButtonProps(node.props)
     : node.component === "TextInput" || node.component === "TextArea"
       ? { ...toAstryxTextInputProps(node.props), onChange: () => undefined }
-      : node.component === "SegmentedControl"
-        ? {
-            ...toAstryxSegmentedControlProps(node.props),
-            onChange: () => undefined,
-          }
-        : node.component === "SegmentedControlItem"
-          ? toAstryxSegmentedControlItemProps(node.props)
-          : node.component === "Icon"
-            ? { ...node.props, icon: lucide(node.props.icon) }
-            : node.component === "Banner"
-              ? {
-                  ...node.props,
-                  collapsible: false,
-                  endContent: node.props.endContent?.map((button) =>
-                    createElement(D.Button, {
-                      ...toAstryxButtonProps(button),
-                      key: button.label,
-                    }),
-                  ),
-                }
-              : node.component === "TopNavItem"
+      : node.component === "Selector"
+        ? toAstryxSelectorProps(node.props)
+        : node.component === "SegmentedControl"
+          ? {
+              ...toAstryxSegmentedControlProps(node.props),
+              onChange: () => undefined,
+            }
+          : node.component === "SegmentedControlItem"
+            ? toAstryxSegmentedControlItemProps(node.props)
+            : node.component === "Icon"
+              ? { ...node.props, icon: lucide(node.props.icon) }
+              : node.component === "Banner"
                 ? {
                     ...node.props,
-                    icon:
-                      node.props.icon === undefined
-                        ? undefined
-                        : createElement(Icon, {
-                            icon: lucide(node.props.icon),
-                            size: "sm",
-                          }),
+                    collapsible: false,
+                    endContent: node.props.endContent?.map((button) =>
+                      createElement(D.Button, {
+                        ...toAstryxButtonProps(button),
+                        key: button.label,
+                      }),
+                    ),
                   }
-                : node.props;
+                : node.component === "TopNavItem"
+                  ? {
+                      ...node.props,
+                      icon:
+                        node.props.icon === undefined
+                          ? undefined
+                          : createElement(Icon, {
+                              icon: lucide(node.props.icon),
+                              size: "sm",
+                            }),
+                    }
+                  : node.props;
 
 // The cases' props are the ports', which leave optional props `undefined`.
 const D = {

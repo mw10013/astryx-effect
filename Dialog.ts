@@ -5,8 +5,8 @@
  * `Dialog/Dialog.tsx` and `Dialog/DialogHeader.tsx` to Effect UI view
  * functions over the kit's `Dialog` and `AlertDialog`. The padding is
  * Astryx's own `container()`; the dialog's and the header's styles, the
- * layer resets Astryx keeps private and the `close` glyph of
- * `Icon/defaultIcons.tsx` are copied.
+ * layer resets Astryx keeps private are copied; the `close` glyph is
+ * `defaultIcon.ts`'s.
  *
  * The behavior props, `key`, `props` and `onEmit`, and the parts the content
  * draws with are the kit's, as `effect/ui/kit/Dialog` and
@@ -65,6 +65,7 @@ import * as KitDialog from "effect/ui/kit/Dialog";
 import type * as View from "effect/ui/View";
 
 import { Button } from "./Button.ts";
+import { DefaultIcon } from "./defaultIcon.ts";
 import {
   elementOf,
   type ElementOf,
@@ -470,48 +471,6 @@ const headerStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.17 `Icon/Icon.tsx`: a registry icon's box at `sm`,
-// the size a `md` Button gives its icon.
-const iconStyles = stylex.create({
-  span: {
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    flexShrink: 0,
-    color: "inherit",
-    width: "var(--_icon-width, 1rem)",
-    height: "var(--_icon-height, 1rem)",
-    fontSize: "min(var(--_icon-width, 1rem), var(--_icon-height, 1rem))",
-  },
-});
-
-/** Astryx's `close` glyph, from `Icon/defaultIcons.tsx`. */
-const closeIcon = <M>(h: Html.H<M>) =>
-  withStyleX(
-    withThemeProps(elementOf(h, "span"), "icon", {
-      size: "sm",
-      color: "inherit",
-    }),
-    iconStyles.span,
-  )
-    .attr("aria-hidden", "true")
-    .children(
-      h.svg
-        .attrs({
-          xmlns: "http://www.w3.org/2000/svg",
-          viewBox: "0 0 24 24",
-          fill: "none",
-          stroke: "currentColor",
-          "stroke-width": "1.5",
-          "stroke-linecap": "round",
-          "stroke-linejoin": "round",
-          width: "1em",
-          height: "1em",
-          "aria-hidden": "true",
-        })
-        .children(h.path.attr("d", "M6 6l12 12M6 18L18 6")),
-    );
-
 export interface DialogHeaderProps<M> {
   /** The title, which names the dialog. */
   readonly title: View.Content<M> | string;
@@ -633,7 +592,7 @@ export const DialogHeader = <M>(
                   label: "Close",
                   tooltip: tooltip.trigger,
                   variant: "ghost" satisfies ButtonVariant,
-                  icon: closeIcon(h),
+                  icon: DefaultIcon(h, "close", "inherit"),
                   isIconOnly: true,
                   element: dialog.close(h.button),
                 }),

@@ -109,6 +109,13 @@ const PORTS = [
   },
   { name: "Tooltip", file: "Tooltip.ts", lookProps: "TooltipLookProps" },
   {
+    name: "Selector",
+    file: "Selector.ts",
+    lookProps: "SelectorLookProps",
+    // Astryx's `tooltip` placement draws a tooltip, which is not ported.
+    narrowed: { statusVariant: "'attached' | 'detached'" },
+  },
+  {
     name: "Layout",
     file: "Layout.ts",
     args: "unknown",

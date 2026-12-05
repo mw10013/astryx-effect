@@ -1,0 +1,671 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * Astryx's `Selector`, its look ported from Astryx 0.7.17
+ * `Selector/Selector.tsx`, `Item/Item.tsx` and `Popover/usePopover.tsx`, and
+ * drawn on the kit's `Select`. The chevron and the check are
+ * `defaultIcon.ts`'s. The field around it, its label, description
+ * and message box, is `field.ts`'s, shared with `TextInput`.
+ *
+ * The behavior is the kit's, as `effect/ui/kit/Select` documents it: the
+ * keyboard, the typeahead, the popup laid over the trigger with the selected
+ * item over the trigger's text, and the form inputs. Its props, `open`
+ * aside, are the kit's `SelectProps`, and its one event is the kit's
+ * `Picked`.
+ *
+ * The kit's select is controlled. No caller in this app decides when a
+ * select opens, so this one holds `open` in its own Model and grants every
+ * `RequestedOpen` and `RequestedClose`, as `Tooltip` does.
+ *
+ * The kit's trigger is Astryx's bordered box, which in Astryx is a `<div>`
+ * that opens the list around a borderless `<button>`. Unlike Astryx's, a
+ * disabled trigger is natively `disabled`, as the kit makes it, so it leaves
+ * the tab order. The kit moves focus to the highlighted option, where
+ * Astryx keeps it on the trigger, so Astryx's keyboard ring on the option
+ * draws on its `:focus-visible`.
+ *
+ * Left out: `variant`s other than `input`; options' descriptions and icons,
+ * dividers and sections; `hasSearch`, `hasClear`, `renderOption`,
+ * `renderValue`, `startIcon`, `isLoading`; the bottom sheet; the status
+ * `tooltip` placement.
+ */
+
+import { layerAnimations } from "@astryxdesign/core/Layer/layerAnimations.stylex";
+import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
+import {
+  borderVars,
+  colorVars,
+  durationVars,
+  easeVars,
+  focusVars,
+  fontWeightVars,
+  radiusVars,
+  shadowVars,
+  sizeVars,
+  spacingVars,
+  typeScaleVars,
+  typographyVars,
+} from "@astryxdesign/core/theme/tokens.stylex";
+import * as stylex from "@stylexjs/stylex";
+import * as Schema from "effect/Schema";
+import * as Html from "effect/ui/html/Html";
+import * as KitSelect from "effect/ui/kit/Select";
+import * as UiSchema from "effect/ui/UiSchema";
+
+import { DefaultIcon } from "./defaultIcon.ts";
+import {
+  type FieldLookProps,
+  type FieldLookStatusType,
+  type FieldStatusType,
+  type FieldStatusVariant,
+  statusBorderStyles,
+  statusHoverShadowStyles,
+  TextField,
+  wrapperStyles,
+} from "./field.ts";
+import {
+  elementOf,
+  type OmittedProps,
+  withStyleX,
+  withThemeProps,
+} from "./internal.ts";
+import { StatusIcon } from "./statusIcon.ts";
+
+export type SelectorSize = "sm" | "md" | "lg";
+export type SelectorStatusType = FieldStatusType;
+export type SelectorLookStatusType = FieldLookStatusType;
+export type SelectorStatusVariant = FieldStatusVariant;
+
+const COARSE = "@media (pointer: coarse)";
+const IOS = "@supports (-webkit-touch-callout: none)";
+
+// Copied from Astryx 0.7.17 `Selector/Selector.tsx`. `box` is its
+// `triggerContainer` with its `trigger`'s resets, since the box here is the
+// kit's `<button>`.
+const styles = stylex.create({
+  box: {
+    position: "relative",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacingVars["--spacing-2"],
+    width: "100%",
+    margin: 0,
+    paddingBlock: spacingVars["--spacing-2"],
+    paddingInline: spacingVars["--spacing-3"],
+    fontFamily: typographyVars["--font-family-body"],
+    fontSize: {
+      default: typeScaleVars["--text-label-size"],
+      [COARSE]: {
+        [IOS]: `max(1rem, ${typeScaleVars["--text-label-size"]})`,
+      },
+    },
+    color: colorVars["--color-text-primary"],
+    textAlign: "start",
+    cursor: {
+      default: "pointer",
+      ':is(:disabled,[aria-disabled="true"])': "default",
+    },
+  },
+  placeholder: {
+    color: colorVars["--color-text-secondary"],
+  },
+  value: {
+    flexGrow: 1,
+    minWidth: 0,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+    textAlign: "start",
+  },
+  icon: {
+    flexShrink: 0,
+  },
+  iconRotation: {
+    transitionProperty: "transform",
+    transitionDuration: durationVars["--duration-fast"],
+    transitionTimingFunction: easeVars["--ease-standard"],
+    transformOrigin: "center",
+  },
+  iconOpen: {
+    transform: "rotate(180deg)",
+  },
+  readOnly: {
+    cursor: "default",
+  },
+  dropdown: {
+    boxSizing: "border-box",
+    minHeight: 0,
+    maxHeight: "min(300px, var(--available-height))",
+    overflowY: "auto",
+    outline: "none",
+    paddingBlock: spacingVars["--spacing-1"],
+    paddingInline: `calc(${spacingVars["--spacing-1"]} + ${borderVars["--border-width"]})`,
+  },
+  item: {
+    boxSizing: "border-box",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacingVars["--spacing-2"],
+    width: "100%",
+    padding: spacingVars["--spacing-2"],
+    borderRadius: radiusVars["--radius-element"],
+    fontFamily: typographyVars["--font-family-body"],
+    fontSize: typeScaleVars["--text-label-size"],
+    lineHeight: typeScaleVars["--text-label-leading"],
+    color: colorVars["--color-text-primary"],
+    backgroundColor: "transparent",
+    borderWidth: 0,
+    borderStyle: "none",
+    cursor: {
+      default: "pointer",
+      ':is(:disabled,[aria-disabled="true"])': "default",
+    },
+    textAlign: "start",
+    outlineStyle: "none",
+  },
+  itemContent: {
+    display: "flex",
+    alignItems: "center",
+    gap: spacingVars["--spacing-2"],
+    flex: 1,
+    minWidth: 0,
+  },
+  itemMarkColumn: {
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+    minWidth: "1rem",
+  },
+  itemHighlighted: {
+    backgroundColor: colorVars["--color-overlay-hover"],
+  },
+  itemKeyboardHighlighted: {
+    outlineWidth: {
+      default: null,
+      ":focus-visible": focusVars["--focus-outline-width"],
+    },
+    outlineStyle: {
+      default: null,
+      ":focus-visible": focusVars["--focus-outline-style"],
+    },
+    outlineColor: {
+      default: null,
+      ":focus-visible": focusVars["--focus-outline-color"],
+    },
+    outlineOffset: {
+      default: null,
+      ":focus-visible": `calc(-1 * ${focusVars["--focus-outline-width"]})`,
+    },
+  },
+  itemSelected: {
+    fontWeight: fontWeightVars["--font-weight-medium"],
+  },
+  itemDisabled: {
+    opacity: 0.5,
+    cursor: "default",
+  },
+});
+
+const lineBox = (size: string) =>
+  `max(min(${spacingVars["--spacing-5"]}, max(${size} - 2 * ${borderVars["--border-width"]}, 1.5em)), 20px, 1rem)`;
+
+// Copied from Astryx 0.7.17 `Selector/Selector.tsx`.
+const sizeStyles = stylex.create({
+  sm: {
+    minHeight: sizeVars["--size-element-sm"],
+    lineHeight: lineBox(sizeVars["--size-element-sm"]),
+    paddingBlock: `calc((${sizeVars["--size-element-sm"]} - ${lineBox(sizeVars["--size-element-sm"])} - 2 * ${borderVars["--border-width"]}) / 2)`,
+  },
+  md: {
+    minHeight: sizeVars["--size-element-md"],
+    lineHeight: lineBox(sizeVars["--size-element-md"]),
+    paddingBlock: `calc((${sizeVars["--size-element-md"]} - ${lineBox(sizeVars["--size-element-md"])} - 2 * ${borderVars["--border-width"]}) / 2)`,
+  },
+  lg: {
+    minHeight: sizeVars["--size-element-lg"],
+    lineHeight: lineBox(sizeVars["--size-element-lg"]),
+    paddingBlock: `calc((${sizeVars["--size-element-lg"]} - ${lineBox(sizeVars["--size-element-lg"])} - 2 * ${borderVars["--border-width"]}) / 2)`,
+  },
+});
+
+// Copied from Astryx 0.7.17 `Selector/Selector.tsx`.
+const itemSizeStyles = stylex.create({
+  sm: {
+    paddingBlock: spacingVars["--spacing-1"],
+    paddingInline: spacingVars["--spacing-2"],
+  },
+  md: {
+    paddingBlock: spacingVars["--spacing-1-5"],
+  },
+  lg: {},
+});
+
+// Copied from Astryx 0.7.17 `Item/Item.tsx` and `Selector/SelectorOption.tsx`:
+// the option's row inside the item, at no padding, and its label.
+const optionStyles = stylex.create({
+  root: {
+    display: "flex",
+    alignItems: "center",
+    gap: spacingVars["--spacing-2"],
+    position: "relative",
+    boxSizing: "border-box",
+    textAlign: "start",
+    minWidth: 0,
+    paddingBlock: 0,
+    paddingInline: 0,
+    borderRadius: 0,
+  },
+  content: {
+    display: "flex",
+    flexDirection: "column",
+    flex: 1,
+    minWidth: 0,
+    textAlign: "start",
+  },
+  label: {
+    color: `var(--_item-label-color, ${colorVars["--color-text-primary"]})`,
+    fontSize: typeScaleVars["--text-body-size"],
+    lineHeight: typeScaleVars["--text-body-leading"],
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+  },
+});
+
+// Copied from Astryx 0.7.17 `Popover/usePopover.tsx`: the popover's surface.
+// Its `minWidth` is the trigger's width, as Astryx's `anchor-size(width)`.
+const surfaceStyles = stylex.create({
+  surface: {
+    backgroundColor: colorVars["--color-background-popover"],
+    "--_popover-radius": radiusVars["--radius-container"],
+    borderRadius: "var(--_popover-radius)",
+    boxShadow: shadowVars["--shadow-low"],
+    borderWidth: { default: null, "@media (forced-colors: active)": "1px" },
+    borderStyle: { default: null, "@media (forced-colors: active)": "solid" },
+    borderColor: {
+      default: null,
+      "@media (forced-colors: active)": "CanvasText",
+    },
+    minWidth: "var(--anchor-width)",
+  },
+});
+
+// The positioner is the kit's popover, which the browser gives a border, a
+// fill and padding. Its margins stay: the kit reads them as its gaps to the
+// viewport's edges.
+const positionerStyles = stylex.create({
+  base: {
+    borderWidth: 0,
+    paddingBlock: 0,
+    paddingInline: 0,
+    backgroundColor: "transparent",
+    overflow: "visible",
+  },
+});
+
+// The kit's `icon` part around Astryx's chevron, which lays out as the
+// box's child.
+const contentsStyles = stylex.create({
+  contents: { display: "contents" },
+});
+
+const { open: _open, ...propsFields } = KitSelect.SelectProps.fields;
+
+/** The kit's `SelectProps` without `open`, which the select holds. */
+export const SelectorProps = Schema.Struct(propsFields);
+export type SelectorProps = typeof SelectorProps.Type;
+
+/** What the select emits: the kit's `Picked`. */
+export const SelectorEvents = UiSchema.TaggedEnum({
+  Picked: {
+    value: KitSelect.SelectValue,
+    reason: KitSelect.SelectChangeReason,
+  },
+});
+
+const SelectorMessage = UiSchema.TaggedEnum({
+  RequestedOpenSelector: {},
+  RequestedCloseSelector: {},
+  PickedSelector: {
+    value: KitSelect.SelectValue,
+    reason: KitSelect.SelectChangeReason,
+  },
+});
+
+/**
+ * The kit's `Select` with `open` in its Model, which grants each request
+ * and passes `Picked` on. Its parts are the kit's.
+ */
+const HeldSelect = Html.component({
+  name: "AstryxSelector",
+  props: SelectorProps,
+  model: Schema.Struct({ open: Schema.Boolean }),
+  message: SelectorMessage,
+  events: SelectorEvents,
+  restore: false,
+}).make({
+  init: () => ({ open: false }),
+  update: {
+    RequestedOpenSelector: ($) => $.evolve({ open: true }),
+    RequestedCloseSelector: ($) => $.evolve({ open: false }),
+    PickedSelector: ($, { value, reason }) =>
+      $.emit(SelectorEvents.Picked({ value, reason })),
+  },
+  parts: (p, model) =>
+    p.child(KitSelect.Select, {
+      props: { ...p.props, open: model.open },
+      onEmit: {
+        RequestedOpen: () => SelectorMessage.RequestedOpenSelector(),
+        RequestedClose: () => SelectorMessage.RequestedCloseSelector(),
+        Picked: ({ value, reason }) =>
+          SelectorMessage.PickedSelector({ value, reason }),
+        Settled: () => undefined,
+      },
+      parts: (select) => select,
+    }),
+});
+
+type HeldOptions<M> = Parameters<typeof HeldSelect<M>>[1];
+
+/** The props that draw the field, with Astryx's names and values. */
+export interface SelectorLookProps extends FieldLookProps {
+  /** `md` by default. */
+  readonly size?: SelectorSize | undefined;
+}
+
+export interface SelectorOptions<M> extends SelectorLookProps {
+  /** Names the instance under its parent; two selects there each need one. */
+  readonly key?: string | undefined;
+  /** The kit's props, `open` aside, and `Field`'s `invalid`. */
+  readonly props: SelectorProps & { readonly invalid?: boolean | undefined };
+  /** The kit's `Picked`. */
+  readonly onEmit?: HeldOptions<M>["onEmit"];
+  /** The kit's error part while `props.invalid`; "Invalid value", hidden, when left out. */
+  readonly error?: string | undefined;
+}
+
+export const SelectorOmittedProps = {
+  options: { rule: "kit-owns-it", reason: "The kit's `props.items`." },
+  value: { rule: "kit-owns-it", reason: "The kit's `props.value`." },
+  onChange: { rule: "kit-owns-it", reason: "The kit's `Picked`." },
+  changeAction: {
+    rule: "react-runtime",
+    reason:
+      "An async handler whose promise drives the pending state; `Picked` sends a message.",
+  },
+  placeholder: {
+    rule: "kit-owns-it",
+    reason: "The kit's `props.placeholder`.",
+  },
+  isDisabled: {
+    rule: "kit-owns-it",
+    reason: "The kit's and `Field`'s `props.disabled`.",
+  },
+  isReadOnly: { rule: "kit-owns-it", reason: "The kit's `props.readOnly`." },
+  htmlName: { rule: "kit-owns-it", reason: "The kit's `props.name`." },
+  placement: { rule: "kit-owns-it", reason: "The kit's `props.side`." },
+  isDefaultOpen: {
+    rule: "out-of-scope",
+    reason: "No select in the app opens before it is pressed.",
+  },
+  variant: {
+    rule: "out-of-scope",
+    reason: "The `secondary` and `ghost` triggers, which no caller draws.",
+  },
+  hasClear: {
+    rule: "out-of-scope",
+    reason: "The button inside the field that clears it.",
+  },
+  hasSearch: {
+    rule: "out-of-scope",
+    reason: "The search field in the popup.",
+  },
+  searchPlaceholder: {
+    rule: "out-of-scope",
+    reason: "The search field in the popup.",
+  },
+  emptySearchText: {
+    rule: "out-of-scope",
+    reason: "The search field in the popup.",
+  },
+  emptyText: {
+    rule: "out-of-scope",
+    reason: "The popup's text for no options, which no caller draws.",
+  },
+  renderOption: {
+    rule: "react-runtime",
+    reason: "A React render function; an option draws its `label`.",
+  },
+  renderValue: {
+    rule: "react-runtime",
+    reason: "A React render function; the kit's `value` part draws the label.",
+  },
+  indicatorPosition: {
+    rule: "out-of-scope",
+    reason: "The check at the option's start, which no caller draws.",
+  },
+  presentation: {
+    rule: "out-of-scope",
+    reason: "The bottom sheet; the kit's popup is the one presentation.",
+  },
+  startIcon: {
+    rule: "out-of-scope",
+    reason: "The icon inside the field, before the value.",
+  },
+  isLoading: {
+    rule: "out-of-scope",
+    reason: "The spinner that shows `changeAction` pending.",
+  },
+  disabledMessage: {
+    rule: "out-of-scope",
+    reason: "A tooltip on the field, which no caller in the app shows.",
+  },
+  labelTooltip: {
+    rule: "out-of-scope",
+    reason: "A tooltip beside the label, which no caller in the app shows.",
+  },
+  onClick: {
+    rule: "kit-owns-it",
+    reason: "The kit's trigger handles the press; the caller has `Picked`.",
+  },
+  onFocus: {
+    rule: "kit-owns-it",
+    reason: "The kit's `Field` tracks focus.",
+  },
+  onKeyDown: {
+    rule: "kit-owns-it",
+    reason: "The kit's trigger owns its keyboard.",
+  },
+  containerClassName: {
+    rule: "kit-owns-it",
+    reason: "`containerXstyle` takes StyleX styles.",
+  },
+  containerStyle: {
+    rule: "kit-owns-it",
+    reason: "`containerXstyle` takes StyleX styles.",
+  },
+  controlClassName: {
+    rule: "kit-owns-it",
+    reason: "`controlXstyle` takes StyleX styles.",
+  },
+  controlStyle: {
+    rule: "kit-owns-it",
+    reason: "`controlXstyle` takes StyleX styles.",
+  },
+} satisfies OmittedProps;
+
+/**
+ * A labelled select with Astryx's look: the label, the description when
+ * there is one, the trigger, the message box, and the popup of options. The
+ * select keeps whether it is open, so a view that draws several gives each a
+ * `key`.
+ */
+export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
+  const size = options.size ?? "md";
+  const { invalid, ...props } = options.props;
+  const isRequired = options.isRequired === true && options.isOptional !== true;
+  return HeldSelect(h, {
+    key: options.key,
+    props: { ...props, required: props.required ?? isRequired },
+    onEmit: options.onEmit,
+    view: (select) =>
+      TextField(h, {
+        id: "selector",
+        look: options,
+        props: { disabled: props.disabled, invalid },
+        error: options.error,
+        label: select.label(elementOf(h, "div")),
+        control: ({ member, status, isAttached, isDisabled }) => {
+          const isReadOnly = select.readOnly && !isDisabled;
+          const icon =
+            status !== undefined && isAttached
+              ? withThemeProps(
+                  StatusIcon(h, status, "sm", status),
+                  "input-status-icon",
+                  { size: "sm", status },
+                )
+              : isReadOnly
+                ? null
+                : withStyleX(
+                    select.icon(elementOf(h, "span")),
+                    contentsStyles.contents,
+                  ).children(
+                    withThemeProps(
+                      DefaultIcon(h, "chevronDown", "secondary", [
+                        styles.icon,
+                        styles.iconRotation,
+                        select.open && styles.iconOpen,
+                      ]),
+                      "selector-indicator-icon",
+                      { state: select.open ? "expanded" : "collapsed" },
+                    ),
+                  );
+          return [
+            withStyleX(
+              withThemeProps(select.trigger(member(h.button)), "selector", {
+                variant: "input",
+                size,
+                status,
+                disabled: isDisabled ? "disabled" : undefined,
+                readonly: isReadOnly ? "readonly" : undefined,
+              }),
+              [
+                wrapperStyles.base,
+                styles.box,
+                sizeStyles[size],
+                isDisabled && wrapperStyles.disabled,
+                isReadOnly && styles.readOnly,
+                select.placeholder && styles.placeholder,
+                status !== undefined && statusBorderStyles[status],
+                status !== undefined &&
+                  !isDisabled &&
+                  statusHoverShadowStyles[status],
+                options.controlXstyle,
+              ],
+            ).children(
+              withStyleX(select.value(elementOf(h, "span")), styles.value),
+              icon,
+            ),
+            select
+              .positioner(
+                withStyleX(elementOf(h, "div"), [
+                  layerTextReset.reset,
+                  positionerStyles.base,
+                ]),
+              )
+              .children(
+                withStyleX(
+                  withThemeProps(
+                    select.popup(elementOf(h, "div")),
+                    "selector-popup",
+                    {},
+                  ),
+                  [
+                    surfaceStyles.surface,
+                    styles.dropdown,
+                    layerAnimations.below,
+                  ],
+                ).children(
+                  props.items.map((item) => {
+                    const isSelected = item.value === select.selected;
+                    const isItemDisabled = item.disabled === true;
+                    return withStyleX(
+                      withThemeProps(
+                        select.item({
+                          element: elementOf(h, "div"),
+                          value: item.value,
+                        }),
+                        "selector-option-row",
+                        {
+                          size,
+                          highlighted:
+                            select.highlighted === item.value
+                              ? "highlighted"
+                              : undefined,
+                          selected: isSelected ? "selected" : undefined,
+                          disabled: isItemDisabled ? "disabled" : undefined,
+                        },
+                      ),
+                      [
+                        styles.item,
+                        itemSizeStyles[size],
+                        select.highlighted === item.value &&
+                          styles.itemHighlighted,
+                        styles.itemKeyboardHighlighted,
+                        isSelected && styles.itemSelected,
+                        isItemDisabled && styles.itemDisabled,
+                      ],
+                    ).children(
+                      withStyleX(
+                        elementOf(h, "span"),
+                        styles.itemContent,
+                      ).children(
+                        withStyleX(
+                          withThemeProps(
+                            withThemeProps(elementOf(h, "div"), "item", {
+                              density: "balanced",
+                              align: "center",
+                            }),
+                            "selector-option",
+                            {},
+                          ),
+                          optionStyles.root,
+                        ).children(
+                          withStyleX(
+                            elementOf(h, "span"),
+                            optionStyles.content,
+                          ).children(
+                            withStyleX(
+                              select.itemText(elementOf(h, "div")),
+                              optionStyles.label,
+                            ).children(item.label),
+                          ),
+                        ),
+                      ),
+                      select
+                        .itemIndicator({
+                          element: withStyleX(
+                            elementOf(h, "span"),
+                            styles.itemMarkColumn,
+                          ),
+                          value: item.value,
+                        })
+                        ?.children(
+                          withThemeProps(
+                            DefaultIcon(h, "check", "accent"),
+                            "selector-check",
+                            {},
+                          ),
+                        ),
+                    );
+                  }),
+                ),
+              ),
+          ];
+        },
+      }),
+  });
+};
