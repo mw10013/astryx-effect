@@ -8,10 +8,13 @@
  * resolves every mark in one pass. The options keep Astryx's names and
  * defaults, which `chartLayout.ts` applies.
  *
- * Left out: function-valued `color` (`ColorAccessor`) and `formatValue`.
+ * `formatValue` takes a `ValueFormat` from `chartFormat.ts`, where Astryx
+ * takes a function. Left out: function-valued `color` (`ColorAccessor`).
  */
 
 import * as Schema from "effect/Schema";
+
+import { ValueFormat } from "./chartFormat.ts";
 
 /** How a line or an area joins its points. Default `linear`. */
 export const Curve = Schema.Literals(["linear", "monotone", "natural", "step"]);
@@ -27,6 +30,8 @@ export const LineMark = Schema.TaggedStruct("line", {
   strokeWidth: Schema.optional(Schema.Number),
   dots: Schema.optional(Schema.Boolean),
   label: Schema.optional(Schema.String),
+  /** The value's text in the tooltip and the hidden data table. */
+  formatValue: Schema.optional(ValueFormat),
 });
 export type LineMark = typeof LineMark.Type;
 
@@ -39,6 +44,8 @@ export const AreaMark = Schema.TaggedStruct("area", {
   gradient: Schema.optional(Schema.Boolean),
   stroke: Schema.optional(Schema.Boolean),
   label: Schema.optional(Schema.String),
+  /** The value's text in the tooltip and the hidden data table. */
+  formatValue: Schema.optional(ValueFormat),
 });
 export type AreaMark = typeof AreaMark.Type;
 
@@ -50,6 +57,8 @@ export const BarMark = Schema.TaggedStruct("bar", {
   stack: Schema.optional(Schema.String),
   group: Schema.optional(Schema.String),
   label: Schema.optional(Schema.String),
+  /** The value's text in the tooltip and the hidden data table. */
+  formatValue: Schema.optional(ValueFormat),
 });
 export type BarMark = typeof BarMark.Type;
 
@@ -60,6 +69,8 @@ export const DotMark = Schema.TaggedStruct("dot", {
   opacity: Schema.optional(Schema.Number),
   dodge: Schema.optional(Schema.Boolean),
   label: Schema.optional(Schema.String),
+  /** The value's text in the tooltip and the hidden data table. */
+  formatValue: Schema.optional(ValueFormat),
 });
 export type DotMark = typeof DotMark.Type;
 

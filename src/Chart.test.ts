@@ -6,7 +6,8 @@ import * as HtmlScene from "effect/ui/html/testing/HtmlScene";
 import * as Locator from "effect/ui/testing/Locator";
 
 import { Chart, type ChartProps, MeasureChartWidth } from "./Chart.ts";
-import { axisTicks } from "./ChartAxis.ts";
+import { axisTicks, type ChartAxisProps } from "./ChartAxis.ts";
+import { compactNumber, currency, shortDate } from "./chartFormat.ts";
 import { hoverColumns, layout } from "./chartLayout.ts";
 import { area, bar, dot, line } from "./chartMarks.ts";
 import { PlaceTooltip, placeTooltipArgs } from "./ChartTooltip.ts";
@@ -279,6 +280,137 @@ describe("Chart hover", () => {
   );
 });
 
+describe("Chart's legend, title and data table", () => {
+  const MIXED: ChartProps = {
+    ...PROPS,
+    series: [bar("revenue"), line("cost", { label: "Cost" })],
+  };
+  const legendAt = (html: string) => html.indexOf('aria-label="Chart legend"');
+
+  it("lists each series' label below the chart, by default and when asked", async () => {
+    assert.strictEqual(legendAt(await serverHtml(MIXED)), -1);
+    const html = await serverHtml({ ...MIXED, legend: true });
+    const list = tags(html, "div").find((div) => attr(div, "role") === "list");
+    assert.strictEqual(attr(list ?? "", "aria-label"), "Chart legend");
+    assert.lengthOf(
+      tags(html, "div").filter((div) => attr(div, "role") === "listitem"),
+      2,
+    );
+    assert.match(html.slice(legendAt(html)), /revenue.*Cost/su);
+    assert.isAbove(legendAt(html), html.lastIndexOf("</svg>"));
+  });
+
+  it("puts a top or start legend before the chart, and its own items in place of the series", async () => {
+    for (const position of ["top", "start"] as const) {
+      const html = await serverHtml({
+        ...MIXED,
+        legend: {
+          position,
+          items: [{ label: "Plan", color: "red", type: "bar" }],
+        },
+      });
+      assert.isBelow(legendAt(html), html.indexOf("<svg"));
+      assert.match(html, /Plan/u);
+      assert.notMatch(html.slice(legendAt(html)), /Cost<\/span>/u);
+    }
+  });
+
+  it("names the image by its title and describes it by the subtitle shown above it", async () => {
+    const html = await serverHtml({
+      ...PROPS,
+      title: "Monthly revenue",
+      subtitle: "First half",
+    });
+    const [svg] = tags(html, "svg");
+    assert.strictEqual(attr(svg ?? "", "aria-label"), "Monthly revenue");
+    const described = attr(svg ?? "", "aria-describedby") ?? "";
+    assert.match(html, new RegExp(`id="${described}"[^>]*>First half<`, "u"));
+    assert.isBelow(html.indexOf("Monthly revenue<"), html.indexOf("<svg"));
+  });
+
+  it("tables the data for assistive technology, each column in its series' format", async () => {
+    const html = await serverHtml({
+      ...PROPS,
+      data: [
+        { day: "2024-01-05", revenue: 1500, cost: null },
+        { day: "2024-01-06", revenue: 980, cost: 2_400_000 },
+      ],
+      xKey: "day",
+      series: [
+        bar("revenue", { formatValue: currency() }),
+        line("cost", { formatValue: compactNumber }),
+        line("revenue"),
+      ],
+      formatXValue: shortDate,
+    });
+    const table = html.slice(html.indexOf("<table"));
+    assert.match(
+      table,
+      /<caption>Chart of revenue, cost, and revenue by day data<\/caption>/u,
+    );
+    const cells = [...table.matchAll(/<t[hd]\b[^>]*>(?<text>[^<]*)</gu)].map(
+      (match) => match.groups?.text,
+    );
+    assert.deepStrictEqual(cells, [
+      "day",
+      "revenue",
+      "cost",
+      "Jan 5",
+      "$1.5K",
+      "No data",
+      "Jan 6",
+      "$980",
+      "2.4M",
+    ]);
+  });
+
+  it("leaves the table out above 100 values", async () => {
+    const rows = Array.from({ length: 51 }, (_, i) => ({
+      month: String(i),
+      revenue: i,
+      cost: i,
+    }));
+    assert.notInclude(await serverHtml({ ...PROPS, data: rows }), "<table");
+    assert.include(
+      await serverHtml({ ...PROPS, data: rows.slice(0, 50) }),
+      "<table",
+    );
+  });
+
+  it.effect(
+    "heads the tooltip with the formatted x and each formatted value",
+    () =>
+      Effect.gen(function* () {
+        const props: ChartProps = {
+          data: [
+            { day: "2024-03-01", revenue: 1500 },
+            { day: "2024-03-02", revenue: 2300 },
+          ],
+          xKey: "day",
+          series: [line("revenue", { formatValue: currency("€") })],
+          formatXValue: shortDate,
+          tooltip: true,
+        };
+        const [, second] = hoverColumns(layout(props, null));
+        const s = yield* HtmlScene.make(Chart, props);
+        s.expectMount(MeasureChartWidth())
+          .fire(
+            Locator.and(
+              Locator.attr("fill", "transparent"),
+              Locator.attr("x", String(second?.x0)),
+            ),
+            "pointerenter",
+          )
+          .expect(HtmlLocator.role("tooltip"))
+          .toHaveText(/^Mar 2\s*€2\.3K$/u);
+        const anchor = s.get(
+          Locator.and(Locator.tag("rect"), Locator.attr("fill", "none")),
+        );
+        s.expectMount(PlaceTooltip(placeTooltipArgs(anchor.attrs?.id ?? "")));
+      }),
+  );
+});
+
 describe("ChartAxis ticks", () => {
   const DAYS: ChartProps = {
     data: Array.from({ length: 30 }, (_, i) => ({
@@ -313,5 +445,26 @@ describe("ChartAxis ticks", () => {
       truncate: 4,
     }).map((tick) => tick.label);
     assert.deepStrictEqual(labels, ["Day …", "Day …", "Day …", "Day …"]);
+  });
+
+  it("writes each label in formatTick's format, then cuts it", () => {
+    const labels = (
+      formatTick: ChartAxisProps["formatTick"],
+      truncate?: number,
+    ) =>
+      axisTicks(layout(PROPS, null), {
+        position: "left",
+        formatTick,
+        truncate,
+      }).map((tick) => tick.label);
+    assert.deepStrictEqual(labels(currency()), [
+      "$5",
+      "$10",
+      "$15",
+      "$20",
+      "$25",
+      "$30",
+    ]);
+    assert.deepStrictEqual(labels(currency(), 2).slice(-2), ["$2…", "$3…"]);
   });
 });

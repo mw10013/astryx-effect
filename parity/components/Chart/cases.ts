@@ -1,4 +1,13 @@
+import { dataVars } from "@astryxdesign/core/theme/dataTokens.stylex";
+
 import type { ChartProps } from "#astryx-effect/Chart.ts";
+import {
+  compactNumber,
+  currency,
+  monthYear,
+  percent,
+  shortDate,
+} from "#astryx-effect/chartFormat.ts";
 import type { ChartRow } from "#astryx-effect/chartLayout.ts";
 import { area, bar, dot, line } from "#astryx-effect/chartMarks.ts";
 import type { Case, Node } from "#parity/cases.ts";
@@ -47,6 +56,26 @@ const SWINGS: readonly ChartRow[] = MONTHS.map((row, i) => ({
   month: row.month ?? "",
   delta: [-6, 4, -9, 7, 2, -3][i] ?? 0,
 }));
+
+/** Money by month, with dates for x. */
+const SALES: readonly ChartRow[] = [
+  { date: "2024-01-15", revenue: 12_400, cost: 5100 },
+  { date: "2024-02-15", revenue: 18_950, cost: 9800 },
+  { date: "2024-03-15", revenue: 7300, cost: 14_200 },
+  { date: "2024-04-15", revenue: 23_100, cost: 6050 },
+  { date: "2024-05-15", revenue: null, cost: 11_700 },
+  { date: "2024-06-15", revenue: 30_250, cost: 8400 },
+];
+
+/** A ratio for x and large counts for y. */
+const REACH: readonly ChartRow[] = [0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95].map(
+  (share, i) => ({
+    share,
+    people:
+      [1800, 42_000, 310_000, 1_250_000, 2_600_000, 7_400_000, 12_900_000][i] ??
+      0,
+  }),
+);
 
 const AXES = [
   { position: "bottom" },
@@ -417,5 +446,168 @@ export const cases: readonly Case[] = [
       tooltip: true,
     }),
     state: { pointer: { x: 1230, y: 150 }, opensPopover: true },
+  },
+  ...[600, 577].map((width) => ({
+    id: `chart-legend-bottom-${String(width)}`,
+    width,
+    node: chart({
+      data: MONTHS,
+      xKey: "month",
+      series: [bar("revenue"), line("cost", { label: "Cost" })],
+      grid: {},
+      axes: AXES,
+      legend: true,
+    }),
+  })),
+  {
+    id: "chart-legend-top-center",
+    width: 600,
+    node: chart({
+      data: MONTHS,
+      xKey: "month",
+      series: [
+        line("revenue"),
+        line("cost"),
+        dot("revenue", { label: "Dots" }),
+      ],
+      axes: AXES,
+      legend: { position: "top", alignment: "center" },
+    }),
+  },
+  ...[600, 577].map((width) => ({
+    id: `chart-legend-start-${String(width)}`,
+    width,
+    node: chart({
+      data: MONTHS,
+      xKey: "month",
+      series: [line("revenue"), area("cost")],
+      grid: {},
+      axes: AXES,
+      legend: { position: "start" },
+    }),
+  })),
+  {
+    id: "chart-legend-end-items",
+    width: 600,
+    node: chart({
+      data: MONTHS,
+      xKey: "month",
+      series: [bar("revenue"), line("cost")],
+      axes: AXES,
+      legend: {
+        position: "end",
+        alignment: "end",
+        items: [
+          {
+            label: "Actual revenue",
+            color: dataVars["--color-data-categorical-blue"],
+            type: "bar",
+          },
+          { label: "Plan", color: dataVars["--color-data-categorical-green"] },
+        ],
+      },
+    }),
+  },
+  {
+    id: "chart-title-subtitle",
+    width: 600,
+    node: chart({
+      data: MONTHS,
+      xKey: "month",
+      series: [line("revenue"), line("cost")],
+      axes: AXES,
+      legend: true,
+      title: "Monthly revenue",
+      subtitle: "Revenue and cost, first half of the year",
+    }),
+  },
+  {
+    id: "chart-title-legend-start",
+    width: 577,
+    node: chart({
+      data: MONTHS,
+      xKey: "month",
+      series: [bar("revenue")],
+      axes: AXES,
+      legend: { position: "start", alignment: "center" },
+      title: "Revenue",
+    }),
+  },
+  ...[600, 577].map((width) => ({
+    id: `chart-format-axes-${String(width)}`,
+    width,
+    node: chart({
+      data: SALES,
+      xKey: "date",
+      series: [bar("revenue"), bar("cost", { stack: "money" })],
+      grid: {},
+      axes: [
+        { position: "bottom", formatTick: monthYear },
+        { position: "left", formatTick: currency() },
+      ],
+    }),
+  })),
+  {
+    id: "chart-format-linear",
+    width: 600,
+    node: chart({
+      data: REACH,
+      xKey: "share",
+      series: [line("people", { dots: true })],
+      grid: { vertical: true },
+      axes: [
+        { position: "bottom", formatTick: percent },
+        { position: "left", formatTick: compactNumber },
+      ],
+    }),
+  },
+  {
+    id: "chart-format-negative",
+    width: 600,
+    node: chart({
+      data: SWINGS.map((row) => ({
+        ...row,
+        delta: Number(row.delta) * 1250,
+      })),
+      xKey: "month",
+      series: [bar("delta")],
+      axes: [
+        { position: "bottom" },
+        { position: "left", formatTick: currency("€"), truncate: 4 },
+      ],
+    }),
+  },
+  {
+    id: "chart-format-tooltip",
+    width: 600,
+    node: chart({
+      data: SALES,
+      xKey: "date",
+      series: [
+        line("revenue", { formatValue: currency() }),
+        line("cost", { formatValue: compactNumber }),
+      ],
+      axes: [
+        { position: "bottom", formatTick: shortDate },
+        { position: "left", formatTick: compactNumber },
+      ],
+      formatXValue: shortDate,
+      tooltip: true,
+      title: "Sales",
+    }),
+    state: { pointer: { x: 400, y: 200 }, opensPopover: true },
+  },
+  {
+    id: "chart-tooltip-legend-start",
+    width: 600,
+    node: chart({
+      data: MONTHS,
+      xKey: "month",
+      series: [line("revenue"), line("cost")],
+      axes: AXES,
+      legend: { position: "start" },
+      tooltip: true,
+    }),
+    state: { pointer: { x: 330, y: 150 }, opensPopover: true },
   },
 ];
