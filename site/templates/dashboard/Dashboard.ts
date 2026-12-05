@@ -19,6 +19,7 @@ import {
 } from "astryx-effect/Table.ts";
 import { Text } from "astryx-effect/Text.ts";
 import { showToast, ToastProvider } from "astryx-effect/Toast.ts";
+import { VisuallyHidden } from "astryx-effect/VisuallyHidden.ts";
 import { VStack } from "astryx-effect/VStack.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
@@ -308,18 +309,6 @@ type DashboardMessage = typeof DashboardMessage.Type;
 // ============= STYLES =============
 
 const styles = stylex.create({
-  // Astryx's VisuallyHidden clip block.
-  visuallyHidden: {
-    position: "absolute",
-    width: 1,
-    height: 1,
-    margin: -1,
-    padding: 0,
-    overflow: "hidden",
-    clip: "rect(0, 0, 0, 0)",
-    whiteSpace: "nowrap",
-    borderStyle: "none",
-  },
   // The line chart's box: 300px with the y-axis gutter and the x-axis row,
   // as recharts lays out its margins.
   chart: {
@@ -790,7 +779,7 @@ export const Dashboard = Html.component({
     Layout(h, {
       height: "fill",
       content: LayoutContent(h, { role: "main", padding: 6 }).children(
-        h.h1.class(classOf(styles.visuallyHidden)).children("Dashboard"),
+        VisuallyHidden(h, { as: "h1" }).children("Dashboard"),
         VStack(h, { gap: 6 }).children(
           VStack(h, { gap: 6 }).children(
             SectionHeader(
