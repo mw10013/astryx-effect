@@ -64,6 +64,11 @@ const PORTS = [
   },
   { name: "Spinner", file: "Spinner.ts" },
   { name: "Divider", file: "Divider.ts", args: "unknown" },
+  {
+    name: "ProgressBar",
+    file: "ProgressBar.ts",
+    lookProps: "ProgressBarLookProps",
+  },
   // Copy's message and status are the caller's, where Astryx keeps them.
   {
     name: "CodeBlock",
