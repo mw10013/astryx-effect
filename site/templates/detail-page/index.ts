@@ -1,3 +1,5 @@
+import { ToastViewport } from "astryx-effect/Toast.ts";
+
 import type { Template } from "#site/templates.ts";
 
 import { DetailPage } from "./DetailPage.ts";
@@ -9,5 +11,6 @@ export const template: Template = {
   description:
     "A single order in two columns: a summary header with status and actions, its line items, an invoice that sums them and an activity timeline, beside a panel of notes, customer details and fraud analysis.",
   code,
-  render: (h) => DetailPage(h, {}),
+  // The page shows toasts, so it sits inside a ToastViewport.
+  render: (h) => ToastViewport(h, { view: () => DetailPage(h, {}) }),
 };
