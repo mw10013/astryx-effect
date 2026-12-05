@@ -16,8 +16,9 @@ import { Folder, Inbox, Settings, Sparkles, Star } from "lucide";
 const PAGES = [
   { label: "Inbox", icon: Inbox },
   { label: "Starred", icon: Star },
-  { label: "Projects", icon: Folder },
 ] as const;
+
+const PROJECTS = ["Roadmap", "Launch"] as const;
 
 const SideNavRailMessage = UiSchema.TaggedEnum({
   ChangedCollapsed: { isCollapsed: Schema.Boolean },
@@ -73,17 +74,37 @@ export const SideNavRail = Html.component({
           }),
           children: SideNavSection(h, {
             title: "Mail",
-            children: PAGES.map(({ label, icon }) =>
+            children: [
+              ...PAGES.map(({ label, icon }) =>
+                SideNavItem(h, {
+                  label,
+                  icon,
+                  href: `#${label}`,
+                  isSelected: label === model.page,
+                  isNavCollapsed: model.isCollapsed,
+                }).on(
+                  "click",
+                  SideNavRailMessage.PressedPage({ page: label }),
+                  { preventDefault: true },
+                ),
+              ),
               SideNavItem(h, {
-                label,
-                icon,
-                href: `#${label}`,
-                isSelected: label === model.page,
+                label: "Projects",
+                icon: Folder,
                 isNavCollapsed: model.isCollapsed,
-              }).on("click", SideNavRailMessage.PressedPage({ page: label }), {
-                preventDefault: true,
+                children: PROJECTS.map((project) =>
+                  SideNavItem(h, {
+                    label: project,
+                    href: `#${project}`,
+                    isSelected: project === model.page,
+                  }).on(
+                    "click",
+                    SideNavRailMessage.PressedPage({ page: project }),
+                    { preventDefault: true },
+                  ),
+                ),
               }),
-            ),
+            ],
           }),
         }),
         HStack(h, {
