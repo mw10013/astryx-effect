@@ -43,6 +43,11 @@ export const boxes = (): readonly (readonly [Case, HTMLElement])[] => {
 /** How one side draws a case: as the table has it, or live. */
 export interface Renderer {
   readonly draw: (item: Case, box: HTMLElement) => void;
+  /**
+   * Draws a case whose component owns state (an input's or a control's value,
+   * a modal dialog's open state) in a component that keeps it, so it works
+   * as in an app, and any other case as `draw` does.
+   */
   readonly drawLive: (item: Case, box: HTMLElement) => void;
 }
 
