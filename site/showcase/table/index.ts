@@ -6,6 +6,8 @@ import { TableColumnFilters } from "./examples/TableColumnFilters.ts";
 import tableColumnFiltersCode from "./examples/TableColumnFilters.ts?raw";
 import { TableFilter } from "./examples/TableFilter.ts";
 import tableFilterCode from "./examples/TableFilter.ts?raw";
+import { TableSelection } from "./examples/TableSelection.ts";
+import tableSelectionCode from "./examples/TableSelection.ts?raw";
 import { TableSort } from "./examples/TableSort.ts";
 import tableSortCode from "./examples/TableSort.ts?raw";
 import { TableTopPages } from "./examples/TableTopPages.ts";
@@ -15,7 +17,7 @@ export const showcase: Showcase = {
   slug: "table",
   name: "Table",
   description:
-    "Rows of data in columns with proportional and fixed widths, custom cells, sorting, column filters, dividers, stripes and hover.",
+    "Rows of data in columns with proportional and fixed widths, custom cells, sorting, column filters, row selection, dividers, stripes and hover.",
   examples: [
     {
       id: "top-pages",
@@ -40,6 +42,14 @@ export const showcase: Showcase = {
         "filter gives a heading a funnel that opens its control: text, a number or a list of options. Apply sends onFilterChange with the column's new value and Reset clears it; setTableFilter keeps the Model's filters and filterTableData drops the rows that don't match. The status filter starts on Scheduled.",
       code: tableColumnFiltersCode,
       render: (h) => TableColumnFilters(h, {}),
+    },
+    {
+      id: "selection",
+      title: "Row selection",
+      description:
+        "onSelectionChange adds a checkbox to every row and a select-all checkbox to the header, which shows a dash while some rows are selected; the Model keeps selectedKeys. getIsItemSelectable leaves the void invoice without a checkbox and getIsItemEnabled freezes the paid one, so select-all leaves both as they are.",
+      code: tableSelectionCode,
+      render: (h) => TableSelection(h, {}),
     },
     {
       id: "appearance",

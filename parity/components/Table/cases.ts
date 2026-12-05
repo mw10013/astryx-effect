@@ -29,7 +29,9 @@ export interface TableCaseColumn {
 
 /**
  * With `sort`, the sortable columns' headings are sort controls; with
- * `filters`, the filtered columns' headings have filter controls.
+ * `filters`, the filtered columns' headings have filter controls; with
+ * `selectedKeys`, the rows have checkboxes, keyed by their `id`, the rows in
+ * `disabledIds` disabled and the rows in `unselectableIds` without one.
  */
 type TableProps = Omit<
   PortTableProps<never, TableCaseRow>,
@@ -39,9 +41,15 @@ type TableProps = Omit<
   | "idKey"
   | "onSortChange"
   | "onFilterChange"
+  | "onSelectionChange"
+  | "getIsItemSelectable"
+  | "getIsItemEnabled"
+  | "getRowLabel"
 > & {
   readonly columns?: readonly TableCaseColumn[] | undefined;
   readonly emptyState?: false | undefined;
+  readonly disabledIds?: readonly string[] | undefined;
+  readonly unselectableIds?: readonly string[] | undefined;
 };
 
 declare module "#parity/cases.ts" {
@@ -125,6 +133,9 @@ const FILTER_COLUMNS: readonly TableCaseColumn[] = [
 ];
 const filtered = (props: Partial<TableProps> = {}): Node =>
   table({ data: PAGES, columns: FILTER_COLUMNS, filters: {}, ...props });
+
+const selected = (props: Partial<TableProps> = {}): Node =>
+  table({ data: PAGES, columns: PAGE_COLUMNS, selectedKeys: [], ...props });
 
 const LONG_ROWS: readonly TableCaseRow[] = [
   { id: "1", name: "Ada", note: LONG },
@@ -349,6 +360,81 @@ export const cases: readonly Case[] = [
       filters: { views: 6150 },
       columns: FILTER_COLUMNS.map((column) => ({ ...column, sortable: true })),
     }),
+  },
+  { id: "table-select-none", width: W, node: selected() },
+  {
+    id: "table-select-some",
+    width: W,
+    node: selected({ selectedKeys: ["2"] }),
+  },
+  {
+    id: "table-select-all",
+    width: W,
+    node: selected({ selectedKeys: ["1", "2", "3"] }),
+  },
+  {
+    id: "table-select-no-highlight",
+    width: W,
+    node: selected({ selectedKeys: ["1"], hasRowHighlight: false }),
+  },
+  {
+    id: "table-select-disabled-unselectable",
+    width: W,
+    node: selected({
+      selectedKeys: ["3"],
+      disabledIds: ["3"],
+      unselectableIds: ["1"],
+    }),
+  },
+  {
+    id: "table-select-striped-compact",
+    width: W,
+    node: selected({
+      selectedKeys: ["1", "2"],
+      isStriped: true,
+      density: "compact",
+      dividers: "grid",
+    }),
+  },
+  {
+    id: "table-select-focus-visible",
+    width: W,
+    node: selected({ selectedKeys: ["2"] }),
+    state: { pseudo: "focus-visible", target: "Select all rows" },
+  },
+  {
+    id: "table-select-sort-filter",
+    width: 480,
+    node: table({
+      data: PAGES,
+      selectedKeys: ["1"],
+      isMultiSortEnabled: true,
+      sort: [
+        { sortKey: "views", direction: "ascending" },
+        { sortKey: "page", direction: "descending" },
+      ],
+      filters: { page: "o" },
+      columns: FILTER_COLUMNS.map((column) => ({ ...column, sortable: true })),
+    }),
+  },
+  {
+    id: "table-select-sort-filter-narrow",
+    width: W,
+    node: table({
+      data: PAGES,
+      selectedKeys: ["1"],
+      isMultiSortEnabled: true,
+      sort: [
+        { sortKey: "views", direction: "ascending" },
+        { sortKey: "page", direction: "descending" },
+      ],
+      filters: { page: "o" },
+      columns: FILTER_COLUMNS.map((column) => ({ ...column, sortable: true })),
+    }),
+    expectedDiff: {
+      reason:
+        "Astryx wraps a sortable heading in its context menu's trigger, a block `div` the port leaves out with the menu, so where the label row reaches into the cell's end padding the port's `<th>` draws its text-overflow ellipsis after the funnel and Astryx's does not; every box measures the same",
+    },
   },
   { id: "table-filter-inactive", width: W, node: filtered() },
   {

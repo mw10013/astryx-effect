@@ -32,6 +32,16 @@
  * The table draws `data` as given; `filterTableData` is `toSearchFilters`
  * with `applyFilters`, to drop the rows that don't match.
  *
+ * Selection is `Table/plugins/selection/useTableSelection.tsx` with
+ * `useTableSelectionState`'s bookkeeping, taken as `selectedKeys`,
+ * `onSelectionChange`, `getIsItemSelectable`, `getIsItemEnabled`,
+ * `getRowLabel` and `hasRowHighlight`: a first column of `CheckboxInput`s,
+ * the header's selecting every enabled row and showing the indeterminate
+ * state while some are selected. A press sends `onSelectionChange` with the
+ * next keys, so the selection lives in the caller's Model; a key outside
+ * `data`, or a disabled row's, stays as it is, as Astryx's does. A selected
+ * row carries `aria-selected` and Astryx's accent wash.
+ *
  * The rest is presentational: the kit has no table module. A column's
  * `renderCell` returns Effect UI content where Astryx's returns React nodes.
  * Rows are keyed by `idKey`, or by position without it.
@@ -43,8 +53,7 @@
  * default (a column's `filter` is the operator value itself); the
  * `enum_list`, `date_absolute`, `time`, `string_list` and `entity_list`
  * filters, whose controls (`MultiSelector`, `DateInput`, `TimeInput`,
- * `Tokenizer`) have no port; row selection
- * (`useTableSelection`, `TableSelectionToolbar`), row and column
+ * `Tokenizer`) have no port; `TableSelectionToolbar`; row and column
  * virtualization (`virtualization`), column resizing
  * (`useTableColumnResize`), and every other plugin (`plugins`:
  * pagination, column settings, sticky columns, grouped rows, tree data, row
@@ -63,6 +72,7 @@ import {
   capitalize,
   type ColumnWidth,
   generateColumns,
+  pixel,
   resolveColumnWidths,
 } from "@astryxdesign/core/Table/utils";
 import {
@@ -85,6 +95,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
 import { Button } from "./Button.ts";
+import { CheckboxInput } from "./CheckboxInput.ts";
 import { DefaultIcon } from "./defaultIcon.ts";
 import { EmptyState } from "./EmptyState.ts";
 import {
@@ -260,6 +271,28 @@ export interface TableProps<M, T extends object> {
    * turns or drops it where it is, instead of replacing the sort.
    */
   readonly isMultiSortEnabled?: boolean | undefined;
+  /**
+   * The selected rows' keys, as `idKey` gives them, or their positions
+   * without it. Keys outside `data` stay selected.
+   */
+  readonly selectedKeys?: readonly string[] | undefined;
+  /**
+   * The message a selection checkbox's press sends, from the next selected
+   * keys. Without it, the table has no selection column.
+   */
+  readonly onSelectionChange?:
+    | ((selectedKeys: readonly string[]) => M)
+    | undefined;
+  /** `false` leaves a row without a checkbox and out of select-all. */
+  readonly getIsItemSelectable?: ((item: T) => boolean) | undefined;
+  /**
+   * `false` disables a row's checkbox; select-all keeps its state as it is.
+   */
+  readonly getIsItemEnabled?: ((item: T) => boolean) | undefined;
+  /** Names a row's checkbox "Select <label>"; "Select row" without it. */
+  readonly getRowLabel?: ((item: T) => string) | undefined;
+  /** A selected row's accent wash; `true` by default. */
+  readonly hasRowHighlight?: boolean | undefined;
   /** The current filters, which the filter controls show; none by default. */
   readonly filters?: TableFilterState | undefined;
   /**
@@ -278,7 +311,7 @@ export const TableOmittedProps = {
   plugins: {
     rule: "out-of-scope",
     reason:
-      "Selection, resizing, pagination and the other plugins. Sorting is `sort`, `onSortChange` and `allowUnsortedState`, `useTableSortable`'s config; filtering is `filters` and `onFilterChange`, `useTableFiltering`'s.",
+      "Resizing, pagination and the other plugins. Sorting is `sort`, `onSortChange`, `allowUnsortedState` and `isMultiSortEnabled`, `useTableSortable`'s config; filtering is `filters` and `onFilterChange`, `useTableFiltering`'s; selection is `selectedKeys`, `onSelectionChange`, `getIsItemSelectable`, `getIsItemEnabled`, `getRowLabel` and `hasRowHighlight`, `useTableSelection`'s and `useTableSelectionState`'s.",
   },
   virtualization: {
     rule: "out-of-scope",
@@ -659,6 +692,20 @@ const filterStyles = stylex.create({
     flex: 1,
   },
 });
+
+// Copied from Astryx 0.7.19 `Table/plugins/selection/useTableSelection.tsx`.
+const selectionStyles = stylex.create({
+  center: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});
+
+const SELECTION_COLUMN_KEY = "__xds_selection";
+
+// Astryx 0.7.19 `Table/rowPaint.ts`'s wash on a selected row.
+const SELECTED_WASH = colorVars["--color-accent-muted"];
 
 const verticalAlignStyles = stylex.create({
   middle: { verticalAlign: "middle" },
@@ -1064,13 +1111,85 @@ export const Table = <M, T extends object>(
   const verticalAlign = props.verticalAlign ?? "middle";
   const truncates = props.textOverflow === "truncate";
   const data = props.data;
-  const columns: readonly TableColumn<T, M>[] =
+  const dataColumns: readonly TableColumn<T, M>[] =
     props.columns ??
     (data === undefined
       ? []
       : generateColumns([...data] as Record<string, unknown>[]).map(
           ({ key, width }) => ({ key, header: capitalize(key), width }),
         ));
+  const onSelectionChange = props.onSelectionChange;
+  const selectedKeys = new Set(props.selectedKeys);
+  const hasRowHighlight = props.hasRowHighlight !== false;
+  const isSelectable = props.getIsItemSelectable ?? (() => true);
+  const isEnabled = props.getIsItemEnabled ?? (() => true);
+  const keys = new Map(
+    (data ?? []).map((item, index) => [item, rowKey(item, index, props.idKey)]),
+  );
+  const keyOf = (item: T) => keys.get(item) ?? "";
+  // `useTableSelectionState`: select-all acts on the rows that are
+  // selectable and enabled, and leaves every other key as it is.
+  const actionableKeys = (data ?? [])
+    .filter((item) => isSelectable(item) && isEnabled(item))
+    .map(keyOf);
+  const selectedActionable = actionableKeys.filter((key) =>
+    selectedKeys.has(key),
+  ).length;
+  const isAllSelected =
+    actionableKeys.length > 0 && selectedActionable === actionableKeys.length;
+  const isIndeterminate =
+    selectedActionable > 0 && selectedActionable < actionableKeys.length;
+  const selectionColumn = (
+    send: (selectedKeys: readonly string[]) => M,
+  ): TableColumn<T, M> => ({
+    key: SELECTION_COLUMN_KEY,
+    width: pixel(36),
+    header: withStyleX(elementOf(h, "div"), selectionStyles.center).children(
+      CheckboxInput(h, {
+        key: SELECTION_COLUMN_KEY,
+        label: "Select all rows",
+        isLabelHidden: true,
+        size: "sm",
+        props: { checked: isAllSelected, indeterminate: isIndeterminate },
+        onEmit: {
+          Toggled: () => {
+            const actionable = new Set(actionableKeys);
+            const kept = [...selectedKeys].filter(
+              (key) => !actionable.has(key),
+            );
+            return send(isAllSelected ? kept : [...kept, ...actionableKeys]);
+          },
+        },
+      }),
+    ),
+    renderCell: (item) => {
+      if (!isSelectable(item)) return null;
+      const key = keyOf(item);
+      const isSelected = selectedKeys.has(key);
+      const label = props.getRowLabel?.(item);
+      return withStyleX(elementOf(h, "div"), selectionStyles.center).children(
+        CheckboxInput(h, {
+          key: `${SELECTION_COLUMN_KEY}-${key}`,
+          label: label === undefined ? "Select row" : `Select ${label}`,
+          isLabelHidden: true,
+          size: "sm",
+          props: { checked: isSelected, disabled: !isEnabled(item) },
+          onEmit: {
+            Toggled: () =>
+              send(
+                isSelected
+                  ? [...selectedKeys].filter((selected) => selected !== key)
+                  : [...selectedKeys, key],
+              ),
+          },
+        }),
+      );
+    },
+  });
+  const columns: readonly TableColumn<T, M>[] =
+    onSelectionChange === undefined
+      ? dataColumns
+      : [selectionColumn(onSelectionChange), ...dataColumns];
   const widths = resolveColumnWidths(
     columns.map(({ key, width }) =>
       width === undefined ? { key } : { key, width },
@@ -1082,11 +1201,12 @@ export const Table = <M, T extends object>(
     props.rowIndexStart !== undefined || props.rowCount !== undefined;
   const firstRowIndex = props.rowIndexStart ?? 1;
 
-  const row = (parity: "odd" | "even" | undefined) =>
+  const row = (parity: "odd" | "even" | undefined, isSelected = false) =>
     withStyleX(
       withThemeProps(elementOf(h, "tr"), "table-row", {
         parity,
         striped: isStriped && parity !== undefined ? "striped" : undefined,
+        selected: isSelected ? "selected" : undefined,
       }),
       [
         tableRowMarker,
@@ -1098,7 +1218,13 @@ export const Table = <M, T extends object>(
               ? rowStyles.striped
               : hasHover && rowStyles.hover),
       ],
-    );
+      isSelected && hasRowHighlight
+        ? {
+            backgroundColor: SELECTED_WASH,
+            "--table-row-overlay": SELECTED_WASH,
+          }
+        : {},
+    ).attr("aria-selected", isSelected ? "true" : undefined);
 
   const sort = props.sort ?? [];
   const onSortChange = props.onSortChange;
@@ -1292,8 +1418,11 @@ export const Table = <M, T extends object>(
   const body =
     data !== undefined && data.length > 0
       ? data.map((item, index) =>
-          row(index % 2 === 0 ? "odd" : "even")
-            .key(rowKey(item, index, props.idKey))
+          row(
+            index % 2 === 0 ? "odd" : "even",
+            onSelectionChange !== undefined && selectedKeys.has(keyOf(item)),
+          )
+            .key(keyOf(item))
             .attr(
               "aria-rowindex",
               numbersRows ? String(firstRowIndex + index) : undefined,
