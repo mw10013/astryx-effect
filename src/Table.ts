@@ -1,0 +1,681 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * Astryx's `Table`, ported from Astryx 0.7.19 `Table/Table.tsx`, the
+ * data-driven mode of `Table/BaseTable.tsx`, and the cells and rows it draws
+ * (`TableHeaderCell.tsx`, `TableCell.tsx`, `TableRow.tsx`,
+ * `table.stylex.ts`), to an Effect UI view function: a scroll region holding
+ * a `<table>` with one header row and a body row per item of `data`. The
+ * styles are copied, since Astryx keeps them private. Column widths are
+ * Astryx's own `proportional`, `pixel` and `resolveColumnWidths`, from
+ * `@astryxdesign/core/Table/utils`.
+ *
+ * The table is presentational: the kit has no table module, and nothing
+ * here needs behavior. A column's `renderCell` returns Effect UI content
+ * where Astryx's returns React nodes. Rows are keyed by `idKey`, or by
+ * position without it.
+ *
+ * Left out: sorting (`useTableSortable`), row selection
+ * (`useTableSelection`, `TableSelectionToolbar`), row and column
+ * virtualization (`virtualization`), column resizing
+ * (`useTableColumnResize`), and every other plugin (`plugins`: filtering,
+ * pagination, column settings, sticky columns, grouped rows, tree data, row
+ * expansion, row status, row index, infinite scroll); children mode
+ * (`TableHeader`, `TableBody`, `TableFooter`, `TableRow`, `TableCell`,
+ * `TableHeaderCell`); cell and header context menus; the scroll region's
+ * edge fade and its measured tab stop (a browser that makes scrollers
+ * focusable still reaches it, with Astryx's ring) and its `clip` overflow
+ * while nothing overflows (here it is always `auto`); a cut heading's
+ * keyboard-focus tooltip and a cut cell's hover tooltip; the divider a row
+ * draws while it glides to a new place; a nested table's inherited
+ * appearance.
+ */
+
+import {
+  capitalize,
+  type ColumnWidth,
+  generateColumns,
+  resolveColumnWidths,
+} from "@astryxdesign/core/Table/utils";
+import {
+  borderVars,
+  colorVars,
+  durationVars,
+  easeVars,
+  focusVars,
+  fontWeightVars,
+  spacingVars,
+  typeScaleVars,
+} from "@astryxdesign/core/theme/tokens.stylex";
+import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
+import * as stylex from "@stylexjs/stylex";
+import type * as Html from "effect/ui/html/Html";
+import type * as View from "effect/ui/View";
+
+import { EmptyState } from "./EmptyState.ts";
+import {
+  elementOf,
+  type ElementOf,
+  type OmittedProps,
+  withStyleX,
+  withThemeProps,
+} from "./internal.ts";
+import { tableRowMarker } from "./tableRowMarker.stylex.ts";
+import { Text } from "./Text.ts";
+import { cutTextDirection, truncatedTextStyles } from "./textDirection.ts";
+
+export { pixel, proportional } from "@astryxdesign/core/Table/utils";
+export type {
+  ColumnWidth,
+  PixelWidth,
+  ProportionalWidth,
+} from "@astryxdesign/core/Table/utils";
+
+export type TableDensity = "compact" | "balanced" | "spacious";
+export type TableDividers = "rows" | "columns" | "grid" | "none";
+export type TableVerticalAlign = "middle" | "top" | "bottom";
+export type TableTextOverflow = "wrap" | "truncate";
+export type TableColumnAlign = "start" | "center" | "end";
+
+/** One column: its data key, heading, width, alignment and cell content. */
+export interface TableColumn<T, M> {
+  /** Names the column and the field its default cell shows. */
+  readonly key: string;
+  /** The heading; the key by default. */
+  readonly header?: View.Input<M> | undefined;
+  /**
+   * `proportional(n)` shares the free space by weight, `pixel(n)` is fixed.
+   * Without one, the column is `proportional(1)` with a 60px floor.
+   */
+  readonly width?: ColumnWidth | undefined;
+  /** The heading's and cells' text alignment; `start` by default. */
+  readonly align?: TableColumnAlign | undefined;
+  /**
+   * A row's cell content; the field at `key`, as text, by default. A kit
+   * component in a cell, such as `ProgressBar`, takes the row's id as its
+   * `key`: Effect UI tells a component's children apart by name and key.
+   */
+  readonly renderCell?: ((item: T) => View.Input<M>) | undefined;
+}
+
+export interface TableProps<M, T extends object> {
+  /** The rows, one per item. */
+  readonly data?: readonly T[] | undefined;
+  /** The columns; without them, one per key of the first item. */
+  readonly columns?: readonly TableColumn<T, M>[] | undefined;
+  /** A row's identity: the field that holds it, or a function of the item. */
+  readonly idKey?:
+    | (keyof T & string)
+    | ((item: T) => string | number)
+    | undefined;
+  /** The cells' padding; `balanced` by default. */
+  readonly density?: TableDensity | undefined;
+  /** Lines between rows, columns, both or none; `rows` by default. */
+  readonly dividers?: TableDividers | undefined;
+  /** A background wash on every second body row. */
+  readonly isStriped?: boolean | undefined;
+  /** A background on the body row under a pointer. */
+  readonly hasHover?: boolean | undefined;
+  /** The body cells' vertical alignment; `middle` by default. */
+  readonly verticalAlign?: TableVerticalAlign | undefined;
+  /** Long cell text wraps, or is cut to one line; `wrap` by default. */
+  readonly textOverflow?: TableTextOverflow | undefined;
+  /** Shown when `data` is empty; `false` shows nothing. "No data" by default. */
+  readonly emptyState?: View.Input<M> | false | undefined;
+  /** The first body row's `aria-rowindex`; setting it numbers the rows. */
+  readonly rowIndexStart?: number | undefined;
+  /** The `aria-rowcount` of the whole data set; setting it numbers the rows. */
+  readonly rowCount?: number | undefined;
+  /** Names the table and its scroll region. */
+  readonly "aria-label"?: string | undefined;
+  /** Names the table and its scroll region by another element's id. */
+  readonly "aria-labelledby"?: string | undefined;
+  /** StyleX styles merged after the `<table>`'s own. */
+  readonly xstyle?: stylex.StyleXStyles | undefined;
+}
+
+export const TableOmittedProps = {
+  plugins: {
+    rule: "out-of-scope",
+    reason:
+      "Sorting, selection, resizing, filtering, pagination and the other plugins.",
+  },
+  virtualization: {
+    rule: "out-of-scope",
+    reason: "Windowing the rows or columns of a large table.",
+  },
+  children: {
+    rule: "out-of-scope",
+    reason:
+      "Children mode, a table composed from `TableHeader`, `TableBody` and `TableRow`.",
+  },
+} satisfies OmittedProps;
+
+// Copied from Astryx 0.7.19 `Table/Table.tsx`.
+const scrollWrapperStyles = stylex.create({
+  base: {
+    overflowX: "auto",
+    WebkitOverflowScrolling: "touch",
+  },
+  containerBleed: {
+    marginInlineStart: "calc(-1 * var(--container-padding-inline-start, 0px))",
+    marginInlineEnd: "calc(-1 * var(--container-padding-inline-end, 0px))",
+    width:
+      "calc(100% + var(--container-padding-inline-start, 0px) + var(--container-padding-inline-end, 0px))",
+    marginTop: {
+      default: null,
+      ":first-child": "calc(-1 * var(--_container-bleed-block-start, 0px))",
+    },
+    marginBottom: {
+      default: null,
+      ":last-child": "calc(-1 * var(--_container-bleed-block-end, 0px))",
+    },
+    borderStartStartRadius: {
+      default: "0px",
+      ":first-child": "var(--container-corner-start-start, 0px)",
+    },
+    borderStartEndRadius: {
+      default: "0px",
+      ":first-child": "var(--container-corner-start-end, 0px)",
+    },
+    borderEndStartRadius: {
+      default: "0px",
+      ":last-child": "var(--container-corner-end-start, 0px)",
+    },
+    borderEndEndRadius: {
+      default: "0px",
+      ":last-child": "var(--container-corner-end-end, 0px)",
+    },
+  },
+  focusRingInset: {
+    outlineOffset: {
+      default: null,
+      ":focus-visible": `calc(-1 * (${focusVars["--focus-outline-width"]} + ${borderVars["--border-width"]}))`,
+    },
+  },
+});
+
+// Copied from Astryx 0.7.19 `Table/BaseTable.tsx` and `Table/Table.tsx`.
+const tableStyles = stylex.create({
+  table: {
+    width: "100%",
+    borderCollapse: "collapse",
+    borderSpacing: "0",
+    tableLayout: "fixed",
+    "--_table-cell-word-break": "break-word",
+    "--_table-header-white-space": "normal",
+  },
+  base: {
+    fontFamily: "inherit",
+    color: colorVars["--color-text-primary"],
+  },
+});
+
+// Copied from Astryx 0.7.19 `Table/table.stylex.ts`.
+const overflowStyles = stylex.create({
+  cell: {
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+    maxWidth: "0",
+  },
+});
+
+const wrapStyles = stylex.create({
+  cell: {
+    overflow: "hidden",
+    overflowWrap: "break-word",
+    wordBreak: "var(--_table-cell-word-break, normal)",
+  },
+});
+
+const headerOverflowStyles = stylex.create({
+  cell: {
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "var(--_table-header-white-space, normal)",
+    overflowWrap: "break-word",
+    wordBreak: "var(--_table-cell-word-break, normal)",
+  },
+});
+
+const cutHeadingStyles = stylex.create({
+  label: {
+    display: "block",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+  },
+});
+
+const containerEdgeStyles = stylex.create({
+  compact: {
+    paddingInlineStart: {
+      default: null,
+      ":first-child": `max(var(--container-padding-inline-start, ${spacingVars["--spacing-2"]}), ${spacingVars["--spacing-2"]})`,
+    },
+    "--_table-edge-inline-end": {
+      default: "initial",
+      ":last-child": `max(var(--container-padding-inline-end, ${spacingVars["--spacing-2"]}), ${spacingVars["--spacing-2"]})`,
+    },
+    paddingInlineEnd: {
+      default: null,
+      ":last-child": "var(--_table-edge-inline-end)",
+    },
+  },
+  balanced: {
+    paddingInlineStart: {
+      default: null,
+      ":first-child": `max(var(--container-padding-inline-start, ${spacingVars["--spacing-3"]}), ${spacingVars["--spacing-2"]})`,
+    },
+    "--_table-edge-inline-end": {
+      default: "initial",
+      ":last-child": `max(var(--container-padding-inline-end, ${spacingVars["--spacing-3"]}), ${spacingVars["--spacing-2"]})`,
+    },
+    paddingInlineEnd: {
+      default: null,
+      ":last-child": "var(--_table-edge-inline-end)",
+    },
+  },
+  spacious: {
+    paddingInlineStart: {
+      default: null,
+      ":first-child": `max(var(--container-padding-inline-start, ${spacingVars["--spacing-4"]}), ${spacingVars["--spacing-2"]})`,
+    },
+    "--_table-edge-inline-end": {
+      default: "initial",
+      ":last-child": `max(var(--container-padding-inline-end, ${spacingVars["--spacing-4"]}), ${spacingVars["--spacing-2"]})`,
+    },
+    paddingInlineEnd: {
+      default: null,
+      ":last-child": "var(--_table-edge-inline-end)",
+    },
+  },
+});
+
+// Copied from Astryx 0.7.19 `Table/TableHeaderCell.tsx`.
+const headerDensityStyles = stylex.create({
+  compact: {
+    paddingBlock: spacingVars["--spacing-1"],
+    "--_table-header-inline": spacingVars["--spacing-2"],
+    paddingInline: "var(--_table-header-inline)",
+    "--_table-header-end-room":
+      "var(--_table-edge-inline-end, var(--_table-header-inline))",
+    fontSize: typeScaleVars["--text-label-size"],
+    lineHeight: typeScaleVars["--text-label-leading"],
+    boxSizing: "border-box",
+  },
+  balanced: {
+    paddingBlock: spacingVars["--spacing-2"],
+    "--_table-header-inline": spacingVars["--spacing-3"],
+    paddingInline: "var(--_table-header-inline)",
+    "--_table-header-end-room":
+      "var(--_table-edge-inline-end, var(--_table-header-inline))",
+    fontSize: typeScaleVars["--text-label-size"],
+    lineHeight: typeScaleVars["--text-label-leading"],
+    boxSizing: "border-box",
+  },
+  spacious: {
+    paddingBlock: spacingVars["--spacing-3"],
+    "--_table-header-inline": spacingVars["--spacing-4"],
+    paddingInline: "var(--_table-header-inline)",
+    "--_table-header-end-room":
+      "var(--_table-edge-inline-end, var(--_table-header-inline))",
+    fontSize: typeScaleVars["--text-label-size"],
+    lineHeight: typeScaleVars["--text-label-leading"],
+    boxSizing: "border-box",
+  },
+});
+
+const headerStyles = stylex.create({
+  cell: {
+    fontWeight: fontWeightVars["--font-weight-semibold"],
+    color: colorVars["--color-text-secondary"],
+    textAlign: "start",
+  },
+  divider: {
+    "--_table-row-divider-width": borderVars["--border-width"],
+    borderBottomWidth: borderVars["--border-width"],
+    borderBottomStyle: "solid",
+    borderBottomColor: colorVars["--color-border"],
+  },
+});
+
+// Copied from Astryx 0.7.19 `Table/TableCell.tsx`.
+const cellDensityStyles = stylex.create({
+  compact: {
+    paddingBlock: spacingVars["--spacing-1"],
+    paddingInline: spacingVars["--spacing-2"],
+    fontSize: typeScaleVars["--text-body-size"],
+    lineHeight: typeScaleVars["--text-body-leading"],
+    boxSizing: "border-box",
+  },
+  balanced: {
+    paddingBlock: spacingVars["--spacing-2"],
+    paddingInline: spacingVars["--spacing-3"],
+    fontSize: typeScaleVars["--text-body-size"],
+    lineHeight: typeScaleVars["--text-body-leading"],
+    boxSizing: "border-box",
+  },
+  spacious: {
+    paddingBlock: spacingVars["--spacing-3"],
+    paddingInline: spacingVars["--spacing-4"],
+    fontSize: typeScaleVars["--text-body-size"],
+    lineHeight: typeScaleVars["--text-body-leading"],
+    boxSizing: "border-box",
+  },
+});
+
+const dividerRowStyles = stylex.create({
+  cell: {
+    "--_table-row-divider-width": {
+      default: `var(--_table-open-row-divider-width, ${borderVars["--border-width"]})`,
+      [stylex.when.ancestor(":last-child", tableRowMarker)]: "0px",
+    },
+    borderBottomWidth: {
+      default: `var(--_table-open-row-divider-width, ${borderVars["--border-width"]})`,
+      [stylex.when.ancestor(
+        ':last-child:not([data-table-final-row="false"])',
+        tableRowMarker,
+      )]: "0",
+      [stylex.when.ancestor('[data-table-final-row="true"]', tableRowMarker)]:
+        "0",
+    },
+    borderBottomStyle: "solid",
+    borderBottomColor: colorVars["--color-border"],
+  },
+});
+
+// The same in `TableCell.tsx` and `TableHeaderCell.tsx`.
+const dividerColumnStyles = stylex.create({
+  cell: {
+    borderInlineEndWidth: {
+      default: borderVars["--border-width"],
+      ":last-child": "0",
+    },
+    borderInlineEndStyle: "solid",
+    borderInlineEndColor: colorVars["--color-border"],
+  },
+});
+
+const verticalAlignStyles = stylex.create({
+  middle: { verticalAlign: "middle" },
+  top: { verticalAlign: "top" },
+  bottom: { verticalAlign: "bottom" },
+});
+
+// Copied from Astryx 0.7.19 `Table/TableRow.tsx`.
+const NOT_PANEL_ROW = ":nth-child(even of :not([data-expansion-panel]))";
+const ROW_HOVER = ':hover:where(:not(:disabled,[aria-disabled="true"]))';
+
+const rowStyles = stylex.create({
+  openRowDivider: {
+    "--_table-open-row-divider-width": "initial",
+  },
+  striped: {
+    backgroundColor: {
+      default: null,
+      [NOT_PANEL_ROW]: colorVars["--color-background-muted"],
+    },
+    "--table-row-overlay": {
+      default: null,
+      [NOT_PANEL_ROW]: colorVars["--color-background-muted"],
+    },
+  },
+  hover: {
+    backgroundColor: {
+      default: null,
+      [ROW_HOVER]: {
+        "@media (hover: hover)": colorVars["--color-overlay-hover"],
+      },
+    },
+    "--table-row-overlay": {
+      default: null,
+      [ROW_HOVER]: {
+        "@media (hover: hover)": colorVars["--color-overlay-hover"],
+      },
+    },
+    transitionProperty: "background-color",
+    transitionDuration: durationVars["--duration-fast"],
+    transitionTimingFunction: easeVars["--ease-standard"],
+  },
+  stripedHover: {
+    backgroundColor: {
+      default: null,
+      [NOT_PANEL_ROW]: colorVars["--color-background-muted"],
+      [ROW_HOVER]: {
+        "@media (hover: hover)": colorVars["--color-overlay-hover"],
+      },
+    },
+    "--table-row-overlay": {
+      default: null,
+      [NOT_PANEL_ROW]: colorVars["--color-background-muted"],
+      [ROW_HOVER]: {
+        "@media (hover: hover)": colorVars["--color-overlay-hover"],
+      },
+    },
+    transitionProperty: "background-color",
+    transitionDuration: durationVars["--duration-fast"],
+    transitionTimingFunction: easeVars["--ease-standard"],
+  },
+});
+
+/** Astryx's `isInvalidDate` and `defaultCellRenderer`, `columnUtils.ts`. */
+const defaultCell = (value: unknown): string => {
+  if (value === null || value === undefined) return "";
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? "" : value.toISOString();
+  }
+  if (
+    typeof value === "string" ||
+    typeof value === "number" ||
+    typeof value === "boolean" ||
+    typeof value === "bigint"
+  ) {
+    return String(value);
+  }
+  return "";
+};
+
+/** Astryx's `resolveTableIdentity` without canonical identity. */
+const rowKey = <T extends object>(
+  item: T,
+  index: number,
+  idKey: TableProps<never, T>["idKey"],
+): string =>
+  idKey === undefined
+    ? String(index)
+    : typeof idKey === "function"
+      ? String(idKey(item))
+      : String(item[idKey]);
+
+const fieldOf = (item: object, key: string): unknown =>
+  (item as Readonly<Record<string, unknown>>)[key];
+
+/**
+ * A table of `data` with Astryx's look. Returns the scroll region's builder,
+ * the table already drawn inside it.
+ */
+export const Table = <M, T extends object>(
+  h: Html.H<M>,
+  props: TableProps<M, T>,
+): ElementOf<M, "div"> => {
+  const density = props.density ?? "balanced";
+  const dividers = props.dividers ?? "rows";
+  const isStriped = props.isStriped === true;
+  const hasHover = props.hasHover === true;
+  const verticalAlign = props.verticalAlign ?? "middle";
+  const truncates = props.textOverflow === "truncate";
+  const data = props.data;
+  const columns: readonly TableColumn<T, M>[] =
+    props.columns ??
+    (data === undefined
+      ? []
+      : generateColumns([...data] as Record<string, unknown>[]).map(
+          ({ key, width }) => ({ key, header: capitalize(key), width }),
+        ));
+  const widths = resolveColumnWidths(
+    columns.map(({ key, width }) =>
+      width === undefined ? { key } : { key, width },
+    ),
+  );
+  const rowDividers = dividers === "rows" || dividers === "grid";
+  const columnDividers = dividers === "columns" || dividers === "grid";
+  const numbersRows =
+    props.rowIndexStart !== undefined || props.rowCount !== undefined;
+  const firstRowIndex = props.rowIndexStart ?? 1;
+
+  const row = (parity: "odd" | "even" | undefined) =>
+    withStyleX(
+      withThemeProps(elementOf(h, "tr"), "table-row", {
+        parity,
+        striped: isStriped && parity !== undefined ? "striped" : undefined,
+      }),
+      [
+        tableRowMarker,
+        rowStyles.openRowDivider,
+        parity !== undefined &&
+          (isStriped && hasHover
+            ? rowStyles.stripedHover
+            : isStriped
+              ? rowStyles.striped
+              : hasHover && rowStyles.hover),
+      ],
+    );
+
+  const headerCell = (column: TableColumn<T, M>) => {
+    const content = column.header ?? column.key;
+    const width = widths.columns.get(column.key)?.style ?? {};
+    const direction = truncates ? cutTextDirection(content) : undefined;
+    return withStyleX(
+      withThemeProps(elementOf(h, "th"), "table-header-cell", { density }),
+      [
+        headerStyles.cell,
+        headerDensityStyles[density],
+        headerStyles.divider,
+        truncates ? overflowStyles.cell : headerOverflowStyles.cell,
+        containerEdgeStyles[density],
+        columnDividers && dividerColumnStyles.cell,
+      ],
+      {
+        width: width.width === undefined ? undefined : String(width.width),
+        minWidth:
+          width.minWidth === undefined ? undefined : String(width.minWidth),
+        textAlign: column.align,
+      },
+    )
+      .attr("data-column-key", column.key)
+      .attr("scope", "col")
+      .attr(
+        "title",
+        !truncates && typeof content === "string" && content.length > 0
+          ? content
+          : undefined,
+      )
+      .children(
+        direction === undefined
+          ? content
+          : withStyleX(elementOf(h, "span"), [
+              cutHeadingStyles.label,
+              truncatedTextStyles.pageAlign,
+            ])
+              .attr("dir", direction)
+              .children(content),
+      );
+  };
+
+  const bodyCell = (item: T, column: TableColumn<T, M>) => {
+    const raw =
+      column.renderCell === undefined
+        ? defaultCell(fieldOf(item, column.key))
+        : column.renderCell(item);
+    return withStyleX(
+      withThemeProps(elementOf(h, "td"), "table-cell", { density }),
+      [
+        cellDensityStyles[density],
+        truncates ? overflowStyles.cell : wrapStyles.cell,
+        containerEdgeStyles[density],
+        verticalAlignStyles[verticalAlign],
+        rowDividers && dividerRowStyles.cell,
+        columnDividers && dividerColumnStyles.cell,
+      ],
+      { textAlign: column.align },
+    ).children(
+      column.renderCell === undefined &&
+        truncates &&
+        typeof raw === "string" &&
+        raw.length > 0
+        ? Text(h, { type: "body", maxLines: 1 }).children(raw)
+        : raw,
+    );
+  };
+
+  const empty =
+    props.emptyState ?? EmptyState(h, { title: "No data", isCompact: true });
+  const body =
+    data !== undefined && data.length > 0
+      ? data.map((item, index) =>
+          row(index % 2 === 0 ? "odd" : "even")
+            .key(rowKey(item, index, props.idKey))
+            .attr(
+              "aria-rowindex",
+              numbersRows ? String(firstRowIndex + index) : undefined,
+            )
+            .children(columns.map((column) => bodyCell(item, column))),
+        )
+      : data !== undefined && props.emptyState !== false
+        ? [
+            h.tr.children(
+              h.td.attr("colspan", String(columns.length)).children(empty),
+            ),
+          ]
+        : [];
+
+  const table = withStyleX(
+    withThemeProps(elementOf(h, "table"), "table", {}),
+    [tableStyles.table, tableStyles.base, props.xstyle],
+    {
+      minWidth:
+        widths.tableMinWidth > 0 ? `${String(widths.tableMinWidth)}px` : "",
+    },
+  )
+    .attr(
+      "aria-rowcount",
+      numbersRows ? String(props.rowCount ?? -1) : undefined,
+    )
+    .attr("aria-label", props["aria-label"])
+    .attr("aria-labelledby", props["aria-labelledby"])
+    .children(
+      columns.length > 0 &&
+        withThemeProps(elementOf(h, "thead"), "table-header", {}).children(
+          row(undefined).children(columns.map(headerCell)),
+        ),
+      withThemeProps(elementOf(h, "tbody"), "table-body", {}).children(body),
+    );
+
+  const labelledBy = props["aria-labelledby"];
+  return withStyleX(
+    withThemeProps(elementOf(h, "div"), "table-scroll-wrapper", {}),
+    [
+      scrollWrapperStyles.base,
+      scrollWrapperStyles.containerBleed,
+      focusOutlineStyles.focusVisible,
+      scrollWrapperStyles.focusRingInset,
+    ],
+    { overscrollBehaviorX: "auto" },
+  )
+    .attr("role", "group")
+    .attr(
+      "aria-label",
+      labelledBy === undefined ? (props["aria-label"] ?? "Table") : undefined,
+    )
+    .attr("aria-labelledby", labelledBy)
+    .attr("data-container-corner", "")
+    .attr("data-scroll-axis", "inline")
+    .children(
+      h.div
+        .attr("data-scroll-content", "")
+        .style({ overflow: "visible" })
+        .children(table),
+    );
+};

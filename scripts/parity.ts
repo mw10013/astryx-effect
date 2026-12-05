@@ -130,6 +130,7 @@ const CONTROLS = [
   "switch",
   "slider",
   "spinbutton",
+  "row",
 ] as const;
 
 /**
