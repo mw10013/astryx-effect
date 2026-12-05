@@ -43,6 +43,7 @@ const PORTS = [
   { name: "Link", file: "Link.ts", unlisted: ["xstyle"] },
   { name: "Section", file: "Section.ts" },
   { name: "StatusDot", file: "StatusDot.ts", args: "unknown" },
+  { name: "Kbd", file: "Kbd.ts", lookProps: "KbdLookProps" },
   { name: "EmptyState", file: "EmptyState.ts", args: "unknown" },
   { name: "List", file: "List.ts", args: "unknown" },
   {
