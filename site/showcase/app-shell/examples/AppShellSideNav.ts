@@ -1,0 +1,49 @@
+import { AppShell } from "astryx-effect/AppShell.ts";
+import { Card } from "astryx-effect/Card.ts";
+import { HStack } from "astryx-effect/HStack.ts";
+import { SideNav } from "astryx-effect/SideNav.ts";
+import { SideNavItem } from "astryx-effect/SideNavItem.ts";
+import { Text } from "astryx-effect/Text.ts";
+import * as Schema from "effect/Schema";
+import * as Html from "effect/ui/html/Html";
+import * as UiSchema from "effect/ui/UiSchema";
+
+const PAGES = ["Inbox", "Drafts", "Sent", "Archive"] as const;
+
+const Page = Schema.Literals(PAGES);
+
+const AppShellSideNavMessage = UiSchema.TaggedEnum({
+  Picked: { page: Page },
+});
+
+export const AppShellSideNav = Html.component({
+  name: "AppShellSideNav",
+  model: Schema.Struct({ page: Page }),
+  message: AppShellSideNavMessage,
+}).make({
+  init: () => ({ page: "Inbox" as const }),
+  update: ($, { page }) => $.evolve({ page: () => page }),
+  view: (h, model) =>
+    Card(h, { padding: 0, width: 720 }).children(
+      AppShell(h, {
+        contentPadding: 6,
+        topNav: HStack(h, { paddingInline: 4, paddingBlock: 3 }).children(
+          Text(h, { type: "label", weight: "semibold" }).children("Acme"),
+        ),
+        sideNav: SideNav(h, {
+          children: PAGES.map((page) =>
+            SideNavItem(h, {
+              label: page,
+              href: `#${page}`,
+              isSelected: page === model.page,
+            }).on("click", AppShellSideNavMessage.Picked({ page }), {
+              preventDefault: true,
+            }),
+          ),
+        }),
+        children: Text(h, { color: "secondary" }).children(
+          `${model.page}: the side nav sits beside the content, which the elevated variant raises with a rounded corner.`,
+        ),
+      }).style({ height: "360px" }),
+    ),
+});

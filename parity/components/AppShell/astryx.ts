@@ -8,13 +8,14 @@ import { shellFrame } from "./shell.ts";
 
 export const renderers: Renderers = {
   AppShell: (node, render) => {
-    const { topNav, banner, ...props } = node.props;
+    const { topNav, banner, sideNav, ...props } = node.props;
     return createElement(
       loose(AppShell),
       {
         ...props,
         topNav: topNav === undefined ? undefined : render(topNav),
         banner: banner === undefined ? undefined : render(banner),
+        sideNav: sideNav === undefined ? undefined : render(sideNav),
         xstyle: shellFrame.frame,
       },
       ...node.children.map(render),
