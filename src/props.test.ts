@@ -194,6 +194,7 @@ const PORTS = [
     args: "unknown",
     unlisted: ["xstyle"],
   },
+  { name: "Slider", file: "Slider.ts", lookProps: "SliderLookProps" },
   {
     name: "TabList",
     file: "TabList.ts",
