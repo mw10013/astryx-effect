@@ -33,6 +33,7 @@ import type * as Html from "effect/ui/html/Html";
 import * as Positioning from "effect/ui/kit/Positioning";
 import * as Mount from "effect/ui/Mount";
 
+import { formatValueText, type ValueFormat } from "./chartFormat.ts";
 import { type ChartRow, isDrawn, type Layout } from "./chartLayout.ts";
 import type { Mark } from "./chartMarks.ts";
 import { ChartSwatch, swatchVariantFor } from "./ChartSwatch.ts";
@@ -108,7 +109,6 @@ const styles = stylex.create({
   },
 });
 
-const NO_DATA = "No data";
 const GAP = 8;
 const HOVER_DOT_RADIUS = 4;
 const HOVER_DOT_STROKE = 2;
@@ -123,10 +123,6 @@ export interface ChartTooltipRow {
   readonly text: string;
 }
 
-/** A value as the card reads it: its text, or "No data" when it is empty. */
-export const valueText = (value: ChartRow[string] | undefined) =>
-  value === null || value === undefined ? NO_DATA : String(value);
-
 /** The card's lines for one row: each series' label, color and value. */
 export const tooltipRows = (
   plot: Layout,
@@ -137,7 +133,7 @@ export const tooltipRows = (
     label: mark.label ?? mark.key,
     color,
     tag: mark._tag,
-    text: valueText(row[mark.key]),
+    text: formatValueText(row[mark.key], mark.formatValue),
   }));
 
 type HoverDot<M> =
@@ -313,7 +309,11 @@ export const placeTooltipArgs = (
 export const ChartTooltipCard = <M>(
   h: Html.H<M>,
   plot: Layout,
-  input: { readonly data: readonly ChartRow[]; readonly xKey: string },
+  input: {
+    readonly data: readonly ChartRow[];
+    readonly xKey: string;
+    readonly formatXValue?: ValueFormat | undefined;
+  },
   hover: ChartHover,
   props: ChartTooltipProps,
 ) => {
@@ -344,7 +344,7 @@ export const ChartTooltipCard = <M>(
         .children(
           VStack(h, { gap: 1 }).children(
             Text(h, { type: "body", weight: "semibold" }).children(
-              valueText(row[input.xKey]),
+              formatValueText(row[input.xKey], input.formatXValue),
             ),
             only !== undefined && rows.length === 1
               ? Text(h, { type: "supporting" }).children(only.text)

@@ -13,7 +13,8 @@
  * `translateX` in pixels once measured, and before that a fraction of the
  * plot, a percentage of the SVG's width, so it lands without one.
  *
- * Left out: `formatTick`; a tick shows `String(value)`, or its category.
+ * `formatTick` takes a `ValueFormat` from `chartFormat.ts`, where Astryx
+ * takes a function; without it a tick shows `String(value)`, or its category.
  */
 
 import { colorVars } from "@astryxdesign/core/theme/tokens.stylex";
@@ -22,6 +23,7 @@ import * as stylex from "@stylexjs/stylex";
 import * as Schema from "effect/Schema";
 import type * as Html from "effect/ui/html/Html";
 
+import { formatValueText, ValueFormat } from "./chartFormat.ts";
 import { safeTickCount } from "./ChartGrid.ts";
 import type { Layout } from "./chartLayout.ts";
 import { classOf, type OmittedProps } from "./internal.ts";
@@ -40,6 +42,8 @@ export const ChartAxisProps = Schema.Struct({
   tickCount: Schema.optional(Schema.Number),
   /** At most this many labels, keeping the first and last; wins over the fit. */
   maxTicks: Schema.optional(Schema.Number),
+  /** Each tick's text. */
+  formatTick: Schema.optional(ValueFormat),
   /** Cuts labels to this many characters, with "…". */
   truncate: Schema.optional(Schema.Number),
   /** Slides ticks to their new places. Default `true`. */
@@ -51,13 +55,7 @@ export const ChartAxisProps = Schema.Struct({
 });
 export type ChartAxisProps = typeof ChartAxisProps.Type;
 
-export const ChartAxisOmittedProps = {
-  formatTick: {
-    rule: "out-of-scope",
-    reason:
-      "A function; named formatters as data come with the charts' formatters (#69).",
-  },
-} as const satisfies OmittedProps;
+export const ChartAxisOmittedProps = {} as const satisfies OmittedProps;
 
 // Copied from Astryx's charts 0.1.9 `ChartAxis.tsx`.
 const styles = stylex.create({
@@ -110,8 +108,8 @@ export const axisTicks = (
   const { x, y, width, plotWidth, plotHeight } = layout;
   const horizontal = isHorizontal(props.position);
   const count = safeTickCount(props.tickCount);
-  const format = (value: unknown) => {
-    const text = String(value);
+  const format = (value: number | string) => {
+    const text = formatValueText(value, props.formatTick);
     if (props.truncate === undefined || props.truncate === 0) return text;
     const cut = truncateCharacters(text, props.truncate, "");
     return cut === text ? text : `${cut}…`;

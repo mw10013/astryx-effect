@@ -11,7 +11,6 @@ import * as stylex from "@stylexjs/stylex";
 import * as Schema from "effect/Schema";
 import type * as Html from "effect/ui/html/Html";
 
-import type { Mark } from "./chartMarks.ts";
 import { elementOf, type OmittedProps, withStyleX } from "./internal.ts";
 
 export const ChartSwatchVariant = Schema.Literals(["square", "line"]);
@@ -49,7 +48,7 @@ const styles = stylex.create({
 });
 
 /** A bar's swatch is a square; every other mark's is a line. */
-export const swatchVariantFor = (tag: Mark["_tag"]): ChartSwatchVariant =>
+export const swatchVariantFor = (tag: string | undefined): ChartSwatchVariant =>
   tag === "bar" ? "square" : "line";
 
 /** A series' color marker, hidden from assistive technology. */

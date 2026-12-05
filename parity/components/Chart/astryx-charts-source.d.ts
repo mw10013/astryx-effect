@@ -8,6 +8,7 @@ declare module "astryx-charts-source" {
 
   type Loose = ComponentType<Record<string, unknown>>;
   type MarkFactory = (key: string, options?: object) => unknown;
+  type ValueFormat = (value: unknown, locale?: string) => string | undefined;
 
   export const Chart: Loose;
   export const ChartAxis: Loose;
@@ -16,4 +17,11 @@ declare module "astryx-charts-source" {
   export const area: MarkFactory;
   export const bar: MarkFactory;
   export const dot: MarkFactory;
+  export const ChartLegend: Loose;
+  export const ChartSwatch: Loose;
+  export const currency: (symbol?: string) => ValueFormat;
+  export const percent: ValueFormat;
+  export const compactNumber: ValueFormat;
+  export const shortDate: ValueFormat;
+  export const monthYear: ValueFormat;
 }

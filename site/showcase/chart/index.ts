@@ -10,6 +10,8 @@ import { ChartCurves } from "./examples/ChartCurves.ts";
 import chartCurvesCode from "./examples/ChartCurves.ts?raw";
 import { ChartDots } from "./examples/ChartDots.ts";
 import chartDotsCode from "./examples/ChartDots.ts?raw";
+import { ChartLegendFormats } from "./examples/ChartLegendFormats.ts";
+import chartLegendFormatsCode from "./examples/ChartLegendFormats.ts?raw";
 import { ChartLines } from "./examples/ChartLines.ts";
 import chartLinesCode from "./examples/ChartLines.ts?raw";
 
@@ -66,6 +68,14 @@ export const showcase: Showcase = {
         'Labels thin to fit the measured width, keeping the first and last. `yBaseline: "zero"` centers zero, where the bottom axis line moves. `showTicks` adds tick marks, and `showAxisLine` draws an edge.',
       code: chartAxesCode,
       render: (h) => ChartAxes(h, {}),
+    },
+    {
+      id: "legend-formats",
+      title: "Legend, title and formats",
+      description:
+        "`legend` lists each series on any side, and `title` and `subtitle` head the chart and name its image. `formatTick`, `formatXValue` and a mark's `formatValue` take a format from `chartFormat.ts`, such as `currency()` or `shortDate`. A visually hidden table carries the data for screen readers, up to 100 values.",
+      code: chartLegendFormatsCode,
+      render: (h) => ChartLegendFormats(h, {}),
     },
   ],
 };

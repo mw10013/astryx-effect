@@ -1,5 +1,6 @@
 import { createElement, Fragment, lazy, Suspense } from "react";
 
+import type { ValueFormat } from "#astryx-effect/chartFormat.ts";
 import type { Mark } from "#astryx-effect/chartMarks.ts";
 import type { Renderers } from "#parity/astryx.ts";
 import type { NodeOf } from "#parity/cases.ts";
@@ -10,13 +11,20 @@ import type { NodeOf } from "#parity/cases.ts";
  */
 const AstryxChart = lazy(async () => {
   const charts = await import("astryx-charts-source");
-  const markOf = ({ _tag, key, ...options }: Mark) =>
-    charts[_tag](key, options);
+  const formatOf = (format: ValueFormat | undefined) =>
+    format === undefined
+      ? undefined
+      : format._tag === "currency"
+        ? charts.currency(format.symbol)
+        : charts[format._tag];
+  const markOf = ({ _tag, key, formatValue, ...options }: Mark) =>
+    charts[_tag](key, { ...options, formatValue: formatOf(formatValue) });
   return {
     default: ({ node }: { readonly node: NodeOf<"Chart"> }) => {
-      const { grid, axes, series, ...props } = node.props;
+      const { grid, axes, series, formatXValue, ...props } = node.props;
       return createElement(charts.Chart, {
         ...props,
+        formatXValue: formatOf(formatXValue),
         series: series.map(markOf),
         grid:
           grid === undefined
@@ -32,6 +40,7 @@ const AstryxChart = lazy(async () => {
                   createElement(charts.ChartAxis, {
                     key: axis.position,
                     ...axis,
+                    formatTick: formatOf(axis.formatTick),
                   }),
                 ),
               ),

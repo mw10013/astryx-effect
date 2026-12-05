@@ -27,10 +27,18 @@
  * the message log shows each change of the hovered point and a caller
  * wires nothing. `ChartTooltip.ts` draws what the hovered point shows.
  *
- * Left out: the legend, the title and subtitle, the hidden data table and
- * the value formatters, which come in the later phases of #69.
+ * Around the plot, as in Astryx: a title and subtitle above it, a
+ * `ChartLegend` on any side, where one beside it takes the width from the
+ * plot and so moves the width mount onto the plot's own box, and a visually
+ * hidden table of the data, up to 100 values. The formats are
+ * `chartFormat.ts`'s, as data.
+ *
+ * Effect UI has no SVG `<title>` or `<desc>`, so the chart's image takes its
+ * name from `aria-label` alone and its description from the visible
+ * subtitle, through `aria-describedby`.
  */
 
+import { spacingVars } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
 import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
@@ -42,6 +50,7 @@ import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { ChartAxis, ChartAxisLine, ChartAxisProps } from "./ChartAxis.ts";
+import { formatValueText, ValueFormat } from "./chartFormat.ts";
 import { ChartGrid, ChartGridProps } from "./ChartGrid.ts";
 import {
   ChartDomain,
@@ -54,6 +63,12 @@ import {
   type SeriesLayout,
   YBaseline,
 } from "./chartLayout.ts";
+import {
+  ChartLegend,
+  ChartLegendProps,
+  isSideLegend,
+  legendItems,
+} from "./ChartLegend.ts";
 import { Mark } from "./chartMarks.ts";
 import {
   ChartHover,
@@ -61,12 +76,16 @@ import {
   ChartTooltipMarks,
   ChartTooltipProps,
 } from "./ChartTooltip.ts";
+import { HStack } from "./HStack.ts";
 import {
   elementOf,
   type OmittedProps,
   sharedOmissions,
   withStyleX,
 } from "./internal.ts";
+import { Text } from "./Text.ts";
+import { VisuallyHidden } from "./VisuallyHidden.ts";
+import { VStack } from "./VStack.ts";
 
 export const ChartProps = Schema.Struct({
   /** Rows to draw: the x field and each series' field. */
@@ -90,20 +109,18 @@ export const ChartProps = Schema.Struct({
   axes: Schema.optional(Schema.Array(ChartAxisProps)),
   /** The hovered row's values in a card, with a crosshair. Default `false`. */
   tooltip: Schema.optional(Schema.Union([Schema.Boolean, ChartTooltipProps])),
+  /** A key of the series, one entry each unless it names its own. Default `false`. */
+  legend: Schema.optional(Schema.Union([Schema.Boolean, ChartLegendProps])),
+  /** The x value's text in the tooltip and the hidden data table. */
+  formatXValue: Schema.optional(ValueFormat),
+  /** A heading above the chart, and the chart image's name. */
+  title: Schema.optional(Schema.String),
+  /** Text under the title, and the chart image's description. */
+  subtitle: Schema.optional(Schema.String),
 });
 export type ChartProps = typeof ChartProps.Type;
 
-const later = (what: string) =>
-  ({
-    rule: "out-of-scope",
-    reason: `${what} comes in a later phase of the charts port (#69).`,
-  }) as const;
-
 export const ChartOmittedProps = {
-  formatXValue: later("The x value's format"),
-  legend: later("The legend"),
-  title: later("The title"),
-  subtitle: later("The subtitle"),
   interactions: {
     rule: "react-runtime",
     reason: "React elements over the plot; props here are data.",
@@ -157,6 +174,14 @@ const styles = stylex.create({
   container: {
     width: "100%",
   },
+  title: {
+    marginBlockEnd: spacingVars["--spacing-4"],
+  },
+  chartArea: {
+    flex: 1,
+    minWidth: 0,
+    overflow: "clip",
+  },
 });
 
 const LINE_STROKE_WIDTH = 2;
@@ -164,17 +189,60 @@ const LINE_DOT_RADIUS = 3;
 const AREA_OPACITY = 0.3;
 const AREA_STROKE_WIDTH = 2;
 const DOT_OPACITY = 0.8;
+const MAX_TABLE_POINTS = 100;
 
 const lineList = new Intl.ListFormat("en", {
   style: "long",
   type: "conjunction",
 });
 
-/** Astryx's name for a chart with no title. */
+/** The chart image's name: its title, or else Astryx's name from its series. */
 const accessibleLabel = (props: ChartProps) =>
-  props.series.length === 0
+  props.title ??
+  (props.series.length === 0
     ? "Chart"
-    : `Chart of ${lineList.format(props.series.map((mark) => mark.label ?? mark.key))} by ${props.xKey}`;
+    : `Chart of ${lineList.format(props.series.map((mark) => mark.label ?? mark.key))} by ${props.xKey}`);
+
+const isShown = (text: string | undefined): text is string =>
+  text !== undefined && text !== "";
+
+/**
+ * The data as a table for assistive technology: the x and a column per
+ * series key, in the first of its series' formats, while it holds at most
+ * `MAX_TABLE_POINTS` values.
+ */
+const dataTable = <M>(h: Html.H<M>, props: ChartProps, label: string) => {
+  const formats = new Map<string, ValueFormat | undefined>();
+  for (const mark of props.series)
+    if (!formats.has(mark.key)) formats.set(mark.key, mark.formatValue);
+  const keys = [...formats.keys()];
+  const { data, xKey } = props;
+  if (
+    data.length === 0 ||
+    keys.length === 0 ||
+    data.length * keys.length > MAX_TABLE_POINTS
+  )
+    return undefined;
+  const column = (text: string) => h.th.attr("scope", "col").children(text);
+  return VisuallyHidden(h, { as: "div" }).children(
+    h.table.children(
+      h.caption.children(`${label} data`),
+      h.thead.children(h.tr.children(column(xKey), ...keys.map(column))),
+      h.tbody.children(
+        ...data.map((row) =>
+          h.tr.children(
+            h.th
+              .attr("scope", "row")
+              .children(formatValueText(row[xKey], props.formatXValue)),
+            ...keys.map((key) =>
+              h.td.children(formatValueText(row[key], formats.get(key))),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+};
 
 /**
  * One layer of the plot: a nested `<svg>` over the plot's box whose
@@ -388,72 +456,121 @@ export const Chart = Html.component({
       const axisLine = ChartAxisLine(h, plot, axis);
       return axisLine === undefined ? [] : [axisLine];
     });
-    return withStyleX(elementOf(h, "div"), styles.container)
-      .onMount(
-        MeasureChartWidth().pipe(
-          Mount.map((width) => ChartMessage.MeasuredWidth({ width })),
-        ),
-      )
-      .children(
-        h.svg
-          .attrs({
-            role: "img",
-            height: String(plot.height),
-            "aria-label": accessibleLabel(props),
-          })
-          .style({
-            width: `calc(100% - ${String(plot.margin.left + plot.margin.right)}px)`,
-            marginLeft: `${String(plot.margin.left)}px`,
-            overflow: "visible",
-          })
-          .children(
-            h.g
-              .attr("transform", `translate(0,${String(plot.margin.top)})`)
-              .children(
-                props.grid === undefined
-                  ? undefined
-                  : plotLayer(h, plot, "visible").children(
-                      ...ChartGrid(h, plot, props.grid),
-                    ),
-                plotLayer(h, plot, "hidden").children(
-                  ...plot.series.map(seriesMark(h, plot)),
-                ),
-                axisLines.length === 0
-                  ? undefined
-                  : plotLayer(h, plot, "visible").children(...axisLines),
-                ...axes.map((axis) => ChartAxis(h, plot, axis)),
-                tooltip === undefined
-                  ? undefined
-                  : plotLayer(h, plot, "hidden")
-                      .on("pointerleave", ChartMessage.Left())
-                      .children(
-                        ...hoverColumns(plot).map(({ index, series, x0, x1 }) =>
-                          h.rect
-                            .attrs({
-                              x: String(x0),
-                              y: "0",
-                              width: String(x1 - x0),
-                              height: String(plot.plotHeight),
-                              fill: "transparent",
-                            })
-                            .on(
-                              "pointerenter",
-                              ChartMessage.Hovered({
-                                hover: { index, series },
-                              }),
-                            ),
-                        ),
-                      ),
-                tooltip === undefined || hovered === null
-                  ? undefined
-                  : plotLayer(h, plot, "visible").children(
-                      ...ChartTooltipMarks(h, plot, props, hovered, tooltip),
-                    ),
-              ),
-          ),
-        tooltip === undefined || hovered === null
+    const label = accessibleLabel(props);
+    const descriptionId = h.id("chart-description");
+    const subtitle = isShown(props.subtitle) ? props.subtitle : undefined;
+    const legend =
+      props.legend === true
+        ? {}
+        : props.legend === false
           ? undefined
-          : ChartTooltipCard(h, plot, props, hovered, tooltip),
+          : props.legend;
+    const legendPosition = legend?.position ?? "bottom";
+    const legendView =
+      legend === undefined
+        ? undefined
+        : ChartLegend(h, {
+            ...legend,
+            items: legend.items ?? legendItems(plot.series),
+          });
+    const measure = MeasureChartWidth().pipe(
+      Mount.map((width) => ChartMessage.MeasuredWidth({ width })),
+    );
+    const svg = h.svg
+      .attrs({
+        role: "img",
+        height: String(plot.height),
+        "aria-label": label,
+        "aria-describedby": subtitle === undefined ? undefined : descriptionId,
+      })
+      .style({
+        width: `calc(100% - ${String(plot.margin.left + plot.margin.right)}px)`,
+        marginLeft: `${String(plot.margin.left)}px`,
+        overflow: "visible",
+      })
+      .children(
+        h.g
+          .attr("transform", `translate(0,${String(plot.margin.top)})`)
+          .children(
+            props.grid === undefined
+              ? undefined
+              : plotLayer(h, plot, "visible").children(
+                  ...ChartGrid(h, plot, props.grid),
+                ),
+            plotLayer(h, plot, "hidden").children(
+              ...plot.series.map(seriesMark(h, plot)),
+            ),
+            axisLines.length === 0
+              ? undefined
+              : plotLayer(h, plot, "visible").children(...axisLines),
+            ...axes.map((axis) => ChartAxis(h, plot, axis)),
+            tooltip === undefined
+              ? undefined
+              : plotLayer(h, plot, "hidden")
+                  .on("pointerleave", ChartMessage.Left())
+                  .children(
+                    ...hoverColumns(plot).map(({ index, series, x0, x1 }) =>
+                      h.rect
+                        .attrs({
+                          x: String(x0),
+                          y: "0",
+                          width: String(x1 - x0),
+                          height: String(plot.plotHeight),
+                          fill: "transparent",
+                        })
+                        .on(
+                          "pointerenter",
+                          ChartMessage.Hovered({
+                            hover: { index, series },
+                          }),
+                        ),
+                    ),
+                  ),
+            tooltip === undefined || hovered === null
+              ? undefined
+              : plotLayer(h, plot, "visible").children(
+                  ...ChartTooltipMarks(h, plot, props, hovered, tooltip),
+                ),
+          ),
       );
+    const sideLegend = legend !== undefined && isSideLegend(legend.position);
+    const container = withStyleX(elementOf(h, "div"), styles.container);
+    return (sideLegend ? container : container.onMount(measure)).children(
+      isShown(props.title) || subtitle !== undefined
+        ? withStyleX(elementOf(h, "div"), styles.title).children(
+            isShown(props.title)
+              ? Text(h, {
+                  type: "body",
+                  weight: "semibold",
+                  display: "block",
+                }).children(props.title)
+              : undefined,
+            subtitle === undefined
+              ? undefined
+              : Text(h, { type: "supporting", display: "block" })
+                  .id(descriptionId)
+                  .children(subtitle),
+          )
+        : undefined,
+      legend === undefined
+        ? svg
+        : sideLegend
+          ? HStack(h, { gap: 4 }).children(
+              legendPosition === "start" ? legendView : undefined,
+              withStyleX(elementOf(h, "div"), styles.chartArea)
+                .onMount(measure)
+                .children(svg),
+              legendPosition === "end" ? legendView : undefined,
+            )
+          : VStack(h, { gap: 4 }).children(
+              legendPosition === "top" ? legendView : undefined,
+              svg,
+              legendPosition === "bottom" ? legendView : undefined,
+            ),
+      tooltip === undefined || hovered === null
+        ? undefined
+        : ChartTooltipCard(h, plot, props, hovered, tooltip),
+      dataTable(h, props, label),
+    );
   },
 });
