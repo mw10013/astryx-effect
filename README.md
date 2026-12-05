@@ -23,6 +23,7 @@ vp run parity:gallery                     # every parity case live, side by side
 vp run astryx:style-diff <from> <to>      # Astryx StyleX changes the ports copy
 vp run astryx component <Name>            # an Astryx component's props
 vp run dev                                # the docs site (dev:status, dev:logs, dev:stop)
+vp run inspect                            # the running docs site's Effect UI message log
 vp run site:build                         # the docs site, prerendered to site/dist/
 ```
 

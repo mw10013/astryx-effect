@@ -9,3 +9,9 @@ Write everything in Effect, scripts and CLIs included (`effect/cli`).
 - When you port a component, add its folder `parity/components/<Name>/`: `cases.ts` registers its node kinds and exports its `cases`, and `astryx.ts` and `effect.ts` draw those kinds (`NodeRegistry` in `parity/cases.ts` and `Renderers` in `parity/astryx.ts` and `parity/effect.ts` say how). It may import from `parity/shared/` and edits no shared file. For a prop, add its case to the folder's `cases.ts`. Then run `vp test run` and `vp run parity`.
 - Read Astryx's props with `vp run astryx component <Name>`, and a kit component's behavior in the JSDoc of `node_modules/effect/src/ui/kit/<Name>.ts`.
 - The docs site deploys to Cloudflare as rigging's deployed stages (the coder skill's `deployed-stages.md`); `README.md` "Deploy" has what is this repo's own.
+
+## Inspect the running site
+
+- `vp run inspect` reads and drives this checkout's running docs site (`vp run dev`) through Effect UI's message log. Run it with no arguments to list the tools, then `vp run inspect <tool> '<json-args>'`.
+- Use it to see which messages fired and why (`list_entries`, `get_chain`), the state at any step (`get_state`, `diff_state`), or to send a message (`dispatch`).
+- It only reaches this checkout's dev server, whose DevTools server takes a port named by the checkout's path. The log lives in memory and is lost when the dev server restarts. Builds and the deployed site have no DevTools.
