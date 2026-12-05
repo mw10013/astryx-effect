@@ -4,10 +4,10 @@
  * Astryx's `CheckboxList` and `CheckboxListItem`, ported from Astryx 0.7.19
  * `CheckboxList/CheckboxList.tsx` and `CheckboxList/CheckboxListItem.tsx` to
  * an Effect UI view function over the kit's `CheckboxGroup` and `Field`.
- * Each row draws Astryx's `List` and `Item` looks, copied from
- * `List/List.tsx`, `List/ListItem.tsx` and `Item/Item.tsx`, which keep them
- * private, around this repo's `CheckboxInput`, as Astryx draws a
- * `CheckboxInput` in each row. The field around the list is `field.ts`'s,
+ * Each row draws Astryx's `List` and `ListItem` looks, copied from
+ * `List/List.tsx` and `List/ListItem.tsx`, which keep them private, and
+ * `item.ts`'s `Item` look, around this repo's `CheckboxInput`, as Astryx
+ * draws a `CheckboxInput` in each row. The field around the list is `field.ts`'s,
  * with the label as the group's legend.
  *
  * The behavior props, `key`, `props`, `onEmit`, `error` and each item's
@@ -32,11 +32,7 @@
 import {
   borderVars,
   colorVars,
-  durationVars,
-  easeVars,
-  radiusVars,
   spacingVars,
-  typeScaleVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
@@ -54,9 +50,15 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import {
+  densityStyles,
+  type ItemAlign,
+  type ItemDensity,
+  itemStyles,
+} from "./item.ts";
 
-export type CheckboxListDensity = "compact" | "balanced" | "spacious";
-export type CheckboxListItemAlign = "center" | "start" | "first-line";
+export type CheckboxListDensity = ItemDensity;
+export type CheckboxListItemAlign = ItemAlign;
 
 // Copied from Astryx 0.7.19 `List/List.tsx`.
 const listStyles = stylex.create({
@@ -75,86 +77,8 @@ const listStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `Item/Item.tsx` and `List/ListItem.tsx`.
-const itemStyles = stylex.create({
-  root: {
-    display: "flex",
-    alignItems: "center",
-    gap: spacingVars["--spacing-2"],
-    "--_item-inset-inline": spacingVars["--spacing-2"],
-    paddingInline: "var(--_item-inset-inline)",
-    "--_item-marker-room": "0px",
-    position: "relative",
-    boxSizing: "border-box",
-    textAlign: "start",
-    borderRadius: radiusVars["--radius-element"],
-  },
-  alignStart: {
-    alignItems: "flex-start",
-  },
-  alignFirstLine: {
-    alignItems: "baseline",
-  },
-  firstLineSlot: {
-    alignItems: "center",
-    "::before": {
-      content: stylex.firstThatWorks('"\u200B" / ""', '"\u200B"'),
-      inlineSize: 0,
-      overflow: "hidden",
-      fontSize: typeScaleVars["--text-body-size"],
-      lineHeight: typeScaleVars["--text-body-leading"],
-    },
-  },
-  interactive: {
-    cursor: {
-      default: "pointer",
-      ':is(:disabled,[aria-disabled="true"])': "default",
-    },
-    transitionProperty: "background-color",
-    transitionDuration: durationVars["--duration-fast-min"],
-    transitionTimingFunction: easeVars["--ease-standard"],
-  },
-  disabled: {
-    cursor: "default",
-    pointerEvents: "none",
-  },
-  disabledContent: {
-    opacity: 0.5,
-  },
-  content: {
-    display: "flex",
-    flexDirection: "column",
-    flex: 1,
-    minWidth: 0,
-    textAlign: "start",
-    // Not Astryx's: the content is a `<label>`, which takes the row's
-    // pointer, as Astryx's row does.
-    cursor: "inherit",
-  },
-  label: {
-    color: `var(--_item-label-color, ${colorVars["--color-text-primary"]})`,
-    fontSize: typeScaleVars["--text-body-size"],
-    lineHeight: typeScaleVars["--text-body-leading"],
-  },
-  description: {
-    color: `var(--_item-description-color, ${colorVars["--color-text-secondary"]})`,
-    fontSize: typeScaleVars["--text-supporting-size"],
-    lineHeight: typeScaleVars["--text-supporting-leading"],
-  },
-  singleTruncate: {
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-  },
-  startContent: {
-    flex: "0 0 auto",
-    display: "flex",
-  },
-  endContent: {
-    flex: "0 0 auto",
-    display: "flex",
-    marginInlineStart: "auto",
-  },
+// Copied from Astryx 0.7.19 `List/ListItem.tsx` and `CheckboxList/CheckboxListItem.tsx`.
+const rowStyles = stylex.create({
   withDivider: {
     borderBlockEndWidth: borderVars["--border-width"],
     borderBlockEndStyle: "solid",
@@ -169,20 +93,6 @@ const itemStyles = stylex.create({
   // `CheckboxListItem`'s checked row.
   selected: {
     backgroundColor: colorVars["--color-accent-muted"],
-  },
-});
-
-// Copied from Astryx 0.7.19 `Item/Item.tsx`.
-const densityStyles = stylex.create({
-  compact: {
-    paddingBlock: spacingVars["--spacing-1"],
-  },
-  balanced: {
-    paddingBlock: spacingVars["--spacing-2"],
-  },
-  spacious: {
-    paddingBlock: spacingVars["--spacing-3"],
-    "--_item-inset-inline": spacingVars["--spacing-3"],
   },
 });
 
@@ -393,9 +303,9 @@ export const CheckboxList = <M>(
                         isInteractive &&
                           interactionOverlayStyles.backgroundColor,
                         isItemDisabled && itemStyles.disabled,
-                        hasDividers && itemStyles.withDivider,
-                        hasDividers && itemStyles.noRadius,
-                        isCheckedRow && itemStyles.selected,
+                        hasDividers && rowStyles.withDivider,
+                        hasDividers && rowStyles.noRadius,
+                        isCheckedRow && rowStyles.selected,
                       ],
                     )
                       .attr(
