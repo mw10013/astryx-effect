@@ -1,3 +1,4 @@
+import * as stylex from "@stylexjs/stylex";
 import { AppShell } from "astryx-effect/AppShell.ts";
 import { Card } from "astryx-effect/Card.ts";
 import { HStack } from "astryx-effect/HStack.ts";
@@ -20,6 +21,8 @@ const AppShellTopNavMessage = UiSchema.TaggedEnum({
   PressedSection: { section: Section },
 });
 
+const styles = stylex.create({ frame: { height: 320 } });
+
 export const AppShellTopNav = Html.component({
   name: "AppShellTopNav",
   model: Schema.Struct({ section: Section }),
@@ -30,6 +33,7 @@ export const AppShellTopNav = Html.component({
   view: (h, model) =>
     Card(h, { padding: 0, width: 640 }).children(
       AppShell(h, {
+        xstyle: styles.frame,
         contentPadding: 6,
         topNav: HStack(h, {
           gap: 4,
@@ -61,6 +65,6 @@ export const AppShellTopNav = Html.component({
             "The main region scrolls under the header, which stays in place.",
           ),
         ),
-      }).style({ height: "320px" }),
+      }),
     ),
 });

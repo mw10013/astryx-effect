@@ -18,6 +18,7 @@ const GLYPHS = {
   chevronLeft: "M15 6l-6 6 6 6",
   chevronRight: "M9 6l6 6-6 6",
   check: "M5 13l4 4L19 7",
+  menu: "M4 6h16M4 12h16M4 18h16",
   // Astryx draws `copy` as two paths; one path with both subpaths strokes the
   // same.
   arrowUp: "M12 19V5m0 0l-7 7m7-7l7 7",
@@ -30,6 +31,9 @@ const GLYPHS = {
 } as const;
 
 export type DefaultIconName = keyof typeof GLYPHS;
+
+// Astryx draws `menu` with a heavier stroke than its other glyphs.
+const STROKE_WIDTHS: Partial<Record<DefaultIconName, string>> = { menu: "2" };
 
 // Copied from Astryx 0.7.19 `Icon/Icon.tsx`: a registry icon's box at `xsm`
 // and `sm`, and the colors it takes here.
@@ -90,7 +94,7 @@ export const DefaultIcon = <M>(
           viewBox: "0 0 24 24",
           fill: "none",
           stroke: "currentColor",
-          "stroke-width": "1.5",
+          "stroke-width": STROKE_WIDTHS[name] ?? "1.5",
           "stroke-linecap": "round",
           "stroke-linejoin": "round",
           width: "1em",
