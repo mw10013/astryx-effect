@@ -5,7 +5,7 @@ import {
   Folder as FolderSvg,
 } from "lucide-static";
 
-import { svg } from "#astryx-effect/glyph.ts";
+import { type Glyph, svg } from "#astryx-effect/glyph.ts";
 import type {
   IconColor,
   IconSize,
@@ -19,7 +19,7 @@ const Compass = svg(CompassSvg);
 const Ellipsis = svg(EllipsisSvg);
 const Folder = svg(FolderSvg);
 
-type IconProps = Omit<PortIconProps, "xstyle">;
+type IconProps = Omit<PortIconProps<Glyph>, "xstyle">;
 
 declare module "#parity/cases.ts" {
   interface NodeRegistry {

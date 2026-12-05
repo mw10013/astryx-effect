@@ -1,11 +1,13 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Icon` in component mode, ported from Astryx 0.7.19
- * `Icon/Icon.tsx`: the glyph is any icon library's `<svg>`, read with `svg`,
- * drawn with its own paint and Astryx's size, color and theme attributes.
- * The colors are copied, since Astryx keeps them private; the sizes are its
- * exported `iconSizeStyles`.
+ * Astryx's `Icon`, ported from Astryx 0.7.19 `Icon/Icon.tsx`, in its two
+ * modes. A `Glyph`, any icon library's `<svg>` read with `svg`, draws as that
+ * `<svg>` with its own paint and Astryx's size, color and theme attributes.
+ * A name, such as `close`, draws the glyph `glyphOf` resolves as Astryx's
+ * `IconFromRegistry` does: a sized `<span>` around a 1em `<svg>`. The colors
+ * and the registry sizes are copied, since Astryx keeps them private; the
+ * component sizes are its exported `iconSizeStyles`.
  *
  * Astryx sizes an icon by its slot, such as a Button's, when `size` is left
  * out. Effect UI has no such context, so the caller names the size.
@@ -19,11 +21,15 @@ import { colorVars } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
 
+import type { fallbackIcons } from "./fallbackIcons.ts";
 import { drawGlyph, type Glyph } from "./glyph.ts";
+import { glyphOf, type IconName, type NamespacedIconName } from "./icons.ts";
 import {
   classOf,
+  elementOf,
   type OmittedProps,
   sharedOmissions,
+  withStyleX,
   withThemeProps,
 } from "./internal.ts";
 
@@ -33,6 +39,37 @@ export type { IconSize } from "@astryxdesign/core/Icon/IconSize.stylex";
 const styles = stylex.create({
   root: {
     flexShrink: 0,
+  },
+  span: {
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+});
+
+// Copied from Astryx 0.7.19 `Icon/Icon.tsx`: a name's box, whose 1em glyph
+// takes the smaller side.
+const registrySizeStyles = stylex.create({
+  xsm: {
+    width: "var(--_icon-width, 0.75rem)",
+    height: "var(--_icon-height, 0.75rem)",
+    fontSize: "min(var(--_icon-width, 0.75rem), var(--_icon-height, 0.75rem))",
+  },
+  sm: {
+    width: "var(--_icon-width, 1rem)",
+    height: "var(--_icon-height, 1rem)",
+    fontSize: "min(var(--_icon-width, 1rem), var(--_icon-height, 1rem))",
+  },
+  md: {
+    width: "var(--_icon-width, 1.25rem)",
+    height: "var(--_icon-height, 1.25rem)",
+    fontSize: "min(var(--_icon-width, 1.25rem), var(--_icon-height, 1.25rem))",
+  },
+  lg: {
+    width: "var(--_icon-width, 1.5rem)",
+    height: "var(--_icon-height, 1.5rem)",
+    fontSize: "min(var(--_icon-width, 1.5rem), var(--_icon-height, 1.5rem))",
   },
 });
 
@@ -62,9 +99,21 @@ const colorStyles = stylex.create({
 
 export type IconColor = keyof typeof colorStyles;
 
-export interface IconProps {
-  /** The glyph, such as `svg(ChevronDown)` with `ChevronDown` from `lucide-static`. */
-  readonly icon: Glyph;
+/** A name with a built-in glyph, so it always draws. */
+export type BuiltInIconName = keyof typeof fallbackIcons;
+
+export interface IconProps<
+  I extends Glyph | IconName | NamespacedIconName =
+    | Glyph
+    | IconName
+    | NamespacedIconName,
+> {
+  /**
+   * A glyph, such as `svg(ChevronDown)` with `ChevronDown` from
+   * `lucide-static`, or a name the registered table or Astryx's fallbacks
+   * resolve, such as `close`.
+   */
+  readonly icon: I;
   /** `inherit` by default, the text color around it. */
   readonly color?: IconColor | undefined;
   /** `md` by default. */
@@ -82,26 +131,23 @@ export const IconOmittedProps = {
   variant: {
     rule: "out-of-scope",
     reason:
-      "A registry glyph's variant; the glyph is an `svg` `Glyph`, and the status glyphs are in `statusIcon.ts`.",
+      "A name's alternate artwork; no shipping theme lists `iconVariants`.",
   },
   className: sharedOmissions.className,
   style: sharedOmissions.style,
   ref: sharedOmissions.ref,
 } satisfies OmittedProps;
 
-/** A glyph with Astryx's size, color and theme attributes. */
-export const Icon = <M>(h: Html.H<M>, props: IconProps) => {
+const a11yOf = (label: string | undefined): Readonly<Record<string, string>> =>
+  label !== undefined && label !== ""
+    ? { role: "img", "aria-label": label }
+    : { "aria-hidden": "true" };
+
+const drawComponent = <M>(h: Html.H<M>, props: IconProps<Glyph>) => {
   const size = props.size ?? "md";
   const color = props.color ?? "inherit";
-  const isNamed = props.label !== undefined && props.label !== "";
   return withThemeProps(
-    drawGlyph(
-      h,
-      props.icon,
-      isNamed
-        ? { role: "img", "aria-label": props.label ?? "" }
-        : { "aria-hidden": "true" },
-    ).class(
+    drawGlyph(h, props.icon, a11yOf(props.label)).class(
       classOf([
         styles.root,
         colorStyles[color],
@@ -113,3 +159,41 @@ export const Icon = <M>(h: Html.H<M>, props: IconProps) => {
     { size, color },
   );
 };
+
+const drawName = <M>(h: Html.H<M>, props: IconProps, glyph: Glyph) => {
+  const size = props.size ?? "md";
+  const color = props.color ?? "inherit";
+  return withStyleX(
+    withThemeProps(elementOf(h, "span"), "icon", { size, color }),
+    [styles.span, colorStyles[color], registrySizeStyles[size], props.xstyle],
+  )
+    .attrs(a11yOf(props.label))
+    .children(
+      drawGlyph(h, glyph, {
+        width: "1em",
+        height: "1em",
+        "aria-hidden": "true",
+      }),
+    );
+};
+
+/** A glyph, or a name's glyph, with Astryx's size, color and theme attributes. */
+export function Icon<M>(
+  h: Html.H<M>,
+  props: IconProps<Glyph>,
+): ReturnType<typeof drawComponent<M>>;
+export function Icon<M>(
+  h: Html.H<M>,
+  props: IconProps<BuiltInIconName>,
+): ReturnType<typeof drawName<M>>;
+/** A name no table holds draws nothing, as Astryx's does. */
+export function Icon<M>(
+  h: Html.H<M>,
+  props: IconProps,
+): ReturnType<typeof drawComponent<M>> | ReturnType<typeof drawName<M>> | null;
+export function Icon<M>(h: Html.H<M>, props: IconProps) {
+  const { icon } = props;
+  if (typeof icon !== "string") return drawComponent(h, { ...props, icon });
+  const glyph = glyphOf(icon);
+  return glyph === undefined ? null : drawName(h, props, glyph);
+}
