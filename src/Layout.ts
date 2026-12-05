@@ -13,7 +13,7 @@
  * of the inner one on each side that has no header, footer or panel, and the
  * inset that aligns the content to `contentWidth`. A panel knows its slot by
  * its place in that row: the start panel is its first child, the end panel
- * its last.
+ * comes after the content.
  *
  * Left out: the scroll region's role and label that `LayoutContent` and
  * `LayoutPanel` add while they overflow; the block bleed and corner variables
@@ -305,14 +305,16 @@ const alignsInside = (width: SizeValue) => {
 };
 
 // Copied from Astryx 0.7.19 `Layout/LayoutPanel.tsx`, the slot read from the
-// panel's place in the layout's row: first in the start slot, last in the end.
+// panel's place in the layout's row: first in the start slot, after the
+// content in the end slot. A panel alone in a wrapper, as `AppShell`'s sticky
+// side nav, is a start panel.
 const panelStyles = stylex.create({
   panel: {
     boxSizing: "border-box",
     flexShrink: 0,
     overflow: "clip",
     paddingInlineStart: { default: INNER_X, ":first-child": OUTER_X },
-    paddingInlineEnd: { default: INNER_X, ":last-child": OUTER_X },
+    paddingInlineEnd: { default: INNER_X, ":not(:first-child)": OUTER_X },
     paddingBlockStart: EDGE_BLOCK_START,
     paddingBlockEnd: EDGE_BLOCK_END,
     "--container-padding-inline-start": {
@@ -321,7 +323,7 @@ const panelStyles = stylex.create({
     },
     "--container-padding-inline-end": {
       default: INNER_X,
-      ":last-child": OUTER_X,
+      ":not(:first-child)": OUTER_X,
     },
     "--container-padding-block-start": EDGE_BLOCK_START,
     "--container-padding-block-end": EDGE_BLOCK_END,
@@ -351,11 +353,11 @@ const panelStyles = stylex.create({
       default: null,
       ":first-child": colorVars["--color-border"],
     },
-    borderInlineStartWidth: { default: null, ":last-child": 1 },
-    borderInlineStartStyle: { default: null, ":last-child": "solid" },
+    borderInlineStartWidth: { default: null, ":not(:first-child)": 1 },
+    borderInlineStartStyle: { default: null, ":not(:first-child)": "solid" },
     borderInlineStartColor: {
       default: null,
-      ":last-child": colorVars["--color-border"],
+      ":not(:first-child)": colorVars["--color-border"],
     },
   },
   // Without a divider, the panel and the content share one gap.
@@ -363,7 +365,7 @@ const panelStyles = stylex.create({
     marginInlineEnd: { default: null, ":first-child": `calc(-1 * ${INNER_X})` },
     marginInlineStart: {
       default: null,
-      ":last-child": `calc(-1 * ${INNER_X})`,
+      ":not(:first-child)": `calc(-1 * ${INNER_X})`,
     },
   },
 });
