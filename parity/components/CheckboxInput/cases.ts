@@ -6,11 +6,11 @@ import type { Case, Node } from "#parity/cases.ts";
 import { ringRoom, STAR, STATES, W } from "#parity/shared/cases.ts";
 
 // Without `onEmit`, which each host wires on its own, the caller's element,
-// the StyleX styles and the key.
+// the StyleX styles and the key; a text label icon.
 type CheckboxInputProps = Omit<
   PortCheckboxInputProps<never>,
-  "onEmit" | "element" | "xstyle" | "key"
->;
+  "onEmit" | "element" | "xstyle" | "key" | "labelIcon"
+> & { readonly labelIcon?: string | undefined };
 
 declare module "#parity/cases.ts" {
   interface NodeRegistry {
