@@ -1,0 +1,102 @@
+import {
+  colorStyles,
+  sizeByLevelStyles,
+  sizeByTypeStyles,
+  weightStyles,
+} from "@astryxdesign/core/Text/text.stylex";
+
+import type {
+  HeadingLevel,
+  HeadingProps as PortHeadingProps,
+} from "#astryx-effect/Heading.ts";
+import type { Case, Node, NodeOf } from "#parity/cases.ts";
+import { LONG, W } from "#parity/shared/cases.ts";
+
+declare module "#parity/cases.ts" {
+  interface NodeRegistry {
+    readonly Heading: {
+      // Without `xstyle`, which each host compiles on its own.
+      readonly props: Omit<PortHeadingProps, "xstyle">;
+      readonly children: readonly string[];
+    };
+  }
+}
+
+const keys = <K extends string>(record: Readonly<Record<K, unknown>>) =>
+  Object.keys(record) as K[];
+
+// From Astryx's own style modules, so a value Astryx adds gets a case.
+const LEVELS = keys(sizeByLevelStyles).map(Number) as HeadingLevel[];
+const DISPLAY_TYPES = keys(sizeByTypeStyles).filter((type) =>
+  type.startsWith("display-"),
+) as ("display-1" | "display-2" | "display-3")[];
+const COLORS = keys(colorStyles);
+const WEIGHTS = keys(weightStyles);
+
+const heading = (
+  children: string,
+  props: NodeOf<"Heading">["props"],
+): Node => ({ component: "Heading", props, children: [children] });
+
+export const cases: readonly Case[] = [
+  ...LEVELS.map((level) => ({
+    id: `heading-level-${String(level)}`,
+    width: W,
+    node: heading("The quick brown fox", { level }),
+  })),
+  ...DISPLAY_TYPES.map((type) => ({
+    id: `heading-type-${type}`,
+    width: 480,
+    node: heading("Display", { level: 1, type }),
+  })),
+  ...COLORS.map((color) => ({
+    id: `heading-color-${color}`,
+    width: W,
+    node: heading("The quick brown fox", { level: 3, color }),
+  })),
+  ...WEIGHTS.map((weight) => ({
+    id: `heading-weight-${weight}`,
+    width: W,
+    node: heading("Weight", { level: 2, weight }),
+  })),
+  {
+    id: "heading-accessibility-level",
+    width: W,
+    node: heading("Sidebar section", { level: 4, accessibilityLevel: 3 }),
+  },
+  {
+    id: "heading-display-inline",
+    width: W,
+    node: heading("Inline", { level: 2, display: "inline" }),
+  },
+  {
+    id: "heading-maxlines-1",
+    width: 200,
+    node: heading(LONG, { level: 2, maxLines: 1 }),
+  },
+  {
+    id: "heading-maxlines-2",
+    width: 200,
+    node: heading(LONG, { level: 2, maxLines: 2 }),
+  },
+  ...(["center", "end"] as const).map((justify) => ({
+    id: `heading-justify-${justify}`,
+    width: W,
+    node: heading("Justified", { level: 3, justify }),
+  })),
+  {
+    id: "heading-balance",
+    width: 200,
+    node: heading(LONG, { level: 3, textWrap: "balance" }),
+  },
+  {
+    id: "heading-capsize",
+    width: W,
+    node: heading("Capsize", { level: 2, hasCapsize: true }),
+  },
+  {
+    id: "heading-strikethrough",
+    width: W,
+    node: heading("Struck through", { level: 3, hasStrikethrough: true }),
+  },
+];
