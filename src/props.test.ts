@@ -289,13 +289,13 @@ describe("astryx-effect props", () => {
     { timeout: 60_000 },
     () => {
       const source = [
-        `import type { StackElement } from ${JSON.stringify(path.join(ROOT, "astryx-effect/Stack.ts"))};`,
-        `import type { TextElement } from ${JSON.stringify(path.join(ROOT, "astryx-effect/Text.ts"))};`,
+        `import type { StackElement } from ${JSON.stringify(path.join(ROOT, "src/Stack.ts"))};`,
+        `import type { TextElement } from ${JSON.stringify(path.join(ROOT, "src/Text.ts"))};`,
         ...PORTS.flatMap((port) => {
           const props =
             "lookProps" in port ? port.lookProps : `${port.name}Props`;
           return [
-            `import type { ${props} } from ${JSON.stringify(path.join(ROOT, "astryx-effect", port.file))};`,
+            `import type { ${props} } from ${JSON.stringify(path.join(ROOT, "src", port.file))};`,
             `type ${port.name}All = ${props}${"args" in port ? `<${port.args}>` : ""};`,
           ];
         }),

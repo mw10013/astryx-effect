@@ -1,0 +1,57 @@
+{
+  "name": "astryx-effect",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Effect UI components with Astryx's look",
+  "type": "module",
+  "imports": {
+    "#astryx-effect/*": "./src/*",
+    "#parity/*": "./parity/*",
+    "#scripts/*": "./scripts/*"
+  },
+  "scripts": {
+    "parity": "vpx scripts/parity.ts",
+    "parity:gallery": "vpx scripts/parity-gallery.ts",
+    "astryx": "node node_modules/@astryxdesign/cli/clients/cli/bin/astryx.mjs",
+    "astryx:style-diff": "vpx scripts/astryx-style-diff.ts",
+    "prepare": "vp config"
+  },
+  "dependencies": {
+    "@astryxdesign/core": "0.7.19",
+    "@stylexjs/stylex": "0.19.2",
+    "effect": "4.2.0",
+    "lucide": "1.76.0"
+  },
+  "devDependencies": {
+    "@astryxdesign/cli": "0.7.19",
+    "@astryxdesign/theme-neutral": "0.7.19",
+    "@effect/platform-node": "4.2.0",
+    "@effect/vitest": "4.2.0",
+    "@mw10013/rigging": "catalog:",
+    "@stylexjs/unplugin": "0.19.2",
+    "@types/node": "catalog:",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "playwright": "1.64.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "sharp": "0.35.5",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:",
+    "vitest": "catalog:"
+  },
+  "browserslist": [
+    "chrome >= 123",
+    "firefox >= 120",
+    "safari >= 17.5"
+  ],
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "24.22.0",
+      "onFail": "ignore"
+    }
+  },
+  "packageManager": "pnpm@12.11.2"
+}
