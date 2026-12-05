@@ -10,6 +10,7 @@ import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { findShowcase } from "./showcase.ts";
+import { findTemplate } from "./templates.ts";
 
 const ExampleTab = Schema.Literals(["preview", "code"]);
 
@@ -28,29 +29,46 @@ const styles = stylex.create({
   hidden: { display: "none" },
 });
 
-const findExample = ({
-  slug,
-  id,
-}: {
-  readonly slug: string;
-  readonly id: string;
-}) => {
-  const example = findShowcase(slug)?.examples.find(
-    (candidate) => candidate.id === id,
-  );
-  if (example === undefined) {
-    throw new Error(`No example ${slug}/${id}`);
+/** What an `Example` shows: one showcase example, or a whole template. */
+const ExampleSource = Schema.Union([
+  Schema.TaggedStruct("ShowcaseExample", {
+    slug: Schema.String,
+    id: Schema.String,
+  }),
+  Schema.TaggedStruct("Template", { slug: Schema.String }),
+]);
+
+export type ExampleSource = typeof ExampleSource.Type;
+
+const findSource = (source: ExampleSource) => {
+  switch (source._tag) {
+    case "ShowcaseExample": {
+      const example = findShowcase(source.slug)?.examples.find(
+        (candidate) => candidate.id === source.id,
+      );
+      if (example === undefined) {
+        throw new Error(`No example ${source.slug}/${source.id}`);
+      }
+      return { label: example.title, ...example };
+    }
+    case "Template": {
+      const template = findTemplate(source.slug);
+      if (template === undefined) {
+        throw new Error(`No template ${source.slug}`);
+      }
+      return { label: template.name, ...template };
+    }
   }
-  return example;
 };
 
 /**
- * One example of a showcase in a Preview and a Code tab. The preview stays
- * mounted under Code, so the example keeps its state.
+ * One example of a showcase, or a template, in a Preview and a Code tab. The
+ * preview stays mounted under Code, so the example keeps its state. A
+ * template's preview is a frame as tall as a page, which scrolls inside.
  */
 export const Example = Html.component({
   name: "Example",
-  props: Schema.Struct({ slug: Schema.String, id: Schema.String }),
+  props: Schema.Struct({ source: ExampleSource }),
   model: Schema.Struct({ tab: ExampleTab, copyStatus: CopyStatus }),
   message: ExampleMessage,
 }).make({
@@ -61,7 +79,7 @@ export const Example = Html.component({
         return $.evolve({ tab: message.value });
       }
       case "PressedCopy": {
-        const example = findExample($.props);
+        const example = findSource($.props.source);
         return $.run(
           CopyCode.make({ code: example.code }).pipe(
             Command.map((status) =>
@@ -76,12 +94,13 @@ export const Example = Html.component({
     }
   },
   view: (h, model) => {
-    const example = findExample(h.props);
+    const example = findSource(h.props.source);
+    const previewXstyle = model.tab === "preview" ? undefined : styles.hidden;
     return VStack(h, { gap: 2 }).children(
       ExampleTabList(
         h,
         {
-          "aria-label": example.title,
+          "aria-label": example.label,
           props: { value: model.tab },
           onEmit: {
             Selected: ({ value }) => ExampleMessage.SelectedTab({ value }),
@@ -93,14 +112,23 @@ export const Example = Html.component({
         ],
       ),
       Card(h, { padding: 0 }).children(
-        HStack(h, {
-          hAlign: "center",
-          vAlign: "center",
-          wrap: "wrap",
-          padding: 6,
-          minHeight: 160,
-          xstyle: model.tab === "preview" ? undefined : styles.hidden,
-        })
+        (h.props.source._tag === "Template"
+          ? // Tall enough to read a template as a page; the template's own
+            // `minHeight: 100%` fills it.
+            VStack(h, {
+              height: 720,
+              isScrollable: true,
+              xstyle: previewXstyle,
+            })
+          : HStack(h, {
+              hAlign: "center",
+              vAlign: "center",
+              wrap: "wrap",
+              padding: 6,
+              minHeight: 160,
+              xstyle: previewXstyle,
+            })
+        )
           .attr("role", "tabpanel")
           .attr("aria-label", "Preview")
           .attr("hidden", model.tab === "preview" ? undefined : "")

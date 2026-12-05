@@ -28,7 +28,13 @@ export const ComponentPage = <M>(h: Html.H<M>, showcase: Showcase) =>
           ),
           Example(h, {
             key: `${showcase.slug}/${example.id}`,
-            props: { slug: showcase.slug, id: example.id },
+            props: {
+              source: {
+                _tag: "ShowcaseExample",
+                slug: showcase.slug,
+                id: example.id,
+              },
+            },
           }),
         ),
     ),

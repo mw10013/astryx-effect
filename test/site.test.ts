@@ -6,11 +6,18 @@ import * as HtmlServer from "effect/ui/html/HtmlServer";
 import * as Router from "effect/ui/Router";
 
 import { App } from "#site/App.ts";
-import { AppRoute, componentHref, notFoundHref } from "#site/routes.ts";
+import {
+  AppRoute,
+  componentHref,
+  notFoundHref,
+  templateFullHref,
+  templateHref,
+} from "#site/routes.ts";
 import { type ShowcaseExample, SHOWCASES } from "#site/showcase.ts";
+import { TEMPLATES } from "#site/templates.ts";
 
 /** Renders one example alone on the server. Run one page with `vp test run -t "<slug>/"`. */
-const renderExample = (example: ShowcaseExample) =>
+const renderExample = (example: Pick<ShowcaseExample, "render">) =>
   HtmlServer.renderToHtml(
     Html.component({
       name: "Host",
@@ -33,6 +40,12 @@ describe("site", () => {
   it("has at least one showcase, each with a unique slug", () => {
     assert.isAbove(SHOWCASES.length, 0);
     const slugs = SHOWCASES.map(({ slug }) => slug);
+    assert.strictEqual(new Set(slugs).size, slugs.length);
+  });
+
+  it("has at least one template, each with a unique slug", () => {
+    assert.isAbove(TEMPLATES.length, 0);
+    const slugs = TEMPLATES.map(({ slug }) => slug);
     assert.strictEqual(new Set(slugs).size, slugs.length);
   });
 
@@ -78,6 +91,45 @@ for (const showcase of SHOWCASES) {
         for (const example of showcase.examples) {
           assert.include(html, `id="${example.id}"`);
         }
+      }),
+    );
+  });
+}
+
+for (const template of TEMPLATES) {
+  describe(`templates/${template.slug}/`, () => {
+    it("has its code", () => {
+      assert.include(template.code, "Html.component(");
+    });
+
+    it.effect("renders alone", () =>
+      Effect.gen(function* () {
+        const { failures, html } = yield* renderExample(template);
+        assert.deepStrictEqual(failures, []);
+        assert.isAbove(html.length, 20);
+      }),
+    );
+
+    it.effect("renders its page, framed under the docs shell", () =>
+      Effect.gen(function* () {
+        const { failures, html } = yield* renderPage(
+          templateHref(template.slug),
+        );
+        assert.deepStrictEqual(failures, []);
+        assert.include(html, `>${template.name}</h1>`);
+        assert.include(html, `href="${templateFullHref(template.slug)}"`);
+      }),
+    );
+
+    it.effect("renders full-window, with no docs shell", () =>
+      Effect.gen(function* () {
+        const { failures, html } = yield* renderPage(
+          templateFullHref(template.slug),
+        );
+        assert.deepStrictEqual(failures, []);
+        assert.notInclude(html, 'aria-label="Sections"');
+        assert.notInclude(html, `>${template.name}</h1>`);
+        assert.isAbove(html.length, 20);
       }),
     );
   });
