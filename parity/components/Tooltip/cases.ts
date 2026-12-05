@@ -50,7 +50,11 @@ export const cases: readonly Case[] = (
     [
       "tooltip-center",
       tooltip({ align: "center" }),
-      "The kit centers the popup by its whole-pixel width, so it sits a tenth of a pixel from Astryx's, and its text rasterizes apart",
+      {
+        reason:
+          "The kit centers the popup by its whole-pixel width, so it sits a tenth of a pixel from Astryx's, and its text rasterizes apart",
+        maxPixels: 639,
+      },
     ],
     // Too tall for the room above: it flips below, wrapped at 300px.
     [
@@ -59,7 +63,7 @@ export const cases: readonly Case[] = (
       undefined,
     ],
   ] as const
-).map(([id, node, reason]) => ({
+).map(([id, node, expectedDiff]) => ({
   id,
   width: 400,
   node,
@@ -68,5 +72,5 @@ export const cases: readonly Case[] = (
     target: "Trash",
     opensPopover: true,
   },
-  ...(reason !== undefined && { expectedDiff: { reason } }),
+  ...(expectedDiff !== undefined && { expectedDiff }),
 }));

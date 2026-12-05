@@ -6,7 +6,8 @@
  * on a page of its own, and its screenshot is the whole viewport. A case with
  * a state gets it on its target first, the same way on both pages. Writes
  * `.parity/astryx/`, `.parity/effect/` and `.parity/summary.md`, prints each
- * case's result, and exits 1 when any case differs. Last, it opens the gallery and checks that
+ * case's result, and exits 1 when any case differs, beyond its expected
+ * difference's `maxPixels` for one that lists it. Last, it opens the gallery and checks that
  * Escape closes each side's modal dialog there, though every other case draws
  * on the same page.
  *
@@ -27,7 +28,7 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import { chromium, type Locator, type Page } from "playwright";
 
-import type { CaseState } from "#parity/cases.ts";
+import type { CaseState, ExpectedDiff } from "#parity/cases.ts";
 
 import { comparePng, describeDiff, differs } from "./lib/compare-png.ts";
 import { parityServer } from "./lib/parity-server.ts";
@@ -77,7 +78,7 @@ const open = async (
   const expected = await page.$$eval("[data-expected-diff]", (boxes) =>
     boxes.map((box) => {
       const { case: id = "", expectedDiff = "" } = (box as HTMLElement).dataset;
-      return [id, expectedDiff] as const;
+      return [id, JSON.parse(expectedDiff) as ExpectedDiff] as const;
     }),
   );
   const modal = await page.evaluate(
@@ -113,9 +114,10 @@ const shootModal = async (
     path: path.join(OUT, side, `${id}.png`),
     animations: "disabled",
   });
-  return page
+  const expected = await page
     .locator(`[data-case="${id}"]`)
     .evaluate((box) => (box as HTMLElement).dataset.expectedDiff ?? null);
+  return expected === null ? null : (JSON.parse(expected) as ExpectedDiff);
 };
 
 /** The roles a state target can have, Astryx's or the port's. */
@@ -309,8 +311,8 @@ const run = Effect.fn("Parity.run")(function* () {
     await shoot(astryxPage, "astryx", astryxCases.ids);
     await shoot(effectPage, "effect", effectCases.ids);
     for (const id of astryxCases.modal) {
-      const reason = await shootModal(astryxPage, base, "astryx", id);
-      if (reason !== null) astryxCases.expected.set(id, reason);
+      const expected = await shootModal(astryxPage, base, "astryx", id);
+      if (expected !== null) astryxCases.expected.set(id, expected);
     }
     for (const id of effectCases.modal)
       await shootModal(effectPage, base, "effect", id);
@@ -338,15 +340,22 @@ const run = Effect.fn("Parity.run")(function* () {
       path.join(OUT, "astryx", `${id}.png`),
       path.join(OUT, "effect", `${id}.png`),
     );
-    const reason = shots.expected.get(id);
-    if (reason === undefined) {
+    const expected = shots.expected.get(id);
+    if (expected === undefined) {
       rows.push(`| ${id} | ${describeDiff(diff)} |`);
       if (differs(diff)) failed = true;
-    } else if (differs(diff)) {
-      rows.push(`| ${id} | ${describeDiff(diff)}, expected: ${reason} |`);
-    } else {
+    } else if (!differs(diff)) {
       rows.push(`| ${id} | FAIL: listed as differing but the same |`);
       failed = true;
+    } else if (diff.kind === "size" || diff.differing > expected.maxPixels) {
+      rows.push(
+        `| ${id} | FAIL: ${describeDiff(diff)}, over the ${String(expected.maxPixels)} expected: ${expected.reason} |`,
+      );
+      failed = true;
+    } else {
+      rows.push(
+        `| ${id} | ${describeDiff(diff)}, expected: ${expected.reason} |`,
+      );
     }
   }
 

@@ -66,11 +66,14 @@ export interface CaseState {
 
 /**
  * A difference the port keeps for now, with its #51 rule. `scripts/parity.ts`
- * fails when the case stops differing, so a fixed one must drop it. `isBug`
- * marks one the port should fix.
+ * fails when the case stops differing, so a fixed one must drop it, and when
+ * it differs by more than `maxPixels`, so a new difference can't hide behind
+ * a known one. `isBug` marks one the port should fix.
  */
 export interface ExpectedDiff {
   readonly reason: string;
+  /** The pixel count the known difference makes. */
+  readonly maxPixels: number;
   readonly isBug?: boolean;
 }
 

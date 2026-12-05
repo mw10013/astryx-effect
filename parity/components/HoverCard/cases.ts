@@ -88,6 +88,7 @@ export const cases: readonly Case[] = [
     expectedDiff: {
       reason:
         "Both place the card at the trigger's end edge, the same fractional x, where its text rasterizes apart",
+      maxPixels: 996,
     },
   },
 ];

@@ -51,6 +51,7 @@ export const cases: readonly Case[] = [
     expectedDiff: {
       reason:
         "The kit places a menu opened at the pointer 2px after it and 5px above it (its `alignOffset` and `sideOffset`), so the first row sits under the pointer, and highlights no row until the pointer moves; Astryx puts the corner at the pointer and highlights the row under it. Shifted by (2, -6) the rows below the first match pixel for pixel",
+      maxPixels: { sm: 12_953, md: 13_753, lg: 14_553 }[size],
     },
   })),
   { id: "context-menu-closed", width: W, node: contextMenu() },

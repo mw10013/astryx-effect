@@ -125,6 +125,7 @@ export const cases: readonly Case[] = [
     expectedDiff: {
       reason:
         "The kit lays the selected option's text exactly over the trigger's value; Astryx's overlay lands it a border width higher, so the list sits a pixel apart",
+      maxPixels: { sm: 3246, md: 3246, lg: 3242 }[size],
     },
   })),
   ...STATES.map((pseudo) => ({
@@ -136,6 +137,7 @@ export const cases: readonly Case[] = [
       expectedDiff: {
         reason:
           "CDP forces the state on the combobox alone: here it is the bordered box, which draws its hover ring; Astryx's is a button inside the box, whose ring a real pointer shows and a forced one does not",
+        maxPixels: 820,
       },
     }),
   })),
