@@ -172,6 +172,13 @@ const PORTS = [
   { name: "LayoutContent", file: "Layout.ts", unlisted: ["xstyle"] },
   { name: "LayoutFooter", file: "Layout.ts", unlisted: ["xstyle"] },
   { name: "AppShell", file: "AppShell.ts", args: "unknown" },
+  { name: "SideNav", file: "SideNav.ts", args: "unknown" },
+  {
+    name: "SideNavItem",
+    file: "SideNavItem.ts",
+    args: "unknown",
+    unlisted: ["xstyle"],
+  },
   {
     name: "TabList",
     file: "TabList.ts",
