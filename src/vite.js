@@ -7,27 +7,34 @@
  * Effects. This plugin lists those imports in `optimizeDeps.include`, so both
  * load the optimized copy.
  *
+ * It is JavaScript because Vite loads its config in Node, and Node strips no
+ * types from a file inside `node_modules`.
+ *
  * @module
  */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-import type { Plugin } from "vite";
-
 const EFFECT_IMPORT = /from "(?<specifier>effect\/[^"]+)"/gu;
 
-/** Each `effect/*` module a component file imports. */
-export const effectImports = (): readonly string[] => {
-  const found = new Set<string>();
+/** @returns {ReadonlyArray<string>} Each `effect/*` module a component file imports. */
+export const effectImports = () => {
+  /** @type {Set<string>} */
+  const found = new Set();
   for (const file of readdirSync(import.meta.dirname)) {
     if (!file.endsWith(".ts") || file.endsWith(".test.ts")) continue;
+    if (file.endsWith(".d.ts")) continue;
     const source = readFileSync(path.join(import.meta.dirname, file), "utf8");
-    for (const match of source.matchAll(EFFECT_IMPORT)) found.add(match[1]);
+    for (const match of source.matchAll(EFFECT_IMPORT)) {
+      const specifier = match.groups?.specifier;
+      if (specifier !== undefined) found.add(specifier);
+    }
   }
-  return [...found].toSorted();
+  return [...found].toSorted((a, b) => a.localeCompare(b));
 };
 
-export const astryxEffect = (): Plugin => ({
+/** @returns {import("vite").Plugin} */
+export const astryxEffect = () => ({
   name: "astryx-effect",
   config: () => ({ optimizeDeps: { include: [...effectImports()] } }),
 });

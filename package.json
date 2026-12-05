@@ -5,6 +5,7 @@
   "description": "Effect UI components with Astryx's look",
   "files": [
     "src/*.ts",
+    "src/vite.js",
     "!src/*.test.ts",
     "LICENSE"
   ],
@@ -16,6 +17,10 @@
   },
   "exports": {
     "./package.json": "./package.json",
+    "./vite": {
+      "types": "./src/vite.d.ts",
+      "default": "./src/vite.js"
+    },
     "./*": "./src/*"
   },
   "scripts": {
