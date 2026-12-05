@@ -8,6 +8,9 @@ import { defineConfig, type PluginOption } from "vite-plus";
 
 export default defineConfig({
   root: import.meta.dirname,
+  // Its own dep cache: the site's dev server shares the default one, and each
+  // server rewrites it for its own config, deleting the files the other serves.
+  cacheDir: "../node_modules/.vite/parity",
   server: { host: "127.0.0.1" },
   plugins: [
     // The StyleX options a consuming app uses, so the port's own rules sit in

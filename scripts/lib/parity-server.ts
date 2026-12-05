@@ -23,6 +23,11 @@ export const parityServer = Effect.acquireRelease(
           "../../parity/vite.config.ts",
         ),
         server: { port: 0 },
+        // A cache left by an older tree lacks the deps a new case imports, so
+        // Vite would optimize them mid-run and answer the page's requests for
+        // the replaced chunks with 504 Outdated Optimize Dep. Optimizing from
+        // scratch scans every page before the first request.
+        optimizeDeps: { force: true },
         logLevel: "warn",
       });
       await server.listen();
