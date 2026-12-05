@@ -1,6 +1,6 @@
 import type { ChartProps } from "#astryx-effect/Chart.ts";
 import type { ChartRow } from "#astryx-effect/chartLayout.ts";
-import { line } from "#astryx-effect/chartMarks.ts";
+import { area, bar, dot, line } from "#astryx-effect/chartMarks.ts";
 import type { Case, Node } from "#parity/cases.ts";
 
 declare module "#parity/cases.ts" {
@@ -167,6 +167,158 @@ export const cases: readonly Case[] = [
       series: [line("delta")],
       yBaseline: "zero",
       grid: {},
+      axes: AXES,
+    }),
+  },
+  ...[600, 577].map((width) => ({
+    id: `chart-area-${String(width)}`,
+    width,
+    node: chart({
+      data: MONTHS,
+      xKey: "month",
+      series: [area("revenue"), area("cost", { curve: "monotone" })],
+      grid: {},
+      axes: AXES,
+    }),
+  })),
+  ...[600, 377].map((width) => ({
+    id: `chart-area-stacked-gradient-${String(width)}`,
+    width,
+    node: chart({
+      data: WEEKS,
+      xKey: "week",
+      series: [
+        area("visits", { stack: "total", gradient: true }),
+        area("signups", { stack: "total", gradient: true, opacity: 0.6 }),
+      ],
+      grid: { vertical: true },
+      axes: AXES,
+    }),
+  })),
+  {
+    id: "chart-area-no-stroke-gap",
+    width: 600,
+    node: chart({
+      data: MONTHS.map((row) =>
+        row.month === "Apr" ? { ...row, revenue: null } : row,
+      ),
+      xKey: "month",
+      series: [area("revenue", { stroke: false, curve: "natural" })],
+      axes: AXES,
+    }),
+  },
+  ...[600, 577].map((width) => ({
+    id: `chart-bar-${String(width)}`,
+    width,
+    node: chart({
+      data: MONTHS,
+      xKey: "month",
+      series: [bar("revenue")],
+      grid: {},
+      axes: AXES,
+    }),
+  })),
+  ...[600, 377].map((width) => ({
+    id: `chart-bar-grouped-${String(width)}`,
+    width,
+    node: chart({
+      data: MONTHS,
+      xKey: "month",
+      series: [
+        bar("revenue", { group: "money" }),
+        bar("cost", { group: "money", radius: 0, opacity: 0.7 }),
+      ],
+      grid: {},
+      axes: AXES,
+    }),
+  })),
+  ...[600, 577].map((width) => ({
+    id: `chart-bar-stacked-${String(width)}`,
+    width,
+    node: chart({
+      data: MONTHS,
+      xKey: "month",
+      series: [
+        bar("cost", { stack: "total" }),
+        bar("revenue", { stack: "total", radius: 8 }),
+      ],
+      axes: AXES,
+    }),
+  })),
+  {
+    id: "chart-bar-stacked-grouped",
+    width: 600,
+    node: chart({
+      data: MONTHS.map((row, i) => ({ ...row, target: 10 + i * 3 })),
+      xKey: "month",
+      series: [
+        bar("cost", { stack: "spend", group: "g" }),
+        bar("revenue", { stack: "spend", group: "g" }),
+        bar("target", { group: "g" }),
+      ],
+      axes: AXES,
+    }),
+  },
+  {
+    id: "chart-bar-negative",
+    width: 600,
+    node: chart({
+      data: SWINGS,
+      xKey: "month",
+      series: [bar("delta", { color: "var(--color-data-categorical-red)" })],
+      grid: {},
+      axes: AXES,
+    }),
+  },
+  {
+    id: "chart-bar-negative-stacked",
+    width: 600,
+    node: chart({
+      data: SWINGS.map((row, i) => ({
+        ...row,
+        more: [3, -2, 4, -5, 1, 2][i] ?? 0,
+      })),
+      xKey: "month",
+      series: [bar("delta", { stack: "net" }), bar("more", { stack: "net" })],
+      axes: AXES,
+    }),
+  },
+  {
+    id: "chart-bar-line",
+    width: 600,
+    node: chart({
+      data: MONTHS,
+      xKey: "month",
+      series: [bar("revenue", { opacity: 0.5 }), line("cost", { dots: true })],
+      grid: {},
+      axes: AXES,
+    }),
+  },
+  ...[600, 577].map((width) => ({
+    id: `chart-dot-${String(width)}`,
+    width,
+    node: chart({
+      data: WEEKS,
+      xKey: "week",
+      series: [dot("visits"), dot("signups", { radius: 6, opacity: 0.5 })],
+      grid: { vertical: true },
+      axes: AXES,
+    }),
+  })),
+  {
+    id: "chart-dot-dodge",
+    width: 600,
+    node: chart({
+      data: [
+        { team: "Red", score: 4 },
+        { team: "Red", score: 6 },
+        { team: "Red", score: 5 },
+        { team: "Blue", score: 7 },
+        { team: "Blue", score: 7 },
+        { team: "Green", score: 3 },
+      ],
+      xKey: "team",
+      series: [dot("score", { dodge: true })],
       axes: AXES,
     }),
   },

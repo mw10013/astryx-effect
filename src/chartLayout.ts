@@ -25,6 +25,7 @@ import {
   curveMonotoneX,
   curveNatural,
   curveStep,
+  area as d3Area,
   line,
   stack,
   stackOffsetNone,
@@ -116,12 +117,19 @@ export interface ChartPoint {
   readonly y0: number;
 }
 
+/** One bar's path `d` and the row it draws. */
+export interface BarPath {
+  readonly index: number;
+  readonly d: string;
+}
+
 /**
- * One series laid out: a point per row of `data`, in order, and its color,
- * its own or a palette slot.
+ * One series laid out, tagged by its mark: a point per row of `data`, in
+ * order, its color, its own or a palette slot, and the mark's geometry.
  */
 export type SeriesLayout =
   | {
+      readonly _tag: "line";
       readonly mark: LineMark;
       readonly points: readonly ChartPoint[];
       readonly color: string;
@@ -129,11 +137,17 @@ export type SeriesLayout =
       readonly path: string;
     }
   | {
-      readonly mark: AreaMark | DotMark;
+      readonly _tag: "area";
+      readonly mark: AreaMark;
       readonly points: readonly ChartPoint[];
       readonly color: string;
+      /** The filled region between each point and its baseline. */
+      readonly area: string;
+      /** The region's top edge, which the area's stroke draws. */
+      readonly path: string;
     }
   | {
+      readonly _tag: "bar";
       readonly mark: BarMark;
       readonly points: readonly ChartPoint[];
       readonly color: string;
@@ -141,6 +155,15 @@ export type SeriesLayout =
       readonly barWidth: number;
       /** Whether no bar of its stack sits above it, so its corners round. */
       readonly isTopOfStack: boolean;
+      /** A path per row with a finite value, grown from its baseline. */
+      readonly bars: readonly BarPath[];
+    }
+  | {
+      readonly _tag: "dot";
+      readonly mark: DotMark;
+      readonly points: readonly ChartPoint[];
+      readonly color: string;
+      readonly radius: number;
     };
 
 export interface Layout {
@@ -175,6 +198,7 @@ const NICE_COUNT = 10;
 const DEFAULT_DOT_RADIUS = 4;
 const LINE_DOT_RADIUS = 3;
 const BAR_GUTTER = 0.05;
+const DEFAULT_BAR_RADIUS = 4;
 
 const CURVES = {
   linear: curveLinear,
@@ -194,6 +218,51 @@ const linePath = (points: readonly ChartPoint[], curve: Curve) =>
     .x((point) => point.x)
     .y((point) => point.y)
     .curve(CURVES[curve])(points) ?? "";
+
+const isAreaDrawn = (point: ChartPoint) =>
+  isDrawn(point) && Number.isFinite(point.y0);
+
+/** `d3-shape`'s area and its top edge, as Astryx's `area` mark draws them. */
+const areaPaths = (points: readonly ChartPoint[], curve: Curve) => ({
+  area:
+    d3Area<ChartPoint>()
+      .defined(isAreaDrawn)
+      .x((point) => point.x)
+      .y0((point) => point.y0)
+      .y1((point) => point.y)
+      .curve(CURVES[curve])(points) ?? "",
+  path:
+    line<ChartPoint>()
+      .defined(isAreaDrawn)
+      .x((point) => point.x)
+      .y((point) => point.y)
+      .curve(CURVES[curve])(points) ?? "",
+});
+
+/** A path `d` from numbers, each written as `String` writes it, as React does. */
+const pathD = (strings: TemplateStringsArray, ...values: readonly number[]) =>
+  String.raw({ raw: strings }, ...values.map(String));
+
+/**
+ * Astryx's `roundedTopRect` and `roundedBottomRect`: a bar whose two corners
+ * away from its baseline round by `radius`, clamped to half its width and
+ * height.
+ */
+const barPath = (point: ChartPoint, width: number, radius: number) => {
+  const x = point.x - width / 2;
+  const y = Math.min(point.y, point.y0);
+  const h = Math.max(0, Math.abs(point.y0 - point.y));
+  const r = Math.min(radius, width / 2, h / 2);
+  const bottom = y + h;
+  const right = x + width;
+  if (point.y <= point.y0)
+    return r > 0
+      ? pathD`M${x},${bottom}V${y + r}Q${x},${y} ${x + r},${y}H${right - r}Q${right},${y} ${right},${y + r}V${bottom}Z`
+      : pathD`M${x},${bottom}V${y}H${right}V${bottom}Z`;
+  return r > 0
+    ? pathD`M${x},${y}V${bottom - r}Q${x},${bottom} ${x + r},${bottom}H${right - r}Q${right},${bottom} ${right},${bottom - r}V${y}Z`
+    : pathD`M${x},${y}V${bottom}H${right}V${y}Z`;
+};
 
 const finiteOr = (value: number, fallback: number) =>
   Number.isFinite(value) ? value : fallback;
@@ -301,13 +370,12 @@ const isStackable = (
 const stackOf = (mark: Mark) =>
   isStackable(mark) && mark.stack !== "" ? mark.stack : undefined;
 
+const dotRadius = (mark: DotMark) =>
+  Math.max(0, finiteOr(mark.radius ?? DEFAULT_DOT_RADIUS, DEFAULT_DOT_RADIUS));
+
 /** How far a mark draws past its x, so the linear range insets by it. */
 const xOverhang = (mark: Mark) => {
-  if (mark._tag === "dot")
-    return Math.max(
-      0,
-      finiteOr(mark.radius ?? DEFAULT_DOT_RADIUS, DEFAULT_DOT_RADIUS),
-    );
+  if (mark._tag === "dot") return dotRadius(mark);
   if (mark._tag === "line" && mark.dots === true) return LINE_DOT_RADIUS;
   return 0;
 };
@@ -495,16 +563,35 @@ export const layout = (input: LayoutInput, width: number | null): Layout => {
       if (mark._tag === "line") {
         const points = pointsOf(mark, (row) => xOf(row, xKey, x));
         return {
+          _tag: "line",
           mark,
           points,
           color,
           path: linePath(points, mark.curve ?? "linear"),
         };
       }
+      if (mark._tag === "area") {
+        const points = pointsOf(mark, (row) => xOf(row, xKey, x));
+        return {
+          _tag: "area",
+          mark,
+          points,
+          color,
+          ...areaPaths(points, mark.curve ?? "linear"),
+        };
+      }
       if (mark._tag === "bar") {
         const isTopOfStack = stackOf(mark) === undefined || tops.has(mark.key);
         if (x._tag !== "band")
-          return { mark, points: [], color, barWidth: 0, isTopOfStack };
+          return {
+            _tag: "bar",
+            mark,
+            points: [],
+            color,
+            barWidth: 0,
+            isTopOfStack,
+            bars: [],
+          };
         const slots =
           mark.group === undefined ? undefined : groups.get(mark.group);
         const gutter = x.bandwidth * BAR_GUTTER;
@@ -525,15 +612,39 @@ export const layout = (input: LayoutInput, width: number | null): Layout => {
             ? Number.NaN
             : start + barOffset + barWidth / 2;
         });
-        return { mark, points, color, barWidth, isTopOfStack };
+        const radius = isTopOfStack
+          ? Math.max(
+              0,
+              finiteOr(mark.radius ?? DEFAULT_BAR_RADIUS, DEFAULT_BAR_RADIUS),
+            )
+          : 0;
+        return {
+          _tag: "bar",
+          mark,
+          points,
+          color,
+          barWidth,
+          isTopOfStack,
+          bars:
+            barWidth > 0
+              ? points.flatMap((point, i) =>
+                  isAreaDrawn(point)
+                    ? [{ index: i, d: barPath(point, barWidth, radius) }]
+                    : [],
+                )
+              : [],
+        };
       }
       const points = pointsOf(mark, (row) => xOf(row, xKey, x));
+      const radius = dotRadius(mark);
       return {
+        _tag: "dot",
         mark,
         color,
+        radius,
         points:
-          mark._tag === "dot" && mark.dodge === true && width !== null
-            ? dodge(points, xOverhang(mark))
+          mark.dodge === true && width !== null
+            ? dodge(points, radius)
             : points,
       };
     }),

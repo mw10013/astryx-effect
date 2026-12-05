@@ -26,7 +26,7 @@ const points = (result: Layout, index = 0) =>
 
 const barOf = (result: Layout, index: number) => {
   const series = result.series[index];
-  if (series?.mark._tag !== "bar" || !("barWidth" in series))
+  if (series?._tag !== "bar")
     throw new Error(`series ${String(index)} is no bar`);
   return series;
 };
@@ -180,6 +180,53 @@ describe("chartLayout", () => {
       assert.strictEqual(barOf(result, 0).barWidth, 47.77142857142857);
       assert.strictEqual(points(result, 0)[0]?.[0], 49.02857142857145);
       assert.strictEqual(points(result, 1)[0]?.[0], 101.82857142857145);
+    });
+  });
+
+  describe("bars", () => {
+    const bars = (input: Partial<LayoutInput>, index = 0) =>
+      barOf(run(input), index).bars;
+
+    it("grows each bar from zero and rounds the two corners away from it", () => {
+      const result = run({ series: [bar("c")] });
+      const { barWidth, points: at } = barOf(result, 0);
+      const [jan, feb] = bars({ series: [bar("c")] });
+      const left = (i: number) => (at[i]?.x ?? 0) - barWidth / 2;
+      const zero = result.y.at(0);
+      // Feb is 3, so the bar rises from zero and its top corners curve.
+      assert.isTrue(feb?.d.startsWith(`M${String(left(1))},${String(zero)}V`));
+      assert.include(feb?.d, `Q${String(left(1))},${String(at[1]?.y)} `);
+      // Jan is -4, so it hangs from zero and its bottom corners curve.
+      assert.isTrue(jan?.d.startsWith(`M${String(left(0))},${String(zero)}V`));
+      assert.include(jan?.d, `Q${String(left(0))},${String(at[0]?.y)} `);
+    });
+
+    it("rounds only the top layer of a stack, and nothing with radius 0", () => {
+      const stacked = {
+        series: [bar("a", { stack: "s" }), bar("b", { stack: "s" })],
+      };
+      for (const { d } of bars(stacked, 0)) assert.notInclude(d, "Q");
+      for (const { d } of bars(stacked, 1)) assert.include(d, "Q");
+      for (const { d } of bars({ series: [bar("a", { radius: 0 })] }))
+        assert.notInclude(d, "Q");
+    });
+
+    it("skips a row with no value, and draws none on a linear x", () => {
+      const gap = MONTHS.map((row, i) => (i === 1 ? { ...row, a: null } : row));
+      assert.deepStrictEqual(
+        bars({ data: gap, series: [bar("a")] }).map((path) => path.index),
+        [0, 2, 3],
+      );
+      assert.lengthOf(
+        bars({
+          data: [
+            { month: 1, a: 3 },
+            { month: 2, a: 5 },
+          ],
+          series: [bar("a")],
+        }),
+        0,
+      );
     });
   });
 

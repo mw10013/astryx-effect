@@ -17,6 +17,7 @@
  *
  *   vp run parity
  *   vp run parity --icons marker
+ *   vp run parity --only chart-   # just the cases whose id starts with it
  *
  * It starts its own Vite server on parity/vite.config.ts, so it
  * needs no dev server.
@@ -311,7 +312,15 @@ const galleryEscape = Effect.fn("Parity.galleryEscape")(function* (
   return stuck;
 });
 
-const run = Effect.fn("Parity.run")(function* (icons: Icons) {
+const run = Effect.fn("Parity.run")(function* (
+  icons: Icons,
+  only: Option.Option<string>,
+) {
+  const picked = (ids: readonly string[]) =>
+    Option.match(only, {
+      onNone: () => ids,
+      onSome: (prefix) => ids.filter((id) => id.startsWith(prefix)),
+    });
   const fs = yield* FileSystem.FileSystem;
   const base = new URL(yield* parityServer);
   if (icons === "marker") base.searchParams.set("icons", icons);
@@ -331,23 +340,27 @@ const run = Effect.fn("Parity.run")(function* (icons: Icons) {
     const effectPage = await context.newPage();
     const astryxCases = await open(astryxPage, base, errors, "astryx");
     const effectCases = await open(effectPage, base, errors, "effect");
-    await shoot(astryxPage, "astryx", astryxCases.ids);
-    await shoot(effectPage, "effect", effectCases.ids);
-    for (const id of astryxCases.modal) {
+    const astryxModal = picked(astryxCases.modal);
+    const effectModal = picked(effectCases.modal);
+    await shoot(astryxPage, "astryx", picked(astryxCases.ids));
+    await shoot(effectPage, "effect", picked(effectCases.ids));
+    for (const id of astryxModal) {
       const expected = await shootModal(astryxPage, base, "astryx", id);
       if (expected !== null) astryxCases.expected.set(id, expected);
     }
-    for (const id of effectCases.modal)
+    for (const id of effectModal)
       await shootModal(effectPage, base, "effect", id);
     return {
       page: astryxPage,
       expected: astryxCases.expected,
-      astryxIds: [...astryxCases.ids, ...astryxCases.modal],
-      effectIds: [...effectCases.ids, ...effectCases.modal],
+      astryxIds: [...picked(astryxCases.ids), ...astryxModal],
+      effectIds: [...picked(effectCases.ids), ...effectModal],
     };
   });
   const { astryxIds, effectIds } = shots;
-  const stuck = yield* galleryEscape(shots.page, base, errors);
+  const stuck = Option.isSome(only)
+    ? undefined
+    : yield* galleryEscape(shots.page, base, errors);
 
   const rows: string[] = [];
   let failed = errors.length > 0;
@@ -382,12 +395,12 @@ const run = Effect.fn("Parity.run")(function* (icons: Icons) {
     }
   }
 
-  if (stuck.length > 0) {
+  if (stuck !== undefined && stuck.length > 0) {
     rows.push(
       `| gallery Escape | FAIL: ${stuck.join(" and ")} modal stayed open |`,
     );
     failed = true;
-  } else {
+  } else if (stuck !== undefined) {
     rows.push("| gallery Escape | closes both modals |");
   }
 
@@ -411,8 +424,14 @@ Command.make(
       ),
       Flag.withDefault("neutral"),
     ),
+    only: Flag.String("only").pipe(
+      Flag.withDescription(
+        "Draw only the cases whose id starts with this, and skip the gallery check",
+      ),
+      Flag.optional,
+    ),
   },
-  ({ icons }) => run(icons),
+  ({ icons, only }) => run(icons, only),
 ).pipe(
   Command.withDescription(
     "Screenshot every parity case with Astryx and with the port, and compare the pixels",
