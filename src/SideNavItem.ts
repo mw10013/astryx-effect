@@ -20,8 +20,10 @@
  * nav moves focus with Tab alone, not the arrow keys `NavigationLinks` adds.
  *
  * Nested items, `children`, sit in a `group` under the row, indented one
- * step per level. With `collapsible`, the kit's `Collapsible` shows and hides
- * them: the caller owns `props.open` and stores what `Toggled` reports. A row
+ * step per level. Without `collapsible` they always show, as Astryx's do with
+ * `collapsible={false}`: Astryx's own default holds the open state in React,
+ * which a view function has nowhere to keep. With `collapsible`, the kit's
+ * `Collapsible` shows and hides them: the caller owns `props.open` and stores what `Toggled` reports. A row
  * without `href` is then the trigger itself, with a chevron at its end; a
  * link row keeps its link and gets a separate toggle button. `actions` sit at
  * the row's end, after the toggle, and the row draws the focus ring while the

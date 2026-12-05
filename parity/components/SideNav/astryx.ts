@@ -29,8 +29,9 @@ export const renderers: Renderers = {
         icon: icon(props.icon),
         selectedIcon: icon(props.selectedIcon),
         actions: actions === undefined ? undefined : render(actions),
-        collapsible:
-          isOpen === undefined ? undefined : { isCollapsed: !isOpen },
+        // Without `collapsible`, the port's nested rows always show, as
+        // Astryx's do with `collapsible={false}`.
+        collapsible: isOpen === undefined ? false : { isCollapsed: !isOpen },
       },
       ...node.children.map(render),
     );
