@@ -1,9 +1,15 @@
 import type { Showcase } from "#site/showcase.ts";
 
+import { ChartAreas } from "./examples/ChartAreas.ts";
+import chartAreasCode from "./examples/ChartAreas.ts?raw";
 import { ChartAxes } from "./examples/ChartAxes.ts";
 import chartAxesCode from "./examples/ChartAxes.ts?raw";
+import { ChartBars } from "./examples/ChartBars.ts";
+import chartBarsCode from "./examples/ChartBars.ts?raw";
 import { ChartCurves } from "./examples/ChartCurves.ts";
 import chartCurvesCode from "./examples/ChartCurves.ts?raw";
+import { ChartDots } from "./examples/ChartDots.ts";
+import chartDotsCode from "./examples/ChartDots.ts?raw";
 import { ChartLines } from "./examples/ChartLines.ts";
 import chartLinesCode from "./examples/ChartLines.ts?raw";
 
@@ -28,6 +34,30 @@ export const showcase: Showcase = {
         "Numbers put x on a linear scale with round ticks. `curve` joins the points, `dots` marks them, and a `null` value leaves a gap. `color` takes any CSS color, such as a data token.",
       code: chartCurvesCode,
       render: (h) => ChartCurves(h, {}),
+    },
+    {
+      id: "areas",
+      title: "Stacked areas",
+      description:
+        "Areas that share a `stack` name pile up from zero, each on the one below. `gradient` fades the fill to transparent at the bottom; `stroke: false` drops the top edge.",
+      code: chartAreasCode,
+      render: (h) => ChartAreas(h, {}),
+    },
+    {
+      id: "bars",
+      title: "Stacked and grouped bars",
+      description:
+        "Bars need categories on x. Bars that share a `group` sit side by side in each band, and bars that also share a `stack` share one slot, piled up. Only the top of a stack rounds its corners. Any mark can join them, such as a target `line`.",
+      code: chartBarsCode,
+      render: (h) => ChartBars(h, {}),
+    },
+    {
+      id: "dots",
+      title: "Dots",
+      description:
+        "A `dot` per row. `dodge` spreads the dots of one series that land on the same x side by side, so equal values stay countable.",
+      code: chartDotsCode,
+      render: (h) => ChartDots(h, {}),
     },
     {
       id: "axes",

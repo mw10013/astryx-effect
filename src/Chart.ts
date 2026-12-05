@@ -13,20 +13,22 @@
  * the plot in those units, stretched over the plot's width; once measured,
  * the units are pixels, the `viewBox` maps them one to one, and the numbers
  * are Astryx's. Before that, strokes keep their width with
- * `vector-effect="non-scaling-stroke"`, and a line's dots are round-capped
- * zero-length paths, which stay round under the stretch.
+ * `vector-effect="non-scaling-stroke"`, dots are round-capped zero-length
+ * paths, which stay round under the stretch, and bars draw square corners,
+ * since their radius clamps to a fraction of a pixel.
  *
- * The props are data: marks come from `line()` in `chartMarks.ts`, and the
- * grid and the axes are `ChartGrid`'s and `ChartAxis`'s props, where Astryx
- * takes their elements.
+ * The props are data: marks come from `line()`, `area()`, `bar()` and
+ * `dot()` in `chartMarks.ts`, and the grid and the axes are `ChartGrid`'s
+ * and `ChartAxis`'s props, where Astryx takes their elements.
  *
- * Left out: the `area`, `bar` and `dot` marks, hover and the tooltip, the
- * legend, the title and subtitle, the hidden data table and the value
- * formatters, which come in the later phases of #69.
+ * Left out: hover and the tooltip, the legend, the title and subtitle, the
+ * hidden data table and the value formatters, which come in the later
+ * phases of #69.
  */
 
 import * as stylex from "@stylexjs/stylex";
 import * as Effect from "effect/Effect";
+import * as Match from "effect/Match";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -46,7 +48,7 @@ import {
   type SeriesLayout,
   YBaseline,
 } from "./chartLayout.ts";
-import { LineMark } from "./chartMarks.ts";
+import { Mark } from "./chartMarks.ts";
 import {
   elementOf,
   type OmittedProps,
@@ -60,7 +62,7 @@ export const ChartProps = Schema.Struct({
   /** The field each row's x is read from. */
   xKey: Schema.String,
   /** The marks, drawn in order against the shared scales. */
-  series: Schema.Array(LineMark),
+  series: Schema.Array(Mark),
   /** Height in pixels. Not finite or negative is 0. Default 300. */
   height: Schema.optional(Schema.Number),
   /** The plot's inset, merged over 24, 24, 32 and 48 from the top. */
@@ -142,6 +144,9 @@ const styles = stylex.create({
 
 const LINE_STROKE_WIDTH = 2;
 const LINE_DOT_RADIUS = 3;
+const AREA_OPACITY = 0.3;
+const AREA_STROKE_WIDTH = 2;
+const DOT_OPACITY = 0.8;
 
 const lineList = new Intl.ListFormat("en", {
   style: "long",
@@ -174,49 +179,162 @@ const plotLayer = <M>(
     overflow,
   });
 
-const lineSeries = <M>(
+type SeriesOf<Tag extends SeriesLayout["_tag"]> = Extract<
+  SeriesLayout,
+  { readonly _tag: Tag }
+>;
+
+/** A mark's opacity in `[0, 1]`, or `fallback` when it is not finite. */
+const unitOr = (value: number | undefined, fallback: number) =>
+  value !== undefined && Number.isFinite(value)
+    ? Math.min(1, Math.max(0, value))
+    : fallback;
+
+/**
+ * A dot at a point: Astryx's `<circle>` once measured, and before that a
+ * round-capped zero-length path, which stays round under the stretch.
+ */
+const point = <M>(
   h: Html.H<M>,
   plot: Layout,
-  series: Extract<SeriesLayout, { readonly path: string }>,
-) => {
+  { x, y }: { readonly x: number; readonly y: number },
+  radius: number,
+  color: string,
+) =>
+  plot.width === null
+    ? h.path.attrs({
+        d: `M${String(x)},${String(y)}h0`,
+        stroke: color,
+        "stroke-width": String(radius * 2),
+        "stroke-linecap": "round",
+        "vector-effect": "non-scaling-stroke",
+      })
+    : h.circle.attrs({
+        cx: String(x),
+        cy: String(y),
+        r: String(radius),
+        fill: color,
+      });
+
+/** A stroke of `width` pixels along `d`, which keeps its width before measuring. */
+const stroke = <M>(
+  h: Html.H<M>,
+  plot: Layout,
+  d: string,
+  color: string,
+  width: number,
+) =>
+  h.path.attrs({
+    d,
+    fill: "none",
+    stroke: color,
+    "stroke-width": String(width),
+    "vector-effect": plot.width === null ? "non-scaling-stroke" : undefined,
+  });
+
+const lineMark = <M>(h: Html.H<M>, plot: Layout, series: SeriesOf<"line">) => {
   const { mark, color, path, points } = series;
   const strokeWidth =
     mark.strokeWidth !== undefined && Number.isFinite(mark.strokeWidth)
       ? Math.max(0, mark.strokeWidth)
       : LINE_STROKE_WIDTH;
-  const isMeasured = plot.width !== null;
-  const dots =
-    mark.dots === true
-      ? points.filter(isDrawn).map(({ x, y }) =>
-          isMeasured
-            ? h.circle.attrs({
-                cx: String(x),
-                cy: String(y),
-                r: String(LINE_DOT_RADIUS),
-                fill: color,
-              })
-            : h.path.attrs({
-                d: `M${String(x)},${String(y)}h0`,
-                stroke: color,
-                "stroke-width": String(LINE_DOT_RADIUS * 2),
-                "stroke-linecap": "round",
-                "vector-effect": "non-scaling-stroke",
-              }),
-        )
-      : [];
   return h.g.children(
-    h.g.children(
-      h.path.attrs({
-        d: path,
-        fill: "none",
-        stroke: color,
-        "stroke-width": String(strokeWidth),
-        "vector-effect": isMeasured ? undefined : "non-scaling-stroke",
-      }),
-      ...dots,
-    ),
+    stroke(h, plot, path, color, strokeWidth),
+    ...(mark.dots === true
+      ? points
+          .filter(isDrawn)
+          .map((at) => point(h, plot, at, LINE_DOT_RADIUS, color))
+      : []),
   );
 };
+
+/**
+ * An area's fill, flat or fading to transparent at the bottom through a
+ * gradient whose id is the chart's own, and its top edge.
+ */
+const areaMark = <M>(
+  h: Html.H<M>,
+  plot: Layout,
+  series: SeriesOf<"area">,
+  index: number,
+) => {
+  const { mark, color, area, path } = series;
+  const opacity = String(unitOr(mark.opacity, AREA_OPACITY));
+  const gradientId = h.id("chart-area-gradient", index);
+  return h.g.children(
+    ...(mark.gradient === true
+      ? [
+          h.defs.children(
+            h.linearGradient
+              .id(gradientId)
+              .attrs({ x1: "0", y1: "0", x2: "0", y2: "1" })
+              .children(
+                h.stop.attrs({
+                  offset: "0%",
+                  "stop-color": color,
+                  "stop-opacity": opacity,
+                }),
+                h.stop.attrs({
+                  offset: "100%",
+                  "stop-color": color,
+                  "stop-opacity": "0",
+                }),
+              ),
+          ),
+          h.path.attrs({
+            d: area,
+            fill: `url(#${gradientId})`,
+            "fill-opacity": "1",
+            stroke: "none",
+          }),
+        ]
+      : [
+          h.path.attrs({
+            d: area,
+            fill: color,
+            "fill-opacity": opacity,
+            stroke: "none",
+          }),
+        ]),
+    mark.stroke === false
+      ? undefined
+      : stroke(h, plot, path, color, AREA_STROKE_WIDTH),
+  );
+};
+
+const barMark = <M>(h: Html.H<M>, series: SeriesOf<"bar">) =>
+  h.g
+    .attr("opacity", String(unitOr(series.mark.opacity, 1)))
+    .children(
+      ...series.bars.map(({ d }) => h.path.attrs({ d, fill: series.color })),
+    );
+
+const dotMark = <M>(h: Html.H<M>, plot: Layout, series: SeriesOf<"dot">) => {
+  const opacity = String(unitOr(series.mark.opacity, DOT_OPACITY));
+  return h.g.children(
+    ...series.points
+      .filter(isDrawn)
+      .map((at) =>
+        point(h, plot, at, series.radius, series.color).attr(
+          "opacity",
+          opacity,
+        ),
+      ),
+  );
+};
+
+/** One series in Astryx's markup: its own `<g>`, in a `<g>` per series. */
+const seriesMark =
+  <M>(h: Html.H<M>, plot: Layout) =>
+  (series: SeriesLayout, index: number) =>
+    h.g.children(
+      Match.valueTags(series, {
+        line: (line) => lineMark(h, plot, line),
+        area: (area) => areaMark(h, plot, area, index),
+        bar: (bar) => barMark(h, bar),
+        dot: (dot) => dotMark(h, plot, dot),
+      }),
+    );
 
 /**
  * A chart of `data` with Astryx's look: one series per mark, against one x
@@ -269,9 +387,7 @@ export const Chart = Html.component({
                       ...ChartGrid(h, plot, props.grid),
                     ),
                 plotLayer(h, plot, "hidden").children(
-                  ...plot.series.flatMap((series) =>
-                    "path" in series ? [lineSeries(h, plot, series)] : [],
-                  ),
+                  ...plot.series.map(seriesMark(h, plot)),
                 ),
                 axisLines.length === 0
                   ? undefined

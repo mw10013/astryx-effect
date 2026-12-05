@@ -5,7 +5,7 @@ import * as HtmlServer from "effect/ui/html/HtmlServer";
 import { Chart, type ChartProps } from "./Chart.ts";
 import { axisTicks } from "./ChartAxis.ts";
 import { layout } from "./chartLayout.ts";
-import { line } from "./chartMarks.ts";
+import { area, bar, dot, line } from "./chartMarks.ts";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"];
 const PROPS: ChartProps = {
@@ -63,7 +63,7 @@ describe("Chart on the server, before a width is measured", () => {
   it("draws each line from the first-paint layout, in its palette color, at a fixed stroke width", async () => {
     const html = await serverHtml(PROPS);
     const expected = layout(PROPS, null).series.map((series) =>
-      "path" in series ? series.path : "",
+      series._tag === "line" ? series.path : "",
     );
     const lines = tags(html, "path").filter(
       (path) => attr(path, "fill") === "none",
@@ -116,6 +116,84 @@ describe("Chart on the server, before a width is measured", () => {
         html,
         `transform:translateX(${String(tick.offset * 100)}%)`,
       );
+    }
+  });
+});
+
+describe("Chart's area, bar and dot marks on the server", () => {
+  const marks = (series: ChartProps["series"]): ChartProps => ({
+    ...PROPS,
+    series,
+  });
+
+  it("fills an area under its first-paint path and strokes its top edge at a fixed width", async () => {
+    const props = marks([area("revenue")]);
+    const html = await serverHtml(props);
+    const [series] = layout(props, null).series;
+    const paths = tags(html, "path");
+    const fill = paths.find((path) => attr(path, "fill-opacity") === "0.3");
+    assert.strictEqual(
+      attr(fill ?? "", "d"),
+      series?._tag === "area" ? series.area : "",
+    );
+    assert.strictEqual(
+      attr(fill ?? "", "fill"),
+      "var(--color-data-categorical-blue)",
+    );
+    const edge = paths.find((path) => attr(path, "fill") === "none");
+    assert.strictEqual(
+      attr(edge ?? "", "d"),
+      series?._tag === "area" ? series.path : "",
+    );
+    assert.strictEqual(attr(edge ?? "", "vector-effect"), "non-scaling-stroke");
+  });
+
+  it("gives each gradient area its own gradient, which its fill names", async () => {
+    const html = await serverHtml(
+      marks([
+        area("revenue", { gradient: true }),
+        area("cost", { gradient: true }),
+      ]),
+    );
+    const ids = tags(html, "linearGradient").map((tag) => attr(tag, "id"));
+    assert.lengthOf(new Set(ids), 2);
+    const fills = tags(html, "path").flatMap((path) => {
+      const fill = attr(path, "fill") ?? "";
+      return fill.startsWith("url(") ? [fill] : [];
+    });
+    assert.deepStrictEqual(
+      fills,
+      ids.map((id) => `url(#${id ?? ""})`),
+    );
+  });
+
+  it("draws a bar per value, inside the plot's fractions, from zero", async () => {
+    const props = marks([bar("revenue")]);
+    const html = await serverHtml(props);
+    const plot = layout(props, null);
+    const bars = tags(html, "path").filter(
+      (path) => attr(path, "fill") === "var(--color-data-categorical-blue)",
+    );
+    assert.lengthOf(bars, MONTHS.length);
+    for (const path of bars) {
+      const d = attr(path, "d") ?? "";
+      const [x, y] = d.slice(1).split(/[V,]/u).map(Number);
+      assert.isTrue((x ?? -1) >= 0 && (x ?? 2) < 1, d);
+      assert.strictEqual(y, plot.y.at(0));
+    }
+  });
+
+  it("draws dots as round, translucent points that stay round", async () => {
+    const html = await serverHtml(marks([dot("revenue", { radius: 5 })]));
+    const dots = tags(html, "path").filter((path) =>
+      (attr(path, "d") ?? "").endsWith("h0"),
+    );
+    assert.lengthOf(dots, MONTHS.length);
+    for (const point of dots) {
+      assert.strictEqual(attr(point, "stroke-width"), "10");
+      assert.strictEqual(attr(point, "stroke-linecap"), "round");
+      assert.strictEqual(attr(point, "opacity"), "0.8");
+      assert.strictEqual(attr(point, "vector-effect"), "non-scaling-stroke");
     }
   });
 });
