@@ -6,6 +6,9 @@ import * as BrowserHost from "effect/ui/html/BrowserHost";
 import * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
 
+import { registerIcons } from "#astryx-effect/icons.ts";
+import { neutralIcons } from "#astryx-effect/neutralIcons.ts";
+
 import {
   type Case as CaseItem,
   CASES,
@@ -15,6 +18,13 @@ import {
   type NodeOf,
   type NodeRegistry,
 } from "./cases.ts";
+import { ICONS, MARKER, MARKER_NAMES } from "./shared/icons.ts";
+
+registerIcons(
+  ICONS === "marker"
+    ? Object.fromEntries(MARKER_NAMES.map((name) => [name, MARKER]))
+    : neutralIcons,
+);
 
 /**
  * Draws a child: a component draws its children through it. A node draws as
