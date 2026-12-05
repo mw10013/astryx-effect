@@ -3,11 +3,19 @@
   "version": "0.0.0",
   "private": true,
   "description": "Effect UI components with Astryx's look",
+  "files": [
+    "src/*.ts",
+    "!src/*.test.ts",
+    "LICENSE"
+  ],
   "type": "module",
   "imports": {
     "#astryx-effect/*": "./src/*",
     "#parity/*": "./parity/*",
     "#scripts/*": "./scripts/*"
+  },
+  "exports": {
+    "./*": "./src/*"
   },
   "scripts": {
     "parity": "vpx scripts/parity.ts",
