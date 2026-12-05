@@ -35,6 +35,7 @@ import { ProgressBar } from "astryx-effect/ProgressBar.ts";
 import { Section } from "astryx-effect/Section.ts";
 import { makeTabList } from "astryx-effect/TabList.ts";
 import { Text } from "astryx-effect/Text.ts";
+import { showToast, ToastProvider } from "astryx-effect/Toast.ts";
 import { VStack } from "astryx-effect/VStack.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
@@ -262,6 +263,27 @@ const styles = stylex.create({
 const className = (...styled: readonly (stylex.StyleXStyles | false)[]) =>
   stylex.props(...styled).className ?? "";
 
+const DemoAction = Schema.Literals([
+  "restock",
+  "edit",
+  "fulfill",
+  "label",
+  "invoice",
+  "timeline-filters",
+]);
+
+type DemoAction = typeof DemoAction.Type;
+
+// Each action's demo toast, keyed by its `uniqueID`.
+const DEMO_TOASTS: Record<DemoAction, string> = {
+  restock: "Demo: a restock would be requested for order #1001 here",
+  edit: "Demo: the order editor would open here",
+  fulfill: `Demo: fulfillment would start for ${String(PRODUCTS.length)} items here`,
+  label: "Demo: a shipping label would be created for order #1001 here",
+  invoice: "Demo: the invoice would be sent to janedoe@email.com here",
+  "timeline-filters": "Demo: timeline filters would open here",
+};
+
 const DetailPageMessage = UiSchema.TaggedEnum({
   ChangedViewport: { isNarrow: Schema.Boolean },
   SelectedTab: { value: OrderTab },
@@ -269,6 +291,9 @@ const DetailPageMessage = UiSchema.TaggedEnum({
   PressedPanelToggle: {},
   ToggledPanelSection: { section: PanelSection, open: Schema.Boolean },
   RequestedRefundDialog: { open: Schema.Boolean },
+  ConfirmedRefund: {},
+  PressedDemoAction: { action: DemoAction },
+  PressedProduct: { index: Schema.Number, name: Schema.String },
 });
 
 export const DetailPage = Html.component({
@@ -307,6 +332,30 @@ export const DetailPage = Html.component({
       $.evolve({ openSections: { ...$.model.openSections, [section]: open } }),
     RequestedRefundDialog: ($, { open }) =>
       $.evolve({ isRefundDialogOpen: open }),
+    // Demo only: replace this toast with the call that performs the action.
+    ConfirmedRefund: ($) =>
+      $.evolve({ isRefundDialogOpen: false }).send(
+        ToastProvider,
+        showToast({
+          body: "Demo: the refund would be issued here",
+          uniqueID: "refund",
+        }),
+      ),
+    // Demo only: replace this toast with the call that performs the action.
+    PressedDemoAction: ($, { action }) =>
+      $.send(
+        ToastProvider,
+        showToast({ body: DEMO_TOASTS[action], uniqueID: action }),
+      ),
+    // Demo only: replace this toast with the link to the product.
+    PressedProduct: ($, { index, name }) =>
+      $.send(
+        ToastProvider,
+        showToast({
+          body: `Demo: ${name} would open here`,
+          uniqueID: `product-${String(index)}`,
+        }),
+      ),
   },
   subscriptions: () => [
     HtmlSubscription.onMediaQuery(NARROW_QUERY, (isNarrow) =>
@@ -348,8 +397,16 @@ export const DetailPage = Html.component({
       );
 
     const actionButtons = [
-      Button(h, { label: "Restock", variant: "secondary" }),
-      Button(h, { label: "Edit", variant: "secondary" }),
+      Button(h, {
+        label: "Restock",
+        variant: "secondary",
+        onPress: DetailPageMessage.PressedDemoAction({ action: "restock" }),
+      }),
+      Button(h, {
+        label: "Edit",
+        variant: "secondary",
+        onPress: DetailPageMessage.PressedDemoAction({ action: "edit" }),
+      }),
     ];
 
     const menuTab = MENU_TABS.find(({ value }) => value === model.activeTab);
@@ -512,15 +569,29 @@ export const DetailPage = Html.component({
           "Items",
           Badge(h, { variant: "warning", label: "Unfulfilled" }),
           [
-            Button(h, { label: "Fulfill item", variant: "ghost" }),
-            Button(h, { label: "Create label", variant: "secondary" }),
+            Button(h, {
+              label: "Fulfill item",
+              variant: "ghost",
+              onPress: DetailPageMessage.PressedDemoAction({
+                action: "fulfill",
+              }),
+            }),
+            Button(h, {
+              label: "Create label",
+              variant: "secondary",
+              onPress: DetailPageMessage.PressedDemoAction({ action: "label" }),
+            }),
           ],
         ),
         List(
           h,
           { density: "spacious", xstyle: styles.itemsList },
-          PRODUCTS.map((product) => ({
+          PRODUCTS.map((product, index) => ({
             label: product.name,
+            onPress: DetailPageMessage.PressedProduct({
+              index,
+              name: product.name,
+            }),
             description: VStack(h, { gap: 0 }).children(
               product.details.map((line) =>
                 Text(h, { type: "supporting", color: "secondary" }).children(
@@ -575,7 +646,13 @@ export const DetailPage = Html.component({
                 }),
               }),
             }),
-            Button(h, { label: "Send Invoice", variant: "secondary" }),
+            Button(h, {
+              label: "Send Invoice",
+              variant: "secondary",
+              onPress: DetailPageMessage.PressedDemoAction({
+                action: "invoice",
+              }),
+            }),
           ],
         ),
         MetadataList(h, {}, [
@@ -657,7 +734,7 @@ export const DetailPage = Html.component({
                   Button(h, {
                     label: "Refund",
                     variant: "primary",
-                    element: dialog.close(h.button),
+                    onPress: DetailPageMessage.ConfirmedRefund(),
                   }),
                 ),
               ),
@@ -677,6 +754,9 @@ export const DetailPage = Html.component({
             variant: "ghost",
             icon: Icon(h, { icon: Funnel }),
             isIconOnly: true,
+            onPress: DetailPageMessage.PressedDemoAction({
+              action: "timeline-filters",
+            }),
           }),
         ),
         VStack(h, { gap: 4 }).children(

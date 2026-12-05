@@ -21,6 +21,7 @@ import { Switch } from "astryx-effect/Switch.ts";
 import { makeTabList } from "astryx-effect/TabList.ts";
 import { Text } from "astryx-effect/Text.ts";
 import { TextInput } from "astryx-effect/TextInput.ts";
+import { showToast, ToastProvider } from "astryx-effect/Toast.ts";
 import { Toolbar } from "astryx-effect/Toolbar.ts";
 import { VStack } from "astryx-effect/VStack.ts";
 import * as Schema from "effect/Schema";
@@ -103,12 +104,7 @@ const NAV_ITEMS = [
   { label: "Travel for work", icon: Briefcase },
 ] as const;
 
-const HOSTING_TOOLS = "Professional hosting tools";
-
-const NavLabel = Schema.Literals([
-  ...NAV_ITEMS.map((item) => item.label),
-  HOSTING_TOOLS,
-]);
+const NavLabel = Schema.Literals(NAV_ITEMS.map((item) => item.label));
 
 // The nav items that open a section. Each title shows beside the phone
 // view's back button, in place of the section's own heading.
@@ -235,6 +231,7 @@ const CHOICES: Record<
 const SettingsSidebarMessage = UiSchema.TaggedEnum({
   ChangedViewport: { isNarrow: Schema.Boolean },
   PressedNavItem: { label: NavLabel },
+  PressedHostingTools: {},
   PressedBack: {},
   SelectedTab: { value: SecurityTab },
   PressedEdit: { row: Row },
@@ -428,14 +425,31 @@ export const SettingsSidebar = Html.component({
         return $.evolve({ isNarrow: () => message.isNarrow });
       }
       case "PressedNavItem": {
-        // Astryx shows a demo toast for an item with no section here; the
-        // repo has no Toast yet, so the item does nothing.
         const { label } = message;
-        if (!isSection(label)) return $.model;
+        if (!isSection(label)) {
+          // Demo only: replace this toast with navigation to the section.
+          return $.send(
+            ToastProvider,
+            showToast({
+              body: `Demo: ${label} settings would open here`,
+              uniqueID: `nav-${label}`,
+            }),
+          );
+        }
         return $.evolve({
           activeNav: () => label,
           mobileView: () => "detail" as const,
         });
+      }
+      case "PressedHostingTools": {
+        // Demo only: replace this toast with the call that performs the action.
+        return $.send(
+          ToastProvider,
+          showToast({
+            body: "Demo: professional hosting tools would open here",
+            uniqueID: "hosting-tools",
+          }),
+        );
       }
       case "PressedBack": {
         return $.evolve({ mobileView: () => "nav" as const });
@@ -515,9 +529,9 @@ export const SettingsSidebar = Html.component({
       Divider(h, {}),
       List(h, { density: "spacious" }, [
         {
-          label: HOSTING_TOOLS,
+          label: "Professional hosting tools",
           startContent: Icon(h, { icon: Wrench }),
-          onPress: Message.PressedNavItem({ label: HOSTING_TOOLS }),
+          onPress: Message.PressedHostingTools(),
         },
       ]),
     );

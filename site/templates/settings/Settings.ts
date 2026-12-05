@@ -18,6 +18,7 @@ import { List } from "astryx-effect/List.ts";
 import { makeTabList } from "astryx-effect/TabList.ts";
 import { Text } from "astryx-effect/Text.ts";
 import { TextInput } from "astryx-effect/TextInput.ts";
+import { showToast, ToastProvider } from "astryx-effect/Toast.ts";
 import { VStack } from "astryx-effect/VStack.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
@@ -115,10 +116,21 @@ const styles = stylex.create({
   },
 });
 
+const SaveGroup = Schema.Literals(["basic", "password", "advanced"]);
+
+type SaveGroup = typeof SaveGroup.Type;
+
+const SAVED: Record<SaveGroup, string> = {
+  basic: "your basic information",
+  password: "your new password",
+  advanced: "your advanced settings",
+};
+
 const SettingsMessage = UiSchema.TaggedEnum({
   ChangedText: { field: TextField, value: Schema.String },
   ToggledSetting: { setting: Toggle, checked: Schema.Boolean },
   PressedNavItem: { item: NavItem },
+  PressedSave: { group: SaveGroup },
   ChangedSearchQuery: { value: Schema.String },
   FocusedSearch: {},
   LeftSearch: {},
@@ -170,8 +182,29 @@ export const Settings = Html.component({
       case "ToggledSetting": {
         return { ...$.model, [message.setting]: message.checked };
       }
-      // Astryx's demo toasts here; an app opens the section's page.
-      case "PressedNavItem":
+      case "PressedNavItem": {
+        if (message.item === CURRENT_NAV) {
+          return $.model;
+        }
+        // Demo only: replace this toast with navigation to the section's page.
+        return $.send(
+          ToastProvider,
+          showToast({
+            body: `Demo: ${message.item} settings would open here`,
+            uniqueID: `nav-${message.item}`,
+          }),
+        );
+      }
+      case "PressedSave": {
+        // Demo only: replace this toast with the call that performs the action.
+        return $.send(
+          ToastProvider,
+          showToast({
+            body: `Demo: ${SAVED[message.group]} would be saved here`,
+            uniqueID: `save-${message.group}`,
+          }),
+        );
+      }
       case "PressedSearchResults": {
         return $.model;
       }
@@ -234,6 +267,7 @@ export const Settings = Html.component({
         },
       });
     const section = (
+      group: SaveGroup,
       title: string,
       description: string,
       gap: 4 | 5,
@@ -248,7 +282,13 @@ export const Settings = Html.component({
         ),
         VStack(h, { gap }).children(
           ...fields,
-          HStack(h).children(Button(h, { label: "Save", variant: "primary" })),
+          HStack(h).children(
+            Button(h, {
+              label: "Save",
+              variant: "primary",
+              onPress: SettingsMessage.PressedSave({ group }),
+            }),
+          ),
         ),
       );
     const results = matchingSettings(model.searchQuery);
@@ -374,6 +414,7 @@ export const Settings = Html.component({
               ),
             ),
             section(
+              "basic",
               "Basic information",
               "View and update your personal details and account information.",
               4,
@@ -386,6 +427,7 @@ export const Settings = Html.component({
             ),
             Divider(h),
             section(
+              "password",
               "Change password",
               "Update your password to keep your account secure.",
               4,
@@ -397,6 +439,7 @@ export const Settings = Html.component({
             ),
             Divider(h),
             section(
+              "advanced",
               "Advanced settings",
               "Configure detailed account preferences and security options.",
               5,
