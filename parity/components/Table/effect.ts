@@ -14,9 +14,13 @@ import type { TableCaseRow } from "./cases.ts";
 const TableCaseMessage = UiSchema.TaggedEnum({
   ChangedSort: {},
   ChangedFilter: {},
+  ChangedSelection: {},
 });
 
-/** A table whose sort and filter controls send messages that change nothing. */
+/**
+ * A table whose sort, filter and selection controls send messages that
+ * change nothing.
+ */
 const ControlledTable = Html.component({
   name: "ControlledTable",
   props: Schema.Struct({ node: Schema.Unknown }),
@@ -26,18 +30,34 @@ const ControlledTable = Html.component({
   init: () => ({}),
   update: ($) => $.model,
   view: (h) => {
-    const node = h.props.node as NodeOf<"Table">;
+    const { disabledIds, unselectableIds, ...props } = (
+      h.props.node as NodeOf<"Table">
+    ).props;
     return Table(h, {
-      ...node.props,
+      ...props,
       onSortChange: () => TableCaseMessage.ChangedSort(),
       onFilterChange: () => TableCaseMessage.ChangedFilter(),
+      ...(props.selectedKeys === undefined
+        ? {}
+        : {
+            idKey: "id",
+            onSelectionChange: () => TableCaseMessage.ChangedSelection(),
+            getIsItemEnabled: (row: TableCaseRow) =>
+              !(disabledIds ?? []).includes(String(row.id)),
+            getIsItemSelectable: (row: TableCaseRow) =>
+              !(unselectableIds ?? []).includes(String(row.id)),
+          }),
     });
   },
 });
 
 export const renderers: Renderers = {
   Table: (h, node, render) => {
-    if (node.props.sort !== undefined || node.props.filters !== undefined) {
+    if (
+      node.props.sort !== undefined ||
+      node.props.filters !== undefined ||
+      node.props.selectedKeys !== undefined
+    ) {
       return ControlledTable(h, { props: { node } });
     }
     const { data, columns, ...props } = node.props;

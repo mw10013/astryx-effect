@@ -51,8 +51,8 @@ const PORTS = [
     name: "Table",
     file: "Table.ts",
     args: "unknown, Record<string, unknown>",
-    // `useTableSortable`'s and `useTableFiltering`'s configs, which Astryx
-    // passes through `plugins`.
+    // `useTableSortable`'s, `useTableFiltering`'s and `useTableSelection`'s
+    // configs, which Astryx passes through `plugins`.
     unlisted: [
       "aria-label",
       "aria-labelledby",
@@ -62,6 +62,12 @@ const PORTS = [
       "isMultiSortEnabled",
       "filters",
       "onFilterChange",
+      "selectedKeys",
+      "onSelectionChange",
+      "getIsItemSelectable",
+      "getIsItemEnabled",
+      "getRowLabel",
+      "hasRowHighlight",
     ],
   },
   {

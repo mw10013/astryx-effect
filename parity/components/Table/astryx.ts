@@ -9,6 +9,8 @@ import {
   type TableFilterState,
   type TableSortState,
   useTableFiltering,
+  useTableSelection,
+  useTableSelectionState,
   useTableSortable,
 } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
@@ -67,22 +69,46 @@ const searchConfigOf = (
   ),
 });
 
+const NO_SELECTION_CHANGE = () => undefined;
+
 /**
- * A table whose `sort` and `filter` plugins draw `sort` and `filters` and
- * change nothing on a press.
+ * A table whose `sort`, `filter` and `selection` plugins draw `sort`,
+ * `filters` and `selectedKeys` and change nothing on a press.
  */
 const ControlledTable = ({
   sort,
   isMultiSortEnabled,
   filters,
+  selectedKeys,
+  hasRowHighlight,
+  disabledIds,
+  unselectableIds,
   caseColumns,
   ...props
 }: Readonly<Record<string, unknown>> & {
+  readonly data: TableCaseRow[];
   readonly sort: TableSortState | undefined;
   readonly isMultiSortEnabled: boolean | undefined;
   readonly filters: TableFilterState | undefined;
+  readonly selectedKeys: readonly string[] | undefined;
+  readonly hasRowHighlight: boolean | undefined;
+  readonly disabledIds: readonly string[] | undefined;
+  readonly unselectableIds: readonly string[] | undefined;
   readonly caseColumns: readonly TableCaseColumn[];
 }) => {
+  const { selectionConfig } = useTableSelectionState<TableCaseRow>({
+    data: props.data,
+    idKey: (row) => String(row.id),
+    selectedKeys: new Set(selectedKeys),
+    setSelectedKeys: NO_SELECTION_CHANGE,
+    getIsItemEnabled: (row) => !(disabledIds ?? []).includes(String(row.id)),
+    getIsItemSelectable: (row) =>
+      !(unselectableIds ?? []).includes(String(row.id)),
+  });
+  const selectionPlugin = useTableSelection({
+    ...selectionConfig,
+    hasRowHighlight: hasRowHighlight !== false,
+  });
   const sortPlugin = useTableSortable({
     sort: sort ?? [],
     onSortChange: () => undefined,
@@ -98,16 +124,29 @@ const ControlledTable = ({
     plugins: {
       ...(sort === undefined ? {} : { sort: sortPlugin }),
       ...(filters === undefined ? {} : { filter: filterPlugin }),
+      ...(selectedKeys === undefined ? {} : { selection: selectionPlugin }),
     },
+    ...(selectedKeys === undefined ? {} : { idKey: "id" }),
   });
 };
 
 export const renderers: Renderers = {
   Table: (node, render) => {
-    const { data, columns, sort, isMultiSortEnabled, filters, ...props } =
-      node.props;
+    const {
+      data,
+      columns,
+      sort,
+      isMultiSortEnabled,
+      filters,
+      selectedKeys,
+      hasRowHighlight,
+      disabledIds,
+      unselectableIds,
+      ...props
+    } = node.props;
     const rows = data === undefined ? undefined : [...data];
-    const controlled = sort !== undefined || filters !== undefined;
+    const controlled =
+      sort !== undefined || filters !== undefined || selectedKeys !== undefined;
     return createElement(loose(controlled ? ControlledTable : Table), {
       ...props,
       ...(controlled
@@ -115,6 +154,10 @@ export const renderers: Renderers = {
             sort: sort === undefined ? undefined : [...sort],
             isMultiSortEnabled,
             filters,
+            selectedKeys,
+            hasRowHighlight,
+            disabledIds,
+            unselectableIds,
             caseColumns: columns ?? [],
           }
         : {}),
