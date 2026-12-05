@@ -35,7 +35,7 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import { chromium, type Locator, type Page } from "playwright";
 
-import type { CaseState, ExpectedDiff } from "#parity/cases.ts";
+import type { CaseState, ExpectedDiff, PointerState } from "#parity/cases.ts";
 
 import { comparePng, describeDiff, differs } from "./lib/compare-png.ts";
 import { parityServer } from "./lib/parity-server.ts";
@@ -171,7 +171,12 @@ const CONTROLS = [
  * pointer moves and no pointer handler runs; active keeps hover on, as a
  * mouse press does.
  */
-const applyState = async (page: Page, box: Locator, state: CaseState) => {
+const applyState = async (
+  page: Page,
+  box: Locator,
+  state: CaseState | PointerState,
+) => {
+  if ("pointer" in state) return rest(page, box, state);
   const target = CONTROLS.map((role) =>
     box.getByRole(role, { name: state.target, exact: true }),
   ).reduce((all, one) => all.or(one));
@@ -228,6 +233,32 @@ const applyState = async (page: Page, box: Locator, state: CaseState) => {
 };
 
 /**
+ * Moves the mouse to a point in the case's box, so each side's pointer
+ * handlers run, waits for the popover it opens, if it does, and for two
+ * frames, and returns the step that moves it to the page's corner, off every
+ * case.
+ */
+const rest = async (page: Page, box: Locator, state: PointerState) => {
+  const bounds = await box.boundingBox();
+  if (bounds === null) throw new Error("no box to point at");
+  await page.mouse.move(bounds.x + state.pointer.x, bounds.y + state.pointer.y);
+  if (state.opensPopover === true) {
+    await page.waitForFunction(
+      () => document.querySelector(":popover-open") !== null,
+    );
+  }
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      }),
+  );
+  return async () => {
+    await page.mouse.move(0, 0);
+  };
+};
+
+/**
  * Shows one case's box alone, at the top of the page. A case's pixels hang on
  * where it sits on the page, so each draws in the same place whatever the
  * cases before it. They hang on what Chromium last painted there too: drawn
@@ -256,7 +287,11 @@ const shoot = async (page: Page, side: string, ids: readonly string[]) => {
     const clear =
       state === null
         ? undefined
-        : await applyState(page, box, JSON.parse(state) as CaseState);
+        : await applyState(
+            page,
+            box,
+            JSON.parse(state) as CaseState | PointerState,
+          );
     await box.screenshot({
       path: path.join(OUT, side, `${id}.png`),
       animations: "disabled",

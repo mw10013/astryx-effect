@@ -1,11 +1,15 @@
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as HtmlServer from "effect/ui/html/HtmlServer";
+import * as HtmlLocator from "effect/ui/html/testing/HtmlLocator";
+import * as HtmlScene from "effect/ui/html/testing/HtmlScene";
+import * as Locator from "effect/ui/testing/Locator";
 
-import { Chart, type ChartProps } from "./Chart.ts";
+import { Chart, type ChartProps, MeasureChartWidth } from "./Chart.ts";
 import { axisTicks } from "./ChartAxis.ts";
-import { layout } from "./chartLayout.ts";
+import { hoverColumns, layout } from "./chartLayout.ts";
 import { area, bar, dot, line } from "./chartMarks.ts";
+import { PlaceTooltip, placeTooltipArgs } from "./ChartTooltip.ts";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"];
 const PROPS: ChartProps = {
@@ -196,6 +200,83 @@ describe("Chart's area, bar and dot marks on the server", () => {
       assert.strictEqual(attr(point, "vector-effect"), "non-scaling-stroke");
     }
   });
+});
+
+describe("Chart hover", () => {
+  const TOOLTIP: ChartProps = { ...PROPS, tooltip: true };
+  const card = HtmlLocator.role("tooltip");
+  /** The transparent column where row `index` of series `series` is nearest. */
+  const column = (props: ChartProps, index: number, series = 0) => {
+    const hit = hoverColumns(layout(props, null)).find(
+      (each) => each.index === index && each.series === series,
+    );
+    return Locator.and(
+      Locator.attr("fill", "transparent"),
+      Locator.attr("x", String(hit?.x0)),
+    );
+  };
+
+  it("draws a column per point to hover only with a tooltip", async () => {
+    const columns = (html: string) =>
+      tags(html, "rect").filter((rect) => attr(rect, "fill") === "transparent");
+    assert.lengthOf(
+      columns(await serverHtml(TOOLTIP)),
+      hoverColumns(layout(TOOLTIP, null)).length,
+    );
+    assert.lengthOf(columns(await serverHtml(PROPS)), 0);
+  });
+
+  /** Acknowledges the card's mount, placed against the hovered point. */
+  const placed = (s: HtmlScene.Steps<typeof Chart>) => {
+    const anchor = s.get(
+      Locator.and(Locator.tag("rect"), Locator.attr("fill", "none")),
+    );
+    return s.expectMount(
+      PlaceTooltip(placeTooltipArgs(anchor.attrs?.id ?? "")),
+    );
+  };
+
+  it.effect(
+    "shows the row the pointer enters, and hides it as the pointer leaves the plot",
+    () =>
+      Effect.gen(function* () {
+        const s = yield* HtmlScene.make(Chart, TOOLTIP);
+        s.expectMount(MeasureChartWidth())
+          .expect(card)
+          .toBeAbsent()
+          .fire(column(TOOLTIP, 1), "pointerenter")
+          .expect(card)
+          .toHaveText(/^Feb.*revenue\s*19.*cost\s*9$/su);
+        placed(s)
+          .fire(column(TOOLTIP, 4), "pointerenter")
+          .expect(card)
+          .toHaveText(/^May/u);
+        placed(s)
+          .fire(column(TOOLTIP, 4), "pointerleave")
+          .expect(card)
+          .toBeAbsent();
+      }),
+  );
+
+  it.effect(
+    "reads a missing value as No data, with one series' value alone",
+    () =>
+      Effect.gen(function* () {
+        const props: ChartProps = {
+          ...TOOLTIP,
+          data: PROPS.data.map((row, i) =>
+            i === 2 ? { ...row, revenue: null } : row,
+          ),
+          series: [line("revenue")],
+        };
+        const s = yield* HtmlScene.make(Chart, props);
+        s.expectMount(MeasureChartWidth())
+          .fire(column(props, 2), "pointerenter")
+          .expect(card)
+          .toHaveText(/^Mar\s*No data$/u);
+        placed(s);
+      }),
+  );
 });
 
 describe("ChartAxis ticks", () => {

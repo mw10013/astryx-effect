@@ -85,7 +85,9 @@ const notes = (item: Case) => {
   if (item.state !== undefined) {
     rows.push([
       "state",
-      `${item.state.pseudo} on "${item.state.target}"`,
+      "pointer" in item.state
+        ? `pointer at ${String(item.state.pointer.x)}, ${String(item.state.pointer.y)}`
+        : `${item.state.pseudo} on "${item.state.target}"`,
       false,
     ]);
   }

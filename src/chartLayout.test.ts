@@ -2,11 +2,12 @@ import { assert, describe, it } from "@effect/vitest";
 
 import {
   type ChartRow,
+  hoverColumns,
   type Layout,
   layout,
   type LayoutInput,
 } from "./chartLayout.ts";
-import { area, bar, line } from "./chartMarks.ts";
+import { area, bar, dot, line } from "./chartMarks.ts";
 
 // Expected values are Astryx 0.1.9 `computeLayout`'s for the same input, in a
 // 600 px chart with the default margins: a 528 x 244 plot.
@@ -227,6 +228,51 @@ describe("chartLayout", () => {
         }),
         0,
       );
+    });
+  });
+
+  describe("hover columns", () => {
+    /** The point Astryx picks for a pointer at `x`: the nearest, first on a tie. */
+    const nearestAt = (result: Layout, x: number) => {
+      let best: { index: number; series: number } | undefined;
+      let distance = Number.POSITIVE_INFINITY;
+      result.series.forEach((series, s) => {
+        series.points.forEach((point, index) => {
+          if (Math.abs(point.x - x) < distance) {
+            distance = Math.abs(point.x - x);
+            best = { index, series: s };
+          }
+        });
+      });
+      return best;
+    };
+
+    const columnAt = (result: Layout, x: number) => {
+      const column = hoverColumns(result).find(
+        (each) => x >= each.x0 && x < each.x1,
+      );
+      return column && { index: column.index, series: column.series };
+    };
+
+    it("picks, at every x, the point nearest the pointer across all series", () => {
+      for (const series of [
+        [line("a"), line("b")],
+        [bar("a", { group: "g" }), bar("b", { group: "g" }), line("c")],
+        [dot("a"), dot("b")],
+      ]) {
+        const result = run({ series });
+        for (let x = 0; x < result.plotWidth; x += 3.7)
+          assert.deepStrictEqual(columnAt(result, x), nearestAt(result, x));
+      }
+    });
+
+    it("spans the whole plot without gaps, in fractions before measuring", () => {
+      const columns = hoverColumns(run({}, null));
+      assert.strictEqual(columns[0]?.x0, 0);
+      assert.strictEqual(columns.at(-1)?.x1, 1);
+      columns.slice(1).forEach((column, i) => {
+        assert.strictEqual(column.x0, columns[i]?.x1);
+      });
     });
   });
 

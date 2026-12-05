@@ -674,3 +674,40 @@ const dodge = (points: readonly ChartPoint[], radius: number): ChartPoint[] => {
     x: point.x + (shift.get(i) ?? 0),
   }));
 };
+
+/**
+ * The stretch of the plot's x where one series' point at one row is the
+ * nearest point, in plot units.
+ */
+export interface HoverColumn {
+  readonly index: number;
+  readonly series: number;
+  readonly x0: number;
+  readonly x1: number;
+}
+
+/**
+ * Splits the plot's width into columns, one per point that is nearer than
+ * any other to every x in it, as Astryx's `Chart` picks the point under the
+ * pointer: the nearest x across every series, the first series and row
+ * winning a tie. Each boundary is the midpoint between two points.
+ */
+export const hoverColumns = (plot: Layout): readonly HoverColumn[] => {
+  const hits = plot.series
+    .flatMap((series, s) =>
+      series.points.map((point, index) => ({ index, series: s, x: point.x })),
+    )
+    .filter((hit) => Number.isFinite(hit.x))
+    .toSorted((a, b) => a.x - b.x);
+  const nearest = hits.filter((hit, i) => hit.x !== hits[i - 1]?.x);
+  return nearest.flatMap((hit, i) => {
+    const before = nearest[i - 1];
+    const after = nearest[i + 1];
+    const x0 = before === undefined ? 0 : Math.max(0, (before.x + hit.x) / 2);
+    const x1 =
+      after === undefined
+        ? plot.plotWidth
+        : Math.min(plot.plotWidth, (hit.x + after.x) / 2);
+    return x1 > x0 ? [{ index: hit.index, series: hit.series, x0, x1 }] : [];
+  });
+};

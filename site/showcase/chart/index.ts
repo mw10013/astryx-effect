@@ -23,7 +23,7 @@ export const showcase: Showcase = {
       id: "lines",
       title: "Lines over categories",
       description:
-        "Each `line()` takes the next color of the categorical palette. Categories put x on a band scale, each value at its band's center; `grid` and `axes` take `ChartGrid`'s and `ChartAxis`'s props.",
+        "Each `line()` takes the next color of the categorical palette. Categories put x on a band scale, each value at its band's center; `grid` and `axes` take `ChartGrid`'s and `ChartAxis`'s props. With `tooltip`, hovering shows the nearest row's values; the chart holds the hovered row itself.",
       code: chartLinesCode,
       render: (h) => ChartLines(h, {}),
     },
