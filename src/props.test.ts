@@ -69,6 +69,7 @@ const PORTS = [
     unlisted: ["xstyle"],
   },
   { name: "Spinner", file: "Spinner.ts" },
+  { name: "Badge", file: "Badge.ts", args: "unknown", unlisted: ["xstyle"] },
   { name: "Divider", file: "Divider.ts", args: "unknown" },
   {
     name: "ProgressBar",
