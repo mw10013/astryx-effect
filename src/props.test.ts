@@ -193,6 +193,13 @@ const PORTS = [
     lookProps: "TabListLookProps",
     unlisted: ["aria-label"],
   },
+  // Switch takes Astryx's `BaseProps` `xstyle`, which its CLI page omits.
+  {
+    name: "Switch",
+    file: "Switch.ts",
+    lookProps: "SwitchLookProps",
+    unlisted: ["xstyle"],
+  },
   {
     name: "Tab",
     file: "TabList.ts",
