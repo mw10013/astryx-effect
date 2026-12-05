@@ -7,6 +7,7 @@ import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
+import { AppShell } from "#astryx-effect/AppShell.ts";
 import { Banner } from "#astryx-effect/Banner.ts";
 import { Button } from "#astryx-effect/Button.ts";
 import { Card } from "#astryx-effect/Card.ts";
@@ -20,6 +21,7 @@ import { SegmentedControl } from "#astryx-effect/SegmentedControl.ts";
 import { Selector } from "#astryx-effect/Selector.ts";
 import { Spinner } from "#astryx-effect/Spinner.ts";
 import { Stack } from "#astryx-effect/Stack.ts";
+import { TabList } from "#astryx-effect/TabList.ts";
 import { Text } from "#astryx-effect/Text.ts";
 import { TextArea } from "#astryx-effect/TextArea.ts";
 import { TextInput } from "#astryx-effect/TextInput.ts";
@@ -37,6 +39,7 @@ import {
   type Node,
   type PopoverProps,
 } from "./cases.ts";
+import { shellFrame } from "./shell.ts";
 
 // An inline dialog leaves focus where it is, as Astryx's inline dialog does.
 const dialog = <M>(
@@ -162,6 +165,36 @@ const render = <M>(h: Html.H<M>, node: Node): View.Content<M> => {
       ...props,
       icon: icon === undefined ? undefined : Icon(h, { icon, size: "sm" }),
     });
+  }
+  if (node.component === "AppShell") {
+    const { topNav, banner, ...props } = node.props;
+    return AppShell(h, {
+      ...props,
+      topNav: topNav === undefined ? undefined : render(h, topNav),
+      banner: banner === undefined ? undefined : render(h, banner),
+      xstyle: shellFrame.frame,
+      children: node.children.map((child) =>
+        typeof child === "string" ? child : render(h, child),
+      ),
+    });
+  }
+  if (node.component === "TabList") {
+    const { value, ...props } = node.props;
+    return TabList(
+      h,
+      {
+        ...props,
+        props: { value },
+        onEmit: { Selected: () => undefined },
+      },
+      node.children.map(({ props: { icon, ...tab } }) => ({
+        ...tab,
+        icon: icon === undefined ? undefined : Icon(h, { icon, size: "sm" }),
+      })),
+    );
+  }
+  if (node.component === "Tab") {
+    throw new Error("a Tab outside its TabList");
   }
   if (node.component === "SegmentedControlItem") {
     throw new Error("a SegmentedControlItem outside its SegmentedControl");

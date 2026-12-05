@@ -22,6 +22,10 @@ import type * as KitButton from "effect/ui/kit/Button";
 import { ChevronDown, Compass, Ellipsis, Folder, type IconNode } from "lucide";
 
 import type {
+  AppShellVariant,
+  AppShellProps as PortAppShellProps,
+} from "#astryx-effect/AppShell.ts";
+import type {
   BannerContainer,
   BannerElevation,
   BannerStatus,
@@ -68,6 +72,11 @@ import type {
   StackProps as PortStackProps,
   StackElement,
 } from "#astryx-effect/Stack.ts";
+import type {
+  TabListLookProps,
+  TabListSize,
+  TabLookProps,
+} from "#astryx-effect/TabList.ts";
 import type {
   TextProps as PortTextProps,
   TextElement,
@@ -216,6 +225,39 @@ export type PopoverProps = Omit<
   readonly button: ButtonProps;
 };
 
+/**
+ * The shell's slots as nodes, which each host draws its own way. Each host
+ * gives the shell `shellFrame` (`shell.ts`), a fixed height, so a case fits
+ * its box where Astryx's shell fills the viewport.
+ */
+export type AppShellProps = Omit<
+  PortAppShellProps<never>,
+  "children" | "topNav" | "banner" | "xstyle"
+> & {
+  readonly topNav?: Node | undefined;
+  readonly banner?: Node | undefined;
+};
+
+/** The selected tab's `value`, which the kit's `props.value` holds. */
+export type TabListProps = Omit<TabListLookProps, "xstyle"> & {
+  readonly value: string;
+};
+
+// A Lucide icon, which each host draws as its Icon at `sm`.
+export type TabProps = Omit<
+  TabLookProps<never>,
+  "xstyle" | "icon" | "selectedIcon" | "endContent"
+> & {
+  readonly value: string;
+  readonly icon?: IconNode | undefined;
+};
+
+export interface TabNode {
+  readonly component: "Tab";
+  readonly props: TabProps;
+  readonly children: readonly [];
+}
+
 export type Child = string | Node;
 
 export type Node =
@@ -314,6 +356,17 @@ export type Node =
       readonly props: PopoverProps;
       readonly children: readonly [];
     }
+  | {
+      readonly component: "AppShell";
+      readonly props: AppShellProps;
+      readonly children: readonly Child[];
+    }
+  | {
+      readonly component: "TabList";
+      readonly props: TabListProps;
+      readonly children: readonly TabNode[];
+    }
+  | TabNode
   | SegmentedControlItemNode;
 
 export interface SegmentedControlItemNode {
@@ -711,6 +764,50 @@ const tall = () => [
 ];
 
 const W = 320;
+
+/** Wide enough for Astryx's shell to lay out as it does above `md`. */
+const SHELL_W = 720;
+
+const APP_SHELL_VARIANTS = [
+  "wash",
+  "surface",
+  "section",
+  "elevated",
+] as const satisfies readonly AppShellVariant[];
+
+const appShell = (props: Partial<AppShellProps> = {}): Node => ({
+  component: "AppShell",
+  props: {
+    contentPadding: 4,
+    topNav: hstack(
+      { padding: 2, gap: 2, vAlign: "center" },
+      text("xnotes", { weight: "semibold" }),
+    ),
+    ...props,
+  },
+  children: [text("The panes go here.")],
+});
+
+const TAB_LIST_SIZES = [
+  "sm",
+  "md",
+  "lg",
+] as const satisfies readonly TabListSize[];
+
+const tabList = (
+  props: Partial<TabListProps> = {},
+  ...tabs: TabProps[]
+): Node => ({
+  component: "TabList",
+  props: { value: "left", "aria-label": "Panes", ...props },
+  children: (tabs.length > 0
+    ? tabs
+    : [
+        { value: "left", label: "A · stash" },
+        { value: "right", label: "B · review" },
+      ]
+  ).map((tab) => ({ component: "Tab", props: tab, children: [] })),
+});
 
 const STATES = [
   "hover",
@@ -1854,4 +1951,87 @@ export const CASES: readonly Case[] = [
     node: popover({ content: LONG_TOOLTIP, width: 280 }),
     state: OPEN_POPOVER,
   },
+  ...APP_SHELL_VARIANTS.map((variant) => ({
+    id: `app-shell-${variant}`,
+    width: SHELL_W,
+    node: appShell({ variant }),
+  })),
+  ...APP_SHELL_VARIANTS.map((variant) => ({
+    id: `app-shell-banner-${variant}`,
+    width: SHELL_W,
+    node: appShell({
+      variant,
+      banner: text("Maintenance tonight at nine", { color: "secondary" }),
+    }),
+  })),
+  {
+    id: "app-shell-auto",
+    width: SHELL_W,
+    node: appShell({ height: "auto" }),
+  },
+  {
+    id: "app-shell-content-padding-0",
+    width: SHELL_W,
+    node: appShell({ contentPadding: 0 }),
+  },
+  {
+    id: "app-shell-no-top-nav",
+    width: SHELL_W,
+    node: appShell({ topNav: undefined }),
+  },
+  ...TAB_LIST_SIZES.map((size) => ({
+    id: `tab-list-${size}`,
+    width: W,
+    node: tabList({ size }),
+  })),
+  {
+    id: "tab-list-fill",
+    width: W,
+    node: tabList({ layout: "fill" }),
+  },
+  {
+    id: "tab-list-divider",
+    width: W,
+    node: tabList({ hasDivider: true }),
+  },
+  {
+    id: "tab-list-icons",
+    width: W,
+    node: tabList(
+      {},
+      { value: "left", label: "A", icon: Folder },
+      { value: "right", label: "Explore", icon: Compass, isLabelHidden: true },
+    ),
+  },
+  {
+    // A strip narrower than its tabs scrolls; the selected tab starts it.
+    id: "tab-list-overflow",
+    width: 160,
+    node: tabList(
+      {},
+      { value: "left", label: "A · alicia-orig-002" },
+      { value: "right", label: "B · clogs-001" },
+    ),
+    expectedDiff: {
+      reason:
+        "Astryx fades the strip's end and draws a scroll button over it, measured in React; the port leaves out both",
+    },
+  },
+  ...STATES.map((pseudo) => ({
+    // Focus lands on the selected tab, the strip's one tab stop; a pointer
+    // presses one that is not selected.
+    id: `tab-list-${pseudo}`,
+    width: W,
+    node: ringRoom(tabList()),
+    state: {
+      pseudo,
+      target: pseudo === "focus-visible" ? "A · stash" : "B · review",
+    },
+    ...(pseudo === "focus-visible" && {
+      expectedDiff: {
+        reason:
+          "Astryx shows its arrow-key hint popover on first keyboard focus; the kit's Tabs has no hint, and the port takes the kit's behavior as it is",
+      },
+    }),
+  })),
 ];

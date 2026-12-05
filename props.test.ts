@@ -141,6 +141,19 @@ const PORTS = [
   { name: "LayoutHeader", file: "Layout.ts", unlisted: ["xstyle"] },
   { name: "LayoutContent", file: "Layout.ts", unlisted: ["xstyle"] },
   { name: "LayoutFooter", file: "Layout.ts", unlisted: ["xstyle"] },
+  { name: "AppShell", file: "AppShell.ts", args: "unknown" },
+  {
+    name: "TabList",
+    file: "TabList.ts",
+    lookProps: "TabListLookProps",
+    unlisted: ["aria-label"],
+  },
+  {
+    name: "Tab",
+    file: "TabList.ts",
+    lookProps: "TabLookProps",
+    args: "unknown",
+  },
 ] as const;
 
 const LITERALS =

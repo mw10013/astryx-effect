@@ -212,10 +212,10 @@ const regionPadding = (padding: SpacingStep | undefined) =>
         containerPaddingBlockEndVarStyles[padding],
       ];
 
-export interface LayoutProps<M> {
-  readonly header?: View.Content<M> | undefined;
-  readonly content?: View.Content<M> | undefined;
-  readonly footer?: View.Content<M> | undefined;
+export interface LayoutProps<M, R = never> {
+  readonly header?: View.Input<M, R>;
+  readonly content?: View.Input<M, R>;
+  readonly footer?: View.Input<M, R>;
   /** `fill`, the default, fills the container's height; `auto` grows. */
   readonly height?: LayoutHeight | undefined;
   /** Padding at the layout's outer edges, on the spacing scale. */
@@ -254,10 +254,10 @@ export const LayoutOmittedProps = {
  * `LayoutHeader`, `LayoutContent` and `LayoutFooter`. Returns the root's
  * builder with the regions drawn.
  */
-export const Layout = <M>(
+export const Layout = <M, R = never>(
   h: Html.H<M>,
-  props: LayoutProps<M>,
-): ElementOf<M, "div"> => {
+  props: LayoutProps<M, R>,
+) => {
   const height = props.height ?? "fill";
   const isFill = height === "fill";
   const { padding } = props;
@@ -312,11 +312,11 @@ export interface LayoutHeaderProps extends LayoutEdgeProps {
 
 export type LayoutFooterProps = LayoutEdgeProps;
 
-const edge = <M>(
+const edge = <M, R>(
   h: Html.H<M>,
   side: "header" | "footer",
   props: LayoutHeaderProps,
-  children: View.Content<M>,
+  children: View.Input<M, R>,
 ) => {
   const isHeader = side === "header";
   const hasDivider = props.hasDivider === true;
@@ -351,22 +351,21 @@ const edge = <M>(
  * A layout's header: the root's builder, with `children` drawn in its padded
  * box. Chain attributes and handlers on it, not children.
  */
-export const LayoutHeader = <M>(
+export const LayoutHeader = <M, R = never>(
   h: Html.H<M>,
   props: LayoutHeaderProps,
-  children: View.Content<M>,
-): ElementOf<M, "div"> => edge(h, "header", props, children);
+  children: View.Input<M, R>,
+) => edge(h, "header", props, children);
 
 /**
  * A layout's footer: the root's builder, with `children` drawn in its padded
  * box. Chain attributes and handlers on it, not children.
  */
-export const LayoutFooter = <M>(
+export const LayoutFooter = <M, R = never>(
   h: Html.H<M>,
   props: LayoutFooterProps,
-  children: View.Content<M>,
-): ElementOf<M, "div"> =>
-  edge(h, "footer", { ...props, paddingBlockEnd: undefined }, children);
+  children: View.Input<M, R>,
+) => edge(h, "footer", { ...props, paddingBlockEnd: undefined }, children);
 
 export interface LayoutContentProps {
   /** Padding on every edge, on the spacing scale. */

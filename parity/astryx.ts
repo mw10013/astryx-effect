@@ -1,4 +1,5 @@
 /** Draws every parity case with real Astryx, in React. */
+import { AppShell } from "@astryxdesign/core/AppShell";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -15,6 +16,7 @@ import {
 import { Selector } from "@astryxdesign/core/Selector";
 import { Spinner } from "@astryxdesign/core/Spinner";
 import { Stack } from "@astryxdesign/core/Stack";
+import { Tab, TabList } from "@astryxdesign/core/TabList";
 import { Text } from "@astryxdesign/core/Text";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { TextInput } from "@astryxdesign/core/TextInput";
@@ -52,6 +54,7 @@ import {
   type ToggleButtonGroupProps,
   type TooltipProps,
 } from "./cases.ts";
+import { shellFrame } from "./shell.ts";
 
 /**
  * A Lucide glyph as the SVG component Astryx's `Icon` takes, drawn with
@@ -298,22 +301,62 @@ const popover = ({ button, ...look }: PopoverProps): ReactNode =>
     createElement(D.Button, toAstryxButtonProps(button)),
   );
 
+// The cases' props are the ports', which leave optional props `undefined`.
+const S = { AppShell, TabList, Tab } as unknown as Record<
+  string,
+  ComponentType<Record<string, unknown>>
+>;
+
+const appShell = (node: Extract<Node, { component: "AppShell" }>) => {
+  const { topNav, banner, ...props } = node.props;
+  return createElement(
+    S.AppShell,
+    {
+      ...props,
+      topNav: topNav === undefined ? undefined : render(topNav),
+      banner: banner === undefined ? undefined : render(banner),
+      xstyle: shellFrame.frame,
+    },
+    ...node.children.map(render),
+  );
+};
+
+const tabList = (node: Extract<Node, { component: "TabList" }>) =>
+  createElement(
+    S.TabList,
+    { ...node.props, role: "tablist", onChange: () => undefined },
+    ...node.children.map(({ props: { icon, ...tab } }) =>
+      createElement(S.Tab, {
+        ...tab,
+        key: tab.value,
+        icon:
+          icon === undefined
+            ? undefined
+            : createElement(Icon, { icon: lucide(icon), size: "sm" }),
+      }),
+    ),
+  );
+
 const render = (child: Child): ReactNode =>
   typeof child === "string"
     ? child
-    : child.component === "Dialog"
-      ? dialog(child.props)
-      : child.component === "Tooltip"
-        ? tooltip(child.props)
-        : child.component === "ToggleButtonGroup"
-          ? toggleButtonGroup(child.props)
-          : child.component === "Popover"
-            ? popover(child.props)
-            : createElement(
-                COMPONENTS[child.component],
-                propsOf(child),
-                ...child.children.map(render),
-              );
+    : child.component === "AppShell"
+      ? appShell(child)
+      : child.component === "TabList"
+        ? tabList(child)
+        : child.component === "Dialog"
+          ? dialog(child.props)
+          : child.component === "Tooltip"
+            ? tooltip(child.props)
+            : child.component === "ToggleButtonGroup"
+              ? toggleButtonGroup(child.props)
+              : child.component === "Popover"
+                ? popover(child.props)
+                : createElement(
+                    COMPONENTS[child.component],
+                    propsOf(child),
+                    ...child.children.map(render),
+                  );
 
 const Live = ({ node }: { readonly node: LiveNode }) => {
   const [isOpen, setOpen] = useState(false);
