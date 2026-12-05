@@ -2,6 +2,8 @@ import type { Showcase } from "#site/showcase.ts";
 
 import { TableAppearance } from "./examples/TableAppearance.ts";
 import tableAppearanceCode from "./examples/TableAppearance.ts?raw";
+import { TableColumnFilters } from "./examples/TableColumnFilters.ts";
+import tableColumnFiltersCode from "./examples/TableColumnFilters.ts?raw";
 import { TableFilter } from "./examples/TableFilter.ts";
 import tableFilterCode from "./examples/TableFilter.ts?raw";
 import { TableSort } from "./examples/TableSort.ts";
@@ -13,7 +15,7 @@ export const showcase: Showcase = {
   slug: "table",
   name: "Table",
   description:
-    "Rows of data in columns with proportional and fixed widths, custom cells, sorting, dividers, stripes and hover.",
+    "Rows of data in columns with proportional and fixed widths, custom cells, sorting, column filters, dividers, stripes and hover.",
   examples: [
     {
       id: "top-pages",
@@ -30,6 +32,14 @@ export const showcase: Showcase = {
         "sortable makes a heading a sort control; a press sends onSortChange with the next sort, which the Model keeps. sortTableData orders the rows, with a comparator that ranks roles. Press a heading to cycle ascending, descending and unsorted.",
       code: tableSortCode,
       render: (h) => TableSort(h, {}),
+    },
+    {
+      id: "column-filters",
+      title: "Column filters",
+      description:
+        "filter gives a heading a funnel that opens its control: text, a number or a list of options. Apply sends onFilterChange with the column's new value and Reset clears it; setTableFilter keeps the Model's filters and filterTableData drops the rows that don't match. The status filter starts on Scheduled.",
+      code: tableColumnFiltersCode,
+      render: (h) => TableColumnFilters(h, {}),
     },
     {
       id: "appearance",

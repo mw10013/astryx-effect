@@ -18,15 +18,32 @@
  * the caller's Model. The table draws `data` in the order given, as Astryx's
  * plugin does; `sortTableData` is `useTableSortableState`'s sort, to order it.
  *
+ * Filtering is `Table/plugins/filtering/useTableFiltering.tsx`'s popover
+ * variant, taken from its config as `filters` and `onFilterChange`: a column
+ * with a `filter` gets Astryx's funnel after its heading, which opens a
+ * popover with the column's control, Reset and Apply. The popover keeps its
+ * own open state and draft, as Astryx's does, and Apply or Reset sends
+ * `onFilterChange` with the column's key and new value, so the filters live
+ * in the caller's Model; `setTableFilter` is `useTableFilterState`'s update.
+ * The table draws `data` as given; `filterTableData` is `toSearchFilters`
+ * with `applyFilters`, to drop the rows that don't match.
+ *
  * The rest is presentational: the kit has no table module. A column's
  * `renderCell` returns Effect UI content where Astryx's returns React nodes.
  * Rows are keyed by `idKey`, or by position without it.
  *
  * Left out: multi-sort (`isMultiSortEnabled`, Shift+click, the priority
- * badge) and the sort actions of a header's context menu; row selection
+ * badge) and the sort actions of a header's context menu; the `inline` and
+ * `inline-compact` filter variants, whose controls clear with `hasClear`,
+ * which the `TextInput` and `Selector` ports leave out; a column's filter as
+ * a field of a PowerSearch config, with an operator other than the field's
+ * default (a column's `filter` is the operator value itself); the
+ * `enum_list`, `date_absolute`, `time`, `string_list` and `entity_list`
+ * filters, whose controls (`MultiSelector`, `DateInput`, `TimeInput`,
+ * `Tokenizer`) have no port; row selection
  * (`useTableSelection`, `TableSelectionToolbar`), row and column
  * virtualization (`virtualization`), column resizing
- * (`useTableColumnResize`), and every other plugin (`plugins`: filtering,
+ * (`useTableColumnResize`), and every other plugin (`plugins`:
  * pagination, column settings, sticky columns, grouped rows, tree data, row
  * expansion, row status, row index, infinite scroll); children mode
  * (`TableHeader`, `TableBody`, `TableFooter`, `TableRow`, `TableCell`,
@@ -58,10 +75,13 @@ import {
 } from "@astryxdesign/core/theme/tokens.stylex";
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import * as stylex from "@stylexjs/stylex";
-import type * as Html from "effect/ui/html/Html";
+import * as Schema from "effect/Schema";
+import * as Html from "effect/ui/html/Html";
 import * as KitButton from "effect/ui/kit/Button";
+import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
+import { Button } from "./Button.ts";
 import { DefaultIcon } from "./defaultIcon.ts";
 import { EmptyState } from "./EmptyState.ts";
 import {
@@ -71,9 +91,13 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { NumberInput } from "./NumberInput.ts";
+import { Popover } from "./Popover.ts";
+import { Selector } from "./Selector.ts";
 import { tableRowMarker } from "./tableRowMarker.stylex.ts";
 import { Text } from "./Text.ts";
 import { cutTextDirection, truncatedTextStyles } from "./textDirection.ts";
+import { TextInput } from "./TextInput.ts";
 
 export { pixel, proportional } from "@astryxdesign/core/Table/utils";
 export type {
@@ -112,6 +136,46 @@ export interface TableSortableColumnConfig {
 /** Astryx's `TableSortComparator`: orders two rows ascending. */
 export type TableSortComparator<T> = (a: T, b: T) => number;
 
+/**
+ * Astryx's `TableFilterValue` for the filters this port draws: a text or an
+ * enum filter's string, a number filter's number.
+ */
+export const TableFilterValue = Schema.Union([Schema.String, Schema.Number]);
+export type TableFilterValue = typeof TableFilterValue.Type;
+
+/**
+ * Astryx's `TableFilterState`: each filtered column's value by its key. A
+ * column with no entry is not filtered.
+ */
+export type TableFilterState = Readonly<Record<string, TableFilterValue>>;
+
+/** An option of an `enum` filter. */
+export const TableFilterOption = Schema.Struct({
+  value: Schema.String,
+  label: Schema.String,
+});
+export type TableFilterOption = typeof TableFilterOption.Type;
+
+/**
+ * A column's filter: the operator value a PowerSearch field gives Astryx's
+ * `filter`, with its field's default operator. `string` matches text that
+ * contains the value, ignoring case; `integer` and `float` match an equal
+ * number; `enum` matches one of `values`.
+ */
+export const TableColumnFilter = Schema.Union([
+  Schema.Struct({ type: Schema.Literal("string") }),
+  Schema.Struct({
+    type: Schema.Literals(["integer", "float"]),
+    minValue: Schema.optional(Schema.Number),
+    maxValue: Schema.optional(Schema.Number),
+  }),
+  Schema.Struct({
+    type: Schema.Literal("enum"),
+    values: Schema.Array(TableFilterOption),
+  }),
+]);
+export type TableColumnFilter = typeof TableColumnFilter.Type;
+
 /** One column: its data key, heading, width, alignment and cell content. */
 export interface TableColumn<T, M> {
   /** Names the column and the field its default cell shows. */
@@ -136,6 +200,11 @@ export interface TableColumn<T, M> {
    * its `sortKey`. Takes effect with the table's `onSortChange`.
    */
   readonly sortable?: boolean | TableSortableColumnConfig | undefined;
+  /**
+   * The heading gets a filter control for the field at `key`. Takes effect
+   * with the table's `onFilterChange`.
+   */
+  readonly filter?: TableColumnFilter | undefined;
 }
 
 export interface TableProps<M, T extends object> {
@@ -183,6 +252,16 @@ export interface TableProps<M, T extends object> {
    * descending. `true` by default.
    */
   readonly allowUnsortedState?: boolean | undefined;
+  /** The current filters, which the filter controls show; none by default. */
+  readonly filters?: TableFilterState | undefined;
+  /**
+   * The message a filter control's Apply or Reset sends, from the column's
+   * key and its new value, `null` to clear it. Without it, no heading has a
+   * filter control.
+   */
+  readonly onFilterChange?:
+    | ((columnKey: string, value: TableFilterValue | null) => M)
+    | undefined;
   /** StyleX styles merged after the `<table>`'s own. */
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
@@ -191,7 +270,7 @@ export const TableOmittedProps = {
   plugins: {
     rule: "out-of-scope",
     reason:
-      "Selection, resizing, filtering, pagination and the other plugins. Sorting is `sort`, `onSortChange` and `allowUnsortedState`, `useTableSortable`'s config.",
+      "Selection, resizing, pagination and the other plugins. Sorting is `sort`, `onSortChange` and `allowUnsortedState`, `useTableSortable`'s config; filtering is `filters` and `onFilterChange`, `useTableFiltering`'s.",
   },
   virtualization: {
     rule: "out-of-scope",
@@ -501,6 +580,73 @@ const sortStyles = stylex.create({
   },
 });
 
+// Copied from Astryx 0.7.19 `Table/BaseTable.tsx`: the row that holds a
+// heading's label and the controls after it.
+const labelRowStyles = stylex.create({
+  row: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: spacingVars["--spacing-1"],
+    minWidth: 0,
+    maxWidth: "calc(100% + var(--_table-header-end-room, 0px))",
+  },
+  label: {
+    "--_table-header-end-room": "0px",
+    minWidth: 0,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+  },
+});
+
+// Copied from Astryx 0.7.19 `Table/plugins/filtering/useTableFiltering.tsx`.
+const filterStyles = stylex.create({
+  afterPopover: {
+    display: "flex",
+    alignItems: "center",
+    flexShrink: 0,
+  },
+  triggerButton: {
+    backgroundColor: "transparent",
+    borderWidth: 0,
+    borderStyle: "none",
+    cursor: {
+      default: "pointer",
+      ':is(:disabled,[aria-disabled="true"])': "default",
+    },
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 0,
+    borderRadius: radiusVars["--radius-element"],
+    flexShrink: 0,
+    "@media (pointer: coarse)": {
+      minWidth: "44px",
+      minHeight: "44px",
+    },
+  },
+  triggerInactive: {
+    opacity: {
+      default: 0.35,
+      ":is(th:hover *)": 1,
+      ":focus-visible": 1,
+    },
+  },
+  triggerActive: {
+    opacity: 1,
+  },
+  popoverContent: {
+    width: "240px",
+  },
+  popoverActions: {
+    display: "flex",
+    gap: spacingVars["--spacing-2"],
+    marginTop: spacingVars["--spacing-2"],
+  },
+  popoverActionsSpacer: {
+    flex: 1,
+  },
+});
+
 const verticalAlignStyles = stylex.create({
   middle: { verticalAlign: "middle" },
   top: { verticalAlign: "top" },
@@ -669,6 +815,214 @@ export const sortTableData = <T extends object>(
       });
 
 /**
+ * `useTableFilterState`'s `onFilterChange`: `filters` with `columnKey` set to
+ * `value`, or without it when `value` is `null`.
+ */
+export const setTableFilter = (
+  filters: TableFilterState,
+  columnKey: string,
+  value: TableFilterValue | null,
+): TableFilterState => {
+  if (value !== null) return { ...filters, [columnKey]: value };
+  const { [columnKey]: _cleared, ...rest } = filters;
+  return rest;
+};
+
+/** PowerSearch's `matchesFilter` for a filter's default operator. */
+const matchesFilter = (
+  field: unknown,
+  filter: TableColumnFilter,
+  value: TableFilterValue,
+): boolean =>
+  filter.type === "string"
+    ? typeof field === "string" &&
+      field.toLowerCase().includes(String(value).toLowerCase())
+    : field === value;
+
+/** Whether `value` is the kind `filter` takes, as `toSearchFilters` checks. */
+const fitsFilter = (
+  filter: TableColumnFilter,
+  value: TableFilterValue,
+): boolean =>
+  filter.type === "integer" || filter.type === "float"
+    ? typeof value === "number"
+    : typeof value === "string";
+
+/**
+ * The rows of `data` every filter in `filters` matches, as
+ * `toSearchFilters` and `applyFilters` give them: a column's filter reads
+ * the field at its `key`, and a value of the wrong kind is ignored.
+ */
+export const filterTableData = <T extends object, M>(
+  data: readonly T[],
+  filters: TableFilterState,
+  columns: readonly TableColumn<T, M>[],
+): readonly T[] => {
+  const active = columns.flatMap((column) => {
+    const value = filters[column.key];
+    return column.filter === undefined ||
+      value === undefined ||
+      !fitsFilter(column.filter, value)
+      ? []
+      : [{ key: column.key, filter: column.filter, value }];
+  });
+  return active.length === 0
+    ? data
+    : data.filter((item) =>
+        active.every(({ key, filter, value }) =>
+          matchesFilter(fieldOf(item, key), filter, value),
+        ),
+      );
+};
+
+const TableFilterMessage = UiSchema.TaggedEnum({
+  RequestedOpenFilter: {},
+  RequestedCloseFilter: {},
+  DraftedFilter: { value: Schema.NullOr(TableFilterValue) },
+  AppliedFilter: {},
+  ResetFilter: {},
+});
+
+const TableFilterEvents = UiSchema.TaggedEnum({
+  Changed: { value: Schema.NullOr(TableFilterValue) },
+});
+
+/**
+ * Astryx's `PopoverFilterTrigger`: the funnel that opens a popover with the
+ * column's control, Reset and Apply. The control edits a draft, seeded from
+ * the column's value as the popover opens; Apply sends the draft and Reset
+ * clears the filter, each closing the popover.
+ */
+const FilterPopover = Html.component({
+  name: "AstryxTableFilter",
+  props: Schema.Struct({
+    header: Schema.String,
+    filter: TableColumnFilter,
+    value: Schema.optional(TableFilterValue),
+  }),
+  model: Schema.Struct({
+    open: Schema.Boolean,
+    draft: Schema.NullOr(TableFilterValue),
+  }),
+  message: TableFilterMessage,
+  events: TableFilterEvents,
+  restore: false,
+}).make({
+  init: () => ({ open: false, draft: null }),
+  update: {
+    RequestedOpenFilter: ($) =>
+      $.set({ open: true, draft: $.props.value ?? null }),
+    RequestedCloseFilter: ($) => $.evolve({ open: false }),
+    DraftedFilter: ($, { value }) => $.evolve({ draft: () => value }),
+    AppliedFilter: ($) =>
+      $.evolve({ open: false }).emit(
+        TableFilterEvents.Changed({ value: $.model.draft }),
+      ),
+    ResetFilter: ($) =>
+      $.evolve({ open: false }).emit(
+        TableFilterEvents.Changed({ value: null }),
+      ),
+  },
+  view: (h, model) => {
+    const { header, filter, value } = h.props;
+    const label = `Filter ${header}`;
+    const draft = model.draft;
+    const drafted = (next: TableFilterValue | null) =>
+      TableFilterMessage.DraftedFilter({ value: next });
+    const control =
+      filter.type === "string"
+        ? TextInput(h, {
+            label,
+            isLabelHidden: true,
+            placeholder: label,
+            props: { value: typeof draft === "string" ? draft : "" },
+            onUpdate: ({ value: text }) => drafted(text === "" ? null : text),
+          })
+        : filter.type === "enum"
+          ? Selector(h, {
+              label,
+              isLabelHidden: true,
+              props: {
+                items: filter.values,
+                value: typeof draft === "string" ? draft : null,
+                placeholder: "All",
+              },
+              onEmit: {
+                Picked: ({ value: picked }) =>
+                  drafted(typeof picked === "string" ? picked : null),
+              },
+            })
+          : NumberInput(h, {
+              label,
+              isLabelHidden: true,
+              placeholder: label,
+              props: {
+                value: typeof draft === "number" ? draft : null,
+                min: filter.minValue,
+                max: filter.maxValue,
+                step: filter.type === "integer" ? 1 : undefined,
+              },
+              onEmit: {
+                Updated: ({ value: number }) => drafted(number),
+                Committed: () => undefined,
+              },
+            });
+    return withStyleX(elementOf(h, "div"), filterStyles.afterPopover).children(
+      Popover(h, {
+        label,
+        props: { open: model.open },
+        onEmit: {
+          RequestedOpen: () => TableFilterMessage.RequestedOpenFilter(),
+          RequestedClose: () => TableFilterMessage.RequestedCloseFilter(),
+          Settled: () => undefined,
+        },
+        content: withStyleX(
+          elementOf(h, "div"),
+          filterStyles.popoverContent,
+        ).children(
+          control,
+          withStyleX(elementOf(h, "div"), filterStyles.popoverActions).children(
+            Button(h, {
+              label: "Reset",
+              variant: "ghost",
+              size: "sm",
+              onPress: TableFilterMessage.ResetFilter(),
+            }),
+            withStyleX(elementOf(h, "div"), filterStyles.popoverActionsSpacer),
+            Button(h, {
+              label: "Apply",
+              variant: "primary",
+              size: "sm",
+              onPress: TableFilterMessage.AppliedFilter(),
+            }),
+          ),
+        ),
+        view: (popover) =>
+          popover
+            .trigger({
+              element: withStyleX(elementOf(h, "button"), [
+                filterStyles.triggerButton,
+                value === undefined
+                  ? filterStyles.triggerInactive
+                  : filterStyles.triggerActive,
+              ]),
+            })
+            .attr("aria-label", label)
+            .children(
+              DefaultIcon(
+                h,
+                "funnel",
+                value === undefined ? "secondary" : "accent",
+                undefined,
+                "xsm",
+              ),
+            ),
+      }),
+    );
+  },
+});
+
+/**
  * A table of `data` with Astryx's look. Returns the scroll region's builder,
  * the table already drawn inside it.
  */
@@ -722,6 +1076,24 @@ export const Table = <M, T extends object>(
   const sort = props.sort ?? [];
   const onSortChange = props.onSortChange;
   const allowUnsortedState = props.allowUnsortedState ?? true;
+  const filters = props.filters ?? {};
+  const onFilterChange = props.onFilterChange;
+
+  const filterTrigger = (column: TableColumn<T, M>) =>
+    column.filter === undefined || onFilterChange === undefined
+      ? undefined
+      : FilterPopover(h, {
+          key: column.key,
+          props: {
+            header:
+              typeof column.header === "string" ? column.header : column.key,
+            filter: column.filter,
+            value: filters[column.key],
+          },
+          onEmit: {
+            Changed: ({ value }) => onFilterChange(column.key, value),
+          },
+        });
 
   // Astryx's `SortHeaderButton`: the label cuts its own text before the
   // indicator, so a plain-text label takes its text's direction.
@@ -780,7 +1152,11 @@ export const Table = <M, T extends object>(
       sortKey === undefined || onSortChange === undefined
         ? heading
         : sortButton(column, sortKey, sortDirection, heading, onSortChange);
-    const direction = truncates ? cutTextDirection(content) : undefined;
+    const after = filterTrigger(column);
+    const labelDirection =
+      after === undefined ? undefined : cutTextDirection(content);
+    const direction =
+      truncates && after === undefined ? cutTextDirection(content) : undefined;
     return withStyleX(
       withThemeProps(elementOf(h, "th"), "table-header-cell", { density }),
       [
@@ -808,14 +1184,24 @@ export const Table = <M, T extends object>(
           : undefined,
       )
       .children(
-        direction === undefined
-          ? content
-          : withStyleX(elementOf(h, "span"), [
-              cutHeadingStyles.label,
-              truncatedTextStyles.pageAlign,
-            ])
-              .attr("dir", direction)
-              .children(content),
+        after === undefined
+          ? direction === undefined
+            ? content
+            : withStyleX(elementOf(h, "span"), [
+                cutHeadingStyles.label,
+                truncatedTextStyles.pageAlign,
+              ])
+                .attr("dir", direction)
+                .children(content)
+          : withStyleX(elementOf(h, "div"), labelRowStyles.row).children(
+              withStyleX(elementOf(h, "span"), [
+                labelRowStyles.label,
+                labelDirection !== undefined && truncatedTextStyles.pageAlign,
+              ])
+                .attr("dir", labelDirection)
+                .children(content),
+              after,
+            ),
       );
   };
 

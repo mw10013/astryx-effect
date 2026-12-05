@@ -51,13 +51,16 @@ const PORTS = [
     name: "Table",
     file: "Table.ts",
     args: "unknown, Record<string, unknown>",
-    // `useTableSortable`'s config, which Astryx passes through `plugins`.
+    // `useTableSortable`'s and `useTableFiltering`'s configs, which Astryx
+    // passes through `plugins`.
     unlisted: [
       "aria-label",
       "aria-labelledby",
       "sort",
       "onSortChange",
       "allowUnsortedState",
+      "filters",
+      "onFilterChange",
     ],
   },
   {

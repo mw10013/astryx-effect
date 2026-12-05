@@ -11,11 +11,14 @@ import type { Renderers } from "#parity/effect.ts";
 
 import type { TableCaseRow } from "./cases.ts";
 
-const TableCaseMessage = UiSchema.TaggedEnum({ ChangedSort: {} });
+const TableCaseMessage = UiSchema.TaggedEnum({
+  ChangedSort: {},
+  ChangedFilter: {},
+});
 
-/** A table whose sortable headings send a message that changes nothing. */
-const SortedTable = Html.component({
-  name: "SortedTable",
+/** A table whose sort and filter controls send messages that change nothing. */
+const ControlledTable = Html.component({
+  name: "ControlledTable",
   props: Schema.Struct({ node: Schema.Unknown }),
   model: Schema.Struct({}),
   message: TableCaseMessage,
@@ -27,14 +30,15 @@ const SortedTable = Html.component({
     return Table(h, {
       ...node.props,
       onSortChange: () => TableCaseMessage.ChangedSort(),
+      onFilterChange: () => TableCaseMessage.ChangedFilter(),
     });
   },
 });
 
 export const renderers: Renderers = {
   Table: (h, node, render) => {
-    if (node.props.sort !== undefined) {
-      return SortedTable(h, { props: { node } });
+    if (node.props.sort !== undefined || node.props.filters !== undefined) {
+      return ControlledTable(h, { props: { node } });
     }
     const { data, columns, ...props } = node.props;
     return Table(h, {
