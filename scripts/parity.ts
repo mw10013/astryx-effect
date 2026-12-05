@@ -11,7 +11,12 @@
  * Escape closes each side's modal dialog there, though every other case draws
  * on the same page.
  *
+ * Both pages apply the neutral theme's icons. `--icons marker` has each page
+ * register one marker glyph for every name instead, so a port that draws
+ * anything but the registry's glyph differs.
+ *
  *   vp run parity
+ *   vp run parity --icons marker
  *
  * It starts its own Vite server on parity/vite.config.ts, so it
  * needs no dev server.
@@ -20,6 +25,7 @@ import path from "node:path";
 
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -36,6 +42,8 @@ import { parityServer } from "./lib/parity-server.ts";
 const ROOT = path.join(import.meta.dirname, "..");
 const OUT = path.join(ROOT, ".parity");
 const SIDES = ["astryx", "effect"] as const;
+const ICONS = ["neutral", "marker"] as const;
+type Icons = (typeof ICONS)[number];
 /** PARITY_SELF=1 draws the "effect" side with Astryx too, in its own page load. */
 const source = (side: (typeof SIDES)[number]) =>
   process.env.PARITY_SELF === "1" ? "astryx" : side;
@@ -55,10 +63,24 @@ const playwright = <A>(step: string, run: () => Promise<A>) =>
     catch: (cause) => new PlaywrightError({ step, cause }),
   });
 
+/** A parity page, with the run's `icons` query and any of its own. */
+const pageUrl = (
+  base: URL,
+  file: string,
+  query: Readonly<Record<string, string>> = {},
+) => {
+  const url = new URL(file, base);
+  url.search = base.search;
+  for (const [name, value] of Object.entries(query)) {
+    url.searchParams.set(name, value);
+  }
+  return url.href;
+};
+
 /** Opens one side's page once every case has drawn, and returns its case ids. */
 const open = async (
   page: Page,
-  base: string,
+  base: URL,
   errors: string[],
   side: (typeof SIDES)[number],
 ) => {
@@ -66,7 +88,7 @@ const open = async (
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(`${side}: ${message.text()}`);
   });
-  await page.goto(new URL(`${source(side)}.html`, base).href);
+  await page.goto(pageUrl(base, `${source(side)}.html`));
   await page.waitForFunction(() => {
     const boxes = [...document.querySelectorAll("[data-case]")];
     return boxes.length > 0 && boxes.every((box) => box.childNodes.length > 0);
@@ -100,11 +122,11 @@ const open = async (
  */
 const shootModal = async (
   page: Page,
-  base: string,
+  base: URL,
   side: (typeof SIDES)[number],
   id: string,
 ) => {
-  await page.goto(new URL(`${source(side)}.html?case=${id}`, base).href);
+  await page.goto(pageUrl(base, `${source(side)}.html`, { case: id }));
   await page.getByRole("dialog").waitFor();
   await page.evaluate(() => document.fonts.ready);
   await page.addStyleTag({
@@ -260,7 +282,7 @@ const expectCount = (locator: Locator, count: number) =>
  */
 const galleryEscape = Effect.fn("Parity.galleryEscape")(function* (
   page: Page,
-  base: string,
+  base: URL,
   errors: string[],
 ) {
   page.on("pageerror", (error) => errors.push(`gallery: ${error.message}`));
@@ -269,7 +291,7 @@ const galleryEscape = Effect.fn("Parity.galleryEscape")(function* (
     const open = page.getByRole("button", { name: "Open dialog", exact: true });
     const dialogs = page.getByRole("dialog");
     const before = yield* playwright("gallery", async () => {
-      await page.goto(new URL("gallery.html", base).href);
+      await page.goto(pageUrl(base, "gallery.html"));
       await open.first().waitFor();
       const count = await dialogs.count();
       await page
@@ -289,9 +311,10 @@ const galleryEscape = Effect.fn("Parity.galleryEscape")(function* (
   return stuck;
 });
 
-const run = Effect.fn("Parity.run")(function* () {
+const run = Effect.fn("Parity.run")(function* (icons: Icons) {
   const fs = yield* FileSystem.FileSystem;
-  const base = yield* parityServer;
+  const base = new URL(yield* parityServer);
+  if (icons === "marker") base.searchParams.set("icons", icons);
   yield* fs.remove(OUT, { recursive: true, force: true });
   for (const side of SIDES)
     yield* fs.makeDirectory(path.join(OUT, side), { recursive: true });
@@ -379,7 +402,18 @@ const run = Effect.fn("Parity.run")(function* () {
   if (failed) process.exitCode = 1;
 }, Effect.scoped);
 
-Command.make("parity", {}, () => run()).pipe(
+Command.make(
+  "parity",
+  {
+    icons: Flag.Literals("icons", ICONS).pipe(
+      Flag.withDescription(
+        "The glyphs both pages register: the neutral theme's, or a marker for every name",
+      ),
+      Flag.withDefault("neutral"),
+    ),
+  },
+  ({ icons }) => run(icons),
+).pipe(
   Command.withDescription(
     "Screenshot every parity case with Astryx and with the port, and compare the pixels",
   ),

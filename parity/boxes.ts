@@ -1,4 +1,5 @@
 import { type Case, CASES } from "./cases.ts";
+import { ICONS } from "./shared/icons.ts";
 
 /**
  * A case that draws a modal dialog, in the top layer over the whole page,
@@ -11,8 +12,8 @@ export const isModal = (item: Case) =>
 /**
  * Appends one box per case to `#cases`, the element `scripts/parity.ts`
  * screenshots, and pairs each with its case. A case's state rides on its box
- * as `data-state`, its JSON, for the script to apply, and an expected
- * difference as `data-expected-diff`, its JSON. Both pages build the
+ * as `data-state`, its JSON, for the script to apply, and the expected
+ * difference of the page's icon pass as `data-expected-diff`, its JSON. Both pages build the
  * boxes with this same DOM code, so only the case inside differs between them.
  *
  * With `?case=<id>`, the page draws that case alone; without, it draws every
@@ -32,8 +33,12 @@ export const boxes = (): readonly (readonly [Case, HTMLElement])[] => {
     box.dataset.case = item.id;
     if (item.state !== undefined)
       box.dataset.state = JSON.stringify(item.state);
-    if (item.expectedDiff !== undefined)
-      box.dataset.expectedDiff = JSON.stringify(item.expectedDiff);
+    const expectedDiff =
+      ICONS === "marker"
+        ? (item.markerDiff ?? item.expectedDiff)
+        : item.expectedDiff;
+    if (expectedDiff !== undefined)
+      box.dataset.expectedDiff = JSON.stringify(expectedDiff);
     box.style.width = `${String(item.width)}px`;
     main.append(box);
     return [item, box] as const;

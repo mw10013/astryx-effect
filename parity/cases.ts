@@ -85,6 +85,14 @@ export interface Case {
   readonly node: Node;
   readonly state?: CaseState | undefined;
   readonly expectedDiff?: ExpectedDiff | undefined;
+  /**
+   * The case's expected difference on the marker pass, `vp run parity
+   * --icons marker`, in place of `expectedDiff`. The marker covers more of
+   * its box than a glyph, so a known difference that moves a glyph moves
+   * more pixels, and a row drawn a fraction of a pixel apart shows on its
+   * edges.
+   */
+  readonly markerDiff?: ExpectedDiff | undefined;
 }
 
 const folderOf = (path: string) => path.split("/").at(-2) ?? path;

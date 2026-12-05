@@ -51,6 +51,9 @@ const SELECTOR_SIZES = [
   "lg",
 ] as const satisfies readonly SelectorSize[];
 
+const OPEN_OFFSET =
+  "The kit lays the selected option's text exactly over the trigger's value; Astryx's overlay lands it a border width higher, so the list sits a pixel apart";
+
 export const cases: readonly Case[] = [
   ...SELECTOR_SIZES.map((size) => ({
     id: `selector-size-${size}`,
@@ -123,9 +126,12 @@ export const cases: readonly Case[] = [
       key: "Enter",
     },
     expectedDiff: {
-      reason:
-        "The kit lays the selected option's text exactly over the trigger's value; Astryx's overlay lands it a border width higher, so the list sits a pixel apart",
-      maxPixels: { sm: 3246, md: 3246, lg: 3242 }[size],
+      reason: OPEN_OFFSET,
+      maxPixels: { sm: 3268, md: 3268, lg: 3264 }[size],
+    },
+    markerDiff: {
+      reason: OPEN_OFFSET,
+      maxPixels: { sm: 3294, md: 3294, lg: 3290 }[size],
     },
   })),
   ...STATES.map((pseudo) => ({

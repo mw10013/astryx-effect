@@ -12,7 +12,11 @@ The components live in `src/`. `src/props.test.ts` checks each function's prop n
 
 One difference from Astryx: the consuming app's StyleX sits in `@layer app`, below the theme's `@layer astryx-theme`. A property the theme sets on a component, such as `Text`'s color through `data-color`, beats the same property in `xstyle`. Use `xstyle` for layout, as Astryx's docs advise, and a component prop for color and type. StyleX's `debug` stays off in dev: its keys (`color-k<hash>`) differ from those Astryx was built with, so `stylex.props` would keep a port's rule beside the Astryx rule that should replace it, and `@layer app` would win.
 
-`Icon` draws a glyph from any icon library. `svg(source)`, from `src/glyph.ts`, reads the `.svg` file the library ships into a `Glyph`, keeping the `<svg>`'s own paint, so a fill set draws solid and a stroke set keeps its stroke width. Read each glyph once, at module level:
+## Icons
+
+`Icon` takes a glyph from any icon library, or a meaning by name, as Astryx's `Icon` does.
+
+A glyph is the library's own `.svg` file, read with `svg(source)` from `src/glyph.ts` into a `Glyph`. It keeps the `<svg>`'s own paint, so a fill set draws solid and a stroke set keeps its stroke width. Read each glyph once, at module level:
 
 ```ts
 import { svg } from "astryx-effect/glyph.ts";
@@ -24,6 +28,23 @@ const X = svg(XSvg);
 Icon(h, { icon: X, size: "sm" });
 ```
 
+A name, such as `close`, `chevronDown` or `numberInput:stepperDown`, draws the glyph the registry holds for it, else Astryx's built-in fallback, in Astryx's sized `<span>`. Every port draws its chevrons, checks, status and close glyphs this way, so a theme's glyphs reach every component. A name nothing holds draws nothing, as in Astryx.
+
+An app applies a theme's glyphs once, with `registerIcons`, in a module that both its server entry and its client entry import. The site's is `site/icons.ts`, imported by `site/App.ts`:
+
+```ts
+import { registerIcons } from "astryx-effect/icons.ts";
+import { neutralIcons } from "astryx-effect/neutralIcons.ts";
+
+registerIcons(neutralIcons);
+```
+
+`src/neutralIcons.ts` and `src/fallbackIcons.ts` are generated from Astryx by `vp run icons`, and `test/icons.test.ts` fails when they drift. A table registered later overrides an earlier one name by name.
+
+The limit is one table per process. Astryx reads a theme's icons from React context, so two themes can draw on one page. Here `registerIcons` sets the glyphs for every view the process draws, so two themes' glyphs can't share a server page. An entry that registers a different table from the other entry mismatches at hydration.
+
+Both parity pages apply the neutral theme: the Astryx page imports `@astryxdesign/theme-neutral`, and the port's page registers `neutralIcons`. `vp run parity --icons marker` has each page register one marker glyph for every name instead, so a port that draws a glyph some other way than through the registry differs. A case's `markerDiff` gives its known difference on that pass.
+
 The site and the parity pages take Lucide's glyphs from `lucide-static`, pinned to the version the Astryx side's `lucide-react` draws.
 
 ## Commands
@@ -33,6 +54,7 @@ vp install
 vp check                                  # format, lint and types
 vp test run                               # props and render tests
 vp run parity                             # pixel parity against Astryx's React components
+vp run parity --icons marker              # the same, with a marker glyph for every name
 vp run parity:gallery                     # every parity case live, side by side
 vp run astryx:style-diff <from> <to>      # Astryx StyleX changes the ports copy
 vp run astryx component <Name>            # an Astryx component's props

@@ -1,5 +1,6 @@
 /** Draws every parity case with real Astryx, in React. */
-import type { ReactNode } from "react";
+import { registerIcons } from "@astryxdesign/core/Icon";
+import { createElement, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 
 import {
@@ -10,6 +11,21 @@ import {
   type NodeOf,
   type NodeRegistry,
 } from "./cases.ts";
+import { glyphComponent } from "./shared/astryx.ts";
+import { ICONS, MARKER, MARKER_NAMES } from "./shared/icons.ts";
+
+// Astryx resolves the theme's glyph before a registered one, so the marker
+// pass registers its glyph in place of the theme.
+if (ICONS === "marker") {
+  const marker = createElement(glyphComponent(MARKER), {
+    width: "1em",
+    height: "1em",
+    "aria-hidden": true,
+  });
+  registerIcons(Object.fromEntries(MARKER_NAMES.map((name) => [name, marker])));
+} else {
+  await import("@astryxdesign/theme-neutral");
+}
 
 /** Draws a child: a component draws its children through it. */
 export type Render = (child: Child) => ReactNode;

@@ -12,6 +12,7 @@ import * as Html from "effect/ui/html/Html";
 import * as Router from "effect/ui/Router";
 import * as UiSchema from "effect/ui/UiSchema";
 
+import "./icons.ts";
 import { ComponentPage } from "./pages/ComponentPage.ts";
 import { Home } from "./pages/Home.ts";
 import { TemplatePage } from "./pages/TemplatePage.ts";
