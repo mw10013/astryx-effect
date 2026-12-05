@@ -66,11 +66,6 @@ import type {
   SelectorSize,
 } from "#astryx-effect/Selector.ts";
 import type {
-  SpinnerProps as PortSpinnerProps,
-  SpinnerShade,
-  SpinnerSize,
-} from "#astryx-effect/Spinner.ts";
-import type {
   StackProps as PortStackProps,
   StackElement,
 } from "#astryx-effect/Stack.ts";
@@ -105,6 +100,7 @@ import type {
 } from "#astryx-effect/Toolbar.ts";
 import type { TopNavItemProps as PortTopNavItemProps } from "#astryx-effect/TopNavItem.ts";
 import type { VStackProps as PortVStackProps } from "#astryx-effect/VStack.ts";
+import { W } from "#parity/shared/cases.ts";
 
 // Props without `xstyle`, which each host compiles on its own; any tag.
 type StackProps = Omit<PortStackProps<StackElement>, "xstyle">;
@@ -135,7 +131,6 @@ type IconButtonProps = Omit<IconButtonLookProps<never>, "xstyle" | "icon"> & {
   readonly props?: KitButton.ButtonProps | undefined;
 };
 
-type SpinnerProps = Omit<PortSpinnerProps, "xstyle">;
 type IconProps = Omit<PortIconProps, "xstyle">;
 type BannerProps = Omit<
   PortBannerProps<never>,
@@ -341,7 +336,32 @@ export const menuRowsOf = (options: readonly MenuOption[]): MenuRow[] =>
 
 export type Child = string | Node;
 
+/**
+ * Every node kind, by its `component`: what a case's tree is made of. Each
+ * `components/<Name>/cases.ts` adds its own kinds with a module augmentation,
+ * so no shared file lists them:
+ *
+ *   declare module "#parity/cases.ts" {
+ *     interface NodeRegistry {
+ *       readonly Button: { readonly props: ButtonProps; readonly children: readonly [] };
+ *     }
+ *   }
+ *
+ * `children` is `readonly []` for a leaf, `readonly Child[]` for a container,
+ * or the component's own child kind (a `TabList`'s `Tab`s).
+ */
+// oxlint-disable-next-line typescript/no-empty-interface, typescript/no-empty-object-type -- each component's cases.ts fills it by augmentation
+export interface NodeRegistry {}
+
+/** The node of one registered kind. */
+export interface NodeOf<K extends keyof NodeRegistry> {
+  readonly component: K;
+  readonly props: NodeRegistry[K]["props"];
+  readonly children: NodeRegistry[K]["children"];
+}
+
 export type Node =
+  | { readonly [K in keyof NodeRegistry]: NodeOf<K> }[keyof NodeRegistry]
   | {
       readonly component: "Stack";
       readonly props: StackProps;
@@ -411,11 +431,6 @@ export type Node =
       readonly component: "Banner";
       readonly props: BannerProps;
       readonly children: readonly Child[];
-    }
-  | {
-      readonly component: "Spinner";
-      readonly props: SpinnerProps;
-      readonly children: readonly [];
     }
   | {
       readonly component: "Dialog";
@@ -753,24 +768,6 @@ const SELECTOR_SIZES = [
   "lg",
 ] as const satisfies readonly SelectorSize[];
 
-const spinner = (props: SpinnerProps = {}): Node => ({
-  component: "Spinner",
-  props,
-  children: [],
-});
-const SPINNER_SIZES = [
-  "sm",
-  "md",
-  "lg",
-  "xl",
-] as const satisfies readonly SpinnerSize[];
-const SPINNER_SHADES = [
-  "default",
-  "subtle",
-  "onMedia",
-  "inherit",
-] as const satisfies readonly SpinnerShade[];
-
 const icon = (props: Partial<IconProps> = {}): Node => ({
   component: "Icon",
   props: { icon: ChevronDown, ...props },
@@ -865,8 +862,6 @@ const tall = () => [
   text("Body"),
   text("Small", { type: "supporting" }),
 ];
-
-const W = 320;
 
 /** Wide enough for Astryx's shell to lay out as it does above `md`. */
 const SHELL_W = 720;
@@ -1051,7 +1046,12 @@ const MENU_OPEN = {
   key: "Enter",
 } as const satisfies CaseState;
 
-export const CASES: readonly Case[] = [
+const modules = import.meta.glob<{ readonly cases: readonly Case[] }>(
+  "./components/*/cases.ts",
+  { eager: true },
+);
+
+const LEGACY_CASES: readonly Case[] = [
   ...GAPS.map((gap) => ({
     id: `hstack-gap-${String(gap)}`,
     width: W,
@@ -1742,22 +1742,6 @@ export const CASES: readonly Case[] = [
       ),
     ),
   },
-  // The ring is drawn at rest: the screenshot stops its turn.
-  ...SPINNER_SIZES.map((size) => ({
-    id: `spinner-size-${size}`,
-    width: W,
-    node: spinner({ size }),
-  })),
-  ...SPINNER_SHADES.map((shade) => ({
-    id: `spinner-shade-${shade}`,
-    width: W,
-    node: spinner({ size: "xl", shade }),
-  })),
-  {
-    id: "spinner-label",
-    width: W,
-    node: spinner({ size: "lg", label: "Loading images" }),
-  },
   ...DIALOG_WIDTHS.map((width) => ({
     id: `dialog-width-${String(width)}`,
     width,
@@ -2292,4 +2276,10 @@ export const CASES: readonly Case[] = [
     node: ringRoom(collapsible({ isOpen: false })),
     state: { pseudo: "focus-visible", target: "Folders" },
   },
+];
+
+/** Every case: each `components/<Name>/cases.ts`'s `cases`. */
+export const CASES: readonly Case[] = [
+  ...LEGACY_CASES,
+  ...Object.values(modules).flatMap(({ cases }) => cases),
 ];

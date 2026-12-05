@@ -25,7 +25,6 @@ import { Layout, LayoutContent, LayoutFooter } from "#astryx-effect/Layout.ts";
 import { Popover } from "#astryx-effect/Popover.ts";
 import { SegmentedControl } from "#astryx-effect/SegmentedControl.ts";
 import { Selector } from "#astryx-effect/Selector.ts";
-import { Spinner } from "#astryx-effect/Spinner.ts";
 import { Stack } from "#astryx-effect/Stack.ts";
 import { TabList } from "#astryx-effect/TabList.ts";
 import { Text } from "#astryx-effect/Text.ts";
@@ -40,6 +39,7 @@ import { VStack } from "#astryx-effect/VStack.ts";
 import {
   type Case as CaseItem,
   CASES,
+  type Child,
   type ContextMenuProps,
   type DialogProps,
   type DropdownMenuProps,
@@ -48,6 +48,8 @@ import {
   type MenuOption,
   menuRowsOf,
   type Node,
+  type NodeOf,
+  type NodeRegistry,
   type PopoverProps,
 } from "./cases.ts";
 import { shellFrame } from "./shell.ts";
@@ -202,7 +204,43 @@ const HeldMenu = Html.component({
   },
 });
 
+/**
+ * Draws a child: the case's own components draw theirs through it. A node
+ * draws as content; a string stays a string.
+ */
+export interface Render<M> {
+  (node: Node): View.Content<M>;
+  (child: Child): View.Content<M> | string;
+}
+
+/** How each node kind draws with the port. */
+export type Renderers = {
+  readonly [K in keyof NodeRegistry]?: <M>(
+    h: Html.H<M>,
+    node: NodeOf<K>,
+    render: Render<M>,
+  ) => View.Content<M>;
+};
+
+type Draw = <M>(h: Html.H<M>, node: Node, render: Render<M>) => View.Content<M>;
+
+/** Every `components/<Name>/effect.ts`'s renderers, by node kind. */
+const RENDERERS: Renderers = {};
+for (const { renderers } of Object.values(
+  import.meta.glob<{ readonly renderers: Renderers }>(
+    "./components/*/effect.ts",
+    { eager: true },
+  ),
+))
+  Object.assign(RENDERERS, renderers);
+
+const renderChild = <M>(h: Html.H<M>): Render<M> =>
+  ((child: Child) =>
+    typeof child === "string" ? child : render(h, child)) as Render<M>;
+
 const render = <M>(h: Html.H<M>, node: Node): View.Content<M> => {
+  const draw = (RENDERERS as Partial<Record<string, Draw>>)[node.component];
+  if (draw !== undefined) return draw(h, node, renderChild(h));
   if (node.component === "DropdownMenu" || node.component === "ContextMenu") {
     return HeldMenu(h, {
       props: { kind: node.component, json: JSON.stringify(node.props) },
@@ -286,7 +324,6 @@ const render = <M>(h: Html.H<M>, node: Node): View.Content<M> => {
   if (node.component === "Popover") {
     return PopoverCase(h, { props: { popover: node.props } });
   }
-  if (node.component === "Spinner") return Spinner(h, node.props);
   if (node.component === "Icon") return Icon(h, node.props);
   if (node.component === "Banner") {
     const { endContent, ...props } = node.props;
@@ -356,6 +393,9 @@ const render = <M>(h: Html.H<M>, node: Node): View.Content<M> => {
     }
     case "Text": {
       return Text(h, node.props).children(...children);
+    }
+    case "Spinner": {
+      throw new Error("drawn by its renderer");
     }
   }
 };

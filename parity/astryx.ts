@@ -23,7 +23,6 @@ import {
   SegmentedControlItem,
 } from "@astryxdesign/core/SegmentedControl";
 import { Selector } from "@astryxdesign/core/Selector";
-import { Spinner } from "@astryxdesign/core/Spinner";
 import { Stack } from "@astryxdesign/core/Stack";
 import { Tab, TabList } from "@astryxdesign/core/TabList";
 import { Text } from "@astryxdesign/core/Text";
@@ -59,6 +58,8 @@ import {
   liveNode,
   type MenuOption,
   type Node,
+  type NodeOf,
+  type NodeRegistry,
   type PopoverProps,
   type SegmentedControlItemProps,
   type SegmentedControlProps,
@@ -111,7 +112,6 @@ const COMPONENTS = {
   TextInput,
   TextArea,
   Selector,
-  Spinner,
   Icon,
   TopNavItem,
   Banner,
@@ -446,7 +446,36 @@ const collapsible = ({
     body,
   );
 
-const render = (child: Child): ReactNode =>
+/** Draws a child: the case's own components draw theirs through it. */
+export type Render = (child: Child) => ReactNode;
+
+/** How each node kind draws with Astryx's React components. */
+export type Renderers = {
+  readonly [K in keyof NodeRegistry]?: (
+    node: NodeOf<K>,
+    render: Render,
+  ) => ReactNode;
+};
+
+type Draw = (node: Node, render: Render) => ReactNode;
+
+/** Every `components/<Name>/astryx.ts`'s renderers, by node kind. */
+const RENDERERS: Renderers = {};
+for (const { renderers } of Object.values(
+  import.meta.glob<{ readonly renderers: Renderers }>(
+    "./components/*/astryx.ts",
+    { eager: true },
+  ),
+))
+  Object.assign(RENDERERS, renderers);
+
+const render = (child: Child): ReactNode => {
+  if (typeof child === "string") return child;
+  const draw = (RENDERERS as Partial<Record<string, Draw>>)[child.component];
+  return draw === undefined ? legacyRender(child) : draw(child, render);
+};
+
+const legacyRender = (child: Child): ReactNode =>
   typeof child === "string"
     ? child
     : child.component === "AppShell"
