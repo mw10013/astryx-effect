@@ -431,6 +431,8 @@ export interface FieldControl {
   readonly control: FieldParts["control"];
   /** The kit's `member` part, for the trigger of a field with `label`. */
   readonly member: FieldParts["member"];
+  /** The kit's `group` part, around a group field's members. */
+  readonly group: FieldParts["group"];
   readonly status: FieldStatusType | undefined;
   readonly isAttached: boolean;
   readonly isDisabled: boolean;
@@ -469,6 +471,11 @@ export const TextField = <M>(
     readonly error?: string | undefined;
     /** The control's own label part, in place of the field's `<label>`. */
     readonly label?: ElementOf<M, "div"> | undefined;
+    /**
+     * A group of controls, each drawn with `member` inside `group`, named by
+     * the label drawn as the kit's `legend`, as Astryx draws a group label.
+     */
+    readonly isGroup?: boolean | undefined;
     readonly control: (field: FieldControl) => View.Input<M>;
   },
 ) => {
@@ -496,7 +503,9 @@ export const TextField = <M>(
       const marker = isOptional ? "Optional" : isRequired ? "Required" : null;
       const label = withStyleX(
         withThemeProps(
-          options.label ?? field.label(h.label),
+          options.isGroup === true
+            ? field.legend(elementOf(h, "div"))
+            : (options.label ?? field.label(h.label)),
           "field-label",
           {},
         ),
@@ -519,6 +528,7 @@ export const TextField = <M>(
       const control = options.control({
         control: field.control,
         member: field.member,
+        group: field.group,
         status,
         isAttached,
         isDisabled,

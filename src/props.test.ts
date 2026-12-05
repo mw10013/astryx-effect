@@ -104,6 +104,17 @@ const PORTS = [
     unlisted: ["xstyle"],
   },
   {
+    name: "CheckboxList",
+    file: "CheckboxList.ts",
+    lookProps: "CheckboxListLookProps",
+  },
+  {
+    name: "CheckboxListItem",
+    file: "CheckboxList.ts",
+    lookProps: "CheckboxListItemLookProps",
+    args: "unknown",
+  },
+  {
     name: "TextArea",
     file: "TextArea.ts",
     lookProps: "TextAreaLookProps",

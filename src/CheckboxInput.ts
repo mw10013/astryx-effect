@@ -319,7 +319,6 @@ export const CheckboxInput = <M>(
 ) => {
   const boxSize = props.size ?? "md";
   const isLabelHidden = props.isLabelHidden === true;
-  const isDisabled = props.props.disabled === true;
   const isOptional = props.isOptional === true;
   const isRequired = props.isRequired === true;
   const { description, status } = props;
@@ -337,6 +336,8 @@ export const CheckboxInput = <M>(
     props: { ...props.props, id, required: isRequired },
     onEmit: props.onEmit,
     view: (checkbox) => {
+      // The kit's, so a disabled `CheckboxGroup` around it disables it too.
+      const isDisabled = checkbox.disabled;
       const isChecked = checkbox.checked && !checkbox.indeterminate;
       const isMarked = checkbox.checked || checkbox.indeterminate;
       // After the part, so Astryx's `data-checked="checked"` replaces the
@@ -351,17 +352,23 @@ export const CheckboxInput = <M>(
             isDisabled && boxStyles.disabled,
             isDisabled && !isMarked && boxStyles.disabledUnchecked,
           ])
-            .attr(
-              "aria-describedby",
-              describedBy.length === 0 ? undefined : describedBy.join(" "),
-            )
-            .attr(
-              "aria-invalid",
-              status?.type === "error"
-                ? "true"
-                : isRequired
-                  ? "false"
-                  : undefined,
+            // Only what is set: an unset one would clear a kit part's on
+            // the caller's `element`, such as a field `member`'s.
+            .attrs(
+              Object.fromEntries(
+                Object.entries({
+                  "aria-describedby":
+                    describedBy.length === 0
+                      ? undefined
+                      : describedBy.join(" "),
+                  "aria-invalid":
+                    status?.type === "error"
+                      ? "true"
+                      : isRequired
+                        ? "false"
+                        : undefined,
+                }).filter(([, value]) => value !== undefined),
+              ),
             ),
         ),
         "checkbox-indicator",
