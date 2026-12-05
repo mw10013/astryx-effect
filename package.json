@@ -13,7 +13,8 @@
   "imports": {
     "#astryx-effect/*": "./src/*",
     "#parity/*": "./parity/*",
-    "#scripts/*": "./scripts/*"
+    "#scripts/*": "./scripts/*",
+    "#site/*": "./site/*"
   },
   "exports": {
     "./package.json": "./package.json",
@@ -24,6 +25,11 @@
     "./*": "./src/*"
   },
   "scripts": {
+    "dev": "rigging server start dev -- vp dev --config site/vite.config.ts",
+    "dev:stop": "rigging server stop dev",
+    "dev:status": "rigging server status dev",
+    "dev:logs": "rigging server logs dev",
+    "site:build": "vp build --config site/vite.config.ts",
     "parity": "vpx scripts/parity.ts",
     "parity:gallery": "vpx scripts/parity-gallery.ts",
     "astryx": "node node_modules/@astryxdesign/cli/clients/cli/bin/astryx.mjs",

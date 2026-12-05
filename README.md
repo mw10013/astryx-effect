@@ -22,6 +22,10 @@ vp run parity                             # pixel parity against Astryx's React 
 vp run parity:gallery                     # every parity case live, side by side
 vp run astryx:style-diff <from> <to>      # Astryx StyleX changes the ports copy
 vp run astryx component <Name>            # an Astryx component's props
+vp run dev                                # the docs site (dev:status, dev:logs, dev:stop)
+vp run site:build                         # the docs site, prerendered to site/dist/
 ```
+
+The docs site in `site/` draws one page per component with this repo's components. A page is a folder, `site/showcase/<slug>/`: its `index.ts` exports `showcase`, and each `examples/<Component><Variant>.ts` is one `Html.component` with no props, shown verbatim under Code. The site finds the folders itself; `test/site.test.ts` renders every example on the server.
 
 The history before this repo's first commit comes from the `astryx-effect/` folder of xnotes, split out with `git subtree split`.
