@@ -1,6 +1,6 @@
 import type {
   ToggleButtonGroupProps as PortToggleButtonGroupProps,
-  ToggleButtonProps as PortToggleButtonProps,
+  ToggleButtonGroupItem,
 } from "#astryx-effect/ToggleButtonGroup.ts";
 import type { Case, Node } from "#parity/cases.ts";
 import { ringRoom, STATES, W } from "#parity/shared/cases.ts";
@@ -11,7 +11,7 @@ type ToggleButtonGroupProps = Omit<
   "key" | "onEmit" | "xstyle"
 > & {
   readonly items: readonly Omit<
-    PortToggleButtonProps<never>,
+    ToggleButtonGroupItem<never>,
     "icon" | "isIconOnly"
   >[];
 };
