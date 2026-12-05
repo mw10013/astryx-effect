@@ -18,12 +18,9 @@ import { findShowcase, SHOWCASES } from "./showcase.ts";
 const AppMessage = UiSchema.TaggedEnum({ ChangedRoute: { route: AppRoute } });
 
 const styles = stylex.create({
-  sideNav: {
-    position: "sticky",
-    top: 0,
-    flexShrink: 0,
-    alignSelf: "flex-start",
-  },
+  // Not sticky: the list is taller than the viewport, and a sticky column
+  // would hide its last links until the page's end.
+  sideNav: { flexShrink: 0, alignSelf: "flex-start" },
   page: { flexGrow: 1, minWidth: 0 },
   siteName: {
     color: colorVars["--color-text-primary"],
