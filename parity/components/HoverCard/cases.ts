@@ -31,10 +31,18 @@ declare module "#parity/cases.ts" {
 
 const TRIGGER = "Edited 3 days ago";
 
-/** Room on every side of the trigger for the card, off the page's edges. */
-const hoverCard = (props: Partial<HoverCardProps> = {}): Node =>
+/**
+ * Room on every side of the trigger for the card, off the page's edges. A
+ * card placed against the trigger's start edge needs that edge on a whole
+ * pixel, where the centered trigger's is not: Astryx's card and the kit's
+ * sit at the same fractional x there, and their text rasterizes apart.
+ */
+const hoverCard = (
+  props: Partial<HoverCardProps> = {},
+  hAlign: "start" | "center" = "center",
+): Node =>
   vstack(
-    { height: 200, vAlign: "center", hAlign: "center" },
+    { height: 200, vAlign: "center", hAlign, padding: 2 },
     {
       component: "HoverCard",
       props: {
@@ -69,13 +77,17 @@ export const cases: readonly Case[] = [
   {
     id: "hover-card-below-start",
     width: W,
-    node: hoverCard(open({ side: "bottom", align: "start" })),
+    node: hoverCard(open({ side: "bottom", align: "start" }), "start"),
     state: OPEN,
   },
   {
     id: "hover-card-end",
     width: 480,
-    node: hoverCard(open({ side: "inline-end" })),
+    node: hoverCard(open({ side: "inline-end" }), "start"),
     state: OPEN,
+    expectedDiff: {
+      reason:
+        "Both place the card at the trigger's end edge, the same fractional x, where its text rasterizes apart",
+    },
   },
 ];

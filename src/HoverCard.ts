@@ -290,11 +290,11 @@ export const HoverCardOmittedProps = {
     reason: "The caller's Model starts with `open` true.",
   },
   className: {
-    rule: "kit-owns-it",
+    rule: "out-of-scope",
     reason: "The card's surface takes `xstyle`.",
   },
   style: {
-    rule: "kit-owns-it",
+    rule: "out-of-scope",
     reason: "The card's surface takes `xstyle`.",
   },
 } satisfies OmittedProps;
