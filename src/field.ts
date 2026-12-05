@@ -239,7 +239,7 @@ const fieldStyles = stylex.create({
 const ATTACHED_OVERLAP = `var(--_field-status-overlap, ${spacingVars["--spacing-1-5"]})`;
 
 // Copied from Astryx 0.7.19 `FieldStatus/FieldStatus.tsx`.
-const statusStyles = stylex.create({
+export const statusStyles = stylex.create({
   base: {
     outlineWidth: { default: null, "@media (forced-colors: active)": "1px" },
     outlineStyle: { default: null, "@media (forced-colors: active)": "solid" },
@@ -283,7 +283,7 @@ const statusStyles = stylex.create({
 });
 
 // Copied from Astryx 0.7.19 `FieldStatus/FieldStatus.tsx`.
-const statusColorStyles = stylex.create({
+export const statusColorStyles = stylex.create({
   warning: {
     backgroundColor: colorVars["--color-warning-muted"],
     color: colorVars["--color-on-warning-muted"],
@@ -299,7 +299,7 @@ const statusColorStyles = stylex.create({
 });
 
 // Copied from Astryx 0.7.19 `Field/FieldLabel.tsx`.
-const labelStyles = stylex.create({
+export const labelStyles = stylex.create({
   labelGroup: {
     display: "flex",
     flexDirection: "column",
