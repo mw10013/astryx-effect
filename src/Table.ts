@@ -10,12 +10,20 @@
  * Astryx's own `proportional`, `pixel` and `resolveColumnWidths`, from
  * `@astryxdesign/core/Table/utils`.
  *
- * The table is presentational: the kit has no table module, and nothing
- * here needs behavior. A column's `renderCell` returns Effect UI content
- * where Astryx's returns React nodes. Rows are keyed by `idKey`, or by
- * position without it.
+ * Sorting is `Table/plugins/sortable/useTableSortable.tsx`'s header control,
+ * taken from its config as `sort`, `onSortChange` and `allowUnsortedState`:
+ * a sortable column's heading is the kit's `Button`, with Astryx's look and
+ * indicator, and the header cell carries `aria-sort` while its column sorts.
+ * A press sends `onSortChange` with the next sort state, so the state lives in
+ * the caller's Model. The table draws `data` in the order given, as Astryx's
+ * plugin does; `sortTableData` is `useTableSortableState`'s sort, to order it.
  *
- * Left out: sorting (`useTableSortable`), row selection
+ * The rest is presentational: the kit has no table module. A column's
+ * `renderCell` returns Effect UI content where Astryx's returns React nodes.
+ * Rows are keyed by `idKey`, or by position without it.
+ *
+ * Left out: multi-sort (`isMultiSortEnabled`, Shift+click, the priority
+ * badge) and the sort actions of a header's context menu; row selection
  * (`useTableSelection`, `TableSelectionToolbar`), row and column
  * virtualization (`virtualization`), column resizing
  * (`useTableColumnResize`), and every other plugin (`plugins`: filtering,
@@ -44,14 +52,17 @@ import {
   easeVars,
   focusVars,
   fontWeightVars,
+  radiusVars,
   spacingVars,
   typeScaleVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
+import * as KitButton from "effect/ui/kit/Button";
 import type * as View from "effect/ui/View";
 
+import { DefaultIcon } from "./defaultIcon.ts";
 import { EmptyState } from "./EmptyState.ts";
 import {
   elementOf,
@@ -77,6 +88,30 @@ export type TableVerticalAlign = "middle" | "top" | "bottom";
 export type TableTextOverflow = "wrap" | "truncate";
 export type TableColumnAlign = "start" | "center" | "end";
 
+/** Astryx's `TableSortDirection`. */
+export type TableSortDirection = "ascending" | "descending";
+
+/** Astryx's `TableSortEntry`: one column's sort key and direction. */
+export interface TableSortEntry {
+  readonly sortKey: string;
+  readonly direction: TableSortDirection;
+}
+
+/**
+ * Astryx's `TableSortState`: the entries in priority order, the first the
+ * primary sort; empty when nothing sorts.
+ */
+export type TableSortState = readonly TableSortEntry[];
+
+/** Astryx's `TableSortableColumnConfig`. */
+export interface TableSortableColumnConfig {
+  /** The key the column sorts by, in `sort`; the column's `key` by default. */
+  readonly sortKey?: string | undefined;
+}
+
+/** Astryx's `TableSortComparator`: orders two rows ascending. */
+export type TableSortComparator<T> = (a: T, b: T) => number;
+
 /** One column: its data key, heading, width, alignment and cell content. */
 export interface TableColumn<T, M> {
   /** Names the column and the field its default cell shows. */
@@ -96,6 +131,11 @@ export interface TableColumn<T, M> {
    * `key`: Effect UI tells a component's children apart by name and key.
    */
   readonly renderCell?: ((item: T) => View.Input<M>) | undefined;
+  /**
+   * The heading becomes a sort control: `true` sorts by `key`, an object by
+   * its `sortKey`. Takes effect with the table's `onSortChange`.
+   */
+  readonly sortable?: boolean | TableSortableColumnConfig | undefined;
 }
 
 export interface TableProps<M, T extends object> {
@@ -130,6 +170,19 @@ export interface TableProps<M, T extends object> {
   readonly "aria-label"?: string | undefined;
   /** Names the table and its scroll region by another element's id. */
   readonly "aria-labelledby"?: string | undefined;
+  /** The current sort, which the sortable headings show; empty by default. */
+  readonly sort?: TableSortState | undefined;
+  /**
+   * The message a sortable heading's press sends, from the next sort state.
+   * Without it, no heading is a sort control.
+   */
+  readonly onSortChange?: ((sort: TableSortState) => M) | undefined;
+  /**
+   * A press on a descending column clears the sort, so a column cycles
+   * ascending, descending, unsorted; with `false` it cycles ascending,
+   * descending. `true` by default.
+   */
+  readonly allowUnsortedState?: boolean | undefined;
   /** StyleX styles merged after the `<table>`'s own. */
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
@@ -138,7 +191,7 @@ export const TableOmittedProps = {
   plugins: {
     rule: "out-of-scope",
     reason:
-      "Sorting, selection, resizing, filtering, pagination and the other plugins.",
+      "Selection, resizing, filtering, pagination and the other plugins. Sorting is `sort`, `onSortChange` and `allowUnsortedState`, `useTableSortable`'s config.",
   },
   virtualization: {
     rule: "out-of-scope",
@@ -398,6 +451,56 @@ const dividerColumnStyles = stylex.create({
   },
 });
 
+// Copied from Astryx 0.7.19 `Table/plugins/sortable/useTableSortable.tsx`.
+const sortStyles = stylex.create({
+  button: {
+    display: "flex",
+    alignItems: "center",
+    gap: spacingVars["--spacing-1"],
+    backgroundColor: "transparent",
+    borderWidth: 0,
+    borderStyle: "none",
+    padding: 0,
+    margin: 0,
+    cursor: {
+      default: "pointer",
+      ':is(:disabled,[aria-disabled="true"])': "default",
+    },
+    font: "inherit",
+    color: "inherit",
+    width: "max-content",
+    minWidth: "100%",
+    maxWidth: "calc(100% + var(--_table-header-end-room, 0px))",
+    height: "100%",
+    textAlign: "inherit",
+    borderRadius: radiusVars["--radius-inner"],
+  },
+  label: {
+    minWidth: 0,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+  },
+  buttonAlignCenter: {
+    justifyContent: "center",
+  },
+  buttonAlignEnd: {
+    justifyContent: "flex-end",
+  },
+  iconWrapper: {
+    display: { default: "inline-flex", ":empty": "none" },
+    alignItems: "center",
+    blockSize: 0,
+    flexShrink: 0,
+  },
+  iconWrapperUnsorted: {
+    opacity: {
+      default: 0.35,
+      ":is(th:hover *)": 1,
+      ":focus-visible": 1,
+    },
+  },
+});
+
 const verticalAlignStyles = stylex.create({
   middle: { verticalAlign: "middle" },
   top: { verticalAlign: "top" },
@@ -492,6 +595,79 @@ const rowKey = <T extends object>(
 const fieldOf = (item: object, key: string): unknown =>
   (item as Readonly<Record<string, unknown>>)[key];
 
+/** Astryx's `resolveSortKey`. */
+const sortKeyOf = <T, M>(column: TableColumn<T, M>): string | undefined =>
+  column.sortable === undefined || column.sortable === false
+    ? undefined
+    : column.sortable === true
+      ? column.key
+      : (column.sortable.sortKey ?? column.key);
+
+/**
+ * The sort a press on `sortKey`'s heading asks for: Astryx's single-sort
+ * `handleClick`, with `getNextDirection`.
+ */
+const nextSort = (
+  sort: TableSortState,
+  sortKey: string,
+  allowUnsortedState: boolean,
+): TableSortState => {
+  const current = sort.find((entry) => entry.sortKey === sortKey)?.direction;
+  return current === undefined
+    ? [{ sortKey, direction: "ascending" }]
+    : current === "ascending"
+      ? [{ sortKey, direction: "descending" }]
+      : allowUnsortedState
+        ? []
+        : [{ sortKey, direction: "ascending" }];
+};
+
+// Copied from Astryx 0.7.19 `Table/plugins/sortable/useTableSortableState.tsx`.
+const isMissingSortValue = (value: unknown): boolean =>
+  value === null ||
+  value === undefined ||
+  (typeof value === "number" && Number.isNaN(value)) ||
+  (value instanceof Date && Number.isNaN(value.getTime()));
+
+const SORT_COLLATOR = new Intl.Collator(undefined, { numeric: true });
+
+const defaultCompare = (a: object, b: object, sortKey: string): number => {
+  const aValue = fieldOf(a, sortKey);
+  const bValue = fieldOf(b, sortKey);
+  const aMissing = isMissingSortValue(aValue);
+  const bMissing = isMissingSortValue(bValue);
+  if (aMissing || bMissing) return aMissing && bMissing ? 0 : aMissing ? 1 : -1;
+  if (typeof aValue === "number" && typeof bValue === "number") {
+    return aValue - bValue;
+  }
+  return SORT_COLLATOR.compare(defaultCell(aValue), defaultCell(bValue));
+};
+
+/**
+ * `useTableSortableState`'s sort: a copy of `data` in `sort`'s order, each
+ * entry breaking the ties of the ones before it. A key's comparator in
+ * `comparators` orders ascending; without one, numbers compare as numbers,
+ * other values as text with numeric collation, and missing values sort last.
+ */
+export const sortTableData = <T extends object>(
+  data: readonly T[],
+  sort: TableSortState,
+  comparators: Readonly<Record<string, TableSortComparator<T>>> = {},
+): readonly T[] =>
+  sort.length === 0
+    ? data
+    : data.toSorted((a, b) => {
+        for (const { sortKey, direction } of sort) {
+          const compare = comparators[sortKey];
+          const order =
+            compare === undefined
+              ? defaultCompare(a, b, sortKey)
+              : compare(a, b);
+          if (order !== 0) return direction === "ascending" ? order : -order;
+        }
+        return 0;
+      });
+
 /**
  * A table of `data` with Astryx's look. Returns the scroll region's builder,
  * the table already drawn inside it.
@@ -543,9 +719,67 @@ export const Table = <M, T extends object>(
       ],
     );
 
+  const sort = props.sort ?? [];
+  const onSortChange = props.onSortChange;
+  const allowUnsortedState = props.allowUnsortedState ?? true;
+
+  // Astryx's `SortHeaderButton`: the label cuts its own text before the
+  // indicator, so a plain-text label takes its text's direction.
+  const sortButton = (
+    column: TableColumn<T, M>,
+    sortKey: string,
+    direction: TableSortDirection | undefined,
+    content: View.Input<M>,
+    send: (sort: TableSortState) => M,
+  ) => {
+    const labelDirection = cutTextDirection(content);
+    return KitButton.Button(h, {
+      element: withStyleX(elementOf(h, "button"), [
+        focusOutlineStyles.focusVisible,
+        sortStyles.button,
+        column.align === "end"
+          ? sortStyles.buttonAlignEnd
+          : column.align === "center" && sortStyles.buttonAlignCenter,
+      ]),
+      onPress: send(nextSort(sort, sortKey, allowUnsortedState)),
+    }).children(
+      withStyleX(elementOf(h, "span"), [
+        sortStyles.label,
+        labelDirection !== undefined && truncatedTextStyles.pageAlign,
+      ])
+        .attr("dir", labelDirection)
+        .children(content),
+      withStyleX(elementOf(h, "span"), [
+        sortStyles.iconWrapper,
+        direction === undefined && sortStyles.iconWrapperUnsorted,
+      ]).children(
+        DefaultIcon(
+          h,
+          direction === "ascending"
+            ? "arrowUp"
+            : direction === "descending"
+              ? "arrowDown"
+              : "arrowsUpDown",
+          direction === undefined ? "secondary" : "accent",
+          undefined,
+          "xsm",
+        ),
+      ),
+    );
+  };
+
   const headerCell = (column: TableColumn<T, M>) => {
-    const content = column.header ?? column.key;
+    const heading = column.header ?? column.key;
     const width = widths.columns.get(column.key)?.style ?? {};
+    const sortKey = onSortChange === undefined ? undefined : sortKeyOf(column);
+    const sortDirection =
+      sortKey === undefined
+        ? undefined
+        : sort.find((entry) => entry.sortKey === sortKey)?.direction;
+    const content =
+      sortKey === undefined || onSortChange === undefined
+        ? heading
+        : sortButton(column, sortKey, sortDirection, heading, onSortChange);
     const direction = truncates ? cutTextDirection(content) : undefined;
     return withStyleX(
       withThemeProps(elementOf(h, "th"), "table-header-cell", { density }),
@@ -566,6 +800,7 @@ export const Table = <M, T extends object>(
     )
       .attr("data-column-key", column.key)
       .attr("scope", "col")
+      .attr("aria-sort", sortDirection)
       .attr(
         "title",
         !truncates && typeof content === "string" && content.length > 0

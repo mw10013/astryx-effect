@@ -22,11 +22,13 @@ export interface TableCaseColumn {
   readonly width?: ColumnWidth | undefined;
   readonly align?: TableColumnAlign | undefined;
   readonly cells?: readonly Node[] | undefined;
+  readonly sortable?: boolean | undefined;
 }
 
+/** With `sort`, the sortable columns' headings are sort controls. */
 type TableProps = Omit<
   PortTableProps<never, TableCaseRow>,
-  "xstyle" | "columns" | "emptyState" | "idKey"
+  "xstyle" | "columns" | "emptyState" | "idKey" | "onSortChange"
 > & {
   readonly columns?: readonly TableCaseColumn[] | undefined;
   readonly emptyState?: false | undefined;
@@ -97,6 +99,14 @@ const viewsCell = (row: TableCaseRow): Node => ({
   },
   children: [],
 });
+
+const SORT_COLUMNS: readonly TableCaseColumn[] = [
+  { key: "page", header: "Page", sortable: true },
+  { key: "views", header: "Views", sortable: true },
+  { key: "newUsers", header: "New Users" },
+];
+const sorted = (props: Partial<TableProps> = {}): Node =>
+  table({ data: PAGES, columns: SORT_COLUMNS, sort: [], ...props });
 
 const LONG_ROWS: readonly TableCaseRow[] = [
   { id: "1", name: "Ada", note: LONG },
@@ -199,6 +209,60 @@ export const cases: readonly Case[] = [
     id: "table-empty",
     width: W,
     node: table({ data: [], columns: PAGE_COLUMNS }),
+  },
+  { id: "table-sort-unsorted", width: W, node: sorted() },
+  {
+    id: "table-sort-ascending",
+    width: W,
+    node: sorted({ sort: [{ sortKey: "views", direction: "ascending" }] }),
+  },
+  {
+    id: "table-sort-descending",
+    width: W,
+    node: sorted({ sort: [{ sortKey: "views", direction: "descending" }] }),
+  },
+  // Forced hover lands on the heading's button; the indicator's full
+  // opacity follows the header cell's own hover, which no forced state on a
+  // control reaches, so this case holds the button's hover look alone.
+  {
+    id: "table-sort-hover",
+    width: W,
+    node: sorted(),
+    state: { pseudo: "hover", target: "Views" },
+  },
+  {
+    id: "table-sort-focus-visible",
+    width: W,
+    node: sorted({ sort: [{ sortKey: "page", direction: "ascending" }] }),
+    state: { pseudo: "focus-visible", target: "Page" },
+  },
+  {
+    id: "table-sort-align",
+    width: W,
+    node: table({
+      data: PAGES,
+      sort: [{ sortKey: "newUsers", direction: "descending" }],
+      columns: [
+        { key: "page", header: "Page", sortable: true },
+        { key: "views", header: "Views", align: "center", sortable: true },
+        {
+          key: "newUsers",
+          header: "New Users",
+          align: "end",
+          sortable: true,
+        },
+      ],
+    }),
+  },
+  {
+    id: "table-sort-truncate",
+    width: W,
+    node: table({
+      data: LONG_ROWS,
+      sort: [],
+      textOverflow: "truncate",
+      columns: LONG_COLUMNS.map((column) => ({ ...column, sortable: true })),
+    }),
   },
   {
     id: "table-render-cell-in-card",
