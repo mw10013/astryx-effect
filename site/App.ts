@@ -22,10 +22,6 @@ import { findTemplate, TEMPLATES } from "./templates.ts";
 const AppMessage = UiSchema.TaggedEnum({ ChangedRoute: { route: AppRoute } });
 
 const styles = stylex.create({
-  // Not sticky: the list is taller than the viewport, and a sticky column
-  // would hide its last links until the page's end.
-  sideNav: { flexShrink: 0, alignSelf: "flex-start" },
-  page: { flexGrow: 1, minWidth: 0 },
   // A definite height, so the template's own `minHeight: 100%` fills the
   // window.
   fullWindow: { height: "100dvh" },
@@ -64,7 +60,6 @@ const SectionNav = <M>(h: Html.H<M>, route: AppRoute) => {
 const PagesNav = <M>(h: Html.H<M>, route: AppRoute) =>
   sectionOf(route) === "templates"
     ? SideNav(h, {
-        xstyle: styles.sideNav,
         children: TEMPLATES.map((template) =>
           SideNavItem(h, {
             label: template.name,
@@ -75,7 +70,6 @@ const PagesNav = <M>(h: Html.H<M>, route: AppRoute) =>
         ),
       }).attr("aria-label", "Templates")
     : SideNav(h, {
-        xstyle: styles.sideNav,
         children: SHOWCASES.map((showcase) =>
           SideNavItem(h, {
             label: showcase.name,
@@ -154,10 +148,9 @@ export const App = Html.component({
           ),
         SectionNav(h, route),
       ),
-      children: HStack(h, { vAlign: "start" }).children(
-        PagesNav(h, route),
-        VStack(h, { padding: 8, xstyle: styles.page }).children(page(h, route)),
-      ),
+      sideNav: PagesNav(h, route),
+      contentPadding: 8,
+      children: page(h, route),
     });
   },
 });
