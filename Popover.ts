@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Popover`, its look ported from Astryx 0.7.17 `Popover/Popover.tsx`
+ * Astryx's `Popover`, its look ported from Astryx 0.7.18 `Popover/Popover.tsx`
  * and `Popover/usePopover.tsx`, and drawn on the kit's `Popover`. The
  * surface's styles are copied from those files, which keep them private; the
  * entrance is Astryx's exported `layerAnimations`.
@@ -33,7 +33,6 @@ import {
   shadowVars,
   spacingVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
-import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
 import * as KitPopover from "effect/ui/kit/Popover";
@@ -45,8 +44,9 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 
-// Copied from Astryx 0.7.17: `anchorWrapper` from `Popover/Popover.tsx`, the
+// Copied from Astryx 0.7.18: `anchorWrapper` from `Popover/Popover.tsx`, the
 // box around the trigger; `surface` and `contentWrapper` from
 // `Popover/usePopover.tsx`; `surfaceViewportFit` and `matchTrigger` from
 // `Popover/Popover.tsx`, where `matchTrigger` reads CSS anchor sizing and
@@ -59,15 +59,10 @@ const styles = stylex.create({
   },
   surface: {
     backgroundColor: colorVars["--color-background-popover"],
+    color: colorVars["--color-text-primary"],
     "--_popover-radius": radiusVars["--radius-container"],
     borderRadius: "var(--_popover-radius)",
     boxShadow: shadowVars["--shadow-low"],
-    borderWidth: { default: null, "@media (forced-colors: active)": "1px" },
-    borderStyle: { default: null, "@media (forced-colors: active)": "solid" },
-    borderColor: {
-      default: null,
-      "@media (forced-colors: active)": "CanvasText",
-    },
   },
   contentWrapper: {
     position: "relative",
@@ -121,7 +116,7 @@ const ENTRANCE = {
   "inline-end": layerAnimations.end,
 } as const satisfies Record<KitPopover.PopoverSide, unknown>;
 
-// Copied from Astryx 0.7.17 `Layer/clampInlineSize.ts`: keywords cannot sit
+// Copied from Astryx 0.7.18 `Layer/clampInlineSize.ts`: keywords cannot sit
 // inside `min()`, so they stay as written.
 const INTRINSIC_WIDTHS = new Set([
   "auto",
@@ -224,7 +219,7 @@ export const Popover = <M>(h: Html.H<M>, options: PopoverOptions<M>) =>
                   {},
                 ),
                 [
-                  focusOutlineStyles.focusVisible,
+                  surfaceEdgeStyles.edgeWithFocusRing,
                   styles.contentWrapper,
                   styles.surface,
                   paddingStyles[options.padding ?? 3],

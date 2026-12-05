@@ -2,9 +2,9 @@
 
 /**
  * Astryx's `Layout`, `LayoutHeader`, `LayoutContent` and `LayoutFooter`,
- * ported from Astryx 0.7.17 `Layout/*.tsx` to Effect UI view functions. The
- * padding and stack styles are Astryx's exported ones; the regions' styles
- * are copied from those files, which keep them private.
+ * ported from Astryx 0.7.18 `Layout/Layout.tsx` and its siblings to Effect UI
+ * view functions. The padding and stack styles are Astryx's exported ones;
+ * the regions' styles are copied from those files, which keep them private.
  *
  * Astryx's `LayoutContent` reads from a React context which slots its
  * `Layout` holds. Here `Layout` publishes the outer padding to use instead
@@ -56,7 +56,7 @@ const INNER_Y = `var(--layout-padding-inner-y, ${SP4})`;
 const CONTENT_START = `var(--_layout-flush-block-start, var(--_layout-edge-block-start, ${INNER_Y}))`;
 const CONTENT_END = `var(--_layout-flush-block-end, var(--_layout-edge-block-end, ${INNER_Y}))`;
 
-// Copied from Astryx 0.7.17 `Layout/Layout.tsx`, with the edge variables
+// Copied from Astryx 0.7.18 `Layout/Layout.tsx`, with the edge variables
 // that stand in for `LayoutContent`'s slot context.
 const layoutStyles = stylex.create({
   layoutOuter: {
@@ -109,7 +109,7 @@ const layoutStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.17 `Layout/LayoutHeader.tsx` and
+// Copied from Astryx 0.7.18 `Layout/LayoutHeader.tsx` and
 // `Layout/LayoutFooter.tsx`.
 const edgeStyles = stylex.create({
   edge: {
@@ -163,7 +163,7 @@ const edgeStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.17 `Layout/LayoutContent.tsx`.
+// Copied from Astryx 0.7.18 `Layout/LayoutContent.tsx`.
 const contentStyles = stylex.create({
   content: {
     boxSizing: "border-box",

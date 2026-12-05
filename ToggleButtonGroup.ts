@@ -2,7 +2,7 @@
 
 /**
  * Astryx's `ToggleButtonGroup` and its `ToggleButton` items, ported from
- * Astryx 0.7.17 `ToggleButton/ToggleButtonGroup.tsx` and
+ * Astryx 0.7.18 `ToggleButton/ToggleButtonGroup.tsx` and
  * `ToggleButton/ToggleButton.tsx`, and drawn on the kit's `ToggleGroup`. The
  * styles are copied from those files, which keep them private. A toggle
  * button is Astryx's ghost `Button`, so each item is this folder's `Button`
@@ -37,7 +37,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 
-// Copied from Astryx 0.7.17 `ToggleButton/ToggleButtonGroup.tsx`.
+// Copied from Astryx 0.7.18 `ToggleButton/ToggleButtonGroup.tsx`.
 const groupStyles = stylex.create({
   group: {
     display: "inline-flex",
@@ -53,7 +53,7 @@ const groupStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.17 `ToggleButton/ToggleButton.tsx`. The width
+// Copied from Astryx 0.7.18 `ToggleButton/ToggleButton.tsx`. The width
 // reservation keeps a button as wide as its semibold pressed label.
 const labelStyles = stylex.create({
   wrapper: {

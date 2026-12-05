@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `IconButton`, ported from Astryx 0.7.17 `IconButton/IconButton.tsx`:
+ * Astryx's `IconButton`, ported from Astryx 0.7.18 `IconButton/IconButton.tsx`:
  * a `Button` that is always icon-only.
  */
 

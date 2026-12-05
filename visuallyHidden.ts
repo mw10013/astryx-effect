@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Copied from Astryx 0.7.17 `VisuallyHidden/VisuallyHidden.tsx`, which keeps
+ * Copied from Astryx 0.7.18 `VisuallyHidden/VisuallyHidden.tsx`, which keeps
  * its styles private.
  */
 

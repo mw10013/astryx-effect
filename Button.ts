@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Button`, ported from Astryx 0.7.17 `Button/Button.tsx` and built
+ * Astryx's `Button`, ported from Astryx 0.7.18 `Button/Button.tsx` and built
  * on the kit's `Button`. The styles are copied from Astryx's file, which keeps
  * them private; the focus ring, the hover overlay and the icon box are
  * Astryx's exported ones. The ghost variant's pressed fill is copied from
@@ -85,7 +85,7 @@ const PRESSED = ':is([aria-pressed="true"],[data-active])';
 
 const FORCED_COLORS = "@media (forced-colors: active)";
 
-// Copied from Astryx 0.7.17 `Button/Button.tsx`.
+// Copied from Astryx 0.7.18 `Button/Button.tsx`.
 const styles = stylex.create({
   base: {
     "--button-focus-offset": focusVars["--focus-outline-offset"],
@@ -125,10 +125,11 @@ const styles = stylex.create({
     transitionTimingFunction: easeVars["--ease-standard"],
   },
   pressable: {
+    "--_astryx-press-scale": "initial",
     transform: {
       default: "scale(1)",
       [`:active:where(:not(:disabled,[aria-disabled="true"],${POPUP_OPEN}))`]: {
-        default: "scale(0.98)",
+        default: "scale(var(--_astryx-press-scale, 0.98))",
         "@media (pointer: coarse)": "scale(1)",
         "@media (prefers-reduced-motion: reduce) and (pointer: coarse)":
           "scale(1)",
@@ -182,7 +183,7 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.17 `Button/Button.tsx`: the overlay and hidden
+// Copied from Astryx 0.7.18 `Button/Button.tsx`: the overlay and hidden
 // content of an `isLoading` button.
 const loadingStyles = stylex.create({
   hiddenContent: {
@@ -199,21 +200,21 @@ const loadingStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.17 `Button/Button.tsx`.
+// Copied from Astryx 0.7.18 `Button/Button.tsx`.
 const sizeStyles = stylex.create({
   sm: { height: `max(${sizeVars["--size-element-sm"]}, 1lh)` },
   md: { height: `max(${sizeVars["--size-element-md"]}, 1lh)` },
   lg: { height: `max(${sizeVars["--size-element-lg"]}, 1lh)` },
 });
 
-// Copied from Astryx 0.7.17 `Button/Button.tsx`.
+// Copied from Astryx 0.7.18 `Button/Button.tsx`.
 const iconOnlySizeStyles = stylex.create({
   sm: { height: sizeVars["--size-element-sm"] },
   md: { height: sizeVars["--size-element-md"] },
   lg: { height: sizeVars["--size-element-lg"] },
 });
 
-// Copied from Astryx 0.7.17 `Button/Button.tsx`.
+// Copied from Astryx 0.7.18 `Button/Button.tsx`.
 const elevationStyles = stylex.create({
   none: { boxShadow: "none" },
   low: { boxShadow: shadowVars["--shadow-low"] },
@@ -223,7 +224,7 @@ const elevationStyles = stylex.create({
 
 export type ButtonElevation = keyof typeof elevationStyles;
 
-// Copied from Astryx 0.7.17 `Button/Button.tsx`; the ghost variant's pressed
+// Copied from Astryx 0.7.18 `Button/Button.tsx`; the ghost variant's pressed
 // arms from `ToggleButton/ToggleButton.tsx`.
 const variants = stylex.create({
   primary: {
@@ -269,7 +270,7 @@ const variants = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.17 `Button/Button.tsx`: a solid variant's edge in
+// Copied from Astryx 0.7.18 `Button/Button.tsx`: a solid variant's edge in
 // forced colors, which discard its fill.
 const forcedColorsEdge = stylex.create({
   standalone: {

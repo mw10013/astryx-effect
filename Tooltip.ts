@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Tooltip`, its look ported from Astryx 0.7.17
+ * Astryx's `Tooltip`, its look ported from Astryx 0.7.18
  * `Tooltip/useTooltip.tsx` and drawn on the kit's `Tooltip`. The surface's
  * and the content's styles are copied from Astryx's file, which keeps them
  * private; the entrance is Astryx's exported `layerAnimations`.
@@ -51,7 +51,7 @@ import {
 
 export { TooltipProvider } from "effect/ui/kit/Tooltip";
 
-// Copied from Astryx 0.7.17 `Tooltip/useTooltip.tsx`: `container` is the
+// Copied from Astryx 0.7.18 `Tooltip/useTooltip.tsx`: `container` is the
 // layer's surface, `content` its inner box. `wrapperContents` is from
 // `Tooltip/Tooltip.tsx`, the box around the trigger that draws nothing.
 const styles = stylex.create({

@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Spinner`, ported from Astryx 0.7.17 `Spinner/Spinner.tsx` to an
+ * Astryx's `Spinner`, ported from Astryx 0.7.18 `Spinner/Spinner.tsx` to an
  * Effect UI view function: a track ring and a turning arc, both SVG circles,
  * sized and colored by the four public vars a theme can override. The styles
  * and the rotor's turn (`Spinner/spinnerRotor.ts`) are copied, since Astryx
@@ -34,7 +34,7 @@ import {
 } from "./internal.ts";
 import { Text } from "./Text.ts";
 
-// Copied from Astryx 0.7.17 `Spinner/Spinner.tsx`.
+// Copied from Astryx 0.7.18 `Spinner/Spinner.tsx`.
 const ARC_FRACTION = 0.375;
 const SIZES = {
   sm: { diameter: 10, border: 2 },
@@ -50,13 +50,13 @@ export type SpinnerSize = keyof typeof SIZES;
 
 export type SpinnerShade = "default" | "onMedia" | "subtle" | "inherit";
 
-// Copied from Astryx 0.7.17 `Spinner/spinnerRotor.ts`.
+// Copied from Astryx 0.7.18 `Spinner/spinnerRotor.ts`.
 const rotation = stylex.keyframes({
   "0%": { transform: "rotate(0deg)" },
   "100%": { transform: "rotate(36000deg)" },
 });
 
-// Copied from Astryx 0.7.17 `Spinner/spinnerRotor.ts`.
+// Copied from Astryx 0.7.18 `Spinner/spinnerRotor.ts`.
 const rotorStyles = stylex.create({
   turn: {
     willChange: "transform",
@@ -70,7 +70,7 @@ const rotorStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.17 `Spinner/Spinner.tsx`.
+// Copied from Astryx 0.7.18 `Spinner/Spinner.tsx`.
 const styles = stylex.create({
   wrapper: {
     display: "inline-flex",
@@ -117,7 +117,7 @@ const styles = stylex.create({
   track: { stroke: "var(--spinner-track-color)" },
 });
 
-// Copied from Astryx 0.7.17 `Spinner/Spinner.tsx`.
+// Copied from Astryx 0.7.18 `Spinner/Spinner.tsx`.
 const sizeStyles = stylex.create({
   sm: {
     "--spinner-diameter": "10px",
@@ -141,7 +141,7 @@ const sizeStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.17 `Spinner/Spinner.tsx`.
+// Copied from Astryx 0.7.18 `Spinner/Spinner.tsx`.
 const shadeStyles = stylex.create({
   default: {
     "--spinner-color": colorVars["--color-accent"],
@@ -161,7 +161,7 @@ const shadeStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.17 `Spinner/Spinner.tsx`.
+// Copied from Astryx 0.7.18 `Spinner/Spinner.tsx`.
 const trackOpacityStyles = stylex.create({
   default: { strokeOpacity: 1 },
   subtle: { strokeOpacity: 1 },

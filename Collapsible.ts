@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Collapsible`, its look ported from Astryx 0.7.17
+ * Astryx's `Collapsible`, its look ported from Astryx 0.7.18
  * `Collapsible/Collapsible.tsx` and drawn on the kit's `Collapsible`. The
  * chevrons are `defaultIcon.ts`'s.
  *
@@ -42,10 +42,11 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { reducedMotionTransform } from "./reducedMotion.stylex";
 
 export type CollapsibleChevronPosition = "start" | "end";
 
-// Copied from Astryx 0.7.17 `Collapsible/Collapsible.tsx`.
+// Copied from Astryx 0.7.18 `Collapsible/Collapsible.tsx`.
 const styles = stylex.create({
   root: {
     width: "100%",
@@ -87,7 +88,10 @@ const styles = stylex.create({
     fontSize: typeScaleVars["--text-large-size"],
     lineHeight: typeScaleVars["--text-large-leading"],
     transitionProperty: "transform",
-    transitionDuration: durationVars["--duration-fast"],
+    transitionDuration: {
+      default: `calc(${durationVars["--duration-fast"]} * ${reducedMotionTransform.factor})`,
+      "@media (prefers-reduced-motion: reduce)": "0s",
+    },
     transitionTimingFunction: easeVars["--ease-standard"],
   },
   chevronOpen: {

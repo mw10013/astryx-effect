@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `ContextMenu`, its look ported from Astryx 0.7.17
+ * Astryx's `ContextMenu`, its look ported from Astryx 0.7.18
  * `ContextMenu/ContextMenu.tsx` and drawn on the kit's `ContextMenu`. The
  * rows are `menuRows.ts`'s, shared with `DropdownMenu`.
  *
@@ -46,10 +46,11 @@ import {
   menuRows,
   type MenuSize,
 } from "./menuRows.ts";
+import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 
 export type ContextMenuSize = MenuSize;
 
-// Copied from Astryx 0.7.17 `ContextMenu/ContextMenu.tsx`: `trigger` is the
+// Copied from Astryx 0.7.18 `ContextMenu/ContextMenu.tsx`: `trigger` is the
 // area, `menu` the surface, `popover` its layer's width.
 const styles = stylex.create({
   trigger: {
@@ -82,12 +83,6 @@ const styles = stylex.create({
     borderRadius: "var(--_dropdown-menu-radius)",
     backgroundColor: colorVars["--color-background-popover"],
     boxShadow: shadowVars["--shadow-low"],
-    borderWidth: { default: null, "@media (forced-colors: active)": "1px" },
-    borderStyle: { default: null, "@media (forced-colors: active)": "solid" },
-    borderColor: {
-      default: null,
-      "@media (forced-colors: active)": "CanvasText",
-    },
     opacity: 1,
     transitionProperty: "opacity",
     transitionDuration: durationVars["--duration-fast"],
@@ -206,7 +201,7 @@ export const ContextMenu = <M>(h: Html.H<M>, props: ContextMenuProps<M>) =>
               .popup(
                 withStyleX(
                   withThemeProps(elementOf(h, "div"), "context-menu", {}),
-                  styles.menu,
+                  [styles.menu, surfaceEdgeStyles.edgeKeepingFocus],
                 ),
               )
               .attr("aria-label", props.label ?? "Context menu")

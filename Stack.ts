@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Stack`, ported from Astryx 0.7.17 `Stack/Stack.tsx` to an Effect
+ * Astryx's `Stack`, ported from Astryx 0.7.18 `Stack/Stack.tsx` to an Effect
  * UI view function. The styles are Astryx's own `stack()` and padding styles;
  * only the private overflow style is copied.
  */
@@ -33,7 +33,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 
-// Copied from Astryx 0.7.17 `Stack/Stack.tsx`, which keeps it private.
+// Copied from Astryx 0.7.18 `Stack/Stack.tsx`, which keeps it private.
 const overflowStyles = stylex.create({
   scrollable: {
     overflow: "auto",

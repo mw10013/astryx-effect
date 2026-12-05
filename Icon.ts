@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Icon` in component mode, ported from Astryx 0.7.17
+ * Astryx's `Icon` in component mode, ported from Astryx 0.7.18
  * `Icon/Icon.tsx`: the glyph is a Lucide `IconNode`, the icon set Astryx's
  * neutral theme draws from, drawn as Lucide draws it, with Astryx's size,
  * color and theme attributes on the `<svg>`. The colors are copied, since
@@ -29,14 +29,14 @@ import {
 
 export type { IconSize } from "@astryxdesign/core/Icon/IconSize.stylex";
 
-// Copied from Astryx 0.7.17 `Icon/Icon.tsx`.
+// Copied from Astryx 0.7.18 `Icon/Icon.tsx`.
 const styles = stylex.create({
   root: {
     flexShrink: 0,
   },
 });
 
-// Copied from Astryx 0.7.17 `Icon/Icon.tsx`.
+// Copied from Astryx 0.7.18 `Icon/Icon.tsx`.
 const colorStyles = stylex.create({
   primary: { color: colorVars["--color-icon-primary"] },
   secondary: { color: colorVars["--color-icon-secondary"] },

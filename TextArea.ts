@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `TextArea`, ported from Astryx 0.7.17 `TextArea/TextArea.tsx` to
+ * Astryx's `TextArea`, ported from Astryx 0.7.18 `TextArea/TextArea.tsx` to
  * an Effect UI view function over the kit's `Field`, whose `control` takes a
  * `<textarea>`. The field around it is `field.ts`'s, shared with
  * `TextInput`.
@@ -57,7 +57,7 @@ const COARSE = "@media (pointer: coarse)";
 // browsers.
 const IOS = "@supports (-webkit-touch-callout: none)";
 
-// Copied from Astryx 0.7.17 `TextArea/TextArea.tsx`.
+// Copied from Astryx 0.7.18 `TextArea/TextArea.tsx`.
 const styles = stylex.create({
   wrapper: {
     zIndex: 1,
@@ -117,7 +117,7 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.17 `TextArea/TextArea.tsx`.
+// Copied from Astryx 0.7.18 `TextArea/TextArea.tsx`.
 const sizeStyles = stylex.create({
   sm: {},
   md: {},

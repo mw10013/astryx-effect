@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `DropdownMenu`, its look ported from Astryx 0.7.17
+ * Astryx's `DropdownMenu`, its look ported from Astryx 0.7.18
  * `DropdownMenu/DropdownMenu.tsx` and `Popover/usePopover.tsx`, and drawn on
  * the kit's `Menu`. The rows are `menuRows.ts`'s, shared with `ContextMenu`.
  *
@@ -49,11 +49,12 @@ export type {
   DropdownMenuOption,
   DropdownMenuRadioGroupData,
 } from "./menuRows.ts";
+import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 
 const MENU_MAX_BLOCK_SIZE = `min(300px, ${layerViewportInset.maxBlockSize})`;
 const MENU_MAX_BLOCK_SIZE_FALLBACK = `min(300px, ${layerViewportInset.maxBlockSizeFallback})`;
 
-// Copied from Astryx 0.7.17 `DropdownMenu/DropdownMenu.tsx`: `dropdown` is
+// Copied from Astryx 0.7.18 `DropdownMenu/DropdownMenu.tsx`: `dropdown` is
 // the menu, `popoverMatchTrigger` its layer's width.
 const styles = stylex.create({
   dropdown: {
@@ -106,20 +107,15 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.17 `Popover/usePopover.tsx`: the popover's surface.
+// Copied from Astryx 0.7.18 `Popover/usePopover.tsx`: the popover's surface.
 const surfaceStyles = stylex.create({
   surface: {
     position: "relative",
     backgroundColor: colorVars["--color-background-popover"],
+    color: colorVars["--color-text-primary"],
     "--_popover-radius": radiusVars["--radius-container"],
     borderRadius: "var(--_popover-radius)",
     boxShadow: shadowVars["--shadow-low"],
-    borderWidth: { default: null, "@media (forced-colors: active)": "1px" },
-    borderStyle: { default: null, "@media (forced-colors: active)": "solid" },
-    borderColor: {
-      default: null,
-      "@media (forced-colors: active)": "CanvasText",
-    },
   },
 });
 
@@ -258,6 +254,7 @@ export const DropdownMenu = <M>(h: Html.H<M>, props: DropdownMenuProps<M>) =>
           )
           .children(
             withStyleX(withThemeProps(elementOf(h, "div"), "popover", {}), [
+              surfaceEdgeStyles.edgeWithFocusRing,
               surfaceStyles.surface,
               ENTRANCE[menu.side],
             ]).children(
