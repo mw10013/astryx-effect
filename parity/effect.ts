@@ -11,7 +11,13 @@ import { AppShell } from "#astryx-effect/AppShell.ts";
 import { Banner } from "#astryx-effect/Banner.ts";
 import { Button } from "#astryx-effect/Button.ts";
 import { Card } from "#astryx-effect/Card.ts";
+import { Collapsible } from "#astryx-effect/Collapsible.ts";
+import { ContextMenu } from "#astryx-effect/ContextMenu.ts";
 import { Dialog, DialogHeader } from "#astryx-effect/Dialog.ts";
+import {
+  DropdownMenu,
+  type DropdownMenuOption,
+} from "#astryx-effect/DropdownMenu.ts";
 import { HStack } from "#astryx-effect/HStack.ts";
 import { Icon } from "#astryx-effect/Icon.ts";
 import { IconButton } from "#astryx-effect/IconButton.ts";
@@ -26,6 +32,7 @@ import { Text } from "#astryx-effect/Text.ts";
 import { TextArea } from "#astryx-effect/TextArea.ts";
 import { TextInput } from "#astryx-effect/TextInput.ts";
 import { ToggleButtonGroup } from "#astryx-effect/ToggleButtonGroup.ts";
+import { Toolbar } from "#astryx-effect/Toolbar.ts";
 import { Tooltip } from "#astryx-effect/Tooltip.ts";
 import { TopNavItem } from "#astryx-effect/TopNavItem.ts";
 import { VStack } from "#astryx-effect/VStack.ts";
@@ -33,9 +40,13 @@ import { VStack } from "#astryx-effect/VStack.ts";
 import {
   type Case as CaseItem,
   CASES,
+  type ContextMenuProps,
   type DialogProps,
+  type DropdownMenuProps,
   type LiveNode,
   liveNode,
+  type MenuOption,
+  menuRowsOf,
   type Node,
   type PopoverProps,
 } from "./cases.ts";
@@ -115,7 +126,135 @@ const PopoverCase = Html.component({
   },
 });
 
+const lookOf = (options: readonly MenuOption[]): DropdownMenuOption[] =>
+  options.map((option) =>
+    "type" in option
+      ? option.type === "divider"
+        ? option
+        : {
+            type: "radio-group",
+            label: option.label,
+            items: option.items.map(({ value }) => ({ value })),
+          }
+      : {
+          value: option.value,
+          variant: option.variant,
+          endContent: option.endContent,
+        },
+  );
+
+const kitItemsOf = (options: readonly MenuOption[]) =>
+  menuRowsOf(options).map(({ value, label, disabled, checked }) => ({
+    value,
+    label,
+    disabled,
+    checked,
+  }));
+
+const MenuMessage = UiSchema.TaggedEnum({
+  RequestedMenu: { open: Schema.Boolean },
+});
+
+/**
+ * A case's menu with `open` in its Model, which grants each request, as the
+ * app's callers hold theirs. The case's props travel as JSON.
+ */
+const HeldMenu = Html.component({
+  name: "HeldMenu",
+  props: Schema.Struct({ kind: Schema.String, json: Schema.String }),
+  model: Schema.Struct({ open: Schema.Boolean }),
+  message: MenuMessage,
+}).make({
+  init: () => ({ open: false }),
+  update: ($, { open }) => $.evolve({ open }),
+  view: (h, model) => {
+    const onEmit = ({ _tag }: { readonly _tag: string }) =>
+      _tag === "RequestedOpen" || _tag === "RequestedClose"
+        ? MenuMessage.RequestedMenu({ open: _tag === "RequestedOpen" })
+        : undefined;
+    if (h.props.kind === "ContextMenu") {
+      const props = JSON.parse(h.props.json) as ContextMenuProps;
+      return ContextMenu(h, {
+        props: { open: model.open, items: kitItemsOf(props.items) },
+        onEmit,
+        items: lookOf(props.items),
+        size: props.size,
+        menuWidth: props.menuWidth,
+        children: Button(h, { label: props.area }),
+      });
+    }
+    const props = JSON.parse(h.props.json) as DropdownMenuProps;
+    return DropdownMenu(h, {
+      props: {
+        open: model.open,
+        items: kitItemsOf(props.items),
+        align: "start",
+      },
+      onEmit,
+      items: lookOf(props.items),
+      menuWidth: props.menuWidth,
+      renderTrigger: ({ trigger }) =>
+        Button(h, {
+          label: props.trigger,
+          element: trigger({ element: h.button }),
+        }),
+    });
+  },
+});
+
 const render = <M>(h: Html.H<M>, node: Node): View.Content<M> => {
+  if (node.component === "DropdownMenu" || node.component === "ContextMenu") {
+    return HeldMenu(h, {
+      props: { kind: node.component, json: JSON.stringify(node.props) },
+    });
+  }
+  if (node.component === "Toolbar") {
+    const { start, center, end, label, ...look } = node.props;
+    const all = [...(start ?? []), ...(center ?? []), ...(end ?? [])];
+    return Toolbar(h, {
+      ...look,
+      label,
+      props: { items: all.map((value) => ({ value })) },
+      ...Object.fromEntries(
+        (
+          [
+            ["startContent", start],
+            ["centerContent", center],
+            ["endContent", end],
+          ] as const
+        ).flatMap(([slot, labels]) =>
+          labels === undefined
+            ? []
+            : [
+                [
+                  slot,
+                  (
+                    toolbar: Parameters<
+                      NonNullable<Parameters<typeof Toolbar>[1]["startContent"]>
+                    >[0],
+                  ) =>
+                    labels.map((value) =>
+                      Button(h, {
+                        label: value,
+                        variant: "secondary",
+                        element: toolbar.button({ element: h.button, value }),
+                      }),
+                    ),
+                ],
+              ],
+        ),
+      ),
+    });
+  }
+  if (node.component === "Collapsible") {
+    const { trigger, body, isOpen, isDisabled, chevronPosition } = node.props;
+    return Collapsible(h, {
+      props: { open: isOpen, disabled: isDisabled },
+      trigger,
+      chevronPosition,
+      children: body,
+    });
+  }
   if (node.component === "SegmentedControl") {
     return SegmentedControl(
       h,

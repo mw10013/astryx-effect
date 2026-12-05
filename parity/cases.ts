@@ -42,6 +42,8 @@ import type {
   CardVariant,
   CardProps as PortCardProps,
 } from "#astryx-effect/Card.ts";
+import type { CollapsibleChevronPosition } from "#astryx-effect/Collapsible.ts";
+import type { ContextMenuSize } from "#astryx-effect/ContextMenu.ts";
 import type {
   DialogHeaderProps as PortDialogHeaderProps,
   DialogProps as PortDialogProps,
@@ -95,6 +97,12 @@ import type {
   ToggleButtonGroupProps as PortToggleButtonGroupProps,
   ToggleButtonProps as PortToggleButtonProps,
 } from "#astryx-effect/ToggleButtonGroup.ts";
+import type {
+  SectionVariant,
+  ToolbarDivider,
+  ToolbarGap,
+  ToolbarSize,
+} from "#astryx-effect/Toolbar.ts";
 import type { TopNavItemProps as PortTopNavItemProps } from "#astryx-effect/TopNavItem.ts";
 import type { VStackProps as PortVStackProps } from "#astryx-effect/VStack.ts";
 
@@ -258,6 +266,79 @@ export interface TabNode {
   readonly children: readonly [];
 }
 
+/**
+ * One menu row: the kit item's `value`, `label`, `disabled` and `checked`,
+ * and the look's `variant` and `endContent`.
+ */
+export interface MenuRow {
+  readonly value: string;
+  readonly label: string;
+  readonly disabled?: boolean | undefined;
+  readonly checked?: boolean | undefined;
+  readonly variant?: "default" | "destructive" | undefined;
+  readonly endContent?: string | undefined;
+}
+
+export type MenuOption =
+  | MenuRow
+  | { readonly type: "divider" }
+  | {
+      readonly type: "radio-group";
+      readonly label: string;
+      readonly items: readonly MenuRow[];
+    };
+
+/**
+ * A menu that hangs off a button, which the case opens with Enter. The kit's
+ * `align` is `start`, Astryx's default `alignment`.
+ */
+export interface DropdownMenuProps {
+  readonly trigger: string;
+  readonly items: readonly MenuOption[];
+  readonly menuWidth?: number | undefined;
+}
+
+/**
+ * A context menu over an area holding one button, which the case opens with
+ * a right click on the button.
+ */
+export interface ContextMenuProps {
+  readonly area: string;
+  readonly items: readonly MenuOption[];
+  readonly size?: ContextMenuSize | undefined;
+  readonly menuWidth?: number | undefined;
+}
+
+/** A toolbar of secondary buttons, named by their labels, in each slot. */
+export interface ToolbarProps {
+  readonly label: string;
+  readonly start?: readonly string[] | undefined;
+  readonly center?: readonly string[] | undefined;
+  readonly end?: readonly string[] | undefined;
+  readonly size?: ToolbarSize | undefined;
+  readonly gap?: ToolbarGap | undefined;
+  readonly variant?: SectionVariant | undefined;
+  readonly dividers?: readonly ToolbarDivider[] | undefined;
+}
+
+export interface CollapsibleProps {
+  readonly trigger: string;
+  readonly body: string;
+  readonly isOpen: boolean;
+  readonly isDisabled?: boolean | undefined;
+  readonly chevronPosition?: CollapsibleChevronPosition | undefined;
+}
+
+/** The kit items of a menu's options, in order. */
+export const menuRowsOf = (options: readonly MenuOption[]): MenuRow[] =>
+  options.flatMap((option) =>
+    "type" in option
+      ? option.type === "radio-group"
+        ? [...option.items]
+        : []
+      : [option],
+  );
+
 export type Child = string | Node;
 
 export type Node =
@@ -367,6 +448,26 @@ export type Node =
       readonly children: readonly TabNode[];
     }
   | TabNode
+  | {
+      readonly component: "DropdownMenu";
+      readonly props: DropdownMenuProps;
+      readonly children: readonly [];
+    }
+  | {
+      readonly component: "ContextMenu";
+      readonly props: ContextMenuProps;
+      readonly children: readonly [];
+    }
+  | {
+      readonly component: "Toolbar";
+      readonly props: ToolbarProps;
+      readonly children: readonly [];
+    }
+  | {
+      readonly component: "Collapsible";
+      readonly props: CollapsibleProps;
+      readonly children: readonly [];
+    }
   | SegmentedControlItemNode;
 
 export interface SegmentedControlItemNode {
@@ -395,6 +496,8 @@ export interface CaseState {
   readonly opensPopover?: boolean | undefined;
   /** A key pressed on the focused target, such as Enter to open a select. */
   readonly key?: string | undefined;
+  /** A right click at the focused target's center, to open a context menu. */
+  readonly rightClick?: boolean | undefined;
 }
 
 /**
@@ -882,6 +985,71 @@ const OPEN_POPOVER = {
 
 const LONG_TOOLTIP =
   "Send the selection, or the folder when nothing is selected, and a prompt to ChatGPT, then keep the replies beside the originals";
+
+const ACTIONS = [
+  { value: "rename", label: "Rename" },
+  { value: "duplicate", label: "Duplicate", endContent: "⌘D" },
+  { value: "archive", label: "Archive", disabled: true },
+  { type: "divider" },
+  { value: "trash", label: "Move to Trash", variant: "destructive" },
+] as const satisfies readonly MenuOption[];
+const ROOTS = [
+  {
+    type: "radio-group",
+    label: "Root folder",
+    items: [
+      { value: "stash", label: "stash", checked: true },
+      { value: "downloads", label: "downloads", checked: false },
+      { value: "notes", label: "notes", checked: false, disabled: true },
+    ],
+  },
+] as const satisfies readonly MenuOption[];
+
+/** Room below for the menu, off the page's edges. */
+const dropdownMenu = (props: Partial<DropdownMenuProps> = {}): Node =>
+  vstack(
+    { padding: 10, hAlign: "start", minHeight: 300 },
+    {
+      component: "DropdownMenu",
+      props: { trigger: "Actions", items: ACTIONS, ...props },
+      children: [],
+    },
+  );
+const contextMenu = (props: Partial<ContextMenuProps> = {}): Node =>
+  vstack(
+    { padding: 10, hAlign: "start", minHeight: 300 },
+    {
+      component: "ContextMenu",
+      props: { area: "Folder", items: ACTIONS, ...props },
+      children: [],
+    },
+  );
+const toolbar = (props: Partial<ToolbarProps> = {}): Node => ({
+  component: "Toolbar",
+  props: { label: "Image actions", start: ["Copy", "Move"], ...props },
+  children: [],
+});
+const collapsible = (props: Partial<CollapsibleProps> = {}): Node => ({
+  component: "Collapsible",
+  props: {
+    trigger: "Folders",
+    body: "clogs-001, alicia-orig-002",
+    isOpen: true,
+    ...props,
+  },
+  children: [],
+});
+/** Measured on the first row, which both sides highlight on open. */
+const MENU_HIGHLIGHT = {
+  reason:
+    "The highlighted first row's fill is one level of 255 lighter on the port (39 against 38), and two of its pixels pass the threshold",
+} as const satisfies ExpectedDiff;
+const MENU_OPEN = {
+  pseudo: "focus-visible",
+  target: "Actions",
+  opensPopover: true,
+  key: "Enter",
+} as const satisfies CaseState;
 
 export const CASES: readonly Case[] = [
   ...GAPS.map((gap) => ({
@@ -2034,4 +2202,94 @@ export const CASES: readonly Case[] = [
       },
     }),
   })),
+  {
+    id: "dropdown-menu",
+    width: 400,
+    node: dropdownMenu(),
+    state: MENU_OPEN,
+    expectedDiff: MENU_HIGHLIGHT,
+  },
+  {
+    id: "dropdown-menu-radio",
+    width: 400,
+    node: dropdownMenu({ items: ROOTS }),
+    state: MENU_OPEN,
+    expectedDiff: MENU_HIGHLIGHT,
+  },
+  {
+    id: "dropdown-menu-width",
+    width: 400,
+    node: dropdownMenu({ menuWidth: 280 }),
+    state: MENU_OPEN,
+    expectedDiff: MENU_HIGHLIGHT,
+  },
+  ...SELECTOR_SIZES.map((size) => ({
+    id: `context-menu-${size}`,
+    width: 400,
+    node: contextMenu({ size }),
+    state: {
+      pseudo: "focus-visible" as const,
+      target: "Folder",
+      opensPopover: true,
+      rightClick: true,
+    },
+    expectedDiff: {
+      reason:
+        "The kit places a menu opened at the pointer 2px after it and 5px above it (its `alignOffset` and `sideOffset`), so the first row sits under the pointer, and highlights no row until the pointer moves; Astryx puts the corner at the pointer and highlights the row under it. Shifted by (2, -6) the rows below the first match pixel for pixel",
+    },
+  })),
+  { id: "context-menu-closed", width: W, node: contextMenu() },
+  { id: "toolbar-start", width: 400, node: toolbar() },
+  {
+    id: "toolbar-start-end",
+    width: 400,
+    node: toolbar({ end: ["Send"] }),
+  },
+  {
+    id: "toolbar-three-lanes",
+    width: 400,
+    node: toolbar({ center: ["Edit"], end: ["Send"] }),
+  },
+  {
+    id: "toolbar-end-only",
+    width: 400,
+    node: toolbar({ start: undefined, end: ["Send"] }),
+  },
+  ...([0, 2, 4] as const).map((gap) => ({
+    id: `toolbar-gap-${String(gap)}`,
+    width: 400,
+    node: toolbar({ gap }),
+  })),
+  ...(["section", "muted"] as const).map((variant) => ({
+    id: `toolbar-variant-${variant}`,
+    width: 400,
+    node: toolbar({ variant, dividers: ["top", "bottom"] }),
+  })),
+  { id: "collapsible-open", width: W, node: collapsible() },
+  {
+    id: "collapsible-closed",
+    width: W,
+    node: collapsible({ isOpen: false }),
+  },
+  {
+    id: "collapsible-start",
+    width: W,
+    node: collapsible({ chevronPosition: "start" }),
+  },
+  {
+    id: "collapsible-start-closed",
+    width: W,
+    node: collapsible({ chevronPosition: "start", isOpen: false }),
+  },
+  {
+    id: "collapsible-disabled",
+    width: W,
+    node: collapsible({ isOpen: false, isDisabled: true }),
+  },
+  {
+    id: "collapsible-focus-visible",
+    width: W,
+    node: ringRoom(collapsible({ isOpen: false })),
+    state: { pseudo: "focus-visible", target: "Folders" },
+  },
 ];

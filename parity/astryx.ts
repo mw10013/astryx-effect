@@ -3,7 +3,16 @@ import { AppShell } from "@astryxdesign/core/AppShell";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
+import { Collapsible } from "@astryxdesign/core/Collapsible";
+import { ContextMenu } from "@astryxdesign/core/ContextMenu";
 import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
+import {
+  DropdownMenu,
+  DropdownMenuDivider,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+} from "@astryxdesign/core/DropdownMenu";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
@@ -24,6 +33,7 @@ import {
   ToggleButton,
   ToggleButtonGroup,
 } from "@astryxdesign/core/ToggleButton";
+import { Toolbar } from "@astryxdesign/core/Toolbar";
 import { Tooltip } from "@astryxdesign/core/Tooltip";
 import { TopNavItem } from "@astryxdesign/core/TopNav";
 import { VStack } from "@astryxdesign/core/VStack";
@@ -41,9 +51,13 @@ import {
   type ButtonProps,
   type Case,
   type Child,
+  type CollapsibleProps,
+  type ContextMenuProps,
   type DialogProps,
+  type DropdownMenuProps,
   type LiveNode,
   liveNode,
+  type MenuOption,
   type Node,
   type PopoverProps,
   type SegmentedControlItemProps,
@@ -52,6 +66,7 @@ import {
   type TextAreaProps,
   type TextInputProps,
   type ToggleButtonGroupProps,
+  type ToolbarProps,
   type TooltipProps,
 } from "./cases.ts";
 import { shellFrame } from "./shell.ts";
@@ -337,6 +352,100 @@ const tabList = (node: Extract<Node, { component: "TabList" }>) =>
     ),
   );
 
+const M = {
+  DropdownMenu,
+  DropdownMenuItem,
+  DropdownMenuDivider,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  ContextMenu,
+  Toolbar,
+  Collapsible,
+} as unknown as Record<string, ComponentType<Record<string, unknown>>>;
+
+const menuRows = (options: readonly MenuOption[]): ReactNode[] =>
+  options.map((option, index) =>
+    "type" in option
+      ? option.type === "divider"
+        ? createElement(M.DropdownMenuDivider, {
+            key: `divider:${String(index)}`,
+          })
+        : createElement(
+            M.DropdownMenuRadioGroup,
+            {
+              key: `radio-group:${String(index)}`,
+              label: option.label,
+              value: option.items.find(({ checked }) => checked)?.value,
+              onChange: () => undefined,
+            },
+            ...option.items.map((row) =>
+              createElement(M.DropdownMenuRadioItem, {
+                key: row.value,
+                value: row.value,
+                label: row.label,
+                isDisabled: row.disabled,
+              }),
+            ),
+          )
+      : createElement(M.DropdownMenuItem, {
+          key: option.value,
+          label: option.label,
+          isDisabled: option.disabled,
+          variant: option.variant,
+          endContent: option.endContent,
+        }),
+  );
+
+const dropdownMenu = ({ trigger, items, menuWidth }: DropdownMenuProps) =>
+  createElement(
+    M.DropdownMenu,
+    {
+      menuWidth,
+      renderTrigger: (props: object) =>
+        createElement(D.Button, { ...props, label: trigger }),
+    },
+    ...menuRows(items),
+  );
+
+const contextMenu = ({ area, items, size, menuWidth }: ContextMenuProps) =>
+  createElement(
+    M.ContextMenu,
+    { size, menuWidth, menuContent: menuRows(items) },
+    createElement(D.Button, { label: area }),
+  );
+
+const buttons = (labels: readonly string[] | undefined) =>
+  labels?.map((label) =>
+    createElement(D.Button, { key: label, label, variant: "secondary" }),
+  );
+
+const toolbar = ({ start, center, end, ...look }: ToolbarProps) =>
+  createElement(M.Toolbar, {
+    ...look,
+    startContent: buttons(start),
+    centerContent: buttons(center),
+    endContent: buttons(end),
+  });
+
+const collapsible = ({
+  trigger,
+  body,
+  isOpen,
+  isDisabled,
+  chevronPosition,
+}: CollapsibleProps) =>
+  createElement(
+    M.Collapsible,
+    {
+      trigger,
+      isOpen,
+      isDisabled,
+      chevronPosition,
+      onOpenChange: () => undefined,
+    },
+    body,
+  );
+
 const render = (child: Child): ReactNode =>
   typeof child === "string"
     ? child
@@ -352,11 +461,19 @@ const render = (child: Child): ReactNode =>
               ? toggleButtonGroup(child.props)
               : child.component === "Popover"
                 ? popover(child.props)
-                : createElement(
-                    COMPONENTS[child.component],
-                    propsOf(child),
-                    ...child.children.map(render),
-                  );
+                : child.component === "DropdownMenu"
+                  ? dropdownMenu(child.props)
+                  : child.component === "ContextMenu"
+                    ? contextMenu(child.props)
+                    : child.component === "Toolbar"
+                      ? toolbar(child.props)
+                      : child.component === "Collapsible"
+                        ? collapsible(child.props)
+                        : createElement(
+                            COMPONENTS[child.component],
+                            propsOf(child),
+                            ...child.children.map(render),
+                          );
 
 const Live = ({ node }: { readonly node: LiveNode }) => {
   const [isOpen, setOpen] = useState(false);

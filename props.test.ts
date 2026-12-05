@@ -115,6 +115,36 @@ const PORTS = [
     // Astryx's `tooltip` placement draws a tooltip, which is not ported.
     narrowed: { statusVariant: "'attached' | 'detached'" },
   },
+  // `element` takes the caller's `h.div` for the menu, where Astryx takes
+  // DOM props.
+  {
+    name: "DropdownMenu",
+    file: "DropdownMenu.ts",
+    lookProps: "DropdownMenuLookProps",
+    args: "unknown",
+    unlisted: ["element"],
+  },
+  // `element` takes the caller's `h.div` for the area, where Astryx takes
+  // DOM props.
+  {
+    name: "ContextMenu",
+    file: "ContextMenu.ts",
+    lookProps: "ContextMenuLookProps",
+    args: "unknown",
+    unlisted: ["element"],
+  },
+  {
+    name: "Toolbar",
+    file: "Toolbar.ts",
+    lookProps: "ToolbarLookProps",
+    args: "unknown",
+  },
+  {
+    name: "Collapsible",
+    file: "Collapsible.ts",
+    lookProps: "CollapsibleLookProps",
+    args: "unknown",
+  },
   {
     name: "ToggleButtonGroup",
     file: "ToggleButtonGroup.ts",
