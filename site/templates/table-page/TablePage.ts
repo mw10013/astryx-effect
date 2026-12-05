@@ -5,11 +5,11 @@ import { Button } from "astryx-effect/Button.ts";
 import { Divider } from "astryx-effect/Divider.ts";
 import { EmptyState } from "astryx-effect/EmptyState.ts";
 import { Heading } from "astryx-effect/Heading.ts";
+import { HoverCard } from "astryx-effect/HoverCard.ts";
 import { HStack } from "astryx-effect/HStack.ts";
 import { Icon } from "astryx-effect/Icon.ts";
 import { Layout, LayoutContent } from "astryx-effect/Layout.ts";
 import { MetadataList } from "astryx-effect/MetadataList.ts";
-import { Popover } from "astryx-effect/Popover.ts";
 import { makeSegmentedControl } from "astryx-effect/SegmentedControl.ts";
 import {
   pixel,
@@ -291,20 +291,6 @@ const styles = stylex.create({
     "--container-padding-inline-start": spacingVars["--spacing-2"],
     "--container-padding-inline-end": spacingVars["--spacing-2"],
   },
-  // The description is the row's hover-card trigger: a bare button.
-  trigger: {
-    appearance: "none",
-    backgroundColor: "transparent",
-    borderWidth: 0,
-    padding: 0,
-    margin: 0,
-    font: "inherit",
-    color: "inherit",
-    textAlign: "start",
-    cursor: "default",
-    maxWidth: "100%",
-    minWidth: 0,
-  },
 });
 
 const Figure = <M>(
@@ -418,7 +404,7 @@ export const TablePage = Html.component({
 
     const details = (item: InvoiceRow) => {
       const share = (item.amountCents / INVOICE_SUBTOTAL_CENTS) * 100;
-      return VStack(h, { gap: 3 }).children(
+      return VStack(h, { gap: 3, width: 280 }).children(
         Heading(h, { level: 3, accessibilityLevel: 2 }).children(
           item.description,
         ),
@@ -457,12 +443,15 @@ export const TablePage = Html.component({
         sortable: true,
         width: proportional(3),
         renderCell: (item) =>
-          Popover(h, {
+          HoverCard(h, {
             key: item.id,
-            label: `${item.description} details`,
-            width: 280,
             content: details(item),
-            props: { open: model.detailsFor === item.id },
+            hasHoverIndication: false,
+            props: {
+              open: model.detailsFor === item.id,
+              side: "bottom",
+              align: "start",
+            },
             onEmit: {
               RequestedOpen: () =>
                 TablePageMessage.OpenedDetails({ id: item.id }),
@@ -470,14 +459,10 @@ export const TablePage = Html.component({
                 TablePageMessage.ClosedDetails({ id: item.id }),
               Settled: () => undefined,
             },
-            view: (popover) =>
-              popover
-                .trigger({
-                  element: h.button.attr("type", "button"),
-                  openOnHover: true,
-                  closeDelay: 150,
-                })
-                .class(stylex.props(styles.trigger).className ?? "")
+            view: (hoverCard) =>
+              hoverCard
+                .trigger({ closeDelay: 150 })
+                .attr("href", `#${item.id}`)
                 .children(Text(h, { maxLines: 1 }).children(item.description)),
           }),
       },
