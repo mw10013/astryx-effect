@@ -101,6 +101,11 @@ const PORTS = [
   },
   { name: "Spinner", file: "Spinner.ts" },
   {
+    name: "VisuallyHidden",
+    file: "VisuallyHidden.ts",
+    args: "VisuallyHiddenElement",
+  },
+  {
     name: "NavIcon",
     file: "NavIcon.ts",
     args: "unknown",
@@ -416,6 +421,7 @@ describe("astryx-effect props", () => {
       const source = [
         `import type { StackElement } from ${JSON.stringify(path.join(ROOT, "src/Stack.ts"))};`,
         `import type { TextElement } from ${JSON.stringify(path.join(ROOT, "src/Text.ts"))};`,
+        `import type { VisuallyHiddenElement } from ${JSON.stringify(path.join(ROOT, "src/VisuallyHidden.ts"))};`,
         ...PORTS.flatMap((port) => {
           const props =
             "lookProps" in port ? port.lookProps : `${port.name}Props`;

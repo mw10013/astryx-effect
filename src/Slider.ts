@@ -57,7 +57,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { visuallyHiddenStyles } from "./visuallyHidden.ts";
+import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
 export type SliderOrientation = "horizontal" | "vertical";
 export type SliderValueDisplay = "tooltip" | "text" | "none";

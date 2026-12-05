@@ -45,7 +45,7 @@ import {
   type TextType,
   type TextWeight,
 } from "./Text.ts";
-import { visuallyHiddenStyles } from "./visuallyHidden.ts";
+import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
 export type LinkColor = TextColor;
 

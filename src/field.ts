@@ -51,7 +51,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { StatusIcon } from "./statusIcon.ts";
-import { visuallyHiddenStyles } from "./visuallyHidden.ts";
+import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
 export type FieldStatusType = "error" | "warning" | "success";
 /** The status an invalid field leaves to `status`; `props.invalid` is the error. */
