@@ -464,6 +464,7 @@ export const DetailPage = Html.component({
               ),
             ),
             startContent: Thumbnail(h, {
+              key: product.name,
               src: PRODUCT_IMAGE,
               alt: product.name,
               label: product.name,

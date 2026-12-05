@@ -38,7 +38,7 @@ const PORTS = [
   { name: "Heading", file: "Heading.ts" },
   { name: "Center", file: "Center.ts" },
   { name: "AspectRatio", file: "AspectRatio.ts" },
-  { name: "Thumbnail", file: "Thumbnail.ts" },
+  { name: "Thumbnail", file: "Thumbnail.ts", lookProps: "ThumbnailLookProps" },
   { name: "Grid", file: "Grid.ts" },
   { name: "GridSpan", file: "GridSpan.ts" },
   { name: "Link", file: "Link.ts", unlisted: ["xstyle"] },

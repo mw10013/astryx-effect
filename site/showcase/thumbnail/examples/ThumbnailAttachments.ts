@@ -35,6 +35,7 @@ export const ThumbnailAttachments = Html.component({
         FILES.map((file) =>
           HStack(h, { gap: 3, vAlign: "center" }).children(
             Thumbnail(h, {
+              key: file.name,
               src: model.showsPreviews ? file.src : undefined,
               alt: file.alt,
               label: file.name,
