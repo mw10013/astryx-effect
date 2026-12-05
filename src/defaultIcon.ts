@@ -15,6 +15,7 @@ import { elementOf, withStyleX, withThemeProps } from "./internal.ts";
 const GLYPHS = {
   close: "M6 6l12 12M6 18L18 6",
   chevronDown: "M6 9l6 6 6-6",
+  chevronLeft: "M15 6l-6 6 6 6",
   chevronRight: "M9 6l6 6-6 6",
   check: "M5 13l4 4L19 7",
   // Astryx draws `copy` as two paths; one path with both subpaths strokes the

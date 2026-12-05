@@ -8,7 +8,8 @@
  * technology, visually hidden, and its end content leaves the tab order. The
  * styles are copied, since Astryx keeps them private.
  *
- * Left out: hiding the header on a collapsed `SideNav`'s icon rail.
+ * On a collapsed `SideNav`'s rail, which the nav's `data-collapsed` drives
+ * in CSS, the header is visually hidden and its end content not drawn.
  */
 
 import {
@@ -27,9 +28,11 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { sideNavMarker } from "./sideNavMarker.stylex.ts";
 import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
-// Copied from Astryx 0.7.19 `SideNav/SideNavSection.tsx`.
+// Copied from Astryx 0.7.19 `SideNav/SideNavSection.tsx`. On the rail the
+// header is visually hidden, as Astryx hides it while collapsed.
 const styles = stylex.create({
   root: {
     display: "flex",
@@ -40,10 +43,57 @@ const styles = stylex.create({
     display: "flex",
     alignItems: "center",
     gap: spacingVars["--spacing-2"],
-    paddingInline: spacingVars["--spacing-2"],
-    paddingBlock: spacingVars["--spacing-1"],
+    paddingInline: {
+      default: spacingVars["--spacing-2"],
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: 0,
+    },
+    paddingBlock: {
+      default: spacingVars["--spacing-1"],
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: 0,
+    },
     cursor: "default",
     userSelect: "none",
+    position: {
+      default: null,
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: "absolute",
+    },
+    width: {
+      default: null,
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: 1,
+    },
+    height: {
+      default: null,
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: 1,
+    },
+    margin: {
+      default: null,
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: -1,
+    },
+    overflow: {
+      default: null,
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: "hidden",
+    },
+    clip: {
+      default: null,
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]:
+        "rect(0, 0, 0, 0)",
+    },
+    whiteSpace: {
+      default: null,
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: "nowrap",
+    },
+    insetBlockStart: {
+      default: null,
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: 0,
+    },
+    insetInlineStart: {
+      default: null,
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: 0,
+    },
+    pointerEvents: {
+      default: null,
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: "none",
+    },
   },
   titleContainer: {
     display: "flex",
@@ -70,7 +120,10 @@ const styles = stylex.create({
   },
   endContent: {
     flexShrink: 0,
-    display: "flex",
+    display: {
+      default: "flex",
+      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: "none",
+    },
     alignItems: "center",
   },
   items: {
