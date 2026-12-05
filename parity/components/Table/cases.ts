@@ -1,0 +1,229 @@
+import {
+  type ColumnWidth,
+  pixel,
+  type TableProps as PortTableProps,
+  proportional,
+  type TableColumnAlign,
+  type TableDensity,
+  type TableDividers,
+} from "#astryx-effect/Table.ts";
+import type { Case, Node } from "#parity/cases.ts";
+import { LONG, W } from "#parity/shared/cases.ts";
+
+export type TableCaseRow = Readonly<Record<string, string | number>>;
+
+/**
+ * A column as data: `cells`, when set, holds each row's cell as a node, in
+ * row order, which each host draws as the column's `renderCell`.
+ */
+export interface TableCaseColumn {
+  readonly key: string;
+  readonly header?: string | undefined;
+  readonly width?: ColumnWidth | undefined;
+  readonly align?: TableColumnAlign | undefined;
+  readonly cells?: readonly Node[] | undefined;
+}
+
+type TableProps = Omit<
+  PortTableProps<never, TableCaseRow>,
+  "xstyle" | "columns" | "emptyState" | "idKey"
+> & {
+  readonly columns?: readonly TableCaseColumn[] | undefined;
+  readonly emptyState?: false | undefined;
+};
+
+declare module "#parity/cases.ts" {
+  interface NodeRegistry {
+    readonly Table: {
+      readonly props: TableProps;
+      readonly children: readonly [];
+    };
+    readonly TableViewsCell: {
+      readonly props: {
+        readonly id: string;
+        readonly page: string;
+        readonly views: number;
+        readonly max: number;
+      };
+      readonly children: readonly [];
+    };
+  }
+}
+
+const table = (props: TableProps): Node => ({
+  component: "Table",
+  props,
+  children: [],
+});
+
+const PAGES: readonly TableCaseRow[] = [
+  { id: "1", page: "/home", views: 8420, newUsers: "62.3%" },
+  { id: "2", page: "/products", views: 6150, newUsers: "45.1%" },
+  { id: "3", page: "/pricing", views: 4830, newUsers: "38.7%" },
+];
+const PAGE_COLUMNS: readonly TableCaseColumn[] = [
+  { key: "page", header: "Page" },
+  { key: "views", header: "Views" },
+  { key: "newUsers", header: "New Users" },
+];
+const pages = (props: Partial<TableProps> = {}): Node =>
+  table({ data: PAGES, columns: PAGE_COLUMNS, ...props });
+
+const DENSITIES = [
+  "compact",
+  "balanced",
+  "spacious",
+] as const satisfies readonly TableDensity[];
+const DIVIDERS = [
+  "rows",
+  "columns",
+  "grid",
+  "none",
+] as const satisfies readonly TableDividers[];
+
+const MAX_VIEWS = 8420;
+/**
+ * The dashboard template's Views cell: a bar over a supporting count. Its
+ * own kind, since the port's bar, a kit component, takes the row's id as
+ * its `key`, which the shared `ProgressBar` kind has no prop for.
+ */
+const viewsCell = (row: TableCaseRow): Node => ({
+  component: "TableViewsCell",
+  props: {
+    id: String(row.id),
+    page: String(row.page),
+    views: Number(row.views),
+    max: MAX_VIEWS,
+  },
+  children: [],
+});
+
+const LONG_ROWS: readonly TableCaseRow[] = [
+  { id: "1", name: "Ada", note: LONG },
+  { id: "2", name: "Grace", note: "Short" },
+];
+const LONG_COLUMNS: readonly TableCaseColumn[] = [
+  { key: "name", header: "Name", width: pixel(80) },
+  { key: "note", header: "A heading too long to fit its column" },
+];
+
+export const cases: readonly Case[] = [
+  ...DENSITIES.map((density) => ({
+    id: `table-density-${density}`,
+    width: W,
+    node: pages({ density }),
+  })),
+  ...DIVIDERS.map((dividers) => ({
+    id: `table-dividers-${dividers}`,
+    width: W,
+    node: pages({ dividers }),
+  })),
+  { id: "table-striped", width: W, node: pages({ isStriped: true }) },
+  {
+    id: "table-hover",
+    width: W,
+    node: pages({ hasHover: true }),
+    state: { pseudo: "hover", target: "/products 6150 45.1%" },
+  },
+  {
+    id: "table-striped-hover",
+    width: W,
+    node: pages({ isStriped: true, hasHover: true }),
+    state: { pseudo: "hover", target: "/pricing 4830 38.7%" },
+  },
+  {
+    id: "table-wrap",
+    width: W,
+    node: table({ data: LONG_ROWS, columns: LONG_COLUMNS }),
+  },
+  {
+    id: "table-truncate",
+    width: W,
+    node: table({
+      data: LONG_ROWS,
+      columns: LONG_COLUMNS,
+      textOverflow: "truncate",
+    }),
+  },
+  {
+    id: "table-vertical-align-top",
+    width: W,
+    node: table({
+      data: LONG_ROWS,
+      columns: LONG_COLUMNS,
+      verticalAlign: "top",
+    }),
+  },
+  {
+    id: "table-align",
+    width: W,
+    node: table({
+      data: PAGES,
+      columns: [
+        { key: "page", header: "Page" },
+        { key: "views", header: "Views", align: "center" },
+        { key: "newUsers", header: "New Users", align: "end" },
+      ],
+    }),
+  },
+  {
+    id: "table-widths",
+    width: 560,
+    node: table({
+      data: PAGES,
+      columns: [
+        { key: "page", header: "Page", width: pixel(160) },
+        { key: "views", header: "Views", width: proportional(2) },
+        { key: "newUsers", header: "New Users", width: proportional(1) },
+      ],
+    }),
+  },
+  {
+    id: "table-min-width-scrolls",
+    width: W,
+    node: table({
+      data: PAGES,
+      columns: [
+        { key: "page", header: "Page", width: pixel(160) },
+        { key: "views", header: "Views", width: proportional(1) },
+        { key: "newUsers", header: "New Users", width: pixel(120) },
+      ],
+    }),
+  },
+  {
+    id: "table-generated-columns",
+    width: W,
+    node: table({ data: PAGES.map(({ id: _id, ...row }) => row) }),
+  },
+  {
+    id: "table-empty",
+    width: W,
+    node: table({ data: [], columns: PAGE_COLUMNS }),
+  },
+  {
+    id: "table-render-cell-in-card",
+    width: 560,
+    node: {
+      component: "Card",
+      props: {},
+      children: [
+        table({
+          data: PAGES,
+          density: "compact",
+          dividers: "rows",
+          hasHover: true,
+          columns: [
+            { key: "page", header: "Page", width: pixel(160) },
+            {
+              key: "views",
+              header: "Views",
+              width: proportional(1),
+              cells: PAGES.map(viewsCell),
+            },
+            { key: "newUsers", header: "New Users", width: pixel(120) },
+          ],
+        }),
+      ],
+    },
+  },
+];
