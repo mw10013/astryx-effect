@@ -4,9 +4,10 @@
  * state (an input's or a control's value, a modal dialog's open state) draws
  * in a component that keeps it, so it works as in an app; the rest draw as on
  * the parity pages. An inline dialog is drawn open, and the kit's dialog
- * takes Escape across its whole document, so each side of one draws on its
- * own parity page in a frame, where it cannot keep Escape from the other
- * side's modal. `?q=` holds the filter.
+ * takes Escape across its whole document, so each side of one draws in an
+ * empty frame of its own, where it cannot keep Escape from the other side's
+ * modal. This page's modules draw it there, so no frame loads its own.
+ * `?q=` holds the filter.
  */
 import * as astryx from "./astryx.ts";
 import type { Renderer } from "./boxes.ts";
@@ -14,33 +15,59 @@ import { type Case, CASES, liveNode } from "./cases.ts";
 import * as effect from "./effect.ts";
 
 const SIDES = [
-  ["Astryx", "astryx.html", astryx],
-  ["Port", "effect.html", effect],
-] as const satisfies readonly (readonly [string, string, Renderer])[];
+  ["Astryx", astryx],
+  ["Port", effect],
+] as const satisfies readonly (readonly [string, Renderer])[];
+
+/**
+ * The parity pages' CSS, as this page has parsed it, less the gallery's own,
+ * read once by the first frame that loads.
+ */
+let parityCss: string | undefined;
+const readParityCss = () =>
+  [...document.styleSheets]
+    .filter((sheet) => sheet.href?.endsWith("gallery.css") !== true)
+    .flatMap((sheet) => [...sheet.cssRules].map((rule) => rule.cssText))
+    .join("\n");
 
 const isInlineDialog = ({ node }: Case) =>
   node.component === "Dialog" && node.props.isModal !== true;
 
 /**
  * A frame as tall as the parity pages' viewport, since a dialog's height
- * follows its viewport, in a box cut to the case's height.
+ * follows its viewport, in a box cut to the case's height. Its document gets
+ * this page's theme and styles, and a `#cases` with the case's box, as on a
+ * parity page.
  */
-const frame = (page: string, item: Case) => {
+const frame = (renderer: Renderer, item: Case) => {
   const box = element("div");
   box.className = "frame";
-  const framed = element("iframe");
-  framed.loading = "lazy";
-  framed.src = `${page}?case=${encodeURIComponent(item.id)}`;
-  framed.title = item.id;
-  framed.style.width = `${String(item.width + 32)}px`;
-  framed.addEventListener("load", () => {
-    const cases = framed.contentDocument?.querySelector("#cases");
-    if (cases === null || cases === undefined) return;
+  const iframe = element("iframe");
+  iframe.title = item.id;
+  iframe.style.width = `${String(item.width + 32)}px`;
+  iframe.srcdoc = "<!doctype html>";
+  box.append(iframe);
+  iframe.addEventListener("load", () => {
+    const framedDocument = iframe.contentDocument;
+    if (framedDocument === null) throw new Error(`no frame for ${item.id}`);
+    for (const { name, value } of document.documentElement.attributes) {
+      framedDocument.documentElement.setAttribute(name, value);
+    }
+    const style = framedDocument.createElement("style");
+    parityCss ??= readParityCss();
+    style.textContent = parityCss;
+    framedDocument.head.append(style);
+    const cases = framedDocument.createElement("main");
+    cases.id = "cases";
+    const caseBox = framedDocument.createElement("div");
+    caseBox.style.width = `${String(item.width)}px`;
+    cases.append(caseBox);
+    framedDocument.body.append(cases);
+    renderer.draw(item, caseBox);
     new ResizeObserver(() => {
       box.style.height = `${String(cases.getBoundingClientRect().bottom)}px`;
     }).observe(cases);
   });
-  box.append(framed);
   return box;
 };
 
@@ -88,13 +115,13 @@ const row = (item: Case) => {
   const sides = element("div");
   sides.className = "sides";
   section.append(element("h2", item.id), notes(item), sides);
-  for (const [label, page, renderer] of SIDES) {
+  for (const [label, renderer] of SIDES) {
     const side = element("div");
     side.className = "side";
     side.append(element("h3", label));
     sides.append(side);
     if (isInlineDialog(item)) {
-      side.append(frame(page, item));
+      side.append(frame(renderer, item));
       continue;
     }
     const box = element("div");

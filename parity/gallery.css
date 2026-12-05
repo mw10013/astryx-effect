@@ -58,9 +58,11 @@ body > header {
   color: var(--color-text-error);
 }
 
+/* The port goes under Astryx when the two don't fit side by side. */
 .sides {
-  display: grid;
-  grid-template-columns: repeat(2, max-content);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
   gap: 32px;
   margin-top: 12px;
 }
