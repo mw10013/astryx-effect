@@ -8,17 +8,20 @@
  * padding reset are Astryx's exported ones.
  *
  * The shell is a skip link, a `banner` landmark holding the `banner` slot
- * and the `topNav` slot, and the content in a `main` region, which the skip
- * link focuses, as Astryx's click handler does: Chromium follows the link
- * but leaves focus on it. Main's id is Astryx's fixed one, for the one shell
- * on a page.
+ * and the `topNav` slot, the `sideNav` slot in the layout's start panel, and
+ * the content in a `main` region, which the skip link focuses, as Astryx's
+ * click handler does: Chromium follows the link but leaves focus on it.
+ * Main's id is the view's own, so a shell nested in another's main, as a
+ * template previewed on the docs site, does not repeat it.
  *
- * Left out: the side nav and the mobile nav drawer, with the breakpoint that
- * switches between them (see `AppShellOmittedProps`); the TopNav's phone bar
- * and the drawer's toggle, which a TopNav draws from the shell's mobile
- * context; main as a keyboard stop, with its own focus ring, while its
- * content overflows; the `display: contents` wrapper that keeps main in place
- * across breakpoints, which draws no box.
+ * Left out: the mobile nav drawer, with the breakpoint below which the side
+ * nav moves into it (see `AppShellOmittedProps`), so the side nav stays
+ * inline at every width; the TopNav's phone bar and the drawer's toggle,
+ * which a TopNav draws from the shell's mobile context; the side nav's rail
+ * motion, which a collapsible `SideNav` reads from the shell; main as a
+ * keyboard stop, with its own focus ring, while its content overflows; the
+ * `display: contents` wrapper that keeps main in place across breakpoints,
+ * which draws no box.
  */
 
 import { overlayPaddingReset } from "@astryxdesign/core/Layout/padding.stylex";
@@ -26,12 +29,14 @@ import type { SpacingStep } from "@astryxdesign/core/Stack/stack.stylex";
 import {
   colorVars,
   fontWeightVars,
+  radiusVars,
   spacingVars,
   typeScaleVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import * as stylex from "@stylexjs/stylex";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import type * as Html from "effect/ui/html/Html";
 import * as Mount from "effect/ui/Mount";
@@ -43,27 +48,52 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { Layout, LayoutContent, LayoutHeader } from "./Layout.ts";
+import { Layout, LayoutContent, LayoutHeader, LayoutPanel } from "./Layout.ts";
 
 export type AppShellVariant = "wash" | "surface" | "section" | "elevated";
 export type AppShellHeight = "fill" | "auto";
 
-/** Astryx's id for the first shell's main region, the skip link's target. */
-const MAIN_CONTENT_ID = "astryx-app-shell-main";
-
 const FocusMainOnClick = Mount.makeStream(
   "AppShell.FocusMainOnClick",
-  {},
-  (link: HTMLAnchorElement) =>
+  { args: { mainId: Schema.String } },
+  (link: HTMLAnchorElement, { mainId }) =>
     Stream.fromEventListener(link, "click").pipe(
       Stream.tap(() =>
         Effect.sync(() => {
           link.ownerDocument
-            .querySelector<HTMLElement>(`#${MAIN_CONTENT_ID}`)
+            .querySelector<HTMLElement>(`#${CSS.escape(mainId)}`)
             ?.focus();
         }),
       ),
       Stream.drain,
+    ),
+);
+
+/**
+ * Publishes the header's height to the layout, for the sticky side nav's
+ * offset in `auto`, as Astryx's resize observer does on its shell.
+ */
+const PublishHeaderHeight = Mount.makeStream(
+  "AppShell.PublishHeaderHeight",
+  {},
+  (header: HTMLElement) =>
+    Stream.callback<never>(() =>
+      Effect.acquireRelease(
+        Effect.sync(() => {
+          const observer = new ResizeObserver(() => {
+            header.parentElement?.style.setProperty(
+              "--_app-shell-header-height",
+              `${String(header.getBoundingClientRect().height)}px`,
+            );
+          });
+          observer.observe(header);
+          return observer;
+        }),
+        (observer) =>
+          Effect.sync(() => {
+            observer.disconnect();
+          }),
+      ),
     ),
 );
 
@@ -107,6 +137,24 @@ const styles = stylex.create({
     backgroundColor: colorVars["--color-background-surface"],
   },
   contentBgWash: { backgroundColor: colorVars["--color-background-body"] },
+  contentBgTransparent: {
+    backgroundColor: "transparent",
+    isolation: "isolate",
+  },
+  elevatedBackdrop: {
+    position: "absolute",
+    inset: 0,
+    backgroundColor: colorVars["--color-background-surface"],
+    borderStartStartRadius: radiusVars["--radius-page"],
+    pointerEvents: "none",
+  },
+  elevatedContentWrapper: {
+    position: "relative",
+    display: "flex",
+    flex: 1,
+    minHeight: 0,
+    height: "100%",
+  },
   navAreaWash: { backgroundColor: colorVars["--color-background-body"] },
   navAreaSurface: { backgroundColor: colorVars["--color-background-surface"] },
   banner: { flexShrink: 0 },
@@ -125,6 +173,19 @@ const styles = stylex.create({
   mainSafeAreaEnd: {
     paddingBlockEnd:
       "calc(var(--container-padding-block-end, 0px) + env(safe-area-inset-bottom, 0px))",
+  },
+  sideNavSticky: {
+    flexShrink: 0,
+    overflow: "clip",
+    position: "sticky",
+    top: "var(--_app-shell-header-height, 0px)",
+    height: "calc(100dvh - var(--_app-shell-header-height, 0px))",
+    display: "flex",
+    flexDirection: "column",
+  },
+  panelAutoFill: {
+    flex: 1,
+    overflow: "auto",
   },
 });
 
@@ -154,8 +215,8 @@ const navAreaStyles = {
   elevated: styles.navAreaWash,
 } as const satisfies Record<AppShellVariant, stylex.StyleXStyles | undefined>;
 
-// Without a side nav, the elevated content is the surface, as Astryx's is
-// below the breakpoint or with one nav slot.
+// The elevated content is the surface, except beside a top nav and a side nav,
+// where the backdrop with the rounded corner draws it.
 const contentAreaStyles = {
   wash: styles.contentBgWash,
   surface: styles.contentBgSurface,
@@ -173,6 +234,8 @@ export interface AppShellProps<M, R = never> {
   readonly contentPadding?: SpacingStep | undefined;
   /** The top navigation, inside the `banner` landmark. */
   readonly topNav?: View.Content<M, R> | undefined;
+  /** The side navigation, typically a `SideNav`, in the start panel. */
+  readonly sideNav?: View.Content<M, R> | undefined;
   /** A system-wide announcement, above `topNav`. */
   readonly banner?: View.Content<M, R> | undefined;
   /**
@@ -186,23 +249,18 @@ export interface AppShellProps<M, R = never> {
 }
 
 export const AppShellOmittedProps = {
-  sideNav: {
-    rule: "out-of-scope",
-    reason:
-      "The side nav, inline beside the content and in the phone drawer below the breakpoint; the app has none, and `Layout` leaves out the start panel it sits in.",
-  },
   mobileNav: {
     rule: "out-of-scope",
     reason:
-      "The phone drawer of the nav slots, with its toggle, breakpoint and open state (Astryx's `useAppShellMobile`); the app's top nav wraps at phone width instead.",
+      "The phone drawer of the nav slots, with its toggle, breakpoint and open state (Astryx's `useAppShellMobile`); the side nav stays inline and the top nav wraps at phone width instead.",
   },
 } satisfies OmittedProps;
 
 /**
  * The page's frame: a skip link, the `banner` and `topNav` slots in a
- * `banner` landmark, and `children` in the `main` region. Returns the
- * root's builder with every region drawn; chain attributes on it, not
- * children.
+ * `banner` landmark, the `sideNav` slot beside the content, and `children` in
+ * the `main` region. Returns the root's builder with every region drawn;
+ * chain attributes on it, not children.
  */
 export const AppShell = <M, R = never>(
   h: Html.H<M>,
@@ -213,6 +271,9 @@ export const AppShell = <M, R = never>(
   const isAuto = height === "auto";
   const hasTopNav = isDrawn(props.topNav);
   const hasBanner = isDrawn(props.banner);
+  const hasSideNav = isDrawn(props.sideNav);
+  const isElevatedCorner = variant === "elevated" && hasTopNav && hasSideNav;
+  const mainId = h.id("app-shell-main");
   const navAreaStyle = navAreaStyles[variant];
   const headerAreaStyle =
     navAreaStyle ??
@@ -229,6 +290,7 @@ export const AppShell = <M, R = never>(
           ],
         )
           .attr("role", "banner")
+          .onMount(PublishHeaderHeight())
           .children(
             LayoutHeader(
               h,
@@ -245,6 +307,37 @@ export const AppShell = <M, R = never>(
             ),
           )
       : undefined;
+  const sideNavPanel = hasSideNav
+    ? withThemeProps(
+        LayoutPanel(h, {
+          padding: 0,
+          hasDivider: variant === "section",
+          isScrollable: !isAuto,
+          xstyle: [
+            navAreaStyle,
+            isAuto && (navAreaStyle ?? styles.navAreaSurface),
+            isAuto && styles.panelAutoFill,
+          ],
+        }),
+        "app-shell-sidenav",
+        { variant },
+      ).children(props.sideNav)
+    : undefined;
+  const main = LayoutContent(h, {
+    padding: props.contentPadding ?? 0,
+    role: "main",
+    isScrollable: !isAuto,
+    xstyle: [
+      isElevatedCorner
+        ? styles.contentBgTransparent
+        : contentAreaStyles[variant],
+      styles.mainFocusTarget,
+      styles.mainSafeAreaEnd,
+    ],
+  })
+    .attr("id", mainId)
+    .attr("tabindex", "-1")
+    .children(props.children);
   return withStyleX(
     withThemeProps(elementOf(h, "div"), "app-shell", { variant }),
     [
@@ -260,27 +353,28 @@ export const AppShell = <M, R = never>(
       focusOutlineStyles.focusVisible,
       styles.skipLink,
     ])
-      .attr("href", `#${MAIN_CONTENT_ID}`)
+      .attr("href", `#${mainId}`)
       .attr("data-testid", "skip-to-content")
-      .onMount(FocusMainOnClick())
+      .onMount(FocusMainOnClick({ mainId }))
       .children("Skip to content"),
     Layout(h, {
       height,
       padding: 0,
       header,
-      content: LayoutContent(h, {
-        padding: props.contentPadding ?? 0,
-        role: "main",
-        isScrollable: !isAuto,
-        xstyle: [
-          contentAreaStyles[variant],
-          styles.mainFocusTarget,
-          styles.mainSafeAreaEnd,
-        ],
-      })
-        .attr("id", MAIN_CONTENT_ID)
-        .attr("tabindex", "-1")
-        .children(props.children),
+      start:
+        sideNavPanel !== undefined && isAuto
+          ? withStyleX(elementOf(h, "div"), [styles.sideNavSticky]).children(
+              sideNavPanel,
+            )
+          : sideNavPanel,
+      content: isElevatedCorner
+        ? withStyleX(elementOf(h, "div"), [
+            styles.elevatedContentWrapper,
+          ]).children(
+            withStyleX(elementOf(h, "div"), [styles.elevatedBackdrop]),
+            main,
+          )
+        : main,
     }),
   );
 };

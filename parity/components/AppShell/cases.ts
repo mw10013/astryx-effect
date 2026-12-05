@@ -12,9 +12,10 @@ import { hstack, text } from "#parity/shared/cases.ts";
  */
 type AppShellProps = Omit<
   PortAppShellProps<never>,
-  "children" | "topNav" | "banner" | "xstyle"
+  "children" | "topNav" | "banner" | "sideNav" | "xstyle"
 > & {
   readonly topNav?: Node | undefined;
+  readonly sideNav?: Node | undefined;
   readonly banner?: Node | undefined;
 };
 
@@ -50,7 +51,42 @@ const appShell = (props: Partial<AppShellProps> = {}): Node => ({
   children: [text("The panes go here.")],
 });
 
+/** A side nav of two rows, the first selected. */
+const sideNav = (): Node => ({
+  component: "SideNav",
+  props: {},
+  children: ["Inbox", "Archive"].map((label, index) => ({
+    component: "SideNavItem",
+    props: { label, href: `#${label}`, isSelected: index === 0 },
+    children: [],
+  })),
+});
+
 export const cases: readonly Case[] = [
+  ...APP_SHELL_VARIANTS.map((variant) => ({
+    id: `app-shell-side-nav-${variant}`,
+    width: SHELL_W,
+    node: appShell({ variant, sideNav: sideNav() }),
+  })),
+  {
+    id: "app-shell-side-nav-only",
+    width: SHELL_W,
+    node: appShell({ topNav: undefined, sideNav: sideNav() }),
+  },
+  {
+    id: "app-shell-side-nav-only-section",
+    width: SHELL_W,
+    node: appShell({
+      variant: "section",
+      topNav: undefined,
+      sideNav: sideNav(),
+    }),
+  },
+  ...(["elevated", "section"] as const).map((variant) => ({
+    id: `app-shell-side-nav-auto-${variant}`,
+    width: SHELL_W,
+    node: appShell({ variant, height: "auto", sideNav: sideNav() }),
+  })),
   ...APP_SHELL_VARIANTS.map((variant) => ({
     id: `app-shell-${variant}`,
     width: SHELL_W,
