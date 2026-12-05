@@ -21,8 +21,7 @@
     "parity": "vpx scripts/parity.ts",
     "parity:gallery": "vpx scripts/parity-gallery.ts",
     "astryx": "node node_modules/@astryxdesign/cli/clients/cli/bin/astryx.mjs",
-    "astryx:style-diff": "vpx scripts/astryx-style-diff.ts",
-    "prepare": "vp config"
+    "astryx:style-diff": "vpx scripts/astryx-style-diff.ts"
   },
   "dependencies": {
     "@astryxdesign/core": "0.7.19",
