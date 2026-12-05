@@ -196,6 +196,13 @@ const PORTS = [
   },
   { name: "Slider", file: "Slider.ts", lookProps: "SliderLookProps" },
   {
+    name: "NumberInput",
+    file: "NumberInput.ts",
+    lookProps: "NumberInputLookProps",
+    // Astryx's `tooltip` placement draws a tooltip, which is not ported.
+    narrowed: { statusVariant: "'attached' | 'detached'" },
+  },
+  {
     name: "TabList",
     file: "TabList.ts",
     lookProps: "TabListLookProps",
