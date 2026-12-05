@@ -3,18 +3,31 @@
   "version": "0.0.0",
   "private": true,
   "description": "Effect UI components with Astryx's look",
+  "files": [
+    "src/*.ts",
+    "src/vite.js",
+    "!src/*.test.ts",
+    "LICENSE"
+  ],
   "type": "module",
   "imports": {
     "#astryx-effect/*": "./src/*",
     "#parity/*": "./parity/*",
     "#scripts/*": "./scripts/*"
   },
+  "exports": {
+    "./package.json": "./package.json",
+    "./vite": {
+      "types": "./src/vite.d.ts",
+      "default": "./src/vite.js"
+    },
+    "./*": "./src/*"
+  },
   "scripts": {
     "parity": "vpx scripts/parity.ts",
     "parity:gallery": "vpx scripts/parity-gallery.ts",
     "astryx": "node node_modules/@astryxdesign/cli/clients/cli/bin/astryx.mjs",
-    "astryx:style-diff": "vpx scripts/astryx-style-diff.ts",
-    "prepare": "vp config"
+    "astryx:style-diff": "vpx scripts/astryx-style-diff.ts"
   },
   "dependencies": {
     "@astryxdesign/core": "0.7.19",
