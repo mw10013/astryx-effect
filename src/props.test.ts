@@ -285,6 +285,7 @@ const PORTS = [
   { name: "LayoutHeader", file: "Layout.ts", unlisted: ["xstyle"] },
   { name: "LayoutContent", file: "Layout.ts", unlisted: ["xstyle"] },
   { name: "LayoutFooter", file: "Layout.ts", unlisted: ["xstyle"] },
+  { name: "LayoutPanel", file: "Layout.ts", unlisted: ["xstyle"] },
   { name: "AppShell", file: "AppShell.ts", args: "unknown" },
   { name: "SideNav", file: "SideNav.ts", args: "unknown" },
   {
