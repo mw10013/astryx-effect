@@ -54,7 +54,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
 import { Button } from "./Button.ts";
-import { DefaultIcon } from "./defaultIcon.ts";
+import { Icon } from "./Icon.ts";
 import {
   classOf,
   elementOf,
@@ -475,7 +475,7 @@ export const Thumbnail = <M>(h: Html.H<M>, props: ThumbnailProps<M> = {}) => {
     ]).children(
       Button(h, {
         label: `Remove ${name}`,
-        icon: DefaultIcon(h, "close", "inherit", undefined, "xsm"),
+        icon: Icon(h, { icon: "close", size: "xsm" }),
         variant: "secondary",
         size: "sm",
         isIconOnly: true,

@@ -44,13 +44,13 @@ import type * as Html from "effect/ui/html/Html";
 import * as Field from "effect/ui/kit/Field";
 import type * as View from "effect/ui/View";
 
+import { Icon } from "./Icon.ts";
 import {
   elementOf,
   type ElementOf,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { StatusIcon } from "./statusIcon.ts";
 import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
 export type FieldStatusType = "error" | "warning" | "success";
@@ -564,7 +564,7 @@ export const TextField = <M>(
                       statusStyles.detachedIcon,
                     ).children(
                       withThemeProps(
-                        StatusIcon(h, status, "sm", "inherit"),
+                        Icon(h, { icon: status, size: "sm" }),
                         "field-status-icon",
                         { type: status },
                       ),

@@ -5,7 +5,7 @@
  * `Toast/Toast.tsx` and `Toast/ToastViewport.tsx` to Effect UI view functions
  * over the kit's `ToastProvider`. The card's, the row's and the viewport's
  * styles are copied from Astryx's files, which keep them private; the
- * `close` glyph is `defaultIcon.ts`'s.
+ * `close` glyph is `Icon`'s name.
  *
  * Showing a toast. Astryx's `useToast()` returns a function that shows one.
  * The kit has no hook: its `ToastProvider` keeps the list in its own Model,
@@ -61,7 +61,7 @@ import type * as KitToaster from "effect/ui/kit/Toaster";
 import type * as View from "effect/ui/View";
 
 import { Button } from "./Button.ts";
-import { DefaultIcon } from "./defaultIcon.ts";
+import { Icon } from "./Icon.ts";
 import {
   elementOf,
   type ElementOf,
@@ -348,7 +348,7 @@ const drawCard = <M>(
               label: DISMISS_LABEL,
               variant: "ghost",
               size: "sm",
-              icon: DefaultIcon(h, "close", "inherit"),
+              icon: Icon(h, { icon: "close", size: "sm" }),
               isIconOnly: true,
               xstyle: styles.close,
               element: builders.close.class(stableClassName("toast-close")),

@@ -46,6 +46,7 @@ import {
   statusColorStyles,
   statusStyles,
 } from "./field.ts";
+import { Icon } from "./Icon.ts";
 import {
   elementOf,
   type OmittedProps,
@@ -55,7 +56,6 @@ import {
 } from "./internal.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { Spinner } from "./Spinner.ts";
-import { StatusIcon } from "./statusIcon.ts";
 import { switchScope } from "./switchMarkers.stylex";
 import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
@@ -489,7 +489,7 @@ export const Switch = <M>(h: Html.H<M>, props: SwitchProps<M>) => {
                   statusStyles.detachedIcon,
                 ).children(
                   withThemeProps(
-                    StatusIcon(h, status, "sm", "inherit"),
+                    Icon(h, { icon: status, size: "sm" }),
                     "field-status-icon",
                     { type: status },
                   ),

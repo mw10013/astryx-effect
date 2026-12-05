@@ -84,7 +84,6 @@ import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
-import { DefaultIcon } from "./defaultIcon.ts";
 import type { Glyph } from "./glyph.ts";
 import { Icon } from "./Icon.ts";
 import {
@@ -547,11 +546,15 @@ const drawItem = <M>(
       ? props.selectedIcon
       : props.icon;
   const chevron = (inRow: boolean) =>
-    DefaultIcon(h, "chevronDown", "inherit", [
-      styles.expandChevron,
-      inRow && styles.expandChevronInRow,
-      isOpen && styles.expandChevronExpanded,
-    ]);
+    Icon(h, {
+      icon: "chevronDown",
+      xstyle: [
+        styles.expandChevron,
+        inRow && styles.expandChevronInRow,
+        isOpen && styles.expandChevronExpanded,
+      ],
+      size: "sm",
+    });
   const content = [
     icon === undefined
       ? null

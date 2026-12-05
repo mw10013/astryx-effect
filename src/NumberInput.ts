@@ -52,13 +52,13 @@ import {
   TextField,
   wrapperStyles,
 } from "./field.ts";
+import { Icon } from "./Icon.ts";
 import {
   elementOf,
   type OmittedProps,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { StatusIcon } from "./statusIcon.ts";
 
 export type NumberInputSize = "sm" | "md" | "lg";
 export type NumberInputStatusType = FieldStatusType;
@@ -175,20 +175,6 @@ const styles = stylex.create({
   },
   incrementIcon: {
     transform: "rotate(180deg)",
-  },
-});
-
-// Copied from Astryx 0.7.19 `Icon/Icon.tsx`: a registry icon's box at `xsm`.
-const iconStyles = stylex.create({
-  xsm: {
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    flexShrink: 0,
-    width: "var(--_icon-width, 0.75rem)",
-    height: "var(--_icon-height, 0.75rem)",
-    fontSize: "min(var(--_icon-width, 0.75rem), var(--_icon-height, 0.75rem))",
-    color: "inherit",
   },
 });
 
@@ -377,32 +363,13 @@ export const NumberInputOmittedProps = {
 
 const flag = (on: boolean) => (on ? "" : undefined);
 
-/** Astryx's `numberInput:stepperDown` glyph at `xsm`. */
+/** Astryx's `numberInput:stepperDown` glyph at `xsm`, turned over for up. */
 const StepperIcon = <M>(h: Html.H<M>, isUp: boolean) =>
-  withStyleX(
-    withThemeProps(elementOf(h, "span"), "icon", {
-      size: "xsm",
-      color: "inherit",
-    }),
-    [iconStyles.xsm, isUp && styles.incrementIcon],
-  )
-    .attr("aria-hidden", "true")
-    .children(
-      h.svg
-        .attrs({
-          xmlns: "http://www.w3.org/2000/svg",
-          viewBox: "0 0 24 24",
-          fill: "none",
-          stroke: "currentColor",
-          "stroke-width": "1.5",
-          "stroke-linecap": "round",
-          "stroke-linejoin": "round",
-          width: "1em",
-          height: "1em",
-          "aria-hidden": "true",
-        })
-        .children(h.path.attr("d", "M7.5 9.75l4.5 4.5 4.5-4.5")),
-    );
+  Icon(h, {
+    icon: "numberInput:stepperDown",
+    size: "xsm",
+    xstyle: isUp && styles.incrementIcon,
+  });
 
 /**
  * A labelled number field with Astryx's look, over the kit's `NumberField`.
@@ -481,7 +448,7 @@ export const NumberInput = <M>(h: Html.H<M>, props: NumberInputProps<M>) => {
               status !== undefined &&
                 isAttached &&
                 withThemeProps(
-                  StatusIcon(h, status, "md", status),
+                  Icon(h, { icon: status, size: "md", color: status }),
                   "input-status-icon",
                   { size: "md", status },
                 ),

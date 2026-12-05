@@ -46,7 +46,6 @@ import * as Html from "effect/ui/html/Html";
 import * as KitMenu from "effect/ui/kit/Menu";
 import * as UiSchema from "effect/ui/UiSchema";
 
-import { DefaultIcon } from "./defaultIcon.ts";
 import type { Glyph } from "./glyph.ts";
 import { Icon } from "./Icon.ts";
 import {
@@ -395,10 +394,11 @@ export const TabMenu = <M, V extends string>(
             withStyleX(elementOf(h, "span"), styles.chevron)
               .attr("aria-hidden", "true")
               .children(
-                DefaultIcon(h, "chevronDown", "inherit", [
-                  styles.chevronIcon,
-                  menu.open && styles.chevronOpen,
-                ]),
+                Icon(h, {
+                  icon: "chevronDown",
+                  xstyle: [styles.chevronIcon, menu.open && styles.chevronOpen],
+                  size: "sm",
+                }),
               ),
             isSelected
               ? withStyleX(
@@ -471,7 +471,13 @@ export const TabMenu = <M, V extends string>(
                                 }),
                             option.label,
                           ),
-                          isChecked ? DefaultIcon(h, "check", "accent") : null,
+                          isChecked
+                            ? Icon(h, {
+                                icon: "check",
+                                color: "accent",
+                                size: "sm",
+                              })
+                            : null,
                         );
                       }),
                     ),

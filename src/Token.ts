@@ -40,7 +40,7 @@ import type * as Html from "effect/ui/html/Html";
 import * as KitButton from "effect/ui/kit/Button";
 import type * as View from "effect/ui/View";
 
-import { DefaultIcon } from "./defaultIcon.ts";
+import { Icon } from "./Icon.ts";
 import {
   elementOf,
   type ElementOf,
@@ -357,7 +357,9 @@ export const Token = <M>(
       ])
         .attr("aria-label", `Remove ${props.label}`)
         .attr("data-astryx-token-remove", "")
-        .children(DefaultIcon(h, "close", "inherit", removeIconStyles.xsm)),
+        .children(
+          Icon(h, { icon: "close", xstyle: removeIconStyles.xsm, size: "sm" }),
+        ),
       props: disabledProps,
       onPress: props.onRemove,
     });

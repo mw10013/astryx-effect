@@ -3,7 +3,7 @@
 /**
  * Astryx's `Collapsible`, its look ported from Astryx 0.7.19
  * `Collapsible/Collapsible.tsx` and drawn on the kit's `Collapsible`. The
- * chevrons are `defaultIcon.ts`'s.
+ * chevrons are `Icon`'s names.
  *
  * The behavior props, `key`, `props` and `onEmit`, are the kit's, as
  * `effect/ui/kit/Collapsible` documents them: the caller owns `open` and
@@ -34,7 +34,7 @@ import type * as Html from "effect/ui/html/Html";
 import * as KitCollapsible from "effect/ui/kit/Collapsible";
 import type * as View from "effect/ui/View";
 
-import { DefaultIcon } from "./defaultIcon.ts";
+import { Icon } from "./Icon.ts";
 import {
   elementOf,
   type OmittedProps,
@@ -180,11 +180,10 @@ export const Collapsible = <M>(h: Html.H<M>, props: CollapsibleProps<M>) => {
     view: (collapsible) => {
       const isOpen = collapsible.open;
       const isDisabled = collapsible.disabled;
-      const chevron = DefaultIcon(
-        h,
-        isStart ? "chevronRight" : "chevronDown",
-        "secondary",
-        [
+      const chevron = Icon(h, {
+        icon: isStart ? "chevronRight" : "chevronDown",
+        color: "secondary",
+        xstyle: [
           styles.chevron,
           isStart && styles.chevronStart,
           isStart
@@ -195,7 +194,8 @@ export const Collapsible = <M>(h: Html.H<M>, props: CollapsibleProps<M>) => {
               ? styles.chevronOpen
               : styles.chevronClosed,
         ],
-      );
+        size: "sm",
+      });
       return collapsible
         .root(
           withStyleX(withThemeProps(elementOf(h, "div"), "collapsible", {}), [

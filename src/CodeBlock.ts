@@ -46,7 +46,7 @@ import * as Command from "effect/ui/Command";
 import type * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
 
-import { DefaultIcon } from "./defaultIcon.ts";
+import { Icon } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
 import {
   elementOf,
@@ -598,7 +598,7 @@ export const CodeBlock = <M>(
           withThemeProps(
             IconButton(h, {
               label: COPY_LABELS[copyStatus],
-              icon: DefaultIcon(h, COPY_GLYPHS[copyStatus], "inherit"),
+              icon: Icon(h, { icon: COPY_GLYPHS[copyStatus], size: "sm" }),
               variant: "ghost",
               size: "sm",
               xstyle: styles.copyButton,

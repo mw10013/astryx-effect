@@ -58,7 +58,6 @@ import * as KitCombobox from "effect/ui/kit/Combobox";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Button } from "./Button.ts";
-import { DefaultIcon } from "./defaultIcon.ts";
 import {
   type FieldLookProps,
   type FieldLookStatusType,
@@ -78,7 +77,6 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { StatusIcon } from "./statusIcon.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 import { Token } from "./Token.ts";
 
@@ -579,7 +577,7 @@ export const Typeahead = <M>(h: Html.H<M>, options: TypeaheadOptions<M>) => {
             status !== undefined &&
             isAttached &&
             withThemeProps(
-              StatusIcon(h, status, "md", status),
+              Icon(h, { icon: status, size: "md", color: status }),
               "input-status-icon",
               { size: "md", status },
             );
@@ -643,7 +641,11 @@ export const Typeahead = <M>(h: Html.H<M>, options: TypeaheadOptions<M>) => {
                       size: "sm",
                       isIconOnly: true,
                       icon: withThemeProps(
-                        DefaultIcon(h, "close", "secondary"),
+                        Icon(h, {
+                          icon: "close",
+                          color: "secondary",
+                          size: "sm",
+                        }),
                         "input-clear-icon",
                         {},
                       ),
@@ -733,12 +735,11 @@ export const Typeahead = <M>(h: Html.H<M>, options: TypeaheadOptions<M>) => {
                             ),
                           ),
                           isSelected &&
-                            DefaultIcon(
-                              h,
-                              "check",
-                              "inherit",
-                              checkStyles.primary,
-                            ),
+                            Icon(h, {
+                              icon: "check",
+                              xstyle: checkStyles.primary,
+                              size: "sm",
+                            }),
                         );
                       }),
                       withStyleX(

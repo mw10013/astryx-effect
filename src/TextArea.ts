@@ -41,13 +41,13 @@ import {
   withTextEntry,
   wrapperStyles,
 } from "./field.ts";
+import { Icon } from "./Icon.ts";
 import {
   elementOf,
   type OmittedProps,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { StatusIcon } from "./statusIcon.ts";
 
 export type TextAreaSize = "sm" | "md" | "lg";
 
@@ -357,7 +357,7 @@ export const TextArea = <M>(h: Html.H<M>, props: TextAreaProps<M>) => {
         hasIcon &&
           withStyleX(elementOf(h, "span"), styles.endSlot).children(
             withThemeProps(
-              StatusIcon(h, status, "md", status),
+              Icon(h, { icon: status, size: "md", color: status }),
               "input-status-icon",
               { size: "md", status },
             ),
