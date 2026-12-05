@@ -35,6 +35,7 @@ const PORTS = [
   { name: "HStack", file: "HStack.ts", args: "StackElement" },
   { name: "VStack", file: "VStack.ts", args: "StackElement" },
   { name: "Text", file: "Text.ts", args: "TextElement" },
+  { name: "Heading", file: "Heading.ts" },
   {
     name: "SegmentedControl",
     file: "SegmentedControl.ts",
