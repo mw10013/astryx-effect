@@ -40,6 +40,7 @@ const PORTS = [
   { name: "Grid", file: "Grid.ts" },
   { name: "GridSpan", file: "GridSpan.ts" },
   { name: "Link", file: "Link.ts", unlisted: ["xstyle"] },
+  { name: "Section", file: "Section.ts" },
   {
     name: "SegmentedControl",
     file: "SegmentedControl.ts",
