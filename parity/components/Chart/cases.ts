@@ -44,6 +44,7 @@ export const cases: readonly Case[] = [
     expectedDiff: {
       reason: "The port's Chart lands in the PR stacked on this one.",
       isBug: true,
+      maxPixels: 3513,
     },
   },
 ];
