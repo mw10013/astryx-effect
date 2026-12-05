@@ -103,10 +103,20 @@ const nested = () => [
   item({ label: "Launch", href: "#launch" }),
 ];
 
+// A collapsed nav's top-level rows, in its sections too, take the state.
+const onRail = (child: Child): Child =>
+  typeof child === "string"
+    ? child
+    : child.component === "SideNavItem"
+      ? { ...child, props: { ...child.props, isNavCollapsed: true } }
+      : child.component === "SideNavSection"
+        ? { ...child, children: child.children.map(onRail) }
+        : child;
+
 const sideNav = (props: SideNavProps, ...children: Child[]): Node => ({
   component: "SideNav",
   props,
-  children,
+  children: props.isCollapsed === true ? children.map(onRail) : children,
 });
 
 const icons: Readonly<Record<string, IconNode>> = {
@@ -324,7 +334,7 @@ export const cases: readonly Case[] = [
         }),
       },
       item({ icon: Inbox, size: "sm" }),
-      item({ icon: Star, size: "lg" }),
+      item({ label: "Starred", icon: Star, size: "lg" }),
     ),
   },
   {
@@ -348,15 +358,11 @@ export const cases: readonly Case[] = [
       id: `side-nav-rail-item-${pseudo}`,
       width: 300,
       node: sideNav({ isCollapsed: true }, ...rows()),
-      state: { pseudo, target: "Starred" },
-      ...(pseudo === "focus-visible"
-        ? {
-            expectedDiff: {
-              reason:
-                "Astryx shows the rail row's label tooltip on keyboard focus, which the port leaves out; the rail, the row's square and its focus ring match",
-            },
-          }
-        : {}),
+      state: {
+        pseudo,
+        target: "Starred",
+        opensPopover: pseudo === "focus-visible",
+      },
     },
   ]),
   ...(["focus-visible", "hover"] as const).flatMap((pseudo) => [

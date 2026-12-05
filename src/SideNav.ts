@@ -13,16 +13,17 @@
  * through React context; here the root carries `data-collapsed` on
  * `sideNavMarker`, and the rows draw their rail look from it in CSS: icons
  * alone, rows without an icon hidden, nested rows hidden, section headers
- * visually hidden. `resizable` puts a drag handle on the nav's end edge,
- * which follows the pointer and the arrow keys, Home and End. Both are
- * controlled: the model holds the collapsed state and the width.
+ * visually hidden. Each top-level `SideNavItem` takes the state as
+ * `isNavCollapsed` too, to show its label in a tooltip. `resizable` puts a
+ * drag handle on the nav's end edge, which follows the pointer and the arrow
+ * keys, Home and End. Both are controlled: the model holds the collapsed state
+ * and the width.
  *
- * Left out: the rail's label tooltips and the flyout that opens a collapsed
- * row's children; the rail's motion and its focus moves; the resize handle's
- * pill, its saved width and its drag-to-collapse; the phone drawer and top
- * bar an `AppShell` draws it as below its breakpoint (see
- * `SideNavOmittedProps`); the small size `footerIcons` hands its icon
- * buttons, which the caller sets on each.
+ * Left out: the flyout that opens a collapsed row's children; the rail's
+ * motion and its focus moves; the resize handle's pill, its saved width and
+ * its drag-to-collapse; the phone drawer and top bar an `AppShell` draws it as
+ * below its breakpoint (see `SideNavOmittedProps`); the small size
+ * `footerIcons` hands its icon buttons, which the caller sets on each.
  */
 
 import {
