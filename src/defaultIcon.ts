@@ -3,7 +3,7 @@
 /**
  * Astryx's built-in glyphs, which a component draws by name when no theme
  * registers its own, copied from Astryx 0.7.19 `Icon/defaultIcons.tsx` and
- * drawn in a registry icon's box at `sm`.
+ * drawn in a registry icon's box at `sm`, or `xsm` where Astryx asks for it.
  */
 
 import { colorVars } from "@astryxdesign/core/theme/tokens.stylex";
@@ -19,24 +19,40 @@ const GLYPHS = {
   check: "M5 13l4 4L19 7",
   // Astryx draws `copy` as two paths; one path with both subpaths strokes the
   // same.
+  arrowUp: "M12 19V5m0 0l-7 7m7-7l7 7",
+  arrowDown: "M12 5v14m0 0l7-7m-7 7l-7-7",
+  arrowsUpDown:
+    "M3 7.5L7.5 3m0 0L12 7.5M7.5 3v13.5m13.5 0L16.5 21m0 0L12 16.5m4.5 4.5V7.5",
   copy: "M8 4v12a2 2 0 002 2h8a2 2 0 002-2V7.242a2 2 0 00-.602-1.43L16.083 2.57A2 2 0 0014.685 2H10a2 2 0 00-2 2z M16 18v2a2 2 0 01-2 2H6a2 2 0 01-2-2V9a2 2 0 012-2h2",
 } as const;
 
 export type DefaultIconName = keyof typeof GLYPHS;
 
-// Copied from Astryx 0.7.19 `Icon/Icon.tsx`: a registry icon's box at `sm`,
-// and the colors it takes here.
+// Copied from Astryx 0.7.19 `Icon/Icon.tsx`: a registry icon's box at `xsm`
+// and `sm`, and the colors it takes here.
 const styles = stylex.create({
   span: {
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
     flexShrink: 0,
+  },
+});
+
+const sizeStyles = stylex.create({
+  xsm: {
+    width: "var(--_icon-width, 0.75rem)",
+    height: "var(--_icon-height, 0.75rem)",
+    fontSize: "min(var(--_icon-width, 0.75rem), var(--_icon-height, 0.75rem))",
+  },
+  sm: {
     width: "var(--_icon-width, 1rem)",
     height: "var(--_icon-height, 1rem)",
     fontSize: "min(var(--_icon-width, 1rem), var(--_icon-height, 1rem))",
   },
 });
+
+export type DefaultIconSize = keyof typeof sizeStyles;
 
 const colorStyles = stylex.create({
   inherit: { color: "inherit" },
@@ -46,17 +62,23 @@ const colorStyles = stylex.create({
 
 export type DefaultIconColor = keyof typeof colorStyles;
 
-/** The glyph `name` at `sm`, in `color`, with `xstyle` after its own styles. */
+/**
+ * The glyph `name` at `size`, `sm` by default, in `color`, with `xstyle`
+ * after its own styles.
+ */
 export const DefaultIcon = <M>(
   h: Html.H<M>,
   name: DefaultIconName,
   color: DefaultIconColor,
   xstyle?: stylex.StyleXArray<unknown>,
+  size: DefaultIconSize = "sm",
 ) =>
-  withStyleX(
-    withThemeProps(elementOf(h, "span"), "icon", { size: "sm", color }),
-    [styles.span, colorStyles[color], xstyle],
-  )
+  withStyleX(withThemeProps(elementOf(h, "span"), "icon", { size, color }), [
+    styles.span,
+    sizeStyles[size],
+    colorStyles[color],
+    xstyle,
+  ])
     .attr("aria-hidden", "true")
     .children(
       h.svg

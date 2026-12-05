@@ -14,6 +14,7 @@ import { Icon } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
 import { Spinner } from "./Spinner.ts";
 import { Stack } from "./Stack.ts";
+import { sortTableData, Table, type TableSortState } from "./Table.ts";
 import { Text } from "./Text.ts";
 import { TextInput, type TextInputProps } from "./TextInput.ts";
 import { TopNavItem } from "./TopNavItem.ts";
@@ -350,5 +351,74 @@ describe("TextInput", () => {
     });
     assert.match(html, /<input [^>]*disabled/u);
     assert.isUndefined(attrOf(html, "input", "name"));
+  });
+});
+
+describe("Table", () => {
+  const rows = [
+    { id: "a", name: "Grace", age: 85 },
+    { id: "b", name: "ada", age: 36 },
+    { id: "c", name: "Alan", age: undefined },
+  ];
+
+  const renderSorted = (sort: TableSortState) => {
+    const Message = Schema.Struct({ sort: Schema.Array(Schema.Any) });
+    return Effect.runPromise(
+      HtmlServer.renderToHtml(
+        Html.component({
+          name: "Sorted",
+          model: Schema.Struct({}),
+          message: Message,
+        }).make({
+          init: () => ({}),
+          update: ($) => $.model,
+          view: (h) =>
+            Table(h, {
+              data: rows,
+              columns: [
+                { key: "name", header: "Name", sortable: true },
+                { key: "age", header: "Age", sortable: { sortKey: "age" } },
+                { key: "id", header: "Id" },
+              ],
+              sort,
+              onSortChange: (next) => ({ sort: next }),
+            }),
+        }),
+        {},
+      ),
+    ).then(({ html }) => html);
+  };
+
+  it("makes a sortable heading a button and marks the sorted column", async () => {
+    const html = await renderSorted([
+      { sortKey: "age", direction: "descending" },
+    ]);
+    const headings = html.match(/<th [^>]*>/gu) ?? [];
+    assert.lengthOf(headings, 3);
+    assert.notMatch(headings[0] ?? "", /aria-sort/u);
+    assert.match(headings[1] ?? "", /aria-sort="descending"/u);
+    assert.lengthOf(html.match(/<button /gu) ?? [], 2);
+    // A sort control's heading carries no title, as in Astryx.
+    assert.deepStrictEqual(html.match(/title="[^"]*"/gu), ['title="Id"']);
+  });
+
+  it("orders rows like useTableSortableState, missing values last", () => {
+    const names = (sort: TableSortState) =>
+      sortTableData(rows, sort).map(({ name }) => name);
+    assert.deepStrictEqual(names([]), ["Grace", "ada", "Alan"]);
+    assert.deepStrictEqual(
+      names([{ sortKey: "age", direction: "ascending" }]),
+      ["ada", "Grace", "Alan"],
+    );
+    assert.deepStrictEqual(
+      names([{ sortKey: "name", direction: "descending" }]),
+      ["Grace", "Alan", "ada"],
+    );
+    assert.deepStrictEqual(
+      sortTableData(rows, [{ sortKey: "name", direction: "ascending" }], {
+        name: (a, b) => a.name.length - b.name.length,
+      }).map(({ name }) => name),
+      ["ada", "Alan", "Grace"],
+    );
   });
 });

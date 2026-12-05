@@ -4,6 +4,8 @@ import { TableAppearance } from "./examples/TableAppearance.ts";
 import tableAppearanceCode from "./examples/TableAppearance.ts?raw";
 import { TableFilter } from "./examples/TableFilter.ts";
 import tableFilterCode from "./examples/TableFilter.ts?raw";
+import { TableSort } from "./examples/TableSort.ts";
+import tableSortCode from "./examples/TableSort.ts?raw";
 import { TableTopPages } from "./examples/TableTopPages.ts";
 import tableTopPagesCode from "./examples/TableTopPages.ts?raw";
 
@@ -11,7 +13,7 @@ export const showcase: Showcase = {
   slug: "table",
   name: "Table",
   description:
-    "Rows of data in columns with proportional and fixed widths, custom cells, dividers, stripes and hover.",
+    "Rows of data in columns with proportional and fixed widths, custom cells, sorting, dividers, stripes and hover.",
   examples: [
     {
       id: "top-pages",
@@ -20,6 +22,14 @@ export const showcase: Showcase = {
         "renderCell draws a bar over a count; pixel and proportional set the widths. In a card the table reaches its edges. Hover a row.",
       code: tableTopPagesCode,
       render: (h) => TableTopPages(h, {}),
+    },
+    {
+      id: "sort",
+      title: "Sortable columns",
+      description:
+        "sortable makes a heading a sort control; a press sends onSortChange with the next sort, which the Model keeps. sortTableData orders the rows, with a comparator that ranks roles. Press a heading to cycle ascending, descending and unsorted.",
+      code: tableSortCode,
+      render: (h) => TableSort(h, {}),
     },
     {
       id: "appearance",
