@@ -97,6 +97,13 @@ const PORTS = [
     narrowed: { statusVariant: "'attached' | 'detached'" },
   },
   {
+    name: "CheckboxInput",
+    file: "CheckboxInput.ts",
+    lookProps: "CheckboxInputLookProps",
+    args: "unknown",
+    unlisted: ["xstyle"],
+  },
+  {
     name: "TextArea",
     file: "TextArea.ts",
     lookProps: "TextAreaLookProps",
