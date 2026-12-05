@@ -271,6 +271,12 @@ const PORTS = [
     args: "unknown",
   },
   {
+    name: "HoverCard",
+    file: "HoverCard.ts",
+    lookProps: "HoverCardLookProps",
+    args: "unknown",
+  },
+  {
     name: "Layout",
     file: "Layout.ts",
     args: "unknown",
