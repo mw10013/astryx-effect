@@ -65,6 +65,17 @@ export interface CaseState {
 }
 
 /**
+ * A real pointer resting in the case's box, `x` and `y` pixels from its top
+ * left corner, for a component that reads pointer events, such as a chart's
+ * hover, which a forced `:hover` never sends.
+ */
+export interface PointerState {
+  readonly pointer: { readonly x: number; readonly y: number };
+  /** The pointer opens a popover, which the screenshot waits for. */
+  readonly opensPopover?: boolean | undefined;
+}
+
+/**
  * A difference the port keeps for now, with its #51 rule. `scripts/parity.ts`
  * fails when the case stops differing, so a fixed one must drop it, and when
  * it differs by more than `maxPixels`, so a new difference can't hide behind
@@ -83,7 +94,7 @@ export interface Case {
   /** The width of the box the case draws in, in pixels. */
   readonly width: number;
   readonly node: Node;
-  readonly state?: CaseState | undefined;
+  readonly state?: CaseState | PointerState | undefined;
   readonly expectedDiff?: ExpectedDiff | undefined;
   /**
    * The case's expected difference on the marker pass, `vp run parity
