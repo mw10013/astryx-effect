@@ -1,0 +1,115 @@
+import { Compass, Folder, type IconNode } from "lucide";
+
+import type {
+  TabListLookProps,
+  TabListSize,
+  TabLookProps,
+} from "#astryx-effect/TabList.ts";
+import type { Case, Node, NodeOf } from "#parity/cases.ts";
+import { ringRoom, STATES, W } from "#parity/shared/cases.ts";
+
+/** The selected tab's `value`, which the kit's `props.value` holds. */
+type TabListProps = Omit<TabListLookProps, "xstyle"> & {
+  readonly value: string;
+};
+
+// A Lucide icon, which each host draws as its Icon at `sm`.
+type TabProps = Omit<
+  TabLookProps<never>,
+  "xstyle" | "icon" | "selectedIcon" | "endContent"
+> & {
+  readonly value: string;
+  readonly icon?: IconNode | undefined;
+};
+
+declare module "#parity/cases.ts" {
+  interface NodeRegistry {
+    readonly TabList: {
+      readonly props: TabListProps;
+      readonly children: readonly NodeOf<"Tab">[];
+    };
+    readonly Tab: {
+      readonly props: TabProps;
+      readonly children: readonly [];
+    };
+  }
+}
+
+const TAB_LIST_SIZES = [
+  "sm",
+  "md",
+  "lg",
+] as const satisfies readonly TabListSize[];
+
+const tabList = (
+  props: Partial<TabListProps> = {},
+  ...tabs: TabProps[]
+): Node => ({
+  component: "TabList",
+  props: { value: "left", "aria-label": "Panes", ...props },
+  children: (tabs.length > 0
+    ? tabs
+    : [
+        { value: "left", label: "A · stash" },
+        { value: "right", label: "B · review" },
+      ]
+  ).map((tab) => ({ component: "Tab", props: tab, children: [] })),
+});
+
+export const cases: readonly Case[] = [
+  ...TAB_LIST_SIZES.map((size) => ({
+    id: `tab-list-${size}`,
+    width: W,
+    node: tabList({ size }),
+  })),
+  {
+    id: "tab-list-fill",
+    width: W,
+    node: tabList({ layout: "fill" }),
+  },
+  {
+    id: "tab-list-divider",
+    width: W,
+    node: tabList({ hasDivider: true }),
+  },
+  {
+    id: "tab-list-icons",
+    width: W,
+    node: tabList(
+      {},
+      { value: "left", label: "A", icon: Folder },
+      { value: "right", label: "Explore", icon: Compass, isLabelHidden: true },
+    ),
+  },
+  {
+    // A strip narrower than its tabs scrolls; the selected tab starts it.
+    id: "tab-list-overflow",
+    width: 160,
+    node: tabList(
+      {},
+      { value: "left", label: "A · alicia-orig-002" },
+      { value: "right", label: "B · clogs-001" },
+    ),
+    expectedDiff: {
+      reason:
+        "Astryx fades the strip's end and draws a scroll button over it, measured in React; the port leaves out both",
+    },
+  },
+  ...STATES.map((pseudo) => ({
+    // Focus lands on the selected tab, the strip's one tab stop; a pointer
+    // presses one that is not selected.
+    id: `tab-list-${pseudo}`,
+    width: W,
+    node: ringRoom(tabList()),
+    state: {
+      pseudo,
+      target: pseudo === "focus-visible" ? "A · stash" : "B · review",
+    },
+    ...(pseudo === "focus-visible" && {
+      expectedDiff: {
+        reason:
+          "Astryx shows its arrow-key hint popover on first keyboard focus; the kit's Tabs has no hint, and the port takes the kit's behavior as it is",
+      },
+    }),
+  })),
+];

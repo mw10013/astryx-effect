@@ -1,0 +1,132 @@
+import type * as KitButton from "effect/ui/kit/Button";
+
+import type {
+  ButtonElevation,
+  ButtonLookProps,
+} from "#astryx-effect/Button.ts";
+import type { Case, Node } from "#parity/cases.ts";
+import {
+  BUTTON_SIZES,
+  BUTTON_VARIANTS,
+  LONG,
+  ringRoom,
+  STAR,
+  STATES,
+  vstack,
+  W,
+} from "#parity/shared/cases.ts";
+
+// A text icon and end content.
+type ButtonProps = Omit<
+  ButtonLookProps<never>,
+  "xstyle" | "icon" | "endContent"
+> & {
+  readonly icon?: string | undefined;
+  readonly endContent?: string | undefined;
+  readonly props?: KitButton.ButtonProps | undefined;
+};
+
+declare module "#parity/cases.ts" {
+  interface NodeRegistry {
+    readonly Button: {
+      readonly props: ButtonProps;
+      readonly children: readonly [];
+    };
+  }
+}
+
+const button = (props: ButtonProps): Node => ({
+  component: "Button",
+  props,
+  children: [],
+});
+const BUTTON_ELEVATIONS = [
+  "low",
+  "med",
+  "high",
+] as const satisfies readonly ButtonElevation[];
+
+export const cases: readonly Case[] = [
+  ...BUTTON_VARIANTS.flatMap((variant) =>
+    BUTTON_SIZES.flatMap((size) => [
+      {
+        id: `button-${variant}-${size}`,
+        width: W,
+        node: button({ label: "Save changes", variant, size }),
+      },
+      {
+        id: `button-${variant}-${size}-icon`,
+        width: W,
+        node: button({ label: "Star", icon: STAR, variant, size }),
+      },
+    ]),
+  ),
+  ...BUTTON_VARIANTS.map((variant) => ({
+    id: `button-${variant}-disabled`,
+    width: W,
+    node: button({
+      label: "Save changes",
+      variant,
+      props: { disabled: true },
+    }),
+  })),
+  // A spinner over the hidden label, in the variant's own colors.
+  ...BUTTON_VARIANTS.map((variant) => ({
+    id: `button-${variant}-loading`,
+    width: W,
+    node: button({ label: "Save changes", variant, isLoading: true }),
+  })),
+  {
+    id: "button-loading-disabled",
+    width: W,
+    node: button({
+      label: "Save changes",
+      variant: "primary",
+      isLoading: true,
+      props: { disabled: true },
+    }),
+  },
+  {
+    id: "button-loading-lg-icon",
+    width: W,
+    node: button({ label: "Star", icon: STAR, size: "lg", isLoading: true }),
+  },
+  {
+    id: "button-icon-only-prop",
+    width: W,
+    node: button({ label: "Star", icon: STAR, isIconOnly: true }),
+  },
+  {
+    id: "button-end-content",
+    width: W,
+    node: button({ label: "Next", endContent: "→" }),
+  },
+  {
+    id: "button-width",
+    width: W,
+    node: button({ label: "Wide", width: 240 }),
+  },
+  {
+    // `maxWidth: 100%` and the label's ellipsis cut a long label.
+    id: "button-narrow",
+    width: 120,
+    node: button({ label: LONG }),
+  },
+  // Padded, so the shadow falls inside the screenshot.
+  ...BUTTON_ELEVATIONS.map((elevation) => ({
+    id: `button-elevation-${elevation}`,
+    width: W,
+    node: vstack(
+      { padding: 6, hAlign: "start" },
+      button({ label: "Floating", elevation }),
+    ),
+  })),
+  ...STATES.flatMap((pseudo) =>
+    BUTTON_VARIANTS.map((variant) => ({
+      id: `button-${variant}-${pseudo}`,
+      width: W,
+      node: ringRoom(button({ label: "Save changes", variant })),
+      state: { pseudo, target: "Save changes" },
+    })),
+  ),
+];

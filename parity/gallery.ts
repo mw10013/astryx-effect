@@ -11,7 +11,7 @@
  */
 import * as astryx from "./astryx.ts";
 import type { Renderer } from "./boxes.ts";
-import { type Case, CASES, liveNode } from "./cases.ts";
+import { type Case, CASES } from "./cases.ts";
 import * as effect from "./effect.ts";
 
 const SIDES = [
@@ -127,8 +127,7 @@ const row = (item: Case) => {
     const box = element("div");
     box.style.width = `${String(item.width)}px`;
     side.append(box);
-    if (liveNode(item) === undefined) renderer.draw(item, box);
-    else renderer.drawLive(item, box);
+    renderer.drawLive(item, box);
   }
   return section;
 };
