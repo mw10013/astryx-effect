@@ -116,6 +116,23 @@ const PORTS = [
     narrowed: { statusVariant: "'attached' | 'detached'" },
   },
   {
+    name: "ToggleButtonGroup",
+    file: "ToggleButtonGroup.ts",
+    lookProps: "ToggleButtonGroupLookProps",
+  },
+  {
+    name: "ToggleButton",
+    file: "ToggleButtonGroup.ts",
+    lookProps: "ToggleButtonLookProps",
+    args: "unknown",
+  },
+  {
+    name: "Popover",
+    file: "Popover.ts",
+    lookProps: "PopoverLookProps",
+    args: "unknown",
+  },
+  {
     name: "Layout",
     file: "Layout.ts",
     args: "unknown",

@@ -20,9 +20,10 @@
  * `Button`, which would overwrite the part's own disabled state: the part
  * owns its press and its disabled state, and the caller chains a click the
  * part does not send. It dims when the part disables it with `:disabled` or
- * `aria-disabled="true"`. The ghost pressed fill follows the kit's
- * `data-pressed` (a `Toggle` or `ToggleGroup` item) and `data-active` (a
- * `Tabs` tab).
+ * `aria-disabled="true"`. The ghost pressed fill follows
+ * `aria-pressed="true"` (a `Toggle` or `ToggleGroup` item) and the kit's
+ * `data-active` (a `Tabs` tab), not the kit's `data-pressed`, which a
+ * popup's trigger also carries while its popup is open.
  *
  * Left out: the polite live region that says "Loading" (the kit asks the
  * caller for a `role="status"` element instead); `ButtonGroup` and
@@ -80,7 +81,7 @@ const POPUP_OPEN =
   '[aria-expanded="true"][aria-haspopup]:not([aria-haspopup="false"])';
 
 /** A kit part's on state: a pressed `Toggle` or a selected `Tabs` tab. */
-const PRESSED = ":is([data-pressed],[data-active])";
+const PRESSED = ':is([aria-pressed="true"],[data-active])';
 
 const FORCED_COLORS = "@media (forced-colors: active)";
 
@@ -353,6 +354,16 @@ const size = (value: SizeValue | undefined) =>
 export const Button = <M>(
   h: Html.H<M>,
   props: ButtonProps<M>,
+): ElementOf<M, "button"> => buttonWithContent(h, props, undefined);
+
+/**
+ * `Button` with `content` drawn in the label's place, as Astryx's `children`;
+ * `label` then names the button. `ToggleButton` draws its label this way.
+ */
+export const buttonWithContent = <M>(
+  h: Html.H<M>,
+  props: ButtonProps<M>,
+  content: View.Content<M> | undefined,
 ): ElementOf<M, "button"> => {
   const variant = props.variant ?? "secondary";
   const buttonSize = props.size ?? "md";
@@ -388,7 +399,9 @@ export const Button = <M>(
     .attr("form", props.form)
     .attr(
       "aria-label",
-      (isIconOnly && props.label !== "") || (isLoading && !isIconOnly)
+      (isIconOnly && props.label !== "") ||
+        (isLoading && !isIconOnly) ||
+        content !== undefined
         ? props.label
         : undefined,
     )
@@ -412,7 +425,7 @@ export const Button = <M>(
             ]).children(props.icon),
           !isIconOnly &&
             withStyleX(elementOf(h, "span"), styles.labelText).children(
-              props.label,
+              content ?? props.label,
             ),
           !isIconOnly &&
             props.endContent !== undefined &&

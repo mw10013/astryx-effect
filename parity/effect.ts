@@ -15,6 +15,7 @@ import { HStack } from "#astryx-effect/HStack.ts";
 import { Icon } from "#astryx-effect/Icon.ts";
 import { IconButton } from "#astryx-effect/IconButton.ts";
 import { Layout, LayoutContent, LayoutFooter } from "#astryx-effect/Layout.ts";
+import { Popover } from "#astryx-effect/Popover.ts";
 import { SegmentedControl } from "#astryx-effect/SegmentedControl.ts";
 import { Selector } from "#astryx-effect/Selector.ts";
 import { Spinner } from "#astryx-effect/Spinner.ts";
@@ -22,6 +23,7 @@ import { Stack } from "#astryx-effect/Stack.ts";
 import { Text } from "#astryx-effect/Text.ts";
 import { TextArea } from "#astryx-effect/TextArea.ts";
 import { TextInput } from "#astryx-effect/TextInput.ts";
+import { ToggleButtonGroup } from "#astryx-effect/ToggleButtonGroup.ts";
 import { Tooltip } from "#astryx-effect/Tooltip.ts";
 import { TopNavItem } from "#astryx-effect/TopNavItem.ts";
 import { VStack } from "#astryx-effect/VStack.ts";
@@ -33,6 +35,7 @@ import {
   type LiveNode,
   liveNode,
   type Node,
+  type PopoverProps,
 } from "./cases.ts";
 
 // An inline dialog leaves focus where it is, as Astryx's inline dialog does.
@@ -76,6 +79,39 @@ const dialog = <M>(
       }),
   );
 
+const PopoverCaseMessage = UiSchema.TaggedEnum({
+  OpenChanged: { open: Schema.Boolean },
+});
+
+/** Holds the popover's `open`, which Astryx's uncontrolled popover keeps. */
+const PopoverCase = Html.component({
+  name: "PopoverCase",
+  props: Schema.Struct({ popover: Schema.Unknown }),
+  model: Schema.Struct({ open: Schema.Boolean }),
+  message: PopoverCaseMessage,
+}).make({
+  init: () => ({ open: false }),
+  update: ($, { open }) => $.evolve({ open }),
+  view: (h, model) => {
+    const { button, ...look } = h.props.popover as PopoverProps;
+    return Popover(h, {
+      ...look,
+      props: { open: model.open },
+      onEmit: {
+        RequestedOpen: () => PopoverCaseMessage.OpenChanged({ open: true }),
+        RequestedClose: () => PopoverCaseMessage.OpenChanged({ open: false }),
+        Settled: () => undefined,
+      },
+      view: (popover) =>
+        Button(h, {
+          label: button.label,
+          variant: button.variant,
+          element: popover.trigger({ element: h.button }),
+        }),
+    });
+  },
+});
+
 const render = <M>(h: Html.H<M>, node: Node): View.Content<M> => {
   if (node.component === "SegmentedControl") {
     return SegmentedControl(
@@ -100,6 +136,13 @@ const render = <M>(h: Html.H<M>, node: Node): View.Content<M> => {
       },
       view: (tooltip) => Button(h, { ...button, tooltip: tooltip.trigger }),
     });
+  }
+  if (node.component === "ToggleButtonGroup") {
+    const { items, ...props } = node.props;
+    return ToggleButtonGroup(h, props, items);
+  }
+  if (node.component === "Popover") {
+    return PopoverCase(h, { props: { popover: node.props } });
   }
   if (node.component === "Spinner") return Spinner(h, node.props);
   if (node.component === "Icon") return Icon(h, node.props);

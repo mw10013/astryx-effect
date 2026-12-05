@@ -7,6 +7,7 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { Layout, LayoutContent, LayoutFooter } from "@astryxdesign/core/Layout";
+import { Popover } from "@astryxdesign/core/Popover";
 import {
   SegmentedControl,
   SegmentedControlItem,
@@ -17,6 +18,10 @@ import { Stack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { TextInput } from "@astryxdesign/core/TextInput";
+import {
+  ToggleButton,
+  ToggleButtonGroup,
+} from "@astryxdesign/core/ToggleButton";
 import { Tooltip } from "@astryxdesign/core/Tooltip";
 import { TopNavItem } from "@astryxdesign/core/TopNav";
 import { VStack } from "@astryxdesign/core/VStack";
@@ -38,11 +43,13 @@ import {
   type LiveNode,
   liveNode,
   type Node,
+  type PopoverProps,
   type SegmentedControlItemProps,
   type SegmentedControlProps,
   type SelectorProps,
   type TextAreaProps,
   type TextInputProps,
+  type ToggleButtonGroupProps,
   type TooltipProps,
 } from "./cases.ts";
 
@@ -194,6 +201,9 @@ const D = {
   TextArea,
   SegmentedControl,
   SegmentedControlItem,
+  ToggleButtonGroup,
+  ToggleButton,
+  Popover,
 } as unknown as Record<string, ComponentType<Record<string, unknown>>>;
 
 const withoutHasClose = <
@@ -256,6 +266,38 @@ const tooltip = ({ content, side, align, button }: TooltipProps): ReactNode =>
     createElement(D.Button, toAstryxButtonProps(button)),
   );
 
+const toggleButtonGroup = ({
+  props,
+  items,
+  ...look
+}: ToggleButtonGroupProps): ReactNode =>
+  createElement(
+    D.ToggleButtonGroup,
+    {
+      ...look,
+      ...(props.multiple === true
+        ? { type: "multiple", value: props.value }
+        : { type: "single", value: props.value[0] ?? null }),
+      orientation: props.orientation,
+      isDisabled: props.disabled,
+      onChange: () => undefined,
+    },
+    ...items.map(({ disabled, ...item }) =>
+      createElement(D.ToggleButton, {
+        ...item,
+        isDisabled: disabled,
+        key: item.value,
+      }),
+    ),
+  );
+
+const popover = ({ button, ...look }: PopoverProps): ReactNode =>
+  createElement(
+    D.Popover,
+    look,
+    createElement(D.Button, toAstryxButtonProps(button)),
+  );
+
 const render = (child: Child): ReactNode =>
   typeof child === "string"
     ? child
@@ -263,11 +305,15 @@ const render = (child: Child): ReactNode =>
       ? dialog(child.props)
       : child.component === "Tooltip"
         ? tooltip(child.props)
-        : createElement(
-            COMPONENTS[child.component],
-            propsOf(child),
-            ...child.children.map(render),
-          );
+        : child.component === "ToggleButtonGroup"
+          ? toggleButtonGroup(child.props)
+          : child.component === "Popover"
+            ? popover(child.props)
+            : createElement(
+                COMPONENTS[child.component],
+                propsOf(child),
+                ...child.children.map(render),
+              );
 
 const Live = ({ node }: { readonly node: LiveNode }) => {
   const [isOpen, setOpen] = useState(false);

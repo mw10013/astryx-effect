@@ -49,6 +49,7 @@ import type {
   IconProps as PortIconProps,
 } from "#astryx-effect/Icon.ts";
 import type { IconButtonLookProps } from "#astryx-effect/IconButton.ts";
+import type { PopoverLookProps } from "#astryx-effect/Popover.ts";
 import type {
   SegmentedControlItemProps as PortSegmentedControlItemProps,
   SegmentedControlProps as PortSegmentedControlProps,
@@ -81,6 +82,10 @@ import type {
   TextInputStatusType,
   TextInputStatusVariant,
 } from "#astryx-effect/TextInput.ts";
+import type {
+  ToggleButtonGroupProps as PortToggleButtonGroupProps,
+  ToggleButtonProps as PortToggleButtonProps,
+} from "#astryx-effect/ToggleButtonGroup.ts";
 import type { TopNavItemProps as PortTopNavItemProps } from "#astryx-effect/TopNavItem.ts";
 import type { VStackProps as PortVStackProps } from "#astryx-effect/VStack.ts";
 
@@ -188,6 +193,29 @@ export interface TooltipProps {
   readonly button: ButtonProps;
 }
 
+/** A toggle button group with its toggles, text only. */
+export type ToggleButtonGroupProps = Omit<
+  PortToggleButtonGroupProps<never>,
+  "key" | "onEmit" | "xstyle"
+> & {
+  readonly items: readonly Omit<
+    PortToggleButtonProps<never>,
+    "icon" | "isIconOnly"
+  >[];
+};
+
+/**
+ * A popover around a button, which the case opens with Enter on the focused
+ * button. Its content is text.
+ */
+export type PopoverProps = Omit<
+  PopoverLookProps<never>,
+  "content" | "xstyle"
+> & {
+  readonly content: string;
+  readonly button: ButtonProps;
+};
+
 export type Child = string | Node;
 
 export type Node =
@@ -274,6 +302,16 @@ export type Node =
   | {
       readonly component: "Tooltip";
       readonly props: TooltipProps;
+      readonly children: readonly [];
+    }
+  | {
+      readonly component: "ToggleButtonGroup";
+      readonly props: ToggleButtonGroupProps;
+      readonly children: readonly [];
+    }
+  | {
+      readonly component: "Popover";
+      readonly props: PopoverProps;
       readonly children: readonly [];
     }
   | SegmentedControlItemNode;
@@ -703,6 +741,48 @@ const tooltip = (props: Partial<TooltipProps> = {}): Node =>
       children: [],
     },
   );
+const MODES = [
+  { value: "move", label: "Move" },
+  { value: "copy", label: "Copy" },
+  { value: "link", label: "Link" },
+] as const;
+const toggleGroup = (
+  props: Partial<Omit<ToggleButtonGroupProps, "props">> & {
+    readonly props?: Partial<ToggleButtonGroupProps["props"]>;
+  } = {},
+): Node => ({
+  component: "ToggleButtonGroup",
+  props: {
+    label: "Transfer mode",
+    items: MODES,
+    ...props,
+    props: { value: ["move"], ...props.props },
+  },
+  children: [],
+});
+
+/** Room below the trigger for the popup, off the page's edges. */
+const popover = (props: Partial<PopoverProps> = {}): Node =>
+  vstack(
+    { padding: 2, hAlign: "start", minHeight: 200 },
+    {
+      component: "Popover",
+      props: {
+        content: "Saved prompts show here.",
+        label: "Prompt library",
+        button: { label: "Prompt library", variant: "ghost" },
+        ...props,
+      },
+      children: [],
+    },
+  );
+const OPEN_POPOVER = {
+  pseudo: "focus-visible",
+  target: "Prompt library",
+  opensPopover: true,
+  key: "Enter",
+} as const satisfies CaseState;
+
 const LONG_TOOLTIP =
   "Send the selection, or the folder when nothing is selected, and a prompt to ChatGPT, then keep the replies beside the originals";
 
@@ -1710,4 +1790,68 @@ export const CASES: readonly Case[] = [
       state: { pseudo, target: "Prompt" },
     },
   ]),
+  ...(["sm", "md", "lg"] as const).map((size) => ({
+    id: `toggle-button-group-size-${size}`,
+    width: W,
+    node: ringRoom(toggleGroup({ size })),
+  })),
+  {
+    id: "toggle-button-group-none",
+    width: W,
+    node: ringRoom(toggleGroup({ props: { value: [] } })),
+  },
+  {
+    id: "toggle-button-group-multiple",
+    width: W,
+    node: ringRoom(
+      toggleGroup({ props: { value: ["move", "link"], multiple: true } }),
+    ),
+  },
+  {
+    id: "toggle-button-group-disabled",
+    width: W,
+    node: ringRoom(toggleGroup({ props: { disabled: true } })),
+  },
+  {
+    id: "toggle-button-group-item-disabled",
+    width: W,
+    node: ringRoom(
+      toggleGroup({
+        items: [MODES[0], MODES[1], { ...MODES[2], disabled: true }],
+      }),
+    ),
+  },
+  {
+    id: "toggle-button-group-vertical",
+    width: W,
+    node: ringRoom(toggleGroup({ props: { orientation: "vertical" } })),
+  },
+  ...STATES.map((pseudo) => ({
+    // Focus lands on the pressed toggle, the group's one tab stop; a pointer
+    // presses one that is not pressed.
+    id: `toggle-button-group-${pseudo}`,
+    width: W,
+    node: ringRoom(toggleGroup()),
+    state: { pseudo, target: pseudo === "focus-visible" ? "Move" : "Copy" },
+  })),
+  { id: "popover-closed", width: W, node: popover() },
+  { id: "popover-open", width: W, node: popover(), state: OPEN_POPOVER },
+  {
+    id: "popover-width-240",
+    width: W,
+    node: popover({ width: 240 }),
+    state: OPEN_POPOVER,
+  },
+  {
+    id: "popover-padding-6",
+    width: W,
+    node: popover({ padding: 6 }),
+    state: OPEN_POPOVER,
+  },
+  {
+    id: "popover-long",
+    width: W,
+    node: popover({ content: LONG_TOOLTIP, width: 280 }),
+    state: OPEN_POPOVER,
+  },
 ];
