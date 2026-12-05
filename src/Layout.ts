@@ -1,21 +1,25 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Layout`, `LayoutHeader`, `LayoutContent` and `LayoutFooter`,
- * ported from Astryx 0.7.19 `Layout/Layout.tsx` and its siblings to Effect UI
- * view functions. The padding and stack styles are Astryx's exported ones;
- * the regions' styles are copied from those files, which keep them private.
+ * Astryx's `Layout`, `LayoutHeader`, `LayoutContent`, `LayoutPanel` and
+ * `LayoutFooter`, ported from Astryx 0.7.19 `Layout/Layout.tsx` and its
+ * siblings to Effect UI view functions. The padding and stack styles are
+ * Astryx's exported ones; the regions' styles are copied from those files,
+ * which keep them private.
  *
- * Astryx's `LayoutContent` reads from a React context which slots its
- * `Layout` holds. Here `Layout` publishes the outer padding to use instead
- * of the inner one, on the side that has no header or footer, as a CSS
- * variable the content reads. A content always uses the outer inline
- * padding, as Astryx's does without side panels.
+ * Astryx's `LayoutContent` and `LayoutPanel` read from a React context which
+ * slots their `Layout` holds. Here `Layout` publishes, as CSS variables on the
+ * row that holds the panels and the content, the outer padding to use instead
+ * of the inner one on each side that has no header, footer or panel, and the
+ * inset that aligns the content to `contentWidth`. A panel knows its slot by
+ * its place in that row: the start panel is its first child, the end panel
+ * comes after the content.
  *
- * Left out: the scroll region's role and label that `LayoutContent` adds
- * while it overflows; the block bleed and corner variables a `Table` reads;
- * the `data-container` attribute naming the container a region sits in,
- * which the theme does not read.
+ * Left out: the scroll region's role and label that `LayoutContent` and
+ * `LayoutPanel` add while they overflow; the block bleed and corner variables
+ * a `Table` reads; the `data-container` attribute naming the container a
+ * region sits in, which the theme does not read; a resizable panel (see
+ * `LayoutPanelOmittedProps`).
  */
 
 import {
@@ -50,7 +54,14 @@ export type LayoutHeight = "fill" | "auto";
 const SP4 = spacingVars["--spacing-4"];
 const OUTER_X = `var(--layout-padding-own-outer-x, var(--layout-padding-outer-x, ${SP4}))`;
 const OUTER_Y = `var(--layout-padding-own-outer-y, var(--layout-padding-outer-y, ${SP4}))`;
+const INNER_X = `var(--layout-padding-inner-x, ${SP4})`;
 const INNER_Y = `var(--layout-padding-inner-y, ${SP4})`;
+// A content's and a panel's padding on a side the layout publishes: the outer
+// padding where no region sits beyond it, and the inner padding otherwise.
+const EDGE_INLINE_START = `var(--_layout-edge-inline-start, ${INNER_X})`;
+const EDGE_INLINE_END = `var(--_layout-edge-inline-end, ${INNER_X})`;
+const EDGE_BLOCK_START = `var(--_layout-edge-block-start, ${INNER_Y})`;
+const EDGE_BLOCK_END = `var(--_layout-edge-block-end, ${INNER_Y})`;
 // Content's block padding: none beside a header or footer without a divider,
 // the outer padding where there is none, and the inner padding otherwise.
 const CONTENT_START = `var(--_layout-flush-block-start, var(--_layout-edge-block-start, ${INNER_Y}))`;
@@ -78,6 +89,10 @@ const layoutStyles = stylex.create({
     "--_layout-flush-block-end": "initial",
     "--_layout-edge-block-start": "initial",
     "--_layout-edge-block-end": "initial",
+    "--_layout-edge-inline-start": "initial",
+    "--_layout-edge-inline-end": "initial",
+    "--_layout-align-inline-start": "initial",
+    "--_layout-align-inline-end": "initial",
   },
   fill: {
     height:
@@ -101,8 +116,67 @@ const layoutStyles = stylex.create({
         "0px",
     },
   },
+  middleQuery: {
+    containerType: {
+      default: null,
+      ":has(> div > .astryx-layout-content)": "inline-size",
+    },
+  },
+  singleColumnContent: {
+    width: "100%",
+    maxWidth: {
+      default: "var(--layout-content-width, none)",
+      ":has(> .astryx-layout-content)": "none",
+    },
+    marginInline: "auto",
+  },
+  singlePanelMiddle: {
+    boxSizing: "border-box",
+    width: "100%",
+    maxWidth: {
+      default: "var(--layout-content-width, none)",
+      ":has(> div > .astryx-layout-content)": "none",
+    },
+    marginInline: {
+      default: "auto",
+      ":has(> div > .astryx-layout-content)": 0,
+    },
+  },
+  singleStartPanel: {
+    paddingInlineStart: {
+      default: null,
+      ":has(> div > .astryx-layout-content)":
+        "max(0px, calc((100% - var(--layout-content-width)) / 2))",
+    },
+  },
+  singleEndPanel: {
+    paddingInlineEnd: {
+      default: null,
+      ":has(> div > .astryx-layout-content)":
+        "max(0px, calc((100% - var(--layout-content-width)) / 2))",
+    },
+  },
   noHeader: { "--_layout-edge-block-start": OUTER_Y },
   noFooter: { "--_layout-edge-block-end": OUTER_Y },
+  noStart: { "--_layout-edge-inline-start": OUTER_X },
+  noEnd: { "--_layout-edge-inline-end": OUTER_X },
+  // The inset a content adds to its padding to align its children to
+  // `contentWidth`, as Astryx's \`constrained*\` content styles compute it.
+  // Each value is read in the content, where 100cqi is this row's width.
+  alignNoPanels: {
+    "--_layout-align-inline-start":
+      "calc((100cqi - var(--layout-alignment-width)) / 2)",
+    "--_layout-align-inline-end":
+      "calc((100cqi - var(--layout-alignment-width)) / 2)",
+  },
+  alignStartPanel: {
+    "--_layout-align-inline-end":
+      "calc(100cqi - var(--layout-alignment-width))",
+  },
+  alignEndPanel: {
+    "--_layout-align-inline-start":
+      "calc(100cqi - var(--layout-alignment-width))",
+  },
   fullBleed: {
     "--layout-padding-own-outer-x": "0px",
     "--layout-padding-own-outer-y": "0px",
@@ -171,17 +245,24 @@ const contentStyles = stylex.create({
     flex: 1,
     minHeight: 0,
     overflow: "clip",
-    paddingInlineStart: OUTER_X,
-    paddingInlineEnd: OUTER_X,
+    paddingInlineStart: EDGE_INLINE_START,
+    paddingInlineEnd: EDGE_INLINE_END,
     paddingBlockStart: CONTENT_START,
     paddingBlockEnd: CONTENT_END,
-    "--container-padding-inline-start": OUTER_X,
-    "--container-padding-inline-end": OUTER_X,
+    "--container-padding-inline-start": EDGE_INLINE_START,
+    "--container-padding-inline-end": EDGE_INLINE_END,
     "--container-padding-block-start": CONTENT_START,
     "--container-padding-block-end": CONTENT_END,
   },
   scrollable: {
     overflow: "auto",
+  },
+  // Astryx's `constrained*` styles, with the inset its layout publishes.
+  constrained: {
+    paddingInlineStart:
+      "max(var(--container-padding-inline-start, 0px), calc(var(--_layout-align-inline-start, 0px) + var(--container-padding-inline-start, 0px)))",
+    paddingInlineEnd:
+      "max(var(--container-padding-inline-end, 0px), calc(var(--_layout-align-inline-end, 0px) + var(--container-padding-inline-end, 0px)))",
   },
   fullBleed: {
     paddingInlineStart: 0,
@@ -192,6 +273,100 @@ const contentStyles = stylex.create({
     "--container-padding-inline-end": "0px",
     "--container-padding-block-start": "0px",
     "--container-padding-block-end": "0px",
+  },
+});
+
+const dynamicStyles = stylex.create({
+  contentWidthVar: (width: string) => ({ "--layout-content-width": width }),
+  contentAlignmentWidthVar: (width: string) => ({
+    "--layout-alignment-width": width,
+  }),
+  contentWidth: (width: string) => ({
+    width: "100%",
+    maxWidth: width,
+    marginInline: "auto",
+  }),
+});
+
+/**
+ * Astryx's test for a `contentWidth` the content can align to inside a full
+ * width scroll region: one that takes part in CSS arithmetic. Others keep the
+ * constrained middle row.
+ */
+const alignsInside = (width: SizeValue) => {
+  if (typeof width === "number") return true;
+  const value = width.trim().toLowerCase();
+  if (value.includes("%")) return false;
+  return (
+    value === "0" ||
+    /^-?(?:\d+(?:\.\d+)?|\.\d+)[a-z]+$/u.test(value) ||
+    /^(?:calc|min|max|clamp)\(/u.test(value)
+  );
+};
+
+// Copied from Astryx 0.7.19 `Layout/LayoutPanel.tsx`, the slot read from the
+// panel's place in the layout's row: first in the start slot, after the
+// content in the end slot. A panel alone in a wrapper, as `AppShell`'s sticky
+// side nav, is a start panel.
+const panelStyles = stylex.create({
+  panel: {
+    boxSizing: "border-box",
+    flexShrink: 0,
+    overflow: "clip",
+    paddingInlineStart: { default: INNER_X, ":first-child": OUTER_X },
+    paddingInlineEnd: { default: INNER_X, ":not(:first-child)": OUTER_X },
+    paddingBlockStart: EDGE_BLOCK_START,
+    paddingBlockEnd: EDGE_BLOCK_END,
+    "--container-padding-inline-start": {
+      default: INNER_X,
+      ":first-child": OUTER_X,
+    },
+    "--container-padding-inline-end": {
+      default: INNER_X,
+      ":not(:first-child)": OUTER_X,
+    },
+    "--container-padding-block-start": EDGE_BLOCK_START,
+    "--container-padding-block-end": EDGE_BLOCK_END,
+  },
+  fullBleed: {
+    paddingInlineStart: 0,
+    paddingInlineEnd: 0,
+    paddingBlockStart: 0,
+    paddingBlockEnd: 0,
+    "--container-padding-inline-start": "0px",
+    "--container-padding-inline-end": "0px",
+    "--container-padding-block-start": "0px",
+    "--container-padding-block-end": "0px",
+  },
+  scrollable: {
+    overflow: "auto",
+  },
+  zeroWidth: {
+    paddingInlineStart: 0,
+    paddingInlineEnd: 0,
+    overflow: "clip",
+  },
+  divider: {
+    borderInlineEndWidth: { default: null, ":first-child": 1 },
+    borderInlineEndStyle: { default: null, ":first-child": "solid" },
+    borderInlineEndColor: {
+      default: null,
+      ":first-child": colorVars["--color-border"],
+    },
+    borderInlineStartWidth: { default: null, ":not(:first-child)": 1 },
+    borderInlineStartStyle: { default: null, ":not(:first-child)": "solid" },
+    borderInlineStartColor: {
+      default: null,
+      ":not(:first-child)": colorVars["--color-border"],
+    },
+  },
+  // Without a divider, the panel and the content share one gap.
+  collapse: {
+    marginInlineEnd: { default: null, ":first-child": `calc(-1 * ${INNER_X})` },
+    marginInlineStart: {
+      default: null,
+      ":not(:first-child)": `calc(-1 * ${INNER_X})`,
+    },
   },
 });
 
@@ -216,6 +391,15 @@ export interface LayoutProps<M, R = never> {
   readonly header?: View.Input<M, R>;
   readonly content?: View.Input<M, R>;
   readonly footer?: View.Input<M, R>;
+  /** The start side panel, drawn with `LayoutPanel`. */
+  readonly start?: View.Input<M, R>;
+  /** The end side panel, drawn with `LayoutPanel`. */
+  readonly end?: View.Input<M, R>;
+  /**
+   * The width the regions' content aligns to, centered when narrower than the
+   * layout. Numbers are pixels; strings are used as written.
+   */
+  readonly contentWidth?: SizeValue | undefined;
   /** `fill`, the default, fills the container's height; `auto` grows. */
   readonly height?: LayoutHeight | undefined;
   /** Padding at the layout's outer edges, on the spacing scale. */
@@ -224,18 +408,6 @@ export interface LayoutProps<M, R = never> {
 }
 
 export const LayoutOmittedProps = {
-  start: {
-    rule: "out-of-scope",
-    reason: "The start side panel, with the container queries that align it.",
-  },
-  end: {
-    rule: "out-of-scope",
-    reason: "The end side panel, with the container queries that align it.",
-  },
-  contentWidth: {
-    rule: "out-of-scope",
-    reason: "The content width the side panels align to.",
-  },
   defaultHasDividers: {
     rule: "react-runtime",
     reason:
@@ -250,9 +422,10 @@ export const LayoutOmittedProps = {
 } satisfies OmittedProps;
 
 /**
- * A header, a content and a footer stacked, each region drawn with
- * `LayoutHeader`, `LayoutContent` and `LayoutFooter`. Returns the root's
- * builder with the regions drawn.
+ * A header, a row of the start panel, the content and the end panel, and a
+ * footer, each region drawn with `LayoutHeader`, `LayoutPanel`,
+ * `LayoutContent` and `LayoutFooter`. Returns the root's builder with the
+ * regions drawn.
  */
 export const Layout = <M, R = never>(
   h: Html.H<M>,
@@ -261,6 +434,13 @@ export const Layout = <M, R = never>(
   const height = props.height ?? "fill";
   const isFill = height === "fill";
   const { padding } = props;
+  const hasStart = isDrawn(props.start);
+  const hasEnd = isDrawn(props.end);
+  const hasBothPanels = hasStart && hasEnd;
+  const hasOnePanel = hasStart !== hasEnd;
+  const contentWidth = size(props.contentWidth);
+  const alignInside =
+    props.contentWidth !== undefined && alignsInside(props.contentWidth);
   return withStyleX(withThemeProps(elementOf(h, "div"), "layout", { height }), [
     layoutStyles.layoutOuter,
     isFill ? layoutStyles.fill : layoutStyles.auto,
@@ -274,17 +454,39 @@ export const Layout = <M, R = never>(
       padding === 0 && layoutStyles.fullBleed,
       padding !== undefined && layoutPaddingOuterXVarStyles[padding],
       padding !== undefined && layoutPaddingOuterYVarStyles[padding],
+      contentWidth !== undefined && dynamicStyles.contentWidthVar(contentWidth),
+      alignInside &&
+        contentWidth !== undefined &&
+        dynamicStyles.contentAlignmentWidthVar(contentWidth),
     ]).children(
       props.header,
       withStyleX(elementOf(h, "div"), [
         ...stack({ direction: "horizontal" }),
         layoutStyles.middle,
+        contentWidth !== undefined &&
+          (!alignInside || hasBothPanels) &&
+          dynamicStyles.contentWidth(contentWidth),
+        alignInside && !hasBothPanels && layoutStyles.middleQuery,
+        alignInside && hasOnePanel && layoutStyles.singlePanelMiddle,
+        alignInside && hasStart && !hasEnd && layoutStyles.singleStartPanel,
+        alignInside && !hasStart && hasEnd && layoutStyles.singleEndPanel,
         !isDrawn(props.header) && layoutStyles.noHeader,
         !isDrawn(props.footer) && layoutStyles.noFooter,
+        !hasStart && layoutStyles.noStart,
+        !hasEnd && layoutStyles.noEnd,
+        !hasStart && !hasEnd && layoutStyles.alignNoPanels,
+        hasStart && !hasEnd && layoutStyles.alignStartPanel,
+        !hasStart && hasEnd && layoutStyles.alignEndPanel,
       ]).children(
-        withStyleX(elementOf(h, "div"), stackItem({ size: "fill" })).children(
-          props.content,
-        ),
+        hasStart ? props.start : null,
+        withStyleX(elementOf(h, "div"), [
+          ...stackItem({ size: "fill" }),
+          alignInside &&
+            !hasStart &&
+            !hasEnd &&
+            layoutStyles.singleColumnContent,
+        ]).children(props.content),
+        hasEnd ? props.end : null,
       ),
       props.footer,
     ),
@@ -389,10 +591,71 @@ export const LayoutContent = <M>(
     props.isScrollable !== false && contentStyles.scrollable,
     props.padding === 0 && contentStyles.fullBleed,
     ...regionPadding(props.padding),
+    props.padding !== 0 && contentStyles.constrained,
     props.xstyle,
   ])
     .attr("role", props.role)
     .attr("aria-label", props.label);
+
+export interface LayoutPanelProps {
+  /** A border on the side that faces the content. */
+  readonly hasDivider?: boolean | undefined;
+  /**
+   * Padding on every edge, on the spacing scale, in place of the automatic
+   * inset and the gap shared with the content. `0` is full bleed.
+   */
+  readonly padding?: SpacingStep | undefined;
+  /** Scrolls what overflows; `true` by default. */
+  readonly isScrollable?: boolean | undefined;
+  /** The landmark's `aria-label`. */
+  readonly label?: string | undefined;
+  /** The landmark's role, such as `navigation` or `complementary`. */
+  readonly role?: Html.AriaRole | undefined;
+  /** Numbers are pixels; strings are used as written. */
+  readonly width?: SizeValue | undefined;
+  readonly xstyle?: stylex.StyleXStyles | undefined;
+}
+
+/**
+ * A side panel for a layout's `start` or `end` slot. Returns its builder for
+ * the caller's children.
+ */
+export const LayoutPanel = <M>(
+  h: Html.H<M>,
+  props: LayoutPanelProps = {},
+): ElementOf<M, "div"> => {
+  const { padding } = props;
+  const isZeroWidth = props.width === 0;
+  return withStyleX(
+    withThemeProps(elementOf(h, "div"), "layout-panel", {}),
+    [
+      panelStyles.panel,
+      props.isScrollable !== false && !isZeroWidth && panelStyles.scrollable,
+      padding === 0 && panelStyles.fullBleed,
+      ...regionPadding(padding),
+      props.hasDivider === true && panelStyles.divider,
+      props.hasDivider !== true &&
+        padding === undefined &&
+        !isZeroWidth &&
+        panelStyles.collapse,
+      isZeroWidth && panelStyles.zeroWidth,
+      props.xstyle,
+    ],
+    { width: size(props.width) },
+  )
+    .attr("role", props.role)
+    .attr("aria-label", props.label);
+};
+
+export const LayoutPanelOmittedProps = {
+  resizable: {
+    rule: "out-of-scope",
+    reason:
+      "The width a `useResizable` controller drives, with the resize handle beside the panel and its collapse.",
+  },
+  children: sharedOmissions.children,
+  ref: sharedOmissions.ref,
+} satisfies OmittedProps;
 
 const edgeOmissions = {
   children: {
