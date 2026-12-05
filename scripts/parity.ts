@@ -202,18 +202,24 @@ const applyState = async (page: Page, box: Locator, state: CaseState) => {
 };
 
 /**
- * Shows one case's box alone, at the top of the page, and waits two frames
- * for it to lay out again. A case's pixels hang on where it sits on the page,
- * so each draws in the same place whatever the cases before it.
+ * Shows one case's box alone, at the top of the page. A case's pixels hang on
+ * where it sits on the page, so each draws in the same place whatever the
+ * cases before it. They hang on what Chromium last painted there too: drawn
+ * over the case before, a ring's edge pixel can come out a shade apart. So it
+ * first paints a frame with every box hidden, then shows the case's box and
+ * waits two frames for it to lay out and paint from scratch.
  */
 const isolate = (page: Page, id: string) =>
   page.evaluate(async (only) => {
-    for (const box of document.querySelectorAll<HTMLElement>("[data-case]")) {
-      box.hidden = box.dataset.case !== only;
-    }
-    await new Promise((resolve) => {
-      requestAnimationFrame(() => requestAnimationFrame(resolve));
-    });
+    const boxes = document.querySelectorAll<HTMLElement>("[data-case]");
+    const paint = () =>
+      new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      });
+    for (const box of boxes) box.hidden = true;
+    await paint();
+    for (const box of boxes) box.hidden = box.dataset.case !== only;
+    await paint();
   }, id);
 
 const shoot = async (page: Page, side: string, ids: readonly string[]) => {
