@@ -10,6 +10,7 @@
  *
  * Left out: function-valued `color` (`ColorAccessor`) and `formatValue`.
  */
+
 import * as Schema from "effect/Schema";
 
 /** How a line or an area joins its points. Default `linear`. */

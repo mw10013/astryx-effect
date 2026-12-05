@@ -1,0 +1,284 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * Astryx's `Chart`, ported from `@astryxdesign/charts` 0.1.9 `Chart.tsx`,
+ * to an Effect UI component: marks against one x and one y scale, a grid
+ * below them and axes above, in Astryx's SVG.
+ *
+ * Astryx measures its root and draws nothing until it has a width. This
+ * chart draws at once: `chartLayout.ts` lays x out in fractions of the plot
+ * until a mount on the root reports the width (`MeasuredWidth`), so the
+ * server's HTML and the first paint are already the chart. The grid, the
+ * marks and the axis lines each sit in a nested `<svg>` whose `viewBox` is
+ * the plot in those units, stretched over the plot's width; once measured,
+ * the units are pixels, the `viewBox` maps them one to one, and the numbers
+ * are Astryx's. Before that, strokes keep their width with
+ * `vector-effect="non-scaling-stroke"`, and a line's dots are round-capped
+ * zero-length paths, which stay round under the stretch.
+ *
+ * The props are data: marks come from `line()` in `chartMarks.ts`, and the
+ * grid and the axes are `ChartGrid`'s and `ChartAxis`'s props, where Astryx
+ * takes their elements.
+ *
+ * Left out: the `area`, `bar` and `dot` marks, hover and the tooltip, the
+ * legend, the title and subtitle, the hidden data table and the value
+ * formatters, which come in the later phases of #69.
+ */
+
+import * as stylex from "@stylexjs/stylex";
+import * as Effect from "effect/Effect";
+import * as Queue from "effect/Queue";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+import * as Html from "effect/ui/html/Html";
+import * as Mount from "effect/ui/Mount";
+import * as UiSchema from "effect/ui/UiSchema";
+
+import { ChartAxis, ChartAxisLine, ChartAxisProps } from "./ChartAxis.ts";
+import { ChartGrid, ChartGridProps } from "./ChartGrid.ts";
+import {
+  ChartDomain,
+  ChartMarginInput,
+  ChartRow,
+  isDrawn,
+  type Layout,
+  layout,
+  type SeriesLayout,
+  YBaseline,
+} from "./chartLayout.ts";
+import { LineMark } from "./chartMarks.ts";
+import {
+  elementOf,
+  type OmittedProps,
+  sharedOmissions,
+  withStyleX,
+} from "./internal.ts";
+
+export const ChartProps = Schema.Struct({
+  /** Rows to draw: the x field and each series' field. */
+  data: Schema.Array(ChartRow),
+  /** The field each row's x is read from. */
+  xKey: Schema.String,
+  /** The marks, drawn in order against the shared scales. */
+  series: Schema.Array(LineMark),
+  /** Height in pixels. Not finite or negative is 0. Default 300. */
+  height: Schema.optional(Schema.Number),
+  /** The plot's inset, merged over 24, 24, 32 and 48 from the top. */
+  margin: Schema.optional(ChartMarginInput),
+  yBaseline: Schema.optional(YBaseline),
+  /** An exact y domain: no baseline, headroom or rounding. */
+  yDomain: Schema.optional(ChartDomain),
+  /** An exact x domain for numeric x, kept with no data. */
+  xDomain: Schema.optional(ChartDomain),
+  /** Lines behind the marks. */
+  grid: Schema.optional(ChartGridProps),
+  /** Axes above the marks, one per edge used. */
+  axes: Schema.optional(Schema.Array(ChartAxisProps)),
+});
+export type ChartProps = typeof ChartProps.Type;
+
+const later = (what: string) =>
+  ({
+    rule: "out-of-scope",
+    reason: `${what} comes in a later phase of the charts port (#69).`,
+  }) as const;
+
+export const ChartOmittedProps = {
+  formatXValue: later("The x value's format"),
+  legend: later("The legend"),
+  tooltip: later("The tooltip"),
+  title: later("The title"),
+  subtitle: later("The subtitle"),
+  interactions: {
+    rule: "react-runtime",
+    reason: "React elements over the plot; props here are data.",
+  },
+  xstyle: {
+    rule: "out-of-scope",
+    reason: "Props here are data; style the element around the chart.",
+  },
+  children: {
+    rule: "react-runtime",
+    reason: "React SVG content; props here are data.",
+  },
+  className: sharedOmissions.className,
+  style: sharedOmissions.style,
+  ref: sharedOmissions.ref,
+} as const satisfies OmittedProps;
+
+const ChartMessage = UiSchema.TaggedEnum({
+  MeasuredWidth: { width: Schema.Number },
+});
+
+/** Reports the chart root's content width on each resize. */
+const MeasureWidth = Mount.makeStream(
+  "Chart.MeasureWidth",
+  {},
+  (root: HTMLElement) =>
+    Stream.callback<number>((queue) =>
+      Effect.acquireRelease(
+        Effect.sync(() => {
+          const observer = new ResizeObserver(([entry]) => {
+            if (entry !== undefined)
+              Queue.offerUnsafe(queue, entry.contentRect.width);
+          });
+          observer.observe(root);
+          return observer;
+        }),
+        (observer) =>
+          Effect.sync(() => {
+            observer.disconnect();
+          }),
+      ),
+    ).pipe(Stream.changes),
+);
+
+// Copied from Astryx's charts 0.1.9 `Chart.tsx`.
+const styles = stylex.create({
+  container: {
+    width: "100%",
+  },
+});
+
+const LINE_STROKE_WIDTH = 2;
+const LINE_DOT_RADIUS = 3;
+
+const lineList = new Intl.ListFormat("en", {
+  style: "long",
+  type: "conjunction",
+});
+
+/** Astryx's name for a chart with no title. */
+const accessibleLabel = (props: ChartProps) =>
+  props.series.length === 0
+    ? "Chart"
+    : `Chart of ${lineList.format(props.series.map((mark) => mark.label ?? mark.key))} by ${props.xKey}`;
+
+/**
+ * One layer of the plot: a nested `<svg>` over the plot's box whose
+ * `viewBox` is the plot in layout units. The grid and the axis lines
+ * overflow it, so a line on the edge keeps its full width; the marks clip to it.
+ */
+const plotLayer = <M>(
+  h: Html.H<M>,
+  plot: Layout,
+  overflow: "visible" | "hidden",
+) =>
+  h.svg.attrs({
+    x: "0",
+    y: "0",
+    height: String(plot.plotHeight),
+    viewBox: `0 0 ${String(plot.plotWidth)} ${String(plot.plotHeight)}`,
+    width: "100%",
+    preserveAspectRatio: "none",
+    overflow,
+  });
+
+const lineSeries = <M>(
+  h: Html.H<M>,
+  plot: Layout,
+  series: Extract<SeriesLayout, { readonly path: string }>,
+) => {
+  const { mark, color, path, points } = series;
+  const strokeWidth =
+    mark.strokeWidth !== undefined && Number.isFinite(mark.strokeWidth)
+      ? Math.max(0, mark.strokeWidth)
+      : LINE_STROKE_WIDTH;
+  const isMeasured = plot.width !== null;
+  const dots =
+    mark.dots === true
+      ? points.filter(isDrawn).map(({ x, y }) =>
+          isMeasured
+            ? h.circle.attrs({
+                cx: String(x),
+                cy: String(y),
+                r: String(LINE_DOT_RADIUS),
+                fill: color,
+              })
+            : h.path.attrs({
+                d: `M${String(x)},${String(y)}h0`,
+                stroke: color,
+                "stroke-width": String(LINE_DOT_RADIUS * 2),
+                "stroke-linecap": "round",
+                "vector-effect": "non-scaling-stroke",
+              }),
+        )
+      : [];
+  return h.g.children(
+    h.g.children(
+      h.path.attrs({
+        d: path,
+        fill: "none",
+        stroke: color,
+        "stroke-width": String(strokeWidth),
+        "vector-effect": isMeasured ? undefined : "non-scaling-stroke",
+      }),
+      ...dots,
+    ),
+  );
+};
+
+/**
+ * A chart of `data` with Astryx's look: one series per mark, against one x
+ * scale (a band for categories, linear for numbers) and one y scale.
+ */
+export const Chart = Html.component({
+  name: "AstryxChart",
+  props: ChartProps,
+  model: Schema.Struct({ width: Schema.NullOr(Schema.Number) }),
+  message: ChartMessage,
+  restore: false,
+}).make({
+  init: () => ({ width: null }),
+  update: {
+    MeasuredWidth: ($, { width }) => $.evolve({ width: () => width }),
+  },
+  view: (h, model) => {
+    const { props } = h;
+    const plot = layout(props, model.width);
+    const axes = props.axes ?? [];
+    const axisLines = axes.flatMap((axis) => {
+      const axisLine = ChartAxisLine(h, plot, axis);
+      return axisLine === undefined ? [] : [axisLine];
+    });
+    return withStyleX(elementOf(h, "div"), styles.container)
+      .onMount(
+        MeasureWidth().pipe(
+          Mount.map((width) => ChartMessage.MeasuredWidth({ width })),
+        ),
+      )
+      .children(
+        h.svg
+          .attrs({
+            role: "img",
+            height: String(plot.height),
+            "aria-label": accessibleLabel(props),
+          })
+          .style({
+            width: `calc(100% - ${String(plot.margin.left + plot.margin.right)}px)`,
+            marginLeft: `${String(plot.margin.left)}px`,
+            overflow: "visible",
+          })
+          .children(
+            h.g
+              .attr("transform", `translate(0,${String(plot.margin.top)})`)
+              .children(
+                props.grid === undefined
+                  ? undefined
+                  : plotLayer(h, plot, "visible").children(
+                      ...ChartGrid(h, plot, props.grid),
+                    ),
+                plotLayer(h, plot, "hidden").children(
+                  ...plot.series.flatMap((series) =>
+                    "path" in series ? [lineSeries(h, plot, series)] : [],
+                  ),
+                ),
+                axisLines.length === 0
+                  ? undefined
+                  : plotLayer(h, plot, "visible").children(...axisLines),
+                ...axes.map((axis) => ChartAxis(h, plot, axis)),
+              ),
+          ),
+      );
+  },
+});
