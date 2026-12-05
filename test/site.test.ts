@@ -133,3 +133,16 @@ for (const template of TEMPLATES) {
     );
   });
 }
+
+describe("templates/detail-page/", () => {
+  it.effect("draws its product thumbnails' pictures on the server", () =>
+    Effect.gen(function* () {
+      const { html } = yield* renderPage(templateFullHref("detail-page"));
+      const thumbnails = html.split('class="astryx-thumbnail').slice(1);
+      assert.strictEqual(thumbnails.length, 5);
+      for (const thumbnail of thumbnails) {
+        assert.match(thumbnail, /^[^]*?<img [^>]*src="data:image\/svg\+xml/u);
+      }
+    }),
+  );
+});

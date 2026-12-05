@@ -17,6 +17,7 @@ import { Stack } from "./Stack.ts";
 import { sortTableData, Table, type TableSortState } from "./Table.ts";
 import { Text } from "./Text.ts";
 import { TextInput, type TextInputProps } from "./TextInput.ts";
+import { Thumbnail } from "./Thumbnail.ts";
 import { TopNavItem } from "./TopNavItem.ts";
 
 // The components' `h`, outside a component.
@@ -420,5 +421,21 @@ describe("Table", () => {
       }).map(({ name }) => name),
       ["ada", "Alan", "Grace"],
     );
+  });
+});
+
+describe("Thumbnail", () => {
+  it("draws its picture in the server's HTML", async () => {
+    const html = await renderView((h) =>
+      Thumbnail(h, { src: "/ada.png", alt: "Ada", label: "ada.png" }),
+    );
+    assert.strictEqual(attrOf(html, "img", "src"), "/ada.png");
+    assert.strictEqual(attrOf(html, "img", "alt"), "Ada");
+  });
+
+  it("hides a picture without alt text", async () => {
+    const html = await renderView((h) => Thumbnail(h, { src: "/ada.png" }));
+    assert.strictEqual(attrOf(html, "img", "role"), "presentation");
+    assert.strictEqual(attrOf(html, "img", "aria-hidden"), "true");
   });
 });

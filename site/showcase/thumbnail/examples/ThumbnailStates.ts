@@ -30,9 +30,28 @@ export const ThumbnailStates = Html.component({
       captioned(
         h,
         "Picture",
-        Thumbnail(h, { src: MEADOW, alt: "A green hill", label: "meadow.png" }),
+        Thumbnail(h, {
+          key: "picture",
+          src: MEADOW,
+          alt: "A green hill",
+          label: "meadow.png",
+        }),
       ),
-      captioned(h, "Decorative", Thumbnail(h, { src: MEADOW })),
+      captioned(
+        h,
+        "Decorative",
+        Thumbnail(h, { key: "decorative", src: MEADOW }),
+      ),
       captioned(h, "No picture", Thumbnail(h, { label: "untitled.png" })),
+      captioned(
+        h,
+        "Failed to load",
+        Thumbnail(h, {
+          key: "failed",
+          src: "/missing.png",
+          alt: "A missing picture",
+          label: "missing.png",
+        }),
+      ),
     ),
 });
