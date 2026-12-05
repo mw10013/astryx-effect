@@ -43,6 +43,14 @@ const PORTS = [
   { name: "Link", file: "Link.ts", unlisted: ["xstyle"] },
   { name: "Section", file: "Section.ts" },
   { name: "EmptyState", file: "EmptyState.ts", args: "unknown" },
+  { name: "List", file: "List.ts", args: "unknown" },
+  {
+    name: "ListItem",
+    file: "ListItem.ts",
+    lookProps: "ListItemLookProps",
+    args: "unknown",
+    unlisted: ["xstyle"],
+  },
   {
     name: "SegmentedControl",
     file: "SegmentedControl.ts",
