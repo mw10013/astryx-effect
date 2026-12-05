@@ -6,7 +6,13 @@ export default defineConfig({
   fmt: { printWidth: 80, sortImports: true },
   lint: {
     ...lint,
-    ignorePatterns: ["refs/", "node_modules/", ".parity/", ".cache/"],
+    ignorePatterns: [
+      "refs/",
+      "node_modules/",
+      ".parity/",
+      ".cache/",
+      "site/dist/",
+    ],
   },
   // The components style with StyleX, whose `create` throws unless compiled.
   plugins: [stylex.vite({ dev: true, classNamePrefix: "app" }) as PluginOption],

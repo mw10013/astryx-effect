@@ -5,3 +5,4 @@ node_modules
 .vitest/
 .test-results/
 /refs
+site/dist/
