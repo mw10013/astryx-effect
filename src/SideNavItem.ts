@@ -19,23 +19,41 @@
  * that sit anywhere among a `SideNav`'s sections and headings, and Astryx's
  * nav moves focus with Tab alone, not the arrow keys `NavigationLinks` adds.
  *
- * Left out: nested items with their expand toggle and motion; the row's
- * `actions`; the icon-only rail of a collapsed `SideNav`, with its tooltip
+ * Nested items, `children`, sit in a `group` under the row, indented one
+ * step per level. With `collapsible`, the kit's `Collapsible` shows and hides
+ * them: the caller owns `props.open` and stores what `Toggled` reports. A row
+ * without `href` is then the trigger itself, with a chevron at its end; a
+ * link row keeps its link and gets a separate toggle button. `actions` sit at
+ * the row's end, after the toggle, and the row draws the focus ring while the
+ * link inside it has focus.
+ *
+ * Left out: the icon-only rail of a collapsed `SideNav`, with its tooltip
  * and its submenu popover; closing the phone drawer on a click; the touch
- * press.
+ * press; the small size Astryx hands the controls in `actions`, which the
+ * caller sets on each; the nested group's height motion, which here is the
+ * kit panel's.
  */
 
 import { navItemStyles } from "@astryxdesign/core/NavItem/navItemStyles.stylex";
+import {
+  durationVars,
+  easeVars,
+  radiusVars,
+  sizeVars,
+  spacingVars,
+} from "@astryxdesign/core/theme/tokens.stylex";
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
 import * as stylex from "@stylexjs/stylex";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import type * as Html from "effect/ui/html/Html";
+import * as KitCollapsible from "effect/ui/kit/Collapsible";
 import * as Mount from "effect/ui/Mount";
 import type * as View from "effect/ui/View";
 import type { IconNode } from "lucide";
 
+import { DefaultIcon } from "./defaultIcon.ts";
 import { Icon } from "./Icon.ts";
 import {
   elementOf,
@@ -44,6 +62,8 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { reducedMotionTransform } from "./reducedMotion.stylex";
+import { visuallyHiddenStyles } from "./visuallyHidden.ts";
 
 export type SideNavItemSize = "sm" | "md" | "lg";
 
@@ -66,6 +86,121 @@ const styles = stylex.create({
     display: "flex",
     alignItems: "center",
   },
+  actions: {
+    flexShrink: 0,
+    display: "flex",
+    alignItems: "center",
+    gap: spacingVars["--spacing-1"],
+    pointerEvents: "auto",
+  },
+  childrenInner: {
+    minHeight: 0,
+    minWidth: 0,
+  },
+  expandChevron: {
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    width: spacingVars["--spacing-6"],
+    height: spacingVars["--spacing-6"],
+    fontSize: "inherit",
+    transitionProperty: "transform",
+    transitionDuration: {
+      default: `calc(${durationVars["--duration-fast"]} * ${reducedMotionTransform.factor})`,
+      "@media (prefers-reduced-motion: reduce)": "0s",
+    },
+    transitionTimingFunction: easeVars["--ease-standard"],
+    flexShrink: 0,
+  },
+  expandChevronInRow: {
+    height: "auto",
+  },
+  expandChevronExpanded: {
+    transform: "rotate(180deg)",
+  },
+  expandToggle: {
+    width: sizeVars["--size-element-sm"],
+    height: sizeVars["--size-element-sm"],
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+    padding: 0,
+    margin: 0,
+    borderWidth: 0,
+    borderStyle: "none",
+    backgroundColor: "transparent",
+    color: "inherit",
+    cursor: {
+      default: "pointer",
+      ':is(:disabled,[aria-disabled="true"])': "default",
+    },
+    borderRadius: radiusVars["--radius-element"],
+  },
+  splitAction: {
+    display: "flex",
+    alignItems: "center",
+    alignSelf: "stretch",
+    gap: spacingVars["--spacing-2"],
+    flex: 1,
+    minWidth: 0,
+    color: "inherit",
+    textDecoration: "none",
+    padding: 0,
+    margin: 0,
+    borderWidth: 0,
+    borderStyle: "none",
+    backgroundColor: "transparent",
+    fontFamily: "inherit",
+    fontSize: "inherit",
+    fontWeight: "inherit",
+    lineHeight: "inherit",
+    textAlign: "start",
+    cursor: {
+      default: "pointer",
+      ':is(:disabled,[aria-disabled="true"])': "default",
+    },
+  },
+});
+
+// Astryx's indent of a nested row, one `--spacing-6` per level, which its
+// React context counts. Here each nested group adds a step to the indent its
+// item's root hands down, so the levels add up without a depth prop.
+const INDENT = "var(--_side-nav-item-indent, 0px)";
+const indentStyles = stylex.create({
+  // On the item's root: the indent its nested group starts from.
+  handDown: {
+    "--_side-nav-item-indent-outer": "var(--_side-nav-item-indent, 0px)",
+  },
+  group: {
+    "--_side-nav-item-indent": `calc(var(--_side-nav-item-indent-outer, 0px) + ${spacingVars["--spacing-6"]})`,
+  },
+  sm: {
+    paddingInlineStart: `calc(${spacingVars["--spacing-1"]} + ${INDENT})`,
+  },
+  md: {
+    paddingInlineStart: `calc(${spacingVars["--spacing-2"]} + ${INDENT})`,
+  },
+  primary: {
+    paddingInlineStart: INDENT,
+  },
+});
+
+// The kit panel's height while it opens and closes.
+const panelStyles = stylex.create({
+  panel: {
+    overflow: "hidden",
+    height: {
+      default: "var(--collapsible-panel-height)",
+      ":is([data-starting-style],[data-ending-style])": 0,
+    },
+    transitionProperty: "height",
+    transitionDuration: {
+      default: durationVars["--duration-medium"],
+      "@media (prefers-reduced-motion: reduce)": "0s",
+    },
+    transitionTimingFunction: easeVars["--ease-standard"],
+  },
 });
 
 /** Stops a disabled row's clicks, Enter's and Space's included, at the button. */
@@ -84,6 +219,16 @@ const StopDisabledClicks = Mount.makeStream(
     ),
 );
 
+/** The kit `Collapsible`'s `key`, `props` and `onEmit`. */
+export type SideNavItemCollapsible<M> = Pick<
+  View.Child.Options<
+    KitCollapsible.CollapsibleProps,
+    KitCollapsible.CollapsibleEvents,
+    M
+  >,
+  "key" | "props" | "onEmit"
+>;
+
 export interface SideNavItemProps<M> {
   readonly label: string;
   readonly href?: string | undefined;
@@ -99,6 +244,15 @@ export interface SideNavItemProps<M> {
   readonly endContent?: View.Input<M>;
   /** `md` by default. */
   readonly size?: SideNavItemSize | undefined;
+  /** Controls at the row's end, such as an options menu. */
+  readonly actions?: View.Input<M>;
+  /** Nested rows, in a group under this one. */
+  readonly children?: View.Input<M>;
+  /**
+   * Shows and hides `children` with the kit's `Collapsible`: its `key`,
+   * `props` and `onEmit`.
+   */
+  readonly collapsible?: SideNavItemCollapsible<M> | undefined;
   /** StyleX styles merged after the row's own. */
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
@@ -113,36 +267,49 @@ export const SideNavItemOmittedProps = {
     rule: "kit-owns-it",
     reason: "A click handler goes on the returned row.",
   },
-  actions: {
-    rule: "out-of-scope",
-    reason: "Secondary controls at the row's end, with their own focus ring.",
-  },
-  children: {
-    rule: "out-of-scope",
-    reason: "Nested items, indented under the row.",
-  },
-  collapsible: {
-    rule: "out-of-scope",
-    reason: "The expand toggle and motion of nested items.",
-  },
 } satisfies OmittedProps;
 
-/**
- * A side nav row with Astryx's look. Returns the row's `div` builder with
- * the link or button drawn inside; chain attributes and handlers on it, not
- * children.
- */
-export const SideNavItem = <M>(
+const isDrawn = (content: unknown) =>
+  content !== undefined &&
+  content !== null &&
+  content !== false &&
+  content !== "";
+
+/** What a collapsible item's row draws its trigger and panel with. */
+interface Disclosure<M> {
+  readonly isOpen: boolean;
+  readonly trigger: (button: ElementOf<M, "button">) => ElementOf<M, "button">;
+  readonly panel: (
+    group: ElementOf<M, "div">,
+  ) => ElementOf<M, "div"> | undefined;
+}
+
+const drawItem = <M>(
   h: Html.H<M>,
   props: SideNavItemProps<M>,
+  disclosure: Disclosure<M> | undefined,
 ): ElementOf<M, "div"> => {
   const size = props.size ?? "md";
   const isSelected = props.isSelected === true;
   const isDisabled = props.isDisabled === true;
+  const hasActions = isDrawn(props.actions);
+  const hasChildren = isDrawn(props.children);
+  const isOpen = disclosure?.isOpen ?? true;
+  // A link row keeps its link and gets a toggle beside it; a row without one
+  // is the toggle.
+  const hasOwnToggle = disclosure !== undefined && props.href !== undefined;
+  const isRowTrigger = disclosure !== undefined && !hasOwnToggle;
+  const hasRowWrapper = hasOwnToggle || hasActions;
   const icon =
     isSelected && props.selectedIcon !== undefined
       ? props.selectedIcon
       : props.icon;
+  const chevron = (inRow: boolean) =>
+    DefaultIcon(h, "chevronDown", "inherit", [
+      styles.expandChevron,
+      inRow && styles.expandChevronInRow,
+      isOpen && styles.expandChevronExpanded,
+    ]);
   const content = [
     icon === undefined
       ? null
@@ -152,42 +319,138 @@ export const SideNavItem = <M>(
           color: isSelected ? "inherit" : isDisabled ? "disabled" : "secondary",
         }),
     withStyleX(elementOf(h, "span"), [styles.label]).children(props.label),
-    props.endContent === undefined ||
-    props.endContent === null ||
-    props.endContent === false ||
-    props.endContent === ""
-      ? null
-      : withStyleX(elementOf(h, "span"), [styles.endContent]).children(
+    isDrawn(props.endContent)
+      ? withStyleX(elementOf(h, "span"), [styles.endContent]).children(
           props.endContent,
-        ),
+        )
+      : null,
+    isRowTrigger ? chevron(true) : null,
   ];
-  const look = [
-    focusOutlineStyles.focusVisible,
+  const rowLook = [
     navItemStyles.item,
     interactionOverlayStyles.backgroundColor,
     navItemStyles[size],
     isSelected && navItemStyles.selected,
     isDisabled && navItemStyles.disabled,
   ];
-  const themed = <T extends "a" | "button">(tag: T) =>
-    withStyleX(
-      withThemeProps(elementOf(h, tag), "side-nav-item", {
-        size,
-        selected: isSelected ? "selected" : undefined,
-        disabled: isDisabled ? "disabled" : undefined,
-      }),
-      look,
-    ).attr("aria-current", isSelected ? "page" : undefined);
+  const themed = <T extends "a" | "button" | "div">(tag: T) =>
+    withThemeProps(elementOf(h, tag), "side-nav-item", {
+      size,
+      selected: isSelected ? "selected" : undefined,
+      disabled: isDisabled ? "disabled" : undefined,
+    });
+  const look = hasRowWrapper
+    ? [
+        hasActions
+          ? focusOutlineStyles.suppressed
+          : focusOutlineStyles.focusVisible,
+        styles.splitAction,
+        indentStyles.primary,
+      ]
+    : [
+        focusOutlineStyles.focusVisible,
+        ...rowLook,
+        size === "sm" ? indentStyles.sm : indentStyles.md,
+      ];
+  const primary = <T extends "a" | "button">(tag: T) =>
+    withStyleX(hasRowWrapper ? elementOf(h, tag) : themed(tag), look).attr(
+      "aria-current",
+      isSelected ? "page" : undefined,
+    );
+  const button = () => primary("button").attr("type", "button");
   const control =
     props.href !== undefined && !isDisabled
-      ? themed("a").attr("href", props.href)
+      ? primary("a").attr("href", props.href)
       : isDisabled
-        ? themed("button")
-            .attr("type", "button")
-            .attr("aria-disabled", "true")
-            .onMount(StopDisabledClicks())
-        : themed("button").attr("type", "button");
-  return withStyleX(elementOf(h, "div"), [styles.root, props.xstyle]).children(
-    control.children(...content),
+        ? button().attr("aria-disabled", "true").onMount(StopDisabledClicks())
+        : isRowTrigger && disclosure !== undefined
+          ? disclosure.trigger(button())
+          : button();
+  const row = hasRowWrapper
+    ? withStyleX(themed("div"), [
+        hasActions && focusOutlineStyles.focusWithinFirstChild,
+        ...rowLook,
+      ]).children(
+        control.children(...content),
+        hasOwnToggle
+          ? disclosure
+              .trigger(
+                withStyleX(elementOf(h, "button"), [
+                  focusOutlineStyles.focusVisible,
+                  styles.expandToggle,
+                  interactionOverlayStyles.backgroundColor,
+                ]).attr("type", "button"),
+              )
+              .attr(
+                "aria-label",
+                `${isOpen ? "Collapse" : "Expand"} ${props.label}`,
+              )
+              .children(chevron(false))
+          : null,
+        hasActions
+          ? withStyleX(elementOf(h, "span"), [styles.actions]).children(
+              props.actions,
+            )
+          : null,
+      )
+    : control.children(...content);
+  const labelId = h.id("side-nav-item-label", props.label);
+  const group = withStyleX(elementOf(h, "div"), [
+    indentStyles.group,
+    disclosure !== undefined && panelStyles.panel,
+  ])
+    .attr("role", "group")
+    .attr("aria-labelledby", labelId);
+  const groupBody = withStyleX(elementOf(h, "div"), [
+    styles.childrenInner,
+  ]).children(
+    withStyleX(elementOf(h, "span"), [visuallyHiddenStyles.visuallyHidden])
+      .attr("id", labelId)
+      .attr("hidden", "")
+      .children(props.label),
+    props.children,
   );
+  const drawnGroup = hasChildren
+    ? disclosure === undefined
+      ? group.children(groupBody)
+      : (disclosure.panel(group)?.children(groupBody) ?? null)
+    : null;
+  return withStyleX(elementOf(h, "div"), [
+    styles.root,
+    hasChildren && indentStyles.handDown,
+    props.xstyle,
+  ]).children(row, drawnGroup);
 };
+
+/**
+ * A side nav row with Astryx's look. Returns the row's `div` builder with
+ * the link or button, and its nested rows, drawn inside; chain attributes
+ * and handlers on it, not children. With `collapsible`, it returns the kit
+ * `Collapsible` that draws the row.
+ */
+export function SideNavItem<M>(
+  h: Html.H<M>,
+  props: SideNavItemProps<M> & { readonly collapsible?: undefined },
+): ElementOf<M, "div">;
+export function SideNavItem<M>(
+  h: Html.H<M>,
+  props: SideNavItemProps<M>,
+): View.Content<M>;
+export function SideNavItem<M>(
+  h: Html.H<M>,
+  props: SideNavItemProps<M>,
+): View.Content<M> {
+  const { collapsible } = props;
+  if (collapsible === undefined) return drawItem(h, props, undefined);
+  return KitCollapsible.Collapsible(h, {
+    key: collapsible.key,
+    props: collapsible.props,
+    onEmit: collapsible.onEmit,
+    view: (kit) =>
+      drawItem(h, props, {
+        isOpen: kit.open,
+        trigger: (button) => kit.trigger(button),
+        panel: (group) => kit.panel(group),
+      }),
+  });
+}
