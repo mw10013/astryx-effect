@@ -1,0 +1,96 @@
+import { Card } from "astryx-effect/Card.ts";
+import { HStack } from "astryx-effect/HStack.ts";
+import { Icon } from "astryx-effect/Icon.ts";
+import { IconButton } from "astryx-effect/IconButton.ts";
+import { NavIcon } from "astryx-effect/NavIcon.ts";
+import { SideNav } from "astryx-effect/SideNav.ts";
+import { SideNavHeading } from "astryx-effect/SideNavHeading.ts";
+import { SideNavItem } from "astryx-effect/SideNavItem.ts";
+import { SideNavSection } from "astryx-effect/SideNavSection.ts";
+import { Text } from "astryx-effect/Text.ts";
+import * as Schema from "effect/Schema";
+import * as Html from "effect/ui/html/Html";
+import * as UiSchema from "effect/ui/UiSchema";
+import { Folder, Inbox, Settings, Sparkles, Star } from "lucide";
+
+const PAGES = [
+  { label: "Inbox", icon: Inbox },
+  { label: "Starred", icon: Star },
+  { label: "Projects", icon: Folder },
+] as const;
+
+const SideNavRailMessage = UiSchema.TaggedEnum({
+  ChangedCollapsed: { isCollapsed: Schema.Boolean },
+  ChangedWidth: { width: Schema.Number },
+  PressedPage: { page: Schema.String },
+});
+
+export const SideNavRail = Html.component({
+  name: "SideNavRail",
+  model: Schema.Struct({
+    isCollapsed: Schema.Boolean,
+    width: Schema.Number,
+    page: Schema.String,
+  }),
+  message: SideNavRailMessage,
+}).make({
+  init: () => ({ isCollapsed: false, width: 240, page: "Inbox" }),
+  update: ($, message) =>
+    SideNavRailMessage.match(message, {
+      ChangedCollapsed: ({ isCollapsed }) =>
+        $.evolve({ isCollapsed: () => isCollapsed }),
+      ChangedWidth: ({ width }) => $.evolve({ width: () => width }),
+      PressedPage: ({ page }) => $.evolve({ page: () => page }),
+    }),
+  view: (h, model) =>
+    Card(h, { padding: 0, width: 560, height: 360 }).children(
+      HStack(h, { height: "100%" }).children(
+        SideNav(h, {
+          collapsible: {
+            isCollapsed: model.isCollapsed,
+            onCollapsedChange: (isCollapsed) =>
+              SideNavRailMessage.ChangedCollapsed({ isCollapsed }),
+          },
+          resizable: {
+            width: model.width,
+            minWidth: 200,
+            maxWidth: 360,
+            onWidthChange: (width) =>
+              SideNavRailMessage.ChangedWidth({ width }),
+          },
+          header: SideNavHeading(h, {
+            heading: "Acme",
+            headingHref: "#home",
+            icon: NavIcon(h, { icon: Icon(h, { icon: Sparkles, size: "sm" }) }),
+          }).on("click", SideNavRailMessage.PressedPage({ page: "Inbox" }), {
+            preventDefault: true,
+          }),
+          footerIcons: IconButton(h, {
+            label: "Settings",
+            icon: Icon(h, { icon: Settings }),
+            size: "sm",
+            variant: "ghost",
+          }),
+          children: SideNavSection(h, {
+            title: "Mail",
+            children: PAGES.map(({ label, icon }) =>
+              SideNavItem(h, {
+                label,
+                icon,
+                href: `#${label}`,
+                isSelected: label === model.page,
+              }).on("click", SideNavRailMessage.PressedPage({ page: label }), {
+                preventDefault: true,
+              }),
+            ),
+          }),
+        }),
+        HStack(h, {
+          padding: 4,
+          hAlign: "center",
+          vAlign: "center",
+          xstyle: undefined,
+        }).children(Text(h, { color: "secondary" }).children(model.page)),
+      ),
+    ),
+});
