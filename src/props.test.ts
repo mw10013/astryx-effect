@@ -100,6 +100,12 @@ const PORTS = [
     unlisted: ["xstyle"],
   },
   { name: "Spinner", file: "Spinner.ts" },
+  {
+    name: "NavIcon",
+    file: "NavIcon.ts",
+    args: "unknown",
+    unlisted: ["xstyle"],
+  },
   { name: "Badge", file: "Badge.ts", args: "unknown", unlisted: ["xstyle"] },
   {
     name: "Avatar",
