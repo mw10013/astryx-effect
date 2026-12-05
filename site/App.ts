@@ -5,6 +5,7 @@ import { HStack } from "astryx-effect/HStack.ts";
 import { SideNav } from "astryx-effect/SideNav.ts";
 import { SideNavItem } from "astryx-effect/SideNavItem.ts";
 import { Text } from "astryx-effect/Text.ts";
+import { TopNavItem } from "astryx-effect/TopNavItem.ts";
 import { VStack } from "astryx-effect/VStack.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
@@ -13,8 +14,10 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { ComponentPage } from "./pages/ComponentPage.ts";
 import { Home } from "./pages/Home.ts";
-import { AppRoute, componentHref, homeHref } from "./routes.ts";
+import { TemplatePage } from "./pages/TemplatePage.ts";
+import { AppRoute, componentHref, homeHref, templateHref } from "./routes.ts";
 import { findShowcase, SHOWCASES } from "./showcase.ts";
+import { findTemplate, TEMPLATES } from "./templates.ts";
 
 const AppMessage = UiSchema.TaggedEnum({ ChangedRoute: { route: AppRoute } });
 
@@ -23,24 +26,65 @@ const styles = stylex.create({
   // would hide its last links until the page's end.
   sideNav: { flexShrink: 0, alignSelf: "flex-start" },
   page: { flexGrow: 1, minWidth: 0 },
+  // A definite height, so the template's own `minHeight: 100%` fills the
+  // window.
+  fullWindow: { height: "100dvh" },
   siteName: {
     color: colorVars["--color-text-primary"],
     textDecoration: "none",
   },
 });
 
-const ComponentsNav = <M>(h: Html.H<M>, route: AppRoute) =>
-  SideNav(h, {
-    xstyle: styles.sideNav,
-    children: SHOWCASES.map((showcase) =>
-      SideNavItem(h, {
-        label: showcase.name,
-        href: componentHref(showcase.slug),
-        isSelected:
-          route._tag === "Component" && route.params.slug === showcase.slug,
+/** The top nav's sections; the side nav lists the current one's pages. */
+type Section = "components" | "templates";
+
+const sectionOf = (route: AppRoute): Section =>
+  route._tag === "Template" || route._tag === "TemplateFull"
+    ? "templates"
+    : "components";
+
+const SectionNav = <M>(h: Html.H<M>, route: AppRoute) => {
+  const section = sectionOf(route);
+  return HStack(h, { as: "nav", gap: 1, vAlign: "center" })
+    .attr("aria-label", "Sections")
+    .children(
+      TopNavItem(h, {
+        label: "Components",
+        href: homeHref(),
+        isSelected: section === "components",
       }),
-    ),
-  }).attr("aria-label", "Components");
+      TopNavItem(h, {
+        label: "Templates",
+        href: templateHref(TEMPLATES[0]?.slug ?? ""),
+        isSelected: section === "templates",
+      }),
+    );
+};
+
+const PagesNav = <M>(h: Html.H<M>, route: AppRoute) =>
+  sectionOf(route) === "templates"
+    ? SideNav(h, {
+        xstyle: styles.sideNav,
+        children: TEMPLATES.map((template) =>
+          SideNavItem(h, {
+            label: template.name,
+            href: templateHref(template.slug),
+            isSelected:
+              route._tag === "Template" && route.params.slug === template.slug,
+          }),
+        ),
+      }).attr("aria-label", "Templates")
+    : SideNav(h, {
+        xstyle: styles.sideNav,
+        children: SHOWCASES.map((showcase) =>
+          SideNavItem(h, {
+            label: showcase.name,
+            href: componentHref(showcase.slug),
+            isSelected:
+              route._tag === "Component" && route.params.slug === showcase.slug,
+          }),
+        ),
+      }).attr("aria-label", "Components");
 
 const NotFound = <M>(h: Html.H<M>) =>
   VStack(h, { gap: 2 }).children(
@@ -58,6 +102,11 @@ const page = <M>(h: Html.H<M>, route: AppRoute) => {
     case "Component": {
       const showcase = findShowcase(route.params.slug);
       return showcase === undefined ? NotFound(h) : ComponentPage(h, showcase);
+    }
+    case "Template":
+    case "TemplateFull": {
+      const template = findTemplate(route.params.slug);
+      return template === undefined ? NotFound(h) : TemplatePage(h, template);
     }
     case "NotFound": {
       return NotFound(h);
@@ -79,9 +128,22 @@ export const App = Html.component({
       AppMessage.ChangedRoute({ route }),
     ),
   ],
-  view: (h, { route }) =>
-    AppShell(h, {
-      topNav: HStack(h, { paddingInline: 6, paddingBlock: 3 }).children(
+  view: (h, { route }) => {
+    if (route._tag === "TemplateFull") {
+      const template = findTemplate(route.params.slug);
+      if (template !== undefined) {
+        return h.div
+          .class(stylex.props(styles.fullWindow).className ?? "")
+          .children(template.render(h));
+      }
+    }
+    return AppShell(h, {
+      topNav: HStack(h, {
+        paddingInline: 6,
+        paddingBlock: 3,
+        gap: 6,
+        vAlign: "center",
+      }).children(
         h.a
           .attr("href", homeHref())
           .class(stylex.props(styles.siteName).className ?? "")
@@ -90,10 +152,12 @@ export const App = Html.component({
               "astryx-effect",
             ),
           ),
+        SectionNav(h, route),
       ),
       children: HStack(h, { vAlign: "start" }).children(
-        ComponentsNav(h, route),
+        PagesNav(h, route),
         VStack(h, { padding: 8, xstyle: styles.page }).children(page(h, route)),
       ),
-    }),
+    });
+  },
 });
