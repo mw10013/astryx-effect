@@ -328,6 +328,12 @@ const PORTS = [
     lookProps: "TabLookProps",
     args: "unknown",
   },
+  {
+    name: "TabMenu",
+    file: "TabMenu.ts",
+    lookProps: "TabMenuLookProps",
+    unlisted: ["xstyle"],
+  },
   { name: "Toast", file: "Toast.ts", args: "unknown" },
 ] as const;
 
