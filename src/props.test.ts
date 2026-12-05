@@ -163,11 +163,13 @@ const PORTS = [
     file: "ToggleButtonGroup.ts",
     lookProps: "ToggleButtonGroupLookProps",
   },
+  // ToggleButton takes Astryx's `BaseProps` `xstyle`, which its CLI page omits.
   {
     name: "ToggleButton",
-    file: "ToggleButtonGroup.ts",
+    file: "ToggleButton.ts",
     lookProps: "ToggleButtonLookProps",
     args: "unknown",
+    unlisted: ["xstyle"],
   },
   {
     name: "Popover",
