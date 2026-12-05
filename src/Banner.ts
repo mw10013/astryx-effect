@@ -29,6 +29,7 @@ import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
 
+import { Icon } from "./Icon.ts";
 import {
   elementOf,
   type ElementOf,
@@ -36,7 +37,6 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { StatusIcon } from "./statusIcon.ts";
 
 export type { BannerContainer, BannerStatus } from "@astryxdesign/core/Banner";
 
@@ -296,7 +296,7 @@ export const Banner = <M>(
         { container, status },
       ).children(
         props.icon === undefined
-          ? StatusIcon(h, status, "md", "inherit")
+          ? Icon(h, { icon: status, size: "md" })
               .class(stableClassName("banner-icon"))
               .attr("data-status", status)
           : withThemeProps(div(styles.iconWrapper), "banner-icon", { status })

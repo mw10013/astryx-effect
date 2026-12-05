@@ -8,9 +8,9 @@ import * as View from "effect/ui/View";
 import { Banner } from "./Banner.ts";
 import { Button } from "./Button.ts";
 import { CodeBlock } from "./CodeBlock.ts";
-import { svg } from "./glyph.ts";
+import { type Glyph, svg } from "./glyph.ts";
 import { HStack } from "./HStack.ts";
-import { Icon } from "./Icon.ts";
+import { Icon, type IconProps } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
 import { Spinner } from "./Spinner.ts";
 import { Stack } from "./Stack.ts";
@@ -189,7 +189,7 @@ describe("Icon", () => {
   <path d="M17 3.34a10 10 0 1 1 -14.995 8.984l-.005 -.324l.005 -.324a10 10 0 0 1 14.995 -8.336zm-1.293 5.953a1 1 0 0 0 -1.32 -.083l-.094 .083l-3.293 3.292l-1.293 -1.292l-.094 -.083a1 1 0 0 0 -1.403 1.403l.083 .094l2 2l.094 .083a1 1 0 0 0 1.226 0l.094 -.083l4 -4l.083 -.094a1 1 0 0 0 -.083 -1.32z" />
 </svg>`);
 
-  const svgOf = (icon: Parameters<typeof Icon>[1]) =>
+  const svgOf = (icon: IconProps<Glyph>) =>
     renderView((h) => Icon(h, icon)).then(
       (html) => /<svg[^>]*>/u.exec(html)?.[0] ?? html,
     );

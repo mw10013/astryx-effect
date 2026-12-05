@@ -6,7 +6,7 @@
  * functions over the kit's `Dialog` and `AlertDialog`. The padding is
  * Astryx's own `container()`; the dialog's and the header's styles, the
  * layer resets Astryx keeps private are copied; the `close` glyph is
- * `defaultIcon.ts`'s.
+ * `Icon`'s name.
  *
  * The behavior props, `key`, `props` and `onEmit`, and the parts the content
  * draws with are the kit's, as `effect/ui/kit/Dialog` and
@@ -65,7 +65,7 @@ import * as KitDialog from "effect/ui/kit/Dialog";
 import type * as View from "effect/ui/View";
 
 import { Button } from "./Button.ts";
-import { DefaultIcon } from "./defaultIcon.ts";
+import { Icon } from "./Icon.ts";
 import {
   elementOf,
   type ElementOf,
@@ -593,7 +593,7 @@ export const DialogHeader = <M>(
                   label: "Close",
                   tooltip: tooltip.trigger,
                   variant: "ghost" satisfies ButtonVariant,
-                  icon: DefaultIcon(h, "close", "inherit"),
+                  icon: Icon(h, { icon: "close", size: "sm" }),
                   isIconOnly: true,
                   element: dialog.close(h.button),
                 }),

@@ -4,7 +4,7 @@
  * Astryx's `Selector`, its look ported from Astryx 0.7.19
  * `Selector/Selector.tsx`, `Item/Item.tsx` and `Popover/usePopover.tsx`, and
  * drawn on the kit's `Select`. The chevron and the check are
- * `defaultIcon.ts`'s. The field around it, its label, description
+ * `Icon`'s names. The field around it, its label, description
  * and message box, is `field.ts`'s, shared with `TextInput`.
  *
  * The behavior is the kit's, as `effect/ui/kit/Select` documents it: the
@@ -52,7 +52,6 @@ import * as Html from "effect/ui/html/Html";
 import * as KitSelect from "effect/ui/kit/Select";
 import * as UiSchema from "effect/ui/UiSchema";
 
-import { DefaultIcon } from "./defaultIcon.ts";
 import {
   type FieldLookProps,
   type FieldLookStatusType,
@@ -63,6 +62,7 @@ import {
   TextField,
   wrapperStyles,
 } from "./field.ts";
+import { Icon } from "./Icon.ts";
 import {
   elementOf,
   type OmittedProps,
@@ -71,7 +71,6 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
-import { StatusIcon } from "./statusIcon.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 
 export type SelectorSize = "sm" | "md" | "lg";
@@ -527,7 +526,7 @@ export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
           const icon =
             status !== undefined && isAttached
               ? withThemeProps(
-                  StatusIcon(h, status, "sm", status),
+                  Icon(h, { icon: status, size: "sm", color: status }),
                   "input-status-icon",
                   { size: "sm", status },
                 )
@@ -538,11 +537,16 @@ export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
                     contentsStyles.contents,
                   ).children(
                     withThemeProps(
-                      DefaultIcon(h, "chevronDown", "secondary", [
-                        styles.icon,
-                        styles.iconRotation,
-                        select.open && styles.iconOpen,
-                      ]),
+                      Icon(h, {
+                        icon: "chevronDown",
+                        color: "secondary",
+                        xstyle: [
+                          styles.icon,
+                          styles.iconRotation,
+                          select.open && styles.iconOpen,
+                        ],
+                        size: "sm",
+                      }),
                       "selector-indicator-icon",
                       { state: select.open ? "expanded" : "collapsed" },
                     ),
@@ -660,7 +664,11 @@ export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
                         })
                         ?.children(
                           withThemeProps(
-                            DefaultIcon(h, "check", "accent"),
+                            Icon(h, {
+                              icon: "check",
+                              color: "accent",
+                              size: "sm",
+                            }),
                             "selector-check",
                             {},
                           ),

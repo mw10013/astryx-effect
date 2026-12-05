@@ -40,13 +40,13 @@ import {
   withTextEntry,
   wrapperStyles,
 } from "./field.ts";
+import { Icon } from "./Icon.ts";
 import {
   elementOf,
   type OmittedProps,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { StatusIcon } from "./statusIcon.ts";
 
 export type TextInputType =
   | "text"
@@ -302,7 +302,7 @@ export const TextInput = <M>(h: Html.H<M>, props: TextInputProps<M>) => {
         status !== undefined &&
           isAttached &&
           withThemeProps(
-            StatusIcon(h, status, "md", status),
+            Icon(h, { icon: status, size: "md", color: status }),
             "input-status-icon",
             { size: "md", status },
           ),

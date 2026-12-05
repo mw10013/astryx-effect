@@ -45,6 +45,7 @@ import {
   statusColorStyles,
   statusStyles,
 } from "./field.ts";
+import { Icon } from "./Icon.ts";
 import {
   classOf,
   elementOf,
@@ -54,7 +55,6 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { StatusIcon } from "./statusIcon.ts";
 
 export type CheckboxInputSize = "sm" | "md";
 
@@ -504,7 +504,7 @@ export const CheckboxInput = <M>(
                   statusStyles.detachedIcon,
                 ).children(
                   withThemeProps(
-                    StatusIcon(h, status.type, "sm", "inherit"),
+                    Icon(h, { icon: status.type, size: "sm" }),
                     "field-status-icon",
                     { type: status.type },
                   ),

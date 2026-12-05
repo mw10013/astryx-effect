@@ -96,8 +96,8 @@ import type * as View from "effect/ui/View";
 
 import { Button } from "./Button.ts";
 import { CheckboxInput } from "./CheckboxInput.ts";
-import { DefaultIcon } from "./defaultIcon.ts";
 import { EmptyState } from "./EmptyState.ts";
+import { Icon } from "./Icon.ts";
 import {
   elementOf,
   type ElementOf,
@@ -1083,13 +1083,11 @@ const FilterPopover = Html.component({
             })
             .attr("aria-label", label)
             .children(
-              DefaultIcon(
-                h,
-                "funnel",
-                value === undefined ? "secondary" : "accent",
-                undefined,
-                "xsm",
-              ),
+              Icon(h, {
+                icon: "funnel",
+                color: value === undefined ? "secondary" : "accent",
+                size: "xsm",
+              }),
             ),
       }),
     );
@@ -1294,17 +1292,16 @@ export const Table = <M, T extends object>(
           sortStyles.iconWrapper,
           direction === undefined && sortStyles.iconWrapperUnsorted,
         ]).children(
-          DefaultIcon(
-            h,
-            direction === "ascending"
-              ? "arrowUp"
-              : direction === "descending"
-                ? "arrowDown"
-                : "arrowsUpDown",
-            direction === undefined ? "secondary" : "accent",
-            undefined,
-            "xsm",
-          ),
+          Icon(h, {
+            icon:
+              direction === "ascending"
+                ? "arrowUp"
+                : direction === "descending"
+                  ? "arrowDown"
+                  : "arrowsUpDown",
+            color: direction === undefined ? "secondary" : "accent",
+            size: "xsm",
+          }),
         ),
         rank !== undefined &&
           withStyleX(elementOf(h, "span"), sortStyles.rank)

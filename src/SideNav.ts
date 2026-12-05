@@ -41,7 +41,7 @@ import type * as Html from "effect/ui/html/Html";
 import * as Mount from "effect/ui/Mount";
 import type * as View from "effect/ui/View";
 
-import { DefaultIcon } from "./defaultIcon.ts";
+import { Icon } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
 import {
   elementOf,
@@ -373,10 +373,14 @@ export const SideNav = <M, R = never>(
         collapseButtonStyles.chevronMirror,
         collapseButtonStyles.mirror,
       ]).children(
-        DefaultIcon(h, "chevronLeft", "inherit", [
-          collapseButtonStyles.chevron,
-          isCollapsed && collapseButtonStyles.chevronCollapsed,
-        ]),
+        Icon(h, {
+          icon: "chevronLeft",
+          xstyle: [
+            collapseButtonStyles.chevron,
+            isCollapsed && collapseButtonStyles.chevronCollapsed,
+          ],
+          size: "sm",
+        }),
       ),
       onPress: onCollapsedChange(!isCollapsed),
     })

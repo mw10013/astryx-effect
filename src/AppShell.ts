@@ -68,7 +68,7 @@ import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
-import { DefaultIcon } from "./defaultIcon.ts";
+import { Icon } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
 import {
   elementOf,
@@ -541,7 +541,7 @@ const drawShell = <M, R>(
       ? IconButton(h, {
           label: "Open navigation",
           variant: "ghost",
-          icon: DefaultIcon(h, "menu", "inherit"),
+          icon: Icon(h, { icon: "menu", size: "sm" }),
           element: nav.trigger(elementOf(h, "button")),
         }).attr("data-testid", "mobile-nav-toggle")
       : undefined;
@@ -676,7 +676,7 @@ const drawShell = <M, R>(
                 IconButton(h, {
                   label: "Close navigation",
                   variant: "ghost",
-                  icon: DefaultIcon(h, "close", "inherit"),
+                  icon: Icon(h, { icon: "close", size: "sm" }),
                   element: nav.close(elementOf(h, "button")),
                 }),
               ),

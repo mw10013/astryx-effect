@@ -4,8 +4,8 @@
  * Astryx's `Link`, ported from Astryx 0.7.19 `Link/Link.tsx`: an `<a>` with
  * its label in a `Text`. The styles are copied from Astryx's file, which
  * keeps them private; the focus ring and the pressed overlay are Astryx's
- * exported ones. The external-link glyph is copied from Astryx's
- * `Icon/defaultIcons.tsx` and drawn at `xsm`.
+ * exported ones. A new tab's link ends in the `externalLink` glyph at
+ * `xsm`.
  *
  * A disabled link drops its `href` and keeps its tab stop, with
  * `role="link"` and `aria-disabled`, as Astryx's does. A click handler goes
@@ -30,6 +30,7 @@ import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
 
+import { Icon } from "./Icon.ts";
 import {
   elementOf,
   type OmittedProps,
@@ -132,24 +133,6 @@ const linkColorStyles = stylex.create({
     color: "inherit",
   },
 });
-
-// Copied from Astryx 0.7.19 `Icon/Icon.tsx`: a registry icon's box at `xsm`.
-const iconStyles = stylex.create({
-  span: {
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    flexShrink: 0,
-    width: "var(--_icon-width, 0.75rem)",
-    height: "var(--_icon-height, 0.75rem)",
-    fontSize: "min(var(--_icon-width, 0.75rem), var(--_icon-height, 0.75rem))",
-    color: "inherit",
-  },
-});
-
-// Copied from Astryx 0.7.19 `Icon/defaultIcons.tsx`, its three paths as one.
-const EXTERNAL_LINK_GLYPH =
-  "M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6 M15 3h6v6 M10 14L21 3";
 
 const NEW_TAB_LABEL = "(opens in new tab)";
 
@@ -272,32 +255,7 @@ export const Link = <M, R = never>(
       maxLines,
       xstyle: styles.label,
     }).children(children),
-    isExternal &&
-      !isDisabled &&
-      withStyleX(
-        withThemeProps(elementOf(h, "span"), "icon", {
-          size: "xsm",
-          color: "inherit",
-        }),
-        iconStyles.span,
-      )
-        .attr("aria-hidden", "true")
-        .children(
-          h.svg
-            .attrs({
-              xmlns: "http://www.w3.org/2000/svg",
-              viewBox: "0 0 24 24",
-              fill: "none",
-              stroke: "currentColor",
-              "stroke-width": "1.5",
-              "stroke-linecap": "round",
-              "stroke-linejoin": "round",
-              width: "1em",
-              height: "1em",
-              "aria-hidden": "true",
-            })
-            .children(h.path.attr("d", EXTERNAL_LINK_GLYPH)),
-        ),
+    isExternal && !isDisabled && Icon(h, { icon: "externalLink", size: "xsm" }),
     isExternal &&
       !isDisabled &&
       withStyleX(
