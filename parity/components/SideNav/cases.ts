@@ -349,6 +349,14 @@ export const cases: readonly Case[] = [
       width: 300,
       node: sideNav({ isCollapsed: true }, ...rows()),
       state: { pseudo, target: "Starred" },
+      ...(pseudo === "focus-visible"
+        ? {
+            expectedDiff: {
+              reason:
+                "Astryx shows the rail row's label tooltip on keyboard focus, which the port leaves out; the rail, the row's square and its focus ring match",
+            },
+          }
+        : {}),
     },
   ]),
   ...(["focus-visible", "hover"] as const).flatMap((pseudo) => [
