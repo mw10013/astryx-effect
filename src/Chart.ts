@@ -21,9 +21,14 @@
  * `dot()` in `chartMarks.ts`, and the grid and the axes are `ChartGrid`'s
  * and `ChartAxis`'s props, where Astryx takes their elements.
  *
- * Left out: hover and the tooltip, the legend, the title and subtitle, the
- * hidden data table and the value formatters, which come in the later
- * phases of #69.
+ * With `tooltip`, the chart owns hover: a transparent column per point, the
+ * stretch of x where that point is the nearest, sends `Hovered` as the
+ * pointer enters it, and the plot sends `Left` as the pointer leaves, so
+ * the message log shows each change of the hovered point and a caller
+ * wires nothing. `ChartTooltip.ts` draws what the hovered point shows.
+ *
+ * Left out: the legend, the title and subtitle, the hidden data table and
+ * the value formatters, which come in the later phases of #69.
  */
 
 import * as stylex from "@stylexjs/stylex";
@@ -42,6 +47,7 @@ import {
   ChartDomain,
   ChartMarginInput,
   ChartRow,
+  hoverColumns,
   isDrawn,
   type Layout,
   layout,
@@ -49,6 +55,12 @@ import {
   YBaseline,
 } from "./chartLayout.ts";
 import { Mark } from "./chartMarks.ts";
+import {
+  ChartHover,
+  ChartTooltipCard,
+  ChartTooltipMarks,
+  ChartTooltipProps,
+} from "./ChartTooltip.ts";
 import {
   elementOf,
   type OmittedProps,
@@ -76,6 +88,8 @@ export const ChartProps = Schema.Struct({
   grid: Schema.optional(ChartGridProps),
   /** Axes above the marks, one per edge used. */
   axes: Schema.optional(Schema.Array(ChartAxisProps)),
+  /** The hovered row's values in a card, with a crosshair. Default `false`. */
+  tooltip: Schema.optional(Schema.Union([Schema.Boolean, ChartTooltipProps])),
 });
 export type ChartProps = typeof ChartProps.Type;
 
@@ -88,7 +102,6 @@ const later = (what: string) =>
 export const ChartOmittedProps = {
   formatXValue: later("The x value's format"),
   legend: later("The legend"),
-  tooltip: later("The tooltip"),
   title: later("The title"),
   subtitle: later("The subtitle"),
   interactions: {
@@ -110,10 +123,14 @@ export const ChartOmittedProps = {
 
 const ChartMessage = UiSchema.TaggedEnum({
   MeasuredWidth: { width: Schema.Number },
+  /** The pointer moved onto the column where this point is the nearest. */
+  Hovered: { hover: ChartHover },
+  /** The pointer left the plot. */
+  Left: {},
 });
 
 /** Reports the chart root's content width on each resize. */
-const MeasureWidth = Mount.makeStream(
+export const MeasureChartWidth = Mount.makeStream(
   "Chart.MeasureWidth",
   {},
   (root: HTMLElement) =>
@@ -343,25 +360,37 @@ const seriesMark =
 export const Chart = Html.component({
   name: "AstryxChart",
   props: ChartProps,
-  model: Schema.Struct({ width: Schema.NullOr(Schema.Number) }),
+  model: Schema.Struct({
+    width: Schema.NullOr(Schema.Number),
+    hovered: Schema.NullOr(ChartHover),
+  }),
   message: ChartMessage,
   restore: false,
 }).make({
-  init: () => ({ width: null }),
+  init: () => ({ width: null, hovered: null }),
   update: {
     MeasuredWidth: ($, { width }) => $.evolve({ width: () => width }),
+    Hovered: ($, { hover }) => $.evolve({ hovered: () => hover }),
+    Left: ($) => $.evolve({ hovered: () => null }),
   },
   view: (h, model) => {
     const { props } = h;
     const plot = layout(props, model.width);
     const axes = props.axes ?? [];
+    const tooltip =
+      props.tooltip === true
+        ? {}
+        : props.tooltip === false
+          ? undefined
+          : props.tooltip;
+    const hovered = tooltip === undefined ? null : model.hovered;
     const axisLines = axes.flatMap((axis) => {
       const axisLine = ChartAxisLine(h, plot, axis);
       return axisLine === undefined ? [] : [axisLine];
     });
     return withStyleX(elementOf(h, "div"), styles.container)
       .onMount(
-        MeasureWidth().pipe(
+        MeasureChartWidth().pipe(
           Mount.map((width) => ChartMessage.MeasuredWidth({ width })),
         ),
       )
@@ -393,8 +422,38 @@ export const Chart = Html.component({
                   ? undefined
                   : plotLayer(h, plot, "visible").children(...axisLines),
                 ...axes.map((axis) => ChartAxis(h, plot, axis)),
+                tooltip === undefined
+                  ? undefined
+                  : plotLayer(h, plot, "hidden")
+                      .on("pointerleave", ChartMessage.Left())
+                      .children(
+                        ...hoverColumns(plot).map(({ index, series, x0, x1 }) =>
+                          h.rect
+                            .attrs({
+                              x: String(x0),
+                              y: "0",
+                              width: String(x1 - x0),
+                              height: String(plot.plotHeight),
+                              fill: "transparent",
+                            })
+                            .on(
+                              "pointerenter",
+                              ChartMessage.Hovered({
+                                hover: { index, series },
+                              }),
+                            ),
+                        ),
+                      ),
+                tooltip === undefined || hovered === null
+                  ? undefined
+                  : plotLayer(h, plot, "visible").children(
+                      ...ChartTooltipMarks(h, plot, props, hovered, tooltip),
+                    ),
               ),
           ),
+        tooltip === undefined || hovered === null
+          ? undefined
+          : ChartTooltipCard(h, plot, props, hovered, tooltip),
       );
   },
 });

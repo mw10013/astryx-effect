@@ -31,6 +31,7 @@ export const ChartBars = Html.component({
         height: 260,
         grid: {},
         axes: [{ position: "bottom" }, { position: "left" }],
+        tooltip: true,
       },
     }),
 });
