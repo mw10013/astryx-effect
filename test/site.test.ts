@@ -6,7 +6,7 @@ import * as HtmlServer from "effect/ui/html/HtmlServer";
 import * as Router from "effect/ui/Router";
 
 import { App } from "#site/App.ts";
-import { AppRoute, componentHref } from "#site/routes.ts";
+import { AppRoute, componentHref, notFoundHref } from "#site/routes.ts";
 import { type ShowcaseExample, SHOWCASES } from "#site/showcase.ts";
 
 /** Renders one example alone on the server. Run one page with `vp test run -t "<slug>/"`. */
@@ -35,6 +35,16 @@ describe("site", () => {
     const slugs = SHOWCASES.map(({ slug }) => slug);
     assert.strictEqual(new Set(slugs).size, slugs.length);
   });
+
+  it.effect(
+    "renders the not-found page that the build writes to 404.html",
+    () =>
+      Effect.gen(function* () {
+        const { failures, html } = yield* renderPage(notFoundHref());
+        assert.deepStrictEqual(failures, []);
+        assert.include(html, ">Page not found</h1>");
+      }),
+  );
 });
 
 for (const showcase of SHOWCASES) {

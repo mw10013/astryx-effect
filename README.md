@@ -28,4 +28,18 @@ vp run site:build                         # the docs site, prerendered to site/d
 
 The docs site in `site/` draws one page per component with this repo's components. A page is a folder, `site/showcase/<slug>/`: its `index.ts` exports `showcase`, and each `examples/<Component><Variant>.ts` is one `Html.component` with no props, shown verbatim under Code. The site finds the folders itself; `test/site.test.ts` renders every example on the server.
 
+## Deploy
+
+The docs site deploys to Cloudflare with Alchemy (`alchemy.run.ts`) as an assets-only Worker: `site/dist/` served by Cloudflare's asset layer, a missing page answered with `404.html`. A push to `main` deploys `staging`, through Workers Builds. Production, `astryx-effect.mw10013.com`, deploys from the `production` branch, promoted by fast-forward: `git push origin <sha>:production`. The staging site's address is the `websiteUrl` the deploy prints.
+
+```sh
+vp run stage up <stage>     # make the stage's Workers Builds deploy match .env.<stage>
+vp run stage check <stage>  # read only: the plan, the build configuration, the last build
+vp run stage wait <stage>   # wait for the build of the stage's branch head
+```
+
+These are rigging's deployed stages: `vp run stage --help`, and `src/cloudflare/deployed-stage.ts` in [rigging](https://github.com/mw10013/rigging). The site reads no issued values, so `stacks/stage-env.ts` declares no fields, but `up` and `check` still read `.env.<stage>`: keep an empty `.env.staging` and `.env.production` in the main checkout. They are gitignored.
+
+Two steps only the owner can take, once: give the Cloudflare GitHub App access to `mw10013/astryx-effect` (GitHub, Settings, Applications, Cloudflare Workers and Pages), then run `vp run stage up staging` from a clean checkout of `main` at `origin/main`. That first `up` deploys from the laptop, then makes the build configuration that deploys every later push. Production has no branch yet: its first deploy is `git push origin <sha>:production` with a commit staging serves, then `vp run stage up production --confirm production` from a clean checkout of `production`.
+
 The history before this repo's first commit comes from the `astryx-effect/` folder of xnotes, split out with `git subtree split`.
