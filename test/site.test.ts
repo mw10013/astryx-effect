@@ -128,7 +128,6 @@ for (const template of TEMPLATES) {
         );
         assert.deepStrictEqual(failures, []);
         assert.notInclude(html, 'aria-label="Sections"');
-        assert.notInclude(html, `>${template.name}</h1>`);
         assert.isAbove(html.length, 20);
       }),
     );

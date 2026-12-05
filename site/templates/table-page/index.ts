@@ -7,7 +7,7 @@ import code from "./TablePage.ts?raw";
 
 export const template: Template = {
   slug: "table-page",
-  name: "Table page",
+  name: "Table - Basic",
   description:
     "An invoice's line items, narrowed by billing basis and a search, with totals that follow the visible lines and a detail card per line.",
   code,

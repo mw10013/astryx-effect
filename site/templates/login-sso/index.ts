@@ -5,7 +5,7 @@ import code from "./LoginSso.ts?raw";
 
 export const template: Template = {
   slug: "login-sso",
-  name: "Login with SSO",
+  name: "Login - SSO",
   description:
     "An email-first sign-in that sends a known work domain to its SSO provider and any other address to a password.",
   code,

@@ -7,7 +7,7 @@ import code from "./LoginSplit.ts?raw";
 
 export const template: Template = {
   slug: "login-split",
-  name: "Login, split",
+  name: "Login - Split",
   description:
     "A sign-in form beside a cover picture in one card, which stacks to one column, picture first, when the card narrows.",
   code,
