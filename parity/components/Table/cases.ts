@@ -282,6 +282,74 @@ export const cases: readonly Case[] = [
       columns: LONG_COLUMNS.map((column) => ({ ...column, sortable: true })),
     }),
   },
+  {
+    id: "table-multi-sort",
+    width: W,
+    node: sorted({
+      isMultiSortEnabled: true,
+      sort: [
+        { sortKey: "views", direction: "descending" },
+        { sortKey: "page", direction: "ascending" },
+      ],
+    }),
+  },
+  {
+    id: "table-multi-sort-one-key",
+    width: W,
+    node: sorted({
+      isMultiSortEnabled: true,
+      sort: [{ sortKey: "views", direction: "descending" }],
+    }),
+  },
+  {
+    id: "table-multi-sort-align",
+    width: W,
+    node: table({
+      data: PAGES,
+      isMultiSortEnabled: true,
+      sort: [
+        { sortKey: "newUsers", direction: "ascending" },
+        { sortKey: "views", direction: "descending" },
+        { sortKey: "page", direction: "ascending" },
+      ],
+      columns: [
+        { key: "page", header: "Page", sortable: true },
+        { key: "views", header: "Views", align: "center", sortable: true },
+        {
+          key: "newUsers",
+          header: "New Users",
+          align: "end",
+          sortable: true,
+        },
+      ],
+    }),
+  },
+  {
+    id: "table-multi-sort-focus-visible",
+    width: W,
+    node: sorted({
+      isMultiSortEnabled: true,
+      sort: [
+        { sortKey: "page", direction: "ascending" },
+        { sortKey: "views", direction: "ascending" },
+      ],
+    }),
+    state: { pseudo: "focus-visible", target: "Views" },
+  },
+  {
+    id: "table-multi-sort-filter",
+    width: W,
+    node: table({
+      data: PAGES,
+      isMultiSortEnabled: true,
+      sort: [
+        { sortKey: "views", direction: "ascending" },
+        { sortKey: "page", direction: "descending" },
+      ],
+      filters: { views: 6150 },
+      columns: FILTER_COLUMNS.map((column) => ({ ...column, sortable: true })),
+    }),
+  },
   { id: "table-filter-inactive", width: W, node: filtered() },
   {
     id: "table-filter-active",

@@ -59,6 +59,7 @@ const PORTS = [
       "sort",
       "onSortChange",
       "allowUnsortedState",
+      "isMultiSortEnabled",
       "filters",
       "onFilterChange",
     ],

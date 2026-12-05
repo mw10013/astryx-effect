@@ -73,17 +73,20 @@ const searchConfigOf = (
  */
 const ControlledTable = ({
   sort,
+  isMultiSortEnabled,
   filters,
   caseColumns,
   ...props
 }: Readonly<Record<string, unknown>> & {
   readonly sort: TableSortState | undefined;
+  readonly isMultiSortEnabled: boolean | undefined;
   readonly filters: TableFilterState | undefined;
   readonly caseColumns: readonly TableCaseColumn[];
 }) => {
   const sortPlugin = useTableSortable({
     sort: sort ?? [],
     onSortChange: () => undefined,
+    isMultiSortEnabled: isMultiSortEnabled === true,
   });
   const filterPlugin = useTableFiltering({
     filters: filters ?? {},
@@ -101,7 +104,8 @@ const ControlledTable = ({
 
 export const renderers: Renderers = {
   Table: (node, render) => {
-    const { data, columns, sort, filters, ...props } = node.props;
+    const { data, columns, sort, isMultiSortEnabled, filters, ...props } =
+      node.props;
     const rows = data === undefined ? undefined : [...data];
     const controlled = sort !== undefined || filters !== undefined;
     return createElement(loose(controlled ? ControlledTable : Table), {
@@ -109,6 +113,7 @@ export const renderers: Renderers = {
       ...(controlled
         ? {
             sort: sort === undefined ? undefined : [...sort],
+            isMultiSortEnabled,
             filters,
             caseColumns: columns ?? [],
           }

@@ -11,11 +11,15 @@
  * `@astryxdesign/core/Table/utils`.
  *
  * Sorting is `Table/plugins/sortable/useTableSortable.tsx`'s header control,
- * taken from its config as `sort`, `onSortChange` and `allowUnsortedState`:
- * a sortable column's heading is the kit's `Button`, with Astryx's look and
- * indicator, and the header cell carries `aria-sort` while its column sorts.
- * A press sends `onSortChange` with the next sort state, so the state lives in
- * the caller's Model. The table draws `data` in the order given, as Astryx's
+ * taken from its config as `sort`, `onSortChange`, `allowUnsortedState` and
+ * `isMultiSortEnabled`: a sortable column's heading is the kit's `Button`,
+ * with Astryx's look and indicator, and the header cell carries `aria-sort`
+ * while its column sorts. A press sends `onSortChange` with the next sort
+ * state, so the state lives in the caller's Model. A press replaces the sort
+ * with its column; with `isMultiSortEnabled`, a Shift press adds its column
+ * after the others, or turns or drops it in place, and while more than one
+ * column sorts, each sorted heading shows its rank and describes it as
+ * "Priority 1 of 2". The table draws `data` in the order given, as Astryx's
  * plugin does; `sortTableData` is `useTableSortableState`'s sort, to order it.
  *
  * Filtering is `Table/plugins/filtering/useTableFiltering.tsx`'s popover
@@ -32,8 +36,7 @@
  * `renderCell` returns Effect UI content where Astryx's returns React nodes.
  * Rows are keyed by `idKey`, or by position without it.
  *
- * Left out: multi-sort (`isMultiSortEnabled`, Shift+click, the priority
- * badge) and the sort actions of a header's context menu; the `inline` and
+ * Left out: the sort actions of a header's context menu; the `inline` and
  * `inline-compact` filter variants, whose controls clear with `hasClear`,
  * which the `TextInput` and `Selector` ports leave out; a column's filter as
  * a field of a PowerSearch config, with an operator other than the field's
@@ -252,6 +255,11 @@ export interface TableProps<M, T extends object> {
    * descending. `true` by default.
    */
   readonly allowUnsortedState?: boolean | undefined;
+  /**
+   * A Shift press on a sortable heading adds its column to the sort, or
+   * turns or drops it where it is, instead of replacing the sort.
+   */
+  readonly isMultiSortEnabled?: boolean | undefined;
   /** The current filters, which the filter controls show; none by default. */
   readonly filters?: TableFilterState | undefined;
   /**
@@ -578,6 +586,11 @@ const sortStyles = stylex.create({
       ":focus-visible": 1,
     },
   },
+  rank: {
+    fontSize: 10,
+    lineHeight: "1",
+    color: colorVars["--color-text-accent"],
+  },
 });
 
 // Copied from Astryx 0.7.19 `Table/BaseTable.tsx`: the row that holds a
@@ -749,23 +762,37 @@ const sortKeyOf = <T, M>(column: TableColumn<T, M>): string | undefined =>
       ? column.key
       : (column.sortable.sortKey ?? column.key);
 
+/** Astryx's `getNextDirection`; `undefined` is unsorted. */
+const nextDirection = (
+  current: TableSortDirection | undefined,
+  allowUnsortedState: boolean,
+): TableSortDirection | undefined =>
+  current === undefined
+    ? "ascending"
+    : current === "ascending"
+      ? "descending"
+      : allowUnsortedState
+        ? undefined
+        : "ascending";
+
 /**
- * The sort a press on `sortKey`'s heading asks for: Astryx's single-sort
- * `handleClick`, with `getNextDirection`.
+ * The sort a press on `sortKey`'s heading asks for, Astryx's `handleClick`:
+ * a plain press sorts by that column alone; an `additive` one, Shift with
+ * multi-sort on, turns or drops the column in place, or adds it last.
  */
 const nextSort = (
   sort: TableSortState,
   sortKey: string,
   allowUnsortedState: boolean,
+  additive: boolean,
 ): TableSortState => {
-  const current = sort.find((entry) => entry.sortKey === sortKey)?.direction;
-  return current === undefined
-    ? [{ sortKey, direction: "ascending" }]
-    : current === "ascending"
-      ? [{ sortKey, direction: "descending" }]
-      : allowUnsortedState
-        ? []
-        : [{ sortKey, direction: "ascending" }];
+  const index = sort.findIndex((entry) => entry.sortKey === sortKey);
+  const direction = nextDirection(sort[index]?.direction, allowUnsortedState);
+  if (!additive) return direction === undefined ? [] : [{ sortKey, direction }];
+  if (index === -1) return [...sort, { sortKey, direction: "ascending" }];
+  return direction === undefined
+    ? sort.toSpliced(index, 1)
+    : sort.with(index, { sortKey, direction });
 };
 
 // Copied from Astryx 0.7.19 `Table/plugins/sortable/useTableSortableState.tsx`.
@@ -1076,6 +1103,8 @@ export const Table = <M, T extends object>(
   const sort = props.sort ?? [];
   const onSortChange = props.onSortChange;
   const allowUnsortedState = props.allowUnsortedState ?? true;
+  const isMultiSortEnabled = props.isMultiSortEnabled === true;
+  const showsRank = isMultiSortEnabled && sort.length > 1;
   const filters = props.filters ?? {};
   const onFilterChange = props.onFilterChange;
 
@@ -1100,12 +1129,15 @@ export const Table = <M, T extends object>(
   const sortButton = (
     column: TableColumn<T, M>,
     sortKey: string,
-    direction: TableSortDirection | undefined,
     content: View.Input<M>,
     send: (sort: TableSortState) => M,
   ) => {
     const labelDirection = cutTextDirection(content);
-    return KitButton.Button(h, {
+    const index = sort.findIndex((entry) => entry.sortKey === sortKey);
+    const direction = sort[index]?.direction;
+    const rank = showsRank && index !== -1 ? index + 1 : undefined;
+    const priorityId = h.id("table-sort-priority", sortKey);
+    const button = KitButton.Button(h, {
       element: withStyleX(elementOf(h, "button"), [
         focusOutlineStyles.focusVisible,
         sortStyles.button,
@@ -1113,31 +1145,55 @@ export const Table = <M, T extends object>(
           ? sortStyles.buttonAlignEnd
           : column.align === "center" && sortStyles.buttonAlignCenter,
       ]),
-      onPress: send(nextSort(sort, sortKey, allowUnsortedState)),
-    }).children(
-      withStyleX(elementOf(h, "span"), [
-        sortStyles.label,
-        labelDirection !== undefined && truncatedTextStyles.pageAlign,
-      ])
-        .attr("dir", labelDirection)
-        .children(content),
-      withStyleX(elementOf(h, "span"), [
-        sortStyles.iconWrapper,
-        direction === undefined && sortStyles.iconWrapperUnsorted,
-      ]).children(
-        DefaultIcon(
-          h,
-          direction === "ascending"
-            ? "arrowUp"
-            : direction === "descending"
-              ? "arrowDown"
-              : "arrowsUpDown",
-          direction === undefined ? "secondary" : "accent",
-          undefined,
-          "xsm",
+    })
+      .attr("aria-describedby", rank === undefined ? undefined : priorityId)
+      .on("click", ({ shift }) =>
+        send(
+          nextSort(
+            sort,
+            sortKey,
+            allowUnsortedState,
+            shift && isMultiSortEnabled,
+          ),
         ),
-      ),
-    );
+      )
+      .children(
+        withStyleX(elementOf(h, "span"), [
+          sortStyles.label,
+          labelDirection !== undefined && truncatedTextStyles.pageAlign,
+        ])
+          .attr("dir", labelDirection)
+          .children(content),
+        withStyleX(elementOf(h, "span"), [
+          sortStyles.iconWrapper,
+          direction === undefined && sortStyles.iconWrapperUnsorted,
+        ]).children(
+          DefaultIcon(
+            h,
+            direction === "ascending"
+              ? "arrowUp"
+              : direction === "descending"
+                ? "arrowDown"
+                : "arrowsUpDown",
+            direction === undefined ? "secondary" : "accent",
+            undefined,
+            "xsm",
+          ),
+        ),
+        rank !== undefined &&
+          withStyleX(elementOf(h, "span"), sortStyles.rank)
+            .attr("aria-hidden", "true")
+            .children(String(rank)),
+      );
+    return rank === undefined
+      ? button
+      : [
+          button,
+          h.span
+            .attr("id", priorityId)
+            .attr("hidden", "")
+            .children(`Priority ${String(rank)} of ${String(sort.length)}`),
+        ];
   };
 
   const headerCell = (column: TableColumn<T, M>) => {
@@ -1151,7 +1207,7 @@ export const Table = <M, T extends object>(
     const content =
       sortKey === undefined || onSortChange === undefined
         ? heading
-        : sortButton(column, sortKey, sortDirection, heading, onSortChange);
+        : sortButton(column, sortKey, heading, onSortChange);
     const after = filterTrigger(column);
     const labelDirection =
       after === undefined ? undefined : cutTextDirection(content);

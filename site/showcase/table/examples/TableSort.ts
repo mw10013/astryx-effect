@@ -56,6 +56,7 @@ export const TableSort = Html.component({
       idKey: "id",
       hasHover: true,
       sort: model.sort,
+      isMultiSortEnabled: true,
       onSortChange: (sort) => TableSortMessage.ChangedSort({ sort }),
       columns: [
         {
