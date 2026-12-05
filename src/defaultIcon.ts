@@ -17,6 +17,9 @@ const GLYPHS = {
   chevronDown: "M6 9l6 6 6-6",
   chevronRight: "M9 6l6 6-6 6",
   check: "M5 13l4 4L19 7",
+  // Astryx draws `copy` as two paths; one path with both subpaths strokes the
+  // same.
+  copy: "M8 4v12a2 2 0 002 2h8a2 2 0 002-2V7.242a2 2 0 00-.602-1.43L16.083 2.57A2 2 0 0014.685 2H10a2 2 0 00-2 2z M16 18v2a2 2 0 01-2 2H6a2 2 0 01-2-2V9a2 2 0 012-2h2",
 } as const;
 
 export type DefaultIconName = keyof typeof GLYPHS;

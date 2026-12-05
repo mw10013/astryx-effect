@@ -63,6 +63,13 @@ const PORTS = [
     unlisted: ["xstyle"],
   },
   { name: "Spinner", file: "Spinner.ts" },
+  // Copy's message and status are the caller's, where Astryx keeps them.
+  {
+    name: "CodeBlock",
+    file: "CodeBlock.ts",
+    args: "unknown",
+    unlisted: ["onCopyPress", "copyStatus"],
+  },
   { name: "Icon", file: "Icon.ts" },
   {
     name: "Banner",

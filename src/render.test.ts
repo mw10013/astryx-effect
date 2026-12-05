@@ -8,6 +8,7 @@ import { ChevronDown } from "lucide";
 
 import { Banner } from "./Banner.ts";
 import { Button } from "./Button.ts";
+import { CodeBlock } from "./CodeBlock.ts";
 import { HStack } from "./HStack.ts";
 import { Icon } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
@@ -218,6 +219,36 @@ describe("Banner", () => {
       html,
       /<div data-container="card" data-elevation="none" [^>]*role=/u,
     );
+  });
+});
+
+describe("CodeBlock", () => {
+  it("draws highlighted TypeScript into the server-rendered HTML", async () => {
+    const html = await renderView((h) =>
+      CodeBlock(h, { code: "const n = 1;\n", language: "typescript" }),
+    );
+    assert.match(
+      html,
+      /<span class="astryx-token-keyword [^"]*">const<\/span>/u,
+    );
+    assert.match(html, /<span class="astryx-token-number [^"]*">1<\/span>/u);
+    assert.include(html, "typescript");
+    assert.notInclude(html, "Copy code");
+  });
+
+  it("draws a diff's marker and tint, and Copy's status", async () => {
+    const html = await renderView((h) =>
+      CodeBlock(h, {
+        code: "@@ -1 +1 @@\n-a\n+b",
+        isDiff: true,
+        hasCopyButton: true,
+        copyStatus: "copied",
+      }),
+    );
+    assert.include(html, ">diff<");
+    assert.match(html, /data-diff="removed"[^>]*>.*?data-diff-marker[^>]*>-</u);
+    assert.match(html, /data-diff="added"/u);
+    assert.include(html, 'aria-label="Copied"');
   });
 });
 

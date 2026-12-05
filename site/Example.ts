@@ -1,15 +1,11 @@
-import {
-  colorVars,
-  spacingVars,
-  typeScaleVars,
-  typographyVars,
-} from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
 import { Card } from "astryx-effect/Card.ts";
+import { CodeBlock, CopyCode } from "astryx-effect/CodeBlock.ts";
 import { HStack } from "astryx-effect/HStack.ts";
 import { makeTabList } from "astryx-effect/TabList.ts";
 import { VStack } from "astryx-effect/VStack.ts";
 import * as Schema from "effect/Schema";
+import * as Command from "effect/ui/Command";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
 
@@ -19,26 +15,34 @@ const ExampleTab = Schema.Literals(["preview", "code"]);
 
 const ExampleTabList = makeTabList({ value: ExampleTab });
 
+const CopyStatus = Schema.Literals(["idle", "copied", "failed"]);
+
 const ExampleMessage = UiSchema.TaggedEnum({
   SelectedTab: { value: ExampleTab },
+  PressedCopy: {},
+  ChangedCopyStatus: { status: CopyStatus },
 });
 
 const styles = stylex.create({
   // A stack's own `display` beats the `hidden` attribute.
   hidden: { display: "none" },
-  // There is no CodeBlock port, so the source is a plain, unhighlighted
-  // `<pre>`.
-  code: {
-    margin: 0,
-    padding: spacingVars["--spacing-4"],
-    overflowX: "auto",
-    fontFamily: typographyVars["--font-family-code"],
-    fontSize: typeScaleVars["--text-code-size"],
-    lineHeight: typeScaleVars["--text-code-leading"],
-    color: colorVars["--color-text-primary"],
-    tabSize: 2,
-  },
 });
+
+const findExample = ({
+  slug,
+  id,
+}: {
+  readonly slug: string;
+  readonly id: string;
+}) => {
+  const example = findShowcase(slug)?.examples.find(
+    (candidate) => candidate.id === id,
+  );
+  if (example === undefined) {
+    throw new Error(`No example ${slug}/${id}`);
+  }
+  return example;
+};
 
 /**
  * One example of a showcase in a Preview and a Code tab. The preview stays
@@ -47,18 +51,32 @@ const styles = stylex.create({
 export const Example = Html.component({
   name: "Example",
   props: Schema.Struct({ slug: Schema.String, id: Schema.String }),
-  model: Schema.Struct({ tab: ExampleTab }),
+  model: Schema.Struct({ tab: ExampleTab, copyStatus: CopyStatus }),
   message: ExampleMessage,
 }).make({
-  init: () => ({ tab: "preview" as const }),
-  update: ($, { value }) => $.evolve({ tab: value }),
-  view: (h, model) => {
-    const example = findShowcase(h.props.slug)?.examples.find(
-      ({ id }) => id === h.props.id,
-    );
-    if (example === undefined) {
-      throw new Error(`No example ${h.props.slug}/${h.props.id}`);
+  init: () => ({ tab: "preview" as const, copyStatus: "idle" as const }),
+  update: ($, message) => {
+    switch (message._tag) {
+      case "SelectedTab": {
+        return $.evolve({ tab: message.value });
+      }
+      case "PressedCopy": {
+        const example = findExample($.props);
+        return $.run(
+          CopyCode.make({ code: example.code }).pipe(
+            Command.map((status) =>
+              ExampleMessage.ChangedCopyStatus({ status }),
+            ),
+          ),
+        );
+      }
+      case "ChangedCopyStatus": {
+        return $.evolve({ copyStatus: message.status });
+      }
     }
+  },
+  view: (h, model) => {
+    const example = findExample(h.props);
     return VStack(h, { gap: 2 }).children(
       ExampleTabList(
         h,
@@ -87,12 +105,19 @@ export const Example = Html.component({
           .attr("aria-label", "Preview")
           .attr("hidden", model.tab === "preview" ? undefined : "")
           .children(example.render(h)),
-        h.pre
-          .class(stylex.props(styles.code).className ?? "")
+        CodeBlock(h, {
+          code: example.code,
+          language: "typescript",
+          hasLanguageLabel: false,
+          width: "100%",
+          container: "section",
+          onCopyPress: ExampleMessage.PressedCopy(),
+          copyStatus: model.copyStatus,
+          xstyle: model.tab === "code" ? undefined : styles.hidden,
+        })
           .attr("role", "tabpanel")
           .attr("aria-label", "Code")
-          .attr("hidden", model.tab === "code" ? undefined : "")
-          .children(h.code.children(example.code)),
+          .attr("hidden", model.tab === "code" ? undefined : ""),
       ),
     );
   },
