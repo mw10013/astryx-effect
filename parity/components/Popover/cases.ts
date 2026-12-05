@@ -53,12 +53,24 @@ export const cases: readonly Case[] = [
     width: W,
     node: popover({ width: 240 }),
     state: OPEN_POPOVER,
+    expectedDiff: {
+      reason:
+        "Linux's Chromium anti-aliases one pixel of the popup's rounded corner two levels of 255 apart; macOS's draws both the same",
+      maxPixels: 1,
+      platforms: ["linux"],
+    },
   },
   {
     id: "popover-padding-6",
     width: W,
     node: popover({ padding: 6 }),
     state: OPEN_POPOVER,
+    expectedDiff: {
+      reason:
+        "Linux's Chromium anti-aliases one pixel of the popup's rounded corner two levels of 255 apart; macOS's draws both the same",
+      maxPixels: 1,
+      platforms: ["linux"],
+    },
   },
   {
     id: "popover-long",

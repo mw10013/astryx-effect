@@ -85,6 +85,12 @@ export interface ExpectedDiff {
   readonly reason: string;
   /** The pixel count the known difference makes. */
   readonly maxPixels: number;
+  /**
+   * The platforms, as Node's `process.platform` names them, whose Chromium
+   * draws the difference; on any other the case must match. Leave it out for
+   * a difference every platform draws.
+   */
+  readonly platforms?: readonly ("darwin" | "linux" | "win32")[] | undefined;
   readonly isBug?: boolean;
 }
 

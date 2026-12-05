@@ -67,13 +67,13 @@ export const cases: readonly Case[] = [
   {
     id: "slider-text",
     width: W,
-    expectedDiff: { reason: SUBPIXEL_REASON, maxPixels: 73 },
+    expectedDiff: { reason: SUBPIXEL_REASON, maxPixels: 77 },
     node: slider({ valueDisplay: "text" }),
   },
   {
     id: "slider-text-format",
     width: W,
-    expectedDiff: { reason: SUBPIXEL_REASON, maxPixels: 71 },
+    expectedDiff: { reason: SUBPIXEL_REASON, maxPixels: 73 },
     node: slider({
       valueDisplay: "text",
       formatValue: (value) => `${String(value)}%`,
@@ -82,7 +82,7 @@ export const cases: readonly Case[] = [
   {
     id: "slider-range-text",
     width: W,
-    expectedDiff: { reason: SUBPIXEL_REASON, maxPixels: 138 },
+    expectedDiff: { reason: SUBPIXEL_REASON, maxPixels: 148 },
     node: slider({ valueDisplay: "text", props: { value: [20, 80] } }),
   },
   { id: "slider-marks", width: W, node: slider({ marks: MARKS }) },

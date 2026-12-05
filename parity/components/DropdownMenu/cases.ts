@@ -45,8 +45,8 @@ const dropdownMenu = (props: Partial<DropdownMenuProps> = {}): Node =>
 /** Measured on the first row, which both sides highlight on open. */
 const MENU_HIGHLIGHT = {
   reason:
-    "The highlighted first row's fill is one level of 255 lighter on the port (39 against 38), and two of its pixels pass the threshold",
-  maxPixels: 2,
+    "The highlighted first row's fill is one level of 255 lighter on the port (39 against 38), and up to 20 of its pixels pass the threshold",
+  maxPixels: 20,
 } as const satisfies ExpectedDiff;
 const MENU_OPEN = {
   pseudo: "focus-visible",

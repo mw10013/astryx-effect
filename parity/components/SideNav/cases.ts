@@ -376,6 +376,14 @@ export const cases: readonly Case[] = [
         target: "Starred",
         opensPopover: pseudo === "focus-visible",
       },
+      ...(pseudo === "focus-visible" && {
+        expectedDiff: {
+          reason:
+            "Linux's Chromium anti-aliases three pixels of the label popup's curved edge a few levels of 255 apart; macOS's draws both the same",
+          maxPixels: 3,
+          platforms: ["linux"],
+        },
+      }),
     },
   ]),
   // A rail row with children: keyboard focus shows its label, and Enter

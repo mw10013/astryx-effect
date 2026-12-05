@@ -411,7 +411,12 @@ const run = Effect.fn("Parity.run")(function* (
       path.join(OUT, "astryx", `${id}.png`),
       path.join(OUT, "effect", `${id}.png`),
     );
-    const expected = shots.expected.get(id);
+    const listed = shots.expected.get(id);
+    const expected =
+      listed?.platforms === undefined ||
+      listed.platforms.some((platform) => platform === process.platform)
+        ? listed
+        : undefined;
     if (expected === undefined) {
       rows.push(`| ${id} | ${describeDiff(diff)} |`);
       if (differs(diff)) failed = true;

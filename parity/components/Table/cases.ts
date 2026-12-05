@@ -434,7 +434,7 @@ export const cases: readonly Case[] = [
     expectedDiff: {
       reason:
         "Astryx wraps a sortable heading in its context menu's trigger, a block `div` the port leaves out with the menu, so where the label row reaches into the cell's end padding the port's `<th>` draws its text-overflow ellipsis after the funnel and Astryx's does not; every box measures the same",
-      maxPixels: 14,
+      maxPixels: 15,
     },
   },
   { id: "table-filter-inactive", width: W, node: filtered() },

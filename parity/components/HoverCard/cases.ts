@@ -73,7 +73,18 @@ export const cases: readonly Case[] = [
     width: W,
     node: hoverCard({ hasHoverIndication: false }),
   },
-  { id: "hover-card-open", width: W, node: hoverCard(open({})), state: OPEN },
+  {
+    id: "hover-card-open",
+    width: W,
+    node: hoverCard(open({})),
+    state: OPEN,
+    expectedDiff: {
+      reason:
+        "Astryx's fixed card centers at a fractional x (90.83), the kit's at a whole pixel (91); macOS's Chromium paints the fixed card at a whole pixel and draws both the same, Linux's paints it where it is, and its text rasterizes apart",
+      maxPixels: 323,
+      platforms: ["linux"],
+    },
+  },
   {
     id: "hover-card-below-start",
     width: W,
@@ -87,8 +98,9 @@ export const cases: readonly Case[] = [
     state: OPEN,
     expectedDiff: {
       reason:
-        "Both place the card at the trigger's end edge, the same fractional x, where its text rasterizes apart",
+        "Both place the card at the trigger's end edge, the same fractional x (156.09); macOS's Chromium paints Astryx's fixed card at a whole pixel, so its text rasterizes apart from the kit's, and Linux's paints both where they are and draws them the same",
       maxPixels: 996,
+      platforms: ["darwin"],
     },
   },
 ];
