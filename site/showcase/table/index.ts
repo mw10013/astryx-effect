@@ -29,7 +29,7 @@ export const showcase: Showcase = {
       id: "sort",
       title: "Sortable columns",
       description:
-        "sortable makes a heading a sort control; a press sends onSortChange with the next sort, which the Model keeps. sortTableData orders the rows, with a comparator that ranks roles. Press a heading to cycle ascending, descending and unsorted.",
+        "sortable makes a heading a sort control; a press sends onSortChange with the next sort, which the Model keeps. sortTableData orders the rows, with a comparator that ranks roles. Press a heading to cycle ascending, descending and unsorted. With isMultiSortEnabled, Shift-press another heading to sort by it next; each sorted heading then shows its rank.",
       code: tableSortCode,
       render: (h) => TableSort(h, {}),
     },
