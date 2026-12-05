@@ -10,6 +10,7 @@ import {
   type Case as CaseItem,
   CASES,
   type Child,
+  mergeKinds,
   type Node,
   type NodeOf,
   type NodeRegistry,
@@ -40,17 +41,18 @@ export type Renderers = {
 
 type Draw = <M>(h: Html.H<M>, node: Node, render: Render<M>) => View.Content<M>;
 
-const RENDERERS: Renderers = {};
-const LIVE_RENDERERS: Renderers = {};
-for (const { renderers, liveRenderers } of Object.values(
-  import.meta.glob<{
-    readonly renderers: Renderers;
-    readonly liveRenderers?: Renderers;
-  }>("./components/*/effect.ts", { eager: true }),
-)) {
-  Object.assign(RENDERERS, renderers);
-  Object.assign(LIVE_RENDERERS, liveRenderers);
-}
+const MODULES = import.meta.glob<{
+  readonly renderers: Renderers;
+  readonly liveRenderers?: Renderers;
+}>("./components/*/effect.ts", { eager: true });
+const byPath = (
+  pick: (module: (typeof MODULES)[string]) => Renderers | undefined,
+) =>
+  Object.fromEntries(
+    Object.entries(MODULES).map(([path, module]) => [path, pick(module)]),
+  );
+const RENDERERS = mergeKinds<Renderers>(byPath((m) => m.renderers));
+const LIVE_RENDERERS = mergeKinds<Renderers>(byPath((m) => m.liveRenderers));
 
 const drawNode = <M>(
   h: Html.H<M>,

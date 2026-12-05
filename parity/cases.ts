@@ -84,10 +84,61 @@ export interface Case {
   readonly expectedDiff?: ExpectedDiff | undefined;
 }
 
+const folderOf = (path: string) => path.split("/").at(-2) ?? path;
+
+/**
+ * Merges each component folder's kind table, keyed by its globbed path, into
+ * one. Throws when two folders register the same kind, so neither wins
+ * silently.
+ */
+export const mergeKinds = <T extends object>(
+  tables: Readonly<Record<string, T | undefined>>,
+): T => {
+  const merged: Record<string, unknown> = {};
+  const owner = new Map<string, string>();
+  for (const [path, table] of Object.entries(tables)) {
+    for (const [kind, value] of Object.entries(table ?? {})) {
+      const first = owner.get(kind);
+      if (first !== undefined)
+        throw new Error(
+          `parity kind "${kind}" is registered by both components/${first} and components/${folderOf(path)}`,
+        );
+      owner.set(kind, folderOf(path));
+      merged[kind] = value;
+    }
+  }
+  return merged as T;
+};
+
+/**
+ * Joins each folder's cases, keyed by its globbed path. Throws when two cases
+ * share an id, since the id names the screenshot.
+ */
+export const joinCases = (
+  tables: Readonly<Record<string, readonly Case[]>>,
+): readonly Case[] => {
+  const owner = new Map<string, string>();
+  return Object.entries(tables).flatMap(([path, cases]) =>
+    cases.map((item) => {
+      const first = owner.get(item.id);
+      if (first !== undefined)
+        throw new Error(
+          `parity case id "${item.id}" is used by both components/${first} and components/${folderOf(path)}`,
+        );
+      owner.set(item.id, folderOf(path));
+      return item;
+    }),
+  );
+};
+
 /** Every case: each `components/<Name>/cases.ts`'s `cases`, by folder. */
-export const CASES: readonly Case[] = Object.values(
-  import.meta.glob<{ readonly cases: readonly Case[] }>(
-    "./components/*/cases.ts",
-    { eager: true },
+export const CASES: readonly Case[] = joinCases(
+  Object.fromEntries(
+    Object.entries(
+      import.meta.glob<{ readonly cases: readonly Case[] }>(
+        "./components/*/cases.ts",
+        { eager: true },
+      ),
+    ).map(([path, { cases }]) => [path, cases]),
   ),
-).flatMap(({ cases }) => cases);
+);

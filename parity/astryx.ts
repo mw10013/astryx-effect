@@ -2,7 +2,14 @@
 import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 
-import type { Case, Child, Node, NodeOf, NodeRegistry } from "./cases.ts";
+import {
+  type Case,
+  type Child,
+  mergeKinds,
+  type Node,
+  type NodeOf,
+  type NodeRegistry,
+} from "./cases.ts";
 
 /** Draws a child: a component draws its children through it. */
 export type Render = (child: Child) => ReactNode;
@@ -22,17 +29,18 @@ export type Renderers = {
 
 type Draw = (node: Node, render: Render) => ReactNode;
 
-const RENDERERS: Renderers = {};
-const LIVE_RENDERERS: Renderers = {};
-for (const { renderers, liveRenderers } of Object.values(
-  import.meta.glob<{
-    readonly renderers: Renderers;
-    readonly liveRenderers?: Renderers;
-  }>("./components/*/astryx.ts", { eager: true }),
-)) {
-  Object.assign(RENDERERS, renderers);
-  Object.assign(LIVE_RENDERERS, liveRenderers);
-}
+const MODULES = import.meta.glob<{
+  readonly renderers: Renderers;
+  readonly liveRenderers?: Renderers;
+}>("./components/*/astryx.ts", { eager: true });
+const byPath = (
+  pick: (module: (typeof MODULES)[string]) => Renderers | undefined,
+) =>
+  Object.fromEntries(
+    Object.entries(MODULES).map(([path, module]) => [path, pick(module)]),
+  );
+const RENDERERS = mergeKinds<Renderers>(byPath((m) => m.renderers));
+const LIVE_RENDERERS = mergeKinds<Renderers>(byPath((m) => m.liveRenderers));
 
 const drawNode = (node: Node, isLive: boolean): ReactNode => {
   const draw = ((isLive ? LIVE_RENDERERS[node.component] : undefined) ??
