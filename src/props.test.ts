@@ -50,6 +50,11 @@ const PORTS = [
     lookProps: "ListItemLookProps",
     args: "unknown",
     unlisted: ["xstyle"],
+  { name: "MetadataList", file: "MetadataList.ts", args: "unknown" },
+  {
+    name: "MetadataListItem",
+    file: "MetadataListItem.ts",
+    args: "unknown",
   },
   {
     name: "SegmentedControl",
