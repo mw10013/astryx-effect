@@ -38,30 +38,50 @@
  * the trigger of a `Tooltip` holding the label, on its end side, which
  * hovering it or focusing it by keyboard shows.
  *
- * Left out: the popover that opens a collapsed row's children; hovering a
- * disabled rail row, which takes no pointer, shows no tooltip, since the kit's
- * trigger is the button and Astryx's row is not one; closing the phone drawer
- * on a click; the touch press; the small size Astryx hands the controls in
- * `actions`, which the caller sets on each; the nested group's height motion,
- * which here is the kit panel's.
+ * A rail row with children is instead a button that opens a flyout, the
+ * kit's `Popover` on its end side, which holds `open` itself as the
+ * `Tooltip` port does: a hover opens it after 150ms and leaving the row and
+ * the flyout for 200ms closes it, as Astryx's hover intent does; a press
+ * opens it with focus on its first row; Escape, a press outside, Tab out and
+ * a click inside close it. It shows the label above the children, drawn
+ * expanded: the rail look keys on the nav and stops at the flyout's
+ * `data-side-nav-flyout`. Its label tooltip shows on keyboard focus alone.
+ *
+ * Left out: hovering a disabled rail row, which takes no pointer, shows no
+ * tooltip, since the kit's trigger is the button and Astryx's row is not one;
+ * a disabled rail row with children opens no flyout; a press within 500ms of a
+ * hover that opened the flyout keeps it open, the kit's rule, where Astryx's
+ * closes it; closing the phone drawer on a click; the touch press; the small
+ * size Astryx hands the controls in `actions`, which the caller sets on each;
+ * the nested group's height motion, which here is the kit panel's.
  */
 
+import { layerAnimations } from "@astryxdesign/core/Layer/layerAnimations.stylex";
+import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
+import { overlayPaddingReset } from "@astryxdesign/core/Layout/padding.stylex";
 import { navItemStyles } from "@astryxdesign/core/NavItem/navItemStyles.stylex";
 import {
+  colorVars,
   durationVars,
   easeVars,
+  fontWeightVars,
   radiusVars,
+  shadowVars,
   sizeVars,
   spacingVars,
+  typeScaleVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
 import * as stylex from "@stylexjs/stylex";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import type * as Html from "effect/ui/html/Html";
+import * as Html from "effect/ui/html/Html";
 import * as KitCollapsible from "effect/ui/kit/Collapsible";
+import * as KitPopover from "effect/ui/kit/Popover";
 import * as Mount from "effect/ui/Mount";
+import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 import type { IconNode } from "lucide";
 
@@ -75,14 +95,20 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
-import { sideNavMarker } from "./sideNavMarker.stylex.ts";
+import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 import { Tooltip } from "./Tooltip.ts";
 import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
 export type SideNavItemSize = "sm" | "md" | "lg";
 
+// Inside a collapsed `SideNav`, outside a rail row's flyout, whose rows show
+// expanded as Astryx's do. `stylex.when.ancestor` has no way to stop at the
+// flyout, and StyleX compiles only a literal here, so the nav is named by
+// its tag and the `data-collapsed` it carries.
+const RAIL = ":where(nav[data-collapsed] *):not([data-side-nav-flyout] *)";
+
 // Copied from Astryx 0.7.19 `SideNav/SideNavItem.tsx`, with the rail look
-// keyed on the `SideNav` root's `data-collapsed` where Astryx draws a separate collapsed row.
+// keyed on `RAIL` where Astryx draws a separate collapsed row.
 const styles = stylex.create({
   root: {
     display: "flex",
@@ -98,30 +124,30 @@ const styles = stylex.create({
     whiteSpace: "nowrap",
     position: {
       default: null,
-      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: "absolute",
+      [RAIL]: "absolute",
     },
     width: {
       default: null,
-      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: 1,
+      [RAIL]: 1,
     },
     height: {
       default: null,
-      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: 1,
+      [RAIL]: 1,
     },
     margin: {
       default: null,
-      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: -1,
+      [RAIL]: -1,
     },
     clipPath: {
       default: null,
-      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: "inset(50%)",
+      [RAIL]: "inset(50%)",
     },
   },
   endContent: {
     flexShrink: 0,
     display: {
       default: "flex",
-      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: "none",
+      [RAIL]: "none",
     },
     alignItems: "center",
   },
@@ -129,7 +155,7 @@ const styles = stylex.create({
     flexShrink: 0,
     display: {
       default: "flex",
-      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: "none",
+      [RAIL]: "none",
     },
     alignItems: "center",
     gap: spacingVars["--spacing-1"],
@@ -142,7 +168,7 @@ const styles = stylex.create({
   expandChevron: {
     display: {
       default: "inline-flex",
-      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: "none",
+      [RAIL]: "none",
     },
     alignItems: "center",
     justifyContent: "center",
@@ -168,7 +194,7 @@ const styles = stylex.create({
     height: sizeVars["--size-element-sm"],
     display: {
       default: "inline-flex",
-      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: "none",
+      [RAIL]: "none",
     },
     alignItems: "center",
     justifyContent: "center",
@@ -209,6 +235,45 @@ const styles = stylex.create({
       ':is(:disabled,[aria-disabled="true"])': "default",
     },
   },
+  // No border and no background: the flyout's popup paints them.
+  popoverSurface: {
+    borderRadius: radiusVars["--radius-container"],
+    paddingBlock: spacingVars["--spacing-1"],
+    paddingInline: spacingVars["--spacing-1"],
+    minWidth: 180,
+  },
+  popoverHeader: {
+    paddingInline: spacingVars["--spacing-2"],
+    paddingBlock: spacingVars["--spacing-1"],
+    fontSize: typeScaleVars["--text-supporting-size"],
+    fontWeight: fontWeightVars["--font-weight-semibold"],
+    color: colorVars["--color-text-secondary"],
+    lineHeight: typeScaleVars["--text-supporting-leading"],
+  },
+});
+
+// Copied from Astryx 0.7.19 `Popover/usePopover.tsx`: the flyout's surface.
+// Astryx's gap from the rail, `--spacing-1`, is padding on the positioner's
+// side facing the row, as the kit's `sideOffset` would be, so the pointer
+// crosses it without leaving the flyout. The positioner is the kit's
+// popover, which the browser gives a border, a fill and padding.
+const flyoutStyles = stylex.create({
+  positioner: {
+    borderWidth: 0,
+    paddingBlock: 0,
+    paddingInline: 0,
+    paddingInlineStart: spacingVars["--spacing-1"],
+    backgroundColor: "transparent",
+    overflow: "visible",
+  },
+  surface: {
+    position: "relative",
+    backgroundColor: colorVars["--color-background-popover"],
+    color: colorVars["--color-text-primary"],
+    "--_popover-radius": radiusVars["--radius-container"],
+    borderRadius: "var(--_popover-radius)",
+    boxShadow: shadowVars["--shadow-low"],
+  },
 });
 
 // Astryx's `itemCollapsed`: on the rail a row holds its icon alone in a
@@ -217,47 +282,44 @@ const railStyles = stylex.create({
   sm: {
     width: {
       default: "100%",
-      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]:
-        sizeVars["--size-element-sm"],
+      [RAIL]: sizeVars["--size-element-sm"],
     },
     justifyContent: {
       default: null,
-      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: "center",
+      [RAIL]: "center",
     },
   },
   md: {
     width: {
       default: "100%",
-      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]:
-        sizeVars["--size-element-md"],
+      [RAIL]: sizeVars["--size-element-md"],
     },
     justifyContent: {
       default: null,
-      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: "center",
+      [RAIL]: "center",
     },
   },
   lg: {
     width: {
       default: "100%",
-      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]:
-        sizeVars["--size-element-lg"],
+      [RAIL]: sizeVars["--size-element-lg"],
     },
     justifyContent: {
       default: null,
-      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: "center",
+      [RAIL]: "center",
     },
   },
   // A row without an icon, and nested rows, are not on the rail.
   hidden: {
     display: {
       default: null,
-      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: "none",
+      [RAIL]: "none",
     },
   },
   rootWithoutIcon: {
     display: {
       default: "flex",
-      [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: "none",
+      [RAIL]: "none",
     },
   },
 });
@@ -317,6 +379,63 @@ const StopDisabledClicks = Mount.makeStream(
       Stream.drain,
     ),
 );
+
+/**
+ * Each click inside the flyout's content. A listener of its own, since the
+ * host gives a click only to the innermost handler, such as a row's.
+ */
+const PressesInside = Mount.makeStream(
+  "SideNavItem.PressesInside",
+  {},
+  (content: HTMLElement) =>
+    Stream.fromEventListener<MouseEvent>(content, "click"),
+);
+
+// Astryx's `useMenuHover` timing, where the kit's default waits 300ms and
+// closes at once.
+const FLYOUT_HOVER = { delay: 150, closeDelay: 200 } as const;
+
+const FlyoutMessage = UiSchema.TaggedEnum({
+  RequestedOpenFlyout: {},
+  RequestedCloseFlyout: {},
+});
+
+/**
+ * The kit's `Popover` with `open` in its Model, which grants each request:
+ * no caller decides when a rail row's flyout shows. Its parts are the kit's,
+ * and `closesOnPress`, which closes it on a press inside, as Astryx's does.
+ */
+const Flyout = Html.component({
+  name: "SideNavItemFlyout",
+  model: Schema.Struct({ open: Schema.Boolean }),
+  message: FlyoutMessage,
+  restore: false,
+}).make({
+  init: () => ({ open: false }),
+  update: {
+    RequestedOpenFlyout: ($) => $.evolve({ open: true }),
+    RequestedCloseFlyout: ($) => $.evolve({ open: false }),
+  },
+  parts: (p, model) =>
+    p.child(KitPopover.Popover, {
+      props: { open: model.open, side: "inline-end", align: "start" },
+      onEmit: {
+        RequestedOpen: () => FlyoutMessage.RequestedOpenFlyout(),
+        RequestedClose: () => FlyoutMessage.RequestedCloseFlyout(),
+        Settled: () => undefined,
+      },
+      parts: (popover) => ({
+        ...popover,
+        closesOnPress: p.part("div", (div) =>
+          div.onMount(
+            PressesInside().pipe(
+              Mount.map(() => FlyoutMessage.RequestedCloseFlyout()),
+            ),
+          ),
+        ),
+      }),
+    }),
+});
 
 /** The kit `Collapsible`'s `key`, `props` and `onEmit`. */
 export type SideNavItemCollapsible<M> = Pick<
@@ -381,14 +500,29 @@ const isDrawn = (content: unknown) =>
   content !== false &&
   content !== "";
 
-/** What a collapsible item's row draws its trigger and panel with. */
-interface Disclosure<M> {
-  readonly isOpen: boolean;
-  readonly trigger: (button: ElementOf<M, "button">) => ElementOf<M, "button">;
-  readonly panel: (
-    group: ElementOf<M, "div">,
-  ) => ElementOf<M, "div"> | undefined;
-}
+/**
+ * How a row shows its nested rows when it does not draw them in place: a
+ * collapsible row's trigger and panel, or a rail row's flyout trigger and
+ * the flyout that holds them.
+ */
+type Disclosure<M> =
+  | {
+      readonly _tag: "Collapsible";
+      readonly isOpen: boolean;
+      readonly trigger: (
+        button: ElementOf<M, "button">,
+      ) => ElementOf<M, "button">;
+      readonly panel: (
+        group: ElementOf<M, "div">,
+      ) => ElementOf<M, "div"> | undefined;
+    }
+  | {
+      readonly _tag: "Flyout";
+      readonly trigger: (
+        button: ElementOf<M, "button">,
+      ) => ElementOf<M, "button">;
+      readonly flyout: (rows: View.Input<M>) => View.Input<M>;
+    };
 
 const drawItem = <M>(
   h: Html.H<M>,
@@ -400,11 +534,13 @@ const drawItem = <M>(
   const isDisabled = props.isDisabled === true;
   const hasActions = isDrawn(props.actions);
   const hasChildren = isDrawn(props.children);
-  const isOpen = disclosure?.isOpen ?? true;
+  const collapsible = disclosure?._tag === "Collapsible" ? disclosure : null;
+  const flyout = disclosure?._tag === "Flyout" ? disclosure : null;
+  const isOpen = collapsible?.isOpen ?? true;
   // A link row keeps its link and gets a toggle beside it; a row without one
   // is the toggle.
-  const hasOwnToggle = disclosure !== undefined && props.href !== undefined;
-  const isRowTrigger = disclosure !== undefined && !hasOwnToggle;
+  const hasOwnToggle = collapsible !== null && props.href !== undefined;
+  const isRowTrigger = collapsible !== null && !hasOwnToggle;
   const hasRowWrapper = hasOwnToggle || hasActions;
   const icon =
     isSelected && props.selectedIcon !== undefined
@@ -465,20 +601,28 @@ const drawItem = <M>(
       isSelected ? "page" : undefined,
     );
   const button = () => primary("button").attr("type", "button");
+  // A rail row's flyout trigger is a button, its link or not, as Astryx's is.
   const control =
-    props.href !== undefined && !isDisabled
-      ? primary("a").attr("href", props.href)
-      : isDisabled
-        ? button().attr("aria-disabled", "true").onMount(StopDisabledClicks())
-        : isRowTrigger && disclosure !== undefined
-          ? disclosure.trigger(button())
-          : button();
+    flyout === null
+      ? props.href !== undefined && !isDisabled
+        ? primary("a").attr("href", props.href)
+        : isDisabled
+          ? button().attr("aria-disabled", "true").onMount(StopDisabledClicks())
+          : collapsible !== null && isRowTrigger
+            ? collapsible.trigger(button())
+            : button()
+      : flyout.trigger(button());
   const labelled =
     props.isNavCollapsed === true && icon !== undefined
       ? Tooltip(h, {
           key: `side-nav-item-${props.label}-${props.href ?? ""}`,
           content: props.label,
-          props: { side: "inline-end" },
+          // A hover opens the flyout, so a rail row's label shows on keyboard
+          // focus alone, which opens the tooltip without its delay.
+          props: {
+            side: "inline-end",
+            ...(flyout !== null && { delay: Number.POSITIVE_INFINITY }),
+          },
           view: ({ trigger }) => trigger(control.children(...content)),
         })
       : control.children(...content);
@@ -488,8 +632,8 @@ const drawItem = <M>(
         ...rowLook,
       ]).children(
         labelled,
-        hasOwnToggle
-          ? disclosure
+        collapsible !== null && hasOwnToggle
+          ? collapsible
               .trigger(
                 withStyleX(elementOf(h, "button"), [
                   focusOutlineStyles.focusVisible,
@@ -513,7 +657,7 @@ const drawItem = <M>(
   const labelId = h.id("side-nav-item-label", props.label);
   const group = withStyleX(elementOf(h, "div"), [
     indentStyles.group,
-    disclosure !== undefined && panelStyles.panel,
+    collapsible !== null && panelStyles.panel,
     railStyles.hidden,
   ])
     .attr("role", "group")
@@ -528,9 +672,11 @@ const drawItem = <M>(
     props.children,
   );
   const drawnGroup = hasChildren
-    ? disclosure === undefined
-      ? group.children(groupBody)
-      : (disclosure.panel(group)?.children(groupBody) ?? null)
+    ? flyout === null
+      ? collapsible === null
+        ? group.children(groupBody)
+        : (collapsible.panel(group)?.children(groupBody) ?? null)
+      : flyout.flyout(props.children)
     : null;
   return withStyleX(elementOf(h, "div"), [
     styles.root,
@@ -559,6 +705,74 @@ export function SideNavItem<M>(
   props: SideNavItemProps<M>,
 ): View.Content<M> {
   const { collapsible } = props;
+  if (
+    props.isNavCollapsed === true &&
+    props.icon !== undefined &&
+    props.isDisabled !== true &&
+    isDrawn(props.children)
+  ) {
+    return withStyleX(elementOf(h, "div"), [
+      styles.root,
+      props.xstyle,
+    ]).children(
+      Flyout(h, {
+        key: `side-nav-item-flyout-${props.label}-${props.href ?? ""}`,
+        props: {},
+        view: (kit) =>
+          drawItem(
+            h,
+            { ...props, xstyle: undefined },
+            {
+              _tag: "Flyout",
+              trigger: (button) =>
+                kit.trigger({
+                  element: button,
+                  openOnHover: true,
+                  delay: FLYOUT_HOVER.delay,
+                  closeDelay: FLYOUT_HOVER.closeDelay,
+                }),
+              flyout: (rows) =>
+                kit.portal(elementOf(h, "div"))?.children(
+                  kit
+                    .positioner(
+                      withStyleX(elementOf(h, "div"), [
+                        layerTextReset.reset,
+                        overlayPaddingReset.reset,
+                        flyoutStyles.positioner,
+                      ]),
+                    )
+                    .children(
+                      withStyleX(
+                        withThemeProps(
+                          kit.popup(elementOf(h, "div")),
+                          "popover",
+                          {},
+                        ),
+                        [
+                          surfaceEdgeStyles.edgeWithFocusRing,
+                          flyoutStyles.surface,
+                          layerAnimations.end,
+                        ],
+                      )
+                        .attr("aria-label", `${props.label} submenu`)
+                        .attr("data-side-nav-flyout", "")
+                        .children(
+                          withStyleX(kit.closesOnPress(elementOf(h, "div")), [
+                            styles.popoverSurface,
+                          ]).children(
+                            withStyleX(elementOf(h, "div"), [
+                              styles.popoverHeader,
+                            ]).children(props.label),
+                            rows,
+                          ),
+                        ),
+                    ),
+                ) ?? null,
+            },
+          ),
+      }),
+    );
+  }
   if (collapsible === undefined) return drawItem(h, props, undefined);
   return KitCollapsible.Collapsible(h, {
     key: collapsible.key,
@@ -566,6 +780,7 @@ export function SideNavItem<M>(
     onEmit: collapsible.onEmit,
     view: (kit) =>
       drawItem(h, props, {
+        _tag: "Collapsible",
         isOpen: kit.open,
         trigger: (button) => kit.trigger(button),
         panel: (group) => kit.panel(group),

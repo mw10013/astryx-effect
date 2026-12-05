@@ -365,6 +365,26 @@ export const cases: readonly Case[] = [
       },
     },
   ]),
+  // A rail row with children: keyboard focus shows its label, and Enter
+  // opens its flyout of the children, drawn expanded.
+  ...[
+    { id: "side-nav-rail-group-focus-visible", key: undefined },
+    { id: "side-nav-rail-flyout", key: "Enter" },
+  ].map(({ id, key }) => ({
+    id,
+    width: 300,
+    node: sideNav(
+      { isCollapsed: true },
+      ...rows().slice(0, 2),
+      item({ label: "Projects", icon: Folder, href: undefined }, ...nested()),
+    ),
+    state: {
+      pseudo: "focus-visible" as const,
+      target: "Projects",
+      opensPopover: true,
+      key,
+    },
+  })),
   ...(["focus-visible", "hover"] as const).flatMap((pseudo) => [
     {
       id: `side-nav-item-actions-${pseudo}`,

@@ -267,8 +267,15 @@ const section = <M>(
 /** A top-level link row; on the collapsed rail, its icon alone. */
 const linkItem = <M>(
   h: Html.H<M>,
+  model: Model,
   { label, icon }: { readonly label: string; readonly icon: IconNode },
-) => SideNavItem(h, { label, icon, href: "#" });
+) =>
+  SideNavItem(h, {
+    label,
+    icon,
+    href: "#",
+    isNavCollapsed: model.isNavCollapsed,
+  });
 
 const conversationItem = (
   h: Html.H<Message>,
@@ -324,7 +331,7 @@ const conversationItem = (
 
 /**
  * A workspace row that opens and closes its conversations. On the collapsed
- * rail, pressing its icon expands the nav with the workspace open.
+ * rail, its icon opens them in a flyout.
  */
 const workspaceItem = (
   h: Html.H<Message>,
@@ -334,6 +341,7 @@ const workspaceItem = (
   SideNavItem(h, {
     label: workspace.name,
     icon: workspace.icon,
+    isNavCollapsed: model.isNavCollapsed,
     collapsible: {
       key: workspace.name,
       props: { open: !model.closedWorkspaces.includes(workspace.name) },
@@ -369,13 +377,13 @@ const sideNav = (h: Html.H<Message>, model: Model) =>
     footer: section(
       h,
       "Account",
-      ACCOUNT_ITEMS.map((item) => linkItem(h, item)),
+      ACCOUNT_ITEMS.map((item) => linkItem(h, model, item)),
     ),
     children: [
       section(
         h,
         "Menu",
-        MENU_ITEMS.map((item) => linkItem(h, item)),
+        MENU_ITEMS.map((item) => linkItem(h, model, item)),
       ),
       Divider(h, {}),
       section(
@@ -432,8 +440,9 @@ const confirmDialog = (h: Html.H<Message>, model: Model) =>
 /**
  * Astryx's `shell-side-nav` template: an AI assistant's app shell, a side nav
  * of menu links and workspaces of conversations beside a chat whose messages
- * are placeholder cards. The nav collapses to an icon rail and resizes by its
- * edge; each conversation's options menu shows a demo toast, and its
+ * are placeholder cards. The nav collapses to an icon rail, where each row's
+ * label shows in a tooltip and each workspace opens its conversations in a
+ * flyout, and resizes by its edge; each conversation's options menu shows a demo toast, and its
  * Delete asks to confirm first.
  */
 export const ShellSideNav = Html.component({
@@ -452,18 +461,13 @@ export const ShellSideNav = Html.component({
     ChangedNavCollapsed: ($, { isCollapsed }) =>
       $.evolve({ isNavCollapsed: () => isCollapsed }),
     ResizedNav: ($, { width }) => $.evolve({ navWidth: () => width }),
-    // On the rail a workspace's rows are hidden, so its press expands the
-    // nav with the workspace open.
-    ToggledWorkspace: ($, { name, open }) => {
-      const isOpen = open || $.model.isNavCollapsed;
-      return $.evolve({
-        isNavCollapsed: () => false,
+    ToggledWorkspace: ($, { name, open }) =>
+      $.evolve({
         closedWorkspaces: (closed) =>
-          isOpen
+          open
             ? closed.filter((other) => other !== name)
             : [...closed.filter((other) => other !== name), name],
-      });
-    },
+      }),
     RequestedOptionsOpen: ($, { chat }) =>
       $.evolve({ optionsOpenFor: () => chat }),
     RequestedOptionsClose: ($) => $.evolve({ optionsOpenFor: () => null }),
