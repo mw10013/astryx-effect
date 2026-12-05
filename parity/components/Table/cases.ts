@@ -4,6 +4,7 @@ import {
   type TableProps as PortTableProps,
   proportional,
   type TableColumnAlign,
+  type TableColumnFilter,
   type TableDensity,
   type TableDividers,
 } from "#astryx-effect/Table.ts";
@@ -23,12 +24,21 @@ export interface TableCaseColumn {
   readonly align?: TableColumnAlign | undefined;
   readonly cells?: readonly Node[] | undefined;
   readonly sortable?: boolean | undefined;
+  readonly filter?: TableColumnFilter | undefined;
 }
 
-/** With `sort`, the sortable columns' headings are sort controls. */
+/**
+ * With `sort`, the sortable columns' headings are sort controls; with
+ * `filters`, the filtered columns' headings have filter controls.
+ */
 type TableProps = Omit<
   PortTableProps<never, TableCaseRow>,
-  "xstyle" | "columns" | "emptyState" | "idKey" | "onSortChange"
+  | "xstyle"
+  | "columns"
+  | "emptyState"
+  | "idKey"
+  | "onSortChange"
+  | "onFilterChange"
 > & {
   readonly columns?: readonly TableCaseColumn[] | undefined;
   readonly emptyState?: false | undefined;
@@ -107,6 +117,14 @@ const SORT_COLUMNS: readonly TableCaseColumn[] = [
 ];
 const sorted = (props: Partial<TableProps> = {}): Node =>
   table({ data: PAGES, columns: SORT_COLUMNS, sort: [], ...props });
+
+const FILTER_COLUMNS: readonly TableCaseColumn[] = [
+  { key: "page", header: "Page", filter: { type: "string" } },
+  { key: "views", header: "Views", filter: { type: "integer" } },
+  { key: "newUsers", header: "New Users" },
+];
+const filtered = (props: Partial<TableProps> = {}): Node =>
+  table({ data: PAGES, columns: FILTER_COLUMNS, filters: {}, ...props });
 
 const LONG_ROWS: readonly TableCaseRow[] = [
   { id: "1", name: "Ada", note: LONG },
@@ -262,6 +280,64 @@ export const cases: readonly Case[] = [
       sort: [],
       textOverflow: "truncate",
       columns: LONG_COLUMNS.map((column) => ({ ...column, sortable: true })),
+    }),
+  },
+  { id: "table-filter-inactive", width: W, node: filtered() },
+  {
+    id: "table-filter-active",
+    width: W,
+    node: filtered({ filters: { page: "pr", views: 4830 } }),
+  },
+  {
+    id: "table-filter-focus-visible",
+    width: W,
+    node: filtered(),
+    state: { pseudo: "focus-visible", target: "Filter Page" },
+  },
+  {
+    id: "table-filter-sort",
+    width: W,
+    node: table({
+      data: PAGES,
+      sort: [{ sortKey: "page", direction: "ascending" }],
+      filters: { page: "o" },
+      columns: FILTER_COLUMNS.map((column) => ({ ...column, sortable: true })),
+    }),
+  },
+  {
+    id: "table-filter-align",
+    width: W,
+    node: table({
+      data: PAGES,
+      filters: {},
+      columns: [
+        { key: "page", header: "Page", filter: { type: "string" } },
+        {
+          key: "views",
+          header: "Views",
+          align: "center",
+          filter: { type: "integer" },
+        },
+        {
+          key: "newUsers",
+          header: "New Users",
+          align: "end",
+          filter: { type: "string" },
+        },
+      ],
+    }),
+  },
+  {
+    id: "table-filter-truncate",
+    width: W,
+    node: table({
+      data: LONG_ROWS,
+      filters: {},
+      textOverflow: "truncate",
+      columns: LONG_COLUMNS.map((column) => ({
+        ...column,
+        filter: { type: "string" },
+      })),
     }),
   },
   {
