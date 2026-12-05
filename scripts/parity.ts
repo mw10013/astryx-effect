@@ -1,12 +1,12 @@
 #!/usr/bin/env vpx
 /**
  * Draws every case of parity/cases.ts with real Astryx and with
- * the port, screenshots each case's box on both pages, and compares them pixel
- * by pixel. A modal dialog's case draws on a page of its own, and its
- * screenshot is the whole viewport. A case with a state gets it on its target
- * first, the same way on both pages. Writes `.parity/astryx/`,
- * `.parity/effect/` and `.parity/summary.md`, prints each case's result, and
- * exits 1 when any case differs. Last, it opens the gallery and checks that
+ * the port, screenshots each case's box on both pages, with the page's other
+ * boxes hidden, and compares them pixel by pixel. A modal dialog's case draws
+ * on a page of its own, and its screenshot is the whole viewport. A case with
+ * a state gets it on its target first, the same way on both pages. Writes
+ * `.parity/astryx/`, `.parity/effect/` and `.parity/summary.md`, prints each
+ * case's result, and exits 1 when any case differs. Last, it opens the gallery and checks that
  * Escape closes each side's modal dialog there, though every other case draws
  * on the same page.
  *
@@ -135,9 +135,11 @@ const CONTROLS = [
  * at once caught one side mid-repaint. A state that opens a popover, such as
  * a tooltip, centers its target first, so neither side places the popover
  * against the viewport's edge, then presses its `key` or right-clicks it, if
- * the state says so, and waits for it to show. Hover and active are forced
- * through CDP, so no pointer moves and no pointer handler runs; active keeps
- * hover on, as a mouse press does.
+ * the state says so, and waits for it to show. The right click leaves the
+ * pointer where it clicked, so taking the state off moves it to the page's
+ * corner, off every case. Hover and active are forced through CDP, so no
+ * pointer moves and no pointer handler runs; active keeps hover on, as a
+ * mouse press does.
  */
 const applyState = async (page: Page, box: Locator, state: CaseState) => {
   const target = CONTROLS.map((role) =>
@@ -168,6 +170,7 @@ const applyState = async (page: Page, box: Locator, state: CaseState) => {
       if (state.key !== undefined || state.rightClick === true) {
         await page.keyboard.press("Escape");
       }
+      if (state.rightClick === true) await page.mouse.move(0, 0);
       await target.blur();
     };
   }
@@ -194,8 +197,24 @@ const applyState = async (page: Page, box: Locator, state: CaseState) => {
   };
 };
 
+/**
+ * Shows one case's box alone, at the top of the page, and waits two frames
+ * for it to lay out again. A case's pixels hang on where it sits on the page,
+ * so each draws in the same place whatever the cases before it.
+ */
+const isolate = (page: Page, id: string) =>
+  page.evaluate(async (only) => {
+    for (const box of document.querySelectorAll<HTMLElement>("[data-case]")) {
+      box.hidden = box.dataset.case !== only;
+    }
+    await new Promise((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(resolve));
+    });
+  }, id);
+
 const shoot = async (page: Page, side: string, ids: readonly string[]) => {
   for (const id of ids) {
+    await isolate(page, id);
     const box = page.locator(`[data-case="${id}"]`);
     const state = await box.getAttribute("data-state");
     const clear =
