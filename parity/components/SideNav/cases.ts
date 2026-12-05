@@ -1,15 +1,36 @@
-import { Folder, type IconNode, Inbox, Settings, Star } from "lucide";
+import { Folder, type IconNode, Inbox, Settings, Sparkles, Star } from "lucide";
 
+import type { SideNavHeadingProps as PortSideNavHeadingProps } from "#astryx-effect/SideNavHeading.ts";
 import type { SideNavItemProps as PortSideNavItemProps } from "#astryx-effect/SideNavItem.ts";
+import type { SideNavSectionProps as PortSideNavSectionProps } from "#astryx-effect/SideNavSection.ts";
 import type { Case, Child, Node } from "#parity/cases.ts";
 import { ringRoom, STATES, text, W } from "#parity/shared/cases.ts";
 
-// Lucide icons, which both hosts draw; the end content as text.
+// Lucide icons, which both hosts draw; the end content as text, the actions
+// as a node; `collapsible` as the open state alone, which each host passes
+// its own way.
 type SideNavItemProps = Omit<
   PortSideNavItemProps<never>,
-  "xstyle" | "endContent"
+  "xstyle" | "endContent" | "actions" | "children" | "collapsible"
 > & {
   readonly endContent?: string | undefined;
+  readonly actions?: Node | undefined;
+  readonly isOpen?: boolean | undefined;
+};
+
+type SideNavSectionProps = Omit<
+  PortSideNavSectionProps<never>,
+  "xstyle" | "children" | "endContent"
+> & {
+  readonly endContent?: string | undefined;
+};
+
+type SideNavHeadingProps = Omit<
+  PortSideNavHeadingProps<never>,
+  "xstyle" | "icon" | "headerEndContent"
+> & {
+  readonly icon?: Node | undefined;
+  readonly headerEndContent?: string | undefined;
 };
 
 interface SideNavProps {
@@ -25,16 +46,56 @@ declare module "#parity/cases.ts" {
     };
     readonly SideNavItem: {
       readonly props: SideNavItemProps;
+      readonly children: readonly Child[];
+    };
+    readonly SideNavSection: {
+      readonly props: SideNavSectionProps;
+      readonly children: readonly Child[];
+    };
+    readonly SideNavHeading: {
+      readonly props: SideNavHeadingProps;
       readonly children: readonly [];
     };
   }
 }
 
-const item = (props: Partial<SideNavItemProps> = {}): Node => ({
+const item = (
+  props: Partial<SideNavItemProps> = {},
+  ...children: Child[]
+): Node => ({
   component: "SideNavItem",
   props: { label: "Inbox", href: "#inbox", ...props },
+  children,
+});
+
+const section = (props: SideNavSectionProps, ...children: Child[]): Node => ({
+  component: "SideNavSection",
+  props,
+  children,
+});
+
+const heading = (props: Partial<SideNavHeadingProps> = {}): Node => ({
+  component: "SideNavHeading",
+  props: { heading: "Acme", ...props },
   children: [],
 });
+
+const navIcon: Node = {
+  component: "NavIcon",
+  props: { icon: Sparkles },
+  children: [],
+};
+
+const moreButton: Node = {
+  component: "IconButton",
+  props: { label: "Options", icon: "⋯", variant: "ghost", size: "sm" },
+  children: [],
+};
+
+const nested = () => [
+  item({ label: "Roadmap", href: "#roadmap", isSelected: true }),
+  item({ label: "Launch", href: "#launch" }),
+];
 
 const sideNav = (props: SideNavProps, ...children: Child[]): Node => ({
   component: "SideNav",
@@ -100,6 +161,135 @@ export const cases: readonly Case[] = [
     width: 300,
     node: sideNav({}, text("Recent"), item()),
   },
+  {
+    id: "side-nav-item-children",
+    width: W,
+    node: item(
+      { label: "Projects", icon: Folder, href: undefined },
+      ...nested(),
+    ),
+  },
+  ...[true, false].flatMap((isOpen) => [
+    {
+      id: `side-nav-item-collapsible-${isOpen ? "open" : "closed"}`,
+      width: W,
+      node: item(
+        { label: "Projects", icon: Folder, href: undefined, isOpen },
+        ...nested(),
+      ),
+    },
+    {
+      id: `side-nav-item-collapsible-link-${isOpen ? "open" : "closed"}`,
+      width: W,
+      node: item({ label: "Projects", icon: Folder, isOpen }, ...nested()),
+    },
+  ]),
+  {
+    id: "side-nav-item-nested-twice",
+    width: W,
+    node: item(
+      { label: "Projects", href: undefined },
+      item({ label: "Q3", href: undefined }, ...nested()),
+    ),
+  },
+  {
+    id: "side-nav-item-nested-sm",
+    width: W,
+    node: item(
+      { label: "Projects", href: undefined, size: "sm" },
+      item({ label: "Roadmap", href: "#roadmap", size: "sm" }),
+    ),
+  },
+  {
+    id: "side-nav-item-actions",
+    width: W,
+    node: item({ icon: Inbox, endContent: "12", actions: moreButton }),
+  },
+  {
+    id: "side-nav-item-actions-selected",
+    width: W,
+    node: item({ icon: Inbox, isSelected: true, actions: moreButton }),
+  },
+  {
+    id: "side-nav-item-actions-collapsible",
+    width: W,
+    node: item(
+      { label: "Projects", icon: Folder, isOpen: true, actions: moreButton },
+      ...nested(),
+    ),
+  },
+  {
+    id: "side-nav-section",
+    width: 300,
+    node: section({ title: "Workspace" }, ...rows()),
+  },
+  {
+    id: "side-nav-section-subtitle",
+    width: 300,
+    node: section(
+      { title: "Workspace", subtitle: "Acme Corp", endContent: "4" },
+      ...rows(),
+    ),
+  },
+  {
+    id: "side-nav-section-header-hidden",
+    width: 300,
+    node: section({ title: "Workspace", isHeaderHidden: true }, ...rows()),
+  },
+  { id: "side-nav-heading", width: 300, node: heading() },
+  {
+    id: "side-nav-heading-lines",
+    width: 300,
+    node: heading({
+      superheading: "Workspace",
+      subheading: "Free plan",
+      icon: navIcon,
+    }),
+  },
+  {
+    id: "side-nav-heading-link",
+    width: 300,
+    node: heading({ headingHref: "#home", icon: navIcon }),
+  },
+  {
+    id: "side-nav-heading-link-end",
+    width: 300,
+    node: heading({ headingHref: "#home", headerEndContent: "Beta" }),
+  },
+  {
+    id: "side-nav-heading-end",
+    width: 300,
+    node: heading({ headerEndContent: "Beta" }),
+  },
+  {
+    id: "side-nav-sections",
+    width: 300,
+    node: sideNav(
+      {},
+      section({ title: "Menu", isHeaderHidden: true }, ...rows().slice(0, 2)),
+      section({ title: "Library" }, ...rows().slice(2)),
+    ),
+  },
+  ...(["focus-visible", "hover"] as const).flatMap((pseudo) => [
+    {
+      id: `side-nav-item-actions-${pseudo}`,
+      width: W,
+      node: ringRoom(item({ icon: Inbox, actions: moreButton })),
+      state: { pseudo, target: "Inbox" },
+    },
+    {
+      id: `side-nav-item-toggle-${pseudo}`,
+      width: W,
+      node: ringRoom(item({ label: "Projects", isOpen: true }, ...nested())),
+      state: { pseudo, target: "Collapse Projects" },
+    },
+    {
+      id: `side-nav-heading-link-${pseudo}`,
+      width: 300,
+      node: ringRoom(heading({ headingHref: "#home" })),
+      state: { pseudo, target: "Acme" },
+    },
+  ]),
   ...STATES.flatMap((pseudo) => [
     {
       id: `side-nav-item-${pseudo}`,

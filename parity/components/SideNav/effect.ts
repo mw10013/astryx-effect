@@ -1,9 +1,32 @@
 import { SideNav } from "#astryx-effect/SideNav.ts";
+import { SideNavHeading } from "#astryx-effect/SideNavHeading.ts";
 import { SideNavItem } from "#astryx-effect/SideNavItem.ts";
+import { SideNavSection } from "#astryx-effect/SideNavSection.ts";
 import type { Renderers } from "#parity/effect.ts";
 
 export const renderers: Renderers = {
   SideNav: (h, node, render) =>
     SideNav(h, { ...node.props, children: node.children.map(render) }),
-  SideNavItem: (h, node) => SideNavItem(h, node.props),
+  SideNavItem: (h, node, render) => {
+    const { actions, isOpen, ...props } = node.props;
+    const children =
+      node.children.length === 0 ? undefined : node.children.map(render);
+    const look = {
+      ...props,
+      actions: actions === undefined ? undefined : render(actions),
+      children,
+    };
+    return isOpen === undefined
+      ? SideNavItem(h, look)
+      : SideNavItem(h, { ...look, collapsible: { props: { open: isOpen } } });
+  },
+  SideNavSection: (h, node, render) =>
+    SideNavSection(h, { ...node.props, children: node.children.map(render) }),
+  SideNavHeading: (h, node, render) => {
+    const { icon, ...props } = node.props;
+    return SideNavHeading(h, {
+      ...props,
+      icon: icon === undefined ? undefined : render(icon),
+    });
+  },
 };

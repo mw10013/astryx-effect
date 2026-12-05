@@ -2,8 +2,12 @@ import type { Showcase } from "#site/showcase.ts";
 
 import { SideNavIcons } from "./examples/SideNavIcons.ts";
 import sideNavIconsCode from "./examples/SideNavIcons.ts?raw";
+import { SideNavNested } from "./examples/SideNavNested.ts";
+import sideNavNestedCode from "./examples/SideNavNested.ts?raw";
 import { SideNavPages } from "./examples/SideNavPages.ts";
 import sideNavPagesCode from "./examples/SideNavPages.ts?raw";
+import { SideNavSections } from "./examples/SideNavSections.ts";
+import sideNavSectionsCode from "./examples/SideNavSections.ts?raw";
 import { SideNavStates } from "./examples/SideNavStates.ts";
 import sideNavStatesCode from "./examples/SideNavStates.ts?raw";
 
@@ -11,7 +15,7 @@ export const showcase: Showcase = {
   slug: "side-nav",
   name: "SideNav",
   description:
-    "A side navigation landmark of SideNavItem rows, with the current page filled in neutral.",
+    "A side navigation landmark of SideNavItem rows, grouped in SideNavSections under a SideNavHeading, with the current page filled in neutral.",
   examples: [
     {
       id: "pages",
@@ -36,6 +40,22 @@ export const showcase: Showcase = {
         "Rows at sm, md and lg; a disabled row is a button that keeps its tab stop.",
       code: sideNavStatesCode,
       render: (h) => SideNavStates(h, {}),
+    },
+    {
+      id: "sections",
+      title: "Heading and sections",
+      description:
+        "A linked heading with an icon, a section whose header is hidden but still names its group, and a titled one.",
+      code: sideNavSectionsCode,
+      render: (h) => SideNavSections(h, {}),
+    },
+    {
+      id: "nested",
+      title: "Nested rows and actions",
+      description:
+        "Each workspace row opens and closes its chats; each chat has a pin button at its end, and the row rings while its link has focus.",
+      code: sideNavNestedCode,
+      render: (h) => SideNavNested(h, {}),
     },
   ],
 };

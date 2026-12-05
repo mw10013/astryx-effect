@@ -294,6 +294,13 @@ const PORTS = [
     args: "unknown",
     unlisted: ["xstyle"],
   },
+  { name: "SideNavSection", file: "SideNavSection.ts", args: "unknown" },
+  {
+    name: "SideNavHeading",
+    file: "SideNavHeading.ts",
+    args: "unknown",
+    unlisted: ["xstyle"],
+  },
   { name: "Slider", file: "Slider.ts", lookProps: "SliderLookProps" },
   {
     name: "NumberInput",
