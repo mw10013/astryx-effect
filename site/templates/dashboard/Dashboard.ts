@@ -1,8 +1,9 @@
 import { dataVars } from "@astryxdesign/core/theme/dataTokens.stylex";
-import { colorVars } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
 import { Button } from "astryx-effect/Button.ts";
 import { Card } from "astryx-effect/Card.ts";
+import { Chart } from "astryx-effect/Chart.ts";
+import { line } from "astryx-effect/chartMarks.ts";
 import { Divider } from "astryx-effect/Divider.ts";
 import { svg } from "astryx-effect/glyph.ts";
 import { Grid } from "astryx-effect/Grid.ts";
@@ -81,9 +82,15 @@ const pointLabel = (index: number) => {
   return `Apr ${String(day)} ${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
 };
 
-const X_AXIS_TICKS = [0, 32, 64, LAST_POINT];
-const Y_AXIS_MAX = 120;
-const Y_AXIS_TICKS = [0, 20, 40, 60, 80, 100, 120];
+// One row per point: its time label, Astryx's string x, and each series.
+const ACTIVE_USERS_ROWS = ACTIVE_USERS.map(
+  ([allUsers, desktop, mobile], i) => ({
+    time: pointLabel(i),
+    allUsers,
+    desktop,
+    mobile,
+  }),
+);
 
 const METRICS = [
   {
@@ -309,8 +316,6 @@ const DEMO_TOASTS: Record<
 };
 
 const DashboardMessage = UiSchema.TaggedEnum({
-  HoveredChartPoint: { index: Schema.Int },
-  LeftChart: {},
   PressedDemoAction: { action: DemoAction },
 });
 type DashboardMessage = typeof DashboardMessage.Type;
@@ -318,72 +323,6 @@ type DashboardMessage = typeof DashboardMessage.Type;
 // ============= STYLES =============
 
 const styles = stylex.create({
-  // The line chart's box: 300px with the y-axis gutter and the x-axis row,
-  // as recharts lays out its margins.
-  chart: {
-    display: "grid",
-    gridTemplateColumns: "40px 1fr",
-    gridTemplateRows: "1fr 30px",
-    height: 300,
-    paddingBlockStart: 5,
-    paddingInlineEnd: 10,
-    boxSizing: "border-box",
-  },
-  axis: {
-    position: "relative",
-  },
-  tick: {
-    position: "absolute",
-    fontSize: 12,
-    lineHeight: 1,
-    color: colorVars["--color-text-secondary"],
-    whiteSpace: "nowrap",
-  },
-  yTick: {
-    insetInlineEnd: 8,
-    transform: "translateY(-50%)",
-  },
-  xTick: {
-    insetBlockStart: 9,
-    transform: "translateX(-50%)",
-  },
-  // The last tick ends at the plot's edge rather than overflowing it.
-  xTickLast: {
-    transform: "translateX(-100%)",
-  },
-  plot: {
-    position: "relative",
-  },
-  svg: {
-    position: "absolute",
-    inset: 0,
-    width: "100%",
-    height: "100%",
-    overflow: "visible",
-  },
-  gridLine: {
-    stroke: colorVars["--color-border"],
-  },
-  hitZone: {
-    fill: "transparent",
-  },
-  tooltip: {
-    position: "absolute",
-    insetBlockStart: 0,
-    pointerEvents: "none",
-    zIndex: 1,
-  },
-  sparkline: {
-    height: 40,
-    padding: 5,
-    boxSizing: "border-box",
-  },
-  sparklineSvg: {
-    display: "block",
-    width: "100%",
-    height: "100%",
-    overflow: "visible",
-  },
   bar: {
     display: "flex",
     height: 24,
@@ -408,184 +347,40 @@ const STOP = svg(
 const Swatch = <M>(h: Html.H<M>, color: DataColor) =>
   Icon(h, { icon: STOP, size: "xsm", xstyle: dataColors[color] });
 
-const SERIES = [
-  {
-    name: "All Users",
-    color: "blue",
-    value: (i: number) => ACTIVE_USERS[i][0],
-  },
-  {
-    name: "Desktop",
-    color: "orange",
-    value: (i: number) => ACTIVE_USERS[i][1],
-  },
-  {
-    name: "Mobile",
-    color: "purple",
-    value: (i: number) => ACTIVE_USERS[i][2],
-  },
-] as const;
+const ActiveUsersChart = <M>(h: Html.H<M>) =>
+  Chart(h, {
+    key: "active-users",
+    props: {
+      data: ACTIVE_USERS_ROWS,
+      xKey: "time",
+      series: [
+        line("allUsers", { label: "All Users" }),
+        line("desktop", { label: "Desktop" }),
+        line("mobile", { label: "Mobile" }),
+      ],
+      yDomain: [0, 120],
+      grid: {},
+      // Three labels fit a phone, and the server's HTML draws them before
+      // the chart is measured, where fitting to the width cannot thin yet.
+      axes: [{ position: "bottom", maxTicks: 3 }, { position: "left" }],
+      tooltip: true,
+      legend: true,
+    },
+  });
 
-const ChartLegendItem = <M>(h: Html.H<M>, color: DataColor, label: string) =>
-  HStack(h, { gap: 2, vAlign: "center" }).children(
-    Swatch(h, color),
-    Text(h, { type: "supporting", color: "secondary" }).children(label),
-  );
-
-const ChartTooltip = <M>(h: Html.H<M>, index: number) =>
-  Card(h, { padding: 3 }).children(
-    VStack(h, { gap: 1 }).children(
-      Text(h, { type: "supporting", color: "secondary" }).children(
-        pointLabel(index),
-      ),
-      ...SERIES.map((series) =>
-        HStack(h, { gap: 2, vAlign: "center" }).children(
-          Swatch(h, series.color),
-          Text(h, { type: "supporting" }).children(
-            `${series.name}: ${String(series.value(index))}`,
-          ),
-        ),
-      ),
-    ),
-  );
-
-const percent = (fraction: number) => `${String(fraction * 100)}%`;
-
-const percentAlong = (index: number) => percent(index / LAST_POINT);
-
-// The polyline's points in the plot's own units: x the point's index, y the
-// value counted down from the axis' top.
-const linePoints = (values: readonly number[], top: number) =>
-  values.map((v, i) => `${String(i)},${String(top - v)}`).join(" ");
-
-const ActiveUsersChart = (
-  h: Html.H<DashboardMessage>,
-  hoveredPoint: number | null,
-) => {
-  const plotSvg = h.svg
-    .class(classOf(styles.svg))
-    .attrs({
-      viewBox: `0 0 ${String(LAST_POINT)} ${String(Y_AXIS_MAX)}`,
-      preserveAspectRatio: "none",
-      "aria-hidden": "true",
-    })
-    .on("pointerleave", DashboardMessage.LeftChart())
-    .children(
-      ...Y_AXIS_TICKS.map((tick) =>
-        h.line.class(classOf(styles.gridLine)).attrs({
-          x1: "0",
-          x2: String(LAST_POINT),
-          y1: String(Y_AXIS_MAX - tick),
-          y2: String(Y_AXIS_MAX - tick),
-          "vector-effect": "non-scaling-stroke",
-        }),
-      ),
-      hoveredPoint === null
-        ? null
-        : h.line.class(classOf(styles.gridLine)).attrs({
-            x1: String(hoveredPoint),
-            x2: String(hoveredPoint),
-            y1: "0",
-            y2: String(Y_AXIS_MAX),
-            "vector-effect": "non-scaling-stroke",
-          }),
-      ...SERIES.map((series) =>
-        h.polyline.class(classOf(dataColors[series.color])).attrs({
-          points: linePoints(
-            ACTIVE_USERS.map((_, i) => series.value(i)),
-            Y_AXIS_MAX,
-          ),
-          fill: "none",
-          stroke: "currentColor",
-          "stroke-width": "2",
-          "stroke-linejoin": "round",
-          "vector-effect": "non-scaling-stroke",
-        }),
-      ),
-      // One hit zone per point, half a step either side, so a pointer anywhere
-      // over the plot picks the nearest point.
-      ...ACTIVE_USERS.map((_, i) =>
-        h.rect
-          .class(classOf(styles.hitZone))
-          .attrs({
-            x: String(Math.max(0, i - 0.5)),
-            y: "0",
-            width: i === 0 || i === LAST_POINT ? "0.5" : "1",
-            height: String(Y_AXIS_MAX),
-          })
-          .on("pointerenter", DashboardMessage.HoveredChartPoint({ index: i })),
-      ),
-    );
-
-  const tooltip =
-    hoveredPoint === null
-      ? null
-      : h.div
-          .class(classOf(styles.tooltip))
-          .style(
-            hoveredPoint > LAST_POINT / 2
-              ? {
-                  right: `calc(${percent(1 - hoveredPoint / LAST_POINT)} + 10px)`,
-                }
-              : { left: `calc(${percentAlong(hoveredPoint)} + 10px)` },
-          )
-          .children(ChartTooltip(h, hoveredPoint));
-
-  return VStack(h, { gap: 3 }).children(
-    h.div.class(classOf(styles.chart)).children(
-      h.div.class(classOf(styles.axis)).children(
-        ...Y_AXIS_TICKS.map((tick) =>
-          h.span
-            .class(classOf(styles.tick, styles.yTick))
-            .style({ top: percent(1 - tick / Y_AXIS_MAX) })
-            .children(String(tick)),
-        ),
-      ),
-      h.div.class(classOf(styles.plot)).children(plotSvg, tooltip),
-      h.div,
-      h.div.class(classOf(styles.axis)).children(
-        ...X_AXIS_TICKS.map((tick) =>
-          h.span
-            .class(
-              classOf(
-                styles.tick,
-                styles.xTick,
-                tick === LAST_POINT && styles.xTickLast,
-              ),
-            )
-            .style({ left: percentAlong(tick) })
-            .children(pointLabel(tick)),
-        ),
-      ),
-    ),
-    HStack(h, { gap: 6, vAlign: "center" }).children(
-      ...SERIES.map((series) => ChartLegendItem(h, series.color, series.name)),
-    ),
-  );
-};
-
-const Sparkline = <M>(h: Html.H<M>, data: readonly number[]) => {
-  const top = Math.max(...data);
-  return h.div.class(classOf(styles.sparkline)).children(
-    h.svg
-      .class(classOf(styles.sparklineSvg, dataColors.blue))
-      .attrs({
-        viewBox: `0 0 ${String(data.length - 1)} ${String(top)}`,
-        preserveAspectRatio: "none",
-        "aria-hidden": "true",
-      })
-      .children(
-        h.polyline.attrs({
-          points: linePoints(data, top),
-          fill: "none",
-          stroke: "currentColor",
-          "stroke-width": "1.5",
-          "stroke-linejoin": "round",
-          "vector-effect": "non-scaling-stroke",
-        }),
-      ),
-  );
-};
+const Sparkline = <M>(h: Html.H<M>, label: string, data: readonly number[]) =>
+  Chart(h, {
+    key: `sparkline-${label}`,
+    props: {
+      data: data.map((value, day) => ({ day, value })),
+      xKey: "day",
+      series: [line("value", { label, strokeWidth: 1.5 })],
+      height: 40,
+      margin: { top: 5, right: 5, bottom: 5, left: 5 },
+      xDomain: [0, data.length - 1],
+      yBaseline: "zero",
+    },
+  });
 
 // ============= CARD COMPONENTS =============
 
@@ -609,7 +404,7 @@ const MetricCard = <M>(
       Text(h, { type: "supporting", color: "secondary" }).children(
         "Last 30 days vs. Previous",
       ),
-      Sparkline(h, sparkline),
+      Sparkline(h, metric.label, sparkline),
     ),
   );
 
@@ -758,26 +553,13 @@ const TWO_UP = { minWidth: 320, max: 2, repeat: "fit" } as const;
 
 export const Dashboard = Html.component({
   name: "Dashboard",
-  model: Schema.Struct({
-    hoveredPoint: Schema.NullOr(Schema.Int),
-  }),
+  model: Schema.Struct({}),
   message: DashboardMessage,
 }).make({
-  init: () => ({ hoveredPoint: null }),
-  update: ($, message) => {
-    switch (message._tag) {
-      case "HoveredChartPoint": {
-        return $.evolve({ hoveredPoint: () => message.index });
-      }
-      case "LeftChart": {
-        return $.evolve({ hoveredPoint: () => null });
-      }
-      case "PressedDemoAction": {
-        return $.send(ToastProvider, showToast(DEMO_TOASTS[message.action]));
-      }
-    }
-  },
-  view: (h, model) =>
+  init: () => ({}),
+  update: ($, message) =>
+    $.send(ToastProvider, showToast(DEMO_TOASTS[message.action])),
+  view: (h) =>
     Layout(h, {
       height: "fill",
       content: LayoutContent(h, { role: "main", padding: 6 }).children(
@@ -797,7 +579,7 @@ export const Dashboard = Html.component({
                 }),
               }),
             ),
-            ActiveUsersChart(h, model.hoveredPoint),
+            ActiveUsersChart(h),
           ),
           Grid(h, { columns: TWO_UP, gap: 4 }).children(
             ...[0, 2].map((start) =>
