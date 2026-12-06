@@ -1,0 +1,55 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Scrollable areas</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Effect from "effect/Effect";
+      import * as Layer from "effect/Layer";
+      import * as Schema from "effect/Schema";
+      import * as BrowserHost from "effect/ui/html/BrowserHost";
+      import * as Html from "effect/ui/html/Html";
+
+      import { ScrollableArea } from "../../src/ScrollableArea.ts";
+
+      const lines = (h, count) =>
+        Array.from({ length: count }, (_, index) =>
+          h.p.style({ margin: "0" }).children(`Line ${index + 1}`),
+        );
+
+      const Areas = Html.component({
+        name: "Areas",
+        model: Schema.Struct({}),
+        message: Schema.Never,
+      }).make({
+        init: () => ({}),
+        update: ($) => $.model,
+        view: (h) =>
+          h.div
+            .style({ width: "240px" })
+            .children(
+              h.button.children("Before"),
+              ScrollableArea(
+                h,
+                { key: "long", label: "Long", height: 100 },
+                lines(h, 40),
+              ),
+              ScrollableArea(
+                h,
+                { key: "short", label: "Short", height: 100 },
+                lines(h, 2),
+              ),
+              h.button.children("After"),
+            ),
+      });
+      BrowserHost.mount(Areas, {}, document.querySelector("#mounted"), {
+        head: false,
+        key: "areas",
+      }).pipe(Layer.launch, Effect.runFork);
+    </script>
+  </body>
+</html>
