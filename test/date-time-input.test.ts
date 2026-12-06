@@ -1,0 +1,123 @@
+import path from "node:path";
+
+import { assert, describe, it } from "@effect/vitest";
+import stylex from "@stylexjs/unplugin";
+import { chromium } from "playwright";
+import { createServer } from "vite";
+
+describe("DateTimeInput", () => {
+  it("joins a picked day and a typed time, keeps both inside min and max, and its closed popover takes no clicks", async () => {
+    const server = await createServer({
+      configFile: false,
+      root: path.join(import.meta.dirname, "date-time-input-client"),
+      cacheDir: path.join(
+        import.meta.dirname,
+        "../node_modules/.vite/date-time-input",
+      ),
+      server: { port: 0, host: "127.0.0.1" },
+      logLevel: "silent",
+      plugins: [stylex.vite({ dev: true, classNamePrefix: "app" })],
+    });
+    const browser = await chromium.launch();
+    try {
+      await server.listen();
+      const page = await browser.newPage();
+      await page.goto(server.resolvedUrls?.local[0] ?? "");
+      const output = page.locator("output");
+      await output.waitFor();
+      const date = page.getByRole("textbox", { name: "Starts", exact: true });
+      const time = page.getByRole("textbox", { name: "Starts time" });
+      const toggle = page.getByRole("button", { name: "Open calendar" });
+      const dialog = page.getByRole("dialog", { name: "Choose date" });
+      const below = page.getByRole("button", { name: "Below" });
+      // Waits for focus to reach the control the label names.
+      const focusOn = (label: string) =>
+        page.waitForFunction(
+          (name) => document.activeElement?.getAttribute("aria-label") === name,
+          label,
+          { timeout: 2000 },
+        );
+
+      // The closed popover takes no clicks: the button under it gets them.
+      await below.click({ timeout: 2000 });
+      assert.strictEqual(await output.textContent(), "value=none below=1");
+
+      // A time typed before a day waits for one; a day picked in the
+      // calendar takes it.
+      await time.fill("2:30 pm");
+      await time.press("Enter");
+      assert.strictEqual(await output.textContent(), "value=none below=1");
+      assert.strictEqual(await time.inputValue(), "2:30 PM");
+      await toggle.click();
+      await dialog.waitFor();
+      await dialog
+        .getByRole("button", { name: "Monday, June 23, 2025", exact: true })
+        .click();
+      assert.strictEqual(
+        await output.textContent(),
+        "value=2025-06-23T14:30 below=1",
+      );
+      await dialog.waitFor({ state: "hidden" });
+      await below.click({ timeout: 2000 });
+      assert.strictEqual(
+        await output.textContent(),
+        "value=2025-06-23T14:30 below=2",
+      );
+
+      // The arrows step the time by 15 minutes.
+      await time.focus();
+      await time.press("ArrowUp");
+      assert.strictEqual(
+        await output.textContent(),
+        "value=2025-06-23T14:45 below=2",
+      );
+
+      // From the keyboard: Enter opens the calendar on the day, the arrows
+      // move, Enter picks, the time stays, and focus comes back.
+      await toggle.focus();
+      await page.keyboard.press("Enter");
+      await dialog.waitFor();
+      await focusOn("Monday, June 23, 2025, selected");
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("Enter");
+      assert.strictEqual(
+        await output.textContent(),
+        "value=2025-06-24T14:45 below=2",
+      );
+      await dialog.waitFor({ state: "hidden" });
+      await focusOn("Open calendar");
+
+      // On max's day, a typed time past max's reverts and a step past it is
+      // refused.
+      await date.fill("6/30/2025");
+      await date.press("Enter");
+      assert.strictEqual(
+        await output.textContent(),
+        "value=2025-06-30T14:45 below=2",
+      );
+      await time.fill("6:00 pm");
+      await time.press("Tab");
+      assert.strictEqual(
+        await output.textContent(),
+        "value=2025-06-30T14:45 below=2",
+      );
+      assert.strictEqual(await time.inputValue(), "2:45 PM");
+      await time.fill("4:50 pm");
+      await time.press("Enter");
+      await time.press("ArrowUp");
+      assert.strictEqual(
+        await output.textContent(),
+        "value=2025-06-30T16:50 below=2",
+      );
+
+      // The clear button empties both boxes.
+      await page.getByRole("button", { name: "Clear Starts" }).click();
+      assert.strictEqual(await output.textContent(), "value=none below=2");
+      assert.strictEqual(await date.inputValue(), "");
+      assert.strictEqual(await time.inputValue(), "");
+    } finally {
+      await browser.close();
+      await server.close();
+    }
+  }, 60_000);
+});
