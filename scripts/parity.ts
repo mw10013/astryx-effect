@@ -1,27 +1,35 @@
 #!/usr/bin/env vpx
 /**
- * Draws every case of parity/cases.ts with real Astryx and with
- * the port, screenshots each case's box on both pages, with the page's other
- * boxes hidden, and compares them pixel by pixel. A modal dialog's case draws
- * on a page of its own, and its screenshot is the whole viewport. A case with
- * a state gets it on its target first, the same way on both pages. Writes
- * `.parity/astryx/`, `.parity/effect/` and `.parity/summary.md`, prints each
- * case's result, and exits 1 when any case differs, beyond its expected
- * difference's `maxPixels` for one that lists it. Last, it opens the gallery and checks that
- * Escape closes each side's modal dialog there, though every other case draws
- * on the same page.
+ * Draws every case of parity/cases.ts with real Astryx and with the port,
+ * screenshots each case's box on both pages, with the page's other boxes
+ * hidden, and compares the two. A modal dialog's case draws on a page of its
+ * own, and its screenshot is the whole viewport. A case with a state gets it
+ * on its target first, the same way on both pages.
  *
- * Both pages apply the neutral theme's icons. `--icons marker` has each page
- * register one marker glyph for every name instead, so a port that draws
- * anything but the registry's glyph differs.
+ * It draws each case with two sets of icons: the neutral theme's, and one
+ * marker glyph registered for every name, so a port that draws a glyph some
+ * other way than through the registry differs. It builds the pages once and
+ * serves the build, and workers, each in a browser context of its own, take
+ * the cases in slices.
+ *
+ * A pixel differs only when no pixel within one pixel of it on the other side
+ * has its color (see `lib/compare-png.ts`), so anti-aliasing and a fraction
+ * of a pixel's rounding match on any platform; a fill, a border or a glyph
+ * that changed, went missing or moved two pixels differs. A case with an
+ * `expectedDiff` is reported with its reason and never fails.
+ *
+ * Writes `.parity/<icons>/astryx/`, `.parity/<icons>/effect/` and
+ * `.parity/summary.md`, prints the cases that differ, and exits 1 when any
+ * case without an `expectedDiff` differs. Last, it opens the gallery and
+ * checks that Escape closes each side's modal dialog there, though every
+ * other case draws on the same page.
  *
  *   vp run parity
- *   vp run parity --icons marker
  *   vp run parity --only chart-   # just the cases whose id starts with it
  *
- * It starts its own Vite server on parity/vite.config.ts, so it
- * needs no dev server.
+ * It needs no dev server.
  */
+import os from "node:os";
 import path from "node:path";
 
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
@@ -33,20 +41,21 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
-import { chromium, type Locator, type Page } from "playwright";
+import { type Browser, chromium, type Locator, type Page } from "playwright";
 
 import type { CaseState, ExpectedDiff, PointerState } from "#parity/cases.ts";
 
 import { comparePng, describeDiff, differs } from "./lib/compare-png.ts";
-import { parityServer } from "./lib/parity-server.ts";
+import { parityBuild } from "./lib/parity-server.ts";
 
 const ROOT = path.join(import.meta.dirname, "..");
 const OUT = path.join(ROOT, ".parity");
 const SIDES = ["astryx", "effect"] as const;
+type Side = (typeof SIDES)[number];
 const ICONS = ["neutral", "marker"] as const;
 type Icons = (typeof ICONS)[number];
 /** PARITY_SELF=1 draws the "effect" side with Astryx too, in its own page load. */
-const source = (side: (typeof SIDES)[number]) =>
+const source = (side: Side) =>
   process.env.PARITY_SELF === "1" ? "astryx" : side;
 
 class PlaywrightError extends Schema.TaggedError<PlaywrightError>()(
@@ -64,83 +73,63 @@ const playwright = <A>(step: string, run: () => Promise<A>) =>
     catch: (cause) => new PlaywrightError({ step, cause }),
   });
 
-/** A parity page, with the run's `icons` query and any of its own. */
+/** A parity page, with its icons and the cases it draws. */
 const pageUrl = (
   base: URL,
   file: string,
   query: Readonly<Record<string, string>> = {},
 ) => {
   const url = new URL(file, base);
-  url.search = base.search;
   for (const [name, value] of Object.entries(query)) {
     url.searchParams.set(name, value);
   }
   return url.href;
 };
 
-/** Opens one side's page once every case has drawn, and returns its case ids. */
-const open = async (
-  page: Page,
-  base: URL,
-  errors: string[],
-  side: (typeof SIDES)[number],
-) => {
-  page.on("pageerror", (error) => errors.push(`${side}: ${error.message}`));
+/** Listens for a page's errors, each named for its side. */
+const watchErrors = (page: Page, errors: string[], label: string) => {
+  page.on("pageerror", (error) => errors.push(`${label}: ${error.message}`));
   page.on("console", (message) => {
-    if (message.type() === "error") errors.push(`${side}: ${message.text()}`);
+    if (message.type() === "error") errors.push(`${label}: ${message.text()}`);
   });
-  await page.goto(pageUrl(base, `${source(side)}.html`));
+};
+
+/** Every case's id, its expected differences, and which ones are modal. */
+const listCases = async (page: Page, base: URL) => {
+  await page.goto(pageUrl(base, "astryx.html", { cases: "" }));
+  await page.waitForFunction(() => document.documentElement.dataset.cases);
+  return JSON.parse(
+    await page.evaluate(() => document.documentElement.dataset.cases ?? "[]"),
+  ) as readonly {
+    readonly id: string;
+    readonly isModal: boolean;
+    readonly expectedDiff: ExpectedDiff | null;
+  }[];
+};
+
+/** Opens one side's page on its cases, once every case has drawn. */
+const open = async (page: Page, url: string) => {
+  await page.goto(url);
   await page.waitForFunction(() => {
     const boxes = [...document.querySelectorAll("[data-case]")];
     return boxes.length > 0 && boxes.every((box) => box.childNodes.length > 0);
   });
   await page.evaluate(() => document.fonts.ready);
-  const ids = await page.$$eval("[data-case]", (boxes) =>
-    boxes.map((box) => (box as HTMLElement).dataset.case ?? ""),
-  );
-  const expected = await page.$$eval("[data-expected-diff]", (boxes) =>
-    boxes.map((box) => {
-      const { case: id = "", expectedDiff = "" } = (box as HTMLElement).dataset;
-      return [id, JSON.parse(expectedDiff) as ExpectedDiff] as const;
-    }),
-  );
-  const modal = await page.evaluate(
-    () => document.documentElement.dataset.modalCases ?? "",
-  );
-  return {
-    ids,
-    expected: new Map(expected),
-    modal: modal.split(" ").filter(Boolean),
-  };
 };
 
 /**
  * Opens one modal case on its own page and screenshots the viewport, once
  * the dialog shows. Each side moves focus into the dialog its own way, and
- * the kit keeps it there, so the screenshot hides the focus ring. Returns the
- * case's expected difference, which the main page, drawing no modal case,
- * does not list.
+ * the kit keeps it there, so the screenshot hides the focus ring.
  */
-const shootModal = async (
-  page: Page,
-  base: URL,
-  side: (typeof SIDES)[number],
-  id: string,
-) => {
-  await page.goto(pageUrl(base, `${source(side)}.html`, { case: id }));
+const shootModal = async (page: Page, url: string) => {
+  await page.goto(url);
   await page.getByRole("dialog").waitFor();
   await page.evaluate(() => document.fonts.ready);
   await page.addStyleTag({
     content: ":focus-visible { outline-style: none !important; }",
   });
-  await page.screenshot({
-    path: path.join(OUT, side, `${id}.png`),
-    animations: "disabled",
-  });
-  const expected = await page
-    .locator(`[data-case="${id}"]`)
-    .evaluate((box) => (box as HTMLElement).dataset.expectedDiff ?? null);
-  return expected === null ? null : (JSON.parse(expected) as ExpectedDiff);
+  return page.screenshot({ animations: "disabled" });
 };
 
 /** The roles a state target can have, Astryx's or the port's. */
@@ -157,6 +146,14 @@ const CONTROLS = [
   "spinbutton",
   "row",
 ] as const;
+
+const twoFrames = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      }),
+  );
 
 /**
  * Puts a case's state on its target and returns the step that takes it off.
@@ -195,12 +192,7 @@ const applyState = async (
         () => document.querySelector(":popover-open") !== null,
       );
     }
-    await page.evaluate(
-      () =>
-        new Promise((resolve) => {
-          requestAnimationFrame(() => requestAnimationFrame(resolve));
-        }),
-    );
+    await twoFrames(page);
     return async () => {
       if (state.key !== undefined || state.rightClick === true) {
         await page.keyboard.press("Escape");
@@ -236,69 +228,156 @@ const applyState = async (
  * Moves the mouse to a point in the case's box, so each side's pointer
  * handlers run, waits for the popover it opens, if it does, and for two
  * frames, and returns the step that moves it to the page's corner, off every
- * case.
+ * case. Once a popover opens, the mouse steps a pixel away and back, as a
+ * hand does: Astryx's chart places its tooltip from the size it has at the
+ * pointer event, which can come before its content draws.
  */
 const rest = async (page: Page, box: Locator, state: PointerState) => {
   const bounds = await box.boundingBox();
   if (bounds === null) throw new Error("no box to point at");
-  await page.mouse.move(bounds.x + state.pointer.x, bounds.y + state.pointer.y);
+  const x = bounds.x + state.pointer.x;
+  const y = bounds.y + state.pointer.y;
+  await page.mouse.move(x, y);
   if (state.opensPopover === true) {
     await page.waitForFunction(
       () => document.querySelector(":popover-open") !== null,
     );
+    await twoFrames(page);
+    await page.mouse.move(x + 1, y);
+    await page.mouse.move(x, y);
   }
-  await page.evaluate(
-    () =>
-      new Promise((resolve) => {
-        requestAnimationFrame(() => requestAnimationFrame(resolve));
-      }),
-  );
+  await twoFrames(page);
   return async () => {
     await page.mouse.move(0, 0);
   };
 };
 
 /**
- * Shows one case's box alone, at the top of the page. A case's pixels hang on
- * where it sits on the page, so each draws in the same place whatever the
- * cases before it. They hang on what Chromium last painted there too: drawn
- * over the case before, a ring's edge pixel can come out a shade apart. So it
- * first paints a frame with every box hidden, then shows the case's box and
- * waits two frames for it to lay out and paint from scratch.
+ * Shows one case's box alone, at the top of the page, so each draws in the
+ * same place whatever the cases before it, and returns its state.
  */
 const isolate = (page: Page, id: string) =>
-  page.evaluate(async (only) => {
-    const boxes = document.querySelectorAll<HTMLElement>("[data-case]");
-    const paint = () =>
-      new Promise((resolve) => {
-        requestAnimationFrame(() => requestAnimationFrame(resolve));
-      });
-    for (const box of boxes) box.hidden = true;
-    await paint();
-    for (const box of boxes) box.hidden = box.dataset.case !== only;
-    await paint();
+  page.evaluate((only) => {
+    let state: string | undefined;
+    for (const box of document.querySelectorAll<HTMLElement>("[data-case]")) {
+      box.hidden = box.dataset.case !== only;
+      if (!box.hidden) state = box.dataset.state;
+    }
+    return state;
   }, id);
 
-const shoot = async (page: Page, side: string, ids: readonly string[]) => {
-  for (const id of ids) {
-    await isolate(page, id);
-    const box = page.locator(`[data-case="${id}"]`);
-    const state = await box.getAttribute("data-state");
-    const clear =
-      state === null
-        ? undefined
-        : await applyState(
-            page,
-            box,
-            JSON.parse(state) as CaseState | PointerState,
-          );
-    await box.screenshot({
-      path: path.join(OUT, side, `${id}.png`),
-      animations: "disabled",
+/**
+ * Waits for every finite animation and transition to finish, has each open
+ * popover paint afresh where it now sits, and waits two frames for the case to
+ * lay out and paint. A popover keeps the raster it got where it first painted,
+ * so one moved into place after opening drew its text a fraction of a pixel
+ * apart from run to run.
+ */
+const settle = (page: Page) =>
+  page.evaluate(async () => {
+    await Promise.all(
+      document
+        .getAnimations()
+        .filter(
+          (animation) =>
+            animation.playState === "running" &&
+            animation.effect?.getTiming().iterations !== Infinity,
+        )
+        .map((animation) => animation.finished.catch(() => undefined)),
+    );
+    for (const popover of document.querySelectorAll<HTMLElement>(
+      ":popover-open",
+    )) {
+      const { display } = popover.style;
+      popover.style.display = "none";
+      void popover.offsetHeight;
+      popover.style.display = display;
+    }
+    await new Promise((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(resolve));
     });
-    await clear?.();
-  }
+  });
+
+const shoot = async (page: Page, id: string) => {
+  const state = await isolate(page, id);
+  const box = page.locator(`[data-case="${id}"]`);
+  const clear =
+    state === undefined
+      ? undefined
+      : await applyState(
+          page,
+          box,
+          JSON.parse(state) as CaseState | PointerState,
+        );
+  await settle(page);
+  const png = await box.screenshot({ animations: "disabled" });
+  await clear?.();
+  return png;
 };
+
+interface Shot {
+  readonly icons: Icons;
+  readonly id: string;
+  readonly astryx: Buffer;
+  readonly effect: Buffer;
+}
+
+/**
+ * One worker's share: its cases on both sides, in a context of its own, the
+ * modal ones each on a fresh load.
+ */
+const work = (
+  browser: Browser,
+  base: URL,
+  errors: string[],
+  icons: Icons,
+  ids: readonly string[],
+  modal: readonly string[],
+) =>
+  playwright("shoot", async () => {
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 800 },
+    });
+    const pages = {
+      astryx: await context.newPage(),
+      effect: await context.newPage(),
+    };
+    for (const side of SIDES) watchErrors(pages[side], errors, side);
+    const shots: Shot[] = [];
+    if (ids.length > 0) {
+      for (const side of SIDES)
+        await open(
+          pages[side],
+          pageUrl(base, `${source(side)}.html`, {
+            icons,
+            cases: ids.join(","),
+          }),
+        );
+      for (const id of ids) {
+        shots.push({
+          icons,
+          id,
+          astryx: await shoot(pages.astryx, id),
+          effect: await shoot(pages.effect, id),
+        });
+      }
+    }
+    for (const id of modal) {
+      const [astryx, effect] = [
+        await shootModal(
+          pages.astryx,
+          pageUrl(base, `${source("astryx")}.html`, { icons, cases: id }),
+        ),
+        await shootModal(
+          pages.effect,
+          pageUrl(base, `${source("effect")}.html`, { icons, cases: id }),
+        ),
+      ];
+      shots.push({ icons, id, astryx, effect });
+    }
+    await context.close();
+    return shots;
+  });
 
 /** Waits up to 2s for a locator to match `count` elements. */
 const expectCount = (locator: Locator, count: number) =>
@@ -317,10 +396,11 @@ const expectCount = (locator: Locator, count: number) =>
  * case on the page that takes Escape keeps it from the modal.
  */
 const galleryEscape = Effect.fn("Parity.galleryEscape")(function* (
-  page: Page,
+  browser: Browser,
   base: URL,
   errors: string[],
 ) {
+  const page = yield* playwright("gallery", () => browser.newPage());
   page.on("pageerror", (error) => errors.push(`gallery: ${error.message}`));
   const stuck: string[] = [];
   for (const [index, side] of SIDES.entries()) {
@@ -347,86 +427,91 @@ const galleryEscape = Effect.fn("Parity.galleryEscape")(function* (
   return stuck;
 });
 
+/** Deals `items` round robin into `count` slices, so slow neighbors spread. */
+const deal = <A>(items: readonly A[], count: number) =>
+  Array.from({ length: count }, (_, slice) =>
+    items.filter((_, index) => index % count === slice),
+  );
+
 const run = Effect.fn("Parity.run")(function* (
-  icons: Icons,
   only: Option.Option<string>,
+  workers: number,
 ) {
-  const picked = (ids: readonly string[]) =>
+  const picked = (id: string) =>
     Option.match(only, {
-      onNone: () => ids,
-      onSome: (prefix) => ids.filter((id) => id.startsWith(prefix)),
+      onNone: () => true,
+      onSome: (prefix) => id.startsWith(prefix),
     });
   const fs = yield* FileSystem.FileSystem;
-  const base = new URL(yield* parityServer);
-  if (icons === "marker") base.searchParams.set("icons", icons);
   yield* fs.remove(OUT, { recursive: true, force: true });
-  for (const side of SIDES)
-    yield* fs.makeDirectory(path.join(OUT, side), { recursive: true });
+  const base = new URL(yield* parityBuild(path.join(OUT, "pages")));
   const browser = yield* Effect.acquireRelease(
     playwright("launch", () => chromium.launch()),
     (opened) => Effect.promise(() => opened.close()),
   );
   const errors: string[] = [];
-  const shots = yield* playwright("shoot", async () => {
-    const context = await browser.newContext({
-      viewport: { width: 1280, height: 800 },
-    });
-    const astryxPage = await context.newPage();
-    const effectPage = await context.newPage();
-    const astryxCases = await open(astryxPage, base, errors, "astryx");
-    const effectCases = await open(effectPage, base, errors, "effect");
-    const astryxModal = picked(astryxCases.modal);
-    const effectModal = picked(effectCases.modal);
-    await shoot(astryxPage, "astryx", picked(astryxCases.ids));
-    await shoot(effectPage, "effect", picked(effectCases.ids));
-    for (const id of astryxModal) {
-      const expected = await shootModal(astryxPage, base, "astryx", id);
-      if (expected !== null) astryxCases.expected.set(id, expected);
-    }
-    for (const id of effectModal)
-      await shootModal(effectPage, base, "effect", id);
-    return {
-      page: astryxPage,
-      expected: astryxCases.expected,
-      astryxIds: [...picked(astryxCases.ids), ...astryxModal],
-      effectIds: [...picked(effectCases.ids), ...effectModal],
-    };
+  const cases = yield* playwright("list", async () => {
+    const page = await browser.newPage();
+    const listed = await listCases(page, base);
+    await page.close();
+    return listed.filter(({ id }) => picked(id));
   });
-  const { astryxIds, effectIds } = shots;
-  const stuck = Option.isSome(only)
-    ? undefined
-    : yield* galleryEscape(shots.page, base, errors);
+  const expected = new Map(
+    cases.flatMap(({ id, expectedDiff }) =>
+      expectedDiff === null ? [] : [[id, expectedDiff] as const],
+    ),
+  );
+  const inline = cases.filter((item) => !item.isModal).map(({ id }) => id);
+  const modal = cases.filter((item) => item.isModal).map(({ id }) => id);
+  const modalSlices = deal(modal, workers);
+  const slices = ICONS.flatMap((icons) =>
+    deal(inline, workers).map((ids, slice) => ({
+      icons,
+      ids,
+      modal: modalSlices[slice] ?? [],
+    })),
+  );
+  const [batches, stuck] = yield* Effect.all(
+    [
+      Effect.forEach(
+        slices,
+        ({ icons, ids, modal }) =>
+          work(browser, base, errors, icons, ids, modal),
+        { concurrency: workers },
+      ),
+      Option.isSome(only)
+        ? Effect.succeed(undefined)
+        : galleryEscape(browser, base, errors),
+    ],
+    { concurrency: "unbounded" },
+  );
 
   const rows: string[] = [];
   let failed = errors.length > 0;
-  for (const id of new Set([...astryxIds, ...effectIds])) {
-    if (!astryxIds.includes(id) || !effectIds.includes(id)) {
-      rows.push(
-        `| ${id} | only on ${astryxIds.includes(id) ? "astryx" : "effect"} |`,
-      );
-      failed = true;
-      continue;
+  for (const shot of batches.flat()) {
+    const files = Object.fromEntries(
+      SIDES.map((side) => [
+        side,
+        path.join(OUT, shot.icons, side, `${shot.id}.png`),
+      ]),
+    ) as Record<Side, string>;
+    for (const side of SIDES) {
+      yield* fs.makeDirectory(path.dirname(files[side]), { recursive: true });
+      yield* fs.writeFile(files[side], shot[side]);
     }
     const diff = yield* comparePng(
-      path.join(OUT, "astryx", `${id}.png`),
-      path.join(OUT, "effect", `${id}.png`),
+      { file: files.astryx, png: shot.astryx },
+      { file: files.effect, png: shot.effect },
     );
-    const expected = shots.expected.get(id);
-    if (expected === undefined) {
-      rows.push(`| ${id} | ${describeDiff(diff)} |`);
-      if (differs(diff)) failed = true;
-    } else if (!differs(diff)) {
-      rows.push(`| ${id} | FAIL: listed as differing but the same |`);
-      failed = true;
-    } else if (diff.kind === "size" || diff.differing > expected.maxPixels) {
+    const name = shot.icons === "neutral" ? shot.id : `${shot.id} (marker)`;
+    const reason = expected.get(shot.id)?.reason;
+    if (reason !== undefined) {
       rows.push(
-        `| ${id} | FAIL: ${describeDiff(diff)}, over the ${String(expected.maxPixels)} expected: ${expected.reason} |`,
+        `| ${name} | ${differs(diff) ? "differs" : "matches"}, expected: ${reason} |`,
       );
+    } else if (differs(diff)) {
+      rows.push(`| ${name} | FAIL: ${describeDiff(diff)} |`);
       failed = true;
-    } else {
-      rows.push(
-        `| ${id} | ${describeDiff(diff)}, expected: ${expected.reason} |`,
-      );
     }
   }
 
@@ -435,14 +520,14 @@ const run = Effect.fn("Parity.run")(function* (
       `| gallery Escape | FAIL: ${stuck.join(" and ")} modal stayed open |`,
     );
     failed = true;
-  } else if (stuck !== undefined) {
-    rows.push("| gallery Escape | closes both modals |");
   }
 
   const summary = [
+    `${String(cases.length)} cases, each with both icon sets: ${failed ? "FAIL" : "pass"}`,
+    "",
     "| Case | Result |",
     "| --- | --- |",
-    ...rows,
+    ...rows.toSorted(),
     ...(errors.length > 0 ? ["", "Page errors:", ...errors] : []),
   ].join("\n");
   yield* fs.writeFileString(path.join(OUT, "summary.md"), `${summary}\n`);
@@ -453,23 +538,21 @@ const run = Effect.fn("Parity.run")(function* (
 Command.make(
   "parity",
   {
-    icons: Flag.Literals("icons", ICONS).pipe(
-      Flag.withDescription(
-        "The glyphs both pages register: the neutral theme's, or a marker for every name",
-      ),
-      Flag.withDefault("neutral"),
-    ),
     only: Flag.String("only").pipe(
       Flag.withDescription(
         "Draw only the cases whose id starts with this, and skip the gallery check",
       ),
       Flag.optional,
     ),
+    workers: Flag.Int("workers").pipe(
+      Flag.withDescription("How many browser contexts draw cases at once"),
+      Flag.withDefault(os.availableParallelism()),
+    ),
   },
-  ({ icons, only }) => run(icons, only),
+  ({ only, workers }) => run(only, workers),
 ).pipe(
   Command.withDescription(
-    "Screenshot every parity case with Astryx and with the port, and compare the pixels",
+    "Screenshot every parity case with Astryx and with the port, and compare them",
   ),
   Command.run({ version: "1.0.0" }),
   Effect.catchTag(

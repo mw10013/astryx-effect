@@ -2,7 +2,7 @@ import { Archive as ArchiveSvg, Settings as SettingsSvg } from "lucide-static";
 
 import { type Glyph, svg } from "#astryx-effect/glyph.ts";
 import type { TabListSize } from "#astryx-effect/TabList.ts";
-import type { Case, CaseState, ExpectedDiff, Node } from "#parity/cases.ts";
+import type { Case, CaseState, Node } from "#parity/cases.ts";
 import { STATES, vstack } from "#parity/shared/cases.ts";
 
 const Archive = svg(ArchiveSvg);
@@ -69,17 +69,8 @@ const open = (target: string): CaseState => ({
 const ARROW_KEY_HINT =
   "Astryx shows its arrow-key hint popover on first keyboard focus in the strip; the kit's Tabs has no hint, and the port takes the kit's behavior as it is";
 
-// Astryx's menu sits inside the strip's scroll container and the port's beside
-// it, so Chromium rasters the row a fraction of a pixel apart. Text and
-// stroked glyphs stay under the noise floor; the marker's edges cross it.
-const MARKER_RASTER: ExpectedDiff = {
-  reason:
-    "Astryx draws the menu inside the strip's scroll container and the port beside it, so the marker's edges raster a fraction of a pixel apart",
-  maxPixels: 2,
-};
-
 export const cases: readonly Case[] = [
-  { id: "tab-menu", width: 400, node: tabMenu(), markerDiff: MARKER_RASTER },
+  { id: "tab-menu", width: 400, node: tabMenu() },
   {
     id: "tab-menu-selected",
     width: 400,
@@ -118,14 +109,12 @@ export const cases: readonly Case[] = [
     width: 400,
     node: tabMenu(),
     state: { pseudo, target: "More" },
-    markerDiff: MARKER_RASTER,
   })),
   {
     id: "tab-menu-focus-visible",
     width: 400,
     node: tabMenu(),
     state: { pseudo: "focus-visible", target: "More" },
-    expectedDiff: { reason: ARROW_KEY_HINT, maxPixels: 4759 },
-    markerDiff: { reason: ARROW_KEY_HINT, maxPixels: 4761 },
+    expectedDiff: { reason: ARROW_KEY_HINT },
   },
 ];

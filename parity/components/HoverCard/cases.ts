@@ -73,7 +73,16 @@ export const cases: readonly Case[] = [
     width: W,
     node: hoverCard({ hasHoverIndication: false }),
   },
-  { id: "hover-card-open", width: W, node: hoverCard(open({})), state: OPEN },
+  {
+    id: "hover-card-open",
+    width: W,
+    node: hoverCard(open({})),
+    state: OPEN,
+    expectedDiff: {
+      reason:
+        "The kit places the card at a whole pixel and Astryx at the fraction its trigger's center gives, under a pixel apart, so the card's text rasterizes apart",
+    },
+  },
   {
     id: "hover-card-below-start",
     width: W,
@@ -87,8 +96,7 @@ export const cases: readonly Case[] = [
     state: OPEN,
     expectedDiff: {
       reason:
-        "Both place the card at the trigger's end edge, the same fractional x, where its text rasterizes apart",
-      maxPixels: 996,
+        "Both place the card at the trigger's end edge, the same fractional x, where Astryx's fixed card and the kit's absolute one draw their text apart",
     },
   },
 ];

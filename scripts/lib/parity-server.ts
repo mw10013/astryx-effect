@@ -2,7 +2,7 @@ import path from "node:path";
 
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { createServer } from "vite";
+import { build, createServer, preview } from "vite";
 
 export class ParityServerError extends Schema.TaggedError<ParityServerError>()(
   "ParityServerError",
@@ -13,15 +13,22 @@ export class ParityServerError extends Schema.TaggedError<ParityServerError>()(
   }
 }
 
-/** A Vite server on parity/vite.config.ts for the scope's life, and its base URL. */
+const PARITY = path.join(import.meta.dirname, "../../parity");
+const CONFIG = path.join(PARITY, "vite.config.ts");
+
+const baseUrl = (urls: { readonly local: readonly string[] } | null) => {
+  const base = urls?.local[0];
+  return base === undefined
+    ? new ParityServerError({ cause: "it has no URL" })
+    : Effect.succeed(base);
+};
+
+/** A Vite dev server on parity/vite.config.ts for the scope's life, and its base URL. */
 export const parityServer = Effect.acquireRelease(
   Effect.tryPromise({
     try: async () => {
       const server = await createServer({
-        configFile: path.join(
-          import.meta.dirname,
-          "../../parity/vite.config.ts",
-        ),
+        configFile: CONFIG,
         server: { port: 0 },
         // A cache left by an older tree lacks the deps a new case imports, so
         // Vite would optimize them mid-run and answer the page's requests for
@@ -36,11 +43,44 @@ export const parityServer = Effect.acquireRelease(
     catch: (cause) => new ParityServerError({ cause }),
   }),
   (server) => Effect.promise(() => server.close()),
-).pipe(
-  Effect.flatMap((server) => {
-    const base = server.resolvedUrls?.local[0];
-    return base === undefined
-      ? new ParityServerError({ cause: "it has no URL" })
-      : Effect.succeed(base);
-  }),
-);
+).pipe(Effect.flatMap((server) => baseUrl(server.resolvedUrls)));
+
+/**
+ * The parity pages built into `outDir` and served from there for the scope's
+ * life, and their base URL. A built page loads a few bundles where the dev
+ * server answers a request per module, so many pages can load at once.
+ */
+export const parityBuild = (outDir: string) =>
+  Effect.acquireRelease(
+    Effect.tryPromise({
+      try: async () => {
+        await build({
+          configFile: CONFIG,
+          logLevel: "error",
+          build: {
+            outDir,
+            emptyOutDir: true,
+            minify: false,
+            cssCodeSplit: false,
+            reportCompressedSize: false,
+            rolldownOptions: {
+              input: Object.fromEntries(
+                ["astryx", "effect", "gallery"].map((page) => [
+                  page,
+                  path.join(PARITY, `${page}.html`),
+                ]),
+              ),
+            },
+          },
+        });
+        return preview({
+          configFile: CONFIG,
+          logLevel: "error",
+          build: { outDir },
+          preview: { port: 0, host: "127.0.0.1" },
+        });
+      },
+      catch: (cause) => new ParityServerError({ cause }),
+    }),
+    (server) => Effect.promise(() => server.close()),
+  ).pipe(Effect.flatMap((server) => baseUrl(server.resolvedUrls)));

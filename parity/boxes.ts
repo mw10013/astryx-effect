@@ -1,5 +1,4 @@
 import { type Case, CASES } from "./cases.ts";
-import { ICONS } from "./shared/icons.ts";
 
 /**
  * A case that draws a modal dialog, in the top layer over the whole page,
@@ -12,33 +11,32 @@ export const isModal = (item: Case) =>
 /**
  * Appends one box per case to `#cases`, the element `scripts/parity.ts`
  * screenshots, and pairs each with its case. A case's state rides on its box
- * as `data-state`, its JSON, for the script to apply, and the expected
- * difference of the page's icon pass as `data-expected-diff`, its JSON. Both pages build the
+ * as `data-state`, its JSON, for the script to apply. Both pages build the
  * boxes with this same DOM code, so only the case inside differs between them.
+ * `<html data-cases>` lists every case for the script: its id, whether it is
+ * modal, and its expected difference.
  *
- * With `?case=<id>`, the page draws that case alone; without, it draws every
- * case but the modal ones, whose ids it lists in `<html data-modal-cases>`.
+ * With `?cases=<id>,<id>`, the page draws those cases; without, it draws
+ * every case but the modal ones.
  */
 export const boxes = (): readonly (readonly [Case, HTMLElement])[] => {
   const main = document.querySelector("#cases");
   if (main === null) throw new Error("the page has no #cases");
-  const only = new URLSearchParams(location.search).get("case");
-  document.documentElement.dataset.modalCases = CASES.filter(isModal)
-    .map(({ id }) => id)
-    .join(" ");
+  const only = new URLSearchParams(location.search).get("cases")?.split(",");
+  document.documentElement.dataset.cases = JSON.stringify(
+    CASES.map((item) => ({
+      id: item.id,
+      isModal: isModal(item),
+      expectedDiff: item.expectedDiff ?? null,
+    })),
+  );
   return CASES.filter((item) =>
-    only === null ? !isModal(item) : item.id === only,
+    only === undefined ? !isModal(item) : only.includes(item.id),
   ).map((item) => {
     const box = document.createElement("div");
     box.dataset.case = item.id;
     if (item.state !== undefined)
       box.dataset.state = JSON.stringify(item.state);
-    const expectedDiff =
-      ICONS === "marker"
-        ? (item.markerDiff ?? item.expectedDiff)
-        : item.expectedDiff;
-    if (expectedDiff !== undefined)
-      box.dataset.expectedDiff = JSON.stringify(expectedDiff);
     box.style.width = `${String(item.width)}px`;
     main.append(box);
     return [item, box] as const;

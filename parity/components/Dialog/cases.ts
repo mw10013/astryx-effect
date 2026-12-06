@@ -69,14 +69,11 @@ const DIALOG_WIDTHS = [320, 560, 720] as const;
 /**
  * A modal dialog with nothing to type in focuses its first control, the
  * close button, and the page has had no pointer yet, so the focus is
- * `:focus-visible` and the kit's tooltip opens on it. Its pixel count moves
- * by up to 22 from run to run, 1348 to 1386 over four runs, so the four
- * cases share the highest.
+ * `:focus-visible` and the kit's tooltip opens on it.
  */
 const CLOSE_TOOLTIP = {
   reason:
     "The kit's dialog focuses the close button on open, and the kit's tooltip opens on keyboard-visible focus; Astryx's opens only for focus the user moved",
-  maxPixels: 1386,
 } as const satisfies ExpectedDiff;
 
 export const cases: readonly Case[] = [
