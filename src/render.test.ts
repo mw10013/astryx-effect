@@ -21,6 +21,8 @@ import { sortTableData, Table, type TableSortState } from "./Table.ts";
 import { Text } from "./Text.ts";
 import { TextInput, type TextInputProps } from "./TextInput.ts";
 import { Thumbnail } from "./Thumbnail.ts";
+import { TopNav } from "./TopNav.ts";
+import { TopNavHeading } from "./TopNavHeading.ts";
 import { TopNavItem } from "./TopNavItem.ts";
 
 // The components' `h`, outside a component.
@@ -282,6 +284,45 @@ describe("SideNavHeading", () => {
     assert.notInclude(rows[1], "href=");
     assert.include(rows[1], 'aria-disabled="true"');
     assert.include(html, 'role="separator"');
+  });
+});
+
+describe("TopNav", () => {
+  it("is a navigation landmark named Top navigation unless labelled", () => {
+    const bar = TopNav(h, { startContent: "Home" });
+    assert.strictEqual(bar.tag, "nav");
+    assert.strictEqual(bar.elementAttrs.role, "navigation");
+    assert.strictEqual(bar.elementAttrs["aria-label"], "Top navigation");
+    const named = TopNav(h, { label: "Main navigation" });
+    assert.strictEqual(named.elementAttrs["aria-label"], "Main navigation");
+  });
+});
+
+describe("TopNavHeading", () => {
+  it("links the whole heading, and names a linked logo alone", () => {
+    const linked = TopNavHeading(h, { heading: "Saas", headingHref: "/" });
+    assert.strictEqual(linked.tag, "a");
+    assert.strictEqual(linked.elementAttrs.href, "/");
+    const logo = TopNavHeading(h, {
+      logo: "S",
+      logoLabel: "Saas home",
+      headingHref: "/",
+    });
+    assert.strictEqual(logo.tag, "a");
+    assert.strictEqual(logo.elementAttrs["aria-label"], "Saas home");
+    assert.strictEqual(TopNavHeading(h, { heading: "Saas" }).tag, "div");
+  });
+
+  it("opens its menu of links from the whole heading", async () => {
+    const html = await renderView((h) =>
+      TopNavHeading(h, {
+        heading: "Saas",
+        menu: { items: [{ label: "Dashboard", href: "/dashboard" }] },
+      }),
+    );
+    const trigger = /<button[^>]*aria-haspopup="menu"[^>]*>/u.exec(html)?.[0];
+    assert.include(trigger, 'aria-label="Saas, Open menu"');
+    assert.match(html, /<a[^>]*role="menuitem"[^>]*href="\/dashboard"/u);
   });
 });
 
