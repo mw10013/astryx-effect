@@ -25,11 +25,17 @@
  * `data-active` (a `Tabs` tab), not the kit's `data-pressed`, which a
  * popup's trigger also carries while its popup is open.
  *
- * Left out: the polite live region that says "Loading" (the kit asks the
- * caller for a `role="status"` element instead); `ButtonGroup` and
- * `InputGroup` styles; the touch press that Astryx's press controller writes
- * as `data-astryx-press`, with its press layer and wider touch target; the
- * tooltip for a cut-off label.
+ * With `href`, it is Astryx's link mode: an `<a>` with the same look and no
+ * underline, which the router follows as any anchor, and no kit behavior.
+ * Astryx draws a disabled link as a `<button>`; here a caller that needs a
+ * disabled one leaves out `href` and disables the button.
+ *
+ * Left out: a busy link, which Astryx keeps as an `<a>` whose activation it
+ * blocks; the custom link component `as`; the polite live region that says
+ * "Loading" (the kit asks the caller for a `role="status"` element
+ * instead); `ButtonGroup` and `InputGroup` styles; the touch press that
+ * Astryx's press controller writes as `data-astryx-press`, with its press
+ * layer and wider touch target; the tooltip for a cut-off label.
  *
  * Astryx's `tooltip` string draws a tooltip from the button itself. Here a
  * `Tooltip` around the button draws it, and `tooltip` takes the kit's
@@ -180,6 +186,9 @@ const styles = stylex.create({
     overflow: "hidden",
     textOverflow: "ellipsis",
     minWidth: 0,
+  },
+  link: {
+    textDecoration: "none",
   },
 });
 
@@ -340,32 +349,50 @@ export type ButtonBehaviorProps<M> = (
   readonly tooltip?: TooltipTrigger | undefined;
 };
 
-export type ButtonProps<M> = ButtonLookProps<M> & ButtonBehaviorProps<M>;
+export type ButtonProps<M> = ButtonLookProps<M> &
+  ButtonBehaviorProps<M> & { readonly href?: undefined };
+
+/**
+ * Link mode, Astryx's `href`: an `<a>` with the button's look, which the
+ * router follows as it does any anchor. It has no kit behavior, so it takes
+ * no `props`, `onPress`, `element` or busy state, and no form attributes.
+ */
+export type ButtonLinkProps<M> = Omit<
+  ButtonLookProps<M>,
+  "isLoading" | "name" | "value" | "form"
+> & {
+  readonly href: string;
+  /** The anchor's `target`, such as `_blank`. */
+  readonly target?: string | undefined;
+  /** The anchor's `rel`, such as `noopener noreferrer`. */
+  readonly rel?: string | undefined;
+  /** The `trigger` part of the `Tooltip` that describes the link. */
+  readonly tooltip?: TooltipTrigger | undefined;
+  readonly element?: undefined;
+  readonly props?: undefined;
+  readonly onPress?: undefined;
+};
+
+/** Every Astryx prop `Button` takes, in either mode, for `props.test.ts`. */
+export type ButtonAllLookProps<M> = ButtonLookProps<M> &
+  Pick<ButtonLinkProps<M>, "target" | "rel"> & {
+    readonly href?: string | undefined;
+  };
 
 const size = (value: SizeValue | undefined) =>
   typeof value === "number" ? `${String(value)}px` : value;
 
 /**
- * A button with Astryx's look and the kit's behavior. Returns the
- * `<button>`'s builder with its label and icon drawn, so the caller chains
- * attributes, not children, and a click only beside `element`. A kit part
- * that dresses a button, such as `Menu`'s `trigger`, `Dialog`'s `close` or
- * `Toolbar`'s `button`, comes in as `element`.
+ * Draws the button's look on `base`, a `<button>` or a link mode `<a>`: its
+ * classes, theme attributes, label, icon and end content.
  */
-export const Button = <M>(
+const dress = <M, T extends "a" | "button">(
   h: Html.H<M>,
-  props: ButtonProps<M>,
-): ElementOf<M, "button"> => buttonWithContent(h, props, undefined);
-
-/**
- * `Button` with `content` drawn in the label's place, as Astryx's `children`;
- * `label` then names the button. `ToggleButton` draws its label this way.
- */
-export const buttonWithContent = <M>(
-  h: Html.H<M>,
-  props: ButtonProps<M>,
+  base: ElementOf<M, T>,
+  props: Omit<ButtonLookProps<M>, "name" | "value" | "form">,
   content: View.Content<M> | string | undefined,
-): ElementOf<M, "button"> => {
+  isLink = false,
+): ElementOf<M, T> => {
   const variant = props.variant ?? "secondary";
   const buttonSize = props.size ?? "md";
   const elevation = props.elevation ?? "none";
@@ -373,9 +400,8 @@ export const buttonWithContent = <M>(
   const isSolid = variant !== "ghost";
   const isLoading = props.isLoading === true;
   const iconSize = iconSizeByButtonSize[buttonSize];
-  const base = props.element ?? elementOf(h, "button");
-  const button = withStyleX(
-    withThemeProps(props.tooltip?.(base) ?? base, "button", {
+  return withStyleX(
+    withThemeProps(base, "button", {
       variant,
       size: buttonSize,
       elevation,
@@ -391,13 +417,11 @@ export const buttonWithContent = <M>(
       elevationStyles[elevation],
       isSolid && forcedColorsEdge.standalone,
       variants[variant],
+      isLink && styles.link,
       props.xstyle,
     ],
     { width: size(props.width) },
   )
-    .attr("name", props.name)
-    .attr("value", props.value === undefined ? undefined : String(props.value))
-    .attr("form", props.form)
     .attr(
       "aria-label",
       (isIconOnly && props.label !== "") ||
@@ -435,6 +459,52 @@ export const buttonWithContent = <M>(
             ),
         ),
     );
+};
+
+/**
+ * A button with Astryx's look and the kit's behavior. Returns the
+ * `<button>`'s builder with its label and icon drawn, so the caller chains
+ * attributes, not children, and a click only beside `element`. A kit part
+ * that dresses a button, such as `Menu`'s `trigger`, `Dialog`'s `close` or
+ * `Toolbar`'s `button`, comes in as `element`. With `href`, it is a link
+ * styled as a button, and returns the `<a>`'s builder.
+ */
+export function Button<M>(
+  h: Html.H<M>,
+  props: ButtonLinkProps<M>,
+): ElementOf<M, "a">;
+export function Button<M>(
+  h: Html.H<M>,
+  props: ButtonProps<M>,
+): ElementOf<M, "button">;
+export function Button<M>(
+  h: Html.H<M>,
+  props: ButtonProps<M> | ButtonLinkProps<M>,
+): ElementOf<M, "a"> | ElementOf<M, "button"> {
+  if (!("href" in props) || props.href === undefined)
+    return buttonWithContent(h, props, undefined);
+  const base = elementOf(h, "a");
+  return dress(h, props.tooltip?.(base) ?? base, props, undefined, true)
+    .attr("href", props.href)
+    .attr("target", props.target)
+    .attr("rel", props.rel);
+}
+
+/**
+ * `Button` with `content` drawn in the label's place, as Astryx's `children`;
+ * `label` then names the button. `ToggleButton` draws its label this way.
+ */
+export const buttonWithContent = <M>(
+  h: Html.H<M>,
+  props: ButtonProps<M>,
+  content: View.Content<M> | string | undefined,
+): ElementOf<M, "button"> => {
+  const isLoading = props.isLoading === true;
+  const base = props.element ?? elementOf(h, "button");
+  const button = dress(h, props.tooltip?.(base) ?? base, props, content)
+    .attr("name", props.name)
+    .attr("value", props.value === undefined ? undefined : String(props.value))
+    .attr("form", props.form);
   if (props.element !== undefined) return button;
   return KitButton.Button(h, {
     element: button,
@@ -457,16 +527,11 @@ export const buttonActionOmissions = {
     rule: "react-runtime",
     reason: "Belongs to `clickAction`.",
   },
-  href: {
-    rule: "out-of-scope",
-    reason: "Link mode; a link is a `TopNavItem` or the caller's `h.a`.",
-  },
   as: {
     rule: "react-runtime",
-    reason: "A custom element or link component; the button is a `<button>`.",
+    reason:
+      "A custom link component, such as a router's; the router follows a plain `<a>`.",
   },
-  target: { rule: "out-of-scope", reason: "Belongs to `href`." },
-  rel: { rule: "out-of-scope", reason: "Belongs to `href`." },
   isDisabled: {
     rule: "kit-owns-it",
     reason: "The kit's `props.disabled`, with `focusableWhenDisabled`.",

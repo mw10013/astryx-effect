@@ -10,10 +10,11 @@ import type * as View from "effect/ui/View";
 
 import {
   Button,
+  buttonActionOmissions,
   type ButtonBehaviorProps,
   type ButtonLookProps,
 } from "./Button.ts";
-import type { ElementOf } from "./internal.ts";
+import type { ElementOf, OmittedProps } from "./internal.ts";
 
 export interface IconButtonLookProps<M> extends Omit<
   ButtonLookProps<M>,
@@ -32,4 +33,13 @@ export const IconButton = <M>(
   props: IconButtonProps<M>,
 ): ElementOf<M, "button"> => Button(h, { ...props, isIconOnly: true });
 
-export { buttonActionOmissions as IconButtonOmittedProps } from "./Button.ts";
+export const IconButtonOmittedProps = {
+  ...buttonActionOmissions,
+  href: {
+    rule: "out-of-scope",
+    reason:
+      "Link mode, which `Button` ports; an icon link is the caller's `h.a`.",
+  },
+  target: { rule: "out-of-scope", reason: "Belongs to `href`." },
+  rel: { rule: "out-of-scope", reason: "Belongs to `href`." },
+} satisfies OmittedProps;
