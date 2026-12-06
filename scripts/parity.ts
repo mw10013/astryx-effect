@@ -22,9 +22,9 @@
  *
  * Writes `.parity/<icons>/astryx/`, `.parity/<icons>/effect/` and
  * `.parity/summary.md`, prints the cases that differ, and exits 1 when any
- * case without an `expectedDiff` differs or any case with one matches. Last, it opens the gallery and
- * checks that Escape closes each side's modal dialog there, though every
- * other case draws on the same page.
+ * case without an `expectedDiff` differs or any case with one matches. Last,
+ * it opens the gallery and checks that Escape closes each side's modal dialog
+ * there, though every other case draws on the same page.
  *
  *   vp run parity
  *   vp run parity --only chart-   # just the cases whose id starts with it
