@@ -412,6 +412,12 @@ const PORTS = [
     lookProps: "TabMenuLookProps",
     unlisted: ["xstyle"],
   },
+  {
+    name: "TopNavMenu",
+    file: "TopNavMenu.ts",
+    lookProps: "TopNavMenuLookProps",
+    unlisted: ["xstyle"],
+  },
   { name: "Toast", file: "Toast.ts", args: "unknown" },
   {
     name: "Pagination",
