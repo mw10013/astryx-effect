@@ -1,0 +1,59 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>TimeInput</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Effect from "effect/Effect";
+      import * as Layer from "effect/Layer";
+      import * as Schema from "effect/Schema";
+      import * as BrowserHost from "effect/ui/html/BrowserHost";
+      import * as Html from "effect/ui/html/Html";
+      import * as TimeField from "effect/ui/kit/TimeField";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import { TimeInput } from "../../src/TimeInput.ts";
+
+      const { TimeOfDay } = TimeField;
+
+      const TimeInputsMessage = UiSchema.TaggedEnum({
+        CommittedTime: { time: Schema.NullOr(TimeOfDay) },
+      });
+
+      // The value is shown as text, so the test reads what the user sees.
+      const TimeInputs = Html.component({
+        name: "TimeInputs",
+        model: Schema.Struct({ time: Schema.NullOr(TimeOfDay) }),
+        message: TimeInputsMessage,
+      }).make({
+        init: () => ({ time: TimeOfDay.make("09:00") }),
+        update: ($, { time }) => $.evolve({ time: () => time }),
+        view: (h, model) =>
+          h.div.children(
+            TimeInput(h, {
+              label: "Start time",
+              hasClear: true,
+              width: 240,
+              min: TimeOfDay.make("08:00"),
+              max: TimeOfDay.make("18:00"),
+              increment: 15,
+              props: { value: model.time, now: TimeOfDay.make("12:00") },
+              onEmit: {
+                Committed: ({ time }) =>
+                  TimeInputsMessage.CommittedTime({ time }),
+              },
+            }),
+            h.output.children(`time=${model.time ?? "none"}`),
+          ),
+      });
+      BrowserHost.mount(TimeInputs, {}, document.querySelector("#mounted"), {
+        head: false,
+        key: "time-inputs",
+      }).pipe(Layer.launch, Effect.runFork);
+    </script>
+  </body>
+</html>
