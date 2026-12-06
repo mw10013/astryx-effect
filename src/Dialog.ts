@@ -231,6 +231,12 @@ const layerStructureReset = stylex.create({
   },
 });
 
+/**
+ * Astryx's `DialogPurpose` without `required`, which blocks Escape too: the
+ * kit's `AlertDialog` draws that, and its caller refuses the Escape close.
+ */
+export type DialogPurpose = "form" | "info";
+
 const GUTTER = spacingVars["--spacing-4"];
 const MAX_WIDTH = `min(100%, calc(100dvw - ${GUTTER} - ${GUTTER}))`;
 
@@ -250,6 +256,13 @@ export interface DialogLookProps<M> {
   /** The padding inside the dialog, on the spacing scale; the theme's when left out. */
   readonly padding?: SpacingStep | undefined;
   /**
+   * How the dialog dismisses, `info` by default: `info` closes on Escape and
+   * a press outside, `form` on Escape only, the kit's
+   * `disablePointerDismissal`. Astryx's `required` is `AlertDialog`, whose
+   * caller refuses the `escape-key` close.
+   */
+  readonly purpose?: DialogPurpose | undefined;
+  /**
    * The caller's `h.div` for the popup, to set an attribute or a handler on
    * it, such as a keydown that hears keys while the popup itself has focus.
    * `h.div` when left out.
@@ -267,7 +280,7 @@ export type DialogProps<M> = DialogLookProps<M> &
   >;
 
 /** The kit `AlertDialog`'s `key`, `props` and `onEmit`. */
-export type AlertDialogProps<M> = DialogLookProps<M> &
+export type AlertDialogProps<M> = Omit<DialogLookProps<M>, "purpose"> &
   Pick<
     View.Child.Options<
       KitAlertDialog.AlertDialogProps,
@@ -286,11 +299,6 @@ export const DialogOmittedProps = {
   onOpenChange: {
     rule: "kit-owns-it",
     reason: "The kit's `RequestedOpen` and `RequestedClose` events.",
-  },
-  purpose: {
-    rule: "kit-owns-it",
-    reason:
-      "The kit's `props.disablePointerDismissal`, an `onEmit` that refuses a close, or `AlertDialog`.",
   },
   isInline: {
     rule: "kit-owns-it",
@@ -403,7 +411,10 @@ export const Dialog = <M>(
 ) =>
   KitDialog.Dialog(h, {
     key: props.key,
-    props: props.props,
+    props:
+      props.purpose === "form"
+        ? { ...props.props, disablePointerDismissal: true }
+        : props.props,
     onEmit: props.onEmit,
     view: drawDialog(h, props, props.props.topLayer === false, view),
   });
