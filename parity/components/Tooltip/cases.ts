@@ -23,10 +23,8 @@ declare module "#parity/cases.ts" {
 }
 
 /**
- * Room above and below for the tooltip, off the page's edges. Aligned to the
- * start, where both sides place it at the button's own edge, a whole pixel
- * in from the box's, so its text rasterizes alike; centered, the button is
- * centered too.
+ * Room above and below for the tooltip, off the page's edges. Centered, the
+ * button is centered too.
  */
 const tooltip = (props: Partial<TooltipProps> = {}): Node =>
   vstack(
@@ -45,24 +43,13 @@ const tooltip = (props: Partial<TooltipProps> = {}): Node =>
 
 export const cases: readonly Case[] = (
   [
-    ["tooltip-top", tooltip(), undefined],
-    ["tooltip-bottom", tooltip({ side: "bottom" }), undefined],
-    [
-      "tooltip-center",
-      tooltip({ align: "center" }),
-      {
-        reason:
-          "The kit centers the popup by its whole-pixel width, so it sits a tenth of a pixel from Astryx's, and its text rasterizes apart",
-      },
-    ],
+    ["tooltip-top", tooltip()],
+    ["tooltip-bottom", tooltip({ side: "bottom" })],
+    ["tooltip-center", tooltip({ align: "center" })],
     // Too tall for the room above: it flips below, wrapped at 300px.
-    [
-      "tooltip-long",
-      tooltip({ content: LONG_TOOLTIP, align: "center" }),
-      undefined,
-    ],
+    ["tooltip-long", tooltip({ content: LONG_TOOLTIP, align: "center" })],
   ] as const
-).map(([id, node, expectedDiff]) => ({
+).map(([id, node]) => ({
   id,
   width: 400,
   node,
@@ -71,5 +58,4 @@ export const cases: readonly Case[] = (
     target: "Trash",
     opensPopover: true,
   },
-  ...(expectedDiff !== undefined && { expectedDiff }),
 }));

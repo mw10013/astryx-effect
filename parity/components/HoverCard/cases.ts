@@ -18,6 +18,8 @@ export interface HoverCardProps {
   readonly hasHoverIndication?: boolean | undefined;
   /** Draws Astryx's trigger as a link, so the case can focus it. */
   readonly isLink?: boolean | undefined;
+  /** The trigger's width, in pixels, as an inline block. */
+  readonly triggerWidth?: number | undefined;
 }
 
 declare module "#parity/cases.ts" {
@@ -31,18 +33,10 @@ declare module "#parity/cases.ts" {
 
 const TRIGGER = "Edited 3 days ago";
 
-/**
- * Room on every side of the trigger for the card, off the page's edges. A
- * card placed against the trigger's start edge needs that edge on a whole
- * pixel, where the centered trigger's is not: Astryx's card and the kit's
- * sit at the same fractional x there, and their text rasterizes apart.
- */
-const hoverCard = (
-  props: Partial<HoverCardProps> = {},
-  hAlign: "start" | "center" = "center",
-): Node =>
+/** Room on every side of the trigger for the card, off the page's edges. */
+const hoverCard = (props: Partial<HoverCardProps> = {}): Node =>
   vstack(
-    { height: 200, vAlign: "center", hAlign, padding: 2 },
+    { height: 200, vAlign: "center", hAlign: "center", padding: 2 },
     {
       component: "HoverCard",
       props: {
@@ -74,29 +68,25 @@ export const cases: readonly Case[] = [
     node: hoverCard({ hasHoverIndication: false }),
   },
   {
+    // A trigger a whole pixel wide. Over one an odd 64th of a pixel wide,
+    // Astryx rounds the half 64th of its center up and the browser cuts the
+    // kit's `left` down, so the card lands a 64th of a pixel apart, which
+    // can draw a glyph in the next quarter-pixel step.
     id: "hover-card-open",
     width: W,
-    node: hoverCard(open({})),
+    node: hoverCard(open({ triggerWidth: 120 })),
     state: OPEN,
-    expectedDiff: {
-      reason:
-        "The kit places the card at a whole pixel and Astryx at the fraction its trigger's center gives, under a pixel apart, so the card's text rasterizes apart",
-    },
   },
   {
     id: "hover-card-below-start",
     width: W,
-    node: hoverCard(open({ side: "bottom", align: "start" }), "start"),
+    node: hoverCard(open({ side: "bottom", align: "start" })),
     state: OPEN,
   },
   {
     id: "hover-card-end",
     width: 480,
-    node: hoverCard(open({ side: "inline-end" }), "start"),
+    node: hoverCard(open({ side: "inline-end" })),
     state: OPEN,
-    expectedDiff: {
-      reason:
-        "Both place the card at the trigger's end edge, the same fractional x, where Astryx's fixed card and the kit's absolute one draw their text apart",
-    },
   },
 ];

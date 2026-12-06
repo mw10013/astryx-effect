@@ -21,8 +21,8 @@ const HoverCardCase = Html.component({
   init: () => ({ open: false }),
   update: ($, { open }) => $.evolve({ open }),
   view: (h, model) => {
-    const { trigger, content, side, align, hasHoverIndication } = h.props
-      .hoverCard as HoverCardProps;
+    const { trigger, content, side, align, hasHoverIndication, triggerWidth } =
+      h.props.hoverCard as HoverCardProps;
     return HoverCard(h, {
       content,
       hasHoverIndication,
@@ -37,7 +37,19 @@ const HoverCardCase = Html.component({
         Settled: () => undefined,
       },
       view: (hoverCard) =>
-        hoverCard.trigger().attr("href", "#").children(trigger),
+        hoverCard
+          .trigger(
+            triggerWidth === undefined
+              ? {}
+              : {
+                  element: h.a.style({
+                    display: "inline-block",
+                    width: `${String(triggerWidth)}px`,
+                  }),
+                },
+          )
+          .attr("href", "#")
+          .children(trigger),
     });
   },
 });
