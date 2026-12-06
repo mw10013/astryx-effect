@@ -266,12 +266,16 @@ const iconSizeStyles = stylex.create({
  * arrow-key hint. `disabledMessage` is a `title` on the group, not a
  * tooltip: the kit's `Tooltip` triggers only on a button or a link, and a
  * disabled group's segments take no focus.
+ *
+ * The result carries the kit component it draws as `RadioGroup`. A `Scene`
+ * of the caller, where that component is a leaf, sends its events with
+ * `childEmit(<made>.RadioGroup, key, event)`.
  */
 export const makeSegmentedControl = <V extends string>(options: {
   readonly value: Schema.Codec<V, string>;
 }) => {
   const Group = RadioGroup.makeRadioGroup(options);
-  return <M>(
+  const view = <M>(
     h: Html.H<M>,
     props: SegmentedControlProps<M, V>,
     items: readonly SegmentedControlItemProps<M, V>[],
@@ -351,6 +355,7 @@ export const makeSegmentedControl = <V extends string>(options: {
           ),
     });
   };
+  return Object.assign(view, { RadioGroup: Group });
 };
 
 /** A segmented control over string values, as the kit's `RadioGroup`. */
