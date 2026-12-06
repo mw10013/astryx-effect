@@ -4,7 +4,8 @@
  * screenshots each case's box on both pages, with the page's other boxes
  * hidden, and compares the two. A modal dialog's case draws on a page of its
  * own, and its screenshot is the whole viewport. A case with a state gets it
- * on its target first, the same way on both pages.
+ * on its target first, the same way on both pages. A case that names a
+ * viewport width draws, with the others at that width, on pages loaded at it.
  *
  * It draws each case with two sets of icons: the neutral theme's, and one
  * marker glyph registered for every name, so a port that draws a glyph some
@@ -100,7 +101,13 @@ const watchErrors = (page: Page, errors: string[], label: string) => {
  */
 const PAGE_LOAD_MS = 120_000;
 
-/** Every case's id, its expected differences, and which ones are modal. */
+/** The viewport a case's pages load at when it names none. */
+const VIEWPORT = { width: 1280, height: 800 } as const;
+
+/**
+ * Every case's id, its expected differences, which ones are modal, and the
+ * viewport width each names.
+ */
 const listCases = async (page: Page, base: URL) => {
   await page.goto(pageUrl(base, "astryx.html", { cases: "" }));
   await page.waitForFunction(
@@ -113,6 +120,7 @@ const listCases = async (page: Page, base: URL) => {
   ) as readonly {
     readonly id: string;
     readonly isModal: boolean;
+    readonly viewport: number | null;
     readonly expectedDiff: ExpectedDiff | null;
   }[];
 };
@@ -175,6 +183,12 @@ const CONTROLS = [
   "row",
 ] as const;
 
+/** The control of one of `CONTROLS`' roles that `name` names, in `scope`. */
+const control = (scope: Page | Locator, name: string) =>
+  CONTROLS.map((role) => scope.getByRole(role, { name, exact: true })).reduce(
+    (all, one) => all.or(one),
+  );
+
 const twoFrames = (page: Page) =>
   page.evaluate(
     () =>
@@ -192,7 +206,10 @@ const twoFrames = (page: Page) =>
  * against the viewport's edge, then presses its `key` or right-clicks it, if
  * the state says so, and waits for it to show. The right click leaves the
  * pointer where it clicked, so taking the state off moves it to the page's
- * corner, off every case. Hover and active are forced through CDP, so no
+ * corner, off every case. A `focusInside` control then takes focus, wherever
+ * the popover draws. Taking the state off waits for a modal dialog to close:
+ * Astryx's drawer closes after it slides out, and until then the page is
+ * inert, so the next case's focus would drop. Hover and active are forced through CDP, so no
  * pointer moves and no pointer handler runs; active keeps hover on, as a
  * mouse press does.
  */
@@ -202,9 +219,7 @@ const applyState = async (
   state: CaseState | PointerState,
 ) => {
   if ("pointer" in state) return rest(page, box, state);
-  const target = CONTROLS.map((role) =>
-    box.getByRole(role, { name: state.target, exact: true }),
-  ).reduce((all, one) => all.or(one));
+  const target = control(box, state.target);
   if (state.pseudo === "focus-visible") {
     await page.keyboard.press("Shift");
     if (state.opensPopover === true) {
@@ -217,8 +232,12 @@ const applyState = async (
     if (state.rightClick === true) await target.click({ button: "right" });
     if (state.opensPopover === true) {
       await page.waitForFunction(
-        () => document.querySelector(":popover-open") !== null,
+        () => document.querySelector(":popover-open, :modal") !== null,
       );
+    }
+    if (state.focusInside !== undefined) {
+      await page.keyboard.press("Shift");
+      await control(page, state.focusInside).focus();
     }
     await twoFrames(page);
     return async () => {
@@ -227,6 +246,9 @@ const applyState = async (
       }
       if (state.rightClick === true) await page.mouse.move(0, 0);
       await target.blur();
+      await page.waitForFunction(
+        () => document.querySelector(":modal") === null,
+      );
     };
   }
   const cdp = await page.context().newCDPSession(page);
@@ -268,7 +290,7 @@ const rest = async (page: Page, box: Locator, state: PointerState) => {
   await page.mouse.move(x, y);
   if (state.opensPopover === true) {
     await page.waitForFunction(
-      () => document.querySelector(":popover-open") !== null,
+      () => document.querySelector(":popover-open, :modal") !== null,
     );
     await twoFrames(page);
     await page.mouse.move(x + 1, y);
@@ -343,6 +365,14 @@ const shoot = async (page: Page, id: string) => {
   return png;
 };
 
+/** One worker's cases, which all load at one viewport width. */
+interface Slice {
+  readonly icons: Icons;
+  readonly viewport: number;
+  readonly ids: readonly string[];
+  readonly modal: readonly string[];
+}
+
 interface Shot {
   readonly icons: Icons;
   readonly id: string;
@@ -351,20 +381,18 @@ interface Shot {
 }
 
 /**
- * One worker's share: its cases on both sides, in a context of its own, the
- * modal ones each on a fresh load.
+ * One worker's share: its cases on both sides, in a context of its own at
+ * their viewport's width, the modal ones each on a fresh load.
  */
 const work = (
   browser: Browser,
   base: URL,
   errors: string[],
-  icons: Icons,
-  ids: readonly string[],
-  modal: readonly string[],
+  { icons, viewport, ids, modal }: Slice,
 ) =>
   playwright("shoot", async () => {
     const context = await browser.newContext({
-      viewport: { width: 1280, height: 800 },
+      viewport: { ...VIEWPORT, width: viewport },
     });
     const pages = {
       astryx: await context.newPage(),
@@ -489,24 +517,36 @@ const run = Effect.fn("Parity.run")(function* (
       expectedDiff === null ? [] : [[id, expectedDiff] as const],
     ),
   );
-  const inline = cases.filter((item) => !item.isModal).map(({ id }) => id);
-  const modal = cases.filter((item) => item.isModal).map(({ id }) => id);
-  const modalSlices = deal(modal, workers);
+  // The cases at the default viewport spread over every worker. The few at a
+  // width of their own share one page per side and icon set, one load each.
+  const byViewport = Map.groupBy(
+    cases,
+    ({ viewport }) => viewport ?? VIEWPORT.width,
+  );
   const slices = ICONS.flatMap((icons) =>
-    deal(inline, workers).map((ids, slice) => ({
-      icons,
-      ids,
-      modal: modalSlices[slice] ?? [],
-    })),
+    [...byViewport].flatMap(([viewport, group]) => {
+      const count = viewport === VIEWPORT.width ? workers : 1;
+      const inline = deal(
+        group.filter((item) => !item.isModal).map(({ id }) => id),
+        count,
+      );
+      const modal = deal(
+        group.filter((item) => item.isModal).map(({ id }) => id),
+        count,
+      );
+      return inline.map((ids, slice): Slice => ({
+        icons,
+        viewport,
+        ids,
+        modal: modal[slice] ?? [],
+      }));
+    }),
   );
   const [batches, stuck] = yield* Effect.all(
     [
-      Effect.forEach(
-        slices,
-        ({ icons, ids, modal }) =>
-          work(browser, base, errors, icons, ids, modal),
-        { concurrency: workers },
-      ),
+      Effect.forEach(slices, (slice) => work(browser, base, errors, slice), {
+        concurrency: workers,
+      }),
       Option.isSome(only)
         ? Effect.succeed(undefined)
         : galleryEscape(browser, base, errors),

@@ -56,12 +56,20 @@ export type PseudoState = "hover" | "focus-visible" | "active";
 export interface CaseState {
   readonly pseudo: PseudoState;
   readonly target: string;
-  /** The state opens a popover, which the screenshot waits for. */
+  /**
+   * The state opens a popover or a modal dialog, which the screenshot waits
+   * for.
+   */
   readonly opensPopover?: boolean | undefined;
   /** A key pressed on the focused target, such as Enter to open a select. */
   readonly key?: string | undefined;
   /** A right click at the focused target's center, to open a context menu. */
   readonly rightClick?: boolean | undefined;
+  /**
+   * The accessible name of a control in the popover the state opens, which
+   * then takes keyboard focus, as a keyboard user tabs to it.
+   */
+  readonly focusInside?: string | undefined;
 }
 
 /**
@@ -90,6 +98,12 @@ export interface Case {
   readonly id: string;
   /** The width of the box the case draws in, in pixels. */
   readonly width: number;
+  /**
+   * The width of the viewport both pages load at, in pixels, for a component
+   * that reads a media query, such as `AppShell`'s phone drawer. Without it,
+   * 1280.
+   */
+  readonly viewport?: number | undefined;
   readonly node: Node;
   readonly state?: CaseState | PointerState | undefined;
   readonly expectedDiff?: ExpectedDiff | undefined;
