@@ -186,6 +186,10 @@ export function Icon<M>(
   h: Html.H<M>,
   props: IconProps<BuiltInIconName>,
 ): ReturnType<typeof drawName<M>>;
+export function Icon<M>(
+  h: Html.H<M>,
+  props: IconProps<Glyph | BuiltInIconName>,
+): ReturnType<typeof drawComponent<M>> | ReturnType<typeof drawName<M>>;
 /** A name no table holds draws nothing, as Astryx's does. */
 export function Icon<M>(
   h: Html.H<M>,
