@@ -7,6 +7,7 @@ import * as View from "effect/ui/View";
 import { expectTypeOf, vi } from "vite-plus/test";
 
 import { Banner } from "./Banner.ts";
+import { Breadcrumbs } from "./Breadcrumbs.ts";
 import { Button } from "./Button.ts";
 import { CodeBlock } from "./CodeBlock.ts";
 import { type Glyph, svg } from "./glyph.ts";
@@ -164,6 +165,40 @@ describe("Button", () => {
         ),
       /Send the message from onPress/u,
     );
+  });
+});
+
+describe("Breadcrumbs", () => {
+  it("marks the last item current unless one is, and draws a menu item on the caller's button", async () => {
+    const html = await renderView((h) =>
+      Breadcrumbs(h, {}, [
+        { children: "Home", href: "/" },
+        {
+          children: "Folders above",
+          element: h.button.attr("data-drop-target", "root"),
+          menu: {
+            props: { open: false, items: [{ value: "root", label: "stash" }] },
+          },
+        },
+        { children: "notes" },
+      ]),
+    );
+    assert.include(html, 'aria-label="Breadcrumb"');
+    const current = [...html.matchAll(/<[^>]*aria-current="page"[^>]*>/gu)];
+    assert.strictEqual(current.length, 1);
+    assert.match(current[0]?.[0] ?? "", /^<span/u);
+    assert.match(html, /<span[^>]*aria-current="page"[^>]*>notes</u);
+    const trigger = /<button[^>]*aria-haspopup="menu"[^>]*>/u.exec(html)?.[0];
+    assert.include(trigger, 'data-drop-target="root"');
+
+    const explicit = await renderView((h) =>
+      Breadcrumbs(h, {}, [
+        { children: "Home", href: "/", isCurrent: true },
+        { children: "notes", href: "/notes" },
+      ]),
+    );
+    assert.match(explicit, /<span[^>]*aria-current="page"[^>]*>Home</u);
+    assert.notMatch(explicit, /<a[^>]*aria-current/u);
   });
 });
 

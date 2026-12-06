@@ -41,7 +41,11 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { type DropdownMenuOption, menuRows } from "./menuRows.ts";
+import {
+  type DropdownMenuOption,
+  menuRows,
+  type MenuSize,
+} from "./menuRows.ts";
 
 export type {
   DropdownMenuDividerData,
@@ -234,6 +238,17 @@ const cssSize = (value: number | string) =>
  * trigger lays out as the wrapper's parent's child.
  */
 export const DropdownMenu = <M>(h: Html.H<M>, props: DropdownMenuProps<M>) =>
+  dropdownMenuOfSize(h, props, "md");
+
+/**
+ * `DropdownMenu` with its rows at `size`, for a port whose menu takes a size,
+ * such as `BreadcrumbItem`'s `menuSize`.
+ */
+export const dropdownMenuOfSize = <M>(
+  h: Html.H<M>,
+  props: DropdownMenuProps<M>,
+  size: MenuSize,
+) =>
   KitMenu.Menu(h, {
     key: props.key,
     props: { align: "start", ...props.props },
@@ -272,7 +287,7 @@ export const DropdownMenu = <M>(h: Html.H<M>, props: DropdownMenuProps<M>) =>
                   ),
                 )
                 .children(
-                  menuRows(h, menu, props.props.items, props.items, "md"),
+                  menuRows(h, menu, props.props.items, props.items, size),
                 ),
             ),
           ),

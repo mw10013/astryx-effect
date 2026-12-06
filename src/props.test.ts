@@ -90,6 +90,15 @@ const PORTS = [
   },
   // Card takes Astryx's `BaseProps` `xstyle`, which its CLI page omits.
   { name: "Card", file: "Card.ts", unlisted: ["xstyle"] },
+  { name: "Breadcrumbs", file: "Breadcrumbs.ts", args: "unknown" },
+  {
+    name: "BreadcrumbItem",
+    file: "BreadcrumbItem.ts",
+    args: "unknown",
+    // Astryx's `onClick` is the kit Button's `onPress`, and `element` the
+    // caller's button.
+    unlisted: ["onPress", "element"],
+  },
   {
     name: "ClickableCard",
     file: "ClickableCard.ts",
