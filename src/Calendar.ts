@@ -478,7 +478,8 @@ export const singleState = (props: CalendarKitProps): CalendarState => ({
   mode: "single",
 });
 
-const rangeState = (
+/** The grid's state from the kit's `RangeCalendar` props and its first press. */
+export const rangeState = (
   props: RangeCalendarKitProps,
   anchor: DateTime.DateTime | null,
   spans: {

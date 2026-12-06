@@ -1,0 +1,92 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>DateRangeInput</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as DateTime from "effect/DateTime";
+      import * as Effect from "effect/Effect";
+      import * as Layer from "effect/Layer";
+      import * as Schema from "effect/Schema";
+      import * as BrowserHost from "effect/ui/html/BrowserHost";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import { DateRangeInput } from "../../src/DateRangeInput.ts";
+
+      const day = (iso) => DateTime.makeUnsafe(`${iso}T00:00:00Z`);
+      const Range = Schema.Struct({
+        start: Schema.DateTimeUtc,
+        end: Schema.DateTimeUtc,
+      });
+
+      const DateRangeInputsMessage = UiSchema.TaggedEnum({
+        PickedRange: { range: Schema.NullOr(Range) },
+        PressedBelow: {},
+      });
+
+      const iso = (date) => DateTime.formatIsoDateUtc(date);
+
+      // The range and the presses below are shown as text, so the test
+      // reads what the user sees.
+      const DateRangeInputs = Html.component({
+        name: "DateRangeInputs",
+        model: Schema.Struct({
+          range: Schema.NullOr(Range),
+          below: Schema.Number,
+        }),
+        message: DateRangeInputsMessage,
+      }).make({
+        init: () => ({ range: null, below: 0 }),
+        update: {
+          PickedRange: ($, { range }) => $.evolve({ range: () => range }),
+          PressedBelow: ($) => $.evolve({ below: (n) => n + 1 }),
+        },
+        view: (h, model) =>
+          h.div.children(
+            DateRangeInput(h, {
+              label: "Trip dates",
+              width: 280,
+              presets: [
+                {
+                  label: "Last 7 days",
+                  getRange: () => ({
+                    start: day("2025-06-14"),
+                    end: day("2025-06-20"),
+                  }),
+                },
+              ],
+              props: { value: model.range, today: day("2025-06-20") },
+              onEmit: {
+                Picked: ({ range }) =>
+                  DateRangeInputsMessage.PickedRange({ range }),
+              },
+            }),
+            // Where the closed popover would draw.
+            h.button
+              .attr("type", "button")
+              .style({ marginTop: "40px", width: "600px", height: "200px" })
+              .on("click", DateRangeInputsMessage.PressedBelow())
+              .children("Below"),
+            h.output.children(
+              `range=${
+                model.range === null
+                  ? "none"
+                  : `${iso(model.range.start)}..${iso(model.range.end)}`
+              } below=${model.below}`,
+            ),
+          ),
+      });
+      BrowserHost.mount(
+        DateRangeInputs,
+        {},
+        document.querySelector("#mounted"),
+        { head: false, key: "date-range-inputs" },
+      ).pipe(Layer.launch, Effect.runFork);
+    </script>
+  </body>
+</html>
