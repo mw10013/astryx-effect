@@ -1,0 +1,553 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * Astryx's `Lightbox`, ported from Astryx 0.7.19 `Lightbox/Lightbox.tsx` to
+ * an Effect UI view function over the kit's `Dialog`. The styles, which
+ * Astryx keeps private, are copied; the layer resets are Astryx's own; the
+ * controls are `IconButton`s drawing `Icon`'s `close`, `chevronLeft` and
+ * `chevronRight` names.
+ *
+ * The behavior props, `key`, `props` and `onEmit`, are the kit `Dialog`'s,
+ * as `effect/ui/kit/Dialog` documents them: the caller owns `props.open` and
+ * closes on `RequestedClose`, which Escape, the Close button and a press
+ * beside the media send. Astryx's `<dialog>` is the kit's popup, in the top
+ * layer, over a backdrop that stands for `::backdrop`. The popup takes no
+ * presses of its own, as Astryx's click-through control layers take none, so
+ * a press beside the media lands on the backdrop and asks to close. Focus
+ * moves to Close on open, as the browser moves it to Astryx's first control,
+ * and back where it came from on close.
+ *
+ * `index` is the caller's, and `onIndexChange` sends the next one: the
+ * Previous and Next buttons, the arrow keys and a horizontal swipe, the kit's
+ * `TrackSwipe`, which moves the photo with the finger. A gallery's live
+ * region reads "<alt>, 3 of 12", or "Image 3 of 12" without an alt.
+ *
+ * Left out: zoom (`hasZoom`), Astryx's pinch, ctrl-wheel, double-click and
+ * keyboard zoom and pan, about 1,700 lines of its own; the pager's slide
+ * between photos and its neighbours drawn beside the current photo, so a
+ * photo shows at once; the drag down to close on touch; the caption's
+ * "more" link, so a caption stops at two lines; the arrow keys' mirroring
+ * under right-to-left, where they stay physical; the announcement only on
+ * a change, where the live region holds the position from the open.
+ */
+
+import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
+import { overlayPaddingReset } from "@astryxdesign/core/Layout/padding.stylex";
+import {
+  colorVars,
+  spacingVars,
+  typeScaleVars,
+} from "@astryxdesign/core/theme/tokens.stylex";
+import * as stylex from "@stylexjs/stylex";
+import * as Component from "effect/ui/Component";
+import type * as Html from "effect/ui/html/Html";
+import * as KitDialog from "effect/ui/kit/Dialog";
+import * as Swipe from "effect/ui/kit/Swipe";
+import * as Mount from "effect/ui/Mount";
+import type * as View from "effect/ui/View";
+
+import { Icon } from "./Icon.ts";
+import { IconButton } from "./IconButton.ts";
+import {
+  elementOf,
+  type OmittedProps,
+  withStyleX,
+  withThemeProps,
+} from "./internal.ts";
+import { Text } from "./Text.ts";
+import { VisuallyHidden } from "./VisuallyHidden.ts";
+
+export type LightboxMediaType = "image" | "video";
+
+/** One photo or video. */
+export interface LightboxMedia {
+  readonly src: string;
+  /** The image's alt text, or the video's `aria-label`. */
+  readonly alt: string;
+  /** Drawn in a band under the media, two lines at most. */
+  readonly caption?: string | undefined;
+  /** `image` by default. */
+  readonly type?: LightboxMediaType | undefined;
+}
+
+// Copied from Astryx 0.7.19 `Lightbox/Lightbox.tsx`.
+const CAPTION_BACKING = `color-mix(in srgb, ${colorVars["--color-on-light"]} 90%, transparent)`;
+
+// Copied from Astryx 0.7.19 `Lightbox/Lightbox.tsx`, with `pointerEvents:
+// none` on the dialog and its stage, and `auto` on the media and the caption,
+// so a press beside the media reaches the kit's backdrop. `backdrop` is
+// Astryx's `::backdrop`.
+const styles = stylex.create({
+  backdrop: {
+    position: "fixed",
+    inset: 0,
+    backgroundColor: colorVars["--color-overlay"],
+    backdropFilter: "blur(2px)",
+  },
+  dialog: {
+    position: "fixed",
+    inset: 0,
+    width: "100vw",
+    height: stylex.firstThatWorks("100dvh", "100vh"),
+    maxWidth: "none",
+    maxHeight: "none",
+    margin: 0,
+    padding: 0,
+    borderWidth: 0,
+    borderStyle: "none",
+    backgroundColor: "transparent",
+    overflow: "hidden",
+    outline: "none",
+    pointerEvents: "none",
+  },
+  container: {
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    justifyContent: "center",
+    width: "100%",
+    height: "100%",
+    position: "relative",
+  },
+  mediaGroup: {
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    alignSelf: "stretch",
+    flexGrow: 1,
+    minHeight: 0,
+    maxWidth: "100%",
+    maxHeight: "100%",
+    overflow: "hidden",
+  },
+  imageWrapper: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    alignSelf: "stretch",
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 0,
+    position: "relative",
+    overflow: "hidden",
+    cursor: "default",
+    userSelect: "none",
+    minHeight: 0,
+  },
+  track: {
+    position: "absolute",
+    inset: 0,
+    display: "grid",
+    gridTemplateColumns: "100%",
+    gridTemplateRows: "minmax(0, 1fr) auto",
+  },
+  // The swipe moves the page with the finger.
+  page: {
+    position: "relative",
+    gridColumn: "1",
+    gridRow: "1 / span 2",
+    display: "grid",
+    gridTemplateColumns: "100%",
+    gridTemplateRows: "subgrid",
+    minHeight: 0,
+    willChange: "transform",
+    translate: "var(--swipe-movement-x, 0px) 0",
+  },
+  pageMedia: {
+    gridRow: "1",
+    minHeight: 0,
+    minWidth: 0,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+  },
+  captionBand: {
+    gridRow: "2",
+    position: "relative",
+    display: "flex",
+    justifyContent: "center",
+    alignItems: "flex-start",
+    minWidth: 0,
+    boxSizing: "content-box",
+    fontSize: typeScaleVars["--text-body-size"],
+    lineHeight: typeScaleVars["--text-body-leading"],
+    blockSize: `calc(${spacingVars["--spacing-2"]} + 2lh)`,
+    paddingBlockEnd: `calc(${spacingVars["--spacing-3"]} + env(safe-area-inset-bottom, 0px))`,
+    backgroundColor: CAPTION_BACKING,
+    pointerEvents: "auto",
+  },
+  captionBandBare: {
+    backgroundColor: "transparent",
+  },
+  captionInBand: {
+    display: "flex",
+    minWidth: 0,
+    maxWidth: "100%",
+  },
+  captionBody: {
+    position: "relative",
+    display: "flex",
+    alignItems: "flex-start",
+    minWidth: 0,
+    maxWidth: "100%",
+  },
+  captionClamped: {
+    flexShrink: 1,
+    minWidth: 0,
+  },
+  image: {
+    maxWidth: "100%",
+    maxHeight: "100%",
+    objectFit: "contain",
+    pointerEvents: "auto",
+    transformOrigin: "0 0",
+  },
+  video: {
+    maxWidth: "100%",
+    maxHeight: "100%",
+    objectFit: "contain",
+    outline: "none",
+    pointerEvents: "auto",
+  },
+  caption: {
+    paddingBlockStart: spacingVars["--spacing-2"],
+    paddingBlockEnd: 0,
+    paddingInline: spacingVars["--spacing-3"],
+    maxWidth: "600px",
+    flexShrink: 0,
+  },
+  closeButton: {
+    position: "absolute",
+    top: spacingVars["--spacing-3"],
+    insetInlineEnd: spacingVars["--spacing-3"],
+    zIndex: 1,
+  },
+  navButton: {
+    position: "absolute",
+    top: "50%",
+    translate: "0 -50%",
+    zIndex: 1,
+  },
+  navPrev: {
+    insetInlineStart: spacingVars["--spacing-3"],
+  },
+  navNext: {
+    insetInlineEnd: spacingVars["--spacing-3"],
+  },
+  counter: {
+    position: "absolute",
+    top: spacingVars["--spacing-3"],
+    insetInlineStart: spacingVars["--spacing-3"],
+    zIndex: 1,
+    pointerEvents: "auto",
+  },
+  controlButton: {
+    pointerEvents: "auto",
+  },
+  chromeLayer: {
+    position: "absolute",
+    inset: 0,
+    zIndex: 2,
+    pointerEvents: "none",
+  },
+});
+
+// Copied from Astryx 0.7.19 `Layer/layerStructureReset.stylex.ts`.
+const layerStructureReset = stylex.create({
+  reset: {
+    "--step-connector-gap": "initial",
+    "--_astryx-text-overflow-wrap": "initial",
+  },
+});
+
+// Copied from Astryx 0.7.19 `theme/MediaTheme.tsx`: the box that puts the
+// controls and the caption on the dark media surface, which draws nothing.
+const mediaStyles = stylex.create({
+  root: {
+    display: "contents",
+    color: colorVars["--color-text-primary"],
+  },
+});
+
+// Copied from Astryx 0.7.19 `utils/rtlStyles.ts`.
+const rtlStyles = stylex.create({
+  mirror: {
+    transform: { default: null, ':is([dir="rtl"] *)': "scaleX(-1)" },
+  },
+});
+
+// Astryx's English strings, from `@astryx.lightbox.*`.
+const CLOSE_LABEL = "Close";
+const PREVIOUS_LABEL = "Previous";
+const NEXT_LABEL = "Next";
+const VIEWER_LABEL = "Media viewer";
+
+/** The props that draw the lightbox, with Astryx's names and values. */
+export interface LightboxLookProps<M> {
+  /** One item, or an array for a gallery with Previous and Next. */
+  readonly media: LightboxMedia | readonly LightboxMedia[];
+  /** The gallery item shown, 0 by default. */
+  readonly index?: number | undefined;
+  /**
+   * The message for the item Previous, Next, the arrow keys or a swipe moves
+   * to. Without it, a gallery stays where it is.
+   */
+  readonly onIndexChange?: ((index: number) => M) | undefined;
+  /** Plays a video as it shows. */
+  readonly hasAutoPlay?: boolean | undefined;
+  /** StyleX styles merged after the dialog's own. */
+  readonly xstyle?: stylex.StyleXStyles | undefined;
+}
+
+/** The kit `Dialog`'s `key`, `props` and `onEmit`. */
+export type LightboxProps<M> = LightboxLookProps<M> &
+  Pick<
+    View.Child.Options<KitDialog.DialogProps, KitDialog.DialogEvents, M>,
+    "key" | "props" | "onEmit"
+  >;
+
+export const LightboxOmittedProps = {
+  isOpen: { rule: "kit-owns-it", reason: "The kit's `props.open`." },
+  onOpenChange: {
+    rule: "kit-owns-it",
+    reason: "The kit's `RequestedOpen` and `RequestedClose` events.",
+  },
+  defaultIndex: {
+    rule: "react-runtime",
+    reason:
+      "A view function keeps no state: the caller holds `index` and moves it on `onIndexChange`.",
+  },
+  hasZoom: {
+    rule: "out-of-scope",
+    reason:
+      "Astryx's zoom stage, its gestures, keys and pan, is about 1,700 lines of its own.",
+  },
+} satisfies OmittedProps;
+
+const position = (item: LightboxMedia, index: number, total: number) =>
+  item.alt === ""
+    ? `Image ${String(index + 1)} of ${String(total)}`
+    : `${item.alt}, ${String(index + 1)} of ${String(total)}`;
+
+/**
+ * The kit's `Dialog` with Astryx's `Lightbox` look: the media shown over the
+ * whole viewport, with Close, and in a gallery Previous, Next and a counter.
+ */
+export const Lightbox = <M>(h: Html.H<M>, props: LightboxProps<M>) => {
+  const items: readonly LightboxMedia[] = Array.isArray(props.media)
+    ? props.media
+    : [props.media as LightboxMedia];
+  const requested = props.index ?? 0;
+  const index = Math.max(
+    0,
+    Math.min(
+      Number.isNaN(requested) ? 0 : Math.round(requested),
+      items.length - 1,
+    ),
+  );
+  const item = items[index];
+  const isGallery = items.length > 1;
+  const canPrev = isGallery && index > 0;
+  const canNext = isGallery && index < items.length - 1;
+  const { onIndexChange } = props;
+  const step = (delta: -1 | 1) =>
+    onIndexChange === undefined ? undefined : onIndexChange(index + delta);
+  const onKey = (key: Html.KeyPayload) => {
+    if (key.key === "ArrowLeft" && canPrev) return step(-1);
+    if (key.key === "ArrowRight" && canNext) return step(1);
+    return undefined;
+  };
+  // Close is a plain button, not the kit's `close` part, whose own keydown
+  // would keep the arrow keys from the popup while it has focus. It asks to
+  // close as the part does.
+  const closeRequest = () => {
+    const event = KitDialog.DialogEvents.RequestedClose({
+      reason: "close-press",
+    });
+    const { onEmit } = props;
+    return typeof onEmit === "function"
+      ? onEmit(event)
+      : onEmit?.RequestedClose?.(event);
+  };
+  const hasCaptionBand = items.some(
+    (one) => one.caption !== undefined && one.caption !== "",
+  );
+
+  const control = (
+    place: stylex.StyleXStyles,
+    label: string,
+    icon: "close" | "chevronLeft" | "chevronRight",
+    options: {
+      readonly isMirrored?: boolean;
+      readonly isDisabled?: boolean;
+      readonly onPress?: M | undefined;
+    },
+  ) =>
+    IconButton(h, {
+      label,
+      variant: "ghost",
+      icon: Icon(h, {
+        icon,
+        size: "sm",
+        color: "inherit",
+        xstyle: options.isMirrored === true ? rtlStyles.mirror : undefined,
+      }),
+      xstyle: [place, styles.controlButton],
+      props: { disabled: options.isDisabled === true },
+      onPress: options.onPress,
+    });
+
+  const media = (one: LightboxMedia) =>
+    one.type === "video"
+      ? withStyleX(elementOf(h, "video"), styles.video)
+          .attr("src", one.src)
+          .attr("aria-label", one.alt)
+          .attr("controls", "")
+          .attr("autoplay", props.hasAutoPlay === true ? "" : undefined)
+          .attr("preload", "auto")
+      : withStyleX(h.img, styles.image)
+          .attr("src", one.src)
+          .attr("alt", one.alt)
+          .attr("draggable", "false");
+
+  const swipe = Swipe.TrackSwipe({
+    directions: [
+      ...(canNext ? (["left"] as const) : []),
+      ...(canPrev ? (["right"] as const) : []),
+    ],
+  }).pipe(
+    Mount.map((event) =>
+      event._tag === "Dismissed"
+        ? (step(event.direction === "left" ? 1 : -1) ?? Component.noop)
+        : Component.noop,
+    ),
+  );
+
+  return KitDialog.Dialog(h, {
+    key: props.key,
+    props: props.props,
+    onEmit: props.onEmit,
+    view: (dialog) => {
+      if (item === undefined) return h.div();
+      const caption =
+        item.caption === undefined || item.caption === ""
+          ? undefined
+          : item.caption;
+      const popup = dialog
+        .popup(
+          withStyleX(withThemeProps(elementOf(h, "div"), "lightbox", {}), [
+            layerTextReset.reset,
+            layerStructureReset.reset,
+            styles.dialog,
+            overlayPaddingReset.reset,
+            props.xstyle,
+          ]),
+        )
+        .attr("aria-label", item.alt === "" ? VIEWER_LABEL : item.alt)
+        .on("keydown", onKey, { preventDefault: true });
+      return h.div(
+        dialog.portal(h.div)?.children(
+          dialog.backdrop(withStyleX(elementOf(h, "div"), styles.backdrop)),
+          popup.children(
+            withStyleX(elementOf(h, "div"), mediaStyles.root)
+              .attr("data-astryx-media", "dark")
+              .children(
+                withStyleX(elementOf(h, "div"), styles.container).children(
+                  withStyleX(elementOf(h, "div"), styles.chromeLayer).children(
+                    control(styles.closeButton, CLOSE_LABEL, "close", {
+                      onPress: closeRequest(),
+                    }),
+                    isGallery &&
+                      control(
+                        [styles.navButton, styles.navPrev],
+                        PREVIOUS_LABEL,
+                        "chevronLeft",
+                        {
+                          isMirrored: true,
+                          isDisabled: !canPrev,
+                          onPress: step(-1),
+                        },
+                      ),
+                  ),
+                  withStyleX(elementOf(h, "div"), styles.mediaGroup).children(
+                    withStyleX(
+                      elementOf(h, "div"),
+                      styles.imageWrapper,
+                    ).children(
+                      withStyleX(elementOf(h, "div"), styles.track).children(
+                        withStyleX(elementOf(h, "div"), styles.page)
+                          .key(`${String(index)}:${item.src}`)
+                          .onMount(swipe)
+                          .children(
+                            withStyleX(
+                              elementOf(h, "div"),
+                              styles.pageMedia,
+                            ).children(media(item)),
+                            hasCaptionBand &&
+                              withStyleX(elementOf(h, "div"), [
+                                styles.captionBand,
+                                caption === undefined && styles.captionBandBare,
+                              ]).children(
+                                caption !== undefined &&
+                                  withStyleX(
+                                    elementOf(h, "div"),
+                                    styles.captionInBand,
+                                  ).children(
+                                    withStyleX(
+                                      elementOf(h, "div"),
+                                      styles.captionBody,
+                                    ).children(
+                                      dialog
+                                        .description(
+                                          Text(h, {
+                                            as: "p",
+                                            type: "body",
+                                            maxLines: 2,
+                                            xstyle: [
+                                              styles.caption,
+                                              styles.captionClamped,
+                                            ],
+                                          }),
+                                        )
+                                        .children(caption),
+                                    ),
+                                  ),
+                              ),
+                          ),
+                      ),
+                    ),
+                  ),
+                  withStyleX(elementOf(h, "div"), styles.chromeLayer).children(
+                    isGallery &&
+                      control(
+                        [styles.navButton, styles.navNext],
+                        NEXT_LABEL,
+                        "chevronRight",
+                        {
+                          isMirrored: true,
+                          isDisabled: !canNext,
+                          onPress: step(1),
+                        },
+                      ),
+                    isGallery &&
+                      Text(h, {
+                        as: "div",
+                        type: "body",
+                        xstyle: styles.counter,
+                      }).children(
+                        `${String(index + 1)} / ${String(items.length)}`,
+                      ),
+                  ),
+                ),
+                isGallery &&
+                  VisuallyHidden(h, { as: "p" })
+                    .attr("aria-live", "polite")
+                    .children(position(item, index, items.length)),
+              ),
+          ),
+        ),
+      );
+    },
+  });
+};
