@@ -130,7 +130,7 @@ const PORTS = [
   {
     name: "Button",
     file: "Button.ts",
-    lookProps: "ButtonLookProps",
+    lookProps: "ButtonAllLookProps",
     args: "unknown",
     unlisted: ["xstyle"],
   },

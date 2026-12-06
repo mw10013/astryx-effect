@@ -26,10 +26,19 @@ type ButtonProps = Omit<
   readonly props?: KitButton.ButtonProps | undefined;
 };
 
+// Link mode: `href` with the look props, no kit behavior.
+type ButtonLinkProps = Omit<ButtonProps, "props" | "isLoading"> & {
+  readonly href: string;
+};
+
 declare module "#parity/cases.ts" {
   interface NodeRegistry {
     readonly Button: {
       readonly props: ButtonProps;
+      readonly children: readonly [];
+    };
+    readonly ButtonLink: {
+      readonly props: ButtonLinkProps;
       readonly children: readonly [];
     };
   }
@@ -38,6 +47,11 @@ declare module "#parity/cases.ts" {
 const button = (props: ButtonProps): Node => ({
   component: "Button",
   props,
+  children: [],
+});
+const link = (props: Omit<ButtonLinkProps, "href">): Node => ({
+  component: "ButtonLink",
+  props: { href: "#next", ...props },
   children: [],
 });
 const BUTTON_ELEVATIONS = [
@@ -129,4 +143,21 @@ export const cases: readonly Case[] = [
       state: { pseudo, target: "Save changes" },
     })),
   ),
+  // An `<a>` with the button's look: no underline, the variant's colors.
+  ...BUTTON_VARIANTS.map((variant) => ({
+    id: `button-link-${variant}`,
+    width: W,
+    node: link({ label: "Get started", variant, endContent: "→" }),
+  })),
+  {
+    id: "button-link-lg-icon",
+    width: W,
+    node: link({ label: "Star", icon: STAR, size: "lg" }),
+  },
+  ...STATES.map((pseudo) => ({
+    id: `button-link-primary-${pseudo}`,
+    width: W,
+    node: ringRoom(link({ label: "Get started", variant: "primary" })),
+    state: { pseudo, target: "Get started" },
+  })),
 ];
