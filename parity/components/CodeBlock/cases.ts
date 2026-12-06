@@ -63,10 +63,6 @@ export const cases: readonly Case[] = [
     id: "codeblock-title",
     width: WIDE,
     node: codeBlock({ title: "double.ts" }),
-    expectedDiff: {
-      reason:
-        'One glyph of the header\'s "typescript" draws a shade apart; the text, its separator and every box match, and one text node or three draws the same',
-    },
   },
   {
     id: "codeblock-title-no-language",

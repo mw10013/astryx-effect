@@ -700,9 +700,15 @@ export const CodeBlock = <M>(
         size,
         language: languageAttr,
       }).children(
-        [props.title, languageLabel]
-          .filter((part) => part !== undefined)
-          .join(" — "),
+        // Astryx draws the title, the dash and the language as three text
+        // nodes, each laid out from a whole layout unit. A view merges
+        // adjacent text, so the dash is a span of its own, which starts the
+        // language where Astryx's starts and draws its glyphs alike.
+        props.title,
+        props.title !== undefined &&
+          languageLabel !== undefined &&
+          elementOf(h, "span").children(" — "),
+        languageLabel,
       ),
     ),
     hasControls && div(styles.headerControls).children(...controls),
