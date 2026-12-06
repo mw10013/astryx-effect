@@ -51,6 +51,17 @@ const appShell = (props: Partial<AppShellProps> = {}): Node => ({
   children: [text("The panes go here.")],
 });
 
+/**
+ * A phone's width, below Astryx's `md` point, so the side nav is in a drawer.
+ * Without a top nav each shell draws its own bar with the menu button: Astryx
+ * draws the button in a top nav only through its `TopNav`'s phone bar.
+ */
+const PHONE_W = 375;
+
+/** The port's drawer, from its header's "Left out". */
+const DRAWER_WIDTH =
+  "the drawer holds the side nav at the side nav's own width, not Astryx's 320px";
+
 /** A side nav of two rows, the first selected. */
 const sideNav = (): Node => ({
   component: "SideNav",
@@ -114,5 +125,40 @@ export const cases: readonly Case[] = [
     id: "app-shell-no-top-nav",
     width: SHELL_W,
     node: appShell({ topNav: undefined }),
+  },
+  {
+    id: "app-shell-phone",
+    width: PHONE_W,
+    viewport: PHONE_W,
+    node: appShell({ topNav: undefined, sideNav: sideNav() }),
+  },
+  {
+    id: "app-shell-phone-drawer",
+    width: PHONE_W,
+    viewport: PHONE_W,
+    node: appShell({ topNav: undefined, sideNav: sideNav() }),
+    state: {
+      pseudo: "focus-visible",
+      target: "Open navigation",
+      key: "Enter",
+      opensPopover: true,
+    },
+    expectedDiff: {
+      reason: `${DRAWER_WIDTH}; and the kit's Drawer focuses its close button as it opens, where Astryx's focuses the drawer, so the port draws that button's focus ring`,
+    },
+  },
+  {
+    id: "app-shell-phone-drawer-item-focus",
+    width: PHONE_W,
+    viewport: PHONE_W,
+    node: appShell({ topNav: undefined, sideNav: sideNav() }),
+    state: {
+      pseudo: "focus-visible",
+      target: "Open navigation",
+      key: "Enter",
+      opensPopover: true,
+      focusInside: "Inbox",
+    },
+    expectedDiff: { reason: DRAWER_WIDTH },
   },
 ];
