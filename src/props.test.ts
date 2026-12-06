@@ -38,6 +38,11 @@ const PORTS = [
   { name: "Heading", file: "Heading.ts" },
   { name: "Center", file: "Center.ts" },
   { name: "AspectRatio", file: "AspectRatio.ts" },
+  {
+    name: "ScrollableArea",
+    file: "ScrollableArea.ts",
+    lookProps: "ScrollableAreaLookProps",
+  },
   { name: "Thumbnail", file: "Thumbnail.ts", lookProps: "ThumbnailLookProps" },
   { name: "Grid", file: "Grid.ts" },
   { name: "GridSpan", file: "GridSpan.ts" },
