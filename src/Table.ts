@@ -105,6 +105,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { LOCALE } from "./locale.ts";
 import { NumberInput } from "./NumberInput.ts";
 import { Popover } from "./Popover.ts";
 import { Selector } from "./Selector.ts";
@@ -849,7 +850,7 @@ const isMissingSortValue = (value: unknown): boolean =>
   (typeof value === "number" && Number.isNaN(value)) ||
   (value instanceof Date && Number.isNaN(value.getTime()));
 
-const SORT_COLLATOR = new Intl.Collator(undefined, { numeric: true });
+const SORT_COLLATOR = new Intl.Collator(LOCALE, { numeric: true });
 
 const defaultCompare = (a: object, b: object, sortKey: string): number => {
   const aValue = fieldOf(a, sortKey);

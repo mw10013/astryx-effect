@@ -16,6 +16,8 @@
 import * as Match from "effect/Match";
 import * as Schema from "effect/Schema";
 
+import { LOCALE } from "./locale.ts";
+
 export const ValueFormat = Schema.Union([
   /** `$1.5K`: the symbol after the sign, compact from 1000. */
   Schema.TaggedStruct("currency", { symbol: Schema.optional(Schema.String) }),
@@ -39,8 +41,6 @@ export const percent: ValueFormat = { _tag: "percent" };
 export const compactNumber: ValueFormat = { _tag: "compactNumber" };
 export const shortDate: ValueFormat = { _tag: "shortDate" };
 export const monthYear: ValueFormat = { _tag: "monthYear" };
-
-const LOCALE = "en";
 
 const compact = new Intl.NumberFormat(LOCALE, {
   notation: "compact",
