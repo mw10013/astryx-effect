@@ -17,11 +17,12 @@
  * has its color (see `lib/compare-png.ts`), so anti-aliasing and a fraction
  * of a pixel's rounding match on any platform; a fill, a border or a glyph
  * that changed, went missing or moved two pixels differs. A case with an
- * `expectedDiff` is reported with its reason and never fails.
+ * `expectedDiff` is reported with its reason, and fails when it matches, so
+ * a declaration can't outlive its difference or hold on one platform only.
  *
  * Writes `.parity/<icons>/astryx/`, `.parity/<icons>/effect/` and
  * `.parity/summary.md`, prints the cases that differ, and exits 1 when any
- * case without an `expectedDiff` differs. Last, it opens the gallery and
+ * case without an `expectedDiff` differs or any case with one matches. Last, it opens the gallery and
  * checks that Escape closes each side's modal dialog there, though every
  * other case draws on the same page.
  *
@@ -44,7 +45,12 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import { type Browser, chromium, type Locator, type Page } from "playwright";
 
-import type { CaseState, ExpectedDiff, PointerState } from "#parity/cases.ts";
+import type {
+  CaseState,
+  ExpectedDiff,
+  PointerState,
+  PseudoState,
+} from "#parity/cases.ts";
 
 import { comparePng, describeDiff, differs } from "./lib/compare-png.ts";
 import { parityBuild } from "./lib/parity-server.ts";
@@ -125,6 +131,17 @@ const listCases = async (page: Page, base: URL) => {
   }[];
 };
 
+/**
+ * A popover that CSS anchor positioning places, as Astryx's layers are, is
+ * `position: absolute` rather than `fixed`, on both pages. Chromium on macOS
+ * draws text in a fixed top-layer box at a fractional x apart from the same
+ * box absolute there, a fraction of a pixel no one sees, and the kit's
+ * tooltips and cards are absolute. On the unscrolled page, the two are the
+ * same box in the same place. The kit's own popovers keep their position.
+ */
+const ABSOLUTE_POPOVERS =
+  ':popover-open[style*="position-anchor"] { position: absolute !important; }';
+
 /** Opens one side's page on its cases, once every case has drawn. */
 const open = async (page: Page, url: string) => {
   await page.goto(url);
@@ -151,6 +168,7 @@ const open = async (page: Page, url: string) => {
     );
   }
   await page.evaluate(() => document.fonts.ready);
+  await page.addStyleTag({ content: ABSOLUTE_POPOVERS });
 };
 
 /**
@@ -163,7 +181,7 @@ const shootModal = async (page: Page, url: string) => {
   await page.getByRole("dialog").waitFor();
   await page.evaluate(() => document.fonts.ready);
   await page.addStyleTag({
-    content: ":focus-visible { outline-style: none !important; }",
+    content: `:focus-visible { outline-style: none !important; } ${ABSOLUTE_POPOVERS}`,
   });
   return page.screenshot({ animations: "disabled" });
 };
@@ -209,9 +227,13 @@ const twoFrames = (page: Page) =>
  * corner, off every case. A `focusInside` control then takes focus, wherever
  * the popover draws. Taking the state off waits for a modal dialog to close:
  * Astryx's drawer closes after it slides out, and until then the page is
- * inert, so the next case's focus would drop. Hover and active are forced through CDP, so no
- * pointer moves and no pointer handler runs; active keeps hover on, as a
- * mouse press does.
+ * inert, so the next case's focus would drop. Hover and active are forced
+ * through CDP, so no pointer moves and no pointer handler runs. Hover goes on
+ * the target and each of its ancestors in the case, as a pointer on it hovers
+ * each of them, and active on the target alone, with hover, as a mouse press
+ * keeps it: Astryx draws some presses from a press handler, which a forced
+ * `:active` runs on no element, so forcing it on the ancestors would light
+ * only the port's.
  */
 const applyState = async (
   page: Page,
@@ -254,22 +276,48 @@ const applyState = async (
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("DOM.enable");
   await cdp.send("CSS.enable");
-  await cdp.send("DOM.getDocument");
-  await target.evaluate((element) => {
-    (globalThis as { parityTarget?: Element }).parityTarget = element;
+  const { root } = await cdp.send("DOM.getDocument");
+  await target.evaluate((element: HTMLElement) => {
+    for (
+      let node: HTMLElement | null = element;
+      node !== null && node.dataset.case === undefined;
+      node = node.parentElement
+    ) {
+      node.dataset.parityHover = node === element ? "target" : "";
+    }
   });
-  const { result } = await cdp.send("Runtime.evaluate", {
-    expression: "globalThis.parityTarget",
+  const { nodeIds } = await cdp.send("DOM.querySelectorAll", {
+    nodeId: root.nodeId,
+    selector: "[data-parity-hover]",
   });
-  if (result.objectId === undefined) throw new Error("no state target");
-  const { nodeId } = await cdp.send("DOM.requestNode", {
-    objectId: result.objectId,
+  const { nodeId: targetId } = await cdp.send("DOM.querySelector", {
+    nodeId: root.nodeId,
+    selector: '[data-parity-hover="target"]',
   });
-  const force = (forcedPseudoClasses: string[]) =>
-    cdp.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses });
-  await force(state.pseudo === "active" ? ["hover", "active"] : ["hover"]);
+  await target.evaluate(() => {
+    for (const node of document.querySelectorAll<HTMLElement>(
+      "[data-parity-hover]",
+    )) {
+      delete node.dataset.parityHover;
+    }
+  });
+  const force = (pseudo: PseudoState | undefined) =>
+    Promise.all(
+      nodeIds.map((nodeId) =>
+        cdp.send("CSS.forcePseudoState", {
+          nodeId,
+          forcedPseudoClasses:
+            pseudo === undefined
+              ? []
+              : pseudo === "active" && nodeId === targetId
+                ? ["hover", "active"]
+                : ["hover"],
+        }),
+      ),
+    );
+  await force(state.pseudo);
   return async () => {
-    await force([]);
+    await force(undefined);
     await cdp.detach();
   };
 };
@@ -573,10 +621,13 @@ const run = Effect.fn("Parity.run")(function* (
     );
     const name = shot.icons === "neutral" ? shot.id : `${shot.id} (marker)`;
     const reason = expected.get(shot.id)?.reason;
-    if (reason !== undefined) {
+    if (reason !== undefined && !differs(diff)) {
       rows.push(
-        `| ${name} | ${differs(diff) ? "differs" : "matches"}, expected: ${reason} |`,
+        `| ${name} | FAIL: declared but matches: remove the declaration |`,
       );
+      failed = true;
+    } else if (reason !== undefined) {
+      rows.push(`| ${name} | differs, expected: ${reason} |`);
     } else if (differs(diff)) {
       rows.push(`| ${name} | FAIL: ${describeDiff(diff)} |`);
       failed = true;
