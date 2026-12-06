@@ -148,12 +148,6 @@ export const cases: readonly Case[] = [
         expectedDiff: {
           reason:
             "The kit centers the tooltip by its whole-pixel width, so it sits a tenth of a pixel from Astryx's, and its text rasterizes apart, as in `tooltip-center`",
-          maxPixels: 751,
-        },
-        markerDiff: {
-          reason:
-            "The kit centers the tooltip by its whole-pixel width, as in `tooltip-center`",
-          maxPixels: 751,
         },
       }),
     },
