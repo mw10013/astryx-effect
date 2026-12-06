@@ -1,4 +1,4 @@
-import type { Case, CaseState, ExpectedDiff, Node } from "#parity/cases.ts";
+import type { Case, CaseState, Node } from "#parity/cases.ts";
 import { ACTIONS, type MenuOption, vstack } from "#parity/shared/cases.ts";
 
 /**
@@ -42,12 +42,6 @@ const dropdownMenu = (props: Partial<DropdownMenuProps> = {}): Node =>
       children: [],
     },
   );
-/** Measured on the first row, which both sides highlight on open. */
-const MENU_HIGHLIGHT = {
-  reason:
-    "The highlighted first row's fill is one level of 255 lighter on the port (39 against 38), and two of its pixels pass the threshold",
-  maxPixels: 2,
-} as const satisfies ExpectedDiff;
 const MENU_OPEN = {
   pseudo: "focus-visible",
   target: "Actions",
@@ -61,20 +55,17 @@ export const cases: readonly Case[] = [
     width: 400,
     node: dropdownMenu(),
     state: MENU_OPEN,
-    expectedDiff: MENU_HIGHLIGHT,
   },
   {
     id: "dropdown-menu-radio",
     width: 400,
     node: dropdownMenu({ items: ROOTS }),
     state: MENU_OPEN,
-    expectedDiff: MENU_HIGHLIGHT,
   },
   {
     id: "dropdown-menu-width",
     width: 400,
     node: dropdownMenu({ menuWidth: 280 }),
     state: MENU_OPEN,
-    expectedDiff: MENU_HIGHLIGHT,
   },
 ];

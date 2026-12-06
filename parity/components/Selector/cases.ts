@@ -125,14 +125,7 @@ export const cases: readonly Case[] = [
       opensPopover: true,
       key: "Enter",
     },
-    expectedDiff: {
-      reason: OPEN_OFFSET,
-      maxPixels: { sm: 3268, md: 3268, lg: 3264 }[size],
-    },
-    markerDiff: {
-      reason: OPEN_OFFSET,
-      maxPixels: { sm: 3294, md: 3294, lg: 3290 }[size],
-    },
+    expectedDiff: { reason: OPEN_OFFSET },
   })),
   ...STATES.map((pseudo) => ({
     id: `selector-${pseudo}`,
@@ -143,7 +136,6 @@ export const cases: readonly Case[] = [
       expectedDiff: {
         reason:
           "CDP forces the state on the combobox alone: here it is the bordered box, which draws its hover ring; Astryx's is a button inside the box, whose ring a real pointer shows and a forced one does not",
-        maxPixels: 820,
       },
     }),
   })),

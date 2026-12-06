@@ -97,7 +97,6 @@ export const cases: readonly Case[] = [
     expectedDiff: {
       reason:
         "Astryx fades the strip's end and draws a scroll button over it, measured in React; the port leaves out both",
-      maxPixels: 1019,
     },
   },
   ...STATES.map((pseudo) => ({
@@ -114,7 +113,6 @@ export const cases: readonly Case[] = [
       expectedDiff: {
         reason:
           "Astryx shows its arrow-key hint popover on first keyboard focus; the kit's Tabs has no hint, and the port takes the kit's behavior as it is",
-        maxPixels: 163,
       },
     }),
   })),

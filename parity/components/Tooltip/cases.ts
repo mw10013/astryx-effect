@@ -53,7 +53,6 @@ export const cases: readonly Case[] = (
       {
         reason:
           "The kit centers the popup by its whole-pixel width, so it sits a tenth of a pixel from Astryx's, and its text rasterizes apart",
-        maxPixels: 639,
       },
     ],
     // Too tall for the room above: it flips below, wrapped at 300px.

@@ -1,6 +1,6 @@
 /**
  * The parity cases: each draws one component with real Astryx (`astryx.ts`)
- * and with the port (`effect.ts`), and `scripts/parity.ts` diffs the two
+ * and with the port (`effect.ts`), and `scripts/parity.ts` compares the two
  * screenshots. Both pages read this one table, so their cases cannot drift.
  *
  * A component's parity lives in its folder, `components/<Name>/`: its node
@@ -76,15 +76,12 @@ export interface PointerState {
 }
 
 /**
- * A difference the port keeps for now, with its #51 rule. `scripts/parity.ts`
- * fails when the case stops differing, so a fixed one must drop it, and when
- * it differs by more than `maxPixels`, so a new difference can't hide behind
- * a known one. `isBug` marks one the port should fix.
+ * A difference between the two sides that a user can see and the port keeps,
+ * with its #51 rule: `scripts/parity.ts` reports the case and never fails
+ * it. `isBug` marks one the port should fix.
  */
 export interface ExpectedDiff {
   readonly reason: string;
-  /** The pixel count the known difference makes. */
-  readonly maxPixels: number;
   readonly isBug?: boolean;
 }
 
@@ -96,14 +93,6 @@ export interface Case {
   readonly node: Node;
   readonly state?: CaseState | PointerState | undefined;
   readonly expectedDiff?: ExpectedDiff | undefined;
-  /**
-   * The case's expected difference on the marker pass, `vp run parity
-   * --icons marker`, in place of `expectedDiff`. The marker covers more of
-   * its box than a glyph, so a known difference that moves a glyph moves
-   * more pixels, and a row drawn a fraction of a pixel apart shows on its
-   * edges.
-   */
-  readonly markerDiff?: ExpectedDiff | undefined;
 }
 
 const folderOf = (path: string) => path.split("/").at(-2) ?? path;

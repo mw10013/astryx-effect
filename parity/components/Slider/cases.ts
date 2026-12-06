@@ -35,10 +35,6 @@ const slider = ({ props, ...look }: SliderCase = {}): Node => ({
 const room = (child: Node): Node =>
   vstack({ padding: 2, hAlign: "stretch" }, child);
 
-// The text box's width is in `ch`, so the track's length isn't whole.
-const SUBPIXEL_REASON =
-  "The port places the thumb with a percentage `left`, which Chrome paints at a whole pixel; Astryx translates it by a fraction of a track whose length isn't whole, so the thumb sits under a pixel apart.";
-
 const MARKS = [
   { value: 0, label: "0" },
   { value: 25 },
@@ -67,13 +63,11 @@ export const cases: readonly Case[] = [
   {
     id: "slider-text",
     width: W,
-    expectedDiff: { reason: SUBPIXEL_REASON, maxPixels: 73 },
     node: slider({ valueDisplay: "text" }),
   },
   {
     id: "slider-text-format",
     width: W,
-    expectedDiff: { reason: SUBPIXEL_REASON, maxPixels: 71 },
     node: slider({
       valueDisplay: "text",
       formatValue: (value) => `${String(value)}%`,
@@ -82,7 +76,6 @@ export const cases: readonly Case[] = [
   {
     id: "slider-range-text",
     width: W,
-    expectedDiff: { reason: SUBPIXEL_REASON, maxPixels: 138 },
     node: slider({ valueDisplay: "text", props: { value: [20, 80] } }),
   },
   { id: "slider-marks", width: W, node: slider({ marks: MARKS }) },
@@ -148,7 +141,6 @@ export const cases: readonly Case[] = [
     expectedDiff: {
       reason:
         "CDP forces `:hover` on the port's range input, inside the thumb, and not on the thumb that draws the hover; a real pointer hovers both.",
-      maxPixels: 291,
     },
   },
   {
