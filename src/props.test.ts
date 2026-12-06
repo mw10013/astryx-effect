@@ -162,6 +162,14 @@ const PORTS = [
     args: "unknown",
     unlisted: ["xstyle"],
   },
+  { name: "TopNav", file: "TopNav.ts", args: "unknown" },
+  // Astryx's `logoLabel`, which its CLI page leaves out.
+  {
+    name: "TopNavHeading",
+    file: "TopNavHeading.ts",
+    args: "unknown",
+    unlisted: ["logoLabel"],
+  },
   {
     name: "TextInput",
     file: "TextInput.ts",
