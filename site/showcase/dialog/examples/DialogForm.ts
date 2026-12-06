@@ -46,6 +46,7 @@ export const DialogForm = Html.component({
         h,
         {
           width: 360,
+          purpose: "form",
           props: { open: model.open, id: "dialog-form" },
           onEmit: {
             RequestedOpen: () => DialogFormMessage.RequestedOpen(),
