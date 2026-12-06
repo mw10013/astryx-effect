@@ -1,0 +1,109 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Calendar</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as DateTime from "effect/DateTime";
+      import * as Effect from "effect/Effect";
+      import * as Layer from "effect/Layer";
+      import * as Schema from "effect/Schema";
+      import * as BrowserHost from "effect/ui/html/BrowserHost";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import { Calendar } from "../../src/Calendar.ts";
+
+      const day = (iso) => DateTime.makeUnsafe(`${iso}T00:00:00Z`);
+      const iso = (date) =>
+        date === null ? "none" : DateTime.formatIsoDateUtc(date);
+
+      const Range = Schema.Struct({
+        start: Schema.DateTimeUtc,
+        end: Schema.DateTimeUtc,
+      });
+      const CalendarsMessage = UiSchema.TaggedEnum({
+        PickedDate: { date: Schema.DateTimeUtc },
+        MovedMonth: { month: Schema.DateTimeUtc },
+        PickedRange: { start: Schema.DateTimeUtc, end: Schema.DateTimeUtc },
+        MovedRangeMonth: { month: Schema.DateTimeUtc },
+      });
+
+      // The values are shown as text, so the test reads what the user sees.
+      const Calendars = Html.component({
+        name: "Calendars",
+        model: Schema.Struct({
+          date: Schema.NullOr(Schema.DateTimeUtc),
+          month: Schema.DateTimeUtc,
+          range: Schema.NullOr(Range),
+          rangeMonth: Schema.DateTimeUtc,
+        }),
+        message: CalendarsMessage,
+      }).make({
+        init: () => ({
+          date: day("2025-06-18"),
+          month: day("2025-06-01"),
+          range: null,
+          rangeMonth: day("2025-06-01"),
+        }),
+        update: {
+          PickedDate: ($, { date }) => $.evolve({ date: () => date }),
+          MovedMonth: ($, { month }) => $.evolve({ month: () => month }),
+          PickedRange: ($, range) =>
+            $.evolve({ range: () => ({ start: range.start, end: range.end }) }),
+          MovedRangeMonth: ($, { month }) =>
+            $.evolve({ rangeMonth: () => month }),
+        },
+        view: (h, model) =>
+          h.div.children(
+            h.section.attr("data-testid", "single").children(
+              Calendar(h, {
+                props: {
+                  value: model.date,
+                  month: model.month,
+                  today: day("2025-06-20"),
+                },
+                onEmit: {
+                  Picked: ({ date }) => CalendarsMessage.PickedDate({ date }),
+                  RequestedMonth: ({ month }) =>
+                    CalendarsMessage.MovedMonth({ month }),
+                },
+              }),
+            ),
+            h.section.attr("data-testid", "range").children(
+              Calendar(h, {
+                mode: "range",
+                maxRangeSpan: 7,
+                props: {
+                  value: model.range,
+                  month: model.rangeMonth,
+                  today: day("2025-06-20"),
+                },
+                onEmit: {
+                  Picked: ({ start, end }) =>
+                    CalendarsMessage.PickedRange({ start, end }),
+                  RequestedMonth: ({ month }) =>
+                    CalendarsMessage.MovedRangeMonth({ month }),
+                },
+              }),
+            ),
+            h.output.children(
+              `date=${iso(model.date)} range=${
+                model.range === null
+                  ? "none"
+                  : `${iso(model.range.start)}..${iso(model.range.end)}`
+              }`,
+            ),
+          ),
+      });
+      BrowserHost.mount(Calendars, {}, document.querySelector("#mounted"), {
+        head: false,
+        key: "calendars",
+      }).pipe(Layer.launch, Effect.runFork);
+    </script>
+  </body>
+</html>
