@@ -364,7 +364,7 @@ export const Button = <M>(
 export const buttonWithContent = <M>(
   h: Html.H<M>,
   props: ButtonProps<M>,
-  content: View.Content<M> | undefined,
+  content: View.Content<M> | string | undefined,
 ): ElementOf<M, "button"> => {
   const variant = props.variant ?? "secondary";
   const buttonSize = props.size ?? "md";
