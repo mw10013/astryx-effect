@@ -1,0 +1,54 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>AppShell: phone bar</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Effect from "effect/Effect";
+      import * as Layer from "effect/Layer";
+      import * as Schema from "effect/Schema";
+      import * as BrowserHost from "effect/ui/html/BrowserHost";
+      import * as Html from "effect/ui/html/Html";
+
+      import { AppShell } from "../../src/AppShell.ts";
+      import { SideNav } from "../../src/SideNav.ts";
+      import { SideNavItem } from "../../src/SideNavItem.ts";
+
+      // `?topNav=content`, `?topNav=function` or no top nav.
+      const form = new URLSearchParams(location.search).get("topNav");
+      const Shell = Html.component({
+        name: "Shell",
+        model: Schema.Struct({}),
+        message: Schema.Never,
+      }).make({
+        init: () => ({}),
+        update: ($) => $.model,
+        view: (h) => {
+          const bar = () => h.div.children("Acme");
+          return AppShell(h, {
+            topNav:
+              form === "content"
+                ? bar()
+                : form === "function"
+                  ? bar
+                  : undefined,
+            sideNav: (renderMode) =>
+              SideNav(h, {
+                renderMode,
+                children: SideNavItem(h, { label: "Inbox", href: "#inbox" }),
+              }),
+            children: "Main",
+          });
+        },
+      });
+      BrowserHost.mount(Shell, {}, document.querySelector("#mounted"), {
+        head: false,
+        key: "shell",
+      }).pipe(Layer.launch, Effect.runFork);
+    </script>
+  </body>
+</html>
