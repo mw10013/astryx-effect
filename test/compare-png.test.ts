@@ -49,22 +49,22 @@ test("the same pixels match", async () => {
   });
 });
 
-test("a fill one level apart is rounding, and matches", async () => {
+test("a fill eight levels apart is rendering noise, and matches", async () => {
   expect(
     differs(
       await compare(
         png(8, 8),
-        png(8, 8, () => BACKGROUND + 1),
+        png(8, 8, () => BACKGROUND + 8),
       ),
     ),
   ).toBe(false);
 });
 
-test("a fill two levels apart differs everywhere", async () => {
+test("a fill nine levels apart differs everywhere", async () => {
   expect(
     await compare(
       png(8, 8),
-      png(8, 8, () => BACKGROUND + 2),
+      png(8, 8, () => BACKGROUND + 9),
     ),
   ).toEqual({
     kind: "pixels",

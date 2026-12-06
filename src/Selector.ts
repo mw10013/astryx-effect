@@ -280,6 +280,14 @@ const optionStyles = stylex.create({
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
   },
+  // The kit lays the selected label's center over the value's. Astryx's
+  // list lands a border width higher, so the label's box reaches two border
+  // widths lower than its text, which takes no room, and the kit lifts the
+  // list by one.
+  aligned: {
+    paddingBlockEnd: `calc(2 * ${borderVars["--border-width"]})`,
+    marginBlockEnd: `calc(-2 * ${borderVars["--border-width"]})`,
+  },
 });
 
 // Copied from Astryx 0.7.19 `Popover/usePopover.tsx`: the popover's surface.
@@ -647,10 +655,10 @@ export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
                             elementOf(h, "span"),
                             optionStyles.content,
                           ).children(
-                            withStyleX(
-                              select.itemText(elementOf(h, "div")),
+                            withStyleX(select.itemText(elementOf(h, "div")), [
                               optionStyles.label,
-                            ).children(item.label),
+                              optionStyles.aligned,
+                            ]).children(item.label),
                           ),
                         ),
                       ),

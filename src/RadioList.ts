@@ -31,7 +31,6 @@
  * instead.
  */
 
-import { indicatorScope } from "@astryxdesign/core/Indicator/indicator.markers.stylex";
 import {
   borderVars,
   colorVars,
@@ -49,6 +48,7 @@ import * as RadioGroup from "effect/ui/kit/RadioGroup";
 import type * as View from "effect/ui/View";
 
 import { type FieldLookProps, TextField } from "./field.ts";
+import { indicatorScope } from "./indicatorMarkers.stylex";
 import {
   elementOf,
   type OmittedProps,

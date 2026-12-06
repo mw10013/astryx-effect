@@ -84,9 +84,10 @@ export interface PointerState {
 }
 
 /**
- * A difference between the two sides that a user can see and the port keeps,
- * with its #51 rule: `scripts/parity.ts` reports the case and never fails
- * it. `isBug` marks one the port should fix.
+ * A difference between the two sides that a user can see, on every machine,
+ * and the port keeps, with its #51 rule: `scripts/parity.ts` reports the case
+ * with its reason, and fails it when the two sides match, so a declaration
+ * can't outlive its difference. `isBug` marks one the port should fix.
  */
 export interface ExpectedDiff {
   readonly reason: string;

@@ -48,6 +48,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { wholePixelPositioner } from "./wholePixelPositioner.ts";
 
 export { TooltipProvider } from "effect/ui/kit/Tooltip";
 
@@ -212,6 +213,7 @@ export const Tooltip = <M, R = never>(
                 overlayPaddingReset.reset,
                 positionerStyles.base,
                 positionerStyles[tooltip.side],
+                wholePixelPositioner(tooltip.side, tooltip.align),
               ]),
             )
             .children(

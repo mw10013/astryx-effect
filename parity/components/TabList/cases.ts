@@ -109,11 +109,5 @@ export const cases: readonly Case[] = [
       pseudo,
       target: pseudo === "focus-visible" ? "A · stash" : "B · review",
     },
-    ...(pseudo === "focus-visible" && {
-      expectedDiff: {
-        reason:
-          "Astryx shows its arrow-key hint popover on first keyboard focus; the kit's Tabs has no hint, and the port takes the kit's behavior as it is",
-      },
-    }),
   })),
 ];

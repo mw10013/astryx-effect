@@ -58,6 +58,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { wholePixelPositioner } from "./wholePixelPositioner.ts";
 
 // Copied from Astryx 0.7.19: `wrapperContents`, `wrapperInline` and
 // `hoverIndication` from `HoverCard/HoverCard.tsx`; `container` and `content`
@@ -223,6 +224,7 @@ export const HoverCard = <M>(h: Html.H<M>, options: HoverCardOptions<M>) =>
                   overlayPaddingReset.reset,
                   positionerStyles.base,
                   positionerStyles[previewCard.side],
+                  wholePixelPositioner(previewCard.side, previewCard.align),
                 ]),
               )
               .children(

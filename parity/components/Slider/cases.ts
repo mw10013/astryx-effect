@@ -138,10 +138,6 @@ export const cases: readonly Case[] = [
     width: W,
     node: room(slider({ props: { value: 50 } })),
     state: { pseudo: "hover", target: "Volume" },
-    expectedDiff: {
-      reason:
-        "CDP forces `:hover` on the port's range input, inside the thumb, and not on the thumb that draws the hover; a real pointer hovers both.",
-    },
   },
   {
     id: "slider-focus-visible",
