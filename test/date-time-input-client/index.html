@@ -1,0 +1,85 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>DateTimeInput</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as DateTime from "effect/DateTime";
+      import * as Effect from "effect/Effect";
+      import * as Layer from "effect/Layer";
+      import * as Schema from "effect/Schema";
+      import * as BrowserHost from "effect/ui/html/BrowserHost";
+      import * as Html from "effect/ui/html/Html";
+      import * as TimeField from "effect/ui/kit/TimeField";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import { DateTimeInput } from "../../src/DateTimeInput.ts";
+
+      const at = (iso) => DateTime.makeUnsafe(`${iso}Z`);
+
+      const DateTimeInputsMessage = UiSchema.TaggedEnum({
+        Picked: { value: Schema.NullOr(Schema.DateTimeUtc) },
+        PressedBelow: {},
+      });
+
+      // The value and the presses below are shown as text, so the test
+      // reads what the user sees.
+      const DateTimeInputs = Html.component({
+        name: "DateTimeInputs",
+        model: Schema.Struct({
+          value: Schema.NullOr(Schema.DateTimeUtc),
+          below: Schema.Number,
+        }),
+        message: DateTimeInputsMessage,
+      }).make({
+        init: () => ({ value: null, below: 0 }),
+        update: {
+          Picked: ($, { value }) => $.evolve({ value: () => value }),
+          PressedBelow: ($) => $.evolve({ below: (n) => n + 1 }),
+        },
+        view: (h, model) =>
+          h.div.children(
+            DateTimeInput(h, {
+              label: "Starts",
+              hasClear: true,
+              timeIncrement: 15,
+              width: 480,
+              props: {
+                value: model.value,
+                today: at("2025-06-20T00:00"),
+                min: at("2025-06-01T09:00"),
+                max: at("2025-06-30T17:00"),
+                now: TimeField.TimeOfDay.make("12:00"),
+              },
+              onEmit: {
+                Picked: ({ value }) => DateTimeInputsMessage.Picked({ value }),
+              },
+            }),
+            // Where the closed popover would draw.
+            h.button
+              .attr("type", "button")
+              .style({ marginTop: "40px", width: "300px", height: "120px" })
+              .on("click", DateTimeInputsMessage.PressedBelow())
+              .children("Below"),
+            h.output.children(
+              `value=${
+                model.value === null
+                  ? "none"
+                  : DateTime.formatIso(model.value).slice(0, 16)
+              } below=${model.below}`,
+            ),
+          ),
+      });
+      BrowserHost.mount(
+        DateTimeInputs,
+        {},
+        document.querySelector("#mounted"),
+        { head: false, key: "date-time-inputs" },
+      ).pipe(Layer.launch, Effect.runFork);
+    </script>
+  </body>
+</html>

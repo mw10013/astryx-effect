@@ -26,8 +26,9 @@ import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as KitTimeField from "effect/ui/kit/TimeField";
 import * as UiSchema from "effect/ui/UiSchema";
+import type * as View from "effect/ui/View";
 
-import { clearButton } from "./DateInput.ts";
+import { clearButton, fieldEnd } from "./DateInput.ts";
 import {
   type FieldLookProps,
   type FieldLookStatusType,
@@ -102,27 +103,56 @@ type HeldProps = typeof HeldProps.Type;
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** Astryx's `isTimeInRange`; equal-length spellings compare as times. */
-const isInRange = (time: TimeOfDay, props: HeldProps) =>
-  (props.min === undefined || time >= props.min) &&
-  (props.max === undefined || time <= props.max);
+/** The times a step or a typed time may reach. */
+export interface TimeBounds {
+  readonly min?: TimeOfDay | undefined;
+  readonly max?: TimeOfDay | undefined;
+}
 
-/** Astryx's `adjustTime`: whole minutes, wrapping at midnight. */
-const stepped = (props: HeldProps, up: boolean): TimeOfDay | undefined => {
-  const from = props.value ?? props.now ?? props.min ?? TimeOfDay.make("00:00");
-  const increment = props.increment ?? 1;
+/** Astryx's `isTimeInRange`; equal-length spellings compare as times. */
+export const isTimeInRange = (time: TimeOfDay, bounds: TimeBounds) =>
+  (bounds.min === undefined || time >= bounds.min) &&
+  (bounds.max === undefined || time <= bounds.max);
+
+/**
+ * Astryx's arrow step, its `adjustTime`: `increment` whole minutes, wrapping
+ * at midnight, refused past `min` or `max`.
+ */
+export const stepTime = (
+  from: TimeOfDay,
+  up: boolean,
+  options: TimeBounds & {
+    readonly increment?: number | undefined;
+    readonly seconds?: boolean | undefined;
+  },
+): TimeOfDay | undefined => {
+  const increment = options.increment ?? 1;
   if (!Number.isInteger(increment)) return undefined;
   const { hour, minute, second } = KitTimeField.timeOfDayParts(from);
   const day = 24 * 60;
   const total =
     (((hour * 60 + minute + (up ? increment : -increment)) % day) + day) % day;
   const seconds =
-    props.seconds === true && second !== 0 ? `:${pad(second)}` : "";
+    options.seconds === true && second !== 0 ? `:${pad(second)}` : "";
   const time = TimeOfDay.make(
     `${pad(Math.floor(total / 60))}:${pad(total % 60)}${seconds}`,
   );
-  return isInRange(time, props) ? time : undefined;
+  return isTimeInRange(time, options) ? time : undefined;
 };
+
+/** Whether a key steps the time up, down, or not at all. */
+export const stepKey = (key: Html.KeyPayload): boolean | undefined =>
+  key.composing || key.alt || key.ctrl || key.meta
+    ? undefined
+    : key.key === "ArrowUp"
+      ? true
+      : key.key === "ArrowDown"
+        ? false
+        : undefined;
+
+/** Astryx's hint in an empty time field with focus, for the kit's pattern. */
+export const timeHint = (pattern: string) =>
+  pattern.includes("a") ? "e.g., 2:30 PM" : "e.g., 14:30";
 
 /**
  * The kit's `TimeField`, with whether its input has focus in its Model, for
@@ -141,11 +171,15 @@ const HeldTimeInput = Html.component({
   init: () => ({ focused: false }),
   update: {
     CommittedTimeInput: ($, { time }) =>
-      time !== null && !isInRange(time, $.props)
+      time !== null && !isTimeInRange(time, $.props)
         ? $.model
         : $.emit(TimeInputEvents.Committed({ time })),
     SteppedTimeInput: ($, { up }) => {
-      const time = stepped($.props, up);
+      const time = stepTime(
+        $.props.value ?? $.props.now ?? $.props.min ?? TimeOfDay.make("00:00"),
+        up,
+        $.props,
+      );
       return time === undefined || time === $.props.value
         ? $.model
         : $.emit(TimeInputEvents.Committed({ time }));
@@ -179,15 +213,12 @@ const HeldTimeInput = Html.component({
             .on("blur", () => TimeInputMessage.BlurredTimeInput())
             .on(
               "keydown",
-              ({ alt, composing, ctrl, key, meta }) =>
-                !locked &&
-                !composing &&
-                !alt &&
-                !ctrl &&
-                !meta &&
-                (key === "ArrowUp" || key === "ArrowDown")
-                  ? TimeInputMessage.SteppedTimeInput({ up: key === "ArrowUp" })
-                  : undefined,
+              (key) => {
+                const up = locked ? undefined : stepKey(key);
+                return up === undefined
+                  ? undefined
+                  : TimeInputMessage.SteppedTimeInput({ up });
+              },
               { preventDefault: true },
             ),
         ),
@@ -279,6 +310,39 @@ export const TimeInputOmittedProps = {
   },
 } satisfies OmittedProps;
 
+/** Astryx's time box: the clock glyph, the typed time and what follows it. */
+export const timeSegment = <M>(
+  h: Html.H<M>,
+  options: {
+    readonly input: View.Input<M>;
+    readonly trailing: readonly (View.Input<M> | false)[];
+    readonly theme: {
+      readonly segment: string;
+      readonly clockIcon?: string | undefined;
+      readonly props: Readonly<Record<string, string | undefined>>;
+    };
+    readonly xstyle: stylex.StyleXArray<unknown>;
+  },
+) => {
+  const clock = Icon(h, { icon: "clock", size: "sm", color: "secondary" });
+  return withStyleX(
+    withThemeProps(
+      elementOf(h, "div"),
+      options.theme.segment,
+      options.theme.props,
+    ),
+    options.xstyle,
+  ).children(
+    withStyleX(elementOf(h, "div"), styles.icon).children(
+      options.theme.clockIcon === undefined
+        ? clock
+        : withThemeProps(clock, options.theme.clockIcon, {}),
+    ),
+    options.input,
+    ...options.trailing,
+  );
+};
+
 /**
  * A labelled time field with Astryx's look, over the kit's `TimeField`: the
  * label, the description when there is one, the bordered box with the clock
@@ -305,9 +369,7 @@ export const TimeInput = <M>(h: Html.H<M>, options: TimeInputOptions<M>) => {
     view: (time) => {
       const hint =
         time.focused && time.inputValue === "" && !time.disabled
-          ? time.pattern.includes("a")
-            ? "e.g., 2:30 PM"
-            : "e.g., 14:30"
+          ? timeHint(time.pattern)
           : placeholder;
       return TextField(h, {
         id: "time-input",
@@ -316,13 +378,16 @@ export const TimeInput = <M>(h: Html.H<M>, options: TimeInputOptions<M>) => {
         error: options.error,
         control: ({ control, status, isAttached, isDisabled, describedBy }) => {
           const isOff = isDisabled || isLoading;
-          return withStyleX(
-            withThemeProps(elementOf(h, "div"), "time-input", {
-              size,
-              status,
-              disabled: isDisabled ? "disabled" : undefined,
-            }),
-            [
+          return timeSegment(h, {
+            theme: {
+              segment: "time-input",
+              props: {
+                size,
+                status,
+                disabled: isDisabled ? "disabled" : undefined,
+              },
+            },
+            xstyle: [
               wrapperStyles.base,
               wrapperStyles.textField,
               styles.minWidth,
@@ -332,34 +397,27 @@ export const TimeInput = <M>(h: Html.H<M>, options: TimeInputOptions<M>) => {
               status !== undefined && !isOff && statusHoverShadowStyles[status],
               options.controlXstyle,
             ],
-          ).children(
-            withStyleX(elementOf(h, "div"), styles.icon).children(
-              Icon(h, { icon: "clock", size: "sm", color: "secondary" }),
-            ),
-            withStyleX(time.keys(time.input(control(h.input))), [
+            input: withStyleX(time.keys(time.input(control(h.input))), [
               textInputStyles.input,
               isOff && textInputStyles.inputDisabled,
             ])
               .attr("placeholder", hint)
               .attr("autocomplete", "off")
               .attr("aria-describedby", describedBy),
-            isLoading && Spinner(h, { size: "sm" }).attr("aria-hidden", "true"),
-            options.hasClear === true &&
-              props.value !== null &&
-              !isOff &&
-              clearButton(
-                h,
-                `Clear ${options.label}`,
-                time.clear(elementOf(h, "button")),
-              ),
-            status !== undefined &&
-              isAttached &&
-              withThemeProps(
-                Icon(h, { icon: status, size: "md", color: status }),
-                "input-status-icon",
-                { size: "md", status },
-              ),
-          );
+            trailing: [
+              isLoading &&
+                Spinner(h, { size: "sm" }).attr("aria-hidden", "true"),
+              options.hasClear === true &&
+                props.value !== null &&
+                !isOff &&
+                clearButton(
+                  h,
+                  `Clear ${options.label}`,
+                  time.clear(elementOf(h, "button")),
+                ),
+              ...fieldEnd(h, { isLoading: false, status, isAttached }),
+            ],
+          });
         },
       });
     },

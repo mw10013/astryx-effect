@@ -409,6 +409,11 @@ const PORTS = [
     narrowed: { statusVariant: "'attached' | 'detached'" },
   },
   {
+    name: "DateTimeInput",
+    file: "DateTimeInput.ts",
+    lookProps: "DateTimeInputLookProps",
+  },
+  {
     name: "NumberInput",
     file: "NumberInput.ts",
     lookProps: "NumberInputLookProps",

@@ -37,10 +37,12 @@ import * as Struct from "effect/Struct";
 import * as Html from "effect/ui/html/Html";
 import * as KitDatePicker from "effect/ui/kit/DatePicker";
 import * as UiSchema from "effect/ui/UiSchema";
+import type * as View from "effect/ui/View";
 
 import { Button } from "./Button.ts";
 import {
   type CalendarLookProps,
+  type CalendarState,
   drawCalendar,
   singleState,
 } from "./Calendar.ts";
@@ -141,7 +143,9 @@ const DateInputMessage = UiSchema.TaggedEnum({
  * The month the popover opens on: the value's, else today's clamped into
  * `min` and `max`, as Astryx's calendar opens.
  */
-const monthOf = (props: DateInputProps) => {
+export const monthOf = (
+  props: Pick<DateInputProps, "value" | "today" | "min" | "max">,
+) => {
   const today = DateTime.toUtc(props.today);
   const clamped =
     props.min !== undefined && DateTime.isLessThan(today, props.min)
@@ -325,6 +329,109 @@ export const clearButton = <M>(
     xstyle: clearStyles.button,
   });
 
+/** The kit's `DatePicker` parts, which the date box and popover draw. */
+export type DatePickerParts<M> = Parameters<
+  NonNullable<Parameters<typeof KitDatePicker.DatePicker<M>>[1]["view"]>
+>[0];
+
+/**
+ * Astryx's date box: the calendar button, the typed date and what follows
+ * it, in the bordered box the popover lines up with, `anchor`.
+ */
+export const dateSegment = <M>(
+  h: Html.H<M>,
+  options: {
+    readonly picker: DatePickerParts<M>;
+    readonly anchor: string;
+    readonly input: View.Input<M>;
+    readonly trailing: readonly (View.Input<M> | false)[];
+    readonly isOff: boolean;
+    readonly theme: {
+      readonly segment: string;
+      readonly toggleIcon: string;
+      readonly props: Readonly<Record<string, string | undefined>>;
+    };
+    readonly xstyle: stylex.StyleXArray<unknown>;
+  },
+) => {
+  const { picker, isOff, theme } = options;
+  return withStyleX(
+    withThemeProps(elementOf(h, "div"), theme.segment, theme.props),
+    options.xstyle,
+  )
+    .attr("id", options.anchor)
+    .children(
+      withStyleX(picker.trigger(elementOf(h, "button")), [
+        focusOutlineStyles.focusVisible,
+        styles.iconButton,
+        isOff && styles.iconButtonDisabled,
+      ])
+        .attr("aria-label", picker.open ? "Close calendar" : "Open calendar")
+        .children(
+          withThemeProps(
+            Icon(h, { icon: "calendar", size: "sm", color: "secondary" }),
+            theme.toggleIcon,
+            { state: picker.open ? "expanded" : "collapsed" },
+          ),
+        ),
+      options.input,
+      ...options.trailing,
+    );
+};
+
+/**
+ * Astryx's date popover: the calendar in a popover on the date box. It stays
+ * mounted while closed, so a day that has focus as the popover closes hands
+ * it back to the button.
+ */
+export const datePopover = <M>(
+  h: Html.H<M>,
+  picker: DatePickerParts<M>,
+  state: CalendarState,
+  look: Pick<CalendarLookProps, "dateConstraints">,
+) =>
+  picker
+    .positioner(
+      withStyleX(elementOf(h, "div"), [
+        layerTextReset.reset,
+        overlayPaddingReset.reset,
+        // Astryx's date popover sits on the field, with no gap.
+        popoverPositionerStyles.base,
+      ]),
+    )
+    .children(
+      withStyleX(
+        withThemeProps(picker.popup(elementOf(h, "div")), "popover", {}),
+        [
+          surfaceEdgeStyles.edgeWithFocusRing,
+          popoverStyles.contentWrapper,
+          popoverStyles.surface,
+          POPOVER_ENTRANCE[picker.side],
+        ],
+      )
+        .attr("aria-label", "Choose date")
+        .children(drawCalendar(h, picker, state, look)),
+    );
+
+/** The spinner and the attached status icon at the end of a field's box. */
+export const fieldEnd = <M>(
+  h: Html.H<M>,
+  options: {
+    readonly isLoading: boolean;
+    readonly status: FieldStatusType | undefined;
+    readonly isAttached: boolean;
+  },
+) => [
+  options.isLoading && Spinner(h, { size: "sm" }).attr("aria-hidden", "true"),
+  options.status !== undefined &&
+    options.isAttached &&
+    withThemeProps(
+      Icon(h, { icon: options.status, size: "md", color: options.status }),
+      "input-status-icon",
+      { size: "md", status: options.status },
+    ),
+];
+
 /**
  * A labelled date field with Astryx's look, over the kit's `DatePicker`:
  * the label, the description when there is one, the bordered box with the
@@ -354,13 +461,20 @@ export const DateInput = <M>(h: Html.H<M>, options: DateInputOptions<M>) => {
         control: ({ control, status, isAttached, isDisabled, describedBy }) => {
           const isOff = isDisabled || isLoading;
           return [
-            withStyleX(
-              withThemeProps(elementOf(h, "div"), "date-input", {
-                size,
-                status,
-                disabled: isDisabled ? "disabled" : undefined,
-              }),
-              [
+            dateSegment(h, {
+              picker,
+              anchor: picker.anchor,
+              isOff,
+              theme: {
+                segment: "date-input",
+                toggleIcon: "date-input-toggle-icon",
+                props: {
+                  size,
+                  status,
+                  disabled: isDisabled ? "disabled" : undefined,
+                },
+              },
+              xstyle: [
                 wrapperStyles.base,
                 wrapperStyles.textField,
                 styles.minWidth,
@@ -372,37 +486,15 @@ export const DateInput = <M>(h: Html.H<M>, options: DateInputOptions<M>) => {
                   statusHoverShadowStyles[status],
                 options.controlXstyle,
               ],
-            )
-              .attr("id", picker.anchor)
-              .children(
-                withStyleX(picker.trigger(elementOf(h, "button")), [
-                  focusOutlineStyles.focusVisible,
-                  styles.iconButton,
-                  isOff && styles.iconButtonDisabled,
-                ])
-                  .attr(
-                    "aria-label",
-                    picker.open ? "Close calendar" : "Open calendar",
-                  )
-                  .children(
-                    withThemeProps(
-                      Icon(h, {
-                        icon: "calendar",
-                        size: "sm",
-                        color: "secondary",
-                      }),
-                      "date-input-toggle-icon",
-                      { state: picker.open ? "expanded" : "collapsed" },
-                    ),
-                  ),
-                withStyleX(picker.input(control(h.input)), [
-                  textInputStyles.input,
-                  isOff && textInputStyles.inputDisabled,
-                ])
-                  .attr("type", "text")
-                  .attr("placeholder", options.placeholder ?? "Select a date")
-                  .attr("autocomplete", "off")
-                  .attr("aria-describedby", describedBy),
+              input: withStyleX(picker.input(control(h.input)), [
+                textInputStyles.input,
+                isOff && textInputStyles.inputDisabled,
+              ])
+                .attr("type", "text")
+                .attr("placeholder", options.placeholder ?? "Select a date")
+                .attr("autocomplete", "off")
+                .attr("aria-describedby", describedBy),
+              trailing: [
                 options.hasClear === true &&
                   props.value !== null &&
                   !isOff &&
@@ -411,56 +503,20 @@ export const DateInput = <M>(h: Html.H<M>, options: DateInputOptions<M>) => {
                     `Clear ${options.label}`,
                     picker.clear(elementOf(h, "button")),
                   ),
-                isLoading &&
-                  Spinner(h, { size: "sm" }).attr("aria-hidden", "true"),
-                status !== undefined &&
-                  isAttached &&
-                  withThemeProps(
-                    Icon(h, { icon: status, size: "md", color: status }),
-                    "input-status-icon",
-                    { size: "md", status },
-                  ),
-              ),
-            picker
-              .positioner(
-                withStyleX(elementOf(h, "div"), [
-                  layerTextReset.reset,
-                  overlayPaddingReset.reset,
-                  // Astryx's date popover sits on the field, with no gap.
-                  popoverPositionerStyles.base,
-                ]),
-              )
-              .children(
-                withStyleX(
-                  withThemeProps(
-                    picker.popup(elementOf(h, "div")),
-                    "popover",
-                    {},
-                  ),
-                  [
-                    surfaceEdgeStyles.edgeWithFocusRing,
-                    popoverStyles.contentWrapper,
-                    popoverStyles.surface,
-                    POPOVER_ENTRANCE[picker.side],
-                  ],
-                )
-                  .attr("aria-label", "Choose date")
-                  .children(
-                    // Mounted while closed too, so a day that has focus as
-                    // the popover closes hands it back to the button.
-                    drawCalendar(
-                      h,
-                      picker,
-                      singleState({
-                        ...Struct.pick(props, ["min", "max", "today"]),
-                        value: props.value,
-                        month: picker.months[0].month,
-                        disabled: isOff,
-                      }),
-                      { dateConstraints: options.dateConstraints },
-                    ),
-                  ),
-              ),
+                ...fieldEnd(h, { isLoading, status, isAttached }),
+              ],
+            }),
+            datePopover(
+              h,
+              picker,
+              singleState({
+                ...Struct.pick(props, ["min", "max", "today"]),
+                value: props.value,
+                month: picker.months[0].month,
+                disabled: isOff,
+              }),
+              { dateConstraints: options.dateConstraints },
+            ),
           ];
         },
       }),
