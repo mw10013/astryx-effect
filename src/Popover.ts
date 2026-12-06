@@ -53,7 +53,7 @@ import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 // here the kit's `--anchor-width`. The kit's positioner sits in an empty
 // portal box, so `max-content` stands in for the viewport's room that
 // Astryx's layer shrinks to fit.
-const styles = stylex.create({
+export const popoverStyles = stylex.create({
   anchorWrapper: {
     display: "inline-flex",
   },
@@ -91,7 +91,7 @@ const styles = stylex.create({
 // The positioner is the kit's popover, which the browser gives a border, a
 // fill and padding. Astryx's gap, `--spacing-1`, is padding on the side
 // facing the trigger, as the kit's `sideOffset` would be.
-const positionerStyles = stylex.create({
+export const popoverPositionerStyles = stylex.create({
   base: {
     borderWidth: 0,
     paddingBlock: 0,
@@ -107,7 +107,7 @@ const positionerStyles = stylex.create({
   "inline-end": { paddingInlineStart: spacingVars["--spacing-1"] },
 });
 
-const ENTRANCE = {
+export const POPOVER_ENTRANCE = {
   top: layerAnimations.above,
   bottom: layerAnimations.below,
   left: layerAnimations.start,
@@ -199,7 +199,7 @@ export const Popover = <M>(h: Html.H<M>, options: PopoverOptions<M>) =>
     props: { align: "start", ...options.props },
     onEmit: options.onEmit,
     view: (popover) =>
-      withStyleX(elementOf(h, "div"), styles.anchorWrapper).children(
+      withStyleX(elementOf(h, "div"), popoverStyles.anchorWrapper).children(
         options.view({ trigger: popover.trigger, open: popover.open }),
         popover.portal(elementOf(h, "div"))?.children(
           popover
@@ -207,8 +207,8 @@ export const Popover = <M>(h: Html.H<M>, options: PopoverOptions<M>) =>
               withStyleX(elementOf(h, "div"), [
                 layerTextReset.reset,
                 overlayPaddingReset.reset,
-                positionerStyles.base,
-                positionerStyles[popover.side],
+                popoverPositionerStyles.base,
+                popoverPositionerStyles[popover.side],
               ]),
             )
             .children(
@@ -220,16 +220,16 @@ export const Popover = <M>(h: Html.H<M>, options: PopoverOptions<M>) =>
                 ),
                 [
                   surfaceEdgeStyles.edgeWithFocusRing,
-                  styles.contentWrapper,
-                  styles.surface,
+                  popoverStyles.contentWrapper,
+                  popoverStyles.surface,
                   paddingStyles[options.padding ?? 3],
-                  styles.surfaceViewportFit,
-                  ENTRANCE[popover.side],
+                  popoverStyles.surfaceViewportFit,
+                  POPOVER_ENTRANCE[popover.side],
                   options.width === undefined ||
                   options.width === "" ||
                   options.width === 0
-                    ? styles.matchTrigger
-                    : styles.customWidth(widthOf(options.width)),
+                    ? popoverStyles.matchTrigger
+                    : popoverStyles.customWidth(widthOf(options.width)),
                   options.xstyle,
                 ],
               )

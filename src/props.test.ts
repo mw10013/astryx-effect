@@ -388,6 +388,13 @@ const PORTS = [
   { name: "NavHeadingMenuItem", file: "NavHeadingMenu.ts" },
   { name: "Slider", file: "Slider.ts", lookProps: "SliderLookProps" },
   {
+    name: "DateInput",
+    file: "DateInput.ts",
+    lookProps: "DateInputLookProps",
+    // Astryx's `tooltip` placement draws a tooltip, which is not ported.
+    narrowed: { statusVariant: "'attached' | 'detached'" },
+  },
+  {
     name: "NumberInput",
     file: "NumberInput.ts",
     lookProps: "NumberInputLookProps",

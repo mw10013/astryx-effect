@@ -1,0 +1,75 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>DateInput</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as DateTime from "effect/DateTime";
+      import * as Effect from "effect/Effect";
+      import * as Layer from "effect/Layer";
+      import * as Schema from "effect/Schema";
+      import * as BrowserHost from "effect/ui/html/BrowserHost";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import { DateInput } from "../../src/DateInput.ts";
+
+      const day = (iso) => DateTime.makeUnsafe(`${iso}T00:00:00Z`);
+
+      const DateInputsMessage = UiSchema.TaggedEnum({
+        PickedDate: { date: Schema.NullOr(Schema.DateTimeUtc) },
+        PressedBelow: {},
+      });
+
+      // The value and the presses below are shown as text, so the test
+      // reads what the user sees.
+      const DateInputs = Html.component({
+        name: "DateInputs",
+        model: Schema.Struct({
+          date: Schema.NullOr(Schema.DateTimeUtc),
+          below: Schema.Number,
+        }),
+        message: DateInputsMessage,
+      }).make({
+        init: () => ({ date: day("2025-06-18"), below: 0 }),
+        update: {
+          PickedDate: ($, { date }) => $.evolve({ date: () => date }),
+          PressedBelow: ($) => $.evolve({ below: (n) => n + 1 }),
+        },
+        view: (h, model) =>
+          h.div.children(
+            DateInput(h, {
+              label: "Start date",
+              hasClear: true,
+              width: 280,
+              props: { value: model.date, today: day("2025-06-20") },
+              onEmit: {
+                Picked: ({ date }) => DateInputsMessage.PickedDate({ date }),
+              },
+            }),
+            // Where the closed popover would draw.
+            h.button
+              .attr("type", "button")
+              .style({ marginTop: "40px", width: "280px", height: "120px" })
+              .on("click", DateInputsMessage.PressedBelow())
+              .children("Below"),
+            h.output.children(
+              `date=${
+                model.date === null
+                  ? "none"
+                  : DateTime.formatIsoDateUtc(model.date)
+              } below=${model.below}`,
+            ),
+          ),
+      });
+      BrowserHost.mount(DateInputs, {}, document.querySelector("#mounted"), {
+        head: false,
+        key: "date-inputs",
+      }).pipe(Layer.launch, Effect.runFork);
+    </script>
+  </body>
+</html>

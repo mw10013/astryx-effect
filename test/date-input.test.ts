@@ -1,0 +1,98 @@
+import path from "node:path";
+
+import { assert, describe, it } from "@effect/vitest";
+import stylex from "@stylexjs/unplugin";
+import { chromium } from "playwright";
+import { createServer } from "vite";
+
+describe("DateInput", () => {
+  it("takes a typed date, picks one from its popover, and its closed popover takes no clicks", async () => {
+    const server = await createServer({
+      configFile: false,
+      root: path.join(import.meta.dirname, "date-input-client"),
+      cacheDir: path.join(
+        import.meta.dirname,
+        "../node_modules/.vite/date-input",
+      ),
+      server: { port: 0, host: "127.0.0.1" },
+      logLevel: "silent",
+      plugins: [stylex.vite({ dev: true, classNamePrefix: "app" })],
+    });
+    const browser = await chromium.launch();
+    try {
+      await server.listen();
+      const page = await browser.newPage();
+      await page.goto(server.resolvedUrls?.local[0] ?? "");
+      const output = page.locator("output");
+      await output.waitFor();
+      const input = page.getByRole("textbox", { name: "Start date" });
+      const toggle = page.getByRole("button", { name: "Open calendar" });
+      const dialog = page.getByRole("dialog", { name: "Choose date" });
+      const below = page.getByRole("button", { name: "Below" });
+      // Waits for focus to reach the control the label names.
+      const focusOn = (label: string) =>
+        page.waitForFunction(
+          (name) => document.activeElement?.getAttribute("aria-label") === name,
+          label,
+          { timeout: 2000 },
+        );
+
+      // The closed popover takes no clicks: the button under it gets them.
+      await below.click({ timeout: 2000 });
+      assert.strictEqual(await output.textContent(), "date=2025-06-18 below=1");
+
+      // A typed date commits on Enter.
+      await input.fill("6/20/2025");
+      await input.press("Enter");
+      assert.strictEqual(await output.textContent(), "date=2025-06-20 below=1");
+
+      // The button opens the calendar on the value's month; a click on a day
+      // picks it and closes the popover.
+      await toggle.click();
+      await dialog.waitFor();
+      await dialog
+        .getByRole("button", { name: "Monday, June 23, 2025", exact: true })
+        .click();
+      assert.strictEqual(await output.textContent(), "date=2025-06-23 below=1");
+      await dialog.waitFor({ state: "hidden" });
+      await below.click({ timeout: 2000 });
+      assert.strictEqual(await output.textContent(), "date=2025-06-23 below=2");
+
+      // From the keyboard: Enter opens it on the picked day, the arrows
+      // move, Enter picks, and focus comes back to the button.
+      await toggle.focus();
+      await page.keyboard.press("Enter");
+      await dialog.waitFor();
+      const selected = dialog.getByRole("button", {
+        name: "Monday, June 23, 2025, selected",
+      });
+      assert.isTrue(
+        await selected.evaluate(
+          (element) => element === document.activeElement,
+        ),
+      );
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("ArrowDown");
+      await focusOn("Tuesday, July 1, 2025");
+      await page.keyboard.press("Enter");
+      assert.strictEqual(await output.textContent(), "date=2025-07-01 below=2");
+      await dialog.waitFor({ state: "hidden" });
+      await focusOn("Open calendar");
+
+      // Escape closes it without picking.
+      await page.keyboard.press("Enter");
+      await dialog.waitFor();
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "hidden" });
+      assert.strictEqual(await output.textContent(), "date=2025-07-01 below=2");
+
+      // The clear button empties the field.
+      await page.getByRole("button", { name: "Clear Start date" }).click();
+      assert.strictEqual(await output.textContent(), "date=none below=2");
+      assert.strictEqual(await input.inputValue(), "");
+    } finally {
+      await browser.close();
+      await server.close();
+    }
+  }, 60_000);
+});

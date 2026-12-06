@@ -66,8 +66,9 @@ const COARSE = "@media (pointer: coarse)";
 // browsers.
 const IOS = "@supports (-webkit-touch-callout: none)";
 
-// Copied from Astryx 0.7.19 `TextInput/TextInput.tsx`.
-const styles = stylex.create({
+// Copied from Astryx 0.7.19 `TextInput/TextInput.tsx`; `DateInput`'s input
+// is the same.
+export const textInputStyles = stylex.create({
   input: {
     display: "block",
     flex: 1,
@@ -99,8 +100,9 @@ const rowHeight = (size: string, fontSize: string) =>
   `max(${size}, calc(${fontSize} * ${typeScaleVars["--text-body-leading"]} + 2 * ${borderVars["--border-width"]}))`;
 const IOS_FONT = `max(1rem, ${typeScaleVars["--text-body-size"]})`;
 
-// Copied from Astryx 0.7.19 `Field/inputStyles.stylex.ts`.
-const sizeStyles = stylex.create({
+// Copied from Astryx 0.7.19 `Field/inputStyles.stylex.ts`: its
+// `inputRowSizeStyles`.
+export const inputRowSizeStyles = stylex.create({
   sm: {
     height: {
       default: rowHeight(
@@ -255,8 +257,8 @@ export const TextInput = <M>(h: Html.H<M>, props: TextInputProps<M>) => {
         element: control(
           withTextEntry(
             withStyleX(props.element ?? h.input, [
-              styles.input,
-              isDisabled && styles.inputDisabled,
+              textInputStyles.input,
+              isDisabled && textInputStyles.inputDisabled,
             ]),
             props,
           )
@@ -289,7 +291,7 @@ export const TextInput = <M>(h: Html.H<M>, props: TextInputProps<M>) => {
         [
           wrapperStyles.base,
           wrapperStyles.textField,
-          sizeStyles[inputSize],
+          inputRowSizeStyles[inputSize],
           isDisabled && wrapperStyles.disabled,
           status !== undefined && statusBorderStyles[status],
           status !== undefined &&
