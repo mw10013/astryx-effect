@@ -348,8 +348,9 @@ export const cases: readonly Case[] = [
           headerEndContent: "Beta",
         }),
       },
-      item({ icon: Inbox, size: "sm" }),
-      item({ label: "Starred", icon: Star, size: "lg" }),
+      // One label and href twice, told apart by their keys.
+      item({ key: "sm", icon: Inbox, size: "sm" }),
+      item({ key: "lg", icon: Star, size: "lg" }),
     ),
   },
   {

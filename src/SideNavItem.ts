@@ -473,10 +473,15 @@ export interface SideNavItemProps<M> {
   /**
    * The `SideNav` is collapsed to its rail, the state its `collapsible`
    * holds. Pass it to the top-level rows, which then show their label in a
-   * tooltip. The label and `href` name that tooltip's instance, so two such
-   * rows under one component differ in one of them.
+   * tooltip.
    */
   readonly isNavCollapsed?: boolean | undefined;
+  /**
+   * Names a rail row's tooltip and flyout instances under the component
+   * that draws the row; the label and `href` when left out. Two rail rows
+   * with the same label and `href` under one component each need one.
+   */
+  readonly key?: string | undefined;
   /** StyleX styles merged after the row's own. */
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
@@ -492,6 +497,9 @@ export const SideNavItemOmittedProps = {
     reason: "A click handler goes on the returned row.",
   },
 } satisfies OmittedProps;
+
+const instanceKey = <M>(props: SideNavItemProps<M>) =>
+  props.key ?? `${props.label}-${props.href ?? ""}`;
 
 const isDrawn = (content: unknown) =>
   content !== undefined &&
@@ -618,7 +626,7 @@ const drawItem = <M>(
   const labelled =
     props.isNavCollapsed === true && icon !== undefined
       ? Tooltip(h, {
-          key: `side-nav-item-${props.label}-${props.href ?? ""}`,
+          key: `side-nav-item-${instanceKey(props)}`,
           content: props.label,
           // A hover opens the flyout, so a rail row's label shows on keyboard
           // focus alone, which opens the tooltip without its delay.
@@ -719,7 +727,7 @@ export function SideNavItem<M>(
       props.xstyle,
     ]).children(
       Flyout(h, {
-        key: `side-nav-item-flyout-${props.label}-${props.href ?? ""}`,
+        key: `side-nav-item-flyout-${instanceKey(props)}`,
         props: {},
         view: (kit) =>
           drawItem(
