@@ -111,12 +111,16 @@ export type ToggleButtonGroupItem<
  * The items are the third argument, where Astryx takes `ToggleButton`
  * children. Each draws as Astryx's ghost button, its label semibold while
  * pressed.
+ *
+ * The result carries the kit component it draws as `ToggleGroup`. A `Scene`
+ * of the caller, where that component is a leaf, sends its events with
+ * `childEmit(<made>.ToggleGroup, key, event)`.
  */
 export const makeToggleButtonGroup = <V extends string>(options: {
   readonly value: Schema.Codec<V, string>;
 }) => {
   const Group = ToggleGroup.makeToggleGroup(options);
-  return <M>(
+  const view = <M>(
     h: Html.H<M>,
     props: ToggleButtonGroupProps<M, V>,
     items: readonly ToggleButtonGroupItem<M, V>[],
@@ -154,6 +158,7 @@ export const makeToggleButtonGroup = <V extends string>(options: {
             ),
           ),
     });
+  return Object.assign(view, { ToggleGroup: Group });
 };
 
 /** A toggle button group over string values, as the kit's `ToggleGroup`. */

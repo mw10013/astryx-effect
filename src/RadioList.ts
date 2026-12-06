@@ -332,12 +332,16 @@ export const RadioListItemOmittedProps = {
  * radio or its row's text, or Space, picks it. Each pick emits the kit's
  * `Picked`. The items are the third argument, where Astryx takes
  * `RadioListItem` children.
+ *
+ * The result carries the kit component it draws as `RadioGroup`. A `Scene`
+ * of the caller, where that component is a leaf, sends its events with
+ * `childEmit(<made>.RadioGroup, key, event)`.
  */
 export const makeRadioList = <V extends string>(options: {
   readonly value: Schema.Codec<V, string>;
 }) => {
   const Group = RadioGroup.makeRadioGroup(options);
-  return <M>(
+  const view = <M>(
     h: Html.H<M>,
     props: RadioListProps<M, V>,
     items: readonly RadioListItemProps<M, V>[],
@@ -505,6 +509,7 @@ export const makeRadioList = <V extends string>(options: {
         }),
     });
   };
+  return Object.assign(view, { RadioGroup: Group });
 };
 
 /** A radio list over string values, as the kit's `RadioGroup`. */

@@ -322,12 +322,16 @@ const isDrawn = (content: unknown) =>
  * Tab reaches the selected tab, the arrow keys move focus between the tabs,
  * and a click or Space or Enter selects one, which emits the kit's
  * `Selected`.
+ *
+ * The result carries the kit component it draws as `Tabs`. A `Scene`
+ * of the caller, where that component is a leaf, sends its events with
+ * `childEmit(<made>.Tabs, key, event)`.
  */
 export const makeTabList = <V extends string>(options: {
   readonly value: Schema.Codec<V, string>;
 }) => {
   const KitTabs = Tabs.makeTabs(options);
-  return <M>(
+  const view = <M>(
     h: Html.H<M>,
     props: TabListProps<M, V>,
     tabs: readonly TabProps<M, V>[],
@@ -438,6 +442,7 @@ export const makeTabList = <V extends string>(options: {
           ),
     });
   };
+  return Object.assign(view, { Tabs: KitTabs });
 };
 
 /** A tab strip over string values, as the kit's `Tabs`. */
