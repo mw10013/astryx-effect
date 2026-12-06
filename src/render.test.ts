@@ -14,7 +14,9 @@ import { HStack } from "./HStack.ts";
 import { type BuiltInIconName, Icon, type IconProps } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
 import type { NamespacedIconName } from "./icons.ts";
+import { SideNav } from "./SideNav.ts";
 import { SideNavHeading } from "./SideNavHeading.ts";
+import { SideNavItem } from "./SideNavItem.ts";
 import { Spinner } from "./Spinner.ts";
 import { Stack } from "./Stack.ts";
 import { sortTableData, Table, type TableSortState } from "./Table.ts";
@@ -284,6 +286,32 @@ describe("SideNavHeading", () => {
     assert.notInclude(rows[1], "href=");
     assert.include(rows[1], 'aria-disabled="true"');
     assert.include(html, 'role="separator"');
+  });
+});
+
+describe("SideNavItem", () => {
+  it("draws two rail rows with the same label and href, each under its own key", async () => {
+    const Inbox = svg(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M2 12h20" /></svg>',
+    );
+    const row = (h: Html.H<never>, key: string) =>
+      SideNavItem(h, {
+        key,
+        label: "Inbox",
+        href: "#inbox",
+        icon: Inbox,
+        isNavCollapsed: true,
+      });
+    const html = await renderView((h) =>
+      SideNav(h, {
+        collapsible: {
+          isCollapsed: true,
+          onCollapsedChange: () => undefined as never,
+        },
+        children: [row(h, "first"), row(h, "second")],
+      }),
+    );
+    assert.lengthOf(html.match(/<a [^>]*href="#inbox"/gu) ?? [], 2);
   });
 });
 

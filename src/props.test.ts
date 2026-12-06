@@ -317,15 +317,17 @@ const PORTS = [
     name: "SideNavItem",
     file: "SideNavItem.ts",
     args: "unknown",
-    // Astryx's rows read the collapsed state from its SideNav's context.
-    unlisted: ["xstyle", "isNavCollapsed"],
+    // Astryx's rows read the collapsed state from its SideNav's context, and
+    // React names each row by its `key`.
+    unlisted: ["xstyle", "isNavCollapsed", "key"],
   },
   { name: "SideNavSection", file: "SideNavSection.ts", args: "unknown" },
   {
     name: "SideNavHeading",
     file: "SideNavHeading.ts",
     args: "unknown",
-    unlisted: ["xstyle"],
+    // Astryx's heading reads the collapsed state from its SideNav's context.
+    unlisted: ["xstyle", "isNavCollapsed"],
   },
   // The rows are data, `items`, which the kit's menu draws.
   {

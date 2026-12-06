@@ -64,7 +64,13 @@ export const renderers: Renderers = {
       ...node.children.map(render),
     ),
   SideNavHeading: (node, render) => {
-    const { icon: headingIcon, menu, ...props } = node.props;
+    // Astryx's heading reads the collapsed state from its SideNav.
+    const {
+      icon: headingIcon,
+      menu,
+      isNavCollapsed: _rail,
+      ...props
+    } = node.props;
     return createElement(loose(SideNavHeading), {
       ...props,
       icon: headingIcon === undefined ? undefined : render(headingIcon),

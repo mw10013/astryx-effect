@@ -76,6 +76,7 @@ export const SideNavRail = Html.component({
             heading: "Acme",
             headingHref: "#home",
             icon: NavIcon(h, { icon: Icon(h, { icon: Sparkles, size: "sm" }) }),
+            isNavCollapsed: model.isCollapsed,
           }).on("click", SideNavRailMessage.PressedPage({ page: "Inbox" }), {
             preventDefault: true,
           }),
