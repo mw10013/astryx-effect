@@ -12,6 +12,38 @@ The components live in `src/`. `src/props.test.ts` checks each function's prop n
 
 One difference from Astryx: the consuming app's StyleX sits in `@layer app`, below the theme's `@layer astryx-theme`. A property the theme sets on a component, such as `Text`'s color through `data-color`, beats the same property in `xstyle`. Use `xstyle` for layout, as Astryx's docs advise, and a component prop for color and type. StyleX's `debug` stays off in dev: its keys (`color-k<hash>`) differ from those Astryx was built with, so `stylex.props` would keep a port's rule beside the Astryx rule that should replace it, and `@layer app` would win.
 
+## Setup
+
+An app installs this repo from GitHub beside `effect` and `@stylexjs/stylex`, and compiles the components with StyleX's Vite plugin, set as `site/vite.config.ts` sets it, next to `astryxEffect()`:
+
+```ts
+import stylex from "@stylexjs/unplugin";
+import { astryxEffect } from "astryx-effect/vite";
+
+export default defineConfig({
+  plugins: [
+    stylex.vite({
+      debug: false,
+      classNamePrefix: "app",
+      useCSSLayers: { prefix: "app" },
+    }),
+    astryxEffect(),
+  ],
+});
+```
+
+StyleX's plugin keeps this package out of dependency optimization so it can compile the components, and Vite never optimizes an import made from inside `node_modules`, so the components' `effect/*` imports would load raw beside the app's optimized `effect`: two Effects, whose states don't encode for each other. `astryxEffect()` lists those imports in every Vite environment's `optimizeDeps.include`, the browser's and each server's, such as a Cloudflare Worker's dev render.
+
+A build whose entry is a stylesheet alone fails with `Cannot read properties of undefined (reading 'viteMetadata')`: StyleX's `generateBundle` renames the CSS file it writes its rules into, and Vite's `css-post` step then looks the entry up by its old name. Run StyleX's hook after Vite's:
+
+```ts
+const plugin = stylex.vite({ ... });
+const stylexPlugin = {
+  ...plugin,
+  generateBundle: { order: "post", handler: plugin.generateBundle },
+};
+```
+
 ## Icons
 
 `Icon` takes a glyph from any icon library, or a meaning by name, as Astryx's `Icon` does.

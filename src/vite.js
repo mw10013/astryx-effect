@@ -4,8 +4,10 @@
  * components, and Vite never optimizes an import made from inside
  * `node_modules`. The components' `effect/*` imports would then load as raw
  * modules beside the app's optimized `effect`, and the page would run two
- * Effects. This plugin lists those imports in `optimizeDeps.include`, so both
- * load the optimized copy.
+ * Effects. This plugin lists those imports in every Vite environment's
+ * `optimizeDeps.include`, the browser's and each server's, such as a Worker's
+ * dev render, so both load the optimized copy. The top-level
+ * `optimizeDeps` would reach the browser alone.
  *
  * It is JavaScript because Vite loads its config in Node, and Node strips no
  * types from a file inside `node_modules`.
@@ -36,5 +38,7 @@ export const effectImports = () => {
 /** @returns {import("vite").Plugin} */
 export const astryxEffect = () => ({
   name: "astryx-effect",
-  config: () => ({ optimizeDeps: { include: [...effectImports()] } }),
+  configEnvironment: () => ({
+    optimizeDeps: { include: [...effectImports()] },
+  }),
 });
