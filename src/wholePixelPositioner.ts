@@ -6,6 +6,8 @@
  * The positioner rounds its width up to a whole pixel, which the kit then
  * measures exactly, and the popup sits inside it at the edge the kit lines
  * up with the trigger, so it lands where its own width would put it.
+ * Its `display: grid` would beat the browser's `display: none` for a closed
+ * popover or a `hidden` element, so a closed positioner keeps `none`.
  */
 
 import * as stylex from "@stylexjs/stylex";
@@ -13,7 +15,10 @@ import type * as Positioning from "effect/ui/kit/Positioning";
 
 const styles = stylex.create({
   whole: {
-    display: "grid",
+    display: {
+      default: "grid",
+      ":is([popover]:not(:popover-open), [hidden])": "none",
+    },
     width: "calc-size(fit-content, round(up, size, 1px))",
   },
   start: { justifyItems: "start" },
