@@ -5,8 +5,7 @@
  * `Item/Item.tsx` row it draws: an `<li>` with a start slot, the label and
  * description, and an end slot. The row is `item.ts`'s `Item` look; the
  * list-row, marker and Item styles `item.ts` lacks are copied, since Astryx
- * keeps them private, and so is the focus-owner ring of
- * `privateAttributes/focusOwner.stylex.ts`, which rings the row while its
+ * keeps them private, and the row rings with `focusOwner.ts` while its
  * inner button or link has keyboard focus.
  *
  * Astryx's row reads its list's `density`, `hasDividers`, `edge` and
@@ -32,7 +31,6 @@ import type { ItemAlign } from "@astryxdesign/core/Item";
 import {
   borderVars,
   colorVars,
-  focusVars,
   spacingVars,
   typeScaleVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
@@ -42,6 +40,7 @@ import type * as Html from "effect/ui/html/Html";
 import * as KitButton from "effect/ui/kit/Button";
 import type * as View from "effect/ui/View";
 
+import { FOCUS_OWNER, focusOwnerStyles } from "./focusOwner.ts";
 import {
   elementOf,
   type ElementOf,
@@ -219,31 +218,6 @@ const rowStyles = stylex.create({
       content: '""',
       position: "absolute",
       inset: 0,
-    },
-  },
-});
-
-// Copied from Astryx 0.7.19 `privateAttributes/focusOwner.stylex.ts`.
-const FOCUS_OWNER = "data-astryx-focus-owner";
-const OWNER_FOCUSED =
-  ':has(> [data-astryx-focus-owner]:focus-visible, > [data-astryx-focus-owner="group"] > [data-astryx-focus-owner]:focus-visible)';
-const focusOwnerStyles = stylex.create({
-  focusWithinOwner: {
-    outlineWidth: {
-      default: "0",
-      [OWNER_FOCUSED]: focusVars["--focus-outline-width"],
-    },
-    outlineStyle: {
-      default: "none",
-      [OWNER_FOCUSED]: focusVars["--focus-outline-style"],
-    },
-    outlineColor: {
-      default: null,
-      [OWNER_FOCUSED]: focusVars["--focus-outline-color"],
-    },
-    outlineOffset: {
-      default: "0",
-      [OWNER_FOCUSED]: focusVars["--focus-outline-offset"],
     },
   },
 });

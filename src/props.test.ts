@@ -91,6 +91,16 @@ const PORTS = [
   // Card takes Astryx's `BaseProps` `xstyle`, which its CLI page omits.
   { name: "Card", file: "Card.ts", unlisted: ["xstyle"] },
   {
+    name: "ClickableCard",
+    file: "ClickableCard.ts",
+    lookProps: "ClickableCardLookProps",
+  },
+  {
+    name: "SelectableCard",
+    file: "SelectableCard.ts",
+    lookProps: "SelectableCardLookProps",
+  },
+  {
     name: "SegmentedControlItem",
     file: "SegmentedControl.ts",
     lookProps: "SegmentedControlItemLookProps",

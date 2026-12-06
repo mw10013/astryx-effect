@@ -1,0 +1,94 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Clickable and selectable cards</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Effect from "effect/Effect";
+      import * as Layer from "effect/Layer";
+      import * as Schema from "effect/Schema";
+      import * as BrowserHost from "effect/ui/html/BrowserHost";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import { Button } from "../../src/Button.ts";
+      import { ClickableCard } from "../../src/ClickableCard.ts";
+      import { SelectableCard } from "../../src/SelectableCard.ts";
+
+      const CardsMessage = UiSchema.TaggedEnum({
+        PressedCard: {},
+        PressedShare: {},
+        ToggledPlan: { checked: Schema.Boolean },
+      });
+
+      // Each count is shown as text, so the test reads what the user sees.
+      const Cards = Html.component({
+        name: "Cards",
+        model: Schema.Struct({
+          card: Schema.Number,
+          share: Schema.Number,
+          plan: Schema.Boolean,
+        }),
+        message: CardsMessage,
+      }).make({
+        init: () => ({ card: 0, share: 0, plan: false }),
+        update: {
+          PressedCard: ($) => $.evolve({ card: (n) => n + 1 }),
+          PressedShare: ($) => $.evolve({ share: (n) => n + 1 }),
+          ToggledPlan: ($, { checked }) => $.evolve({ plan: () => checked }),
+        },
+        view: (h, model) =>
+          h.div.children(
+            ClickableCard(
+              h,
+              { label: "Open report", onPress: CardsMessage.PressedCard() },
+              [
+                h.p.attr("data-testid", "card-body").children("Weekly report"),
+                Button(h, {
+                  label: "Share",
+                  onPress: CardsMessage.PressedShare(),
+                }),
+              ],
+            ),
+            ClickableCard(
+              h,
+              {
+                label: "Disabled report",
+                isDisabled: true,
+                onPress: CardsMessage.PressedCard(),
+              },
+              h.p.attr("data-testid", "disabled-body").children("Old report"),
+            ),
+            ClickableCard(
+              h,
+              { label: "Go to settings", href: "#settings" },
+              h.p.attr("data-testid", "link-body").children("Settings"),
+            ),
+            SelectableCard(
+              h,
+              {
+                label: "Pro plan",
+                props: { checked: model.plan },
+                onEmit: {
+                  Toggled: ({ checked }) =>
+                    CardsMessage.ToggledPlan({ checked }),
+                },
+              },
+              h.p.attr("data-testid", "plan-body").children("Pro"),
+            ),
+            h.output.children(
+              `card=${model.card} share=${model.share} plan=${model.plan}`,
+            ),
+          ),
+      });
+      BrowserHost.mount(Cards, {}, document.querySelector("#mounted"), {
+        head: false,
+        key: "cards",
+      }).pipe(Layer.launch, Effect.runFork);
+    </script>
+  </body>
+</html>
