@@ -51,9 +51,6 @@ const SELECTOR_SIZES = [
   "lg",
 ] as const satisfies readonly SelectorSize[];
 
-const OPEN_OFFSET =
-  "The kit lays the selected option's text exactly over the trigger's value; Astryx's overlay lands it a border width higher, so the list sits a pixel apart";
-
 export const cases: readonly Case[] = [
   ...SELECTOR_SIZES.map((size) => ({
     id: `selector-size-${size}`,
@@ -125,18 +122,11 @@ export const cases: readonly Case[] = [
       opensPopover: true,
       key: "Enter",
     },
-    expectedDiff: { reason: OPEN_OFFSET },
   })),
   ...STATES.map((pseudo) => ({
     id: `selector-${pseudo}`,
     width: W,
     node: ringRoom(selector()),
     state: { pseudo, target: "Reference" },
-    ...(pseudo !== "focus-visible" && {
-      expectedDiff: {
-        reason:
-          "CDP forces the state on the combobox alone: here it is the bordered box, which draws its hover ring; Astryx's is a button inside the box, whose ring a real pointer shows and a forced one does not",
-      },
-    }),
   })),
 ];
