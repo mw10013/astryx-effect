@@ -26,8 +26,8 @@ export const CalendarRange = Html.component({
 }).make({
   init: () => ({
     stay: {
-      start: DateTime.makeUnsafe("2026-11-24T00:00:00Z"),
-      end: DateTime.makeUnsafe("2026-11-28T00:00:00Z"),
+      start: DateTime.makeUnsafe("2026-12-01T00:00:00Z"),
+      end: DateTime.makeUnsafe("2026-12-05T00:00:00Z"),
     },
     month: DateTime.makeUnsafe("2026-11-01T00:00:00Z"),
   }),
