@@ -42,10 +42,13 @@ export const renderers: Renderers = {
   SideNavSection: (h, node, render) =>
     SideNavSection(h, { ...node.props, children: node.children.map(render) }),
   SideNavHeading: (h, node, render) => {
-    const { icon, ...props } = node.props;
-    return SideNavHeading(h, {
+    const { icon, menu, headingHref, ...props } = node.props;
+    const look = {
       ...props,
       icon: icon === undefined ? undefined : render(icon),
-    });
+    };
+    return menu === undefined
+      ? SideNavHeading(h, { ...look, headingHref })
+      : SideNavHeading(h, { ...look, menu: menu.props });
   },
 };

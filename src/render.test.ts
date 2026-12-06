@@ -14,6 +14,7 @@ import { HStack } from "./HStack.ts";
 import { type BuiltInIconName, Icon, type IconProps } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
 import type { NamespacedIconName } from "./icons.ts";
+import { SideNavHeading } from "./SideNavHeading.ts";
 import { Spinner } from "./Spinner.ts";
 import { Stack } from "./Stack.ts";
 import { sortTableData, Table, type TableSortState } from "./Table.ts";
@@ -253,6 +254,34 @@ describe("TopNavItem", () => {
     assert.isUndefined(disabled.elementAttrs.href);
     assert.strictEqual(disabled.elementAttrs.role, "link");
     assert.strictEqual(disabled.elementAttrs.tabindex, "0");
+  });
+});
+
+describe("SideNavHeading", () => {
+  it("opens its menu of links from the whole heading", async () => {
+    const html = await renderView((h) =>
+      SideNavHeading(h, {
+        heading: "Acme",
+        subheading: "Owner",
+        menu: {
+          items: [
+            { label: "Globex", description: "Member", href: "/globex" },
+            { type: "divider" },
+            { label: "Billing", href: "/billing", isDisabled: true },
+          ],
+        },
+      }),
+    );
+    const trigger = /<button[^>]*aria-haspopup="menu"[^>]*>/u.exec(html)?.[0];
+    assert.include(trigger, 'aria-label="Acme, Open menu"');
+    const rows = [...html.matchAll(/<a[^>]*role="menuitem"[^>]*>/gu)].map(
+      ([row]) => row,
+    );
+    assert.strictEqual(rows.length, 2);
+    assert.include(rows[0], 'href="/globex"');
+    assert.notInclude(rows[1], "href=");
+    assert.include(rows[1], 'aria-disabled="true"');
+    assert.include(html, 'role="separator"');
   });
 });
 
