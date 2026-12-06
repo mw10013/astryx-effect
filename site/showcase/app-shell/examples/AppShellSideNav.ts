@@ -31,10 +31,12 @@ export const AppShellSideNav = Html.component({
       AppShell(h, {
         xstyle: styles.frame,
         contentPadding: 6,
-        topNav: () =>
-          HStack(h, { paddingInline: 4, paddingBlock: 3 }).children(
-            Text(h, { type: "label", weight: "semibold" }).children("Acme"),
-          ),
+        topNav: (renderMode) =>
+          renderMode.startsWith("drawer")
+            ? undefined
+            : HStack(h, { paddingInline: 4, paddingBlock: 3 }).children(
+                Text(h, { type: "label", weight: "semibold" }).children("Acme"),
+              ),
         sideNav: (renderMode) =>
           SideNav(h, {
             renderMode,

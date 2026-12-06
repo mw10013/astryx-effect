@@ -8,12 +8,22 @@
  * Astryx keeps them private.
  *
  * The bar wraps when its regions do not fit one row, so at a phone's width
- * the end region moves to a second line and nothing leaves the screen.
+ * outside an `AppShell` the end region moves to a second line and nothing
+ * leaves the screen.
  *
- * Left out: the phone bar and drawer an `AppShell` puts the bar in below its
- * breakpoint, which keep the heading and end content and move the items into
- * a drawer behind a menu button; `children` as an alias of `startContent`
- * (see `TopNavOmittedProps`).
+ * `renderMode` is the piece to draw, which Astryx's `AppShell` hands its
+ * `TopNav` through React context and this folder's `AppShell` hands the
+ * `topNav` function it calls: `default`, the full bar; below the shell's point
+ * `mobile-bar`, the heading and end content, after which the shell draws its
+ * menu button; and in the drawer, `drawer-header`, the heading, and
+ * `drawer-content`, the start and center items in a column, or nothing when
+ * there are none. Pass the same mode to each `TopNavItem`, which draws as a
+ * drawer row in `drawer-content`. Until the shell reads the width, its
+ * `--_astryx-top-nav-region-display` hides the full bar's start and center
+ * items below the point, as Astryx's unread rule does.
+ *
+ * Left out: `children` as an alias of `startContent` (see
+ * `TopNavOmittedProps`); a text heading's own direction in the phone bar.
  */
 
 import { spacingVars } from "@astryxdesign/core/theme/tokens.stylex";
@@ -23,10 +33,22 @@ import type * as View from "effect/ui/View";
 
 import {
   elementOf,
+  type ElementOf,
   type OmittedProps,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+
+/**
+ * The piece of a `TopNav` to draw, which an `AppShell` names when it calls
+ * its `topNav` function: Astryx's `TopNavRenderMode`, with its `drawer` split
+ * into the drawer's header and its content, as `SideNavRenderMode` is.
+ */
+export type TopNavRenderMode =
+  | "default"
+  | "mobile-bar"
+  | "drawer-header"
+  | "drawer-content";
 
 // Copied from Astryx 0.7.19 `TopNav/TopNav.tsx`, the full bar.
 const styles = stylex.create({
@@ -83,6 +105,44 @@ const styles = stylex.create({
     flex: "1 1 0%",
     minWidth: stylex.firstThatWorks("fit-content", "-webkit-fit-content"),
   },
+  // Astryx's mobile bar and drawer, from the same file.
+  mobileBar: {
+    display: "flex",
+    alignItems: "center",
+    width: "100%",
+    padding: spacingVars["--spacing-2"],
+    boxSizing: "border-box",
+  },
+  mobileBarHeading: {
+    display: "flex",
+    alignItems: "center",
+    flex: "0 1 auto",
+    minWidth: 0,
+  },
+  mobileBarHeadingText: {
+    minWidth: 0,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+  },
+  mobileBarEnd: {
+    display: "flex",
+    alignItems: "center",
+    gap: spacingVars["--spacing-1"],
+    flexShrink: 0,
+    marginInlineStart: "auto",
+    maxWidth: "100%",
+  },
+  drawerItems: {
+    display: "flex",
+    flexDirection: "column",
+    gap: spacingVars["--spacing-0-5"],
+  },
+  // An `AppShell` that takes the phone bar hides these regions below its
+  // point until it reads the width.
+  shellRegion: {
+    display: "var(--_astryx-top-nav-region-display, flex)",
+  },
   endContent: {
     display: "flex",
     flexWrap: "wrap",
@@ -114,6 +174,8 @@ export interface TopNavProps<M, R = never> {
   readonly endContent?: View.Input<M, R>;
   /** The landmark's name; `Top navigation` by default. */
   readonly label?: string | undefined;
+  /** The piece to draw, `default` by default; an `AppShell` names it. */
+  readonly renderMode?: TopNavRenderMode | undefined;
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
 
@@ -125,14 +187,55 @@ export const TopNavOmittedProps = {
   },
 } satisfies OmittedProps;
 
-/** A top navigation bar. Returns the `<nav>`'s builder with its slots drawn. */
-export const TopNav = <M, R = never>(
+/**
+ * A top navigation bar, or the piece of it `renderMode` names. Returns the
+ * `<nav>`'s builder with its slots drawn; in the drawer, the heading, or the
+ * items' column, or `undefined` when the piece is empty.
+ */
+export function TopNav<M, R = never>(
+  h: Html.H<M>,
+  props: TopNavProps<M, R> & {
+    readonly renderMode?: "default" | "mobile-bar" | undefined;
+  },
+): ElementOf<M, "nav">;
+export function TopNav<M, R = never>(
   h: Html.H<M>,
   props: TopNavProps<M, R>,
-) => {
+): View.Input<M, R> | undefined;
+export function TopNav<M, R = never>(
+  h: Html.H<M>,
+  props: TopNavProps<M, R>,
+): View.Input<M, R> | undefined {
   const hasCenter = isDrawn(props.centerContent);
-  const region = (look: stylex.StyleXStyles) =>
-    withStyleX(elementOf(h, "div"), [look]);
+  const hasStart = isDrawn(props.startContent);
+  const region = (look: stylex.StyleXArray<unknown>) =>
+    withStyleX(elementOf(h, "div"), look);
+  if (props.renderMode === "drawer-header")
+    return isDrawn(props.heading) ? props.heading : undefined;
+  if (props.renderMode === "drawer-content")
+    return hasStart || hasCenter
+      ? region(styles.drawerItems).children(
+          props.startContent,
+          props.centerContent,
+        )
+      : undefined;
+  if (props.renderMode === "mobile-bar")
+    return withStyleX(
+      withThemeProps(elementOf(h, "nav"), "top-nav", { mode: "mobile-bar" }),
+      [styles.mobileBar, props.xstyle],
+    )
+      .attr("role", "navigation")
+      .attr("aria-label", props.label ?? "Top navigation")
+      .children(
+        isDrawn(props.heading)
+          ? region(styles.mobileBarHeading).children(
+              typeof props.heading === "string"
+                ? region(styles.mobileBarHeadingText).children(props.heading)
+                : props.heading,
+            )
+          : null,
+        region(styles.mobileBarEnd).children(props.endContent),
+      );
   return withStyleX(withThemeProps(elementOf(h, "nav"), "top-nav", {}), [
     styles.base,
     hasCenter ? styles.baseThreeRegion : styles.baseFlex,
@@ -145,12 +248,16 @@ export const TopNav = <M, R = never>(
         isDrawn(props.heading)
           ? region(styles.heading).children(props.heading)
           : null,
-        isDrawn(props.startContent)
-          ? region(styles.startContent).children(props.startContent)
+        hasStart
+          ? region([styles.startContent, styles.shellRegion]).children(
+              props.startContent,
+            )
           : null,
       ),
       hasCenter
-        ? region(styles.centerContent).children(props.centerContent)
+        ? region([styles.centerContent, styles.shellRegion]).children(
+            props.centerContent,
+          )
         : null,
       hasCenter
         ? region(styles.rightSection).children(props.endContent)
@@ -158,4 +265,4 @@ export const TopNav = <M, R = never>(
           ? region(styles.endContent).children(props.endContent)
           : null,
     );
-};
+}

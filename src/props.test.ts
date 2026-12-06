@@ -191,9 +191,16 @@ const PORTS = [
     name: "TopNavItem",
     file: "TopNavItem.ts",
     args: "unknown",
-    unlisted: ["xstyle"],
+    // Astryx's item reads its TopNav's render mode from context.
+    unlisted: ["xstyle", "renderMode"],
   },
-  { name: "TopNav", file: "TopNav.ts", args: "unknown" },
+  {
+    name: "TopNav",
+    file: "TopNav.ts",
+    args: "unknown",
+    // Astryx's TopNav reads its render mode from its AppShell's context.
+    unlisted: ["renderMode"],
+  },
   // Astryx's `logoLabel`, which its CLI page leaves out.
   {
     name: "TopNavHeading",

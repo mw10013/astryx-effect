@@ -140,24 +140,26 @@ export const App = Html.component({
     }
     return AppShell(h, {
       // A function of the render mode, so the phone bar puts its menu button
-      // after it, as Astryx's TopNav does.
-      topNav: () =>
-        HStack(h, {
-          paddingInline: 6,
-          paddingBlock: 3,
-          gap: 6,
-          vAlign: "center",
-        }).children(
-          h.a
-            .attr("href", homeHref())
-            .class(stylex.props(styles.siteName).className ?? "")
-            .children(
-              Text(h, { type: "label", weight: "semibold" }).children(
-                "astryx-effect",
-              ),
+      // after it, as Astryx's TopNav does. It puts nothing in the drawer.
+      topNav: (renderMode) =>
+        renderMode.startsWith("drawer")
+          ? undefined
+          : HStack(h, {
+              paddingInline: 6,
+              paddingBlock: 3,
+              gap: 6,
+              vAlign: "center",
+            }).children(
+              h.a
+                .attr("href", homeHref())
+                .class(stylex.props(styles.siteName).className ?? "")
+                .children(
+                  Text(h, { type: "label", weight: "semibold" }).children(
+                    "astryx-effect",
+                  ),
+                ),
+              SectionNav(h, route),
             ),
-          SectionNav(h, route),
-        ),
       sideNav: (renderMode) => PagesNav(h, route, renderMode),
       contentPadding: 8,
       children: page(h, route),

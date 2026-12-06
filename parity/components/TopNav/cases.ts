@@ -11,7 +11,12 @@ const Sparkles = svg(SparklesSvg);
 // Each slot as a list of children, which both hosts draw in order.
 type TopNavProps = Omit<
   PortTopNavProps<never>,
-  "xstyle" | "heading" | "startContent" | "centerContent" | "endContent"
+  | "xstyle"
+  | "heading"
+  | "startContent"
+  | "centerContent"
+  | "endContent"
+  | "renderMode"
 > & {
   readonly heading?: Node | undefined;
   readonly startContent?: readonly Child[] | undefined;

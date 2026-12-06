@@ -20,37 +20,46 @@
  * `topbar` in the phone bar, `drawer-header` and `drawer-content` in the
  * drawer.
  *
- * Below Astryx's default `md` point, 768px, the side nav leaves the layout
- * for a drawer, the kit's `Drawer`, as `effect/ui/kit/Drawer` documents it:
- * modal, with focus held inside, closed by Escape, a press on the backdrop,
- * its close button or a swipe toward its edge, and focus back on the toggle.
- * A menu button at the inline end opens it, after a top nav given as a
- * function of its render mode, as Astryx's `TopNav` draws the button in its
- * phone bar, or, with no top nav, in a bar of its own above main beside the side nav's header and footer icons, and
- * the drawer, 320px wide and at most 85% of the viewport, slides in from that
- * end, as Astryx's `side: 'auto'` puts it beside its toggle. It holds the side
- * nav's header beside its close button, and the side nav's items and footer
- * below. Picking a row closes it: a click
- * on a link, or on a side nav row that is not a disclosure, except a
- * modified click on a link, as Astryx's `useCloseMobileDrawerOnActivate`
- * rules. The shell holds the width and the open state in its own Model, so
- * the server draws the wide layout, and a phone hides the inline side nav in
- * CSS until the page's script reads the width, as Astryx's unread layout
- * does. Main keeps its place in the tree across the point, in a wrapper that
- * draws no box outside the elevated desktop layout and the phone bar, so the
- * page's components keep their state. Above the point the layout is
- * unchanged.
+ * The `topNav` slot, given as a function, is a function of the piece of the
+ * top nav to draw, a `TopNav`'s `renderMode`, which Astryx's shell hands its
+ * `TopNav` through React context: `default` in the header, and below the
+ * point `mobile-bar` in the header, `drawer-header` and `drawer-content` in
+ * the drawer. A function that has nothing for the drawer returns nothing for
+ * those two.
+ *
+ * Below Astryx's default `md` point, 768px, the side nav and the top nav's
+ * items leave the layout for a drawer, the kit's `Drawer`, as
+ * `effect/ui/kit/Drawer` documents it: modal, with focus held inside, closed
+ * by Escape, a press on the backdrop, its close button or a swipe toward its
+ * edge, and focus back on the toggle. A menu button at the inline end opens
+ * it, after the top nav's phone bar, as Astryx's `TopNav` draws the button in
+ * its bar, or, with no top nav, in a bar of its own above main beside the
+ * side nav's header and footer icons. It shows only while the drawer has
+ * something to hold. The drawer, 320px wide and at most 85% of the viewport,
+ * slides in from that end, as Astryx's `side: 'auto'` puts it beside its
+ * toggle. It holds the top nav's heading, or with no top nav function the
+ * side nav's header, beside its close button, and below them the top nav's
+ * items, a divider, and the side nav's items and footer. Picking a row
+ * closes it: a click on a link, or on a side nav row that is not a
+ * disclosure, except a modified click on a link, as Astryx's
+ * `useCloseMobileDrawerOnActivate` rules. The shell holds the width and the
+ * open state in its own Model, so the server draws the wide layout, and a
+ * phone hides the inline side nav and the full top bar's start and center
+ * items in CSS until the page's script reads the width, as Astryx's unread
+ * layout does. Main keeps its place in the tree across the point, in a
+ * wrapper that draws no box outside the elevated desktop layout and the
+ * phone bar, so the page's components keep their state. Above the point the
+ * layout is unchanged.
  *
  * A top nav given as content is drawn as it is at every width, with no menu
  * button, as Astryx draws a top nav that is not its `TopNav`.
  *
  * Left out: the `mobileNav` configuration (see `AppShellOmittedProps`); the
- * TopNav's phone bar, which keeps its heading and end content and moves its
- * items into the drawer, so the top nav stays as drawn and the toggle sits
- * after it; the swipe's direction in a right-to-left page, which stays rightward; the
- * side nav's rail motion, which a collapsible `SideNav` reads from the
- * shell; main as a keyboard stop, with its own focus ring, while its content
- * overflows.
+ * menu button inside the top nav's landmark, where Astryx's `TopNav` draws
+ * it, rather than after it; the swipe's direction in a right-to-left page,
+ * which stays rightward; the side nav's rail motion, which a collapsible
+ * `SideNav` reads from the shell; main as a keyboard stop, with its own focus
+ * ring, while its content overflows.
  */
 
 import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
@@ -78,6 +87,7 @@ import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
+import { Divider } from "./Divider.ts";
 import { Icon } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
 import {
@@ -89,6 +99,7 @@ import {
 import { Layout, LayoutContent, LayoutHeader, LayoutPanel } from "./Layout.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 import type { SideNavRenderMode } from "./SideNav.ts";
+import type { TopNavRenderMode } from "./TopNav.ts";
 
 export type AppShellVariant = "wash" | "surface" | "section" | "elevated";
 export type AppShellHeight = "fill" | "auto";
@@ -257,7 +268,10 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `TopNav/TopNav.tsx`, the phone bar's toggle end.
+// Astryx 0.7.19 `TopNav/TopNav.tsx` draws the menu button in its phone bar's
+// end region, a `--spacing-1` gap after the end content and inside the bar's
+// `--spacing-2` padding. The shell draws it after the bar, over the bar's
+// padding.
 const mobileBarStyles = stylex.create({
   bar: { display: "flex", alignItems: "center" },
   start: { flex: "1 1 auto", minWidth: 0 },
@@ -265,8 +279,21 @@ const mobileBarStyles = stylex.create({
     display: "flex",
     alignItems: "center",
     flexShrink: 0,
-    marginInlineStart: "auto",
-    paddingInline: spacingVars["--spacing-2"],
+    marginInlineStart: `calc(${spacingVars["--spacing-1"]} - ${spacingVars["--spacing-2"]})`,
+    paddingInlineEnd: spacingVars["--spacing-2"],
+  },
+  // Until the shell reads the width, a phone shows the server's full bar
+  // without its start and center items, as Astryx's unread rule does.
+  unreadRegions: {
+    "--_astryx-top-nav-region-display": {
+      default: null,
+      "@media (width < 768px)": "none",
+    },
+  },
+  // Copied from Astryx 0.7.19 `TopNav/TopNav.tsx`: the line between the top
+  // nav's items and the side nav's in the drawer.
+  drawerDivider: {
+    marginBlock: spacingVars["--spacing-2"],
   },
 });
 
@@ -397,12 +424,13 @@ export interface AppShellProps<M, R = never> {
   readonly contentPadding?: SpacingStep | undefined;
   /**
    * The top navigation, inside the `banner` landmark. Given as a function of
-   * its render mode, as Astryx's `TopNav` reads it, it takes the phone bar's
-   * menu button; given as content, it is drawn as it is.
+   * its render mode, as Astryx's `TopNav` reads it, it is drawn as a phone
+   * bar below the point, with the menu button after it, and its items go to
+   * the drawer, above the side nav's; given as content, it is drawn as it is.
    */
   readonly topNav?:
     | View.Content<M, R>
-    | ((renderMode: TopNavRenderMode) => View.Content<M, R>)
+    | ((renderMode: TopNavRenderMode) => View.Input<M, R>)
     | undefined;
   /**
    * The side navigation, typically a `SideNav`: the piece to draw, from the
@@ -431,12 +459,7 @@ export const AppShellOmittedProps = {
   },
 } satisfies OmittedProps;
 
-/**
- * Where an `AppShell` draws its top nav: `default`, or `mobile-bar` below the
- * point, after which the shell puts its menu button. Astryx's
- * `TopNavRenderMode`, without the drawer, which holds the side nav alone.
- */
-export type TopNavRenderMode = "default" | "mobile-bar";
+export type { TopNavRenderMode } from "./TopNav.ts";
 
 /** Astryx's default `md` point, below which the side nav moves to a drawer. */
 const MOBILE_QUERY = "(width < 768px)";
@@ -543,7 +566,7 @@ export const AppShell = <M, R = never>(
   h: Html.H<M>,
   props: AppShellProps<M, R>,
 ) =>
-  props.sideNav === undefined
+  props.sideNav === undefined && typeof props.topNav !== "function"
     ? drawShell(h, props, undefined)
     : HeldNav(h, { view: (nav) => drawShell(h, props, nav) });
 
@@ -562,6 +585,11 @@ const drawShell = <M, R>(
       ? props.topNav(isMobile ? "mobile-bar" : "default")
       : props.topNav;
   const topNavTakesBar = typeof props.topNav === "function";
+  const topNavItems =
+    typeof props.topNav === "function" && isMobile
+      ? props.topNav("drawer-content")
+      : undefined;
+  const hasTopNavItems = isDrawn(topNavItems);
   const hasBanner = isDrawn(props.banner);
   const sideNav = props.sideNav;
   const hasSideNav = sideNav !== undefined;
@@ -572,8 +600,9 @@ const drawShell = <M, R>(
   const headerAreaStyle =
     navAreaStyle ??
     (isAuto && variant === "section" ? styles.navAreaSurface : undefined);
+  const hasDrawer = isMobile && (hasSideNav || hasTopNavItems);
   const toggle =
-    nav !== undefined && isMobile
+    nav !== undefined && hasDrawer
       ? IconButton(h, {
           label: "Open navigation",
           variant: "ghost",
@@ -590,6 +619,7 @@ const drawShell = <M, R>(
             isAuto && styles.headerSticky,
             styles.headerSafeAreaTop,
             styles.headerSafeAreaSides,
+            topNavTakesBar && mobileBarStyles.unreadRegions,
           ],
         )
           .attr("role", "banner")
@@ -606,9 +636,8 @@ const drawShell = <M, R>(
                     ]).children(props.banner)
                   : null,
                 hasTopNav
-                  ? nav === undefined || !topNavTakesBar
-                    ? topNav
-                    : withStyleX(
+                  ? typeof props.topNav === "function"
+                    ? withStyleX(
                         elementOf(h, "div"),
                         mobileBarStyles.bar,
                       ).children(
@@ -623,6 +652,7 @@ const drawShell = <M, R>(
                               mobileBarStyles.end,
                             ).children(toggle),
                       )
+                    : props.topNav
                   : null,
               ],
             ),
@@ -684,7 +714,7 @@ const drawShell = <M, R>(
     .attr("tabindex", "-1")
     .children(props.children);
   const drawer =
-    nav !== undefined && isMobile
+    nav !== undefined && hasDrawer
       ? nav.portal(elementOf(h, "div"))?.children(
           nav.backdrop(withStyleX(elementOf(h, "div"), drawerStyles.backdrop)),
           nav
@@ -704,7 +734,9 @@ const drawShell = <M, R>(
             .attr("aria-label", "Navigation")
             .children(
               withStyleX(elementOf(h, "div"), drawerStyles.header).children(
-                sideNav?.("drawer-header"),
+                typeof props.topNav === "function"
+                  ? props.topNav("drawer-header")
+                  : sideNav?.("drawer-header"),
                 IconButton(h, {
                   label: "Close navigation",
                   variant: "ghost",
@@ -718,7 +750,13 @@ const drawShell = <M, R>(
                   withStyleX(elementOf(h, "nav"), drawerStyles.content),
                 )
                 .attr("aria-label", "Navigation")
-                .children(sideNav?.("drawer-content")),
+                .children(
+                  topNavItems,
+                  hasTopNavItems && hasSideNav
+                    ? Divider(h, { xstyle: mobileBarStyles.drawerDivider })
+                    : null,
+                  sideNav?.("drawer-content"),
+                ),
             ),
         )
       : undefined;
