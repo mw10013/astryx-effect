@@ -2,7 +2,7 @@ import type {
   AppShellVariant,
   AppShellProps as PortAppShellProps,
 } from "#astryx-effect/AppShell.ts";
-import type { Case, Child, Node } from "#parity/cases.ts";
+import type { Case, Child, Node, NodeOf } from "#parity/cases.ts";
 import { hstack, text } from "#parity/shared/cases.ts";
 
 /**
@@ -15,7 +15,7 @@ type AppShellProps = Omit<
   "children" | "topNav" | "banner" | "sideNav" | "xstyle"
 > & {
   readonly topNav?: Node | undefined;
-  readonly sideNav?: Node | undefined;
+  readonly sideNav?: NodeOf<"SideNav"> | undefined;
   readonly banner?: Node | undefined;
 };
 
@@ -58,20 +58,37 @@ const appShell = (props: Partial<AppShellProps> = {}): Node => ({
  */
 const PHONE_W = 375;
 
-/** The port's drawer, from its header's "Left out". */
-const DRAWER_WIDTH =
-  "the drawer holds the side nav at the side nav's own width, not Astryx's 320px";
-
 /** A side nav of two rows, the first selected. */
-const sideNav = (): Node => ({
+const sideNav = (
+  props: NodeOf<"SideNav">["props"] = {},
+): NodeOf<"SideNav"> => ({
   component: "SideNav",
-  props: {},
+  props,
   children: ["Inbox", "Archive"].map((label, index) => ({
     component: "SideNavItem",
     props: { label, href: `#${label}`, isSelected: index === 0 },
     children: [],
   })),
 });
+
+/**
+ * A side nav with a heading, a footer and a footer icon: the phone bar holds
+ * the heading and the icon, and the drawer the heading, rows and footer.
+ */
+const fullSideNav = () =>
+  sideNav({
+    header: {
+      component: "SideNavHeading",
+      props: { heading: "Acme" },
+      children: [],
+    },
+    footer: "v1.0",
+    footerIcons: {
+      component: "IconButton",
+      props: { label: "Settings", icon: "⋯", variant: "ghost", size: "sm" },
+      children: [],
+    },
+  });
 
 export const cases: readonly Case[] = [
   ...APP_SHELL_VARIANTS.map((variant) => ({
@@ -144,7 +161,8 @@ export const cases: readonly Case[] = [
       opensPopover: true,
     },
     expectedDiff: {
-      reason: `${DRAWER_WIDTH}; and the kit's Drawer focuses its close button as it opens, where Astryx's focuses the drawer, so the port draws that button's focus ring`,
+      reason:
+        "the kit's Drawer focuses its close button as it opens, where Astryx's focuses the drawer, so the port draws that button's focus ring",
     },
   },
   {
@@ -159,6 +177,24 @@ export const cases: readonly Case[] = [
       opensPopover: true,
       focusInside: "Inbox",
     },
-    expectedDiff: { reason: DRAWER_WIDTH },
+  },
+  {
+    id: "app-shell-phone-side-nav-bar",
+    width: PHONE_W,
+    viewport: PHONE_W,
+    node: appShell({ topNav: undefined, sideNav: fullSideNav() }),
+  },
+  {
+    id: "app-shell-phone-side-nav-drawer",
+    width: PHONE_W,
+    viewport: PHONE_W,
+    node: appShell({ topNav: undefined, sideNav: fullSideNav() }),
+    state: {
+      pseudo: "focus-visible",
+      target: "Open navigation",
+      key: "Enter",
+      opensPopover: true,
+      focusInside: "Inbox",
+    },
   },
 ];

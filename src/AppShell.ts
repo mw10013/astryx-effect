@@ -14,13 +14,22 @@
  * Main's id is the view's own, so a shell nested in another's main, as a
  * template previewed on the docs site, does not repeat it.
  *
+ * The `sideNav` slot is a function of the piece of the side nav to draw, a
+ * `SideNav`'s `renderMode`, which Astryx's shell hands its side nav through
+ * React context: `default` in the layout's start panel, and below the point
+ * `topbar` in the phone bar, `drawer-header` and `drawer-content` in the
+ * drawer.
+ *
  * Below Astryx's default `md` point, 768px, the side nav leaves the layout
  * for a drawer, the kit's `Drawer`, as `effect/ui/kit/Drawer` documents it:
  * modal, with focus held inside, closed by Escape, a press on the backdrop,
  * its close button or a swipe toward its edge, and focus back on the toggle.
- * A menu button at the inline end opens it, after the top nav or in a bar of
- * its own above main, and the drawer slides in from that end, as Astryx's
- * `side: 'auto'` puts it beside its toggle. Picking a row closes it: a click
+ * A menu button at the inline end opens it, after the top nav, or in a bar
+ * of its own above main beside the side nav's header and footer icons, and
+ * the drawer, 320px wide and at most 85% of the viewport, slides in from that
+ * end, as Astryx's `side: 'auto'` puts it beside its toggle. It holds the side
+ * nav's header beside its close button, and the side nav's items and footer
+ * below. Picking a row closes it: a click
  * on a link, or on a side nav row that is not a disclosure, except a
  * modified click on a link, as Astryx's `useCloseMobileDrawerOnActivate`
  * rules. The shell holds the width and the open state in its own Model, so
@@ -34,10 +43,7 @@
  * Left out: the `mobileNav` configuration (see `AppShellOmittedProps`); the
  * TopNav's phone bar, which keeps its heading and end content and moves its
  * items into the drawer, so the top nav stays as drawn and the toggle sits
- * after it; the side nav's top bar and drawer modes, which draw its heading
- * and footer icons in the bar and its rows without its frame, so the drawer
- * holds the whole side nav, at the side nav's own width, not Astryx's 320px;
- * the swipe's direction in a right-to-left page, which stays rightward; the
+ * after it; the swipe's direction in a right-to-left page, which stays rightward; the
  * side nav's rail motion, which a collapsible `SideNav` reads from the
  * shell; main as a keyboard stop, with its own focus ring, while its content
  * overflows.
@@ -78,6 +84,7 @@ import {
 } from "./internal.ts";
 import { Layout, LayoutContent, LayoutHeader, LayoutPanel } from "./Layout.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
+import type { SideNavRenderMode } from "./SideNav.ts";
 
 export type AppShellVariant = "wash" | "surface" | "section" | "elevated";
 export type AppShellHeight = "fill" | "auto";
@@ -227,6 +234,7 @@ const styles = stylex.create({
     flex: 1,
     overflow: "auto",
   },
+  drawerClose: { marginInlineStart: "auto" },
   autoMobileTopBar: {
     display: "flex",
     alignItems: "center",
@@ -256,7 +264,6 @@ const mobileBarStyles = stylex.create({
     marginInlineStart: "auto",
     paddingInline: spacingVars["--spacing-2"],
   },
-  pushEnd: { marginInlineStart: "auto" },
 });
 
 // Copied from Astryx 0.7.19 `MobileNav/MobileNav.tsx`, for the end side, with
@@ -287,7 +294,7 @@ const drawerStyles = stylex.create({
     top: 0,
     bottom: 0,
     insetInlineEnd: 0,
-    width: "fit-content",
+    width: 320,
     maxWidth: "85vw",
     display: "flex",
     flexDirection: "column",
@@ -314,7 +321,7 @@ const drawerStyles = stylex.create({
   header: {
     display: "flex",
     alignItems: "center",
-    justifyContent: "flex-end",
+    justifyContent: "space-between",
     minHeight: spacingVars["--spacing-12"],
     paddingInline: spacingVars["--spacing-2"],
     flexShrink: 0,
@@ -323,13 +330,13 @@ const drawerStyles = stylex.create({
     borderBlockEndColor: colorVars["--color-border"],
   },
   content: {
-    display: "flex",
-    flexDirection: "column",
     flex: 1,
-    minHeight: 0,
     overflowY: "auto",
     overflowX: "hidden",
     overscrollBehavior: "contain",
+    touchAction: "pan-y pinch-zoom",
+    paddingInline: spacingVars["--spacing-2"],
+    paddingBlock: spacingVars["--spacing-2"],
   },
 });
 
@@ -386,8 +393,13 @@ export interface AppShellProps<M, R = never> {
   readonly contentPadding?: SpacingStep | undefined;
   /** The top navigation, inside the `banner` landmark. */
   readonly topNav?: View.Content<M, R> | undefined;
-  /** The side navigation, typically a `SideNav`, in the start panel. */
-  readonly sideNav?: View.Content<M, R> | undefined;
+  /**
+   * The side navigation, typically a `SideNav`: the piece to draw, from the
+   * shell's `renderMode`, in the start panel, the phone bar and the drawer.
+   */
+  readonly sideNav?:
+    | ((renderMode: SideNavRenderMode) => View.Content<M, R>)
+    | undefined;
   /** A system-wide announcement, above `topNav`. */
   readonly banner?: View.Content<M, R> | undefined;
   /**
@@ -488,7 +500,7 @@ const HeldNav = Html.component({
       parts: (drawer) => ({
         ...drawer,
         isMobile: model.isMobile,
-        pickCloses: p.part("div", (b) =>
+        pickCloses: p.part("nav", (b) =>
           b.onMount(
             PickedRow().pipe(
               Mount.map(() => AppShellMessage.RequestedCloseAppShellNav()),
@@ -513,9 +525,9 @@ export const AppShell = <M, R = never>(
   h: Html.H<M>,
   props: AppShellProps<M, R>,
 ) =>
-  isDrawn(props.sideNav)
-    ? HeldNav(h, { view: (nav) => drawShell(h, props, nav) })
-    : drawShell(h, props, undefined);
+  props.sideNav === undefined
+    ? drawShell(h, props, undefined)
+    : HeldNav(h, { view: (nav) => drawShell(h, props, nav) });
 
 const drawShell = <M, R>(
   h: Html.H<M>,
@@ -527,7 +539,8 @@ const drawShell = <M, R>(
   const isAuto = height === "auto";
   const hasTopNav = isDrawn(props.topNav);
   const hasBanner = isDrawn(props.banner);
-  const hasSideNav = isDrawn(props.sideNav);
+  const sideNav = props.sideNav;
+  const hasSideNav = sideNav !== undefined;
   const isMobile = nav?.isMobile === true;
   const isElevatedCorner =
     variant === "elevated" && hasTopNav && hasSideNav && !isMobile;
@@ -610,12 +623,7 @@ const drawShell = <M, R>(
               withStyleX(elementOf(h, "div"), styles.autoMobileTopBar)
                 .attr("role", "navigation")
                 .attr("aria-label", "Mobile navigation")
-                .children(
-                  withStyleX(
-                    elementOf(h, "div"),
-                    mobileBarStyles.pushEnd,
-                  ).children(toggle),
-                ),
+                .children(sideNav?.("topbar"), toggle),
             ]),
           )
       : undefined;
@@ -634,7 +642,7 @@ const drawShell = <M, R>(
         }),
         "app-shell-sidenav",
         { variant },
-      ).children(isMobile ? null : props.sideNav)
+      ).children(isMobile ? null : sideNav("default"))
     : undefined;
   const main = LayoutContent(h, {
     padding: props.contentPadding ?? 0,
@@ -673,18 +681,21 @@ const drawShell = <M, R>(
             .attr("aria-label", "Navigation")
             .children(
               withStyleX(elementOf(h, "div"), drawerStyles.header).children(
+                sideNav?.("drawer-header"),
                 IconButton(h, {
                   label: "Close navigation",
                   variant: "ghost",
                   icon: Icon(h, { icon: "close", size: "sm" }),
                   element: nav.close(elementOf(h, "button")),
+                  xstyle: styles.drawerClose,
                 }),
               ),
               nav
                 .pickCloses(
-                  withStyleX(elementOf(h, "div"), drawerStyles.content),
+                  withStyleX(elementOf(h, "nav"), drawerStyles.content),
                 )
-                .children(props.sideNav),
+                .attr("aria-label", "Navigation")
+                .children(sideNav?.("drawer-content")),
             ),
         )
       : undefined;

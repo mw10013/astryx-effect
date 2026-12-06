@@ -15,8 +15,15 @@ const icon = (glyph: Glyph | undefined) =>
 
 export const renderers: Renderers = {
   SideNav: (node, render) => {
-    const { header, footerIcons, isCollapsed, hasButton, width, ...props } =
-      node.props;
+    const {
+      header,
+      footerIcons,
+      isCollapsed,
+      hasButton,
+      width,
+      renderMode: _renderMode,
+      ...props
+    } = node.props;
     return createElement(
       loose(SideNav),
       {

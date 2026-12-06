@@ -14,7 +14,7 @@ import { HStack } from "./HStack.ts";
 import { type BuiltInIconName, Icon, type IconProps } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
 import type { NamespacedIconName } from "./icons.ts";
-import { SideNav } from "./SideNav.ts";
+import { SideNav, type SideNavRenderMode } from "./SideNav.ts";
 import { SideNavHeading } from "./SideNavHeading.ts";
 import { SideNavItem } from "./SideNavItem.ts";
 import { Spinner } from "./Spinner.ts";
@@ -312,6 +312,74 @@ describe("SideNavItem", () => {
       }),
     );
     assert.lengthOf(html.match(/<a [^>]*href="#inbox"/gu) ?? [], 2);
+  });
+});
+
+describe("SideNav", () => {
+  // The pieces an AppShell draws below its breakpoint, as Astryx's render
+  // modes draw them.
+  const piece = (renderMode: SideNavRenderMode) =>
+    renderView((h) =>
+      SideNav(h, {
+        renderMode,
+        header: "Acme",
+        topContent: "New note",
+        footer: "v1.0",
+        footerIcons: IconButton(h, { label: "Settings", icon: "⋯" }),
+        children: SideNavItem(h, { label: "Inbox", href: "#inbox" }),
+      }),
+    );
+  const shows = (html: string) => ({
+    landmark: html.includes('aria-label="Side navigation"'),
+    header: html.includes("Acme"),
+    topContent: html.includes("New note"),
+    items: html.includes('href="#inbox"'),
+    footer: html.includes("v1.0"),
+    footerIcons: html.includes('aria-label="Settings"'),
+  });
+
+  it("draws the whole nav by default", async () => {
+    assert.deepStrictEqual(shows(await piece("default")), {
+      landmark: true,
+      header: true,
+      topContent: true,
+      items: true,
+      footer: true,
+      footerIcons: true,
+    });
+  });
+
+  it("draws the header and footer icons alone in the phone bar", async () => {
+    assert.deepStrictEqual(shows(await piece("topbar")), {
+      landmark: false,
+      header: true,
+      topContent: false,
+      items: false,
+      footer: false,
+      footerIcons: true,
+    });
+  });
+
+  it("draws the header alone in the drawer's header", async () => {
+    assert.deepStrictEqual(shows(await piece("drawer-header")), {
+      landmark: false,
+      header: true,
+      topContent: false,
+      items: false,
+      footer: false,
+      footerIcons: false,
+    });
+  });
+
+  it("draws all but the header, without its frame, in the drawer's body", async () => {
+    assert.deepStrictEqual(shows(await piece("drawer-content")), {
+      landmark: false,
+      header: false,
+      topContent: true,
+      items: true,
+      footer: true,
+      footerIcons: true,
+    });
   });
 });
 
