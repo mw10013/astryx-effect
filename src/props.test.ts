@@ -233,6 +233,12 @@ const PORTS = [
   },
   { name: "Tooltip", file: "Tooltip.ts", lookProps: "TooltipLookProps" },
   {
+    name: "Lightbox",
+    file: "Lightbox.ts",
+    lookProps: "LightboxLookProps",
+    args: "unknown",
+  },
+  {
     name: "Selector",
     file: "Selector.ts",
     lookProps: "SelectorLookProps",
