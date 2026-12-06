@@ -97,6 +97,13 @@ const PORTS = [
   { name: "Card", file: "Card.ts", unlisted: ["xstyle"] },
   { name: "Breadcrumbs", file: "Breadcrumbs.ts", args: "unknown" },
   {
+    name: "Calendar",
+    file: "Calendar.ts",
+    lookProps: "CalendarAstryxProps",
+    // Astryx's `xstyle` is in `BaseProps`, which the CLI leaves out.
+    unlisted: ["xstyle"],
+  },
+  {
     name: "BreadcrumbItem",
     file: "BreadcrumbItem.ts",
     args: "unknown",
