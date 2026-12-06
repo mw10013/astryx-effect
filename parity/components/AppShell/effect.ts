@@ -8,7 +8,13 @@ export const renderers: Renderers = {
     const { topNav, banner, sideNav, ...props } = node.props;
     return AppShell(h, {
       ...props,
-      topNav: topNav === undefined ? undefined : render(topNav),
+      // A TopNav takes the phone bar's menu button, as Astryx's does.
+      topNav:
+        topNav === undefined
+          ? undefined
+          : topNav.component === "TopNav"
+            ? () => render(topNav)
+            : render(topNav),
       banner: banner === undefined ? undefined : render(banner),
       sideNav:
         sideNav === undefined

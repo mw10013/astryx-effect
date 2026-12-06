@@ -54,7 +54,8 @@ const appShell = (props: Partial<AppShellProps> = {}): Node => ({
 /**
  * A phone's width, below Astryx's `md` point, so the side nav is in a drawer.
  * Without a top nav each shell draws its own bar with the menu button: Astryx
- * draws the button in a top nav only through its `TopNav`'s phone bar.
+ * draws the button in a top nav only through its `TopNav`'s phone bar, so a
+ * plain top nav has none.
  */
 const PHONE_W = 375;
 
@@ -177,6 +178,31 @@ export const cases: readonly Case[] = [
       opensPopover: true,
       focusInside: "Inbox",
     },
+  },
+  {
+    id: "app-shell-phone-plain-top-nav",
+    width: PHONE_W,
+    viewport: PHONE_W,
+    node: appShell({ sideNav: sideNav() }),
+  },
+  {
+    id: "app-shell-phone-top-nav",
+    width: PHONE_W,
+    viewport: PHONE_W,
+    node: appShell({
+      topNav: {
+        component: "TopNav",
+        props: {
+          heading: {
+            component: "TopNavHeading",
+            props: { heading: "Acme" },
+            children: [],
+          },
+        },
+        children: [],
+      },
+      sideNav: sideNav(),
+    }),
   },
   {
     id: "app-shell-phone-side-nav-bar",
