@@ -91,7 +91,88 @@ const fullSideNav = () =>
     },
   });
 
+/** saas' phone width, where its top nav wrapped before the phone bar. */
+const SAAS_PHONE_W = 390;
+
+const topNavItem = (label: string, isSelected = false): Node => ({
+  component: "TopNavItem",
+  props: { label, href: `#${label}`, isSelected },
+  children: [],
+});
+
+/**
+ * saas' utility top nav: a heading, one item, and the account link and Sign
+ * out at the end. Below the point its item moves to the drawer.
+ */
+const saasTopNav = (props: Partial<NodeOf<"TopNav">["props"]> = {}): Node => ({
+  component: "TopNav",
+  props: {
+    label: "Main navigation",
+    heading: {
+      component: "TopNavHeading",
+      props: { heading: "Saas", headingHref: "#home" },
+      children: [],
+    },
+    startContent: [topNavItem("Organizations", true)],
+    endContent: [
+      topNavItem("ada@example.com"),
+      {
+        component: "Button",
+        props: { label: "Sign out", variant: "ghost" },
+        children: [],
+      },
+    ],
+    ...props,
+  },
+  children: [],
+});
+
+/** Opens the drawer from its menu button, then focuses a row in it. */
+const openDrawer = (focusInside: string) =>
+  ({
+    pseudo: "focus-visible",
+    target: "Open navigation",
+    key: "Enter",
+    opensPopover: true,
+    focusInside,
+  }) as const;
+
 export const cases: readonly Case[] = [
+  {
+    id: "app-shell-phone-top-nav-bar",
+    width: SAAS_PHONE_W,
+    viewport: SAAS_PHONE_W,
+    node: appShell({ topNav: saasTopNav(), variant: "surface" }),
+  },
+  {
+    id: "app-shell-phone-top-nav-drawer",
+    width: SAAS_PHONE_W,
+    viewport: SAAS_PHONE_W,
+    node: appShell({ topNav: saasTopNav(), variant: "surface" }),
+    state: openDrawer("Organizations"),
+  },
+  {
+    // The top nav's items over the side nav's, below a divider, under the top
+    // nav's heading.
+    id: "app-shell-phone-top-nav-side-nav-drawer",
+    width: PHONE_W,
+    viewport: PHONE_W,
+    node: appShell({ topNav: saasTopNav(), sideNav: sideNav() }),
+    state: openDrawer("Organizations"),
+  },
+  {
+    // No items and no side nav: nothing for a drawer, so no menu button.
+    id: "app-shell-phone-top-nav-no-items",
+    width: SAAS_PHONE_W,
+    viewport: SAAS_PHONE_W,
+    node: appShell({ topNav: saasTopNav({ startContent: undefined }) }),
+  },
+  {
+    // Above the point the same top nav is the full bar.
+    id: "app-shell-top-nav-items",
+    width: SHELL_W,
+    node: appShell({ topNav: saasTopNav(), variant: "surface" }),
+  },
   ...APP_SHELL_VARIANTS.map((variant) => ({
     id: `app-shell-side-nav-${variant}`,
     width: SHELL_W,

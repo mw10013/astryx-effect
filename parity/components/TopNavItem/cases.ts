@@ -2,14 +2,25 @@ import { Compass as CompassSvg, Folder as FolderSvg } from "lucide-static";
 
 import { type Glyph, svg } from "#astryx-effect/glyph.ts";
 import type { TopNavItemProps as PortTopNavItemProps } from "#astryx-effect/TopNavItem.ts";
-import type { Case, Node } from "#parity/cases.ts";
-import { hstack, ringRoom, STATES, W } from "#parity/shared/cases.ts";
+import type { Case, Child, Node } from "#parity/cases.ts";
+import {
+  hstack,
+  ringRoom,
+  STATES,
+  text,
+  vstack,
+  W,
+} from "#parity/shared/cases.ts";
 
 const Compass = svg(CompassSvg);
 const Folder = svg(FolderSvg);
 
-// A Lucide icon, which each host draws as its Icon at `sm`.
-type TopNavItemProps = Omit<PortTopNavItemProps<never>, "xstyle" | "icon"> & {
+// A Lucide icon, which each host draws as its Icon at `sm`; the node's
+// children draw in the label's place.
+type TopNavItemProps = Omit<
+  PortTopNavItemProps<never>,
+  "xstyle" | "icon" | "children"
+> & {
   readonly icon?: Glyph | undefined;
 };
 
@@ -17,7 +28,7 @@ declare module "#parity/cases.ts" {
   interface NodeRegistry {
     readonly TopNavItem: {
       readonly props: TopNavItemProps;
-      readonly children: readonly [];
+      readonly children: readonly Child[];
     };
   }
 }
@@ -53,6 +64,22 @@ export const cases: readonly Case[] = [
     id: "top-nav-item-icon-only",
     width: W,
     node: navItem({ icon: Compass, label: "Explore", isIconOnly: true }),
+  },
+  {
+    // Content in the label's place: a long email clamped to one line in a
+    // column narrower than it, as saas' top nav draws the account link.
+    id: "top-nav-item-children",
+    width: W,
+    node: vstack(
+      { maxWidth: 160 },
+      {
+        component: "TopNavItem",
+        props: { label: "Account", href: "#account" },
+        children: [
+          text("ada.lovelace@analytical-engine.example", { maxLines: 1 }),
+        ],
+      },
+    ),
   },
   {
     // A row of items, as a header draws them.

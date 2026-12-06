@@ -17,9 +17,14 @@
       import { AppShell } from "../../src/AppShell.ts";
       import { SideNav } from "../../src/SideNav.ts";
       import { SideNavItem } from "../../src/SideNavItem.ts";
+      import { TopNav } from "../../src/TopNav.ts";
+      import { TopNavItem } from "../../src/TopNavItem.ts";
 
-      // `?topNav=content`, `?topNav=function` or no top nav.
-      const form = new URLSearchParams(location.search).get("topNav");
+      // `?topNav=content`, `?topNav=function`, `?topNav=items` (a TopNav with
+      // an item) or no top nav; `?sideNav=none` drops the side nav.
+      const search = new URLSearchParams(location.search);
+      const form = search.get("topNav");
+      const hasSideNav = search.get("sideNav") !== "none";
       const Shell = Html.component({
         name: "Shell",
         model: Schema.Struct({}),
@@ -28,19 +33,40 @@
         init: () => ({}),
         update: ($) => $.model,
         view: (h) => {
-          const bar = () => h.div.children("Acme");
+          // The bar puts nothing in the drawer.
+          const bar = (renderMode) =>
+            renderMode?.startsWith("drawer")
+              ? undefined
+              : h.div.children("Acme");
           return AppShell(h, {
             topNav:
               form === "content"
-                ? bar()
+                ? bar("default")
                 : form === "function"
                   ? bar
-                  : undefined,
-            sideNav: (renderMode) =>
-              SideNav(h, {
-                renderMode,
-                children: SideNavItem(h, { label: "Inbox", href: "#inbox" }),
-              }),
+                  : form === "items"
+                    ? (renderMode) =>
+                        TopNav(h, {
+                          renderMode,
+                          heading: "Acme",
+                          startContent: TopNavItem(h, {
+                            renderMode,
+                            label: "Organizations",
+                            href: "#organizations",
+                          }),
+                          endContent: "ada@example.com",
+                        })
+                    : undefined,
+            sideNav: hasSideNav
+              ? (renderMode) =>
+                  SideNav(h, {
+                    renderMode,
+                    children: SideNavItem(h, {
+                      label: "Inbox",
+                      href: "#inbox",
+                    }),
+                  })
+              : undefined,
             children: "Main",
           });
         },

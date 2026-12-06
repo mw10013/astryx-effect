@@ -10,12 +10,20 @@
  * the same layer as the color it replaces.
  *
  * A disabled item keeps its tab stop as a link without `href`, as Astryx's
- * does. A click handler goes on the returned builder.
+ * does. A click handler goes on the returned builder. `children` draws in the
+ * label's place, as Astryx's does, such as a `Text` that clamps a long email
+ * to one line; `label` still names an icon-only item.
  *
- * Left out: the drawer look inside a mobile `TopNav`; the action mode, a
- * `TopNavItem` without `href` that acts as a button; the touch press.
+ * With `renderMode: "drawer-content"`, the mode its `TopNav` draws in an
+ * `AppShell`'s phone drawer, it is a full-width drawer row in Astryx's
+ * exported `NavItem/navItemStyles.stylex.ts` look, as Astryx's item reads
+ * its `TopNav`'s drawer mode from context.
+ *
+ * Left out: the action mode, a `TopNavItem` without `href` that acts as a
+ * button; the drawer row's `size`; the touch press.
  */
 
+import { navItemStyles } from "@astryxdesign/core/NavItem/navItemStyles.stylex";
 import {
   colorVars,
   durationVars,
@@ -38,6 +46,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import type { TopNavRenderMode } from "./TopNav.ts";
 
 // Copied from Astryx 0.7.19 `TopNav/TopNavItem.tsx`.
 const styles = stylex.create({
@@ -102,15 +111,15 @@ export interface TopNavItemProps<M> {
   readonly isIconOnly?: boolean | undefined;
   /** Drawn before the label. */
   readonly icon?: View.Content<M> | undefined;
+  /** Drawn in the label's place; `label` still names an icon-only item. */
+  readonly children?: View.Input<M> | undefined;
+  /** Its `TopNav`'s render mode; a drawer row in `drawer-content`. */
+  readonly renderMode?: TopNavRenderMode | undefined;
   /** StyleX styles merged after the item's own. */
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
 
 export const TopNavItemOmittedProps = {
-  children: {
-    rule: "out-of-scope",
-    reason: "Custom content in place of the label; `label` and `icon` draw it.",
-  },
   as: {
     rule: "react-runtime",
     reason:
@@ -126,24 +135,36 @@ export const TopNavItem = <M>(
   const isSelected = props.isSelected === true;
   const isDisabled = props.isDisabled === true;
   const isIconOnly = props.isIconOnly === true;
+  const isDrawerRow = props.renderMode === "drawer-content";
   return withStyleX(
     withThemeProps(elementOf(h, "a"), "top-nav-item", {
+      mode: isDrawerRow ? "drawer" : undefined,
       selected: isSelected ? "selected" : undefined,
     }),
-    [
-      focusOutlineStyles.focusVisible,
-      styles.base,
-      interactionOverlayStyles.backgroundColor,
-      isSelected && styles.selected,
-      isDisabled && styles.disabled,
-      isIconOnly && styles.iconOnly,
-      props.xstyle,
-    ],
+    isDrawerRow
+      ? [
+          focusOutlineStyles.focusVisible,
+          navItemStyles.item,
+          interactionOverlayStyles.backgroundColor,
+          navItemStyles.md,
+          isSelected && navItemStyles.selected,
+          isDisabled && navItemStyles.disabled,
+          props.xstyle,
+        ]
+      : [
+          focusOutlineStyles.focusVisible,
+          styles.base,
+          interactionOverlayStyles.backgroundColor,
+          isSelected && styles.selected,
+          isDisabled && styles.disabled,
+          isIconOnly && styles.iconOnly,
+          props.xstyle,
+        ],
   )
     .attr("href", isDisabled ? undefined : props.href)
     .attr("aria-label", isIconOnly ? props.label : undefined)
     .attr("role", isDisabled ? "link" : undefined)
     .attr("aria-disabled", isDisabled ? "true" : undefined)
     .attr("tabindex", isDisabled ? "0" : undefined)
-    .children(props.icon, isIconOnly ? null : props.label);
+    .children(props.icon, isIconOnly ? null : (props.children ?? props.label));
 };
