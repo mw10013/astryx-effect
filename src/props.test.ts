@@ -395,6 +395,13 @@ const PORTS = [
     narrowed: { statusVariant: "'attached' | 'detached'" },
   },
   {
+    name: "DateRangeInput",
+    file: "DateRangeInput.ts",
+    lookProps: "DateRangeInputLookProps",
+    // Astryx's `tooltip` placement draws a tooltip, which is not ported.
+    narrowed: { statusVariant: "'attached' | 'detached'" },
+  },
+  {
     name: "NumberInput",
     file: "NumberInput.ts",
     lookProps: "NumberInputLookProps",
