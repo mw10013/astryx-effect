@@ -34,17 +34,19 @@ export const AppShellSideNav = Html.component({
         topNav: HStack(h, { paddingInline: 4, paddingBlock: 3 }).children(
           Text(h, { type: "label", weight: "semibold" }).children("Acme"),
         ),
-        sideNav: SideNav(h, {
-          children: PAGES.map((page) =>
-            SideNavItem(h, {
-              label: page,
-              href: `#${page}`,
-              isSelected: page === model.page,
-            }).on("click", AppShellSideNavMessage.Picked({ page }), {
-              preventDefault: true,
-            }),
-          ),
-        }),
+        sideNav: (renderMode) =>
+          SideNav(h, {
+            renderMode,
+            children: PAGES.map((page) =>
+              SideNavItem(h, {
+                label: page,
+                href: `#${page}`,
+                isSelected: page === model.page,
+              }).on("click", AppShellSideNavMessage.Picked({ page }), {
+                preventDefault: true,
+              }),
+            ),
+          }),
         children: Text(h, { color: "secondary" }).children(
           `${model.page}: the side nav sits beside the content, which the elevated variant raises with a rounded corner.`,
         ),

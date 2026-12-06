@@ -2,7 +2,7 @@ import { colorVars } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
 import { AppShell } from "astryx-effect/AppShell.ts";
 import { HStack } from "astryx-effect/HStack.ts";
-import { SideNav } from "astryx-effect/SideNav.ts";
+import { SideNav, type SideNavRenderMode } from "astryx-effect/SideNav.ts";
 import { SideNavItem } from "astryx-effect/SideNavItem.ts";
 import { Text } from "astryx-effect/Text.ts";
 import { TopNavItem } from "astryx-effect/TopNavItem.ts";
@@ -58,9 +58,14 @@ const SectionNav = <M>(h: Html.H<M>, route: AppRoute) => {
     );
 };
 
-const PagesNav = <M>(h: Html.H<M>, route: AppRoute) =>
+const PagesNav = <M>(
+  h: Html.H<M>,
+  route: AppRoute,
+  renderMode: SideNavRenderMode,
+) =>
   sectionOf(route) === "templates"
     ? SideNav(h, {
+        renderMode,
         children: TEMPLATES.map((template) =>
           SideNavItem(h, {
             label: template.name,
@@ -71,6 +76,7 @@ const PagesNav = <M>(h: Html.H<M>, route: AppRoute) =>
         ),
       }).attr("aria-label", "Templates")
     : SideNav(h, {
+        renderMode,
         children: SHOWCASES.map((showcase) =>
           SideNavItem(h, {
             label: showcase.name,
@@ -149,7 +155,7 @@ export const App = Html.component({
           ),
         SectionNav(h, route),
       ),
-      sideNav: PagesNav(h, route),
+      sideNav: (renderMode) => PagesNav(h, route, renderMode),
       contentPadding: 8,
       children: page(h, route),
     });

@@ -7,6 +7,7 @@ import {
 } from "lucide-static";
 
 import { type Glyph, svg } from "#astryx-effect/glyph.ts";
+import type { SideNavRenderMode } from "#astryx-effect/SideNav.ts";
 import type { SideNavHeadingProps as PortSideNavHeadingProps } from "#astryx-effect/SideNavHeading.ts";
 import type { SideNavItemProps as PortSideNavItemProps } from "#astryx-effect/SideNavItem.ts";
 import type { SideNavSectionProps as PortSideNavSectionProps } from "#astryx-effect/SideNavSection.ts";
@@ -49,8 +50,10 @@ type SideNavHeadingProps = Omit<
 };
 
 // The header as text or a node; `collapsible` and `resizable` as their
-// state alone, which each host passes its own way.
+// state alone, which each host passes its own way. `renderMode` is the piece
+// an `AppShell` draws, which Astryx's shell hands its side nav in context.
 interface SideNavProps {
+  readonly renderMode?: SideNavRenderMode | undefined;
   readonly header?: string | Node | undefined;
   readonly footer?: string | undefined;
   readonly footerIcons?: Node | undefined;

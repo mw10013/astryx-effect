@@ -10,7 +10,11 @@ export const renderers: Renderers = {
       ...props,
       topNav: topNav === undefined ? undefined : render(topNav),
       banner: banner === undefined ? undefined : render(banner),
-      sideNav: sideNav === undefined ? undefined : render(sideNav),
+      sideNav:
+        sideNav === undefined
+          ? undefined
+          : (renderMode) =>
+              render({ ...sideNav, props: { ...sideNav.props, renderMode } }),
       xstyle: shellFrame.frame,
       children: node.children.map(render),
     });

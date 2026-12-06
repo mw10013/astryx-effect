@@ -312,7 +312,13 @@ const PORTS = [
   { name: "LayoutFooter", file: "Layout.ts", unlisted: ["xstyle"] },
   { name: "LayoutPanel", file: "Layout.ts", unlisted: ["xstyle"] },
   { name: "AppShell", file: "AppShell.ts", args: "unknown" },
-  { name: "SideNav", file: "SideNav.ts", args: "unknown" },
+  {
+    name: "SideNav",
+    file: "SideNav.ts",
+    args: "unknown",
+    // Astryx's side nav reads the piece to draw from its AppShell's context.
+    unlisted: ["renderMode"],
+  },
   {
     name: "SideNavItem",
     file: "SideNavItem.ts",

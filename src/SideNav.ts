@@ -19,11 +19,16 @@
  * the pointer and the arrow keys, Home and End. Both are controlled: the model
  * holds the collapsed state and the width.
  *
+ * Below its breakpoint an `AppShell` draws the nav in pieces, which Astryx
+ * names through React context and the shell names here in `renderMode`:
+ * `topbar`, the header and footer icons in a row for the phone bar;
+ * `drawer-header`, the header alone, for the drawer's header; and
+ * `drawer-content`, the top content, items and footer without the nav's
+ * frame, for the drawer's body.
+ *
  * Left out: the rail's motion and its focus moves; the resize handle's pill,
- * its saved width and its drag-to-collapse; the phone drawer and top bar an
- * `AppShell` draws it as below its breakpoint (see `SideNavOmittedProps`); the
- * small size `footerIcons` hands its icon buttons, which the caller sets on
- * each.
+ * its saved width and its drag-to-collapse; the small size `footerIcons`
+ * hands its icon buttons, which the caller sets on each.
  */
 
 import {
@@ -144,6 +149,37 @@ const styles = stylex.create({
       ":focus-visible": `calc(0px - ${focusVars["--focus-outline-width"]})`,
     },
   },
+  drawerFooter: {
+    display: "flex",
+    flexDirection: "column",
+    marginBlockStart: "auto",
+    gap: spacingVars["--spacing-2"],
+    paddingBlockStart: spacingVars["--spacing-2"],
+  },
+  drawerFooterIcons: {
+    display: "flex",
+    alignItems: "center",
+    gap: spacingVars["--spacing-1"],
+  },
+  topbar: {
+    display: "flex",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    height: 48,
+    width: "100%",
+    backgroundColor: "inherit",
+    boxSizing: "border-box",
+    overflow: "hidden",
+  },
+  topbarIcons: {
+    display: "flex",
+    alignItems: "center",
+    gap: spacingVars["--spacing-1"],
+    marginInlineStart: "auto",
+  },
+  // The pieces the drawer places draw no box of their own.
+  piece: { display: "contents" },
 });
 
 const dynamicStyles = stylex.create({
@@ -295,6 +331,18 @@ const isDrawn = (content: unknown) =>
   typeof content !== "boolean" &&
   content !== "";
 
+/**
+ * Where an `AppShell` draws the nav: `default`, the whole nav; `topbar`, the
+ * phone bar's header and footer icons; `drawer-header`, the drawer's header;
+ * `drawer-content`, the drawer's body. Astryx's `SideNavRenderMode`, with its
+ * `drawer` split in two, since the shell draws the drawer around them.
+ */
+export type SideNavRenderMode =
+  | "default"
+  | "topbar"
+  | "drawer-header"
+  | "drawer-content";
+
 export interface SideNavProps<M, R = never> {
   /** The items, in the region that scrolls. */
   readonly children?: View.Input<M, R>;
@@ -312,6 +360,8 @@ export interface SideNavProps<M, R = never> {
   readonly resizable?: SideNavResizable<M> | undefined;
   /** StyleX styles merged after the nav's own. */
   readonly xstyle?: stylex.StyleXStyles | undefined;
+  /** The piece of the nav to draw, which an `AppShell` names; `default`. */
+  readonly renderMode?: SideNavRenderMode | undefined;
 }
 
 /** Astryx's controlled `collapsible`. */
@@ -363,6 +413,43 @@ export const SideNav = <M, R = never>(
   const hasFooterIcons = isDrawn(props.footerIcons);
   const hasStickyTop = isDrawn(props.header) || hasTopContent;
   const hasStickyBottom = isDrawn(props.footer) || hasFooterIcons;
+  const piece = () => withStyleX(elementOf(h, "div"), [styles.piece]);
+  switch (props.renderMode) {
+    case "topbar": {
+      return withStyleX(
+        withThemeProps(elementOf(h, "div"), "side-nav", { mode: "topbar" }),
+        [styles.topbar, props.xstyle],
+      ).children(
+        props.header,
+        withStyleX(elementOf(h, "div"), [styles.topbarIcons]).children(
+          props.footerIcons,
+        ),
+      );
+    }
+    case "drawer-header": {
+      return piece().children(props.header);
+    }
+    case "drawer-content": {
+      return piece().children(
+        props.topContent,
+        props.children,
+        hasStickyBottom
+          ? withStyleX(elementOf(h, "div"), [styles.drawerFooter]).children(
+              props.footer,
+              hasFooterIcons
+                ? withStyleX(elementOf(h, "div"), [
+                    styles.drawerFooterIcons,
+                  ]).children(props.footerIcons)
+                : null,
+            )
+          : null,
+      );
+    }
+    case "default":
+    case undefined: {
+      break;
+    }
+  }
   const navId = h.id("side-nav");
   const collapseButton = (onCollapsedChange: (isCollapsed: boolean) => M) =>
     IconButton(h, {
