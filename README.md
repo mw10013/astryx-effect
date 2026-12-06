@@ -47,6 +47,10 @@ Both parity pages apply the neutral theme: the Astryx page imports `@astryxdesig
 
 The site and the parity pages take Lucide's glyphs from `lucide-static`, pinned to the version the Astryx side's `lucide-react` draws.
 
+## Internationalization
+
+The ports draw Astryx's English defaults and take no locale provider. A string a consumer rewords is one of Astryx's flat per-string props, such as `closeButtonLabel` or `emptySearchText`, ported as each component is touched. Formatting and collation use `LOCALE` from `src/locale.ts`, which is `en`, never the host's locale, so the server and the browser render the same text. A messages registry like `registerIcons`, reading Astryx's catalogs in `@astryxdesign/core/locales`, and a pseudo-locale parity pass wait until a consumer needs a second language.
+
 ## Commands
 
 ```sh

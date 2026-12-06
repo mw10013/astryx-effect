@@ -4,7 +4,7 @@ import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlServer from "effect/ui/html/HtmlServer";
 import * as View from "effect/ui/View";
-import { expectTypeOf } from "vite-plus/test";
+import { expectTypeOf, vi } from "vite-plus/test";
 
 import { Banner } from "./Banner.ts";
 import { Button } from "./Button.ts";
@@ -481,6 +481,36 @@ describe("Table", () => {
       }).map(({ name }) => name),
       ["ada", "Alan", "Grace"],
     );
+  });
+
+  it("orders text the same under a Swedish host locale", async () => {
+    const HostCollator = class extends Intl.Collator {
+      constructor(
+        locales?: Intl.LocalesArgument,
+        options?: Intl.CollatorOptions,
+      ) {
+        super(locales ?? "sv-SE", options);
+      }
+    };
+    vi.stubGlobal(
+      "Intl",
+      Object.assign(Object.create(Intl), { Collator: HostCollator }),
+    );
+    vi.resetModules();
+    try {
+      const { sortTableData: sortOnHost } = await import("./Table.ts");
+      const sorted = sortOnHost(
+        [{ name: "zebra" }, { name: "äpple" }],
+        [{ sortKey: "name", direction: "ascending" }],
+      );
+      // Swedish sorts ä after z; English sorts it with a.
+      assert.deepStrictEqual(
+        sorted.map(({ name }) => name),
+        ["äpple", "zebra"],
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

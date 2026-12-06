@@ -83,6 +83,7 @@ import {
   sharedOmissions,
   withStyleX,
 } from "./internal.ts";
+import { LOCALE } from "./locale.ts";
 import { Text } from "./Text.ts";
 import { VisuallyHidden } from "./VisuallyHidden.ts";
 import { VStack } from "./VStack.ts";
@@ -191,7 +192,7 @@ const AREA_STROKE_WIDTH = 2;
 const DOT_OPACITY = 0.8;
 const MAX_TABLE_POINTS = 100;
 
-const lineList = new Intl.ListFormat("en", {
+const lineList = new Intl.ListFormat(LOCALE, {
   style: "long",
   type: "conjunction",
 });
