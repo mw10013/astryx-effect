@@ -4,14 +4,16 @@ import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlServer from "effect/ui/html/HtmlServer";
 import * as View from "effect/ui/View";
+import { expectTypeOf } from "vite-plus/test";
 
 import { Banner } from "./Banner.ts";
 import { Button } from "./Button.ts";
 import { CodeBlock } from "./CodeBlock.ts";
 import { type Glyph, svg } from "./glyph.ts";
 import { HStack } from "./HStack.ts";
-import { Icon, type IconProps } from "./Icon.ts";
+import { type BuiltInIconName, Icon, type IconProps } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
+import type { NamespacedIconName } from "./icons.ts";
 import { Spinner } from "./Spinner.ts";
 import { Stack } from "./Stack.ts";
 import { sortTableData, Table, type TableSortState } from "./Table.ts";
@@ -214,6 +216,22 @@ describe("Icon", () => {
     assert.strictEqual(attr(glyph, "fill"), "currentColor");
     assert.isUndefined(attr(glyph, "stroke"));
     assert.isUndefined(attr(glyph, "stroke-width"));
+  });
+
+  it("always draws a glyph or a built-in name, so IconButton takes it", async () => {
+    const pick = (h: Html.H<never>, icon: Glyph | BuiltInIconName) => {
+      const drawn = Icon(h, { icon, size: "sm" });
+      expectTypeOf(drawn).not.toBeNullable();
+      return IconButton(h, { label: "Close", icon: drawn });
+    };
+    assert.include(await renderView((h) => pick(h, ChevronDown)), "<svg");
+    assert.include(await renderView((h) => pick(h, "close")), "<svg");
+  });
+
+  it("may draw nothing for a name outside the built-ins", () => {
+    const drawn = (icon: NamespacedIconName) => Icon(h, { icon });
+    expectTypeOf(drawn).returns.toBeNullable();
+    assert.isNull(drawn("nothing:holds"));
   });
 });
 
