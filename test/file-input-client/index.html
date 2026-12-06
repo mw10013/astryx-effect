@@ -1,0 +1,81 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>File inputs</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Effect from "effect/Effect";
+      import * as Layer from "effect/Layer";
+      import * as Schema from "effect/Schema";
+      import * as BrowserHost from "effect/ui/html/BrowserHost";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import { FileInput } from "../../src/FileInput.ts";
+
+      const Message = UiSchema.TaggedEnum({
+        Picked: { names: Schema.Array(Schema.String) },
+        Rejected: { names: Schema.Array(Schema.String) },
+        Cleared: {},
+      });
+
+      const Uploads = Html.component({
+        name: "Uploads",
+        model: Schema.Struct({
+          names: Schema.Array(Schema.String),
+          error: Schema.NullOr(Schema.String),
+        }),
+        message: Message,
+      }).make({
+        init: () => ({ names: [], error: null }),
+        update: {
+          Picked: ($, { names }) => ({ names, error: null }),
+          Rejected: ($, { names }) =>
+            $.evolve({
+              error: () => `${names.join(", ")} is not an accepted file type`,
+            }),
+          Cleared: () => ({ names: [], error: null }),
+        },
+        view: (h, model) => {
+          const onEmit = {
+            Picked: ({ files }) =>
+              Message.Picked({ names: files.map((file) => file.name) }),
+            Rejected: ({ files }) =>
+              Message.Rejected({ names: files.map((file) => file.name) }),
+          };
+          return h.div.style({ width: "320px" }).children(
+            FileInput(h, {
+              key: "pdfs",
+              label: "Documents",
+              mode: "dropzone",
+              props: {
+                accept: [".pdf"],
+                multiple: true,
+                invalid: model.error !== null,
+              },
+              error: model.error ?? undefined,
+              fileNames: model.names,
+              onEmit,
+              onClear: Message.Cleared(),
+            }),
+            FileInput(h, {
+              key: "locked",
+              label: "Locked",
+              props: { disabled: true },
+              onEmit,
+            }),
+            h.output.children(model.names.join("|")),
+          );
+        },
+      });
+      BrowserHost.mount(Uploads, {}, document.querySelector("#mounted"), {
+        head: false,
+        key: "uploads",
+      }).pipe(Layer.launch, Effect.runFork);
+    </script>
+  </body>
+</html>
