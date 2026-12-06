@@ -1,0 +1,60 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Tooltip</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Effect from "effect/Effect";
+      import * as Layer from "effect/Layer";
+      import * as Schema from "effect/Schema";
+      import * as BrowserHost from "effect/ui/html/BrowserHost";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { Button } from "../../src/Button.ts";
+      import { Tooltip } from "../../src/Tooltip.ts";
+
+      const TooltipsMessage = UiSchema.TaggedEnum({ PressedNext: {} });
+
+      // The count is shown as text, so the test reads what the user sees.
+      const Tooltips = Html.component({
+        name: "Tooltips",
+        model: Schema.Struct({ next: Schema.Number }),
+        message: TooltipsMessage,
+      }).make({
+        init: () => ({ next: 0 }),
+        update: {
+          PressedNext: ($) => $.evolve({ next: (n) => n + 1 }),
+        },
+        view: (h, model) =>
+          h.div.children(
+            // A row, as a toolbar lays one out. A closed positioner left in
+            // the page sits at the row's start, over the button before it.
+            h.div.attr("style", "display: flex").children(
+              Button(h, {
+                label: "Next",
+                onPress: TooltipsMessage.PressedNext(),
+              }),
+              Tooltip(h, {
+                content: "Jump to a folder",
+                props: { describesTrigger: true },
+                view: (tooltip) =>
+                  Button(h, { label: "Jump", tooltip: tooltip.trigger }),
+              }),
+            ),
+            h.output.children(`next=${model.next}`),
+          ),
+      });
+      BrowserHost.mount(Tooltips, {}, document.querySelector("#mounted"), {
+        head: false,
+        key: "tooltips",
+      }).pipe(Layer.launch, Effect.runFork);
+    </script>
+  </body>
+</html>
