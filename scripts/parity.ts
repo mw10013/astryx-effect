@@ -94,10 +94,20 @@ const watchErrors = (page: Page, errors: string[], label: string) => {
   });
 };
 
+/**
+ * How long a page may take to draw its cases. The first load has the Vite
+ * server transform every case's modules, which passes 30 s on a busy machine.
+ */
+const PAGE_LOAD_MS = 120_000;
+
 /** Every case's id, its expected differences, and which ones are modal. */
 const listCases = async (page: Page, base: URL) => {
   await page.goto(pageUrl(base, "astryx.html", { cases: "" }));
-  await page.waitForFunction(() => document.documentElement.dataset.cases);
+  await page.waitForFunction(
+    () => document.documentElement.dataset.cases,
+    undefined,
+    { timeout: PAGE_LOAD_MS },
+  );
   return JSON.parse(
     await page.evaluate(() => document.documentElement.dataset.cases ?? "[]"),
   ) as readonly {
@@ -110,10 +120,28 @@ const listCases = async (page: Page, base: URL) => {
 /** Opens one side's page on its cases, once every case has drawn. */
 const open = async (page: Page, url: string) => {
   await page.goto(url);
-  await page.waitForFunction(() => {
-    const boxes = [...document.querySelectorAll("[data-case]")];
-    return boxes.length > 0 && boxes.every((box) => box.childNodes.length > 0);
-  });
+  try {
+    await page.waitForFunction(
+      () => {
+        const boxes = [...document.querySelectorAll("[data-case]")];
+        return (
+          boxes.length > 0 && boxes.every((box) => box.childNodes.length > 0)
+        );
+      },
+      undefined,
+      { timeout: PAGE_LOAD_MS },
+    );
+  } catch (cause) {
+    const empty = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>("[data-case]")]
+        .filter((box) => box.childNodes.length === 0)
+        .map((box) => box.dataset.case ?? "?"),
+    );
+    throw new Error(
+      `${new URL(url).pathname} did not draw within ${String(PAGE_LOAD_MS / 1000)} s; empty cases: ${empty.join(", ") || "no case boxes"}`,
+      { cause },
+    );
+  }
   await page.evaluate(() => document.fonts.ready);
 };
 
