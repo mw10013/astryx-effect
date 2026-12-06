@@ -319,6 +319,13 @@ const PORTS = [
     args: "unknown",
     unlisted: ["xstyle"],
   },
+  // The rows are data, `items`, which the kit's menu draws.
+  {
+    name: "NavHeadingMenu",
+    file: "NavHeadingMenu.ts",
+    unlisted: ["items"],
+  },
+  { name: "NavHeadingMenuItem", file: "NavHeadingMenu.ts" },
   { name: "Slider", file: "Slider.ts", lookProps: "SliderLookProps" },
   {
     name: "NumberInput",

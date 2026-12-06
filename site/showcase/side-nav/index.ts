@@ -1,5 +1,7 @@
 import type { Showcase } from "#site/showcase.ts";
 
+import { SideNavHeadingMenu } from "./examples/SideNavHeadingMenu.ts";
+import sideNavHeadingMenuCode from "./examples/SideNavHeadingMenu.ts?raw";
 import { SideNavIcons } from "./examples/SideNavIcons.ts";
 import sideNavIconsCode from "./examples/SideNavIcons.ts?raw";
 import { SideNavNested } from "./examples/SideNavNested.ts";
@@ -50,6 +52,14 @@ export const showcase: Showcase = {
         "A linked heading with an icon, a section whose header is hidden but still names its group, and a titled one.",
       code: sideNavSectionsCode,
       render: (h) => SideNavSections(h, {}),
+    },
+    {
+      id: "heading-menu",
+      title: "Heading menu",
+      description:
+        "The whole heading opens a NavHeadingMenu of links, here an organization switcher; the panel covers the heading and repeats it, and a press on that copy closes it.",
+      code: sideNavHeadingMenuCode,
+      render: (h) => SideNavHeadingMenu(h, {}),
     },
     {
       id: "nested",

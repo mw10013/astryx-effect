@@ -64,10 +64,11 @@ export const renderers: Renderers = {
       ...node.children.map(render),
     ),
   SideNavHeading: (node, render) => {
-    const { icon: headingIcon, ...props } = node.props;
+    const { icon: headingIcon, menu, ...props } = node.props;
     return createElement(loose(SideNavHeading), {
       ...props,
       icon: headingIcon === undefined ? undefined : render(headingIcon),
+      menu: menu === undefined ? undefined : render(menu),
     });
   },
 };

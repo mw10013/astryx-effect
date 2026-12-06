@@ -10,7 +10,7 @@ import { type Glyph, svg } from "#astryx-effect/glyph.ts";
 import type { SideNavHeadingProps as PortSideNavHeadingProps } from "#astryx-effect/SideNavHeading.ts";
 import type { SideNavItemProps as PortSideNavItemProps } from "#astryx-effect/SideNavItem.ts";
 import type { SideNavSectionProps as PortSideNavSectionProps } from "#astryx-effect/SideNavSection.ts";
-import type { Case, Child, Node } from "#parity/cases.ts";
+import type { Case, Child, Node, NodeOf } from "#parity/cases.ts";
 import { ringRoom, STATES, text, W } from "#parity/shared/cases.ts";
 
 const Folder = svg(FolderSvg);
@@ -38,12 +38,14 @@ type SideNavSectionProps = Omit<
   readonly endContent?: string | undefined;
 };
 
+// The menu as its node, whose props both hosts read.
 type SideNavHeadingProps = Omit<
   PortSideNavHeadingProps<never>,
-  "xstyle" | "icon" | "headerEndContent"
+  "xstyle" | "icon" | "headerEndContent" | "menu"
 > & {
   readonly icon?: Node | undefined;
   readonly headerEndContent?: string | undefined;
+  readonly menu?: NodeOf<"NavHeadingMenu"> | undefined;
 };
 
 // The header as text or a node; `collapsible` and `resizable` as their
