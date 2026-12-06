@@ -118,21 +118,30 @@ const nested = () => [
   item({ label: "Launch", href: "#launch" }),
 ];
 
-// A collapsed nav's top-level rows, in its sections too, take the state.
+// A collapsed nav's heading and top-level rows, in its sections too, take
+// the state.
 const onRail = (child: Child): Child =>
   typeof child === "string"
     ? child
     : child.component === "SideNavItem"
       ? { ...child, props: { ...child.props, isNavCollapsed: true } }
-      : child.component === "SideNavSection"
-        ? { ...child, children: child.children.map(onRail) }
-        : child;
+      : child.component === "SideNavHeading"
+        ? { ...child, props: { ...child.props, isNavCollapsed: true } }
+        : child.component === "SideNavSection"
+          ? { ...child, children: child.children.map(onRail) }
+          : child;
 
-const sideNav = (props: SideNavProps, ...children: Child[]): Node => ({
-  component: "SideNav",
-  props,
-  children: props.isCollapsed === true ? children.map(onRail) : children,
-});
+const sideNav = (props: SideNavProps, ...children: Child[]): Node =>
+  props.isCollapsed === true
+    ? {
+        component: "SideNav",
+        props: {
+          ...props,
+          header: props.header === undefined ? undefined : onRail(props.header),
+        },
+        children: children.map(onRail),
+      }
+    : { component: "SideNav", props, children };
 
 const icons: Readonly<Record<string, Glyph>> = {
   Inbox,
@@ -381,6 +390,49 @@ export const cases: readonly Case[] = [
       },
     },
   ]),
+  // The rail heading's link shows the heading in a tooltip on keyboard focus
+  // and on a resting pointer.
+  ...[
+    {
+      id: "side-nav-rail-heading-focus-visible",
+      state: { pseudo: "focus-visible", target: "Acme", opensPopover: true },
+    },
+    {
+      id: "side-nav-rail-heading-hover",
+      state: { pointer: { x: 24, y: 22 }, opensPopover: true },
+    },
+  ].map(({ id, state }) => ({
+    id,
+    width: 300,
+    node: sideNav(
+      {
+        isCollapsed: true,
+        header: heading({ headingHref: "#home", icon: navIcon }),
+      },
+      ...rows().slice(0, 2),
+    ),
+    state,
+  })),
+  // The rail heading's menu button shows the heading on keyboard focus.
+  {
+    id: "side-nav-rail-heading-menu-focus-visible",
+    width: 300,
+    node: sideNav(
+      {
+        isCollapsed: true,
+        header: heading({
+          icon: navIcon,
+          menu: {
+            component: "NavHeadingMenu",
+            props: { items: [{ label: "Globex", href: "#globex" }] },
+            children: [],
+          },
+        }),
+      },
+      ...rows().slice(0, 2),
+    ),
+    state: { pseudo: "focus-visible", target: "Acme", opensPopover: true },
+  },
   // A rail row with children: keyboard focus shows its label, and Enter
   // opens its flyout of the children, drawn expanded.
   ...[

@@ -73,7 +73,7 @@ export const showcase: Showcase = {
       id: "rail",
       title: "Collapse and resize",
       description:
-        "The button in the footer narrows the nav to an icon rail, where hovering or focusing a row shows its label and a row with children opens them in a flyout, and the handle on its end edge resizes it by drag or arrow keys; the model holds both.",
+        "The button in the footer narrows the nav to an icon rail, where hovering or focusing the heading or a row shows its name and a row with children opens them in a flyout, and the handle on its end edge resizes it by drag or arrow keys; the model holds both.",
       code: sideNavRailCode,
       render: (h) => SideNavRail(h, {}),
     },

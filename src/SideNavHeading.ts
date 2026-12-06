@@ -10,17 +10,25 @@
  *
  * On a collapsed `SideNav`'s rail, which the nav's `data-collapsed` drives
  * in CSS, the heading draws its icon alone, its text visually hidden so it
- * still names the link; without an icon it is not drawn.
+ * still names the link; without an icon it is not drawn. Astryx's heading
+ * reads the collapsed state from React context, which a view function has
+ * none of, so the caller passes it as `isNavCollapsed`. There the link, or
+ * the menu's button, is the trigger of a `Tooltip` holding the heading, on
+ * its end side, which hovering it or focusing it by keyboard shows; a linked
+ * heading then returns a `display: contents` box around the tooltip, which a
+ * click on the link bubbles to.
  *
  * With `menu` the whole heading opens a `NavHeadingMenu`, as Astryx's does
  * without hrefs: the heading is the kit menu's trigger, a button named
- * `<heading>, Open menu`, with Astryx's chevron after the heading. The open
- * panel covers the heading and repeats it; on the rail it opens below the
- * icon. Picking a row leaves the menu open, as Astryx's expanded heading
- * does.
+ * `<heading>, Open menu`, or the heading alone on the rail, with Astryx's
+ * chevron after the heading. The open panel covers the heading and repeats
+ * it; on the rail it opens below the icon. Picking a row leaves the menu
+ * open, as Astryx's expanded heading does.
  *
  * Left out: the links on its lines, and a menu beside `headingHref` (see
- * `SideNavHeadingOmittedProps`); the rail icon's tooltip; the touch press;
+ * `SideNavHeadingOmittedProps`); the tooltip of a rail heading with neither
+ * `headingHref` nor `menu`, whose icon is no `<button>` or `<a href>` for the
+ * kit's trigger; the touch press;
  * the chevron as a button of its own inside the heading, since the kit's
  * trigger is the whole heading; a rail menu that closes on a pick.
  */
@@ -33,12 +41,14 @@ import {
   typeScaleVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
+import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
 import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
 
 import { Icon } from "./Icon.ts";
 import {
+  type ElementOf,
   elementOf,
   type OmittedProps,
   withStyleX,
@@ -46,6 +56,11 @@ import {
 } from "./internal.ts";
 import { headingMenu, type NavHeadingMenuProps } from "./NavHeadingMenu.ts";
 import { sideNavMarker } from "./sideNavMarker.stylex.ts";
+import { Tooltip, type TooltipTrigger } from "./Tooltip.ts";
+
+const wrapperStyles = stylex.create({
+  contents: { display: "contents" },
+});
 
 // Copied from Astryx 0.7.19 `SideNav/SideNavHeading.tsx`. On the rail the
 // heading draws its icon alone, centred, with its text visually hidden so
@@ -301,6 +316,11 @@ interface SideNavHeadingCommonProps<M, R> {
   readonly subheading?: string | undefined;
   /** At the heading's end, after the text. */
   readonly headerEndContent?: View.Input<M, R>;
+  /**
+   * The `SideNav` is collapsed to its rail, the state its `collapsible`
+   * holds. The heading then shows its text in a tooltip.
+   */
+  readonly isNavCollapsed?: boolean | undefined;
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
 
@@ -369,26 +389,52 @@ export const SideNavHeading = <M, R = never>(
     return menuHeading(h, props, props.menu, icon, endContent);
   if (props.headingHref === undefined)
     return root("div", [styles.root]).children(icon, text, endContent);
-  if (endContent === null)
-    return root("a", [
+  if (endContent === null) {
+    const link = root("a", [
       focusOutlineStyles.focusVisible,
       styles.root,
       styles.menuTrigger,
       railStyles.link,
+      isOnRail(props) && interactionOverlayStyles.backgroundColor,
     ])
       .attr("href", props.headingHref)
       .children(icon, text);
+    return isOnRail(props)
+      ? withStyleX(elementOf(h, "div"), wrapperStyles.contents).children(
+          railTooltip(h, props, (trigger) => trigger(link)),
+        )
+      : link;
+  }
+  const link = withStyleX(elementOf(h, "a"), [
+    focusOutlineStyles.focusVisible,
+    styles.linkBesideEndContent,
+    styles.menuTrigger,
+    isOnRail(props) && interactionOverlayStyles.backgroundColor,
+  ])
+    .attr("href", props.headingHref)
+    .children(icon, text);
   return root("div", [styles.root, railStyles.link]).children(
-    withStyleX(elementOf(h, "a"), [
-      focusOutlineStyles.focusVisible,
-      styles.linkBesideEndContent,
-      styles.menuTrigger,
-    ])
-      .attr("href", props.headingHref)
-      .children(icon, text),
+    isOnRail(props) ? railTooltip(h, props, (trigger) => trigger(link)) : link,
     endContent,
   );
 };
+
+/** The rail draws the heading, its icon alone. */
+const isOnRail = <M, R>(props: SideNavHeadingCommonProps<M, R>) =>
+  props.isNavCollapsed === true && isDrawn(props.icon);
+
+/** The heading's text in a tooltip on the end side of what `view` draws. */
+const railTooltip = <M, R>(
+  h: Html.H<M>,
+  props: SideNavHeadingCommonProps<M, R>,
+  view: (trigger: TooltipTrigger) => View.Input<M, R>,
+) =>
+  Tooltip(h, {
+    key: `side-nav-heading-${props.heading}`,
+    content: props.heading,
+    props: { side: "inline-end" },
+    view: ({ trigger }) => view(trigger),
+  });
 
 /**
  * The heading's text, with `chevron` after the heading. `textStyle` is the
@@ -436,37 +482,53 @@ const menuHeading = <M, R>(
     closeOnPick: false,
     panelStyle: menuStyles.panel,
     trigger: (trigger) => {
-      const button = withStyleX(trigger({ element: elementOf(h, "button") }), [
-        focusOutlineStyles.focusVisible,
-        endContent === null ? styles.root : styles.linkBesideEndContent,
-        styles.menuTrigger,
-        endContent === null && railStyles.link,
-        endContent === null && menuStyles.trigger,
-        icon === null && railStyles.withoutIcon,
-        endContent === null && props.xstyle,
-      ])
-        .attr("aria-label", `${props.heading}, Open menu`)
-        .children(
-          icon,
-          headingText(
-            h,
-            props,
-            styles.textContainer,
-            withStyleX(elementOf(h, "span"), [
-              styles.chevron,
-              styles.interactive,
-            ]).children(
-              Icon(h, {
-                icon: "chevronDown",
-                size: "sm",
-                color: "inherit",
-                xstyle: styles.chevronGlyph,
-              }),
+      const button = (element: ElementOf<M, "button">) =>
+        withStyleX(trigger({ element }), [
+          focusOutlineStyles.focusVisible,
+          endContent === null ? styles.root : styles.linkBesideEndContent,
+          styles.menuTrigger,
+          endContent === null && railStyles.link,
+          endContent === null && menuStyles.trigger,
+          icon === null && railStyles.withoutIcon,
+          isOnRail(props) && interactionOverlayStyles.backgroundColor,
+          endContent === null && props.xstyle,
+        ])
+          // The rail's icon-only button is named by the heading alone, as
+          // Astryx's is.
+          .attr(
+            "aria-label",
+            isOnRail(props) ? props.heading : `${props.heading}, Open menu`,
+          )
+          .children(
+            icon,
+            headingText(
+              h,
+              props,
+              styles.textContainer,
+              withStyleX(elementOf(h, "span"), [
+                styles.chevron,
+                styles.interactive,
+              ]).children(
+                Icon(h, {
+                  icon: "chevronDown",
+                  size: "sm",
+                  color: "inherit",
+                  xstyle: styles.chevronGlyph,
+                }),
+              ),
             ),
-          ),
-        );
+          );
+      const themed = (element: ElementOf<M, "button">) =>
+        endContent === null
+          ? withThemeProps(button(element), "side-nav-heading", {})
+          : button(element);
+      const drawn = isOnRail(props)
+        ? railTooltip(h, props, (tooltip) =>
+            themed(tooltip(elementOf(h, "button"))),
+          )
+        : themed(elementOf(h, "button"));
       return endContent === null
-        ? withThemeProps(button, "side-nav-heading", {})
+        ? drawn
         : withStyleX(
             withThemeProps(elementOf(h, "div"), "side-nav-heading", {}),
             [
@@ -475,7 +537,7 @@ const menuHeading = <M, R>(
               icon === null && railStyles.withoutIcon,
               props.xstyle,
             ],
-          ).children(button, endContent);
+          ).children(drawn, endContent);
     },
     heading: [
       icon,

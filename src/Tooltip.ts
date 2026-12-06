@@ -178,13 +178,13 @@ export interface TooltipLookProps {
   readonly content: string;
 }
 
-export interface TooltipOptions<M> extends TooltipLookProps {
+export interface TooltipOptions<M, R = never> extends TooltipLookProps {
   /** Names the instance under its parent; two tooltips there each need one. */
   readonly key?: string | undefined;
   /** The kit's props, `open` aside. */
   readonly props?: TooltipProps | undefined;
   /** Draws the trigger with `tooltip.trigger`. */
-  readonly view: (tooltip: TooltipParts) => View.Input<M>;
+  readonly view: (tooltip: TooltipParts) => View.Input<M, R>;
 }
 
 /**
@@ -194,7 +194,10 @@ export interface TooltipOptions<M> extends TooltipLookProps {
  * parent's child. The popup is in the page only while it shows, or always
  * with `describesTrigger`, whose description it holds.
  */
-export const Tooltip = <M>(h: Html.H<M>, options: TooltipOptions<M>) =>
+export const Tooltip = <M, R = never>(
+  h: Html.H<M>,
+  options: TooltipOptions<M, R>,
+) =>
   HeldTooltip(h, {
     key: options.key,
     props: options.props ?? {},

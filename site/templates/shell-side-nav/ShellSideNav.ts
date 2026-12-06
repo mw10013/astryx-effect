@@ -384,6 +384,7 @@ const sideNav = (h: Html.H<Message>, model: Model) =>
       heading: "AI Assistant",
       headingHref: "#",
       icon: NavIcon(h, { icon: Icon(h, { icon: Sparkles, size: "sm" }) }),
+      isNavCollapsed: model.isNavCollapsed,
     }),
     footer: section(
       h,
