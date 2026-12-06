@@ -39,10 +39,12 @@ const decode = (file: string, png: Buffer) =>
 
 /**
  * How far, in levels of 255, a channel may sit outside the other side's
- * neighborhood and still be explained. One level is Chromium's rounding of a
- * blended color, which moves between two loads of the same page.
+ * neighborhood and still be explained. Chromium rounds a blended color by a
+ * level between loads, and Linux's font rendering moves a text edge's
+ * antialiasing by up to 6; no one sees 8, and a changed fill, border or
+ * position moves far more.
  */
-const LEVELS = 1;
+const LEVELS = 8;
 
 /**
  * Whether `color` fits the 3×3 neighborhood of the pixel at `column`, `row`
