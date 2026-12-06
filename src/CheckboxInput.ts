@@ -23,7 +23,6 @@
  * message's tooltip, which is a `title` on the row instead.
  */
 
-import { indicatorScope } from "@astryxdesign/core/Indicator/indicator.markers.stylex";
 import {
   borderVars,
   colorVars,
@@ -46,6 +45,7 @@ import {
   statusStyles,
 } from "./field.ts";
 import { Icon } from "./Icon.ts";
+import { indicatorScope } from "./indicatorMarkers.stylex";
 import {
   classOf,
   elementOf,
