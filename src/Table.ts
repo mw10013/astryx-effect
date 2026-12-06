@@ -645,6 +645,19 @@ const labelRowStyles = stylex.create({
   },
 });
 
+// Copied from Astryx 0.7.19 `ContextMenu/ContextMenu.tsx` and
+// `Table/TableHeaderCell.tsx`: the block a sortable heading's sort menu opens
+// from, unpositioned inside a table. The port leaves the menu out and keeps
+// its block, which holds the heading's row off the cell's own ellipsis.
+const menuTriggerStyles = stylex.create({
+  trigger: {
+    position: "static",
+    WebkitTouchCallout: "none",
+    WebkitUserSelect: "none",
+    userSelect: "none",
+  },
+});
+
 // Copied from Astryx 0.7.19 `Table/plugins/filtering/useTableFiltering.tsx`.
 const filterStyles = stylex.create({
   afterPopover: {
@@ -1337,6 +1350,25 @@ export const Table = <M, T extends object>(
       after === undefined ? undefined : cutTextDirection(content);
     const direction =
       truncates && after === undefined ? cutTextDirection(content) : undefined;
+    const label =
+      after === undefined
+        ? direction === undefined
+          ? content
+          : withStyleX(elementOf(h, "span"), [
+              cutHeadingStyles.label,
+              truncatedTextStyles.pageAlign,
+            ])
+              .attr("dir", direction)
+              .children(content)
+        : withStyleX(elementOf(h, "div"), labelRowStyles.row).children(
+            withStyleX(elementOf(h, "span"), [
+              labelRowStyles.label,
+              labelDirection !== undefined && truncatedTextStyles.pageAlign,
+            ])
+              .attr("dir", labelDirection)
+              .children(content),
+            after,
+          );
     return withStyleX(
       withThemeProps(elementOf(h, "th"), "table-header-cell", { density }),
       [
@@ -1364,23 +1396,10 @@ export const Table = <M, T extends object>(
           : undefined,
       )
       .children(
-        after === undefined
-          ? direction === undefined
-            ? content
-            : withStyleX(elementOf(h, "span"), [
-                cutHeadingStyles.label,
-                truncatedTextStyles.pageAlign,
-              ])
-                .attr("dir", direction)
-                .children(content)
-          : withStyleX(elementOf(h, "div"), labelRowStyles.row).children(
-              withStyleX(elementOf(h, "span"), [
-                labelRowStyles.label,
-                labelDirection !== undefined && truncatedTextStyles.pageAlign,
-              ])
-                .attr("dir", labelDirection)
-                .children(content),
-              after,
+        sortKey === undefined
+          ? label
+          : withStyleX(elementOf(h, "div"), menuTriggerStyles.trigger).children(
+              label,
             ),
       );
   };
