@@ -202,6 +202,13 @@ const PORTS = [
     narrowed: { statusVariant: "'attached' | 'detached'" },
   },
   {
+    name: "FileInput",
+    file: "FileInput.ts",
+    lookProps: "FileInputLookProps",
+    // Astryx's `tooltip` placement draws a tooltip, which is not ported.
+    narrowed: { statusVariant: "'attached' | 'detached'" },
+  },
+  {
     name: "CheckboxInput",
     file: "CheckboxInput.ts",
     lookProps: "CheckboxInputLookProps",
