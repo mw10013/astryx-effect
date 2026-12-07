@@ -352,7 +352,8 @@ const labelOf = (props: TypeaheadProps): string => {
 /**
  * The kit's `Combobox` with `open`, the input's text, and whether the value
  * is being edited in its Model. It grants each request and passes `Picked`
- * on. Its parts are the kit's, `showToken`, and `field` for the bordered box.
+ * on. Its parts are the kit's, its `inputGroup` the bordered box, and
+ * `showToken`.
  */
 const HeldTypeahead = Html.component({
   name: "AstryxTypeahead",
@@ -419,7 +420,7 @@ const HeldTypeahead = Html.component({
       parts: (combobox) => ({
         ...combobox,
         showToken,
-        field: p.part("div", (b) =>
+        inputGroup: p.part(combobox.inputGroup, (b) =>
           b
             .on("focusin", () => TypeaheadMessage.FocusedTypeahead())
             .on("focusout", ({ within }) =>
@@ -584,7 +585,7 @@ export const Typeahead = <M>(h: Html.H<M>, options: TypeaheadOptions<M>) => {
           return [
             withStyleX(
               withThemeProps(
-                combobox.field(combobox.inputGroup(elementOf(h, "div"))),
+                combobox.inputGroup(elementOf(h, "div")),
                 "typeahead",
                 { size, status },
               ),

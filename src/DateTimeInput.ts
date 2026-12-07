@@ -199,8 +199,8 @@ const pickerMonth = (props: DateTimeInputProps) =>
  * The kit's `DatePicker` around its `TimeField`, with `open`, the month, a
  * time typed before a day, and whether the time has focus in its Model. It
  * grants each request and passes the day and time on as `Picked`. Its parts
- * are the picker's, `time`, the time field's, `timeKeys`, the time's arrows
- * and focus, `anchor`, the id the popover lines up with, and `clear`.
+ * are the picker's, `time`, the time field's with its `input`'s arrows and
+ * focus, `anchor`, the id the popover lines up with, and `clear`.
  */
 const HeldDateTimeInput = Html.component({
   name: "AstryxDateTimeInput",
@@ -326,28 +326,30 @@ const HeldDateTimeInput = Html.component({
           },
           parts: (time) => ({
             ...picker,
-            time,
             timeFocused: model.timeFocused,
             anchor,
-            timeKeys: p.part("input", (b) =>
-              b
-                .on("focus", () =>
-                  DateTimeInputMessage.FocusedTimeDateTimeInput(),
-                )
-                .on("blur", () =>
-                  DateTimeInputMessage.BlurredTimeDateTimeInput(),
-                )
-                .on(
-                  "keydown",
-                  (key) => {
-                    const up = locked ? undefined : stepKey(key);
-                    return up === undefined
-                      ? undefined
-                      : DateTimeInputMessage.SteppedTimeDateTimeInput({ up });
-                  },
-                  { preventDefault: true },
-                ),
-            ),
+            time: {
+              ...time,
+              input: p.part(time.input, (b) =>
+                b
+                  .on("focus", () =>
+                    DateTimeInputMessage.FocusedTimeDateTimeInput(),
+                  )
+                  .on("blur", () =>
+                    DateTimeInputMessage.BlurredTimeDateTimeInput(),
+                  )
+                  .on(
+                    "keydown",
+                    (key) => {
+                      const up = locked ? undefined : stepKey(key);
+                      return up === undefined
+                        ? undefined
+                        : DateTimeInputMessage.SteppedTimeDateTimeInput({ up });
+                    },
+                    { preventDefault: true },
+                  ),
+              ),
+            },
             clear: p.part("button", (b) =>
               b
                 .attr("type", "button")
@@ -550,7 +552,7 @@ export const DateTimeInput = <M>(
                   props: { size, status },
                 },
                 xstyle: segmentStyles(size, status, isOff),
-                input: withStyleX(field.timeKeys(time.input(h.input)), [
+                input: withStyleX(time.input(h.input), [
                   textInputStyles.input,
                   isOff && textInputStyles.inputDisabled,
                 ])

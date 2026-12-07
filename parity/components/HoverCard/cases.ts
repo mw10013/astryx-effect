@@ -18,8 +18,6 @@ export interface HoverCardProps {
   readonly hasHoverIndication?: boolean | undefined;
   /** Draws Astryx's trigger as a link, so the case can focus it. */
   readonly isLink?: boolean | undefined;
-  /** The trigger's width, in pixels, as an inline block. */
-  readonly triggerWidth?: number | undefined;
 }
 
 declare module "#parity/cases.ts" {
@@ -48,6 +46,11 @@ const hoverCard = (props: Partial<HoverCardProps> = {}): Node =>
     },
   );
 
+const WHOLE_PIXEL_POPUP = {
+  reason:
+    "The kit sets a popup's `left` and `top` on whole device pixels; Astryx leaves it at the fraction of a pixel it computes, so the popup's 1px border and text sit up to half a pixel apart",
+} as const;
+
 const OPEN = {
   pseudo: "focus-visible",
   target: TRIGGER,
@@ -68,13 +71,9 @@ export const cases: readonly Case[] = [
     node: hoverCard({ hasHoverIndication: false }),
   },
   {
-    // A trigger a whole pixel wide. Over one an odd 64th of a pixel wide,
-    // Astryx rounds the half 64th of its center up and the browser cuts the
-    // kit's `left` down, so the card lands a 64th of a pixel apart, which
-    // can draw a glyph in the next quarter-pixel step.
     id: "hover-card-open",
     width: W,
-    node: hoverCard(open({ triggerWidth: 120 })),
+    node: hoverCard(open({})),
     state: OPEN,
   },
   {
@@ -82,11 +81,13 @@ export const cases: readonly Case[] = [
     width: W,
     node: hoverCard(open({ side: "bottom", align: "start" })),
     state: OPEN,
+    expectedDiff: WHOLE_PIXEL_POPUP,
   },
   {
     id: "hover-card-end",
     width: 480,
     node: hoverCard(open({ side: "inline-end" })),
     state: OPEN,
+    expectedDiff: WHOLE_PIXEL_POPUP,
   },
 ];

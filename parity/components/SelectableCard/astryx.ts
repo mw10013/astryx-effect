@@ -5,10 +5,10 @@ import type { Renderers } from "#parity/astryx.ts";
 import { loose } from "#parity/shared/astryx.ts";
 
 export const renderers: Renderers = {
-  SelectableCard: (node, render) =>
+  SelectableCard: ({ props: { isRequired: _, ...props }, children }, render) =>
     createElement(
       loose(SelectableCard),
-      { ...node.props, onChange: () => undefined },
-      ...node.children.map(render),
+      { ...props, onChange: () => undefined },
+      ...children.map(render),
     ),
 };

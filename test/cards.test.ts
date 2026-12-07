@@ -27,13 +27,14 @@ describe("ClickableCard and SelectableCard", () => {
       await page.getByRole("button", { name: "Share" }).click();
       await page.getByTestId("disabled-body").click();
       await page.getByTestId("plan-body").click();
+      await page.getByTestId("terms-body").click();
       await page.getByTestId("link-body").click();
       // The card clicks its link once its mount hears the surface's click.
       await page.waitForURL(/#settings$/u);
 
       assert.strictEqual(
         await output.textContent(),
-        "card=1 share=1 plan=true",
+        "card=1 share=1 plan=true terms=true",
       );
       assert.strictEqual(
         await page

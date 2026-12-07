@@ -46,6 +46,12 @@ export const cases: readonly Case[] = (
     ["tooltip-top", tooltip()],
     ["tooltip-bottom", tooltip({ side: "bottom" })],
     ["tooltip-center", tooltip({ align: "center" })],
+    // A tooltip whose width rounds up to an odd pixel, where half of it isn't
+    // whole.
+    [
+      "tooltip-center-odd",
+      tooltip({ align: "center", content: "Move to Trashes" }),
+    ],
     // Too tall for the room above: it flips below, wrapped at 300px.
     ["tooltip-long", tooltip({ content: LONG_TOOLTIP, align: "center" })],
   ] as const

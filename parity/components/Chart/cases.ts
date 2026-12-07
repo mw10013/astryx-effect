@@ -82,6 +82,11 @@ const AXES = [
   { position: "left" },
 ] as const satisfies ChartProps["axes"];
 
+const WHOLE_PIXEL_POPUP = {
+  reason:
+    "The kit sets a popup's `left` and `top` on whole device pixels; Astryx leaves it at the fraction of a pixel it computes, so the popup's 1px border and text sit up to half a pixel apart",
+} as const;
+
 export const cases: readonly Case[] = [
   ...[600, 577].map((width) => ({
     id: `chart-line-${String(width)}`,
@@ -363,6 +368,7 @@ export const cases: readonly Case[] = [
       tooltip: true,
     }),
     state: { pointer: { x: 190, y: 150 }, opensPopover: true },
+    expectedDiff: WHOLE_PIXEL_POPUP,
   })),
   {
     id: "chart-tooltip-bars-grouped",
@@ -378,6 +384,7 @@ export const cases: readonly Case[] = [
       tooltip: true,
     }),
     state: { pointer: { x: 290, y: 200 }, opensPopover: true },
+    expectedDiff: WHOLE_PIXEL_POPUP,
   },
   {
     id: "chart-tooltip-area-linear",
@@ -393,6 +400,7 @@ export const cases: readonly Case[] = [
       tooltip: true,
     }),
     state: { pointer: { x: 160, y: 120 }, opensPopover: true },
+    expectedDiff: WHOLE_PIXEL_POPUP,
   },
   {
     id: "chart-tooltip-single-gap",
@@ -407,6 +415,7 @@ export const cases: readonly Case[] = [
       tooltip: true,
     }),
     state: { pointer: { x: 190, y: 150 }, opensPopover: true },
+    expectedDiff: WHOLE_PIXEL_POPUP,
   },
   {
     id: "chart-tooltip-dots-options",
@@ -419,6 +428,7 @@ export const cases: readonly Case[] = [
       tooltip: { hoverIndicator: false, placement: "left" },
     }),
     state: { pointer: { x: 420, y: 150 }, opensPopover: true },
+    expectedDiff: WHOLE_PIXEL_POPUP,
   },
   {
     id: "chart-tooltip-top-no-dots",
@@ -433,6 +443,7 @@ export const cases: readonly Case[] = [
       tooltip: { placement: "top", showHoverDots: false },
     }),
     state: { pointer: { x: 300, y: 250 }, opensPopover: true },
+    expectedDiff: WHOLE_PIXEL_POPUP,
   },
   {
     id: "chart-tooltip-flip",
@@ -596,6 +607,7 @@ export const cases: readonly Case[] = [
       title: "Sales",
     }),
     state: { pointer: { x: 400, y: 200 }, opensPopover: true },
+    expectedDiff: WHOLE_PIXEL_POPUP,
   },
   {
     id: "chart-tooltip-legend-start",
@@ -609,5 +621,6 @@ export const cases: readonly Case[] = [
       tooltip: true,
     }),
     state: { pointer: { x: 330, y: 150 }, opensPopover: true },
+    expectedDiff: WHOLE_PIXEL_POPUP,
   },
 ];

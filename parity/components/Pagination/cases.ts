@@ -21,6 +21,11 @@ const pagination = (props: PaginationCaseProps): Node => ({
 
 const W = 480;
 
+const WHOLE_PIXEL_POPUP = {
+  reason:
+    "The kit sets a popup's `left` and `top` on whole device pixels; Astryx leaves it at the fraction of a pixel it computes, so the popup's 1px border and text sit up to half a pixel apart",
+} as const;
+
 export const cases: readonly Case[] = [
   // Near the start, in the middle and near the end of a long run.
   ...[1, 5, 10].map((page) => ({
@@ -144,6 +149,7 @@ export const cases: readonly Case[] = [
         target: "Go to next page",
         opensPopover: pseudo === "focus-visible",
       },
+      ...(pseudo === "focus-visible" && { expectedDiff: WHOLE_PIXEL_POPUP }),
     },
     {
       id: `pagination-page-${pseudo}`,

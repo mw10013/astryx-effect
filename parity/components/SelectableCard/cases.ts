@@ -4,9 +4,11 @@ import { ringRoom, text, vstack, W } from "#parity/shared/cases.ts";
 
 // Without `xstyle`, which each host compiles on its own; Astryx's
 // `isSelected` and `isDisabled`, which the port takes as the kit's props.
+// `isRequired` is the kit's `required` alone: Astryx's card has none.
 type SelectableCardProps = Omit<SelectableCardLookProps, "xstyle"> & {
   readonly isSelected: boolean;
   readonly isDisabled?: boolean | undefined;
+  readonly isRequired?: boolean | undefined;
 };
 
 declare module "#parity/cases.ts" {
@@ -104,6 +106,13 @@ export const cases: readonly Case[] = [
     id: "selectable-card-focus",
     width: W,
     node: ringRoom(selectableCard({ isSelected: true })),
+    state: { pseudo: "focus-visible", target: "Pro plan" },
+  },
+  {
+    // The kit draws a required checkbox inside a span of its own.
+    id: "selectable-card-focus-required",
+    width: W,
+    node: ringRoom(selectableCard({ isSelected: true, isRequired: true })),
     state: { pseudo: "focus-visible", target: "Pro plan" },
   },
 ];
