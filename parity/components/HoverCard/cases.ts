@@ -75,7 +75,6 @@ export const cases: readonly Case[] = [
     width: W,
     node: hoverCard(open({})),
     state: OPEN,
-    expectedDiff: WHOLE_PIXEL_POPUP,
   },
   {
     id: "hover-card-below-start",
