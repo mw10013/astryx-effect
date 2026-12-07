@@ -12,6 +12,7 @@ import { assert, describe, it } from "@effect/vitest";
 import stylex from "@stylexjs/unplugin";
 import {
   createBuilder,
+  createRunnableDevEnvironment,
   createServer,
   type PluginOption,
   type RunnableDevEnvironment,
@@ -72,8 +73,13 @@ const RENDER = [
  * as a Worker's dev render does, so the app's own `effect` import is
  * optimized.
  */
-const rawEffectFiles = async (name: string, plugins: () => PluginOption[]) => {
-  const root = writeApp(name, { "render.ts": RENDER });
+const rawEffectFiles = async (
+  name: string,
+  plugins: () => PluginOption[],
+  environment = "ssr",
+  render = RENDER,
+) => {
+  const root = writeApp(name, { "render.ts": render });
   const server = await createServer({
     configFile: false,
     root,
@@ -81,15 +87,22 @@ const rawEffectFiles = async (name: string, plugins: () => PluginOption[]) => {
     logLevel: "silent",
     server: { middlewareMode: true, ws: false },
     plugins: pluginsIn(root, plugins),
-    ssr: { noExternal: true },
     environments: {
-      ssr: { optimizeDeps: { noDiscovery: false, entries: ["render.ts"] } },
+      [environment]: {
+        consumer: "server",
+        resolve: { noExternal: true },
+        optimizeDeps: { noDiscovery: false, entries: ["render.ts"] },
+        dev: {
+          createEnvironment: (environmentName, config) =>
+            createRunnableDevEnvironment(environmentName, config),
+        },
+      },
     },
   });
   try {
-    const ssr = server.environments.ssr as RunnableDevEnvironment;
-    await ssr.runner.import("/render.ts");
-    return [...ssr.moduleGraph.idToModuleMap.keys()].filter(
+    const render = server.environments[environment] as RunnableDevEnvironment;
+    await render.runner.import("/render.ts");
+    return [...render.moduleGraph.idToModuleMap.keys()].filter(
       (id) => !id.includes("/.vite/") && id.includes("/node_modules/effect/"),
     );
   } finally {
@@ -137,6 +150,19 @@ describe("astryxEffect", () => {
   it("runs one Effect in a server environment", async () => {
     assert.deepStrictEqual(
       await rawEffectFiles("with", () => astryxEffect()),
+      [],
+    );
+  }, 120_000);
+
+  it("compiles the components in a Worker environment of another name", async () => {
+    assert.deepStrictEqual(
+      await rawEffectFiles(
+        "named",
+        () => astryxEffect(),
+        "server",
+        // Astryx's CodeBlock index loads React, which is CommonJS.
+        `${RENDER}\nexport { CodeBlock } from "astryx-effect/CodeBlock.ts";`,
+      ),
       [],
     );
   }, 120_000);

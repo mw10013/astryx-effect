@@ -26,7 +26,12 @@ export default defineConfig({
 
 It compiles the components with StyleX as Astryx was built: `debug` off, class names prefixed `app` so they never share a name with `astryx.css`'s `x<hash>` classes, and every rule in `@layer app.priorityN`. The app's stylesheet orders that layer below the theme, `@layer reset, astryx-base, app, astryx-theme;`, so the theme's rules win. StyleX's `dev` follows Vite's command, on when serving and off in a build. In a build, StyleX writes its rules into the client's stylesheet alone, after Vite's own CSS step, though a server environment compiles the components too.
 
-StyleX keeps this package out of dependency optimization so it can compile the components, and Vite never optimizes an import made from inside `node_modules`, so the components' `effect/*` imports would load raw beside the app's optimized `effect`: two Effects, whose states don't encode for each other. `astryxEffect()` lists those imports in every Vite environment's `optimizeDeps.include`, the browser's and each server's, such as a Cloudflare Worker's dev render. With Effect UI DevTools among the plugins, it lists `@effect/ui-devtools` in the client's too: DevTools adds its overlay to the page's head, where Vite finds its dependency only on the first page, and reloads it.
+`astryxEffect()` also sets every Vite environment's dependency optimization, the browser's and each server's, such as a Cloudflare Worker's dev render, whatever its name:
+
+- It excludes this package, so StyleX compiles the components. StyleX excludes it itself only in the `client` and `ssr` environments.
+- It includes the components' `effect/*` imports. Vite never optimizes an import made from inside `node_modules`, so they would load raw beside the app's optimized `effect`: two Effects, whose states don't encode for each other.
+- It includes React. Astryx exports CodeBlock's `tokenize` only beside its React `CodeBlock`, and React is CommonJS, which a Worker's runner can't load raw. A build drops React, but warns that it ignores React's `"use client"` directives.
+- With Effect UI DevTools among the plugins, it includes `@effect/ui-devtools` in the client. DevTools adds its overlay to the page's head, where Vite finds its dependency only on the first page, and reloads it.
 
 ### A server that renders its own pages
 
@@ -57,7 +62,7 @@ const page = (html: string) => `<!doctype html>
 ```
 
 - A build builds the client first, its entry and stylesheet as inputs, then hands the server their built URLs. The host's own build then builds the server and skips the client it finds built. `head` is empty.
-- In dev, `script` and `styles` are the sources, and `head` is what Vite's HTML transforms add to a page: Vite's client, StyleX's dev stylesheet and runtime, and the DevTools tags when its plugin runs. A stylesheet edit swaps in place. An edit to a module only the server loads reloads the page, since the browser's HMR never hears of it.
+- In dev, `script` and `styles` are the sources, and `head` is what Vite's HTML transforms add to a page: Vite's client, StyleX's dev stylesheet and runtime, and the DevTools tags when its plugin runs. List `DevToolsVite.plugin()` before the host's plugin: Cloudflare's loads the Worker, and with it `head`, in its own `configureServer`, and DevTools adds its tags only once its own `configureServer` has started its server. A stylesheet edit swaps in place. An edit to a module only the server loads reloads the page, since the browser's HMR never hears of it.
 - The client's stylesheet holds the StyleX rules of the modules the client imports. A view only the server draws has none, so the client imports every view it hydrates.
 
 ## Icons

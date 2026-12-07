@@ -17,6 +17,9 @@ const EFFECT_IMPORT = /from "(?<specifier>effect\/[^"]+)"/gu;
 const CLIENT = "virtual:astryx-effect/client";
 const RESOLVED_CLIENT = `\0${CLIENT}`;
 
+/** What `@astryxdesign/core/CodeBlock` loads beside `tokenize`. */
+const REACT = ["react", "react/jsx-runtime", "react-dom"];
+
 /** `DevToolsVite.plugin`'s name. */
 const DEVTOOLS = "effect-ui-devtools";
 
@@ -214,15 +217,23 @@ const clientPlugin = ({ entry, styles }) => {
 export const astryxEffect = ({ client } = {}) => [
   stylexPlugin(),
   {
-    // StyleX keeps this package out of dependency optimization so it can
-    // compile the components, and Vite never optimizes an import made from
-    // inside `node_modules`. The components' `effect/*` imports would load
-    // raw beside the app's optimized `effect`: two Effects. Listed in every
-    // environment, a server's dev render included; the top-level
-    // `optimizeDeps` reaches the browser alone.
+    // Every environment, a Worker's dev render included, whatever its name:
+    // the top-level `optimizeDeps` reaches the browser alone, and
+    // `ssr.optimizeDeps` the `ssr` environment alone.
+    //
+    // This package stays out of dependency optimization, so StyleX compiles
+    // the components; StyleX excludes it only in `client` and `ssr`. Vite
+    // never optimizes an import made from inside `node_modules`, so the
+    // components' `effect/*` imports would load raw beside the app's
+    // optimized `effect`: two Effects. Astryx exports CodeBlock's `tokenize`
+    // only beside its React CodeBlock, and React is CommonJS, which a
+    // Worker's runner can't load raw; a build drops it.
     name: "astryx-effect",
     configEnvironment: () => ({
-      optimizeDeps: { include: [...effectImports()] },
+      optimizeDeps: {
+        exclude: ["astryx-effect"],
+        include: [...effectImports(), ...REACT],
+      },
     }),
     // Effect UI DevTools adds its overlay to the page's head, where neither
     // an `index.html` scan nor the client's entry finds it, so the client
