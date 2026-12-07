@@ -724,6 +724,17 @@ describe("Thumbnail", () => {
     assert.strictEqual(attrOf(html, "img", "alt"), "Ada");
   });
 
+  it("draws siblings with different pictures and no keys", async () => {
+    const html = await renderView((h) =>
+      h.div.children(
+        Thumbnail(h, { src: "/ada.png" }),
+        Thumbnail(h, { src: "/grace.png" }),
+      ),
+    );
+    assert.include(html, 'src="/ada.png"');
+    assert.include(html, 'src="/grace.png"');
+  });
+
   it("hides a picture without alt text", async () => {
     const html = await renderView((h) => Thumbnail(h, { src: "/ada.png" }));
     assert.strictEqual(attrOf(html, "img", "role"), "presentation");
