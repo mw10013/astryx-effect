@@ -364,6 +364,66 @@ describe("astryxEffect", () => {
     }
   }, 120_000);
 
+  it("serves StyleX's dev stylesheet again until a rule changes", async () => {
+    const rule = (offset: string) =>
+      [
+        'import * as stylex from "@stylexjs/stylex";',
+        `export const styles = stylex.create({ probe: { outlineOffset: "${offset}" } });`,
+      ].join("\n");
+    const root = writeApp("stylesheet-dev", { "probe.ts": rule("7px") });
+    const server = await createServer({
+      configFile: false,
+      root,
+      cacheDir: path.join(root, ".vite"),
+      logLevel: "silent",
+      server: { port: 0, ws: false, watch: null },
+      plugins: pluginsIn(root, () => astryxEffect()),
+    });
+    try {
+      await server.listen();
+      const url = new URL("/virtual:stylex.css", server.resolvedUrls?.local[0]);
+      const stylesheet = async () => (await fetch(url)).text();
+      // A module StyleX has transformed again, as after an edit.
+      const transform = async (offset: string) => {
+        writeFileSync(path.join(root, "probe.ts"), rule(offset));
+        const { client } = server.environments;
+        const module = await client.moduleGraph.getModuleByUrl("/probe.ts");
+        if (module !== undefined) client.moduleGraph.invalidateModule(module);
+        await client.transformRequest("/probe.ts");
+      };
+
+      await transform("7px");
+      const first = await stylesheet();
+      assert.match(first, /outline-offset: ?7px/u);
+      // StyleX's rule store, which every instance of its plugin shares. A rule
+      // added without a new version stays out of the cached copy.
+      const { __stylex_unplugin_store: store } = globalThis as {
+        readonly __stylex_unplugin_store?: {
+          readonly rulesById: Map<string, unknown>;
+        };
+      };
+      const rules = store?.rulesById.get(path.join(root, "probe.ts"));
+      assert.isDefined(rules);
+      const unversioned = path.join(root, "unversioned.ts");
+      store?.rulesById.set(
+        unversioned,
+        JSON.parse(JSON.stringify(rules).replaceAll("7px", "8px")),
+      );
+      try {
+        assert.strictEqual(await stylesheet(), first);
+      } finally {
+        store?.rulesById.delete(unversioned);
+      }
+
+      await transform("9px");
+      const edited = await stylesheet();
+      assert.match(edited, /outline-offset: ?9px/u);
+      assert.notMatch(edited, /outline-offset: ?7px/u);
+    } finally {
+      await server.close();
+    }
+  }, 120_000);
+
   it("adds a head tag that a plugin adds once Vite opens its WebSocket", async () => {
     const root = writeApp("client-dev-listen", CLIENT_APP);
     // As Effect UI DevTools does since 4.2.1: it starts its server, and adds

@@ -26,6 +26,8 @@ export default defineConfig({
 
 It compiles the components with StyleX as Astryx was built: `debug` off, class names prefixed `app` so they never share a name with `astryx.css`'s `x<hash>` classes, and every rule in `@layer app.priorityN`. The app's stylesheet orders that layer below the theme, `@layer reset, astryx-base, app, astryx-theme;`, so the theme's rules win. StyleX's `dev` follows Vite's command, on when serving and off in a build. In a build, StyleX writes its rules into the client's stylesheet alone, after Vite's own CSS step, though a server environment compiles the components too.
 
+In dev, `astryxEffect()` serves StyleX's stylesheet, `/virtual:stylex.css`, ahead of StyleX's own middleware, which rebuilds it from every rule on each request. It rebuilds only when StyleX's rule store's `version` moves, as it does with each transform that adds or drops rules, and it builds with `Error.stackTraceLimit` at 0: StyleX's media query parser creates an `Error` for each alternative that fails, and `@babel/core` raises the limit to 50 for the whole process. A request then takes about a millisecond, and a rebuild about 30 ms, where StyleX's takes over half a second.
+
 `astryxEffect()` also sets every Vite environment's dependency optimization, the browser's and each server's, such as a Cloudflare Worker's dev render, whatever its name:
 
 - It excludes this package, so StyleX compiles the components. StyleX excludes it itself only in the `client` and `ssr` environments.
