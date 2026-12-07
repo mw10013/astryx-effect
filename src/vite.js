@@ -45,6 +45,79 @@ export const effectImports = () => {
   return [...found].toSorted((a, b) => a.localeCompare(b));
 };
 
+/** Where StyleX serves its stylesheet in dev. */
+const DEV_CSS = "/virtual:stylex.css";
+
+/**
+ * What `@stylexjs/unplugin` keeps on its plugin beside Vite's hooks.
+ *
+ * @typedef {{
+ *   readonly configureServer?: (this: unknown, server: import("vite").ViteDevServer) => unknown;
+ *   readonly __stylexCollectCss?: () => string;
+ *   readonly __stylexGetSharedStore?: () => { readonly version: number };
+ * }} StylexInternals
+ */
+
+/**
+ * Builds the stylesheet without stack traces. StyleX's media query parser
+ * creates an `Error` for each alternative that fails to match, and
+ * `@babel/core` raises `Error.stackTraceLimit` to 50 for the whole process,
+ * so capturing those stacks is nearly all of a rebuild's time. If it throws,
+ * it runs again with the limit restored, so the error has its stack.
+ *
+ * @param {() => string} collect
+ */
+const rebuild = (collect) => {
+  const limit = Error.stackTraceLimit;
+  Error.stackTraceLimit = 0;
+  try {
+    return collect() || "";
+  } catch {
+    Error.stackTraceLimit = limit;
+    return collect() || "";
+  } finally {
+    Error.stackTraceLimit = limit;
+  }
+};
+
+/**
+ * Serves StyleX's dev stylesheet, rebuilt only when its rules change.
+ * StyleX's own middleware rebuilds it from every rule on each request, which
+ * takes over half a second in a dev server. Its rule store's `version` moves
+ * with each transform that adds or drops rules, and is what StyleX itself
+ * watches to tell the browser to fetch the stylesheet again.
+ *
+ * @param {StylexInternals} plugin
+ * @returns {import("vite").Connect.NextHandleFunction}
+ */
+const cachedStylesheet = (plugin) => {
+  const { __stylexGetSharedStore: shared, __stylexCollectCss: collect } =
+    plugin;
+  const store = shared?.();
+  /** @type {number | undefined} */
+  let version;
+  let css = "";
+  return (req, res, next) => {
+    if (
+      req.url?.startsWith(DEV_CSS) !== true ||
+      store === undefined ||
+      collect === undefined
+    ) {
+      next();
+      return;
+    }
+    if (store.version !== version) {
+      const current = store.version;
+      css = rebuild(collect);
+      version = current;
+    }
+    res.statusCode = 200;
+    res.setHeader("Content-Type", "text/css");
+    res.setHeader("Cache-Control", "no-store");
+    res.end(css);
+  };
+};
+
 /**
  * StyleX, set as the components were built. In a build it writes its rules
  * only into the client's stylesheet: a server environment compiles the
@@ -78,8 +151,16 @@ const stylexPlugin = () => {
       // StyleX's hooks are plain functions.
       return /** @type {void | Promise<void>} */ (hook.apply(this, args));
     };
+  const internals = /** @type {StylexInternals} */ (plugin);
   return {
     ...plugin,
+    // Ahead of StyleX's own middleware, which then never sees the request.
+    configureServer(server) {
+      server.middlewares.use(cachedStylesheet(internals));
+      return /** @type {void | Promise<void>} */ (
+        internals.configureServer?.call(this, server)
+      );
+    },
     // StyleX renames the stylesheet it writes into. After Vite's `css-post`,
     // which looks a CSS entry's file up by the name it had before.
     generateBundle: {
