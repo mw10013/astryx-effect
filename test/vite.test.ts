@@ -3,15 +3,19 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { assert, describe, it } from "@effect/vitest";
 import stylex from "@stylexjs/unplugin";
 import {
   createBuilder,
+  createLogger,
   createRunnableDevEnvironment,
   createServer,
   type PluginOption,
@@ -42,6 +46,46 @@ const writeApp = (name: string, files: Record<string, string>) => {
       name: "app",
       type: "module",
       dependencies: { "astryx-effect": "*" },
+    }),
+  );
+  for (const [file, source] of Object.entries(files))
+    writeFileSync(path.join(root, file), source);
+  return root;
+};
+
+/**
+ * An app outside this repo that installs astryx-effect and `effect` alone, as
+ * pnpm lays them out: React is a peer of `@astryxdesign/core`, so it resolves
+ * from Astryx and not from the app's root.
+ */
+const writeAppWithoutReact = (name: string, files: Record<string, string>) => {
+  const root = path.join(tmpdir(), "astryx-effect-vite", name);
+  rmSync(root, { recursive: true, force: true });
+  const installed = path.join(root, "node_modules/astryx-effect");
+  mkdirSync(installed, { recursive: true });
+  cpSync(path.join(REPO, "package.json"), path.join(installed, "package.json"));
+  cpSync(path.join(REPO, "src"), path.join(installed, "src"), {
+    recursive: true,
+  });
+  const link = (from: string, to: string) => {
+    mkdirSync(path.dirname(to), { recursive: true });
+    symlinkSync(realpathSync(path.join(REPO, "node_modules", from)), to);
+  };
+  for (const dependency of [
+    "@astryxdesign/core",
+    "@stylexjs/stylex",
+    "d3-array",
+    "d3-shape",
+    "effect",
+  ])
+    link(dependency, path.join(installed, "node_modules", dependency));
+  link("effect", path.join(root, "node_modules/effect"));
+  writeFileSync(
+    path.join(root, "package.json"),
+    JSON.stringify({
+      name: "app",
+      type: "module",
+      dependencies: { "astryx-effect": "*", effect: "*" },
     }),
   );
   for (const [file, source] of Object.entries(files))
@@ -165,6 +209,46 @@ describe("astryxEffect", () => {
       ),
       [],
     );
+  }, 120_000);
+
+  it("loads CodeBlock's React from Astryx in an app without React", async () => {
+    const root = writeAppWithoutReact("without-react", {
+      "render.ts": 'export { CodeBlock } from "astryx-effect/CodeBlock.ts";',
+    });
+    const warnings: string[] = [];
+    const logger = createLogger("silent");
+    logger.warn = (message) => {
+      warnings.push(message);
+    };
+    const server = await createServer({
+      configFile: false,
+      root,
+      cacheDir: path.join(root, ".vite"),
+      customLogger: logger,
+      server: { middlewareMode: true, ws: false },
+      plugins: pluginsIn(root, () => astryxEffect()),
+      environments: {
+        server: {
+          consumer: "server",
+          resolve: { noExternal: true },
+          optimizeDeps: { noDiscovery: false, entries: ["render.ts"] },
+          dev: {
+            createEnvironment: (environmentName, config) =>
+              createRunnableDevEnvironment(environmentName, config),
+          },
+        },
+      },
+    });
+    try {
+      const render = server.environments.server as RunnableDevEnvironment;
+      const { CodeBlock } = await render.runner.import<{
+        readonly CodeBlock: unknown;
+      }>("/render.ts");
+      assert.isDefined(CodeBlock);
+      assert.deepStrictEqual(warnings, []);
+    } finally {
+      await server.close();
+    }
   }, 120_000);
 
   it("runs two Effects in a server environment without it", async () => {
