@@ -14,7 +14,7 @@ const PLACEMENT = {
 } as const;
 
 /** A link drawn as the port draws its trigger without the underline. */
-const link = (label: string, width: number | undefined) => {
+const link = (label: string) => {
   const { className, style } = stylex.props(focusOutlineStyles.focusVisible);
   return createElement(
     "a",
@@ -25,7 +25,6 @@ const link = (label: string, width: number | undefined) => {
         ...style,
         color: "inherit",
         textDecorationLine: "none",
-        ...(width !== undefined && { display: "inline-block", width }),
       },
     },
     label,
@@ -34,15 +33,7 @@ const link = (label: string, width: number | undefined) => {
 
 export const renderers: Renderers = {
   HoverCard: ({
-    props: {
-      trigger,
-      content,
-      side,
-      align,
-      hasHoverIndication,
-      isLink,
-      triggerWidth,
-    },
+    props: { trigger, content, side, align, hasHoverIndication, isLink },
   }) =>
     createElement(
       loose(HoverCard),
@@ -52,6 +43,6 @@ export const renderers: Renderers = {
         ...(align !== undefined && { alignment: align }),
         ...(hasHoverIndication !== undefined && { hasHoverIndication }),
       },
-      isLink === true ? link(trigger, triggerWidth) : trigger,
+      isLink === true ? link(trigger) : trigger,
     ),
 };

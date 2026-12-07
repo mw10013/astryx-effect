@@ -48,15 +48,15 @@
     "@stylexjs/stylex": "0.19.2",
     "d3-array": "3.2.4",
     "d3-shape": "3.2.0",
-    "effect": "4.2.0"
+    "effect": "4.2.1"
   },
   "devDependencies": {
     "@alchemy.run/cloudflare": "2.0.0-beta.87",
     "@astryxdesign/cli": "0.7.19",
     "@astryxdesign/theme-neutral": "0.7.19",
-    "@effect/platform-node": "4.2.0",
-    "@effect/ui-devtools": "4.2.0",
-    "@effect/vitest": "4.2.0",
+    "@effect/platform-node": "4.2.1",
+    "@effect/ui-devtools": "4.2.1",
+    "@effect/vitest": "4.2.1",
     "@mw10013/rigging": "catalog:",
     "@stylexjs/unplugin": "0.19.2",
     "@types/d3-array": "3.2.2",

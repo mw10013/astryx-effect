@@ -69,6 +69,11 @@ const open = (target: string): CaseState => ({
 const ARROW_KEY_HINT =
   "Astryx shows its arrow-key hint popover on first keyboard focus in the strip; the kit's Tabs has no hint, and the port takes the kit's behavior as it is";
 
+const WHOLE_PIXEL_POPUP = {
+  reason:
+    "The kit sets a popup's `left` and `top` on whole device pixels; Astryx leaves it at the fraction of a pixel it computes, so the popup's 1px border and text sit up to half a pixel apart",
+} as const;
+
 export const cases: readonly Case[] = [
   { id: "tab-menu", width: 400, node: tabMenu() },
   {
@@ -86,12 +91,14 @@ export const cases: readonly Case[] = [
     width: 400,
     node: tabMenu(),
     state: open("More"),
+    expectedDiff: WHOLE_PIXEL_POPUP,
   },
   {
     id: "tab-menu-open-selected",
     width: 400,
     node: tabMenu({ value: "archive" }),
     state: open("Archive"),
+    expectedDiff: WHOLE_PIXEL_POPUP,
   },
   {
     id: "tab-menu-open-icons",
@@ -103,6 +110,7 @@ export const cases: readonly Case[] = [
       ],
     }),
     state: open("More"),
+    expectedDiff: WHOLE_PIXEL_POPUP,
   },
   ...STATES.filter((pseudo) => pseudo !== "focus-visible").map((pseudo) => ({
     id: `tab-menu-${pseudo}`,
