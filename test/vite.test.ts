@@ -363,4 +363,65 @@ describe("astryxEffect", () => {
       await server.close();
     }
   }, 120_000);
+
+  it("adds a head tag that a plugin adds once Vite opens its WebSocket", async () => {
+    const root = writeApp("client-dev-listen", CLIENT_APP);
+    // As Effect UI DevTools does since 4.2.1: it starts its server, and adds
+    // its tag, when Vite opens its WebSocket.
+    let listening = false;
+    const devTools: PluginOption = {
+      name: "late-head-tag",
+      configureServer: (dev) => {
+        const listen = dev.ws.listen.bind(dev.ws);
+        dev.ws.listen = () => {
+          listen();
+          listening = true;
+        };
+      },
+      transformIndexHtml: () =>
+        listening
+          ? [{ tag: "meta", attrs: { name: "late" }, injectTo: "head" }]
+          : [],
+    };
+    const ssrHost: PluginOption = {
+      name: "worker-host",
+      configureServer: async (dev) => {
+        const ssr = dev.environments.ssr as RunnableDevEnvironment;
+        await ssr.runner.import("/server.ts");
+      },
+    };
+    const server = await createServer({
+      configFile: false,
+      root,
+      cacheDir: path.join(root, ".vite"),
+      logLevel: "silent",
+      server: { port: 0, ws: { port: 0 } },
+      plugins: [
+        devTools,
+        ssrHost,
+        ...pluginsIn(root, () =>
+          astryxEffect({
+            client: { entry: "client.ts", styles: "styles.css" },
+          }),
+        ),
+      ],
+    });
+    try {
+      await server.listen();
+      const ssr = server.environments.ssr as RunnableDevEnvironment;
+      const head = async () => {
+        const rendered: unknown = await ssr.runner.import("/server.ts");
+        return (rendered as { readonly page: { readonly head: string } }).page
+          .head;
+      };
+      const deadline = Date.now() + 10_000;
+      while (!(await head()).includes('name="late"') && Date.now() < deadline)
+        await new Promise((resolve) => {
+          setTimeout(resolve, 50);
+        });
+      assert.include(await head(), '<meta name="late">');
+    } finally {
+      await server.close();
+    }
+  }, 120_000);
 });
