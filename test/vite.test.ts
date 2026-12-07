@@ -1,9 +1,18 @@
-import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 
 import { assert, describe, it } from "@effect/vitest";
 import stylex from "@stylexjs/unplugin";
 import {
+  createBuilder,
+  createRunnableDevEnvironment,
   createServer,
   type PluginOption,
   type RunnableDevEnvironment,
@@ -15,9 +24,11 @@ const REPO = path.join(import.meta.dirname, "..");
 
 /**
  * An app with astryx-effect installed in its `node_modules`, as a consumer
- * has it, so StyleX keeps the package out of dependency optimization.
+ * has it, so StyleX finds the package and keeps it out of dependency
+ * optimization.
  */
-const writeApp = (root: string) => {
+const writeApp = (name: string, files: Record<string, string>) => {
+  const root = path.join(REPO, ".cache/vite", name);
   rmSync(root, { recursive: true, force: true });
   const installed = path.join(root, "node_modules/astryx-effect");
   mkdirSync(installed, { recursive: true });
@@ -27,17 +38,33 @@ const writeApp = (root: string) => {
   });
   writeFileSync(
     path.join(root, "package.json"),
-    JSON.stringify({ name: "app", type: "module" }),
+    JSON.stringify({
+      name: "app",
+      type: "module",
+      dependencies: { "astryx-effect": "*" },
+    }),
   );
-  writeFileSync(
-    path.join(root, "render.ts"),
-    [
-      'import * as Effect from "effect/Effect";',
-      'import { Dialog } from "astryx-effect/Dialog.ts";',
-      "export const loaded = [Effect.succeed, Dialog];",
-    ].join("\n"),
-  );
+  for (const [file, source] of Object.entries(files))
+    writeFileSync(path.join(root, file), source);
+  return root;
 };
+
+/** StyleX reads the app's `package.json` from the working directory. */
+const pluginsIn = <A>(root: string, make: () => A): A => {
+  const cwd = process.cwd();
+  process.chdir(root);
+  try {
+    return make();
+  } finally {
+    process.chdir(cwd);
+  }
+};
+
+const RENDER = [
+  'import * as Effect from "effect/Effect";',
+  'import { Dialog } from "astryx-effect/Dialog.ts";',
+  "export const loaded = [Effect.succeed, Dialog];",
+].join("\n");
 
 /**
  * The files of `effect` that the app's server environment runs outside its
@@ -48,29 +75,34 @@ const writeApp = (root: string) => {
  */
 const rawEffectFiles = async (
   name: string,
-  plugins: readonly PluginOption[],
+  plugins: () => PluginOption[],
+  environment = "ssr",
+  render = RENDER,
 ) => {
-  const root = path.join(REPO, ".cache/vite-environment", name);
-  writeApp(root);
+  const root = writeApp(name, { "render.ts": render });
   const server = await createServer({
     configFile: false,
     root,
     cacheDir: path.join(root, ".vite"),
     logLevel: "silent",
     server: { middlewareMode: true, ws: false },
-    plugins: [
-      stylex.vite({ dev: true, externalPackages: ["astryx-effect"] }),
-      ...plugins,
-    ],
-    ssr: { noExternal: true },
+    plugins: pluginsIn(root, plugins),
     environments: {
-      ssr: { optimizeDeps: { noDiscovery: false, entries: ["render.ts"] } },
+      [environment]: {
+        consumer: "server",
+        resolve: { noExternal: true },
+        optimizeDeps: { noDiscovery: false, entries: ["render.ts"] },
+        dev: {
+          createEnvironment: (environmentName, config) =>
+            createRunnableDevEnvironment(environmentName, config),
+        },
+      },
     },
   });
   try {
-    const ssr = server.environments.ssr as RunnableDevEnvironment;
-    await ssr.runner.import("/render.ts");
-    return [...ssr.moduleGraph.idToModuleMap.keys()].filter(
+    const render = server.environments[environment] as RunnableDevEnvironment;
+    await render.runner.import("/render.ts");
+    return [...render.moduleGraph.idToModuleMap.keys()].filter(
       (id) => !id.includes("/.vite/") && id.includes("/node_modules/effect/"),
     );
   } finally {
@@ -78,16 +110,173 @@ const rawEffectFiles = async (
   }
 };
 
+/** An app whose server renders its own page and loads `client.ts`. */
+const CLIENT_APP = {
+  "client.ts": [
+    'import { Button } from "astryx-effect/Button.ts";',
+    "console.log(Button);",
+  ].join("\n"),
+  "styles.css": "@layer reset, astryx-base, app, astryx-theme;\n",
+  "server.ts": [
+    'import { Button } from "astryx-effect/Button.ts";',
+    'import { head, script, styles } from "virtual:astryx-effect/client";',
+    // As red-threads' Worker links its stylesheet before this plugin.
+    'import own from "./styles.css?url";',
+    "export const page = { head, script, styles, Button, own };",
+  ].join("\n"),
+};
+
+/**
+ * The part of a Worker host's `buildApp` that Alchemy's and Cloudflare's
+ * share: build the Worker's environment, then the client unless it is built.
+ */
+const workerHost: PluginOption = {
+  name: "worker-host",
+  buildApp: {
+    order: "post",
+    handler: async (builder) => {
+      const { client, server } = builder.environments;
+      for (const environment of [server, client])
+        if (environment !== undefined && !environment.isBuilt)
+          await builder.build(environment);
+    },
+  },
+};
+
+const filesIn = (dir: string): readonly string[] =>
+  readdirSync(dir, { recursive: true, encoding: "utf8" });
+
 describe("astryxEffect", () => {
   it("runs one Effect in a server environment", async () => {
-    assert.deepStrictEqual(await rawEffectFiles("with", [astryxEffect()]), []);
+    assert.deepStrictEqual(
+      await rawEffectFiles("with", () => astryxEffect()),
+      [],
+    );
+  }, 120_000);
+
+  it("compiles the components in a Worker environment of another name", async () => {
+    assert.deepStrictEqual(
+      await rawEffectFiles(
+        "named",
+        () => astryxEffect(),
+        "server",
+        // Astryx's CodeBlock index loads React, which is CommonJS.
+        `${RENDER}\nexport { CodeBlock } from "astryx-effect/CodeBlock.ts";`,
+      ),
+      [],
+    );
   }, 120_000);
 
   it("runs two Effects in a server environment without it", async () => {
-    const raw = await rawEffectFiles("without", []);
+    const raw = await rawEffectFiles("without", () => [
+      stylex.vite() as PluginOption,
+    ]);
     assert.isTrue(
       raw.some((id) => id.includes("/effect/dist/ui/kit/Dialog.js")),
       raw.join("\n"),
     );
+  }, 120_000);
+
+  it("hands the server the built client's script and stylesheet", async () => {
+    const root = writeApp("client-build", CLIENT_APP);
+    const builder = await createBuilder({
+      configFile: false,
+      root,
+      logLevel: "silent",
+      plugins: [
+        ...pluginsIn(root, () =>
+          astryxEffect({
+            client: { entry: "client.ts", styles: "styles.css" },
+          }),
+        ),
+        workerHost,
+      ],
+      environments: {
+        client: { build: { outDir: "dist/client" } },
+        // Named as the Cloudflare plugin names a Worker's environment.
+        server: {
+          consumer: "server",
+          build: {
+            outDir: "dist/server",
+            // As Worker hosts set it, so the Worker's imported files are kept.
+            emitAssets: true,
+            rolldownOptions: { input: "server.ts" },
+          },
+        },
+      },
+    });
+    await builder.buildApp();
+
+    const client = path.join(root, "dist/client");
+    const server = path.join(root, "dist/server");
+    const clientFiles = filesIn(client);
+    const script = clientFiles.find(
+      (file) => file.startsWith("assets/entry-") && file.endsWith(".js"),
+    );
+    const stylesheet = clientFiles.find((file) => file.endsWith(".css"));
+    assert.isDefined(script, clientFiles.join("\n"));
+    assert.isDefined(stylesheet, clientFiles.join("\n"));
+    // StyleX's rules for the components, in the client's stylesheet alone.
+    assert.include(
+      readFileSync(path.join(client, stylesheet ?? ""), "utf8"),
+      "@layer app.priority",
+    );
+    const serverFiles = filesIn(server);
+    for (const file of serverFiles.filter((name) => name.endsWith(".css")))
+      assert.notInclude(
+        readFileSync(path.join(server, file), "utf8"),
+        "@layer app.priority",
+        file,
+      );
+    const render = serverFiles
+      .filter((file) => file.endsWith(".js"))
+      .map((file) => readFileSync(path.join(server, file), "utf8"))
+      .join("\n");
+    assert.include(render, JSON.stringify(`/${script}`));
+    assert.include(render, JSON.stringify([`/${stylesheet}`]));
+  }, 120_000);
+
+  it("serves the client's sources and Vite's head tags in dev", async () => {
+    const root = writeApp("client-dev", CLIENT_APP);
+    let rendered: unknown;
+    // Listed first, it loads the Worker in its `configureServer`, as the
+    // Cloudflare plugin does.
+    const workerHost: PluginOption = {
+      name: "worker-host",
+      configureServer: async (dev) => {
+        const ssr = dev.environments.ssr as RunnableDevEnvironment;
+        rendered = await ssr.runner.import("/server.ts");
+      },
+    };
+    const server = await createServer({
+      configFile: false,
+      root,
+      cacheDir: path.join(root, ".vite"),
+      logLevel: "silent",
+      server: { middlewareMode: true, ws: false },
+      plugins: [
+        workerHost,
+        ...pluginsIn(root, () =>
+          astryxEffect({
+            client: { entry: "client.ts", styles: "styles.css" },
+          }),
+        ),
+      ],
+    });
+    try {
+      const { page } = rendered as {
+        readonly page: {
+          readonly head: string;
+          readonly script: string;
+          readonly styles: readonly string[];
+        };
+      };
+      assert.strictEqual(page.script, "/client.ts");
+      assert.deepStrictEqual(page.styles, ["/styles.css"]);
+      assert.include(page.head, '<script type="module" src="/@vite/client">');
+      assert.include(page.head, 'href="/virtual:stylex.css"');
+    } finally {
+      await server.close();
+    }
   }, 120_000);
 });
