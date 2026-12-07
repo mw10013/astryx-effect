@@ -18,7 +18,8 @@
  * `decode()`, which settles whether the picture failed before the page
  * hydrated or after, since Effect UI's `<img>` has no `error` event. A
  * thumbnail with a `src`, or with `onPress` and `label`, holds an instance,
- * so two under one parent each need a `key`.
+ * keyed by its `key`, else its `src`, else its `label`, so two under one
+ * parent that share all three need distinct `key`s.
  *
  * `onPress` makes the picture the kit's `Button`, named "Open …", with
  * Astryx's hover overlay; it stays focusable and inert while `isLoading` or
@@ -326,7 +327,10 @@ export interface ThumbnailLookProps {
 
 /** The instance's key, and the kit's messages for the open and remove buttons. */
 export interface ThumbnailBehaviorProps<M> {
-  /** Names the instance under its parent; two thumbnails there each need one. */
+  /**
+   * Names the instance under its parent, in place of `src`, then `label`.
+   * Two thumbnails there with the same `src` and `label` each need one.
+   */
   readonly key?: string | undefined;
   /** Sent when the picture is pressed; makes it the open button. */
   readonly onPress?: M | undefined;
@@ -440,7 +444,7 @@ export const Thumbnail = <M>(h: Html.H<M>, props: ThumbnailProps<M> = {}) => {
   const isHoverReveal =
     onRemove !== undefined && props.showRemoveOn !== "always";
   const name = accessibleName(props);
-  const instanceKey = `thumbnail:${props.key ?? ""}`;
+  const instanceKey = `thumbnail:${props.key ?? src ?? label ?? ""}`;
   const isDecorative = alt === undefined || alt === "";
   const span = (style: stylex.StyleXArray<unknown>) =>
     withStyleX(elementOf(h, "span"), style);
