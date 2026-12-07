@@ -115,6 +115,8 @@ const clientPlugin = ({ entry, styles }) => {
   let server;
   /** @type {import("vite").Rollup.OutputBundle | undefined} */
   let built;
+  /** @type {Map<string, string>} The head each environment's `virtual:astryx-effect/client` holds. */
+  const heads = new Map();
 
   /**
    * What Vite's HTML transforms add to a page's `<head>`, such as its client
@@ -129,6 +131,26 @@ const clientPlugin = ({ entry, styles }) => {
       "<html><head></head><body></body></html>",
     );
     return html.slice(html.indexOf("<head>") + 6, html.indexOf("</head>"));
+  };
+
+  /**
+   * Reloads each environment whose head is out of date. Effect UI DevTools
+   * adds its tag only once it has started its server, when Vite opens its
+   * WebSocket, and a Worker host such as Cloudflare's loads the Worker, and
+   * with it the head, before that, in its own `configureServer`.
+   *
+   * @param {import("vite").ViteDevServer} dev
+   */
+  const refresh = async (dev) => {
+    const head = await devHead(dev);
+    for (const [name, loaded] of heads) {
+      const environment = dev.environments[name];
+      const module = environment?.moduleGraph.getModuleById(RESOLVED_CLIENT);
+      if (loaded === head || environment === undefined || module === undefined)
+        continue;
+      environment.moduleGraph.invalidateModule(module);
+      environment.hot.send({ type: "full-reload" });
+    }
   };
 
   const builtModule = () => {
@@ -180,6 +202,17 @@ const clientPlugin = ({ entry, styles }) => {
       order: "pre",
       handler: (dev) => {
         server = dev;
+        // After Vite has opened its WebSocket.
+        dev.httpServer?.once("listening", () => {
+          refresh(dev).catch(
+            /** @param {unknown} error */
+            (error) => {
+              dev.config.logger.error(
+                `${CLIENT} could not refresh its head: ${String(error)}`,
+              );
+            },
+          );
+        });
       },
     },
     // Before a Worker host's own `buildApp` (Alchemy's, Cloudflare's), which
@@ -212,13 +245,7 @@ const clientPlugin = ({ entry, styles }) => {
       if (server === undefined)
         throw new Error(`${CLIENT} was loaded before the dev server started`);
       const head = await devHead(server);
-      if (
-        this.environment.config.plugins.some(({ name }) => name === DEVTOOLS) &&
-        !head.includes(`name="${DEVTOOLS}"`)
-      )
-        this.warn(
-          "the page's head has no Effect UI DevTools tag: list DevToolsVite.plugin() before the plugin that loads the server in its configureServer, such as Cloudflare's",
-        );
+      heads.set(this.environment.name, head);
       return moduleOf(`/${entry}`, [`/${styles}`], head);
     },
     generateBundle: {
