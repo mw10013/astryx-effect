@@ -6,11 +6,11 @@
  */
 import { DevToolsVite } from "@effect/ui-devtools/node";
 import { serverEndpoint } from "@mw10013/rigging/core/server-endpoint";
-import stylex from "@stylexjs/unplugin";
 import * as Effect from "effect/Effect";
 import * as HtmlServerVite from "effect/ui/html/HtmlServerVite";
 import { defineConfig, type PluginOption } from "vite-plus";
 
+import { astryxEffect } from "#astryx-effect/vite.js";
 import { devtoolsPort } from "#scripts/lib/dev-serve.ts";
 
 export default defineConfig(async ({ command, isPreview }) => {
@@ -34,19 +34,7 @@ export default defineConfig(async ({ command, isPreview }) => {
       watch: { ignored: ["**/.test-results/**"] },
     },
     plugins: [
-      stylex.vite({
-        dev: process.env.NODE_ENV !== "production",
-        // Debug keys (`color-k<hash>`) differ from the keys Astryx was built
-        // with, so `stylex.props` would keep a port's rule beside the Astryx
-        // rule that should replace it, and the `app` layer would win.
-        debug: false,
-        // astryx.css names its classes x<hash>; app classes that share a
-        // name would duplicate Astryx's rules outside its layers.
-        classNamePrefix: "app",
-        // Nests app rules in `@layer app.priorityN`; styles.css orders `app`
-        // below astryx-theme so the theme's component overrides win.
-        useCSSLayers: { prefix: "app" },
-      }) as PluginOption,
+      astryxEffect(),
       serverEndpoint(),
       HtmlServerVite.plugin({ entry: "/entry.server.ts" }) as PluginOption,
       ...(serving

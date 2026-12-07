@@ -22,6 +22,9 @@
       "types": "./src/vite.d.ts",
       "default": "./src/vite.js"
     },
+    "./vite-client": {
+      "types": "./src/vite-client.d.ts"
+    },
     "./*": "./src/*"
   },
   "scripts": {
@@ -73,6 +76,9 @@
     "vite": "catalog:",
     "vite-plus": "catalog:",
     "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "@stylexjs/unplugin": "0.19.2"
   },
   "browserslist": [
     "chrome >= 123",
