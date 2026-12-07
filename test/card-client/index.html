@@ -23,6 +23,7 @@
         PressedCard: {},
         PressedShare: {},
         ToggledPlan: { checked: Schema.Boolean },
+        ToggledTerms: { checked: Schema.Boolean },
       });
 
       // Each count is shown as text, so the test reads what the user sees.
@@ -32,14 +33,16 @@
           card: Schema.Number,
           share: Schema.Number,
           plan: Schema.Boolean,
+          terms: Schema.Boolean,
         }),
         message: CardsMessage,
       }).make({
-        init: () => ({ card: 0, share: 0, plan: false }),
+        init: () => ({ card: 0, share: 0, plan: false, terms: false }),
         update: {
           PressedCard: ($) => $.evolve({ card: (n) => n + 1 }),
           PressedShare: ($) => $.evolve({ share: (n) => n + 1 }),
           ToggledPlan: ($, { checked }) => $.evolve({ plan: () => checked }),
+          ToggledTerms: ($, { checked }) => $.evolve({ terms: () => checked }),
         },
         view: (h, model) =>
           h.div.children(
@@ -71,6 +74,7 @@
             SelectableCard(
               h,
               {
+                key: "plan",
                 label: "Pro plan",
                 props: { checked: model.plan },
                 onEmit: {
@@ -80,8 +84,22 @@
               },
               h.p.attr("data-testid", "plan-body").children("Pro"),
             ),
+            // The kit draws a required checkbox inside a span of its own.
+            SelectableCard(
+              h,
+              {
+                key: "terms",
+                label: "Accept terms",
+                props: { checked: model.terms, required: true },
+                onEmit: {
+                  Toggled: ({ checked }) =>
+                    CardsMessage.ToggledTerms({ checked }),
+                },
+              },
+              h.p.attr("data-testid", "terms-body").children("Terms"),
+            ),
             h.output.children(
-              `card=${model.card} share=${model.share} plan=${model.plan}`,
+              `card=${model.card} share=${model.share} plan=${model.plan} terms=${model.terms}`,
             ),
           ),
       });

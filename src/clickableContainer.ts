@@ -78,7 +78,9 @@ const hasTextSelection = (container: Element) => {
 };
 
 const ownControl = (container: HTMLElement) =>
-  container.querySelector<HTMLElement>(`:scope > [${FOCUS_OWNER}]`);
+  container.querySelector<HTMLElement>(
+    `:scope > [${FOCUS_OWNER}], :scope > [style="display:contents"] > [${FOCUS_OWNER}]`,
+  );
 
 const isSurfaceClick = (container: HTMLElement, event: MouseEvent) =>
   event.target instanceof Element &&
