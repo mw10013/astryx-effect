@@ -30,7 +30,7 @@ It compiles the components with StyleX as Astryx was built: `debug` off, class n
 
 - It excludes this package, so StyleX compiles the components. StyleX excludes it itself only in the `client` and `ssr` environments.
 - It includes the components' `effect/*` imports. Vite never optimizes an import made from inside `node_modules`, so they would load raw beside the app's optimized `effect`: two Effects, whose states don't encode for each other.
-- It includes React. Astryx exports CodeBlock's `tokenize` only beside its React `CodeBlock`, and React is CommonJS, which a Worker's runner can't load raw. A build drops React, but warns that it ignores React's `"use client"` directives.
+- It includes React. Astryx exports CodeBlock's `tokenize` only beside its React `CodeBlock`, and React is CommonJS, which a Worker's runner can't load raw. It names React through Astryx, `astryx-effect > @astryxdesign/core > react`, since React is Astryx's peer and an app that renders no React of its own can't resolve it from its root. A build drops React, but warns that it ignores React's `"use client"` directives.
 - With Effect UI DevTools among the plugins, it includes `@effect/ui-devtools` in the client. DevTools adds its overlay to the page's head, where Vite finds its dependency only on the first page, and reloads it.
 
 ### A server that renders its own pages

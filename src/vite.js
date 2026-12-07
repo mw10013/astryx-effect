@@ -17,8 +17,14 @@ const EFFECT_IMPORT = /from "(?<specifier>effect\/[^"]+)"/gu;
 const CLIENT = "virtual:astryx-effect/client";
 const RESOLVED_CLIENT = `\0${CLIENT}`;
 
-/** What `@astryxdesign/core/CodeBlock` loads beside `tokenize`. */
-const REACT = ["react", "react/jsx-runtime", "react-dom"];
+/**
+ * What `@astryxdesign/core/CodeBlock` loads beside `tokenize`, resolved from
+ * Astryx, whose peers they are: an app that renders no React of its own
+ * can't resolve them from its root.
+ */
+const REACT = ["react", "react/jsx-runtime", "react-dom"].map(
+  (id) => `astryx-effect > @astryxdesign/core > ${id}`,
+);
 
 /** `DevToolsVite.plugin`'s name. */
 const DEVTOOLS = "effect-ui-devtools";
