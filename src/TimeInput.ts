@@ -157,8 +157,8 @@ export const timeHint = (pattern: string) =>
 /**
  * The kit's `TimeField`, with whether its input has focus in its Model, for
  * Astryx's hint. It passes `Committed` on when the time is in range, steps
- * the value with the arrows. Its parts are the kit's, `keys`, the arrows
- * and focus on the input, and `clear`.
+ * the value with the arrows. Its parts are the kit's, its `input` with the
+ * arrows and focus, and `clear`.
  */
 const HeldTimeInput = Html.component({
   name: "AstryxTimeInput",
@@ -207,7 +207,7 @@ const HeldTimeInput = Html.component({
       parts: (field) => ({
         ...field,
         focused: model.focused,
-        keys: p.part("input", (b) =>
+        input: p.part(field.input, (b) =>
           b
             .on("focus", () => TimeInputMessage.FocusedTimeInput())
             .on("blur", () => TimeInputMessage.BlurredTimeInput())
@@ -397,7 +397,7 @@ export const TimeInput = <M>(h: Html.H<M>, options: TimeInputOptions<M>) => {
               status !== undefined && !isOff && statusHoverShadowStyles[status],
               options.controlXstyle,
             ],
-            input: withStyleX(time.keys(time.input(control(h.input))), [
+            input: withStyleX(time.input(control(h.input)), [
               textInputStyles.input,
               isOff && textInputStyles.inputDisabled,
             ])
