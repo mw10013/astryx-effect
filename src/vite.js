@@ -168,8 +168,13 @@ const clientPlugin = ({ entry, styles }) => {
     // page loaded.
     configEnvironment: (name) =>
       name === "client" ? { optimizeDeps: { entries: [entry] } } : undefined,
-    configureServer: (dev) => {
-      server = dev;
+    // Before a Worker host's own, such as Cloudflare's, which loads the
+    // Worker, and so `virtual:astryx-effect/client`, in its `configureServer`.
+    configureServer: {
+      order: "pre",
+      handler: (dev) => {
+        server = dev;
+      },
     },
     // Before a Worker host's own `buildApp` (Alchemy's, Cloudflare's), which
     // builds the server, whose render reads `built`, and then skips the
@@ -195,10 +200,20 @@ const clientPlugin = ({ entry, styles }) => {
       client.hot.send({ type: "full-reload" });
     },
     resolveId: (id) => (id === CLIENT ? RESOLVED_CLIENT : undefined),
-    load: async (id) => {
+    async load(id) {
       if (id !== RESOLVED_CLIENT) return undefined;
-      if (server === undefined) return builtModule();
-      return moduleOf(`/${entry}`, [`/${styles}`], await devHead(server));
+      if (this.environment.config.command === "build") return builtModule();
+      if (server === undefined)
+        throw new Error(`${CLIENT} was loaded before the dev server started`);
+      const head = await devHead(server);
+      if (
+        this.environment.config.plugins.some(({ name }) => name === DEVTOOLS) &&
+        !head.includes(`name="${DEVTOOLS}"`)
+      )
+        this.warn(
+          "the page's head has no Effect UI DevTools tag: list DevToolsVite.plugin() before the plugin that loads the server in its configureServer, such as Cloudflare's",
+        );
+      return moduleOf(`/${entry}`, [`/${styles}`], head);
     },
     generateBundle: {
       // After StyleX has written its rules into the stylesheet.

@@ -238,21 +238,32 @@ describe("astryxEffect", () => {
 
   it("serves the client's sources and Vite's head tags in dev", async () => {
     const root = writeApp("client-dev", CLIENT_APP);
+    let rendered: unknown;
+    // Listed first, it loads the Worker in its `configureServer`, as the
+    // Cloudflare plugin does.
+    const workerHost: PluginOption = {
+      name: "worker-host",
+      configureServer: async (dev) => {
+        const ssr = dev.environments.ssr as RunnableDevEnvironment;
+        rendered = await ssr.runner.import("/server.ts");
+      },
+    };
     const server = await createServer({
       configFile: false,
       root,
       cacheDir: path.join(root, ".vite"),
       logLevel: "silent",
       server: { middlewareMode: true, ws: false },
-      plugins: pluginsIn(root, () =>
-        astryxEffect({
-          client: { entry: "client.ts", styles: "styles.css" },
-        }),
-      ),
+      plugins: [
+        workerHost,
+        ...pluginsIn(root, () =>
+          astryxEffect({
+            client: { entry: "client.ts", styles: "styles.css" },
+          }),
+        ),
+      ],
     });
     try {
-      const ssr = server.environments.ssr as RunnableDevEnvironment;
-      const rendered: unknown = await ssr.runner.import("/server.ts");
       const { page } = rendered as {
         readonly page: {
           readonly head: string;

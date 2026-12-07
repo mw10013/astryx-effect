@@ -62,7 +62,7 @@ const page = (html: string) => `<!doctype html>
 ```
 
 - A build builds the client first, its entry and stylesheet as inputs, then hands the server their built URLs. The host's own build then builds the server and skips the client it finds built. `head` is empty.
-- In dev, `script` and `styles` are the sources, and `head` is what Vite's HTML transforms add to a page: Vite's client, StyleX's dev stylesheet and runtime, and the DevTools tags when its plugin runs. List `DevToolsVite.plugin()` before the host's plugin: Cloudflare's loads the Worker, and with it `head`, in its own `configureServer`, and DevTools adds its tags only once its own `configureServer` has started its server. A stylesheet edit swaps in place. An edit to a module only the server loads reloads the page, since the browser's HMR never hears of it.
+- In dev, `script` and `styles` are the sources, and `head` is what Vite's HTML transforms add to a page: Vite's client, StyleX's dev stylesheet and runtime, and the DevTools tags when its plugin runs. List `DevToolsVite.plugin()` before the host's plugin: Cloudflare's loads the Worker, and with it `head`, in its own `configureServer`, and DevTools adds its tags only once its own `configureServer` has started its server. Listed after, the page has no DevTools tag, and `astryxEffect()` warns. A stylesheet edit swaps in place. An edit to a module only the server loads reloads the page, since the browser's HMR never hears of it.
 - The client's stylesheet holds the StyleX rules of the modules the client imports. A view only the server draws has none, so the client imports every view it hydrates.
 
 ## Icons
