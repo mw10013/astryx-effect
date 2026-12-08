@@ -7,10 +7,11 @@
  * `DropdownMenu/DropdownMenuDivider.tsx`,
  * `DropdownMenu/menuRowCorners.stylex.ts`, `Item/Item.tsx`,
  * `Divider/Divider.tsx` and `Indicator/RadioIndicator.tsx`, and drawn with the kit menu's `item`,
- * `radioGroup`, `radioItem` and `separator` parts.
+ * `radioGroup`, `radioItem` and `separator` parts. A row with an `href` is
+ * the kit's `linkItem`, an anchor, so Enter follows it.
  *
- * Left out: a row's icon, description, link and submenu; the radio's hover
- * tint; the press feedback a held finger paints.
+ * Left out: a row's submenu; a section of rows under a title; the radio's
+ * hover tint; the press feedback a held finger paints.
  */
 
 import {
@@ -31,7 +32,17 @@ import type * as KitContextMenu from "effect/ui/kit/ContextMenu";
 import type * as KitMenu from "effect/ui/kit/Menu";
 import type * as View from "effect/ui/View";
 
-import { elementOf, withStyleX, withThemeProps } from "./internal.ts";
+import type { Glyph } from "./glyph.ts";
+import { Icon } from "./Icon.ts";
+import type { IconName, NamespacedIconName } from "./icons.ts";
+import {
+  elementOf,
+  type OmittedProps,
+  relFor,
+  type Styled,
+  withStyleX,
+  withThemeProps,
+} from "./internal.ts";
 
 export type MenuSize = "sm" | "md" | "lg";
 
@@ -42,7 +53,32 @@ export interface DropdownMenuItemData<M = never> {
   readonly variant?: "default" | "destructive" | undefined;
   /** Content after the label, such as a shortcut, which the caller styles. */
   readonly endContent?: View.Input<M> | undefined;
+  /** A glyph, or a registered name, before the label. */
+  readonly icon?: Glyph | IconName | NamespacedIconName | undefined;
+  /** A line below the label. */
+  readonly description?: View.Input<M> | undefined;
+  /** Where the row navigates; the row is then the kit's `linkItem`, an anchor. */
+  readonly href?: string | undefined;
+  /** The link's target; `_blank` adds `noopener noreferrer` to `rel`. */
+  readonly target?: "_blank" | "_self" | undefined;
+  readonly rel?: string | undefined;
+  /** Whether picking the row closes the menu; `true` when left out. */
+  readonly hasCloseOnSelect?: boolean | undefined;
 }
+
+export const DropdownMenuItemOmittedProps = {
+  label: { rule: "kit-owns-it", reason: "The kit item's `label`." },
+  isDisabled: { rule: "kit-owns-it", reason: "The kit item's `disabled`." },
+  onClick: {
+    rule: "kit-owns-it",
+    reason: "The menu's `Picked` event names the row by its `value`.",
+  },
+  xstyle: {
+    rule: "out-of-scope",
+    reason: "No menu in the app restyles one row.",
+  },
+  ref: { rule: "react-runtime", reason: "A React ref." },
+} satisfies OmittedProps;
 
 /** A rule between groups of rows. */
 export interface DropdownMenuDividerData {
@@ -68,7 +104,7 @@ export type DropdownMenuOption<M = never> =
 /** The kit parts a menu's rows are drawn with, a `Menu`'s or a `ContextMenu`'s. */
 export type MenuRowParts = Pick<
   KitContextMenu.ContextMenuParts,
-  "item" | "separator" | "radioGroup" | "radioItem"
+  "item" | "linkItem" | "separator" | "radioGroup" | "radioItem"
 >;
 
 // Copied from Astryx 0.7.19 `Item/Item.tsx`.
@@ -111,6 +147,24 @@ const itemStyles = stylex.create({
     color: `var(--_item-label-color, ${colorVars["--color-text-primary"]})`,
     fontSize: typeScaleVars["--text-body-size"],
     lineHeight: typeScaleVars["--text-body-leading"],
+  },
+  description: {
+    color: `var(--_item-description-color, ${colorVars["--color-text-secondary"]})`,
+    fontSize: typeScaleVars["--text-supporting-size"],
+    lineHeight: typeScaleVars["--text-supporting-leading"],
+  },
+  singleTruncate: {
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+  },
+  startContent: {
+    flex: "0 0 auto",
+    display: "flex",
+  },
+  linkRoot: {
+    color: "inherit",
+    textDecoration: "none",
   },
   endContent: {
     flex: "0 0 auto",
@@ -331,17 +385,40 @@ const isRadioGroup = <M>(
 ): option is DropdownMenuRadioGroupData<M> =>
   "type" in option && option.type === "radio-group";
 
-/** The row's label and its end content, in Item's cells. */
+/** Astryx's `isRenderable`: nothing, a boolean and `""` draw nothing. */
+const isRenderable = (input: unknown): boolean =>
+  input !== undefined &&
+  input !== null &&
+  typeof input !== "boolean" &&
+  input !== "" &&
+  !(Array.isArray(input) && input.length === 0);
+
+/** The row's icon, label, description and end content, in Item's cells. */
 const rowContent = <M>(
   h: Html.H<M>,
   item: KitMenu.MenuItem,
   data: DropdownMenuItemData<M>,
 ) => [
+  data.icon === undefined
+    ? null
+    : withStyleX(elementOf(h, "span"), itemStyles.startContent).children(
+        Icon(h, {
+          icon: data.icon,
+          size: "sm",
+          color: data.variant === "destructive" ? "error" : "secondary",
+        }),
+      ),
   withStyleX(elementOf(h, "span"), [
     itemStyles.content,
     item.disabled === true && itemStyles.disabledContent,
   ]).children(
     withStyleX(elementOf(h, "span"), itemStyles.label).children(item.label),
+    isRenderable(data.description)
+      ? withStyleX(elementOf(h, "span"), [
+          itemStyles.description,
+          typeof data.description === "string" && itemStyles.singleTruncate,
+        ]).children(data.description)
+      : null,
   ),
   data.endContent === undefined
     ? null
@@ -428,29 +505,45 @@ const actionRow = <M>(
   size: MenuSize,
 ) => {
   const isDestructive = data.variant === "destructive";
-  return menu
-    .item({
-      element: withStyleX(
-        withThemeProps(
-          withThemeProps(elementOf(h, "div"), "item", {
-            density: "balanced",
-            align: "center",
-          }),
-          "dropdown-menu-item",
-          { size, variant: isDestructive ? "destructive" : undefined },
-        ),
-        [
-          ...ROW_BASE,
-          rowStyles.root,
-          cornerStyles.root,
-          rowSizeStyles[size],
-          isDestructive && rowStyles.destructive,
-          item.disabled === true && rowStyles.disabled,
-        ],
+  const isDisabled = item.disabled === true;
+  const look = <B extends Styled<B>>(element: B): B =>
+    withStyleX(
+      withThemeProps(
+        withThemeProps(element, "item", {
+          density: "balanced",
+          align: "center",
+        }),
+        "dropdown-menu-item",
+        { size, variant: isDestructive ? "destructive" : undefined },
       ),
-      value: item.value,
-    })
-    .children(...rowContent(h, item, data));
+      [
+        ...ROW_BASE,
+        data.href !== undefined && itemStyles.linkRoot,
+        rowStyles.root,
+        cornerStyles.root,
+        rowSizeStyles[size],
+        isDestructive && rowStyles.destructive,
+        isDisabled && rowStyles.disabled,
+      ],
+    );
+  const closeOnClick = data.hasCloseOnSelect ?? true;
+  const row =
+    data.href === undefined
+      ? menu.item({
+          element: look(elementOf(h, "div")),
+          value: item.value,
+          closeOnClick,
+        })
+      : menu.linkItem({
+          element: look(elementOf(h, "a"))
+            .attr("href", isDisabled ? undefined : data.href)
+            .attr("target", isDisabled ? undefined : data.target)
+            .attr("rel", isDisabled ? undefined : relFor(data.target, data.rel))
+            .attr("draggable", "false"),
+          value: item.value,
+          closeOnClick,
+        });
+  return row.children(...rowContent(h, item, data));
 };
 
 /**

@@ -313,6 +313,14 @@ const PORTS = [
     args: "unknown",
     unlisted: ["element"],
   },
+  // A row names its kit item by `value`, which holds the label and state.
+  {
+    name: "DropdownMenuItem",
+    file: "menuRows.ts",
+    lookProps: "DropdownMenuItemData",
+    args: "unknown",
+    unlisted: ["value"],
+  },
   // `element` takes the caller's `h.div` for the area, where Astryx takes
   // DOM props.
   {

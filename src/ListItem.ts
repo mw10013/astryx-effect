@@ -45,6 +45,7 @@ import {
   elementOf,
   type ElementOf,
   type OmittedProps,
+  relFor,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
@@ -281,18 +282,6 @@ export const ListItemOmittedProps = {
   },
 } satisfies OmittedProps;
 
-const BLANK_TARGET_REL_TOKENS = ["noopener", "noreferrer"];
-
-/** Astryx's `computeTargetAndRel`: a `_blank` link always gets `noopener noreferrer`. */
-const relOf = (target: string | undefined, rel: string | undefined) => {
-  if (target !== "_blank") return rel;
-  const tokens = rel?.split(/\s+/u).filter(Boolean) ?? [];
-  return [
-    ...tokens,
-    ...BLANK_TARGET_REL_TOKENS.filter((token) => !tokens.includes(token)),
-  ].join(" ");
-};
-
 /** Astryx's `isRenderable`: nothing, a boolean and `""` draw nothing. */
 const isRenderable = (input: unknown): boolean =>
   input !== undefined &&
@@ -367,7 +356,7 @@ export const ListItem = <M>(
       ? withStyleX(elementOf(h, "a"), actionStyles)
           .attr("href", isDisabled ? undefined : props.href)
           .attr("target", isDisabled ? undefined : props.target)
-          .attr("rel", isDisabled ? undefined : relOf(props.target, props.rel))
+          .attr("rel", isDisabled ? undefined : relFor(props.target, props.rel))
           .attr("role", isDisabled ? "link" : undefined)
           .attr("aria-disabled", isDisabled ? "true" : undefined)
           .attr("tabindex", isDisabled ? "0" : undefined)

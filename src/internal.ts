@@ -21,7 +21,7 @@ export const elementOf = <M, T extends Html.ContainerTag>(
 ): ElementOf<M, T> => h[tag] as unknown as ElementOf<M, T>;
 
 /** The builder methods the helpers below call, each returning the builder. */
-interface Styled<B> {
+export interface Styled<B> {
   readonly class: (...tokens: readonly Html.ClassToken[]) => B;
   readonly style: (style: Html.Style) => B;
   readonly attrs: (attributes: Readonly<Record<`data-${string}`, string>>) => B;
@@ -75,6 +75,17 @@ export const withThemeProps = <B extends Styled<B>>(
     if (value !== undefined) data[dataName(prop)] = String(value);
   }
   return element.class(stableClassName(component)).attrs(data);
+};
+
+// Astryx 0.7.19 `Link/computeTargetAndRel.ts`: a new tab gets these tokens.
+const BLANK_TARGET_REL_TOKENS = ["noopener", "noreferrer"] as const;
+
+/** Astryx's `computeTargetAndRel`: a `_blank` link always gets `noopener noreferrer`. */
+export const relFor = (target: string | undefined, rel: string | undefined) => {
+  if (target !== "_blank") return rel;
+  const tokens = rel?.split(/\s+/u).filter(Boolean) ?? [];
+  const missing = BLANK_TARGET_REL_TOKENS.filter((t) => !tokens.includes(t));
+  return [...tokens, ...missing].join(" ");
 };
 
 /**
