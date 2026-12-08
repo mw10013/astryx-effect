@@ -345,6 +345,8 @@ type HeldParts = Parameters<
 
 /** What a heading's menu needs from the heading that opens it. */
 export interface HeadingMenuOptions<M, R> {
+  /** The menu instance's key, for sibling headings that each have one. */
+  readonly key?: string | undefined;
   readonly menu: NavHeadingMenuProps;
   /** Hover opens it after this many milliseconds. */
   readonly hoverDelay: number;
@@ -370,6 +372,7 @@ export const headingMenu = <M, R>(
   const size = menu.size ?? "md";
   const values = menu.items.map((_, index) => `row-${String(index)}`);
   const held = HeldMenu(h, {
+    key: options.key,
     props: {
       side: "bottom",
       align: "start",
