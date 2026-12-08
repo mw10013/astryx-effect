@@ -5,6 +5,7 @@ import type {
   ToolbarSize,
 } from "#astryx-effect/Toolbar.ts";
 import type { Case, Node } from "#parity/cases.ts";
+import { ringRoom, STATES } from "#parity/shared/cases.ts";
 
 /** A toolbar of secondary buttons, named by their labels, in each slot. */
 interface ToolbarProps {
@@ -16,6 +17,8 @@ interface ToolbarProps {
   readonly gap?: ToolbarGap | undefined;
   readonly variant?: SectionVariant | undefined;
   readonly dividers?: readonly ToolbarDivider[] | undefined;
+  /** Astryx's `orientation`, the kit's `props.orientation` on the port. */
+  readonly orientation?: "horizontal" | "vertical" | undefined;
 }
 
 declare module "#parity/cases.ts" {
@@ -59,5 +62,43 @@ export const cases: readonly Case[] = [
     id: `toolbar-variant-${variant}`,
     width: 400,
     node: toolbar({ variant, dividers: ["top", "bottom"] }),
+  })),
+  ...(["sm", "lg"] as const).map((size) => ({
+    id: `toolbar-size-${size}`,
+    width: 400,
+    node: toolbar({ size, end: ["Send"] }),
+  })),
+  ...([1, 3] as const).map((gap) => ({
+    id: `toolbar-gap-${String(gap)}`,
+    width: 400,
+    node: toolbar({ gap }),
+  })),
+  {
+    id: "toolbar-vertical",
+    width: 400,
+    node: toolbar({ orientation: "vertical", end: ["Send"] }),
+  },
+  {
+    id: "toolbar-dividers-start-end",
+    width: 400,
+    node: toolbar({ variant: "section", dividers: ["start", "end"] }),
+  },
+  {
+    id: "toolbar-transparent-dividers",
+    width: 400,
+    node: toolbar({ variant: "transparent", dividers: ["top", "bottom"] }),
+  },
+  ...STATES.map((pseudo) => ({
+    // The first button is the toolbar's one tab stop.
+    id: `toolbar-${pseudo}`,
+    width: 400,
+    node: ringRoom(toolbar()),
+    state: { pseudo, target: "Copy" },
+    ...(pseudo === "focus-visible" && {
+      expectedDiff: {
+        reason:
+          "Astryx shows its arrow-key hint popover under a focused toolbar; the port leaves the hint out",
+      },
+    }),
   })),
 ];

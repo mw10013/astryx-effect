@@ -39,6 +39,17 @@ export const cases: readonly Case[] = [
     width: W,
     node: vstack({ height: 160, vAlign }, ...three()),
   })),
+  // The aliases: `align` for `hAlign`, `justify` for `vAlign`.
+  ...CROSS.map((align) => ({
+    id: `vstack-align-${align}`,
+    width: W,
+    node: vstack({ gap: 1, align }, ...three()),
+  })),
+  ...MAIN.map((justify) => ({
+    id: `vstack-justify-${justify}`,
+    width: W,
+    node: vstack({ height: 160, justify }, ...three()),
+  })),
   {
     id: "vstack-sizes",
     width: W,

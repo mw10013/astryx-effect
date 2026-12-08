@@ -77,6 +77,11 @@ export const cases: readonly Case[] = [
   },
   { id: "token-disabled", width: W, node: token({ isDisabled: true }) },
   {
+    id: "token-disabled-remove",
+    width: W,
+    node: token({ isDisabled: true, isRemovable: true }),
+  },
+  {
     id: "token-disabled-pressable",
     width: W,
     node: token({ isDisabled: true, isPressable: true, isRemovable: true }),

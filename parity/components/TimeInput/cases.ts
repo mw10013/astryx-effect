@@ -78,6 +78,22 @@ export const cases: readonly Case[] = [
       }),
     })),
   ),
+  ...(["warning", "success"] as const).map((type) => ({
+    // A status with no message: the field's border alone.
+    id: `time-input-status-${type}-no-message`,
+    width: W,
+    node: timeInput({ status: { type } }),
+  })),
+  {
+    id: "time-input-clear-disabled",
+    width: W,
+    node: timeInput({ value: "09:05", hasClear: true, isDisabled: true }),
+  },
+  {
+    id: "time-input-clear-empty",
+    width: W,
+    node: timeInput({ hasClear: true }),
+  },
   {
     id: "time-input-description",
     width: W,

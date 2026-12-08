@@ -1,4 +1,8 @@
-import { TopNav, TopNavHeading } from "@astryxdesign/core/TopNav";
+import {
+  TopNav,
+  TopNavHeading,
+  TopNavRenderContext,
+} from "@astryxdesign/core/TopNav";
 import { createElement, Fragment } from "react";
 
 import type { Render, Renderers } from "#parity/astryx.ts";
@@ -12,15 +16,29 @@ const slot = (children: readonly Child[] | undefined, render: Render) =>
 
 export const renderers: Renderers = {
   TopNav: (node, render) => {
-    const { heading, startContent, centerContent, endContent, ...props } =
-      node.props;
-    return createElement(loose(TopNav), {
+    const {
+      heading,
+      startContent,
+      centerContent,
+      endContent,
+      renderMode,
+      ...props
+    } = node.props;
+    const topNav = createElement(loose(TopNav), {
       ...props,
       heading: heading === undefined ? undefined : render(heading),
       startContent: slot(startContent, render),
       centerContent: slot(centerContent, render),
       endContent: slot(endContent, render),
     });
+    // Without a mode, the one an enclosing AppShell hands it.
+    return renderMode === undefined
+      ? topNav
+      : createElement(
+          TopNavRenderContext.Provider,
+          { value: renderMode },
+          topNav,
+        );
   },
   TopNavHeading: (node, render) => {
     const { logo, menu, ...props } = node.props;

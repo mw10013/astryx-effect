@@ -82,6 +82,12 @@ export const cases: readonly Case[] = [
     width: W,
     node: ringRoom(toggleGroup({ props: { orientation: "vertical" } })),
   },
+  ...(["hover", "focus-visible"] as const).map((pseudo) => ({
+    id: `toggle-button-group-vertical-${pseudo}`,
+    width: W,
+    node: ringRoom(toggleGroup({ props: { orientation: "vertical" } })),
+    state: { pseudo, target: pseudo === "focus-visible" ? "Move" : "Copy" },
+  })),
   ...STATES.map((pseudo) => ({
     // Focus lands on the pressed toggle, the group's one tab stop; a pointer
     // presses one that is not pressed.

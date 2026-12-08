@@ -18,6 +18,11 @@ type TopNavProps = Omit<
   | "endContent"
   | "renderMode"
 > & {
+  /**
+   * The port's `renderMode`; on Astryx, the mode `AppShell` hands its
+   * `TopNav` through context.
+   */
+  readonly renderMode?: "default" | "mobile-bar" | undefined;
   readonly heading?: Node | undefined;
   readonly startContent?: readonly Child[] | undefined;
   readonly centerContent?: readonly Child[] | undefined;
@@ -171,6 +176,13 @@ export const cases: readonly Case[] = [
       centerContent: [item("Home", true), item("Docs"), item("Blog")],
       endContent: [button("Sign in")],
     }),
+  },
+  {
+    // The phone bar AppShell draws: the heading and the end content. With
+    // no start or center content there is no drawer, so no toggle.
+    id: "top-nav-mobile-bar",
+    width: 360,
+    node: topNav({ startContent: undefined, renderMode: "mobile-bar" }),
   },
   {
     id: "top-nav-heading-only",
