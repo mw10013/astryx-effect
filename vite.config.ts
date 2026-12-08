@@ -1,6 +1,41 @@
-import { lint } from "@mw10013/rigging/core/lint/rules";
+import { baseRestrictions, lint } from "@mw10013/rigging/core/lint/rules";
 import stylex from "@stylexjs/unplugin";
 import { defineConfig, type PluginOption } from "vite-plus";
+
+/** `src/` ships to apps, so a component file reaches only the port's own deps. */
+const componentImports = {
+  ...baseRestrictions,
+  patterns: [
+    ...baseRestrictions.patterns,
+    {
+      group: [
+        "*",
+        "!effect/**",
+        "!@astryxdesign/core",
+        "!@astryxdesign/core/**",
+        "!@stylexjs/stylex",
+        "!d3-shape",
+        "!d3-array",
+        "!./*",
+      ],
+      message:
+        "A component in src/ imports only Astryx (@astryxdesign/core), StyleX (@stylexjs/stylex), Effect (effect/*), d3-shape, d3-array and its own files (./). A glyph is an icon library's .svg read with `svg` from src/glyph.ts by the app, not imported here.",
+    },
+  ],
+};
+
+/** A parity folder is one component's; what folders share is `parity/shared/`. */
+const parityFolderImports = {
+  ...baseRestrictions,
+  patterns: [
+    ...baseRestrictions.patterns,
+    {
+      regex: "^#parity/components/",
+      message:
+        "A parity folder imports from parity/shared/ and the root parity files, never another component's folder. Move what two folders share into parity/shared/.",
+    },
+  ],
+};
 
 export default defineConfig({
   fmt: { printWidth: 80, sortImports: true },
@@ -12,6 +47,22 @@ export default defineConfig({
       ".parity/",
       ".cache/",
       "site/dist/",
+    ],
+    overrides: [
+      ...lint.overrides,
+      {
+        files: ["src/**"],
+        rules: { "no-restricted-imports": ["error", componentImports] },
+      },
+      // The Vite plugin and the tests run in Node, not in an app.
+      {
+        files: ["src/*.test.ts", "src/vite.js", "src/vite.d.ts"],
+        rules: { "no-restricted-imports": ["error", baseRestrictions] },
+      },
+      {
+        files: ["parity/components/**"],
+        rules: { "no-restricted-imports": ["error", parityFolderImports] },
+      },
     ],
   },
   // The components style with StyleX, whose `create` throws unless compiled.
