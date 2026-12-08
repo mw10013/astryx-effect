@@ -438,8 +438,9 @@ export interface FieldControl {
   readonly isDisabled: boolean;
   readonly isRequired: boolean;
   /**
-   * The message box's id while it describes the control and the kit doesn't:
-   * a warning's or a success's message, or a disabled error's.
+   * The ids that describe the control where the kit doesn't: the message
+   * box's, for a warning's or a success's message or a disabled error's, then
+   * the hidden "Required" of `describesRequired`.
    */
   readonly describedBy: string | undefined;
 }
@@ -476,6 +477,11 @@ export const TextField = <M>(
      * the label drawn as the kit's `legend`, as Astryx draws a group label.
      */
     readonly isGroup?: boolean | undefined;
+    /**
+     * A required control that can't carry `aria-required`, as a button or a
+     * slider's thumb, is described by a visually hidden "Required" instead.
+     */
+    readonly describesRequired?: boolean | undefined;
     readonly control: (field: FieldControl) => View.Input<M>;
   },
 ) => {
@@ -492,6 +498,8 @@ export const TextField = <M>(
   const isAttached = look.statusVariant !== "detached";
   const { description } = look;
   const statusId = h.id(`${options.id}-status`, look.label);
+  const requiredId = h.id(`${options.id}-required`, look.label);
+  const describesRequired = options.describesRequired === true && isRequired;
   return Field.Field(h, {
     key: options.key,
     props: {
@@ -534,8 +542,18 @@ export const TextField = <M>(
         isDisabled,
         isRequired,
         describedBy:
-          message !== "" && !(isError && !isDisabled) ? statusId : undefined,
+          [
+            message !== "" && !(isError && !isDisabled) ? statusId : undefined,
+            describesRequired ? requiredId : undefined,
+          ]
+            .filter((id) => id !== undefined)
+            .join(" ") || undefined,
       });
+      const required =
+        describesRequired &&
+        withStyleX(elementOf(h, "span"), visuallyHiddenStyles.visuallyHidden)
+          .attr("id", requiredId)
+          .children("Required");
       const statusBox =
         status === undefined || message === ""
           ? null
@@ -619,8 +637,9 @@ export const TextField = <M>(
                 fieldStyles.inputStatusWrapper,
                 fieldStyles.stretch,
               ]).children(control, fallback, statusBox),
+              required,
             ]
-          : [control, fallback, statusBox]),
+          : [control, fallback, statusBox, required]),
       );
     },
   });
