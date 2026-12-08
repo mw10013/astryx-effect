@@ -73,6 +73,7 @@ import type { Glyph } from "./glyph.ts";
 import { Icon } from "./Icon.ts";
 import {
   elementOf,
+  LAYER_GUTTER,
   type OmittedProps,
   sharedOmissions,
   withStyleX,
@@ -407,6 +408,7 @@ const HeldTypeahead = Html.component({
         side: props.side ?? "bottom",
         align: props.align ?? "start",
         sideOffset: props.sideOffset ?? 4,
+        collisionPadding: props.collisionPadding ?? LAYER_GUTTER,
       },
       onEmit: {
         RequestedOpen: () => TypeaheadMessage.RequestedOpenTypeahead(),

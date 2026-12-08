@@ -19,6 +19,11 @@ const toAstryxSelectorProps = ({
   isReadOnly: props.readOnly,
   status: props.invalid === true ? { type: "error", message: error } : status,
   onChange: () => undefined,
+  // A list the kit doesn't line up with the trigger goes on its `side`,
+  // Astryx's `placement`.
+  ...(props.alignItemWithTrigger === false && {
+    placement: props.side === "top" ? "above" : "below",
+  }),
 });
 
 export const renderers: Renderers = {

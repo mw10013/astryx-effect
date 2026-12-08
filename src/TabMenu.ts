@@ -50,6 +50,7 @@ import type { Glyph } from "./glyph.ts";
 import { Icon } from "./Icon.ts";
 import {
   elementOf,
+  LAYER_GUTTER,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -345,6 +346,7 @@ export const TabMenu = <M, V extends string>(
     props: {
       side: "bottom",
       align: "start",
+      collisionPadding: LAYER_GUTTER,
       items: props.options.map(({ value, label }) => ({
         value,
         label,

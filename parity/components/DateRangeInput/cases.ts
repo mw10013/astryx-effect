@@ -230,4 +230,17 @@ export const cases: readonly Case[] = [
     ),
     state: OPEN,
   },
+  {
+    // The field low in the viewport: the calendar fits below but ends within
+    // Astryx's 16px gutter from the viewport's bottom, so Astryx flips it
+    // above.
+    id: "date-range-input-open-flip",
+    width: W,
+    node: vstack(
+      { padding: 2, hAlign: "start" },
+      vstack({ height: 418 }),
+      dateRangeInput({ ...JUNE, numberOfMonths: 1 }),
+    ),
+    state: OPEN,
+  },
 ];

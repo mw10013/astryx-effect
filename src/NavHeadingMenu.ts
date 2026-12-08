@@ -53,6 +53,7 @@ import { Icon } from "./Icon.ts";
 import type { IconName, NamespacedIconName } from "./icons.ts";
 import {
   elementOf,
+  LAYER_GUTTER,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -179,6 +180,11 @@ const panelStyles = stylex.create({
       ':is(:disabled,[aria-disabled="true"])': "default",
     },
   },
+  // The margin the heading's `panelStyle` gives as `--_panel-overlap`, on the
+  // side facing the heading: a flip swaps Astryx's margins, so the panel
+  // flipped above still covers the heading.
+  below: { marginBlockStart: "var(--_panel-overlap, 0px)" },
+  above: { marginBlockEnd: "var(--_panel-overlap, 0px)" },
   // The kit focuses its popup, which Astryx's menu never takes: the rows
   // show the focus.
   popup: { outline: "none" },
@@ -352,7 +358,10 @@ export interface HeadingMenuOptions<M, R> {
   readonly hoverDelay: number;
   /** Picking a row closes the menu. */
   readonly closeOnPick: boolean;
-  /** Places the panel against the heading, the trigger. */
+  /**
+   * Places the panel against the heading, the trigger. Its margin on the side
+   * facing the heading goes in `--_panel-overlap`, so a flip keeps it there.
+   */
   readonly panelStyle: stylex.StyleXStyles;
   /** Draws the heading, the menu's trigger, with the kit's `trigger` part. */
   readonly trigger: (trigger: HeldParts["trigger"]) => View.Content<M, R>;
@@ -376,6 +385,7 @@ export const headingMenu = <M, R>(
     props: {
       side: "bottom",
       align: "start",
+      collisionPadding: LAYER_GUTTER,
       modal: false,
       openOnHover: true,
       delay: options.hoverDelay,
@@ -406,7 +416,9 @@ export const headingMenu = <M, R>(
             withStyleX(withThemeProps(elementOf(h, "div"), "popover", {}), [
               surfaceEdgeStyles.edgeWithFocusRing,
               panelStyles.surface,
-              layerAnimations.below,
+              held.side === "top"
+                ? [layerAnimations.above, panelStyles.above]
+                : [layerAnimations.below, panelStyles.below],
               options.panelStyle,
             ]).children(
               withStyleX(elementOf(h, "div"), panelStyles.content).children(

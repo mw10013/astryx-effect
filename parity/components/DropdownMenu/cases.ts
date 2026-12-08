@@ -209,4 +209,17 @@ export const cases: readonly Case[] = [
     node: dropdownMenu({ items: LINKS }),
     state: MENU_OPEN,
   },
+  {
+    // The trigger low in the viewport: the menu fits below but ends within
+    // Astryx's 16px gutter from the viewport's bottom, so Astryx flips it
+    // above.
+    id: "dropdown-menu-placement-below-flip",
+    width: 400,
+    node: vstack({ padding: 10, hAlign: "start" }, vstack({ height: 545 }), {
+      component: "DropdownMenu",
+      props: { trigger: "Actions", items: ACTIONS },
+      children: [],
+    }),
+    state: MENU_OPEN,
+  },
 ];

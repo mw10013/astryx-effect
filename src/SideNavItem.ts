@@ -89,6 +89,7 @@ import { Icon } from "./Icon.ts";
 import {
   elementOf,
   type ElementOf,
+  LAYER_GUTTER,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -417,7 +418,12 @@ const Flyout = Html.component({
   },
   parts: (p, model) =>
     p.child(KitPopover.Popover, {
-      props: { open: model.open, side: "inline-end", align: "start" },
+      props: {
+        open: model.open,
+        side: "inline-end",
+        align: "start",
+        collisionPadding: LAYER_GUTTER,
+      },
       onEmit: {
         RequestedOpen: () => FlyoutMessage.RequestedOpenFlyout(),
         RequestedClose: () => FlyoutMessage.RequestedCloseFlyout(),

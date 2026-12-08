@@ -40,25 +40,24 @@ const OPTIONS = [
   { value: "archive", label: "Archive" },
 ] as const;
 
+const tabMenuNode = (props: Partial<TabMenuProps> = {}): Node => ({
+  component: "TabMenu",
+  props: {
+    value: "overview",
+    label: "More",
+    tabs: [
+      { value: "overview", label: "Overview" },
+      { value: "activity", label: "Activity" },
+    ],
+    options: OPTIONS,
+    ...props,
+  },
+  children: [],
+});
+
 /** Room below for the menu, off the page's edges. */
 const tabMenu = (props: Partial<TabMenuProps> = {}): Node =>
-  vstack(
-    { padding: 2, hAlign: "start", minHeight: 200 },
-    {
-      component: "TabMenu",
-      props: {
-        value: "overview",
-        label: "More",
-        tabs: [
-          { value: "overview", label: "Overview" },
-          { value: "activity", label: "Activity" },
-        ],
-        options: OPTIONS,
-        ...props,
-      },
-      children: [],
-    },
-  );
+  vstack({ padding: 2, hAlign: "start", minHeight: 200 }, tabMenuNode(props));
 
 const open = (target: string): CaseState => ({
   pseudo: "focus-visible",
@@ -135,5 +134,19 @@ export const cases: readonly Case[] = [
     node: tabMenu(),
     state: { pseudo: "focus-visible", target: "More" },
     expectedDiff: { reason: ARROW_KEY_HINT },
+  },
+  {
+    // The strip low in the viewport: the menu fits below but ends within
+    // Astryx's 16px gutter from the viewport's bottom, so Astryx flips it
+    // above.
+    id: "tab-menu-open-flip",
+    width: 400,
+    node: vstack(
+      { padding: 2, hAlign: "start" },
+      vstack({ height: 622 }),
+      tabMenuNode(),
+    ),
+    state: open("More"),
+    expectedDiff: WHOLE_PIXEL_POPUP,
   },
 ];

@@ -65,6 +65,7 @@ import {
 import { Icon } from "./Icon.ts";
 import {
   elementOf,
+  LAYER_GUTTER,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -297,6 +298,7 @@ const HeldDateRangeInput = Html.component({
         open: model.open,
         side: "bottom",
         align: "start",
+        collisionPadding: LAYER_GUTTER,
         anchor,
       },
       onEmit: {

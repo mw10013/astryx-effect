@@ -250,6 +250,8 @@ const OVERLAP_HEADING_INSET = `(${spacingVars["--spacing-1"]} + ${spacingVars["-
 // panel covers the heading, and on the rail it opens below the icon. A
 // button sizes to its content, so it takes the row's width as Astryx's `div`
 // does. The panel repeats the text, which the rail must not hide.
+// `--_panel-overlap` is its margin on the side facing the heading, which
+// `NavHeadingMenu` sets.
 const menuStyles = stylex.create({
   trigger: { width: "100%" },
   panel: {
@@ -258,7 +260,7 @@ const menuStyles = stylex.create({
       [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]:
         "var(--anchor-width)",
     },
-    marginBlockStart: {
+    "--_panel-overlap": {
       default: `calc(-1 * var(--anchor-height) - ${OVERLAP_HEADING_INSET})`,
       [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]:
         spacingVars["--spacing-1"],

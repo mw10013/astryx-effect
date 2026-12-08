@@ -44,6 +44,7 @@ import { Icon } from "./Icon.ts";
 import type { IconName, NamespacedIconName } from "./icons.ts";
 import {
   elementOf,
+  LAYER_GUTTER,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -294,6 +295,7 @@ export const TopNavMenu = <M>(h: Html.H<M>, props: TopNavMenuProps<M>) =>
       align: "start",
       // Astryx's `offset`, `--spacing-1`.
       sideOffset: 4,
+      collisionPadding: LAYER_GUTTER,
       modal: false,
       openOnHover: true,
       delay: props.delay ?? 150,

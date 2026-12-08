@@ -37,6 +37,7 @@ import type * as View from "effect/ui/View";
 import {
   type ElementOf,
   elementOf,
+  LAYER_GUTTER,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -173,7 +174,7 @@ const cssSize = (value: number | string) =>
 export const ContextMenu = <M>(h: Html.H<M>, props: ContextMenuProps<M>) =>
   KitContextMenu.ContextMenu(h, {
     key: props.key,
-    props: props.props,
+    props: { collisionPadding: LAYER_GUTTER, ...props.props },
     onEmit: props.onEmit,
     view: (menu) =>
       withStyleX(elementOf(h, "div"), styles.wrapperContents).children(

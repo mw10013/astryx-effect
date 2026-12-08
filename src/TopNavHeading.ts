@@ -175,10 +175,11 @@ const styles = stylex.create({
     transform: "rotate(180deg)",
   },
   // Astryx's `popoverOverlap`, with the kit's `--anchor-*` for
-  // `anchor-size()`: the panel covers the heading.
+  // `anchor-size()`: the panel covers the heading. `--_panel-overlap` is its
+  // margin on the side facing the heading, which `NavHeadingMenu` sets.
   popoverOverlap: {
     minWidth: "calc(var(--anchor-width) + 16px)",
-    marginBlockStart: "calc(-1 * var(--anchor-height) - 8px)",
+    "--_panel-overlap": "calc(-1 * var(--anchor-height) - 8px)",
     marginInlineStart: "-8px",
   },
 });
