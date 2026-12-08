@@ -37,6 +37,27 @@ const parityFolderImports = {
   ],
 };
 
+/**
+ * The docs site draws Astryx's components through the ports. From Astryx itself
+ * it takes only theme tokens and Stack's `stackItem`, which lay out a page.
+ */
+const siteImports = {
+  ...baseRestrictions,
+  patterns: [
+    ...baseRestrictions.patterns,
+    {
+      group: [
+        "@astryxdesign/core",
+        "@astryxdesign/core/**",
+        "!@astryxdesign/core/theme/**",
+        "!@astryxdesign/core/Stack/stackItem.stylex",
+      ],
+      message:
+        "The site draws an Astryx component with its port, astryx-effect/<Name>.ts, never from Astryx's own styles. If the component has no port yet, port it in src/ first (README.md), then draw it here. Only theme tokens (@astryxdesign/core/theme/*) and Stack's stackItem may come from Astryx.",
+    },
+  ],
+};
+
 export default defineConfig({
   fmt: { printWidth: 80, sortImports: true },
   lint: {
@@ -68,6 +89,10 @@ export default defineConfig({
           "no-restricted-imports": ["error", baseRestrictions],
           "astryx/locale": "off",
         },
+      },
+      {
+        files: ["site/**"],
+        rules: { "no-restricted-imports": ["error", siteImports] },
       },
       {
         files: ["parity/components/**"],
