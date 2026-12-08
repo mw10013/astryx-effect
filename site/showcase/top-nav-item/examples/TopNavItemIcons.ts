@@ -32,7 +32,7 @@ export const TopNavItemIcons = Html.component({
           href: "#home",
           icon: Icon(h, { icon: House, size: "sm" }),
           isSelected: true,
-        }).attr("aria-current", "page"),
+        }),
         TopNavItem(h, {
           label: "Settings",
           href: "#settings",
