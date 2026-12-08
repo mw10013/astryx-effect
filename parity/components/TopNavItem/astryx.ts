@@ -1,24 +1,34 @@
 import { Icon } from "@astryxdesign/core/Icon";
-import { TopNavItem } from "@astryxdesign/core/TopNav";
+import { TopNavItem, TopNavRenderContext } from "@astryxdesign/core/TopNav";
 import { createElement } from "react";
 
 import type { Renderers } from "#parity/astryx.ts";
 import { glyphComponent, loose } from "#parity/shared/astryx.ts";
 
 export const renderers: Renderers = {
-  TopNavItem: (node, render) =>
-    createElement(
+  // The port's `renderMode`, which Astryx reads from its TopNav's context;
+  // without one, the mode an enclosing TopNav hands it.
+  TopNavItem: ({ props: { renderMode, ...props }, children }, render) => {
+    const item = createElement(
       loose(TopNavItem),
       {
-        ...node.props,
+        ...props,
         icon:
-          node.props.icon === undefined
+          props.icon === undefined
             ? undefined
             : createElement(Icon, {
-                icon: glyphComponent(node.props.icon),
+                icon: glyphComponent(props.icon),
                 size: "sm",
               }),
       },
-      ...node.children.map(render),
-    ),
+      ...children.map(render),
+    );
+    return renderMode === undefined
+      ? item
+      : createElement(
+          TopNavRenderContext.Provider,
+          { value: renderMode === "drawer-content" ? "drawer" : "default" },
+          item,
+        );
+  },
 };

@@ -4,12 +4,12 @@ import type { Renderers } from "#parity/effect.ts";
 
 export const renderers: Renderers = {
   Toolbar: (h, node) => {
-    const { start, center, end, label, ...look } = node.props;
+    const { start, center, end, label, orientation, ...look } = node.props;
     const all = [...(start ?? []), ...(center ?? []), ...(end ?? [])];
     return Toolbar(h, {
       ...look,
       label,
-      props: { items: all.map((value) => ({ value })) },
+      props: { items: all.map((value) => ({ value })), orientation },
       ...Object.fromEntries(
         (
           [
@@ -32,6 +32,9 @@ export const renderers: Renderers = {
                       Button(h, {
                         label: value,
                         variant: "secondary",
+                        // The port hands its controls no size; each takes
+                        // the toolbar's, as Astryx's cascade gives them.
+                        size: look.size,
                         element: toolbar.button({ element: h.button, value }),
                       }),
                     ),

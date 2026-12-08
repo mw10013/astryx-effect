@@ -92,6 +92,12 @@ export const cases: readonly Case[] = [
       navItem({ label: "Review", href: "#review" }),
     ),
   },
+  ...[false, true].map((isSelected) => ({
+    // A row of AppShell's phone drawer.
+    id: `top-nav-item-drawer${isSelected ? "-selected" : ""}`,
+    width: W,
+    node: navItem({ renderMode: "drawer-content", isSelected }),
+  })),
   ...STATES.flatMap((pseudo) => [
     {
       id: `top-nav-item-${pseudo}`,
