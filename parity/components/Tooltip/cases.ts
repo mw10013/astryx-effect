@@ -58,30 +58,21 @@ const WHOLE_PIXEL_POPUP = {
 
 const focusCases: readonly Case[] = (
   [
-    ["tooltip-top", tooltip(), undefined],
-    ["tooltip-bottom", tooltip({ side: "bottom" }), undefined],
-    ["tooltip-center", tooltip({ align: "center" }), undefined],
-    ["tooltip-end", tooltip({ align: "end" }), undefined],
+    ["tooltip-top", tooltip()],
+    ["tooltip-bottom", tooltip({ side: "bottom" })],
+    ["tooltip-center", tooltip({ align: "center" })],
+    ["tooltip-end", tooltip({ align: "end" })],
     // Room above within Astryx's 16px gutter from the viewport's top: it
     // flips below.
-    [
-      "tooltip-flip",
-      vstack({ padding: 6, hAlign: "start" }, tooltipNode()),
-      undefined,
-    ],
+    ["tooltip-flip", vstack({ padding: 6, hAlign: "start" }, tooltipNode())],
     // A tooltip whose width rounds up to an odd pixel, where half of it isn't
     // whole.
     [
       "tooltip-center-odd",
       tooltip({ align: "center", content: "Move to Trashes" }),
-      undefined,
     ],
     // Too tall for the room above: it flips below, wrapped at 300px.
-    [
-      "tooltip-long",
-      tooltip({ content: LONG_TOOLTIP, align: "center" }),
-      undefined,
-    ],
+    ["tooltip-long", tooltip({ content: LONG_TOOLTIP, align: "center" })],
     // Beside the button, where Astryx lands half a pixel off the grid.
     [
       "tooltip-side-start",
@@ -93,7 +84,7 @@ const focusCases: readonly Case[] = (
       tooltip({ side: "inline-end", align: "center" }),
       WHOLE_PIXEL_POPUP,
     ],
-  ] as const
+  ] satisfies readonly (readonly [string, Node, typeof WHOLE_PIXEL_POPUP?])[]
 ).map(([id, node, expectedDiff]) => ({
   id,
   width: 400,
