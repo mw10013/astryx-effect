@@ -104,6 +104,50 @@ export const cases: readonly Case[] = [
       size: "sm",
     }),
   },
+  {
+    id: "pagination-count-disabled",
+    width: W,
+    node: pagination({
+      page: 2,
+      totalItems: 1250,
+      pageSize: 25,
+      variant: "count",
+      isDisabled: true,
+    }),
+  },
+  {
+    id: "pagination-count-sm",
+    width: W,
+    node: pagination({
+      page: 2,
+      totalItems: 1250,
+      pageSize: 25,
+      variant: "count",
+      size: "sm",
+    }),
+  },
+  {
+    id: "pagination-compact-disabled",
+    width: W,
+    node: pagination({
+      page: 3,
+      totalPages: 12,
+      variant: "compact",
+      hasFirstLast: true,
+      isDisabled: true,
+    }),
+  },
+  {
+    id: "pagination-none-sm",
+    width: W,
+    node: pagination({
+      page: 2,
+      hasMore: true,
+      variant: "none",
+      label: "Users pages",
+      size: "sm",
+    }),
+  },
   // saas' directory and activity pages: a cursor with no total.
   {
     id: "pagination-none-has-more",

@@ -102,6 +102,47 @@ export const cases: readonly Case[] = [
     width: W,
     node: radioList({ props: { disabled: true } }),
   },
+  {
+    // The message is the group's `title`, which no screenshot shows.
+    id: "radio-list-disabled-message",
+    width: W,
+    node: radioList({
+      props: { disabled: true },
+      disabledMessage: "Plans are locked",
+    }),
+  },
+  {
+    id: "radio-list-width",
+    width: W,
+    node: radioList({ width: 200, description: "Billed monthly" }, [
+      {
+        value: "team",
+        label: "Team",
+        description: "Unlimited projects and a shared workspace for everyone",
+      },
+    ]),
+  },
+  {
+    id: "radio-list-item-align-first-line",
+    width: W,
+    node: radioList({}, [
+      {
+        value: "free",
+        label: "Free",
+        description: "Up to 3 projects",
+        startContent: "★",
+        endContent: "$0",
+        align: "first-line",
+      },
+      {
+        value: "team",
+        label: "Team",
+        description: "Unlimited projects",
+        endContent: "$12",
+        align: "first-line",
+      },
+    ]),
+  },
   ...(["warning", "success"] as const).map((type) => ({
     id: `radio-list-status-${type}`,
     width: W,

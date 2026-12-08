@@ -105,6 +105,15 @@ export const cases: readonly Case[] = [
     node: numberInput({ hasNumberSteppers: true, props: { max: 42 } }),
   },
   {
+    // The decrement stepper is at its bound, on a step of 5.
+    id: "number-input-steppers-min-step",
+    width: W,
+    node: numberInput({
+      hasNumberSteppers: true,
+      props: { min: 42, max: 100, step: 5 },
+    }),
+  },
+  {
     id: "number-input-disabled",
     width: W,
     node: numberInput({

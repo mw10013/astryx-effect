@@ -120,4 +120,33 @@ export const cases: readonly Case[] = [
     ),
     expectedDiff: DRAWN_SCROLLBAR,
   },
+  {
+    id: "scrollable-area-role-region",
+    width: W,
+    node: scrollableArea(
+      { label: LABEL, height: 160, role: "region" },
+      lines(3),
+    ),
+  },
+  {
+    id: "scrollable-area-overscroll-contain",
+    width: W,
+    node: scrollableArea(
+      { label: LABEL, height: 160, overscroll: "contain" },
+      lines(3),
+    ),
+  },
+  {
+    id: "scrollable-area-padding-inline-edges",
+    width: W,
+    node: scrollableArea(
+      {
+        label: LABEL,
+        height: 160,
+        paddingInlineStart: 8,
+        paddingInlineEnd: 1,
+      },
+      lines(3),
+    ),
+  },
 ];

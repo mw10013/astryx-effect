@@ -89,6 +89,43 @@ export const cases: readonly Case[] = [
     ),
   },
   {
+    // The message is the group's `title`, which no screenshot shows.
+    id: "segmented-disabled-message",
+    width: W,
+    node: segmented(
+      {
+        props: { value: "small", disabled: true },
+        label: "Size",
+        disabledMessage: "Sizes are locked",
+      },
+      ...SEGMENTS,
+    ),
+  },
+  ...(["sm", "lg"] as const).map((size) => ({
+    id: `segmented-fill-${size}`,
+    width: W,
+    node: segmented(
+      { props: { value: "large" }, label: "Size", layout: "fill", size },
+      ...SEGMENTS,
+    ),
+  })),
+  {
+    id: "segmented-icon-disabled",
+    width: W,
+    node: segmented(
+      { props: { value: "grid" }, label: "View" },
+      { value: "grid", label: "Grid", icon: "▦" },
+      { value: "list", label: "List", icon: "☰", disabled: true },
+      {
+        value: "table",
+        label: "Table",
+        icon: "▤",
+        isLabelHidden: true,
+        disabled: true,
+      },
+    ),
+  },
+  {
     id: "segmented-narrow",
     width: 120,
     node: segmented({ props: { value: "small" }, label: "Size" }, ...SEGMENTS),

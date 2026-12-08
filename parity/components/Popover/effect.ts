@@ -8,6 +8,14 @@ import type { Renderers } from "#parity/effect.ts";
 
 import type { PopoverProps } from "./cases.ts";
 
+/** Astryx's `placement`, as the kit's logical `side`. */
+const SIDES = {
+  above: "top",
+  below: "bottom",
+  start: "inline-start",
+  end: "inline-end",
+} as const;
+
 const PopoverCaseMessage = UiSchema.TaggedEnum({
   OpenChanged: { open: Schema.Boolean },
 });
@@ -15,17 +23,26 @@ const PopoverCaseMessage = UiSchema.TaggedEnum({
 /** Holds the popover's `open`, which Astryx's uncontrolled popover keeps. */
 const PopoverCase = Html.component({
   name: "PopoverCase",
-  props: Schema.Struct({ popover: Schema.Unknown }),
+  props: Schema.Struct({ popover: Schema.Unknown, content: Schema.Unknown }),
   model: Schema.Struct({ open: Schema.Boolean }),
   message: PopoverCaseMessage,
 }).make({
   init: () => ({ open: false }),
   update: ($, { open }) => $.evolve({ open }),
   view: (h, model) => {
-    const { button, ...look } = h.props.popover as PopoverProps;
+    const { button, placement, alignment, isModal, ...look } = h.props
+      .popover as PopoverProps;
     return Popover(h, {
       ...look,
-      props: { open: model.open },
+      // The content, drawn by the case on its own page; a node that sends no
+      // message.
+      content: h.props.content as string,
+      props: {
+        open: model.open,
+        ...(placement !== undefined && { side: SIDES[placement] }),
+        ...(alignment !== undefined && { align: alignment }),
+        ...(isModal !== undefined && { modal: isModal }),
+      },
       onEmit: {
         RequestedOpen: () => PopoverCaseMessage.OpenChanged({ open: true }),
         RequestedClose: () => PopoverCaseMessage.OpenChanged({ open: false }),
@@ -42,5 +59,8 @@ const PopoverCase = Html.component({
 });
 
 export const renderers: Renderers = {
-  Popover: (h, node) => PopoverCase(h, { props: { popover: node.props } }),
+  Popover: (h, node, render) =>
+    PopoverCase(h, {
+      props: { popover: node.props, content: render(node.props.content) },
+    }),
 };

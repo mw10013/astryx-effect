@@ -89,6 +89,11 @@ export const cases: readonly Case[] = [
     ),
   },
   {
+    id: "section-height",
+    width: W,
+    node: section({ variant: "muted", height: 96 }, text("96px tall")),
+  },
+  {
     id: "section-in-card",
     width: W,
     node: inCard(
