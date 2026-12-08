@@ -7,8 +7,8 @@ settings:
 catalogs:
   default:
     '@mw10013/rigging':
-      specifier: 0.9.0
-      version: 0.9.0
+      specifier: 0.10.0
+      version: 0.10.0
     '@types/node':
       specifier: ^24.19.2
       version: 24.19.4
@@ -69,7 +69,7 @@ importers:
         version: 4.2.1(effect@4.2.1)(vitest@5.1.0)
       '@mw10013/rigging':
         specifier: 'catalog:'
-        version: 0.9.0(08c34bd82c0034627b79dae88d959aff)
+        version: 0.10.0(08c34bd82c0034627b79dae88d959aff)
       '@stylexjs/unplugin':
         specifier: 0.19.2
         version: 0.19.2(unplugin@2.3.11)
@@ -918,8 +918,8 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@mw10013/rigging@0.9.0':
-    resolution: {integrity: sha512-Sr14c1f46cU0ny2B+MYgAn1SWiJC1u1x0w6FEFFg4qnX1IbiSnDCBRgD+GWMF93qUZ71652rSfRk7BX3JAGo9Q==}
+  '@mw10013/rigging@0.10.0':
+    resolution: {integrity: sha512-B3Qpy6xOQsF1P0zC4xarnkOYnULk3gp7rJhcmaC3sh/b8/Xh3fX+bMU5232VsU42+xrgOyUq1E+zQQEthVD1FA==}
     hasBin: true
     peerDependencies:
       '@alchemy.run/cloudflare': '>=2.0.0-beta.85 <3'
@@ -3487,7 +3487,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@mw10013/rigging@0.9.0(08c34bd82c0034627b79dae88d959aff)':
+  '@mw10013/rigging@0.10.0(08c34bd82c0034627b79dae88d959aff)':
     dependencies:
       effect: 4.2.1
       vite-plus: 1.6.0(@types/node@24.19.4)(@vitest/ui@5.1.0)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.64.1)(typescript@7.0.2)(yaml@2.9.1)
