@@ -306,6 +306,11 @@ const isDrawn = (content: unknown) =>
   content !== "";
 
 interface SideNavHeadingCommonProps<M, R> {
+  /**
+   * The instance key of its menu and its rail tooltip; `heading` by default,
+   * so only siblings with the same `heading` each need a `key`.
+   */
+  readonly key?: string | undefined;
   /** The product's or app's name. */
   readonly heading: string;
   /** The product's or app's icon, such as a `NavIcon`. */
@@ -419,6 +424,9 @@ export const SideNavHeading = <M, R = never>(
   );
 };
 
+const keyOf = <M, R>(props: SideNavHeadingCommonProps<M, R>) =>
+  props.key ?? props.heading;
+
 /** The rail draws the heading, its icon alone. */
 const isOnRail = <M, R>(props: SideNavHeadingCommonProps<M, R>) =>
   props.isNavCollapsed === true && isDrawn(props.icon);
@@ -430,7 +438,7 @@ const railTooltip = <M, R>(
   view: (trigger: TooltipTrigger) => View.Input<M, R>,
 ) =>
   Tooltip(h, {
-    key: `side-nav-heading-${props.heading}`,
+    key: `side-nav-heading-${keyOf(props)}`,
     content: props.heading,
     props: { side: "inline-end" },
     view: ({ trigger }) => view(trigger),
@@ -477,6 +485,7 @@ const menuHeading = <M, R>(
   endContent: View.Content<M, R> | null,
 ) =>
   headingMenu<M, R>(h, {
+    key: keyOf(props),
     menu,
     hoverDelay: 150,
     closeOnPick: false,

@@ -386,7 +386,8 @@ const PORTS = [
     file: "SideNavHeading.ts",
     args: "unknown",
     // Astryx's heading reads the collapsed state from its SideNav's context.
-    unlisted: ["xstyle", "isNavCollapsed"],
+    // React names each heading by its `key`.
+    unlisted: ["xstyle", "isNavCollapsed", "key"],
   },
   // The rows are data, `items`, which the kit's menu draws.
   {
