@@ -172,9 +172,32 @@ const open = async (page: Page, url: string) => {
 };
 
 /**
+ * Waits until no finite animation has run for three frames. A popover that
+ * opens while a dialog slides in can flip sides once the dialog lands, and
+ * replay its entrance on the new side.
+ */
+const quiet = (page: Page) =>
+  page.evaluate(async () => {
+    for (let still = 0; still < 3;) {
+      await new Promise((resolve) => {
+        requestAnimationFrame(resolve);
+      });
+      const running = document
+        .getAnimations()
+        .some(
+          (animation) =>
+            animation.playState === "running" &&
+            animation.effect?.getTiming().iterations !== Infinity,
+        );
+      still = running ? 0 : still + 1;
+    }
+  });
+
+/**
  * Opens one modal case on its own page and screenshots the viewport, once
- * the dialog shows. Each side moves focus into the dialog its own way, and
- * the kit keeps it there, so the screenshot hides the focus ring.
+ * the dialog shows and the page is still. Each side moves focus into the
+ * dialog its own way, and the kit keeps it there, so the screenshot hides the
+ * focus ring.
  */
 const shootModal = async (page: Page, url: string) => {
   await page.goto(url);
@@ -183,6 +206,7 @@ const shootModal = async (page: Page, url: string) => {
   await page.addStyleTag({
     content: `:focus-visible { outline-style: none !important; } ${ABSOLUTE_POPOVERS}`,
   });
+  await quiet(page);
   return page.screenshot({ animations: "disabled" });
 };
 

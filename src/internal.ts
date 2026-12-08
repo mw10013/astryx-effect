@@ -137,3 +137,11 @@ export const sharedOmissions = {
     reason: "A React ref; the returned builder is the element.",
   },
 } as const satisfies OmittedProps;
+
+/**
+ * Astryx keeps an anchored layer `--spacing-4` from the viewport's edges, 16px
+ * at the default root size, and flips it where it would end inside that gutter
+ * (`Layer/layerViewportInset.stylex.ts`). The kit's `collisionPadding` is that
+ * gutter in pixels; the kit's own is 5.
+ */
+export const LAYER_GUTTER = 16;

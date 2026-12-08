@@ -115,6 +115,27 @@ export const cases: readonly Case[] = [
     expectedDiff: WHOLE_PIXEL_POPUP,
   })),
   {
+    // Room above the trigger within 16px of the viewport's top: Astryx keeps
+    // its layers 16px from the viewport's edges, so it flips below.
+    id: "popover-placement-above-flip",
+    width: W,
+    node: vstack(
+      { padding: 2, hAlign: "start", minHeight: 200 },
+      vstack({ height: 34 }),
+      {
+        component: "Popover",
+        props: {
+          content: "Saved prompts show here.",
+          label: "Prompt library",
+          button: { label: "Prompt library", variant: "ghost" },
+          placement: "above",
+        },
+        children: [],
+      },
+    ),
+    state: OPEN_POPOVER,
+  },
+  {
     id: "popover-not-modal",
     width: W,
     node: popover({ isModal: false }),
