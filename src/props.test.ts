@@ -141,7 +141,7 @@ const PORTS = [
     args: "unknown",
     unlisted: ["xstyle"],
   },
-  { name: "Spinner", file: "Spinner.ts" },
+  { name: "Spinner", file: "Spinner.ts", unlisted: ["aria-label"] },
   {
     name: "VisuallyHidden",
     file: "VisuallyHidden.ts",

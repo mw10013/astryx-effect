@@ -176,6 +176,8 @@ export interface SpinnerProps {
   readonly shade?: SpinnerShade | undefined;
   /** Drawn below the ring, and its accessible name. */
   readonly label?: string | undefined;
+  /** The accessible name, over `label`; "Loading" when neither is set. */
+  readonly "aria-label"?: string | undefined;
   /** StyleX styles merged after the spinner's own. */
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
@@ -183,8 +185,8 @@ export interface SpinnerProps {
 export const SpinnerOmittedProps = {} satisfies OmittedProps;
 
 /**
- * An animated loading indicator, a `progressbar` named "Loading" unless a
- * `label` that is not blank names it. A spinner inside something that already
+ * An animated loading indicator, a `progressbar` named by `aria-label`, else
+ * `label`, else "Loading"; a blank one names nothing. A spinner inside something that already
  * says it is busy, such as a loading `Button`, takes `aria-hidden` from the
  * caller.
  */
@@ -229,9 +231,9 @@ export const Spinner = <M>(
     .attr("role", "progressbar")
     .attr(
       "aria-label",
-      props.label !== undefined && props.label.trim() !== ""
-        ? props.label
-        : "Loading",
+      [props["aria-label"], props.label].find(
+        (name) => name !== undefined && name.trim() !== "",
+      ) ?? "Loading",
     )
     .children(
       h.svg
