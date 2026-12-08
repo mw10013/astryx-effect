@@ -37,10 +37,35 @@ const parityFolderImports = {
   ],
 };
 
+/**
+ * The docs site draws Astryx's components through the ports. From Astryx itself
+ * it takes only theme tokens and Stack's `stackItem`, which lay out a page.
+ */
+const siteImports = {
+  ...baseRestrictions,
+  patterns: [
+    ...baseRestrictions.patterns,
+    {
+      group: [
+        "@astryxdesign/core",
+        "@astryxdesign/core/**",
+        "!@astryxdesign/core/theme/**",
+        "!@astryxdesign/core/Stack/stackItem.stylex",
+      ],
+      message:
+        "The site draws an Astryx component with its port, astryx-effect/<Name>.ts, never from Astryx's own styles. If the component has no port yet, port it in src/ first (README.md), then draw it here. Only theme tokens (@astryxdesign/core/theme/*) and Stack's stackItem may come from Astryx.",
+    },
+  ],
+};
+
 export default defineConfig({
   fmt: { printWidth: 80, sortImports: true },
   lint: {
     ...lint,
+    jsPlugins: [
+      ...lint.jsPlugins,
+      { name: "astryx", specifier: "./scripts/lint/astryx.ts" },
+    ],
     ignorePatterns: [
       "refs/",
       "node_modules/",
@@ -52,12 +77,22 @@ export default defineConfig({
       ...lint.overrides,
       {
         files: ["src/**"],
-        rules: { "no-restricted-imports": ["error", componentImports] },
+        rules: {
+          "no-restricted-imports": ["error", componentImports],
+          "astryx/locale": "error",
+        },
       },
       // The Vite plugin and the tests run in Node, not in an app.
       {
         files: ["src/*.test.ts", "src/vite.js", "src/vite.d.ts"],
-        rules: { "no-restricted-imports": ["error", baseRestrictions] },
+        rules: {
+          "no-restricted-imports": ["error", baseRestrictions],
+          "astryx/locale": "off",
+        },
+      },
+      {
+        files: ["site/**"],
+        rules: { "no-restricted-imports": ["error", siteImports] },
       },
       {
         files: ["parity/components/**"],
