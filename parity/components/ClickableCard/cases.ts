@@ -1,3 +1,4 @@
+import type { CardElevation, CardVariant } from "#astryx-effect/Card.ts";
 import type { ClickableCardLookProps } from "#astryx-effect/ClickableCard.ts";
 import type { Case, Child, Node } from "#parity/cases.ts";
 import { ringRoom, text, vstack, W } from "#parity/shared/cases.ts";
@@ -34,16 +35,33 @@ const FOCUS = { pseudo: "focus-visible", target: "Open report" } as const;
 
 export const cases: readonly Case[] = [
   { id: "clickable-card", width: W, node: clickableCard() },
-  ...(["muted", "blue", "transparent"] as const).map((variant) => ({
+  ...(
+    [
+      "muted",
+      "blue",
+      "transparent",
+      "cyan",
+      "gray",
+      "green",
+      "orange",
+      "pink",
+      "purple",
+      "red",
+      "teal",
+      "yellow",
+    ] as const satisfies readonly CardVariant[]
+  ).map((variant) => ({
     id: `clickable-card-variant-${variant}`,
     width: W,
     node: clickableCard({ variant }),
   })),
-  {
-    id: "clickable-card-elevation-med",
+  ...(
+    ["none", "low", "med", "high"] as const satisfies readonly CardElevation[]
+  ).map((elevation) => ({
+    id: `clickable-card-elevation-${elevation}`,
     width: W,
-    node: vstack({ padding: 6 }, clickableCard({ elevation: "med" })),
-  },
+    node: vstack({ padding: 6 }, clickableCard({ elevation })),
+  })),
   ...([0, 2, 6] as const).map((padding) => ({
     id: `clickable-card-padding-${String(padding)}`,
     width: W,
@@ -55,6 +73,11 @@ export const cases: readonly Case[] = [
     node: clickableCard({ width: 200, height: 96, maxWidth: "50%" }),
   },
   { id: "clickable-card-href", width: W, node: clickableCard({ href: "#" }) },
+  {
+    id: "clickable-card-href-target-blank",
+    width: W,
+    node: clickableCard({ href: "#", target: "_blank" }),
+  },
   {
     id: "clickable-card-disabled",
     width: W,

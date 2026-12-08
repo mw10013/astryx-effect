@@ -30,6 +30,10 @@ export type DateRangeInputSpec = Omit<
   readonly presets?: readonly (RangeSpec & { readonly label: string })[];
   /** An error status, the kit's `invalid` and `error` on the port. */
   readonly error?: string | undefined;
+  /** The calendar's first column, Sunday (`0`) by default. */
+  readonly weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6 | undefined;
+  /** `weekdays` refuses Saturdays and Sundays, on both sides. */
+  readonly dateConstraints?: "weekdays" | undefined;
 };
 
 declare module "#parity/cases.ts" {
@@ -193,6 +197,30 @@ export const cases: readonly Case[] = [
       }),
     ),
     state: open("Jun 8, 2025 – Jun 14, 2025"),
+  },
+  {
+    id: "date-range-input-open-week-starts-monday",
+    width: W,
+    node: openRoom(
+      dateRangeInput({ ...JUNE, numberOfMonths: 1, weekStartsOn: 1 }),
+    ),
+    state: OPEN,
+  },
+  {
+    // From Monday the 2nd, so both open on that first day the rule allows:
+    // the kit's calendar still focuses a refused first day, where Astryx's
+    // moves to the first one it allows.
+    id: "date-range-input-open-date-constraints",
+    width: W,
+    node: openRoom(
+      dateRangeInput({
+        ...JUNE,
+        min: "2025-06-02",
+        numberOfMonths: 1,
+        dateConstraints: "weekdays",
+      }),
+    ),
+    state: OPEN,
   },
   {
     id: "date-range-input-open-spans",

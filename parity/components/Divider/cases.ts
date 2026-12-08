@@ -85,4 +85,25 @@ export const cases: readonly Case[] = [
       ],
     },
   },
+  {
+    // The card's padding is what the vertical line reaches past.
+    id: "divider-vertical-full-bleed",
+    width: W,
+    node: {
+      component: "Card",
+      props: { padding: 4 },
+      children: [
+        hstack(
+          { gap: 3, height: 96 },
+          text("Before"),
+          divider({
+            orientation: "vertical",
+            isFullBleed: true,
+            variant: "strong",
+          }),
+          text("After"),
+        ),
+      ],
+    },
+  },
 ];

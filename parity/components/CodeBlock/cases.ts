@@ -2,12 +2,15 @@ import type { CodeBlockProps as PortCodeBlockProps } from "#astryx-effect/CodeBl
 import type { Case, Node } from "#parity/cases.ts";
 import { W } from "#parity/shared/cases.ts";
 
-// A built-in language by name, and no caller controls or Copy status, which
-// Astryx keeps in its own state.
+// A built-in language by name, text for the caller's controls, and no Copy
+// status, which Astryx keeps in its own state.
 type CodeBlockProps = Omit<
   PortCodeBlockProps<never>,
   "xstyle" | "endContent" | "onCopyPress" | "copyStatus" | "language"
-> & { readonly language?: string | undefined };
+> & {
+  readonly language?: string | undefined;
+  readonly endContent?: string | undefined;
+};
 
 declare module "#parity/cases.ts" {
   interface NodeRegistry {
@@ -140,6 +143,16 @@ export const cases: readonly Case[] = [
     id: "codeblock-container-section",
     width: WIDE,
     node: codeBlock({ container: "section" }),
+  },
+  {
+    id: "codeblock-end-content",
+    width: WIDE,
+    node: codeBlock({ title: "double.ts", endContent: "v2" }),
+  },
+  {
+    id: "codeblock-end-content-corner",
+    width: WIDE,
+    node: codeBlock({ hasLanguageLabel: false, endContent: "v2" }),
   },
   ...Object.entries(SAMPLES).map(([language, code]) => ({
     id: `codeblock-language-${language}`,

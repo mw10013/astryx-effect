@@ -17,6 +17,12 @@ const withoutHasClose = <
   ...rest
 }: T) => rest;
 
+/** A header slot's ghost button, from its label. */
+const ghost = (label: string | undefined) =>
+  label === undefined
+    ? undefined
+    : createElement(loose(Button), { label, variant: "ghost", size: "sm" });
+
 const dialog = (
   props: DialogProps,
   isOpen = true,
@@ -36,6 +42,8 @@ const dialog = (
           ? undefined
           : createElement(loose(DialogHeader), {
               ...withoutHasClose(props.header),
+              startContent: ghost(props.header.startContent),
+              endContent: ghost(props.header.endContent),
               onOpenChange: props.header.hasClose ? onOpenChange : undefined,
             }),
       content: createElement(loose(LayoutContent), null, props.body),

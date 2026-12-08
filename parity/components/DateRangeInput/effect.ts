@@ -13,7 +13,20 @@ const range = ({ start, end }: RangeSpec) => ({
   end: day(end),
 });
 
+/** The port's constraint for a case's named one. */
+const constraintsOf = (rule: "weekdays" | undefined) =>
+  rule === undefined
+    ? undefined
+    : [
+        (date: DateTime.Utc) => {
+          const weekDay = DateTime.getPartUtc(date, "weekDay");
+          return weekDay !== 0 && weekDay !== 6;
+        },
+      ];
+
 const toPortDateRangeInput = ({
+  weekStartsOn,
+  dateConstraints,
   value,
   min,
   max,
@@ -25,6 +38,7 @@ const toPortDateRangeInput = ({
 }: DateRangeInputSpec) => ({
   ...look,
   error,
+  dateConstraints: constraintsOf(dateConstraints),
   presets: presets?.map((preset) => ({
     label: preset.label,
     getRange: () => range(preset),
@@ -32,6 +46,7 @@ const toPortDateRangeInput = ({
   props: {
     value: value === undefined ? null : range(value),
     today: day(TODAY),
+    firstDayOfWeek: weekStartsOn,
     min: optional(min),
     max: optional(max),
     months: numberOfMonths,

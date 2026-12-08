@@ -9,7 +9,20 @@ const day = (iso: string) => DateTime.makeUnsafe(`${iso}T00:00:00Z`);
 const optional = (iso: string | undefined) =>
   iso === undefined ? undefined : day(iso);
 
+/** The port's constraint for a case's named one. */
+const constraintsOf = (rule: "weekdays" | undefined) =>
+  rule === undefined
+    ? undefined
+    : [
+        (date: DateTime.Utc) => {
+          const weekDay = DateTime.getPartUtc(date, "weekDay");
+          return weekDay !== 0 && weekDay !== 6;
+        },
+      ];
+
 const toPortDateInput = ({
+  weekStartsOn,
+  dateConstraints,
   value,
   min,
   max,
@@ -20,7 +33,9 @@ const toPortDateInput = ({
 }: DateInputSpec) => ({
   ...look,
   error,
+  dateConstraints: constraintsOf(dateConstraints),
   props: {
+    firstDayOfWeek: weekStartsOn,
     value: optional(value) ?? null,
     today: day(TODAY),
     min: optional(min),

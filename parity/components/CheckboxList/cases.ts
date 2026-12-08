@@ -147,6 +147,28 @@ export const cases: readonly Case[] = [
       { value: "push", label: "Push", endContent: "Live" },
     ]),
   },
+  {
+    id: "checkbox-list-disabled-message",
+    width: W,
+    node: checkboxList({
+      disabledMessage: "Notifications are off for this team",
+      props: { disabled: true },
+    }),
+  },
+  { id: "checkbox-list-width", width: W, node: checkboxList({ width: 200 }) },
+  {
+    id: "checkbox-list-end-content",
+    width: W,
+    node: checkboxList({}, [
+      {
+        value: "email",
+        label: "Email",
+        description: "A daily digest",
+        endContent: "Daily",
+      },
+      { value: "push", label: "Push", endContent: "Live" },
+    ]),
+  },
   ...STATES.map((pseudo) => ({
     id: `checkbox-list-${pseudo}`,
     width: W,
