@@ -82,4 +82,34 @@ describe("Typeahead keyboard", () => {
       }),
     60_000,
   );
+
+  // Fails until the kit's Combobox takes `autoHighlight: "always"`
+  // (Effect-TS/effect#11558): a list opened by focus starts with nothing
+  // highlighted, so Enter closes it without a pick. Once this passes, pass
+  // `"always"` from src/Typeahead.ts when `hasEntriesOnFocus` is set, make this
+  // a plain `it`, and drop the `typeahead-entries-on-focus` expectedDiff.
+  it.fails(
+    "with hasEntriesOnFocus, picks the first entry with Enter right after focus",
+    () =>
+      withPage(async (page) => {
+        const field = page.getByRole("combobox", {
+          name: "Nearby city",
+          exact: true,
+        });
+        const list = page.getByRole("listbox");
+
+        await field.focus();
+        await list.waitFor();
+        await page.keyboard.press("Enter");
+        await list
+          .waitFor({ state: "hidden", timeout: 2000 })
+          .catch(() => undefined);
+        assert.strictEqual(
+          await page.locator("output").textContent(),
+          "picked=nyc",
+        );
+        assert.strictEqual(await field.inputValue(), "New York");
+      }),
+    60_000,
+  );
 });
