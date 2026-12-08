@@ -125,7 +125,8 @@ const surfaceStyles = stylex.create({
 
 // The positioner is the kit's popover, which the browser gives a border, a
 // fill and padding. Astryx's offset, `--spacing-1`, is padding on the side
-// facing the trigger, so the pointer can cross it to the menu.
+// facing the trigger, so the pointer can cross it to the menu. The menu's
+// width goes on the surface inside it, so that padding never narrows it.
 const positionerStyles = stylex.create({
   base: {
     borderWidth: 0,
@@ -262,9 +263,6 @@ export const dropdownMenuOfSize = <M>(
               layerTextReset.reset,
               positionerStyles.base,
               positionerStyles[menu.side],
-              props.menuWidth === undefined
-                ? styles.popoverMatchTrigger
-                : styles.popoverCustomWidth(cssSize(props.menuWidth)),
             ]),
           )
           .children(
@@ -272,6 +270,9 @@ export const dropdownMenuOfSize = <M>(
               surfaceEdgeStyles.edgeWithFocusRing,
               surfaceStyles.surface,
               ENTRANCE[menu.side],
+              props.menuWidth === undefined
+                ? styles.popoverMatchTrigger
+                : styles.popoverCustomWidth(cssSize(props.menuWidth)),
             ]).children(
               menu
                 .popup(

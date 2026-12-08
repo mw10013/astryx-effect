@@ -6,6 +6,8 @@ import { DropdownMenuIconTrigger } from "./examples/DropdownMenuIconTrigger.ts";
 import dropdownMenuIconTriggerCode from "./examples/DropdownMenuIconTrigger.ts?raw";
 import { DropdownMenuRadio } from "./examples/DropdownMenuRadio.ts";
 import dropdownMenuRadioCode from "./examples/DropdownMenuRadio.ts?raw";
+import { DropdownMenuRows } from "./examples/DropdownMenuRows.ts";
+import dropdownMenuRowsCode from "./examples/DropdownMenuRows.ts?raw";
 
 export const showcase: Showcase = {
   slug: "dropdown-menu",
@@ -28,6 +30,14 @@ export const showcase: Showcase = {
         "The checked row comes from the model, which each pick updates.",
       code: dropdownMenuRadioCode,
       render: (h) => DropdownMenuRadio(h, {}),
+    },
+    {
+      id: "rows",
+      title: "Icons, descriptions and links",
+      description:
+        "Rows with an icon or a line below the label, a row that stays open to report Copied, and link rows that Enter follows.",
+      code: dropdownMenuRowsCode,
+      render: (h) => DropdownMenuRows(h, {}),
     },
     {
       id: "icon-trigger",

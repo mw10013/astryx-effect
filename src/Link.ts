@@ -34,6 +34,7 @@ import { Icon } from "./Icon.ts";
 import {
   elementOf,
   type OmittedProps,
+  relFor,
   sharedOmissions,
   withStyleX,
   withThemeProps,
@@ -135,16 +136,6 @@ const linkColorStyles = stylex.create({
 });
 
 const NEW_TAB_LABEL = "(opens in new tab)";
-
-// Astryx 0.7.19 `Link/computeTargetAndRel.ts`: a new tab gets these tokens.
-const BLANK_TARGET_REL_TOKENS = ["noopener", "noreferrer"] as const;
-
-const relFor = (target: string | undefined, rel: string | undefined) => {
-  if (target !== "_blank") return rel;
-  const tokens = rel?.split(/\s+/u).filter(Boolean) ?? [];
-  const missing = BLANK_TARGET_REL_TOKENS.filter((t) => !tokens.includes(t));
-  return [...tokens, ...missing].join(" ");
-};
 
 export interface LinkProps {
   /** The accessible name, as `aria-label`, where the text alone is unclear. */

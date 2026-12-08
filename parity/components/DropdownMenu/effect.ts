@@ -1,9 +1,109 @@
+import * as Schema from "effect/Schema";
+import * as Html from "effect/ui/html/Html";
+import * as UiSchema from "effect/ui/UiSchema";
+
+import { Button } from "#astryx-effect/Button.ts";
+import {
+  DropdownMenu,
+  type DropdownMenuOption,
+} from "#astryx-effect/DropdownMenu.ts";
+import type { NodeOf } from "#parity/cases.ts";
 import type { Renderers } from "#parity/effect.ts";
-import { HeldMenu } from "#parity/shared/effect.ts";
+
+import type { DropdownMenuCaseOption, DropdownMenuRow } from "./cases.ts";
+
+type Props = NodeOf<"DropdownMenu">["props"];
+
+const SIDE = {
+  above: "top",
+  below: "bottom",
+  start: "inline-start",
+  end: "inline-end",
+} as const;
+
+const rowsOf = (options: readonly DropdownMenuCaseOption[]) =>
+  options.flatMap((option): readonly DropdownMenuRow[] =>
+    "type" in option
+      ? option.type === "radio-group"
+        ? option.items
+        : []
+      : [option],
+  );
+
+const lookOf = (
+  options: readonly DropdownMenuCaseOption[],
+): DropdownMenuOption[] =>
+  options.map((option) =>
+    "type" in option
+      ? option.type === "divider"
+        ? option
+        : {
+            type: "radio-group",
+            label: option.label,
+            items: option.items.map(({ value }) => ({ value })),
+          }
+      : {
+          value: option.value,
+          variant: option.variant,
+          endContent: option.endContent,
+          icon: option.icon,
+          description: option.description,
+          href: option.href,
+          target: option.target,
+          rel: option.rel,
+          hasCloseOnSelect: option.hasCloseOnSelect,
+        },
+  );
+
+const Message = UiSchema.TaggedEnum({
+  RequestedMenu: { open: Schema.Boolean },
+});
+
+/**
+ * A case's `DropdownMenu`, with `open` in its Model, which grants each
+ * request, as the app's callers hold theirs. The case's props travel as JSON.
+ */
+const HeldDropdownMenu = Html.component({
+  name: "HeldDropdownMenu",
+  props: Schema.Struct({ json: Schema.String }),
+  model: Schema.Struct({ open: Schema.Boolean }),
+  message: Message,
+}).make({
+  init: () => ({ open: false }),
+  update: ($, { open }) => $.evolve({ open }),
+  view: (h, model) => {
+    const props = JSON.parse(h.props.json) as Props;
+    return DropdownMenu(h, {
+      props: {
+        open: model.open,
+        items: rowsOf(props.items).map(
+          ({ value, label, disabled, checked }) => ({
+            value,
+            label,
+            disabled,
+            checked,
+          }),
+        ),
+        side: SIDE[props.placement ?? "below"],
+        align: props.alignment ?? "start",
+      },
+      onEmit: ({ _tag }) =>
+        _tag === "RequestedOpen" || _tag === "RequestedClose"
+          ? Message.RequestedMenu({ open: _tag === "RequestedOpen" })
+          : undefined,
+      items: lookOf(props.items),
+      menuWidth: props.menuWidth,
+      renderTrigger: ({ trigger }) =>
+        Button(h, {
+          label: props.trigger,
+          width: props.triggerWidth,
+          element: trigger({ element: h.button }),
+        }),
+    });
+  },
+});
 
 export const renderers: Renderers = {
   DropdownMenu: (h, node) =>
-    HeldMenu(h, {
-      props: { kind: "DropdownMenu", json: JSON.stringify(node.props) },
-    }),
+    HeldDropdownMenu(h, { props: { json: JSON.stringify(node.props) } }),
 };
