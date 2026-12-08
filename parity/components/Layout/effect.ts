@@ -1,6 +1,7 @@
 import {
   Layout,
   LayoutContent,
+  LayoutFooter,
   LayoutHeader,
   LayoutPanel,
 } from "#astryx-effect/Layout.ts";
@@ -25,6 +26,8 @@ export const renderers: Renderers = {
   },
   LayoutHeader: (h, node, render) =>
     LayoutHeader(h, node.props, node.children.map(render)),
+  LayoutFooter: (h, node, render) =>
+    LayoutFooter(h, node.props, node.children.map(render)),
   LayoutContent: (h, node, render) =>
     LayoutContent(h, node.props).children(...node.children.map(render)),
   LayoutPanel: (h, node, render) =>

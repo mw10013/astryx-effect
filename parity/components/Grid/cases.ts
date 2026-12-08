@@ -109,6 +109,12 @@ export const cases: readonly Case[] = [
     node: grid({ columns: 2, gap: 2, justify }, ...items(2)),
   })),
   {
+    // Taller than its rows, so the extra height shows below them.
+    id: "grid-height",
+    width: W,
+    node: grid({ columns: 2, gap: 2, height: 160 }, ...items(2)),
+  },
+  {
     id: "grid-sizes",
     width: W,
     node: grid(

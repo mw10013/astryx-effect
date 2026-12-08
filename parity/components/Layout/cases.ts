@@ -1,5 +1,6 @@
 import type {
   LayoutContentProps,
+  LayoutFooterProps,
   LayoutHeaderProps,
   LayoutPanelProps,
   LayoutProps as PortLayoutProps,
@@ -29,6 +30,10 @@ declare module "#parity/cases.ts" {
       readonly props: Omit<LayoutHeaderProps, "xstyle">;
       readonly children: readonly Child[];
     };
+    readonly LayoutFooter: {
+      readonly props: Omit<LayoutFooterProps, "xstyle">;
+      readonly children: readonly Child[];
+    };
     readonly LayoutContent: {
       readonly props: Omit<LayoutContentProps, "xstyle">;
       readonly children: readonly Child[];
@@ -52,6 +57,21 @@ const header = (props: Omit<LayoutHeaderProps, "xstyle"> = {}): Node => ({
   component: "LayoutHeader",
   props,
   children: [text("Header")],
+});
+
+const footer = (props: Omit<LayoutFooterProps, "xstyle"> = {}): Node => ({
+  component: "LayoutFooter",
+  props,
+  children: [text("Footer")],
+});
+
+/** Content taller than the frame, so a scroll shows. */
+const tallContent = (props: Omit<LayoutContentProps, "xstyle"> = {}): Node => ({
+  component: "LayoutContent",
+  props,
+  children: Array.from({ length: 12 }, (_, index) =>
+    text(`Line ${String(index + 1)}`, { display: "block" }),
+  ),
 });
 
 const content = (props: Omit<LayoutContentProps, "xstyle"> = {}): Node => ({
@@ -193,6 +213,58 @@ export const cases: readonly Case[] = [
     node: layout({
       contentWidth: "60%",
       header: header({ hasDivider: true }),
+      content: content(),
+    }),
+  },
+  {
+    id: "layout-footer",
+    width: LAYOUT_W,
+    node: layout({ header: header(), content: content(), footer: footer() }),
+  },
+  {
+    id: "layout-footer-divider-height",
+    width: LAYOUT_W,
+    node: layout({
+      start: start({ hasDivider: true }),
+      content: content(),
+      footer: footer({ hasDivider: true, height: 64, padding: 2 }),
+    }),
+  },
+  {
+    id: "layout-height-auto",
+    width: LAYOUT_W,
+    node: layout({ height: "auto", header: header(), content: content() }),
+  },
+  {
+    id: "layout-content-scrollable",
+    width: LAYOUT_W,
+    node: layout({
+      header: header({ hasDivider: true }),
+      content: tallContent({ isScrollable: true }),
+    }),
+  },
+  {
+    id: "layout-panel-scrollable",
+    width: LAYOUT_W,
+    node: layout({
+      start: {
+        component: "LayoutPanel",
+        props: { width: 160, hasDivider: true, isScrollable: true },
+        children: tallContent().children,
+      },
+      content: content(),
+    }),
+  },
+  {
+    id: "layout-header-height-padding",
+    width: LAYOUT_W,
+    node: layout({
+      header: header({
+        hasDivider: true,
+        height: 72,
+        paddingBlockEnd: 6,
+        label: "Site header",
+      }),
       content: content(),
     }),
   },

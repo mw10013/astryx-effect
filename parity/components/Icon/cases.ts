@@ -7,6 +7,7 @@ import {
 
 import { type Glyph, svg } from "#astryx-effect/glyph.ts";
 import type {
+  BuiltInIconName,
   IconColor,
   IconSize,
   IconProps as PortIconProps,
@@ -19,7 +20,8 @@ const Compass = svg(CompassSvg);
 const Ellipsis = svg(EllipsisSvg);
 const Folder = svg(FolderSvg);
 
-type IconProps = Omit<PortIconProps<Glyph>, "xstyle">;
+// A glyph, or a name Astryx's built-in icons resolve.
+type IconProps = Omit<PortIconProps<Glyph | BuiltInIconName>, "xstyle">;
 
 declare module "#parity/cases.ts" {
   interface NodeRegistry {
@@ -45,10 +47,22 @@ const ICON_COLORS = [
   "inherit",
   "primary",
   "secondary",
+  "tertiary",
   "disabled",
   "accent",
-  "error",
+  "info",
   "success",
+  "error",
+  "warning",
+  "blue",
+  "red",
+  "green",
+  "gray",
+  "cyan",
+  "teal",
+  "yellow",
+  "orange",
+  "pink",
   "purple",
 ] as const satisfies readonly IconColor[];
 
@@ -68,6 +82,19 @@ export const cases: readonly Case[] = [
     width: W,
     node: icon({ icon: glyph, size: "lg", label: name }),
   })),
+  // A name draws its built-in glyph in a 1em span.
+  ...(["close", "chevronDown"] as const).flatMap((name) =>
+    ICON_SIZES.map((size) => ({
+      id: `icon-name-${name.toLowerCase()}-${size}`,
+      width: W,
+      node: icon({ icon: name, size, color: "accent" }),
+    })),
+  ),
+  {
+    id: "icon-name-label",
+    width: W,
+    node: icon({ icon: "close", size: "lg", label: "Close" }),
+  },
   {
     // Beside a label, as the path draws its root folder.
     id: "icon-in-button",
