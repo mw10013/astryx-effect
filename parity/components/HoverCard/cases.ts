@@ -90,4 +90,25 @@ export const cases: readonly Case[] = [
     state: OPEN,
     expectedDiff: WHOLE_PIXEL_POPUP,
   },
+  {
+    id: "hover-card-start",
+    width: 480,
+    node: hoverCard(open({ side: "inline-start" })),
+    state: OPEN,
+    expectedDiff: WHOLE_PIXEL_POPUP,
+  },
+  ...(["center", "end"] as const).map((align): Case => ({
+    id: `hover-card-below-${align}`,
+    width: W,
+    node: hoverCard(open({ side: "bottom", align })),
+    state: OPEN,
+    ...(align === "end" && { expectedDiff: WHOLE_PIXEL_POPUP }),
+  })),
+  {
+    // A real pointer on the trigger, which opens the card after its delay.
+    id: "hover-card-hover-open",
+    width: W,
+    node: hoverCard(),
+    state: { pointer: { x: W / 2, y: 100 }, opensPopover: true },
+  },
 ];

@@ -92,4 +92,13 @@ export const cases: readonly Case[] = [
   // An item with no caption keeps the band's space, with no backing.
   lightbox("lightbox-gallery-middle", { media: GALLERY, index: 1 }, "Previous"),
   lightbox("lightbox-gallery-last", { media: GALLERY, index: 2 }, "Close"),
+  // No alt: the region reads "Image 2 of 3".
+  lightbox(
+    "lightbox-gallery-no-alt",
+    {
+      media: GALLERY.map((item) => ({ ...item, alt: "" })),
+      index: 1,
+    },
+    "Previous",
+  ),
 ];

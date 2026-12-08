@@ -2,6 +2,7 @@ import {
   colorStyles,
   sizeByLevelStyles,
   sizeByTypeStyles,
+  textWrapStyles,
   weightStyles,
 } from "@astryxdesign/core/Text/text.stylex";
 
@@ -32,6 +33,10 @@ const DISPLAY_TYPES = keys(sizeByTypeStyles).filter((type) =>
 ) as ("display-1" | "display-2" | "display-3")[];
 const COLORS = keys(colorStyles);
 const WEIGHTS = keys(weightStyles);
+const TEXT_WRAPS = keys(textWrapStyles);
+
+/** A word wider than the case, so the break shows. */
+const UNBROKEN = "Supercalifragilisticexpialidocious and more";
 
 const heading = (
   children: string,
@@ -84,6 +89,25 @@ export const cases: readonly Case[] = [
     width: W,
     node: heading("Justified", { level: 3, justify }),
   })),
+  // Applies under `maxLines`, whose default break is `break-all` at one
+  // line and `break-word` beyond it, so each case draws the other one.
+  {
+    id: "heading-word-break-break-word",
+    width: 200,
+    node: heading(UNBROKEN, { level: 3, maxLines: 1, wordBreak: "break-word" }),
+  },
+  {
+    id: "heading-word-break-break-all",
+    width: 200,
+    node: heading(UNBROKEN, { level: 3, maxLines: 2, wordBreak: "break-all" }),
+  },
+  ...TEXT_WRAPS.filter((textWrap) => textWrap !== "balance").map(
+    (textWrap) => ({
+      id: `heading-text-wrap-${textWrap}`,
+      width: 200,
+      node: heading(LONG, { level: 3, textWrap }),
+    }),
+  ),
   {
     id: "heading-balance",
     width: 200,

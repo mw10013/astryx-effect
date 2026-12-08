@@ -1,6 +1,7 @@
 import {
   Layout,
   LayoutContent,
+  LayoutFooter,
   LayoutHeader,
   LayoutPanel,
 } from "@astryxdesign/core/Layout";
@@ -29,6 +30,12 @@ export const renderers: Renderers = {
   LayoutHeader: (node, render) =>
     createElement(
       loose(LayoutHeader),
+      { ...node.props },
+      ...node.children.map(render),
+    ),
+  LayoutFooter: (node, render) =>
+    createElement(
+      loose(LayoutFooter),
       { ...node.props },
       ...node.children.map(render),
     ),

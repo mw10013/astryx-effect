@@ -48,4 +48,49 @@ export const cases: readonly Case[] = [
       ),
     ),
   },
+  {
+    id: "hstack-wrap-reverse",
+    width: 160,
+    node: hstack(
+      { gap: 2, wrap: "wrap-reverse" },
+      ...["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot"].map((word) =>
+        text(word),
+      ),
+    ),
+  },
+  // The aliases, which `hAlign` and `vAlign` override.
+  {
+    id: "hstack-justify-between",
+    width: W,
+    node: hstack({ justify: "between" }, ...three()),
+  },
+  {
+    id: "hstack-align-end",
+    width: W,
+    node: hstack({ gap: 2, align: "end" }, ...tall()),
+  },
+  {
+    id: "hstack-halign-over-justify",
+    width: W,
+    node: hstack({ hAlign: "end", justify: "start" }, ...three()),
+  },
+  {
+    id: "hstack-height",
+    width: W,
+    node: hstack({ gap: 2, height: 120, align: "center" }, ...three()),
+  },
+  {
+    // Wider than the case, so it scrolls.
+    id: "hstack-scrollable",
+    width: 160,
+    node: hstack(
+      { gap: 2, isScrollable: true },
+      ...["Alpha", "Bravo", "Charlie", "Delta"].map((word) => text(word)),
+    ),
+  },
+  {
+    id: "hstack-as-ul",
+    width: W,
+    node: hstack({ gap: 2, as: "ul" }, ...three()),
+  },
 ];

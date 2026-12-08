@@ -8,6 +8,9 @@ export const renderers: Renderers = {
   Icon: (node) =>
     createElement(loose(Icon), {
       ...node.props,
-      icon: glyphComponent(node.props.icon),
+      icon:
+        typeof node.props.icon === "string"
+          ? node.props.icon
+          : glyphComponent(node.props.icon),
     }),
 };

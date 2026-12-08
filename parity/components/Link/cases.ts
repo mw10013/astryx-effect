@@ -82,9 +82,52 @@ export const cases: readonly Case[] = [
     node: link({ maxLines: 1 }, LONG),
   },
   {
+    id: "link-maxlines-2",
+    width: 200,
+    node: link({ maxLines: 2 }, LONG),
+  },
+  {
     id: "link-display-block",
     width: W,
     node: link({ display: "block" }),
+  },
+  {
+    // An `<a>` without `href`, which no `:link` style reaches.
+    id: "link-no-href",
+    width: W,
+    node: link({ href: undefined }),
+  },
+  {
+    // Focus finds it by `label`, its accessible name over the text.
+    id: "link-label-focus-visible",
+    width: W,
+    node: ringRoom(link({ label: "Documentation home" })),
+    state: { pseudo: "focus-visible", target: "Documentation home" },
+  },
+  {
+    id: "link-target-rel",
+    width: W,
+    node: link({ target: "_blank", rel: "noopener" }),
+  },
+  {
+    id: "link-download",
+    width: W,
+    node: link({ download: "docs.pdf" }, "Download the docs"),
+  },
+  {
+    // The new-tab text is visually hidden; the name carries it.
+    id: "link-new-tab-label",
+    width: W,
+    node: ringRoom(
+      link(
+        { isExternalLink: true, newTabLabel: "in a new window" },
+        "Astryx on GitHub",
+      ),
+    ),
+    state: {
+      pseudo: "focus-visible",
+      target: "Astryx on GitHub in a new window",
+    },
   },
   {
     id: "link-in-text",
