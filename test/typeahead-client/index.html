@@ -1,0 +1,55 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Typeahead keyboard</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Effect from "effect/Effect";
+      import * as Layer from "effect/Layer";
+      import * as Schema from "effect/Schema";
+      import * as BrowserHost from "effect/ui/html/BrowserHost";
+      import * as Html from "effect/ui/html/Html";
+      import * as Combobox from "effect/ui/kit/Combobox";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import { Typeahead } from "../../src/Typeahead.ts";
+
+      const CITIES = [
+        { value: "nyc", label: "New York" },
+        { value: "lon", label: "London" },
+        { value: "par", label: "Paris" },
+        { value: "sfo", label: "San Francisco" },
+      ];
+
+      const Message = UiSchema.TaggedEnum({
+        Picked: { value: Combobox.ComboboxValue },
+      });
+
+      const Page = Html.component({
+        name: "Page",
+        model: Schema.Struct({ city: Combobox.ComboboxValue }),
+        message: Message,
+      }).make({
+        init: () => ({ city: null }),
+        update: ($, { value }) => $.evolve({ city: () => value }),
+        view: (h, model) =>
+          h.div.children(
+            Typeahead(h, {
+              label: "City",
+              props: { items: CITIES, value: model.city },
+              onEmit: { Picked: ({ value }) => Message.Picked({ value }) },
+            }),
+            h.output.children(`picked=${model.city ?? "none"}`),
+          ),
+      });
+      BrowserHost.mount(Page, {}, document.querySelector("#mounted"), {
+        head: false,
+        key: "page",
+      }).pipe(Layer.launch, Effect.runFork);
+    </script>
+  </body>
+</html>
