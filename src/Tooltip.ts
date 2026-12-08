@@ -11,6 +11,8 @@
  * placement, and the trigger rules (a `<button>` or an `<a href>`). Its
  * props, `open` aside, are the kit's `TooltipProps`, and `view` draws the
  * trigger with the kit's `trigger` part. Astryx's `content` is the text.
+ * Unless `props` says otherwise, the tooltip keeps Astryx's gutter from the
+ * viewport's edges, `collisionPadding` `LAYER_GUTTER`.
  *
  * As Astryx's, the tooltip is its trigger's accessible description unless
  * its text repeats the trigger's name: its `aria-label`, or the text a
@@ -53,6 +55,7 @@ import * as View from "effect/ui/View";
 
 import {
   elementOf,
+  LAYER_GUTTER,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -309,7 +312,11 @@ export const Tooltip = <M, R = never>(
     !repeatsTriggerName(options.view, options.content);
   return HeldTooltip(h, {
     key: options.key,
-    props: { ...options.props, describesTrigger },
+    props: {
+      collisionPadding: LAYER_GUTTER,
+      ...options.props,
+      describesTrigger,
+    },
     view: (tooltip) =>
       withStyleX(elementOf(h, "div"), styles.wrapperContents).children(
         options.view({ trigger: tooltip.trigger, open: tooltip.open }),

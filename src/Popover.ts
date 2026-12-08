@@ -12,7 +12,8 @@
  * kit's `PopoverProps` and `PopoverEvents`, and `view` draws the trigger with
  * the kit's `trigger` part. The caller holds `open`, as the kit asks. Astryx
  * places a popover below its trigger at the start, so `align` is `start`
- * unless `props` says otherwise.
+ * unless `props` says otherwise, and keeps it Astryx's gutter from the
+ * viewport's edges, `collisionPadding` `LAYER_GUTTER`.
  *
  * Left out: Astryx's hidden close button, which shows when Tab reaches it,
  * where the kit closes on Tab out of the popup; the bottom sheet under a
@@ -40,6 +41,7 @@ import type * as View from "effect/ui/View";
 
 import {
   elementOf,
+  LAYER_GUTTER,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -196,7 +198,7 @@ export interface PopoverOptions<M>
 export const Popover = <M>(h: Html.H<M>, options: PopoverOptions<M>) =>
   KitPopover.Popover(h, {
     key: options.key,
-    props: { align: "start", ...options.props },
+    props: { align: "start", collisionPadding: LAYER_GUTTER, ...options.props },
     onEmit: options.onEmit,
     view: (popover) =>
       withStyleX(elementOf(h, "div"), popoverStyles.anchorWrapper).children(
