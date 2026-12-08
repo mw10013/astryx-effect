@@ -77,6 +77,14 @@ export const withThemeProps = <B extends Styled<B>>(
   return element.class(stableClassName(component)).attrs(data);
 };
 
+/** Astryx's `isRenderable`: nothing, a boolean and `""` draw nothing. */
+export const isRenderable = (input: unknown): boolean =>
+  input !== undefined &&
+  input !== null &&
+  typeof input !== "boolean" &&
+  input !== "" &&
+  !(Array.isArray(input) && input.length === 0);
+
 // Astryx 0.7.19 `Link/computeTargetAndRel.ts`: a new tab gets these tokens.
 const BLANK_TARGET_REL_TOKENS = ["noopener", "noreferrer"] as const;
 

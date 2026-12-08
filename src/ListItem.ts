@@ -44,6 +44,7 @@ import { FOCUS_OWNER, focusOwnerStyles } from "./focusOwner.ts";
 import {
   elementOf,
   type ElementOf,
+  isRenderable,
   type OmittedProps,
   relFor,
   withStyleX,
@@ -281,14 +282,6 @@ export const ListItemOmittedProps = {
     reason: "Deprecated form of `swipe`'s options.",
   },
 } satisfies OmittedProps;
-
-/** Astryx's `isRenderable`: nothing, a boolean and `""` draw nothing. */
-const isRenderable = (input: unknown): boolean =>
-  input !== undefined &&
-  input !== null &&
-  typeof input !== "boolean" &&
-  input !== "" &&
-  !(Array.isArray(input) && input.length === 0);
 
 /**
  * One row of a `List` with Astryx's look. `list` is the list's settings,

@@ -37,6 +37,7 @@ import { Icon } from "./Icon.ts";
 import type { IconName, NamespacedIconName } from "./icons.ts";
 import {
   elementOf,
+  isRenderable,
   type OmittedProps,
   relFor,
   type Styled,
@@ -384,14 +385,6 @@ const isRadioGroup = <M>(
   option: DropdownMenuOption<M>,
 ): option is DropdownMenuRadioGroupData<M> =>
   "type" in option && option.type === "radio-group";
-
-/** Astryx's `isRenderable`: nothing, a boolean and `""` draw nothing. */
-const isRenderable = (input: unknown): boolean =>
-  input !== undefined &&
-  input !== null &&
-  typeof input !== "boolean" &&
-  input !== "" &&
-  !(Array.isArray(input) && input.length === 0);
 
 /** The row's icon, label, description and end content, in Item's cells. */
 const rowContent = <M>(
