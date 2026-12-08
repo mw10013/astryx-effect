@@ -14,6 +14,9 @@
  * Unlike Astryx's, a disabled input is natively `disabled`, as the kit's
  * `Input` makes it, so it leaves the tab order; Astryx keeps it focusable
  * with `aria-disabled`, and its focus ring for that case is left out.
+ *
+ * Left out: `statusVariant: 'tooltip'`, which hides the status message behind
+ * hover and focus; use `attached` or `detached` (#146).
  */
 
 import {

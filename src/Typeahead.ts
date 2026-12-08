@@ -33,9 +33,10 @@
  * kit's behavior, where Astryx restores the token.
  *
  * Left out: async and debounced search (`debounceMs`, the busy spinner);
- * `renderItem` and item icons or descriptions; group headings; the `menu`
- * slot; selecting the text when editing starts; the status `tooltip`
- * placement; `disabledMessage` and `labelTooltip`.
+ * `renderItem` and item icons or descriptions; group headings; the `menu` slot;
+ * selecting the text when editing starts; `disabledMessage` and `labelTooltip`;
+ * `statusVariant: 'tooltip'`, which hides the status message behind hover and
+ * focus; use `attached` or `detached` (#146).
  */
 
 import { layerAnimations } from "@astryxdesign/core/Layer/layerAnimations.stylex";

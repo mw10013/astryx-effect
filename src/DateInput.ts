@@ -20,10 +20,11 @@
  * June 18, 2025, and reads many spellings. Text it can't read reverts on
  * blur, where Astryx keeps it and reports an entry error.
  *
- * Left out: a click or ArrowDown in the input opening the popover, where
- * the kit opens it from the button alone; the popover's hidden close button;
- * the bottom sheet and the native picker under a finger; calendar systems
- * other than Gregorian.
+ * Left out: a click or ArrowDown in the input opening the popover, where the
+ * kit opens it from the button alone; the popover's hidden close button; the
+ * bottom sheet and the native picker under a finger; calendar systems other
+ * than Gregorian; `statusVariant: 'tooltip'`, which hides the status message
+ * behind hover and focus; use `attached` or `detached` (#146).
  */
 
 import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";

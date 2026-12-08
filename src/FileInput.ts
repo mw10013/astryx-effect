@@ -21,9 +21,11 @@
  * native button; the hidden native `<input type="file">`, since the kit
  * picks through `HtmlFiles.pick` and a form submits no files; the
  * announcements Astryx makes on a pick and while busy; the "Clear" tooltip
- * on the clear button. Several files dropped on a single-file field are the
- * kit's `too-many-files` rejection, where Astryx keeps the first; Astryx's
- * own rejection messages are the caller's to word.
+ * on the clear button; `statusVariant: 'tooltip'`, which hides the status
+ * message behind hover and focus; use `attached` or `detached` (#146).
+ * Several files dropped on a single-file field are the kit's `too-many-files`
+ * rejection, where Astryx keeps the first; Astryx's own rejection messages
+ * are the caller's to word.
  */
 
 import {

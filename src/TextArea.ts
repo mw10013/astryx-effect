@@ -20,6 +20,9 @@
  *
  * Unlike Astryx's, a disabled text area is natively `disabled`, as the kit's
  * controls are, so it leaves the tab order.
+ *
+ * Left out: `statusVariant: 'tooltip'`, which hides the status message behind
+ * hover and focus; use `attached` or `detached` (#146).
  */
 
 import {

@@ -212,14 +212,16 @@ const PORTS = [
     name: "TextInput",
     file: "TextInput.ts",
     lookProps: "TextInputLookProps",
-    // Astryx's `tooltip` placement draws a tooltip, which is not ported.
+    // Astryx's `tooltip` hides the status message behind hover and focus;
+    // left out on purpose (#146).
     narrowed: { statusVariant: "'attached' | 'detached'" },
   },
   {
     name: "FileInput",
     file: "FileInput.ts",
     lookProps: "FileInputLookProps",
-    // Astryx's `tooltip` placement draws a tooltip, which is not ported.
+    // Astryx's `tooltip` hides the status message behind hover and focus;
+    // left out on purpose (#146).
     narrowed: { statusVariant: "'attached' | 'detached'" },
   },
   {
@@ -256,7 +258,8 @@ const PORTS = [
     name: "TextArea",
     file: "TextArea.ts",
     lookProps: "TextAreaLookProps",
-    // Astryx's `tooltip` placement draws a tooltip, which is not ported.
+    // Astryx's `tooltip` hides the status message behind hover and focus;
+    // left out on purpose (#146).
     narrowed: { statusVariant: "'attached' | 'detached'" },
   },
   // `element` takes the caller's `h.div` for the popup, where Astryx takes
@@ -289,14 +292,16 @@ const PORTS = [
     name: "Selector",
     file: "Selector.ts",
     lookProps: "SelectorLookProps",
-    // Astryx's `tooltip` placement draws a tooltip, which is not ported.
+    // Astryx's `tooltip` hides the status message behind hover and focus;
+    // left out on purpose (#146).
     narrowed: { statusVariant: "'attached' | 'detached'" },
   },
   {
     name: "Typeahead",
     file: "Typeahead.ts",
     lookProps: "TypeaheadLookProps",
-    // Astryx's `tooltip` placement draws a tooltip, which is not ported.
+    // Astryx's `tooltip` hides the status message behind hover and focus;
+    // left out on purpose (#146).
     narrowed: { statusVariant: "'attached' | 'detached'" },
   },
   // `element` takes the caller's `h.div` for the menu, where Astryx takes
@@ -401,21 +406,24 @@ const PORTS = [
     name: "DateInput",
     file: "DateInput.ts",
     lookProps: "DateInputLookProps",
-    // Astryx's `tooltip` placement draws a tooltip, which is not ported.
+    // Astryx's `tooltip` hides the status message behind hover and focus;
+    // left out on purpose (#146).
     narrowed: { statusVariant: "'attached' | 'detached'" },
   },
   {
     name: "DateRangeInput",
     file: "DateRangeInput.ts",
     lookProps: "DateRangeInputLookProps",
-    // Astryx's `tooltip` placement draws a tooltip, which is not ported.
+    // Astryx's `tooltip` hides the status message behind hover and focus;
+    // left out on purpose (#146).
     narrowed: { statusVariant: "'attached' | 'detached'" },
   },
   {
     name: "TimeInput",
     file: "TimeInput.ts",
     lookProps: "TimeInputLookProps",
-    // Astryx's `tooltip` placement draws a tooltip, which is not ported.
+    // Astryx's `tooltip` hides the status message behind hover and focus;
+    // left out on purpose (#146).
     narrowed: { statusVariant: "'attached' | 'detached'" },
   },
   {
@@ -427,7 +435,8 @@ const PORTS = [
     name: "NumberInput",
     file: "NumberInput.ts",
     lookProps: "NumberInputLookProps",
-    // Astryx's `tooltip` placement draws a tooltip, which is not ported.
+    // Astryx's `tooltip` hides the status message behind hover and focus;
+    // left out on purpose (#146).
     narrowed: { statusVariant: "'attached' | 'detached'" },
   },
   {
