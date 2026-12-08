@@ -51,6 +51,11 @@ const tooltipNode = (props: Partial<TooltipProps> = {}): Node => ({
   children: [],
 });
 
+const WHOLE_PIXEL_POPUP = {
+  reason:
+    "The kit sets a popup's `left` and `top` on whole device pixels; Astryx leaves it at the fraction of a pixel it computes, so the popup's 1px border and text sit up to half a pixel apart",
+} as const;
+
 const focusCases: readonly Case[] = (
   [
     ["tooltip-top", tooltip()],
@@ -68,11 +73,23 @@ const focusCases: readonly Case[] = (
     ],
     // Too tall for the room above: it flips below, wrapped at 300px.
     ["tooltip-long", tooltip({ content: LONG_TOOLTIP, align: "center" })],
-  ] as const
-).map(([id, node]) => ({
+    // Beside the button, where Astryx lands half a pixel off the grid.
+    [
+      "tooltip-side-start",
+      tooltip({ side: "inline-start", align: "center" }),
+      WHOLE_PIXEL_POPUP,
+    ],
+    [
+      "tooltip-side-end",
+      tooltip({ side: "inline-end", align: "center" }),
+      WHOLE_PIXEL_POPUP,
+    ],
+  ] satisfies readonly (readonly [string, Node, typeof WHOLE_PIXEL_POPUP?])[]
+).map(([id, node, expectedDiff]) => ({
   id,
   width: 400,
   node,
+  ...(expectedDiff === undefined ? {} : { expectedDiff }),
   state: {
     pseudo: "focus-visible" as const,
     target: "Trash",
