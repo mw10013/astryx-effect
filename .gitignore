@@ -9,3 +9,4 @@ site/dist/
 .alchemy/
 .env.*
 .playwright-cli/
+.verify/
