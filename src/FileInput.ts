@@ -335,6 +335,7 @@ export const FileInput = <M>(h: Html.H<M>, props: FileInputProps<M>) => {
     },
     props: props.props,
     error: props.error,
+    describesRequired: true,
     control: ({ control, status, isAttached, isDisabled, describedBy }) =>
       KitFileDrop.FileDrop(h, {
         props: { ...props.props, disabled: isDisabled || isLoading },

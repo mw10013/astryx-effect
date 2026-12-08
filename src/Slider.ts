@@ -57,7 +57,6 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
 export type SliderOrientation = "horizontal" | "vertical";
 export type SliderValueDisplay = "tooltip" | "text" | "none";
@@ -466,15 +465,14 @@ export const Slider = <M>(h: Html.H<M>, props: SliderProps<M>) => {
   const valueDisplay = props.valueDisplay ?? "tooltip";
   const format = props.formatValue ?? String;
   const marks = props.marks ?? [];
-  const isRequired = props.isRequired === true && props.isOptional !== true;
   const labelId = h.id("slider-label", props.label);
-  const requiredId = h.id("slider-required", props.label);
   return TextField(h, {
     id: "slider",
     key: props.key,
     look: { ...props, statusVariant: "detached" },
     props: props.props,
     error: props.error,
+    describesRequired: true,
     // A range is a group of two thumbs that the label names; a single
     // thumb's input is the field's control, which the label points at.
     label: isRange ? elementOf(h, "div").attr("id", labelId) : undefined,
@@ -525,12 +523,7 @@ export const Slider = <M>(h: Html.H<M>, props: SliderProps<M>) => {
             const input = (isRange ? member(h.input) : control(h.input))
               .attr("aria-label", isRange ? THUMB_NAMES[index] : undefined)
               .attr("aria-valuetext", props.formatValue?.(shown))
-              .attr(
-                "aria-describedby",
-                [describedBy, isRequired ? requiredId : undefined]
-                  .filter((id) => id !== undefined)
-                  .join(" ") || undefined,
-              )
+              .attr("aria-describedby", describedBy)
               .attr("name", props.htmlName);
             const element = withStyleX(
               withThemeProps(elementOf(h, "div"), "slider-thumb", {
@@ -665,13 +658,6 @@ export const Slider = <M>(h: Html.H<M>, props: SliderProps<M>) => {
                       ? `${format(slider.values[0])} – ${format(slider.values[1])}`
                       : format(slider.values[0]),
                   ),
-              isRequired &&
-                withStyleX(
-                  elementOf(h, "span"),
-                  visuallyHiddenStyles.visuallyHidden,
-                )
-                  .attr("id", requiredId)
-                  .children("Required"),
             );
         },
       }),
