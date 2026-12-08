@@ -52,4 +52,9 @@ export const cases: readonly Case[] = [
     width: W,
     node: spinner({ size: "lg", label: "Loading images" }),
   },
+  {
+    id: "spinner-aria-label",
+    width: W,
+    node: spinner({ "aria-label": "Loading data" }),
+  },
 ];

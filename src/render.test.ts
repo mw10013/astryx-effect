@@ -19,7 +19,7 @@ import type { NamespacedIconName } from "./icons.ts";
 import { SideNav, type SideNavRenderMode } from "./SideNav.ts";
 import { SideNavHeading } from "./SideNavHeading.ts";
 import { SideNavItem } from "./SideNavItem.ts";
-import { Spinner } from "./Spinner.ts";
+import { Spinner, type SpinnerProps } from "./Spinner.ts";
 import { Stack } from "./Stack.ts";
 import { sortTableData, Table, type TableSortState } from "./Table.ts";
 import { Text } from "./Text.ts";
@@ -529,6 +529,22 @@ describe("Spinner", () => {
     const labelled = Spinner(h, { label: "Loading images" });
     assert.strictEqual(labelled.tag, "div");
     assert.include(labelled.elementAttrs.class.split(" "), "astryx-spinner");
+  });
+
+  it("is named by its aria-label over its label, unless it is blank", async () => {
+    const nameOf = (props: SpinnerProps) =>
+      renderView((h) => Spinner(h, props)).then((html) =>
+        attrOf(html, "span", "aria-label"),
+      );
+    assert.strictEqual(
+      await nameOf({ "aria-label": "Loading data" }),
+      "Loading data",
+    );
+    assert.strictEqual(
+      await nameOf({ "aria-label": "Loading data", label: "Images" }),
+      "Loading data",
+    );
+    assert.strictEqual(await nameOf({ "aria-label": " " }), "Loading");
   });
 });
 
