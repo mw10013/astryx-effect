@@ -37,17 +37,19 @@ const tooltip = (props: Partial<TooltipProps> = {}): Node =>
           ? props.align
           : "start",
     },
-    {
-      component: "Tooltip",
-      props: {
-        content: "Move to Trash",
-        button: { label: "Trash", variant: "secondary" },
-        align: "start",
-        ...props,
-      },
-      children: [],
-    },
+    tooltipNode(props),
   );
+
+const tooltipNode = (props: Partial<TooltipProps> = {}): Node => ({
+  component: "Tooltip",
+  props: {
+    content: "Move to Trash",
+    button: { label: "Trash", variant: "secondary" },
+    align: "start",
+    ...props,
+  },
+  children: [],
+});
 
 const focusCases: readonly Case[] = (
   [
@@ -55,6 +57,9 @@ const focusCases: readonly Case[] = (
     ["tooltip-bottom", tooltip({ side: "bottom" })],
     ["tooltip-center", tooltip({ align: "center" })],
     ["tooltip-end", tooltip({ align: "end" })],
+    // Room above within Astryx's 16px gutter from the viewport's top: it
+    // flips below.
+    ["tooltip-flip", vstack({ padding: 6, hAlign: "start" }, tooltipNode())],
     // A tooltip whose width rounds up to an odd pixel, where half of it isn't
     // whole.
     [
@@ -77,6 +82,24 @@ const focusCases: readonly Case[] = (
 
 export const cases: readonly Case[] = [
   ...focusCases,
+  {
+    // At the end of a button with less than the gutter's room on its left.
+    id: "tooltip-end-flip",
+    width: 400,
+    node: vstack(
+      { padding: 10, hAlign: "start" },
+      tooltipNode({ align: "end" }),
+    ),
+    state: {
+      pseudo: "focus-visible",
+      target: "Trash",
+      opensPopover: true,
+    },
+    expectedDiff: {
+      reason:
+        "Out of room at its end alignment, Astryx narrows the tooltip to the room left, wraps its text and flips it below; the kit keeps its width and flips its alignment to the start, above",
+    },
+  },
   {
     // Disabled, focus on the trigger shows no tooltip.
     id: "tooltip-disabled",
