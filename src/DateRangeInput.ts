@@ -21,7 +21,9 @@
  * it opened it again.
  *
  * Left out: the popover's hidden close button; calendar systems other than
- * Gregorian; the announcement as the popover opens.
+ * Gregorian; the announcement as the popover opens; `statusVariant: 'tooltip'`,
+ * which hides the status message behind hover and focus; use `attached` or
+ * `detached` (#146).
  */
 
 import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";

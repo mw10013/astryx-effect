@@ -11,6 +11,12 @@
  * The behavior props, `props`, `onEmit` and each item's `value`, `disabled`
  * and `readOnly`, are the kit's, as `effect/ui/kit/RadioGroup` documents
  * them. The look props keep Astryx's names.
+ *
+ * Left out: the sliding selection and the drag that carries it across the
+ * segments; the touch press feedback and wider touch target; the arrow-key
+ * hint. `disabledMessage` is a `title` on the group, not a tooltip: the
+ * kit's `Tooltip` triggers only on a button or a link, and a disabled
+ * group's segments take no focus.
  */
 
 import {
@@ -261,11 +267,6 @@ const iconSizeStyles = stylex.create({
  * and pick it, wrapping at the ends, and a click picks. Each pick emits the
  * kit's `Picked`. The items are the third argument, where Astryx takes
  * `SegmentedControlItem` children.
- *
- * It has no sliding selection, touch press feedback, wider touch target or
- * arrow-key hint. `disabledMessage` is a `title` on the group, not a
- * tooltip: the kit's `Tooltip` triggers only on a button or a link, and a
- * disabled group's segments take no focus.
  *
  * The result carries the kit component it draws as `RadioGroup`. A `Scene`
  * of the caller, where that component is a leaf, sends its events with

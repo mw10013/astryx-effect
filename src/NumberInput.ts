@@ -22,9 +22,11 @@
  * `decrement` buttons, out of the tab order, which step once on a press and
  * repeat while held.
  *
- * Left out: a disabled input is natively `disabled`, as the kit makes it, so
- * it leaves the tab order, where Astryx keeps it focusable; the press
- * feedback on a stepper under touch; `InputGroup` placement.
+ * Left out: a disabled input is natively `disabled`, as the kit makes it, so it
+ * leaves the tab order, where Astryx keeps it focusable; the press feedback on
+ * a stepper under touch; `InputGroup` placement; `statusVariant: 'tooltip'`,
+ * which hides the status message behind hover and focus; use `attached` or
+ * `detached` (#146).
  */
 
 import {

@@ -26,8 +26,9 @@
  *
  * Left out: `variant`s other than `input`; options' descriptions and icons,
  * dividers and sections; `hasSearch`, `hasClear`, `renderOption`,
- * `renderValue`, `startIcon`, `isLoading`; the bottom sheet; the status
- * `tooltip` placement.
+ * `renderValue`, `startIcon`, `isLoading`; the bottom sheet;
+ * `statusVariant: 'tooltip'`, which hides the status message behind hover and
+ * focus; use `attached` or `detached` (#146).
  */
 
 import { layerAnimations } from "@astryxdesign/core/Layer/layerAnimations.stylex";

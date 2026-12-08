@@ -56,6 +56,11 @@ import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 export type FieldStatusType = "error" | "warning" | "success";
 /** The status an invalid field leaves to `status`; `props.invalid` is the error. */
 export type FieldLookStatusType = Exclude<FieldStatusType, "error">;
+/**
+ * Where the status message sits. Astryx's `tooltip`, which hides the message
+ * behind hover and focus, is left out on purpose: use `attached` or
+ * `detached` (#146).
+ */
 export type FieldStatusVariant = "attached" | "detached";
 export type EnterKeyHint =
   | "enter"

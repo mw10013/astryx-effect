@@ -18,7 +18,9 @@
  * time outside them commits nothing and reverts, as text the kit can't read
  * does on blur, where Astryx keeps it and reports an entry error.
  *
- * Left out: the bottom sheet and the native picker under a finger.
+ * Left out: the bottom sheet and the native picker under a finger;
+ * `statusVariant: 'tooltip'`, which hides the status message behind hover and
+ * focus; use `attached` or `detached` (#146).
  */
 
 import * as stylex from "@stylexjs/stylex";

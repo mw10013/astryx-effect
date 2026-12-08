@@ -24,7 +24,9 @@
  * Astryx's direction when nothing opened it) and the settled open of a dialog
  * present on page load; the touch entrance hold, `ModalAnnounceProvider` and
  * the focus repair Astryx runs on removal; the corner variables a full-bleed
- * child reads; the title's `tabIndex` and autofocus.
+ * child reads; the title's `tabIndex` and autofocus. `Dialog` takes no
+ * `purpose: 'required'`: draw `AlertDialog`, a `role="alertdialog"` whose
+ * caller refuses the Escape close.
  */
 
 import type { ButtonVariant } from "@astryxdesign/core/Button";

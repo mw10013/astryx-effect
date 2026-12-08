@@ -1,6 +1,13 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-/** Astryx's `Text`, ported from Astryx 0.7.19 `Text/Text.tsx`. */
+/**
+ * Astryx's `Text`, ported from Astryx 0.7.19 `Text/Text.tsx`.
+ *
+ * Left out: the custom types and colors a theme adds by augmenting Astryx's
+ * `CustomTextTypes` and `TextColorMap`, since `type` and `color` take the
+ * built-in ones; the context that tells a `Link` inside a clamped text to
+ * keep the clamp.
+ */
 
 import {
   colorStyles,

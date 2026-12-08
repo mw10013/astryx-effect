@@ -19,8 +19,11 @@
  * exported `NavItem/navItemStyles.stylex.ts` look, as Astryx's item reads
  * its `TopNav`'s drawer mode from context.
  *
- * Left out: the action mode, a `TopNavItem` without `href` that acts as a
- * button; the drawer row's `size`; the touch press.
+ * Left out: the action mode, where Astryx's item with `onClick` and no
+ * `href` acts as a button, since this one stays a link; the drawer row's
+ * `size`, since the row is always `md`; the touch press. Astryx's CLI page
+ * prints neither `onClick` nor `size`, so `TopNavItemOmittedProps`, which
+ * `src/props.test.ts` holds to that page, cannot list them.
  */
 
 import { navItemStyles } from "@astryxdesign/core/NavItem/navItemStyles.stylex";
