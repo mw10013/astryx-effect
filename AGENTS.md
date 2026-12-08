@@ -13,3 +13,19 @@ Write everything in Effect.
 - `vp run inspect` reads and drives this checkout's running docs site (`vp run dev`) through Effect UI's message log. Run it with no arguments to list its tools, then `vp run inspect <tool> '<json-args>'`.
 - When an Effect UI page behaves wrong (a key does nothing, focus lands wrong, a popover or dialog acts up, state looks off), start the dev server and run `list_entries`, `get_chain` and `get_state` before changing code. Say in your report whether you used it and what it showed. It does not help with CSS or layout bugs; parity and browser tests cover those.
 - The log lives in memory and is lost when the dev server restarts. Builds and the deployed site have no DevTools.
+
+## Rules and what enforces them
+
+A rule a check enforces needs no prose above; the check's message names the fix. When an agent repeats a mistake, add its rule here with the highest check that can catch it.
+
+| Rule                                                                                 | Enforced by                                                      |
+| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| `src/` imports only Astryx, StyleX, Effect, `d3-shape`, `d3-array` and its own files | `no-restricted-imports` override in `vite.config.ts` (`vp lint`) |
+| `src/` formats and collates text in `LOCALE` from `src/locale.ts`                    | `astryx/locale` in `scripts/lint/astryx.ts` (`vp lint`)          |
+| The site draws an Astryx component through its port, never Astryx's own styles       | `no-restricted-imports` override for `site/**` (`vp lint`)       |
+| A parity folder imports no other component's folder                                  | `no-restricted-imports` override (`vp lint`)                     |
+| Each parity folder has `cases.ts`, `astryx.ts` and `effect.ts`                       | `test/repo-layout.test.ts`                                       |
+| Each script is an `effect/cli` Command run by `NodeRuntime`                          | `test/repo-layout.test.ts`                                       |
+| A port takes each Astryx prop or lists it in `<Name>OmittedProps`                    | `src/props.test.ts`                                              |
+| An `expectedDiff` names only a difference a user sees on every machine               | `vp run parity` fails a declared case that matches               |
+| Use `vp run inspect` before changing code for an Effect UI behavior bug              | Nothing: a judgment call; say in the report whether you used it  |
