@@ -39,7 +39,15 @@
         view: (h, model) =>
           h.div.children(
             Typeahead(h, {
+              key: "city",
               label: "City",
+              props: { items: CITIES, value: model.city },
+              onEmit: { Picked: ({ value }) => Message.Picked({ value }) },
+            }),
+            Typeahead(h, {
+              key: "nearby",
+              label: "Nearby city",
+              hasEntriesOnFocus: true,
               props: { items: CITIES, value: model.city },
               onEmit: { Picked: ({ value }) => Message.Picked({ value }) },
             }),
