@@ -324,6 +324,53 @@ describe("SideNavHeading", () => {
   });
 });
 
+describe("SideNavHeading siblings", () => {
+  const Logo = svg(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M2 12h20" /></svg>',
+  );
+  const menu = { items: [{ label: "Globex", href: "/globex" }] };
+  const headingCount = (html: string) =>
+    (html.match(/aria-label="Acme(?:, Open menu)?"/gu) ?? []).length;
+
+  it("draws two menu headings with the same text, each under its own key", async () => {
+    const html = await renderView((h) =>
+      h.div.children(
+        SideNavHeading(h, { key: "first", heading: "Acme", menu }),
+        SideNavHeading(h, { key: "second", heading: "Acme", menu }),
+      ),
+    );
+    assert.strictEqual(headingCount(html), 2);
+  });
+
+  it("draws two rail headings with the same text, each under its own key", async () => {
+    const html = await renderView((h) =>
+      h.div.children(
+        ...["first", "second"].map((key) =>
+          SideNavHeading(h, {
+            key,
+            heading: "Acme",
+            headingHref: "#home",
+            icon: Icon(h, { icon: Logo }),
+            isNavCollapsed: true,
+          }),
+        ),
+      ),
+    );
+    assert.lengthOf(html.match(/<a [^>]*href="#home"/gu) ?? [], 2);
+  });
+
+  it("draws two menu headings with different text and no keys", async () => {
+    const html = await renderView((h) =>
+      h.div.children(
+        SideNavHeading(h, { heading: "Acme", menu }),
+        SideNavHeading(h, { heading: "Globex", menu }),
+      ),
+    );
+    assert.include(html, 'aria-label="Acme, Open menu"');
+    assert.include(html, 'aria-label="Globex, Open menu"');
+  });
+});
+
 describe("SideNavItem", () => {
   it("draws two rail rows with the same label and href, each under its own key", async () => {
     const Inbox = svg(
