@@ -66,6 +66,7 @@ $B --raw run-code 'async (page) => {
 
 - `$B snapshot` writes the ARIA tree to `.playwright-cli/` and prints its path. Grep it for `combobox "`, `button "` and similar to find handles.
 - `run-code` has no imports, `require` or `process`. Return plain values, and wait on a locator or a `waitForFunction` rather than a fixed sleep.
+- The kit moves focus on an animation frame, not synchronously. Right after a dialog or popover appears, `document.activeElement` is still `body` for about 40 ms. Wait for focus with `waitForFunction(() => document.activeElement?.<test>)` before you report a focus bug.
 - `$B goto <url>`, `$B reload` and `$B press <key>` also exist. `vp exec playwright cli --help` lists the rest.
 
 Then read what happened, with `S` set to the session from `list_sessions`:
