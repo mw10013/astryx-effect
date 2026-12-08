@@ -108,6 +108,40 @@ export const cases: readonly Case[] = [
     node: metadataList({ columns: 2, label: { position: "start" } }, ...ITEMS),
   },
   {
+    id: "metadata-list-columns-3",
+    width: WIDE,
+    node: metadataList({ columns: 3 }, ...ITEMS),
+  },
+  {
+    id: "metadata-list-columns-3-start",
+    width: WIDE,
+    node: metadataList({ columns: 3, label: { position: "start" } }, ...ITEMS),
+  },
+  {
+    id: "metadata-list-horizontal-start",
+    width: WIDE,
+    node: metadataList(
+      { orientation: "horizontal", label: { position: "start" } },
+      ...ITEMS,
+    ),
+  },
+  {
+    id: "metadata-list-horizontal-top",
+    width: WIDE,
+    node: metadataList(
+      { orientation: "horizontal", label: { position: "top" } },
+      ...ITEMS,
+    ),
+  },
+  {
+    id: "metadata-list-title-multi",
+    width: WIDE,
+    node: metadataList(
+      { title: "Invoice details", columns: "multi" },
+      ...ITEMS,
+    ),
+  },
+  {
     id: "metadata-list-horizontal",
     width: WIDE,
     node: metadataList({ orientation: "horizontal" }, ...ITEMS),

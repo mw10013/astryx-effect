@@ -148,4 +148,27 @@ export const cases: readonly Case[] = [
     ),
     state: OPEN,
   },
+  {
+    id: "nav-heading-menu-icon-description",
+    width: 280,
+    node: heading(
+      menu({
+        items: [
+          {
+            label: "Globex",
+            description: "Member",
+            icon: Building,
+            href: "#globex",
+          },
+          {
+            label: "Initech",
+            description: "Owner",
+            icon: Sparkles,
+            href: "#initech",
+          },
+        ],
+      }),
+    ),
+    state: OPEN,
+  },
 ];
