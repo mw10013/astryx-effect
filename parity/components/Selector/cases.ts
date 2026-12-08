@@ -95,6 +95,11 @@ export const cases: readonly Case[] = [
     node: selector({ isRequired: true }),
   },
   {
+    id: "selector-optional",
+    width: W,
+    node: selector({ isOptional: true }),
+  },
+  {
     id: "selector-label-hidden",
     width: W,
     node: selector({ isLabelHidden: true }),

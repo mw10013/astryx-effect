@@ -2,6 +2,7 @@ import {
   SideNav,
   SideNavHeading,
   SideNavItem,
+  SideNavRenderContext,
   SideNavSection,
 } from "@astryxdesign/core/SideNav";
 import { createElement } from "react";
@@ -21,10 +22,10 @@ export const renderers: Renderers = {
       isCollapsed,
       hasButton,
       width,
-      renderMode: _renderMode,
+      renderMode,
       ...props
     } = node.props;
-    return createElement(
+    const nav = createElement(
       loose(SideNav),
       {
         ...props,
@@ -46,6 +47,11 @@ export const renderers: Renderers = {
       },
       ...node.children.map(render),
     );
+    // Astryx's shell hands the piece in context; its `drawer` is the whole
+    // drawer, not the port's `drawer-header`, so only these two match.
+    return renderMode === "topbar" || renderMode === "drawer-content"
+      ? createElement(SideNavRenderContext.Provider, { value: renderMode }, nav)
+      : nav;
   },
   SideNavItem: (node, render) => {
     // Astryx's rows read the collapsed state from their SideNav.

@@ -206,6 +206,19 @@ export const cases: readonly Case[] = [
     node: item({ icon: Inbox, size }),
   })),
   { id: "side-nav", width: 300, node: sideNav({}, ...rows()) },
+  ...(["topbar", "drawer-content"] as const).map((renderMode) => ({
+    id: `side-nav-render-${renderMode}`,
+    width: 300,
+    node: sideNav(
+      {
+        renderMode,
+        header: heading({ headingHref: "#home", icon: navIcon }),
+        footer: "v1.0",
+        footerIcons: moreButton,
+      },
+      ...rows(),
+    ),
+  })),
   {
     id: "side-nav-header-footer",
     width: 300,

@@ -3,13 +3,18 @@ import { TabMenu } from "#astryx-effect/TabMenu.ts";
 import type { Renderers } from "#parity/effect.ts";
 
 export const renderers: Renderers = {
-  TabMenu: (h, { props: { value, size, label, tabs, options } }) =>
+  TabMenu: (h, { props: { value, size, hasDivider, label, tabs, options } }) =>
     h.div
       .style({ display: "flex", alignItems: "stretch", gap: "2px" })
       .children(
         TabList(
           h,
-          { size, props: { value }, onEmit: { Selected: () => undefined } },
+          {
+            size,
+            hasDivider,
+            props: { value },
+            onEmit: { Selected: () => undefined },
+          },
           tabs,
         ),
         TabMenu(h, {

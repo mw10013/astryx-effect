@@ -12,10 +12,18 @@ export const renderers: Renderers = {
         props: { value },
         onEmit: { Selected: () => undefined },
       },
-      node.children.map(({ props: { icon, ...tab } }) => ({
-        ...tab,
-        icon: icon === undefined ? undefined : Icon(h, { icon, size: "sm" }),
-      })),
+      node.children.map(
+        ({ props: { icon, selectedIcon, endContent, ...tab } }) => ({
+          ...tab,
+          endContent:
+            endContent === undefined ? undefined : h.span.children(endContent),
+          icon: icon === undefined ? undefined : Icon(h, { icon, size: "sm" }),
+          selectedIcon:
+            selectedIcon === undefined
+              ? undefined
+              : Icon(h, { icon: selectedIcon, size: "sm" }),
+        }),
+      ),
     );
   },
 };

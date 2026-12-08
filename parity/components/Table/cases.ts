@@ -47,7 +47,7 @@ type TableProps = Omit<
   | "getRowLabel"
 > & {
   readonly columns?: readonly TableCaseColumn[] | undefined;
-  readonly emptyState?: false | undefined;
+  readonly emptyState?: string | false | undefined;
   readonly disabledIds?: readonly string[] | undefined;
   readonly unselectableIds?: readonly string[] | undefined;
 };
@@ -194,6 +194,15 @@ export const cases: readonly Case[] = [
     }),
   },
   {
+    id: "table-vertical-align-bottom",
+    width: W,
+    node: table({
+      data: LONG_ROWS,
+      columns: LONG_COLUMNS,
+      verticalAlign: "bottom",
+    }),
+  },
+  {
     id: "table-align",
     width: W,
     node: table({
@@ -238,6 +247,26 @@ export const cases: readonly Case[] = [
     id: "table-empty",
     width: W,
     node: table({ data: [], columns: PAGE_COLUMNS }),
+  },
+  {
+    id: "table-empty-custom",
+    width: W,
+    node: table({
+      data: [],
+      columns: PAGE_COLUMNS,
+      emptyState: "No pages yet",
+    }),
+  },
+  {
+    id: "table-empty-none",
+    width: W,
+    node: table({ data: [], columns: PAGE_COLUMNS, emptyState: false }),
+  },
+  {
+    // A window of a longer table: only the ARIA row numbers change.
+    id: "table-row-window",
+    width: W,
+    node: pages({ rowIndexStart: 11, rowCount: 40 }),
   },
   { id: "table-sort-unsorted", width: W, node: sorted() },
   {
