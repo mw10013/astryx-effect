@@ -6,7 +6,7 @@ import { chromium } from "playwright";
 import { createServer } from "vite";
 
 describe("Tooltip", () => {
-  it("hides a closed tooltip that describes its trigger, and shows it on hover", async () => {
+  it("describes its trigger unless it repeats its name, hidden until hovered", async () => {
     const server = await createServer({
       configFile: false,
       root: path.join(import.meta.dirname, "tooltip-client"),
@@ -41,6 +41,33 @@ describe("Tooltip", () => {
 
       await page.getByRole("button", { name: "Jump" }).hover();
       await tooltip.waitFor({ state: "visible" });
+      await page.keyboard.press("Escape");
+      await tooltip.waitFor({ state: "hidden" });
+
+      // By default a tooltip that adds to the trigger's name describes it.
+      const describedBy = await page
+        .getByRole("button", { name: "Archive", exact: true })
+        .getAttribute("aria-describedby");
+      assert.isNotNull(describedBy, "Archive has no aria-describedby");
+      const archive = page.locator(`[id="${describedBy}"]`);
+      assert.strictEqual(await archive.getAttribute("role"), "tooltip");
+      assert.strictEqual(
+        await archive.textContent(),
+        "Archive this conversation",
+      );
+      assert.isFalse(await archive.isVisible());
+      await page.getByRole("button", { name: "Archive", exact: true }).hover();
+      await archive.waitFor({ state: "visible" });
+
+      // One that repeats the name, by text or `aria-label`, doesn't.
+      for (const name of ["Save", "Copy"]) {
+        assert.isNull(
+          await page
+            .getByRole("button", { name, exact: true })
+            .getAttribute("aria-describedby"),
+          name,
+        );
+      }
     } finally {
       await browser.close();
       await server.close();

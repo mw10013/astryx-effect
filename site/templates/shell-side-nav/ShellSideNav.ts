@@ -306,6 +306,9 @@ const conversationItem = (
       Tooltip(h, {
         key: `options-tooltip-${chat.label}`,
         content: "Conversation options",
+        // The trigger is drawn inside DropdownMenu, so the tooltip can't
+        // read its name, which the text repeats.
+        props: { describesTrigger: false },
         view: (tooltip) =>
           DropdownMenu(h, {
             key: `options-${chat.label}`,
