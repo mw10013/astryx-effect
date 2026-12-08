@@ -80,6 +80,11 @@ export const cases: readonly Case[] = [
     width: W,
     node: calendar({ weekStartsOn: 1 }),
   },
+  ...([0, 6] as const).map((weekStartsOn) => ({
+    id: `calendar-week-starts-${String(weekStartsOn)}`,
+    width: W,
+    node: calendar({ weekStartsOn }),
+  })),
   {
     // The month buttons disable at the bounds, and the days past them dim.
     id: "calendar-min-max",
@@ -143,6 +148,18 @@ export const cases: readonly Case[] = [
         value: { start: "2025-06-02", end: "2025-06-04" },
       }),
     ),
+    state: {
+      pseudo: "focus-visible",
+      target: "Wednesday, June 18, 2025",
+      key: "Enter",
+    },
+  },
+  {
+    // A range's first press with a minimum span: the days too near the
+    // start dim.
+    id: "calendar-range-min-span",
+    width: W,
+    node: ringRoom(calendar({ mode: "range", minRangeSpan: 4 })),
     state: {
       pseudo: "focus-visible",
       target: "Wednesday, June 18, 2025",

@@ -1,9 +1,11 @@
 import { dataVars } from "@astryxdesign/core/theme/dataTokens.stylex";
 
 import { CATEGORICAL } from "#astryx-effect/chartColors.ts";
-import type {
-  ChartLegendItem,
-  ChartLegendProps,
+import {
+  ChartLegendAlignment,
+  type ChartLegendItem,
+  ChartLegendPosition,
+  type ChartLegendProps,
 } from "#astryx-effect/ChartLegend.ts";
 import type { Case, Node } from "#parity/cases.ts";
 
@@ -56,4 +58,12 @@ export const cases: readonly Case[] = [
     width: 200,
     node: legend({ items: ITEMS, position: "end", alignment: "end" }),
   },
+  // Each position with each alignment, in a box wider than the legend.
+  ...ChartLegendPosition.literals.flatMap((position) =>
+    ChartLegendAlignment.literals.map((alignment) => ({
+      id: `chart-legend-alone-${position}-${alignment}`,
+      width: 400,
+      node: legend({ items: ITEMS, position, alignment }),
+    })),
+  ),
 ];

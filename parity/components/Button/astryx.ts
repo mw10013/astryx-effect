@@ -8,4 +8,6 @@ export const renderers: Renderers = {
   Button: (node) =>
     createElement(loose(Button), toAstryxButtonProps(node.props)),
   ButtonLink: (node) => createElement(loose(Button), node.props),
+  ButtonTooltip: ({ props: { tooltip, button } }) =>
+    createElement(loose(Button), { ...toAstryxButtonProps(button), tooltip }),
 };

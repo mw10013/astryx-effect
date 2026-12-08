@@ -59,6 +59,20 @@ export const cases: readonly Case[] = [
     node: checkboxInput({ props: { checked: true, readOnly: true } }),
   },
   {
+    id: "checkbox-input-read-only-unchecked",
+    width: W,
+    node: checkboxInput({ props: { readOnly: true } }),
+  },
+  {
+    // `disabledMessage` is the disabled control's `title`.
+    id: "checkbox-input-disabled-message",
+    width: W,
+    node: checkboxInput({
+      disabledMessage: "Ask an admin to change this",
+      props: { disabled: true },
+    }),
+  },
+  {
     id: "checkbox-input-description",
     width: W,
     node: checkboxInput({ description: "You can change this later" }),

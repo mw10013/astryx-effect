@@ -220,6 +220,11 @@ export const cases: readonly Case[] = [
     width: SHELL_W,
     node: appShell({ contentPadding: 0 }),
   },
+  ...([2, 8] as const).map((contentPadding) => ({
+    id: `app-shell-content-padding-${String(contentPadding)}`,
+    width: SHELL_W,
+    node: appShell({ contentPadding }),
+  })),
   {
     id: "app-shell-no-top-nav",
     width: SHELL_W,

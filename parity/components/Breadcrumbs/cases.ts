@@ -67,6 +67,11 @@ const WITH_MENU = [
 export const cases: readonly Case[] = [
   { id: "breadcrumbs", width: W, node: breadcrumbs({ items: TRAIL }) },
   {
+    id: "breadcrumbs-label",
+    width: W,
+    node: breadcrumbs({ label: "Project path", items: TRAIL }),
+  },
+  {
     id: "breadcrumbs-supporting",
     width: W,
     node: breadcrumbs({ variant: "supporting", items: TRAIL }),
