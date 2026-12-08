@@ -41,6 +41,10 @@ export default defineConfig({
   fmt: { printWidth: 80, sortImports: true },
   lint: {
     ...lint,
+    jsPlugins: [
+      ...lint.jsPlugins,
+      { name: "astryx", specifier: "./scripts/lint/astryx.ts" },
+    ],
     ignorePatterns: [
       "refs/",
       "node_modules/",
@@ -52,12 +56,18 @@ export default defineConfig({
       ...lint.overrides,
       {
         files: ["src/**"],
-        rules: { "no-restricted-imports": ["error", componentImports] },
+        rules: {
+          "no-restricted-imports": ["error", componentImports],
+          "astryx/locale": "error",
+        },
       },
       // The Vite plugin and the tests run in Node, not in an app.
       {
         files: ["src/*.test.ts", "src/vite.js", "src/vite.d.ts"],
-        rules: { "no-restricted-imports": ["error", baseRestrictions] },
+        rules: {
+          "no-restricted-imports": ["error", baseRestrictions],
+          "astryx/locale": "off",
+        },
       },
       {
         files: ["parity/components/**"],

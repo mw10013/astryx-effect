@@ -40,6 +40,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { LOCALE } from "./locale.ts";
 
 export type { AvatarShape, AvatarSize } from "@astryxdesign/core/Avatar";
 
@@ -146,7 +147,7 @@ const dynamicStyles = stylex.create({
 // Copied from Astryx 0.7.19 `Avatar/Avatar.tsx`.
 const INITIAL_CHARACTER =
   /[\p{L}\p{N}\p{Extended_Pictographic}\p{Regional_Indicator}]/u;
-const SEGMENTER = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+const SEGMENTER = new Intl.Segmenter(LOCALE, { granularity: "grapheme" });
 
 const initialCharacter = (word: string): string => {
   const index = word.search(INITIAL_CHARACTER);
