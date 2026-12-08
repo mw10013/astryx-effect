@@ -51,28 +51,54 @@ const tooltipNode = (props: Partial<TooltipProps> = {}): Node => ({
   children: [],
 });
 
+const WHOLE_PIXEL_POPUP = {
+  reason:
+    "The kit sets a popup's `left` and `top` on whole device pixels; Astryx leaves it at the fraction of a pixel it computes, so the popup's 1px border and text sit up to half a pixel apart",
+} as const;
+
 const focusCases: readonly Case[] = (
   [
-    ["tooltip-top", tooltip()],
-    ["tooltip-bottom", tooltip({ side: "bottom" })],
-    ["tooltip-center", tooltip({ align: "center" })],
-    ["tooltip-end", tooltip({ align: "end" })],
+    ["tooltip-top", tooltip(), undefined],
+    ["tooltip-bottom", tooltip({ side: "bottom" }), undefined],
+    ["tooltip-center", tooltip({ align: "center" }), undefined],
+    ["tooltip-end", tooltip({ align: "end" }), undefined],
     // Room above within Astryx's 16px gutter from the viewport's top: it
     // flips below.
-    ["tooltip-flip", vstack({ padding: 6, hAlign: "start" }, tooltipNode())],
+    [
+      "tooltip-flip",
+      vstack({ padding: 6, hAlign: "start" }, tooltipNode()),
+      undefined,
+    ],
     // A tooltip whose width rounds up to an odd pixel, where half of it isn't
     // whole.
     [
       "tooltip-center-odd",
       tooltip({ align: "center", content: "Move to Trashes" }),
+      undefined,
     ],
     // Too tall for the room above: it flips below, wrapped at 300px.
-    ["tooltip-long", tooltip({ content: LONG_TOOLTIP, align: "center" })],
+    [
+      "tooltip-long",
+      tooltip({ content: LONG_TOOLTIP, align: "center" }),
+      undefined,
+    ],
+    // Beside the button, where Astryx lands half a pixel off the grid.
+    [
+      "tooltip-side-start",
+      tooltip({ side: "inline-start", align: "center" }),
+      WHOLE_PIXEL_POPUP,
+    ],
+    [
+      "tooltip-side-end",
+      tooltip({ side: "inline-end", align: "center" }),
+      WHOLE_PIXEL_POPUP,
+    ],
   ] as const
-).map(([id, node]) => ({
+).map(([id, node, expectedDiff]) => ({
   id,
   width: 400,
   node,
+  ...(expectedDiff === undefined ? {} : { expectedDiff }),
   state: {
     pseudo: "focus-visible" as const,
     target: "Trash",
