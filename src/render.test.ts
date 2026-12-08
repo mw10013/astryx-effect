@@ -10,6 +10,7 @@ import { Banner } from "./Banner.ts";
 import { Breadcrumbs } from "./Breadcrumbs.ts";
 import { Button } from "./Button.ts";
 import { CodeBlock } from "./CodeBlock.ts";
+import { FileInput } from "./FileInput.ts";
 import { type Glyph, svg } from "./glyph.ts";
 import { HStack } from "./HStack.ts";
 import { type BuiltInIconName, Icon, type IconProps } from "./Icon.ts";
@@ -613,6 +614,40 @@ describe("TextInput", () => {
     });
     assert.match(html, /<input [^>]*disabled/u);
     assert.isUndefined(attrOf(html, "input", "name"));
+  });
+});
+
+describe("FileInput", () => {
+  const describedByOf = (html: string) =>
+    (attrOf(html, "button", "aria-describedby") ?? "").split(" ");
+
+  it("describes a required trigger by a visually hidden Required", async () => {
+    const html = await renderView((h) =>
+      FileInput(h, { label: "Resume", isRequired: true, props: {} }),
+    );
+    const [id] = describedByOf(html);
+    assert.match(html, new RegExp(`<span [^>]*id="${id}"[^>]*>Required<`, "u"));
+  });
+
+  it("describes a required trigger by its status message and Required", async () => {
+    const html = await renderView((h) =>
+      FileInput(h, {
+        label: "Resume",
+        isRequired: true,
+        status: { type: "warning", message: "Over 2 MB" },
+        props: {},
+      }),
+    );
+    const [status, required] = describedByOf(html);
+    assert.match(html, new RegExp(`id="${status}"[^>]*>Over 2 MB<`, "u"));
+    assert.match(html, new RegExp(`id="${required}"[^>]*>Required<`, "u"));
+  });
+
+  it("leaves an optional trigger undescribed", async () => {
+    const html = await renderView((h) =>
+      FileInput(h, { label: "Resume", props: {} }),
+    );
+    assert.isUndefined(attrOf(html, "button", "aria-describedby"));
   });
 });
 
