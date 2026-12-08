@@ -18,6 +18,8 @@
       import "@astryxdesign/core/reset.css";
       import "@astryxdesign/core/astryx.css";
       import { Button } from "../../src/Button.ts";
+      import { Icon } from "../../src/Icon.ts";
+      import { IconButton } from "../../src/IconButton.ts";
       import { Tooltip } from "../../src/Tooltip.ts";
 
       const TooltipsMessage = UiSchema.TaggedEnum({ PressedNext: {} });
@@ -46,6 +48,32 @@
                 props: { describesTrigger: true },
                 view: (tooltip) =>
                   Button(h, { label: "Jump", tooltip: tooltip.trigger }),
+              }),
+            ),
+            // By default, as Astryx's, a tooltip describes its trigger unless
+            // its text repeats the trigger's name, by text or `aria-label`.
+            h.div.attr("style", "display: flex").children(
+              Tooltip(h, {
+                key: "archive",
+                content: "Archive this conversation",
+                view: (tooltip) =>
+                  Button(h, { label: "Archive", tooltip: tooltip.trigger }),
+              }),
+              Tooltip(h, {
+                key: "save",
+                content: "Save",
+                view: (tooltip) =>
+                  Button(h, { label: "Save", tooltip: tooltip.trigger }),
+              }),
+              Tooltip(h, {
+                key: "copy",
+                content: "Copy",
+                view: (tooltip) =>
+                  IconButton(h, {
+                    label: "Copy",
+                    icon: Icon(h, { icon: "close" }),
+                    tooltip: tooltip.trigger,
+                  }),
               }),
             ),
             h.output.children(`next=${model.next}`),
