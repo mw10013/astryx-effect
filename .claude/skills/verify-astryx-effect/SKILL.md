@@ -5,7 +5,7 @@ description: Prove astryx-effect behavior on the real surfaces. Covers the runni
 
 # Verify astryx-effect
 
-Every command runs from the checkout root. `features/README.md` is the map of user journeys. Open the matching feature file before you drive anything.
+Every command runs from the checkout root. `vp run inspect <tool> '<json>'` and `vpx scripts/inspect.ts <tool> '<json>'` are the same tool. The commands below use the second, which prints no task banner. `features/README.md` is the map of user journeys. Open the matching feature file before you drive anything.
 
 ## Which check proves what
 
@@ -21,10 +21,12 @@ Every command runs from the checkout root. `features/README.md` is the map of us
 ```sh
 vp run dev                                    # starts or adopts this checkout's server, prints JSON, exits
 URL=$(node_modules/.bin/rigging server status dev | jq -r .url)   # e.g. http://localhost:5173/
-RUN=$(date +%Y%m%dT%H%M%S); mkdir -p .verify/$RUN               # evidence folder, gitignored
+RUN=repro-$(date +%Y%m%dT%H%M%S); mkdir -p .verify/$RUN; echo $RUN   # evidence folder, gitignored
 B="vp exec playwright cli -s=verify"          # this checkout's browser session, from .playwright/
 $B open "${URL}components/typeahead"          # starts a headless Chromium of its own
 ```
+
+Shell variables don't survive between separate tool calls. Name `RUN` once, then set `URL`, `RUN`, `B` and `S` with their literal values at the top of every later call. `.verify/` is gitignored, so it is never committed.
 
 The server is ready when `vp run dev` prints `"state": "running"` with a `url`. Never assume port 5173: each checkout's port is its own. Start the dev server with `vp run dev` only, because a raw `vp dev` is refused. If the server was already running when you started, note that, and leave it running at cleanup.
 
@@ -42,9 +44,11 @@ vpx scripts/inspect.ts list_sessions                                   # your pa
 - `This checkout's dev server is not running` means you should run `vp run dev`.
 - `has no effect-ui-devtools tag` or `did not answer` means you should read the `log` file from status, then run `vp run dev:stop` and `vp run dev`.
 - No session, or `"connected": false`, means you should run `$B reload`. The log lives in memory, so a dev-server restart empties it, and so does each page load, which starts a new session.
-- Two sessions mean that someone else's tab is open on this server too. Take the session whose `last` grows when you act.
+- Each reload leaves the old sessions listed as `"connected": false`. Take the one that is connected. If more than one is connected, someone else has a tab open on this server too, so take the one whose `last` grows when you act.
 
 ## Drive the live site
+
+First run the feature file's journey once as a baseline, before you change anything, and save what it returns. If it already disagrees with the feature file, that is your first finding.
 
 Drive the page with Playwright `run-code`, using role locators with `exact: true`. Press keys through `page.keyboard`, so the real `keydown` handlers run:
 
@@ -68,29 +72,35 @@ Then read what happened, with `S` set to the session from `list_sessions`:
 
 ```sh
 vpx scripts/inspect.ts list_entries '{"session":"'$S'","filter":"messages","limit":20}'   # newest rows: seq, instance, path, label (message tag), causedBy
-vpx scripts/inspect.ts get_entry   '{"session":"'$S'","seq":66}'      # the message (e.g. PressedInputKey key=ArrowDown), its source DOM event, props
-vpx scripts/inspect.ts get_chain   '{"session":"'$S'","seq":67}'      # what that message caused
+vpx scripts/inspect.ts get_entry   '{"session":"'$S'","seq":66}'      # the message (e.g. PressedInputKey key=ArrowDown), its source DOM event, and the props and Model it saw
+vpx scripts/inspect.ts get_chain   '{"session":"'$S'","seq":67}'      # what led to it: its source event and the message that sent it
 vpx scripts/inspect.ts get_state   '{"session":"'$S'","instance":7}'  # the Model now; add "at":<seq> for then
 vpx scripts/inspect.ts diff_state  '{"session":"'$S'","seq":68}'      # what one update changed
 vpx scripts/inspect.ts find_instances '{"session":"'$S'","selector":"[role=combobox]"}'  # which instance drew an element
 ```
 
-- A key that fires no `Update` row never reached the component's handler, so the bug is in the view's event wiring. A row whose `changed` is `false` reached `update`, but the update did nothing.
+- What a message caused shows in `list_entries`, as the rows whose `causedBy` is its seq.
+- A key that logs no `Update` row either never reached a handler or was dropped by the handler for the current state. A kit handler drops a key when its props or Model say there is nothing to act on. To tell the two apart, `get_entry` the last row on that instance before the key, and read its `props` and `model` (for example `autoHighlight`, `active`, `open`). A row whose `changed` is `false` reached `update`, but the update did nothing.
+- A port draws a kit component and passes it props. When the key dies inside the kit's instance, first check the props the port passed, in that `get_entry`, before you blame the kit.
 - `dispatch` (on in this server) sends a message as if the app had. Use `get_message_schema` for its shape. A dispatched message proves what `update` does, never what a key press does. A user-path proof drives the browser.
 - In an Effect UI behavior bug, run `list_entries`, `get_chain` and `get_state` before you change code, and say what they showed. Inspect can't see CSS or layout. Use parity for those.
 
 ## Regression test
 
+Run the test file once before you add a case, so you know which cases already fail.
+
 A keyboard or focus fix is proved by a browser test that fails before the fix. Copy the shape of `test/typeahead.test.ts` and its page `test/typeahead-client/index.html`. The page mounts the component with `BrowserHost.mount` and writes the observable result to an `<output>`. The test serves that page with Vite and StyleX, drives it with Playwright, and asserts on roles, the input's value and the `<output>`. Add a new case to the existing test file, or a new `test/<name>.test.ts` and `test/<name>-client/`. The cache directory under `node_modules/.vite/` must be unique to the file.
 
 ```sh
+vp check                                                                                  # lint and types on the new test first, so the logged runs use its final text
 vp test run test/typeahead.test.ts > .verify/$RUN/test-before.log 2>&1; echo "exit $?"   # before the fix: must fail, on your assertion
 # fix the source
 vp test run test/typeahead.test.ts > .verify/$RUN/test-after.log 2>&1; echo "exit $?"    # after: must pass
 vp test run > .verify/$RUN/test-all.log 2>&1; echo "exit $?"                             # whole suite, about 40 s
 ```
 
-- A failure from a timeout or from a wrong locator is not a repro. Read the log, and make sure the failing line is the behavior assertion.
+- A failure from a timeout or from a wrong locator is not a repro. Read the log, and make sure the failing line is the behavior assertion. If the bug leaves the UI open, don't wait for it to close. Assert the `<output>` once a pick had time to land, with `waitForFunction` on its text and a short timeout, and let a timeout fall through to that assertion.
+- If you change the test after the before and after runs, run both again: revert the fix, run, restore it, run. The kept logs must come from the final test text.
 - Assert what the user sees: roles, names, values and `<output>` text. Don't assert the component's internal Model.
 - The banner `Astryx is not set up in this project yet` printed by `vp test run` is noise. Ignore it.
 - There is no `.test-results/` here, so the log you redirect is the only record. Save it before you rerun.
@@ -111,7 +121,7 @@ cp .parity/summary.md .verify/$RUN/parity-summary.md
 Everything you cite goes in `.verify/$RUN/`:
 
 - the `run-code` script and its returned values, saved to a `.txt` file,
-- the inspect output (`list_entries`, the `get_entry` or `get_chain` of the key that matters, and `get_state`), saved as JSON with `> .verify/$RUN/<name>.json`,
+- the inspect output: `list_entries`, the `get_entry` of the key that matters (or of the last row before a key that logged none, which shows its props and Model), and `get_state`, with `"at"` for the moment before the key, saved as JSON with `> .verify/$RUN/<name>.json`,
 - a screenshot of the end state: `$B screenshot --filename .verify/$RUN/<name>.png`,
 - the test and parity logs.
 

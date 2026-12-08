@@ -35,5 +35,5 @@ Preconditions:
 - Clearing the text, for example with `fill("")`, also clears the picked value. That is the kit's behavior, not a bug.
 - The highlight is `aria-activedescendant` on the input, not focus. Focus stays in the input the whole time.
 - A list opened by focus alone (entries on focus) starts with no highlight. Parity records this as an expected difference.
-- The behavior comes from the kit's `Combobox` (`node_modules/effect/src/ui/kit/Combobox.ts`, whose JSDoc documents it). The port is `src/Typeahead.ts`. Decide which one a bug is in from whether the message reaches the `Combobox[]` instance or the `AstryxTypeahead[]` instance. Fix the port. Don't edit `node_modules`.
+- The behavior comes from the kit's `Combobox` (`node_modules/effect/src/ui/kit/Combobox.ts`, whose JSDoc documents it). The port is `src/Typeahead.ts`. A key that dies in the `Combobox[]` instance can still be the port's bug: the port passes the kit props such as `autoHighlight`, `open` and `inputValue`, so read them in that instance's `get_entry` first. Fix the port. Don't edit `node_modules`.
 - The page holds several comboboxes. Use the accessible name with `exact: true`, because `Search` alone also matches other fields.
