@@ -47,13 +47,15 @@ export const AppShellTopNav = Html.component({
             .children(
               SECTIONS.map(({ value, label }) => {
                 const isSelected = value === model.section;
-                return TopNavItem(h, { label, href: `#${value}`, isSelected })
-                  .attr("aria-current", isSelected ? "page" : undefined)
-                  .on(
-                    "click",
-                    AppShellTopNavMessage.PressedSection({ section: value }),
-                    { preventDefault: true },
-                  );
+                return TopNavItem(h, {
+                  label,
+                  href: `#${value}`,
+                  isSelected,
+                }).on(
+                  "click",
+                  AppShellTopNavMessage.PressedSection({ section: value }),
+                  { preventDefault: true },
+                );
               }),
             ),
         ),

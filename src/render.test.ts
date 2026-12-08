@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlServer from "effect/ui/html/HtmlServer";
+import * as KitNavigationLinks from "effect/ui/kit/NavigationLinks";
 import * as View from "effect/ui/View";
 import { expectTypeOf, vi } from "vite-plus/test";
 
@@ -286,6 +287,12 @@ describe("TopNavItem", () => {
     assert.strictEqual(current.tag, "a");
     assert.strictEqual(current.elementAttrs.href, "/stash");
     assert.strictEqual(current.elementAttrs["data-selected"], "selected");
+    assert.strictEqual(current.elementAttrs["aria-current"], "page");
+    assert.isUndefined(
+      TopNavItem(h, { label: "Stash", href: "/stash" }).elementAttrs[
+        "aria-current"
+      ],
+    );
     const disabled = TopNavItem(h, {
       label: "Stash",
       href: "/stash",
@@ -294,6 +301,34 @@ describe("TopNavItem", () => {
     assert.isUndefined(disabled.elementAttrs.href);
     assert.strictEqual(disabled.elementAttrs.role, "link");
     assert.strictEqual(disabled.elementAttrs.tabindex, "0");
+  });
+});
+
+describe("TopNavItem under NavigationLinks", () => {
+  it("marks only the active link current, once", async () => {
+    const html = await renderView((h) =>
+      KitNavigationLinks.NavigationLinks(h, {
+        view: (links) =>
+          links.root(h.nav).children(
+            links.list(h.ul).children(
+              ["Stash", "Inbox"].map((label) =>
+                links.item(h.li.key(label)).children(
+                  links.link({
+                    element: TopNavItem(h, {
+                      label,
+                      href: `/${label}`,
+                      isSelected: label === "Stash",
+                    }),
+                    active: label === "Stash",
+                  }),
+                ),
+              ),
+            ),
+          ),
+      }),
+    );
+    assert.match(html, /<a [^>]*aria-current="page"[^>]*>Stash</u);
+    assert.lengthOf(html.match(/aria-current=/gu) ?? [], 1);
   });
 });
 
