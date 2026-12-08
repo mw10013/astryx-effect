@@ -12,6 +12,10 @@ export const renderers: Renderers = {
       {
         ...node.props,
         collapsible: false,
+        icon:
+          node.props.icon === undefined
+            ? undefined
+            : createElement("span", null, node.props.icon),
         endContent: node.props.endContent?.map((button) =>
           createElement(loose(Button), {
             ...toAstryxButtonProps(button),

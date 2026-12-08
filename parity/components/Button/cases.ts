@@ -29,7 +29,18 @@ type ButtonProps = Omit<
 // Link mode: `href` with the look props, no kit behavior.
 type ButtonLinkProps = Omit<ButtonProps, "props" | "isLoading"> & {
   readonly href: string;
+  readonly target?: string | undefined;
+  readonly rel?: string | undefined;
 };
+
+/**
+ * A button with Astryx's `tooltip` text, which the port draws with a
+ * `Tooltip` around the button.
+ */
+interface ButtonTooltipProps {
+  readonly tooltip: string;
+  readonly button: ButtonProps;
+}
 
 declare module "#parity/cases.ts" {
   interface NodeRegistry {
@@ -39,6 +50,10 @@ declare module "#parity/cases.ts" {
     };
     readonly ButtonLink: {
       readonly props: ButtonLinkProps;
+      readonly children: readonly [];
+    };
+    readonly ButtonTooltip: {
+      readonly props: ButtonTooltipProps;
       readonly children: readonly [];
     };
   }
@@ -109,6 +124,46 @@ export const cases: readonly Case[] = [
     id: "button-icon-only-prop",
     width: W,
     node: button({ label: "Star", icon: STAR, isIconOnly: true }),
+  },
+  ...BUTTON_SIZES.flatMap((size) =>
+    (["secondary", "ghost"] as const).map((variant) => ({
+      id: `button-icon-only-${variant}-${size}`,
+      width: W,
+      node: button({
+        label: "Star",
+        icon: STAR,
+        isIconOnly: true,
+        variant,
+        size,
+      }),
+    })),
+  ),
+  {
+    // Room above for the tooltip the focused button opens, centered over it.
+    id: "button-tooltip",
+    width: 400,
+    node: vstack(
+      { padding: 10, hAlign: "center" },
+      {
+        component: "ButtonTooltip",
+        props: {
+          tooltip: "Move to Trash",
+          button: { label: "Trash", variant: "secondary" },
+        },
+        children: [],
+      },
+    ),
+    state: { pseudo: "focus-visible", target: "Trash", opensPopover: true },
+  },
+  {
+    id: "button-link-target-rel",
+    width: W,
+    node: link({
+      label: "Docs",
+      variant: "secondary",
+      target: "_blank",
+      rel: "noopener noreferrer",
+    }),
   },
   {
     id: "button-end-content",

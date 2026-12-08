@@ -52,6 +52,14 @@ export const cases: readonly Case[] = [
     ),
   },
   {
+    id: "center-padding-sides",
+    width: W,
+    node: center(
+      { paddingInlineStart: 10, paddingInlineEnd: 2, paddingBlockStart: 8 },
+      text("Padded on three sides"),
+    ),
+  },
+  {
     id: "center-inline",
     width: W,
     node: center({ isInline: true, width: 96, height: 48 }, text("Inline")),

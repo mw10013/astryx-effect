@@ -5,17 +5,18 @@ import type {
   BannerProps as PortBannerProps,
 } from "#astryx-effect/Banner.ts";
 import type { Case, Child, Node, NodeOf } from "#parity/cases.ts";
-import { LONG, text, vstack, W } from "#parity/shared/cases.ts";
+import { LONG, STAR, text, vstack, W } from "#parity/shared/cases.ts";
 
 type ButtonProps = NodeOf<"Button">["props"];
 
-// Text title and description, and buttons at the end.
+// Text title, description and icon, and buttons at the end.
 type BannerProps = Omit<
   PortBannerProps<never>,
   "xstyle" | "title" | "description" | "icon" | "endContent" | "children"
 > & {
   readonly title: string;
   readonly description?: string | undefined;
+  readonly icon?: string | undefined;
   readonly endContent?: readonly ButtonProps[] | undefined;
 };
 
@@ -74,6 +75,11 @@ export const cases: readonly Case[] = [
     id: `banner-elevation-${elevation}`,
     width: W,
     node: vstack({ padding: 6 }, banner({ elevation })),
+  })),
+  ...(["info", "success"] as const).map((status) => ({
+    id: `banner-icon-${status}`,
+    width: W,
+    node: banner({ status, icon: STAR }),
   })),
   {
     id: "banner-title-only",
