@@ -58,4 +58,65 @@ export const cases: readonly Case[] = [
       text("Each edge its own step"),
     ),
   },
+  ...([0, 6] as const).map((gap) => ({
+    id: `stack-gap-${String(gap)}`,
+    width: W,
+    node: stack({ gap }, ...tall()),
+  })),
+  ...(["start", "center", "end"] as const).map((align) => ({
+    id: `stack-vertical-halign-${align}`,
+    width: W,
+    node: stack({ hAlign: align, gap: 2 }, ...tall()),
+  })),
+  ...(["start", "center", "end"] as const).map((align) => ({
+    id: `stack-horizontal-valign-${align}`,
+    width: W,
+    node: stack({ direction: "horizontal", vAlign: align, gap: 2 }, ...tall()),
+  })),
+  ...(["between", "around", "evenly"] as const).map((justify) => ({
+    id: `stack-justify-${justify}`,
+    width: W,
+    node: stack({ direction: "horizontal", justify }, ...tall()),
+  })),
+  {
+    id: "stack-align-stretch",
+    width: W,
+    node: stack({ align: "stretch", gap: 2 }, ...tall()),
+  },
+  {
+    id: "stack-wrap",
+    width: 160,
+    node: stack(
+      { direction: "horizontal", wrap: "wrap", gap: 2 },
+      ...tall(),
+      ...tall(),
+    ),
+  },
+  {
+    id: "stack-scrollable",
+    width: W,
+    node: stack(
+      { isScrollable: true, height: 60, gap: 2 },
+      ...tall(),
+      ...tall(),
+    ),
+  },
+  {
+    id: "stack-sizes",
+    width: W,
+    node: stack(
+      { width: 200, minHeight: 120, maxWidth: "50%", padding: 2 },
+      text("Sized"),
+    ),
+  },
+  {
+    id: "stack-as-section",
+    width: W,
+    node: stack({ as: "section", gap: 2 }, ...tall()),
+  },
+  {
+    id: "stack-padding-block",
+    width: W,
+    node: stack({ paddingBlock: 6 }, text("Block 6")),
+  },
 ];

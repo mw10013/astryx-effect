@@ -87,6 +87,29 @@ export const cases: readonly Case[] = [
     width: 200,
     node: text(LONG, { textWrap: "balance" }),
   },
+  ...(["wrap", "nowrap", "pretty"] as const).map((textWrap) => ({
+    id: `text-wrap-${textWrap}`,
+    width: 200,
+    node: text(LONG, { textWrap }),
+  })),
+  {
+    id: "text-word-break-all",
+    width: 200,
+    node: text(LONG, { wordBreak: "break-all" }),
+  },
+  {
+    id: "text-display-block",
+    width: W,
+    node: text("A block", { display: "block" }),
+  },
+  ...(["div", "label", "h1", "h2", "h3"] as const).map((as) => ({
+    id: `text-as-${as}`,
+    width: W,
+    node: text(`As ${as}`, {
+      as,
+      type: as.startsWith("h") ? "display-2" : "body",
+    }),
+  })),
   {
     id: "text-as-p",
     width: W,

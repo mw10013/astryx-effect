@@ -7,7 +7,7 @@ import type {
   TabLookProps,
 } from "#astryx-effect/TabList.ts";
 import type { Case, Node, NodeOf } from "#parity/cases.ts";
-import { ringRoom, STATES, W } from "#parity/shared/cases.ts";
+import { ringRoom, STATES, vstack, W } from "#parity/shared/cases.ts";
 
 const Compass = svg(CompassSvg);
 const Folder = svg(FolderSvg);
@@ -17,13 +17,17 @@ type TabListProps = Omit<TabListLookProps, "xstyle"> & {
   readonly value: string;
 };
 
-// A Lucide icon, which each host draws as its Icon at `sm`.
+// A Lucide icon, which each host draws as its Icon at `sm`; `endContent`
+// as text in a span; the kit's `disabled`, Astryx's `isDisabled`.
 type TabProps = Omit<
   TabLookProps<never>,
   "xstyle" | "icon" | "selectedIcon" | "endContent"
 > & {
   readonly value: string;
+  readonly disabled?: boolean | undefined;
   readonly icon?: Glyph | undefined;
+  readonly selectedIcon?: Glyph | undefined;
+  readonly endContent?: string | undefined;
 };
 
 declare module "#parity/cases.ts" {
@@ -60,6 +64,11 @@ const tabList = (
   ).map((tab) => ({ component: "Tab", props: tab, children: [] })),
 });
 
+const SCROLL_AFFORDANCES = {
+  reason:
+    "Astryx fades the strip's end and draws a scroll button over it, measured in React; the port leaves out both",
+} as const;
+
 export const cases: readonly Case[] = [
   ...TAB_LIST_SIZES.map((size) => ({
     id: `tab-list-${size}`,
@@ -86,6 +95,51 @@ export const cases: readonly Case[] = [
     ),
   },
   {
+    // Each container padding the strip reaches past.
+    id: "tab-list-full-bleed",
+    width: W,
+    node: vstack(
+      { padding: 4 },
+      tabList({ isFullBleed: true, hasDivider: true }),
+    ),
+  },
+  {
+    id: "tab-list-overflow-visible",
+    width: 160,
+    node: tabList(
+      { overflow: "visible" },
+      { value: "left", label: "A · alicia-orig-002" },
+      { value: "right", label: "B · clogs-001" },
+    ),
+  },
+  {
+    id: "tab-list-selected-icon",
+    width: W,
+    node: tabList(
+      {},
+      { value: "left", label: "A", icon: Folder, selectedIcon: Compass },
+      { value: "right", label: "B", icon: Folder, selectedIcon: Compass },
+    ),
+  },
+  {
+    id: "tab-list-end-content",
+    width: W,
+    node: tabList(
+      {},
+      { value: "left", label: "Inbox", endContent: "12" },
+      { value: "right", label: "Sent", endContent: "3" },
+    ),
+  },
+  {
+    id: "tab-list-disabled-tab",
+    width: W,
+    node: tabList(
+      {},
+      { value: "left", label: "A · stash" },
+      { value: "right", label: "B · review", disabled: true },
+    ),
+  },
+  {
     // A strip narrower than its tabs scrolls; the selected tab starts it.
     id: "tab-list-overflow",
     width: 160,
@@ -94,10 +148,17 @@ export const cases: readonly Case[] = [
       { value: "left", label: "A · alicia-orig-002" },
       { value: "right", label: "B · clogs-001" },
     ),
-    expectedDiff: {
-      reason:
-        "Astryx fades the strip's end and draws a scroll button over it, measured in React; the port leaves out both",
-    },
+    expectedDiff: SCROLL_AFFORDANCES,
+  },
+  {
+    id: "tab-list-overflow-scroll",
+    width: 160,
+    node: tabList(
+      { overflow: "scroll" },
+      { value: "left", label: "A · alicia-orig-002" },
+      { value: "right", label: "B · clogs-001" },
+    ),
+    expectedDiff: SCROLL_AFFORDANCES,
   },
   ...STATES.map((pseudo) => ({
     // Focus lands on the selected tab, the strip's one tab stop; a pointer

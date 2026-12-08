@@ -120,6 +120,11 @@ export const cases: readonly Case[] = [
       placeholder: "Full name",
     }),
   },
+  ...(["password", "email", "search", "tel", "url"] as const).map((type) => ({
+    id: `text-input-type-${type}`,
+    width: W,
+    node: textInput({ type }),
+  })),
   {
     id: "text-input-read-only",
     width: W,

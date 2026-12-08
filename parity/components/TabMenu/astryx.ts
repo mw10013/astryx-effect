@@ -6,10 +6,10 @@ import type { Renderers } from "#parity/astryx.ts";
 import { glyphComponent, loose } from "#parity/shared/astryx.ts";
 
 export const renderers: Renderers = {
-  TabMenu: ({ props: { value, size, label, tabs, options } }) =>
+  TabMenu: ({ props: { value, size, hasDivider, label, tabs, options } }) =>
     createElement(
       loose(TabList),
-      { value, size, role: "tablist", onChange: () => undefined },
+      { value, size, hasDivider, role: "tablist", onChange: () => undefined },
       ...tabs.map((tab) =>
         createElement(loose(Tab), { ...tab, key: tab.value }),
       ),

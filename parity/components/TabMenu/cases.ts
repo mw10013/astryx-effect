@@ -16,6 +16,7 @@ const Settings = svg(SettingsSvg);
 interface TabMenuProps {
   readonly value: string;
   readonly size?: TabListSize | undefined;
+  readonly hasDivider?: boolean | undefined;
   readonly label: string;
   readonly tabs: readonly { readonly value: string; readonly label: string }[];
   readonly options: readonly {
@@ -86,6 +87,16 @@ export const cases: readonly Case[] = [
     width: 400,
     node: tabMenu({ size, value: "settings" }),
   })),
+  {
+    // The selected option, so the trigger draws its indicator.
+    id: "tab-menu-divider",
+    width: 400,
+    node: tabMenu({ hasDivider: true, value: "archive" }),
+    expectedDiff: {
+      reason:
+        "Astryx drops the trigger's indicator onto a `hasDivider` strip's rail, an offset the strip sets for its own children; the port's trigger sits after the strip, so its indicator sits on its own bottom edge",
+    },
+  },
   {
     id: "tab-menu-open",
     width: 400,
