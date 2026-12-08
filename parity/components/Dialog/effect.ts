@@ -11,6 +11,12 @@ import type { Renderers } from "#parity/effect.ts";
 
 import type { DialogProps } from "./cases.ts";
 
+/** A header slot's ghost button, from its label. */
+const ghost = <M>(h: Html.H<M>, label: string | undefined) =>
+  label === undefined
+    ? undefined
+    : Button(h, { label, variant: "ghost", size: "sm" });
+
 // An inline dialog leaves focus where it is, as Astryx's inline dialog does.
 const dialog = <M>(
   h: Html.H<M>,
@@ -37,7 +43,11 @@ const dialog = <M>(
         header:
           props.header === undefined
             ? undefined
-            : DialogHeader(h, parts, props.header),
+            : DialogHeader(h, parts, {
+                ...props.header,
+                startContent: ghost(h, props.header.startContent),
+                endContent: ghost(h, props.header.endContent),
+              }),
         content: LayoutContent(h).children(props.body),
         footer:
           props.footer === undefined

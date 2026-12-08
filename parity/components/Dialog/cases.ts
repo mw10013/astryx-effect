@@ -15,10 +15,13 @@ import { LONG } from "#parity/shared/cases.ts";
 export interface DialogProps {
   readonly dialog: Pick<
     PortDialogProps<never>,
-    "width" | "maxHeight" | "padding" | "variant" | "position"
+    "width" | "maxHeight" | "padding" | "variant" | "position" | "purpose"
   >;
   readonly isModal?: boolean | undefined;
-  /** Its `onOpenChange` draws the close button. */
+  /**
+   * Its `onOpenChange` draws the close button; `startContent` and
+   * `endContent` are the labels of ghost buttons in those slots.
+   */
   readonly header?:
     | (Omit<
         PortDialogHeaderProps<never>,
@@ -27,6 +30,8 @@ export interface DialogProps {
         readonly title: string;
         readonly subtitle?: string | undefined;
         readonly hasClose?: boolean | undefined;
+        readonly startContent?: string | undefined;
+        readonly endContent?: string | undefined;
       })
     | undefined;
   readonly body: string;
@@ -139,6 +144,34 @@ export const cases: readonly Case[] = [
     node: dialog({
       dialog: { maxHeight: 160 },
       body: `${BODY} ${BODY} ${BODY}`,
+    }),
+  },
+  {
+    id: "dialog-header-start-end-content",
+    width: 400,
+    node: dialog({
+      header: { ...HEADER, startContent: "Back", endContent: "Help" },
+    }),
+  },
+  ...(["inline", "block", "all"] as const).map((compensation) => ({
+    id: `dialog-header-end-content-compensation-${compensation}`,
+    width: 400,
+    node: dialog({
+      header: {
+        title: "Trash folder?",
+        endContent: "Help",
+        endContentEdgeCompensation: compensation,
+      },
+    }),
+  })),
+  {
+    // `form` changes only how the dialog dismisses, so it draws as `info`.
+    id: "dialog-modal-purpose-form",
+    width: 400,
+    node: dialog({
+      isModal: true,
+      header: { title: "Trash folder?" },
+      dialog: { purpose: "form" },
     }),
   },
   {

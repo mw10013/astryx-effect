@@ -3,9 +3,10 @@ import type { Renderers } from "#parity/effect.ts";
 
 export const renderers: Renderers = {
   // Astryx draws Copy by default; the port draws it with a press to send.
-  CodeBlock: (h, node) =>
+  CodeBlock: (h, { props: { endContent, ...props } }) =>
     CodeBlock(h, {
-      ...node.props,
-      hasCopyButton: node.props.hasCopyButton ?? true,
+      ...props,
+      hasCopyButton: props.hasCopyButton ?? true,
+      endContent: endContent === undefined ? undefined : [endContent],
     }),
 };

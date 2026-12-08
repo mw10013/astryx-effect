@@ -52,6 +52,12 @@ export const cases: readonly Case[] = [
     width: W,
     node: collapsible({ isOpen: false, isDisabled: true }),
   },
+  ...(["hover", "active"] as const).map((pseudo) => ({
+    id: `collapsible-${pseudo}`,
+    width: W,
+    node: collapsible({ isOpen: false }),
+    state: { pseudo, target: "Folders" },
+  })),
   {
     id: "collapsible-focus-visible",
     width: W,

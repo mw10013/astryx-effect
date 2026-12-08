@@ -37,21 +37,31 @@ const CONTEXT_MENU_SIZES = [
   "lg",
 ] as const satisfies readonly ContextMenuSize[];
 
+const OPEN = {
+  pseudo: "focus-visible",
+  target: "Folder",
+  opensPopover: true,
+  rightClick: true,
+} as const;
+const AT_POINTER = {
+  reason:
+    "The kit places a menu opened at the pointer 2px after it and 5px above it (its `alignOffset` and `sideOffset`), so the first row sits under the pointer, and highlights no row until the pointer moves; Astryx puts the corner at the pointer and highlights the row under it. Shifted by (2, -6) the rows below the first match pixel for pixel",
+} as const;
+
 export const cases: readonly Case[] = [
   ...CONTEXT_MENU_SIZES.map((size) => ({
     id: `context-menu-${size}`,
     width: 400,
     node: contextMenu({ size }),
-    state: {
-      pseudo: "focus-visible" as const,
-      target: "Folder",
-      opensPopover: true,
-      rightClick: true,
-    },
-    expectedDiff: {
-      reason:
-        "The kit places a menu opened at the pointer 2px after it and 5px above it (its `alignOffset` and `sideOffset`), so the first row sits under the pointer, and highlights no row until the pointer moves; Astryx puts the corner at the pointer and highlights the row under it. Shifted by (2, -6) the rows below the first match pixel for pixel",
-    },
+    state: OPEN,
+    expectedDiff: AT_POINTER,
   })),
+  {
+    id: "context-menu-menu-width",
+    width: 400,
+    node: contextMenu({ menuWidth: 240 }),
+    state: OPEN,
+    expectedDiff: AT_POINTER,
+  },
   { id: "context-menu-closed", width: W, node: contextMenu() },
 ];

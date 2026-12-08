@@ -17,8 +17,13 @@ export type DateTimeInputSpec = Omit<
   readonly isDisabled?: boolean | undefined;
   readonly hasSeconds?: boolean | undefined;
   readonly hourFormat?: "12h" | "24h" | undefined;
+  readonly numberOfMonths?: 1 | 2 | undefined;
   /** An error status, the kit's `invalid` and `error` on the port. */
   readonly error?: string | undefined;
+  /** The calendar's first column, Sunday (`0`) by default. */
+  readonly weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6 | undefined;
+  /** `weekdays` refuses Saturdays and Sundays, on both sides. */
+  readonly dateConstraints?: "weekdays" | undefined;
 };
 
 declare module "#parity/cases.ts" {
@@ -172,5 +177,63 @@ export const cases: readonly Case[] = [
       dateTimeInput(JUNE),
     ),
     state: OPEN,
+  },
+  {
+    id: "date-time-input-open-week-starts-monday",
+    width: WIDE,
+    node: vstack(
+      { padding: 2, hAlign: "start", minHeight: 420 },
+      dateTimeInput({ ...JUNE, weekStartsOn: 1 }),
+    ),
+    state: OPEN,
+  },
+  {
+    // From Monday the 2nd, so both open on that first day the rule allows:
+    // the kit's calendar still focuses a refused first day, where Astryx's
+    // moves to the first one it allows.
+    id: "date-time-input-open-date-constraints",
+    width: WIDE,
+    node: vstack(
+      { padding: 2, hAlign: "start", minHeight: 420 },
+      dateTimeInput({
+        ...JUNE,
+        min: "2025-06-02T00:00",
+        dateConstraints: "weekdays",
+      }),
+    ),
+    state: OPEN,
+  },
+  {
+    id: "date-time-input-open-two-months",
+    width: 640,
+    node: vstack(
+      { padding: 2, hAlign: "start", minHeight: 420 },
+      dateTimeInput({ ...JUNE, numberOfMonths: 2 }),
+    ),
+    state: OPEN,
+  },
+  {
+    id: "date-time-input-time-label",
+    width: WIDE,
+    node: ringRoom(dateTimeInput({ timeLabel: "Start time" })),
+    state: { pseudo: "focus-visible", target: "Start time" },
+  },
+  {
+    id: "date-time-input-time-increment",
+    width: WIDE,
+    node: dateTimeInput({ value: "2025-06-18T14:30", timeIncrement: 15 }),
+    expectedDiff: NUMERIC_TEXT,
+  },
+  {
+    id: "date-time-input-value-12h",
+    width: WIDE,
+    node: dateTimeInput({ value: "2025-06-18T14:30", hourFormat: "12h" }),
+    expectedDiff: NUMERIC_TEXT,
+  },
+  {
+    id: "date-time-input-disabled-value",
+    width: WIDE,
+    node: dateTimeInput({ value: "2025-06-18T14:30", isDisabled: true }),
+    expectedDiff: NUMERIC_TEXT,
   },
 ];
