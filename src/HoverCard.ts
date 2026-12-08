@@ -54,6 +54,7 @@ import type * as View from "effect/ui/View";
 import {
   elementOf,
   type ElementOf,
+  LAYER_GUTTER,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -196,7 +197,7 @@ export interface HoverCardOptions<M>
 export const HoverCard = <M>(h: Html.H<M>, options: HoverCardOptions<M>) =>
   PreviewCard.PreviewCard(h, {
     key: options.key,
-    props: { side: "top", ...options.props },
+    props: { side: "top", collisionPadding: LAYER_GUTTER, ...options.props },
     onEmit: options.onEmit,
     view: (previewCard) =>
       withStyleX(elementOf(h, "span"), styles.wrapperContents).children(

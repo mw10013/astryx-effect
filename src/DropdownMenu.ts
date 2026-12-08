@@ -37,6 +37,7 @@ import type * as View from "effect/ui/View";
 import {
   type ElementOf,
   elementOf,
+  LAYER_GUTTER,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -252,7 +253,7 @@ export const dropdownMenuOfSize = <M>(
 ) =>
   KitMenu.Menu(h, {
     key: props.key,
-    props: { align: "start", ...props.props },
+    props: { align: "start", collisionPadding: LAYER_GUTTER, ...props.props },
     onEmit: props.onEmit,
     view: (menu) =>
       withStyleX(elementOf(h, "div"), styles.wrapperContents).children(

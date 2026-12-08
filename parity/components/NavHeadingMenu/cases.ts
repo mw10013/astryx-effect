@@ -171,4 +171,17 @@ export const cases: readonly Case[] = [
     ),
     state: OPEN,
   },
+  {
+    // The heading low in the viewport: the panel fits below but ends within
+    // Astryx's 16px gutter from the viewport's bottom, so Astryx flips it
+    // above.
+    id: "nav-heading-menu-flip",
+    width: 280,
+    node: vstack({ padding: 4, hAlign: "stretch" }, vstack({ height: 543 }), {
+      component: "SideNavHeading",
+      props: { heading: "Acme", ...SWITCHER, menu: menu() },
+      children: [],
+    }),
+    state: OPEN,
+  },
 ];

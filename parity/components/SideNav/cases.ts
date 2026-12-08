@@ -12,7 +12,7 @@ import type { SideNavHeadingProps as PortSideNavHeadingProps } from "#astryx-eff
 import type { SideNavItemProps as PortSideNavItemProps } from "#astryx-effect/SideNavItem.ts";
 import type { SideNavSectionProps as PortSideNavSectionProps } from "#astryx-effect/SideNavSection.ts";
 import type { Case, Child, Node, NodeOf } from "#parity/cases.ts";
-import { ringRoom, STATES, text, W } from "#parity/shared/cases.ts";
+import { ringRoom, STATES, text, vstack, W } from "#parity/shared/cases.ts";
 
 const Folder = svg(FolderSvg);
 const Inbox = svg(InboxSvg);
@@ -503,4 +503,26 @@ export const cases: readonly Case[] = [
       state: { pseudo, target: "Inbox" },
     },
   ]),
+  {
+    // The rail low in the viewport: the flyout fits at the row's start but
+    // ends within Astryx's 16px gutter from the viewport's bottom, so Astryx
+    // lines it up with the row's end.
+    id: "side-nav-rail-flyout-flip",
+    width: 300,
+    node: vstack(
+      { hAlign: "start" },
+      vstack({ height: 602 }),
+      sideNav(
+        { isCollapsed: true },
+        ...rows().slice(0, 2),
+        item({ label: "Projects", icon: Folder, href: undefined }, ...nested()),
+      ),
+    ),
+    state: {
+      pseudo: "focus-visible",
+      target: "Projects",
+      opensPopover: true,
+      key: "Enter",
+    },
+  },
 ];

@@ -236,4 +236,17 @@ export const cases: readonly Case[] = [
     node: dateTimeInput({ value: "2025-06-18T14:30", isDisabled: true }),
     expectedDiff: NUMERIC_TEXT,
   },
+  {
+    // The field low in the viewport: the calendar fits below but ends within
+    // Astryx's 16px gutter from the viewport's bottom, so Astryx flips it
+    // above.
+    id: "date-time-input-open-flip",
+    width: WIDE,
+    node: vstack(
+      { padding: 2, hAlign: "start" },
+      vstack({ height: 418 }),
+      dateTimeInput({ ...JUNE, weekStartsOn: 1 }),
+    ),
+    state: OPEN,
+  },
 ];

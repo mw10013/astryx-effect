@@ -60,6 +60,7 @@ import {
 import { Icon } from "./Icon.ts";
 import {
   elementOf,
+  LAYER_GUTTER,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -183,6 +184,7 @@ const HeldDateInput = Html.component({
     const anchor = p.id("anchor");
     return p.child(KitDatePicker.DatePicker, {
       props: {
+        collisionPadding: LAYER_GUTTER,
         ...p.props,
         open: model.open,
         month: model.month,

@@ -104,4 +104,17 @@ export const cases: readonly Case[] = [
     node: menuRoom(topNavMenu()),
     state: { pointer: { x: 40, y: 22 }, opensPopover: true },
   },
+  {
+    // The trigger low in the viewport: the menu fits below but ends within
+    // Astryx's 16px gutter from the viewport's bottom, so Astryx flips it
+    // above.
+    id: "top-nav-menu-open-flip",
+    width: 400,
+    node: vstack(
+      { padding: 2, hAlign: "start" },
+      vstack({ height: 514 }),
+      topNavMenu(),
+    ),
+    state: OPEN,
+  },
 ];

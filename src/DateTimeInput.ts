@@ -52,6 +52,7 @@ import {
 } from "./field.ts";
 import {
   elementOf,
+  LAYER_GUTTER,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -298,6 +299,7 @@ const HeldDateTimeInput = Html.component({
         open: model.open,
         month: model.month,
         locale: LOCALE,
+        collisionPadding: LAYER_GUTTER,
         anchor,
       },
       onEmit: {

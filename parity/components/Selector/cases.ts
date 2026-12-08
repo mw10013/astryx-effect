@@ -134,4 +134,26 @@ export const cases: readonly Case[] = [
     node: ringRoom(selector()),
     state: { pseudo, target: "Reference" },
   })),
+  {
+    // Placed below the trigger, as Astryx's `placement` places it, low in
+    // the viewport: the list fits below but ends within Astryx's 16px gutter
+    // from the viewport's bottom, so Astryx flips it above.
+    id: "selector-placement-below-flip",
+    width: W,
+    node: vstack(
+      { padding: 2, hAlign: "start" },
+      vstack({ height: 602 }),
+      selector({ props: { alignItemWithTrigger: false, side: "bottom" } }),
+    ),
+    state: {
+      pseudo: "focus-visible",
+      target: "Reference",
+      opensPopover: true,
+      key: "Enter",
+    },
+    expectedDiff: {
+      reason:
+        "The kit moves focus into the list it opens, so the trigger beside the list loses its focus ring; Astryx keeps focus, and the ring, on the trigger",
+    },
+  },
 ];

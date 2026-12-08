@@ -203,4 +203,22 @@ export const cases: readonly Case[] = [
     node: ringRoom(typeahead()),
     state: { pseudo, target: "Setting" },
   })),
+  {
+    // The field low in the viewport: the matches fit below but end within
+    // Astryx's 16px gutter from the viewport's bottom, so Astryx flips them
+    // above.
+    id: "typeahead-open-flip",
+    width: W,
+    node: vstack(
+      { padding: 10, hAlign: "start" },
+      vstack({ height: 538 }),
+      typeahead(),
+    ),
+    state: {
+      pseudo: "focus-visible",
+      target: "Setting",
+      opensPopover: true,
+      key: "s",
+    },
+  },
 ];

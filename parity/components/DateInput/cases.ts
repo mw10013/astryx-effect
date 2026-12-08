@@ -192,4 +192,17 @@ export const cases: readonly Case[] = [
     state: { pseudo, target: "Clear Start date" },
     expectedDiff: NUMERIC_TEXT,
   })),
+  {
+    // The field low in the viewport: the calendar fits below but ends within
+    // Astryx's 16px gutter from the viewport's bottom, so Astryx flips it
+    // above.
+    id: "date-input-open-flip",
+    width: W,
+    node: vstack(
+      { padding: 2, hAlign: "start" },
+      vstack({ height: 418 }),
+      dateInput(JUNE),
+    ),
+    state: OPEN,
+  },
 ];

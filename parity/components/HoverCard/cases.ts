@@ -31,19 +31,21 @@ declare module "#parity/cases.ts" {
 
 const TRIGGER = "Edited 3 days ago";
 
+const hoverCardNode = (props: Partial<HoverCardProps> = {}): Node => ({
+  component: "HoverCard",
+  props: {
+    trigger: TRIGGER,
+    content: "Saved by Ada Lovelace",
+    ...props,
+  },
+  children: [],
+});
+
 /** Room on every side of the trigger for the card, off the page's edges. */
 const hoverCard = (props: Partial<HoverCardProps> = {}): Node =>
   vstack(
     { height: 200, vAlign: "center", hAlign: "center", padding: 2 },
-    {
-      component: "HoverCard",
-      props: {
-        trigger: TRIGGER,
-        content: "Saved by Ada Lovelace",
-        ...props,
-      },
-      children: [],
-    },
+    hoverCardNode(props),
   );
 
 const WHOLE_PIXEL_POPUP = {
@@ -110,5 +112,17 @@ export const cases: readonly Case[] = [
     width: W,
     node: hoverCard(),
     state: { pointer: { x: W / 2, y: 100 }, opensPopover: true },
+  },
+  {
+    // Room above the trigger within Astryx's 16px gutter from the viewport's
+    // top: it flips the card below.
+    id: "hover-card-above-flip",
+    width: W,
+    node: vstack(
+      { minHeight: 200, hAlign: "center", padding: 2 },
+      vstack({ height: 34 }),
+      hoverCardNode(open({})),
+    ),
+    state: OPEN,
   },
 ];

@@ -66,6 +66,7 @@ import {
 import { Icon } from "./Icon.ts";
 import {
   elementOf,
+  LAYER_GUTTER,
   type OmittedProps,
   sharedOmissions,
   withStyleX,
@@ -367,7 +368,13 @@ const HeldSelect = Html.component({
   },
   parts: (p, model) =>
     p.child(KitSelect.Select, {
-      props: { ...p.props, open: model.open },
+      props: {
+        // Off the trigger, Astryx's offset, `--spacing-1`, and gutter.
+        sideOffset: 4,
+        collisionPadding: LAYER_GUTTER,
+        ...p.props,
+        open: model.open,
+      },
       onEmit: {
         RequestedOpen: () => SelectorMessage.RequestedOpenSelector(),
         RequestedClose: () => SelectorMessage.RequestedCloseSelector(),
