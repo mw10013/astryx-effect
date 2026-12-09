@@ -86,8 +86,8 @@ export interface PointerState {
 /**
  * A difference between the two sides that a user can see, on every machine,
  * and the port keeps, with its #51 rule: `scripts/parity.ts` reports the case
- * with its reason, and fails it when the two sides match, so a declaration
- * can't outlive its difference. `isBug` marks one the port should fix.
+ * with its reason, and notes it when the two sides match, so a declaration
+ * that outlives its difference shows. `isBug` marks one the port should fix.
  */
 export interface ExpectedDiff {
   readonly reason: string;
@@ -110,7 +110,8 @@ export interface Case {
   readonly expectedDiff?: ExpectedDiff | undefined;
 }
 
-const folderOf = (path: string) => path.split("/").at(-2) ?? path;
+/** The component folder a globbed `./components/<Name>/<file>` path is in. */
+export const folderOf = (path: string) => path.split("/").at(-2) ?? path;
 
 /**
  * Merges each component folder's kind table, keyed by its globbed path, into
@@ -157,14 +158,21 @@ export const joinCases = (
   );
 };
 
+const CASE_MODULES = import.meta.glob<{ readonly cases: readonly Case[] }>(
+  "./components/*/cases.ts",
+  { eager: true },
+);
+
 /** Every case: each `components/<Name>/cases.ts`'s `cases`, by folder. */
 export const CASES: readonly Case[] = joinCases(
   Object.fromEntries(
-    Object.entries(
-      import.meta.glob<{ readonly cases: readonly Case[] }>(
-        "./components/*/cases.ts",
-        { eager: true },
-      ),
-    ).map(([path, { cases }]) => [path, cases]),
+    Object.entries(CASE_MODULES).map(([path, { cases }]) => [path, cases]),
+  ),
+);
+
+/** The folder each case's id comes from. */
+export const CASE_FOLDERS: ReadonlyMap<string, string> = new Map(
+  Object.entries(CASE_MODULES).flatMap(([path, { cases }]) =>
+    cases.map(({ id }) => [id, folderOf(path)] as const),
   ),
 );

@@ -13,6 +13,7 @@ import {
   type Case as CaseItem,
   CASES,
   type Child,
+  folderOf,
   mergeKinds,
   type Node,
   type NodeOf,
@@ -63,6 +64,15 @@ const byPath = (
   );
 const RENDERERS = mergeKinds<Renderers>(byPath((m) => m.renderers));
 const LIVE_RENDERERS = mergeKinds<Renderers>(byPath((m) => m.liveRenderers));
+
+/** The folder that draws each node kind. */
+export const KIND_FOLDERS: ReadonlyMap<string, string> = new Map(
+  Object.entries(MODULES).flatMap(([path, module]) =>
+    Object.keys({ ...module.renderers, ...module.liveRenderers }).map(
+      (kind) => [kind, folderOf(path)] as const,
+    ),
+  ),
+);
 
 const drawNode = <M>(
   h: Html.H<M>,

@@ -1,4 +1,4 @@
-import { type Case, CASES } from "./cases.ts";
+import { type Case, CASE_FOLDERS, CASES } from "./cases.ts";
 
 /**
  * A case that draws a modal dialog, in the top layer over the whole page,
@@ -14,12 +14,15 @@ export const isModal = (item: Case) =>
  * as `data-state`, its JSON, for the script to apply. Both pages build the
  * boxes with this same DOM code, so only the case inside differs between them.
  * `<html data-cases>` lists every case for the script: its id, whether it is
- * modal, its viewport width, and its expected difference.
+ * modal, its viewport width, its expected difference, and the folders whose
+ * code draws it.
  *
  * With `?cases=<id>,<id>`, the page draws those cases; without, it draws
  * every case but the modal ones.
  */
-export const boxes = (): readonly (readonly [Case, HTMLElement])[] => {
+export const boxes = (
+  kindFolders: ReadonlyMap<string, string>,
+): readonly (readonly [Case, HTMLElement])[] => {
   const main = document.querySelector("#cases");
   if (main === null) throw new Error("the page has no #cases");
   const only = new URLSearchParams(location.search).get("cases")?.split(",");
@@ -29,6 +32,7 @@ export const boxes = (): readonly (readonly [Case, HTMLElement])[] => {
       isModal: isModal(item),
       viewport: item.viewport ?? null,
       expectedDiff: item.expectedDiff ?? null,
+      folders: drawnBy(item, kindFolders),
     })),
   );
   return CASES.filter((item) =>
@@ -44,6 +48,24 @@ export const boxes = (): readonly (readonly [Case, HTMLElement])[] => {
   });
 };
 
+/**
+ * The case's own folder and the folder of each node kind anywhere in it, in
+ * its tree or its props, since a container draws its children through their
+ * own folders' renderers.
+ */
+const drawnBy = (item: Case, kindFolders: ReadonlyMap<string, string>) => {
+  const folders = new Set([CASE_FOLDERS.get(item.id) ?? item.id]);
+  const visit = (value: unknown) => {
+    if (typeof value !== "object" || value === null) return;
+    const kind = (value as { readonly component?: unknown }).component;
+    const folder = typeof kind === "string" ? kindFolders.get(kind) : undefined;
+    if (folder !== undefined) folders.add(folder);
+    for (const child of Object.values(value)) visit(child);
+  };
+  visit(item.node);
+  return [...folders];
+};
+
 /** How one side draws a case: as the table has it, or live. */
 export interface Renderer {
   readonly draw: (item: Case, box: HTMLElement) => void;
@@ -53,8 +75,10 @@ export interface Renderer {
    * as in an app, and any other case as `draw` does.
    */
   readonly drawLive: (item: Case, box: HTMLElement) => void;
+  /** The folder that draws each node kind. */
+  readonly KIND_FOLDERS: ReadonlyMap<string, string>;
 }
 
-export const page = ({ draw }: Renderer) => {
-  for (const [item, box] of boxes()) draw(item, box);
+export const page = ({ draw, KIND_FOLDERS }: Renderer) => {
+  for (const [item, box] of boxes(KIND_FOLDERS)) draw(item, box);
 };
