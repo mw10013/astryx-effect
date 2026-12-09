@@ -723,6 +723,7 @@ Command.make(
       Flag.withDescription(
         "Draw every case, not only those the branch's changes reach: for a dependency upgrade or a release",
       ),
+      Flag.withDefault(false),
     ),
     workers: Flag.Int("workers").pipe(
       Flag.withDescription("How many browser contexts draw cases at once"),
