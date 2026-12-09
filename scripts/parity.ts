@@ -11,7 +11,9 @@
  * marker glyph registered for every name, so a port that draws a glyph some
  * other way than through the registry differs. It builds the pages once and
  * serves the build, and workers, each in a browser context of its own, take
- * the cases in slices.
+ * the cases in slices. On Linux it starts no more workers than the memory
+ * free at launch holds, so a run beside another one or a busy desktop slows
+ * down instead of swapping.
  *
  * A pixel differs only when no pixel within one pixel of it on the other side
  * has its color (see `lib/compare-png.ts`), so anti-aliasing and a fraction
@@ -95,6 +97,26 @@ const playwright = <A>(step: string, run: () => Promise<A>) =>
     try: run,
     catch: (cause) => new PlaywrightError({ step, cause }),
   });
+
+/**
+ * About what one worker's two pages take, and what the browser and the rest
+ * of the machine keep, measured on a full run: 6.5 GB at 12 workers, 3.9 GB
+ * at 6, 3.0 GB at 4.
+ */
+const WORKER_MB = 450;
+const RESERVED_MB = 2048;
+
+/**
+ * One worker per CPU, as many as the free memory holds. Only Linux reports
+ * the memory a run can take as free (`MemAvailable`); macOS reports free
+ * pages alone, far less, so it gets one per CPU.
+ */
+const defaultWorkers = () => {
+  const cpus = os.availableParallelism();
+  if (process.platform !== "linux") return cpus;
+  const fits = Math.floor((os.freemem() / 2 ** 20 - RESERVED_MB) / WORKER_MB);
+  return Math.max(1, Math.min(cpus, fits));
+};
 
 /** A parity page, with its icons and the cases it draws. */
 const pageUrl = (
@@ -693,7 +715,7 @@ const run = Effect.fn("Parity.run")(function* (
   const summary = [
     ...scopeLines,
     "",
-    `${String(cases.length)} cases, each with both icon sets: ${failed ? "FAIL" : "pass"}${notes > 0 ? `, ${String(notes)} notes` : ""}`,
+    `${String(cases.length)} cases, each with both icon sets, on ${String(workers)} workers: ${failed ? "FAIL" : "pass"}${notes > 0 ? `, ${String(notes)} notes` : ""}`,
     ...(notes > 0
       ? [
           "A note is a declared difference that matches on this machine. Remove its declaration once it matches on every platform.",
@@ -726,8 +748,10 @@ Command.make(
       Flag.withDefault(false),
     ),
     workers: Flag.Int("workers").pipe(
-      Flag.withDescription("How many browser contexts draw cases at once"),
-      Flag.withDefault(os.availableParallelism()),
+      Flag.withDescription(
+        "How many browser contexts draw cases at once. Defaults to one per CPU, on Linux as many as the free memory holds",
+      ),
+      Flag.withDefault(defaultWorkers()),
     ),
   },
   ({ only, all, workers }) => run(only, all, workers),
