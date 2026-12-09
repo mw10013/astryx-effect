@@ -115,7 +115,7 @@ cp .parity/summary.md .verify/$RUN/parity-summary.md
 
 - Exit 0 means every case matched or differed only as its `expectedDiff` says. The summary lists the expected differences with their reasons.
 - `.parity/` is overwritten by each run. Screenshots are `.parity/<neutral|marker>/<astryx|effect>/<case>.png`. Copy out the ones you cite.
-- Cases live in `parity/components/<Name>/cases.ts`. A case's id starts with the lowercase component name, which `--only` matches. `vp run parity:gallery` shows every case live.
+- Cases live in `parity/components/<Name>/cases.ts`. A case's id starts with the lowercase component name, which `--only` matches. With no flag, `vp run parity` draws the cases the branch's changes reach, and `--all` draws every case. `vp run parity:gallery` shows every case live.
 
 ## Evidence
 
