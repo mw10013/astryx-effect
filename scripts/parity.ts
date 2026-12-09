@@ -107,6 +107,13 @@ const WORKER_MB = 450;
 const RESERVED_MB = 2048;
 
 /**
+ * A worker's pages cost about the same however few cases it draws, and a
+ * small run's time is mostly its build: a 69-case run on 4 workers peaks at
+ * 1.8 GB, on 12 at 4.1 GB, in about the same time.
+ */
+const CASES_PER_WORKER = 20;
+
+/**
  * One worker per CPU, as many as the free memory holds. Only Linux reports
  * the memory a run can take as free (`MemAvailable`); macOS reports free
  * pages alone, far less, so it gets one per CPU.
@@ -656,9 +663,13 @@ const run = Effect.fn("Parity.run")(function* (
     cases,
     ({ viewport }) => viewport ?? VIEWPORT.width,
   );
+  const used = Math.min(
+    workers,
+    Math.max(1, Math.ceil(cases.length / CASES_PER_WORKER)),
+  );
   const slices = ICONS.flatMap((icons) =>
     [...byViewport].flatMap(([viewport, group]) => {
-      const count = viewport === VIEWPORT.width ? workers : 1;
+      const count = viewport === VIEWPORT.width ? used : 1;
       const inline = deal(
         group.filter((item) => !item.isModal).map(({ id }) => id),
         count,
@@ -678,7 +689,7 @@ const run = Effect.fn("Parity.run")(function* (
   const batches = yield* Effect.forEach(
     slices,
     (slice) => work(browser, base, errors, slice),
-    { concurrency: workers },
+    { concurrency: used },
   );
 
   const rows: string[] = [];
@@ -715,7 +726,7 @@ const run = Effect.fn("Parity.run")(function* (
   const summary = [
     ...scopeLines,
     "",
-    `${String(cases.length)} cases, each with both icon sets, on ${String(workers)} workers: ${failed ? "FAIL" : "pass"}${notes > 0 ? `, ${String(notes)} notes` : ""}`,
+    `${String(cases.length)} cases, each with both icon sets, on ${String(used)} workers: ${failed ? "FAIL" : "pass"}${notes > 0 ? `, ${String(notes)} notes` : ""}`,
     ...(notes > 0
       ? [
           "A note is a declared difference that matches on this machine. Remove its declaration once it matches on every platform.",
@@ -749,7 +760,7 @@ Command.make(
     ),
     workers: Flag.Int("workers").pipe(
       Flag.withDescription(
-        "How many browser contexts draw cases at once. Defaults to one per CPU, on Linux as many as the free memory holds",
+        "The most browser contexts that draw cases at once, one per 20 cases at most. Defaults to one per CPU, on Linux as many as the free memory holds",
       ),
       Flag.withDefault(defaultWorkers()),
     ),
