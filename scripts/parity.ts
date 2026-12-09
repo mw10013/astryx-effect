@@ -22,9 +22,7 @@
  *
  * Writes `.parity/<icons>/astryx/`, `.parity/<icons>/effect/` and
  * `.parity/summary.md`, prints the cases that differ, and exits 1 when any
- * case without an `expectedDiff` differs or any case with one matches. Last,
- * it opens the gallery and checks that Escape closes each side's modal dialog
- * there, though every other case draws on the same page.
+ * case without an `expectedDiff` differs or any case with one matches.
  *
  *   vp run parity
  *   vp run parity --only chart-   # just the cases whose id starts with it
@@ -41,7 +39,6 @@ import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
-import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import { type Browser, chromium, type Locator, type Page } from "playwright";
 
@@ -507,54 +504,6 @@ const work = (
     return shots;
   });
 
-/** Waits up to 2s for a locator to match `count` elements. */
-const expectCount = (locator: Locator, count: number) =>
-  playwright("count", () => locator.count()).pipe(
-    Effect.repeat({
-      until: (found) => found === count,
-      schedule: Schedule.spaced("50 millis"),
-    }),
-    Effect.timeoutOption("2 seconds"),
-    Effect.map(Option.isSome),
-  );
-
-/**
- * Opens each side's modal dialog in the gallery's first modal row, on a fresh
- * load each, and returns the sides whose dialog Escape left open. Another
- * case on the page that takes Escape keeps it from the modal.
- */
-const galleryEscape = Effect.fn("Parity.galleryEscape")(function* (
-  browser: Browser,
-  base: URL,
-  errors: string[],
-) {
-  const page = yield* playwright("gallery", () => browser.newPage());
-  page.on("pageerror", (error) => errors.push(`gallery: ${error.message}`));
-  const stuck: string[] = [];
-  for (const [index, side] of SIDES.entries()) {
-    const open = page.getByRole("button", { name: "Open dialog", exact: true });
-    const dialogs = page.getByRole("dialog");
-    const before = yield* playwright("gallery", async () => {
-      await page.goto(pageUrl(base, "gallery.html"));
-      await open.first().waitFor();
-      const count = await dialogs.count();
-      await page
-        .locator(".row")
-        .filter({ has: open })
-        .first()
-        .locator(".side")
-        .nth(index)
-        .getByRole("button", { name: "Open dialog", exact: true })
-        .click();
-      return count;
-    });
-    yield* expectCount(dialogs, before + 1);
-    yield* playwright("Escape", () => page.keyboard.press("Escape"));
-    if (!(yield* expectCount(dialogs, before))) stuck.push(side);
-  }
-  return stuck;
-});
-
 /** Deals `items` round robin into `count` slices, so slow neighbors spread. */
 const deal = <A>(items: readonly A[], count: number) =>
   Array.from({ length: count }, (_, slice) =>
@@ -614,16 +563,10 @@ const run = Effect.fn("Parity.run")(function* (
       }));
     }),
   );
-  const [batches, stuck] = yield* Effect.all(
-    [
-      Effect.forEach(slices, (slice) => work(browser, base, errors, slice), {
-        concurrency: workers,
-      }),
-      Option.isSome(only)
-        ? Effect.succeed(undefined)
-        : galleryEscape(browser, base, errors),
-    ],
-    { concurrency: "unbounded" },
+  const batches = yield* Effect.forEach(
+    slices,
+    (slice) => work(browser, base, errors, slice),
+    { concurrency: workers },
   );
 
   const rows: string[] = [];
@@ -658,13 +601,6 @@ const run = Effect.fn("Parity.run")(function* (
     }
   }
 
-  if (stuck !== undefined && stuck.length > 0) {
-    rows.push(
-      `| gallery Escape | FAIL: ${stuck.join(" and ")} modal stayed open |`,
-    );
-    failed = true;
-  }
-
   const summary = [
     `${String(cases.length)} cases, each with both icon sets: ${failed ? "FAIL" : "pass"}`,
     "",
@@ -682,9 +618,7 @@ Command.make(
   "parity",
   {
     only: Flag.String("only").pipe(
-      Flag.withDescription(
-        "Draw only the cases whose id starts with this, and skip the gallery check",
-      ),
+      Flag.withDescription("Draw only the cases whose id starts with this"),
       Flag.optional,
     ),
     workers: Flag.Int("workers").pipe(

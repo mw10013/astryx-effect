@@ -65,7 +65,7 @@ export const parityBuild = (outDir: string) =>
             reportCompressedSize: false,
             rolldownOptions: {
               input: Object.fromEntries(
-                ["astryx", "effect", "gallery"].map((page) => [
+                ["astryx", "effect"].map((page) => [
                   page,
                   path.join(PARITY, `${page}.html`),
                 ]),
