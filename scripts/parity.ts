@@ -458,6 +458,7 @@ const settle = (page: Page) =>
     )) {
       const { display } = popover.style;
       popover.style.display = "none";
+      // oxlint-disable-next-line typescript/no-meaningless-void-operator -- reading offsetHeight forces a reflow
       void popover.offsetHeight;
       popover.style.display = display;
     }

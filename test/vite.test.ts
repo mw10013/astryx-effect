@@ -144,6 +144,7 @@ const rawEffectFiles = async (
     },
   });
   try {
+    // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- Vite types environments as DevEnvironment; this one is runnable
     const render = server.environments[environment] as RunnableDevEnvironment;
     await render.runner.import("/render.ts");
     return [...render.moduleGraph.idToModuleMap.keys()].filter(
@@ -240,6 +241,7 @@ describe("astryxEffect", () => {
       },
     });
     try {
+      // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- Vite types environments as DevEnvironment; this one is runnable
       const render = server.environments.server as RunnableDevEnvironment;
       const { CodeBlock } = await render.runner.import<{
         readonly CodeBlock: unknown;
@@ -328,6 +330,7 @@ describe("astryxEffect", () => {
     const workerHost: PluginOption = {
       name: "worker-host",
       configureServer: async (dev) => {
+        // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- Vite types environments as DevEnvironment; this one is runnable
         const ssr = dev.environments.ssr as RunnableDevEnvironment;
         rendered = await ssr.runner.import("/server.ts");
       },
@@ -446,6 +449,7 @@ describe("astryxEffect", () => {
     const ssrHost: PluginOption = {
       name: "worker-host",
       configureServer: async (dev) => {
+        // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- Vite types environments as DevEnvironment; this one is runnable
         const ssr = dev.environments.ssr as RunnableDevEnvironment;
         await ssr.runner.import("/server.ts");
       },
@@ -468,6 +472,7 @@ describe("astryxEffect", () => {
     });
     try {
       await server.listen();
+      // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- Vite types environments as DevEnvironment; this one is runnable
       const ssr = server.environments.ssr as RunnableDevEnvironment;
       const head = async () => {
         const rendered: unknown = await ssr.runner.import("/server.ts");
