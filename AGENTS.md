@@ -5,7 +5,7 @@ Use coder skill.
 Write everything in Effect.
 
 - Read `README.md` for how a port takes Astryx's props and the kit's behavior. A kit component's behavior is in the JSDoc of `node_modules/effect/src/ui/kit/<Name>.ts`.
-- Each port gets its parity folder, `parity/components/<Name>/` (`parity/cases.ts` says how), and touches no shared parity file. A prop gets a case in that folder's `cases.ts`. Then run `vp test run` and `vp run parity`.
+- Each port gets its parity folder, `parity/components/<Name>/` (`parity/cases.ts` says how), and touches no shared parity file. A parity case covers what the port's own styles draw: a look prop's values and states. A prop the port passes through to the kit gets no parity case; when it needs proof, use a DOM or geometry test under `test/`. Then run `vp test run` and `vp run parity`.
 - The docs site deploys to Cloudflare as rigging's deployed stages (the coder skill's `deployed-stages.md`); `README.md` "Deploy" has what is this repo's own.
 
 ## Inspect the running site
