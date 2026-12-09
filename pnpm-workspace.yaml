@@ -11,19 +11,12 @@ catalog:
   "@mw10013/rigging": 0.10.0
   "@types/node": ^24.19.2
   typescript: 7.0.2
-  vite: npm:@voidzero-dev/vite-plus-core@1.6.0
-  vitest: 5.1.0
-  vite-plus: 1.6.0
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.2000
+  vitest: 5.1.2
+  vite-plus: 1.10.0
 overrides:
   vite@*: "catalog:"
   vitest@*: "catalog:"
-peerDependencyRules:
-  allowAny:
-    - vite
-    - vitest
-  allowedVersions:
-    vite: "*"
-    vitest: "*"
 minimumReleaseAgeExclude:
   - "@mw10013/rigging@0.10.0"
   - effect@4.2.1
@@ -34,3 +27,13 @@ minimumReleaseAgeExclude:
   - "@astryxdesign/cli@0.7.19"
   - "@astryxdesign/core@0.7.19"
   - "@astryxdesign/theme-neutral@0.7.19"
+  - "@voidzero-dev/vite-plus-core@8.4.2000"
+  - "@voidzero-dev/vite-plus-darwin-arm64@1.10.0"
+  - "@voidzero-dev/vite-plus-darwin-x64@1.10.0"
+  - "@voidzero-dev/vite-plus-linux-arm64-gnu@1.10.0"
+  - "@voidzero-dev/vite-plus-linux-arm64-musl@1.10.0"
+  - "@voidzero-dev/vite-plus-linux-x64-gnu@1.10.0"
+  - "@voidzero-dev/vite-plus-linux-x64-musl@1.10.0"
+  - "@voidzero-dev/vite-plus-win32-arm64-msvc@1.10.0"
+  - "@voidzero-dev/vite-plus-win32-x64-msvc@1.10.0"
+  - vite-plus@1.10.0
