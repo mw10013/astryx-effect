@@ -6,13 +6,14 @@ import {
   resetIcons as resetAstryxIcons,
 } from "@astryxdesign/core/Icon";
 import { neutralIconRegistry } from "@astryxdesign/theme-neutral";
+import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlServer from "effect/ui/html/HtmlServer";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, assert, describe, it } from "vite-plus/test";
+import { afterEach } from "vite-plus/test";
 
 import { fallbackIcons } from "#astryx-effect/fallbackIcons.ts";
 import { svg } from "#astryx-effect/glyph.ts";
@@ -102,7 +103,7 @@ describe("glyphOf", () => {
 
 /** The markup `Icon(h, { icon: name })` draws on the server, inside a `<div>`. */
 const effectMarkup = (name: IconName | NamespacedIconName, label?: string) =>
-  Effect.runPromise(
+  Effect.map(
     HtmlServer.renderToHtml(
       Html.component({
         name: "Host",
@@ -115,7 +116,7 @@ const effectMarkup = (name: IconName | NamespacedIconName, label?: string) =>
       }),
       {},
     ),
-  ).then(
+
     ({ html }) =>
       /<div[^>]*>(?<inner>[\s\S]*)<\/div>/u.exec(html)?.groups?.inner ?? html,
   );
@@ -145,39 +146,47 @@ const frame = (markup: string) => {
 };
 
 describe("Icon by name", () => {
-  it("draws Astryx's span and svg for every name, hidden unless labelled", async () => {
-    for (const name of NAMES) {
-      for (const label of [undefined, "Done"]) {
-        const astryx = renderToStaticMarkup(
-          createElement(AstryxIcon, {
-            icon: name as IconName,
-            ...(label === undefined ? {} : { label }),
-          }),
-        );
-        assert.deepStrictEqual(
-          frame(await effectMarkup(name, label)),
-          frame(astryx),
-          `${name} ${label ?? "unlabelled"}`,
-        );
-      }
-    }
-  });
+  it.effect(
+    "draws Astryx's span and svg for every name, hidden unless labelled",
+    () =>
+      Effect.gen(function* () {
+        for (const name of NAMES) {
+          for (const label of [undefined, "Done"]) {
+            const astryx = renderToStaticMarkup(
+              createElement(AstryxIcon, {
+                icon: name as IconName,
+                ...(label === undefined ? {} : { label }),
+              }),
+            );
+            assert.deepStrictEqual(
+              frame(yield* effectMarkup(name, label)),
+              frame(astryx),
+              `${name} ${label ?? "unlabelled"}`,
+            );
+          }
+        }
+      }),
+  );
 
-  it("hides the svg inside a name's span", async () => {
-    assert.deepStrictEqual(frame(await effectMarkup("close")).svg, {
-      "aria-hidden": "true",
-      width: "1em",
-      height: "1em",
-    });
-  });
+  it.effect("hides the svg inside a name's span", () =>
+    Effect.gen(function* () {
+      assert.deepStrictEqual(frame(yield* effectMarkup("close")).svg, {
+        "aria-hidden": "true",
+        width: "1em",
+        height: "1em",
+      });
+    }),
+  );
 
-  it("draws nothing for a name no table holds, as Astryx does", async () => {
-    assert.strictEqual(
-      renderToStaticMarkup(
-        createElement(AstryxIcon, { icon: "myLib:unknown" as IconName }),
-      ),
-      "",
-    );
-    assert.strictEqual(await effectMarkup("myLib:unknown"), "");
-  });
+  it.effect("draws nothing for a name no table holds, as Astryx does", () =>
+    Effect.gen(function* () {
+      assert.strictEqual(
+        renderToStaticMarkup(
+          createElement(AstryxIcon, { icon: "myLib:unknown" as IconName }),
+        ),
+        "",
+      );
+      assert.strictEqual(yield* effectMarkup("myLib:unknown"), "");
+    }),
+  );
 });

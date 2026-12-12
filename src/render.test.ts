@@ -73,19 +73,21 @@ describe("Text", () => {
 });
 
 describe("Button", () => {
-  it("carries Astryx's theme class and data attributes", async () => {
-    const { elementAttrs, tag } = Button(h, {
-      label: "Delete",
-      variant: "destructive",
-    });
-    assert.strictEqual(tag, "button");
-    assert.include(elementAttrs.class.split(" "), "astryx-button");
-    assert.strictEqual(elementAttrs["data-variant"], "destructive");
-    assert.strictEqual(elementAttrs["data-size"], "md");
-    assert.isUndefined(elementAttrs["aria-label"]);
-    const html = await renderView((h) => Button(h, { label: "Delete" }));
-    assert.strictEqual(attrOf(html, "button", "type"), "button");
-  });
+  it.effect("carries Astryx's theme class and data attributes", () =>
+    Effect.gen(function* () {
+      const { elementAttrs, tag } = Button(h, {
+        label: "Delete",
+        variant: "destructive",
+      });
+      assert.strictEqual(tag, "button");
+      assert.include(elementAttrs.class.split(" "), "astryx-button");
+      assert.strictEqual(elementAttrs["data-variant"], "destructive");
+      assert.strictEqual(elementAttrs["data-size"], "md");
+      assert.isUndefined(elementAttrs["aria-label"]);
+      const html = yield* renderView((h) => Button(h, { label: "Delete" }));
+      assert.strictEqual(attrOf(html, "button", "type"), "button");
+    }),
+  );
 
   it("names an icon-only button with its label", () => {
     const { elementAttrs } = IconButton(h, {
@@ -98,62 +100,80 @@ describe("Button", () => {
     assert.strictEqual(elementAttrs["data-astryx-edge-comp"], "");
   });
 
-  it("is the kit's pending state while loading: busy, focusable, named by its label", async () => {
-    const html = await renderView((h) =>
-      Button(h, { label: "Save", isLoading: true }),
-    );
-    assert.strictEqual(attrOf(html, "button", "aria-busy"), "true");
-    assert.strictEqual(attrOf(html, "button", "aria-disabled"), "true");
-    assert.strictEqual(attrOf(html, "button", "aria-label"), "Save");
-    assert.notMatch(html, /<button [^>]*\sdisabled[\s=>]/u);
-    assert.notInclude(html, 'role="status"');
-  });
-
-  it("keeps the caller's disabled over loading, as Astryx's isDisabled wins", async () => {
-    const html = await renderView((h) =>
-      Button(h, { label: "Save", isLoading: true, props: { disabled: true } }),
-    );
-    assert.match(html, /<button [^>]*\sdisabled[\s=>]/u);
-    assert.isUndefined(attrOf(html, "button", "aria-disabled"));
-    assert.strictEqual(attrOf(html, "button", "aria-busy"), "true");
-  });
-
-  it("is natively disabled, out of the tab order, by default", async () => {
-    const html = await renderView((h) =>
-      Button(h, { label: "Save", props: { disabled: true } }),
-    );
-    assert.match(html, /<button [^>]*\sdisabled[\s=>]/u);
-    assert.isUndefined(attrOf(html, "button", "aria-disabled"));
-    assert.isUndefined(attrOf(html, "button", "aria-busy"));
-  });
-
-  it("stays focusable while disabled with focusableWhenDisabled", async () => {
-    const html = await renderView((h) =>
-      Button(h, {
-        label: "Save",
-        props: { disabled: true, focusableWhenDisabled: true },
+  it.effect(
+    "is the kit's pending state while loading: busy, focusable, named by its label",
+    () =>
+      Effect.gen(function* () {
+        const html = yield* renderView((h) =>
+          Button(h, { label: "Save", isLoading: true }),
+        );
+        assert.strictEqual(attrOf(html, "button", "aria-busy"), "true");
+        assert.strictEqual(attrOf(html, "button", "aria-disabled"), "true");
+        assert.strictEqual(attrOf(html, "button", "aria-label"), "Save");
+        assert.notMatch(html, /<button [^>]*\sdisabled[\s=>]/u);
+        assert.notInclude(html, 'role="status"');
       }),
-    );
-    assert.strictEqual(attrOf(html, "button", "aria-disabled"), "true");
-    assert.notMatch(html, /<button [^>]*\sdisabled[\s=>]/u);
-  });
+  );
 
-  it("keeps a kit part's own disabled state", async () => {
-    const html = await renderView((h) =>
-      HStack(h).children(
-        Button(h, { label: "Menu", element: h.button.disabled(true) }),
+  it.effect(
+    "keeps the caller's disabled over loading, as Astryx's isDisabled wins",
+    () =>
+      Effect.gen(function* () {
+        const html = yield* renderView((h) =>
+          Button(h, {
+            label: "Save",
+            isLoading: true,
+            props: { disabled: true },
+          }),
+        );
+        assert.match(html, /<button [^>]*\sdisabled[\s=>]/u);
+        assert.isUndefined(attrOf(html, "button", "aria-disabled"));
+        assert.strictEqual(attrOf(html, "button", "aria-busy"), "true");
+      }),
+  );
+
+  it.effect("is natively disabled, out of the tab order, by default", () =>
+    Effect.gen(function* () {
+      const html = yield* renderView((h) =>
+        Button(h, { label: "Save", props: { disabled: true } }),
+      );
+      assert.match(html, /<button [^>]*\sdisabled[\s=>]/u);
+      assert.isUndefined(attrOf(html, "button", "aria-disabled"));
+      assert.isUndefined(attrOf(html, "button", "aria-busy"));
+    }),
+  );
+
+  it.effect("stays focusable while disabled with focusableWhenDisabled", () =>
+    Effect.gen(function* () {
+      const html = yield* renderView((h) =>
         Button(h, {
-          label: "Tab",
-          element: h.button.attr("aria-disabled", "true"),
+          label: "Save",
+          props: { disabled: true, focusableWhenDisabled: true },
         }),
-      ),
-    );
-    const [menu, tab] = html.split("</button>");
-    assert.match(menu ?? "", /<button(?=[^>]*\sdisabled[\s=>])[^>]*>/u);
-    assert.include(menu, "Menu");
-    assert.match(tab ?? "", /<button(?=[^>]*\saria-disabled="true")[^>]*>/u);
-    assert.include(tab, "Tab");
-  });
+      );
+      assert.strictEqual(attrOf(html, "button", "aria-disabled"), "true");
+      assert.notMatch(html, /<button [^>]*\sdisabled[\s=>]/u);
+    }),
+  );
+
+  it.effect("keeps a kit part's own disabled state", () =>
+    Effect.gen(function* () {
+      const html = yield* renderView((h) =>
+        HStack(h).children(
+          Button(h, { label: "Menu", element: h.button.disabled(true) }),
+          Button(h, {
+            label: "Tab",
+            element: h.button.attr("aria-disabled", "true"),
+          }),
+        ),
+      );
+      const [menu, tab] = html.split("</button>");
+      assert.match(menu ?? "", /<button(?=[^>]*\sdisabled[\s=>])[^>]*>/u);
+      assert.include(menu, "Menu");
+      assert.match(tab ?? "", /<button(?=[^>]*\saria-disabled="true")[^>]*>/u);
+      assert.include(tab, "Tab");
+    }),
+  );
 
   it("refuses a chained click once the kit handles clicks", () => {
     assert.throws(
@@ -171,37 +191,46 @@ describe("Button", () => {
 });
 
 describe("Breadcrumbs", () => {
-  it("marks the last item current unless one is, and draws a menu item on the caller's button", async () => {
-    const html = await renderView((h) =>
-      Breadcrumbs(h, {}, [
-        { children: "Home", href: "/" },
-        {
-          children: "Folders above",
-          element: h.button.attr("data-drop-target", "root"),
-          menu: {
-            props: { open: false, items: [{ value: "root", label: "stash" }] },
-          },
-        },
-        { children: "notes" },
-      ]),
-    );
-    assert.include(html, 'aria-label="Breadcrumb"');
-    const current = [...html.matchAll(/<[^>]*aria-current="page"[^>]*>/gu)];
-    assert.strictEqual(current.length, 1);
-    assert.match(current[0]?.[0] ?? "", /^<span/u);
-    assert.match(html, /<span[^>]*aria-current="page"[^>]*>notes</u);
-    const trigger = /<button[^>]*aria-haspopup="menu"[^>]*>/u.exec(html)?.[0];
-    assert.include(trigger, 'data-drop-target="root"');
+  it.effect(
+    "marks the last item current unless one is, and draws a menu item on the caller's button",
+    () =>
+      Effect.gen(function* () {
+        const html = yield* renderView((h) =>
+          Breadcrumbs(h, {}, [
+            { children: "Home", href: "/" },
+            {
+              children: "Folders above",
+              element: h.button.attr("data-drop-target", "root"),
+              menu: {
+                props: {
+                  open: false,
+                  items: [{ value: "root", label: "stash" }],
+                },
+              },
+            },
+            { children: "notes" },
+          ]),
+        );
+        assert.include(html, 'aria-label="Breadcrumb"');
+        const current = [...html.matchAll(/<[^>]*aria-current="page"[^>]*>/gu)];
+        assert.strictEqual(current.length, 1);
+        assert.match(current[0]?.[0] ?? "", /^<span/u);
+        assert.match(html, /<span[^>]*aria-current="page"[^>]*>notes</u);
+        const trigger = /<button[^>]*aria-haspopup="menu"[^>]*>/u.exec(
+          html,
+        )?.[0];
+        assert.include(trigger, 'data-drop-target="root"');
 
-    const explicit = await renderView((h) =>
-      Breadcrumbs(h, {}, [
-        { children: "Home", href: "/", isCurrent: true },
-        { children: "notes", href: "/notes" },
-      ]),
-    );
-    assert.match(explicit, /<span[^>]*aria-current="page"[^>]*>Home</u);
-    assert.notMatch(explicit, /<a[^>]*aria-current/u);
-  });
+        const explicit = yield* renderView((h) =>
+          Breadcrumbs(h, {}, [
+            { children: "Home", href: "/", isCurrent: true },
+            { children: "notes", href: "/notes" },
+          ]),
+        );
+        assert.match(explicit, /<span[^>]*aria-current="page"[^>]*>Home</u);
+        assert.notMatch(explicit, /<a[^>]*aria-current/u);
+      }),
+  );
 });
 
 describe("Icon", () => {
@@ -234,41 +263,52 @@ describe("Icon", () => {
 </svg>`);
 
   const svgOf = (icon: IconProps<Glyph>) =>
-    renderView((h) => Icon(h, icon)).then(
+    Effect.map(
+      renderView((h) => Icon(h, icon)),
       (html) => /<svg[^>]*>/u.exec(html)?.[0] ?? html,
     );
   const attr = (tag: string, name: string) =>
     new RegExp(`\\s${name}="(?<value>[^"]*)"`, "u").exec(tag)?.groups?.value;
 
-  it("draws a glyph with Astryx's theme attributes, hidden unless named", async () => {
-    const glyph = await svgOf({ icon: ChevronDown, size: "sm" });
-    assert.include(attr(glyph, "class")?.split(" ") ?? [], "astryx-icon");
-    assert.strictEqual(attr(glyph, "data-size"), "sm");
-    assert.strictEqual(attr(glyph, "data-color"), "inherit");
-    assert.strictEqual(attr(glyph, "aria-hidden"), "true");
-    assert.strictEqual(attr(glyph, "stroke"), "currentColor");
-    const named = await svgOf({ icon: ChevronDown, label: "More" });
-    assert.strictEqual(attr(named, "role"), "img");
-    assert.strictEqual(attr(named, "aria-label"), "More");
-    assert.isUndefined(attr(named, "aria-hidden"));
-  });
+  it.effect(
+    "draws a glyph with Astryx's theme attributes, hidden unless named",
+    () =>
+      Effect.gen(function* () {
+        const glyph = yield* svgOf({ icon: ChevronDown, size: "sm" });
+        assert.include(attr(glyph, "class")?.split(" ") ?? [], "astryx-icon");
+        assert.strictEqual(attr(glyph, "data-size"), "sm");
+        assert.strictEqual(attr(glyph, "data-color"), "inherit");
+        assert.strictEqual(attr(glyph, "aria-hidden"), "true");
+        assert.strictEqual(attr(glyph, "stroke"), "currentColor");
+        const named = yield* svgOf({ icon: ChevronDown, label: "More" });
+        assert.strictEqual(attr(named, "role"), "img");
+        assert.strictEqual(attr(named, "aria-label"), "More");
+        assert.isUndefined(attr(named, "aria-hidden"));
+      }),
+  );
 
-  it("draws a fill set solid, not as an outline", async () => {
-    const glyph = await svgOf({ icon: TablerFilledCircleCheck });
-    assert.strictEqual(attr(glyph, "fill"), "currentColor");
-    assert.isUndefined(attr(glyph, "stroke"));
-    assert.isUndefined(attr(glyph, "stroke-width"));
-  });
+  it.effect("draws a fill set solid, not as an outline", () =>
+    Effect.gen(function* () {
+      const glyph = yield* svgOf({ icon: TablerFilledCircleCheck });
+      assert.strictEqual(attr(glyph, "fill"), "currentColor");
+      assert.isUndefined(attr(glyph, "stroke"));
+      assert.isUndefined(attr(glyph, "stroke-width"));
+    }),
+  );
 
-  it("always draws a glyph or a built-in name, so IconButton takes it", async () => {
-    const pick = (h: Html.H<never>, icon: Glyph | BuiltInIconName) => {
-      const drawn = Icon(h, { icon, size: "sm" });
-      expectTypeOf(drawn).not.toBeNullable();
-      return IconButton(h, { label: "Close", icon: drawn });
-    };
-    assert.include(await renderView((h) => pick(h, ChevronDown)), "<svg");
-    assert.include(await renderView((h) => pick(h, "close")), "<svg");
-  });
+  it.effect(
+    "always draws a glyph or a built-in name, so IconButton takes it",
+    () =>
+      Effect.gen(function* () {
+        const pick = (h: Html.H<never>, icon: Glyph | BuiltInIconName) => {
+          const drawn = Icon(h, { icon, size: "sm" });
+          expectTypeOf(drawn).not.toBeNullable();
+          return IconButton(h, { label: "Close", icon: drawn });
+        };
+        assert.include(yield* renderView((h) => pick(h, ChevronDown)), "<svg");
+        assert.include(yield* renderView((h) => pick(h, "close")), "<svg");
+      }),
+  );
 
   it("may draw nothing for a name outside the built-ins", () => {
     const drawn = (icon: NamespacedIconName) => Icon(h, { icon });
@@ -305,59 +345,63 @@ describe("TopNavItem", () => {
 });
 
 describe("TopNavItem under NavigationLinks", () => {
-  it("marks only the active link current, once", async () => {
-    const html = await renderView((h) =>
-      KitNavigationLinks.NavigationLinks(h, {
-        view: (links) =>
-          links.root(h.nav).children(
-            links.list(h.ul).children(
-              ["Stash", "Inbox"].map((label) =>
-                links.item(h.li.key(label)).children(
-                  links.link({
-                    element: TopNavItem(h, {
-                      label,
-                      href: `/${label}`,
-                      isSelected: label === "Stash",
+  it.effect("marks only the active link current, once", () =>
+    Effect.gen(function* () {
+      const html = yield* renderView((h) =>
+        KitNavigationLinks.NavigationLinks(h, {
+          view: (links) =>
+            links.root(h.nav).children(
+              links.list(h.ul).children(
+                ["Stash", "Inbox"].map((label) =>
+                  links.item(h.li.key(label)).children(
+                    links.link({
+                      element: TopNavItem(h, {
+                        label,
+                        href: `/${label}`,
+                        isSelected: label === "Stash",
+                      }),
+                      active: label === "Stash",
                     }),
-                    active: label === "Stash",
-                  }),
+                  ),
                 ),
               ),
             ),
-          ),
-      }),
-    );
-    assert.match(html, /<a [^>]*aria-current="page"[^>]*>Stash</u);
-    assert.lengthOf(html.match(/aria-current=/gu) ?? [], 1);
-  });
+        }),
+      );
+      assert.match(html, /<a [^>]*aria-current="page"[^>]*>Stash</u);
+      assert.lengthOf(html.match(/aria-current=/gu) ?? [], 1);
+    }),
+  );
 });
 
 describe("SideNavHeading", () => {
-  it("opens its menu of links from the whole heading", async () => {
-    const html = await renderView((h) =>
-      SideNavHeading(h, {
-        heading: "Acme",
-        subheading: "Owner",
-        menu: {
-          items: [
-            { label: "Globex", description: "Member", href: "/globex" },
-            { type: "divider" },
-            { label: "Billing", href: "/billing", isDisabled: true },
-          ],
-        },
-      }),
-    );
-    const trigger = /<button[^>]*aria-haspopup="menu"[^>]*>/u.exec(html)?.[0];
-    assert.include(trigger, 'aria-label="Acme, Open menu"');
-    const rows = [...html.matchAll(/<a[^>]*role="menuitem"[^>]*>/gu)].map(
-      ([row]) => row,
-    );
-    assert.strictEqual(rows.length, 2);
-    assert.include(rows[0], 'href="/globex"');
-    assert.notInclude(rows[1], "href=");
-    assert.include(rows[1], 'aria-disabled="true"');
-    assert.include(html, 'role="separator"');
-  });
+  it.effect("opens its menu of links from the whole heading", () =>
+    Effect.gen(function* () {
+      const html = yield* renderView((h) =>
+        SideNavHeading(h, {
+          heading: "Acme",
+          subheading: "Owner",
+          menu: {
+            items: [
+              { label: "Globex", description: "Member", href: "/globex" },
+              { type: "divider" },
+              { label: "Billing", href: "/billing", isDisabled: true },
+            ],
+          },
+        }),
+      );
+      const trigger = /<button[^>]*aria-haspopup="menu"[^>]*>/u.exec(html)?.[0];
+      assert.include(trigger, 'aria-label="Acme, Open menu"');
+      const rows = [...html.matchAll(/<a[^>]*role="menuitem"[^>]*>/gu)].map(
+        ([row]) => row,
+      );
+      assert.strictEqual(rows.length, 2);
+      assert.include(rows[0], 'href="/globex"');
+      assert.notInclude(rows[1], "href=");
+      assert.include(rows[1], 'aria-disabled="true"');
+      assert.include(html, 'role="separator"');
+    }),
+  );
 });
 
 describe("SideNavHeading siblings", () => {
@@ -368,69 +412,83 @@ describe("SideNavHeading siblings", () => {
   const headingCount = (html: string) =>
     (html.match(/aria-label="Acme(?:, Open menu)?"/gu) ?? []).length;
 
-  it("draws two menu headings with the same text, each under its own key", async () => {
-    const html = await renderView((h) =>
-      h.div.children(
-        SideNavHeading(h, { key: "first", heading: "Acme", menu }),
-        SideNavHeading(h, { key: "second", heading: "Acme", menu }),
-      ),
-    );
-    assert.strictEqual(headingCount(html), 2);
-  });
+  it.effect(
+    "draws two menu headings with the same text, each under its own key",
+    () =>
+      Effect.gen(function* () {
+        const html = yield* renderView((h) =>
+          h.div.children(
+            SideNavHeading(h, { key: "first", heading: "Acme", menu }),
+            SideNavHeading(h, { key: "second", heading: "Acme", menu }),
+          ),
+        );
+        assert.strictEqual(headingCount(html), 2);
+      }),
+  );
 
-  it("draws two rail headings with the same text, each under its own key", async () => {
-    const html = await renderView((h) =>
-      h.div.children(
-        ...["first", "second"].map((key) =>
-          SideNavHeading(h, {
-            key,
-            heading: "Acme",
-            headingHref: "#home",
-            icon: Icon(h, { icon: Logo }),
-            isNavCollapsed: true,
-          }),
+  it.effect(
+    "draws two rail headings with the same text, each under its own key",
+    () =>
+      Effect.gen(function* () {
+        const html = yield* renderView((h) =>
+          h.div.children(
+            ...["first", "second"].map((key) =>
+              SideNavHeading(h, {
+                key,
+                heading: "Acme",
+                headingHref: "#home",
+                icon: Icon(h, { icon: Logo }),
+                isNavCollapsed: true,
+              }),
+            ),
+          ),
+        );
+        assert.lengthOf(html.match(/<a [^>]*href="#home"/gu) ?? [], 2);
+      }),
+  );
+
+  it.effect("draws two menu headings with different text and no keys", () =>
+    Effect.gen(function* () {
+      const html = yield* renderView((h) =>
+        h.div.children(
+          SideNavHeading(h, { heading: "Acme", menu }),
+          SideNavHeading(h, { heading: "Globex", menu }),
         ),
-      ),
-    );
-    assert.lengthOf(html.match(/<a [^>]*href="#home"/gu) ?? [], 2);
-  });
-
-  it("draws two menu headings with different text and no keys", async () => {
-    const html = await renderView((h) =>
-      h.div.children(
-        SideNavHeading(h, { heading: "Acme", menu }),
-        SideNavHeading(h, { heading: "Globex", menu }),
-      ),
-    );
-    assert.include(html, 'aria-label="Acme, Open menu"');
-    assert.include(html, 'aria-label="Globex, Open menu"');
-  });
+      );
+      assert.include(html, 'aria-label="Acme, Open menu"');
+      assert.include(html, 'aria-label="Globex, Open menu"');
+    }),
+  );
 });
 
 describe("SideNavItem", () => {
-  it("draws two rail rows with the same label and href, each under its own key", async () => {
-    const Inbox = svg(
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M2 12h20" /></svg>',
-    );
-    const row = (h: Html.H<never>, key: string) =>
-      SideNavItem(h, {
-        key,
-        label: "Inbox",
-        href: "#inbox",
-        icon: Inbox,
-        isNavCollapsed: true,
-      });
-    const html = await renderView((h) =>
-      SideNav(h, {
-        collapsible: {
-          isCollapsed: true,
-          onCollapsedChange: () => undefined as never,
-        },
-        children: [row(h, "first"), row(h, "second")],
+  it.effect(
+    "draws two rail rows with the same label and href, each under its own key",
+    () =>
+      Effect.gen(function* () {
+        const Inbox = svg(
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M2 12h20" /></svg>',
+        );
+        const row = (h: Html.H<never>, key: string) =>
+          SideNavItem(h, {
+            key,
+            label: "Inbox",
+            href: "#inbox",
+            icon: Inbox,
+            isNavCollapsed: true,
+          });
+        const html = yield* renderView((h) =>
+          SideNav(h, {
+            collapsible: {
+              isCollapsed: true,
+              onCollapsedChange: () => undefined as never,
+            },
+            children: [row(h, "first"), row(h, "second")],
+          }),
+        );
+        assert.lengthOf(html.match(/<a [^>]*href="#inbox"/gu) ?? [], 2);
       }),
-    );
-    assert.lengthOf(html.match(/<a [^>]*href="#inbox"/gu) ?? [], 2);
-  });
+  );
 });
 
 describe("SideNav", () => {
@@ -456,49 +514,59 @@ describe("SideNav", () => {
     footerIcons: html.includes('aria-label="Settings"'),
   });
 
-  it("draws the whole nav by default", async () => {
-    assert.deepStrictEqual(shows(await piece("default")), {
-      landmark: true,
-      header: true,
-      topContent: true,
-      items: true,
-      footer: true,
-      footerIcons: true,
-    });
-  });
+  it.effect("draws the whole nav by default", () =>
+    Effect.gen(function* () {
+      assert.deepStrictEqual(shows(yield* piece("default")), {
+        landmark: true,
+        header: true,
+        topContent: true,
+        items: true,
+        footer: true,
+        footerIcons: true,
+      });
+    }),
+  );
 
-  it("draws the header and footer icons alone in the phone bar", async () => {
-    assert.deepStrictEqual(shows(await piece("topbar")), {
-      landmark: false,
-      header: true,
-      topContent: false,
-      items: false,
-      footer: false,
-      footerIcons: true,
-    });
-  });
+  it.effect("draws the header and footer icons alone in the phone bar", () =>
+    Effect.gen(function* () {
+      assert.deepStrictEqual(shows(yield* piece("topbar")), {
+        landmark: false,
+        header: true,
+        topContent: false,
+        items: false,
+        footer: false,
+        footerIcons: true,
+      });
+    }),
+  );
 
-  it("draws the header alone in the drawer's header", async () => {
-    assert.deepStrictEqual(shows(await piece("drawer-header")), {
-      landmark: false,
-      header: true,
-      topContent: false,
-      items: false,
-      footer: false,
-      footerIcons: false,
-    });
-  });
+  it.effect("draws the header alone in the drawer's header", () =>
+    Effect.gen(function* () {
+      assert.deepStrictEqual(shows(yield* piece("drawer-header")), {
+        landmark: false,
+        header: true,
+        topContent: false,
+        items: false,
+        footer: false,
+        footerIcons: false,
+      });
+    }),
+  );
 
-  it("draws all but the header, without its frame, in the drawer's body", async () => {
-    assert.deepStrictEqual(shows(await piece("drawer-content")), {
-      landmark: false,
-      header: false,
-      topContent: true,
-      items: true,
-      footer: true,
-      footerIcons: true,
-    });
-  });
+  it.effect(
+    "draws all but the header, without its frame, in the drawer's body",
+    () =>
+      Effect.gen(function* () {
+        assert.deepStrictEqual(shows(yield* piece("drawer-content")), {
+          landmark: false,
+          header: false,
+          topContent: true,
+          items: true,
+          footer: true,
+          footerIcons: true,
+        });
+      }),
+  );
 });
 
 describe("TopNav", () => {
@@ -527,75 +595,88 @@ describe("TopNavHeading", () => {
     assert.strictEqual(TopNavHeading(h, { heading: "Saas" }).tag, "div");
   });
 
-  it("opens its menu of links from the whole heading", async () => {
-    const html = await renderView((h) =>
-      TopNavHeading(h, {
-        heading: "Saas",
-        menu: { items: [{ label: "Dashboard", href: "/dashboard" }] },
-      }),
-    );
-    const trigger = /<button[^>]*aria-haspopup="menu"[^>]*>/u.exec(html)?.[0];
-    assert.include(trigger, 'aria-label="Saas, Open menu"');
-    assert.match(html, /<a[^>]*role="menuitem"[^>]*href="\/dashboard"/u);
-  });
+  it.effect("opens its menu of links from the whole heading", () =>
+    Effect.gen(function* () {
+      const html = yield* renderView((h) =>
+        TopNavHeading(h, {
+          heading: "Saas",
+          menu: { items: [{ label: "Dashboard", href: "/dashboard" }] },
+        }),
+      );
+      const trigger = /<button[^>]*aria-haspopup="menu"[^>]*>/u.exec(html)?.[0];
+      assert.include(trigger, 'aria-label="Saas, Open menu"');
+      assert.match(html, /<a[^>]*role="menuitem"[^>]*href="\/dashboard"/u);
+    }),
+  );
 });
 
 describe("Banner", () => {
-  it("puts an alert's role and name on its message, not its actions", async () => {
-    const html = await renderView((h) =>
-      Banner(h, {
-        status: "error",
-        title: "Action failed",
-        description: "Locked",
-        role: "alert",
-        "aria-label": "Action failed",
-        endContent: Button(h, { label: "Dismiss" }),
+  it.effect(
+    "puts an alert's role and name on its message, not its actions",
+    () =>
+      Effect.gen(function* () {
+        const html = yield* renderView((h) =>
+          Banner(h, {
+            status: "error",
+            title: "Action failed",
+            description: "Locked",
+            role: "alert",
+            "aria-label": "Action failed",
+            endContent: Button(h, { label: "Dismiss" }),
+          }),
+        );
+        const alert =
+          /<div [^>]*role="alert" aria-label="Action failed"><div [^>]*>Action failed<\/div> <div [^>]*>Locked<\/div><\/div>/u.exec(
+            html,
+          );
+        assert.isNotNull(alert);
+        assert.include(
+          html.slice((alert?.index ?? 0) + (alert?.[0].length ?? 0)),
+          "Dismiss",
+        );
+        assert.notMatch(
+          html,
+          /<div data-container="card" data-elevation="none" [^>]*role=/u,
+        );
       }),
-    );
-    const alert =
-      /<div [^>]*role="alert" aria-label="Action failed"><div [^>]*>Action failed<\/div> <div [^>]*>Locked<\/div><\/div>/u.exec(
-        html,
-      );
-    assert.isNotNull(alert);
-    assert.include(
-      html.slice((alert?.index ?? 0) + (alert?.[0].length ?? 0)),
-      "Dismiss",
-    );
-    assert.notMatch(
-      html,
-      /<div data-container="card" data-elevation="none" [^>]*role=/u,
-    );
-  });
+  );
 });
 
 describe("CodeBlock", () => {
-  it("draws highlighted TypeScript into the server-rendered HTML", async () => {
-    const html = await renderView((h) =>
-      CodeBlock(h, { code: "const n = 1;\n", language: "typescript" }),
-    );
-    assert.match(
-      html,
-      /<span class="astryx-token-keyword [^"]*">const<\/span>/u,
-    );
-    assert.match(html, /<span class="astryx-token-number [^"]*">1<\/span>/u);
-    assert.include(html, "typescript");
-    assert.notInclude(html, "Copy code");
-  });
+  it.effect("draws highlighted TypeScript into the server-rendered HTML", () =>
+    Effect.gen(function* () {
+      const html = yield* renderView((h) =>
+        CodeBlock(h, { code: "const n = 1;\n", language: "typescript" }),
+      );
+      assert.match(
+        html,
+        /<span class="astryx-token-keyword [^"]*">const<\/span>/u,
+      );
+      assert.match(html, /<span class="astryx-token-number [^"]*">1<\/span>/u);
+      assert.include(html, "typescript");
+      assert.notInclude(html, "Copy code");
+    }),
+  );
 
-  it("draws a diff's marker and tint, and Copy's status", async () => {
-    const html = await renderView((h) =>
-      CodeBlock(h, {
-        code: "@@ -1 +1 @@\n-a\n+b",
-        isDiff: true,
-        hasCopyButton: true,
-        copyStatus: "copied",
-      }),
-    );
-    assert.include(html, ">diff<");
-    assert.match(html, /data-diff="removed"[^>]*>.*?data-diff-marker[^>]*>-</u);
-    assert.match(html, /data-diff="added"/u);
-    assert.include(html, 'aria-label="Copied"');
-  });
+  it.effect("draws a diff's marker and tint, and Copy's status", () =>
+    Effect.gen(function* () {
+      const html = yield* renderView((h) =>
+        CodeBlock(h, {
+          code: "@@ -1 +1 @@\n-a\n+b",
+          isDiff: true,
+          hasCopyButton: true,
+          copyStatus: "copied",
+        }),
+      );
+      assert.include(html, ">diff<");
+      assert.match(
+        html,
+        /data-diff="removed"[^>]*>.*?data-diff-marker[^>]*>-</u,
+      );
+      assert.match(html, /data-diff="added"/u);
+      assert.include(html, 'aria-label="Copied"');
+    }),
+  );
 });
 
 describe("Spinner", () => {
@@ -613,25 +694,30 @@ describe("Spinner", () => {
     assert.include(labelled.elementAttrs.class.split(" "), "astryx-spinner");
   });
 
-  it("is named by its aria-label over its label, unless it is blank", async () => {
-    const nameOf = (props: SpinnerProps) =>
-      renderView((h) => Spinner(h, props)).then((html) =>
-        attrOf(html, "span", "aria-label"),
-      );
-    assert.strictEqual(
-      await nameOf({ "aria-label": "Loading data" }),
-      "Loading data",
-    );
-    assert.strictEqual(
-      await nameOf({ "aria-label": "Loading data", label: "Images" }),
-      "Loading data",
-    );
-    assert.strictEqual(await nameOf({ "aria-label": " " }), "Loading");
-  });
+  it.effect(
+    "is named by its aria-label over its label, unless it is blank",
+    () =>
+      Effect.gen(function* () {
+        const nameOf = (props: SpinnerProps) =>
+          Effect.map(
+            renderView((h) => Spinner(h, props)),
+            (html) => attrOf(html, "span", "aria-label"),
+          );
+        assert.strictEqual(
+          yield* nameOf({ "aria-label": "Loading data" }),
+          "Loading data",
+        );
+        assert.strictEqual(
+          yield* nameOf({ "aria-label": "Loading data", label: "Images" }),
+          "Loading data",
+        );
+        assert.strictEqual(yield* nameOf({ "aria-label": " " }), "Loading");
+      }),
+  );
 });
 
 const renderView = (view: (h: Html.H<never>) => View.Content<never>) =>
-  Effect.runPromise(
+  Effect.map(
     HtmlServer.renderToHtml(
       Html.component({
         name: "Form",
@@ -644,7 +730,8 @@ const renderView = (view: (h: Html.H<never>) => View.Content<never>) =>
       }),
       {},
     ),
-  ).then(({ html }) => html);
+    ({ html }) => html,
+  );
 
 const renderTextInput = (props: TextInputProps<never>) =>
   renderView((h) => TextInput(h, props));
@@ -654,99 +741,120 @@ const attrOf = (html: string, tag: string, name: string) =>
     ?.groups?.value;
 
 describe("TextInput", () => {
-  it("names the input by its label and describes it", async () => {
-    const html = await renderTextInput({
-      label: "Name",
-      props: { value: "Ada", invalid: true },
-      description: "Shown on your profile",
-      isRequired: true,
-    });
-    const id = attrOf(html, "input", "id");
-    assert.isDefined(id);
-    assert.strictEqual(attrOf(html, "label", "for"), id);
-    assert.strictEqual(attrOf(html, "input", "aria-invalid"), "true");
-    assert.strictEqual(attrOf(html, "input", "aria-required"), "true");
-    assert.include(html, 'value="Ada"');
-    const describedBy = attrOf(html, "input", "aria-describedby") ?? "";
-    const [description, error] = describedBy.split(" ");
-    assert.include(html, `id="${description}"`);
-    assert.match(html, new RegExp(`id="${error}"[^>]*>Invalid value<`, "u"));
-    assert.include(html, "Required");
-  });
-
-  it("describes the input by its status message", async () => {
-    for (const [message, props] of [
-      ["Taken", { props: { value: "Ada", invalid: true }, error: "Taken" }],
-      [
-        "Already used once",
-        {
-          props: { value: "Ada" },
-          status: { type: "warning", message: "Already used once" },
-        },
-      ],
-    ] as const) {
-      const html = await renderTextInput({ label: "Name", ...props });
-      const id = attrOf(html, "input", "aria-describedby");
+  it.effect("names the input by its label and describes it", () =>
+    Effect.gen(function* () {
+      const html = yield* renderTextInput({
+        label: "Name",
+        props: { value: "Ada", invalid: true },
+        description: "Shown on your profile",
+        isRequired: true,
+      });
+      const id = attrOf(html, "input", "id");
       assert.isDefined(id);
-      assert.match(html, new RegExp(`id="${id}"[^>]*>${message}<`, "u"));
-      assert.notInclude(html, "Invalid value");
-    }
-  });
+      assert.strictEqual(attrOf(html, "label", "for"), id);
+      assert.strictEqual(attrOf(html, "input", "aria-invalid"), "true");
+      assert.strictEqual(attrOf(html, "input", "aria-required"), "true");
+      assert.include(html, 'value="Ada"');
+      const describedBy = attrOf(html, "input", "aria-describedby") ?? "";
+      const [description, error] = describedBy.split(" ");
+      assert.include(html, `id="${description}"`);
+      assert.match(html, new RegExp(`id="${error}"[^>]*>Invalid value<`, "u"));
+      assert.include(html, "Required");
+    }),
+  );
 
-  it("keeps a disabled error's message and describes the input by it", async () => {
-    const html = await renderTextInput({
-      label: "Name",
-      props: { value: "Ada", disabled: true, invalid: true },
-      error: "Taken",
-    });
-    const id = attrOf(html, "input", "aria-describedby");
-    assert.isDefined(id);
-    assert.match(html, new RegExp(`id="${id}"[^>]*>Taken<`, "u"));
-  });
+  it.effect("describes the input by its status message", () =>
+    Effect.gen(function* () {
+      for (const [message, props] of [
+        ["Taken", { props: { value: "Ada", invalid: true }, error: "Taken" }],
+        [
+          "Already used once",
+          {
+            props: { value: "Ada" },
+            status: { type: "warning", message: "Already used once" },
+          },
+        ],
+      ] as const) {
+        const html = yield* renderTextInput({ label: "Name", ...props });
+        const id = attrOf(html, "input", "aria-describedby");
+        assert.isDefined(id);
+        assert.match(html, new RegExp(`id="${id}"[^>]*>${message}<`, "u"));
+        assert.notInclude(html, "Invalid value");
+      }
+    }),
+  );
 
-  it("disables the input natively and drops its name", async () => {
-    const html = await renderTextInput({
-      label: "Name",
-      props: { value: "", disabled: true },
-      htmlName: "name",
-    });
-    assert.match(html, /<input [^>]*disabled/u);
-    assert.isUndefined(attrOf(html, "input", "name"));
-  });
+  it.effect(
+    "keeps a disabled error's message and describes the input by it",
+    () =>
+      Effect.gen(function* () {
+        const html = yield* renderTextInput({
+          label: "Name",
+          props: { value: "Ada", disabled: true, invalid: true },
+          error: "Taken",
+        });
+        const id = attrOf(html, "input", "aria-describedby");
+        assert.isDefined(id);
+        assert.match(html, new RegExp(`id="${id}"[^>]*>Taken<`, "u"));
+      }),
+  );
+
+  it.effect("disables the input natively and drops its name", () =>
+    Effect.gen(function* () {
+      const html = yield* renderTextInput({
+        label: "Name",
+        props: { value: "", disabled: true },
+        htmlName: "name",
+      });
+      assert.match(html, /<input [^>]*disabled/u);
+      assert.isUndefined(attrOf(html, "input", "name"));
+    }),
+  );
 });
 
 describe("FileInput", () => {
   const describedByOf = (html: string) =>
     (attrOf(html, "button", "aria-describedby") ?? "").split(" ");
 
-  it("describes a required trigger by a visually hidden Required", async () => {
-    const html = await renderView((h) =>
-      FileInput(h, { label: "Resume", isRequired: true, props: {} }),
-    );
-    const [id] = describedByOf(html);
-    assert.match(html, new RegExp(`<span [^>]*id="${id}"[^>]*>Required<`, "u"));
-  });
+  it.effect("describes a required trigger by a visually hidden Required", () =>
+    Effect.gen(function* () {
+      const html = yield* renderView((h) =>
+        FileInput(h, { label: "Resume", isRequired: true, props: {} }),
+      );
+      const [id] = describedByOf(html);
+      assert.match(
+        html,
+        new RegExp(`<span [^>]*id="${id}"[^>]*>Required<`, "u"),
+      );
+    }),
+  );
 
-  it("describes a required trigger by its status message and Required", async () => {
-    const html = await renderView((h) =>
-      FileInput(h, {
-        label: "Resume",
-        isRequired: true,
-        status: { type: "warning", message: "Over 2 MB" },
-        props: {},
+  it.effect(
+    "describes a required trigger by its status message and Required",
+    () =>
+      Effect.gen(function* () {
+        const html = yield* renderView((h) =>
+          FileInput(h, {
+            label: "Resume",
+            isRequired: true,
+            status: { type: "warning", message: "Over 2 MB" },
+            props: {},
+          }),
+        );
+        const [status, required] = describedByOf(html);
+        assert.match(html, new RegExp(`id="${status}"[^>]*>Over 2 MB<`, "u"));
+        assert.match(html, new RegExp(`id="${required}"[^>]*>Required<`, "u"));
       }),
-    );
-    const [status, required] = describedByOf(html);
-    assert.match(html, new RegExp(`id="${status}"[^>]*>Over 2 MB<`, "u"));
-    assert.match(html, new RegExp(`id="${required}"[^>]*>Required<`, "u"));
-  });
+  );
 
-  it("leaves an optional trigger undescribed", async () => {
-    const html = await renderView((h) =>
-      FileInput(h, { label: "Resume", props: {} }),
-    );
-    assert.isUndefined(attrOf(html, "button", "aria-describedby"));
-  });
+  it.effect("leaves an optional trigger undescribed", () =>
+    Effect.gen(function* () {
+      const html = yield* renderView((h) =>
+        FileInput(h, { label: "Resume", props: {} }),
+      );
+      assert.isUndefined(attrOf(html, "button", "aria-describedby"));
+    }),
+  );
 });
 
 describe("Table", () => {
@@ -758,7 +866,7 @@ describe("Table", () => {
 
   const renderSorted = (sort: TableSortState) => {
     const Message = Schema.Struct({ sort: Schema.Array(Schema.Any) });
-    return Effect.runPromise(
+    return Effect.map(
       HtmlServer.renderToHtml(
         Html.component({
           name: "Sorted",
@@ -781,21 +889,26 @@ describe("Table", () => {
         }),
         {},
       ),
-    ).then(({ html }) => html);
+      ({ html }) => html,
+    );
   };
 
-  it("makes a sortable heading a button and marks the sorted column", async () => {
-    const html = await renderSorted([
-      { sortKey: "age", direction: "descending" },
-    ]);
-    const headings = html.match(/<th [^>]*>/gu) ?? [];
-    assert.lengthOf(headings, 3);
-    assert.notMatch(headings[0] ?? "", /aria-sort/u);
-    assert.match(headings[1] ?? "", /aria-sort="descending"/u);
-    assert.lengthOf(html.match(/<button /gu) ?? [], 2);
-    // A sort control's heading carries no title, as in Astryx.
-    assert.deepStrictEqual(html.match(/title="[^"]*"/gu), ['title="Id"']);
-  });
+  it.effect(
+    "makes a sortable heading a button and marks the sorted column",
+    () =>
+      Effect.gen(function* () {
+        const html = yield* renderSorted([
+          { sortKey: "age", direction: "descending" },
+        ]);
+        const headings = html.match(/<th [^>]*>/gu) ?? [];
+        assert.lengthOf(headings, 3);
+        assert.notMatch(headings[0] ?? "", /aria-sort/u);
+        assert.match(headings[1] ?? "", /aria-sort="descending"/u);
+        assert.lengthOf(html.match(/<button /gu) ?? [], 2);
+        // A sort control's heading carries no title, as in Astryx.
+        assert.deepStrictEqual(html.match(/title="[^"]*"/gu), ['title="Id"']);
+      }),
+  );
 
   it("orders rows like useTableSortableState, missing values last", () => {
     const names = (sort: TableSortState) =>
@@ -849,28 +962,34 @@ describe("Table", () => {
 });
 
 describe("Thumbnail", () => {
-  it("draws its picture in the server's HTML", async () => {
-    const html = await renderView((h) =>
-      Thumbnail(h, { src: "/ada.png", alt: "Ada", label: "ada.png" }),
-    );
-    assert.strictEqual(attrOf(html, "img", "src"), "/ada.png");
-    assert.strictEqual(attrOf(html, "img", "alt"), "Ada");
-  });
+  it.effect("draws its picture in the server's HTML", () =>
+    Effect.gen(function* () {
+      const html = yield* renderView((h) =>
+        Thumbnail(h, { src: "/ada.png", alt: "Ada", label: "ada.png" }),
+      );
+      assert.strictEqual(attrOf(html, "img", "src"), "/ada.png");
+      assert.strictEqual(attrOf(html, "img", "alt"), "Ada");
+    }),
+  );
 
-  it("draws siblings with different pictures and no keys", async () => {
-    const html = await renderView((h) =>
-      h.div.children(
-        Thumbnail(h, { src: "/ada.png" }),
-        Thumbnail(h, { src: "/grace.png" }),
-      ),
-    );
-    assert.include(html, 'src="/ada.png"');
-    assert.include(html, 'src="/grace.png"');
-  });
+  it.effect("draws siblings with different pictures and no keys", () =>
+    Effect.gen(function* () {
+      const html = yield* renderView((h) =>
+        h.div.children(
+          Thumbnail(h, { src: "/ada.png" }),
+          Thumbnail(h, { src: "/grace.png" }),
+        ),
+      );
+      assert.include(html, 'src="/ada.png"');
+      assert.include(html, 'src="/grace.png"');
+    }),
+  );
 
-  it("hides a picture without alt text", async () => {
-    const html = await renderView((h) => Thumbnail(h, { src: "/ada.png" }));
-    assert.strictEqual(attrOf(html, "img", "role"), "presentation");
-    assert.strictEqual(attrOf(html, "img", "aria-hidden"), "true");
-  });
+  it.effect("hides a picture without alt text", () =>
+    Effect.gen(function* () {
+      const html = yield* renderView((h) => Thumbnail(h, { src: "/ada.png" }));
+      assert.strictEqual(attrOf(html, "img", "role"), "presentation");
+      assert.strictEqual(attrOf(html, "img", "aria-hidden"), "true");
+    }),
+  );
 });
