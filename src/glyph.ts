@@ -6,6 +6,7 @@
  */
 
 import * as Data from "effect/Data";
+import * as Result from "effect/Result";
 import type * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
 
@@ -69,14 +70,16 @@ const childAttrs = (raw: string) => {
   const attrs: Record<string, string> = {};
   for (const [name, value] of attrsOf(raw)) {
     if (name === "class") {
-      throw new UnreadableSvgError({
-        message:
-          "svg: a child's class paints it from CSS the glyph can't carry",
-      });
+      return Result.fail(
+        new UnreadableSvgError({
+          message:
+            "svg: a child's class paints it from CSS the glyph can't carry",
+        }),
+      );
     }
     attrs[name === "xlink:href" ? "href" : name] = value;
   }
-  return attrs;
+  return Result.succeed(attrs);
 };
 
 interface Open {
@@ -92,45 +95,60 @@ const NOT_ONE_SVG = "svg: the source must be one <svg> element";
  * glyph, at module level. Text content (a `<title>`'s) is dropped.
  *
  * A root with neither `fill` nor `stroke` takes the text color, where SVG
- * would paint it black. Throws `UnreadableSvgError` on anything but one
+ * would paint it black. Returns `UnreadableSvgError` on anything but one
  * `<svg>` element, and on a `<style>` or a child's `class`, whose paint lives
  * in CSS.
  */
-export const svg = (source: string): Glyph => {
-  const stack: Open[] = [];
-  let root: Open | undefined;
-  for (const { groups } of source.matchAll(TAG)) {
-    if (groups?.tag === undefined) continue;
-    const { attrs: raw = "", close, selfClose, tag } = groups;
-    if (close === "/") {
-      if (stack.pop()?.tag !== tag) {
-        throw new UnreadableSvgError({ message: `svg: unbalanced </${tag}>` });
+export const parseSvg = (
+  source: string,
+): Result.Result<Glyph, UnreadableSvgError> =>
+  Result.gen(function* () {
+    const stack: Open[] = [];
+    let root: Open | undefined;
+    for (const { groups } of source.matchAll(TAG)) {
+      if (groups?.tag === undefined) continue;
+      const { attrs: raw = "", close, selfClose, tag } = groups;
+      if (close === "/") {
+        if (stack.pop()?.tag !== tag) {
+          return yield* Result.fail(
+            new UnreadableSvgError({ message: `svg: unbalanced </${tag}>` }),
+          );
+        }
+        continue;
       }
-      continue;
+      if (tag === "style") {
+        return yield* Result.fail(
+          new UnreadableSvgError({
+            message: "svg: a <style> paints the glyph from CSS it can't carry",
+          }),
+        );
+      }
+      const parent = stack.at(-1);
+      if (parent === undefined && (tag !== "svg" || root !== undefined)) {
+        return yield* Result.fail(
+          new UnreadableSvgError({ message: NOT_ONE_SVG }),
+        );
+      }
+      const open: Open = {
+        tag,
+        attrs: parent === undefined ? rootAttrs(raw) : yield* childAttrs(raw),
+        children: [],
+      };
+      if (parent === undefined) root = open;
+      else parent.children.push([tag, open.attrs, open.children]);
+      if (selfClose !== "/") stack.push(open);
     }
-    if (tag === "style") {
-      throw new UnreadableSvgError({
-        message: "svg: a <style> paints the glyph from CSS it can't carry",
-      });
+    if (root === undefined || stack.length > 0) {
+      return yield* Result.fail(
+        new UnreadableSvgError({ message: NOT_ONE_SVG }),
+      );
     }
-    const parent = stack.at(-1);
-    if (parent === undefined && (tag !== "svg" || root !== undefined)) {
-      throw new UnreadableSvgError({ message: NOT_ONE_SVG });
-    }
-    const open: Open = {
-      tag,
-      attrs: parent === undefined ? rootAttrs(raw) : childAttrs(raw),
-      children: [],
-    };
-    if (parent === undefined) root = open;
-    else parent.children.push([tag, open.attrs, open.children]);
-    if (selfClose !== "/") stack.push(open);
-  }
-  if (root === undefined || stack.length > 0) {
-    throw new UnreadableSvgError({ message: NOT_ONE_SVG });
-  }
-  return { attrs: root.attrs, nodes: root.children };
-};
+    return { attrs: root.attrs, nodes: root.children };
+  });
+
+/** Reads a trusted static glyph at module initialization. Throws UnreadableSvgError for invalid input. */
+export const svg = (source: string): Glyph =>
+  Result.getOrThrowWith(parseSvg(source), (error) => error);
 
 const drawNode = <M>(
   h: Html.H<M>,

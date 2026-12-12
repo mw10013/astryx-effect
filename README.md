@@ -83,6 +83,8 @@ const X = svg(XSvg);
 Icon(h, { icon: X, size: "sm" });
 ```
 
+For a recoverable parse failure, use `parseSvg(source)` from the same module. It returns `Result.Result<Glyph, UnreadableSvgError>`. The `svg` helper throws the same error for invalid static glyphs. Both expect trusted SVG sources.
+
 A name, such as `close`, `chevronDown` or `numberInput:stepperDown`, draws the glyph the registry holds for it, else Astryx's built-in fallback, in Astryx's sized `<span>`. Every port draws its chevrons, checks, status and close glyphs this way, so a theme's glyphs reach every component. A name nothing holds draws nothing, as in Astryx.
 
 An app applies a theme's glyphs once, with `registerIcons`, in a module that both its server entry and its client entry import. The site's is `site/icons.ts`, imported by `site/App.ts`:
