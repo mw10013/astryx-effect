@@ -1,39 +1,46 @@
+import * as Schema from "effect/Schema";
+
+import { fallbackIcons } from "#astryx-effect/fallbackIcons.ts";
 import type { IconName } from "#astryx-effect/icons.ts";
 import type { Case, CaseState, Node } from "#parity/cases.ts";
-import {
-  ACTIONS,
-  type MenuOption,
-  type MenuRow,
-  vstack,
-} from "#parity/shared/cases.ts";
+import { ACTIONS, MenuGroup, MenuRow, vstack } from "#parity/shared/cases.ts";
 
 /** A row with the props only `DropdownMenu`'s cases draw. */
-export interface DropdownMenuRow extends MenuRow {
-  readonly icon?: IconName | undefined;
-  readonly description?: string | undefined;
-  readonly href?: string | undefined;
-  readonly target?: "_blank" | "_self" | undefined;
-  readonly rel?: string | undefined;
-  readonly hasCloseOnSelect?: boolean | undefined;
-}
-
-export type DropdownMenuCaseOption =
-  | DropdownMenuRow
-  | Exclude<MenuOption, MenuRow>;
+const DropdownMenuRow = Schema.Struct({
+  ...MenuRow.fields,
+  icon: Schema.optional(
+    Schema.declare(
+      (value): value is IconName =>
+        typeof value === "string" &&
+        (value === "drag" ||
+          (Object.hasOwn(fallbackIcons, value) && !value.includes(":"))),
+    ),
+  ),
+  description: Schema.optional(Schema.String),
+  href: Schema.optional(Schema.String),
+  target: Schema.optional(Schema.Literals(["_blank", "_self"])),
+  rel: Schema.optional(Schema.String),
+  hasCloseOnSelect: Schema.optional(Schema.Boolean),
+});
+export type DropdownMenuRow = typeof DropdownMenuRow.Type;
+const DropdownMenuCaseOption = Schema.Union([DropdownMenuRow, MenuGroup]);
+export type DropdownMenuCaseOption = typeof DropdownMenuCaseOption.Type;
 
 /**
  * A menu that hangs off a button, which a case opens with a key. `placement` and `alignment` are Astryx's; the port
  * passes them as the kit's `side` and `align`.
  */
-interface DropdownMenuProps {
-  readonly trigger: string;
-  readonly items: readonly DropdownMenuCaseOption[];
-  readonly menuWidth?: number | string | undefined;
-  readonly placement?: "above" | "below" | "start" | "end" | undefined;
-  readonly alignment?: "start" | "center" | "end" | undefined;
-  /** The trigger button's width, in pixels. */
-  readonly triggerWidth?: number | undefined;
-}
+export const DropdownMenuProps = Schema.Struct({
+  trigger: Schema.String,
+  items: Schema.Array(DropdownMenuCaseOption),
+  menuWidth: Schema.optional(Schema.Union([Schema.Number, Schema.String])),
+  placement: Schema.optional(
+    Schema.Literals(["above", "below", "start", "end"]),
+  ),
+  alignment: Schema.optional(Schema.Literals(["start", "center", "end"])),
+  triggerWidth: Schema.optional(Schema.Number),
+});
+type DropdownMenuProps = typeof DropdownMenuProps.Type;
 
 declare module "#parity/cases.ts" {
   interface NodeRegistry {

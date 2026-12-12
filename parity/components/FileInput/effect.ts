@@ -2,22 +2,21 @@ import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 
 import { FileInput } from "#astryx-effect/FileInput.ts";
-import type { NodeOf } from "#parity/cases.ts";
 import type { Renderers } from "#parity/effect.ts";
 
-/** A case's file input; its props travel as JSON. */
+import { FileInputCaseProps } from "./cases.ts";
+
+/** A case's file input. */
 const CaseFileInput = Html.component({
   name: "CaseFileInput",
-  props: Schema.Struct({ json: Schema.String }),
+  props: FileInputCaseProps,
   model: Schema.Struct({}),
   message: Schema.Literal("Cleared"),
 }).make({
   init: () => ({}),
   update: ($) => $.model,
   view: (h) => {
-    const { isMultiple, isDisabled, status, ...props } = JSON.parse(
-      h.props.json,
-    ) as NodeOf<"FileInput">["props"];
+    const { isMultiple, isDisabled, status, ...props } = h.props;
     const isError = status?.type === "error";
     return FileInput(h, {
       ...props,
@@ -33,6 +32,5 @@ const CaseFileInput = Html.component({
 });
 
 export const renderers: Renderers = {
-  FileInput: (h, node) =>
-    CaseFileInput(h, { props: { json: JSON.stringify(node.props) } }),
+  FileInput: (h, node) => CaseFileInput(h, { props: node.props }),
 };

@@ -26,8 +26,8 @@ const baseUrl = (urls: { readonly local: readonly string[] } | null) => {
 /** A Vite dev server on parity/vite.config.ts for the scope's life, and its base URL. */
 export const parityServer = Effect.acquireRelease(
   Effect.tryPromise({
-    try: async () => {
-      const server = await createServer({
+    try: () =>
+      createServer({
         configFile: CONFIG,
         server: { port: 0 },
         // A cache left by an older tree lacks the deps a new case imports, so
@@ -36,14 +36,19 @@ export const parityServer = Effect.acquireRelease(
         // scratch scans every page before the first request.
         optimizeDeps: { force: true },
         logLevel: "warn",
-      });
-      await server.listen();
-      return server;
-    },
+      }),
     catch: (cause) => new ParityServerError({ cause }),
   }),
   (server) => Effect.promise(() => server.close()),
-).pipe(Effect.flatMap((server) => baseUrl(server.resolvedUrls)));
+).pipe(
+  Effect.tap((server) =>
+    Effect.tryPromise({
+      try: () => server.listen(),
+      catch: (cause) => new ParityServerError({ cause }),
+    }),
+  ),
+  Effect.flatMap((server) => baseUrl(server.resolvedUrls)),
+);
 
 /**
  * Each module the build read, by its file path, and the files it imports,

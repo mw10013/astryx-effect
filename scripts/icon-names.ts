@@ -16,10 +16,9 @@ import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Predicate from "effect/Predicate";
-import * as ChildProcess from "effect/process/ChildProcess";
-import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import * as Schema from "effect/Schema";
 import { parseSync } from "vite";
+
+import { formatFiles, reportFailure } from "./lib/cli.ts";
 
 const SRC = path.join(import.meta.dirname, "..", "src");
 
@@ -39,10 +38,6 @@ const isHelper = (name: string): name is Helper => Object.hasOwn(HELPERS, name);
 const MODULES = new Set<string>(
   Object.values(HELPERS).map(({ module }) => `./${module}`),
 );
-
-class FormatError extends Schema.TaggedError<FormatError>()("FormatError", {
-  message: Schema.String,
-}) {}
 
 interface Span {
   readonly start: number;
@@ -147,7 +142,6 @@ const rewrite = (file: string, source: string) => {
 
 const run = Effect.fn("IconNames.run")(function* () {
   const fs = yield* FileSystem.FileSystem;
-  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const changed: string[] = [];
   for (const entry of yield* fs.readDirectory(SRC)) {
     if (!entry.endsWith(".ts") || MODULES.has(`./${entry}`)) continue;
@@ -157,19 +151,7 @@ const run = Effect.fn("IconNames.run")(function* () {
     yield* fs.writeFileString(file, next);
     changed.push(file);
   }
-  if (changed.length > 0) {
-    const code = yield* spawner.exitCode(
-      ChildProcess.make("vp", ["fmt", ...changed], {
-        stdout: "inherit",
-        stderr: "inherit",
-      }),
-    );
-    if (code !== 0) {
-      return yield* new FormatError({
-        message: `vp fmt exited with code ${String(code)}`,
-      });
-    }
-  }
+  yield* formatFiles(changed);
   yield* Console.log(`${String(changed.length)} files moved to Icon names`);
 });
 
@@ -178,15 +160,7 @@ Command.make("icon-names", {}, () => run()).pipe(
     "Move DefaultIcon and StatusIcon calls to Icon's name mode",
   ),
   Command.run({ version: "1.0.0" }),
-  Effect.catchTag(["FormatError", "PlatformError"], (error) =>
-    Console.error(error.message).pipe(
-      Effect.andThen(
-        Effect.sync(() => {
-          process.exitCode = 1;
-        }),
-      ),
-    ),
-  ),
+  Effect.catchTag(["FormatError", "PlatformError"], reportFailure),
   Effect.provide(NodeServices.layer),
   (effect) => {
     NodeRuntime.runMain(effect);

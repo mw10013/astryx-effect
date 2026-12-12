@@ -38,6 +38,8 @@ import {
   stylexBlocks,
   withoutComments,
 } from "./lib/astryx-provenance.ts";
+import { reportFailure } from "./lib/cli.ts";
+import { git } from "./lib/git.ts";
 
 class AstryxSourceError extends Schema.TaggedError<AstryxSourceError>()(
   "AstryxSourceError",
@@ -94,17 +96,11 @@ const gitDiff = Effect.fn("AstryxStyleDiff.gitDiff")(function* (
   before: string,
   after: string,
 ) {
-  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  // --no-index returns 1 for a difference.
   return diffHunks(
-    yield* spawner.string(
-      ChildProcess.make("git", [
-        "diff",
-        "--no-index",
-        "--no-color",
-        before,
-        after,
-      ]),
-    ),
+    yield* git(["diff", "--no-index", "--no-color", before, after], {
+      allowExitOne: true,
+    }),
   );
 });
 
@@ -250,14 +246,9 @@ Command.make(
     "Diff the Astryx files the ports copy from between two Astryx versions",
   ),
   Command.run({ version: "1.0.0" }),
-  Effect.catchTag(["AstryxSourceError", "ProvenanceError"], (error) =>
-    Console.error(error.message).pipe(
-      Effect.andThen(
-        Effect.sync(() => {
-          process.exitCode = 1;
-        }),
-      ),
-    ),
+  Effect.catchTag(
+    ["GitError", "AstryxSourceError", "ProvenanceError"],
+    reportFailure,
   ),
   Effect.provide([NodeServices.layer, FetchHttpClient.layer]),
   (effect) => {

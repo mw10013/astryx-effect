@@ -56,13 +56,10 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { type Browser, chromium, type Locator, type Page } from "playwright";
 
-import type {
-  CaseState,
-  ExpectedDiff,
-  PointerState,
-  PseudoState,
-} from "#parity/cases.ts";
+import type { CaseState, PointerState, PseudoState } from "#parity/cases.ts";
+import { decodeCases, decodeState } from "#parity/wire.ts";
 
+import { reportFailure } from "./lib/cli.ts";
 import { comparePng, describeDiff, differs } from "./lib/compare-png.ts";
 import {
   branchScope,
@@ -166,15 +163,7 @@ const listCases = async (page: Page, base: URL) => {
     undefined,
     { timeout: PAGE_LOAD_MS },
   );
-  return JSON.parse(
-    await page.evaluate(() => document.documentElement.dataset.cases ?? "[]"),
-  ) as readonly {
-    readonly id: string;
-    readonly isModal: boolean;
-    readonly viewport: number | null;
-    readonly expectedDiff: ExpectedDiff | null;
-    readonly folders: readonly string[];
-  }[];
+  return page.evaluate(() => document.documentElement.dataset.cases);
 };
 
 /**
@@ -467,22 +456,24 @@ const settle = (page: Page) =>
     });
   });
 
-const shoot = async (page: Page, id: string) => {
-  const state = await isolate(page, id);
+const shoot = Effect.fn("Parity.shoot")(function* (page: Page, id: string) {
+  const raw = yield* playwright("isolate", () => isolate(page, id));
   const box = page.locator(`[data-case="${id}"]`);
-  const clear =
-    state === undefined
-      ? undefined
-      : await applyState(
-          page,
-          box,
-          JSON.parse(state) as CaseState | PointerState,
-        );
-  await settle(page);
-  const png = await box.screenshot({ animations: "disabled" });
-  await clear?.();
-  return png;
-};
+  if (raw !== undefined) {
+    const state = yield* decodeState(raw);
+    yield* Effect.acquireRelease(
+      playwright("apply state", () => applyState(page, box, state)),
+      (clear) =>
+        Effect.promise(async () => {
+          await clear?.();
+        }),
+    );
+  }
+  return yield* playwright("screenshot", async () => {
+    await settle(page);
+    return box.screenshot({ animations: "disabled" });
+  });
+}, Effect.scoped);
 
 /** One worker's cases, which all load at one viewport width. */
 interface Slice {
@@ -503,56 +494,62 @@ interface Shot {
  * One worker's share: its cases on both sides, in a context of its own at
  * their viewport's width, the modal ones each on a fresh load.
  */
-const work = (
+const work = Effect.fn("Parity.work")(function* (
   browser: Browser,
   base: URL,
   errors: string[],
   { icons, viewport, ids, modal }: Slice,
-) =>
-  playwright("shoot", async () => {
-    const context = await browser.newContext({
-      viewport: { ...VIEWPORT, width: viewport },
-    });
-    const pages = {
-      astryx: await context.newPage(),
-      effect: await context.newPage(),
-    };
-    for (const side of SIDES) watchErrors(pages[side], errors, side);
-    const shots: Shot[] = [];
-    if (ids.length > 0) {
-      for (const side of SIDES)
-        await open(
-          pages[side],
+) {
+  // Closing the context closes all its pages, including a partially built pair.
+  const context = yield* Effect.acquireRelease(
+    playwright("context", () =>
+      browser.newContext({ viewport: { ...VIEWPORT, width: viewport } }),
+    ),
+    (context) => Effect.promise(() => context.close()),
+  );
+  const pageFor = Effect.fnUntraced(function* (side: Side) {
+    const page = yield* playwright(side, () => context.newPage());
+    watchErrors(page, errors, side);
+    if (ids.length > 0)
+      yield* playwright("open", () =>
+        open(
+          page,
           pageUrl(base, `${source(side)}.html`, {
             icons,
             cases: ids.join(","),
           }),
-        );
-      for (const id of ids) {
-        shots.push({
-          icons,
-          id,
-          astryx: await shoot(pages.astryx, id),
-          effect: await shoot(pages.effect, id),
-        });
-      }
-    }
-    for (const id of modal) {
-      const [astryx, effect] = [
-        await shootModal(
-          pages.astryx,
-          pageUrl(base, `${source("astryx")}.html`, { icons, cases: id }),
         ),
-        await shootModal(
-          pages.effect,
-          pageUrl(base, `${source("effect")}.html`, { icons, cases: id }),
-        ),
-      ];
-      shots.push({ icons, id, astryx, effect });
-    }
-    await context.close();
-    return shots;
+      );
+    return page;
   });
+  const astryx = yield* pageFor("astryx");
+  const effect = yield* pageFor("effect");
+  const shots: Shot[] = [];
+  for (const id of ids) {
+    shots.push({
+      icons,
+      id,
+      astryx: yield* shoot(astryx, id),
+      effect: yield* shoot(effect, id),
+    });
+  }
+  for (const id of modal) {
+    const capture = (page: Page, side: Side) =>
+      playwright("modal", () =>
+        shootModal(
+          page,
+          pageUrl(base, `${source(side)}.html`, { icons, cases: id }),
+        ),
+      );
+    shots.push({
+      icons,
+      id,
+      astryx: yield* capture(astryx, "astryx"),
+      effect: yield* capture(effect, "effect"),
+    });
+  }
+  return shots;
+}, Effect.scoped);
 
 /** Deals `items` round robin into `count` slices, so slow neighbors spread. */
 const deal = <A>(items: readonly A[], count: number) =>
@@ -562,7 +559,7 @@ const deal = <A>(items: readonly A[], count: number) =>
 
 const ALL_HINT = `Run \`vp run parity --all\` to draw every case, as for a dependency upgrade or a release.`;
 
-type Listed = Awaited<ReturnType<typeof listCases>>[number];
+type Listed = Effect.Success<ReturnType<typeof decodeCases>>[number];
 
 /**
  * Says which cases a scoped run draws and why: each folder whose cases run,
@@ -624,12 +621,14 @@ const run = Effect.fn("Parity.run")(function* (
     (opened) => Effect.promise(() => opened.close()),
   );
   const errors: string[] = [];
-  const listed = yield* playwright("list", async () => {
-    const page = await browser.newPage();
-    const found = await listCases(page, base);
-    await page.close();
-    return found;
-  });
+  const listed = yield* Effect.acquireUseRelease(
+    playwright("page", () => browser.newPage()),
+    (page) =>
+      playwright("list", () => listCases(page, base)).pipe(
+        Effect.flatMap(decodeCases),
+      ),
+    (page) => Effect.promise(() => page.close()),
+  );
   const cases = listed.filter((item) =>
     Option.match(only, {
       onSome: (prefix) => item.id.startsWith(prefix),
@@ -773,15 +772,15 @@ Command.make(
   ),
   Command.run({ version: "1.0.0" }),
   Effect.catchTag(
-    ["ParityServerError", "PlaywrightError", "PngReadError", "PlatformError"],
-    (error) =>
-      Console.error(error.message).pipe(
-        Effect.andThen(
-          Effect.sync(() => {
-            process.exitCode = 1;
-          }),
-        ),
-      ),
+    [
+      "SchemaError",
+      "GitError",
+      "ParityServerError",
+      "PlaywrightError",
+      "PngReadError",
+      "PlatformError",
+    ],
+    reportFailure,
   ),
   Effect.provide(NodeServices.layer),
   (effect) => {

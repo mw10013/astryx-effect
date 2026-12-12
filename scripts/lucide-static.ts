@@ -18,16 +18,12 @@ import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Predicate from "effect/Predicate";
-import * as ChildProcess from "effect/process/ChildProcess";
-import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Schema from "effect/Schema";
 import { parseSync } from "vite";
 
-const ROOT = path.join(import.meta.dirname, "..");
+import { formatFiles, reportFailure } from "./lib/cli.ts";
 
-class FormatError extends Schema.TaggedError<FormatError>()("FormatError", {
-  message: Schema.String,
-}) {}
+const ROOT = path.join(import.meta.dirname, "..");
 
 class UnmovableImportError extends Schema.TaggedError<UnmovableImportError>()(
   "UnmovableImportError",
@@ -165,7 +161,6 @@ const run = Effect.fn("LucideStatic.run")(function* (
   folders: readonly string[],
 ) {
   const fs = yield* FileSystem.FileSystem;
-  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const changed: string[] = [];
   for (const folder of folders) {
     for (const file of yield* filesUnder(path.resolve(folder))) {
@@ -176,19 +171,7 @@ const run = Effect.fn("LucideStatic.run")(function* (
       changed.push(file);
     }
   }
-  if (changed.length > 0) {
-    const code = yield* spawner.exitCode(
-      ChildProcess.make("vp", ["fmt", ...changed], {
-        stdout: "inherit",
-        stderr: "inherit",
-      }),
-    );
-    if (code !== 0) {
-      return yield* new FormatError({
-        message: `vp fmt exited with code ${String(code)}`,
-      });
-    }
-  }
+  yield* formatFiles(changed);
   yield* Console.log(`${String(changed.length)} files moved to lucide-static`);
 });
 
@@ -203,14 +186,7 @@ Command.make(
   Command.run({ version: "1.0.0" }),
   Effect.catchTag(
     ["FormatError", "PlatformError", "UnmovableImportError"],
-    (error) =>
-      Console.error(error.message).pipe(
-        Effect.andThen(
-          Effect.sync(() => {
-            process.exitCode = 1;
-          }),
-        ),
-      ),
+    reportFailure,
   ),
   Effect.provide(NodeServices.layer),
   (effect) => {

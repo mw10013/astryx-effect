@@ -2,9 +2,8 @@ import path from "node:path";
 
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
-import * as ChildProcess from "effect/process/ChildProcess";
-import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
+import { git } from "./git.ts";
 import type { ModuleGraph } from "./parity-server.ts";
 
 const ROOT = path.join(import.meta.dirname, "../..");
@@ -47,10 +46,10 @@ const INERT = [
   /^alchemy\.run\.ts$/u,
 ];
 
-const git = (args: readonly string[]) =>
-  Effect.flatMap(ChildProcessSpawner.ChildProcessSpawner, (spawner) =>
-    spawner.lines(ChildProcess.make("git", args, { cwd: ROOT })),
-  ).pipe(Effect.map((lines) => lines.filter((line) => line !== "")));
+const gitLines = (args: readonly string[]) =>
+  git(args).pipe(
+    Effect.map((output) => output.split("\n").filter((line) => line !== "")),
+  );
 
 /**
  * The files the branch changes against its merge base with `UPSTREAM`,
@@ -59,15 +58,18 @@ const git = (args: readonly string[]) =>
  * lockfile, draws every case, as does a checkout with no merge base.
  */
 export const branchScope = Effect.gen(function* () {
-  const [base] = yield* git(["merge-base", "HEAD", UPSTREAM]);
-  if (base === undefined)
+  // merge-base returns 1 when the two histories have no common ancestor.
+  const base = (yield* git(["merge-base", "HEAD", UPSTREAM], {
+    allowExitOne: true,
+  })).trim();
+  if (base === "")
     return Scope.Everything({
       reason: `HEAD has no merge base with ${UPSTREAM}`,
     });
   const files = [
     ...new Set([
-      ...(yield* git(["diff", "--name-only", "--no-renames", base])),
-      ...(yield* git(["ls-files", "--others", "--exclude-standard"])),
+      ...(yield* gitLines(["diff", "--name-only", "--no-renames", base])),
+      ...(yield* gitLines(["ls-files", "--others", "--exclude-standard"])),
     ]),
   ].toSorted();
   const untraceable = files.find(
