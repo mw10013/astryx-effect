@@ -12,5 +12,5 @@ export const template: Template = {
     "A sign-in card with an inline password error, Apple and Google sign-in, and links to sign up and the terms.",
   code,
   // The page shows toasts, so it sits inside a ToastViewport.
-  render: (h) => ToastViewport(h, { view: () => LoginCard(h, {}) }),
+  render: (h) => ToastViewport(h, { view: () => LoginCard(h) }),
 };

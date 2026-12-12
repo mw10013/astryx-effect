@@ -8,6 +8,7 @@ import type {
   StackCrossAlignment,
   StackMainAlignment,
 } from "@astryxdesign/core/Stack/stack.stylex";
+import * as Schema from "effect/Schema";
 
 import type { ButtonSize, ButtonVariant } from "#astryx-effect/Button.ts";
 import type {
@@ -117,23 +118,25 @@ export const LONG_TOOLTIP =
  * One menu row: the kit item's `value`, `label`, `disabled` and `checked`,
  * and the look's `variant` and `endContent`.
  */
-export interface MenuRow {
-  readonly value: string;
-  readonly label: string;
-  readonly disabled?: boolean | undefined;
-  readonly checked?: boolean | undefined;
-  readonly variant?: "default" | "destructive" | undefined;
-  readonly endContent?: string | undefined;
-}
-
-export type MenuOption =
-  | MenuRow
-  | { readonly type: "divider" }
-  | {
-      readonly type: "radio-group";
-      readonly label: string;
-      readonly items: readonly MenuRow[];
-    };
+export const MenuRow = Schema.Struct({
+  value: Schema.String,
+  label: Schema.String,
+  disabled: Schema.optional(Schema.Boolean),
+  checked: Schema.optional(Schema.Boolean),
+  variant: Schema.optional(Schema.Literals(["default", "destructive"])),
+  endContent: Schema.optional(Schema.String),
+});
+export type MenuRow = typeof MenuRow.Type;
+export const MenuGroup = Schema.Union([
+  Schema.Struct({ type: Schema.Literal("divider") }),
+  Schema.Struct({
+    type: Schema.Literal("radio-group"),
+    label: Schema.String,
+    items: Schema.Array(MenuRow),
+  }),
+]);
+export const MenuOption = Schema.Union([MenuRow, MenuGroup]);
+export type MenuOption = typeof MenuOption.Type;
 
 export const ACTIONS = [
   { value: "rename", label: "Rename" },

@@ -14,6 +14,7 @@ import { showToast, ToastProvider } from "astryx-effect/Toast.ts";
 import { VStack } from "astryx-effect/VStack.ts";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
 import * as Html from "effect/ui/html/Html";
@@ -71,9 +72,16 @@ const GoogleIcon = <M>(h: Html.H<M>) =>
 
 const Provider = Schema.Literals(["Apple", "Google"]);
 
+const Secret = Schema.Redacted(Schema.String);
+const Status = UiSchema.TaggedEnum({
+  Idle: {},
+  Submitting: {},
+  Rejected: {},
+});
+
 const LoginCardMessage = UiSchema.TaggedEnum({
   ChangedEmail: { value: Schema.String },
-  ChangedPassword: { value: Schema.String },
+  ChangedPassword: { value: Secret },
   PressedLogin: {},
   RejectedLogin: {},
   PressedProviderLogin: { provider: Provider },
@@ -94,44 +102,44 @@ const styles = stylex.create({
   },
 });
 
-export const LoginCard = Html.component({
-  name: "LoginCard",
+export const LoginCardForm = Html.component({
+  name: "LoginCardForm",
   model: Schema.Struct({
     email: Schema.String,
-    password: Schema.String,
-    loginFailed: Schema.Boolean,
-    isLoading: Schema.Boolean,
+    password: Secret,
+    status: Status,
   }),
   message: LoginCardMessage,
 }).make({
   init: () => ({
     email: "",
-    password: "",
-    loginFailed: false,
-    isLoading: false,
+    password: Redacted.make(""),
+    status: Status.Idle(),
   }),
   update: ($, message) => {
     switch (message._tag) {
       case "ChangedEmail": {
+        if ($.model.status._tag === "Submitting") return $.model;
         return $.evolve({ email: () => message.value });
       }
       case "ChangedPassword": {
+        if ($.model.status._tag === "Submitting") return $.model;
         return $.evolve({
           password: () => message.value,
-          loginFailed: () => false,
+          status: Status.Idle(),
         });
       }
       case "PressedLogin": {
-        if ($.model.email === "" || $.model.password === "") {
-          return $.evolve({ loginFailed: () => true });
+        if ($.model.status._tag === "Submitting") return $.model;
+        if ($.model.email === "" || Redacted.value($.model.password) === "") {
+          return $.evolve({ status: Status.Rejected() });
         }
         return $.evolve({
-          isLoading: () => true,
-          loginFailed: () => false,
+          status: Status.Submitting(),
         }).run(LogIn.make());
       }
       case "RejectedLogin": {
-        return $.evolve({ isLoading: () => false, loginFailed: () => true });
+        return $.evolve({ status: Status.Rejected() });
       }
       case "PressedProviderLogin": {
         // Demo only: replace this toast with the call that starts sign-in.
@@ -146,132 +154,137 @@ export const LoginCard = Html.component({
     }
   },
   view: (h, model) =>
-    Center(h, {
-      axis: "both",
-      padding: 6,
-      minHeight: "100%",
-      xstyle: styles.page,
-    })
-      .attr("role", "main")
-      .children(
-        // Caps the column at 400px and lets it shrink on narrow screens.
-        VStack(h, {
-          gap: 4,
-          hAlign: "center",
-          width: "100%",
-          maxWidth: 400,
-        }).children(
-          VStack(h, { gap: 2, hAlign: "center" }).children(
-            Icon(h, { icon: Package, size: "lg" }),
-            Text(h, { type: "body", weight: "bold", size: "lg" }).children(
-              "Product Inc.",
-            ),
+    VStack(h, { gap: 4, hAlign: "stretch" }).children(
+      VStack(h, { gap: 1, hAlign: "center" }).children(
+        Heading(h, { level: 2, accessibilityLevel: 1 }).children(
+          "Welcome back",
+        ),
+        Text(h, {
+          type: "body",
+          color: "secondary",
+          size: "sm",
+        }).children("Sign in to your account"),
+      ),
+      VStack(h, { gap: 2 }).children(
+        TextInput(h, {
+          key: "email",
+          label: "Email",
+          isLabelHidden: true,
+          type: "email",
+          placeholder: "name@company.com",
+          size: "lg",
+          props: {
+            value: model.email,
+            disabled: model.status._tag === "Submitting",
+          },
+          onUpdate: ({ value }) => LoginCardMessage.ChangedEmail({ value }),
+        }),
+        VStack(h, { gap: 1 }).children(
+          TextInput(h, {
+            key: "password",
+            label: "Password",
+            isLabelHidden: true,
+            placeholder: "Enter your password",
+            type: "password",
+            size: "lg",
+            props: {
+              disabled: model.status._tag === "Submitting",
+              value: Redacted.value(model.password),
+              invalid: model.status._tag === "Rejected",
+            },
+            error: "Incorrect password. Try again.",
+            onUpdate: ({ value }) =>
+              LoginCardMessage.ChangedPassword({ value: Redacted.make(value) }),
+          }),
+          model.status._tag === "Rejected"
+            ? VStack(h, { hAlign: "end" }).children(
+                Link(
+                  h,
+                  {
+                    href: "#",
+                    size: "sm",
+                    color: "secondary",
+                    type: "supporting",
+                  },
+                  "Forgot password?",
+                ),
+              )
+            : null,
+        ),
+      ),
+      Button(h, {
+        label: "Login",
+        variant: "primary",
+        size: "lg",
+        isLoading: model.status._tag === "Submitting",
+        onPress: LoginCardMessage.PressedLogin(),
+      }),
+      Divider(h, { label: "Or continue with" }),
+      VStack(h, { gap: 3, hAlign: "stretch" }).children(
+        Button(h, {
+          label: "Login with Apple",
+          variant: "secondary",
+          icon: AppleIcon(h),
+          size: "lg",
+          onPress: LoginCardMessage.PressedProviderLogin({
+            provider: "Apple",
+          }),
+        }),
+        Button(h, {
+          label: "Login with Google",
+          variant: "secondary",
+          icon: GoogleIcon(h),
+          size: "lg",
+          onPress: LoginCardMessage.PressedProviderLogin({
+            provider: "Google",
+          }),
+        }),
+      ),
+      VStack(h, { hAlign: "center" }).children(
+        Text(h, { type: "supporting", color: "secondary" }).children(
+          "Don't have an account? ",
+          Link(h, { href: "#", type: "supporting" }, "Sign up"),
+        ),
+      ),
+    ),
+});
+
+// Only the form holds a secret, so the surrounding page can render on the server.
+export const LoginCard = <M>(h: Html.H<M>) =>
+  Center(h, {
+    axis: "both",
+    padding: 6,
+    minHeight: "100%",
+    xstyle: styles.page,
+  })
+    .attr("role", "main")
+    .children(
+      // Caps the column at 400px and lets it shrink on narrow screens.
+      VStack(h, {
+        gap: 4,
+        hAlign: "center",
+        width: "100%",
+        maxWidth: 400,
+      }).children(
+        VStack(h, { gap: 2, hAlign: "center" }).children(
+          Icon(h, { icon: Package, size: "lg" }),
+          Text(h, { type: "body", weight: "bold", size: "lg" }).children(
+            "Product Inc.",
           ),
-          Card(h, { padding: 8, width: "100%" }).children(
-            VStack(h, { gap: 4, hAlign: "stretch" }).children(
-              VStack(h, { gap: 1, hAlign: "center" }).children(
-                Heading(h, { level: 2, accessibilityLevel: 1 }).children(
-                  "Welcome back",
-                ),
-                Text(h, {
-                  type: "body",
-                  color: "secondary",
-                  size: "sm",
-                }).children("Sign in to your account"),
-              ),
-              VStack(h, { gap: 2 }).children(
-                TextInput(h, {
-                  key: "email",
-                  label: "Email",
-                  isLabelHidden: true,
-                  type: "email",
-                  placeholder: "name@company.com",
-                  size: "lg",
-                  props: { value: model.email },
-                  onUpdate: ({ value }) =>
-                    LoginCardMessage.ChangedEmail({ value }),
-                }),
-                VStack(h, { gap: 1 }).children(
-                  TextInput(h, {
-                    key: "password",
-                    label: "Password",
-                    isLabelHidden: true,
-                    placeholder: "Enter your password",
-                    type: "password",
-                    size: "lg",
-                    props: {
-                      value: model.password,
-                      invalid: model.loginFailed,
-                    },
-                    error: "Incorrect password. Try again.",
-                    onUpdate: ({ value }) =>
-                      LoginCardMessage.ChangedPassword({ value }),
-                  }),
-                  model.loginFailed
-                    ? VStack(h, { hAlign: "end" }).children(
-                        Link(
-                          h,
-                          {
-                            href: "#",
-                            size: "sm",
-                            color: "secondary",
-                            type: "supporting",
-                          },
-                          "Forgot password?",
-                        ),
-                      )
-                    : null,
-                ),
-              ),
-              Button(h, {
-                label: "Login",
-                variant: "primary",
-                size: "lg",
-                isLoading: model.isLoading,
-                onPress: LoginCardMessage.PressedLogin(),
-              }),
-              Divider(h, { label: "Or continue with" }),
-              VStack(h, { gap: 3, hAlign: "stretch" }).children(
-                Button(h, {
-                  label: "Login with Apple",
-                  variant: "secondary",
-                  icon: AppleIcon(h),
-                  size: "lg",
-                  onPress: LoginCardMessage.PressedProviderLogin({
-                    provider: "Apple",
-                  }),
-                }),
-                Button(h, {
-                  label: "Login with Google",
-                  variant: "secondary",
-                  icon: GoogleIcon(h),
-                  size: "lg",
-                  onPress: LoginCardMessage.PressedProviderLogin({
-                    provider: "Google",
-                  }),
-                }),
-              ),
-              VStack(h, { hAlign: "center" }).children(
-                Text(h, { type: "supporting", color: "secondary" }).children(
-                  "Don't have an account? ",
-                  Link(h, { href: "#", type: "supporting" }, "Sign up"),
-                ),
-              ),
-            ),
-          ),
-          VStack(h, { hAlign: "center", width: "100%" }).children(
-            Text(h, {
-              type: "supporting",
-              color: "secondary",
-              justify: "center",
-            }).children(
-              "By clicking continue, you agree to our ",
-              Link(h, { href: "#", type: "supporting" }, "Terms of Service"),
-              " and ",
-              Link(h, { href: "#", type: "supporting" }, "Privacy Policy"),
-              ".",
-            ),
+        ),
+        Card(h, { padding: 8, width: "100%" }).children(LoginCardForm(h, {})),
+        VStack(h, { hAlign: "center", width: "100%" }).children(
+          Text(h, {
+            type: "supporting",
+            color: "secondary",
+            justify: "center",
+          }).children(
+            "By clicking continue, you agree to our ",
+            Link(h, { href: "#", type: "supporting" }, "Terms of Service"),
+            " and ",
+            Link(h, { href: "#", type: "supporting" }, "Privacy Policy"),
+            ".",
           ),
         ),
       ),
-});
+    );

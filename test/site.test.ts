@@ -104,7 +104,14 @@ for (const template of TEMPLATES) {
 
     it.effect("renders alone", () =>
       Effect.gen(function* () {
-        const { failures, html } = yield* renderExample(template);
+        const { failures, html, state } = yield* renderExample(template);
+        if (template.slug.startsWith("login")) {
+          assert.include(html, 'role="main"');
+          assert.isTrue(
+            state["~deferred"]?.some((path) => path.endsWith("Form[]")),
+          );
+          assert.notInclude(JSON.stringify(state), '"password"');
+        }
         assert.deepStrictEqual(failures, []);
         assert.isAbove(html.length, 20);
       }),

@@ -1,28 +1,30 @@
-import type { BreadcrumbsVariant } from "#astryx-effect/Breadcrumbs.ts";
-import type { MenuSize } from "#astryx-effect/menuRows.ts";
+import * as Schema from "effect/Schema";
+
 import type { Case, CaseState, Node } from "#parity/cases.ts";
-import { type MenuRow, ringRoom, STAR, vstack } from "#parity/shared/cases.ts";
+import { MenuRow, ringRoom, STAR, vstack } from "#parity/shared/cases.ts";
 
 /**
  * One item: `onClick` gives it a click handler, `startIcon` a text glyph and
  * `menu` its rows, which the case holds closed until a state opens them.
  */
-export interface BreadcrumbItemCase {
-  readonly label: string;
-  readonly href?: string | undefined;
-  readonly onClick?: boolean | undefined;
-  readonly isCurrent?: boolean | undefined;
-  readonly startIcon?: string | undefined;
-  readonly menu?: readonly MenuRow[] | undefined;
-  readonly menuSize?: MenuSize | undefined;
-}
+export const BreadcrumbItemCase = Schema.Struct({
+  label: Schema.String,
+  href: Schema.optional(Schema.String),
+  onClick: Schema.optional(Schema.Boolean),
+  isCurrent: Schema.optional(Schema.Boolean),
+  startIcon: Schema.optional(Schema.String),
+  menu: Schema.optional(Schema.Array(MenuRow)),
+  menuSize: Schema.optional(Schema.Literals(["sm", "md", "lg"])),
+});
+export type BreadcrumbItemCase = typeof BreadcrumbItemCase.Type;
 
-interface BreadcrumbsProps {
-  readonly variant?: BreadcrumbsVariant | undefined;
-  readonly separator?: string | undefined;
-  readonly label?: string | undefined;
-  readonly items: readonly BreadcrumbItemCase[];
-}
+export const BreadcrumbsProps = Schema.Struct({
+  variant: Schema.optional(Schema.Literals(["default", "supporting"])),
+  separator: Schema.optional(Schema.String),
+  label: Schema.optional(Schema.String),
+  items: Schema.Array(BreadcrumbItemCase),
+});
+type BreadcrumbsProps = typeof BreadcrumbsProps.Type;
 
 declare module "#parity/cases.ts" {
   interface NodeRegistry {

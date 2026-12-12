@@ -1,17 +1,20 @@
+import * as Schema from "effect/Schema";
+
 import type { ContextMenuSize } from "#astryx-effect/ContextMenu.ts";
 import type { Case, Node } from "#parity/cases.ts";
-import { ACTIONS, type MenuOption, vstack, W } from "#parity/shared/cases.ts";
+import { ACTIONS, MenuOption, vstack, W } from "#parity/shared/cases.ts";
 
 /**
  * A context menu over an area holding one button, which the case opens with
  * a right click on the button.
  */
-interface ContextMenuProps {
-  readonly area: string;
-  readonly items: readonly MenuOption[];
-  readonly size?: ContextMenuSize | undefined;
-  readonly menuWidth?: number | undefined;
-}
+export const ContextMenuProps = Schema.Struct({
+  area: Schema.String,
+  items: Schema.Array(MenuOption),
+  size: Schema.optional(Schema.Literals(["sm", "md", "lg"])),
+  menuWidth: Schema.optional(Schema.Number),
+});
+type ContextMenuProps = typeof ContextMenuProps.Type;
 
 declare module "#parity/cases.ts" {
   interface NodeRegistry {

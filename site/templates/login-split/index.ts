@@ -12,5 +12,5 @@ export const template: Template = {
     "A sign-in form beside a cover picture in one card, which stacks to one column, picture first, when the card narrows.",
   code,
   // The page shows toasts, so it sits inside a ToastViewport.
-  render: (h) => ToastViewport(h, { view: () => LoginSplit(h, {}) }),
+  render: (h) => ToastViewport(h, { view: () => LoginSplit(h) }),
 };

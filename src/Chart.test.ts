@@ -26,9 +26,7 @@ const PROPS: ChartProps = {
 };
 
 const serverHtml = (props: ChartProps) =>
-  Effect.runPromise(HtmlServer.renderToHtml(Chart, props)).then(
-    ({ html }) => html,
-  );
+  Effect.map(HtmlServer.renderToHtml(Chart, props), ({ html }) => html);
 
 const tags = (html: string, tag: string) =>
   html.match(new RegExp(`<${tag}\\b[^>]*>`, "gu")) ?? [];
@@ -37,92 +35,110 @@ const attr = (tag: string, name: string) =>
   new RegExp(`\\s${name}="([^"]*)"`, "u").exec(tag)?.[1];
 
 describe("Chart on the server, before a width is measured", () => {
-  it("is a named image as wide as the plot, the margins outside it", async () => {
-    const [svg] = tags(await serverHtml(PROPS), "svg");
-    assert.strictEqual(attr(svg ?? "", "role"), "img");
-    assert.strictEqual(
-      attr(svg ?? "", "aria-label"),
-      "Chart of revenue and cost by month",
-    );
-    assert.strictEqual(attr(svg ?? "", "height"), "300");
-    assert.match(
-      attr(svg ?? "", "style") ?? "",
-      /width:calc\(100% - 72px\);margin-left:48px;overflow:visible/u,
-    );
-  });
+  it.effect(
+    "is a named image as wide as the plot, the margins outside it",
+    () =>
+      Effect.gen(function* () {
+        const [svg] = tags(yield* serverHtml(PROPS), "svg");
+        assert.strictEqual(attr(svg ?? "", "role"), "img");
+        assert.strictEqual(
+          attr(svg ?? "", "aria-label"),
+          "Chart of revenue and cost by month",
+        );
+        assert.strictEqual(attr(svg ?? "", "height"), "300");
+        assert.match(
+          attr(svg ?? "", "style") ?? "",
+          /width:calc\(100% - 72px\);margin-left:48px;overflow:visible/u,
+        );
+      }),
+  );
 
-  it("stretches the grid, marks and axis-line layers over the plot", async () => {
-    const layers = tags(await serverHtml(PROPS), "svg").slice(1);
-    assert.lengthOf(layers, 3);
-    for (const layer of layers) {
-      assert.strictEqual(attr(layer, "viewBox"), "0 0 1 244");
-      assert.strictEqual(attr(layer, "width"), "100%");
-      assert.strictEqual(attr(layer, "preserveAspectRatio"), "none");
-    }
-    assert.deepStrictEqual(
-      layers.map((layer) => attr(layer, "overflow")),
-      ["visible", "hidden", "visible"],
-    );
-  });
+  it.effect(
+    "stretches the grid, marks and axis-line layers over the plot",
+    () =>
+      Effect.gen(function* () {
+        const layers = tags(yield* serverHtml(PROPS), "svg").slice(1);
+        assert.lengthOf(layers, 3);
+        for (const layer of layers) {
+          assert.strictEqual(attr(layer, "viewBox"), "0 0 1 244");
+          assert.strictEqual(attr(layer, "width"), "100%");
+          assert.strictEqual(attr(layer, "preserveAspectRatio"), "none");
+        }
+        assert.deepStrictEqual(
+          layers.map((layer) => attr(layer, "overflow")),
+          ["visible", "hidden", "visible"],
+        );
+      }),
+  );
 
-  it("draws each line from the first-paint layout, in its palette color, at a fixed stroke width", async () => {
-    const html = await serverHtml(PROPS);
-    const expected = layout(PROPS, null).series.map((series) =>
-      series._tag === "line" ? series.path : "",
-    );
-    const lines = tags(html, "path").filter(
-      (path) => attr(path, "fill") === "none",
-    );
-    assert.deepStrictEqual(
-      lines.map((path) => attr(path, "d")),
-      expected,
-    );
-    assert.deepStrictEqual(
-      lines.map((path) => attr(path, "stroke")),
-      [
-        "var(--color-data-categorical-blue)",
-        "var(--color-data-categorical-orange)",
-      ],
-    );
-    for (const path of lines)
-      assert.strictEqual(attr(path, "vector-effect"), "non-scaling-stroke");
-  });
+  it.effect(
+    "draws each line from the first-paint layout, in its palette color, at a fixed stroke width",
+    () =>
+      Effect.gen(function* () {
+        const html = yield* serverHtml(PROPS);
+        const expected = layout(PROPS, null).series.map((series) =>
+          series._tag === "line" ? series.path : "",
+        );
+        const lines = tags(html, "path").filter(
+          (path) => attr(path, "fill") === "none",
+        );
+        assert.deepStrictEqual(
+          lines.map((path) => attr(path, "d")),
+          expected,
+        );
+        assert.deepStrictEqual(
+          lines.map((path) => attr(path, "stroke")),
+          [
+            "var(--color-data-categorical-blue)",
+            "var(--color-data-categorical-orange)",
+          ],
+        );
+        for (const path of lines)
+          assert.strictEqual(attr(path, "vector-effect"), "non-scaling-stroke");
+      }),
+  );
 
-  it("draws a line's dots as round-capped points that stay round", async () => {
-    const dots = tags(await serverHtml(PROPS), "path").filter((path) =>
-      (attr(path, "d") ?? "").endsWith("h0"),
-    );
-    assert.lengthOf(dots, MONTHS.length);
-    for (const dot of dots) {
-      assert.strictEqual(attr(dot, "stroke-linecap"), "round");
-      assert.strictEqual(attr(dot, "stroke-width"), "6");
-    }
-  });
-
-  it("draws the grid lines and the bottom axis line", async () => {
-    const lines = tags(await serverHtml(PROPS), "line");
-    const yTicks = layout(PROPS, null)
-      .y.ticks(5)
-      .filter((tick) => tick !== 0);
-    assert.lengthOf(lines, yTicks.length + 1);
-    const axisLine = lines.at(-1) ?? "";
-    assert.deepStrictEqual(
-      ["x1", "x2", "y1", "y2"].map((name) => attr(axisLine, name)),
-      ["0", "1", "244", "244"],
-    );
-  });
-
-  it("places each x label at its band's fraction of the plot", async () => {
-    const html = await serverHtml(PROPS);
-    const plot = layout(PROPS, null);
-    for (const tick of axisTicks(plot, { position: "bottom" })) {
-      assert.include(html, `>${tick.label}</text>`);
-      assert.include(
-        html,
-        `transform:translateX(${String(tick.offset * 100)}%)`,
+  it.effect("draws a line's dots as round-capped points that stay round", () =>
+    Effect.gen(function* () {
+      const dots = tags(yield* serverHtml(PROPS), "path").filter((path) =>
+        (attr(path, "d") ?? "").endsWith("h0"),
       );
-    }
-  });
+      assert.lengthOf(dots, MONTHS.length);
+      for (const dot of dots) {
+        assert.strictEqual(attr(dot, "stroke-linecap"), "round");
+        assert.strictEqual(attr(dot, "stroke-width"), "6");
+      }
+    }),
+  );
+
+  it.effect("draws the grid lines and the bottom axis line", () =>
+    Effect.gen(function* () {
+      const lines = tags(yield* serverHtml(PROPS), "line");
+      const yTicks = layout(PROPS, null)
+        .y.ticks(5)
+        .filter((tick) => tick !== 0);
+      assert.lengthOf(lines, yTicks.length + 1);
+      const axisLine = lines.at(-1) ?? "";
+      assert.deepStrictEqual(
+        ["x1", "x2", "y1", "y2"].map((name) => attr(axisLine, name)),
+        ["0", "1", "244", "244"],
+      );
+    }),
+  );
+
+  it.effect("places each x label at its band's fraction of the plot", () =>
+    Effect.gen(function* () {
+      const html = yield* serverHtml(PROPS);
+      const plot = layout(PROPS, null);
+      for (const tick of axisTicks(plot, { position: "bottom" })) {
+        assert.include(html, `>${tick.label}</text>`);
+        assert.include(
+          html,
+          `transform:translateX(${String(tick.offset * 100)}%)`,
+        );
+      }
+    }),
+  );
 });
 
 describe("Chart's area, bar and dot marks on the server", () => {
@@ -131,76 +147,93 @@ describe("Chart's area, bar and dot marks on the server", () => {
     series,
   });
 
-  it("fills an area under its first-paint path and strokes its top edge at a fixed width", async () => {
-    const props = marks([area("revenue")]);
-    const html = await serverHtml(props);
-    const [series] = layout(props, null).series;
-    const paths = tags(html, "path");
-    const fill = paths.find((path) => attr(path, "fill-opacity") === "0.3");
-    assert.strictEqual(
-      attr(fill ?? "", "d"),
-      series?._tag === "area" ? series.area : "",
-    );
-    assert.strictEqual(
-      attr(fill ?? "", "fill"),
-      "var(--color-data-categorical-blue)",
-    );
-    const edge = paths.find((path) => attr(path, "fill") === "none");
-    assert.strictEqual(
-      attr(edge ?? "", "d"),
-      series?._tag === "area" ? series.path : "",
-    );
-    assert.strictEqual(attr(edge ?? "", "vector-effect"), "non-scaling-stroke");
-  });
+  it.effect(
+    "fills an area under its first-paint path and strokes its top edge at a fixed width",
+    () =>
+      Effect.gen(function* () {
+        const props = marks([area("revenue")]);
+        const html = yield* serverHtml(props);
+        const [series] = layout(props, null).series;
+        const paths = tags(html, "path");
+        const fill = paths.find((path) => attr(path, "fill-opacity") === "0.3");
+        assert.strictEqual(
+          attr(fill ?? "", "d"),
+          series?._tag === "area" ? series.area : "",
+        );
+        assert.strictEqual(
+          attr(fill ?? "", "fill"),
+          "var(--color-data-categorical-blue)",
+        );
+        const edge = paths.find((path) => attr(path, "fill") === "none");
+        assert.strictEqual(
+          attr(edge ?? "", "d"),
+          series?._tag === "area" ? series.path : "",
+        );
+        assert.strictEqual(
+          attr(edge ?? "", "vector-effect"),
+          "non-scaling-stroke",
+        );
+      }),
+  );
 
-  it("gives each gradient area its own gradient, which its fill names", async () => {
-    const html = await serverHtml(
-      marks([
-        area("revenue", { gradient: true }),
-        area("cost", { gradient: true }),
-      ]),
-    );
-    const ids = tags(html, "linearGradient").map((tag) => attr(tag, "id"));
-    assert.lengthOf(new Set(ids), 2);
-    const fills = tags(html, "path").flatMap((path) => {
-      const fill = attr(path, "fill") ?? "";
-      return fill.startsWith("url(") ? [fill] : [];
-    });
-    assert.deepStrictEqual(
-      fills,
-      ids.map((id) => `url(#${id ?? ""})`),
-    );
-  });
+  it.effect(
+    "gives each gradient area its own gradient, which its fill names",
+    () =>
+      Effect.gen(function* () {
+        const html = yield* serverHtml(
+          marks([
+            area("revenue", { gradient: true }),
+            area("cost", { gradient: true }),
+          ]),
+        );
+        const ids = tags(html, "linearGradient").map((tag) => attr(tag, "id"));
+        assert.lengthOf(new Set(ids), 2);
+        const fills = tags(html, "path").flatMap((path) => {
+          const fill = attr(path, "fill") ?? "";
+          return fill.startsWith("url(") ? [fill] : [];
+        });
+        assert.deepStrictEqual(
+          fills,
+          ids.map((id) => `url(#${id ?? ""})`),
+        );
+      }),
+  );
 
-  it("draws a bar per value, inside the plot's fractions, from zero", async () => {
-    const props = marks([bar("revenue")]);
-    const html = await serverHtml(props);
-    const plot = layout(props, null);
-    const bars = tags(html, "path").filter(
-      (path) => attr(path, "fill") === "var(--color-data-categorical-blue)",
-    );
-    assert.lengthOf(bars, MONTHS.length);
-    for (const path of bars) {
-      const d = attr(path, "d") ?? "";
-      const [x, y] = d.slice(1).split(/[V,]/u).map(Number);
-      assert.isTrue((x ?? -1) >= 0 && (x ?? 2) < 1, d);
-      assert.strictEqual(y, plot.y.at(0));
-    }
-  });
+  it.effect(
+    "draws a bar per value, inside the plot's fractions, from zero",
+    () =>
+      Effect.gen(function* () {
+        const props = marks([bar("revenue")]);
+        const html = yield* serverHtml(props);
+        const plot = layout(props, null);
+        const bars = tags(html, "path").filter(
+          (path) => attr(path, "fill") === "var(--color-data-categorical-blue)",
+        );
+        assert.lengthOf(bars, MONTHS.length);
+        for (const path of bars) {
+          const d = attr(path, "d") ?? "";
+          const [x, y] = d.slice(1).split(/[V,]/u).map(Number);
+          assert.isTrue((x ?? -1) >= 0 && (x ?? 2) < 1, d);
+          assert.strictEqual(y, plot.y.at(0));
+        }
+      }),
+  );
 
-  it("draws dots as round, translucent points that stay round", async () => {
-    const html = await serverHtml(marks([dot("revenue", { radius: 5 })]));
-    const dots = tags(html, "path").filter((path) =>
-      (attr(path, "d") ?? "").endsWith("h0"),
-    );
-    assert.lengthOf(dots, MONTHS.length);
-    for (const point of dots) {
-      assert.strictEqual(attr(point, "stroke-width"), "10");
-      assert.strictEqual(attr(point, "stroke-linecap"), "round");
-      assert.strictEqual(attr(point, "opacity"), "0.8");
-      assert.strictEqual(attr(point, "vector-effect"), "non-scaling-stroke");
-    }
-  });
+  it.effect("draws dots as round, translucent points that stay round", () =>
+    Effect.gen(function* () {
+      const html = yield* serverHtml(marks([dot("revenue", { radius: 5 })]));
+      const dots = tags(html, "path").filter((path) =>
+        (attr(path, "d") ?? "").endsWith("h0"),
+      );
+      assert.lengthOf(dots, MONTHS.length);
+      for (const point of dots) {
+        assert.strictEqual(attr(point, "stroke-width"), "10");
+        assert.strictEqual(attr(point, "stroke-linecap"), "round");
+        assert.strictEqual(attr(point, "opacity"), "0.8");
+        assert.strictEqual(attr(point, "vector-effect"), "non-scaling-stroke");
+      }
+    }),
+  );
 });
 
 describe("Chart hover", () => {
@@ -217,15 +250,19 @@ describe("Chart hover", () => {
     );
   };
 
-  it("draws a column per point to hover only with a tooltip", async () => {
-    const columns = (html: string) =>
-      tags(html, "rect").filter((rect) => attr(rect, "fill") === "transparent");
-    assert.lengthOf(
-      columns(await serverHtml(TOOLTIP)),
-      hoverColumns(layout(TOOLTIP, null)).length,
-    );
-    assert.lengthOf(columns(await serverHtml(PROPS)), 0);
-  });
+  it.effect("draws a column per point to hover only with a tooltip", () =>
+    Effect.gen(function* () {
+      const columns = (html: string) =>
+        tags(html, "rect").filter(
+          (rect) => attr(rect, "fill") === "transparent",
+        );
+      assert.lengthOf(
+        columns(yield* serverHtml(TOOLTIP)),
+        hoverColumns(layout(TOOLTIP, null)).length,
+      );
+      assert.lengthOf(columns(yield* serverHtml(PROPS)), 0);
+    }),
+  );
 
   /** Acknowledges the card's mount, placed against the hovered point. */
   const placed = (s: HtmlScene.Steps<typeof Chart>) => {
@@ -287,95 +324,118 @@ describe("Chart's legend, title and data table", () => {
   };
   const legendAt = (html: string) => html.indexOf('aria-label="Chart legend"');
 
-  it("lists each series' label below the chart, by default and when asked", async () => {
-    assert.strictEqual(legendAt(await serverHtml(MIXED)), -1);
-    const html = await serverHtml({ ...MIXED, legend: true });
-    const list = tags(html, "div").find((div) => attr(div, "role") === "list");
-    assert.strictEqual(attr(list ?? "", "aria-label"), "Chart legend");
-    assert.lengthOf(
-      tags(html, "div").filter((div) => attr(div, "role") === "listitem"),
-      2,
-    );
-    assert.match(html.slice(legendAt(html)), /revenue.*Cost/su);
-    assert.isAbove(legendAt(html), html.lastIndexOf("</svg>"));
-  });
+  it.effect(
+    "lists each series' label below the chart, by default and when asked",
+    () =>
+      Effect.gen(function* () {
+        assert.strictEqual(legendAt(yield* serverHtml(MIXED)), -1);
+        const html = yield* serverHtml({ ...MIXED, legend: true });
+        const list = tags(html, "div").find(
+          (div) => attr(div, "role") === "list",
+        );
+        assert.strictEqual(attr(list ?? "", "aria-label"), "Chart legend");
+        assert.lengthOf(
+          tags(html, "div").filter((div) => attr(div, "role") === "listitem"),
+          2,
+        );
+        assert.match(html.slice(legendAt(html)), /revenue.*Cost/su);
+        assert.isAbove(legendAt(html), html.lastIndexOf("</svg>"));
+      }),
+  );
 
-  it("puts a top or start legend before the chart, and its own items in place of the series", async () => {
-    for (const position of ["top", "start"] as const) {
-      const html = await serverHtml({
-        ...MIXED,
-        legend: {
-          position,
-          items: [{ label: "Plan", color: "red", type: "bar" }],
-        },
-      });
-      assert.isBelow(legendAt(html), html.indexOf("<svg"));
-      assert.match(html, /Plan/u);
-      assert.notMatch(html.slice(legendAt(html)), /Cost<\/span>/u);
-    }
-  });
+  it.effect(
+    "puts a top or start legend before the chart, and its own items in place of the series",
+    () =>
+      Effect.gen(function* () {
+        for (const position of ["top", "start"] as const) {
+          const html = yield* serverHtml({
+            ...MIXED,
+            legend: {
+              position,
+              items: [{ label: "Plan", color: "red", type: "bar" }],
+            },
+          });
+          assert.isBelow(legendAt(html), html.indexOf("<svg"));
+          assert.match(html, /Plan/u);
+          assert.notMatch(html.slice(legendAt(html)), /Cost<\/span>/u);
+        }
+      }),
+  );
 
-  it("names the image by its title and describes it by the subtitle shown above it", async () => {
-    const html = await serverHtml({
-      ...PROPS,
-      title: "Monthly revenue",
-      subtitle: "First half",
-    });
-    const [svg] = tags(html, "svg");
-    assert.strictEqual(attr(svg ?? "", "aria-label"), "Monthly revenue");
-    const described = attr(svg ?? "", "aria-describedby") ?? "";
-    assert.match(html, new RegExp(`id="${described}"[^>]*>First half<`, "u"));
-    assert.isBelow(html.indexOf("Monthly revenue<"), html.indexOf("<svg"));
-  });
+  it.effect(
+    "names the image by its title and describes it by the subtitle shown above it",
+    () =>
+      Effect.gen(function* () {
+        const html = yield* serverHtml({
+          ...PROPS,
+          title: "Monthly revenue",
+          subtitle: "First half",
+        });
+        const [svg] = tags(html, "svg");
+        assert.strictEqual(attr(svg ?? "", "aria-label"), "Monthly revenue");
+        const described = attr(svg ?? "", "aria-describedby") ?? "";
+        assert.match(
+          html,
+          new RegExp(`id="${described}"[^>]*>First half<`, "u"),
+        );
+        assert.isBelow(html.indexOf("Monthly revenue<"), html.indexOf("<svg"));
+      }),
+  );
 
-  it("tables the data for assistive technology, each column in its series' format", async () => {
-    const html = await serverHtml({
-      ...PROPS,
-      data: [
-        { day: "2024-01-05", revenue: 1500, cost: null },
-        { day: "2024-01-06", revenue: 980, cost: 2_400_000 },
-      ],
-      xKey: "day",
-      series: [
-        bar("revenue", { formatValue: currency() }),
-        line("cost", { formatValue: compactNumber }),
-        line("revenue"),
-      ],
-      formatXValue: shortDate,
-    });
-    const table = html.slice(html.indexOf("<table"));
-    assert.match(
-      table,
-      /<caption>Chart of revenue, cost, and revenue by day data<\/caption>/u,
-    );
-    const cells = [...table.matchAll(/<t[hd]\b[^>]*>(?<text>[^<]*)</gu)].map(
-      (match) => match.groups?.text,
-    );
-    assert.deepStrictEqual(cells, [
-      "day",
-      "revenue",
-      "cost",
-      "Jan 5",
-      "$1.5K",
-      "No data",
-      "Jan 6",
-      "$980",
-      "2.4M",
-    ]);
-  });
+  it.effect(
+    "tables the data for assistive technology, each column in its series' format",
+    () =>
+      Effect.gen(function* () {
+        const html = yield* serverHtml({
+          ...PROPS,
+          data: [
+            { day: "2024-01-05", revenue: 1500, cost: null },
+            { day: "2024-01-06", revenue: 980, cost: 2_400_000 },
+          ],
+          xKey: "day",
+          series: [
+            bar("revenue", { formatValue: currency() }),
+            line("cost", { formatValue: compactNumber }),
+            line("revenue"),
+          ],
+          formatXValue: shortDate,
+        });
+        const table = html.slice(html.indexOf("<table"));
+        assert.match(
+          table,
+          /<caption>Chart of revenue, cost, and revenue by day data<\/caption>/u,
+        );
+        const cells = [
+          ...table.matchAll(/<t[hd]\b[^>]*>(?<text>[^<]*)</gu),
+        ].map((match) => match.groups?.text);
+        assert.deepStrictEqual(cells, [
+          "day",
+          "revenue",
+          "cost",
+          "Jan 5",
+          "$1.5K",
+          "No data",
+          "Jan 6",
+          "$980",
+          "2.4M",
+        ]);
+      }),
+  );
 
-  it("leaves the table out above 100 values", async () => {
-    const rows = Array.from({ length: 51 }, (_, i) => ({
-      month: String(i),
-      revenue: i,
-      cost: i,
-    }));
-    assert.notInclude(await serverHtml({ ...PROPS, data: rows }), "<table");
-    assert.include(
-      await serverHtml({ ...PROPS, data: rows.slice(0, 50) }),
-      "<table",
-    );
-  });
+  it.effect("leaves the table out above 100 values", () =>
+    Effect.gen(function* () {
+      const rows = Array.from({ length: 51 }, (_, i) => ({
+        month: String(i),
+        revenue: i,
+        cost: i,
+      }));
+      assert.notInclude(yield* serverHtml({ ...PROPS, data: rows }), "<table");
+      assert.include(
+        yield* serverHtml({ ...PROPS, data: rows.slice(0, 50) }),
+        "<table",
+      );
+    }),
+  );
 
   it.effect(
     "heads the tooltip with the formatted x and each formatted value",

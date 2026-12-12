@@ -3,8 +3,9 @@ import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Breadcrumbs } from "#astryx-effect/Breadcrumbs.ts";
-import type { NodeOf } from "#parity/cases.ts";
 import type { Renderers } from "#parity/effect.ts";
+
+import { BreadcrumbsProps } from "./cases.ts";
 
 const BreadcrumbsMessage = UiSchema.TaggedEnum({
   RequestedMenu: { open: Schema.Boolean },
@@ -13,11 +14,11 @@ const BreadcrumbsMessage = UiSchema.TaggedEnum({
 
 /**
  * A case's trail, with its one menu's `open` in the Model, which grants each
- * request, as the app's callers hold theirs. The case's props travel as JSON.
+ * request, as the app's callers hold theirs.
  */
 const HeldBreadcrumbs = Html.component({
   name: "HeldBreadcrumbs",
-  props: Schema.Struct({ json: Schema.String }),
+  props: BreadcrumbsProps,
   model: Schema.Struct({ open: Schema.Boolean }),
   message: BreadcrumbsMessage,
 }).make({
@@ -27,9 +28,7 @@ const HeldBreadcrumbs = Html.component({
     Pressed: ($) => $.model,
   },
   view: (h, model) => {
-    const { items, ...props } = JSON.parse(
-      h.props.json,
-    ) as NodeOf<"Breadcrumbs">["props"];
+    const { items, ...props } = h.props;
     return Breadcrumbs(
       h,
       props,
@@ -66,6 +65,5 @@ const HeldBreadcrumbs = Html.component({
 });
 
 export const renderers: Renderers = {
-  Breadcrumbs: (h, node) =>
-    HeldBreadcrumbs(h, { props: { json: JSON.stringify(node.props) } }),
+  Breadcrumbs: (h, node) => HeldBreadcrumbs(h, { props: node.props }),
 };

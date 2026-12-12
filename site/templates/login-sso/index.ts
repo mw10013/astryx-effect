@@ -9,5 +9,5 @@ export const template: Template = {
   description:
     "An email-first sign-in that sends a known work domain to its SSO provider and any other address to a password.",
   code,
-  render: (h) => LoginSso(h, {}),
+  render: LoginSso,
 };

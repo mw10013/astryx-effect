@@ -7,12 +7,13 @@ import {
   DropdownMenu,
   type DropdownMenuOption,
 } from "#astryx-effect/DropdownMenu.ts";
-import type { NodeOf } from "#parity/cases.ts";
 import type { Renderers } from "#parity/effect.ts";
 
-import type { DropdownMenuCaseOption, DropdownMenuRow } from "./cases.ts";
-
-type Props = NodeOf<"DropdownMenu">["props"];
+import {
+  type DropdownMenuCaseOption,
+  DropdownMenuProps,
+  type DropdownMenuRow,
+} from "./cases.ts";
 
 const SIDE = {
   above: "top",
@@ -61,18 +62,18 @@ const Message = UiSchema.TaggedEnum({
 
 /**
  * A case's `DropdownMenu`, with `open` in its Model, which grants each
- * request, as the app's callers hold theirs. The case's props travel as JSON.
+ * request, as the app's callers hold theirs.
  */
 const HeldDropdownMenu = Html.component({
   name: "HeldDropdownMenu",
-  props: Schema.Struct({ json: Schema.String }),
+  props: DropdownMenuProps,
   model: Schema.Struct({ open: Schema.Boolean }),
   message: Message,
 }).make({
   init: () => ({ open: false }),
   update: ($, { open }) => $.evolve({ open }),
   view: (h, model) => {
-    const props = JSON.parse(h.props.json) as Props;
+    const props = h.props;
     return DropdownMenu(h, {
       props: {
         open: model.open,
@@ -104,6 +105,5 @@ const HeldDropdownMenu = Html.component({
 });
 
 export const renderers: Renderers = {
-  DropdownMenu: (h, node) =>
-    HeldDropdownMenu(h, { props: { json: JSON.stringify(node.props) } }),
+  DropdownMenu: (h, node) => HeldDropdownMenu(h, { props: node.props }),
 };

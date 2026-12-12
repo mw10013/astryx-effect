@@ -10,6 +10,14 @@
  * exports them, so a value Astryx adds gets a case.
  */
 
+import type { CaseState, ExpectedDiff, PointerState } from "./wire.ts";
+export type {
+  CaseState,
+  ExpectedDiff,
+  PointerState,
+  PseudoState,
+} from "./wire.ts";
+
 export type Child = string | Node;
 
 /**
@@ -39,60 +47,6 @@ export interface NodeOf<K extends keyof NodeRegistry> {
 export type Node = {
   readonly [K in keyof NodeRegistry]: NodeOf<K>;
 }[keyof NodeRegistry];
-
-/**
- * A pseudo-class `scripts/parity.ts` puts on one element of the case before
- * its screenshot, the same on both pages. It forces `hover`, and `active`
- * with `hover` as a mouse press has it, through CDP; `focus-visible` is real keyboard focus, so each side's focus
- * handlers run and `:focus-within` follows, as a keyboard user sees it.
- */
-export type PseudoState = "hover" | "focus-visible" | "active";
-
-/**
- * `target` is the accessible name of the control the state lands on, unique
- * in the case, which both sides share whatever their DOM and roles. A focus
- * target is the control Tab reaches.
- */
-export interface CaseState {
-  readonly pseudo: PseudoState;
-  readonly target: string;
-  /**
-   * The state opens a popover or a modal dialog, which the screenshot waits
-   * for.
-   */
-  readonly opensPopover?: boolean | undefined;
-  /** A key pressed on the focused target, such as Enter to open a select. */
-  readonly key?: string | undefined;
-  /** A right click at the focused target's center, to open a context menu. */
-  readonly rightClick?: boolean | undefined;
-  /**
-   * The accessible name of a control in the popover the state opens, which
-   * then takes keyboard focus, as a keyboard user tabs to it.
-   */
-  readonly focusInside?: string | undefined;
-}
-
-/**
- * A real pointer resting in the case's box, `x` and `y` pixels from its top
- * left corner, for a component that reads pointer events, such as a chart's
- * hover, which a forced `:hover` never sends.
- */
-export interface PointerState {
-  readonly pointer: { readonly x: number; readonly y: number };
-  /** The pointer opens a popover, which the screenshot waits for. */
-  readonly opensPopover?: boolean | undefined;
-}
-
-/**
- * A difference between the two sides that a user can see, on every machine,
- * and the port keeps, with its #51 rule: `scripts/parity.ts` reports the case
- * with its reason, and notes it when the two sides match, so a declaration
- * that outlives its difference shows. `isBug` marks one the port should fix.
- */
-export interface ExpectedDiff {
-  readonly reason: string;
-  readonly isBug?: boolean;
-}
 
 export interface Case {
   /** Names the case's screenshot, so keep it stable. */
