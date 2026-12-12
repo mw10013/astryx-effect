@@ -23,6 +23,7 @@ export const CodeBlockCopy = Html.component({
   name: "CodeBlockCopy",
   model: Schema.Struct({ copyStatus: CopyStatus }),
   message: CodeBlockCopyMessage,
+  restore: false,
 }).make({
   init: () => ({ copyStatus: "idle" as CodeBlockCopyStatus }),
   update: ($, message) =>

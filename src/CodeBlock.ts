@@ -411,11 +411,12 @@ const COPY_STATUS_DURATION = Duration.seconds(2);
  * Writes `code` to the clipboard, then streams `copied` or `failed`, and
  * `idle` two seconds later, as Astryx shows Copy's check or cross. The write
  * starts as the body does, inside the press that issued it, so it keeps the
- * press's user activation. Map each status to a message with `Command.map`.
+ * press's user activation. A new press cancels the previous reset timer.
+ * Map each status to a message with `Command.map`.
  */
 export const CopyCode = Command.make(
   "CodeBlock.CopyCode",
-  { args: { code: Schema.String }, stream: true },
+  { args: { code: Schema.String }, stream: true, mode: "switch" },
   ({ code }) =>
     Stream.concat(
       Stream.fromEffect(

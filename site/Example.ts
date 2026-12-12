@@ -8,6 +8,7 @@ import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
+import * as UiStruct from "effect/ui/UiStruct";
 
 import { findShowcase } from "./showcase.ts";
 import { findTemplate } from "./templates.ts";
@@ -71,6 +72,7 @@ export const Example = Html.component({
   props: Schema.Struct({ source: ExampleSource }),
   model: Schema.Struct({ tab: ExampleTab, copyStatus: CopyStatus }),
   message: ExampleMessage,
+  restore: (model) => UiStruct.evolve(model, { copyStatus: "idle" }),
 }).make({
   init: () => ({ tab: "preview" as const, copyStatus: "idle" as const }),
   update: ($, message) => {

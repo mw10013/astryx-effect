@@ -18,6 +18,7 @@ import { showToast, ToastProvider } from "astryx-effect/Toast.ts";
 import { VStack } from "astryx-effect/VStack.ts";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
 import * as Html from "effect/ui/html/Html";
@@ -67,9 +68,17 @@ const styles = stylex.create({
 
 const Provider = Schema.Literals(["Apple", "Google"]);
 
+const Secret = Schema.Redacted(Schema.String);
+const Status = UiSchema.TaggedEnum({
+  Idle: {},
+  Submitting: {},
+  Rejected: {},
+  Succeeded: {},
+});
+
 const LoginSplitMessage = UiSchema.TaggedEnum({
   ChangedEmail: { value: Schema.String },
-  ChangedPassword: { value: Schema.String },
+  ChangedPassword: { value: Secret },
   PressedLogin: {},
   SucceededLogin: {},
   PressedProviderLogin: { provider: Provider },
@@ -86,46 +95,47 @@ const LogIn = Command.make("LoginSplit.LogIn", {}, () =>
 const logo = <M>(h: Html.H<M>, src: string) =>
   h.img.attrs({ src, alt: "", width: "16", height: "16" });
 
-export const LoginSplit = Html.component({
-  name: "LoginSplit",
+export const LoginSplitForm = Html.component({
+  name: "LoginSplitForm",
   model: Schema.Struct({
     email: Schema.String,
-    password: Schema.String,
-    loginFailed: Schema.Boolean,
-    isLoading: Schema.Boolean,
-    isSuccess: Schema.Boolean,
+    password: Secret,
+    status: Status,
   }),
   message: LoginSplitMessage,
 }).make({
   init: () => ({
     email: "",
-    password: "",
-    loginFailed: false,
-    isLoading: false,
-    isSuccess: false,
+    password: Redacted.make(""),
+    status: Status.Idle(),
   }),
   update: ($, message) => {
     switch (message._tag) {
       case "ChangedEmail": {
+        if ($.model.status._tag === "Submitting") return $.model;
         return $.evolve({ email: () => message.value });
       }
       case "ChangedPassword": {
+        if ($.model.status._tag === "Submitting") return $.model;
         return $.evolve({
           password: () => message.value,
-          loginFailed: () => false,
+          status: Status.Idle(),
         });
       }
       case "PressedLogin": {
-        if ($.model.email === "" || $.model.password === "") {
-          return $.evolve({ loginFailed: () => true });
+        if ($.model.status._tag === "Submitting") return $.model;
+        if ($.model.email === "" || Redacted.value($.model.password) === "") {
+          return $.evolve({ status: Status.Rejected() });
         }
         return $.evolve({
-          isLoading: () => true,
-          loginFailed: () => false,
+          status: Status.Submitting(),
         }).run(LogIn.make());
       }
       case "SucceededLogin": {
-        return $.evolve({ isLoading: () => false, isSuccess: () => true });
+        return $.evolve({
+          status: Status.Succeeded(),
+          password: Redacted.make(""),
+        });
       }
       case "PressedProviderLogin": {
         // Demo only: replace this toast with the call that starts sign-in.
@@ -159,7 +169,10 @@ export const LoginSplit = Html.component({
           type: "email",
           placeholder: "name@company.com",
           size: "lg",
-          props: { value: model.email },
+          props: {
+            value: model.email,
+            disabled: model.status._tag === "Submitting",
+          },
           onUpdate: ({ value }) => LoginSplitMessage.ChangedEmail({ value }),
         }),
         VStack(h, { gap: 1 }).children(
@@ -170,12 +183,18 @@ export const LoginSplit = Html.component({
             placeholder: "Enter your password",
             type: "password",
             size: "lg",
-            props: { value: model.password, invalid: model.loginFailed },
+            props: {
+              disabled: model.status._tag === "Submitting",
+              value: Redacted.value(model.password),
+              invalid: model.status._tag === "Rejected",
+            },
             error: "Incorrect password. Try again.",
             onUpdate: ({ value }) =>
-              LoginSplitMessage.ChangedPassword({ value }),
+              LoginSplitMessage.ChangedPassword({
+                value: Redacted.make(value),
+              }),
           }),
-          model.loginFailed
+          model.status._tag === "Rejected"
             ? VStack(h, { hAlign: "end" }).children(
                 Link(
                   h,
@@ -195,7 +214,7 @@ export const LoginSplit = Html.component({
         label: "Login",
         variant: "primary",
         size: "lg",
-        isLoading: model.isLoading,
+        isLoading: model.status._tag === "Submitting",
         onPress: LoginSplitMessage.PressedLogin(),
       }),
       Divider(h, { label: "Or continue with" }),
@@ -220,99 +239,96 @@ export const LoginSplit = Html.component({
         }),
       ),
     );
-    return Center(h, {
-      axis: "both",
-      padding: 6,
-      minHeight: "100%",
-      xstyle: styles.page,
-    })
-      .attr("role", "main")
-      .children(
-        VStack(h, { gap: 4, width: "100%" }).children(
-          h.div.class(stylex.props(styles.cardWrap).className ?? "").children(
-            Card(h, { padding: 0, width: "100%" }).children(
-              Grid(h, {
-                columns: { minWidth: COLUMN_MIN_WIDTH, repeat: "fit" },
-                gap: 8,
-                align: "stretch",
-                xstyle: styles.grid,
-              }).children(
-                Section(
-                  h,
-                  { variant: "transparent", padding: 0, height: "100%" },
-                  VStack(h, { gap: 4, height: "100%" }).children(
-                    HStack(h, { gap: 2, vAlign: "center" }).children(
-                      Icon(h, { icon: Grid2x2Plus }),
-                      Text(h, { type: "body", weight: "bold" }).children(
-                        "Product Inc.",
-                      ),
-                    ),
-                    // Astryx's `StackItem size="fill"`: the repo has no
-                    // StackItem port, so Astryx's own `stackItem` styles.
-                    h.div
-                      .class(
-                        stylex.props(...stackItem({ size: "fill" }))
-                          .className ?? "",
-                      )
-                      .children(
-                        Center(h, {
-                          axis: "vertical",
-                          height: "100%",
-                        }).children(
-                          model.isSuccess
-                            ? EmptyState(h, {
-                                headingLevel: 1,
-                                title: "You're signed in",
-                                description: "Redirecting to your dashboard…",
-                                icon: Icon(h, {
-                                  icon: CircleCheck,
-                                  size: "lg",
-                                }),
-                              })
-                            : form,
-                        ),
-                      ),
-                    model.isSuccess
-                      ? null
-                      : Text(h, {
-                          type: "supporting",
-                          color: "secondary",
-                        }).children(
-                          "Don't have an account? ",
-                          Link(h, { href: "#", type: "supporting" }, "Sign up"),
-                        ),
-                  ),
+    return Section(
+      h,
+      { variant: "transparent", padding: 0, height: "100%" },
+      VStack(h, { gap: 4, height: "100%" }).children(
+        HStack(h, { gap: 2, vAlign: "center" }).children(
+          Icon(h, { icon: Grid2x2Plus }),
+          Text(h, { type: "body", weight: "bold" }).children("Product Inc."),
+        ),
+        // Astryx's `StackItem size="fill"`: the repo has no
+        // StackItem port, so Astryx's own `stackItem` styles.
+        h.div
+          .class(stylex.props(...stackItem({ size: "fill" })).className ?? "")
+          .children(
+            Center(h, {
+              axis: "vertical",
+              height: "100%",
+            }).children(
+              model.status._tag === "Succeeded"
+                ? EmptyState(h, {
+                    headingLevel: 1,
+                    title: "You're signed in",
+                    description: "Redirecting to your dashboard…",
+                    icon: Icon(h, {
+                      icon: CircleCheck,
+                      size: "lg",
+                    }),
+                  })
+                : form,
+            ),
+          ),
+        model.status._tag === "Succeeded"
+          ? null
+          : Text(h, {
+              type: "supporting",
+              color: "secondary",
+            }).children(
+              "Don't have an account? ",
+              Link(h, { href: "#", type: "supporting" }, "Sign up"),
+            ),
+      ),
+    );
+  },
+});
+
+// Only the form holds a secret, so the surrounding page can render on the server.
+export const LoginSplit = <M>(h: Html.H<M>) =>
+  Center(h, {
+    axis: "both",
+    padding: 6,
+    minHeight: "100%",
+    xstyle: styles.page,
+  })
+    .attr("role", "main")
+    .children(
+      VStack(h, { gap: 4, width: "100%" }).children(
+        h.div.class(stylex.props(styles.cardWrap).className ?? "").children(
+          Card(h, { padding: 0, width: "100%" }).children(
+            Grid(h, {
+              columns: { minWidth: COLUMN_MIN_WIDTH, repeat: "fit" },
+              gap: 8,
+              align: "stretch",
+              xstyle: styles.grid,
+            }).children(
+              LoginSplitForm(h, {}),
+              // The transparent Card clips the picture to its rounded
+              // corners, so the picture needs no radius.
+              h.div.class(stylex.props(styles.image).className ?? "").children(
+                Card(h, {
+                  variant: "transparent",
+                  padding: 0,
+                  width: "100%",
+                  height: "100%",
+                }).children(
+                  h.img
+                    .attr("src", COVER_IMAGE_URL)
+                    .attr("alt", "Two people working at a desk")
+                    .class(stylex.props(styles.coverImage).className ?? ""),
                 ),
-                // The transparent Card clips the picture to its rounded
-                // corners, so the picture needs no radius.
-                h.div
-                  .class(stylex.props(styles.image).className ?? "")
-                  .children(
-                    Card(h, {
-                      variant: "transparent",
-                      padding: 0,
-                      width: "100%",
-                      height: "100%",
-                    }).children(
-                      h.img
-                        .attr("src", COVER_IMAGE_URL)
-                        .attr("alt", "Two people working at a desk")
-                        .class(stylex.props(styles.coverImage).className ?? ""),
-                    ),
-                  ),
               ),
             ),
           ),
-          VStack(h, { hAlign: "center" }).children(
-            Text(h, { type: "supporting", color: "secondary" }).children(
-              "By clicking continue, you agree to our ",
-              Link(h, { href: "#", type: "supporting" }, "Terms of Service"),
-              " and ",
-              Link(h, { href: "#", type: "supporting" }, "Privacy Policy"),
-              ".",
-            ),
+        ),
+        VStack(h, { hAlign: "center" }).children(
+          Text(h, { type: "supporting", color: "secondary" }).children(
+            "By clicking continue, you agree to our ",
+            Link(h, { href: "#", type: "supporting" }, "Terms of Service"),
+            " and ",
+            Link(h, { href: "#", type: "supporting" }, "Privacy Policy"),
+            ".",
           ),
         ),
-      );
-  },
-});
+      ),
+    );

@@ -14,6 +14,7 @@ import { TextInput } from "astryx-effect/TextInput.ts";
 import { VStack } from "astryx-effect/VStack.ts";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
 import * as Html from "effect/ui/html/Html";
@@ -58,9 +59,16 @@ const Step = Schema.Union([
   Schema.TaggedStruct("PasswordFallback", {}),
 ]);
 
+const Secret = Schema.Redacted(Schema.String);
+const Status = UiSchema.TaggedEnum({
+  Idle: {},
+  Submitting: {},
+  Rejected: {},
+});
+
 const LoginSsoMessage = UiSchema.TaggedEnum({
   ChangedEmail: { value: Schema.String },
-  ChangedPassword: { value: Schema.String },
+  ChangedPassword: { value: Secret },
   SubmittedEmail: {},
   PressedBack: {},
   PressedSsoContinue: {},
@@ -69,40 +77,40 @@ const LoginSsoMessage = UiSchema.TaggedEnum({
 });
 
 // Stands in for the request a real page would send. The demo always rejects.
-const SignIn = Command.make("LoginSso.SignIn", {}, () =>
+export const SignIn = Command.make("LoginSso.SignIn", {}, () =>
   Effect.as(
     Effect.sleep(Duration.seconds(2)),
     LoginSsoMessage.RejectedSignIn(),
   ),
 );
 
-export const LoginSso = Html.component({
-  name: "LoginSso",
+export const LoginSsoForm = Html.component({
+  name: "LoginSsoForm",
   model: Schema.Struct({
     step: Step,
     email: Schema.String,
-    password: Schema.String,
-    loginFailed: Schema.Boolean,
-    isLoading: Schema.Boolean,
+    password: Secret,
+    status: Status,
   }),
   message: LoginSsoMessage,
 }).make({
   init: () => ({
     step: { _tag: "Email" as const },
     email: "",
-    password: "",
-    loginFailed: false,
-    isLoading: false,
+    password: Redacted.make(""),
+    status: Status.Idle(),
   }),
   update: ($, message) => {
     switch (message._tag) {
       case "ChangedEmail": {
+        if ($.model.status._tag === "Submitting") return $.model;
         return $.evolve({ email: () => message.value });
       }
       case "ChangedPassword": {
+        if ($.model.status._tag === "Submitting") return $.model;
         return $.evolve({
           password: () => message.value,
-          loginFailed: () => false,
+          status: Status.Idle(),
         });
       }
       case "SubmittedEmail": {
@@ -120,24 +128,25 @@ export const LoginSso = Html.component({
       case "PressedBack": {
         return $.evolve({
           step: () => ({ _tag: "Email" as const }),
-          loginFailed: () => false,
-          isLoading: () => false,
-        });
+          status: Status.Idle(),
+          password: Redacted.make(""),
+        }).run(Command.interrupt(SignIn));
       }
       case "PressedSsoContinue": {
-        return $.evolve({ isLoading: () => true });
+        if ($.model.status._tag === "Submitting") return $.model;
+        return $.evolve({ status: Status.Submitting() });
       }
       case "PressedSignIn": {
-        if ($.model.password === "") {
-          return $.evolve({ loginFailed: () => true });
+        if ($.model.status._tag === "Submitting") return $.model;
+        if (Redacted.value($.model.password) === "") {
+          return $.evolve({ status: Status.Rejected() });
         }
         return $.evolve({
-          isLoading: () => true,
-          loginFailed: () => false,
+          status: Status.Submitting(),
         }).run(SignIn.make());
       }
       case "RejectedSignIn": {
-        return $.evolve({ isLoading: () => false, loginFailed: () => true });
+        return $.evolve({ status: Status.Rejected() });
       }
     }
   },
@@ -169,7 +178,10 @@ export const LoginSso = Html.component({
                 type: "email",
                 placeholder: "you@company.com",
                 size: "lg",
-                props: { value: model.email },
+                props: {
+                  value: model.email,
+                  disabled: model.status._tag === "Submitting",
+                },
                 onUpdate: ({ value }) =>
                   LoginSsoMessage.ChangedEmail({ value }),
                 element: h.input.on("keydown", ({ key }) =>
@@ -185,9 +197,14 @@ export const LoginSso = Html.component({
                 type: "password",
                 placeholder: "Password",
                 size: "lg",
-                props: { value: model.password },
+                props: {
+                  disabled: model.status._tag === "Submitting",
+                  value: Redacted.value(model.password),
+                },
                 onUpdate: ({ value }) =>
-                  LoginSsoMessage.ChangedPassword({ value }),
+                  LoginSsoMessage.ChangedPassword({
+                    value: Redacted.make(value),
+                  }),
               }),
             ),
             Link(
@@ -253,7 +270,7 @@ export const LoginSso = Html.component({
                 label: `Continue with ${provider.name}`,
                 variant: "primary",
                 size: "lg",
-                isLoading: model.isLoading,
+                isLoading: model.status._tag === "Submitting",
                 onPress: LoginSsoMessage.PressedSsoContinue(),
               }),
               backButton,
@@ -277,12 +294,18 @@ export const LoginSso = Html.component({
                   label: "Password",
                   type: "password",
                   size: "lg",
-                  props: { value: model.password, invalid: model.loginFailed },
+                  props: {
+                    disabled: model.status._tag === "Submitting",
+                    value: Redacted.value(model.password),
+                    invalid: model.status._tag === "Rejected",
+                  },
                   error: "Incorrect password. Try again.",
                   onUpdate: ({ value }) =>
-                    LoginSsoMessage.ChangedPassword({ value }),
+                    LoginSsoMessage.ChangedPassword({
+                      value: Redacted.make(value),
+                    }),
                 }),
-                model.loginFailed
+                model.status._tag === "Rejected"
                   ? VStack(h, { hAlign: "end" }).children(
                       Link(
                         h,
@@ -301,7 +324,7 @@ export const LoginSso = Html.component({
                 label: "Sign in",
                 variant: "primary",
                 size: "lg",
-                isLoading: model.isLoading,
+                isLoading: model.status._tag === "Submitting",
                 onPress: LoginSsoMessage.PressedSignIn(),
               }),
               backButton,
@@ -310,17 +333,21 @@ export const LoginSso = Html.component({
         }
       }
     };
-    return Center(h, {
-      axis: "both",
-      padding: 6,
-      minHeight: "100%",
-      xstyle: styles.page,
-    })
-      .attr("role", "main")
-      .children(
-        Card(h, { padding: 8, width: "100%", maxWidth: 400 }).children(
-          VStack(h, { gap: 4, hAlign: "stretch" }).children(stepContent()),
-        ),
-      );
+    return VStack(h, { gap: 4, hAlign: "stretch" }).children(stepContent());
   },
 });
+
+// Only the form holds a secret, so the surrounding page can render on the server.
+export const LoginSso = <M>(h: Html.H<M>) =>
+  Center(h, {
+    axis: "both",
+    padding: 6,
+    minHeight: "100%",
+    xstyle: styles.page,
+  })
+    .attr("role", "main")
+    .children(
+      Card(h, { padding: 8, width: "100%", maxWidth: 400 }).children(
+        LoginSsoForm(h, {}),
+      ),
+    );

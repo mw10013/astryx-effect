@@ -10,7 +10,7 @@ export interface Template {
   readonly description: string;
   /** The template's file, verbatim: `import code from "./<Name>.ts?raw"`. */
   readonly code: string;
-  /** Draws the page: `(h) => LoginPage(h, {})`. */
+  /** Draws the page. */
   readonly render: <M>(h: Html.H<M>) => View.Input<M>;
 }
 
