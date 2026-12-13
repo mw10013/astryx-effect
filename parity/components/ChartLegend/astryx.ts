@@ -3,7 +3,7 @@ import { createElement, lazy, Suspense } from "react";
 import type { Renderers } from "#parity/astryx.ts";
 import type { NodeOf } from "#parity/cases.ts";
 
-/** Astryx's `ChartLegend`, loaded from `refs/` when a case draws. */
+/** Astryx's `ChartLegend`, loaded from its source when a case draws. */
 const AstryxChartLegend = lazy(async () => {
   const charts = await import("astryx-charts-source");
   return {
