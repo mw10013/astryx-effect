@@ -152,10 +152,6 @@ describe("Chart on the server, before a width is measured", () => {
     "places a reference line's label by a clamp of the plot's width",
     () =>
       Effect.gen(function* () {
-        // The plot is 244px tall, y in [0, 100] and x in [0, 10]. "Goal" is
-        // 38px wide and stays 2px inside the plot: at y 50, 122px down, it
-        // ends 2px from the plot's end; at x 2.5 it centers on a quarter of
-        // the plot, 4px from the top.
         const html = yield* serverHtml({
           data: [{ at: 0, value: 0 }],
           xKey: "at",
@@ -181,8 +177,6 @@ describe("Chart on the server, before a width is measured", () => {
     "caps an error bar with a capWidth by strokeWidth stroke at each end",
     () =>
       Effect.gen(function* () {
-        // The plot is 244px tall, y in [0, 100] and x in [0, 10]: x 5 is half
-        // the plot, y 75 is 61px down and y 25 is 183px down.
         const html = yield* serverHtml({
           data: [{ at: 5, high: 75, low: 25 }],
           xKey: "at",

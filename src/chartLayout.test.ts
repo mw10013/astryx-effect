@@ -397,7 +397,6 @@ describe("chartLayout", () => {
       assert.deepStrictEqual(reference.lines, [
         { x1: 0, y1: y, x2: 528, y2: y },
       ]);
-      // "Target" is 51px wide; the plot, 528px, keeps it 2px from its end.
       const { badge } = reference;
       if (badge === undefined) throw new Error("no badge");
       assert.strictEqual(badgeX(badge, result.plotWidth), 475);

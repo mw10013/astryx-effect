@@ -59,8 +59,6 @@ describe("Chart first paint", () => {
           assert.closeTo(before[side], badge[side], 1, side);
       });
 
-      // A cap's stroke is what a pointer hits, so its drawn size is the
-      // extent of the points that hit it, scanned in eighths of a pixel.
       const caps = (chart: string) =>
         page.evaluate((selector) => {
           const root = document.querySelector(selector);

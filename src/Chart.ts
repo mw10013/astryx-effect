@@ -475,15 +475,9 @@ const segment = <M>(
     "vector-effect": plot.width === null ? "non-scaling-stroke" : undefined,
   });
 
-/** A CSS length `fraction` of the plot's width plus `shift` pixels. */
 const plotX = (fraction: number, shift: number) =>
   `calc(${String(fraction * 100)}% ${shift < 0 ? "-" : "+"} ${String(Math.abs(shift))}px)`;
 
-/**
- * A reference line's label: in its series' `<g>` once measured, and before
- * that in the plot's margin-translated frame, placed by a CSS transform whose
- * percentages are of the plot's width.
- */
 const annotationBadge = <M>(
   h: Html.H<M>,
   plot: Layout,
@@ -555,11 +549,6 @@ const referenceLineMark = <M>(
   );
 };
 
-/**
- * A whisker from `y` to `y0` with a cap at each end. Before measuring, a cap
- * is a vertical stroke `strokeWidth` tall and `capWidth` wide, the rectangle
- * the measured horizontal cap draws, since its length in x would stretch.
- */
 const errorBarMark = <M>(
   h: Html.H<M>,
   plot: Layout,

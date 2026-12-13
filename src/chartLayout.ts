@@ -790,10 +790,9 @@ const referenceGeometry = (
     const visibleStart = Math.max(start, 0);
     const visibleEnd = Math.min(end, width);
     if (visibleEnd <= visibleStart) return NO_REFERENCE;
-    // Before measuring, the badge is assumed to fit the plot's width.
-    const badgeFits =
-      (!isMeasured || width - limits.end >= limits.start) &&
-      height >= BADGE_HEIGHT;
+    const fitsWidthOnceMeasured =
+      !isMeasured || width - limits.end >= limits.start;
+    const badgeFits = fitsWidthOnceMeasured && height >= BADGE_HEIGHT;
     return {
       band: {
         x: visibleStart,
