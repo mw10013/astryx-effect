@@ -32,7 +32,7 @@ describe("Chart press", () => {
         );
       };
       const columns = (chart: string) =>
-        page.locator(`[data-chart="${chart}"] rect[fill="transparent"]`);
+        page.locator(`[data-chart="${chart}"] svg > rect[fill="transparent"]`);
 
       const bars = columns("bars");
       await bars.nth(2).waitFor();
@@ -50,7 +50,7 @@ describe("Chart press", () => {
           await page.mouse.click(box.x + box.width / 2, box.y + 2);
       };
       const barHits = (chart: string) =>
-        page.locator(`[data-chart="${chart}"] path[fill="transparent"]`);
+        page.locator(`[data-chart="${chart}"] g > rect[fill="transparent"]`);
       await barHits("bars").nth(1).click();
       await shows("bars:1:Boots:count");
       await clickColumnTop(bars.nth(0));
@@ -81,6 +81,7 @@ describe("Chart press", () => {
         page
           .locator('[data-chart="stacked"] rect[id*="anchor"]')
           .getAttribute("id");
+      await page.locator('[data-chart="stacked"]').scrollIntoViewIfNeeded();
       const q1Column = await columns("stacked").nth(0).boundingBox();
       assert.isNotNull(q1Column);
       if (q1Column !== null)
@@ -97,6 +98,38 @@ describe("Chart press", () => {
       await shows("stacked:0:Q1:boots");
       await q1Base?.click();
       await shows("stacked:0:Q1:coats");
+
+      await page.locator('[data-chart="combo"]').scrollIntoViewIfNeeded();
+      const comboPieces = await Promise.all(
+        (await barHits("combo").all()).map((piece) => piece.boundingBox()),
+      );
+      const [coatsLeft = null, coatsRight = null] = comboPieces;
+      assert.isTrue(
+        coatsLeft !== null &&
+          coatsRight !== null &&
+          coatsRight.y === coatsLeft.y &&
+          coatsRight.height === coatsLeft.height,
+        "the line's column cuts Q1's coats bar in two",
+      );
+      const comboTop = await columns("combo").nth(0).boundingBox();
+      if (coatsRight !== null && comboTop !== null) {
+        const nearRightEdge = coatsRight.x + coatsRight.width - 2;
+        const comboAnchor = () =>
+          page
+            .locator('[data-chart="combo"] rect[id*="anchor"]')
+            .getAttribute("id");
+        await page.mouse.move(nearRightEdge, comboTop.y + 2);
+        const aboveBar = await comboAnchor();
+        await page.mouse.move(
+          nearRightEdge,
+          coatsRight.y + coatsRight.height / 2,
+        );
+        assert.strictEqual(
+          await comboAnchor(),
+          aboveBar,
+          "inside a bar, the hover follows the column under the pointer",
+        );
+      }
 
       assert.strictEqual(
         await columns("plain").count(),

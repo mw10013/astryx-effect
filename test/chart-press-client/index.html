@@ -107,6 +107,26 @@
                 },
               }),
             ),
+            h.div.attr("data-chart", "combo").children(
+              Chart(h, {
+                key: "combo",
+                props: {
+                  data: [
+                    { quarter: "Q1", coats: 4, boots: 6, avg: 5 },
+                    { quarter: "Q2", coats: 10, boots: 8, avg: 9 },
+                  ],
+                  xKey: "quarter",
+                  series: [
+                    bar("coats", { group: "quarter" }),
+                    bar("boots", { group: "quarter" }),
+                    line("avg"),
+                  ],
+                  height: 200,
+                  tooltip: true,
+                  isPointPressable: true,
+                },
+              }),
+            ),
             h.div.attr("data-chart", "stacked").children(
               Chart(h, {
                 key: "stacked",
