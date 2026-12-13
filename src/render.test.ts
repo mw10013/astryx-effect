@@ -1,9 +1,11 @@
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import * as Command from "effect/ui/Command";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlServer from "effect/ui/html/HtmlServer";
 import * as KitNavigationLinks from "effect/ui/kit/NavigationLinks";
+import * as UiSchema from "effect/ui/UiSchema";
 import * as View from "effect/ui/View";
 import { expectTypeOf, vi } from "vite-plus/test";
 
@@ -958,6 +960,60 @@ describe("Table", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  describe("a cell that needs a service", () => {
+    class SaveCount extends Command.Service<SaveCount>()("app/SaveCount", {
+      args: { id: Schema.String },
+    }) {}
+    const CountMessage = UiSchema.TaggedEnum({ ClickedSave: {} });
+    const CountCell = Html.component({
+      name: "CountCell",
+      props: Schema.Struct({ id: Schema.String }),
+      model: Schema.Struct({}),
+      message: CountMessage,
+    }).make({
+      init: () => ({}),
+      update: ($) => $.run(SaveCount.make({ id: $.props.id })),
+      view: (h) =>
+        h.button
+          .on("click", CountMessage.ClickedSave())
+          .children(`Save ${h.props.id}`),
+    });
+    const counted = (h: Html.H<never>) =>
+      Table(h, {
+        data: [{ id: "a" }],
+        columns: [
+          {
+            key: "id",
+            renderCell: (item) => CountCell(h, { key: item.id, props: item }),
+          },
+        ],
+      });
+
+    it("carries the cell's service in the table's requirement", () => {
+      expectTypeOf<
+        View.Requirements<ReturnType<typeof counted>>
+      >().toEqualTypeOf<SaveCount>();
+    });
+
+    it.effect("draws the cell once the service is provided", () =>
+      Effect.gen(function* () {
+        const { html } = yield* HtmlServer.renderToHtml(
+          Html.component({
+            name: "Counted",
+            model: Schema.Struct({}),
+            message: Schema.Never,
+          }).make({
+            init: () => ({}),
+            update: ($) => $.model,
+            view: counted,
+          }),
+          {},
+        ).pipe(Effect.provide(SaveCount.toLayer(() => Effect.void)));
+        assert.include(html, "Save a");
+      }),
+    );
   });
 });
 
