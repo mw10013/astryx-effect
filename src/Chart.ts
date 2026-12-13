@@ -442,9 +442,10 @@ const stepPointer = (
     const pick = (at: PointerInput) =>
       pickPoint(dots, columns, at) ?? rowAt(columns, at.x);
     const target = pick({ ...down, x, y });
+    const consumed = { ...state, down: undefined, up: undefined };
     return isSameTarget(pick(down), target)
-      ? [state, [{ _tag: "Pressed", target }]]
-      : [state, []];
+      ? [consumed, [{ _tag: "Pressed", target }]]
+      : [consumed, []];
   }
   return [
     step.type === "pointerdown"

@@ -334,6 +334,14 @@ describe("Chart active point", () => {
       await pressed("dots:0:1:no series");
       await page.mouse.click(inside.x, inside.y);
       await pressed("dots:0:1:a");
+      await chart("dots")
+        .locator('svg > rect[fill="transparent"]')
+        .evaluate((rect: SVGRectElement) => {
+          rect.dispatchEvent(
+            new MouseEvent("click", { bubbles: true, clientX: 0, clientY: 0 }),
+          );
+        });
+      await pressed("dots:0:1:no series");
 
       assert.strictEqual(
         await chart("empty").locator("svg[tabindex]").count(),
