@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `DateRangeInput`, its pointer field ported from Astryx 0.7.19
+ * Astryx's `DateRangeInput`, its pointer field ported from Astryx 0.7.23
  * `DateRangeInput/DateRangeInput.tsx` and drawn on the kit's `Popover` and
  * `RangeCalendar`: a button showing the range, the presets and the
  * calendar in a popover below the field, drawn by `Calendar.ts`. The field
@@ -88,8 +88,9 @@ export type DateRangeInputStatusVariant = FieldStatusVariant;
 const COARSE = "@media (pointer: coarse)";
 const IOS = "@supports (-webkit-touch-callout: none)";
 
-// Copied from Astryx 0.7.19 `DateRangeInput/DateRangeInput.tsx`. The
-// trigger is a row with the glyph, `iconButton`'s box, before the text.
+// Copied from Astryx 0.7.23 `DateRangeInput/DateRangeInput.tsx`, and the
+// presets from `DateRangeInput/DateRangePresetList.tsx`. The trigger is a row
+// with the glyph, `iconButton`'s box, before the text.
 const styles = stylex.create({
   trigger: {
     display: "flex",
@@ -424,6 +425,27 @@ export const DateRangeInputOmittedProps = {
   labelTooltip: {
     rule: "out-of-scope",
     reason: "A tooltip beside the label, which no caller in the app shows.",
+  },
+  presentation: {
+    rule: "out-of-scope",
+    reason:
+      "The bottom sheet under a finger; the popover is the one presentation.",
+  },
+  containerClassName: {
+    rule: "kit-owns-it",
+    reason: "`containerXstyle` takes StyleX styles.",
+  },
+  containerStyle: {
+    rule: "kit-owns-it",
+    reason: "`containerXstyle` takes StyleX styles.",
+  },
+  controlClassName: {
+    rule: "kit-owns-it",
+    reason: "`controlXstyle` takes StyleX styles.",
+  },
+  controlStyle: {
+    rule: "kit-owns-it",
+    reason: "`controlXstyle` takes StyleX styles.",
   },
 } satisfies OmittedProps;
 

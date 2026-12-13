@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `DateTimeInput`, its pointer field ported from Astryx 0.7.19
+ * Astryx's `DateTimeInput`, its pointer field ported from Astryx 0.7.23
  * `DateTimeInput/DateTimeInput.tsx`: a date box and a time box side by side,
  * which wrap when the row is narrow, under one label. The date box and its
  * calendar popover are `DateInput.ts`'s, over the kit's `DatePicker`; the
@@ -73,7 +73,7 @@ export type DateTimeInputSize = "sm" | "md" | "lg";
 const { TimeOfDay } = KitTimeField;
 type TimeOfDay = KitTimeField.TimeOfDay;
 
-// Copied from Astryx 0.7.19 `DateTimeInput/DateTimeInput.tsx`.
+// Copied from Astryx 0.7.23 `DateTimeInput/DateTimeInput.tsx`.
 const SEGMENT_BASIS = 196;
 const styles = stylex.create({
   row: {
@@ -455,6 +455,22 @@ export const DateTimeInputOmittedProps = {
   labelTooltip: {
     rule: "out-of-scope",
     reason: "A tooltip beside the label, which no caller in the app shows.",
+  },
+  containerClassName: {
+    rule: "kit-owns-it",
+    reason: "`containerXstyle` takes StyleX styles.",
+  },
+  containerStyle: {
+    rule: "kit-owns-it",
+    reason: "`containerXstyle` takes StyleX styles.",
+  },
+  controlClassName: {
+    rule: "kit-owns-it",
+    reason: "`controlXstyle` takes StyleX styles.",
+  },
+  controlStyle: {
+    rule: "kit-owns-it",
+    reason: "`controlXstyle` takes StyleX styles.",
   },
 } satisfies OmittedProps;
 

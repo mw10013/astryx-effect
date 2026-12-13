@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `TopNavItem` as it draws in a top bar, ported from Astryx 0.7.19
+ * Astryx's `TopNavItem` as it draws in a top bar, ported from Astryx 0.7.23
  * `TopNav/TopNavItem.tsx` to an Effect UI view function: an `<a>` in the
  * secondary text color, the overlay on hover, and the selected page filled in
  * neutral. Its styles are copied, since Astryx keeps them private; the focus
@@ -20,13 +20,13 @@
  * its `TopNav`'s drawer mode from context.
  *
  * Left out: the action mode, where Astryx's item with `onClick` and no
- * `href` acts as a button, since this one stays a link; the drawer row's
- * `size`, since the row is always `md`; the touch press. Astryx's CLI page
- * prints neither `onClick` nor `size`, so `TopNavItemOmittedProps`, which
- * `src/props.test.ts` holds to that page, cannot list them.
+ * `href` acts as a button, since this one stays a link; the touch press.
  */
 
-import { navItemStyles } from "@astryxdesign/core/NavItem/navItemStyles.stylex";
+import {
+  type NavItemSize,
+  navItemStyles,
+} from "@astryxdesign/core/NavItem/navItemStyles.stylex";
 import {
   colorVars,
   durationVars,
@@ -51,7 +51,7 @@ import {
 } from "./internal.ts";
 import type { TopNavRenderMode } from "./TopNav.ts";
 
-// Copied from Astryx 0.7.19 `TopNav/TopNavItem.tsx`.
+// Copied from Astryx 0.7.23 `TopNav/TopNavItem.tsx`.
 const styles = stylex.create({
   base: {
     display: "inline-flex",
@@ -94,7 +94,7 @@ const styles = stylex.create({
   iconOnly: {
     paddingInline: spacingVars["--spacing-2"],
   },
-  // Copied from Astryx 0.7.19 `NavItem/navItemStyles.stylex.ts`.
+  // Copied from Astryx 0.7.23 `NavItem/navItemStyles.stylex.ts`.
   disabled: {
     color: colorVars["--color-text-disabled"],
     cursor: "default",
@@ -117,6 +117,8 @@ export interface TopNavItemProps<M> {
   /** Drawn in the label's place; `label` still names an icon-only item. */
   readonly children?: View.Input<M> | undefined;
   /** Its `TopNav`'s render mode; a drawer row in `drawer-content`. */
+  /** The drawer row's height and padding, `md` by default; a top bar ignores it. */
+  readonly size?: NavItemSize | undefined;
   readonly renderMode?: TopNavRenderMode | undefined;
   /** StyleX styles merged after the item's own. */
   readonly xstyle?: stylex.StyleXStyles | undefined;
@@ -127,6 +129,24 @@ export const TopNavItemOmittedProps = {
     rule: "react-runtime",
     reason:
       "A custom link component, such as a router's; the item is an `<a>`.",
+  },
+  onClick: {
+    rule: "kit-owns-it",
+    reason:
+      "A click handler goes on the returned builder; the item stays a link.",
+  },
+  target: {
+    rule: "kit-owns-it",
+    reason: "An attribute on the returned `<a>`.",
+  },
+  rel: { rule: "kit-owns-it", reason: "An attribute on the returned `<a>`." },
+  download: {
+    rule: "kit-owns-it",
+    reason: "An attribute on the returned `<a>`.",
+  },
+  referrerPolicy: {
+    rule: "kit-owns-it",
+    reason: "The `referrerpolicy` attribute on the returned `<a>`.",
   },
 } satisfies OmittedProps;
 
@@ -149,7 +169,7 @@ export const TopNavItem = <M>(
           focusOutlineStyles.focusVisible,
           navItemStyles.item,
           interactionOverlayStyles.backgroundColor,
-          navItemStyles.md,
+          navItemStyles[props.size ?? "md"],
           isSelected && navItemStyles.selected,
           isDisabled && navItemStyles.disabled,
           props.xstyle,

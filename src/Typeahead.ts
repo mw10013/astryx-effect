@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Typeahead`, its look ported from Astryx 0.7.19
+ * Astryx's `Typeahead`, its look ported from Astryx 0.7.23
  * `Typeahead/Typeahead.tsx`, `Typeahead/BaseTypeahead.tsx`,
  * `Typeahead/TypeaheadItem.tsx`, `Field/InputClearButton.tsx` and
  * `Popover/usePopover.tsx`, and drawn on the kit's `Combobox`. The field
@@ -90,7 +90,7 @@ export type TypeaheadStatusVariant = FieldStatusVariant;
 const COARSE = "@media (pointer: coarse)";
 const IOS = "@supports (-webkit-touch-callout: none)";
 
-// Copied from Astryx 0.7.19 `Typeahead/Typeahead.tsx`.
+// Copied from Astryx 0.7.23 `Typeahead/Typeahead.tsx`.
 const styles = stylex.create({
   wrapper: {
     position: "relative",
@@ -133,14 +133,14 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `Typeahead/Typeahead.tsx`.
+// Copied from Astryx 0.7.23 `Typeahead/Typeahead.tsx`.
 const wrapperSizeStyles = stylex.create({
   sm: { minHeight: sizeVars["--size-element-sm"] },
   md: { minHeight: sizeVars["--size-element-md"] },
   lg: { minHeight: sizeVars["--size-element-lg"] },
 });
 
-// Copied from Astryx 0.7.19 `Typeahead/BaseTypeahead.tsx`.
+// Copied from Astryx 0.7.23 `Typeahead/BaseTypeahead.tsx`.
 const baseStyles = stylex.create({
   input: {
     display: "block",
@@ -223,7 +223,7 @@ const baseStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `Typeahead/BaseTypeahead.tsx`.
+// Copied from Astryx 0.7.23 `Typeahead/BaseTypeahead.tsx`.
 const itemSizeStyles = stylex.create({
   sm: {
     paddingBlock: spacingVars["--spacing-1"],
@@ -237,7 +237,7 @@ const itemSizeStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `Typeahead/TypeaheadItem.tsx`, with
+// Copied from Astryx 0.7.23 `Typeahead/TypeaheadItem.tsx`, with
 // `BaseTypeahead`'s `defaultItem`.
 const itemStyles = stylex.create({
   container: {
@@ -270,7 +270,7 @@ const checkStyles = stylex.create({
   primary: { color: colorVars["--color-icon-primary"] },
 });
 
-// Copied from Astryx 0.7.19 `Field/InputClearButton.tsx`, without its
+// Copied from Astryx 0.7.23 `Field/InputClearButton.tsx`, without its
 // pointer-only hit area.
 const clearStyles = stylex.create({
   button: {
@@ -279,7 +279,7 @@ const clearStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `Popover/usePopover.tsx`: the popover's surface.
+// Copied from Astryx 0.7.23 `Popover/usePopover.tsx`: the popover's surface.
 // Its `minWidth` is the field's width, as Astryx's `anchor-size(width)`.
 const surfaceStyles = stylex.create({
   surface: {
@@ -537,6 +537,10 @@ export const TypeaheadOmittedProps = {
   controlStyle: {
     rule: "kit-owns-it",
     reason: "`controlXstyle` takes StyleX styles.",
+  },
+  onKeyDown: {
+    rule: "kit-owns-it",
+    reason: "The kit's combobox owns the input's keys.",
   },
 } satisfies OmittedProps;
 
