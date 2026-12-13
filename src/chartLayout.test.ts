@@ -4,10 +4,13 @@ import { CATEGORICAL, DEFAULT_SERIES_COLOR } from "./chartColors.ts";
 import {
   badgeX,
   type ChartRow,
+  chartTargets,
   hoverColumns,
+  isPointMode,
   type Layout,
   layout,
   type LayoutInput,
+  pointCells,
   type SeriesLayout,
 } from "./chartLayout.ts";
 import {
@@ -563,6 +566,195 @@ describe("chartLayout", () => {
       assert.deepStrictEqual(
         hoverColumns(result).map(({ series }) => series),
         [0, 0, 0, 0],
+      );
+    });
+  });
+
+  describe("point mode", () => {
+    const SCATTER: readonly ChartRow[] = [
+      { x: 2, a: 5, b: 5 },
+      { x: 2.2, a: 5.1, b: 8 },
+      { x: 8, a: 2, b: 2.3 },
+    ];
+    const scatter = (
+      series: LayoutInput["series"],
+      width: number | null = WIDTH,
+    ) =>
+      layout(
+        {
+          data: SCATTER,
+          xKey: "x",
+          series,
+          xDomain: [0, 10],
+          yDomain: [0, 10],
+        },
+        width,
+      );
+    const REACH_PADDING = 8;
+
+    /** Whether `(x, y)` is inside the polygon `vertices`. */
+    const isInside = (vertices: readonly number[][], x: number, y: number) => {
+      let inside = false;
+      vertices.forEach(([x1 = 0, y1 = 0], k) => {
+        const [x2 = 0, y2 = 0] = vertices.at(k - 1) ?? [];
+        if (y1 > y !== y2 > y && x < ((x2 - x1) * (y - y1)) / (y2 - y1) + x1)
+          inside = !inside;
+      });
+      return inside;
+    };
+
+    /** A hit test of the cells: the dot whose cell is topmost under `(x, y)`. */
+    const hitTest = (result: Layout) => {
+      const cells = pointCells(result).map(({ index, series, d }) => ({
+        index,
+        series,
+        vertices: d
+          .slice(1, -1)
+          .split("L")
+          .map((vertex) => vertex.split(",").map(Number)),
+      }));
+      return (x: number, y: number) => {
+        const cell = cells.findLast(({ vertices }) => isInside(vertices, x, y));
+        return cell && { index: cell.index, series: cell.series };
+      };
+    };
+
+    /**
+     * What Astryx's `buildPointIndex().nearest` picks, and whether the pointer
+     * sits so near a reach's edge or a tie that a fraction of a pixel decides.
+     */
+    const astryxPick = (result: Layout, x: number, y: number) => {
+      let best: { index: number; series: number } | undefined;
+      let distance = Number.POSITIVE_INFINITY;
+      let isClose = false;
+      result.series.forEach((series, s) => {
+        if (series._tag !== "dot") return;
+        const reach = series.radius + REACH_PADDING;
+        series.points.forEach((point, index) => {
+          const to = Math.hypot(point.x - x, point.y - y);
+          if (Math.abs(to - reach) < 0.2) isClose = true;
+          if (to > reach) return;
+          if (Math.abs(to - distance) < 0.2 && to !== distance) isClose = true;
+          if (to <= distance) {
+            best = { index, series: s };
+            distance = to;
+          }
+        });
+      });
+      return { best, isClose };
+    };
+
+    /** Offsets from each dot to sample the pointer at, in pixels. */
+    const OFFSETS = Array.from({ length: 67 }, (_, k) => -30 + k * 0.9);
+
+    const expectAstryxPicks = (result: Layout) => {
+      const cellAt = hitTest(result);
+      const samples = result.series.flatMap(({ points }) =>
+        points.flatMap((point) =>
+          OFFSETS.flatMap((dx) =>
+            OFFSETS.map((dy) => [point.x + dx, point.y + dy] as const),
+          ),
+        ),
+      );
+      for (const [x, y] of samples) {
+        const { best, isClose } = astryxPick(result, x, y);
+        if (!isClose) assert.deepStrictEqual(cellAt(x, y), best);
+      }
+    };
+
+    it("is a measured chart whose primary series are all dots", () => {
+      assert.isTrue(isPointMode(scatter([dot("a"), dot("b")])));
+      assert.isTrue(isPointMode(scatter([dot("a"), referenceLine({ y: 4 })])));
+      assert.isFalse(isPointMode(scatter([dot("a"), line("b")])));
+      assert.isFalse(isPointMode(scatter([dot("a")], null)));
+      assert.isFalse(isPointMode(scatter([referenceLine({ y: 4 })])));
+    });
+
+    it("gives the pointer the nearest dot in an overlap, as Astryx does", () => {
+      const result = scatter([dot("a")]);
+      const cellAt = hitTest(result);
+      const [first, second] = result.series[0]?.points ?? [];
+      assert.isTrue(
+        first !== undefined &&
+          second !== undefined &&
+          Math.hypot(second.x - first.x, second.y - first.y) < 2 * 12,
+        "the two reaches overlap",
+      );
+      if (first !== undefined && second !== undefined) {
+        const third = (from: number, to: number) => from + (to - from) / 3;
+        assert.deepStrictEqual(
+          cellAt(third(first.x, second.x), third(first.y, second.y)),
+          { index: 0, series: 0 },
+        );
+        assert.deepStrictEqual(
+          cellAt(third(second.x, first.x), third(second.y, first.y)),
+          { index: 1, series: 0 },
+        );
+      }
+      expectAstryxPicks(result);
+    });
+
+    it("gives a dot drawn on another to the later-painted one", () => {
+      const result = scatter([dot("a"), dot("b")]);
+      const point = result.series[0]?.points[0];
+      assert.deepStrictEqual(
+        point && hitTest(result)(point.x + 1, point.y + 1),
+        { index: 0, series: 1 },
+      );
+      assert.isFalse(
+        pointCells(result).some(
+          ({ index, series }) => index === 0 && series === 0,
+        ),
+      );
+      expectAstryxPicks(result);
+    });
+
+    it("leaves the pointer beyond every reach with no dot", () => {
+      const result = scatter([dot("a", { radius: 6 })]);
+      const cellAt = hitTest(result);
+      const point = result.series[0]?.points[2];
+      if (point === undefined) assert.fail("no third point");
+      else {
+        assert.deepStrictEqual(cellAt(point.x + 13, point.y), {
+          index: 2,
+          series: 0,
+        });
+        assert.isUndefined(cellAt(point.x + 15, point.y));
+      }
+    });
+
+    it("picks between dots of different sizes as Astryx does", () => {
+      expectAstryxPicks(
+        scatter([dot("a", { radius: 10 }), dot("b", { radius: 2 })]),
+      );
+      expectAstryxPicks(
+        scatter([dot("a", { radius: 2 }), dot("b", { radius: 10 })]),
+      );
+    });
+
+    it("steps through dots by x then paint order, and through rows otherwise", () => {
+      assert.deepStrictEqual(
+        chartTargets(scatter([dot("a"), dot("b")])).map(
+          ({ index, series, mode }) =>
+            `${String(index)}:${String(series)}:${mode}`,
+        ),
+        [
+          "0:0:point",
+          "0:1:point",
+          "1:0:point",
+          "1:1:point",
+          "2:0:point",
+          "2:1:point",
+        ],
+      );
+      const lines = run({ series: [line("a")] });
+      assert.deepStrictEqual(
+        chartTargets(lines),
+        hoverColumns(lines).map(({ index, series }) => ({
+          index,
+          series,
+          mode: "row",
+        })),
       );
     });
   });

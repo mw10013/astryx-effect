@@ -1118,3 +1118,155 @@ export const hoverColumns = (plot: Layout): readonly HoverColumn[] => {
     return x1 > x0 ? [{ index: hit.index, series: hit.series, x0, x1 }] : [];
   });
 };
+
+/** Which point is active: a row, as hover picks it, or one dot in point mode. */
+export const ChartTarget = Schema.Struct({
+  index: Schema.Int,
+  series: Schema.Int,
+  mode: Schema.Literals(["row", "point"]),
+});
+export type ChartTarget = typeof ChartTarget.Type;
+
+/** How far past a dot's radius the pointer still picks it, in pixels. */
+const POINT_REACH_PADDING = 8;
+/** The sides of the polygon a dot's reach is drawn as. */
+const REACH_SIDES = 32;
+
+/**
+ * Whether the pointer picks single dots, Astryx's point mode: the chart is
+ * measured, so its units are pixels, it has a primary series, and every
+ * primary series is a dot.
+ */
+export const isPointMode = (plot: Layout) => {
+  const primary = plot.series.filter(isPrimarySeries);
+  return (
+    plot.width !== null &&
+    primary.length > 0 &&
+    primary.every(({ _tag }) => _tag === "dot")
+  );
+};
+
+interface Dot {
+  readonly index: number;
+  readonly series: number;
+  readonly x: number;
+  readonly y: number;
+  readonly radius: number;
+}
+
+/**
+ * Each dot the pointer can pick, in paint order, as Astryx's
+ * `collectEligibleDots`: its center is finite, its radius positive, and its
+ * disc overlaps the plot by more than an edge.
+ */
+const eligibleDots = (plot: Layout): readonly Dot[] =>
+  plot.series.flatMap((series, s) => {
+    if (series._tag !== "dot") return [];
+    const { radius } = series;
+    if (!Number.isFinite(radius) || radius <= 0) return [];
+    if (!(plot.plotWidth > 0) || !(plot.plotHeight > 0)) return [];
+    return series.points.flatMap((point, index) => {
+      if (!isDrawn(point)) return [];
+      const dx = point.x - clamp(point.x, 0, plot.plotWidth);
+      const dy = point.y - clamp(point.y, 0, plot.plotHeight);
+      return dx * dx + dy * dy < radius * radius
+        ? [{ index, series: s, x: point.x, y: point.y, radius }]
+        : [];
+    });
+  });
+
+type Vertex = readonly [number, number];
+
+/** The part of `polygon` where `side` is at most 0, `side` being linear. */
+const clipPolygon = (
+  polygon: readonly Vertex[],
+  side: (vertex: Vertex) => number,
+): readonly Vertex[] =>
+  polygon.flatMap((a, k) => {
+    const b = polygon[(k + 1) % polygon.length] ?? a;
+    const sa = side(a);
+    const sb = side(b);
+    const crossing: readonly Vertex[] =
+      (sa < 0 && sb > 0) || (sa > 0 && sb < 0)
+        ? [
+            [
+              a[0] + ((b[0] - a[0]) * sa) / (sa - sb),
+              a[1] + ((b[1] - a[1]) * sa) / (sa - sb),
+            ],
+          ]
+        : [];
+    return sa <= 0 ? [a, ...crossing] : crossing;
+  });
+
+/**
+ * Where the pointer picks `dot` among `dots`, drawn below every smaller dot's
+ * and every later one of its size: its reach, cut by the half-plane nearer to
+ * each dot at least its size whose reach meets it. Astryx picks the nearest
+ * dot whose reach holds the pointer, so a smaller dot's reach, drawn above,
+ * takes the rest; a dot on another of its size is the later one's.
+ */
+const reachCell = (dot: Dot, rank: number, dots: readonly Dot[]) => {
+  const reach = dot.radius + POINT_REACH_PADDING;
+  let polygon: readonly Vertex[] = Array.from(
+    { length: REACH_SIDES },
+    (_, k): Vertex => [
+      dot.x + reach * Math.cos((2 * Math.PI * k) / REACH_SIDES),
+      dot.y + reach * Math.sin((2 * Math.PI * k) / REACH_SIDES),
+    ],
+  );
+  for (const [other, neighbor] of dots.entries()) {
+    if (other === rank || neighbor.radius < dot.radius) continue;
+    const dx = neighbor.x - dot.x;
+    const dy = neighbor.y - dot.y;
+    if (dx === 0 && dy === 0) {
+      if (other > rank) return "";
+      continue;
+    }
+    if (Math.hypot(dx, dy) >= 2 * reach) continue;
+    const mx = (dot.x + neighbor.x) / 2;
+    const my = (dot.y + neighbor.y) / 2;
+    polygon = clipPolygon(polygon, ([x, y]) => (x - mx) * dx + (y - my) * dy);
+  }
+  const at = (value: number) => String(Math.round(value * 100) / 100);
+  return polygon.length < 3
+    ? ""
+    : `M${polygon.map(([x, y]) => `${at(x)},${at(y)}`).join("L")}Z`;
+};
+
+/** A dot the pointer can pick, and the path `d` where it picks it. */
+export interface PointCell {
+  readonly index: number;
+  readonly series: number;
+  readonly d: string;
+}
+
+/**
+ * The cells a measured point-mode chart draws over its plot, in the order to
+ * draw them: the topmost cell under a mouse or pen is the dot Astryx's
+ * `pointPick.ts` picks, the nearest whose radius plus 8px reaches it, the
+ * later-painted on a tie. Nothing is under a pointer beyond every reach.
+ */
+export const pointCells = (plot: Layout): readonly PointCell[] => {
+  const dots = eligibleDots(plot);
+  return dots
+    .map((dot, rank) => ({ ...dot, d: reachCell(dot, rank, dots) }))
+    .filter(({ d }) => d !== "")
+    .toSorted((a, b) => b.radius - a.radius)
+    .map(({ index, series, d }) => ({ index, series, d }));
+};
+
+/**
+ * The points the keyboard steps through, in order: in point mode each dot the
+ * pointer can pick, by x and then paint order, and otherwise each hover
+ * column's point, left to right.
+ */
+export const chartTargets = (plot: Layout): readonly ChartTarget[] =>
+  isPointMode(plot)
+    ? eligibleDots(plot)
+        .toSorted((a, b) => a.x - b.x)
+        .map(({ index, series }) => ({ index, series, mode: "point" }))
+    : hoverColumns(plot).map(({ index, series }) => ({
+        index,
+        series,
+        mode: "row",
+      }));
