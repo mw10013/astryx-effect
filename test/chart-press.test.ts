@@ -77,6 +77,22 @@ describe("Chart press", () => {
       await shows("grouped:0:Q1:no series");
 
       const [q1Base, , q1Top] = await barHits("stacked").all();
+      const anchorId = () =>
+        page
+          .locator('[data-chart="stacked"] rect[id*="anchor"]')
+          .getAttribute("id");
+      const q1Column = await columns("stacked").nth(0).boundingBox();
+      assert.isNotNull(q1Column);
+      if (q1Column !== null)
+        await page.mouse.move(q1Column.x + q1Column.width / 2, q1Column.y + 2);
+      const columnHover = await anchorId();
+      await page.mouse.move(0, 0);
+      await q1Top?.hover();
+      assert.strictEqual(
+        await anchorId(),
+        columnHover,
+        "a stacked bar hovers its column's point, as the column does",
+      );
       await q1Top?.click();
       await shows("stacked:0:Q1:boots");
       await q1Base?.click();

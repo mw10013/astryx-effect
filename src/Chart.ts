@@ -689,8 +689,9 @@ export const Chart = Html.component({
           });
     const columnLayer = plotLayer(h, plot, "hidden");
     const xOf = (index: number) => props.data[index]?.[props.xKey] ?? null;
+    const columns = hoverColumns(plot);
     const barHits = pressable
-      ? plot.series.flatMap((series, s) =>
+      ? plot.series.flatMap((series) =>
           series._tag === "bar"
             ? series.bars.map(({ index, d }) => {
                 const hit = h.path
@@ -704,11 +705,17 @@ export const Chart = Html.component({
                       series: series.mark.key,
                     }),
                   );
-                return tooltip === undefined
+                const at = series.points[index]?.x ?? Number.NaN;
+                const column = columns.find(
+                  ({ x0, x1 }) => x0 <= at && at < x1,
+                );
+                return tooltip === undefined || column === undefined
                   ? hit
                   : hit.on(
                       "pointerenter",
-                      ChartMessage.Hovered({ hover: { index, series: s } }),
+                      ChartMessage.Hovered({
+                        hover: { index: column.index, series: column.series },
+                      }),
                     );
               })
             : [],
@@ -721,7 +728,7 @@ export const Chart = Html.component({
             ? columnLayer
             : columnLayer.on("pointerleave", ChartMessage.Left())
           ).children(
-            ...hoverColumns(plot).map(({ index, series, x0, x1 }) => {
+            ...columns.map(({ index, series, x0, x1 }) => {
               const column = h.rect.attrs({
                 x: String(x0),
                 y: "0",
