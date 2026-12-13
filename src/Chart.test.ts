@@ -9,7 +9,15 @@ import { Chart, type ChartProps, MeasureChartWidth } from "./Chart.ts";
 import { axisTicks, type ChartAxisProps } from "./ChartAxis.ts";
 import { compactNumber, currency, shortDate } from "./chartFormat.ts";
 import { hoverColumns, layout } from "./chartLayout.ts";
-import { area, bar, dot, line } from "./chartMarks.ts";
+import {
+  area,
+  band,
+  bar,
+  dot,
+  errorBar,
+  line,
+  referenceLine,
+} from "./chartMarks.ts";
 import { PlaceTooltip, placeTooltipArgs } from "./ChartTooltip.ts";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"];
@@ -463,6 +471,72 @@ describe("Chart's legend, title and data table", () => {
           )
           .expect(HtmlLocator.role("tooltip"))
           .toHaveText(/^Mar 2\s*€2\.3K$/u);
+        const anchor = s.get(
+          Locator.and(Locator.tag("rect"), Locator.attr("fill", "none")),
+        );
+        s.expectMount(PlaceTooltip(placeTooltipArgs(anchor.attrs?.id ?? "")));
+      }),
+  );
+});
+
+describe("Chart's utility marks", () => {
+  const RANGES: ChartProps = {
+    data: [
+      { day: "Mon", price: 12, low: 9, high: 15 },
+      { day: "Tue", price: 19, low: 14, high: 23 },
+    ],
+    xKey: "day",
+    series: [
+      band({ upper: "high", lower: "low", series: "price" }),
+      line("price", { label: "Price" }),
+      errorBar({ high: "high", low: "low" }),
+      referenceLine({ y: 15, label: "Average" }),
+    ],
+    legend: true,
+  };
+
+  it.effect(
+    "leaves them out of the image's name, the data table and the legend",
+    () =>
+      Effect.gen(function* () {
+        const html = yield* serverHtml(RANGES);
+        const [svg] = tags(html, "svg");
+        assert.strictEqual(
+          attr(svg ?? "", "aria-label"),
+          "Chart of Price by day",
+        );
+        const table = html.slice(html.indexOf("<table"));
+        assert.deepStrictEqual(
+          [...table.matchAll(/<th scope="col"[^>]*>(?<text>[^<]*)</gu)].map(
+            (match) => match.groups?.text,
+          ),
+          ["day", "price"],
+        );
+        assert.lengthOf(
+          tags(html, "div").filter((div) => attr(div, "role") === "listitem"),
+          1,
+        );
+      }),
+  );
+
+  it.effect(
+    "shows the one series' value alone when the hovered point is a band's",
+    () =>
+      Effect.gen(function* () {
+        const props: ChartProps = { ...RANGES, tooltip: true };
+        const [first] = hoverColumns(layout(props, null));
+        assert.strictEqual(first?.series, 0);
+        const s = yield* HtmlScene.make(Chart, props);
+        s.expectMount(MeasureChartWidth())
+          .fire(
+            Locator.and(
+              Locator.attr("fill", "transparent"),
+              Locator.attr("x", String(first?.x0)),
+            ),
+            "pointerenter",
+          )
+          .expect(HtmlLocator.role("tooltip"))
+          .toHaveText(/^Mon\s*12$/u);
         const anchor = s.get(
           Locator.and(Locator.tag("rect"), Locator.attr("fill", "none")),
         );

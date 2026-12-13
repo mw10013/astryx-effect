@@ -6,6 +6,13 @@
  * domain policy, stacking, bar grouping, and one point per series per row.
  * Pure, with no Effect UI.
  *
+ * The utility marks follow `marks/referenceLine.tsx`, `marks/errorBar.tsx`,
+ * `marks/band.tsx`, `marks/follow.ts` and `domainHint.ts`: a reference line's
+ * values widen an automatic axis range, as its domain hint does, and a band
+ * or an error bar finds the mark its `series` names here, where Astryx's
+ * `follow()` resolves a handle. The geometry each draws is computed here, as
+ * its `render` does.
+ *
  * x is laid out against `W`, the plot width: the measured width once the
  * chart has one, and 1 before that, so x positions are fractions of the plot
  * and the chart's SVG stretches them across any width. y is in pixels, since
@@ -19,6 +26,7 @@
  * heatmap uses.
  */
 
+import { colorVars } from "@astryxdesign/core/theme/tokens.stylex";
 import { tickIncrement, ticks } from "d3-array";
 import {
   curveLinear,
@@ -33,14 +41,20 @@ import {
 } from "d3-shape";
 import * as Schema from "effect/Schema";
 
-import { seriesColors } from "./chartColors.ts";
-import type {
-  AreaMark,
-  BarMark,
-  Curve,
-  DotMark,
-  LineMark,
-  Mark,
+import { DEFAULT_SERIES_COLOR, seriesColors } from "./chartColors.ts";
+import {
+  type AreaMark,
+  type BandMark,
+  type BarMark,
+  type Curve,
+  type DotMark,
+  type ErrorBarMark,
+  isPrimaryMark,
+  type LineMark,
+  type Mark,
+  type PrimaryMark,
+  type ReferenceLineMark,
+  type UtilityMark,
 } from "./chartMarks.ts";
 
 /** One row of chart data: the x field and each series' field. */
@@ -123,6 +137,30 @@ export interface BarPath {
   readonly d: string;
 }
 
+/** A straight line in plot units. */
+export interface Segment {
+  readonly x1: number;
+  readonly y1: number;
+  readonly x2: number;
+  readonly y2: number;
+}
+
+/** A rectangle in plot units. */
+export interface Box {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** A reference line's label badge: its top-left corner and width, in pixels. */
+export interface AnnotationBadge {
+  readonly x: number;
+  readonly topY: number;
+  readonly width: number;
+  readonly text: string;
+}
+
 /**
  * One series laid out, tagged by its mark: a point per row of `data`, in
  * order, its color, its own or a palette slot, and the mark's geometry.
@@ -164,7 +202,49 @@ export type SeriesLayout =
       readonly points: readonly ChartPoint[];
       readonly color: string;
       readonly radius: number;
+    }
+  | {
+      readonly _tag: "referenceLine";
+      readonly mark: ReferenceLineMark;
+      /** None: a reference line has no rows. */
+      readonly points: readonly ChartPoint[];
+      readonly color: string;
+      /** The shaded range, when it has one in view. */
+      readonly band: Box | undefined;
+      /** The line, or each edge of the range in view. */
+      readonly lines: readonly Segment[];
+      /** The label, once the width is measured: its size is in pixels. */
+      readonly badge: AnnotationBadge | undefined;
+    }
+  | {
+      readonly _tag: "errorBar";
+      readonly mark: ErrorBarMark;
+      /** At the row's own x, `y` at `high` and `y0` at `low`: what hover reads. */
+      readonly points: readonly ChartPoint[];
+      readonly color: string;
+      /** The points as drawn: at the x of the bar it follows, if any. */
+      readonly whiskers: readonly ChartPoint[];
+    }
+  | {
+      readonly _tag: "band";
+      readonly mark: BandMark;
+      /** `y` at `upper` and `y0` at `lower`. */
+      readonly points: readonly ChartPoint[];
+      /** Its own, the line's it follows, or the fallback series color. */
+      readonly color: string;
+      readonly area: string;
     };
+
+/** A series that draws values: a palette slot, legend item and tooltip row. */
+export type PrimarySeriesLayout = Extract<
+  SeriesLayout,
+  { readonly mark: PrimaryMark }
+>;
+
+/** Whether a series is a primary one, not a utility mark. */
+export const isPrimarySeries = (
+  series: SeriesLayout,
+): series is PrimarySeriesLayout => isPrimaryMark(series.mark);
 
 export interface Layout {
   /** The chart's measured width, or `null` before the mount reports it. */
@@ -199,6 +279,13 @@ const DEFAULT_DOT_RADIUS = 4;
 const LINE_DOT_RADIUS = 3;
 const BAR_GUTTER = 0.05;
 const DEFAULT_BAR_RADIUS = 4;
+const REFERENCE_COLOR: string = colorVars["--color-border-emphasized"];
+const ERROR_BAR_COLOR: string = colorVars["--color-text-primary"];
+// Astryx's `annotationLabel.tsx`: the badge's height, and its width estimated
+// from the label's length.
+export const BADGE_HEIGHT = 14;
+const LABEL_CHAR_WIDTH = 6.5;
+const LABEL_PAD = 12;
 
 const CURVES = {
   linear: curveLinear,
@@ -344,9 +431,14 @@ const bandScale = (
  * The finite extent of a numeric column. An empty or all-equal extent
  * widens, so the scale never collapses onto one pixel.
  */
-const finiteExtent = (values: readonly number[]): [number, number] => {
-  let lo = Number.POSITIVE_INFINITY;
-  let hi = Number.NEGATIVE_INFINITY;
+const finiteExtent = (
+  values: readonly number[],
+  seed: readonly [number, number] = [
+    Number.POSITIVE_INFINITY,
+    Number.NEGATIVE_INFINITY,
+  ],
+): [number, number] => {
+  let [lo, hi] = seed;
   for (const value of values) {
     if (Number.isFinite(value)) {
       lo = Math.min(lo, value);
@@ -380,6 +472,43 @@ const xOverhang = (mark: Mark) => {
   return 0;
 };
 
+const isFiniteNumber = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value);
+
+const domainHintOf = (mark: Mark) => {
+  if (mark._tag !== "referenceLine") return undefined;
+  const [axis, a, b] =
+    mark.y === undefined
+      ? (["x", mark.x, mark.x2] as const)
+      : (["y", mark.y, mark.y2] as const);
+  if (!isFiniteNumber(a)) return undefined;
+  const end = isFiniteNumber(b) ? b : a;
+  return { axis, lo: Math.min(a, end), hi: Math.max(a, end) };
+};
+
+const hintExtent = (
+  series: readonly Mark[],
+  axis: "x" | "y",
+): readonly [number, number] => {
+  let lo = Number.POSITIVE_INFINITY;
+  let hi = Number.NEGATIVE_INFINITY;
+  for (const mark of series) {
+    const hint = domainHintOf(mark);
+    if (hint?.axis === axis) {
+      lo = Math.min(lo, hint.lo);
+      hi = Math.max(hi, hint.hi);
+    }
+  }
+  return [lo, hi];
+};
+
+const dataKeysOf = (mark: Mark): readonly string[] => {
+  if (mark._tag === "referenceLine") return [];
+  if (mark._tag === "errorBar") return [mark.high, mark.low];
+  if (mark._tag === "band") return [mark.upper, mark.lower];
+  return [mark.key];
+};
+
 const xScaleOf = (
   input: LayoutInput,
   plotWidth: number,
@@ -399,7 +528,11 @@ const xScaleOf = (
   const range = [inset, plotWidth - inset] as const;
   if (isFiniteDomain(input.xDomain) && !isCategorical)
     return linearScale(input.xDomain, range);
-  if (isNumeric) return linearScale(nice(finiteExtent(values)), range);
+  if (isNumeric)
+    return linearScale(
+      nice(finiteExtent(values, hintExtent(input.series, "x"))),
+      range,
+    );
   return bandScale(values.map(String), plotWidth, BAND_PADDING);
 };
 
@@ -410,8 +543,7 @@ const yDomainOf = (
 ): { readonly domain: readonly [number, number]; readonly isNice: boolean } => {
   if (isFiniteDomain(input.yDomain))
     return { domain: input.yDomain, isNice: false };
-  let lo = Number.POSITIVE_INFINITY;
-  let hi = Number.NEGATIVE_INFINITY;
+  let [lo, hi] = hintExtent(input.series, "y");
   const include = (value: number) => {
     lo = Math.min(lo, value);
     hi = Math.max(hi, value);
@@ -432,7 +564,7 @@ const yDomainOf = (
       }
     }
   }
-  const keys = new Set(input.series.map((mark) => mark.key));
+  const keys = new Set(input.series.flatMap(dataKeysOf));
   for (const row of input.data)
     for (const key of keys) {
       const value = row[key];
@@ -482,6 +614,180 @@ const valueOf = (row: ChartRow, key: string) => {
   return typeof raw === "number" && Number.isFinite(raw) ? raw : Number.NaN;
 };
 
+const clamp = (value: number, lo: number, hi: number) =>
+  Math.max(lo, Math.min(value, hi));
+
+const labelWidth = (label: string | undefined) =>
+  label === undefined || label === ""
+    ? 0
+    : label.length * LABEL_CHAR_WIDTH + LABEL_PAD;
+
+const domainBounds = ([a, b]: readonly [number, number]) =>
+  a <= b ? ([a, b] as const) : ([b, a] as const);
+
+const inBounds = (value: number, [lo, hi]: readonly [number, number]) =>
+  value >= lo && value <= hi;
+
+const BADGE_INSET = 2;
+
+const visibleRange = (
+  lo: number,
+  hi: number,
+  [min, max]: readonly [number, number],
+): readonly [number, number] | undefined => {
+  const visibleLo = Math.max(lo, min);
+  const visibleHi = Math.min(hi, max);
+  return visibleHi < visibleLo || (lo < hi && visibleHi === visibleLo)
+    ? undefined
+    : [visibleLo, visibleHi];
+};
+
+const xExtent = (
+  value: number | string,
+  x: XScale,
+): readonly [number, number] | undefined => {
+  if (x._tag === "band") {
+    const start = typeof value === "string" ? x.at(value) : undefined;
+    if (start === undefined) return undefined;
+    const center = start + x.bandwidth / 2;
+    return [center - x.step / 2, center + x.step / 2];
+  }
+  if (!isFiniteNumber(value)) return undefined;
+  const at = x.at(value);
+  return Number.isFinite(at) ? [at, at] : undefined;
+};
+
+type ReferenceGeometry = Pick<
+  Extract<SeriesLayout, { readonly _tag: "referenceLine" }>,
+  "band" | "lines" | "badge"
+>;
+
+const NO_REFERENCE: ReferenceGeometry = {
+  band: undefined,
+  lines: [],
+  badge: undefined,
+};
+
+const referenceGeometry = (
+  mark: ReferenceLineMark,
+  x: XScale,
+  y: LinearScale,
+  width: number,
+  height: number,
+  isMeasured: boolean,
+): ReferenceGeometry => {
+  const { label } = mark;
+  const textWidth = labelWidth(label);
+  const badgeMax = width - textWidth - BADGE_INSET;
+  const position = mark.labelPosition ?? "end";
+  const badgeAt = (badgeX: number, topY: number) =>
+    isMeasured && label !== undefined && label !== ""
+      ? { x: badgeX, topY, width: textWidth, text: label }
+      : undefined;
+  const across = (at: number): Segment => ({
+    x1: 0,
+    y1: at,
+    x2: width,
+    y2: at,
+  });
+  const down = (at: number): Segment => ({ x1: at, y1: 0, x2: at, y2: height });
+
+  if (mark.y !== undefined) {
+    const py = y.at(mark.y);
+    if (!Number.isFinite(py)) return NO_REFERENCE;
+    const bounds = domainBounds(y.domain);
+    const badge = badgeAt(
+      clamp(position === "end" ? badgeMax : BADGE_INSET, BADGE_INSET, badgeMax),
+      clamp(py - BADGE_HEIGHT / 2, 0, height - BADGE_HEIGHT),
+    );
+    if (isFiniteNumber(mark.y2)) {
+      const lo = Math.min(mark.y, mark.y2);
+      const hi = Math.max(mark.y, mark.y2);
+      const visible = visibleRange(lo, hi, bounds);
+      if (visible === undefined) return NO_REFERENCE;
+      const [visibleLo, visibleHi] = visible;
+      const top = Math.min(y.at(visibleLo), y.at(visibleHi));
+      const bottom = Math.max(y.at(visibleLo), y.at(visibleHi));
+      return {
+        band: { x: 0, y: top, width, height: bottom - top },
+        lines: [mark.y, mark.y2]
+          .filter((value) => inBounds(value, bounds))
+          .map((value) => across(y.at(value))),
+        badge,
+      };
+    }
+    return inBounds(mark.y, bounds)
+      ? { band: undefined, lines: [across(py)], badge }
+      : NO_REFERENCE;
+  }
+
+  const from = xExtent(mark.x, x);
+  if (from === undefined) return NO_REFERENCE;
+  const to = mark.x2 === undefined ? undefined : xExtent(mark.x2, x);
+  const topY = clamp(
+    position === "end" ? 4 : height - BADGE_HEIGHT - 4,
+    0,
+    height - BADGE_HEIGHT,
+  );
+  const span = (() => {
+    if (x._tag === "band") {
+      const center = (from[0] + from[1]) / 2;
+      const start = to === undefined ? center : Math.min(from[0], to[0]);
+      const end = to === undefined ? center : Math.max(from[1], to[1]);
+      return { start, end, edges: [start, end] };
+    }
+    const bounds = domainBounds(x.domain);
+    const a = mark.x;
+    const b = to === undefined ? a : mark.x2;
+    if (typeof a !== "number" || typeof b !== "number") return undefined;
+    const lo = Math.min(a, b);
+    const hi = Math.max(a, b);
+    const visible = visibleRange(lo, hi, bounds);
+    if (visible === undefined) return undefined;
+    const [visibleLo, visibleHi] = visible;
+    return {
+      start: Math.min(x.at(visibleLo), x.at(visibleHi)),
+      end: Math.max(x.at(visibleLo), x.at(visibleHi)),
+      edges: [lo, hi]
+        .filter((value) => inBounds(value, bounds))
+        .map((value) => x.at(value)),
+    };
+  })();
+  if (span === undefined) return NO_REFERENCE;
+  const { start, end, edges } = span;
+  if (end > start) {
+    const visibleStart = Math.max(start, 0);
+    const visibleEnd = Math.min(end, width);
+    if (visibleEnd <= visibleStart) return NO_REFERENCE;
+    const badgeFits = badgeMax >= BADGE_INSET && height >= BADGE_HEIGHT;
+    return {
+      band: {
+        x: visibleStart,
+        y: 0,
+        width: visibleEnd - visibleStart,
+        height,
+      },
+      lines: edges.filter((edge) => edge >= 0 && edge <= width).map(down),
+      badge: badgeFits
+        ? badgeAt(
+            clamp(
+              (visibleStart + visibleEnd) / 2 - textWidth / 2,
+              BADGE_INSET,
+              badgeMax,
+            ),
+            topY,
+          )
+        : undefined,
+    };
+  }
+  const px = (start + end) / 2;
+  return {
+    band: undefined,
+    lines: [down(px)],
+    badge: badgeAt(clamp(px - textWidth / 2, BADGE_INSET, badgeMax), topY),
+  };
+};
+
 /**
  * Lays out `input` for a chart `width` pixels wide, or for the first paint
  * when `width` is `null`.
@@ -508,6 +814,7 @@ export const layout = (input: LayoutInput, width: number | null): Layout => {
   const stacks = new Map<string, string[]>();
   const groups = new Map<string, string[]>();
   for (const mark of series) {
+    if (!isStackable(mark)) continue;
     const name = stackOf(mark);
     if (name !== undefined)
       stacks.set(name, [...(stacks.get(name) ?? []), mark.key]);
@@ -536,10 +843,8 @@ export const layout = (input: LayoutInput, width: number | null): Layout => {
         layer.map(([y0, y1]) => [y0, y1] as const),
       );
   const tops = new Set([...stacks.values()].map((keys) => keys.at(-1)));
-  const colors = seriesColors(series.map((mark) => mark.color));
-
   const pointsOf = (
-    mark: Mark,
+    mark: PrimaryMark,
     xAt: (row: ChartRow) => number,
   ): ChartPoint[] => {
     // An area or a bar takes the layer of its key, as Astryx's do.
@@ -556,6 +861,163 @@ export const layout = (input: LayoutInput, width: number | null): Layout => {
     });
   };
 
+  const xAtRow = (row: ChartRow) => xOf(row, xKey, x);
+
+  const primaryLayout = (
+    mark: PrimaryMark,
+    color: string,
+  ): PrimarySeriesLayout => {
+    if (mark._tag === "line") {
+      const points = pointsOf(mark, xAtRow);
+      return {
+        _tag: "line",
+        mark,
+        points,
+        color,
+        path: linePath(points, mark.curve ?? "linear"),
+      };
+    }
+    if (mark._tag === "area") {
+      const points = pointsOf(mark, xAtRow);
+      return {
+        _tag: "area",
+        mark,
+        points,
+        color,
+        ...areaPaths(points, mark.curve ?? "linear"),
+      };
+    }
+    if (mark._tag === "bar") {
+      const isTopOfStack = stackOf(mark) === undefined || tops.has(mark.key);
+      if (x._tag !== "band")
+        return {
+          _tag: "bar",
+          mark,
+          points: [],
+          color,
+          barWidth: 0,
+          isTopOfStack,
+          bars: [],
+        };
+      const slots =
+        mark.group === undefined ? undefined : groups.get(mark.group);
+      const gutter = x.bandwidth * BAR_GUTTER;
+      const barWidth =
+        slots === undefined
+          ? x.bandwidth
+          : Math.max(
+              0,
+              (x.bandwidth - gutter * (slots.length - 1)) / slots.length,
+            );
+      const barOffset =
+        slots === undefined
+          ? 0
+          : slots.indexOf(mark.stack ?? mark.key) * (barWidth + gutter);
+      const points = pointsOf(mark, (row) => {
+        const start = x.at(String(row[xKey]));
+        return start === undefined
+          ? Number.NaN
+          : start + barOffset + barWidth / 2;
+      });
+      const radius = isTopOfStack
+        ? Math.max(
+            0,
+            finiteOr(mark.radius ?? DEFAULT_BAR_RADIUS, DEFAULT_BAR_RADIUS),
+          )
+        : 0;
+      return {
+        _tag: "bar",
+        mark,
+        points,
+        color,
+        barWidth,
+        isTopOfStack,
+        bars:
+          barWidth > 0
+            ? points.flatMap((point, i) =>
+                isAreaDrawn(point)
+                  ? [{ index: i, d: barPath(point, barWidth, radius) }]
+                  : [],
+              )
+            : [],
+      };
+    }
+    const points = pointsOf(mark, xAtRow);
+    const radius = dotRadius(mark);
+    return {
+      _tag: "dot",
+      mark,
+      color,
+      radius,
+      points:
+        mark.dodge === true && width !== null ? dodge(points, radius) : points,
+    };
+  };
+
+  const colors = seriesColors(
+    series.filter(isPrimaryMark).map((mark) => mark.color),
+  );
+  let slot = 0;
+  const laidOut = series.map((mark) => {
+    if (!isPrimaryMark(mark)) return { _tag: "utility", mark } as const;
+    const color = colors[slot] ?? "";
+    slot += 1;
+    return { _tag: "primary", series: primaryLayout(mark, color) } as const;
+  });
+  const primary = laidOut.flatMap((entry) =>
+    entry._tag === "primary" ? [entry.series] : [],
+  );
+  const followed = (tag: "line" | "bar", key: string | undefined) =>
+    key === undefined
+      ? undefined
+      : primary.find((own) => own._tag === tag && own.mark.key === key);
+  const boundsOf = (upper: string, lower: string) =>
+    data.map((row): ChartPoint => ({
+      x: xAtRow(row),
+      y: y.at(valueOf(row, upper)),
+      y0: y.at(valueOf(row, lower)),
+    }));
+
+  const utilityLayout = (mark: UtilityMark): SeriesLayout => {
+    if (mark._tag === "referenceLine")
+      return {
+        _tag: "referenceLine",
+        mark,
+        points: [],
+        color: mark.color ?? REFERENCE_COLOR,
+        ...referenceGeometry(mark, x, y, plotWidth, plotHeight, width !== null),
+      };
+    if (mark._tag === "errorBar") {
+      const points = boundsOf(mark.high, mark.low);
+      const bars = followed("bar", mark.series)?.points ?? [];
+      return {
+        _tag: "errorBar",
+        mark,
+        points,
+        color: mark.color ?? ERROR_BAR_COLOR,
+        whiskers:
+          bars.length === 0
+            ? points
+            : points.map((point, i) => ({
+                ...point,
+                x: bars[i]?.x ?? point.x,
+              })),
+      };
+    }
+    const points = boundsOf(mark.upper, mark.lower);
+    const color =
+      mark.series === undefined
+        ? (mark.color ?? DEFAULT_SERIES_COLOR)
+        : (followed("line", mark.series)?.color ?? DEFAULT_SERIES_COLOR);
+    return {
+      _tag: "band",
+      mark,
+      points,
+      color,
+      area: areaPaths(points, "linear").area,
+    };
+  };
+
   return {
     width,
     height,
@@ -564,96 +1026,9 @@ export const layout = (input: LayoutInput, width: number | null): Layout => {
     plotHeight,
     x,
     y,
-    series: series.map((mark, index): SeriesLayout => {
-      const color = colors[index] ?? "";
-      if (mark._tag === "line") {
-        const points = pointsOf(mark, (row) => xOf(row, xKey, x));
-        return {
-          _tag: "line",
-          mark,
-          points,
-          color,
-          path: linePath(points, mark.curve ?? "linear"),
-        };
-      }
-      if (mark._tag === "area") {
-        const points = pointsOf(mark, (row) => xOf(row, xKey, x));
-        return {
-          _tag: "area",
-          mark,
-          points,
-          color,
-          ...areaPaths(points, mark.curve ?? "linear"),
-        };
-      }
-      if (mark._tag === "bar") {
-        const isTopOfStack = stackOf(mark) === undefined || tops.has(mark.key);
-        if (x._tag !== "band")
-          return {
-            _tag: "bar",
-            mark,
-            points: [],
-            color,
-            barWidth: 0,
-            isTopOfStack,
-            bars: [],
-          };
-        const slots =
-          mark.group === undefined ? undefined : groups.get(mark.group);
-        const gutter = x.bandwidth * BAR_GUTTER;
-        const barWidth =
-          slots === undefined
-            ? x.bandwidth
-            : Math.max(
-                0,
-                (x.bandwidth - gutter * (slots.length - 1)) / slots.length,
-              );
-        const barOffset =
-          slots === undefined
-            ? 0
-            : slots.indexOf(mark.stack ?? mark.key) * (barWidth + gutter);
-        const points = pointsOf(mark, (row) => {
-          const start = x.at(String(row[xKey]));
-          return start === undefined
-            ? Number.NaN
-            : start + barOffset + barWidth / 2;
-        });
-        const radius = isTopOfStack
-          ? Math.max(
-              0,
-              finiteOr(mark.radius ?? DEFAULT_BAR_RADIUS, DEFAULT_BAR_RADIUS),
-            )
-          : 0;
-        return {
-          _tag: "bar",
-          mark,
-          points,
-          color,
-          barWidth,
-          isTopOfStack,
-          bars:
-            barWidth > 0
-              ? points.flatMap((point, i) =>
-                  isAreaDrawn(point)
-                    ? [{ index: i, d: barPath(point, barWidth, radius) }]
-                    : [],
-                )
-              : [],
-        };
-      }
-      const points = pointsOf(mark, (row) => xOf(row, xKey, x));
-      const radius = dotRadius(mark);
-      return {
-        _tag: "dot",
-        mark,
-        color,
-        radius,
-        points:
-          mark.dodge === true && width !== null
-            ? dodge(points, radius)
-            : points,
-      };
-    }),
+    series: laidOut.map((entry) =>
+      entry._tag === "primary" ? entry.series : utilityLayout(entry.mark),
+    ),
   };
 };
 

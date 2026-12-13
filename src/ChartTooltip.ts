@@ -5,9 +5,11 @@
  * 0.7.24-canary.ge73b067 `ChartTooltip.tsx` and `tooltip.ts`: at the hovered
  * row, a crosshair through it, or a soft column over a bar chart's band, a ring
  * on each series' point but a bar's, and a card with the row's x and each
- * series' value. Astryx's tooltip is `Chart`'s `tooltip` prop or a child it
- * reads the chart's context from; here it is `Chart`'s `tooltip` prop, this
- * config, and `Chart` holds the hovered point and draws it.
+ * series' value. A utility mark gets no ring and no line in the card, though
+ * its points count toward the nearest row, as in Astryx. Astryx's tooltip is
+ * `Chart`'s `tooltip` prop or a child it reads the chart's context from; here
+ * it is `Chart`'s `tooltip` prop, this config, and `Chart` holds the hovered
+ * point and draws it.
  *
  * Astryx places the card in its fixed layer by measuring it: right of the
  * point, flipped left when it would leave the viewport, kept 8px inside.
@@ -38,8 +40,13 @@ import * as Positioning from "effect/ui/kit/Positioning";
 import * as Mount from "effect/ui/Mount";
 
 import { formatValueText, type ValueFormat } from "./chartFormat.ts";
-import { type ChartRow, isDrawn, type Layout } from "./chartLayout.ts";
-import type { Mark } from "./chartMarks.ts";
+import {
+  type ChartRow,
+  isDrawn,
+  isPrimarySeries,
+  type Layout,
+} from "./chartLayout.ts";
+import type { PrimaryMark } from "./chartMarks.ts";
 import { ChartSwatch, swatchVariantFor } from "./ChartSwatch.ts";
 import { HStack } from "./HStack.ts";
 import {
@@ -123,16 +130,19 @@ export interface ChartTooltipRow {
   readonly key: string;
   readonly label: string;
   readonly color: string;
-  readonly tag: Mark["_tag"];
+  readonly tag: PrimaryMark["_tag"];
   readonly text: string;
 }
 
-/** The card's lines for one row: each series' label, color and value. */
+/**
+ * The card's lines for one row: each series' label, color and value. A
+ * utility mark has none.
+ */
 export const tooltipRows = (
   plot: Layout,
   row: ChartRow,
 ): readonly ChartTooltipRow[] =>
-  plot.series.map(({ mark, color }) => ({
+  plot.series.filter(isPrimarySeries).map(({ mark, color }) => ({
     key: mark.key,
     label: mark.label ?? mark.key,
     color,
@@ -214,7 +224,12 @@ export const ChartTooltipMarks = <M>(
       ? []
       : plot.series.flatMap((series): readonly HoverDot<M>[] => {
           const point = series.points[hover.index];
-          if (series._tag === "bar" || point === undefined || !isDrawn(point))
+          if (
+            !isPrimarySeries(series) ||
+            series._tag === "bar" ||
+            point === undefined ||
+            !isDrawn(point)
+          )
             return [];
           const cx = String(point.x);
           const cy = String(point.y);

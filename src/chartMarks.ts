@@ -2,14 +2,22 @@
 
 /**
  * Astryx's mark factories, from `@astryxdesign/charts` 0.7.24-canary.ge73b067
- * `marks/line.tsx`, `marks/area.tsx`, `marks/bar.tsx` and `marks/dot.tsx`,
- * as data. Astryx's `line('revenue')` returns a `SeriesDef` that resolves
- * and renders itself; here it returns a tagged struct, and `chartLayout.ts`
- * resolves every mark in one pass. The options keep Astryx's names and
- * defaults, which `chartLayout.ts` applies.
+ * `marks/line.tsx`, `marks/area.tsx`, `marks/bar.tsx`, `marks/dot.tsx`,
+ * `marks/referenceLine.tsx`, `marks/errorBar.tsx`, `marks/band.tsx` and
+ * `marks/follow.ts`, as data. Astryx's `line('revenue')` returns a
+ * `SeriesDef` that resolves and renders itself; here it returns a tagged
+ * struct, and `chartLayout.ts` resolves every mark in one pass. The options
+ * keep Astryx's names and defaults, which `chartLayout.ts` applies.
+ *
+ * `referenceLine`, `errorBar` and `band` are Astryx's utility marks: no
+ * palette slot, legend item, tooltip row, hover dot or table column. Where
+ * Astryx's `series` takes `follow(def)`, a handle to a definition in the
+ * same chart, here it takes the key of a mark in the same chart: the first
+ * `bar` with that key for an error bar, the first `line` for a band.
  *
  * `formatValue` takes a `ValueFormat` from `chartFormat.ts`, where Astryx
- * takes a function. Left out: function-valued `color` (`ColorAccessor`).
+ * takes a function. Left out: function-valued `color` (`ColorAccessor`), and
+ * the development warnings for a `series` that names no such mark.
  */
 
 import * as Schema from "effect/Schema";
@@ -74,10 +82,124 @@ export const DotMark = Schema.TaggedStruct("dot", {
 });
 export type DotMark = typeof DotMark.Type;
 
-export const Mark = Schema.Union([LineMark, AreaMark, BarMark, DotMark]);
+const ReferenceLineStyle = {
+  /** Default `var(--color-border-emphasized)`. */
+  color: Schema.optional(ChartColor),
+  /** Default 1. */
+  strokeWidth: Schema.optional(Schema.Number),
+  /** Default `6 3`. */
+  strokeDasharray: Schema.optional(Schema.String),
+  label: Schema.optional(Schema.String),
+  /**
+   * Where the label sits: along a horizontal line, its start or end; on a
+   * vertical one, the plot's bottom or top. Default `end`.
+   */
+  labelPosition: Schema.optional(Schema.Literals(["start", "end"])),
+  /** The fill opacity of a range, with `y2` or `x2`. Default 0.1. */
+  bandOpacity: Schema.optional(Schema.Number),
+};
+
+/**
+ * A line across the plot at fixed values, or a shaded range between two. An
+ * automatic axis range widens to include its values.
+ */
+export const ReferenceLineMark = Schema.Union([
+  /** Horizontal, at `y`, or a range from `y` to `y2`. */
+  Schema.TaggedStruct("referenceLine", {
+    y: Schema.Number,
+    y2: Schema.optional(Schema.Number),
+    x: Schema.optional(Schema.Never),
+    x2: Schema.optional(Schema.Never),
+    ...ReferenceLineStyle,
+  }),
+  /**
+   * Vertical, at `x`, or a range from `x` to `x2`: a number on a numeric x
+   * axis, a category on a categorical one, where a range covers both whole.
+   */
+  Schema.TaggedStruct("referenceLine", {
+    x: Schema.Union([Schema.Number, Schema.String]),
+    x2: Schema.optional(Schema.Union([Schema.Number, Schema.String])),
+    y: Schema.optional(Schema.Never),
+    y2: Schema.optional(Schema.Never),
+    ...ReferenceLineStyle,
+  }),
+]);
+export type ReferenceLineMark = typeof ReferenceLineMark.Type;
+
+/** A whisker per row from `low`'s value to `high`'s, with a cap at each end. */
+export const ErrorBarMark = Schema.TaggedStruct("errorBar", {
+  high: Schema.String,
+  low: Schema.String,
+  /** Default `var(--color-text-primary)`. */
+  color: Schema.optional(ChartColor),
+  /** Default 1.5. */
+  strokeWidth: Schema.optional(Schema.Number),
+  /** The caps' width in pixels. Default 8. */
+  capWidth: Schema.optional(Schema.Number),
+  /**
+   * The key of a `bar` in the same chart, whose x each whisker takes, also
+   * when bars are grouped. Without such a bar, the whiskers keep their own x.
+   */
+  series: Schema.optional(Schema.String),
+});
+export type ErrorBarMark = typeof ErrorBarMark.Type;
+
+const BandBounds = {
+  upper: Schema.String,
+  lower: Schema.String,
+  /** Default 0.15. */
+  opacity: Schema.optional(Schema.Number),
+};
+
+/**
+ * The area between `lower`'s and `upper`'s values, such as a confidence
+ * interval, in its own `color` or the color of the line it follows.
+ */
+export const BandMark = Schema.Union([
+  Schema.TaggedStruct("band", {
+    ...BandBounds,
+    /** Default `var(--color-accent)`. */
+    color: Schema.optional(ChartColor),
+    series: Schema.optional(Schema.Never),
+  }),
+  Schema.TaggedStruct("band", {
+    ...BandBounds,
+    /**
+     * The key of a `line` in the same chart, whose color the band paints.
+     * Without such a line, it paints `var(--color-accent)`.
+     */
+    series: Schema.String,
+    color: Schema.optional(Schema.Never),
+  }),
+]);
+export type BandMark = typeof BandMark.Type;
+
+/** A mark that draws a series' values, with a palette slot and a legend item. */
+export const PrimaryMark = Schema.Union([LineMark, AreaMark, BarMark, DotMark]);
+export type PrimaryMark = typeof PrimaryMark.Type;
+
+/** An annotation beside the series: Astryx's `UTILITY_MARK_TYPES`. */
+export const UtilityMark = Schema.Union([
+  ReferenceLineMark,
+  ErrorBarMark,
+  BandMark,
+]);
+export type UtilityMark = typeof UtilityMark.Type;
+
+export const Mark = Schema.Union([PrimaryMark, UtilityMark]);
 export type Mark = typeof Mark.Type;
 
-type Options<M extends Mark> = Omit<M, "_tag" | "key">;
+export const isPrimaryMark = (mark: Mark): mark is PrimaryMark =>
+  mark._tag === "line" ||
+  mark._tag === "area" ||
+  mark._tag === "bar" ||
+  mark._tag === "dot";
+
+type Options<M extends PrimaryMark> = Omit<M, "_tag" | "key">;
+
+type UtilityOptions<M extends UtilityMark> = M extends unknown
+  ? Omit<M, "_tag">
+  : never;
 
 /** A line through `key`'s values: Astryx's `line(dataKey, options)`. */
 export const line = (
@@ -110,5 +232,27 @@ export const bar = (key: string, options: Options<BarMark> = {}): BarMark => ({
 export const dot = (key: string, options: Options<DotMark> = {}): DotMark => ({
   _tag: "dot",
   key,
+  ...options,
+});
+
+/**
+ * A horizontal line at `y` or a vertical one at `x`, or a range to `y2` or
+ * `x2`: Astryx's `referenceLine(options)`.
+ */
+export const referenceLine = (
+  options: UtilityOptions<ReferenceLineMark>,
+): ReferenceLineMark => ({ _tag: "referenceLine", ...options });
+
+/** Whiskers from `low` to `high`: Astryx's `errorBar(options)`. */
+export const errorBar = (
+  options: UtilityOptions<ErrorBarMark>,
+): ErrorBarMark => ({
+  _tag: "errorBar",
+  ...options,
+});
+
+/** The area from `lower` to `upper`: Astryx's `band(options)`. */
+export const band = (options: UtilityOptions<BandMark>): BandMark => ({
+  _tag: "band",
   ...options,
 });

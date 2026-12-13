@@ -9,7 +9,15 @@ import {
   shortDate,
 } from "#astryx-effect/chartFormat.ts";
 import type { ChartRow } from "#astryx-effect/chartLayout.ts";
-import { area, bar, dot, line } from "#astryx-effect/chartMarks.ts";
+import {
+  area,
+  band,
+  bar,
+  dot,
+  errorBar,
+  line,
+  referenceLine,
+} from "#astryx-effect/chartMarks.ts";
 import type { Case, Node } from "#parity/cases.ts";
 
 declare module "#parity/cases.ts" {
@@ -76,6 +84,57 @@ const REACH: readonly ChartRow[] = [0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95].map(
       0,
   }),
 );
+
+const COLLECTIONS: readonly ChartRow[] = [
+  {
+    collection: "Linen",
+    low: 18,
+    average: 32,
+    high: 55,
+    lastLow: 15,
+    last: 28,
+    lastHigh: 41,
+  },
+  {
+    collection: "Wool",
+    low: 40,
+    average: 61,
+    high: 90,
+    lastLow: 35,
+    last: 52,
+    lastHigh: 70,
+  },
+  {
+    collection: "Silk",
+    low: 75,
+    average: 98,
+    high: 140,
+    lastLow: 60,
+    last: 85,
+    lastHigh: 120,
+  },
+  {
+    collection: "Cotton",
+    low: 12,
+    average: 22,
+    high: 30,
+    lastLow: 10,
+    last: 19,
+    lastHigh: 33,
+  },
+];
+
+const FORECAST: readonly ChartRow[] = WEEKS.map((row) => {
+  const visits = Number(row.visits);
+  const signups = Number(row.signups);
+  return {
+    ...row,
+    visitsHigh: visits + 12,
+    visitsLow: visits - 9,
+    signupsHigh: signups + 6,
+    signupsLow: signups - 4,
+  };
+});
 
 const AXES = [
   { position: "bottom" },
@@ -660,5 +719,193 @@ export const cases: readonly Case[] = [
     }),
     state: { pointer: { x: 330, y: 150 }, opensPopover: true },
     expectedDiff: WHOLE_PIXEL_POPUP,
+  },
+  {
+    id: "chart-reference-line-y-labels",
+    width: 600,
+    node: chart({
+      data: MONTHS,
+      xKey: "month",
+      series: [
+        line("revenue"),
+        referenceLine({ y: 17.7, label: "Average" }),
+        referenceLine({
+          y: 25,
+          label: "Target",
+          labelPosition: "start",
+          color: dataVars["--color-data-categorical-red"],
+          strokeWidth: 2,
+          strokeDasharray: "2 2",
+        }),
+      ],
+      grid: {},
+      axes: AXES,
+    }),
+  },
+  {
+    id: "chart-reference-line-y-band",
+    width: 600,
+    node: chart({
+      data: MONTHS,
+      xKey: "month",
+      series: [
+        referenceLine({ y: 10, y2: 20, label: "Normal", bandOpacity: 0.2 }),
+        line("revenue"),
+      ],
+      grid: {},
+      axes: AXES,
+    }),
+  },
+  {
+    id: "chart-reference-line-x-band",
+    width: 600,
+    node: chart({
+      data: MONTHS,
+      xKey: "month",
+      series: [
+        bar("revenue"),
+        referenceLine({ x: "Mar", label: "Launch" }),
+        referenceLine({
+          x: "Apr",
+          x2: "May",
+          label: "Sale",
+          labelPosition: "start",
+        }),
+      ],
+      axes: AXES,
+    }),
+  },
+  {
+    id: "chart-reference-line-x-numeric",
+    width: 600,
+    node: chart({
+      data: WEEKS,
+      xKey: "week",
+      series: [
+        line("visits"),
+        referenceLine({ x: 4.5, label: "Release" }),
+        referenceLine({ x: 9, x2: 13, label: "Forecast" }),
+      ],
+      grid: { vertical: true },
+      axes: AXES,
+    }),
+  },
+  {
+    id: "chart-reference-line-widens-y",
+    width: 600,
+    node: chart({
+      data: MONTHS,
+      xKey: "month",
+      series: [
+        line("revenue"),
+        referenceLine({ y: 100, label: "Coverage 100%" }),
+      ],
+      grid: {},
+      axes: AXES,
+    }),
+  },
+  {
+    id: "chart-reference-line-fixed-domain",
+    width: 600,
+    node: chart({
+      data: MONTHS,
+      xKey: "month",
+      series: [
+        line("revenue"),
+        referenceLine({ y: 40, label: "Hidden" }),
+        referenceLine({ y: 25, y2: 45, label: "Cut" }),
+      ],
+      yDomain: [0, 30],
+      grid: {},
+      axes: AXES,
+    }),
+  },
+  {
+    id: "chart-error-bar",
+    width: 600,
+    node: chart({
+      data: COLLECTIONS,
+      xKey: "collection",
+      series: [dot("average"), errorBar({ high: "high", low: "low" })],
+      grid: {},
+      axes: AXES,
+    }),
+  },
+  {
+    id: "chart-error-bar-grouped",
+    width: 600,
+    node: chart({
+      data: COLLECTIONS,
+      xKey: "collection",
+      series: [
+        bar("last", { group: "season", opacity: 0.6 }),
+        bar("average", { group: "season" }),
+        errorBar({ high: "lastHigh", low: "lastLow", series: "last" }),
+        errorBar({
+          high: "high",
+          low: "low",
+          series: "average",
+          capWidth: 12,
+          strokeWidth: 2,
+          color: dataVars["--color-data-categorical-red"],
+        }),
+      ],
+      grid: {},
+      axes: AXES,
+    }),
+  },
+  {
+    id: "chart-band",
+    width: 600,
+    node: chart({
+      data: FORECAST,
+      xKey: "week",
+      series: [
+        line("visits"),
+        band({
+          upper: "visitsHigh",
+          lower: "visitsLow",
+          color: dataVars["--color-data-categorical-green"],
+          opacity: 0.3,
+        }),
+      ],
+      grid: { vertical: true },
+      axes: AXES,
+    }),
+  },
+  {
+    id: "chart-band-follows-line",
+    width: 600,
+    node: chart({
+      data: FORECAST,
+      xKey: "week",
+      series: [
+        band({ upper: "visitsHigh", lower: "visitsLow", series: "visits" }),
+        band({ upper: "signupsHigh", lower: "signupsLow", series: "signups" }),
+        line("visits"),
+        line("signups"),
+      ],
+      grid: { vertical: true },
+      axes: AXES,
+      legend: true,
+    }),
+  },
+  {
+    id: "chart-tooltip-utility-marks",
+    width: 600,
+    node: chart({
+      data: FORECAST,
+      xKey: "week",
+      series: [
+        band({ upper: "visitsHigh", lower: "visitsLow", series: "visits" }),
+        line("visits"),
+        line("signups"),
+        errorBar({ high: "signupsHigh", low: "signupsLow" }),
+        referenceLine({ y: 50, label: "Average" }),
+      ],
+      axes: AXES,
+      tooltip: true,
+    }),
+    state: { pointer: { x: 250, y: 150 }, opensPopover: true },
   },
 ];
