@@ -39,7 +39,8 @@
  *
  *   vp run parity
  *   vp run parity --all
- *   vp run parity --only chart-   # just the cases whose id starts with it
+ *   vp run parity --only chart-   # the cases whose id starts with it, in any case
+ *   vp run parity --only Chart    # or whose component it names; none fails
  *
  * It needs no dev server.
  */
@@ -66,6 +67,7 @@ import {
   reach,
   Reach,
   Scope,
+  selectOnly,
   UPSTREAM,
 } from "./lib/parity-scope.ts";
 import { parityBuild } from "./lib/parity-server.ts";
@@ -629,21 +631,21 @@ const run = Effect.fn("Parity.run")(function* (
       ),
     (page) => Effect.promise(() => page.close()),
   );
-  const cases = listed.filter((item) =>
-    Option.match(only, {
-      onSome: (prefix) => item.id.startsWith(prefix),
-      onNone: () =>
+  const cases = Option.isSome(only)
+    ? yield* selectOnly(only.value, listed)
+    : listed.filter((item) =>
         Reach.$match(reached, {
           Everything: () => true,
           Folders: ({ folders }) =>
             item.folders.some((folder) => folders.has(folder)),
         }),
-    }),
-  );
+      );
   const scopeLines = Reach.$match(reached, {
     Everything: ({ reason }) =>
       Option.isSome(only)
-        ? [`Drawing the cases whose id starts with ${only.value}.`]
+        ? [
+            `Drawing ${String(cases.length)} cases: their id starts with ${only.value}, or their component is it, in any case.`,
+          ]
         : [`Drawing every case: ${reason}.`],
     Folders: ({ folders }) => [
       ...describeReach(folders, cases, listed.length),
@@ -748,7 +750,7 @@ Command.make(
   {
     only: Flag.String("only").pipe(
       Flag.withDescription(
-        "Draw only the cases whose id starts with this, whatever the branch changes",
+        "Draw only the cases whose id starts with this, or whose component it names, ignoring case, whatever the branch changes. Fails when it matches no case",
       ),
       Flag.optional,
     ),
@@ -775,6 +777,7 @@ Command.make(
     [
       "SchemaError",
       "GitError",
+      "NoCaseMatchesError",
       "ParityServerError",
       "PlaywrightError",
       "PngReadError",
