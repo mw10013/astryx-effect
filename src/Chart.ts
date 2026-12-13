@@ -108,7 +108,11 @@ import { VStack } from "./VStack.ts";
 export const ChartProps = Schema.Struct({
   /** Rows to draw: the x field and each series' field. */
   data: Schema.Array(ChartRow),
-  /** The field each row's x is read from. */
+  /**
+   * The field each row's x is read from. On a category x axis, rows that
+   * share an x value share one band, so their points draw at one x: give each
+   * row its own x, such as a time to the second, to draw each one.
+   */
   xKey: Schema.String,
   /** The marks, drawn in order against the shared scales. */
   series: Schema.Array(Mark),

@@ -67,7 +67,14 @@ export type ChartValue = typeof ChartValue.Type;
 export const ChartRow = Schema.Record(Schema.String, ChartValue);
 export type ChartRow = typeof ChartRow.Type;
 
-/** How the y domain is derived when `yDomain` is not set. Default `auto`. */
+/**
+ * How the y domain is derived when `yDomain` is not set. Default `auto`.
+ * - `auto`: bars and areas keep a zero baseline; a chart of lines and dots
+ *   gets headroom so points don't touch the edges.
+ * - `zero`: symmetric around zero, for values on both sides of it such as
+ *   profit and loss. It does not mean "start at zero".
+ * - `data`: a tight fit to the data, with no zero and no headroom.
+ */
 export const YBaseline = Schema.Literals(["auto", "zero", "data"]);
 export type YBaseline = typeof YBaseline.Type;
 
