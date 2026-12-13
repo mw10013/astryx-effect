@@ -147,6 +147,37 @@ describe("Chart on the server, before a width is measured", () => {
       }
     }),
   );
+
+  it.effect(
+    "caps an error bar with a capWidth by strokeWidth stroke at each end",
+    () =>
+      Effect.gen(function* () {
+        // The plot is 244px tall, y in [0, 100] and x in [0, 10]: x 5 is half
+        // the plot, y 75 is 61px down and y 25 is 183px down.
+        const html = yield* serverHtml({
+          data: [{ at: 5, high: 75, low: 25 }],
+          xKey: "at",
+          xDomain: [0, 10],
+          yDomain: [0, 100],
+          series: [errorBar({ high: "high", low: "low", capWidth: 10 })],
+        });
+        const caps = tags(html, "path").filter((path) =>
+          (attr(path, "d") ?? "").startsWith("M0.5,"),
+        );
+        assert.deepStrictEqual(
+          caps.map((cap) => [
+            attr(cap, "d"),
+            attr(cap, "stroke-width"),
+            attr(cap, "vector-effect"),
+          ]),
+          [
+            ["M0.5,60.25v1.5", "10", "non-scaling-stroke"],
+            ["M0.5,182.25v1.5", "10", "non-scaling-stroke"],
+          ],
+        );
+        assert.isUndefined(attr(caps[0] ?? "", "stroke-linecap"));
+      }),
+  );
 });
 
 describe("Chart's area, bar and dot marks on the server", () => {

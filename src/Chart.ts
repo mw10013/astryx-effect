@@ -15,8 +15,9 @@
  * are Astryx's. Before that, strokes keep their width with
  * `vector-effect="non-scaling-stroke"`, dots are round-capped zero-length
  * paths, which stay round under the stretch, and bars draw square corners,
- * since their radius clamps to a fraction of a pixel. Sizes in pixels wait for
- * the width: a reference line's label and an error bar's caps.
+ * since their radius clamps to a fraction of a pixel. An error bar's caps turn
+ * upright: a stroke as tall as the bar's stroke is wide, drawn `capWidth`
+ * wide. A reference line's label waits for the width.
  *
  * The props are data: marks come from `line()`, `area()`, `bar()`, `dot()`,
  * `referenceLine()`, `errorBar()` and `band()` in `chartMarks.ts`, and the
@@ -531,6 +532,11 @@ const referenceLineMark = <M>(
   );
 };
 
+/**
+ * A whisker from `y` to `y0` with a cap at each end. Before measuring, a cap
+ * is a vertical stroke `strokeWidth` tall and `capWidth` wide, the rectangle
+ * the measured horizontal cap draws, since its length in x would stretch.
+ */
 const errorBarMark = <M>(
   h: Html.H<M>,
   plot: Layout,
@@ -540,23 +546,30 @@ const errorBarMark = <M>(
   const width = mark.strokeWidth ?? ERROR_BAR_STROKE_WIDTH;
   const capWidth = mark.capWidth ?? ERROR_BAR_CAP_WIDTH;
   const half = Number.isFinite(capWidth) ? Math.max(0, capWidth) / 2 : 0;
+  const cap = (x: number, at: number) =>
+    plot.width === null
+      ? stroke(
+          h,
+          plot,
+          `M${String(x)},${String(at - width / 2)}v${String(width)}`,
+          color,
+          half * 2,
+        )
+      : segment(
+          h,
+          plot,
+          { x1: x - half, y1: at, x2: x + half, y2: at },
+          color,
+          width,
+        );
   return h.g.children(
     ...whiskers
       .filter((at) => isDrawn(at) && Number.isFinite(at.y0))
       .map(({ x, y, y0 }) =>
         h.g.children(
           segment(h, plot, { x1: x, y1: y, x2: x, y2: y0 }, color, width),
-          ...(plot.width === null
-            ? []
-            : [y, y0].map((at) =>
-                segment(
-                  h,
-                  plot,
-                  { x1: x - half, y1: at, x2: x + half, y2: at },
-                  color,
-                  width,
-                ),
-              )),
+          cap(x, y),
+          cap(x, y0),
         ),
       ),
   );
