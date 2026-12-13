@@ -14,6 +14,8 @@ import { ChartLegendFormats } from "./examples/ChartLegendFormats.ts";
 import chartLegendFormatsCode from "./examples/ChartLegendFormats.ts?raw";
 import { ChartLines } from "./examples/ChartLines.ts";
 import chartLinesCode from "./examples/ChartLines.ts?raw";
+import { ChartUtilityMarks } from "./examples/ChartUtilityMarks.ts";
+import chartUtilityMarksCode from "./examples/ChartUtilityMarks.ts?raw";
 
 export const showcase: Showcase = {
   slug: "chart",
@@ -60,6 +62,14 @@ export const showcase: Showcase = {
         "A `dot` per row. `dodge` spreads the dots of one series that land on the same x side by side, so equal values stay countable.",
       code: chartDotsCode,
       render: (h) => ChartDots(h, {}),
+    },
+    {
+      id: "utility-marks",
+      title: "Reference lines, error bars and bands",
+      description:
+        "`referenceLine` marks a value or a range on either axis, and an automatic axis widens to include it. `errorBar` draws a whisker from `low` to `high` per row, and `band` fills between `lower` and `upper`. A band's `series` names a `line` whose color it takes, and an error bar's names a `bar` whose x it takes. None takes a palette color, a legend item or a tooltip row.",
+      code: chartUtilityMarksCode,
+      render: (h) => ChartUtilityMarks(h, {}),
     },
     {
       id: "axes",
