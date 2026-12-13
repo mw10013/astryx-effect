@@ -491,6 +491,9 @@ const PORTS = [
     file: "Skeleton.ts",
     unlisted: ["aria-hidden", "xstyle"],
   },
+  // `now` is the instant a relative format counts from, which Astryx reads
+  // from the clock.
+  { name: "Timestamp", file: "Timestamp.ts", unlisted: ["now"] },
 ] as const;
 
 const LITERALS =
