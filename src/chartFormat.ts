@@ -209,13 +209,13 @@ const numberText = (
  * `YYYY-MM-DD` is local midnight so the day survives formatting west of UTC.
  * An impossible day, such as `2024-02-31`, is no date.
  */
+const DATE_ONLY = /^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})$/u;
+
 const toDate = (value: Value) => {
   if (typeof value === "number") return new Date(value);
   const text = value.trim();
   if (text === "") return new Date(Number.NaN);
-  const parts = /^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})$/u.exec(
-    text,
-  )?.groups;
+  const parts = DATE_ONLY.exec(text)?.groups;
   if (parts !== undefined) {
     const year = Number(parts.year);
     const month = Number(parts.month);
@@ -236,13 +236,29 @@ const dated = (
   calendar: string,
   options: Intl.DateTimeFormatOptions,
 ) => {
-  const date = toDate(value);
+  const local = toDate(value);
+  // A bare day in a named time zone is that day: UTC midnight, written in UTC,
+  // so a browser east of UTC doesn't write the day before.
+  const isDayInZone =
+    options.timeZone !== undefined &&
+    typeof value === "string" &&
+    DATE_ONLY.test(value.trim());
+  const date = isDayInZone
+    ? new Date(Date.UTC(local.getFullYear(), local.getMonth(), local.getDate()))
+    : local;
   return Number.isNaN(date.getTime())
     ? String(value)
-    : Option.match(dateTimeFormatter({ ...options, calendar }), {
-        onNone: () => String(value),
-        onSome: (formatter) => formatter.format(date),
-      });
+    : Option.match(
+        dateTimeFormatter({
+          ...options,
+          ...(isDayInZone && { timeZone: "UTC" }),
+          calendar,
+        }),
+        {
+          onNone: () => String(value),
+          onSome: (formatter) => formatter.format(date),
+        },
+      );
 };
 
 const formatPresent = (

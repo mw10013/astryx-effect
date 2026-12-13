@@ -118,6 +118,16 @@ describe("formatValueText", () => {
     );
   });
 
+  it("writes a bare day in a named time zone as that day", () => {
+    assert.strictEqual(
+      formatValueText(
+        "2024-01-05",
+        dateTimeFormat({ dateStyle: "medium", timeZone: "Asia/Tokyo" }),
+      ),
+      "Jan 5, 2024",
+    );
+  });
+
   it("reads a value as given when Intl rejects the options", () => {
     assert.deepStrictEqual(
       [
