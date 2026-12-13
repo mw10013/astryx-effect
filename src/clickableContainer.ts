@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx 0.7.19 `hooks/useClickableContainer.ts`, as a mount on the
+ * Ported from Astryx 0.7.23 `hooks/useClickableContainer.ts`, as a mount on the
  * container: a click on the container's surface clicks its own control, the
  * hidden button, link or checkbox marked `FOCUS_OWNER`, so the control's
  * own behavior runs; a click on a nested control stays with that control.
@@ -26,13 +26,15 @@ import { FOCUS_OWNER } from "./focusOwner.ts";
  */
 export const PRESSABLE_CONTAINER = "data-pressable-container";
 
-// Copied from Astryx 0.7.19 `hooks/useClickableContainer.ts`.
+// Copied from Astryx 0.7.23 `hooks/useClickableContainer.ts`.
 const INTERACTIVE_SELECTORS = [
   "button",
   "a",
   "input",
   "select",
   "textarea",
+  "summary",
+  '[contenteditable]:not([contenteditable="false"])',
   '[role="button"]',
   '[role="link"]',
   '[role="checkbox"]',
@@ -40,6 +42,8 @@ const INTERACTIVE_SELECTORS = [
   '[role="switch"]',
   '[role="tab"]',
   '[role="menuitem"]',
+  '[role="menuitemcheckbox"]',
+  '[role="menuitemradio"]',
   '[role="option"]',
   '[role="combobox"]',
   '[role="listbox"]',
@@ -51,7 +55,7 @@ const INTERACTIVE_SELECTORS = [
 const NESTED_PRESS_PAINT = "--_nested-press-paint";
 
 /** Whether `target`, or an element up to `container`, is a control or a control's label. */
-const belongsToControl = (target: Element, container: Element) => {
+export const belongsToControl = (target: Element, container: Element) => {
   for (
     let current: Element | null = target;
     current !== null && current !== container;
@@ -68,7 +72,7 @@ const belongsToControl = (target: Element, container: Element) => {
 };
 
 /** A click that ends a text drag inside the container is not a click on it. */
-const hasTextSelection = (container: Element) => {
+export const hasTextSelection = (container: Element) => {
   const selection = container.ownerDocument.getSelection();
   return (
     selection !== null &&
