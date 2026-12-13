@@ -30,6 +30,12 @@
  * the message log shows each change of the hovered point and a caller
  * wires nothing. `ChartTooltip.ts` draws what the hovered point shows.
  *
+ * With `isPointPressable`, the same columns take a pointer cursor, and a
+ * click on one emits `ChartEvents.PressedPoint` with the row's index in
+ * `data` and its x value as it is, where Astryx takes `interactions`
+ * children. A parent maps it with `onEmit`, say to open a page filtered to
+ * the pressed category. The columns are drawn without `tooltip` too.
+ *
  * Around the plot, as in Astryx: a title and subtitle above it, a
  * `ChartLegend` on any side, where one beside it takes the width from the
  * plot and so moves the width mount onto the plot's own box, and a visually
@@ -39,6 +45,9 @@
  * Effect UI has no SVG `<title>` or `<desc>`, so the chart's image takes its
  * name from `aria-label` alone and its description from the visible
  * subtitle, through `aria-describedby`.
+ *
+ * Left out: pressing a point by keyboard. Astryx's interactions read the
+ * pointer only.
  */
 
 import { spacingVars } from "@astryxdesign/core/theme/tokens.stylex";
@@ -61,6 +70,7 @@ import {
   ChartDomain,
   ChartMarginInput,
   ChartRow,
+  ChartValue,
   hoverColumns,
   isDrawn,
   type Layout,
@@ -84,6 +94,7 @@ import {
 } from "./ChartTooltip.ts";
 import { HStack } from "./HStack.ts";
 import {
+  classOf,
   elementOf,
   type OmittedProps,
   sharedOmissions,
@@ -116,6 +127,8 @@ export const ChartProps = Schema.Struct({
   axes: Schema.optional(Schema.Array(ChartAxisProps)),
   /** The hovered row's values in a card, with a crosshair. Default `false`. */
   tooltip: Schema.optional(Schema.Union([Schema.Boolean, ChartTooltipProps])),
+  /** A click on a point's column emits `PressedPoint`. Default `false`. */
+  isPointPressable: Schema.optional(Schema.Boolean),
   /** A key of the series, one entry each unless it names its own. Default `false`. */
   legend: Schema.optional(Schema.Union([Schema.Boolean, ChartLegendProps])),
   /** The x value's text in the tooltip and the hidden data table. */
@@ -130,7 +143,8 @@ export type ChartProps = typeof ChartProps.Type;
 export const ChartOmittedProps = {
   interactions: {
     rule: "react-runtime",
-    reason: "React elements over the plot; props here are data.",
+    reason:
+      "React elements over the plot; `isPointPressable` and `ChartEvents` press a point.",
   },
   xstyle: {
     rule: "out-of-scope",
@@ -145,12 +159,20 @@ export const ChartOmittedProps = {
   ref: sharedOmissions.ref,
 } as const satisfies OmittedProps;
 
+/** What the chart emits: the row of a point the user clicked. */
+export const ChartEvents = UiSchema.TaggedEnum({
+  /** The row's index in `data` and its x value. */
+  PressedPoint: { index: Schema.Number, x: ChartValue },
+});
+
 const ChartMessage = UiSchema.TaggedEnum({
   MeasuredWidth: { width: Schema.Number },
   /** The pointer moved onto the column where this point is the nearest. */
   Hovered: { hover: ChartHover },
   /** The pointer left the plot. */
   Left: {},
+  /** A click on the column where this row's point is the nearest. */
+  ClickedColumn: { index: Schema.Number },
 });
 
 /** Reports the chart root's content width on each resize. */
@@ -188,6 +210,9 @@ const styles = stylex.create({
     flex: 1,
     minWidth: 0,
     overflow: "clip",
+  },
+  pressableColumn: {
+    cursor: "pointer",
   },
 });
 
@@ -571,6 +596,7 @@ export const Chart = Html.component({
     hovered: Schema.NullOr(ChartHover),
   }),
   message: ChartMessage,
+  events: ChartEvents,
   restore: false,
 }).make({
   init: () => ({ width: null, hovered: null }),
@@ -578,6 +604,13 @@ export const Chart = Html.component({
     MeasuredWidth: ($, { width }) => $.evolve({ width: () => width }),
     Hovered: ($, { hover }) => $.evolve({ hovered: () => hover }),
     Left: ($) => $.evolve({ hovered: () => null }),
+    ClickedColumn: ($, { index }) =>
+      $.emit(
+        ChartEvents.PressedPoint({
+          index,
+          x: $.props.data[index]?.[$.props.xKey] ?? null,
+        }),
+      ),
   },
   view: (h, model) => {
     const { props } = h;
@@ -590,6 +623,7 @@ export const Chart = Html.component({
           ? undefined
           : props.tooltip;
     const hovered = tooltip === undefined ? null : model.hovered;
+    const pressable = props.isPointPressable === true;
     const axisLines = axes.flatMap((axis) => {
       const axisLine = ChartAxisLine(h, plot, axis);
       return axisLine === undefined ? [] : [axisLine];
@@ -611,6 +645,36 @@ export const Chart = Html.component({
             ...legend,
             items: legend.items ?? legendItems(plot.series),
           });
+    const columnLayer = plotLayer(h, plot, "hidden");
+    const pointColumns =
+      tooltip === undefined && !pressable
+        ? undefined
+        : (tooltip === undefined
+            ? columnLayer
+            : columnLayer.on("pointerleave", ChartMessage.Left())
+          ).children(
+            ...hoverColumns(plot).map(({ index, series, x0, x1 }) => {
+              const column = h.rect.attrs({
+                x: String(x0),
+                y: "0",
+                width: String(x1 - x0),
+                height: String(plot.plotHeight),
+                fill: "transparent",
+              });
+              const hoverable =
+                tooltip === undefined
+                  ? column
+                  : column.on(
+                      "pointerenter",
+                      ChartMessage.Hovered({ hover: { index, series } }),
+                    );
+              return pressable
+                ? hoverable
+                    .class(classOf(styles.pressableColumn))
+                    .on("click", ChartMessage.ClickedColumn({ index }))
+                : hoverable;
+            }),
+          );
     const measure = MeasureChartWidth().pipe(
       Mount.map((width) => ChartMessage.MeasuredWidth({ width })),
     );
@@ -642,28 +706,7 @@ export const Chart = Html.component({
               ? undefined
               : plotLayer(h, plot, "visible").children(...axisLines),
             ...axes.map((axis) => ChartAxis(h, plot, axis)),
-            tooltip === undefined
-              ? undefined
-              : plotLayer(h, plot, "hidden")
-                  .on("pointerleave", ChartMessage.Left())
-                  .children(
-                    ...hoverColumns(plot).map(({ index, series, x0, x1 }) =>
-                      h.rect
-                        .attrs({
-                          x: String(x0),
-                          y: "0",
-                          width: String(x1 - x0),
-                          height: String(plot.plotHeight),
-                          fill: "transparent",
-                        })
-                        .on(
-                          "pointerenter",
-                          ChartMessage.Hovered({
-                            hover: { index, series },
-                          }),
-                        ),
-                    ),
-                  ),
+            pointColumns,
             tooltip === undefined || hovered === null
               ? undefined
               : plotLayer(h, plot, "visible").children(
