@@ -57,11 +57,14 @@ import {
   type UtilityMark,
 } from "./chartMarks.ts";
 
-/** One row of chart data: the x field and each series' field. */
-export const ChartRow = Schema.Record(
-  Schema.String,
-  Schema.NullOr(Schema.Union([Schema.Number, Schema.String])),
+/** One field's value in a row of chart data. */
+export const ChartValue = Schema.NullOr(
+  Schema.Union([Schema.Number, Schema.String]),
 );
+export type ChartValue = typeof ChartValue.Type;
+
+/** One row of chart data: the x field and each series' field. */
+export const ChartRow = Schema.Record(Schema.String, ChartValue);
 export type ChartRow = typeof ChartRow.Type;
 
 /** How the y domain is derived when `yDomain` is not set. Default `auto`. */
