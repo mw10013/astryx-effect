@@ -274,6 +274,38 @@ describe("Chart active point", () => {
         "Escape clears a point the data dropped, so it stays gone",
       );
 
+      await page.keyboard.press("Home");
+      await shows("shrinking", /^1\s*2$/u);
+      const stepped = await live("shrinking");
+      await page
+        .getByRole("button", { name: "Bump data" })
+        .evaluate((button: HTMLButtonElement) => {
+          button.click();
+        });
+      await shows("shrinking", /^1\s*3$/u);
+      assert.strictEqual(
+        await live("shrinking"),
+        stepped,
+        "a data change under a keyboard point is not announced",
+      );
+
+      await chart("dots").scrollIntoViewIfNeeded();
+      const dragFrom = await dotAt(0, 0);
+      const dragTo = await dotAt(0, 2);
+      const beforeDrag = await page.locator("output").textContent();
+      await page.mouse.move(dragFrom.x, dragFrom.y);
+      await page.mouse.down();
+      await page.mouse.move(dragTo.x, dragTo.y, { steps: 5 });
+      await page.mouse.up();
+      await page.waitForTimeout(200);
+      assert.strictEqual(
+        await page.locator("output").textContent(),
+        beforeDrag,
+        "a drag from one dot to another presses neither",
+      );
+      await page.mouse.click(dragTo.x, dragTo.y);
+      await pressed("dots:2:3:a");
+
       assert.strictEqual(
         await chart("empty").locator("svg[tabindex]").count(),
         0,

@@ -403,7 +403,10 @@ const pointerSamples = (node: Element) =>
 
 interface PointerState {
   readonly args: typeof PointerArgs.Type;
-  /** The last press, whose pointer type, buttons and pressure a click takes. */
+  /**
+   * The last press: a click takes its pointer type, buttons and pressure,
+   * and presses only the point the press picked.
+   */
   readonly down: PointerInput | undefined;
 }
 
@@ -430,9 +433,13 @@ const stepPointer = (
     pressure: step.pressure,
   };
   if (step.type === "click") {
-    const pressed = { ...(state.down ?? input), x: input.x, y: input.y };
-    const target = pickPoint(dots, columns, pressed) ?? rowAt(columns, input.x);
-    return [state, [{ _tag: "Pressed", target }]];
+    const down = state.down ?? input;
+    const pick = (at: PointerInput) =>
+      pickPoint(dots, columns, at) ?? rowAt(columns, at.x);
+    const target = pick({ ...down, x: input.x, y: input.y });
+    return isSameTarget(pick(down), target)
+      ? [state, [{ _tag: "Pressed", target }]]
+      : [state, []];
   }
   return [
     step.type === "pointerdown" ? { ...state, down: input } : state,
@@ -887,12 +894,14 @@ export const Chart = Html.component({
   model: Schema.Struct({
     width: Schema.NullOr(Schema.Number),
     active: Schema.NullOr(ChartActive),
+    /** The keyboard's last step as the live region reads it. */
+    announcement: Schema.String,
   }),
   message: ChartMessage,
   events: ChartEvents,
   restore: false,
 }).make({
-  init: () => ({ width: null, active: null }),
+  init: () => ({ width: null, active: null, announcement: "" }),
   update: {
     MeasuredWidth: ($, { width }) => $.evolve({ width: () => width }),
     Hovered: ($, { target }) =>
@@ -920,7 +929,10 @@ export const Chart = Html.component({
       const target = steppedTarget(chartTargets(plot), active, key);
       return target === undefined
         ? $.model
-        : $.evolve({ active: () => ({ ...target, by: "keyboard" as const }) });
+        : $.evolve({
+            active: () => ({ ...target, by: "keyboard" as const }),
+            announcement: () => tooltipText(plot, $.props, target),
+          });
     },
     Blurred: ($) =>
       $.model.active?.by === "keyboard"
@@ -1196,9 +1208,7 @@ export const Chart = Html.component({
         : VisuallyHidden(h, { as: "div" })
             .attr("aria-live", "polite")
             .children(
-              active?.by === "keyboard"
-                ? tooltipText(plot, props, active)
-                : undefined,
+              active?.by === "keyboard" ? model.announcement : undefined,
             ),
       dataTable(h, props, label),
     );

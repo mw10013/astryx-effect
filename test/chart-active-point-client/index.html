@@ -30,6 +30,7 @@
         },
         CutData: {},
         RestoreData: {},
+        Bump: {},
       });
 
       const SHRINKING = [
@@ -45,10 +46,14 @@
 
       const ActivePoint = Html.component({
         name: "ActivePoint",
-        model: Schema.Struct({ pressed: Schema.String, rows: Schema.Number }),
+        model: Schema.Struct({
+          pressed: Schema.String,
+          rows: Schema.Number,
+          bump: Schema.Number,
+        }),
         message: PressMessage,
       }).make({
-        init: () => ({ pressed: "none", rows: SHRINKING.length }),
+        init: () => ({ pressed: "none", rows: SHRINKING.length, bump: 0 }),
         update: {
           Pressed: ($, { chart, index, x, series }) =>
             $.evolve({
@@ -57,6 +62,7 @@
             }),
           CutData: ($) => $.evolve({ rows: () => 2 }),
           RestoreData: ($) => $.evolve({ rows: () => SHRINKING.length }),
+          Bump: ($) => $.evolve({ bump: (bump) => bump + 1 }),
         },
         view: (h, model) =>
           h.div.children(
@@ -127,7 +133,10 @@
               Chart(h, {
                 key: "shrinking",
                 props: {
-                  data: SHRINKING.slice(0, model.rows),
+                  data: SHRINKING.slice(0, model.rows).map((row) => ({
+                    ...row,
+                    a: row.a + model.bump,
+                  })),
                   xKey: "x",
                   series: [dot("a")],
                   xDomain: [0, 5],
@@ -143,6 +152,7 @@
             h.button
               .on("click", PressMessage.RestoreData())
               .children("Restore data"),
+            h.button.on("click", PressMessage.Bump()).children("Bump data"),
             h.div.attr("data-chart", "close").children(
               Chart(h, {
                 key: "close",
