@@ -134,3 +134,47 @@ export const reach = (graph: ModuleGraph, traced: readonly string[]): Reach => {
     ),
   });
 };
+
+/** A listed case: its id and the folders it draws, its own first. */
+interface OnlyCandidate {
+  readonly id: string;
+  readonly folders: readonly string[];
+}
+
+class NoCaseMatchesError extends Data.TaggedError("NoCaseMatchesError")<{
+  readonly only: string;
+  readonly components: readonly string[];
+}> {
+  override get message() {
+    return [
+      `--only ${this.only} matches no parity case, so nothing would be checked.`,
+      `Pass a component, or the start of a case id, in any case: ${this.components.join(", ")}.`,
+    ].join("\n");
+  }
+}
+
+/**
+ * The cases `--only` draws: those whose id starts with it, or whose own
+ * folder it names, ignoring case, so `Skeleton`, `skeleton` and `FormLayout`
+ * all pick their component. Fails when it picks none, naming the components.
+ */
+export const selectOnly = <A extends OnlyCandidate>(
+  only: string,
+  cases: readonly A[],
+): Effect.Effect<readonly A[], NoCaseMatchesError> => {
+  const query = only.toLowerCase();
+  const picked = cases.filter(
+    ({ id, folders: [own] }) =>
+      id.toLowerCase().startsWith(query) || own?.toLowerCase() === query,
+  );
+  return picked.length > 0
+    ? Effect.succeed(picked)
+    : Effect.fail(
+        new NoCaseMatchesError({
+          only,
+          components: [
+            ...new Set(cases.flatMap(({ folders: [own] }) => own ?? [])),
+          ].toSorted((a, b) => a.localeCompare(b)),
+        }),
+      );
+};
