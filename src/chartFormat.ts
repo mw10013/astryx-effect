@@ -136,12 +136,6 @@ export const dateTimeFormat = (
 /** Bytes in the largest decimal unit they reach: `1.5 MB`, `980 byte`. */
 export const fileSize: ValueFormat = { _tag: "fileSize" };
 
-/**
- * Formatters by their options, so axis ticks share one per format. The key is
- * the options' JSON with sorted keys, so equal options share a formatter.
- * Options Intl rejects, such as a `unit` style without a `unit`, give none,
- * and the value reads as given: a format never throws, as Astryx's don't.
- */
 const cached = <O extends object, F>(make: (options: O) => F) => {
   const tryMake = Option.liftThrowable(make);
   const cache = new Map<string, Option.Option<F>>();
@@ -168,7 +162,6 @@ const COMPACT: Intl.NumberFormatOptions = {
   maximumFractionDigits: 1,
 };
 
-/** Decimal byte units, smallest first; unit `i` starts at `1000 ** i`. */
 const FILE_SIZE_UNITS = [
   "byte",
   "kilobyte",
@@ -189,7 +182,6 @@ const numeric = (value: Value, format: (n: number) => string) => {
   return Number.isFinite(n) ? format(n) : String(value);
 };
 
-/** `n` in `options`, or `value` as given when Intl rejects them. */
 const numberText = (
   value: Value,
   n: number,
@@ -227,7 +219,6 @@ const toDate = (value: Value) => {
   return new Date(Number.isFinite(asNumber) ? asNumber : text);
 };
 
-/** `value` as a date in `options` and `calendar`, or as given when no date. */
 const dated = (
   value: Value,
   calendar: string,
@@ -242,10 +233,6 @@ const dated = (
       });
 };
 
-/**
- * A present value in `format`, with the calendar Astryx passes a format.
- * Text that is no number or date stays as given.
- */
 const formatPresent = (
   value: Value,
   format: ValueFormat,
@@ -271,8 +258,6 @@ const formatPresent = (
     dateTime: ({ _tag, ...options }) => dated(value, calendar, options),
     fileSize: () =>
       numeric(value, (n) => {
-        // A value that rounds up to 1000 of a unit reads in the next one, so
-        // 999,999 bytes read 1 MB, not 1,000 kB.
         const abs = Math.abs(n);
         const reached = Math.max(
           0,

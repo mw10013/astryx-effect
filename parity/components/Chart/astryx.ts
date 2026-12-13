@@ -6,7 +6,6 @@ import { isPrimaryMark, type Mark } from "#astryx-effect/chartMarks.ts";
 import type { Renderers } from "#parity/astryx.ts";
 import type { NodeOf } from "#parity/cases.ts";
 
-/** Astryx's `ChartValueFormat`, over the values parity's rows hold. */
 type AstryxValueFormat = (
   value: number | string | null | undefined,
   locale?: string,
@@ -22,7 +21,6 @@ const BYTE_UNITS = [
   "petabyte",
 ] as const;
 
-/** A format of finite numbers that keeps any other present value's text. */
 const numeric =
   (format: (n: number, locale?: string) => string): AstryxValueFormat =>
   (value, locale) => {
@@ -33,11 +31,6 @@ const numeric =
 
 const AstryxChart = lazy(async () => {
   const charts = await import("astryx-charts-source");
-  /**
-   * A format as Astryx takes it. Astryx has no `number`, `dateTime` or
-   * `fileSize`, so those are functions over the same `Intl` options, as a
-   * caller would write them.
-   */
   const formatOf = (
     format: ValueFormat | undefined,
   ): AstryxValueFormat | undefined =>

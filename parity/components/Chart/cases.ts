@@ -78,7 +78,6 @@ const SALES: readonly ChartRow[] = [
   { date: "2024-06-15", revenue: 30_250, cost: 8400 },
 ];
 
-/** Hourly instants in UTC, with bytes sent and latencies in milliseconds. */
 const TRAFFIC: readonly ChartRow[] = [
   { hour: "2024-01-05T08:00:00Z", sent: 820, latency: 41.25, p95: 88.125 },
   { hour: "2024-01-05T09:00:00Z", sent: 48_500, latency: 38.5, p95: 79.5 },
@@ -98,7 +97,6 @@ const TRAFFIC: readonly ChartRow[] = [
   { hour: "2024-01-05T13:00:00Z", sent: 960_000, latency: 39.9, p95: 84 },
 ];
 
-/** Time of day in UTC, so parity reads the same on every host. */
 const TIME_OF_DAY = dateTimeFormat({
   hour: "numeric",
   minute: "2-digit",
