@@ -1118,3 +1118,139 @@ export const hoverColumns = (plot: Layout): readonly HoverColumn[] => {
     return x1 > x0 ? [{ index: hit.index, series: hit.series, x0, x1 }] : [];
   });
 };
+
+/** Which point is active: a row, as hover picks it, or one dot in point mode. */
+export const ChartTarget = Schema.Struct({
+  index: Schema.Int,
+  series: Schema.Int,
+  mode: Schema.Literals(["row", "point"]),
+});
+export type ChartTarget = typeof ChartTarget.Type;
+
+/** How far past a dot's radius the pointer still picks it, in pixels. */
+const POINT_REACH_PADDING = 8;
+
+/**
+ * Whether the pointer picks single dots, Astryx's point mode: the chart is
+ * measured, so its units are pixels, it has a primary series, and every
+ * primary series is a dot.
+ */
+export const isPointMode = (plot: Layout) => {
+  const primary = plot.series.filter(isPrimarySeries);
+  return (
+    plot.width !== null &&
+    primary.length > 0 &&
+    primary.every(({ _tag }) => _tag === "dot")
+  );
+};
+
+/** A dot the pointer can pick, its center and radius in plot pixels. */
+export interface EligibleDot {
+  readonly index: number;
+  readonly series: number;
+  readonly x: number;
+  readonly y: number;
+  readonly radius: number;
+}
+
+/**
+ * Each dot the pointer can pick, in paint order, as Astryx's
+ * `collectEligibleDots`: its center is finite, its radius positive, and its
+ * disc overlaps the plot by more than an edge.
+ */
+export const eligibleDots = (plot: Layout): readonly EligibleDot[] =>
+  plot.series.flatMap((series, s) => {
+    if (series._tag !== "dot") return [];
+    const { radius } = series;
+    if (!Number.isFinite(radius) || radius <= 0) return [];
+    if (!(plot.plotWidth > 0) || !(plot.plotHeight > 0)) return [];
+    return series.points.flatMap((point, index) => {
+      if (!isDrawn(point)) return [];
+      const dx = point.x - clamp(point.x, 0, plot.plotWidth);
+      const dy = point.y - clamp(point.y, 0, plot.plotHeight);
+      return dx * dx + dy * dy < radius * radius
+        ? [{ index, series: s, x: point.x, y: point.y, radius }]
+        : [];
+    });
+  });
+
+/**
+ * What a pointer reports, as Astryx reads it: where it is, in plot pixels,
+ * and its type, buttons and pressure, which tell a hovering pen from one in
+ * contact.
+ */
+export interface PointerInput {
+  readonly x: number;
+  readonly y: number;
+  readonly pointerType: string;
+  readonly buttons: number;
+  readonly pressure: number;
+}
+
+/**
+ * Whether the pointer hovers, as Astryx's `ChartTooltip` decides: a mouse, or
+ * a pen whose tip and eraser (buttons 1 and 32) are up, with no pressure
+ * while no button is down.
+ */
+const isHovering = ({ pointerType, buttons, pressure }: PointerInput) =>
+  pointerType === "mouse" ||
+  (pointerType === "pen" &&
+    (buttons & 33) === 0 &&
+    !(buttons === 0 && pressure > 0));
+
+/** The row of the hover column that holds `x`. */
+export const rowAt = (
+  columns: readonly HoverColumn[],
+  x: number,
+): ChartTarget | null => {
+  const column = columns.find(({ x1 }) => x < x1) ?? columns.at(-1);
+  return column === undefined
+    ? null
+    : { index: column.index, series: column.series, mode: "row" };
+};
+
+/**
+ * The point a pointer picks in point mode, as Astryx's `ChartTooltip` and
+ * `pointPick.ts` do: a hovering mouse or pen picks the nearest of `dots`
+ * whose radius plus 8px reaches it, the later-painted on a tie, and nothing
+ * beyond every reach; a touch or a pen in contact picks the row of the
+ * column under it.
+ */
+export const pickPoint = (
+  dots: readonly EligibleDot[],
+  columns: readonly HoverColumn[],
+  input: PointerInput,
+): ChartTarget | null => {
+  if (!isHovering(input)) return rowAt(columns, input.x);
+  let picked: EligibleDot | undefined;
+  let nearest = Number.POSITIVE_INFINITY;
+  for (const dot of dots) {
+    const distance = (dot.x - input.x) ** 2 + (dot.y - input.y) ** 2;
+    if (
+      distance <= (dot.radius + POINT_REACH_PADDING) ** 2 &&
+      distance <= nearest
+    ) {
+      picked = dot;
+      nearest = distance;
+    }
+  }
+  return picked === undefined
+    ? null
+    : { index: picked.index, series: picked.series, mode: "point" };
+};
+
+/**
+ * The points the keyboard steps through, in order: in point mode each dot the
+ * pointer can pick, by x and then paint order, and otherwise each hover
+ * column's point, left to right.
+ */
+export const chartTargets = (plot: Layout): readonly ChartTarget[] =>
+  isPointMode(plot)
+    ? eligibleDots(plot)
+        .toSorted((a, b) => a.x - b.x)
+        .map(({ index, series }) => ({ index, series, mode: "point" }))
+    : hoverColumns(plot).map(({ index, series }) => ({
+        index,
+        series,
+        mode: "row",
+      }));

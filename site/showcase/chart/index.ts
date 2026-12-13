@@ -31,7 +31,7 @@ export const showcase: Showcase = {
       id: "lines",
       title: "Lines over categories",
       description:
-        "Each `line()` takes the next color of the categorical palette. Categories put x on a band scale, each value at its band's center; `grid` and `axes` take `ChartGrid`'s and `ChartAxis`'s props. With `tooltip`, hovering shows the nearest row's values; the chart holds the hovered row itself.",
+        "Each `line()` takes the next color of the categorical palette. Categories put x on a band scale, each value at its band's center; `grid` and `axes` take `ChartGrid`'s and `ChartAxis`'s props. With `tooltip`, hovering shows the nearest row's values, and once the chart has focus the arrow keys, Home and End step through the rows; the chart holds the active row itself.",
       code: chartLinesCode,
       render: (h) => ChartLines(h, {}),
     },
@@ -63,7 +63,7 @@ export const showcase: Showcase = {
       id: "dots",
       title: "Dots",
       description:
-        "A `dot` per row. `dodge` spreads the dots of one series that land on the same x side by side, so equal values stay countable.",
+        "A `dot` per row. `dodge` spreads the dots of one series that land on the same x side by side, so equal values stay countable. With `tooltip`, a chart of dots alone shows the one dot under a mouse, the nearest within its radius plus 8px, and the arrow keys step from dot to dot.",
       code: chartDotsCode,
       render: (h) => ChartDots(h, {}),
     },
@@ -103,7 +103,7 @@ export const showcase: Showcase = {
       id: "press-point",
       title: "Pressing a point",
       description:
-        "With `isPointPressable`, a click on a point's column, the stretch of x where it is the nearest, emits `PressedPoint` with the row's index in `data` and its x value. A parent maps it with `onEmit`, say to open the pressed collection's page. It works with or without `tooltip`; there is no keyboard press, as Astryx's interactions read the pointer only.",
+        "With `isPointPressable`, a click on a point's column, the stretch of x where it is the nearest, emits `PressedPoint` with the row's index in `data` and its x value. A parent maps it with `onEmit`, say to open the pressed collection's page. It works with or without `tooltip`; with it, Enter presses the point the arrow keys reached.",
       code: chartPressPointCode,
       render: (h) => ChartPressPoint(h, {}),
     },

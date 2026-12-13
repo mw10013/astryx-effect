@@ -4,10 +4,15 @@ import { CATEGORICAL, DEFAULT_SERIES_COLOR } from "./chartColors.ts";
 import {
   badgeX,
   type ChartRow,
+  chartTargets,
+  eligibleDots,
   hoverColumns,
+  isPointMode,
   type Layout,
   layout,
   type LayoutInput,
+  pickPoint,
+  type PointerInput,
   type SeriesLayout,
 } from "./chartLayout.ts";
 import {
@@ -563,6 +568,167 @@ describe("chartLayout", () => {
       assert.deepStrictEqual(
         hoverColumns(result).map(({ series }) => series),
         [0, 0, 0, 0],
+      );
+    });
+  });
+
+  describe("point mode", () => {
+    const SCATTER: readonly ChartRow[] = [
+      { x: 2, a: 5, b: 5 },
+      { x: 2.2, a: 5.1, b: 8 },
+      { x: 8, a: 2, b: 2.3 },
+    ];
+    const scatter = (
+      series: LayoutInput["series"],
+      width: number | null = WIDTH,
+    ) =>
+      layout(
+        {
+          data: SCATTER,
+          xKey: "x",
+          series,
+          xDomain: [0, 10],
+          yDomain: [0, 10],
+        },
+        width,
+      );
+    const MOUSE = { pointerType: "mouse", buttons: 0, pressure: 0 };
+    const pick = (
+      result: Layout,
+      x: number,
+      y: number,
+      pointer: Omit<PointerInput, "x" | "y"> = MOUSE,
+    ) =>
+      pickPoint(eligibleDots(result), hoverColumns(result), {
+        ...pointer,
+        x,
+        y,
+      });
+    const pointOf = (result: Layout, series: number, index: number) => {
+      const point = result.series[series]?.points[index];
+      if (point === undefined) assert.fail("no such point");
+      return point;
+    };
+
+    it("is a measured chart whose primary series are all dots", () => {
+      assert.isTrue(isPointMode(scatter([dot("a"), dot("b")])));
+      assert.isTrue(isPointMode(scatter([dot("a"), referenceLine({ y: 4 })])));
+      assert.isFalse(isPointMode(scatter([dot("a"), line("b")])));
+      assert.isFalse(isPointMode(scatter([dot("a")], null)));
+      assert.isFalse(isPointMode(scatter([referenceLine({ y: 4 })])));
+    });
+
+    it("gives a mouse the nearest dot in an overlap, as Astryx does", () => {
+      const result = scatter([dot("a")]);
+      const first = pointOf(result, 0, 0);
+      const second = pointOf(result, 0, 1);
+      assert.isBelow(
+        Math.hypot(second.x - first.x, second.y - first.y),
+        2 * 12,
+        "the two reaches overlap",
+      );
+      const third = (from: number, to: number) => from + (to - from) / 3;
+      assert.deepStrictEqual(
+        pick(result, third(first.x, second.x), third(first.y, second.y)),
+        { index: 0, series: 0, mode: "point" },
+      );
+      assert.deepStrictEqual(
+        pick(result, third(second.x, first.x), third(second.y, first.y)),
+        { index: 1, series: 0, mode: "point" },
+      );
+    });
+
+    it("gives a dot drawn on another to the later-painted one", () => {
+      const result = scatter([dot("a"), dot("b")]);
+      const point = pointOf(result, 0, 0);
+      assert.deepStrictEqual(pick(result, point.x + 1, point.y + 1), {
+        index: 0,
+        series: 1,
+        mode: "point",
+      });
+    });
+
+    it("picks a smaller dot that is nearer, inside a larger one's reach", () => {
+      const result = scatter([
+        dot("a", { radius: 10 }),
+        dot("b", { radius: 2 }),
+      ]);
+      const big = pointOf(result, 0, 2);
+      const small = pointOf(result, 1, 2);
+      assert.deepStrictEqual(pick(result, small.x, small.y + 1), {
+        index: 2,
+        series: 1,
+        mode: "point",
+      });
+      assert.deepStrictEqual(pick(result, big.x, big.y + 17), {
+        index: 2,
+        series: 0,
+        mode: "point",
+      });
+    });
+
+    it("leaves a mouse beyond every reach with no dot", () => {
+      const result = scatter([dot("a", { radius: 6 })]);
+      const point = pointOf(result, 0, 2);
+      assert.deepStrictEqual(pick(result, point.x + 14, point.y), {
+        index: 2,
+        series: 0,
+        mode: "point",
+      });
+      assert.isNull(pick(result, point.x + 14.5, point.y));
+    });
+
+    it("gives a touch or a pen in contact the row of the column under it", () => {
+      const result = scatter([dot("a"), dot("b")]);
+      const first = pointOf(result, 0, 0);
+      const second = pointOf(result, 0, 1);
+      const nearSecond = first.x + (second.x - first.x) * 0.6;
+      const row = { index: 1, series: 0, mode: "row" };
+      for (const pointer of [
+        { pointerType: "touch", buttons: 1, pressure: 0.5 },
+        { pointerType: "pen", buttons: 1, pressure: 0.5 },
+        { pointerType: "pen", buttons: 32, pressure: 0.5 },
+        { pointerType: "pen", buttons: 0, pressure: 0.3 },
+      ])
+        assert.deepStrictEqual(
+          pick(result, nearSecond, first.y, pointer),
+          row,
+          `${pointer.pointerType} ${String(pointer.buttons)}`,
+        );
+      assert.deepStrictEqual(
+        pick(result, first.x, first.y, {
+          pointerType: "pen",
+          buttons: 2,
+          pressure: 0.5,
+        }),
+        { index: 0, series: 1, mode: "point" },
+        "a pen hovering with its barrel button down picks the dot",
+      );
+    });
+
+    it("steps through dots by x then paint order, and through rows otherwise", () => {
+      assert.deepStrictEqual(
+        chartTargets(scatter([dot("a"), dot("b")])).map(
+          ({ index, series, mode }) =>
+            `${String(index)}:${String(series)}:${mode}`,
+        ),
+        [
+          "0:0:point",
+          "0:1:point",
+          "1:0:point",
+          "1:1:point",
+          "2:0:point",
+          "2:1:point",
+        ],
+      );
+      const lines = run({ series: [line("a")] });
+      assert.deepStrictEqual(
+        chartTargets(lines),
+        hoverColumns(lines).map(({ index, series }) => ({
+          index,
+          series,
+          mode: "row",
+        })),
       );
     });
   });

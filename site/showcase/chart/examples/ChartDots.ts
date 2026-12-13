@@ -32,6 +32,7 @@ export const ChartDots = Html.component({
         yDomain: [0, 6],
         grid: {},
         axes: [{ position: "bottom" }, { position: "left", tickCount: 6 }],
+        tooltip: true,
       },
     }),
 });

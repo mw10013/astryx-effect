@@ -28,11 +28,27 @@
  * takes their elements. As in Astryx, the utility marks, a reference line, an
  * error bar and a band, are left out of the image's name and the data table.
  *
- * With `tooltip`, the chart owns hover: a transparent column per point, the
- * stretch of x where that point is the nearest, sends `Hovered` as the
- * pointer enters it, and the plot sends `Left` as the pointer leaves, so
- * the message log shows each change of the hovered point and a caller
- * wires nothing. `ChartTooltip.ts` draws what the hovered point shows.
+ * With `tooltip`, the chart owns the active point: a transparent column per
+ * point, the stretch of x where that point is the nearest, sends `Hovered`
+ * as the pointer enters it, and the plot sends `Left` as the pointer leaves,
+ * so the message log shows each change of the active point and a caller
+ * wires nothing. `ChartTooltip.ts` draws what the active point shows. Once
+ * measured, a chart whose primary series are all dots is in Astryx's point
+ * mode: one transparent rect over the plot takes the pointer in place of the
+ * columns, and its `TrackPointer` mount picks as Astryx does, from the
+ * pointer's native type, buttons and pressure. A hovering mouse or pen makes
+ * the nearest dot within its radius plus 8px active, and none beyond every
+ * reach; a touch or a pen in contact makes the row of the column under it
+ * active.
+ *
+ * With `tooltip`, the chart's image also takes focus, with Astryx's focus
+ * ring, and the keyboard moves the same active point, which Astryx's
+ * pointer-only tooltip has no way to do: ArrowRight and ArrowLeft step to the
+ * next and previous point, the first ArrowRight picking the first, and Home
+ * and End to the first and last. A row chart steps through its columns' points,
+ * a point-mode chart through its dots by x. Escape, or focus leaving, clears a
+ * point the keyboard picked, and a polite live region reads out the card's
+ * text each time a key moves it.
  *
  * With `isPointPressable`, the same columns take a pointer cursor, and a
  * click on one emits `ChartEvents.PressedPoint` with the row's index in
@@ -41,7 +57,10 @@
  * the pressed category. The columns are drawn without `tooltip` too. Above
  * them, each bar's box, cut where it crosses a column's edge, takes a click
  * on that bar and adds its series' key, so a grouped or stacked bar tells
- * which one was pressed; each piece hovers its own column's point.
+ * which one was pressed; each piece hovers its own column's point. In point
+ * mode a click presses what the pointer picks there: a dot, with its series'
+ * key, or else the row of the column under it. Enter presses the active
+ * point.
  *
  * Around the plot, as in Astryx: a title and subtitle above it, a
  * `ChartLegend` on any side, where one beside it takes the width from the
@@ -52,18 +71,17 @@
  * Effect UI has no SVG `<title>` or `<desc>`, so the chart's image takes its
  * name from `aria-label` alone and its description from the visible
  * subtitle, through `aria-describedby`.
- *
- * Left out: pressing a point by keyboard. Astryx's interactions read the
- * pointer only.
  */
 
 import { spacingVars } from "@astryxdesign/core/theme/tokens.stylex";
+import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import * as stylex from "@stylexjs/stylex";
 import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
@@ -79,11 +97,18 @@ import {
   ChartDomain,
   ChartMarginInput,
   ChartRow,
+  ChartTarget,
+  chartTargets,
   ChartValue,
+  eligibleDots,
   hoverColumns,
   isDrawn,
+  isPointMode,
   type Layout,
   layout,
+  pickPoint,
+  type PointerInput,
+  rowAt,
   type Segment,
   type SeriesLayout,
   YBaseline,
@@ -96,10 +121,10 @@ import {
 } from "./ChartLegend.ts";
 import { isPrimaryMark, Mark } from "./chartMarks.ts";
 import {
-  ChartHover,
   ChartTooltipCard,
   ChartTooltipMarks,
   ChartTooltipProps,
+  tooltipText,
 } from "./ChartTooltip.ts";
 import { HStack } from "./HStack.ts";
 import {
@@ -138,9 +163,15 @@ export const ChartProps = Schema.Struct({
   grid: Schema.optional(ChartGridProps),
   /** Axes above the marks, one per edge used. */
   axes: Schema.optional(Schema.Array(ChartAxisProps)),
-  /** The hovered row's values in a card, with a crosshair. Default `false`. */
+  /**
+   * The active point's values in a card, with a crosshair, and the chart
+   * focusable to step through its points by keyboard. Default `false`.
+   */
   tooltip: Schema.optional(Schema.Union([Schema.Boolean, ChartTooltipProps])),
-  /** A click on a point's column emits `PressedPoint`. Default `false`. */
+  /**
+   * A click on a point's column, or Enter on the active point, emits
+   * `PressedPoint`. Default `false`.
+   */
   isPointPressable: Schema.optional(Schema.Boolean),
   /** A key of the series, one entry each unless it names its own. Default `false`. */
   legend: Schema.optional(Schema.Union([Schema.Boolean, ChartLegendProps])),
@@ -175,8 +206,9 @@ export const ChartOmittedProps = {
 /** What the chart emits: the row of a point the user clicked. */
 export const ChartEvents = UiSchema.TaggedEnum({
   /**
-   * The row's index in `data`, its x value, and the `key` of the bar
-   * pressed, absent when the click lands in the row's column on no bar.
+   * The row's index in `data`, its x value, and the `key` of the bar or the
+   * point-mode dot pressed, absent for a row: a click in its column on no
+   * bar, or Enter on it.
    */
   PressedPoint: {
     index: Schema.Int,
@@ -185,19 +217,85 @@ export const ChartEvents = UiSchema.TaggedEnum({
   },
 });
 
+/** The point that is active, and whether a key or the pointer moved it there. */
+const ChartActive = Schema.Struct({
+  ...ChartTarget.fields,
+  by: Schema.Literals(["pointer", "keyboard"]),
+});
+type ChartActive = typeof ChartActive.Type;
+
+const StepKey = Schema.Literals(["ArrowRight", "ArrowLeft", "Home", "End"]);
+type StepKey = typeof StepKey.Type;
+const ChartKey = Schema.Union([StepKey, Schema.Literals(["Escape", "Enter"])]);
+
 const ChartMessage = UiSchema.TaggedEnum({
   MeasuredWidth: { width: Schema.Number },
-  /** The pointer moved onto the column where this point is the nearest. */
-  Hovered: { hover: ChartHover },
-  /** The pointer left the plot. */
+  /** The pointer moved onto the column or the dot's reach where `target` is active. */
+  Hovered: { target: ChartTarget },
+  /** The pointer left the plot, or, in point mode, every dot's reach. */
   Left: {},
-  /** A click on this row's column, or on its bar of the `series` key. */
-  ClickedColumn: {
+  /** A key the focused chart acts on. */
+  PressedKey: { key: ChartKey },
+  /** Focus left the chart. */
+  Blurred: {},
+  /** A click on this row's column, or on its bar or dot of the `series` key. */
+  ClickedPoint: {
     index: Schema.Int,
     x: ChartValue,
     series: Schema.optional(Schema.String),
   },
 });
+
+/** The `key` of the series at `series` when it is a dot, as a picked dot's is. */
+const dotKey = (plot: Layout, series: number) => {
+  const laidOut = plot.series[series];
+  return laidOut?._tag === "dot" ? laidOut.mark.key : undefined;
+};
+
+/**
+ * `active` while the chart still draws its point, and `null` once a change
+ * to its data or marks took the point away.
+ */
+const currentActive = (plot: Layout, active: ChartActive | null) =>
+  active !== null &&
+  (active.mode === "point"
+    ? chartTargets(plot).filter(({ mode }) => mode === "point")
+    : hoverColumns(plot)
+  ).some(
+    ({ index, series }) => index === active.index && series === active.series,
+  )
+    ? active
+    : null;
+
+/**
+ * The point a step key moves to among `targets`: the next or previous, the
+ * first or last. With none active, ArrowRight picks the first and ArrowLeft
+ * the last.
+ */
+const steppedTarget = (
+  targets: readonly ChartTarget[],
+  active: ChartActive | null,
+  key: StepKey,
+) => {
+  const last = targets.length - 1;
+  const at =
+    active === null
+      ? -1
+      : targets.findIndex(
+          (target) =>
+            target.index === active.index &&
+            target.series === active.series &&
+            target.mode === active.mode,
+        );
+  const position = Match.value(key).pipe(
+    Match.when("Home", () => 0),
+    Match.when("End", () => last),
+    Match.when("ArrowRight", () => (at < 0 ? 0 : Math.min(at + 1, last))),
+    Match.when("ArrowLeft", () => (at < 0 ? last : Math.max(at - 1, 0))),
+    Match.exhaustive,
+  );
+  return targets[position];
+};
 
 /** Reports the chart root's content width on each resize. */
 export const MeasureChartWidth = Mount.makeStream(
@@ -220,6 +318,172 @@ export const MeasureChartWidth = Mount.makeStream(
           }),
       ),
     ).pipe(Stream.changes),
+);
+
+/** What `TrackPointer` picks from, in plot pixels. */
+const PointerArgs = Schema.Struct({
+  plotWidth: Schema.Number,
+  plotHeight: Schema.Number,
+  dots: Schema.Array(
+    Schema.Struct({
+      index: Schema.Int,
+      series: Schema.Int,
+      x: Schema.Number,
+      y: Schema.Number,
+      radius: Schema.Number,
+    }),
+  ),
+  columns: Schema.Array(
+    Schema.Struct({
+      index: Schema.Int,
+      series: Schema.Int,
+      x0: Schema.Number,
+      x1: Schema.Number,
+    }),
+  ),
+});
+
+const POINTER_EVENTS = [
+  "pointermove",
+  "pointerdown",
+  "pointerup",
+  "pointerleave",
+  "click",
+] as const;
+
+/** A pointer event on the plot, its position as a fraction of the plot's box. */
+interface PointerSample {
+  readonly type: (typeof POINTER_EVENTS)[number];
+  readonly fx: number;
+  readonly fy: number;
+  readonly pointerType: string;
+  readonly buttons: number;
+  readonly pressure: number;
+}
+
+/** What `TrackPointer` reports: a new pick under the pointer, or a click's. */
+interface PointerPick {
+  readonly _tag: "Hovered" | "Pressed";
+  readonly target: ChartTarget | null;
+}
+
+const isSameTarget = Schema.toEquivalence(Schema.NullOr(ChartTarget));
+
+/** Each pointer event on `node`, in the order the browser sends them. */
+const pointerSamples = (node: Element) =>
+  Stream.callback<PointerSample>((queue) =>
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        const listening = new AbortController();
+        for (const type of POINTER_EVENTS)
+          node.addEventListener(
+            type,
+            (event: Event) => {
+              if (!(event instanceof MouseEvent)) return;
+              const box = node.getBoundingClientRect();
+              const isPointer = event instanceof PointerEvent;
+              Queue.offerUnsafe(queue, {
+                type,
+                fx: (event.clientX - box.left) / box.width,
+                fy: (event.clientY - box.top) / box.height,
+                pointerType: isPointer ? event.pointerType : "mouse",
+                buttons: event.buttons,
+                pressure: isPointer ? event.pressure : 0,
+              });
+            },
+            { signal: listening.signal },
+          );
+        return listening;
+      }),
+      (listening) =>
+        Effect.sync(() => {
+          listening.abort();
+        }),
+    ),
+  );
+
+interface PointerState {
+  readonly args: typeof PointerArgs.Type;
+  /**
+   * The last press: a click takes its pointer type, buttons and pressure,
+   * and presses only the point the press picked.
+   */
+  readonly down: PointerInput | undefined;
+  /** Where the last press was released, which a click's whole pixels blur. */
+  readonly up: PointerInput | undefined;
+}
+
+const hovered = (target: ChartTarget | null): PointerPick => ({
+  _tag: "Hovered",
+  target,
+});
+
+/** What one pointer event, or new args, picks on a point-mode plot. */
+const stepPointer = (
+  state: PointerState,
+  step:
+    | PointerSample
+    | { readonly type: "args"; readonly args: PointerState["args"] },
+): readonly [PointerState, readonly PointerPick[]] => {
+  if (step.type === "args") return [{ ...state, args: step.args }, []];
+  if (step.type === "pointerleave") return [state, [hovered(null)]];
+  const { plotWidth, plotHeight, dots, columns } = state.args;
+  const input: PointerInput = {
+    x: step.fx * plotWidth,
+    y: step.fy * plotHeight,
+    pointerType: step.pointerType,
+    buttons: step.buttons,
+    pressure: step.pressure,
+  };
+  if (step.type === "pointerup") return [{ ...state, up: input }, []];
+  if (step.type === "click") {
+    const down = state.down ?? input;
+    const { x, y } = state.up ?? input;
+    const pick = (at: PointerInput) =>
+      pickPoint(dots, columns, at) ?? rowAt(columns, at.x);
+    const target = pick({ ...down, x, y });
+    const consumed = { ...state, down: undefined, up: undefined };
+    return isSameTarget(pick(down), target)
+      ? [consumed, [{ _tag: "Pressed", target }]]
+      : [consumed, []];
+  }
+  return [
+    step.type === "pointerdown"
+      ? { ...state, down: input, up: undefined }
+      : state,
+    [hovered(pickPoint(dots, columns, input))],
+  ];
+};
+
+/**
+ * Picks the point under the pointer on a point-mode plot, `node` spanning
+ * it. Reports a pick only when it changes, `null` beyond every reach and
+ * when the pointer leaves, and each click's pick. A click takes the pointer
+ * type, buttons and pressure of the press before it, so a touch tap, whose
+ * pointer leaves before its click, presses the row it showed.
+ */
+export const TrackPointer = Mount.makeStream(
+  "Chart.TrackPointer",
+  { args: PointerArgs },
+  (node: Element, args, changes) =>
+    Stream.merge(
+      Stream.map(changes, (latest) => ({
+        type: "args" as const,
+        args: latest,
+      })),
+      pointerSamples(node),
+    ).pipe(
+      Stream.mapAccum(
+        (): PointerState => ({ args, down: undefined, up: undefined }),
+        stepPointer,
+      ),
+      Stream.changesWith(
+        (a: PointerPick, b: PointerPick) =>
+          a._tag === "Hovered" &&
+          b._tag === "Hovered" &&
+          isSameTarget(a.target, b.target),
+      ),
+    ),
 );
 
 // Copied from Astryx's charts 0.7.24-canary.ge73b067 `Chart.tsx`.
@@ -637,18 +901,52 @@ export const Chart = Html.component({
   props: ChartProps,
   model: Schema.Struct({
     width: Schema.NullOr(Schema.Number),
-    hovered: Schema.NullOr(ChartHover),
+    active: Schema.NullOr(ChartActive),
+    /** The keyboard's last step as the live region reads it. */
+    announcement: Schema.String,
   }),
   message: ChartMessage,
   events: ChartEvents,
   restore: false,
 }).make({
-  init: () => ({ width: null, hovered: null }),
+  init: () => ({ width: null, active: null, announcement: "" }),
   update: {
     MeasuredWidth: ($, { width }) => $.evolve({ width: () => width }),
-    Hovered: ($, { hover }) => $.evolve({ hovered: () => hover }),
-    Left: ($) => $.evolve({ hovered: () => null }),
-    ClickedColumn: ($, { index, x, series }) =>
+    Hovered: ($, { target }) =>
+      $.evolve({ active: () => ({ ...target, by: "pointer" as const }) }),
+    Left: ($) => $.evolve({ active: () => null }),
+    PressedKey: ($, { key }) => {
+      const plot = layout($.props, $.model.width);
+      const active = currentActive(plot, $.model.active);
+      if (key === "Escape")
+        return $.model.active?.by === "keyboard"
+          ? $.evolve({ active: () => null })
+          : $.model;
+      if (key === "Enter") {
+        if (active === null) return $.model;
+        const { index } = active;
+        const x = $.props.data[index]?.[$.props.xKey] ?? null;
+        const series =
+          active.mode === "point" ? dotKey(plot, active.series) : undefined;
+        return $.emit(
+          ChartEvents.PressedPoint(
+            series === undefined ? { index, x } : { index, x, series },
+          ),
+        );
+      }
+      const target = steppedTarget(chartTargets(plot), active, key);
+      return target === undefined
+        ? $.model
+        : $.evolve({
+            active: () => ({ ...target, by: "keyboard" as const }),
+            announcement: () => tooltipText(plot, $.props, target),
+          });
+    },
+    Blurred: ($) =>
+      $.model.active?.by === "keyboard"
+        ? $.evolve({ active: () => null })
+        : $.model,
+    ClickedPoint: ($, { index, x, series }) =>
       $.emit(
         ChartEvents.PressedPoint(
           series === undefined ? { index, x } : { index, x, series },
@@ -665,7 +963,8 @@ export const Chart = Html.component({
         : props.tooltip === false
           ? undefined
           : props.tooltip;
-    const hovered = tooltip === undefined ? null : model.hovered;
+    const active =
+      tooltip === undefined ? null : currentActive(plot, model.active);
     const pressable = props.isPointPressable === true;
     const axisLines = axes.flatMap((axis) => {
       const axisLine = ChartAxisLine(h, plot, axis);
@@ -714,7 +1013,7 @@ export const Chart = Html.component({
                     .class(classOf(styles.pressableColumn))
                     .on(
                       "click",
-                      ChartMessage.ClickedColumn({
+                      ChartMessage.ClickedPoint({
                         index,
                         x: xOf(index),
                         series: series.mark.key,
@@ -726,9 +1025,10 @@ export const Chart = Html.component({
                         hit.on(
                           "pointerenter",
                           ChartMessage.Hovered({
-                            hover: {
+                            target: {
                               index: column.index,
                               series: column.series,
+                              mode: "row",
                             },
                           }),
                         ),
@@ -738,43 +1038,92 @@ export const Chart = Html.component({
             : [],
         )
       : [];
+    const rowColumns = () =>
+      (tooltip === undefined
+        ? columnLayer
+        : columnLayer.on("pointerleave", ChartMessage.Left())
+      ).children(
+        ...columns.map(({ index, series, x0, x1 }) => {
+          const column = h.rect.attrs({
+            x: String(x0),
+            y: "0",
+            width: String(x1 - x0),
+            height: String(plot.plotHeight),
+            fill: "transparent",
+          });
+          const hoverable =
+            tooltip === undefined
+              ? column
+              : column.on(
+                  "pointerenter",
+                  ChartMessage.Hovered({
+                    target: { index, series, mode: "row" },
+                  }),
+                );
+          return pressable
+            ? hoverable
+                .class(classOf(styles.pressableColumn))
+                .on(
+                  "click",
+                  ChartMessage.ClickedPoint({ index, x: xOf(index) }),
+                )
+            : hoverable;
+        }),
+        barHits.length === 0 ? undefined : h.g.children(...barHits),
+      );
+    const capture = h.rect.attrs({
+      x: "0",
+      y: "0",
+      width: String(plot.plotWidth),
+      height: String(plot.plotHeight),
+      fill: "transparent",
+    });
+    const pointerCapture = () =>
+      columnLayer.children(
+        (pressable
+          ? capture.class(classOf(styles.pressableColumn))
+          : capture
+        ).onMount(
+          TrackPointer({
+            plotWidth: plot.plotWidth,
+            plotHeight: plot.plotHeight,
+            dots: eligibleDots(plot),
+            columns,
+          }).pipe(
+            Mount.map(({ _tag, target }) => {
+              if (_tag === "Hovered") {
+                if (tooltip === undefined) return Component.noop;
+                return target === null
+                  ? ChartMessage.Left()
+                  : ChartMessage.Hovered({ target });
+              }
+              if (!pressable || target === null) return Component.noop;
+              const { index, series, mode } = target;
+              return ChartMessage.ClickedPoint({
+                index,
+                x: xOf(index),
+                series: mode === "point" ? dotKey(plot, series) : undefined,
+              });
+            }),
+          ),
+        ),
+      );
     const pointColumns =
       tooltip === undefined && !pressable
         ? undefined
-        : (tooltip === undefined
-            ? columnLayer
-            : columnLayer.on("pointerleave", ChartMessage.Left())
-          ).children(
-            ...columns.map(({ index, series, x0, x1 }) => {
-              const column = h.rect.attrs({
-                x: String(x0),
-                y: "0",
-                width: String(x1 - x0),
-                height: String(plot.plotHeight),
-                fill: "transparent",
-              });
-              const hoverable =
-                tooltip === undefined
-                  ? column
-                  : column.on(
-                      "pointerenter",
-                      ChartMessage.Hovered({ hover: { index, series } }),
-                    );
-              return pressable
-                ? hoverable
-                    .class(classOf(styles.pressableColumn))
-                    .on(
-                      "click",
-                      ChartMessage.ClickedColumn({ index, x: xOf(index) }),
-                    )
-                : hoverable;
-            }),
-            barHits.length === 0 ? undefined : h.g.children(...barHits),
-          );
+        : isPointMode(plot)
+          ? pointerCapture()
+          : rowColumns();
+    const onKey = ({ key, alt, ctrl, meta }: Html.KeyPayload) => {
+      if (alt || ctrl || meta || !Schema.is(ChartKey)(key)) return undefined;
+      if (key === "Escape" && model.active?.by !== "keyboard") return undefined;
+      if (key === "Enter" && (!pressable || active === null)) return undefined;
+      return ChartMessage.PressedKey({ key });
+    };
     const measure = MeasureChartWidth().pipe(
       Mount.map((width) => ChartMessage.MeasuredWidth({ width })),
     );
-    const svg = h.svg
+    const image = h.svg
       .attrs({
         role: "img",
         height: String(plot.height),
@@ -785,38 +1134,46 @@ export const Chart = Html.component({
         width: `calc(100% - ${String(plot.margin.left + plot.margin.right)}px)`,
         marginLeft: `${String(plot.margin.left)}px`,
         overflow: "visible",
-      })
-      .children(
-        h.g
-          .attr("transform", `translate(0,${String(plot.margin.top)})`)
-          .children(
-            props.grid === undefined
-              ? undefined
-              : plotLayer(h, plot, "visible").children(
-                  ...ChartGrid(h, plot, props.grid),
-                ),
-            plotLayer(h, plot, "hidden").children(
-              ...plot.series.map(seriesMark(h, plot)),
-            ),
-            ...(plot.width === null
-              ? plot.series.map((series) =>
-                  series._tag === "referenceLine" && series.badge !== undefined
-                    ? annotationBadge(h, plot, series.badge, series.color)
-                    : undefined,
-                )
-              : []),
-            axisLines.length === 0
-              ? undefined
-              : plotLayer(h, plot, "visible").children(...axisLines),
-            ...axes.map((axis) => ChartAxis(h, plot, axis)),
-            pointColumns,
-            tooltip === undefined || hovered === null
-              ? undefined
-              : plotLayer(h, plot, "visible").children(
-                  ...ChartTooltipMarks(h, plot, props, hovered, tooltip),
-                ),
+      });
+    const svg = (
+      tooltip === undefined || chartTargets(plot).length === 0
+        ? image
+        : image
+            .attr("tabindex", "0")
+            .class(classOf(focusOutlineStyles.focusVisible))
+            .on("keydown", onKey, { preventDefault: true })
+            .on("blur", ChartMessage.Blurred())
+    ).children(
+      h.g
+        .attr("transform", `translate(0,${String(plot.margin.top)})`)
+        .children(
+          props.grid === undefined
+            ? undefined
+            : plotLayer(h, plot, "visible").children(
+                ...ChartGrid(h, plot, props.grid),
+              ),
+          plotLayer(h, plot, "hidden").children(
+            ...plot.series.map(seriesMark(h, plot)),
           ),
-      );
+          ...(plot.width === null
+            ? plot.series.map((series) =>
+                series._tag === "referenceLine" && series.badge !== undefined
+                  ? annotationBadge(h, plot, series.badge, series.color)
+                  : undefined,
+              )
+            : []),
+          axisLines.length === 0
+            ? undefined
+            : plotLayer(h, plot, "visible").children(...axisLines),
+          ...axes.map((axis) => ChartAxis(h, plot, axis)),
+          pointColumns,
+          tooltip === undefined || active === null
+            ? undefined
+            : plotLayer(h, plot, "visible").children(
+                ...ChartTooltipMarks(h, plot, props, active, tooltip),
+              ),
+        ),
+    );
     const sideLegend = legend !== undefined && isSideLegend(legend.position);
     const container = withStyleX(elementOf(h, "div"), styles.container);
     return (sideLegend ? container : container.onMount(measure)).children(
@@ -851,9 +1208,16 @@ export const Chart = Html.component({
               svg,
               legendPosition === "bottom" ? legendView : undefined,
             ),
-      tooltip === undefined || hovered === null
+      tooltip === undefined
         ? undefined
-        : ChartTooltipCard(h, plot, props, hovered, tooltip),
+        : VisuallyHidden(h, { as: "div" })
+            .attr("aria-live", "polite")
+            .children(
+              active?.by === "keyboard" ? model.announcement : undefined,
+            ),
+      tooltip === undefined || active === null
+        ? undefined
+        : ChartTooltipCard(h, plot, props, active, tooltip),
       dataTable(h, props, label),
     );
   },
