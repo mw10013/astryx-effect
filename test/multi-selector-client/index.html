@@ -1,0 +1,69 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>MultiSelector picks</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Effect from "effect/Effect";
+      import * as Layer from "effect/Layer";
+      import * as Schema from "effect/Schema";
+      import * as BrowserHost from "effect/ui/html/BrowserHost";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import { MultiSelector } from "../../src/MultiSelector.ts";
+
+      const TAGS = [
+        { value: "sale", label: "Sale" },
+        { value: "new", label: "New arrival" },
+        { value: "gift", label: "Gift idea" },
+        { value: "rare", label: "Rare", disabled: true },
+      ];
+
+      const Message = UiSchema.TaggedEnum({
+        Picked: { value: Schema.Array(Schema.String) },
+      });
+
+      const Page = Html.component({
+        name: "Page",
+        model: Schema.Struct({ tags: Schema.Array(Schema.String) }),
+        message: Message,
+      }).make({
+        init: () => ({ tags: [] }),
+        update: ($, { value }) => $.evolve({ tags: () => value }),
+        view: (h, model) =>
+          h.div.children(
+            MultiSelector(h, {
+              key: "tags",
+              label: "Tags",
+              options: TAGS,
+              triggerDisplay: "badges",
+              hasSelectAll: true,
+              hasClear: true,
+              props: { value: model.tags },
+              onEmit: { Picked: ({ value }) => Message.Picked({ value }) },
+            }),
+            MultiSelector(h, {
+              key: "search",
+              label: "Searched tags",
+              options: TAGS,
+              triggerDisplay: "badges",
+              hasSearch: true,
+              hasSelectAll: true,
+              props: { value: model.tags },
+              onEmit: { Picked: ({ value }) => Message.Picked({ value }) },
+            }),
+            h.output.children(`tags=${model.tags.join(",")}`),
+          ),
+      });
+      BrowserHost.mount(Page, {}, document.querySelector("#mounted"), {
+        head: false,
+        key: "page",
+      }).pipe(Layer.launch, Effect.runFork);
+    </script>
+  </body>
+</html>
