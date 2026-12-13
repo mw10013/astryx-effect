@@ -2,11 +2,11 @@ import path from "node:path";
 
 import { assert, describe, it } from "@effect/vitest";
 import stylex from "@stylexjs/unplugin";
-import { chromium } from "playwright";
+import { chromium, type Locator } from "playwright";
 import { createServer } from "vite";
 
 describe("Chart press", () => {
-  it("emits the pressed row's index and x from a bar's band and a line point's stretch, with a pointer cursor only when pressable", async () => {
+  it("emits the pressed row's index and x from a bar's band and a line point's stretch, and the pressed bar's series, with a pointer cursor only when pressable", async () => {
     const server = await createServer({
       configFile: false,
       root: path.join(import.meta.dirname, "chart-press-client"),
@@ -43,8 +43,18 @@ describe("Chart press", () => {
         ),
         ["pointer", "pointer", "pointer"],
       );
-      await bars.nth(1).click();
-      await shows("bars:1:Boots");
+      const clickColumnTop = async (column: Locator) => {
+        const box = await column.boundingBox();
+        assert.isNotNull(box);
+        if (box !== null)
+          await page.mouse.click(box.x + box.width / 2, box.y + 2);
+      };
+      const barHits = (chart: string) =>
+        page.locator(`[data-chart="${chart}"] path[fill="transparent"]`);
+      await barHits("bars").nth(1).click();
+      await shows("bars:1:Boots:count");
+      await clickColumnTop(bars.nth(0));
+      await shows("bars:0:Coats:no series");
 
       const lines = columns("lines");
       assert.strictEqual(await lines.count(), 3, "one column per point");
@@ -54,9 +64,23 @@ describe("Chart press", () => {
         const farFromDayFive = last.x + 4;
         await page.mouse.click(farFromDayFive, last.y + last.height / 2);
       }
-      await shows("lines:2:5");
+      await shows("lines:2:5:no series");
       await lines.nth(0).click();
-      await shows("lines:0:1");
+      await shows("lines:0:1:no series");
+
+      const [, q2Coats, q1Boots] = await barHits("grouped").all();
+      await q1Boots?.click();
+      await shows("grouped:0:Q1:boots");
+      await q2Coats?.click();
+      await shows("grouped:1:Q2:coats");
+      await clickColumnTop(columns("grouped").nth(0));
+      await shows("grouped:0:Q1:no series");
+
+      const [q1Base, , q1Top] = await barHits("stacked").all();
+      await q1Top?.click();
+      await shows("stacked:0:Q1:boots");
+      await q1Base?.click();
+      await shows("stacked:0:Q1:coats");
 
       assert.strictEqual(
         await columns("plain").count(),
