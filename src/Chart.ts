@@ -19,7 +19,8 @@
  * upright: a stroke as tall as the bar's stroke is wide, drawn `capWidth`
  * wide. A reference line's label is text, which must not stretch: it sits
  * after the marks in the frame the axis labels use, its x a CSS `clamp()` of
- * the plot's width that lands it where the measured label lands.
+ * the plot's width. On a numeric x, the measured scale insets its ends by the
+ * dots' radius, so the label, like the marks, moves by up to that once measured.
  *
  * The props are data: marks come from `line()`, `area()`, `bar()`, `dot()`,
  * `referenceLine()`, `errorBar()` and `band()` in `chartMarks.ts`, and the
