@@ -8,15 +8,80 @@
  * `compactNumber` or `currency("$")` from this file, and `formatValueText`
  * applies it as Astryx's formatter would.
  *
+ * Beyond Astryx's own formatters, `numberFormat` and `dateTimeFormat` take
+ * `Intl` options, and `fileSize` writes bytes. A `dateTimeFormat` without
+ * `timeZone` reads in the host's time zone, so a time of day can differ
+ * between the server and the browser: set `timeZone` when both render it.
+ *
  * Text is English and dates Gregorian, Astryx's defaults without a provider.
- * Left out: a custom format function, and the calendar and locale Astryx's
- * provider passes.
+ * Left out: a custom format function, which data cannot carry, and the
+ * calendar and locale Astryx's provider passes.
  */
 
 import * as Match from "effect/Match";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import { LOCALE } from "./locale.ts";
+
+const NumberFormatOptions = {
+  style: Schema.optional(
+    Schema.Literals(["decimal", "percent", "currency", "unit"]),
+  ),
+  currency: Schema.optional(Schema.String),
+  currencyDisplay: Schema.optional(
+    Schema.Literals(["symbol", "narrowSymbol", "code", "name"]),
+  ),
+  unit: Schema.optional(Schema.String),
+  unitDisplay: Schema.optional(Schema.Literals(["short", "narrow", "long"])),
+  notation: Schema.optional(
+    Schema.Literals(["standard", "scientific", "engineering", "compact"]),
+  ),
+  compactDisplay: Schema.optional(Schema.Literals(["short", "long"])),
+  signDisplay: Schema.optional(
+    Schema.Literals(["auto", "never", "always", "exceptZero", "negative"]),
+  ),
+  useGrouping: Schema.optional(Schema.Boolean),
+  minimumIntegerDigits: Schema.optional(Schema.Number),
+  minimumFractionDigits: Schema.optional(Schema.Number),
+  maximumFractionDigits: Schema.optional(Schema.Number),
+  minimumSignificantDigits: Schema.optional(Schema.Number),
+  maximumSignificantDigits: Schema.optional(Schema.Number),
+};
+
+const DateTimeFormatOptions = {
+  dateStyle: Schema.optional(
+    Schema.Literals(["full", "long", "medium", "short"]),
+  ),
+  timeStyle: Schema.optional(
+    Schema.Literals(["full", "long", "medium", "short"]),
+  ),
+  weekday: Schema.optional(Schema.Literals(["long", "short", "narrow"])),
+  era: Schema.optional(Schema.Literals(["long", "short", "narrow"])),
+  year: Schema.optional(Schema.Literals(["numeric", "2-digit"])),
+  month: Schema.optional(
+    Schema.Literals(["numeric", "2-digit", "long", "short", "narrow"]),
+  ),
+  day: Schema.optional(Schema.Literals(["numeric", "2-digit"])),
+  hour: Schema.optional(Schema.Literals(["numeric", "2-digit"])),
+  minute: Schema.optional(Schema.Literals(["numeric", "2-digit"])),
+  second: Schema.optional(Schema.Literals(["numeric", "2-digit"])),
+  fractionalSecondDigits: Schema.optional(Schema.Literals([1, 2, 3])),
+  hour12: Schema.optional(Schema.Boolean),
+  hourCycle: Schema.optional(Schema.Literals(["h11", "h12", "h23", "h24"])),
+  timeZone: Schema.optional(Schema.String),
+  timeZoneName: Schema.optional(
+    Schema.Literals([
+      "short",
+      "long",
+      "shortOffset",
+      "longOffset",
+      "shortGeneric",
+      "longGeneric",
+    ]),
+  ),
+  dayPeriod: Schema.optional(Schema.Literals(["narrow", "short", "long"])),
+};
 
 export const ValueFormat = Schema.Union([
   /** `$1.5K`: the symbol after the sign, compact from 1000. */
@@ -29,8 +94,17 @@ export const ValueFormat = Schema.Union([
   Schema.TaggedStruct("shortDate", {}),
   /** `Jan 2024`. */
   Schema.TaggedStruct("monthYear", {}),
+  /** `1,234.57` with `maximumFractionDigits: 2`: `Intl.NumberFormat`'s options. */
+  Schema.TaggedStruct("number", NumberFormatOptions),
+  /** `2:30 PM` with `hour` and `minute`: `Intl.DateTimeFormat`'s options. */
+  Schema.TaggedStruct("dateTime", DateTimeFormatOptions),
+  /** `1.5 MB`, `980 byte`: bytes in decimal units, with at most one decimal. */
+  Schema.TaggedStruct("fileSize", {}),
 ]);
 export type ValueFormat = typeof ValueFormat.Type;
+
+type NumberFormat = Extract<ValueFormat, { readonly _tag: "number" }>;
+type DateTimeFormat = Extract<ValueFormat, { readonly _tag: "dateTime" }>;
 
 /** Astryx's `currency(symbol)`: `$1.5K`, `-$1.5K`, `€980`. Default `$`. */
 export const currency = (symbol?: string): ValueFormat => ({
@@ -42,25 +116,72 @@ export const compactNumber: ValueFormat = { _tag: "compactNumber" };
 export const shortDate: ValueFormat = { _tag: "shortDate" };
 export const monthYear: ValueFormat = { _tag: "monthYear" };
 
-const compact = new Intl.NumberFormat(LOCALE, {
+/**
+ * A number in `Intl.NumberFormat`'s `options`: a plain decimal is
+ * `numberFormat({ maximumFractionDigits: 2 })`, `1234.567` as `1,234.57`.
+ */
+export const numberFormat = (
+  options: Omit<NumberFormat, "_tag">,
+): ValueFormat => ({ _tag: "number", ...options });
+
+/**
+ * A date in `Intl.DateTimeFormat`'s `options`: a time of day is
+ * `dateTimeFormat({ hour: "numeric", minute: "2-digit" })`, `2:30 PM`.
+ * Without `timeZone` it reads in the host's time zone.
+ */
+export const dateTimeFormat = (
+  options: Omit<DateTimeFormat, "_tag">,
+): ValueFormat => ({ _tag: "dateTime", ...options });
+
+/** Bytes in the largest decimal unit they reach: `1.5 MB`, `980 byte`. */
+export const fileSize: ValueFormat = { _tag: "fileSize" };
+
+const cached = <O extends object, F>(make: (options: O) => F) => {
+  const tryMake = Option.liftThrowable(make);
+  const cache = new Map<string, Option.Option<F>>();
+  return (options: O) => {
+    const key = JSON.stringify(options, Object.keys(options).toSorted());
+    let formatter = cache.get(key);
+    if (formatter === undefined) {
+      formatter = tryMake(options);
+      cache.set(key, formatter);
+    }
+    return formatter;
+  };
+};
+const numberFormatter = cached(
+  (options: Intl.NumberFormatOptions) => new Intl.NumberFormat(LOCALE, options),
+);
+const dateTimeFormatter = cached(
+  (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(LOCALE, options),
+);
+
+const COMPACT: Intl.NumberFormatOptions = {
   notation: "compact",
   maximumFractionDigits: 1,
-});
-const percentFormat = new Intl.NumberFormat(LOCALE, {
-  style: "percent",
-  maximumFractionDigits: 1,
-});
-const shortDateFormat = new Intl.DateTimeFormat(LOCALE, {
-  month: "short",
-  day: "numeric",
-  calendar: "gregory",
-});
-const monthYearFormat = new Intl.DateTimeFormat(LOCALE, {
-  month: "short",
-  year: "numeric",
-  calendar: "gregory",
-});
-const plain = new Intl.NumberFormat(LOCALE);
+};
+
+const FILE_SIZE_UNITS = [
+  "byte",
+  "kilobyte",
+  "megabyte",
+  "gigabyte",
+  "terabyte",
+  "petabyte",
+] as const;
+
+/** The unit a byte count reads in, rounding 999,999 bytes up to 1 MB. */
+const fileSizeExponent = (abs: number) => {
+  const reached = Math.max(
+    0,
+    FILE_SIZE_UNITS.findLastIndex((_, i) => abs >= 1000 ** i),
+  );
+  return reached < FILE_SIZE_UNITS.length - 1 &&
+    Math.round((abs / 1000 ** reached) * 10) / 10 >= 1000
+    ? reached + 1
+    : reached;
+};
 
 type Value = number | string;
 
@@ -73,18 +194,28 @@ const numeric = (value: Value, format: (n: number) => string) => {
   return Number.isFinite(n) ? format(n) : String(value);
 };
 
+const numberText = (
+  value: Value,
+  n: number,
+  options: Intl.NumberFormatOptions,
+) =>
+  Option.match(numberFormatter(options), {
+    onNone: () => String(value),
+    onSome: (formatter) => formatter.format(n),
+  });
+
 /**
  * `value` as a date: epoch milliseconds, or a date string, where a bare
  * `YYYY-MM-DD` is local midnight so the day survives formatting west of UTC.
  * An impossible day, such as `2024-02-31`, is no date.
  */
+const DATE_ONLY = /^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})$/u;
+
 const toDate = (value: Value) => {
   if (typeof value === "number") return new Date(value);
   const text = value.trim();
   if (text === "") return new Date(Number.NaN);
-  const parts = /^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})$/u.exec(
-    text,
-  )?.groups;
+  const parts = DATE_ONLY.exec(text)?.groups;
   if (parts !== undefined) {
     const year = Number(parts.year);
     const month = Number(parts.month);
@@ -100,24 +231,69 @@ const toDate = (value: Value) => {
   return new Date(Number.isFinite(asNumber) ? asNumber : text);
 };
 
-const dated = (value: Value, format: Intl.DateTimeFormat) => {
-  const date = toDate(value);
-  return Number.isNaN(date.getTime()) ? String(value) : format.format(date);
+const dated = (
+  value: Value,
+  calendar: string,
+  options: Intl.DateTimeFormatOptions,
+) => {
+  const local = toDate(value);
+  // A bare day in a named time zone is that day: UTC midnight, written in UTC,
+  // so a browser east of UTC doesn't write the day before.
+  const isDayInZone =
+    options.timeZone !== undefined &&
+    typeof value === "string" &&
+    DATE_ONLY.test(value.trim());
+  const date = isDayInZone
+    ? new Date(Date.UTC(local.getFullYear(), local.getMonth(), local.getDate()))
+    : local;
+  return Number.isNaN(date.getTime())
+    ? String(value)
+    : Option.match(
+        dateTimeFormatter({
+          ...options,
+          ...(isDayInZone && { timeZone: "UTC" }),
+          calendar,
+        }),
+        {
+          onNone: () => String(value),
+          onSome: (formatter) => formatter.format(date),
+        },
+      );
 };
 
-/** A present value in `format`; text that is no number or date stays as given. */
-const formatPresent = (value: Value, format: ValueFormat): string =>
+const formatPresent = (
+  value: Value,
+  format: ValueFormat,
+  calendar: string,
+): string =>
   Match.valueTags(format, {
     currency: ({ symbol = "$" }) =>
       numeric(value, (n) => {
         const abs = Math.abs(n);
-        const body = abs >= 1000 ? compact.format(abs) : plain.format(abs);
+        const body = numberText(value, abs, abs >= 1000 ? COMPACT : {});
         return `${n < 0 ? "-" : ""}${symbol}${body}`;
       }),
-    percent: () => numeric(value, (n) => percentFormat.format(n)),
-    compactNumber: () => numeric(value, (n) => compact.format(n)),
-    shortDate: () => dated(value, shortDateFormat),
-    monthYear: () => dated(value, monthYearFormat),
+    percent: () =>
+      numeric(value, (n) =>
+        numberText(value, n, { style: "percent", maximumFractionDigits: 1 }),
+      ),
+    compactNumber: () => numeric(value, (n) => numberText(value, n, COMPACT)),
+    shortDate: () => dated(value, calendar, { month: "short", day: "numeric" }),
+    monthYear: () =>
+      dated(value, calendar, { month: "short", year: "numeric" }),
+    number: ({ _tag, ...options }) =>
+      numeric(value, (n) => numberText(value, n, options)),
+    dateTime: ({ _tag, ...options }) => dated(value, calendar, options),
+    fileSize: () =>
+      numeric(value, (n) => {
+        const exponent = fileSizeExponent(Math.abs(n));
+        return numberText(value, n / 1000 ** exponent, {
+          style: "unit",
+          unit: FILE_SIZE_UNITS[exponent],
+          unitDisplay: "short",
+          maximumFractionDigits: 1,
+        });
+      }),
   });
 
 /**
@@ -132,4 +308,4 @@ export const formatValueText = (
     ? NO_DATA
     : format === undefined
       ? String(value)
-      : formatPresent(value, format);
+      : formatPresent(value, format, "gregory");

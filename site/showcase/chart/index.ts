@@ -10,6 +10,8 @@ import { ChartCurves } from "./examples/ChartCurves.ts";
 import chartCurvesCode from "./examples/ChartCurves.ts?raw";
 import { ChartDots } from "./examples/ChartDots.ts";
 import chartDotsCode from "./examples/ChartDots.ts?raw";
+import { ChartIntlFormats } from "./examples/ChartIntlFormats.ts";
+import chartIntlFormatsCode from "./examples/ChartIntlFormats.ts?raw";
 import { ChartLegendFormats } from "./examples/ChartLegendFormats.ts";
 import chartLegendFormatsCode from "./examples/ChartLegendFormats.ts?raw";
 import { ChartLines } from "./examples/ChartLines.ts";
@@ -86,6 +88,14 @@ export const showcase: Showcase = {
         "`legend` lists each series on any side, and `title` and `subtitle` head the chart and name its image. `formatTick`, `formatXValue` and a mark's `formatValue` take a format from `chartFormat.ts`, such as `currency()` or `shortDate`. A visually hidden table carries the data for screen readers, up to 100 values.",
       code: chartLegendFormatsCode,
       render: (h) => ChartLegendFormats(h, {}),
+    },
+    {
+      id: "intl-formats",
+      title: "Time, size and number formats",
+      description:
+        "`dateTimeFormat` and `numberFormat` take `Intl` options, so `numberFormat({ maximumFractionDigits: 2 })` is a plain decimal, and `fileSize` writes bytes in decimal units. A time of day reads in the host's time zone unless `timeZone` names one, so set it when the server and the browser both render the chart.",
+      code: chartIntlFormatsCode,
+      render: (h) => ChartIntlFormats(h, {}),
     },
   ],
 };

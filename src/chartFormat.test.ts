@@ -3,8 +3,11 @@ import { assert, describe, it } from "@effect/vitest";
 import {
   compactNumber,
   currency,
+  dateTimeFormat,
+  fileSize,
   formatValueText,
   monthYear,
+  numberFormat,
   percent,
   shortDate,
   type ValueFormat,
@@ -72,5 +75,101 @@ describe("formatValueText", () => {
       "soon",
       "",
     ]);
+  });
+
+  it("writes a number in the Intl options it carries", () => {
+    assert.deepStrictEqual(
+      texts(numberFormat({ maximumFractionDigits: 2 }), [1234.567, -0.5, "12"]),
+      ["1,234.57", "-0.5", "12"],
+    );
+    assert.deepStrictEqual(
+      texts(
+        numberFormat({
+          style: "unit",
+          unit: "millisecond",
+          unitDisplay: "short",
+          signDisplay: "exceptZero",
+        }),
+        [250, 0],
+      ),
+      ["+250 ms", "0 ms"],
+    );
+    assert.deepStrictEqual(
+      texts(numberFormat({ style: "currency", currency: "EUR" }), [9.5]),
+      ["€9.50"],
+    );
+  });
+
+  it("writes a time of day in the time zone it names", () => {
+    const timeOfDay = dateTimeFormat({
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: "UTC",
+    });
+    assert.deepStrictEqual(
+      texts(timeOfDay, [Date.UTC(2024, 0, 5, 14, 30), "2024-01-05T09:05:00Z"]),
+      ["2:30 PM", "9:05 AM"],
+    );
+    assert.deepStrictEqual(
+      texts(dateTimeFormat({ dateStyle: "medium", timeZone: "UTC" }), [
+        Date.UTC(2024, 2, 12),
+      ]),
+      ["Mar 12, 2024"],
+    );
+  });
+
+  it("writes a bare day in a named time zone as that day", () => {
+    assert.strictEqual(
+      formatValueText(
+        "2024-01-05",
+        dateTimeFormat({ dateStyle: "medium", timeZone: "Asia/Tokyo" }),
+      ),
+      "Jan 5, 2024",
+    );
+  });
+
+  it("reads a value as given when Intl rejects the options", () => {
+    assert.deepStrictEqual(
+      [
+        formatValueText(12, numberFormat({ style: "unit" })),
+        formatValueText(12, numberFormat({ style: "currency" })),
+        formatValueText(0, dateTimeFormat({ timeZone: "Nowhere/Nothing" })),
+      ],
+      ["12", "12", "0"],
+    );
+  });
+
+  it("writes bytes in the largest decimal unit they reach", () => {
+    assert.deepStrictEqual(
+      texts(
+        fileSize,
+        [
+          0, 999, 1000, 1_500_000, 999_949, 999_999, 1e9, 1e12, 1e15, 2.5e18,
+          -1_500_000,
+        ],
+      ),
+      [
+        "0 byte",
+        "999 byte",
+        "1 kB",
+        "1.5 MB",
+        "999.9 kB",
+        "1 MB",
+        "1 GB",
+        "1 TB",
+        "1 PB",
+        "2,500 PB",
+        "-1.5 MB",
+      ],
+    );
+  });
+
+  it("keeps a value the new formats cannot read as given, and an empty one as No data", () => {
+    const timeOfDay = dateTimeFormat({ hour: "numeric", timeZone: "UTC" });
+    for (const format of [numberFormat({}), timeOfDay, fileSize]) {
+      assert.strictEqual(formatValueText("n/a", format), "n/a");
+      assert.strictEqual(formatValueText(null, format), "No data");
+      assert.strictEqual(formatValueText(undefined, format), "No data");
+    }
   });
 });

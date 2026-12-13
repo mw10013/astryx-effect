@@ -1,3 +1,4 @@
+import * as Match from "effect/Match";
 import { createElement, Fragment, lazy, Suspense } from "react";
 
 import type { ValueFormat } from "#astryx-effect/chartFormat.ts";
@@ -5,14 +6,78 @@ import { isPrimaryMark, type Mark } from "#astryx-effect/chartMarks.ts";
 import type { Renderers } from "#parity/astryx.ts";
 import type { NodeOf } from "#parity/cases.ts";
 
+type AstryxValueFormat = (
+  value: number | string | null | undefined,
+  locale?: string,
+  calendar?: string,
+) => string | undefined;
+
+const BYTE_UNITS = [
+  "byte",
+  "kilobyte",
+  "megabyte",
+  "gigabyte",
+  "terabyte",
+  "petabyte",
+] as const;
+
+const numeric =
+  (format: (n: number, locale?: string) => string): AstryxValueFormat =>
+  (value, locale) => {
+    if (value === null || value === undefined) return undefined;
+    const n = Number(value);
+    return Number.isFinite(n) ? format(n, locale) : String(value);
+  };
+
 const AstryxChart = lazy(async () => {
   const charts = await import("astryx-charts-source");
-  const formatOf = (format: ValueFormat | undefined) =>
+  const formatOf = (
+    format: ValueFormat | undefined,
+  ): AstryxValueFormat | undefined =>
     format === undefined
       ? undefined
-      : format._tag === "currency"
-        ? charts.currency(format.symbol)
-        : charts[format._tag];
+      : Match.valueTags(format, {
+          currency: ({ symbol }) => charts.currency(symbol),
+          percent: () => charts.percent,
+          compactNumber: () => charts.compactNumber,
+          shortDate: () => charts.shortDate,
+          monthYear: () => charts.monthYear,
+          number: ({ _tag, ...options }) =>
+            numeric((n, locale) =>
+              new Intl.NumberFormat(locale, options).format(n),
+            ),
+          dateTime:
+            ({ _tag, ...options }): AstryxValueFormat =>
+            (value, locale, calendar) => {
+              if (value === null || value === undefined) return undefined;
+              const date = new Date(value);
+              return Number.isNaN(date.getTime())
+                ? String(value)
+                : new Intl.DateTimeFormat(locale, {
+                    ...options,
+                    calendar,
+                  }).format(date);
+            },
+          fileSize: () =>
+            numeric((n, locale) => {
+              const abs = Math.abs(n);
+              const reached = Math.max(
+                0,
+                BYTE_UNITS.findLastIndex((_, i) => abs >= 1000 ** i),
+              );
+              const exponent =
+                reached < BYTE_UNITS.length - 1 &&
+                Math.round((abs / 1000 ** reached) * 10) / 10 >= 1000
+                  ? reached + 1
+                  : reached;
+              return new Intl.NumberFormat(locale, {
+                style: "unit",
+                unit: BYTE_UNITS[exponent],
+                unitDisplay: "short",
+                maximumFractionDigits: 1,
+              }).format(n / 1000 ** exponent);
+            }),
+        });
   /**
    * Each mark's definition. A `series` key becomes `follow()` of the
    * definition made for the mark it names in the same array, so Astryx links

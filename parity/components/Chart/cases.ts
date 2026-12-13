@@ -4,7 +4,10 @@ import type { ChartProps } from "#astryx-effect/Chart.ts";
 import {
   compactNumber,
   currency,
+  dateTimeFormat,
+  fileSize,
   monthYear,
+  numberFormat,
   percent,
   shortDate,
 } from "#astryx-effect/chartFormat.ts";
@@ -74,6 +77,31 @@ const SALES: readonly ChartRow[] = [
   { date: "2024-05-15", revenue: null, cost: 11_700 },
   { date: "2024-06-15", revenue: 30_250, cost: 8400 },
 ];
+
+const TRAFFIC: readonly ChartRow[] = [
+  { hour: "2024-01-05T08:00:00Z", sent: 820, latency: 41.25, p95: 88.125 },
+  { hour: "2024-01-05T09:00:00Z", sent: 48_500, latency: 38.5, p95: 79.5 },
+  {
+    hour: "2024-01-05T10:00:00Z",
+    sent: 1_250_000,
+    latency: 52.125,
+    p95: 103.456,
+  },
+  { hour: "2024-01-05T11:00:00Z", sent: 3_400_000, latency: 64.8, p95: 131.2 },
+  {
+    hour: "2024-01-05T12:00:00Z",
+    sent: 2_100_000,
+    latency: 47.333,
+    p95: 97.075,
+  },
+  { hour: "2024-01-05T13:00:00Z", sent: 960_000, latency: 39.9, p95: 84 },
+];
+
+const TIME_OF_DAY = dateTimeFormat({
+  hour: "numeric",
+  minute: "2-digit",
+  timeZone: "UTC",
+});
 
 /** A ratio for x and large counts for y. */
 const REACH: readonly ChartRow[] = [0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95].map(
@@ -702,6 +730,68 @@ export const cases: readonly Case[] = [
       formatXValue: shortDate,
       tooltip: true,
       title: "Sales",
+    }),
+    state: { pointer: { x: 400, y: 200 }, opensPopover: true },
+    expectedDiff: WHOLE_PIXEL_POPUP,
+  },
+  {
+    id: "chart-format-time-size",
+    width: 600,
+    node: chart({
+      data: TRAFFIC,
+      xKey: "hour",
+      series: [bar("sent")],
+      grid: {},
+      axes: [
+        { position: "bottom", formatTick: TIME_OF_DAY },
+        { position: "left", formatTick: fileSize },
+      ],
+    }),
+  },
+  {
+    id: "chart-format-size-tooltip",
+    width: 600,
+    node: chart({
+      data: TRAFFIC,
+      xKey: "hour",
+      series: [line("sent", { formatValue: fileSize })],
+      axes: [
+        { position: "bottom", formatTick: TIME_OF_DAY },
+        { position: "left", formatTick: fileSize },
+      ],
+      formatXValue: TIME_OF_DAY,
+      tooltip: true,
+    }),
+    state: { pointer: { x: 400, y: 200 }, opensPopover: true },
+    expectedDiff: WHOLE_PIXEL_POPUP,
+  },
+  {
+    id: "chart-format-number-tooltip",
+    width: 600,
+    node: chart({
+      data: TRAFFIC,
+      xKey: "hour",
+      series: [
+        line("latency", {
+          formatValue: numberFormat({
+            style: "unit",
+            unit: "millisecond",
+            maximumFractionDigits: 1,
+          }),
+        }),
+        line("p95", {
+          formatValue: numberFormat({ maximumFractionDigits: 2 }),
+        }),
+      ],
+      axes: [
+        { position: "bottom", formatTick: TIME_OF_DAY },
+        {
+          position: "left",
+          formatTick: numberFormat({ minimumFractionDigits: 1 }),
+        },
+      ],
+      formatXValue: TIME_OF_DAY,
+      tooltip: true,
     }),
     state: { pointer: { x: 400, y: 200 }, opensPopover: true },
     expectedDiff: WHOLE_PIXEL_POPUP,
