@@ -32,6 +32,7 @@ import type * as Field from "effect/ui/kit/Field";
 import * as Input from "effect/ui/kit/Input";
 
 import {
+  type FieldControl,
   type FieldLookProps,
   type FieldLookStatusType,
   type FieldStatusType,
@@ -44,6 +45,11 @@ import {
   wrapperStyles,
 } from "./field.ts";
 import { Icon } from "./Icon.ts";
+import {
+  INPUT_GROUP_ITEM,
+  type InputGroupMember,
+  inputGroupMemberStyles,
+} from "./inputGroupMember.ts";
 import {
   elementOf,
   type OmittedProps,
@@ -169,6 +175,12 @@ export interface TextInputBehaviorProps<M> {
    * `Dialog`'s `initialFocus`. `h.input` when left out.
    */
   readonly element?: Input.InputElement<M> | undefined;
+  /**
+   * The `InputGroup` the input sits in, which its members callback hands
+   * over. The group then draws the label, description and message, and the
+   * input draws only its bordered box, joined to its neighbours.
+   */
+  readonly inputGroup?: InputGroupMember | undefined;
 }
 
 export type TextInputProps<M> = TextInputLookProps & TextInputBehaviorProps<M>;
@@ -240,69 +252,70 @@ const flag = (on: boolean) => (on ? "" : undefined);
  * own place in the tree.
  */
 export const TextInput = <M>(h: Html.H<M>, props: TextInputProps<M>) => {
-  const inputSize = props.size ?? "md";
+  const group = props.inputGroup;
+  const inputSize = props.size ?? group?.size ?? "md";
   const isReadOnly = props.isReadOnly === true;
-  return TextField(h, {
-    id: "text-input",
-    key: props.key,
-    look: props,
-    props: props.props,
-    error: props.error,
-    control: ({
-      control,
-      status,
-      isAttached,
-      isDisabled,
-      isRequired,
-      describedBy,
-    }) => {
-      const input = Input.Input(h, {
-        element: control(
-          withTextEntry(
-            withStyleX(props.element ?? h.input, [
-              textInputStyles.input,
-              isDisabled && textInputStyles.inputDisabled,
-            ]),
-            props,
+  const box = ({
+    control,
+    status,
+    isAttached,
+    isDisabled,
+    isRequired,
+    describedBy,
+  }: Omit<FieldControl, "member" | "group">) => {
+    const input = Input.Input(h, {
+      element: control(
+        withTextEntry(
+          withStyleX(props.element ?? h.input, [
+            textInputStyles.input,
+            isDisabled && textInputStyles.inputDisabled,
+          ]),
+          props,
+        )
+          .attr("type", props.type ?? "text")
+          .attr("name", isDisabled ? undefined : props.htmlName)
+          .attr("placeholder", props.placeholder)
+          .attr("autocomplete", props.autoComplete)
+          .attr(
+            "spellcheck",
+            props.hasSpellCheck === undefined
+              ? undefined
+              : String(props.hasSpellCheck),
           )
-            .attr("type", props.type ?? "text")
-            .attr("name", isDisabled ? undefined : props.htmlName)
-            .attr("placeholder", props.placeholder)
-            .attr("autocomplete", props.autoComplete)
-            .attr(
-              "spellcheck",
-              props.hasSpellCheck === undefined
-                ? undefined
-                : String(props.hasSpellCheck),
-            )
-            .attr("readonly", flag(isReadOnly))
-            .attr("autofocus", flag(props.hasAutoFocus === true))
-            .attr("data-autofocus", flag(props.hasAutoFocus === true))
-            .attr("aria-required", isRequired ? "true" : undefined)
-            .attr("aria-describedby", describedBy),
-        ),
-        props: { value: props.props.value, disabled: isDisabled },
-        onUpdate: props.onUpdate,
-      });
-      return withStyleX(
-        withThemeProps(elementOf(h, "div"), "text-input", {
-          size: inputSize,
-          status,
-          disabled: isDisabled ? "disabled" : undefined,
-          readonly: isReadOnly ? "readonly" : undefined,
-        }),
-        [
-          wrapperStyles.base,
-          wrapperStyles.textField,
-          inputRowSizeStyles[inputSize],
-          isDisabled && wrapperStyles.disabled,
-          status !== undefined && statusBorderStyles[status],
-          status !== undefined &&
-            !isDisabled &&
-            statusHoverShadowStyles[status],
-          props.controlXstyle,
-        ],
-      ).children(
+          .attr("readonly", flag(isReadOnly))
+          .attr("autofocus", flag(props.hasAutoFocus === true))
+          .attr("data-autofocus", flag(props.hasAutoFocus === true))
+          .attr("aria-required", isRequired ? "true" : undefined)
+          // Astryx names a member by the group's label, then its own.
+          .attr(
+            "aria-label",
+            group === undefined ? undefined : `${group.label} ${props.label}`,
+          )
+          .attr("aria-describedby", describedBy),
+      ),
+      props: { value: props.props.value, disabled: isDisabled },
+      onUpdate: props.onUpdate,
+    });
+    return withStyleX(
+      withThemeProps(elementOf(h, "div"), "text-input", {
+        size: inputSize,
+        status,
+        disabled: isDisabled ? "disabled" : undefined,
+        readonly: isReadOnly ? "readonly" : undefined,
+      }),
+      [
+        wrapperStyles.base,
+        wrapperStyles.textField,
+        inputRowSizeStyles[inputSize],
+        isDisabled && wrapperStyles.disabled,
+        status !== undefined && statusBorderStyles[status],
+        status !== undefined && !isDisabled && statusHoverShadowStyles[status],
+        group !== undefined && inputGroupMemberStyles.inGroup,
+        props.controlXstyle,
+      ],
+    )
+      .attr(INPUT_GROUP_ITEM, group === undefined ? undefined : "")
+      .children(
         input,
         status !== undefined &&
           isAttached &&
@@ -312,6 +325,24 @@ export const TextInput = <M>(h: Html.H<M>, props: TextInputProps<M>) => {
             { size: "md", status },
           ),
       );
-    },
+  };
+  // In a group, the group's field draws the label, description and message,
+  // and its status icon is left out, as Astryx's is.
+  if (group !== undefined)
+    return box({
+      control: group.member,
+      status: props.props.invalid === true ? "error" : props.status?.type,
+      isAttached: false,
+      isDisabled: props.props.disabled === true || group.isDisabled,
+      isRequired: props.isRequired === true && props.isOptional !== true,
+      describedBy: group.describedBy,
+    });
+  return TextField(h, {
+    id: "text-input",
+    key: props.key,
+    look: props,
+    props: props.props,
+    error: props.error,
+    control: box,
   });
 };

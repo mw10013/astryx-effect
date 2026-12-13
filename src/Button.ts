@@ -33,7 +33,7 @@
  * Left out: a busy link, which Astryx keeps as an `<a>` whose activation it
  * blocks; the custom link component `as`; the polite live region that says
  * "Loading" (the kit asks the caller for a `role="status"` element
- * instead); `ButtonGroup` and `InputGroup` styles; the touch press that
+ * instead); `ButtonGroup` styles; the touch press that
  * Astryx's press controller writes as `data-astryx-press`, with its press
  * layer and wider touch target; the tooltip for a cut-off label.
  *
@@ -66,6 +66,11 @@ import type * as Html from "effect/ui/html/Html";
 import * as KitButton from "effect/ui/kit/Button";
 import type * as View from "effect/ui/View";
 
+import {
+  INPUT_GROUP_ITEM,
+  type InputGroupMember,
+  inputGroupMemberStyles,
+} from "./inputGroupMember.ts";
 import {
   elementOf,
   type ElementOf,
@@ -347,6 +352,12 @@ export type ButtonBehaviorProps<M> = (
 ) & {
   /** The `trigger` part of the `Tooltip` that describes the button. */
   readonly tooltip?: TooltipTrigger | undefined;
+  /**
+   * The `InputGroup` the button sits in as an addon, which its members
+   * callback hands over: the button takes the group's size and disabled
+   * state, and joins its neighbours' corners.
+   */
+  readonly inputGroup?: InputGroupMember | undefined;
 };
 
 export type ButtonProps<M> = ButtonLookProps<M> &
@@ -392,6 +403,7 @@ const dress = <M, T extends "a" | "button">(
   props: Omit<ButtonLookProps<M>, "name" | "value" | "form">,
   content: View.Content<M> | string | undefined,
   isLink = false,
+  isGroupAddon = false,
 ): ElementOf<M, T> => {
   const variant = props.variant ?? "secondary";
   const buttonSize = props.size ?? "md";
@@ -416,6 +428,7 @@ const dress = <M, T extends "a" | "button">(
       styles.pressable,
       elevationStyles[elevation],
       isSolid && forcedColorsEdge.standalone,
+      isGroupAddon && inputGroupMemberStyles.buttonAddon,
       variants[variant],
       isLink && styles.link,
       props.xstyle,
@@ -431,6 +444,7 @@ const dress = <M, T extends "a" | "button">(
         : undefined,
     )
     .attr("aria-busy", isLoading ? "true" : undefined)
+    .attr(INPUT_GROUP_ITEM, isGroupAddon ? "" : undefined)
     .attr(EDGE_COMP_ATTR, variant === "ghost" ? "" : undefined)
     .children(
       isLoading &&
@@ -500,18 +514,30 @@ export const buttonWithContent = <M>(
   content: View.Content<M> | string | undefined,
 ): ElementOf<M, "button"> => {
   const isLoading = props.isLoading === true;
+  const group = props.inputGroup;
   const base = props.element ?? elementOf(h, "button");
-  const button = dress(h, props.tooltip?.(base) ?? base, props, content)
+  const button = dress(
+    h,
+    props.tooltip?.(base) ?? base,
+    { ...props, size: props.size ?? group?.size },
+    content,
+    false,
+    group !== undefined,
+  )
     .attr("name", props.name)
     .attr("value", props.value === undefined ? undefined : String(props.value))
     .attr("form", props.form);
   if (props.element !== undefined) return button;
+  const kitProps =
+    group?.isDisabled === true
+      ? { ...props.props, disabled: true }
+      : props.props;
   return KitButton.Button(h, {
     element: button,
     props:
-      isLoading && props.props?.disabled !== true
-        ? { ...props.props, disabled: true, focusableWhenDisabled: true }
-        : props.props,
+      isLoading && kitProps?.disabled !== true
+        ? { ...kitProps, disabled: true, focusableWhenDisabled: true }
+        : kitProps,
     onPress: props.onPress,
   });
 };

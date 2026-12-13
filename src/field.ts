@@ -27,7 +27,7 @@
  * `FormLayout`'s context.
  *
  * Left out: the message box's entry animation; a click on the wrapper or the
- * description focusing the control; `InputGroup` placement.
+ * description focusing the control.
  */
 
 import {
