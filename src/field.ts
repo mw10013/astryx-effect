@@ -21,8 +21,13 @@
  * saves as, is read as it changes; a description that never changes is
  * never read out.
  *
+ * Inside a `horizontal-labels` `FormLayout` the field's parts become the
+ * layout's grid cells, the label in the first column and the description,
+ * control and message box in the second, as Astryx draws them from
+ * `FormLayout`'s context.
+ *
  * Left out: the message box's entry animation; a click on the wrapper or the
- * description focusing the control; `InputGroup` and `FormLayout` placement.
+ * description focusing the control; `InputGroup` placement.
  */
 
 import {
@@ -44,6 +49,7 @@ import type * as Html from "effect/ui/html/Html";
 import * as Field from "effect/ui/kit/Field";
 import type * as View from "effect/ui/View";
 
+import { formLayoutMarker } from "./formLayoutMarker.stylex.ts";
 import { Icon } from "./Icon.ts";
 import {
   elementOf,
@@ -238,6 +244,86 @@ const fieldStyles = stylex.create({
   stretch: {
     flexGrow: 1,
     minHeight: 0,
+  },
+});
+
+// Astryx 0.7.23 `Field/Field.tsx`'s horizontal-labels layout, which Astryx
+// draws as its own tree: the label in a padded first cell, and the
+// description, control and message box in a column in the second. Here the
+// field keeps its tree and its parts take those cells.
+const horizontalLabelsStyles = stylex.create({
+  field: {
+    display: {
+      default: "flex",
+      [stylex.when.ancestor(
+        '[data-direction="horizontal-labels"]',
+        formLayoutMarker,
+      )]: "contents",
+    },
+  },
+  // Lines the label's text up with the control's.
+  label: {
+    paddingTop: {
+      default: null,
+      [stylex.when.ancestor(
+        '[data-direction="horizontal-labels"]',
+        formLayoutMarker,
+      )]:
+        `calc(${borderVars["--border-width"]} + ${spacingVars["--spacing-1"]})`,
+    },
+  },
+  labelBesideDescription: {
+    gridRow: {
+      default: null,
+      [stylex.when.ancestor(
+        '[data-direction="horizontal-labels"]',
+        formLayoutMarker,
+      )]: "span 2",
+    },
+  },
+  labelGroup: {
+    display: {
+      default: "flex",
+      [stylex.when.ancestor(
+        '[data-direction="horizontal-labels"]',
+        formLayoutMarker,
+      )]: "contents",
+    },
+  },
+  secondColumn: {
+    gridColumn: {
+      default: null,
+      [stylex.when.ancestor(
+        '[data-direction="horizontal-labels"]',
+        formLayoutMarker,
+      )]: "2",
+    },
+  },
+  // Cancels the layout's row gap, `--spacing-3`, or its `--spacing-4` once it
+  // stacks at 480px and below, so the control sits right under the
+  // description, as in Astryx's column.
+  belowDescription: {
+    marginTop: {
+      default: null,
+      [stylex.when.ancestor(
+        '[data-direction="horizontal-labels"]',
+        formLayoutMarker,
+      )]: {
+        default: `calc(-1 * ${spacingVars["--spacing-3"]})`,
+        "@media (max-width: 480px)": `calc(-1 * ${spacingVars["--spacing-4"]})`,
+      },
+    },
+  },
+  // Holds a detached control and its message box in one cell.
+  detached: {
+    display: {
+      default: "contents",
+      [stylex.when.ancestor(
+        '[data-direction="horizontal-labels"]',
+        formLayoutMarker,
+      )]: "flex",
+    },
+    flexDirection: "column",
   },
 });
 
@@ -502,6 +588,7 @@ export const TextField = <M>(
   const message = (isError ? options.error : look.status?.message) ?? "";
   const isAttached = look.statusVariant !== "detached";
   const { description } = look;
+  const showsDescription = description !== undefined && !isLabelHidden;
   const statusId = h.id(`${options.id}-status`, look.label);
   const requiredId = h.id(`${options.id}-required`, look.label);
   const describesRequired = options.describesRequired === true && isRequired;
@@ -524,6 +611,8 @@ export const TextField = <M>(
         ),
         [
           labelStyles.label,
+          horizontalLabelsStyles.label,
+          showsDescription && horizontalLabelsStyles.labelBesideDescription,
           isDisabled && labelStyles.labelDisabled,
           isLabelHidden && labelStyles.srOnly,
         ],
@@ -619,6 +708,7 @@ export const TextField = <M>(
         ),
         [
           fieldStyles.container,
+          horizontalLabelsStyles.field,
           !isLabelHidden && fieldStyles.containerGap,
           look.containerXstyle,
         ],
@@ -628,23 +718,24 @@ export const TextField = <M>(
           ? label
           : withStyleX(elementOf(h, "div"), [
               labelStyles.labelGroup,
+              horizontalLabelsStyles.labelGroup,
               isLabelHidden && labelStyles.labelGroupHidden,
             ]).children(
               label,
               withStyleX(field.description(h.span), [
                 labelStyles.description,
+                horizontalLabelsStyles.secondColumn,
                 isLabelHidden && labelStyles.srOnly,
               ]).children(description),
             ),
-        ...(isAttached
-          ? [
-              withStyleX(elementOf(h, "div"), [
-                fieldStyles.inputStatusWrapper,
-                fieldStyles.stretch,
-              ]).children(control, fallback, statusBox),
-              required,
-            ]
-          : [control, fallback, statusBox, required]),
+        withStyleX(elementOf(h, "div"), [
+          isAttached
+            ? [fieldStyles.inputStatusWrapper, fieldStyles.stretch]
+            : horizontalLabelsStyles.detached,
+          horizontalLabelsStyles.secondColumn,
+          showsDescription && horizontalLabelsStyles.belowDescription,
+        ]).children(control, fallback, statusBox),
+        required,
       );
     },
   });
