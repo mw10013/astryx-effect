@@ -512,6 +512,14 @@ const PORTS = [
     lookProps: "InputGroupTextProps",
     args: "unknown",
   },
+  {
+    name: "MultiSelector",
+    file: "MultiSelector.ts",
+    lookProps: "MultiSelectorLookProps",
+    // Astryx's `tooltip` hides the status message behind hover and focus;
+    // left out on purpose (#146).
+    narrowed: { statusVariant: "'attached' | 'detached'" },
+  },
 ] as const;
 
 const LITERALS =
