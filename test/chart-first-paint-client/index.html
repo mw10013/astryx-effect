@@ -1,0 +1,57 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Chart first paint</title>
+  </head>
+  <body>
+    <div data-chart="measured" style="width: 600px"></div>
+    <div data-chart="first-paint" style="width: 600px"></div>
+    <script type="module">
+      import * as Effect from "effect/Effect";
+      import * as Layer from "effect/Layer";
+      import * as BrowserHost from "effect/ui/html/BrowserHost";
+      import * as HtmlServer from "effect/ui/html/HtmlServer";
+
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { Chart } from "../../src/Chart.ts";
+      import { errorBar, line, referenceLine } from "../../src/chartMarks.ts";
+
+      const props = {
+        data: [
+          { month: "Jan", value: 12, low: 8, high: 16 },
+          { month: "Feb", value: 19, low: 15, high: 24 },
+          { month: "Mar", value: 7, low: 4, high: 10 },
+          { month: "Apr", value: 23, low: 18, high: 27 },
+        ],
+        xKey: "month",
+        series: [
+          line("value"),
+          referenceLine({ y: 20, label: "Target" }),
+          referenceLine({ y: 5, label: "Floor", labelPosition: "start" }),
+          referenceLine({ y: 10, y2: 14, label: "Normal" }),
+          referenceLine({ x: "Feb", label: "Launch" }),
+          referenceLine({ x: "Feb", x2: "Mar", label: "Promo" }),
+          referenceLine({ x: "Jan", label: "A label wider than half a band" }),
+          referenceLine({ x: "Apr", label: "Another label wider than a band" }),
+          errorBar({ high: "high", low: "low", capWidth: 10, strokeWidth: 4 }),
+        ],
+        height: 300,
+      };
+
+      const firstPaint = document.querySelector('[data-chart="first-paint"]');
+      firstPaint.innerHTML = (
+        await Effect.runPromise(HtmlServer.renderToHtml(Chart, props))
+      ).html;
+      firstPaint.dataset.ready = "";
+      BrowserHost.mount(
+        Chart,
+        props,
+        document.querySelector('[data-chart="measured"]'),
+        { head: false, key: "measured" },
+      ).pipe(Layer.launch, Effect.runFork);
+    </script>
+  </body>
+</html>

@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest";
 
 import { CATEGORICAL, DEFAULT_SERIES_COLOR } from "./chartColors.ts";
 import {
+  badgeX,
   type ChartRow,
   hoverColumns,
   type Layout,
@@ -396,12 +397,13 @@ describe("chartLayout", () => {
       assert.deepStrictEqual(reference.lines, [
         { x1: 0, y1: y, x2: 528, y2: y },
       ]);
-      assert.deepStrictEqual(reference.badge, {
-        x: 475,
-        topY: y - 7,
-        width: 51,
-        text: "Target",
-      });
+      const { badge } = reference;
+      if (badge === undefined) throw new Error("no badge");
+      assert.strictEqual(badgeX(badge, result.plotWidth), 475);
+      assert.deepStrictEqual(
+        [badge.topY, badge.width, badge.text],
+        [y - 7, 51, "Target"],
+      );
     });
 
     it("covers whole categories with an x range on a band x", () => {
@@ -425,14 +427,32 @@ describe("chartLayout", () => {
       );
     });
 
-    it("draws no label before the width is measured", () => {
-      const result = run(
-        { series: [line("a"), referenceLine({ y: 20, label: "Mid" })] },
-        null,
-      );
-      const reference = seriesOf(result, 1, "referenceLine");
-      assert.strictEqual(reference.lines.length, 1);
-      assert.strictEqual(reference.badge, undefined);
+    it("places a label before measuring where it lands once measured", () => {
+      const marks = [
+        referenceLine({ y: 20, label: "Mid" }),
+        referenceLine({ y: 20, label: "Mid", labelPosition: "start" }),
+        referenceLine({ y: 10, y2: 20, label: "Range" }),
+        referenceLine({ x: "Feb", label: "Launch" }),
+        referenceLine({ x: "Feb", x2: "Mar", label: "Promo" }),
+        referenceLine({ x: "Jan", label: "A label wider than half a band" }),
+      ];
+      for (const mark of marks) {
+        const badgeOf = (width: number | null) => {
+          const result = run({ series: [line("a"), mark] }, width);
+          const { badge } = seriesOf(result, 1, "referenceLine");
+          if (badge === undefined) throw new Error("no badge");
+          return badge;
+        };
+        const before = badgeOf(null);
+        const after = badgeOf(WIDTH);
+        const plotWidth = WIDTH - 72;
+        assert.closeTo(
+          badgeX({ ...before, anchor: before.anchor * plotWidth }, plotWidth),
+          badgeX(after, plotWidth),
+          1e-9,
+        );
+        assert.strictEqual(before.topY, after.topY);
+      }
     });
 
     it("feeds an error bar's and a band's bounds into the y domain", () => {

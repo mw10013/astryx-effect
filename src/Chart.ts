@@ -15,8 +15,12 @@
  * are Astryx's. Before that, strokes keep their width with
  * `vector-effect="non-scaling-stroke"`, dots are round-capped zero-length
  * paths, which stay round under the stretch, and bars draw square corners,
- * since their radius clamps to a fraction of a pixel. Sizes in pixels wait for
- * the width: a reference line's label and an error bar's caps.
+ * since their radius clamps to a fraction of a pixel. An error bar's caps turn
+ * upright: a stroke as tall as the bar's stroke is wide, drawn `capWidth`
+ * wide. A reference line's label is text, which must not stretch: it sits
+ * after the marks in the frame the axis labels use, its x a CSS `clamp()` of
+ * the plot's width. On a numeric x, the measured scale insets its ends by the
+ * dots' radius, so the label, like the marks, moves by up to that once measured.
  *
  * The props are data: marks come from `line()`, `area()`, `bar()`, `dot()`,
  * `referenceLine()`, `errorBar()` and `band()` in `chartMarks.ts`, and the
@@ -67,6 +71,8 @@ import { ChartGrid, ChartGridProps } from "./ChartGrid.ts";
 import {
   type AnnotationBadge,
   BADGE_HEIGHT,
+  badgeBounds,
+  badgeX,
   ChartDomain,
   ChartMarginInput,
   ChartRow,
@@ -470,40 +476,51 @@ const segment = <M>(
     "vector-effect": plot.width === null ? "non-scaling-stroke" : undefined,
   });
 
+const plotX = (fraction: number, shift: number) =>
+  `calc(${String(fraction * 100)}% ${shift < 0 ? "-" : "+"} ${String(Math.abs(shift))}px)`;
+
 const annotationBadge = <M>(
   h: Html.H<M>,
-  { x, topY, width, text }: AnnotationBadge,
+  plot: Layout,
+  badge: AnnotationBadge,
   color: string,
-) =>
-  h.g
-    .attrs({
-      transform: `translate(${String(x)},${String(topY)})`,
-      "pointer-events": "none",
-    })
-    .children(
-      h.rect.attrs({
-        x: "0",
-        y: "0",
-        width: String(width),
-        height: String(BADGE_HEIGHT),
-        rx: "3",
-        fill: "var(--color-background-popover)",
-        "fill-opacity": "0.85",
-        stroke: color,
-        "stroke-width": "0.5",
-      }),
-      h.svgText
-        .attrs({
-          x: String(width / 2),
-          y: String(BADGE_HEIGHT / 2),
-          dy: "0.35em",
-          "text-anchor": "middle",
-          "font-size": "10",
-          "font-weight": "500",
-          fill: color,
+) => {
+  const { anchor, shift, topY, width, text } = badge;
+  const { start, end } = badgeBounds(width);
+  const group =
+    plot.width === null
+      ? h.g.style({
+          transform: `translate(clamp(${plotX(0, start)}, ${plotX(anchor, shift)}, ${plotX(1, -end)}), ${String(topY)}px)`,
         })
-        .children(text),
-    );
+      : h.g.attr(
+          "transform",
+          `translate(${String(badgeX(badge, plot.plotWidth))},${String(topY)})`,
+        );
+  return group.attr("pointer-events", "none").children(
+    h.rect.attrs({
+      x: "0",
+      y: "0",
+      width: String(width),
+      height: String(BADGE_HEIGHT),
+      rx: "3",
+      fill: "var(--color-background-popover)",
+      "fill-opacity": "0.85",
+      stroke: color,
+      "stroke-width": "0.5",
+    }),
+    h.svgText
+      .attrs({
+        x: String(width / 2),
+        y: String(BADGE_HEIGHT / 2),
+        dy: "0.35em",
+        "text-anchor": "middle",
+        "font-size": "10",
+        "font-weight": "500",
+        fill: color,
+      })
+      .children(text),
+  );
+};
 
 const referenceLineMark = <M>(
   h: Html.H<M>,
@@ -527,7 +544,9 @@ const referenceLineMark = <M>(
     ...lines.map((at) =>
       segment(h, plot, at, color, width).attr("stroke-dasharray", dasharray),
     ),
-    badge === undefined ? undefined : annotationBadge(h, badge, color),
+    badge === undefined || plot.width === null
+      ? undefined
+      : annotationBadge(h, plot, badge, color),
   );
 };
 
@@ -540,23 +559,30 @@ const errorBarMark = <M>(
   const width = mark.strokeWidth ?? ERROR_BAR_STROKE_WIDTH;
   const capWidth = mark.capWidth ?? ERROR_BAR_CAP_WIDTH;
   const half = Number.isFinite(capWidth) ? Math.max(0, capWidth) / 2 : 0;
+  const cap = (x: number, at: number) =>
+    plot.width === null
+      ? stroke(
+          h,
+          plot,
+          `M${String(x)},${String(at - width / 2)}v${String(width)}`,
+          color,
+          half * 2,
+        )
+      : segment(
+          h,
+          plot,
+          { x1: x - half, y1: at, x2: x + half, y2: at },
+          color,
+          width,
+        );
   return h.g.children(
     ...whiskers
       .filter((at) => isDrawn(at) && Number.isFinite(at.y0))
       .map(({ x, y, y0 }) =>
         h.g.children(
           segment(h, plot, { x1: x, y1: y, x2: x, y2: y0 }, color, width),
-          ...(plot.width === null
-            ? []
-            : [y, y0].map((at) =>
-                segment(
-                  h,
-                  plot,
-                  { x1: x - half, y1: at, x2: x + half, y2: at },
-                  color,
-                  width,
-                ),
-              )),
+          cap(x, y),
+          cap(x, y0),
         ),
       ),
   );
@@ -705,6 +731,13 @@ export const Chart = Html.component({
             plotLayer(h, plot, "hidden").children(
               ...plot.series.map(seriesMark(h, plot)),
             ),
+            ...(plot.width === null
+              ? plot.series.map((series) =>
+                  series._tag === "referenceLine" && series.badge !== undefined
+                    ? annotationBadge(h, plot, series.badge, series.color)
+                    : undefined,
+                )
+              : []),
             axisLines.length === 0
               ? undefined
               : plotLayer(h, plot, "visible").children(...axisLines),

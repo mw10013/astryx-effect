@@ -163,9 +163,14 @@ export interface Box {
   readonly height: number;
 }
 
-/** A reference line's label badge: its top-left corner and width, in pixels. */
+/**
+ * A reference line's label badge. Its left edge is `anchor`, in plot units,
+ * plus `shift` pixels, kept within `badgeBounds`; its top, `topY`, and its
+ * width are in pixels.
+ */
 export interface AnnotationBadge {
-  readonly x: number;
+  readonly anchor: number;
+  readonly shift: number;
   readonly topY: number;
   readonly width: number;
   readonly text: string;
@@ -223,7 +228,7 @@ export type SeriesLayout =
       readonly band: Box | undefined;
       /** The line, or each edge of the range in view. */
       readonly lines: readonly Segment[];
-      /** The label, once the width is measured: its size is in pixels. */
+      /** The label, when it has one. */
       readonly badge: AnnotationBadge | undefined;
     }
   | {
@@ -640,6 +645,21 @@ const inBounds = (value: number, [lo, hi]: readonly [number, number]) =>
 
 const BADGE_INSET = 2;
 
+/**
+ * Where a badge `width` pixels wide may start: `start` pixels from the plot's
+ * start up to `end` pixels before its end.
+ */
+export const badgeBounds = (width: number) => ({
+  start: BADGE_INSET,
+  end: width + BADGE_INSET,
+});
+
+/** A badge's left edge in pixels, on a plot `plotWidth` pixels wide. */
+export const badgeX = (badge: AnnotationBadge, plotWidth: number) => {
+  const { start, end } = badgeBounds(badge.width);
+  return clamp(badge.anchor + badge.shift, start, plotWidth - end);
+};
+
 const visibleRange = (
   lo: number,
   hi: number,
@@ -688,11 +708,11 @@ const referenceGeometry = (
 ): ReferenceGeometry => {
   const { label } = mark;
   const textWidth = labelWidth(label);
-  const badgeMax = width - textWidth - BADGE_INSET;
+  const limits = badgeBounds(textWidth);
   const position = mark.labelPosition ?? "end";
-  const badgeAt = (badgeX: number, topY: number) =>
-    isMeasured && label !== undefined && label !== ""
-      ? { x: badgeX, topY, width: textWidth, text: label }
+  const badgeAt = (anchor: number, shift: number, topY: number) =>
+    label !== undefined && label !== ""
+      ? { anchor, shift, topY, width: textWidth, text: label }
       : undefined;
   const across = (at: number): Segment => ({
     x1: 0,
@@ -706,10 +726,11 @@ const referenceGeometry = (
     const py = y.at(mark.y);
     if (!Number.isFinite(py)) return NO_REFERENCE;
     const bounds = domainBounds(y.domain);
-    const badge = badgeAt(
-      clamp(position === "end" ? badgeMax : BADGE_INSET, BADGE_INSET, badgeMax),
-      clamp(py - BADGE_HEIGHT / 2, 0, height - BADGE_HEIGHT),
-    );
+    const topY = clamp(py - BADGE_HEIGHT / 2, 0, height - BADGE_HEIGHT);
+    const badge =
+      position === "end"
+        ? badgeAt(width, -limits.end, topY)
+        : badgeAt(0, limits.start, topY);
     if (isFiniteNumber(mark.y2)) {
       const lo = Math.min(mark.y, mark.y2);
       const hi = Math.max(mark.y, mark.y2);
@@ -769,7 +790,9 @@ const referenceGeometry = (
     const visibleStart = Math.max(start, 0);
     const visibleEnd = Math.min(end, width);
     if (visibleEnd <= visibleStart) return NO_REFERENCE;
-    const badgeFits = badgeMax >= BADGE_INSET && height >= BADGE_HEIGHT;
+    const fitsWidthOnceMeasured =
+      !isMeasured || width - limits.end >= limits.start;
+    const badgeFits = fitsWidthOnceMeasured && height >= BADGE_HEIGHT;
     return {
       band: {
         x: visibleStart,
@@ -779,14 +802,7 @@ const referenceGeometry = (
       },
       lines: edges.filter((edge) => edge >= 0 && edge <= width).map(down),
       badge: badgeFits
-        ? badgeAt(
-            clamp(
-              (visibleStart + visibleEnd) / 2 - textWidth / 2,
-              BADGE_INSET,
-              badgeMax,
-            ),
-            topY,
-          )
+        ? badgeAt((visibleStart + visibleEnd) / 2, -textWidth / 2, topY)
         : undefined,
     };
   }
@@ -794,7 +810,7 @@ const referenceGeometry = (
   return {
     band: undefined,
     lines: [down(px)],
-    badge: badgeAt(clamp(px - textWidth / 2, BADGE_INSET, badgeMax), topY),
+    badge: badgeAt(px, -textWidth / 2, topY),
   };
 };
 

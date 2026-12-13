@@ -147,6 +147,60 @@ describe("Chart on the server, before a width is measured", () => {
       }
     }),
   );
+
+  it.effect(
+    "places a reference line's label by a clamp of the plot's width",
+    () =>
+      Effect.gen(function* () {
+        const html = yield* serverHtml({
+          data: [{ at: 0, value: 0 }],
+          xKey: "at",
+          xDomain: [0, 10],
+          yDomain: [0, 100],
+          series: [
+            referenceLine({ y: 50, label: "Goal" }),
+            referenceLine({ x: 2.5, label: "Goal" }),
+          ],
+        });
+        assert.lengthOf(html.match(/>Goal<\/text>/gu) ?? [], 2);
+        const placed = tags(html, "g")
+          .map((g) => attr(g, "style"))
+          .filter((style) => style?.includes("clamp") === true);
+        assert.deepStrictEqual(placed, [
+          "transform:translate(clamp(calc(0% + 2px), calc(100% - 40px), calc(100% - 40px)), 115px)",
+          "transform:translate(clamp(calc(0% + 2px), calc(25% - 19px), calc(100% - 40px)), 4px)",
+        ]);
+      }),
+  );
+
+  it.effect(
+    "caps an error bar with a capWidth by strokeWidth stroke at each end",
+    () =>
+      Effect.gen(function* () {
+        const html = yield* serverHtml({
+          data: [{ at: 5, high: 75, low: 25 }],
+          xKey: "at",
+          xDomain: [0, 10],
+          yDomain: [0, 100],
+          series: [errorBar({ high: "high", low: "low", capWidth: 10 })],
+        });
+        const caps = tags(html, "path").filter((path) =>
+          (attr(path, "d") ?? "").startsWith("M0.5,"),
+        );
+        assert.deepStrictEqual(
+          caps.map((cap) => [
+            attr(cap, "d"),
+            attr(cap, "stroke-width"),
+            attr(cap, "vector-effect"),
+          ]),
+          [
+            ["M0.5,60.25v1.5", "10", "non-scaling-stroke"],
+            ["M0.5,182.25v1.5", "10", "non-scaling-stroke"],
+          ],
+        );
+        assert.isUndefined(attr(caps[0] ?? "", "stroke-linecap"));
+      }),
+  );
 });
 
 describe("Chart's area, bar and dot marks on the server", () => {
