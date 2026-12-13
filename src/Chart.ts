@@ -162,7 +162,7 @@ export const ChartOmittedProps = {
 /** What the chart emits: the row of a point the user clicked. */
 export const ChartEvents = UiSchema.TaggedEnum({
   /** The row's index in `data` and its x value. */
-  PressedPoint: { index: Schema.Number, x: ChartValue },
+  PressedPoint: { index: Schema.Int, x: ChartValue },
 });
 
 const ChartMessage = UiSchema.TaggedEnum({
@@ -172,7 +172,7 @@ const ChartMessage = UiSchema.TaggedEnum({
   /** The pointer left the plot. */
   Left: {},
   /** A click on the column where this row's point is the nearest. */
-  ClickedColumn: { index: Schema.Number },
+  ClickedColumn: { index: Schema.Int, x: ChartValue },
 });
 
 /** Reports the chart root's content width on each resize. */
@@ -604,13 +604,8 @@ export const Chart = Html.component({
     MeasuredWidth: ($, { width }) => $.evolve({ width: () => width }),
     Hovered: ($, { hover }) => $.evolve({ hovered: () => hover }),
     Left: ($) => $.evolve({ hovered: () => null }),
-    ClickedColumn: ($, { index }) =>
-      $.emit(
-        ChartEvents.PressedPoint({
-          index,
-          x: $.props.data[index]?.[$.props.xKey] ?? null,
-        }),
-      ),
+    ClickedColumn: ($, { index, x }) =>
+      $.emit(ChartEvents.PressedPoint({ index, x })),
   },
   view: (h, model) => {
     const { props } = h;
@@ -669,9 +664,13 @@ export const Chart = Html.component({
                       ChartMessage.Hovered({ hover: { index, series } }),
                     );
               return pressable
-                ? hoverable
-                    .class(classOf(styles.pressableColumn))
-                    .on("click", ChartMessage.ClickedColumn({ index }))
+                ? hoverable.class(classOf(styles.pressableColumn)).on(
+                    "click",
+                    ChartMessage.ClickedColumn({
+                      index,
+                      x: props.data[index]?.[props.xKey] ?? null,
+                    }),
+                  )
                 : hoverable;
             }),
           );
