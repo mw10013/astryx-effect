@@ -29,6 +29,7 @@
           series: Schema.optional(Schema.String),
         },
         CutData: {},
+        RestoreData: {},
       });
 
       const SHRINKING = [
@@ -55,6 +56,7 @@
                 `${chart}:${index}:${String(x)}:${series ?? "no series"}`,
             }),
           CutData: ($) => $.evolve({ rows: () => 2 }),
+          RestoreData: ($) => $.evolve({ rows: () => SHRINKING.length }),
         },
         view: (h, model) =>
           h.div.children(
@@ -138,6 +140,9 @@
               }),
             ),
             h.button.on("click", PressMessage.CutData()).children("Cut data"),
+            h.button
+              .on("click", PressMessage.RestoreData())
+              .children("Restore data"),
             h.div.attr("data-chart", "close").children(
               Chart(h, {
                 key: "close",

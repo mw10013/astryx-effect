@@ -250,6 +250,29 @@ describe("Chart active point", () => {
       );
       await page.keyboard.press("ArrowLeft");
       await shows("shrinking", /^2\s*4$/u);
+      const restore = () =>
+        page
+          .getByRole("button", { name: "Restore data" })
+          .evaluate((button: HTMLButtonElement) => {
+            button.click();
+          });
+      await restore();
+      await page.keyboard.press("End");
+      await shows("shrinking", /^4\s*5$/u);
+      await page
+        .getByRole("button", { name: "Cut data" })
+        .evaluate((button: HTMLButtonElement) => {
+          button.click();
+        });
+      await hidden("shrinking");
+      await page.keyboard.press("Escape");
+      await restore();
+      await page.waitForTimeout(200);
+      assert.strictEqual(
+        await card("shrinking").count(),
+        0,
+        "Escape clears a point the data dropped, so it stays gone",
+      );
 
       assert.strictEqual(
         await chart("empty").locator("svg[tabindex]").count(),

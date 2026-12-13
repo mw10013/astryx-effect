@@ -902,7 +902,7 @@ export const Chart = Html.component({
       const plot = layout($.props, $.model.width);
       const active = currentActive(plot, $.model.active);
       if (key === "Escape")
-        return active?.by === "keyboard"
+        return $.model.active?.by === "keyboard"
           ? $.evolve({ active: () => null })
           : $.model;
       if (key === "Enter") {
@@ -1096,7 +1096,7 @@ export const Chart = Html.component({
           : rowColumns();
     const onKey = ({ key, alt, ctrl, meta }: Html.KeyPayload) => {
       if (alt || ctrl || meta || !Schema.is(ChartKey)(key)) return undefined;
-      if (key === "Escape" && active?.by !== "keyboard") return undefined;
+      if (key === "Escape" && model.active?.by !== "keyboard") return undefined;
       if (key === "Enter" && (!pressable || active === null)) return undefined;
       return ChartMessage.PressedKey({ key });
     };
