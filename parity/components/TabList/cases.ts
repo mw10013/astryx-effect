@@ -104,7 +104,6 @@ export const cases: readonly Case[] = [
     ),
   },
   ...TAB_LIST_EDGES.map((edge): Case => ({
-    // The card's padding is what the edge tabs move into.
     id: `tab-list-edge-${edge}`,
     width: W,
     node: {

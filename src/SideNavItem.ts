@@ -569,8 +569,6 @@ const drawItem = <M>(
   // is the toggle.
   const hasOwnToggle = collapsible !== null && props.href !== undefined;
   const isRowTrigger = collapsible !== null && !hasOwnToggle;
-  // A disabled row that is its own expand toggle still expands: only a row's
-  // own link or action is disabled.
   const isRowExpandToggle = isRowTrigger && props.isNavCollapsed !== true;
   const isRowActionDisabled = isDisabled && !isRowExpandToggle;
   const hasRowWrapper = hasOwnToggle || hasActions;

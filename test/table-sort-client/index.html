@@ -28,7 +28,6 @@
         ChangedSort: { sort: Schema.Array(SortEntry) },
       });
 
-      // The sort is shown as text, so the test reads what the user sees.
       const Sorted = Html.component({
         name: "Sorted",
         model: Schema.Struct({ sort: Schema.Array(SortEntry) }),

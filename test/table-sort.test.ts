@@ -33,7 +33,6 @@ describe("Table sort", () => {
         );
       };
 
-      // The label names the Sort button and the column header alone.
       const sortName = page.getByRole("button", { name: "Name", exact: true });
       assert.strictEqual(
         await sortName.getAttribute("aria-label"),
@@ -44,19 +43,16 @@ describe("Table sort", () => {
         .getByRole("columnheader", { name: "Name", exact: true })
         .waitFor();
 
-      // A press on the button sorts, as one on the label does.
       await sortName.click();
       await shows("name:ascending");
       await page.getByText("Name", { exact: true }).click();
       await shows("name:descending");
 
-      // Shift adds a column after the others.
       await page
         .getByText("Age", { exact: true })
         .click({ modifiers: ["Shift"] });
       await shows("name:descending,age:ascending");
 
-      // A mouse press in the cell's padding is not a press on the cell.
       const box = await page
         .getByRole("columnheader", { name: "Age", exact: true })
         .boundingBox();

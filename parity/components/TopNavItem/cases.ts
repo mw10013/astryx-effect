@@ -99,7 +99,6 @@ export const cases: readonly Case[] = [
     node: navItem({ renderMode: "drawer-content", isSelected }),
   })),
   ...(["sm", "lg"] as const).map((size) => ({
-    // A drawer row's size, which sets its height and padding.
     id: `top-nav-item-drawer-${size}`,
     width: W,
     node: navItem({ renderMode: "drawer-content", size }),

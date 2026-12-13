@@ -831,10 +831,8 @@ const nextDirection = (
         ? undefined
         : "ascending";
 
-/** Marks a sortable heading's Sort button, which a press on its cell clicks. */
 const SORT_BUTTON = "data-table-sort";
 
-/** Whether a point lies in `cell`'s padding or border, outside its content box. */
 const inPadding = (cell: HTMLElement, x: number, y: number) => {
   const box = cell.getBoundingClientRect();
   const style = getComputedStyle(cell);
@@ -1326,10 +1324,6 @@ export const Table = <M, T extends object>(
           },
         });
 
-  // Astryx's `SortHeaderButton`: the column's label, then the Sort button it
-  // names. The label cuts its own text before the button, so a plain-text
-  // label takes its text's direction. The button's description is what the
-  // next press does, and the multi-sort priority.
   const sortRow = (
     column: TableColumn<T, M>,
     sortKey: string,

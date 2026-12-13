@@ -463,18 +463,12 @@ const yDomainOf = (
   return { domain: [lo - pad, hi + pad], isNice: true };
 };
 
-/** Whether a raw x is missing: null, undefined, a boolean or a blank string. */
 const isMissingX = (raw: unknown) =>
   raw === null ||
   raw === undefined ||
   typeof raw === "boolean" ||
   (typeof raw === "string" && raw.trim() === "");
 
-/**
- * The x of a row's value: a band's center, or the linear position. On a
- * linear scale a missing or non-finite x has none, `NaN`, which the marks
- * skip.
- */
 const xOf = (row: ChartRow, xKey: string, x: XScale) => {
   const raw = row[xKey];
   if (x._tag === "band") return (x.at(String(raw)) ?? 0) + x.bandwidth / 2;
