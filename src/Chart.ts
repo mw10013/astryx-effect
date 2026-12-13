@@ -38,7 +38,10 @@
  * click on one emits `ChartEvents.PressedPoint` with the row's index in
  * `data` and its x value as it is, where Astryx takes `interactions`
  * children. A parent maps it with `onEmit`, say to open a page filtered to
- * the pressed category. The columns are drawn without `tooltip` too.
+ * the pressed category. The columns are drawn without `tooltip` too. Above
+ * them, each bar's box, cut where it crosses a column's edge, takes a click
+ * on that bar and adds its series' key, so a grouped or stacked bar tells
+ * which one was pressed; each piece hovers its own column's point.
  *
  * Around the plot, as in Astryx: a title and subtitle above it, a
  * `ChartLegend` on any side, where one beside it takes the width from the
@@ -171,8 +174,15 @@ export const ChartOmittedProps = {
 
 /** What the chart emits: the row of a point the user clicked. */
 export const ChartEvents = UiSchema.TaggedEnum({
-  /** The row's index in `data` and its x value. */
-  PressedPoint: { index: Schema.Int, x: ChartValue },
+  /**
+   * The row's index in `data`, its x value, and the `key` of the bar
+   * pressed, absent when the click lands in the row's column on no bar.
+   */
+  PressedPoint: {
+    index: Schema.Int,
+    x: ChartValue,
+    series: Schema.optional(Schema.String),
+  },
 });
 
 const ChartMessage = UiSchema.TaggedEnum({
@@ -181,8 +191,12 @@ const ChartMessage = UiSchema.TaggedEnum({
   Hovered: { hover: ChartHover },
   /** The pointer left the plot. */
   Left: {},
-  /** A click on the column where this row's point is the nearest. */
-  ClickedColumn: { index: Schema.Int, x: ChartValue },
+  /** A click on this row's column, or on its bar of the `series` key. */
+  ClickedColumn: {
+    index: Schema.Int,
+    x: ChartValue,
+    series: Schema.optional(Schema.String),
+  },
 });
 
 /** Reports the chart root's content width on each resize. */
@@ -634,8 +648,12 @@ export const Chart = Html.component({
     MeasuredWidth: ($, { width }) => $.evolve({ width: () => width }),
     Hovered: ($, { hover }) => $.evolve({ hovered: () => hover }),
     Left: ($) => $.evolve({ hovered: () => null }),
-    ClickedColumn: ($, { index, x }) =>
-      $.emit(ChartEvents.PressedPoint({ index, x })),
+    ClickedColumn: ($, { index, x, series }) =>
+      $.emit(
+        ChartEvents.PressedPoint(
+          series === undefined ? { index, x } : { index, x, series },
+        ),
+      ),
   },
   view: (h, model) => {
     const { props } = h;
@@ -671,6 +689,55 @@ export const Chart = Html.component({
             items: legend.items ?? legendItems(plot.series),
           });
     const columnLayer = plotLayer(h, plot, "hidden");
+    const xOf = (index: number) => props.data[index]?.[props.xKey] ?? null;
+    const columns = hoverColumns(plot);
+    const barHits = pressable
+      ? plot.series.flatMap((series) =>
+          series._tag === "bar"
+            ? series.bars.flatMap(({ index }) => {
+                const point = series.points[index];
+                if (point === undefined) return [];
+                const left = point.x - series.barWidth / 2;
+                const right = point.x + series.barWidth / 2;
+                return columns.flatMap((column) => {
+                  const x0 = Math.max(left, column.x0);
+                  const x1 = Math.min(right, column.x1);
+                  if (x1 <= x0) return [];
+                  const hit = h.rect
+                    .attrs({
+                      x: String(x0),
+                      y: String(Math.min(point.y, point.y0)),
+                      width: String(x1 - x0),
+                      height: String(Math.abs(point.y0 - point.y)),
+                      fill: "transparent",
+                    })
+                    .class(classOf(styles.pressableColumn))
+                    .on(
+                      "click",
+                      ChartMessage.ClickedColumn({
+                        index,
+                        x: xOf(index),
+                        series: series.mark.key,
+                      }),
+                    );
+                  return tooltip === undefined
+                    ? [hit]
+                    : [
+                        hit.on(
+                          "pointerenter",
+                          ChartMessage.Hovered({
+                            hover: {
+                              index: column.index,
+                              series: column.series,
+                            },
+                          }),
+                        ),
+                      ];
+                });
+              })
+            : [],
+        )
+      : [];
     const pointColumns =
       tooltip === undefined && !pressable
         ? undefined
@@ -678,7 +745,7 @@ export const Chart = Html.component({
             ? columnLayer
             : columnLayer.on("pointerleave", ChartMessage.Left())
           ).children(
-            ...hoverColumns(plot).map(({ index, series, x0, x1 }) => {
+            ...columns.map(({ index, series, x0, x1 }) => {
               const column = h.rect.attrs({
                 x: String(x0),
                 y: "0",
@@ -694,15 +761,15 @@ export const Chart = Html.component({
                       ChartMessage.Hovered({ hover: { index, series } }),
                     );
               return pressable
-                ? hoverable.class(classOf(styles.pressableColumn)).on(
-                    "click",
-                    ChartMessage.ClickedColumn({
-                      index,
-                      x: props.data[index]?.[props.xKey] ?? null,
-                    }),
-                  )
+                ? hoverable
+                    .class(classOf(styles.pressableColumn))
+                    .on(
+                      "click",
+                      ChartMessage.ClickedColumn({ index, x: xOf(index) }),
+                    )
                 : hoverable;
             }),
+            barHits.length === 0 ? undefined : h.g.children(...barHits),
           );
     const measure = MeasureChartWidth().pipe(
       Mount.map((width) => ChartMessage.MeasuredWidth({ width })),

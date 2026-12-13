@@ -22,7 +22,12 @@
       import { bar, line } from "../../src/chartMarks.ts";
 
       const PressMessage = UiSchema.TaggedEnum({
-        Pressed: { chart: Schema.String, index: Schema.Number, x: ChartValue },
+        Pressed: {
+          chart: Schema.String,
+          index: Schema.Number,
+          x: ChartValue,
+          series: Schema.optional(Schema.String),
+        },
       });
 
       const Pressed = Html.component({
@@ -31,8 +36,11 @@
         message: PressMessage,
       }).make({
         init: () => ({ pressed: "none" }),
-        update: ($, { chart, index, x }) =>
-          $.evolve({ pressed: () => `${chart}:${index}:${String(x)}` }),
+        update: ($, { chart, index, x, series }) =>
+          $.evolve({
+            pressed: () =>
+              `${chart}:${index}:${String(x)}:${series ?? "no series"}`,
+          }),
         view: (h, model) =>
           h.div.children(
             h.div.attr("data-chart", "bars").children(
@@ -50,8 +58,8 @@
                   isPointPressable: true,
                 },
                 onEmit: {
-                  PressedPoint: ({ index, x }) =>
-                    PressMessage.Pressed({ chart: "bars", index, x }),
+                  PressedPoint: (point) =>
+                    PressMessage.Pressed({ chart: "bars", ...point }),
                 },
               }),
             ),
@@ -73,6 +81,72 @@
                 onEmit: {
                   PressedPoint: ({ index, x }) =>
                     PressMessage.Pressed({ chart: "lines", index, x }),
+                },
+              }),
+            ),
+            h.div.attr("data-chart", "grouped").children(
+              Chart(h, {
+                key: "grouped",
+                props: {
+                  data: [
+                    { quarter: "Q1", coats: 4, boots: 6 },
+                    { quarter: "Q2", coats: 10, boots: 8 },
+                  ],
+                  xKey: "quarter",
+                  series: [
+                    bar("coats", { group: "quarter" }),
+                    bar("boots", { group: "quarter" }),
+                  ],
+                  height: 200,
+                  tooltip: true,
+                  isPointPressable: true,
+                },
+                onEmit: {
+                  PressedPoint: (point) =>
+                    PressMessage.Pressed({ chart: "grouped", ...point }),
+                },
+              }),
+            ),
+            h.div.attr("data-chart", "combo").children(
+              Chart(h, {
+                key: "combo",
+                props: {
+                  data: [
+                    { quarter: "Q1", coats: 4, boots: 6, avg: 5 },
+                    { quarter: "Q2", coats: 10, boots: 8, avg: 9 },
+                  ],
+                  xKey: "quarter",
+                  series: [
+                    bar("coats", { group: "quarter" }),
+                    bar("boots", { group: "quarter" }),
+                    line("avg"),
+                  ],
+                  height: 200,
+                  tooltip: true,
+                  isPointPressable: true,
+                },
+              }),
+            ),
+            h.div.attr("data-chart", "stacked").children(
+              Chart(h, {
+                key: "stacked",
+                props: {
+                  data: [
+                    { quarter: "Q1", coats: 4, boots: 6 },
+                    { quarter: "Q2", coats: 10, boots: 8 },
+                  ],
+                  xKey: "quarter",
+                  series: [
+                    bar("coats", { stack: "total" }),
+                    bar("boots", { stack: "total" }),
+                  ],
+                  height: 200,
+                  tooltip: true,
+                  isPointPressable: true,
+                },
+                onEmit: {
+                  PressedPoint: (point) =>
+                    PressMessage.Pressed({ chart: "stacked", ...point }),
                 },
               }),
             ),
