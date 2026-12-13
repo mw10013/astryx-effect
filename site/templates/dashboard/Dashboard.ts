@@ -378,7 +378,7 @@ const Sparkline = <M>(h: Html.H<M>, label: string, data: readonly number[]) =>
       height: 40,
       margin: { top: 5, right: 5, bottom: 5, left: 5 },
       xDomain: [0, data.length - 1],
-      yBaseline: "zero",
+      yDomain: [0, Math.max(0, ...data)],
     },
   });
 
