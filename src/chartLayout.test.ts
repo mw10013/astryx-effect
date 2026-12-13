@@ -592,7 +592,6 @@ describe("chartLayout", () => {
       );
     const REACH_PADDING = 8;
 
-    /** Whether `(x, y)` is inside the polygon `vertices`. */
     const isInside = (vertices: readonly number[][], x: number, y: number) => {
       let inside = false;
       vertices.forEach(([x1 = 0, y1 = 0], k) => {
@@ -603,7 +602,6 @@ describe("chartLayout", () => {
       return inside;
     };
 
-    /** A hit test of the cells: the dot whose cell is topmost under `(x, y)`. */
     const hitTest = (result: Layout) => {
       const cells = pointCells(result).map(({ index, series, d }) => ({
         index,
@@ -644,7 +642,6 @@ describe("chartLayout", () => {
       return { best, isClose };
     };
 
-    /** Offsets from each dot to sample the pointer at, in pixels. */
     const OFFSETS = Array.from({ length: 67 }, (_, k) => -30 + k * 0.9);
 
     const expectAstryxPicks = (result: Layout) => {

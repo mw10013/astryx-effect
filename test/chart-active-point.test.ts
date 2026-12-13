@@ -17,7 +17,6 @@ const center = (box: Box) => ({
   y: box.y + box.height / 2,
 });
 
-/** Reads `read` until `isDone` holds or a second passes, for a placement that lands a frame late. */
 const settle = async <A>(
   page: Page,
   read: () => Promise<A>,
@@ -71,7 +70,6 @@ describe("Chart active point", () => {
             document.querySelector("output")?.textContent === expected,
           text,
         );
-      /** Where the card sits once placed beside `box`, right of it by 8px. */
       const besideRight = (name: string, box: Box) =>
         settle(
           page,
@@ -79,7 +77,6 @@ describe("Chart active point", () => {
           (placed) => Math.abs(placed.x - (box.x + box.width + 8)) < 1,
         );
 
-      // Point mode draws its dots' reaches once the chart is measured.
       await chart("dots")
         .locator('path[fill="transparent"]')
         .first()
@@ -140,7 +137,6 @@ describe("Chart active point", () => {
       const dotAt = async (series: number, index: number) =>
         center(await boxOf(dots.nth(series * 3 + index)));
       const hoverRing = chart("dots").locator('circle[stroke-width="2"]');
-      /** The card beside a dot: right of its ring by 8px, centered on it. */
       const expectBesideDot = async (at: { x: number; y: number }) => {
         const placed = await settle(
           page,
