@@ -105,7 +105,6 @@ import { Icon } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
 import {
   elementOf,
-  type ElementOf,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -197,11 +196,11 @@ export const TableColumnFilter = Schema.Union([
 export type TableColumnFilter = typeof TableColumnFilter.Type;
 
 /** One column: its data key, heading, width, alignment and cell content. */
-export interface TableColumn<T, M> {
+export interface TableColumn<T, M, R = never> {
   /** Names the column and the field its default cell shows. */
   readonly key: string;
   /** The heading; the key by default. */
-  readonly header?: View.Input<M> | undefined;
+  readonly header?: View.Input<M, R> | undefined;
   /**
    * `proportional(n)` shares the free space by weight, `pixel(n)` is fixed.
    * Without one, the column is `proportional(1)` with a 60px floor.
@@ -214,7 +213,7 @@ export interface TableColumn<T, M> {
    * component in a cell, such as `ProgressBar`, takes the row's id as its
    * `key`: Effect UI tells a component's children apart by name and key.
    */
-  readonly renderCell?: ((item: T) => View.Input<M>) | undefined;
+  readonly renderCell?: ((item: T) => View.Input<M, R>) | undefined;
   /**
    * The heading becomes a sort control: `true` sorts by `key`, an object by
    * its `sortKey`. Takes effect with the table's `onSortChange`.
@@ -227,11 +226,11 @@ export interface TableColumn<T, M> {
   readonly filter?: TableColumnFilter | undefined;
 }
 
-export interface TableProps<M, T extends object> {
+export interface TableProps<M, T extends object, R = never> {
   /** The rows, one per item. */
   readonly data?: readonly T[] | undefined;
   /** The columns; without them, one per key of the first item. */
-  readonly columns?: readonly TableColumn<T, M>[] | undefined;
+  readonly columns?: readonly TableColumn<T, M, R>[] | undefined;
   /** A row's identity: the field that holds it, or a function of the item. */
   readonly idKey?:
     | (keyof T & string)
@@ -250,7 +249,7 @@ export interface TableProps<M, T extends object> {
   /** Long cell text wraps, or is cut to one line; `wrap` by default. */
   readonly textOverflow?: TableTextOverflow | undefined;
   /** Shown when `data` is empty; `false` shows nothing. "No data" by default. */
-  readonly emptyState?: View.Input<M> | false | undefined;
+  readonly emptyState?: View.Input<M, R> | false | undefined;
   /** The first body row's `aria-rowindex`; setting it numbers the rows. */
   readonly rowIndexStart?: number | undefined;
   /** The `aria-rowcount` of the whole data set; setting it numbers the rows. */
@@ -811,7 +810,7 @@ const fieldOf = (item: object, key: string): unknown =>
   (item as Readonly<Record<string, unknown>>)[key];
 
 /** Astryx's `resolveSortKey`. */
-const sortKeyOf = <T, M>(column: TableColumn<T, M>): string | undefined =>
+const sortKeyOf = <T, M, R>(column: TableColumn<T, M, R>): string | undefined =>
   column.sortable === undefined || column.sortable === false
     ? undefined
     : column.sortable === true
@@ -1005,10 +1004,10 @@ const fitsFilter = (
  * `toSearchFilters` and `applyFilters` give them: a column's filter reads
  * the field at its `key`, and a value of the wrong kind is ignored.
  */
-export const filterTableData = <T extends object, M>(
+export const filterTableData = <T extends object, M, R = never>(
   data: readonly T[],
   filters: TableFilterState,
-  columns: readonly TableColumn<T, M>[],
+  columns: readonly TableColumn<T, M, R>[],
 ): readonly T[] => {
   const active = columns.flatMap((column) => {
     const value = filters[column.key];
@@ -1172,12 +1171,14 @@ const FilterPopover = Html.component({
 
 /**
  * A table of `data` with Astryx's look. Returns the scroll region's builder,
- * the table already drawn inside it.
+ * the table already drawn inside it. Its requirement is the services its
+ * headers, cells and `emptyState` need; TypeScript infers one service from
+ * them, so views that need different ones name them all as `R`.
  */
-export const Table = <M, T extends object>(
+export const Table = <M, T extends object, R = never>(
   h: Html.H<M>,
-  props: TableProps<M, T>,
-): ElementOf<M, "div"> => {
+  props: TableProps<M, T, R>,
+) => {
   const density = props.density ?? "balanced";
   const dividers = props.dividers ?? "rows";
   const isStriped = props.isStriped === true;
@@ -1185,7 +1186,7 @@ export const Table = <M, T extends object>(
   const verticalAlign = props.verticalAlign ?? "middle";
   const truncates = props.textOverflow === "truncate";
   const data = props.data;
-  const dataColumns: readonly TableColumn<T, M>[] =
+  const dataColumns: readonly TableColumn<T, M, R>[] =
     props.columns ??
     (data === undefined
       ? []
@@ -1260,7 +1261,7 @@ export const Table = <M, T extends object>(
       );
     },
   });
-  const columns: readonly TableColumn<T, M>[] =
+  const columns: readonly TableColumn<T, M, R>[] =
     onSelectionChange === undefined
       ? dataColumns
       : [selectionColumn(onSelectionChange), ...dataColumns];
@@ -1308,7 +1309,7 @@ export const Table = <M, T extends object>(
   const filters = props.filters ?? {};
   const onFilterChange = props.onFilterChange;
 
-  const filterTrigger = (column: TableColumn<T, M>) =>
+  const filterTrigger = (column: TableColumn<T, M, R>) =>
     column.filter === undefined || onFilterChange === undefined
       ? undefined
       : FilterPopover(h, {
@@ -1325,10 +1326,10 @@ export const Table = <M, T extends object>(
         });
 
   const sortRow = (
-    column: TableColumn<T, M>,
+    column: TableColumn<T, M, R>,
     sortKey: string,
     labelId: string,
-    content: View.Input<M>,
+    content: View.Input<M, R>,
     send: (sort: TableSortState) => M,
   ) => {
     const labelDirection = cutTextDirection(content);
@@ -1411,7 +1412,7 @@ export const Table = <M, T extends object>(
     );
   };
 
-  const headerCell = (column: TableColumn<T, M>) => {
+  const headerCell = (column: TableColumn<T, M, R>) => {
     const heading = column.header ?? column.key;
     const width = widths.columns.get(column.key)?.style ?? {};
     const sortKey = onSortChange === undefined ? undefined : sortKeyOf(column);
@@ -1487,7 +1488,7 @@ export const Table = <M, T extends object>(
     return sortKey === undefined ? cell : cell.onMount(SortCell());
   };
 
-  const bodyCell = (item: T, column: TableColumn<T, M>) => {
+  const bodyCell = (item: T, column: TableColumn<T, M, R>) => {
     const raw =
       column.renderCell === undefined
         ? defaultCell(fieldOf(item, column.key))
