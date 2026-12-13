@@ -15,11 +15,14 @@
  * are Astryx's. Before that, strokes keep their width with
  * `vector-effect="non-scaling-stroke"`, dots are round-capped zero-length
  * paths, which stay round under the stretch, and bars draw square corners,
- * since their radius clamps to a fraction of a pixel.
+ * since their radius clamps to a fraction of a pixel. Sizes in pixels wait for
+ * the width: a reference line's label and an error bar's caps.
  *
- * The props are data: marks come from `line()`, `area()`, `bar()` and
- * `dot()` in `chartMarks.ts`, and the grid and the axes are `ChartGrid`'s
- * and `ChartAxis`'s props, where Astryx takes their elements.
+ * The props are data: marks come from `line()`, `area()`, `bar()`, `dot()`,
+ * `referenceLine()`, `errorBar()` and `band()` in `chartMarks.ts`, and the
+ * grid and the axes are `ChartGrid`'s and `ChartAxis`'s props, where Astryx
+ * takes their elements. As in Astryx, the utility marks, a reference line, an
+ * error bar and a band, are left out of the image's name and the data table.
  *
  * With `tooltip`, the chart owns hover: a transparent column per point, the
  * stretch of x where that point is the nearest, sends `Hovered` as the
@@ -53,6 +56,8 @@ import { ChartAxis, ChartAxisLine, ChartAxisProps } from "./ChartAxis.ts";
 import { formatValueText, ValueFormat } from "./chartFormat.ts";
 import { ChartGrid, ChartGridProps } from "./ChartGrid.ts";
 import {
+  type AnnotationBadge,
+  BADGE_HEIGHT,
   ChartDomain,
   ChartMarginInput,
   ChartRow,
@@ -60,6 +65,7 @@ import {
   isDrawn,
   type Layout,
   layout,
+  type Segment,
   type SeriesLayout,
   YBaseline,
 } from "./chartLayout.ts";
@@ -69,7 +75,7 @@ import {
   isSideLegend,
   legendItems,
 } from "./ChartLegend.ts";
-import { Mark } from "./chartMarks.ts";
+import { isPrimaryMark, Mark } from "./chartMarks.ts";
 import {
   ChartHover,
   ChartTooltipCard,
@@ -186,6 +192,12 @@ const styles = stylex.create({
 });
 
 const LINE_STROKE_WIDTH = 2;
+const REFERENCE_STROKE_WIDTH = 1;
+const REFERENCE_DASHARRAY = "6 3";
+const REFERENCE_BAND_OPACITY = 0.1;
+const ERROR_BAR_STROKE_WIDTH = 1.5;
+const ERROR_BAR_CAP_WIDTH = 8;
+const BAND_OPACITY = 0.15;
 const LINE_DOT_RADIUS = 3;
 const AREA_OPACITY = 0.3;
 const AREA_STROKE_WIDTH = 2;
@@ -197,24 +209,31 @@ const lineList = new Intl.ListFormat(LOCALE, {
   type: "conjunction",
 });
 
-/** The chart image's name: its title, or else Astryx's name from its series. */
-const accessibleLabel = (props: ChartProps) =>
-  props.title ??
-  (props.series.length === 0
-    ? "Chart"
-    : `Chart of ${lineList.format(props.series.map((mark) => mark.label ?? mark.key))} by ${props.xKey}`);
+/**
+ * The chart image's name: its title, or else Astryx's name from its primary
+ * series.
+ */
+const accessibleLabel = (props: ChartProps) => {
+  const series = props.series.filter(isPrimaryMark);
+  return (
+    props.title ??
+    (series.length === 0
+      ? "Chart"
+      : `Chart of ${lineList.format(series.map((mark) => mark.label ?? mark.key))} by ${props.xKey}`)
+  );
+};
 
 const isShown = (text: string | undefined): text is string =>
   text !== undefined && text !== "";
 
 /**
  * The data as a table for assistive technology: the x and a column per
- * series key, in the first of its series' formats, while it holds at most
- * `MAX_TABLE_POINTS` values.
+ * primary series key, in the first of its series' formats, while it holds at
+ * most `MAX_TABLE_POINTS` values.
  */
 const dataTable = <M>(h: Html.H<M>, props: ChartProps, label: string) => {
   const formats = new Map<string, ValueFormat | undefined>();
-  for (const mark of props.series)
+  for (const mark of props.series.filter(isPrimaryMark))
     if (!formats.has(mark.key)) formats.set(mark.key, mark.formatValue);
   const keys = [...formats.keys()];
   const { data, xKey } = props;
@@ -409,6 +428,131 @@ const dotMark = <M>(h: Html.H<M>, plot: Layout, series: SeriesOf<"dot">) => {
   );
 };
 
+/** A straight line, which keeps its stroke width before measuring. */
+const segment = <M>(
+  h: Html.H<M>,
+  plot: Layout,
+  { x1, y1, x2, y2 }: Segment,
+  color: string,
+  width: number,
+) =>
+  h.line.attrs({
+    x1: String(x1),
+    x2: String(x2),
+    y1: String(y1),
+    y2: String(y2),
+    stroke: color,
+    "stroke-width": String(width),
+    "vector-effect": plot.width === null ? "non-scaling-stroke" : undefined,
+  });
+
+/** Astryx's `AnnotationLabel`: the label in a badge, in pixels. */
+const annotationBadge = <M>(
+  h: Html.H<M>,
+  { x, topY, width, text }: AnnotationBadge,
+  color: string,
+) =>
+  h.g
+    .attrs({
+      transform: `translate(${String(x)},${String(topY)})`,
+      "pointer-events": "none",
+    })
+    .children(
+      h.rect.attrs({
+        x: "0",
+        y: "0",
+        width: String(width),
+        height: String(BADGE_HEIGHT),
+        rx: "3",
+        fill: "var(--color-background-popover)",
+        "fill-opacity": "0.85",
+        stroke: color,
+        "stroke-width": "0.5",
+      }),
+      h.svgText
+        .attrs({
+          x: String(width / 2),
+          y: String(BADGE_HEIGHT / 2),
+          dy: "0.35em",
+          "text-anchor": "middle",
+          "font-size": "10",
+          "font-weight": "500",
+          fill: color,
+        })
+        .children(text),
+    );
+
+const referenceLineMark = <M>(
+  h: Html.H<M>,
+  plot: Layout,
+  series: SeriesOf<"referenceLine">,
+) => {
+  const { mark, color, band, lines, badge } = series;
+  const width = mark.strokeWidth ?? REFERENCE_STROKE_WIDTH;
+  const dasharray = mark.strokeDasharray ?? REFERENCE_DASHARRAY;
+  return h.g.children(
+    band === undefined
+      ? undefined
+      : h.rect.attrs({
+          x: String(band.x),
+          y: String(band.y),
+          width: String(band.width),
+          height: String(band.height),
+          fill: color,
+          opacity: String(mark.bandOpacity ?? REFERENCE_BAND_OPACITY),
+        }),
+    ...lines.map((at) =>
+      segment(h, plot, at, color, width).attr("stroke-dasharray", dasharray),
+    ),
+    badge === undefined ? undefined : annotationBadge(h, badge, color),
+  );
+};
+
+/**
+ * A stem from each row's low to its high, with a cap at each end once the
+ * width is measured, since the caps' width is in pixels.
+ */
+const errorBarMark = <M>(
+  h: Html.H<M>,
+  plot: Layout,
+  series: SeriesOf<"errorBar">,
+) => {
+  const { mark, color, whiskers } = series;
+  const width = mark.strokeWidth ?? ERROR_BAR_STROKE_WIDTH;
+  const capWidth = mark.capWidth ?? ERROR_BAR_CAP_WIDTH;
+  const half = Number.isFinite(capWidth) ? Math.max(0, capWidth) / 2 : 0;
+  return h.g.children(
+    ...whiskers
+      .filter((at) => isDrawn(at) && Number.isFinite(at.y0))
+      .map(({ x, y, y0 }) =>
+        h.g.children(
+          segment(h, plot, { x1: x, y1: y, x2: x, y2: y0 }, color, width),
+          ...(plot.width === null
+            ? []
+            : [y, y0].map((at) =>
+                segment(
+                  h,
+                  plot,
+                  { x1: x - half, y1: at, x2: x + half, y2: at },
+                  color,
+                  width,
+                ),
+              )),
+        ),
+      ),
+  );
+};
+
+const bandMark = <M>(h: Html.H<M>, series: SeriesOf<"band">) =>
+  series.area === ""
+    ? undefined
+    : h.path.attrs({
+        d: series.area,
+        fill: series.color,
+        "fill-opacity": String(series.mark.opacity ?? BAND_OPACITY),
+        stroke: "none",
+      });
+
 /** One series in Astryx's markup: its own `<g>`, in a `<g>` per series. */
 const seriesMark =
   <M>(h: Html.H<M>, plot: Layout) =>
@@ -419,6 +563,9 @@ const seriesMark =
         area: (area) => areaMark(h, plot, area, index),
         bar: (bar) => barMark(h, bar),
         dot: (dot) => dotMark(h, plot, dot),
+        referenceLine: (reference) => referenceLineMark(h, plot, reference),
+        errorBar: (errorBar) => errorBarMark(h, plot, errorBar),
+        band: (band) => bandMark(h, band),
       }),
     );
 

@@ -1,13 +1,23 @@
 import { assert, describe, it } from "@effect/vitest";
 
+import { CATEGORICAL, DEFAULT_SERIES_COLOR } from "./chartColors.ts";
 import {
   type ChartRow,
   hoverColumns,
   type Layout,
   layout,
   type LayoutInput,
+  type SeriesLayout,
 } from "./chartLayout.ts";
-import { area, bar, dot, line } from "./chartMarks.ts";
+import {
+  area,
+  band,
+  bar,
+  dot,
+  errorBar,
+  line,
+  referenceLine,
+} from "./chartMarks.ts";
 
 // Expected values are Astryx's charts 0.7.24-canary.ge73b067 `computeLayout`'s
 // for the same input, in a 600 px chart with the default margins: a 528 x 244
@@ -25,6 +35,30 @@ const run = (input: Partial<LayoutInput>, width: number | null = WIDTH) =>
 
 const points = (result: Layout, index = 0) =>
   (result.series[index]?.points ?? []).map(({ x, y, y0 }) => [x, y, y0]);
+
+/** Rows with a low and a high bound beside `MONTHS`' values. */
+const RANGES: readonly ChartRow[] = MONTHS.map((row, i) => ({
+  ...row,
+  hi: [15, 22, 30, 25][i] ?? 0,
+  lo: [9, 16, -2, 21][i] ?? 0,
+}));
+
+const hasTag = <Tag extends SeriesLayout["_tag"]>(
+  series: SeriesLayout | undefined,
+  tag: Tag,
+): series is Extract<SeriesLayout, { readonly _tag: Tag }> =>
+  series?._tag === tag;
+
+const seriesOf = <Tag extends SeriesLayout["_tag"]>(
+  result: Layout,
+  index: number,
+  tag: Tag,
+) => {
+  const series = result.series[index];
+  if (!hasTag(series, tag))
+    throw new Error(`series ${String(index)} is no ${tag}`);
+  return series;
+};
 
 const barOf = (result: Layout, index: number) => {
   const series = result.series[index];
@@ -318,6 +352,201 @@ describe("chartLayout", () => {
         null,
       );
       assert.deepStrictEqual(x._tag === "linear" && x.range, [0, 1]);
+    });
+  });
+
+  describe("utility marks", () => {
+    it("widens an automatic y domain to a reference line's values", () => {
+      const above = run({ series: [line("a"), referenceLine({ y: 40 })] });
+      assert.deepStrictEqual(above.y.domain, [0, 45]);
+      const range = run({
+        series: [line("a"), referenceLine({ y: -10, y2: 2 })],
+      });
+      assert.deepStrictEqual(range.y.domain, [-15, 30]);
+    });
+
+    it("widens a numeric x domain to a vertical reference line", () => {
+      const result = layout(
+        {
+          data: [1, 2, 3, 4].map((week) => ({ week, a: week })),
+          xKey: "week",
+          series: [line("a"), referenceLine({ x: 10 })],
+        },
+        WIDTH,
+      );
+      assert.deepStrictEqual(result.x.domain, [1, 10]);
+    });
+
+    it("keeps a fixed yDomain, where a value outside it draws nothing", () => {
+      const result = run({
+        yDomain: [0, 30],
+        series: [line("a"), referenceLine({ y: 40, label: "Goal" })],
+      });
+      assert.deepStrictEqual(result.y.domain, [0, 30]);
+      const reference = seriesOf(result, 1, "referenceLine");
+      assert.deepStrictEqual(reference.lines, []);
+      assert.strictEqual(reference.badge, undefined);
+    });
+
+    it("draws a labelled line across the plot, the badge at its end", () => {
+      const result = run({
+        series: [line("a"), referenceLine({ y: 40, label: "Target" })],
+      });
+      const reference = seriesOf(result, 1, "referenceLine");
+      const y = result.y.at(40);
+      assert.deepStrictEqual(reference.lines, [
+        { x1: 0, y1: y, x2: 528, y2: y },
+      ]);
+      // 6 characters at 6.5px and 12px of padding, 2px in from the end.
+      assert.deepStrictEqual(reference.badge, {
+        x: 475,
+        topY: y - 7,
+        width: 51,
+        text: "Target",
+      });
+    });
+
+    it("covers whole categories with an x range on a band x", () => {
+      const result = run({
+        series: [line("a"), referenceLine({ x: "Feb", x2: "Mar" })],
+      });
+      const reference = seriesOf(result, 1, "referenceLine");
+      const { x } = result;
+      if (x._tag !== "band") throw new Error("x is no band");
+      const left = (x.at("Feb") ?? 0) + x.bandwidth / 2 - x.step / 2;
+      const right = (x.at("Mar") ?? 0) + x.bandwidth / 2 + x.step / 2;
+      assert.deepStrictEqual(reference.band, {
+        x: left,
+        y: 0,
+        width: right - left,
+        height: 244,
+      });
+      assert.deepStrictEqual(
+        reference.lines.map(({ x1 }) => x1),
+        [left, right],
+      );
+    });
+
+    it("draws no label before the width is measured", () => {
+      const result = run(
+        { series: [line("a"), referenceLine({ y: 20, label: "Mid" })] },
+        null,
+      );
+      const reference = seriesOf(result, 1, "referenceLine");
+      assert.strictEqual(reference.lines.length, 1);
+      assert.strictEqual(reference.badge, undefined);
+    });
+
+    it("feeds an error bar's and a band's bounds into the y domain", () => {
+      assert.deepStrictEqual(
+        run({
+          data: RANGES,
+          series: [line("a"), errorBar({ high: "hi", low: "lo" })],
+        }).y.domain,
+        [-5, 35],
+      );
+      assert.deepStrictEqual(
+        run({
+          data: RANGES,
+          series: [line("a"), band({ upper: "hi", lower: "lo" })],
+        }).y.domain,
+        [-5, 35],
+      );
+    });
+
+    it("takes no palette slot", () => {
+      const result = run({
+        data: RANGES,
+        series: [
+          band({ upper: "hi", lower: "lo" }),
+          line("a"),
+          errorBar({ high: "hi", low: "lo" }),
+          referenceLine({ y: 10 }),
+          line("b"),
+        ],
+      });
+      assert.deepStrictEqual(
+        result.series.map(({ color }) => color),
+        [
+          DEFAULT_SERIES_COLOR,
+          CATEGORICAL[0],
+          "var(--color-text-primary)",
+          "var(--color-border-emphasized)",
+          CATEGORICAL[1],
+        ],
+      );
+    });
+
+    it("paints a band with the color of the line it follows", () => {
+      const colors = run({
+        data: RANGES,
+        series: [
+          band({ upper: "hi", lower: "lo", series: "b" }),
+          line("a"),
+          line("b"),
+          band({ upper: "hi", lower: "lo", series: "missing" }),
+          band({ upper: "hi", lower: "lo", series: "a", opacity: 0.3 }),
+          band({ upper: "hi", lower: "lo", color: "red" }),
+        ],
+      }).series.map(({ color }) => color);
+      assert.deepStrictEqual(colors, [
+        CATEGORICAL[1],
+        CATEGORICAL[0],
+        CATEGORICAL[1],
+        DEFAULT_SERIES_COLOR,
+        CATEGORICAL[0],
+        "red",
+      ]);
+    });
+
+    it("paints a band that follows a bar with the fallback color", () => {
+      const result = run({
+        data: RANGES,
+        series: [bar("a"), band({ upper: "hi", lower: "lo", series: "a" })],
+      });
+      assert.strictEqual(result.series[1]?.color, DEFAULT_SERIES_COLOR);
+    });
+
+    it("draws an error bar at the x of the grouped bar it follows", () => {
+      const result = run({
+        data: RANGES,
+        series: [
+          bar("a", { group: "g" }),
+          bar("b", { group: "g" }),
+          errorBar({ high: "hi", low: "lo", series: "b" }),
+          errorBar({ high: "hi", low: "lo", series: "missing" }),
+        ],
+      });
+      const followed = seriesOf(result, 2, "errorBar");
+      assert.deepStrictEqual(
+        followed.whiskers.map(({ x }) => x),
+        barOf(result, 1).points.map(({ x }) => x),
+      );
+      // Hover reads the points at the row's own x, as Astryx's pointer does.
+      assert.deepStrictEqual(
+        followed.points.map(({ x }) => x),
+        points(run({ data: RANGES })).map(([x]) => x),
+      );
+      const broken = seriesOf(result, 3, "errorBar");
+      assert.deepStrictEqual(broken.whiskers, broken.points);
+      assert.deepStrictEqual(
+        broken.points.map(({ y, y0 }) => [y, y0]),
+        RANGES.map((row) => [
+          result.y.at(Number(row.hi)),
+          result.y.at(Number(row.lo)),
+        ]),
+      );
+    });
+
+    it("counts a band's points for the nearest row, the first series winning", () => {
+      const result = run({
+        data: RANGES,
+        series: [band({ upper: "hi", lower: "lo" }), line("a")],
+      });
+      assert.deepStrictEqual(
+        hoverColumns(result).map(({ series }) => series),
+        [0, 0, 0, 0],
+      );
     });
   });
 });

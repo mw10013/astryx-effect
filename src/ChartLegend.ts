@@ -12,7 +12,7 @@
 import * as Schema from "effect/Schema";
 import type * as Html from "effect/ui/html/Html";
 
-import type { SeriesLayout } from "./chartLayout.ts";
+import { isPrimarySeries, type SeriesLayout } from "./chartLayout.ts";
 import { ChartSwatch, swatchVariantFor } from "./ChartSwatch.ts";
 import { HStack } from "./HStack.ts";
 import type { OmittedProps } from "./internal.ts";
@@ -51,11 +51,14 @@ export type ChartLegendProps = typeof ChartLegendProps.Type;
 
 export const ChartLegendOmittedProps = {} as const satisfies OmittedProps;
 
-/** An entry per series: its label, or else its key, and its color. */
+/**
+ * An entry per series: its label, or else its key, and its color. A utility
+ * mark has none.
+ */
 export const legendItems = (
   series: readonly SeriesLayout[],
 ): readonly ChartLegendItem[] =>
-  series.map(({ mark, color }) => ({
+  series.filter(isPrimarySeries).map(({ mark, color }) => ({
     label: mark.label ?? mark.key,
     color,
     type: mark._tag,
