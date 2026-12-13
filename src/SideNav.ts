@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `SideNav`, ported from Astryx 0.7.19 `SideNav/SideNav.tsx` to an
+ * Astryx's `SideNav`, ported from Astryx 0.7.23 `SideNav/SideNav.tsx` to an
  * Effect UI view function: a 260px `navigation` landmark named "Side
  * navigation", with `header` and `topContent` above the items, the items in
  * a region that scrolls on its own, and `footer` and `footerIcons` below
@@ -57,7 +57,7 @@ import {
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { sideNavMarker } from "./sideNavMarker.stylex.ts";
 
-// Copied from Astryx 0.7.19 `SideNav/SideNav.tsx`.
+// Copied from Astryx 0.7.23 `SideNav/SideNav.tsx`.
 const styles = stylex.create({
   root: {
     display: "flex",
@@ -186,7 +186,7 @@ const dynamicStyles = stylex.create({
   width: (width: string) => ({ width }),
 });
 
-// Copied from Astryx 0.7.19 `SideNav/SideNavCollapseButton.tsx`.
+// Copied from Astryx 0.7.23 `SideNav/SideNavCollapseButton.tsx`.
 const collapseButtonStyles = stylex.create({
   chevronMirror: {
     display: "flex",
@@ -212,9 +212,9 @@ const collapseButtonStyles = stylex.create({
   },
 });
 
-// Astryx 0.7.19 `Resizable/ResizeHandle.tsx` at `position="overlay"`: a
-// 16px grab zone over the nav's end edge. Its pill is left out; a 1px line
-// shows on hover and focus instead.
+// Copied from Astryx 0.7.23 `Resizable/ResizeHandle.tsx` at
+// `position="overlay"`: a 16px grab zone over the nav's end edge. Its pill is
+// left out; a 1px line shows on hover and focus instead.
 const handleStyles = stylex.create({
   handle: {
     position: "absolute",
@@ -243,7 +243,7 @@ const handleStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `Resizable/resizeGesture.ts`.
+// Copied from Astryx 0.7.23 `Resizable/resizeGesture.ts`.
 const KEYBOARD_STEP = 10;
 const KEYBOARD_LARGE_STEP = 50;
 

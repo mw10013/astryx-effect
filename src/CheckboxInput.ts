@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `CheckboxInput`, ported from Astryx 0.7.19
+ * Astryx's `CheckboxInput`, ported from Astryx 0.7.23
  * `CheckboxInput/CheckboxInput.tsx` and `Indicator/CheckboxIndicator.tsx` to
  * an Effect UI view function over the kit's `Checkbox`. The label, the
  * description and the status box take `field.ts`'s copies of Astryx's
@@ -61,7 +61,7 @@ export type CheckboxInputSize = "sm" | "md";
 const HOVER = "@media (hover: hover)";
 const COARSE = "@media (pointer: coarse)";
 
-// Copied from Astryx 0.7.19 `CheckboxInput/CheckboxInput.tsx`.
+// Copied from Astryx 0.7.23 `CheckboxInput/CheckboxInput.tsx`.
 const styles = stylex.create({
   container: {
     display: "flex",
@@ -108,7 +108,7 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `Indicator/CheckboxIndicator.tsx`, with the
+// Copied from Astryx 0.7.23 `Indicator/CheckboxIndicator.tsx`, with the
 // button's own resets and cursor, which Astryx's hidden input carries.
 const boxStyles = stylex.create({
   box: {
@@ -199,13 +199,13 @@ const boxStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `Indicator/CheckboxIndicator.tsx`.
+// Copied from Astryx 0.7.23 `Indicator/CheckboxIndicator.tsx`.
 const boxSizeStyles = stylex.create({
   sm: { width: 20, height: 20 },
   md: { width: 24, height: 24 },
 });
 
-// Copied from Astryx 0.7.19 `Indicator/CheckboxIndicator.tsx`.
+// Copied from Astryx 0.7.23 `Indicator/CheckboxIndicator.tsx`.
 const checkmarkSizeStyles = stylex.create({
   sm: {
     width: `calc((100% + 2 * ${borderVars["--border-width"]}) * 12 / 20)`,
@@ -217,7 +217,7 @@ const checkmarkSizeStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `Indicator/CheckboxIndicator.tsx`.
+// Copied from Astryx 0.7.23 `Indicator/CheckboxIndicator.tsx`.
 const indeterminateSizeStyles = stylex.create({
   sm: {
     width: `calc((100% + 2 * ${borderVars["--border-width"]}) / 2)`,

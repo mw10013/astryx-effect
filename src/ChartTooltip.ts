@@ -1,12 +1,12 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `ChartTooltip`, ported from `@astryxdesign/charts` 0.1.9
- * `ChartTooltip.tsx` and `tooltip.ts`: at the hovered row, a crosshair
- * through it, or a soft column over a bar chart's band, a ring on each
- * series' point but a bar's, and a card with the row's x and each series'
- * value. Astryx's tooltip is `Chart`'s `tooltip` prop or a child it reads
- * the chart's context from; here it is `Chart`'s `tooltip` prop, this
+ * Astryx's `ChartTooltip`, ported from `@astryxdesign/charts`
+ * 0.7.24-canary.ge73b067 `ChartTooltip.tsx` and `tooltip.ts`: at the hovered
+ * row, a crosshair through it, or a soft column over a bar chart's band, a ring
+ * on each series' point but a bar's, and a card with the row's x and each
+ * series' value. Astryx's tooltip is `Chart`'s `tooltip` prop or a child it
+ * reads the chart's context from; here it is `Chart`'s `tooltip` prop, this
  * config, and `Chart` holds the hovered point and draws it.
  *
  * Astryx places the card in its fixed layer by measuring it: right of the
@@ -15,7 +15,11 @@
  * same way, against an anchor at the hovered point.
  *
  * Left out: `render`, a function, and `series`, which `Chart` passes. Astryx
- * has no keyboard access to the tooltip, so neither does this one.
+ * has no keyboard access to the tooltip, so neither does this one. Point
+ * mode (`pointPick.ts`): on a chart whose series are all dots, Astryx gives a
+ * hovering mouse or pen the nearest dot within its radius plus 8px, a card
+ * with that series alone centered beside the dot, its ring and no
+ * crosshair; here such a chart keeps the hovered row's tooltip.
  */
 
 import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
@@ -87,7 +91,7 @@ export const ChartHover = Schema.Struct({
 });
 export type ChartHover = typeof ChartHover.Type;
 
-// Copied from Astryx's charts 0.1.9 `ChartTooltip.tsx`.
+// Copied from Astryx's charts 0.7.24-canary.ge73b067 `ChartTooltip.tsx`.
 const styles = stylex.create({
   card: {
     backgroundColor: colorVars["--color-background-popover"],

@@ -9,8 +9,9 @@ import {
 } from "./chartLayout.ts";
 import { area, bar, dot, line } from "./chartMarks.ts";
 
-// Expected values are Astryx 0.1.9 `computeLayout`'s for the same input, in a
-// 600 px chart with the default margins: a 528 x 244 plot.
+// Expected values are Astryx's charts 0.7.24-canary.ge73b067 `computeLayout`'s
+// for the same input, in a 600 px chart with the default margins: a 528 x 244
+// plot.
 const WIDTH = 600;
 const MONTHS: readonly ChartRow[] = [
   { month: "Jan", a: 12, b: 5, c: -4 },
@@ -143,6 +144,22 @@ describe("chartLayout", () => {
         series: [line("a", { dots: true })],
       });
       assert.deepStrictEqual(x._tag === "linear" && x.range, [3, 525]);
+    });
+
+    it("gives a missing or blank x no place on a linear scale", () => {
+      const result = run({
+        data: [
+          { month: null, a: 3 },
+          { month: "", a: 4 },
+          { month: " ", a: 5 },
+          { month: 5, a: 6 },
+        ],
+        xDomain: [0, 10],
+      });
+      assert.deepStrictEqual(
+        points(result).map(([x]) => Number.isNaN(x)),
+        [true, true, true, false],
+      );
     });
   });
 

@@ -1,11 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `ChartGrid`, ported from `@astryxdesign/charts` 0.1.9
- * `ChartGrid.tsx`: lines behind the marks at the y ticks, and with
- * `vertical` at the x ticks or band centers. Astryx's grid is a child element
- * of `Chart`; here it is `Chart`'s `grid` prop, this config, and `Chart`
- * draws it in the plot's grid layer.
+ * Astryx's `ChartGrid`, ported from `@astryxdesign/charts`
+ * 0.7.24-canary.ge73b067 `ChartGrid.tsx`: lines behind the marks at the y
+ * ticks, and with `vertical` at the x ticks or band centers. Astryx's grid is a
+ * child element of `Chart`; here it is `Chart`'s `grid` prop, this config, and
+ * `Chart` draws it in the plot's grid layer.
  */
 
 import { colorVars } from "@astryxdesign/core/theme/tokens.stylex";
@@ -28,7 +28,7 @@ export type ChartGridProps = typeof ChartGridProps.Type;
 
 export const ChartGridOmittedProps = {} as const satisfies OmittedProps;
 
-// Copied from Astryx's charts 0.1.9 `ChartGrid.tsx`.
+// Copied from Astryx's charts 0.7.24-canary.ge73b067 `ChartGrid.tsx`.
 const styles = stylex.create({
   gridLine: {
     stroke: colorVars["--color-border-emphasized"],

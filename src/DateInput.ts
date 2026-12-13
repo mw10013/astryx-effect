@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `DateInput`, its pointer field ported from Astryx 0.7.19
+ * Astryx's `DateInput`, its pointer field ported from Astryx 0.7.23
  * `DateInput/DateInput.tsx` and drawn on the kit's `DatePicker`: the typed
  * field, the calendar button before it, and the calendar in a popover below
  * the field, drawn by `Calendar.ts`. The field around it, its label,
@@ -80,7 +80,7 @@ export type DateInputStatusType = FieldStatusType;
 export type DateInputLookStatusType = FieldLookStatusType;
 export type DateInputStatusVariant = FieldStatusVariant;
 
-// Copied from Astryx 0.7.19 `DateInput/DateInput.tsx`.
+// Copied from Astryx 0.7.23 `DateInput/DateInput.tsx`.
 const styles = stylex.create({
   iconButton: {
     display: "flex",
@@ -108,7 +108,7 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `Field/InputClearButton.tsx`, without its
+// Copied from Astryx 0.7.23 `Field/InputClearButton.tsx`, without its
 // pointer-only hit area.
 const clearStyles = stylex.create({
   button: {

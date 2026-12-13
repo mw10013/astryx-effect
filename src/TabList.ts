@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `TabList` and `Tab`, their look ported from Astryx 0.7.19
+ * Astryx's `TabList` and `Tab`, their look ported from Astryx 0.7.23
  * `TabList/TabList.tsx` and `TabList/Tab.tsx`, and drawn on the kit's
  * `Tabs`. The styles are copied from those files, which keep them private;
  * the focus ring and the press overlay are Astryx's exported ones.
@@ -48,11 +48,18 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { tabEdgeStop, tabFocusRing, tabListEdge } from "./tabEdge.ts";
 import { tabScope } from "./tabMarkers.stylex";
 
 export type TabListSize = "sm" | "md" | "lg";
 export type TabListLayout = "hug" | "fill";
 export type TabListOverflow = "auto" | "scroll" | "visible";
+export type TabListEdge =
+  | "padded"
+  | "outset"
+  | "outsetStart"
+  | "outsetEnd"
+  | "bleed";
 
 /** The props that draw the strip, with Astryx's names and values. */
 export interface TabListLookProps {
@@ -64,8 +71,14 @@ export interface TabListLookProps {
   readonly layout?: TabListLayout | undefined;
   /** A border under the strip, which the selected tab's indicator sits on. */
   readonly hasDivider?: boolean | undefined;
-  /** Reaches past the container's inline padding to its edges. */
-  readonly isFullBleed?: boolean | undefined;
+  /**
+   * Where the first and last tab sit against the content line of the
+   * container's padding: `padded` keeps each tab's own padding; `outset`,
+   * `outsetStart` and `outsetEnd` move the edge labels onto the line, at both
+   * edges or one; `bleed` also stretches the strip to the padding's edges.
+   * `padded` by default; `layout="fill"` keeps an outset value `padded`.
+   */
+  readonly edge?: TabListEdge | undefined;
   /** `visible` lets the tabs overflow the strip; otherwise it scrolls. */
   readonly overflow?: TabListOverflow | undefined;
   /** StyleX styles merged after the strip's own. */
@@ -94,6 +107,10 @@ export const TabListOmittedProps = {
   children: {
     rule: "react-runtime",
     reason: "`Tab` elements; the tabs are the third argument.",
+  },
+  isFullBleed: {
+    rule: "out-of-scope",
+    reason: 'Deprecated for `edge="bleed"`.',
   },
 } satisfies OmittedProps;
 
@@ -136,14 +153,11 @@ export const TabOmittedProps = {
 const RING_BLEED = `calc(${focusVars["--focus-outline-width"]} + ${focusVars["--focus-outline-offset"]})`;
 const BLEED_VAR = "--_tab-strip-bleed";
 const BLEED = `var(${BLEED_VAR})`;
-const STOP_INLINE_PADDING = spacingVars["--spacing-3"];
-const EDGE_PAD_START = `max(var(--container-padding-inline-start, 0px) - ${STOP_INLINE_PADDING}, 0px)`;
-const EDGE_PAD_END = `max(var(--container-padding-inline-end, 0px) - ${STOP_INLINE_PADDING}, 0px)`;
 const INDICATOR_BLEED = "calc(-1 * var(--_tab-indicator-bottom, -1px))";
 const BLOCK_END_BLEED = `max(${BLEED}, ${INDICATOR_BLEED})`;
 const SCROLL_EDGE_INSET = `calc(${BLEED} + ${spacingVars["--spacing-8"]})`;
 
-// Copied from Astryx 0.7.19 `TabList/TabList.tsx`.
+// Copied from Astryx 0.7.23 `TabList/TabList.tsx`.
 const listStyles = stylex.create({
   nav: {
     display: "flex",
@@ -180,29 +194,19 @@ const listStyles = stylex.create({
       default: "smooth",
       "@media (prefers-reduced-motion: reduce)": "auto",
     },
-    [BLEED_VAR]: { default: "0px", ":has(:focus-visible)": RING_BLEED },
+    [BLEED_VAR]: {
+      default: "0px",
+      ":has(:focus-visible:not([data-tab-value], [data-tab-menu]))": RING_BLEED,
+    },
     paddingBlockStart: BLEED,
     marginBlockStart: `calc(-1 * (${BLEED}))`,
     paddingBlockEnd: BLOCK_END_BLEED,
     marginBlockEnd: `calc(-1 * (${BLOCK_END_BLEED}))`,
-    paddingInline: BLEED,
-    marginInline: `calc(-1 * (${BLEED}))`,
     maskImage: "none",
-  },
-  fullBleedStrip: {
-    paddingInlineStart: `calc(var(${BLEED_VAR}, 0px) + ${EDGE_PAD_START})`,
-    paddingInlineEnd: `calc(var(${BLEED_VAR}, 0px) + ${EDGE_PAD_END})`,
-  },
-  fullBleed: {
-    marginInlineStart: "calc(-1 * var(--container-padding-inline-start, 0px))",
-    marginInlineEnd: "calc(-1 * var(--container-padding-inline-end, 0px))",
-    maxWidth: "none",
-    width:
-      "calc(100% + var(--container-padding-inline-start, 0px) + var(--container-padding-inline-end, 0px))",
   },
 });
 
-// Copied from Astryx 0.7.19 `TabList/Tab.tsx`.
+// Copied from Astryx 0.7.23 `TabList/Tab.tsx`.
 const tabStyles = stylex.create({
   base: {
     position: "relative",
@@ -211,7 +215,10 @@ const tabStyles = stylex.create({
     alignItems: "center",
     justifyContent: "center",
     gap: spacingVars["--spacing-1"],
-    paddingInline: spacingVars["--spacing-3"],
+    "--_tab-inset-inline-start": spacingVars["--spacing-3"],
+    "--_tab-inset-inline-end": spacingVars["--spacing-3"],
+    paddingInline:
+      "var(--_tab-inset-inline-start) var(--_tab-inset-inline-end)",
     backgroundColor: "transparent",
     borderWidth: 0,
     borderStyle: "none",
@@ -261,8 +268,8 @@ const tabStyles = stylex.create({
   indicator: {
     position: "absolute",
     bottom: "var(--_tab-indicator-bottom, -1px)",
-    insetInlineStart: spacingVars["--spacing-3"],
-    insetInlineEnd: spacingVars["--spacing-3"],
+    insetInlineStart: "var(--_tab-inset-inline-start)",
+    insetInlineEnd: "var(--_tab-inset-inline-end)",
     height: "2px",
     borderRadius: radiusVars["--radius-full"],
     pointerEvents: "none",
@@ -339,7 +346,10 @@ export const makeTabList = <V extends string>(options: {
     const size = props.size ?? "md";
     const isFill = props.layout === "fill";
     const hasScroll = props.overflow !== "visible";
-    const isFullBleed = props.isFullBleed === true;
+    const edge = props.edge ?? "padded";
+    const isOutset = !isFill && edge.startsWith("outset");
+    const outsetStart = isOutset && edge !== "outsetEnd";
+    const outsetEnd = isOutset && edge !== "outsetStart";
     return KitTabs(h, {
       key: props.key,
       props: {
@@ -350,9 +360,12 @@ export const makeTabList = <V extends string>(options: {
       view: (kit) =>
         withStyleX(withThemeProps(elementOf(h, "div"), "tab-list", { size }), [
           listStyles.nav,
+          tabListEdge.root,
           isFill && listStyles.fill,
           props.hasDivider === true && listStyles.divider,
-          isFullBleed && listStyles.fullBleed,
+          edge === "bleed" && tabListEdge.bleed,
+          outsetStart && tabListEdge.outsetStart,
+          outsetEnd && tabListEdge.outsetEnd,
           props.xstyle,
         ])
           .attr(EDGE_COMP_ATTR, "")
@@ -363,8 +376,8 @@ export const makeTabList = <V extends string>(options: {
                   withThemeProps(elementOf(h, "div"), "tab-strip", {}),
                   [
                     listStyles.strip,
+                    tabListEdge.strip,
                     hasScroll && listStyles.stripScroll,
-                    isFullBleed && listStyles.fullBleedStrip,
                   ],
                 ),
               )
@@ -381,14 +394,17 @@ export const makeTabList = <V extends string>(options: {
                   const button = withStyleX(elementOf(h, "button"), [
                     focusOutlineStyles.focusVisible,
                     tabStyles.base,
+                    tabEdgeStop.stop,
                     sizeStyles[size],
                     isSelected && tabStyles.selected,
                     isFill ? tabStyles.fill : tabStyles.hug,
                     !isDisabled && tabScope,
                     !isDisabled && interactionOverlayStyles.pressedAlpha,
+                    tabFocusRing.inside,
                     tab.xstyle,
                   ])
                     .attr("aria-label", isLabelHidden ? tab.label : undefined)
+                    .attr("data-tab-value", tab.value)
                     .attr(EDGE_COMP_ATTR, "");
                   return withThemeProps(
                     kit.tab({ element: button, value: tab.value }),

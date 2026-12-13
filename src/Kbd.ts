@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Kbd`, ported from Astryx 0.7.19 `Kbd/Kbd.tsx` and
+ * Astryx's `Kbd`, ported from Astryx 0.7.23 `Kbd/Kbd.tsx` and
  * `utils/isApplePlatform.ts`: a keyboard shortcut written as keys joined by
  * `+` (`"mod+k"`), drawn as one `<kbd>` per key in a group that assistive
  * tech reads as one image named by the whole shortcut. The styles, the key
@@ -41,7 +41,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 
-// Copied from Astryx 0.7.19 `Kbd/Kbd.tsx`.
+// Copied from Astryx 0.7.23 `Kbd/Kbd.tsx`.
 const styles = stylex.create({
   wrapper: {
     display: "inline-flex",
@@ -71,7 +71,7 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `Kbd/Kbd.tsx`, with the English strings of
+// Copied from Astryx 0.7.23 `Kbd/Kbd.tsx`, with the English strings of
 // `i18n/generated-english/Kbd/Kbd.generated.ts` in place of their keys.
 const KEY_DISPLAY = new Map<string, string>([
   ["enter", "↵"],

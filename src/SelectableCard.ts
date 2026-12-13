@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `SelectableCard`, ported from Astryx 0.7.19
+ * Astryx's `SelectableCard`, ported from Astryx 0.7.23
  * `SelectableCard/SelectableCard.tsx` and built on the kit's `Checkbox`: a
  * `Card` that a visually hidden checkbox inside it selects, drawn with an
  * inset accent ring while selected. The styles are copied from Astryx's
@@ -55,7 +55,7 @@ const REDUCED_FINE =
 
 const ring = (color: string) => `inset 0 0 0 2px ${color}`;
 
-// Copied from Astryx 0.7.19 `SelectableCard/SelectableCard.tsx`, without the
+// Copied from Astryx 0.7.23 `SelectableCard/SelectableCard.tsx`, without the
 // press controller's `data-astryx-press` arms.
 const styles = stylex.create({
   interactive: {
@@ -164,7 +164,7 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `SelectableCard/SelectableCard.tsx`: each
+// Copied from Astryx 0.7.23 `SelectableCard/SelectableCard.tsx`: each
 // variant's ring, the accent on the neutral ones.
 const selectedStyles: Partial<Record<CardVariant, stylex.StyleXStyles>> =
   stylex.create({
@@ -257,6 +257,10 @@ export const SelectableCardOmittedProps = {
   isSelected: { rule: "kit-owns-it", reason: "The kit's `props.checked`." },
   onChange: { rule: "kit-owns-it", reason: "The kit's `Toggled` event." },
   isDisabled: { rule: "kit-owns-it", reason: "The kit's `props.disabled`." },
+  value: {
+    rule: "out-of-scope",
+    reason: "The card's value in a `SelectableCardGroup`, which is left out.",
+  },
 } satisfies OmittedProps;
 
 /**

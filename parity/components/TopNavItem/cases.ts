@@ -98,6 +98,11 @@ export const cases: readonly Case[] = [
     width: W,
     node: navItem({ renderMode: "drawer-content", isSelected }),
   })),
+  ...(["sm", "lg"] as const).map((size) => ({
+    id: `top-nav-item-drawer-${size}`,
+    width: W,
+    node: navItem({ renderMode: "drawer-content", size }),
+  })),
   ...STATES.flatMap((pseudo) => [
     {
       id: `top-nav-item-${pseudo}`,

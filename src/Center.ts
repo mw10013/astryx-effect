@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Center`, ported from Astryx 0.7.19 `Center/Center.tsx`. The
+ * Astryx's `Center`, ported from Astryx 0.7.23 `Center/Center.tsx`. The
  * padding styles are Astryx's own; the flex styles are copied from Astryx's
  * file, which keeps them private. The sizes are inline styles, as `Stack`'s
  * are, where Astryx sets them through a dynamic StyleX style.
@@ -29,7 +29,7 @@ import {
 
 export type CenterAxis = "both" | "horizontal" | "vertical";
 
-// Copied from Astryx 0.7.19 `Center/Center.tsx`.
+// Copied from Astryx 0.7.23 `Center/Center.tsx`.
 const styles = stylex.create({
   base: {
     display: "flex",

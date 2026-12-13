@@ -1,9 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Chart`, ported from `@astryxdesign/charts` 0.1.9 `Chart.tsx`,
- * to an Effect UI component: marks against one x and one y scale, a grid
- * below them and axes above, in Astryx's SVG.
+ * Astryx's `Chart`, ported from `@astryxdesign/charts` 0.7.24-canary.ge73b067
+ * `Chart.tsx`, to an Effect UI component: marks against one x and one y scale,
+ * a grid below them and axes above, in Astryx's SVG.
  *
  * Astryx measures its root and draws nothing until it has a width. This
  * chart draws at once: `chartLayout.ts` lays x out in fractions of the plot
@@ -170,7 +170,7 @@ export const MeasureChartWidth = Mount.makeStream(
     ).pipe(Stream.changes),
 );
 
-// Copied from Astryx's charts 0.1.9 `Chart.tsx`.
+// Copied from Astryx's charts 0.7.24-canary.ge73b067 `Chart.tsx`.
 const styles = stylex.create({
   container: {
     width: "100%",

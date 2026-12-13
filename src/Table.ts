@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Table`, ported from Astryx 0.7.19 `Table/Table.tsx`, the
+ * Astryx's `Table`, ported from Astryx 0.7.23 `Table/Table.tsx`, the
  * data-driven mode of `Table/BaseTable.tsx`, and the cells and rows it draws
  * (`TableHeaderCell.tsx`, `TableCell.tsx`, `TableRow.tsx`,
  * `table.stylex.ts`), to an Effect UI view function: a scroll region holding
@@ -12,13 +12,14 @@
  *
  * Sorting is `Table/plugins/sortable/useTableSortable.tsx`'s header control,
  * taken from its config as `sort`, `onSortChange`, `allowUnsortedState` and
- * `isMultiSortEnabled`: a sortable column's heading is the kit's `Button`,
- * with Astryx's look and indicator, and the header cell carries `aria-sort`
- * while its column sorts. A press sends `onSortChange` with the next sort
- * state, so the state lives in the caller's Model. A press replaces the sort
- * with its column; with `isMultiSortEnabled`, a Shift press adds its column
- * after the others, or turns or drops it in place, and while more than one
- * column sorts, each sorted heading shows its rank and describes it as
+ * `isMultiSortEnabled`: a sortable column's label is followed by a Sort
+ * `IconButton` that the label names and that the next press describes, a press
+ * on the cell outside its controls presses it, and the header cell carries
+ * `aria-sort` while its column sorts. A press sends `onSortChange` with the
+ * next sort state, so the state lives in the caller's Model. A press replaces
+ * the sort with its column; with `isMultiSortEnabled`, a Shift press adds its
+ * column after the others, or turns or drops it in place, and while more than
+ * one column sorts, each sorted heading shows its rank and describes it as
  * "Priority 1 of 2". The table draws `data` in the order given, as Astryx's
  * plugin does; `sortTableData` is `useTableSortableState`'s sort, to order it.
  *
@@ -82,22 +83,26 @@ import {
   easeVars,
   focusVars,
   fontWeightVars,
-  radiusVars,
   spacingVars,
   typeScaleVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import * as stylex from "@stylexjs/stylex";
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import * as Html from "effect/ui/html/Html";
 import * as KitButton from "effect/ui/kit/Button";
+import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
 import { Button } from "./Button.ts";
 import { CheckboxInput } from "./CheckboxInput.ts";
+import { belongsToControl, hasTextSelection } from "./clickableContainer.ts";
 import { EmptyState } from "./EmptyState.ts";
 import { Icon } from "./Icon.ts";
+import { IconButton } from "./IconButton.ts";
 import {
   elementOf,
   type ElementOf,
@@ -323,9 +328,14 @@ export const TableOmittedProps = {
     reason:
       "Children mode, a table composed from `TableHeader`, `TableBody` and `TableRow`.",
   },
+  scrollWrapper: {
+    rule: "react-runtime",
+    reason:
+      "A React component in place of the scroll container, for plugin chrome around it.",
+  },
 } satisfies OmittedProps;
 
-// Copied from Astryx 0.7.19 `Table/Table.tsx`.
+// Copied from Astryx 0.7.23 `Table/Table.tsx`.
 const scrollWrapperStyles = stylex.create({
   base: {
     overflowX: "auto",
@@ -369,7 +379,7 @@ const scrollWrapperStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `Table/BaseTable.tsx` and `Table/Table.tsx`.
+// Copied from Astryx 0.7.23 `Table/BaseTable.tsx` and `Table/Table.tsx`.
 const tableStyles = stylex.create({
   table: {
     width: "100%",
@@ -385,7 +395,7 @@ const tableStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `Table/table.stylex.ts`.
+// Copied from Astryx 0.7.23 `Table/table.stylex.ts`.
 const overflowStyles = stylex.create({
   cell: {
     overflow: "hidden",
@@ -467,7 +477,7 @@ const containerEdgeStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `Table/TableHeaderCell.tsx`.
+// Copied from Astryx 0.7.23 `Table/TableHeaderCell.tsx`.
 const headerDensityStyles = stylex.create({
   compact: {
     paddingBlock: spacingVars["--spacing-1"],
@@ -515,7 +525,7 @@ const headerStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `Table/TableCell.tsx`.
+// Copied from Astryx 0.7.23 `Table/TableCell.tsx`.
 const cellDensityStyles = stylex.create({
   compact: {
     paddingBlock: spacingVars["--spacing-1"],
@@ -572,48 +582,40 @@ const dividerColumnStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `Table/plugins/sortable/useTableSortable.tsx`.
+// Copied from Astryx 0.7.23 `Table/plugins/sortable/useTableSortable.tsx`.
 const sortStyles = stylex.create({
-  button: {
-    display: "flex",
-    alignItems: "center",
-    gap: spacingVars["--spacing-1"],
-    backgroundColor: "transparent",
-    borderWidth: 0,
-    borderStyle: "none",
-    padding: 0,
-    margin: 0,
+  cell: {
+    overflow: "visible",
+  },
+  row: {
     cursor: {
       default: "pointer",
       ':is(:disabled,[aria-disabled="true"])': "default",
     },
-    font: "inherit",
-    color: "inherit",
+    display: "flex",
+    alignItems: "center",
+    gap: spacingVars["--spacing-1"],
     width: "max-content",
     minWidth: "100%",
     maxWidth: "calc(100% + var(--_table-header-end-room, 0px))",
-    height: "100%",
     textAlign: "inherit",
-    borderRadius: radiusVars["--radius-inner"],
   },
   label: {
     minWidth: 0,
     overflow: "hidden",
     textOverflow: "ellipsis",
   },
-  buttonAlignCenter: {
+  rowAlignCenter: {
     justifyContent: "center",
   },
-  buttonAlignEnd: {
+  rowAlignEnd: {
     justifyContent: "flex-end",
   },
-  iconWrapper: {
-    display: { default: "inline-flex", ":empty": "none" },
-    alignItems: "center",
-    blockSize: 0,
-    flexShrink: 0,
+  button: {
+    marginInlineStart: `calc(${focusVars["--focus-outline-width"]} + ${focusVars["--focus-outline-offset"]})`,
+    zIndex: 1,
   },
-  iconWrapperUnsorted: {
+  buttonUnsorted: {
     opacity: {
       default: 0.35,
       ":is(th:hover *)": 1,
@@ -621,13 +623,23 @@ const sortStyles = stylex.create({
     },
   },
   rank: {
+    flexShrink: 0,
     fontSize: 10,
     lineHeight: "1",
     color: colorVars["--color-text-accent"],
   },
 });
 
-// Copied from Astryx 0.7.19 `Table/BaseTable.tsx`: the row that holds a
+// Copied from Astryx 0.7.23 `Table/tableHeaderControl.stylex.ts`: the box of
+// the Sort button and the filter trigger beside a heading's label.
+const headerControlStyles = stylex.create({
+  tiny: {
+    height: "1.25rem",
+    flexShrink: 0,
+  },
+});
+
+// Copied from Astryx 0.7.23 `Table/BaseTable.tsx`: the row that holds a
 // heading's label and the controls after it.
 const labelRowStyles = stylex.create({
   row: {
@@ -645,7 +657,7 @@ const labelRowStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `ContextMenu/ContextMenu.tsx` and
+// Copied from Astryx 0.7.23 `ContextMenu/ContextMenu.tsx` and
 // `Table/TableHeaderCell.tsx`: the block a sortable heading's sort menu opens
 // from, unpositioned inside a table. The port leaves the menu out and keeps
 // its block, which holds the heading's row off the cell's own ellipsis.
@@ -658,31 +670,17 @@ const menuTriggerStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `Table/plugins/filtering/useTableFiltering.tsx`.
+// Copied from Astryx 0.7.23 `Table/plugins/filtering/useTableFiltering.tsx`.
 const filterStyles = stylex.create({
   afterPopover: {
     display: "flex",
     alignItems: "center",
     flexShrink: 0,
+    position: "relative",
+    zIndex: 1,
   },
-  triggerButton: {
-    backgroundColor: "transparent",
-    borderWidth: 0,
-    borderStyle: "none",
-    cursor: {
-      default: "pointer",
-      ':is(:disabled,[aria-disabled="true"])': "default",
-    },
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 0,
-    borderRadius: radiusVars["--radius-element"],
-    flexShrink: 0,
-    "@media (pointer: coarse)": {
-      minWidth: "44px",
-      minHeight: "44px",
-    },
+  headerCellUnclipped: {
+    overflow: "visible",
   },
   triggerInactive: {
     opacity: {
@@ -690,9 +688,6 @@ const filterStyles = stylex.create({
       ":is(th:hover *)": 1,
       ":focus-visible": 1,
     },
-  },
-  triggerActive: {
-    opacity: 1,
   },
   popoverContent: {
     width: "240px",
@@ -707,7 +702,7 @@ const filterStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `Table/plugins/selection/useTableSelection.tsx`.
+// Copied from Astryx 0.7.23 `Table/plugins/selection/useTableSelection.tsx`.
 const selectionStyles = stylex.create({
   center: {
     display: "flex",
@@ -718,7 +713,7 @@ const selectionStyles = stylex.create({
 
 const SELECTION_COLUMN_KEY = "__xds_selection";
 
-// Astryx 0.7.19 `Table/rowPaint.ts`'s wash on a selected row.
+// Copied from Astryx 0.7.23 `Table/rowPaint.ts`: the wash on a selected row.
 const SELECTED_WASH = colorVars["--color-accent-muted"];
 
 const verticalAlignStyles = stylex.create({
@@ -727,7 +722,7 @@ const verticalAlignStyles = stylex.create({
   bottom: { verticalAlign: "bottom" },
 });
 
-// Copied from Astryx 0.7.19 `Table/TableRow.tsx`.
+// Copied from Astryx 0.7.23 `Table/TableRow.tsx`.
 const NOT_PANEL_ROW = ":nth-child(even of :not([data-expansion-panel]))";
 const ROW_HOVER = ':hover:where(:not(:disabled,[aria-disabled="true"]))';
 
@@ -836,6 +831,75 @@ const nextDirection = (
         ? undefined
         : "ascending";
 
+const SORT_BUTTON = "data-table-sort";
+
+const inPadding = (cell: HTMLElement, x: number, y: number) => {
+  const box = cell.getBoundingClientRect();
+  const style = getComputedStyle(cell);
+  const px = (length: string) => Number(length.replace(/px$/u, "")) || 0;
+  const edge = (side: "Top" | "Right" | "Bottom" | "Left") =>
+    px(style[`padding${side}`]) + px(style[`border${side}Width`]);
+  return (
+    x < box.left + edge("Left") ||
+    x > box.right - edge("Right") ||
+    y < box.top + edge("Top") ||
+    y > box.bottom - edge("Bottom")
+  );
+};
+
+/**
+ * Ported from Astryx 0.7.23 `Table/plugins/sortable/useTableSortable.tsx`'s
+ * cell press, through `hooks/useClickableContainer.ts`'s proxy: a click on a
+ * sortable header cell outside its controls clicks the cell's Sort button,
+ * Shift kept, so it sorts as the button does. A click in the cell's padding
+ * counts only from a finger, whose target the padding grows.
+ */
+const SortCell = Mount.makeStream("TableSortCell", {}, (cell: HTMLElement) => {
+  let pointerType = "";
+  return Stream.mergeAll(
+    [
+      Stream.fromEventListener<PointerEvent>(cell, "pointerdown", {
+        capture: true,
+      }).pipe(
+        Stream.tap((event) =>
+          Effect.sync(() => {
+            pointerType = event.pointerType;
+          }),
+        ),
+      ),
+      Stream.fromEventListener<MouseEvent>(cell, "click").pipe(
+        Stream.tap((event) =>
+          Effect.sync(() => {
+            const pressedWith = pointerType;
+            pointerType = "";
+            const { target } = event;
+            if (
+              !(target instanceof Element) ||
+              (target !== cell && belongsToControl(target, cell)) ||
+              (target === cell &&
+                pressedWith !== "touch" &&
+                inPadding(cell, event.clientX, event.clientY)) ||
+              hasTextSelection(cell)
+            )
+              return;
+            cell.querySelector(`[${SORT_BUTTON}]`)?.dispatchEvent(
+              new MouseEvent("click", {
+                bubbles: true,
+                cancelable: true,
+                shiftKey: event.shiftKey,
+                ctrlKey: event.ctrlKey,
+                altKey: event.altKey,
+                metaKey: event.metaKey,
+              }),
+            );
+          }),
+        ),
+      ),
+    ],
+    { concurrency: "unbounded" },
+  ).pipe(Stream.drain);
+});
+
 /**
  * The sort a press on `sortKey`'s heading asks for, Astryx's `handleClick`:
  * a plain press sorts by that column alone; an `additive` one, Shift with
@@ -856,7 +920,7 @@ const nextSort = (
     : sort.with(index, { sortKey, direction });
 };
 
-// Copied from Astryx 0.7.19 `Table/plugins/sortable/useTableSortableState.tsx`.
+// Copied from Astryx 0.7.23 `Table/plugins/sortable/useTableSortableState.tsx`.
 const isMissingSortValue = (value: unknown): boolean =>
   value === null ||
   value === undefined ||
@@ -1086,23 +1150,21 @@ const FilterPopover = Html.component({
           ),
         ),
         view: (popover) =>
-          popover
-            .trigger({
-              element: withStyleX(elementOf(h, "button"), [
-                filterStyles.triggerButton,
-                value === undefined
-                  ? filterStyles.triggerInactive
-                  : filterStyles.triggerActive,
-              ]),
-            })
-            .attr("aria-label", label)
-            .children(
-              Icon(h, {
-                icon: "funnel",
-                color: value === undefined ? "secondary" : "accent",
-                size: "xsm",
-              }),
-            ),
+          IconButton(h, {
+            label,
+            variant: "ghost",
+            size: "sm",
+            icon: Icon(h, {
+              icon: "funnel",
+              color: value === undefined ? "secondary" : "accent",
+              size: "sm",
+            }),
+            xstyle: [
+              headerControlStyles.tiny,
+              value === undefined && filterStyles.triggerInactive,
+            ],
+            element: popover.trigger({ element: elementOf(h, "button") }),
+          }).attr("aria-haspopup", "dialog"),
       }),
     );
   },
@@ -1262,11 +1324,10 @@ export const Table = <M, T extends object>(
           },
         });
 
-  // Astryx's `SortHeaderButton`: the label cuts its own text before the
-  // indicator, so a plain-text label takes its text's direction.
-  const sortButton = (
+  const sortRow = (
     column: TableColumn<T, M>,
     sortKey: string,
+    labelId: string,
     content: View.Input<M>,
     send: (sort: TableSortState) => M,
   ) => {
@@ -1274,63 +1335,80 @@ export const Table = <M, T extends object>(
     const index = sort.findIndex((entry) => entry.sortKey === sortKey);
     const direction = sort[index]?.direction;
     const rank = showsRank && index !== -1 ? index + 1 : undefined;
+    const actionId = h.id("table-sort-action", sortKey);
     const priorityId = h.id("table-sort-priority", sortKey);
-    const button = KitButton.Button(h, {
-      element: withStyleX(elementOf(h, "button"), [
-        focusOutlineStyles.focusVisible,
-        sortStyles.button,
-        column.align === "end"
-          ? sortStyles.buttonAlignEnd
-          : column.align === "center" && sortStyles.buttonAlignCenter,
-      ]),
-    })
-      .attr("aria-describedby", rank === undefined ? undefined : priorityId)
-      .on("click", ({ shift }) =>
-        send(
-          nextSort(
-            sort,
-            sortKey,
-            allowUnsortedState,
-            shift && isMultiSortEnabled,
+    const next = nextDirection(direction, allowUnsortedState);
+    return withStyleX(elementOf(h, "div"), [
+      sortStyles.row,
+      column.align === "end"
+        ? sortStyles.rowAlignEnd
+        : column.align === "center" && sortStyles.rowAlignCenter,
+    ]).children(
+      h.span
+        .attr("id", actionId)
+        .attr("hidden", "")
+        .children(
+          next === "ascending"
+            ? "Sort ascending"
+            : next === "descending"
+              ? "Sort descending"
+              : "Clear sort",
+        ),
+      rank !== undefined &&
+        h.span
+          .attr("id", priorityId)
+          .attr("hidden", "")
+          .children(`Priority ${String(rank)} of ${String(sort.length)}`),
+      withStyleX(elementOf(h, "span"), [
+        sortStyles.label,
+        labelDirection !== undefined && truncatedTextStyles.pageAlign,
+      ])
+        .attr("id", labelId)
+        .attr("dir", labelDirection)
+        .children(content),
+      IconButton(h, {
+        label: "",
+        variant: "ghost",
+        size: "sm",
+        icon: Icon(h, {
+          icon:
+            direction === "ascending"
+              ? "arrowUp"
+              : direction === "descending"
+                ? "arrowDown"
+                : "arrowsUpDown",
+          color: direction === undefined ? "secondary" : "accent",
+          size: "sm",
+        }),
+        xstyle: [
+          headerControlStyles.tiny,
+          sortStyles.button,
+          direction === undefined && sortStyles.buttonUnsorted,
+        ],
+        element: KitButton.Button(h, {
+          element: elementOf(h, "button"),
+        }).on("click", ({ shift }) =>
+          send(
+            nextSort(
+              sort,
+              sortKey,
+              allowUnsortedState,
+              shift && isMultiSortEnabled,
+            ),
           ),
         ),
-      )
-      .children(
-        withStyleX(elementOf(h, "span"), [
-          sortStyles.label,
-          labelDirection !== undefined && truncatedTextStyles.pageAlign,
-        ])
-          .attr("dir", labelDirection)
-          .children(content),
-        withStyleX(elementOf(h, "span"), [
-          sortStyles.iconWrapper,
-          direction === undefined && sortStyles.iconWrapperUnsorted,
-        ]).children(
-          Icon(h, {
-            icon:
-              direction === "ascending"
-                ? "arrowUp"
-                : direction === "descending"
-                  ? "arrowDown"
-                  : "arrowsUpDown",
-            color: direction === undefined ? "secondary" : "accent",
-            size: "xsm",
-          }),
+      })
+        .attr(SORT_BUTTON, "")
+        .attr("aria-labelledby", labelId)
+        .attr(
+          "aria-describedby",
+          rank === undefined ? actionId : `${actionId} ${priorityId}`,
         ),
-        rank !== undefined &&
-          withStyleX(elementOf(h, "span"), sortStyles.rank)
-            .attr("aria-hidden", "true")
-            .children(String(rank)),
-      );
-    return rank === undefined
-      ? button
-      : [
-          button,
-          h.span
-            .attr("id", priorityId)
-            .attr("hidden", "")
-            .children(`Priority ${String(rank)} of ${String(sort.length)}`),
-        ];
+      rank !== undefined &&
+        withStyleX(elementOf(h, "span"), sortStyles.rank)
+          .attr("aria-hidden", "true")
+          .children(String(rank)),
+    );
   };
 
   const headerCell = (column: TableColumn<T, M>) => {
@@ -1341,10 +1419,11 @@ export const Table = <M, T extends object>(
       sortKey === undefined
         ? undefined
         : sort.find((entry) => entry.sortKey === sortKey)?.direction;
+    const labelId = h.id("table-sort-label", column.key);
     const content =
       sortKey === undefined || onSortChange === undefined
         ? heading
-        : sortButton(column, sortKey, heading, onSortChange);
+        : sortRow(column, sortKey, labelId, heading, onSortChange);
     const after = filterTrigger(column);
     const labelDirection =
       after === undefined ? undefined : cutTextDirection(content);
@@ -1369,7 +1448,7 @@ export const Table = <M, T extends object>(
               .children(content),
             after,
           );
-    return withStyleX(
+    const cell = withStyleX(
       withThemeProps(elementOf(h, "th"), "table-header-cell", { density }),
       [
         headerStyles.cell,
@@ -1378,6 +1457,8 @@ export const Table = <M, T extends object>(
         truncates ? overflowStyles.cell : headerOverflowStyles.cell,
         containerEdgeStyles[density],
         columnDividers && dividerColumnStyles.cell,
+        sortKey !== undefined && sortStyles.cell,
+        after !== undefined && filterStyles.headerCellUnclipped,
       ],
       {
         width: width.width === undefined ? undefined : String(width.width),
@@ -1389,6 +1470,7 @@ export const Table = <M, T extends object>(
       .attr("data-column-key", column.key)
       .attr("scope", "col")
       .attr("aria-sort", sortDirection)
+      .attr("aria-labelledby", sortKey === undefined ? undefined : labelId)
       .attr(
         "title",
         !truncates && typeof content === "string" && content.length > 0
@@ -1402,6 +1484,7 @@ export const Table = <M, T extends object>(
               label,
             ),
       );
+    return sortKey === undefined ? cell : cell.onMount(SortCell());
   };
 
   const bodyCell = (item: T, column: TableColumn<T, M>) => {

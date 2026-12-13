@@ -2,7 +2,7 @@
 
 /**
  * Astryx's `TimeInput`, its typed field for a fine pointer ported from
- * Astryx 0.7.19 `TimeInput/TimeInput.tsx` and drawn on the kit's
+ * Astryx 0.7.23 `TimeInput/TimeInput.tsx` and drawn on the kit's
  * `TimeField`: the clock glyph and the typed time in Astryx's input box. The
  * field around it, its label, description and message box, is `field.ts`'s.
  *
@@ -60,7 +60,7 @@ export type TimeInputStatusVariant = FieldStatusVariant;
 const { TimeOfDay } = KitTimeField;
 type TimeOfDay = KitTimeField.TimeOfDay;
 
-// Copied from Astryx 0.7.19 `TimeInput/TimeInput.tsx`; its `input` is
+// Copied from Astryx 0.7.23 `TimeInput/TimeInput.tsx`; its `input` is
 // `TextInput.ts`'s.
 const styles = stylex.create({
   icon: {
@@ -309,6 +309,27 @@ export const TimeInputOmittedProps = {
   labelTooltip: {
     rule: "out-of-scope",
     reason: "A tooltip beside the label, which no caller in the app shows.",
+  },
+  hasAutoFocus: {
+    rule: "out-of-scope",
+    reason:
+      "Focus on mount, which no caller in the app asks for; the kit's `TimeField` takes no autofocus.",
+  },
+  containerClassName: {
+    rule: "kit-owns-it",
+    reason: "`containerXstyle` takes StyleX styles.",
+  },
+  containerStyle: {
+    rule: "kit-owns-it",
+    reason: "`containerXstyle` takes StyleX styles.",
+  },
+  controlClassName: {
+    rule: "kit-owns-it",
+    reason: "`controlXstyle` takes StyleX styles.",
+  },
+  controlStyle: {
+    rule: "kit-owns-it",
+    reason: "`controlXstyle` takes StyleX styles.",
   },
 } satisfies OmittedProps;
 

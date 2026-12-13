@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `EmptyState`, ported from Astryx 0.7.19 `EmptyState/EmptyState.tsx`
+ * Astryx's `EmptyState`, ported from Astryx 0.7.23 `EmptyState/EmptyState.tsx`
  * to an Effect UI view function: an optional decorative icon, a title at
  * `headingLevel` and an optional description, then an optional row of
  * actions. The styles are copied, since Astryx keeps them private.
@@ -29,7 +29,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 
-// Copied from Astryx 0.7.19 `EmptyState/EmptyState.tsx`.
+// Copied from Astryx 0.7.23 `EmptyState/EmptyState.tsx`.
 const styles = stylex.create({
   container: {
     display: "flex",

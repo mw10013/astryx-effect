@@ -1,10 +1,10 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's chart layout, from `@astryxdesign/charts` 0.1.9 `layout.ts` and
- * each mark's `resolve`: the shared x and y scales, the y domain policy,
- * stacking, bar grouping, and one point per series per row. Pure, with no
- * Effect UI.
+ * Astryx's chart layout, from `@astryxdesign/charts` 0.7.24-canary.ge73b067
+ * `layout.ts` and each mark's `resolve`: the shared x and y scales, the y
+ * domain policy, stacking, bar grouping, and one point per series per row.
+ * Pure, with no Effect UI.
  *
  * x is laid out against `W`, the plot width: the measured width once the
  * chart has one, and 1 before that, so x positions are fractions of the plot
@@ -463,10 +463,16 @@ const yDomainOf = (
   return { domain: [lo - pad, hi + pad], isNice: true };
 };
 
-/** The x of a row's value: a band's center, or the linear position. */
+const isMissingX = (raw: unknown) =>
+  raw === null ||
+  raw === undefined ||
+  typeof raw === "boolean" ||
+  (typeof raw === "string" && raw.trim() === "");
+
 const xOf = (row: ChartRow, xKey: string, x: XScale) => {
   const raw = row[xKey];
   if (x._tag === "band") return (x.at(String(raw)) ?? 0) + x.bandwidth / 2;
+  if (isMissingX(raw)) return Number.NaN;
   const value = typeof raw === "number" ? raw : Number(raw);
   return Number.isFinite(value) ? x.at(value) : Number.NaN;
 };

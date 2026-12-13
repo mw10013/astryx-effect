@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Pagination`, ported from Astryx 0.7.19
+ * Astryx's `Pagination`, ported from Astryx 0.7.23
  * `Pagination/Pagination.tsx`. Its styles are copied from that file, which
  * keeps them private, and its strings are Astryx's English catalog.
  *
@@ -47,7 +47,7 @@ export type PaginationVariant = "pages" | "count" | "compact" | "none";
 
 export type PaginationSize = "sm" | "md";
 
-// Copied from Astryx 0.7.19 `Pagination/Pagination.tsx`.
+// Copied from Astryx 0.7.23 `Pagination/Pagination.tsx`.
 const styles = stylex.create({
   root: {
     display: "flex",
@@ -138,8 +138,8 @@ type PageSlot = number | "...";
 
 /**
  * The pages `pages` draws, with `"..."` for each run left out: the first,
- * the last, and `siblingCount` on each side of the current page. Copied
- * from Astryx 0.7.19 `Pagination/Pagination.tsx`.
+ * the last, and `siblingCount` on each side of the current page.
+ * Copied from Astryx 0.7.23 `Pagination/Pagination.tsx`.
  */
 export const generatePageRange = (
   currentPage: number,

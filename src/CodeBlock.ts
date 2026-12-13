@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `CodeBlock`, ported from Astryx 0.7.19 `CodeBlock/CodeBlock.tsx`
+ * Astryx's `CodeBlock`, ported from Astryx 0.7.23 `CodeBlock/CodeBlock.tsx`
  * to an Effect UI view function: a `<pre>` with an optional header (title and
  * language), the code in a scrolling viewport, and Copy. Highlighting is
  * Astryx's own: `tokenize` from `@astryxdesign/core/CodeBlock` with its
@@ -59,7 +59,7 @@ import {
 
 export type { CodeLanguage } from "@astryxdesign/core/CodeBlock";
 
-// Copied from Astryx 0.7.19 `CodeBlock/CodeBlock.tsx`.
+// Copied from Astryx 0.7.23 `CodeBlock/CodeBlock.tsx`.
 const containerStyles = stylex.create({
   card: {
     borderRadius: radiusVars["--radius-element"],
@@ -76,7 +76,7 @@ const containerStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `CodeBlock/CodeBlock.tsx`.
+// Copied from Astryx 0.7.23 `CodeBlock/CodeBlock.tsx`.
 const dynamicStyles = stylex.create({
   width: (value: string) => ({
     width: value,
@@ -88,7 +88,7 @@ const dynamicStyles = stylex.create({
   }),
 });
 
-// Copied from Astryx 0.7.19 `CodeBlock/CodeBlock.tsx`, without the collapse
+// Copied from Astryx 0.7.23 `CodeBlock/CodeBlock.tsx`, without the collapse
 // styles.
 const styles = stylex.create({
   root: {
@@ -186,8 +186,9 @@ const styles = stylex.create({
   codeWrapped: {
     minWidth: "auto",
     whiteSpace: "pre-wrap",
-    wordBreak: "break-all",
-    overflowWrap: "break-word",
+    wordBreak: "normal",
+    overflowWrap: "anywhere",
+    "--_astryx-text-overflow-wrap": "anywhere",
   },
   codeNumbered: {
     position: "relative",
@@ -211,7 +212,7 @@ const styles = stylex.create({
     gridTemplateColumns: "var(--_codeblock-gutter-width) 1fr",
     columnGap: `calc(${spacingVars["--spacing-3"]} + ${borderVars["--border-width"]} + ${spacingVars["--spacing-4"]})`,
     "::before": {
-      content: "attr(data-line)",
+      content: stylex.firstThatWorks('attr(data-line) / ""', "attr(data-line)"),
       gridColumn: "1",
       alignSelf: "start",
       textAlign: "end",
@@ -303,8 +304,9 @@ const styles = stylex.create({
   },
 });
 
-// The span colors of Astryx 0.7.19 `CodeBlock/highlightStyles.ts`, which
-// Astryx injects into the page at runtime as `.astryx-token-<type>` rules.
+// Copied from Astryx 0.7.23 `CodeBlock/highlightStyles.ts`: the span colors,
+// which Astryx injects into the page at runtime as `.astryx-token-<type>`
+// rules.
 const tokenStyles = stylex.create({
   keyword: { color: "var(--color-syntax-keyword)" },
   string: { color: "var(--color-syntax-string)" },
@@ -404,7 +406,7 @@ export const CodeBlockOmittedProps = {
   },
 } satisfies OmittedProps;
 
-// Astryx 0.7.19 `hooks/useClipboard.ts`'s `DEFAULT_RESET_AFTER_MS`.
+// Copied from Astryx 0.7.23 `hooks/useClipboard.ts`: `DEFAULT_RESET_AFTER_MS`.
 const COPY_STATUS_DURATION = Duration.seconds(2);
 
 /**
@@ -433,7 +435,7 @@ export const CopyCode = Command.make(
     ),
 );
 
-// Copied from Astryx 0.7.19 `CodeBlock/tokenizer.ts`: `splitDiffLines`,
+// Copied from Astryx 0.7.23 `CodeBlock/tokenizer.ts`: `splitDiffLines`,
 // `diffLineKind` and `fileHeaderLines`, which `@astryxdesign/core/CodeBlock`
 // does not export.
 type DiffLineKind = "added" | "removed" | "header" | "context";

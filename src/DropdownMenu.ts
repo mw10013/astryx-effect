@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `DropdownMenu`, its look ported from Astryx 0.7.19
+ * Astryx's `DropdownMenu`, its look ported from Astryx 0.7.23
  * `DropdownMenu/DropdownMenu.tsx` and `Popover/usePopover.tsx`, and drawn on
  * the kit's `Menu`. The rows are `menuRows.ts`'s, shared with `ContextMenu`.
  *
@@ -59,7 +59,7 @@ import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 const MENU_MAX_BLOCK_SIZE = `min(300px, ${layerViewportInset.maxBlockSize})`;
 const MENU_MAX_BLOCK_SIZE_FALLBACK = `min(300px, ${layerViewportInset.maxBlockSizeFallback})`;
 
-// Copied from Astryx 0.7.19 `DropdownMenu/DropdownMenu.tsx`: `dropdown` is
+// Copied from Astryx 0.7.23 `DropdownMenu/DropdownMenu.tsx`: `dropdown` is
 // the menu, `popoverMatchTrigger` its layer's width.
 const styles = stylex.create({
   dropdown: {
@@ -79,14 +79,6 @@ const styles = stylex.create({
       MENU_MAX_BLOCK_SIZE_FALLBACK,
     ),
     "--_dropdown-menu-radius": radiusVars["--radius-container"],
-    "--_dropdown-menu-radius-top-left": "initial",
-    "--_dropdown-menu-radius-top-right": "initial",
-    "--_dropdown-menu-radius-bottom-right": "initial",
-    "--_dropdown-menu-radius-bottom-left": "initial",
-    "--_dropdown-menu-radius-start-start": "initial",
-    "--_dropdown-menu-radius-start-end": "initial",
-    "--_dropdown-menu-radius-end-start": "initial",
-    "--_dropdown-menu-radius-end-end": "initial",
     "--_dropdown-menu-padding": spacingVars["--spacing-1"],
     padding: spacingVars["--spacing-1"],
     borderRadius: "var(--_dropdown-menu-radius)",
@@ -112,7 +104,7 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `Popover/usePopover.tsx`: the popover's surface.
+// Copied from Astryx 0.7.23 `Popover/usePopover.tsx`: the popover's surface.
 const surfaceStyles = stylex.create({
   surface: {
     position: "relative",

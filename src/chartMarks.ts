@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's mark factories, from `@astryxdesign/charts` 0.1.9
+ * Astryx's mark factories, from `@astryxdesign/charts` 0.7.24-canary.ge73b067
  * `marks/line.tsx`, `marks/area.tsx`, `marks/bar.tsx` and `marks/dot.tsx`,
  * as data. Astryx's `line('revenue')` returns a `SeriesDef` that resolves
  * and renders itself; here it returns a tagged struct, and `chartLayout.ts`

@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Breadcrumbs`, ported from Astryx 0.7.19
+ * Astryx's `Breadcrumbs`, ported from Astryx 0.7.23
  * `Breadcrumbs/Breadcrumbs.tsx`: a `<nav>` landmark around an `<ol>` of
  * `BreadcrumbItem`s. The styles are copied from Astryx's file, which keeps
  * them private.
@@ -32,7 +32,7 @@ import {
 
 export type { BreadcrumbsVariant } from "./BreadcrumbItem.ts";
 
-// Copied from Astryx 0.7.19 `Breadcrumbs/Breadcrumbs.tsx`.
+// Copied from Astryx 0.7.23 `Breadcrumbs/Breadcrumbs.tsx`.
 const styles = stylex.create({
   nav: {
     display: "block",

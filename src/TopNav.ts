@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `TopNav`, ported from Astryx 0.7.19 `TopNav/TopNav.tsx` to an
+ * Astryx's `TopNav`, ported from Astryx 0.7.23 `TopNav/TopNav.tsx` to an
  * Effect UI view function: a `navigation` landmark of slots, the `heading`
  * at the start, then `startContent`, an optional `centerContent` kept at the
  * bar's middle, and `endContent` at the end. The styles are copied, since
@@ -50,7 +50,7 @@ export type TopNavRenderMode =
   | "drawer-header"
   | "drawer-content";
 
-// Copied from Astryx 0.7.19 `TopNav/TopNav.tsx`, the full bar.
+// Copied from Astryx 0.7.23 `TopNav/TopNav.tsx`, the full bar.
 const styles = stylex.create({
   base: {
     alignItems: "center",

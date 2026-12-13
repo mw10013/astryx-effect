@@ -1,0 +1,68 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Table sort</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Effect from "effect/Effect";
+      import * as Layer from "effect/Layer";
+      import * as Schema from "effect/Schema";
+      import * as BrowserHost from "effect/ui/html/BrowserHost";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { Table } from "../../src/Table.ts";
+
+      const SortEntry = Schema.Struct({
+        sortKey: Schema.String,
+        direction: Schema.Literals(["ascending", "descending"]),
+      });
+
+      const TableSortMessage = UiSchema.TaggedEnum({
+        ChangedSort: { sort: Schema.Array(SortEntry) },
+      });
+
+      const Sorted = Html.component({
+        name: "Sorted",
+        model: Schema.Struct({ sort: Schema.Array(SortEntry) }),
+        message: TableSortMessage,
+      }).make({
+        init: () => ({ sort: [] }),
+        update: {
+          ChangedSort: ($, { sort }) => $.evolve({ sort: () => sort }),
+        },
+        view: (h, model) =>
+          h.div.children(
+            Table(h, {
+              data: [
+                { name: "Ada", age: 36 },
+                { name: "Alan", age: 41 },
+              ],
+              sort: model.sort,
+              isMultiSortEnabled: true,
+              onSortChange: (sort) => TableSortMessage.ChangedSort({ sort }),
+              columns: [
+                { key: "name", header: "Name", sortable: true },
+                { key: "age", header: "Age", sortable: true },
+              ],
+            }),
+            h.output.children(
+              model.sort
+                .map(({ sortKey, direction }) => `${sortKey}:${direction}`)
+                .join(",") || "none",
+            ),
+          ),
+      });
+      BrowserHost.mount(Sorted, {}, document.querySelector("#mounted"), {
+        head: false,
+        key: "sorted",
+      }).pipe(Layer.launch, Effect.runFork);
+    </script>
+  </body>
+</html>

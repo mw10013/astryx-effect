@@ -5,10 +5,6 @@ import type { Mark } from "#astryx-effect/chartMarks.ts";
 import type { Renderers } from "#parity/astryx.ts";
 import type { NodeOf } from "#parity/cases.ts";
 
-/**
- * Astryx's `Chart`, loaded from `refs/` when a case draws, so the vitest run
- * that loads every renderer never reads the charts source.
- */
 const AstryxChart = lazy(async () => {
   const charts = await import("astryx-charts-source");
   const formatOf = (format: ValueFormat | undefined) =>

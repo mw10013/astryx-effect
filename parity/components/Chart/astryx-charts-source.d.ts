@@ -1,7 +1,7 @@
 /**
- * Astryx's charts source, which `parity/vite.config.ts` aliases from
- * `refs/`. Typed loosely, as `loose` types core's components, so the type
- * check never reads `refs/`.
+ * Astryx's charts source, which `parity/vite.config.ts` aliases from the
+ * charts canary package. Typed loosely, as `loose` types core's components,
+ * so the type check never reads the charts source.
  */
 declare module "astryx-charts-source" {
   import type { ComponentType } from "react";

@@ -1,11 +1,12 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `ChartAxis`, ported from `@astryxdesign/charts` 0.1.9
- * `ChartAxis.tsx`: tick labels on one edge of the plot, its edge line, and
- * optional tick marks. Astryx's axis is a child element of `Chart`; here it
- * is an entry of `Chart`'s `axes` prop, this config, and `Chart` draws it:
- * the edge line in the plot's axis layer, the labels above it.
+ * Astryx's `ChartAxis`, ported from `@astryxdesign/charts`
+ * 0.7.24-canary.ge73b067 `ChartAxis.tsx`: tick labels on one edge of the plot,
+ * its edge line, and optional tick marks. Astryx's axis is a child element of
+ * `Chart`; here it is an entry of `Chart`'s `axes` prop, this config, and
+ * `Chart` draws it: the edge line in the plot's axis layer, the labels above
+ * it.
  *
  * Labels thin to fit as Astryx's do: to `maxTicks`, or else to the measured
  * width over the widest label, keeping the first and last. Before the width
@@ -57,7 +58,7 @@ export type ChartAxisProps = typeof ChartAxisProps.Type;
 
 export const ChartAxisOmittedProps = {} as const satisfies OmittedProps;
 
-// Copied from Astryx's charts 0.1.9 `ChartAxis.tsx`.
+// Copied from Astryx's charts 0.7.24-canary.ge73b067 `ChartAxis.tsx`.
 const styles = stylex.create({
   axisLine: {
     stroke: colorVars["--color-text-primary"],
@@ -66,6 +67,12 @@ const styles = stylex.create({
   tickMark: {
     stroke: colorVars["--color-text-primary"],
     strokeWidth: 1,
+  },
+  leftLabel: {
+    textAnchor: { default: "end", ":dir(rtl)": "start" },
+  },
+  rightLabel: {
+    textAnchor: { default: "start", ":dir(rtl)": "end" },
   },
 });
 
@@ -248,10 +255,10 @@ export const ChartAxis = <M>(
       .children(
         tickMark({ x2: String(left ? -TICK_SIZE : TICK_SIZE) }),
         h.svgText
+          .class(classOf(left ? styles.leftLabel : styles.rightLabel))
           .attrs({
             x: String(left ? -(TICK_SIZE + LABEL_GAP) : TICK_SIZE + LABEL_GAP),
             dy: "0.32em",
-            "text-anchor": left ? "end" : "start",
             fill: "var(--color-text-secondary)",
             "font-size": "12",
           })

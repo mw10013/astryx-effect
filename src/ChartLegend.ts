@@ -1,11 +1,12 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `ChartLegend`, ported from `@astryxdesign/charts` 0.1.9
- * `ChartLegend.tsx` and `legend.ts`: a list of series, each a swatch and its
- * label, in a wrapping row above or below a chart or a column beside it.
- * `Chart` draws it from its `legend` prop, with an item per series unless
- * the prop names its own, and it works alone anywhere a key is needed.
+ * Astryx's `ChartLegend`, ported from `@astryxdesign/charts`
+ * 0.7.24-canary.ge73b067 `ChartLegend.tsx` and `legend.ts`: a list of series,
+ * each a swatch and its label, in a wrapping row above or below a chart or a
+ * column beside it. `Chart` draws it from its `legend` prop, with an item per
+ * series unless the prop names its own, and it works alone anywhere a key is
+ * needed.
  */
 
 import * as Schema from "effect/Schema";

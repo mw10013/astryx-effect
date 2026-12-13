@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Toast` and `ToastViewport`, ported from Astryx 0.7.19
+ * Astryx's `Toast` and `ToastViewport`, ported from Astryx 0.7.23
  * `Toast/Toast.tsx` and `Toast/ToastViewport.tsx` to Effect UI view functions
  * over the kit's `ToastProvider`. The card's, the row's and the viewport's
  * styles are copied from Astryx's files, which keep them private; the
@@ -77,7 +77,7 @@ export { Toaster, ToasterRelay } from "effect/ui/kit/Toaster";
 const TOAST_EDGE_DRIFT = spacingVars["--spacing-2"];
 const TOAST_EDGE_DRIFT_NEGATIVE = `calc(-1 * ${TOAST_EDGE_DRIFT})`;
 
-// Copied from Astryx 0.7.19 `Toast/Toast.tsx`. `swipe` hands the kit's swipe
+// Copied from Astryx 0.7.23 `Toast/Toast.tsx`. `swipe` hands the kit's swipe
 // movement to Astryx's own variable.
 const styles = stylex.create({
   root: {
@@ -146,7 +146,7 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `theme/MediaTheme.tsx`: the box that names the
+// Copied from Astryx 0.7.23 `theme/MediaTheme.tsx`: the box that names the
 // card's text side, which draws nothing.
 const mediaStyles = stylex.create({
   root: {
@@ -155,7 +155,7 @@ const mediaStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `Layer/layerStructureReset.stylex.ts`.
+// Copied from Astryx 0.7.23 `Layer/layerStructureReset.stylex.ts`.
 const layerStructureReset = stylex.create({
   reset: {
     "--step-connector-gap": "initial",
@@ -167,9 +167,9 @@ const SAFE_AREA_INLINE_START = `max(${spacingVars["--spacing-4"]}, env(safe-area
 const SAFE_AREA_INLINE_END = `max(${spacingVars["--spacing-4"]}, env(safe-area-inset-right, 0px))`;
 const SAFE_AREA_BLOCK_START = `max(${spacingVars["--spacing-4"]}, env(safe-area-inset-top, 0px))`;
 const SAFE_AREA_BLOCK_END = `calc(${spacingVars["--spacing-4"]} + env(safe-area-inset-bottom, 0px))`;
-const SAFE_AREA_BLOCK_END_TOUCH = `calc(${spacingVars["--spacing-4"]} + max(env(safe-area-inset-bottom, 0px), 34px))`;
+const SAFE_AREA_BLOCK_END_IOS = `calc(${spacingVars["--spacing-4"]} + max(env(safe-area-inset-bottom, 0px), 34px))`;
 
-// Copied from Astryx 0.7.19 `Toast/ToastViewport.tsx`. `holder` is new:
+// Copied from Astryx 0.7.23 `Toast/ToastViewport.tsx`. `holder` is new:
 // the box that holds the app's body and the viewport, which draws nothing.
 const viewportStyles = stylex.create({
   holder: {
@@ -184,7 +184,7 @@ const viewportStyles = stylex.create({
     paddingBlockStart: SAFE_AREA_BLOCK_START,
     paddingBlockEnd: {
       default: SAFE_AREA_BLOCK_END,
-      "@media (pointer: coarse)": SAFE_AREA_BLOCK_END_TOUCH,
+      "@supports (-webkit-touch-callout: none)": SAFE_AREA_BLOCK_END_IOS,
     },
     paddingInlineStart: {
       default: SAFE_AREA_INLINE_START,

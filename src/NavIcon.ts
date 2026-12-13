@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `NavIcon`, ported from Astryx 0.7.19 `NavIcon/NavIcon.tsx`: a
+ * Astryx's `NavIcon`, ported from Astryx 0.7.23 `NavIcon/NavIcon.tsx`: a
  * circle in the accent color, the height of a medium control, that holds an
  * icon as a nav heading's logo. The styles are copied, since Astryx keeps
  * them private.
@@ -20,7 +20,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 
-// Copied from Astryx 0.7.19 `NavIcon/NavIcon.tsx`.
+// Copied from Astryx 0.7.23 `NavIcon/NavIcon.tsx`.
 const styles = stylex.create({
   base: {
     display: "flex",

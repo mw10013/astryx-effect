@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `ClickableCard`, ported from Astryx 0.7.19
+ * Astryx's `ClickableCard`, ported from Astryx 0.7.23
  * `ClickableCard/ClickableCard.tsx`: a `Card` whose surface is one action,
  * a visually hidden button or link inside it. The styles are copied from
  * Astryx's file, which keeps them private; the ring is `focusOwner.ts`'s,
@@ -48,7 +48,7 @@ const REDUCED_COARSE =
 const REDUCED_FINE =
   "@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))";
 
-// Copied from Astryx 0.7.19 `ClickableCard/ClickableCard.tsx`, without the
+// Copied from Astryx 0.7.23 `ClickableCard/ClickableCard.tsx`, without the
 // press controller's `data-astryx-press` arms.
 const styles = stylex.create({
   interactive: {
