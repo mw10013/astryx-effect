@@ -171,6 +171,18 @@ const FILE_SIZE_UNITS = [
   "petabyte",
 ] as const;
 
+/** The unit a byte count reads in, rounding 999,999 bytes up to 1 MB. */
+const fileSizeExponent = (abs: number) => {
+  const reached = Math.max(
+    0,
+    FILE_SIZE_UNITS.findLastIndex((_, i) => abs >= 1000 ** i),
+  );
+  return reached < FILE_SIZE_UNITS.length - 1 &&
+    Math.round((abs / 1000 ** reached) * 10) / 10 >= 1000
+    ? reached + 1
+    : reached;
+};
+
 type Value = number | string;
 
 /** The text of an empty value, or of a format that gives none. */
@@ -258,16 +270,7 @@ const formatPresent = (
     dateTime: ({ _tag, ...options }) => dated(value, calendar, options),
     fileSize: () =>
       numeric(value, (n) => {
-        const abs = Math.abs(n);
-        const reached = Math.max(
-          0,
-          FILE_SIZE_UNITS.findLastIndex((_, i) => abs >= 1000 ** i),
-        );
-        const exponent =
-          reached < FILE_SIZE_UNITS.length - 1 &&
-          Math.round((abs / 1000 ** reached) * 10) / 10 >= 1000
-            ? reached + 1
-            : reached;
+        const exponent = fileSizeExponent(Math.abs(n));
         return numberText(value, n / 1000 ** exponent, {
           style: "unit",
           unit: FILE_SIZE_UNITS[exponent],
