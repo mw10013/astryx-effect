@@ -1004,7 +1004,7 @@ const fitsFilter = (
  * `toSearchFilters` and `applyFilters` give them: a column's filter reads
  * the field at its `key`, and a value of the wrong kind is ignored.
  */
-export const filterTableData = <T extends object, M, R>(
+export const filterTableData = <T extends object, M, R = never>(
   data: readonly T[],
   filters: TableFilterState,
   columns: readonly TableColumn<T, M, R>[],
@@ -1171,7 +1171,9 @@ const FilterPopover = Html.component({
 
 /**
  * A table of `data` with Astryx's look. Returns the scroll region's builder,
- * the table already drawn inside it.
+ * the table already drawn inside it. Its requirement is the services its
+ * headers, cells and `emptyState` need; TypeScript infers one service from
+ * them, so views that need different ones name them all as `R`.
  */
 export const Table = <M, T extends object, R = never>(
   h: Html.H<M>,

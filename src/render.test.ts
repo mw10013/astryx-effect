@@ -997,6 +997,37 @@ describe("Table", () => {
       >().toEqualTypeOf<SaveCount>();
     });
 
+    it("carries services of different views when given as R", () => {
+      class ClearCounts extends Command.Service<ClearCounts>()(
+        "app/ClearCounts",
+        { args: {} },
+      ) {}
+      const ClearHeader = Html.component({
+        name: "ClearHeader",
+        model: Schema.Struct({}),
+        message: CountMessage,
+      }).make({
+        init: () => ({}),
+        update: ($) => $.run(ClearCounts.make({})),
+        view: (h) =>
+          h.button.on("click", CountMessage.ClickedSave()).children("Clear"),
+      });
+      const mixed = (h: Html.H<never>) =>
+        Table<never, { readonly id: string }, SaveCount | ClearCounts>(h, {
+          data: [{ id: "a" }],
+          columns: [
+            {
+              key: "id",
+              header: ClearHeader(h, { key: "clear" }),
+              renderCell: (item) => CountCell(h, { key: item.id, props: item }),
+            },
+          ],
+        });
+      expectTypeOf<View.Requirements<ReturnType<typeof mixed>>>().toEqualTypeOf<
+        SaveCount | ClearCounts
+      >();
+    });
+
     it.effect("draws the cell once the service is provided", () =>
       Effect.gen(function* () {
         const { html } = yield* HtmlServer.renderToHtml(
