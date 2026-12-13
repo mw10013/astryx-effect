@@ -50,8 +50,10 @@ describe("Chart press", () => {
       assert.strictEqual(await lines.count(), 3, "one column per point");
       const last = await lines.nth(2).boundingBox();
       assert.isNotNull(last);
-      if (last !== null)
-        await page.mouse.click(last.x + 4, last.y + last.height / 2);
+      if (last !== null) {
+        const farFromDayFive = last.x + 4;
+        await page.mouse.click(farFromDayFive, last.y + last.height / 2);
+      }
       await shows("lines:2:5");
       await lines.nth(0).click();
       await shows("lines:0:1");
