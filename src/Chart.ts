@@ -17,7 +17,9 @@
  * paths, which stay round under the stretch, and bars draw square corners,
  * since their radius clamps to a fraction of a pixel. An error bar's caps turn
  * upright: a stroke as tall as the bar's stroke is wide, drawn `capWidth`
- * wide. A reference line's label waits for the width.
+ * wide. A reference line's label is text, which must not stretch: it sits
+ * after the marks in the frame the axis labels use, its x a CSS `clamp()` of
+ * the plot's width that lands it where the measured label lands.
  *
  * The props are data: marks come from `line()`, `area()`, `bar()`, `dot()`,
  * `referenceLine()`, `errorBar()` and `band()` in `chartMarks.ts`, and the
@@ -68,6 +70,8 @@ import { ChartGrid, ChartGridProps } from "./ChartGrid.ts";
 import {
   type AnnotationBadge,
   BADGE_HEIGHT,
+  badgeBounds,
+  badgeX,
   ChartDomain,
   ChartMarginInput,
   ChartRow,
@@ -471,40 +475,57 @@ const segment = <M>(
     "vector-effect": plot.width === null ? "non-scaling-stroke" : undefined,
   });
 
+/** A CSS length `fraction` of the plot's width plus `shift` pixels. */
+const plotX = (fraction: number, shift: number) =>
+  `calc(${String(fraction * 100)}% ${shift < 0 ? "-" : "+"} ${String(Math.abs(shift))}px)`;
+
+/**
+ * A reference line's label: in its series' `<g>` once measured, and before
+ * that in the plot's margin-translated frame, placed by a CSS transform whose
+ * percentages are of the plot's width.
+ */
 const annotationBadge = <M>(
   h: Html.H<M>,
-  { x, topY, width, text }: AnnotationBadge,
+  plot: Layout,
+  badge: AnnotationBadge,
   color: string,
-) =>
-  h.g
-    .attrs({
-      transform: `translate(${String(x)},${String(topY)})`,
-      "pointer-events": "none",
-    })
-    .children(
-      h.rect.attrs({
-        x: "0",
-        y: "0",
-        width: String(width),
-        height: String(BADGE_HEIGHT),
-        rx: "3",
-        fill: "var(--color-background-popover)",
-        "fill-opacity": "0.85",
-        stroke: color,
-        "stroke-width": "0.5",
-      }),
-      h.svgText
-        .attrs({
-          x: String(width / 2),
-          y: String(BADGE_HEIGHT / 2),
-          dy: "0.35em",
-          "text-anchor": "middle",
-          "font-size": "10",
-          "font-weight": "500",
-          fill: color,
+) => {
+  const { anchor, shift, topY, width, text } = badge;
+  const { start, end } = badgeBounds(width);
+  const group =
+    plot.width === null
+      ? h.g.style({
+          transform: `translate(clamp(${plotX(0, start)}, ${plotX(anchor, shift)}, ${plotX(1, -end)}), ${String(topY)}px)`,
         })
-        .children(text),
-    );
+      : h.g.attr(
+          "transform",
+          `translate(${String(badgeX(badge, plot.plotWidth))},${String(topY)})`,
+        );
+  return group.attr("pointer-events", "none").children(
+    h.rect.attrs({
+      x: "0",
+      y: "0",
+      width: String(width),
+      height: String(BADGE_HEIGHT),
+      rx: "3",
+      fill: "var(--color-background-popover)",
+      "fill-opacity": "0.85",
+      stroke: color,
+      "stroke-width": "0.5",
+    }),
+    h.svgText
+      .attrs({
+        x: String(width / 2),
+        y: String(BADGE_HEIGHT / 2),
+        dy: "0.35em",
+        "text-anchor": "middle",
+        "font-size": "10",
+        "font-weight": "500",
+        fill: color,
+      })
+      .children(text),
+  );
+};
 
 const referenceLineMark = <M>(
   h: Html.H<M>,
@@ -528,7 +549,9 @@ const referenceLineMark = <M>(
     ...lines.map((at) =>
       segment(h, plot, at, color, width).attr("stroke-dasharray", dasharray),
     ),
-    badge === undefined ? undefined : annotationBadge(h, badge, color),
+    badge === undefined || plot.width === null
+      ? undefined
+      : annotationBadge(h, plot, badge, color),
   );
 };
 
@@ -718,6 +741,13 @@ export const Chart = Html.component({
             plotLayer(h, plot, "hidden").children(
               ...plot.series.map(seriesMark(h, plot)),
             ),
+            ...(plot.width === null
+              ? plot.series.map((series) =>
+                  series._tag === "referenceLine" && series.badge !== undefined
+                    ? annotationBadge(h, plot, series.badge, series.color)
+                    : undefined,
+                )
+              : []),
             axisLines.length === 0
               ? undefined
               : plotLayer(h, plot, "visible").children(...axisLines),

@@ -149,6 +149,35 @@ describe("Chart on the server, before a width is measured", () => {
   );
 
   it.effect(
+    "places a reference line's label by a clamp of the plot's width",
+    () =>
+      Effect.gen(function* () {
+        // The plot is 244px tall, y in [0, 100] and x in [0, 10]. "Goal" is
+        // 38px wide and stays 2px inside the plot: at y 50, 122px down, it
+        // ends 2px from the plot's end; at x 2.5 it centers on a quarter of
+        // the plot, 4px from the top.
+        const html = yield* serverHtml({
+          data: [{ at: 0, value: 0 }],
+          xKey: "at",
+          xDomain: [0, 10],
+          yDomain: [0, 100],
+          series: [
+            referenceLine({ y: 50, label: "Goal" }),
+            referenceLine({ x: 2.5, label: "Goal" }),
+          ],
+        });
+        assert.lengthOf(html.match(/>Goal<\/text>/gu) ?? [], 2);
+        const placed = tags(html, "g")
+          .map((g) => attr(g, "style"))
+          .filter((style) => style?.includes("clamp") === true);
+        assert.deepStrictEqual(placed, [
+          "transform:translate(clamp(calc(0% + 2px), calc(100% - 40px), calc(100% - 40px)), 115px)",
+          "transform:translate(clamp(calc(0% + 2px), calc(25% - 19px), calc(100% - 40px)), 4px)",
+        ]);
+      }),
+  );
+
+  it.effect(
     "caps an error bar with a capWidth by strokeWidth stroke at each end",
     () =>
       Effect.gen(function* () {
