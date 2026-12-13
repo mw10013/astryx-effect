@@ -8,20 +8,24 @@
  * series' value. A utility mark gets no ring and no line in the card, though
  * its points count toward the nearest row, as in Astryx. Astryx's tooltip is
  * `Chart`'s `tooltip` prop or a child it reads the chart's context from; here
- * it is `Chart`'s `tooltip` prop, this config, and `Chart` holds the hovered
+ * it is `Chart`'s `tooltip` prop, this config, and `Chart` holds the active
  * point and draws it.
  *
  * Astryx places the card in its fixed layer by measuring it: right of the
  * point, flipped left when it would leave the viewport, kept 8px inside.
  * Here the card is a manual popover the kit's `trackPosition` places the
- * same way, against an anchor at the hovered point.
+ * same way, against an anchor at the active point.
  *
- * Left out: `render`, a function, and `series`, which `Chart` passes. Astryx
- * has no keyboard access to the tooltip, so neither does this one. Point
- * mode (`pointPick.ts`): on a chart whose series are all dots, Astryx gives a
- * hovering mouse or pen the nearest dot within its radius plus 8px, a card
- * with that series alone centered beside the dot, its ring and no
- * crosshair; here such a chart keeps the hovered row's tooltip.
+ * Point mode, as Astryx's `pointPick.ts`: on a measured chart whose primary
+ * series are all dots, the active point is one dot, which a hovering mouse
+ * or pen picks within its radius plus 8px. The card shows that series alone,
+ * centered beside the dot, with a ring on it and no crosshair. A touch keeps
+ * the row's tooltip.
+ *
+ * `Chart` also moves the active point by keyboard, which Astryx's tooltip,
+ * pointer-only, lacks; the card follows it as it follows the pointer.
+ *
+ * Left out: `render`, a function, and `series`, which `Chart` passes.
  */
 
 import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
@@ -42,6 +46,7 @@ import * as Mount from "effect/ui/Mount";
 import { formatValueText, type ValueFormat } from "./chartFormat.ts";
 import {
   type ChartRow,
+  type ChartTarget,
   isDrawn,
   isPrimarySeries,
   type Layout,
@@ -91,13 +96,6 @@ export const ChartTooltipOmittedProps = {
   },
 } as const satisfies OmittedProps;
 
-/** The point under the pointer: a row, and the series whose point it is. */
-export const ChartHover = Schema.Struct({
-  index: Schema.Int,
-  series: Schema.Int,
-});
-export type ChartHover = typeof ChartHover.Type;
-
 // Copied from Astryx's charts 0.7.24-canary.ge73b067 `ChartTooltip.tsx`.
 const styles = stylex.create({
   card: {
@@ -135,52 +133,113 @@ export interface ChartTooltipRow {
 }
 
 /**
- * The card's lines for one row: each series' label, color and value. A
- * utility mark has none.
+ * The card's lines for one row: each series' label, color and value, or in
+ * point mode the target's series' alone. A utility mark has none.
  */
 export const tooltipRows = (
   plot: Layout,
   row: ChartRow,
+  target: ChartTarget,
 ): readonly ChartTooltipRow[] =>
-  plot.series.filter(isPrimarySeries).map(({ mark, color }) => ({
-    key: mark.key,
-    label: mark.label ?? mark.key,
-    color,
-    tag: mark._tag,
-    text: formatValueText(row[mark.key], mark.formatValue),
-  }));
+  plot.series.flatMap((series, s) => {
+    if (!isPrimarySeries(series)) return [];
+    if (target.mode === "point" && s !== target.series) return [];
+    const { mark, color } = series;
+    return [
+      {
+        key: mark.key,
+        label: mark.label ?? mark.key,
+        color,
+        tag: mark._tag,
+        text: formatValueText(row[mark.key], mark.formatValue),
+      },
+    ];
+  });
+
+/** The dot a point-mode target picks: where it is drawn, its radius and color. */
+const pickedDot = (plot: Layout, target: ChartTarget) => {
+  const series = plot.series[target.series];
+  const point = series?.points[target.index];
+  return series?._tag === "dot" && point !== undefined && isDrawn(point)
+    ? { x: point.x, y: point.y, radius: series.radius, color: series.color }
+    : undefined;
+};
+
+/**
+ * How far the card stays from a picked dot's center, before its 8px gap:
+ * the ring's outer edge, or the dot's, whichever is farther.
+ */
+const clearance = (radius: number, props: ChartTooltipProps) =>
+  props.showHoverDots === false
+    ? radius
+    : Math.max(HOVER_DOT_RADIUS + HOVER_DOT_STROKE / 2, radius);
 
 type HoverDot<M> =
   | Html.SvgElement<M, never, SVGCircleElement, "circle">
   | Html.SvgElement<M, never, SVGPathElement, "path">;
 
-/** The hovered point's x in plot units, where the card is anchored. */
-const anchorX = (plot: Layout, hover: ChartHover) =>
-  plot.series[hover.series]?.points[hover.index]?.x ?? Number.NaN;
+/** The active point's x in plot units, where a row's card is anchored. */
+const anchorX = (plot: Layout, target: ChartTarget) =>
+  plot.series[target.series]?.points[target.index]?.x ?? Number.NaN;
 
 /**
- * Where the card's anchor sits: an empty rect at the hovered point, on the
- * plot's top edge, whose id names the point so each hover places the card
- * again.
+ * The id of the card's anchor, which names the point so each change of the
+ * active point places the card again.
  */
-export const tooltipAnchorId = <M>(h: Html.H<M>, hover: ChartHover) =>
+export const tooltipAnchorId = <M>(h: Html.H<M>, target: ChartTarget) =>
   h.id(
     "chart-tooltip-anchor",
-    `${String(hover.index)}-${String(hover.series)}`,
+    `${String(target.index)}-${String(target.series)}-${target.mode}`,
   );
 
+/** A picked dot's ring, and the card's anchor: a box around the dot. */
+const pointMarks = <M>(
+  h: Html.H<M>,
+  plot: Layout,
+  target: ChartTarget,
+  props: ChartTooltipProps,
+) => {
+  const dot = pickedDot(plot, target);
+  if (dot === undefined) return [];
+  const edge = clearance(dot.radius, props);
+  return [
+    props.showHoverDots === false
+      ? undefined
+      : h.circle.attrs({
+          cx: String(dot.x),
+          cy: String(dot.y),
+          r: String(HOVER_DOT_RADIUS),
+          fill: "var(--color-background-surface)",
+          stroke: dot.color,
+          "stroke-width": String(HOVER_DOT_STROKE),
+          "pointer-events": "none",
+        }),
+    h.rect.id(tooltipAnchorId(h, target)).attrs({
+      x: String(dot.x - edge),
+      y: String(dot.y - edge),
+      width: String(edge * 2),
+      height: String(edge * 2),
+      fill: "none",
+      "pointer-events": "none",
+    }),
+  ];
+};
+
 /**
- * The hover indicator, the hover dots and the card's anchor, in plot units,
- * for `Chart`'s tooltip layer above the axes.
+ * What the active point draws in `Chart`'s tooltip layer above the axes, in
+ * plot units: for a row, the hover indicator, the hover dots and the card's
+ * anchor, an empty rect at the point on the plot's top edge; for a picked
+ * dot, `pointMarks`.
  */
 export const ChartTooltipMarks = <M>(
   h: Html.H<M>,
   plot: Layout,
   input: { readonly data: readonly ChartRow[]; readonly xKey: string },
-  hover: ChartHover,
+  target: ChartTarget,
   props: ChartTooltipProps,
 ) => {
-  const row = input.data[hover.index];
+  if (target.mode === "point") return pointMarks(h, plot, target, props);
+  const row = input.data[target.index];
   const xValue = row?.[input.xKey];
   const isMeasured = plot.width !== null;
   const { x, plotWidth, plotHeight, margin } = plot;
@@ -223,7 +282,7 @@ export const ChartTooltipMarks = <M>(
     props.showHoverDots === false || row === undefined
       ? []
       : plot.series.flatMap((series): readonly HoverDot<M>[] => {
-          const point = series.points[hover.index];
+          const point = series.points[target.index];
           if (
             !isPrimarySeries(series) ||
             series._tag === "bar" ||
@@ -264,9 +323,9 @@ export const ChartTooltipMarks = <M>(
             ),
           ];
         });
-  const at = anchorX(plot, hover);
+  const at = anchorX(plot, target);
   const anchor = Number.isFinite(at)
-    ? h.rect.id(tooltipAnchorId(h, hover)).attrs({
+    ? h.rect.id(tooltipAnchorId(h, target)).attrs({
         x: String(at),
         y: "0",
         width: "0",
@@ -295,13 +354,16 @@ const PLACEMENTS = {
 
 /**
  * Where `PlaceTooltip` puts the card against the anchor with id `anchorId`:
- * Astryx's placement, 8px from the point and from the viewport's edges.
+ * Astryx's placement, 8px from the point and from the viewport's edges, and
+ * centered on a picked dot.
  */
 export const placeTooltipArgs = (
   anchorId: string,
   placement: ChartTooltipPlacement = "auto",
+  mode: ChartTarget["mode"] = "row",
 ) => {
-  const { side, align, avoid } = PLACEMENTS[placement];
+  const { side, avoid } = PLACEMENTS[placement];
+  const align = mode === "point" ? "center" : PLACEMENTS[placement].align;
   return Positioning.trackArgs(
     {
       side,
@@ -319,8 +381,50 @@ export const placeTooltipArgs = (
   );
 };
 
+interface CardInput {
+  readonly data: readonly ChartRow[];
+  readonly xKey: string;
+  readonly formatXValue?: ValueFormat | undefined;
+}
+
 /**
- * The card for the hovered row: its x as a heading, then each series'
+ * What the card says for the active point: its x as a heading, then its
+ * lines, each labelled when the chart has more than one primary series.
+ * `undefined` when the point is not drawn.
+ */
+const cardContent = (plot: Layout, input: CardInput, target: ChartTarget) => {
+  const row = input.data[target.index];
+  const isDrawnPoint =
+    target.mode === "point"
+      ? pickedDot(plot, target) !== undefined
+      : Number.isFinite(anchorX(plot, target));
+  if (row === undefined || !isDrawnPoint) return undefined;
+  return {
+    heading: formatValueText(row[input.xKey], input.formatXValue),
+    rows: tooltipRows(plot, row, target),
+    isLabelled: plot.series.filter(isPrimarySeries).length > 1,
+  };
+};
+
+/** The card's text as one line, for a live region to announce. */
+export const tooltipText = (
+  plot: Layout,
+  input: CardInput,
+  target: ChartTarget,
+) => {
+  const content = cardContent(plot, input, target);
+  return content === undefined
+    ? ""
+    : [
+        content.heading,
+        ...content.rows.map(({ label, text }) =>
+          content.isLabelled ? `${label} ${text}` : text,
+        ),
+      ].join(", ");
+};
+
+/**
+ * The card for the active point: its x as a heading, then each series'
  * swatch, label and value, or with one series its value alone. A manual
  * popover in the top layer, placed against the anchor `ChartTooltipMarks`
  * draws.
@@ -328,19 +432,18 @@ export const placeTooltipArgs = (
 export const ChartTooltipCard = <M>(
   h: Html.H<M>,
   plot: Layout,
-  input: {
-    readonly data: readonly ChartRow[];
-    readonly xKey: string;
-    readonly formatXValue?: ValueFormat | undefined;
-  },
-  hover: ChartHover,
+  input: CardInput,
+  target: ChartTarget,
   props: ChartTooltipProps,
 ) => {
-  const row = input.data[hover.index];
-  if (row === undefined || !Number.isFinite(anchorX(plot, hover)))
-    return undefined;
-  const rows = tooltipRows(plot, row);
-  const args = placeTooltipArgs(tooltipAnchorId(h, hover), props.placement);
+  const content = cardContent(plot, input, target);
+  if (content === undefined) return undefined;
+  const { heading, rows, isLabelled } = content;
+  const args = placeTooltipArgs(
+    tooltipAnchorId(h, target),
+    props.placement,
+    target.mode,
+  );
   const [only] = rows;
   return withStyleX(
     elementOf(h, "div"),
@@ -362,10 +465,8 @@ export const ChartTooltipCard = <M>(
         .attr("role", "tooltip")
         .children(
           VStack(h, { gap: 1 }).children(
-            Text(h, { type: "body", weight: "semibold" }).children(
-              formatValueText(row[input.xKey], input.formatXValue),
-            ),
-            only !== undefined && rows.length === 1
+            Text(h, { type: "body", weight: "semibold" }).children(heading),
+            only !== undefined && rows.length === 1 && !isLabelled
               ? Text(h, { type: "supporting" }).children(only.text)
               : VStack(h, { gap: 1 }).children(
                   ...rows.map((line) =>

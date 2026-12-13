@@ -1,0 +1,235 @@
+import path from "node:path";
+
+import { assert, describe, it } from "@effect/vitest";
+import stylex from "@stylexjs/unplugin";
+import { chromium, type Locator, type Page } from "playwright";
+import { createServer } from "vite";
+
+interface Box {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+const center = (box: Box) => ({
+  x: box.x + box.width / 2,
+  y: box.y + box.height / 2,
+});
+
+/** Reads `read` until `isDone` holds or a second passes, for a placement that lands a frame late. */
+const settle = async <A>(
+  page: Page,
+  read: () => Promise<A>,
+  isDone: (value: A) => boolean,
+) => {
+  let value = await read();
+  for (let tries = 0; tries < 20 && !isDone(value); tries++) {
+    await page.waitForTimeout(50);
+    value = await read();
+  }
+  return value;
+};
+
+const boxOf = async (locator: Locator): Promise<Box> => {
+  const box = await locator.boundingBox();
+  assert.isNotNull(box, "no box");
+  return box ?? { x: 0, y: 0, width: 0, height: 0 };
+};
+
+describe("Chart active point", () => {
+  it("steps by keyboard with a focus ring, announces each step, picks dots in point mode and keeps row hover elsewhere", async () => {
+    const server = await createServer({
+      configFile: false,
+      root: path.join(import.meta.dirname, "chart-active-point-client"),
+      cacheDir: path.join(
+        import.meta.dirname,
+        "../node_modules/.vite/chart-active-point",
+      ),
+      server: { port: 0, host: "127.0.0.1" },
+      logLevel: "silent",
+      plugins: [stylex.vite({ dev: true, classNamePrefix: "app" })],
+    });
+    const browser = await chromium.launch();
+    try {
+      await server.listen();
+      const page = await browser.newPage();
+      await page.goto(server.resolvedUrls?.local[0] ?? "");
+      await page.locator("output").waitFor();
+      const chart = (name: string) => page.locator(`[data-chart="${name}"]`);
+      const card = (name: string) => chart(name).getByRole("tooltip");
+      const popover = (name: string) => chart(name).locator("[popover]");
+      const live = (name: string) =>
+        chart(name).locator('[aria-live="polite"]').textContent();
+      const shows = (name: string, text: RegExp) =>
+        card(name).filter({ hasText: text }).waitFor();
+      const hidden = (name: string) =>
+        card(name).waitFor({ state: "detached" });
+      const pressed = (text: string) =>
+        page.waitForFunction(
+          (expected) =>
+            document.querySelector("output")?.textContent === expected,
+          text,
+        );
+      /** Where the card sits once placed beside `box`, right of it by 8px. */
+      const besideRight = (name: string, box: Box) =>
+        settle(
+          page,
+          () => boxOf(popover(name)),
+          (placed) => Math.abs(placed.x - (box.x + box.width + 8)) < 1,
+        );
+
+      // Point mode draws its dots' reaches once the chart is measured.
+      await chart("dots")
+        .locator('path[fill="transparent"]')
+        .first()
+        .waitFor({ state: "attached" });
+
+      await page.keyboard.press("Tab");
+      const image = chart("lines").getByRole("img", { name: /^Chart of/u });
+      assert.isTrue(
+        await image.evaluate((node) => node === document.activeElement),
+        "Tab focuses the chart",
+      );
+      const ring = await image.evaluate((node) => {
+        const style = getComputedStyle(node);
+        return { style: style.outlineStyle, width: style.outlineWidth };
+      });
+      assert.notStrictEqual(ring.style, "none", "a focus ring shows");
+      assert.notStrictEqual(ring.width, "0px", "a focus ring shows");
+
+      const anchor = chart("lines").locator('rect[id*="anchor"]');
+      await page.keyboard.press("ArrowRight");
+      await shows("lines", /^Jan\s*Revenue\s*12\s*Cost\s*5$/u);
+      assert.strictEqual(await live("lines"), "Jan, Revenue 12, Cost 5");
+      const jan = await boxOf(anchor);
+      const janCard = await besideRight("lines", jan);
+      assert.closeTo(janCard.x, jan.x + 8, 1, "the card sits right of Jan");
+      await page.keyboard.press("ArrowRight");
+      await shows("lines", /^Feb/u);
+      assert.strictEqual(await live("lines"), "Feb, Revenue 19, Cost 9");
+      const feb = await boxOf(anchor);
+      assert.isAbove(feb.x, jan.x);
+      const febCard = await besideRight("lines", feb);
+      assert.closeTo(febCard.x, feb.x + 8, 1, "the card follows to Feb");
+      await page.keyboard.press("ArrowLeft");
+      await shows("lines", /^Jan/u);
+      await page.keyboard.press("End");
+      await shows("lines", /^Apr/u);
+      assert.strictEqual(await live("lines"), "Apr, Revenue 23, Cost 6");
+      await page.keyboard.press("Home");
+      await shows("lines", /^Jan/u);
+      await page.keyboard.press("Enter");
+      await pressed("lines:0:Jan:no series");
+      await page.keyboard.press("Escape");
+      await hidden("lines");
+      assert.strictEqual(await live("lines"), "");
+
+      await page.keyboard.press("ArrowRight");
+      await shows("lines", /^Jan/u);
+      await page.keyboard.press("Tab");
+      await hidden("lines");
+      assert.isTrue(
+        await chart("dots")
+          .getByRole("img", { name: /^Chart of/u })
+          .evaluate((node) => node === document.activeElement),
+        "Tab moves on to the next chart",
+      );
+
+      const dots = chart("dots").locator('circle[opacity="0.8"]');
+      const dotAt = async (series: number, index: number) =>
+        center(await boxOf(dots.nth(series * 3 + index)));
+      const hoverRing = chart("dots").locator('circle[stroke-width="2"]');
+      /** The card beside a dot: right of its ring by 8px, centered on it. */
+      const expectBesideDot = async (at: { x: number; y: number }) => {
+        const placed = await settle(
+          page,
+          () => boxOf(popover("dots")),
+          (box) => Math.abs(box.x - (at.x + 5 + 8)) < 1,
+        );
+        assert.closeTo(placed.x, at.x + 5 + 8, 1, "right of the dot");
+        assert.closeTo(
+          placed.y + placed.height / 2,
+          at.y,
+          1,
+          "centered on the dot",
+        );
+      };
+
+      await page.keyboard.press("ArrowRight");
+      await shows("dots", /^1\s*Alpha\s*2$/u);
+      assert.strictEqual(await live("dots"), "1, Alpha 2");
+      await expectBesideDot(await dotAt(0, 0));
+      await page.keyboard.press("ArrowRight");
+      await shows("dots", /^1\s*Beta\s*6$/u);
+      await expectBesideDot(await dotAt(1, 0));
+      await page.keyboard.press("ArrowRight");
+      await shows("dots", /^2\s*Alpha\s*4$/u);
+      await page.keyboard.press("Enter");
+      await pressed("dots:1:2:a");
+      await page.keyboard.press("End");
+      await shows("dots", /^3\s*Beta\s*1$/u);
+      await page.keyboard.press("Escape");
+      await hidden("dots");
+
+      const alpha = await dotAt(0, 1);
+      const beta = await dotAt(1, 1);
+      assert.isBelow(
+        Math.hypot(beta.x - alpha.x, beta.y - alpha.y),
+        24,
+        "the two dots' reaches overlap",
+      );
+      await page.mouse.move(beta.x + 6, beta.y);
+      await shows("dots", /^2\s*Beta\s*4\.3$/u);
+      await expectBesideDot(beta);
+      assert.strictEqual(await hoverRing.count(), 1, "one ring");
+      const ringAt = center(await boxOf(hoverRing));
+      assert.closeTo(ringAt.x, beta.x, 0.5);
+      assert.closeTo(ringAt.y, beta.y, 0.5);
+      assert.strictEqual(
+        await chart("dots").locator("line[class]").count(),
+        0,
+        "no crosshair",
+      );
+      assert.strictEqual(await live("dots"), "", "a hover is not announced");
+
+      const nearerAlpha = {
+        x: alpha.x + (beta.x - alpha.x) * 0.4,
+        y: alpha.y + (beta.y - alpha.y) * 0.4,
+      };
+      await page.mouse.move(nearerAlpha.x, nearerAlpha.y);
+      await shows("dots", /^2\s*Alpha\s*4$/u);
+      await page.mouse.move(
+        nearerAlpha.x + 0.3 * (beta.x - alpha.x),
+        nearerAlpha.y + 0.3 * (beta.y - alpha.y),
+      );
+      await shows("dots", /^2\s*Beta\s*4\.3$/u);
+      await page.mouse.move(alpha.x + 40, alpha.y + 40);
+      await hidden("dots");
+      await page.mouse.move(beta.x, beta.y);
+      await page.keyboard.press("Enter");
+      await pressed("dots:1:2:b");
+      await page.mouse.click(alpha.x + 40, alpha.y + 40);
+      await pressed("dots:1:2:no series");
+      await page.mouse.click(beta.x + 4, beta.y);
+      await pressed("dots:1:2:b");
+
+      const columns = (name: string) =>
+        chart(name).locator('svg > rect[fill="transparent"]');
+      await columns("lines").nth(1).hover();
+      await shows("lines", /^Feb\s*Revenue\s*19\s*Cost\s*9$/u);
+      assert.strictEqual(await live("lines"), "", "a hover is not announced");
+      await chart("grouped").scrollIntoViewIfNeeded();
+      await columns("grouped").nth(0).hover();
+      await shows("grouped", /^Q1\s*coats\s*4\s*boots\s*6$/u);
+      assert.strictEqual(
+        await chart("grouped").locator('rect[fill="currentColor"]').count(),
+        1,
+        "the hovered band is shaded",
+      );
+    } finally {
+      await browser.close();
+      await server.close();
+    }
+  }, 60_000);
+});

@@ -1,0 +1,122 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Chart active point</title>
+  </head>
+  <body>
+    <div id="mounted" style="width: 600px"></div>
+    <script type="module">
+      import * as Effect from "effect/Effect";
+      import * as Layer from "effect/Layer";
+      import * as Schema from "effect/Schema";
+      import * as BrowserHost from "effect/ui/html/BrowserHost";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { Chart } from "../../src/Chart.ts";
+      import { ChartValue } from "../../src/chartLayout.ts";
+      import { bar, dot, line } from "../../src/chartMarks.ts";
+
+      const PressMessage = UiSchema.TaggedEnum({
+        Pressed: {
+          chart: Schema.String,
+          index: Schema.Number,
+          x: ChartValue,
+          series: Schema.optional(Schema.String),
+        },
+      });
+
+      const pressed = (chart) => ({
+        PressedPoint: (point) => PressMessage.Pressed({ chart, ...point }),
+      });
+
+      const ActivePoint = Html.component({
+        name: "ActivePoint",
+        model: Schema.Struct({ pressed: Schema.String }),
+        message: PressMessage,
+      }).make({
+        init: () => ({ pressed: "none" }),
+        update: ($, { chart, index, x, series }) =>
+          $.evolve({
+            pressed: () =>
+              `${chart}:${index}:${String(x)}:${series ?? "no series"}`,
+          }),
+        view: (h, model) =>
+          h.div.children(
+            h.div.attr("data-chart", "lines").children(
+              Chart(h, {
+                key: "lines",
+                props: {
+                  data: [
+                    { month: "Jan", revenue: 12, cost: 5 },
+                    { month: "Feb", revenue: 19, cost: 9 },
+                    { month: "Mar", revenue: 7, cost: 14 },
+                    { month: "Apr", revenue: 23, cost: 6 },
+                  ],
+                  xKey: "month",
+                  series: [
+                    line("revenue", { label: "Revenue" }),
+                    line("cost", { label: "Cost" }),
+                  ],
+                  height: 240,
+                  tooltip: true,
+                  isPointPressable: true,
+                },
+                onEmit: pressed("lines"),
+              }),
+            ),
+            h.div.attr("data-chart", "dots").children(
+              Chart(h, {
+                key: "dots",
+                props: {
+                  data: [
+                    { x: 1, a: 2, b: 6 },
+                    { x: 2, a: 4, b: 4.3 },
+                    { x: 3, a: 7, b: 1 },
+                  ],
+                  xKey: "x",
+                  series: [
+                    dot("a", { label: "Alpha" }),
+                    dot("b", { label: "Beta" }),
+                  ],
+                  xDomain: [0, 4],
+                  yDomain: [0, 8],
+                  height: 240,
+                  tooltip: true,
+                  isPointPressable: true,
+                },
+                onEmit: pressed("dots"),
+              }),
+            ),
+            h.div.attr("data-chart", "grouped").children(
+              Chart(h, {
+                key: "grouped",
+                props: {
+                  data: [
+                    { quarter: "Q1", coats: 4, boots: 6 },
+                    { quarter: "Q2", coats: 10, boots: 8 },
+                  ],
+                  xKey: "quarter",
+                  series: [
+                    bar("coats", { group: "quarter" }),
+                    bar("boots", { group: "quarter" }),
+                  ],
+                  height: 200,
+                  tooltip: true,
+                },
+              }),
+            ),
+            h.output.children(model.pressed),
+          ),
+      });
+      BrowserHost.mount(ActivePoint, {}, document.querySelector("#mounted"), {
+        head: false,
+        key: "active-point",
+      }).pipe(Layer.launch, Effect.runFork);
+    </script>
+  </body>
+</html>
