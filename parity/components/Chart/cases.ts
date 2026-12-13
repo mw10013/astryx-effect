@@ -85,7 +85,6 @@ const REACH: readonly ChartRow[] = [0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95].map(
   }),
 );
 
-/** Each collection's low, average and high price, in two seasons. */
 const COLLECTIONS: readonly ChartRow[] = [
   {
     collection: "Linen",
@@ -125,7 +124,6 @@ const COLLECTIONS: readonly ChartRow[] = [
   },
 ];
 
-/** `WEEKS` with an interval around each series. */
 const FORECAST: readonly ChartRow[] = WEEKS.map((row) => {
   const visits = Number(row.visits);
   const signups = Number(row.signups);

@@ -197,7 +197,6 @@ export const isPrimaryMark = (mark: Mark): mark is PrimaryMark =>
 
 type Options<M extends PrimaryMark> = Omit<M, "_tag" | "key">;
 
-/** A union member's fields but its tag, member by member. */
 type UtilityOptions<M extends UtilityMark> = M extends unknown
   ? Omit<M, "_tag">
   : never;

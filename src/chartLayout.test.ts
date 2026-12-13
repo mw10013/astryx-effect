@@ -36,7 +36,6 @@ const run = (input: Partial<LayoutInput>, width: number | null = WIDTH) =>
 const points = (result: Layout, index = 0) =>
   (result.series[index]?.points ?? []).map(({ x, y, y0 }) => [x, y, y0]);
 
-/** Rows with a low and a high bound beside `MONTHS`' values. */
 const RANGES: readonly ChartRow[] = MONTHS.map((row, i) => ({
   ...row,
   hi: [15, 22, 30, 25][i] ?? 0,
@@ -397,7 +396,6 @@ describe("chartLayout", () => {
       assert.deepStrictEqual(reference.lines, [
         { x1: 0, y1: y, x2: 528, y2: y },
       ]);
-      // 6 characters at 6.5px and 12px of padding, 2px in from the end.
       assert.deepStrictEqual(reference.badge, {
         x: 475,
         topY: y - 7,
@@ -522,7 +520,6 @@ describe("chartLayout", () => {
         followed.whiskers.map(({ x }) => x),
         barOf(result, 1).points.map(({ x }) => x),
       );
-      // Hover reads the points at the row's own x, as Astryx's pointer does.
       assert.deepStrictEqual(
         followed.points.map(({ x }) => x),
         points(run({ data: RANGES })).map(([x]) => x),

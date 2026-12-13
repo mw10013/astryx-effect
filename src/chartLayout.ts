@@ -475,10 +475,6 @@ const xOverhang = (mark: Mark) => {
 const isFiniteNumber = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
 
-/**
- * The extent a reference line asks an automatic axis range to include: only
- * values it can draw, as Astryx's `domainHintFor`. A category has none.
- */
 const domainHintOf = (mark: Mark) => {
   if (mark._tag !== "referenceLine") return undefined;
   const [axis, a, b] =
@@ -490,7 +486,6 @@ const domainHintOf = (mark: Mark) => {
   return { axis, lo: Math.min(a, end), hi: Math.max(a, end) };
 };
 
-/** The extent of every hint on `axis`, empty when there is none. */
 const hintExtent = (
   series: readonly Mark[],
   axis: "x" | "y",
@@ -507,7 +502,6 @@ const hintExtent = (
   return [lo, hi];
 };
 
-/** The data keys whose values a mark draws, which the y domain spans. */
 const dataKeysOf = (mark: Mark): readonly string[] => {
   if (mark._tag === "referenceLine") return [];
   if (mark._tag === "errorBar") return [mark.high, mark.low];
@@ -623,24 +617,17 @@ const valueOf = (row: ChartRow, key: string) => {
 const clamp = (value: number, lo: number, hi: number) =>
   Math.max(lo, Math.min(value, hi));
 
-/** Astryx's estimate of a label badge's width: 0 with no label. */
 const labelWidth = (label: string | undefined) =>
   label === undefined || label === ""
     ? 0
     : label.length * LABEL_CHAR_WIDTH + LABEL_PAD;
 
-/** A domain's low and high, whichever order it runs in. */
 const domainBounds = ([a, b]: readonly [number, number]) =>
   a <= b ? ([a, b] as const) : ([b, a] as const);
 
 const inBounds = (value: number, [lo, hi]: readonly [number, number]) =>
   value >= lo && value <= hi;
 
-/**
- * The span a value owns on x, or `undefined` when it has no place: a number
- * owns its point on a linear x, and a category its step on a band x, its
- * band and half the gap each side, so ranges on neighbors meet.
- */
 const xExtent = (
   value: number | string,
   x: XScale,
@@ -667,11 +654,6 @@ const NO_REFERENCE: ReferenceGeometry = {
   badge: undefined,
 };
 
-/**
- * What a reference line draws, as Astryx's `render`: nothing for a value
- * with no place or outside a fixed domain, a range cut to the domain, and the
- * label clamped inside the plot. Before the width is measured, no label.
- */
 const referenceGeometry = (
   mark: ReferenceLineMark,
   x: XScale,
@@ -709,8 +691,6 @@ const referenceGeometry = (
       const hi = Math.max(mark.y, mark.y2);
       const visibleLo = Math.max(lo, bounds[0]);
       const visibleHi = Math.min(hi, bounds[1]);
-      // Equal values keep their two lines; a range the fixed domain cuts to
-      // nothing, or only touches, draws nothing.
       if (visibleHi < visibleLo || (lo < hi && visibleHi === visibleLo))
         return NO_REFERENCE;
       const top = Math.min(y.at(visibleLo), y.at(visibleHi));
@@ -743,8 +723,6 @@ const referenceGeometry = (
       const end = to === undefined ? center : Math.max(from[1], to[1]);
       return { start, end, edges: [start, end] };
     }
-    // On a linear x, a value with a place is a number. The domain holds every
-    // value on an automatic axis, so this cuts only to a fixed one.
     const bounds = domainBounds(x.domain);
     const a = Number(mark.x);
     const b = to === undefined ? a : Number(mark.x2);
@@ -764,12 +742,10 @@ const referenceGeometry = (
   })();
   if (span === undefined) return NO_REFERENCE;
   const { start, end, edges } = span;
-  // Equal ends draw the single line.
   if (end > start) {
     const visibleStart = Math.max(start, 0);
     const visibleEnd = Math.min(end, width);
     if (visibleEnd <= visibleStart) return NO_REFERENCE;
-    // A plot too small for the badge and its 2px insets draws none.
     const badgeFits = badgeMax >= 2 && height >= BADGE_HEIGHT;
     return {
       band: {
@@ -961,7 +937,6 @@ export const layout = (input: LayoutInput, width: number | null): Layout => {
     };
   };
 
-  // A utility mark takes no palette slot.
   const colors = seriesColors(
     series.filter(isPrimaryMark).map((mark) => mark.color),
   );
@@ -975,7 +950,6 @@ export const layout = (input: LayoutInput, width: number | null): Layout => {
   const primary = laidOut.flatMap((entry) =>
     entry._tag === "primary" ? [entry.series] : [],
   );
-  /** The first primary series of `tag` whose key is `key`. */
   const followed = (tag: "line" | "bar", key: string | undefined) =>
     key === undefined
       ? undefined
@@ -998,7 +972,6 @@ export const layout = (input: LayoutInput, width: number | null): Layout => {
       };
     if (mark._tag === "errorBar") {
       const points = boundsOf(mark.high, mark.low);
-      // A bar on a linear x has no points, so the whiskers keep their own x.
       const bars = followed("bar", mark.series)?.points ?? [];
       return {
         _tag: "errorBar",
@@ -1015,7 +988,6 @@ export const layout = (input: LayoutInput, width: number | null): Layout => {
       };
     }
     const points = boundsOf(mark.upper, mark.lower);
-    // A `series` wins over `color`, also when it names no line.
     const color =
       mark.series === undefined
         ? (mark.color ?? DEFAULT_SERIES_COLOR)

@@ -209,10 +209,6 @@ const lineList = new Intl.ListFormat(LOCALE, {
   type: "conjunction",
 });
 
-/**
- * The chart image's name: its title, or else Astryx's name from its primary
- * series.
- */
 const accessibleLabel = (props: ChartProps) => {
   const series = props.series.filter(isPrimaryMark);
   return (
@@ -428,7 +424,6 @@ const dotMark = <M>(h: Html.H<M>, plot: Layout, series: SeriesOf<"dot">) => {
   );
 };
 
-/** A straight line, which keeps its stroke width before measuring. */
 const segment = <M>(
   h: Html.H<M>,
   plot: Layout,
@@ -446,7 +441,6 @@ const segment = <M>(
     "vector-effect": plot.width === null ? "non-scaling-stroke" : undefined,
   });
 
-/** Astryx's `AnnotationLabel`: the label in a badge, in pixels. */
 const annotationBadge = <M>(
   h: Html.H<M>,
   { x, topY, width, text }: AnnotationBadge,
@@ -508,10 +502,6 @@ const referenceLineMark = <M>(
   );
 };
 
-/**
- * A stem from each row's low to its high, with a cap at each end once the
- * width is measured, since the caps' width is in pixels.
- */
 const errorBarMark = <M>(
   h: Html.H<M>,
   plot: Layout,
