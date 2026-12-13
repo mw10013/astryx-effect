@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Text`, ported from Astryx 0.7.19 `Text/Text.tsx`.
+ * Astryx's `Text`, ported from Astryx 0.7.23 `Text/Text.tsx`.
  *
  * Left out: the custom types and colors a theme adds by augmenting Astryx's
  * `CustomTextTypes` and `TextColorMap`, since `type` and `color` take the
@@ -67,7 +67,7 @@ export interface TextProps<T extends TextElement = "span"> {
   readonly justify?: TextJustify | undefined;
   /** Lines shown before an ellipsis cuts the text; 0, the default, shows all. */
   readonly maxLines?: number | undefined;
-  /** How a cut text breaks: `break-all` for one line, `break-word` otherwise. */
+  /** How a cut text breaks, `break-word` by default. */
   readonly wordBreak?: TextWordBreak | undefined;
   readonly textWrap?: TextWrap | undefined;
   readonly hasTabularNumbers?: boolean | undefined;
@@ -112,8 +112,7 @@ export const Text = <M, T extends TextElement = "span">(
   const color = props.color ?? DEFAULT_COLOR[type] ?? "primary";
   const maxLines = props.maxLines ?? 0;
   const justify = props.justify ?? "start";
-  const wordBreak =
-    props.wordBreak ?? (maxLines === 1 ? "break-all" : "break-word");
+  const wordBreak = props.wordBreak ?? "break-word";
   return withStyleX(
     withThemeProps(elementOf(h, props.as ?? ("span" as T)), "text", {
       type,

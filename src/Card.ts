@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Card`, ported from Astryx 0.7.19 `Card/Card.tsx` to an Effect UI
+ * Astryx's `Card`, ported from Astryx 0.7.23 `Card/Card.tsx` to an Effect UI
  * view function. The padding is Astryx's own `container()`; the card's styles
  * and `Layout/containerCorners.stylex.ts`, which Astryx keeps private, are
  * copied.
@@ -38,18 +38,10 @@ import {
 
 export type { CardVariant } from "@astryxdesign/core/Card";
 
-// Copied from Astryx 0.7.19 `Card/Card.tsx`.
+// Copied from Astryx 0.7.23 `Card/Card.tsx`.
 const styles = stylex.create({
   card: {
     "--_card-radius": radiusVars["--radius-container"],
-    "--_card-radius-top-left": "initial",
-    "--_card-radius-top-right": "initial",
-    "--_card-radius-bottom-right": "initial",
-    "--_card-radius-bottom-left": "initial",
-    "--_card-radius-start-start": "initial",
-    "--_card-radius-start-end": "initial",
-    "--_card-radius-end-start": "initial",
-    "--_card-radius-end-end": "initial",
     borderRadius: "var(--_card-radius)",
     minWidth: 0,
     overflow: "clip",
@@ -66,22 +58,14 @@ const styles = stylex.create({
     paddingBlockEnd: `calc(var(--container-padding-block-end) - ${borderVars["--border-width"]})`,
   },
   corners: {
-    "--_container-host-radius": "var(--_card-radius)",
-    "--_container-host-radius-top-left": "var(--_card-radius-top-left)",
-    "--_container-host-radius-top-right": "var(--_card-radius-top-right)",
-    "--_container-host-radius-bottom-right": "var(--_card-radius-bottom-right)",
-    "--_container-host-radius-bottom-left": "var(--_card-radius-bottom-left)",
-    "--_container-host-radius-start-start": "var(--_card-radius-start-start)",
-    "--_container-host-radius-start-end": "var(--_card-radius-start-end)",
-    "--_container-host-radius-end-start": "var(--_card-radius-end-start)",
-    "--_container-host-radius-end-end": "var(--_card-radius-end-end)",
+    "--_container-radius": "var(--_card-radius)",
   },
   scrollable: {
     overflow: "auto",
   },
 });
 
-// Copied from Astryx 0.7.19 `Card/Card.tsx`. Partial, so a variant a theme
+// Copied from Astryx 0.7.23 `Card/Card.tsx`. Partial, so a variant a theme
 // adds draws the base styles for the theme's rule to paint over.
 const variantStyles: Partial<Record<CardVariant, stylex.StyleXStyles>> =
   stylex.create({
@@ -100,7 +84,7 @@ const variantStyles: Partial<Record<CardVariant, stylex.StyleXStyles>> =
     yellow: { backgroundColor: colorVars["--color-background-yellow"] },
   });
 
-// Copied from Astryx 0.7.19 `Card/Card.tsx`.
+// Copied from Astryx 0.7.23 `Card/Card.tsx`.
 const elevationStyles = stylex.create({
   none: { "--_card-elevation": "0 0 transparent" },
   low: { "--_card-elevation": shadowVars["--shadow-low"] },
@@ -108,32 +92,42 @@ const elevationStyles = stylex.create({
   high: { "--_card-elevation": shadowVars["--shadow-high"] },
 });
 
-// Copied from Astryx 0.7.19 `Layout/containerCorners.stylex.ts`.
+// Copied from Astryx 0.7.23 `Layout/containerCorners.stylex.ts`.
 const containerCornerStyles = stylex.create({
+  ownRadius: {
+    "--_container-radius-top-left": "initial",
+    "--_container-radius-top-right": "initial",
+    "--_container-radius-bottom-right": "initial",
+    "--_container-radius-bottom-left": "initial",
+    "--_container-radius-start-start": "initial",
+    "--_container-radius-start-end": "initial",
+    "--_container-radius-end-start": "initial",
+    "--_container-radius-end-end": "initial",
+  },
   fromHostRadius: {
     "--_container-corner-start-start": {
       default:
-        "var(--_container-host-radius-start-start, var(--_container-host-radius-top-left, var(--_container-host-radius)))",
+        "var(--_container-radius-start-start, var(--_container-radius-top-left, var(--_container-radius)))",
       ":dir(rtl)":
-        "var(--_container-host-radius-start-start, var(--_container-host-radius-top-right, var(--_container-host-radius)))",
+        "var(--_container-radius-start-start, var(--_container-radius-top-right, var(--_container-radius)))",
     },
     "--_container-corner-start-end": {
       default:
-        "var(--_container-host-radius-start-end, var(--_container-host-radius-top-right, var(--_container-host-radius)))",
+        "var(--_container-radius-start-end, var(--_container-radius-top-right, var(--_container-radius)))",
       ":dir(rtl)":
-        "var(--_container-host-radius-start-end, var(--_container-host-radius-top-left, var(--_container-host-radius)))",
+        "var(--_container-radius-start-end, var(--_container-radius-top-left, var(--_container-radius)))",
     },
     "--_container-corner-end-start": {
       default:
-        "var(--_container-host-radius-end-start, var(--_container-host-radius-bottom-left, var(--_container-host-radius)))",
+        "var(--_container-radius-end-start, var(--_container-radius-bottom-left, var(--_container-radius)))",
       ":dir(rtl)":
-        "var(--_container-host-radius-end-start, var(--_container-host-radius-bottom-right, var(--_container-host-radius)))",
+        "var(--_container-radius-end-start, var(--_container-radius-bottom-right, var(--_container-radius)))",
     },
     "--_container-corner-end-end": {
       default:
-        "var(--_container-host-radius-end-end, var(--_container-host-radius-bottom-right, var(--_container-host-radius)))",
+        "var(--_container-radius-end-end, var(--_container-radius-bottom-right, var(--_container-radius)))",
       ":dir(rtl)":
-        "var(--_container-host-radius-end-end, var(--_container-host-radius-bottom-left, var(--_container-host-radius)))",
+        "var(--_container-radius-end-end, var(--_container-radius-bottom-left, var(--_container-radius)))",
     },
   },
   publish: {
@@ -230,6 +224,7 @@ export const Card = <M>(
             },
       ),
       styles.corners,
+      containerCornerStyles.ownRadius,
       containerCornerStyles.fromHostRadius,
       containerCornerStyles.publish,
       // After the container padding, so the border-inset calc wins.

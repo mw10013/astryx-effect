@@ -253,6 +253,31 @@ export const cases: readonly Case[] = [
     },
   ]),
   {
+    // A disabled row that is its own toggle still expands, so it keeps the
+    // secondary label and an enabled chevron.
+    id: "side-nav-item-collapsible-disabled",
+    width: W,
+    node: item(
+      {
+        label: "Projects",
+        icon: Folder,
+        href: undefined,
+        isOpen: true,
+        isDisabled: true,
+      },
+      ...nested(),
+    ),
+  },
+  {
+    // A disabled link row's toggle stays enabled.
+    id: "side-nav-item-collapsible-link-disabled",
+    width: W,
+    node: item(
+      { label: "Projects", icon: Folder, isOpen: true, isDisabled: true },
+      ...nested(),
+    ),
+  },
+  {
     id: "side-nav-item-nested-twice",
     width: W,
     node: item(

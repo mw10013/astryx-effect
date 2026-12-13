@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Heading`, ported from Astryx 0.7.19 `Heading/Heading.tsx`, which
+ * Astryx's `Heading`, ported from Astryx 0.7.23 `Heading/Heading.tsx`, which
  * `Text` re-exports.
  *
  * `level` picks the element, `h1` to `h6`, and the size, unless a display
@@ -75,7 +75,7 @@ export interface HeadingProps<L extends HeadingLevel = HeadingLevel> {
   readonly display?: TextDisplay | undefined;
   /** Lines shown before an ellipsis cuts the text; 0, the default, shows all. */
   readonly maxLines?: number | undefined;
-  /** How a cut heading breaks: `break-all` for one line, `break-word` otherwise. */
+  /** How a cut heading breaks, `break-word` by default. */
   readonly wordBreak?: TextWordBreak | undefined;
   readonly textWrap?: TextWrap | undefined;
   /** Text alignment, in logical values; `start` by default. */
@@ -116,8 +116,7 @@ export const Heading = <M, L extends HeadingLevel>(
   const maxLines = props.maxLines ?? 0;
   const justify = props.justify ?? "start";
   const hasCapsize = props.hasCapsize === true;
-  const wordBreak =
-    props.wordBreak ?? (maxLines === 1 ? "break-all" : "break-word");
+  const wordBreak = props.wordBreak ?? "break-word";
   const display =
     maxLines > 0 || hasCapsize ? "block" : (props.display ?? "block");
   return withStyleX(

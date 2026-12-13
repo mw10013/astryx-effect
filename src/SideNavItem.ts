@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `SideNavItem`, ported from Astryx 0.7.19
+ * Astryx's `SideNavItem`, ported from Astryx 0.7.23
  * `SideNav/SideNavItem.tsx` to an Effect UI view function: a row in a
  * `SideNav`, a link with an optional icon, the label and passive end
  * content. The look is Astryx's exported `NavItem/navItemStyles.stylex.ts`,
@@ -23,11 +23,13 @@
  * step per level. Without `collapsible` they always show, as Astryx's do with
  * `collapsible={false}`: Astryx's own default holds the open state in React,
  * which a view function has nowhere to keep. With `collapsible`, the kit's
- * `Collapsible` shows and hides them: the caller owns `props.open` and stores what `Toggled` reports. A row
- * without `href` is then the trigger itself, with a chevron at its end; a
- * link row keeps its link and gets a separate toggle button. `actions` sit at
- * the row's end, after the toggle, and the row draws the focus ring while the
- * link inside it has focus.
+ * `Collapsible` shows and hides them: the caller owns `props.open` and stores
+ * what `Toggled` reports. A row without `href` is then the trigger itself,
+ * with a chevron at its end; a link row keeps its link and gets a separate
+ * toggle button. Disabled, the trigger and the toggle still expand: only the
+ * row's own link or action is disabled. `actions` sit at the row's end, after
+ * the toggle, and the row draws the focus ring while the link inside it has
+ * focus.
  *
  * On a collapsed `SideNav`'s rail, which the nav's `data-collapsed` drives in
  * CSS, the row draws its icon alone in a square, its label visually hidden so
@@ -107,7 +109,7 @@ export type SideNavItemSize = "sm" | "md" | "lg";
 // its tag and the `data-collapsed` it carries.
 const RAIL = ":where(nav[data-collapsed] *):not([data-side-nav-flyout] *)";
 
-// Copied from Astryx 0.7.19 `SideNav/SideNavItem.tsx`, with the rail look
+// Copied from Astryx 0.7.23 `SideNav/SideNavItem.tsx`, with the rail look
 // keyed on `RAIL` where Astryx draws a separate collapsed row.
 const styles = stylex.create({
   root: {
@@ -211,6 +213,19 @@ const styles = stylex.create({
     },
     borderRadius: radiusVars["--radius-element"],
   },
+  operableWhenDisabled: {
+    cursor: {
+      default: "pointer",
+      ':is(:disabled,[aria-disabled="true"])': "default",
+    },
+    pointerEvents: "auto",
+  },
+  operableParentLabel: {
+    color: colorVars["--color-text-secondary"],
+  },
+  enabledChevron: {
+    color: colorVars["--color-text-primary"],
+  },
   splitAction: {
     display: "flex",
     alignItems: "center",
@@ -252,7 +267,7 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `Popover/usePopover.tsx`: the flyout's surface.
+// Copied from Astryx 0.7.23 `Popover/usePopover.tsx`: the flyout's surface.
 // Astryx's gap from the rail, `--spacing-1`, is padding on the positioner's
 // side facing the row, as the kit's `sideOffset` would be, so the pointer
 // crosses it without leaving the flyout. The positioner is the kit's
@@ -554,6 +569,10 @@ const drawItem = <M>(
   // is the toggle.
   const hasOwnToggle = collapsible !== null && props.href !== undefined;
   const isRowTrigger = collapsible !== null && !hasOwnToggle;
+  // A disabled row that is its own expand toggle still expands: only a row's
+  // own link or action is disabled.
+  const isRowExpandToggle = isRowTrigger && props.isNavCollapsed !== true;
+  const isRowActionDisabled = isDisabled && !isRowExpandToggle;
   const hasRowWrapper = hasOwnToggle || hasActions;
   const icon =
     isSelected && props.selectedIcon !== undefined
@@ -566,6 +585,7 @@ const drawItem = <M>(
         styles.expandChevron,
         inRow && styles.expandChevronInRow,
         isOpen && styles.expandChevronExpanded,
+        inRow && isDisabled && styles.enabledChevron,
       ],
       size: "sm",
     });
@@ -587,10 +607,12 @@ const drawItem = <M>(
   ];
   const rowLook = [
     navItemStyles.item,
-    interactionOverlayStyles.backgroundColor,
+    !isRowActionDisabled && interactionOverlayStyles.backgroundColor,
     navItemStyles[size],
     isSelected && navItemStyles.selected,
     isDisabled && navItemStyles.disabled,
+    isDisabled && isRowExpandToggle && styles.operableWhenDisabled,
+    isDisabled && isRowExpandToggle && styles.operableParentLabel,
     railStyles[size],
   ];
   const themed = <T extends "a" | "button" | "div">(tag: T) =>
@@ -623,7 +645,7 @@ const drawItem = <M>(
     flyout === null
       ? props.href !== undefined && !isDisabled
         ? primary("a").attr("href", props.href)
-        : isDisabled
+        : isRowActionDisabled
           ? button().attr("aria-disabled", "true").onMount(StopDisabledClicks())
           : collapsible !== null && isRowTrigger
             ? collapsible.trigger(button())
@@ -656,6 +678,8 @@ const drawItem = <M>(
                   focusOutlineStyles.focusVisible,
                   styles.expandToggle,
                   interactionOverlayStyles.backgroundColor,
+                  isDisabled && styles.operableWhenDisabled,
+                  isDisabled && styles.enabledChevron,
                 ]).attr("type", "button"),
               )
               .attr(
