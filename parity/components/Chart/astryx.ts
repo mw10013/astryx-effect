@@ -67,10 +67,16 @@ const AstryxChart = lazy(async () => {
             },
           fileSize: () =>
             numeric((n, locale) => {
-              const exponent = Math.max(
+              const abs = Math.abs(n);
+              const reached = Math.max(
                 0,
-                BYTE_UNITS.findLastIndex((_, i) => Math.abs(n) >= 1000 ** i),
+                BYTE_UNITS.findLastIndex((_, i) => abs >= 1000 ** i),
               );
+              const exponent =
+                reached < BYTE_UNITS.length - 1 &&
+                Math.round((abs / 1000 ** reached) * 10) / 10 >= 1000
+                  ? reached + 1
+                  : reached;
               return new Intl.NumberFormat(locale, {
                 style: "unit",
                 unit: BYTE_UNITS[exponent],

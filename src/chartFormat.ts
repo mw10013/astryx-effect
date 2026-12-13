@@ -19,6 +19,7 @@
  */
 
 import * as Match from "effect/Match";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import { LOCALE } from "./locale.ts";
@@ -138,14 +139,17 @@ export const fileSize: ValueFormat = { _tag: "fileSize" };
 /**
  * Formatters by their options, so axis ticks share one per format. The key is
  * the options' JSON with sorted keys, so equal options share a formatter.
+ * Options Intl rejects, such as a `unit` style without a `unit`, give none,
+ * and the value reads as given: a format never throws, as Astryx's don't.
  */
 const cached = <O extends object, F>(make: (options: O) => F) => {
-  const cache = new Map<string, F>();
+  const tryMake = Option.liftThrowable(make);
+  const cache = new Map<string, Option.Option<F>>();
   return (options: O) => {
     const key = JSON.stringify(options, Object.keys(options).toSorted());
     let formatter = cache.get(key);
     if (formatter === undefined) {
-      formatter = make(options);
+      formatter = tryMake(options);
       cache.set(key, formatter);
     }
     return formatter;
@@ -185,6 +189,17 @@ const numeric = (value: Value, format: (n: number) => string) => {
   return Number.isFinite(n) ? format(n) : String(value);
 };
 
+/** `n` in `options`, or `value` as given when Intl rejects them. */
+const numberText = (
+  value: Value,
+  n: number,
+  options: Intl.NumberFormatOptions,
+) =>
+  Option.match(numberFormatter(options), {
+    onNone: () => String(value),
+    onSome: (formatter) => formatter.format(n),
+  });
+
 /**
  * `value` as a date: epoch milliseconds, or a date string, where a bare
  * `YYYY-MM-DD` is local midnight so the day survives formatting west of UTC.
@@ -221,7 +236,10 @@ const dated = (
   const date = toDate(value);
   return Number.isNaN(date.getTime())
     ? String(value)
-    : dateTimeFormatter({ ...options, calendar }).format(date);
+    : Option.match(dateTimeFormatter({ ...options, calendar }), {
+        onNone: () => String(value),
+        onSome: (formatter) => formatter.format(date),
+      });
 };
 
 /**
@@ -237,37 +255,40 @@ const formatPresent = (
     currency: ({ symbol = "$" }) =>
       numeric(value, (n) => {
         const abs = Math.abs(n);
-        const body = numberFormatter(abs >= 1000 ? COMPACT : {}).format(abs);
+        const body = numberText(value, abs, abs >= 1000 ? COMPACT : {});
         return `${n < 0 ? "-" : ""}${symbol}${body}`;
       }),
     percent: () =>
       numeric(value, (n) =>
-        numberFormatter({
-          style: "percent",
-          maximumFractionDigits: 1,
-        }).format(n),
+        numberText(value, n, { style: "percent", maximumFractionDigits: 1 }),
       ),
-    compactNumber: () =>
-      numeric(value, (n) => numberFormatter(COMPACT).format(n)),
+    compactNumber: () => numeric(value, (n) => numberText(value, n, COMPACT)),
     shortDate: () => dated(value, calendar, { month: "short", day: "numeric" }),
     monthYear: () =>
       dated(value, calendar, { month: "short", year: "numeric" }),
     number: ({ _tag, ...options }) =>
-      numeric(value, (n) => numberFormatter(options).format(n)),
+      numeric(value, (n) => numberText(value, n, options)),
     dateTime: ({ _tag, ...options }) => dated(value, calendar, options),
     fileSize: () =>
       numeric(value, (n) => {
+        // A value that rounds up to 1000 of a unit reads in the next one, so
+        // 999,999 bytes read 1 MB, not 1,000 kB.
         const abs = Math.abs(n);
-        const exponent = Math.max(
+        const reached = Math.max(
           0,
           FILE_SIZE_UNITS.findLastIndex((_, i) => abs >= 1000 ** i),
         );
-        return numberFormatter({
+        const exponent =
+          reached < FILE_SIZE_UNITS.length - 1 &&
+          Math.round((abs / 1000 ** reached) * 10) / 10 >= 1000
+            ? reached + 1
+            : reached;
+        return numberText(value, n / 1000 ** exponent, {
           style: "unit",
           unit: FILE_SIZE_UNITS[exponent],
           unitDisplay: "short",
           maximumFractionDigits: 1,
-        }).format(n / 1000 ** exponent);
+        });
       }),
   });
 

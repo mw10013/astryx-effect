@@ -118,11 +118,25 @@ describe("formatValueText", () => {
     );
   });
 
+  it("reads a value as given when Intl rejects the options", () => {
+    assert.deepStrictEqual(
+      [
+        formatValueText(12, numberFormat({ style: "unit" })),
+        formatValueText(12, numberFormat({ style: "currency" })),
+        formatValueText(0, dateTimeFormat({ timeZone: "Nowhere/Nothing" })),
+      ],
+      ["12", "12", "0"],
+    );
+  });
+
   it("writes bytes in the largest decimal unit they reach", () => {
     assert.deepStrictEqual(
       texts(
         fileSize,
-        [0, 999, 1000, 1_500_000, 999_949, 1e9, 1e12, 1e15, 2.5e18, -1_500_000],
+        [
+          0, 999, 1000, 1_500_000, 999_949, 999_999, 1e9, 1e12, 1e15, 2.5e18,
+          -1_500_000,
+        ],
       ),
       [
         "0 byte",
@@ -130,6 +144,7 @@ describe("formatValueText", () => {
         "1 kB",
         "1.5 MB",
         "999.9 kB",
+        "1 MB",
         "1 GB",
         "1 TB",
         "1 PB",
