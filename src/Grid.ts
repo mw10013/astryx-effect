@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Grid`, ported from Astryx 0.7.19 `Grid/Grid.tsx`. The styles are
+ * Astryx's `Grid`, ported from Astryx 0.7.23 `Grid/Grid.tsx`. The styles are
  * copied from Astryx's file, which keeps them private. The column template,
  * the row height and the sizes are inline styles, where Astryx sets the first
  * two through dynamic StyleX styles.
@@ -37,14 +37,14 @@ export type GridColumns =
       readonly repeat?: "fill" | "fit" | undefined;
     };
 
-// Copied from Astryx 0.7.19 `Grid/Grid.tsx`.
+// Copied from Astryx 0.7.23 `Grid/Grid.tsx`.
 const baseStyles = stylex.create({
   grid: {
     display: "grid",
   },
 });
 
-// Copied from Astryx 0.7.19 `Grid/Grid.tsx`.
+// Copied from Astryx 0.7.23 `Grid/Grid.tsx`.
 const alignStyles = stylex.create({
   start: { alignItems: "start" },
   center: { alignItems: "center" },
@@ -52,7 +52,7 @@ const alignStyles = stylex.create({
   stretch: { alignItems: "stretch" },
 });
 
-// Copied from Astryx 0.7.19 `Grid/Grid.tsx`.
+// Copied from Astryx 0.7.23 `Grid/Grid.tsx`.
 const justifyStyles = stylex.create({
   start: { justifyItems: "start" },
   center: { justifyItems: "center" },
@@ -60,7 +60,7 @@ const justifyStyles = stylex.create({
   stretch: { justifyItems: "stretch" },
 });
 
-// Copied from Astryx 0.7.19 `Grid/Grid.tsx`.
+// Copied from Astryx 0.7.23 `Grid/Grid.tsx`.
 const gapStyles = stylex.create({
   0: { gap: spacingVars["--spacing-0"] },
   0.5: { gap: spacingVars["--spacing-0-5"] },
@@ -75,7 +75,7 @@ const gapStyles = stylex.create({
   10: { gap: spacingVars["--spacing-10"] },
 });
 
-// Copied from Astryx 0.7.19 `Grid/Grid.tsx`.
+// Copied from Astryx 0.7.23 `Grid/Grid.tsx`.
 const rowGapStyles = stylex.create({
   0: { rowGap: spacingVars["--spacing-0"] },
   0.5: { rowGap: spacingVars["--spacing-0-5"] },
@@ -90,7 +90,7 @@ const rowGapStyles = stylex.create({
   10: { rowGap: spacingVars["--spacing-10"] },
 });
 
-// Copied from Astryx 0.7.19 `Grid/Grid.tsx`.
+// Copied from Astryx 0.7.23 `Grid/Grid.tsx`.
 const columnGapStyles = stylex.create({
   0: { columnGap: spacingVars["--spacing-0"] },
   0.5: { columnGap: spacingVars["--spacing-0-5"] },
@@ -105,7 +105,7 @@ const columnGapStyles = stylex.create({
   10: { columnGap: spacingVars["--spacing-10"] },
 });
 
-// Copied from Astryx 0.7.19 `Grid/Grid.tsx`.
+// Copied from Astryx 0.7.23 `Grid/Grid.tsx`.
 const SPACING_VAR_NAMES: Record<SpacingStep, string> = {
   0: "--spacing-0",
   0.5: "--spacing-0-5",

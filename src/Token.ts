@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Token`, its look ported from Astryx 0.7.19 `Token/Token.tsx` and
+ * Astryx's `Token`, its look ported from Astryx 0.7.23 `Token/Token.tsx` and
  * its two actions drawn on the kit's `Button`: the token's own press, and
  * the remove button. The styles are copied, since Astryx keeps them private,
  * and so is the focus-owner ring of `privateAttributes/focusOwner.stylex.ts`,
@@ -52,7 +52,7 @@ import { cutTextDirection, truncatedTextStyles } from "./textDirection.ts";
 
 export type { TokenColor, TokenSize } from "@astryxdesign/core/Token";
 
-// Copied from Astryx 0.7.19 `Token/Token.tsx`. `actionHost`, `stretched`
+// Copied from Astryx 0.7.23 `Token/Token.tsx`. `actionHost`, `stretched`
 // and `aboveAction` are the port's: the inner button's `::after` covers the
 // token, and the end content sits above it.
 const styles = stylex.create({
@@ -163,7 +163,7 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `privateAttributes/focusOwner.stylex.ts`.
+// Copied from Astryx 0.7.23 `privateAttributes/focusOwner.stylex.ts`.
 const FOCUS_OWNER = "data-astryx-focus-owner";
 const OWNER_FOCUSED =
   ':has(> [data-astryx-focus-owner]:focus-visible, > [data-astryx-focus-owner="group"] > [data-astryx-focus-owner]:focus-visible)';
@@ -197,7 +197,7 @@ const removeIconStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `Token/Token.tsx`.
+// Copied from Astryx 0.7.23 `Token/Token.tsx`.
 const sizeStyles = stylex.create({
   sm: {
     height: `calc(${sizeVars["--size-element-sm"]} - 8px)`,
@@ -215,7 +215,7 @@ const sizeStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `Token/Token.tsx`.
+// Copied from Astryx 0.7.23 `Token/Token.tsx`.
 const colorStyles = stylex.create({
   default: {
     backgroundColor: colorVars["--color-neutral"],

@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `List`, ported from Astryx 0.7.19 `List/List.tsx` to an Effect UI
+ * Astryx's `List`, ported from Astryx 0.7.23 `List/List.tsx` to an Effect UI
  * view function: a `<ul>`, or an `<ol>` for `listStyle="decimal"`, of
  * `ListItem` rows, with an optional header that names it. The styles are
  * copied, since Astryx keeps them private.
@@ -36,7 +36,7 @@ import {
 
 export type { ListDensity, ListEdge, ListStyle } from "./ListItem.ts";
 
-// Copied from Astryx 0.7.19 `List/List.tsx`.
+// Copied from Astryx 0.7.23 `List/List.tsx`.
 const styles = stylex.create({
   root: {
     display: "flex",

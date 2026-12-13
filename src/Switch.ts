@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Switch`, ported from Astryx 0.7.19 `Switch/Switch.tsx` to an
+ * Astryx's `Switch`, ported from Astryx 0.7.23 `Switch/Switch.tsx` to an
  * Effect UI view function over the kit's `Field` and `Switch`. The styles are
  * copied from that file, which keeps them private; the label, description
  * and message box are `field.ts`'s.
@@ -63,7 +63,7 @@ export type SwitchSize = "sm" | "md";
 export type SwitchLabelPosition = "start" | "end";
 export type SwitchLabelSpacing = "hug" | "spread";
 
-// Copied from Astryx 0.7.19 `Switch/Switch.tsx`.
+// Copied from Astryx 0.7.23 `Switch/Switch.tsx`.
 const THUMB_SIZE = {
   sm: { off: 14, on: 16 },
   md: { off: 16, on: 20 },
@@ -73,7 +73,7 @@ const REDUCED = "@media (prefers-reduced-motion: reduce)";
 const FORCED = "@media (forced-colors: active)";
 const HOVER = "@media (hover: hover) and (forced-colors: none)";
 
-// Copied from Astryx 0.7.19 `Switch/Switch.tsx`: the size's own thumb unless
+// Copied from Astryx 0.7.23 `Switch/Switch.tsx`: the size's own thumb unless
 // a theme sizes it, and its place at each end of the track.
 const thumbWidth = (px: number) =>
   `var(--_switch-thumb-width, ${String(px)}px)`;
@@ -83,13 +83,13 @@ const OFF_PLACE = "calc(50cqb - 50%)";
 const ON_TRAVEL = "calc(100cqi - 50cqb - 50%)";
 const pressedImage = `linear-gradient(${colorVars["--color-overlay-pressed"]}, ${colorVars["--color-overlay-pressed"]})`;
 
-// Copied from Astryx 0.7.19 `Switch/Switch.tsx`, without the touch padding.
+// Copied from Astryx 0.7.23 `Switch/Switch.tsx`, without the touch padding.
 const trackSizeStyles = stylex.create({
   sm: { width: 32, height: 20, padding: 2 },
   md: { width: 40, height: 24, padding: 4 },
 });
 
-// Copied from Astryx 0.7.19 `Switch/Switch.tsx`, without the touch rest.
+// Copied from Astryx 0.7.23 `Switch/Switch.tsx`, without the touch rest.
 const thumbOffSizeStyles = stylex.create({
   sm: {
     width: thumbWidth(THUMB_SIZE.sm.off),
@@ -109,7 +109,7 @@ const thumbOffSizeStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `Switch/Switch.tsx`, without the touch rest.
+// Copied from Astryx 0.7.23 `Switch/Switch.tsx`, without the touch rest.
 const thumbOnSizeStyles = stylex.create({
   sm: {
     width: thumbWidth(THUMB_SIZE.sm.on),
@@ -129,13 +129,13 @@ const thumbOnSizeStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `Switch/Switch.tsx`.
+// Copied from Astryx 0.7.23 `Switch/Switch.tsx`.
 const labelWrapperSizeStyles = stylex.create({
   sm: { minHeight: 20 },
   md: { minHeight: 24 },
 });
 
-// Copied from Astryx 0.7.19 `Switch/Switch.tsx`, without the touch
+// Copied from Astryx 0.7.23 `Switch/Switch.tsx`, without the touch
 // presentation's layers.
 const styles = stylex.create({
   container: {

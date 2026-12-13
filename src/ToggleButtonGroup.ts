@@ -2,7 +2,7 @@
 
 /**
  * Astryx's `ToggleButtonGroup` and its `ToggleButton` items, ported from
- * Astryx 0.7.19 `ToggleButton/ToggleButtonGroup.tsx` and
+ * Astryx 0.7.23 `ToggleButton/ToggleButtonGroup.tsx` and
  * `ToggleButton/ToggleButton.tsx`, and drawn on the kit's `ToggleGroup`. The
  * group's styles are copied from the first, which keeps them private. Each
  * item is `ToggleButton.ts`'s toggle button with the kit's `item` part as its
@@ -33,7 +33,7 @@ import {
 } from "./internal.ts";
 import { type ToggleButtonLookProps, toggleButtonOn } from "./ToggleButton.ts";
 
-// Copied from Astryx 0.7.19 `ToggleButton/ToggleButtonGroup.tsx`.
+// Copied from Astryx 0.7.23 `ToggleButton/ToggleButtonGroup.tsx`.
 const groupStyles = stylex.create({
   group: {
     display: "inline-flex",

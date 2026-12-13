@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Copied from Astryx 0.7.19 `privateAttributes/focusOwner.stylex.ts`, which
+ * Copied from Astryx 0.7.23 `privateAttributes/focusOwner.stylex.ts`, which
  * it keeps private: the ring a wrapper draws only while its primary control
  * has keyboard focus. The control carries `FOCUS_OWNER`, empty, as a direct
  * child of the wrapper, or `"group"` on a cell that holds it one level down.

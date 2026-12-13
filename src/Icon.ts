@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Icon`, ported from Astryx 0.7.19 `Icon/Icon.tsx`, in its two
+ * Astryx's `Icon`, ported from Astryx 0.7.23 `Icon/Icon.tsx`, in its two
  * modes. A `Glyph`, any icon library's `<svg>` read with `svg`, draws as that
  * `<svg>` with its own paint and Astryx's size, color and theme attributes.
  * A name, such as `close`, draws the glyph `glyphOf` resolves as Astryx's
@@ -35,7 +35,7 @@ import {
 
 export type { IconSize } from "@astryxdesign/core/Icon/IconSize.stylex";
 
-// Copied from Astryx 0.7.19 `Icon/Icon.tsx`.
+// Copied from Astryx 0.7.23 `Icon/Icon.tsx`.
 const styles = stylex.create({
   root: {
     flexShrink: 0,
@@ -48,7 +48,7 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `Icon/Icon.tsx`: a name's box, whose 1em glyph
+// Copied from Astryx 0.7.23 `Icon/Icon.tsx`: a name's box, whose 1em glyph
 // takes the smaller side.
 const registrySizeStyles = stylex.create({
   xsm: {
@@ -73,7 +73,7 @@ const registrySizeStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `Icon/Icon.tsx`.
+// Copied from Astryx 0.7.23 `Icon/Icon.tsx`.
 const colorStyles = stylex.create({
   primary: { color: colorVars["--color-icon-primary"] },
   secondary: { color: colorVars["--color-icon-secondary"] },

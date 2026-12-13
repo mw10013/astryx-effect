@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `CheckboxList` and `CheckboxListItem`, ported from Astryx 0.7.19
+ * Astryx's `CheckboxList` and `CheckboxListItem`, ported from Astryx 0.7.23
  * `CheckboxList/CheckboxList.tsx` and `CheckboxList/CheckboxListItem.tsx` to
  * an Effect UI view function over the kit's `CheckboxGroup` and `Field`.
  * Each row draws Astryx's `List` and `ListItem` looks, copied from
@@ -60,7 +60,7 @@ import {
 export type CheckboxListDensity = ItemDensity;
 export type CheckboxListItemAlign = ItemAlign;
 
-// Copied from Astryx 0.7.19 `List/List.tsx`.
+// Copied from Astryx 0.7.23 `List/List.tsx`.
 const listStyles = stylex.create({
   list: {
     margin: 0,
@@ -77,7 +77,7 @@ const listStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `List/ListItem.tsx` and `CheckboxList/CheckboxListItem.tsx`.
+// Copied from Astryx 0.7.23 `List/ListItem.tsx` and `CheckboxList/CheckboxListItem.tsx`.
 const rowStyles = stylex.create({
   withDivider: {
     borderBlockEndWidth: borderVars["--border-width"],

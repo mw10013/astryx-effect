@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `NumberInput`, ported from Astryx 0.7.19
+ * Astryx's `NumberInput`, ported from Astryx 0.7.23
  * `NumberInput/NumberInput.tsx` to an Effect UI view function over the kit's
  * `NumberField` and `Field`. The field around it, its label, description and
  * message box, is `field.ts`'s, shared with `TextInput`.
@@ -80,7 +80,7 @@ const PAD_INLINE_END = `var(--astryx-number-input-padding-inline-end, ${PAD_INLI
 const PAD_BLOCK_START = `var(--astryx-number-input-padding-block-start, ${PAD_BLOCK})`;
 const PAD_BLOCK_END = `var(--astryx-number-input-padding-block-end, ${PAD_BLOCK})`;
 
-// Copied from Astryx 0.7.19 `NumberInput/NumberInput.tsx`.
+// Copied from Astryx 0.7.23 `NumberInput/NumberInput.tsx`.
 const styles = stylex.create({
   wrapper: {
     zIndex: 1,
@@ -188,7 +188,7 @@ const SM = sizeVars["--size-element-sm"];
 const MD = sizeVars["--size-element-md"];
 const LG = sizeVars["--size-element-lg"];
 
-// Copied from Astryx 0.7.19 `Field/inputStyles.stylex.ts`.
+// Copied from Astryx 0.7.23 `Field/inputStyles.stylex.ts`.
 const sizeStyles = stylex.create({
   sm: {
     height: {
@@ -210,7 +210,7 @@ const sizeStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `Field/inputStyles.stylex.ts`: the row is at
+// Copied from Astryx 0.7.23 `Field/inputStyles.stylex.ts`: the row is at
 // least the stepper column's height.
 const stepperSizeStyles = stylex.create({
   sm: {

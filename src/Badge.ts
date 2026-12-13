@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Badge`, ported from Astryx 0.7.19 `Badge/Badge.tsx` to an Effect
+ * Astryx's `Badge`, ported from Astryx 0.7.23 `Badge/Badge.tsx` to an Effect
  * UI view function: a one-line pill holding an optional leading icon and a
  * label that cuts itself with an ellipsis. The styles are copied, since
  * Astryx keeps them private.
@@ -33,7 +33,7 @@ import { cutTextDirection, truncatedTextStyles } from "./textDirection.ts";
 
 export type { BadgeVariant } from "@astryxdesign/core/Badge";
 
-// Copied from Astryx 0.7.19 `Badge/Badge.tsx`.
+// Copied from Astryx 0.7.23 `Badge/Badge.tsx`.
 const styles = stylex.create({
   base: {
     display: "inline-flex",
@@ -76,7 +76,7 @@ const FORCED_OUTLINE = {
   outlineOffset: { default: null, "@media (forced-colors: active)": "-1px" },
 } as const;
 
-// Copied from Astryx 0.7.19 `Badge/Badge.tsx`.
+// Copied from Astryx 0.7.23 `Badge/Badge.tsx`.
 const variants = stylex.create({
   neutral: {
     backgroundColor: `var(--_button-on-fill, ${colorVars["--color-neutral"]})`,

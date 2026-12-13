@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `TopNavMenu`, its look ported from Astryx 0.7.19
+ * Astryx's `TopNavMenu`, its look ported from Astryx 0.7.23
  * `TopNav/TopNavMenu.tsx` and `Popover/usePopover.tsx`, and drawn on the
  * kit's `Menu`: a nav item whose hover or press opens a menu of rich rows,
  * each an icon tile, a title and a line below it.
@@ -52,7 +52,7 @@ import {
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 
-// Copied from Astryx 0.7.19 `TopNav/TopNavMenu.tsx`.
+// Copied from Astryx 0.7.23 `TopNav/TopNavMenu.tsx`.
 const styles = stylex.create({
   trigger: {
     display: "inline-flex",
@@ -169,7 +169,7 @@ const styles = stylex.create({
   popup: { outline: "none" },
 });
 
-// Copied from Astryx 0.7.19 `Popover/usePopover.tsx`: the popover's surface.
+// Copied from Astryx 0.7.23 `Popover/usePopover.tsx`: the popover's surface.
 const surfaceStyles = stylex.create({
   surface: {
     position: "relative",

@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `MetadataListItem`, ported from Astryx 0.7.19
+ * Astryx's `MetadataListItem`, ported from Astryx 0.7.23
  * `MetadataList/MetadataListItem.tsx`: a label, with an optional icon, and
  * its value. Side by side, the label is a `<dt>` and the value a `<dd>`, two
  * cells of the list's grid; stacked, a `<div>` holds both. The styles are
@@ -51,10 +51,10 @@ const NO_LIST: MetadataListSettings = {
   orientation: "vertical",
 };
 
-// Copied from Astryx 0.7.19 `MetadataList/MetadataListItem.tsx`.
+// Copied from Astryx 0.7.23 `MetadataList/MetadataListItem.tsx`.
 const VALUE_OVERFLOW_WRAP = "break-word";
 
-// Copied from Astryx 0.7.19 `MetadataList/MetadataListItem.tsx`.
+// Copied from Astryx 0.7.23 `MetadataList/MetadataListItem.tsx`.
 const styles = stylex.create({
   label: {
     color: colorVars["--color-text-secondary"],

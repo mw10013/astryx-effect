@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `TopNavHeading`, ported from Astryx 0.7.19
+ * Astryx's `TopNavHeading`, ported from Astryx 0.7.23
  * `TopNav/TopNavHeading.tsx` to an Effect UI view function: the product's
  * name at the start of a `TopNav`, with an optional logo, a line above and a
  * line below it, and end content. The styles are copied, since Astryx keeps
@@ -41,7 +41,7 @@ import {
 } from "./internal.ts";
 import { headingMenu, type NavHeadingMenuProps } from "./NavHeadingMenu.ts";
 
-// Copied from Astryx 0.7.19 `TopNav/TopNavHeading.tsx`.
+// Copied from Astryx 0.7.23 `TopNav/TopNavHeading.tsx`.
 const styles = stylex.create({
   root: {
     display: "grid",

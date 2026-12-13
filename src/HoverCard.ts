@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `HoverCard`, its look ported from Astryx 0.7.19
+ * Astryx's `HoverCard`, its look ported from Astryx 0.7.23
  * `HoverCard/HoverCard.tsx` and `HoverCard/useHoverCard.tsx`, and drawn on
  * the kit's `PreviewCard`; there is no kit hover card. The trigger's and the
  * surface's styles are copied from those files, which keep them private; the
@@ -61,7 +61,7 @@ import {
 } from "./internal.ts";
 import { wholePixelPositioner } from "./wholePixelPositioner.ts";
 
-// Copied from Astryx 0.7.19: `wrapperContents`, `wrapperInline` and
+// Copied from Astryx 0.7.23: `wrapperContents`, `wrapperInline` and
 // `hoverIndication` from `HoverCard/HoverCard.tsx`; `container` and `content`
 // from `HoverCard/useHoverCard.tsx`; `viewportFit` from `Layer/useLayer.tsx`,
 // the cap every anchored layer takes. `link` is the port's own: it draws the

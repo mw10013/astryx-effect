@@ -85,7 +85,8 @@ export const isRenderable = (input: unknown): boolean =>
   input !== "" &&
   !(Array.isArray(input) && input.length === 0);
 
-// Astryx 0.7.19 `Link/computeTargetAndRel.ts`: a new tab gets these tokens.
+// Copied from Astryx 0.7.23 `Link/computeTargetAndRel.ts`: a new tab gets
+// these tokens.
 const BLANK_TARGET_REL_TOKENS = ["noopener", "noreferrer"] as const;
 
 /** Astryx's `computeTargetAndRel`: a `_blank` link always gets `noopener noreferrer`. */

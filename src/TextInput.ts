@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `TextInput`, ported from Astryx 0.7.19 `TextInput/TextInput.tsx`
+ * Astryx's `TextInput`, ported from Astryx 0.7.23 `TextInput/TextInput.tsx`
  * to an Effect UI view function over the kit's `Field` and `Input`. The
  * field around it, its label, description and message box, is `field.ts`'s,
  * shared with `TextArea`.
@@ -69,7 +69,7 @@ const COARSE = "@media (pointer: coarse)";
 // browsers.
 const IOS = "@supports (-webkit-touch-callout: none)";
 
-// Copied from Astryx 0.7.19 `TextInput/TextInput.tsx`; `DateInput`'s input
+// Copied from Astryx 0.7.23 `TextInput/TextInput.tsx`; `DateInput`'s input
 // is the same.
 export const textInputStyles = stylex.create({
   input: {
@@ -103,7 +103,7 @@ const rowHeight = (size: string, fontSize: string) =>
   `max(${size}, calc(${fontSize} * ${typeScaleVars["--text-body-leading"]} + 2 * ${borderVars["--border-width"]}))`;
 const IOS_FONT = `max(1rem, ${typeScaleVars["--text-body-size"]})`;
 
-// Copied from Astryx 0.7.19 `Field/inputStyles.stylex.ts`: its
+// Copied from Astryx 0.7.23 `Field/inputStyles.stylex.ts`: its
 // `inputRowSizeStyles`.
 export const inputRowSizeStyles = stylex.create({
   sm: {

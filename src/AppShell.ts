@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `AppShell`, ported from Astryx 0.7.19 `AppShell/AppShell.tsx` to
+ * Astryx's `AppShell`, ported from Astryx 0.7.23 `AppShell/AppShell.tsx` to
  * an Effect UI view function, drawn on this folder's `Layout`,
  * `LayoutHeader` and `LayoutContent`, as Astryx's is on its own. The styles
  * are copied from that file, which keeps them private; the focus ring and the
@@ -148,7 +148,7 @@ const PublishHeaderHeight = Mount.makeStream(
     ),
 );
 
-// Copied from Astryx 0.7.19 `AppShell/AppShell.tsx`.
+// Copied from Astryx 0.7.23 `AppShell/AppShell.tsx`.
 const styles = stylex.create({
   root: {
     display: "flex",
@@ -268,10 +268,10 @@ const styles = stylex.create({
   },
 });
 
-// Astryx 0.7.19 `TopNav/TopNav.tsx` draws the menu button in its phone bar's
-// end region, a `--spacing-1` gap after the end content and inside the bar's
-// `--spacing-2` padding. The shell draws it after the bar, over the bar's
-// padding.
+// Copied from Astryx 0.7.23 `TopNav/TopNav.tsx`, which draws the menu button in
+// its phone bar's end region, a `--spacing-1` gap after the end content and
+// inside the bar's `--spacing-2` padding. The shell draws it after the bar,
+// over the bar's padding.
 const mobileBarStyles = stylex.create({
   bar: { display: "flex", alignItems: "center" },
   start: { flex: "1 1 auto", minWidth: 0 },
@@ -290,14 +290,14 @@ const mobileBarStyles = stylex.create({
       "@media (width < 768px)": "none",
     },
   },
-  // Copied from Astryx 0.7.19 `TopNav/TopNav.tsx`: the line between the top
+  // Copied from Astryx 0.7.23 `TopNav/TopNav.tsx`: the line between the top
   // nav's items and the side nav's in the drawer.
   drawerDivider: {
     marginBlock: spacingVars["--spacing-2"],
   },
 });
 
-// Copied from Astryx 0.7.19 `MobileNav/MobileNav.tsx`, for the end side, with
+// Copied from Astryx 0.7.23 `MobileNav/MobileNav.tsx`, for the end side, with
 // the kit's backdrop part for `::backdrop` and its starting and ending styles
 // for `@starting-style` and the close.
 const drawerStyles = stylex.create({
@@ -371,7 +371,7 @@ const drawerStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `Layer/layerStructureReset.stylex.ts`.
+// Copied from Astryx 0.7.23 `Layer/layerStructureReset.stylex.ts`.
 const layerStructureReset = stylex.create({
   reset: {
     "--step-connector-gap": "initial",
@@ -379,7 +379,7 @@ const layerStructureReset = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `Layout/layoutReset.ts`, which Astryx keeps
+// Copied from Astryx 0.7.23 `Layout/layoutReset.ts`, which Astryx keeps
 // private: what `overlayPaddingReset` leaves of the layout variables.
 const resetBeyondOverlays = stylex.create({
   root: {

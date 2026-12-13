@@ -2,7 +2,7 @@
 
 /**
  * The look of Astryx's `Item` row, which its list rows (`CheckboxListItem`,
- * `RadioListItem`) draw: copied from Astryx 0.7.19 `Item/Item.tsx`, which
+ * `RadioListItem`) draw: copied from Astryx 0.7.23 `Item/Item.tsx`, which
  * keeps it private. A row with a start slot, a label and description, and an
  * end slot.
  */
@@ -20,7 +20,7 @@ import * as stylex from "@stylexjs/stylex";
 export type ItemDensity = "compact" | "balanced" | "spacious";
 export type ItemAlign = "center" | "start" | "first-line";
 
-// Copied from Astryx 0.7.19 `Item/Item.tsx`.
+// Copied from Astryx 0.7.23 `Item/Item.tsx`.
 export const itemStyles = stylex.create({
   root: {
     display: "flex",
@@ -102,7 +102,7 @@ export const itemStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.19 `Item/Item.tsx`.
+// Copied from Astryx 0.7.23 `Item/Item.tsx`.
 export const densityStyles = stylex.create({
   compact: {
     paddingBlock: spacingVars["--spacing-1"],

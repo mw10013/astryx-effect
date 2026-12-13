@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Slider`, ported from Astryx 0.7.19 `Slider/Slider.tsx` to an
+ * Astryx's `Slider`, ported from Astryx 0.7.23 `Slider/Slider.tsx` to an
  * Effect UI view function over the kit's `Slider` and `Field`. The field
  * around it, its label, description and message box, is `field.ts`'s, with
  * the message box detached, as Astryx's slider draws it.
@@ -83,7 +83,7 @@ const THUMB = "--slider-thumb-position";
 const FILL_START = "--slider-indicator-start";
 const FILL_SIZE = "--slider-indicator-size";
 
-// Copied from Astryx 0.7.19 `Slider/Slider.tsx`. The control's padding and
+// Copied from Astryx 0.7.23 `Slider/Slider.tsx`. The control's padding and
 // the travel box inset the thumbs' travel by half a thumb, where Astryx
 // computes it in container units; the thumbs and the fill sit at the kit's
 // percentages of that box.
@@ -309,7 +309,7 @@ const styles = stylex.create({
   },
 });
 
-// The value tooltip's surface, copied from Astryx 0.7.19
+// The value tooltip's surface, copied from Astryx 0.7.23
 // `Tooltip/useTooltip.tsx`, placed as Astryx's `above` and `start`
 // placements place it, a spacing step from the thumb. A zero-size flex box
 // at the thumb's edge centers the surface by layout, as anchor positioning
