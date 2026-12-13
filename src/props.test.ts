@@ -486,6 +486,11 @@ const PORTS = [
     // The `dots` and `input` variants are not ported.
     narrowed: { variant: "'pages' | 'count' | 'compact' | 'none'" },
   },
+  {
+    name: "Skeleton",
+    file: "Skeleton.ts",
+    unlisted: ["aria-hidden", "xstyle"],
+  },
 ] as const;
 
 const LITERALS =
