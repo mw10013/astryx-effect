@@ -70,12 +70,14 @@ const AstryxChart = lazy(async () => {
                 Math.round((abs / 1000 ** reached) * 10) / 10 >= 1000
                   ? reached + 1
                   : reached;
-              return new Intl.NumberFormat(locale, {
-                style: "unit",
-                unit: BYTE_UNITS[exponent],
-                unitDisplay: "short",
-                maximumFractionDigits: 1,
-              }).format(n / 1000 ** exponent);
+              return exponent === 0
+                ? `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(n)} B`
+                : new Intl.NumberFormat(locale, {
+                    style: "unit",
+                    unit: BYTE_UNITS[exponent],
+                    unitDisplay: "short",
+                    maximumFractionDigits: 1,
+                  }).format(n / 1000 ** exponent);
             }),
         });
   /**

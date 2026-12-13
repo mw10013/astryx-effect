@@ -98,7 +98,7 @@ export const ValueFormat = Schema.Union([
   Schema.TaggedStruct("number", NumberFormatOptions),
   /** `2:30 PM` with `hour` and `minute`: `Intl.DateTimeFormat`'s options. */
   Schema.TaggedStruct("dateTime", DateTimeFormatOptions),
-  /** `1.5 MB`, `980 byte`: bytes in decimal units, with at most one decimal. */
+  /** `1.5 MB`, `980 B`: bytes in decimal units, with at most one decimal. */
   Schema.TaggedStruct("fileSize", {}),
 ]);
 export type ValueFormat = typeof ValueFormat.Type;
@@ -133,7 +133,7 @@ export const dateTimeFormat = (
   options: Omit<DateTimeFormat, "_tag">,
 ): ValueFormat => ({ _tag: "dateTime", ...options });
 
-/** Bytes in the largest decimal unit they reach: `1.5 MB`, `980 byte`. */
+/** Bytes in the largest decimal unit they reach: `1.5 MB`, `980 B`. */
 export const fileSize: ValueFormat = { _tag: "fileSize" };
 
 const cached = <O extends object, F>(make: (options: O) => F) => {
@@ -287,12 +287,15 @@ const formatPresent = (
     fileSize: () =>
       numeric(value, (n) => {
         const exponent = fileSizeExponent(Math.abs(n));
-        return numberText(value, n / 1000 ** exponent, {
-          style: "unit",
-          unit: FILE_SIZE_UNITS[exponent],
-          unitDisplay: "short",
-          maximumFractionDigits: 1,
-        });
+        // Intl's short byte unit is "byte"; Astryx writes "B".
+        return exponent === 0
+          ? `${numberText(value, n, { maximumFractionDigits: 1 })} B`
+          : numberText(value, n / 1000 ** exponent, {
+              style: "unit",
+              unit: FILE_SIZE_UNITS[exponent],
+              unitDisplay: "short",
+              maximumFractionDigits: 1,
+            });
       }),
   });
 
