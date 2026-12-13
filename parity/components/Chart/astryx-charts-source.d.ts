@@ -9,7 +9,11 @@ declare module "astryx-charts-source" {
   type Loose = ComponentType<Record<string, unknown>>;
   type MarkFactory = (key: string, options?: object) => unknown;
   type UtilityMarkFactory = (options: object) => unknown;
-  type ValueFormat = (value: unknown, locale?: string) => string | undefined;
+  type ValueFormat = (
+    value: unknown,
+    locale?: string,
+    calendar?: string,
+  ) => string | undefined;
 
   export const Chart: Loose;
   export const ChartAxis: Loose;
