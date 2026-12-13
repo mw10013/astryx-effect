@@ -628,6 +628,20 @@ const domainBounds = ([a, b]: readonly [number, number]) =>
 const inBounds = (value: number, [lo, hi]: readonly [number, number]) =>
   value >= lo && value <= hi;
 
+const BADGE_INSET = 2;
+
+const visibleRange = (
+  lo: number,
+  hi: number,
+  [min, max]: readonly [number, number],
+): readonly [number, number] | undefined => {
+  const visibleLo = Math.max(lo, min);
+  const visibleHi = Math.min(hi, max);
+  return visibleHi < visibleLo || (lo < hi && visibleHi === visibleLo)
+    ? undefined
+    : [visibleLo, visibleHi];
+};
+
 const xExtent = (
   value: number | string,
   x: XScale,
@@ -664,7 +678,7 @@ const referenceGeometry = (
 ): ReferenceGeometry => {
   const { label } = mark;
   const textWidth = labelWidth(label);
-  const badgeMax = width - textWidth - 2;
+  const badgeMax = width - textWidth - BADGE_INSET;
   const position = mark.labelPosition ?? "end";
   const badgeAt = (badgeX: number, topY: number) =>
     isMeasured && label !== undefined && label !== ""
@@ -683,16 +697,15 @@ const referenceGeometry = (
     if (!Number.isFinite(py)) return NO_REFERENCE;
     const bounds = domainBounds(y.domain);
     const badge = badgeAt(
-      clamp(position === "end" ? badgeMax : 2, 2, badgeMax),
+      clamp(position === "end" ? badgeMax : BADGE_INSET, BADGE_INSET, badgeMax),
       clamp(py - BADGE_HEIGHT / 2, 0, height - BADGE_HEIGHT),
     );
     if (isFiniteNumber(mark.y2)) {
       const lo = Math.min(mark.y, mark.y2);
       const hi = Math.max(mark.y, mark.y2);
-      const visibleLo = Math.max(lo, bounds[0]);
-      const visibleHi = Math.min(hi, bounds[1]);
-      if (visibleHi < visibleLo || (lo < hi && visibleHi === visibleLo))
-        return NO_REFERENCE;
+      const visible = visibleRange(lo, hi, bounds);
+      if (visible === undefined) return NO_REFERENCE;
+      const [visibleLo, visibleHi] = visible;
       const top = Math.min(y.at(visibleLo), y.at(visibleHi));
       const bottom = Math.max(y.at(visibleLo), y.at(visibleHi));
       return {
@@ -724,14 +737,14 @@ const referenceGeometry = (
       return { start, end, edges: [start, end] };
     }
     const bounds = domainBounds(x.domain);
-    const a = Number(mark.x);
-    const b = to === undefined ? a : Number(mark.x2);
+    const a = mark.x;
+    const b = to === undefined ? a : mark.x2;
+    if (typeof a !== "number" || typeof b !== "number") return undefined;
     const lo = Math.min(a, b);
     const hi = Math.max(a, b);
-    const visibleLo = Math.max(lo, bounds[0]);
-    const visibleHi = Math.min(hi, bounds[1]);
-    if (visibleHi < visibleLo || (lo < hi && visibleHi === visibleLo))
-      return undefined;
+    const visible = visibleRange(lo, hi, bounds);
+    if (visible === undefined) return undefined;
+    const [visibleLo, visibleHi] = visible;
     return {
       start: Math.min(x.at(visibleLo), x.at(visibleHi)),
       end: Math.max(x.at(visibleLo), x.at(visibleHi)),
@@ -746,7 +759,7 @@ const referenceGeometry = (
     const visibleStart = Math.max(start, 0);
     const visibleEnd = Math.min(end, width);
     if (visibleEnd <= visibleStart) return NO_REFERENCE;
-    const badgeFits = badgeMax >= 2 && height >= BADGE_HEIGHT;
+    const badgeFits = badgeMax >= BADGE_INSET && height >= BADGE_HEIGHT;
     return {
       band: {
         x: visibleStart,
@@ -757,7 +770,11 @@ const referenceGeometry = (
       lines: edges.filter((edge) => edge >= 0 && edge <= width).map(down),
       badge: badgeFits
         ? badgeAt(
-            clamp((visibleStart + visibleEnd) / 2 - textWidth / 2, 2, badgeMax),
+            clamp(
+              (visibleStart + visibleEnd) / 2 - textWidth / 2,
+              BADGE_INSET,
+              badgeMax,
+            ),
             topY,
           )
         : undefined,
@@ -767,7 +784,7 @@ const referenceGeometry = (
   return {
     band: undefined,
     lines: [down(px)],
-    badge: badgeAt(clamp(px - textWidth / 2, 2, badgeMax), topY),
+    badge: badgeAt(clamp(px - textWidth / 2, BADGE_INSET, badgeMax), topY),
   };
 };
 
