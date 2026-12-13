@@ -116,9 +116,9 @@ export interface TopNavItemProps<M> {
   readonly icon?: View.Content<M> | undefined;
   /** Drawn in the label's place; `label` still names an icon-only item. */
   readonly children?: View.Input<M> | undefined;
-  /** Its `TopNav`'s render mode; a drawer row in `drawer-content`. */
   /** The drawer row's height and padding, `md` by default; a top bar ignores it. */
   readonly size?: NavItemSize | undefined;
+  /** Its `TopNav`'s render mode; a drawer row in `drawer-content`. */
   readonly renderMode?: TopNavRenderMode | undefined;
   /** StyleX styles merged after the item's own. */
   readonly xstyle?: stylex.StyleXStyles | undefined;

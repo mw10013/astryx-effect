@@ -51,11 +51,11 @@
  *
  * Left out: hovering a disabled rail row, which takes no pointer, shows no
  * tooltip, since the kit's trigger is the button and Astryx's row is not one;
- * a disabled rail row with children opens no flyout; a press within 500ms of a
- * hover that opened the flyout keeps it open, the kit's rule, where Astryx's
- * closes it; closing the phone drawer on a click; the touch press; the small
- * size Astryx hands the controls in `actions`, which the caller sets on each;
- * the nested group's height motion, which here is the kit panel's.
+ * a press within 500ms of a hover that opened the flyout keeps it open, the
+ * kit's rule, where Astryx's closes it; closing the phone drawer on a click;
+ * the touch press; the small size Astryx hands the controls in `actions`,
+ * which the caller sets on each; the nested group's height motion, which here
+ * is the kit panel's.
  */
 
 import { layerAnimations } from "@astryxdesign/core/Layer/layerAnimations.stylex";
@@ -570,7 +570,8 @@ const drawItem = <M>(
   const hasOwnToggle = collapsible !== null && props.href !== undefined;
   const isRowTrigger = collapsible !== null && !hasOwnToggle;
   const isRowExpandToggle = isRowTrigger && props.isNavCollapsed !== true;
-  const isRowActionDisabled = isDisabled && !isRowExpandToggle;
+  const isOperableWhenDisabled = isRowExpandToggle || flyout !== null;
+  const isRowActionDisabled = isDisabled && !isOperableWhenDisabled;
   const hasRowWrapper = hasOwnToggle || hasActions;
   const icon =
     isSelected && props.selectedIcon !== undefined
@@ -593,7 +594,11 @@ const drawItem = <M>(
       : Icon(h, {
           icon,
           size: "sm",
-          color: isSelected ? "inherit" : isDisabled ? "disabled" : "secondary",
+          color: isSelected
+            ? "inherit"
+            : isDisabled && flyout === null
+              ? "disabled"
+              : "secondary",
         }),
     withStyleX(elementOf(h, "span"), [styles.label]).children(props.label),
     isDrawn(props.endContent)
@@ -609,7 +614,7 @@ const drawItem = <M>(
     navItemStyles[size],
     isSelected && navItemStyles.selected,
     isDisabled && navItemStyles.disabled,
-    isDisabled && isRowExpandToggle && styles.operableWhenDisabled,
+    isDisabled && isOperableWhenDisabled && styles.operableWhenDisabled,
     isDisabled && isRowExpandToggle && styles.operableParentLabel,
     railStyles[size],
   ];
@@ -747,7 +752,6 @@ export function SideNavItem<M>(
   if (
     props.isNavCollapsed === true &&
     props.icon !== undefined &&
-    props.isDisabled !== true &&
     isDrawn(props.children)
   ) {
     return withStyleX(elementOf(h, "div"), [
