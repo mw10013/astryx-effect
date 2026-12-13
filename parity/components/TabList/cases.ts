@@ -2,12 +2,13 @@ import { Compass as CompassSvg, Folder as FolderSvg } from "lucide-static";
 
 import { type Glyph, svg } from "#astryx-effect/glyph.ts";
 import type {
+  TabListEdge,
   TabListLookProps,
   TabListSize,
   TabLookProps,
 } from "#astryx-effect/TabList.ts";
 import type { Case, Node, NodeOf } from "#parity/cases.ts";
-import { ringRoom, STATES, vstack, W } from "#parity/shared/cases.ts";
+import { ringRoom, STATES, W } from "#parity/shared/cases.ts";
 
 const Compass = svg(CompassSvg);
 const Folder = svg(FolderSvg);
@@ -48,6 +49,14 @@ const TAB_LIST_SIZES = [
   "md",
   "lg",
 ] as const satisfies readonly TabListSize[];
+
+const TAB_LIST_EDGES = [
+  "padded",
+  "outset",
+  "outsetStart",
+  "outsetEnd",
+  "bleed",
+] as const satisfies readonly TabListEdge[];
 
 const tabList = (
   props: Partial<TabListProps> = {},
@@ -94,15 +103,16 @@ export const cases: readonly Case[] = [
       { value: "right", label: "Explore", icon: Compass, isLabelHidden: true },
     ),
   },
-  {
-    // Each container padding the strip reaches past.
-    id: "tab-list-full-bleed",
+  ...TAB_LIST_EDGES.map((edge): Case => ({
+    // The card's padding is what the edge tabs move into.
+    id: `tab-list-edge-${edge}`,
     width: W,
-    node: vstack(
-      { padding: 4 },
-      tabList({ isFullBleed: true, hasDivider: true }),
-    ),
-  },
+    node: {
+      component: "Card",
+      props: { padding: 4 },
+      children: [tabList({ edge, hasDivider: true })],
+    },
+  })),
   {
     id: "tab-list-overflow-visible",
     width: 160,

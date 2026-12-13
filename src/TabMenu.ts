@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `TabMenu`, its look ported from Astryx 0.7.19
+ * Astryx's `TabMenu`, its look ported from Astryx 0.7.23
  * `TabList/TabMenu.tsx` and `Popover/usePopover.tsx`, and drawn on the
  * kit's `Menu`: a tab-shaped trigger, labelled with the selected option or
  * `label`, that opens a menu of more tabs under a `label` heading.
@@ -57,6 +57,7 @@ import {
 } from "./internal.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
+import { tabEdgeStop, tabFocusRing } from "./tabEdge.ts";
 import type { TabListSize } from "./TabList.ts";
 import { tabScope } from "./tabMarkers.stylex";
 
@@ -96,7 +97,7 @@ export interface TabMenuProps<M, V extends string = string>
 
 export const TabMenuOmittedProps = {} satisfies OmittedProps;
 
-// Copied from Astryx 0.7.19 `TabList/TabMenu.tsx`.
+// Copied from Astryx 0.7.23 `TabList/TabMenu.tsx`.
 const styles = stylex.create({
   trigger: {
     position: "relative",
@@ -106,7 +107,10 @@ const styles = stylex.create({
     alignItems: "center",
     justifyContent: "center",
     gap: spacingVars["--spacing-1"],
-    paddingInline: spacingVars["--spacing-3"],
+    "--_tab-inset-inline-start": spacingVars["--spacing-3"],
+    "--_tab-inset-inline-end": spacingVars["--spacing-3"],
+    paddingInline:
+      "var(--_tab-inset-inline-start) var(--_tab-inset-inline-end)",
     backgroundColor: "transparent",
     borderWidth: 0,
     borderStyle: "none",
@@ -146,8 +150,8 @@ const styles = stylex.create({
   indicator: {
     position: "absolute",
     bottom: "var(--_tab-indicator-bottom, -1px)",
-    insetInlineStart: spacingVars["--spacing-3"],
-    insetInlineEnd: spacingVars["--spacing-3"],
+    insetInlineStart: "var(--_tab-inset-inline-start)",
+    insetInlineEnd: "var(--_tab-inset-inline-end)",
     height: "2px",
     borderRadius: radiusVars["--radius-full"],
     pointerEvents: "none",
@@ -249,7 +253,7 @@ const sizeStyles = stylex.create({
   lg: { minHeight: sizeVars["--size-element-lg"] },
 });
 
-// Copied from Astryx 0.7.19 `Popover/usePopover.tsx`: the popover's surface.
+// Copied from Astryx 0.7.23 `Popover/usePopover.tsx`: the popover's surface.
 const surfaceStyles = stylex.create({
   surface: {
     position: "relative",
@@ -372,9 +376,11 @@ export const TabMenu = <M, V extends string>(
           [
             focusOutlineStyles.focusVisible,
             styles.trigger,
+            tabEdgeStop.stop,
             sizeStyles[size],
             isSelected && styles.triggerSelected,
             tabScope,
+            tabFocusRing.inside,
             props.xstyle,
           ],
         )
