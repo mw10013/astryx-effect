@@ -152,7 +152,9 @@
                   yDomain: [0, 8],
                   height: 160,
                   tooltip: true,
+                  isPointPressable: true,
                 },
+                onEmit: pressed("close"),
               }),
             ),
             h.div.attr("data-chart", "empty").children(

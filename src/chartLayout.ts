@@ -1129,8 +1129,6 @@ export type ChartTarget = typeof ChartTarget.Type;
 
 /** How far past a dot's radius the pointer still picks it, in pixels. */
 const POINT_REACH_PADDING = 8;
-/** The sides of the polygon a dot's reach is drawn as. */
-const REACH_SIDES = 32;
 
 /**
  * Whether the pointer picks single dots, Astryx's point mode: the chart is
@@ -1146,7 +1144,8 @@ export const isPointMode = (plot: Layout) => {
   );
 };
 
-interface Dot {
+/** A dot the pointer can pick, its center and radius in plot pixels. */
+export interface EligibleDot {
   readonly index: number;
   readonly series: number;
   readonly x: number;
@@ -1159,7 +1158,7 @@ interface Dot {
  * `collectEligibleDots`: its center is finite, its radius positive, and its
  * disc overlaps the plot by more than an edge.
  */
-const eligibleDots = (plot: Layout): readonly Dot[] =>
+export const eligibleDots = (plot: Layout): readonly EligibleDot[] =>
   plot.series.flatMap((series, s) => {
     if (series._tag !== "dot") return [];
     const { radius } = series;
@@ -1175,109 +1174,69 @@ const eligibleDots = (plot: Layout): readonly Dot[] =>
     });
   });
 
-type Vertex = readonly [number, number];
-
-/** The part of `polygon` where `side` is at most 0, `side` being linear. */
-const clipPolygon = (
-  polygon: readonly Vertex[],
-  side: (vertex: Vertex) => number,
-): readonly Vertex[] =>
-  polygon.flatMap((a, k) => {
-    const b = polygon[(k + 1) % polygon.length] ?? a;
-    const sa = side(a);
-    const sb = side(b);
-    const crossing: readonly Vertex[] =
-      (sa < 0 && sb > 0) || (sa > 0 && sb < 0)
-        ? [
-            [
-              a[0] + ((b[0] - a[0]) * sa) / (sa - sb),
-              a[1] + ((b[1] - a[1]) * sa) / (sa - sb),
-            ],
-          ]
-        : [];
-    return sa <= 0 ? [a, ...crossing] : crossing;
-  });
-
 /**
- * Where the pointer picks `dot` among `dots`, drawn below every smaller dot's
- * and every later one of its size: its reach, cut by the half-plane nearer to
- * each dot at least its size whose reach meets it. Astryx picks the nearest
- * dot whose reach holds the pointer, so a smaller dot's reach, drawn above,
- * takes the rest; a dot on another of its size is the later one's.
+ * What a pointer reports, as Astryx reads it: where it is, in plot pixels,
+ * and its type, buttons and pressure, which tell a hovering pen from one in
+ * contact.
  */
-const reachCell = (dot: Dot, rank: number, dots: readonly Dot[]) => {
-  const reach = dot.radius + POINT_REACH_PADDING;
-  let polygon: readonly Vertex[] = Array.from(
-    { length: REACH_SIDES },
-    (_, k): Vertex => [
-      dot.x + reach * Math.cos((2 * Math.PI * k) / REACH_SIDES),
-      dot.y + reach * Math.sin((2 * Math.PI * k) / REACH_SIDES),
-    ],
-  );
-  for (const [other, neighbor] of dots.entries()) {
-    if (other === rank || neighbor.radius < dot.radius) continue;
-    const dx = neighbor.x - dot.x;
-    const dy = neighbor.y - dot.y;
-    if (dx === 0 && dy === 0) {
-      if (other > rank) return [];
-      continue;
-    }
-    if (Math.hypot(dx, dy) >= 2 * reach) continue;
-    const mx = (dot.x + neighbor.x) / 2;
-    const my = (dot.y + neighbor.y) / 2;
-    polygon = clipPolygon(polygon, ([x, y]) => (x - mx) * dx + (y - my) * dy);
-  }
-  return polygon;
-};
-
-const pathOf = (polygon: readonly Vertex[]) => {
-  const at = (value: number) => String(Math.round(value * 100) / 100);
-  return `M${polygon.map(([x, y]) => `${at(x)},${at(y)}`).join("L")}Z`;
-};
-
-/**
- * A dot the pointer can pick, the path `d` where it picks it within one hover
- * column, and that column's `row`, which a touch there picks as the columns do.
- */
-export interface PointCell {
-  readonly index: number;
-  readonly series: number;
-  readonly row: { readonly index: number; readonly series: number };
-  readonly d: string;
+export interface PointerInput {
+  readonly x: number;
+  readonly y: number;
+  readonly pointerType: string;
+  readonly buttons: number;
+  readonly pressure: number;
 }
 
 /**
- * The cells a measured point-mode chart draws over its plot, in the order to
- * draw them: the topmost cell under a mouse or pen is the dot Astryx's
- * `pointPick.ts` picks, the nearest whose radius plus 8px reaches it, the
- * later-painted on a tie. Nothing is under a pointer beyond every reach. Each
- * cell is cut at the hover columns' edges, so a touch picks the row of the
+ * Whether the pointer hovers, as Astryx's `ChartTooltip` decides: a mouse, or
+ * a pen whose tip and eraser (buttons 1 and 32) are up, with no pressure
+ * while no button is down.
+ */
+const isHovering = ({ pointerType, buttons, pressure }: PointerInput) =>
+  pointerType === "mouse" ||
+  (pointerType === "pen" &&
+    (buttons & 33) === 0 &&
+    !(buttons === 0 && pressure > 0));
+
+/** The row of the hover column that holds `x`. */
+export const rowAt = (
+  columns: readonly HoverColumn[],
+  x: number,
+): ChartTarget | null => {
+  const column = columns.find(({ x1 }) => x < x1) ?? columns.at(-1);
+  return column === undefined
+    ? null
+    : { index: column.index, series: column.series, mode: "row" };
+};
+
+/**
+ * The point a pointer picks in point mode, as Astryx's `ChartTooltip` and
+ * `pointPick.ts` do: a hovering mouse or pen picks the nearest of `dots`
+ * whose radius plus 8px reaches it, the later-painted on a tie, and nothing
+ * beyond every reach; a touch or a pen in contact picks the row of the
  * column under it.
  */
-export const pointCells = (plot: Layout): readonly PointCell[] => {
-  const dots = eligibleDots(plot);
-  const columns = hoverColumns(plot);
-  return dots
-    .map((dot, rank) => ({ ...dot, polygon: reachCell(dot, rank, dots) }))
-    .toSorted((a, b) => b.radius - a.radius)
-    .flatMap(({ index, series, polygon }) =>
-      columns.flatMap((column) => {
-        const piece = clipPolygon(
-          clipPolygon(polygon, ([x]) => column.x0 - x),
-          ([x]) => x - column.x1,
-        );
-        return piece.length < 3
-          ? []
-          : [
-              {
-                index,
-                series,
-                row: { index: column.index, series: column.series },
-                d: pathOf(piece),
-              },
-            ];
-      }),
-    );
+export const pickPoint = (
+  dots: readonly EligibleDot[],
+  columns: readonly HoverColumn[],
+  input: PointerInput,
+): ChartTarget | null => {
+  if (!isHovering(input)) return rowAt(columns, input.x);
+  let picked: EligibleDot | undefined;
+  let nearest = Number.POSITIVE_INFINITY;
+  for (const dot of dots) {
+    const distance = (dot.x - input.x) ** 2 + (dot.y - input.y) ** 2;
+    if (
+      distance <= (dot.radius + POINT_REACH_PADDING) ** 2 &&
+      distance <= nearest
+    ) {
+      picked = dot;
+      nearest = distance;
+    }
+  }
+  return picked === undefined
+    ? null
+    : { index: picked.index, series: picked.series, mode: "point" };
 };
 
 /**

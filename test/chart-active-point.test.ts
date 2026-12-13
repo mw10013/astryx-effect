@@ -77,10 +77,14 @@ describe("Chart active point", () => {
           (placed) => Math.abs(placed.x - (box.x + box.width + 8)) < 1,
         );
 
-      await chart("dots")
-        .locator('path[fill="transparent"]')
-        .first()
-        .waitFor({ state: "attached" });
+      await page.waitForFunction(() =>
+        ["dots", "shrinking", "close"].every(
+          (name) =>
+            document.querySelectorAll(
+              `[data-chart="${name}"] rect[fill="transparent"]`,
+            ).length === 1,
+        ),
+      );
 
       await page.keyboard.press("Tab");
       const image = chart("lines").getByRole("img", { name: /^Chart of/u });
@@ -253,28 +257,80 @@ describe("Chart active point", () => {
         "a chart with no points is no Tab stop",
       );
 
+      const closeDot = async (on: Page, nth: number) =>
+        center(
+          await boxOf(
+            on.locator('[data-chart="close"] circle[opacity="0.8"]').nth(nth),
+          ),
+        );
+      const closeCard = (on: Page, text: RegExp) =>
+        on
+          .locator('[data-chart="close"]')
+          .getByRole("tooltip")
+          .filter({ hasText: text })
+          .waitFor();
+      const ROW = /^1\.1\s*7$/u;
+
+      await chart("close").scrollIntoViewIfNeeded();
+      const first = await closeDot(page, 0);
+      const second = await closeDot(page, 1);
+      assert.isBelow(second.x - (first.x + 9), 9, "nearer the second's x");
+      const cdp = await page.context().newCDPSession(page);
+      const pen = (
+        type: "mouseMoved" | "mousePressed" | "mouseReleased",
+        buttons: number,
+      ) =>
+        cdp.send("Input.dispatchMouseEvent", {
+          type,
+          x: first.x + 9,
+          y: first.y,
+          pointerType: "pen",
+          buttons,
+          button: type === "mouseMoved" ? "none" : "left",
+          clickCount: type === "mouseMoved" ? 0 : 1,
+          force: buttons === 0 ? 0 : 0.5,
+        });
+      await pen("mouseMoved", 0);
+      await closeCard(page, /^1\s*2$/u);
+      await pen("mousePressed", 1);
+      await closeCard(page, ROW);
+      await pen("mouseReleased", 0);
+      await pressed("close:1:1.1:no series");
+
       const touch = await (
         await browser.newContext({ hasTouch: true })
       ).newPage();
       await touch.goto(server.resolvedUrls?.local[0] ?? "");
-      const close = touch.locator('[data-chart="close"]');
-      await close.scrollIntoViewIfNeeded();
-      const closeDots = close.locator('circle[opacity="0.8"]');
-      await closeDots.nth(1).waitFor();
-      const first = center(await boxOf(closeDots.nth(0)));
-      const second = center(await boxOf(closeDots.nth(1)));
-      assert.isBelow(second.x - (first.x + 9), 9, "nearer the second's x");
-      const cdp = await touch.context().newCDPSession(touch);
-      await cdp.send("Input.dispatchTouchEvent", {
-        type: "touchStart",
-        touchPoints: [{ x: first.x + 9, y: first.y }],
-      });
+      await touch.locator('[data-chart="close"]').scrollIntoViewIfNeeded();
       await touch.waitForFunction(
         () =>
-          document
-            .querySelector('[data-chart="close"] [role="tooltip"]')
-            ?.textContent?.startsWith("1.1") === true,
+          document.querySelectorAll(
+            '[data-chart="close"] rect[fill="transparent"]',
+          ).length === 1,
       );
+      const at = await closeDot(touch, 0);
+      const touchCdp = await touch.context().newCDPSession(touch);
+      const touchAt = (type: "touchStart" | "touchEnd", x: number) =>
+        touchCdp.send("Input.dispatchTouchEvent", {
+          type,
+          touchPoints: type === "touchEnd" ? [] : [{ x, y: at.y }],
+        });
+      const touchPressed = (text: string) =>
+        touch.waitForFunction(
+          (expected) =>
+            document.querySelector("output")?.textContent === expected,
+          text,
+        );
+      await touchAt("touchStart", at.x + 9);
+      await closeCard(touch, ROW);
+      await touchAt("touchEnd", at.x + 9);
+      await touchPressed("close:1:1.1:no series");
+      await touchAt("touchStart", at.x - 9);
+      await touchAt("touchEnd", at.x - 9);
+      await touchPressed("close:0:1:no series");
+      await touchAt("touchStart", at.x + 9);
+      await touchAt("touchEnd", at.x + 9);
+      await touchPressed("close:1:1.1:no series");
     } finally {
       await browser.close();
       await server.close();

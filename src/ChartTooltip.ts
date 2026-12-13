@@ -18,9 +18,10 @@
  *
  * Point mode, as Astryx's `pointPick.ts`: on a measured chart whose primary
  * series are all dots, the active point is one dot, which a hovering mouse
- * or pen picks within its radius plus 8px. The card shows that series alone,
- * centered beside the dot, with a ring on it and no crosshair. A touch keeps
- * the row's tooltip.
+ * or pen picks within its radius plus 8px, `Chart` reading the pointer's
+ * native buttons and pressure as Astryx does. The card shows that series
+ * alone, centered beside the dot, with a ring on it and no crosshair. A touch
+ * or a pen in contact keeps the row's tooltip.
  *
  * `Chart` also moves the active point by keyboard, which Astryx's tooltip,
  * pointer-only, lacks; the card follows it as it follows the pointer.
