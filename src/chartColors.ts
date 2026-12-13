@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's chart colors, from `@astryxdesign/charts` 0.1.9
+ * Astryx's chart colors, from `@astryxdesign/charts` 0.7.24-canary.ge73b067
  * `getChartColors.ts` and `markColor.ts`: the categorical palette in its
  * order, and the color a series without one takes. Astryx resolves each
  * token to its value in the current theme; here each stays a
