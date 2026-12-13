@@ -16,6 +16,8 @@ import { ChartLegendFormats } from "./examples/ChartLegendFormats.ts";
 import chartLegendFormatsCode from "./examples/ChartLegendFormats.ts?raw";
 import { ChartLines } from "./examples/ChartLines.ts";
 import chartLinesCode from "./examples/ChartLines.ts?raw";
+import { ChartPressPoint } from "./examples/ChartPressPoint.ts";
+import chartPressPointCode from "./examples/ChartPressPoint.ts?raw";
 import { ChartUtilityMarks } from "./examples/ChartUtilityMarks.ts";
 import chartUtilityMarksCode from "./examples/ChartUtilityMarks.ts?raw";
 
@@ -96,6 +98,14 @@ export const showcase: Showcase = {
         "`dateTimeFormat` and `numberFormat` take `Intl` options, so `numberFormat({ maximumFractionDigits: 2 })` is a plain decimal, and `fileSize` writes bytes in decimal units. A time of day reads in the host's time zone unless `timeZone` names one, so set it when the server and the browser both render the chart.",
       code: chartIntlFormatsCode,
       render: (h) => ChartIntlFormats(h, {}),
+    },
+    {
+      id: "press-point",
+      title: "Pressing a point",
+      description:
+        "With `isPointPressable`, a click on a point's column, the stretch of x where it is the nearest, emits `PressedPoint` with the row's index in `data` and its x value. A parent maps it with `onEmit`, say to open the pressed collection's page. It works with or without `tooltip`; there is no keyboard press, as Astryx's interactions read the pointer only.",
+      code: chartPressPointCode,
+      render: (h) => ChartPressPoint(h, {}),
     },
   ],
 };
