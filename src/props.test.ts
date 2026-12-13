@@ -501,6 +501,17 @@ const PORTS = [
     args: "unknown",
   },
   { name: "FormLayout", file: "FormLayout.ts" },
+  {
+    name: "InputGroup",
+    file: "InputGroup.ts",
+    lookProps: "InputGroupLookProps",
+  },
+  {
+    name: "InputGroupText",
+    file: "InputGroup.ts",
+    lookProps: "InputGroupTextProps",
+    args: "unknown",
+  },
 ] as const;
 
 const LITERALS =
