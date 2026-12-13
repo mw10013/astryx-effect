@@ -346,6 +346,7 @@ const PointerArgs = Schema.Struct({
 const POINTER_EVENTS = [
   "pointermove",
   "pointerdown",
+  "pointerup",
   "pointerleave",
   "click",
 ] as const;
@@ -408,6 +409,8 @@ interface PointerState {
    * and presses only the point the press picked.
    */
   readonly down: PointerInput | undefined;
+  /** Where the last press was released, which a click's whole pixels blur. */
+  readonly up: PointerInput | undefined;
 }
 
 const hovered = (target: ChartTarget | null): PointerPick => ({
@@ -432,17 +435,21 @@ const stepPointer = (
     buttons: step.buttons,
     pressure: step.pressure,
   };
+  if (step.type === "pointerup") return [{ ...state, up: input }, []];
   if (step.type === "click") {
     const down = state.down ?? input;
+    const { x, y } = state.up ?? input;
     const pick = (at: PointerInput) =>
       pickPoint(dots, columns, at) ?? rowAt(columns, at.x);
-    const target = pick({ ...down, x: input.x, y: input.y });
+    const target = pick({ ...down, x, y });
     return isSameTarget(pick(down), target)
       ? [state, [{ _tag: "Pressed", target }]]
       : [state, []];
   }
   return [
-    step.type === "pointerdown" ? { ...state, down: input } : state,
+    step.type === "pointerdown"
+      ? { ...state, down: input, up: undefined }
+      : state,
     [hovered(pickPoint(dots, columns, input))],
   ];
 };
@@ -466,7 +473,7 @@ export const TrackPointer = Mount.makeStream(
       pointerSamples(node),
     ).pipe(
       Stream.mapAccum(
-        (): PointerState => ({ args, down: undefined }),
+        (): PointerState => ({ args, down: undefined, up: undefined }),
         stepPointer,
       ),
       Stream.changesWith(
@@ -1200,9 +1207,6 @@ export const Chart = Html.component({
               svg,
               legendPosition === "bottom" ? legendView : undefined,
             ),
-      tooltip === undefined || active === null
-        ? undefined
-        : ChartTooltipCard(h, plot, props, active, tooltip),
       tooltip === undefined
         ? undefined
         : VisuallyHidden(h, { as: "div" })
@@ -1210,6 +1214,9 @@ export const Chart = Html.component({
             .children(
               active?.by === "keyboard" ? model.announcement : undefined,
             ),
+      tooltip === undefined || active === null
+        ? undefined
+        : ChartTooltipCard(h, plot, props, active, tooltip),
       dataTable(h, props, label),
     );
   },

@@ -100,9 +100,20 @@ describe("Chart active point", () => {
       assert.notStrictEqual(ring.width, "0px", "a focus ring shows");
 
       const anchor = chart("lines").locator('rect[id*="anchor"]');
+      const region = await chart("lines")
+        .locator('[aria-live="polite"]')
+        .elementHandle();
       await page.keyboard.press("ArrowRight");
       await shows("lines", /^Jan\s*Revenue\s*12\s*Cost\s*5$/u);
       assert.strictEqual(await live("lines"), "Jan, Revenue 12, Cost 5");
+      assert.strictEqual(
+        await region?.evaluate(
+          (node) =>
+            `${node.getAttribute("aria-live") ?? ""}|${node.textContent}`,
+        ),
+        "polite|Jan, Revenue 12, Cost 5",
+        "the first step fills the region already live, not a new node",
+      );
       const jan = await boxOf(anchor);
       const janCard = await besideRight("lines", jan);
       assert.closeTo(janCard.x, jan.x + 8, 1, "the card sits right of Jan");
@@ -305,6 +316,24 @@ describe("Chart active point", () => {
       );
       await page.mouse.click(dragTo.x, dragTo.y);
       await pressed("dots:2:3:a");
+
+      const edgeDot = dots.nth(0);
+      const edge = center(await boxOf(edgeDot));
+      const reach = Number(await edgeDot.getAttribute("r")) + 8;
+      const inside = { x: edge.x - 8.4, y: edge.y - 8.4 };
+      assert.isBelow(Math.hypot(edge.x - inside.x, edge.y - inside.y), reach);
+      assert.isAbove(
+        Math.hypot(
+          edge.x - Math.floor(inside.x),
+          edge.y - Math.floor(inside.y),
+        ),
+        reach,
+        "the click's whole pixels fall outside the reach",
+      );
+      await page.mouse.click(edge.x, edge.y + reach + 20);
+      await pressed("dots:0:1:no series");
+      await page.mouse.click(inside.x, inside.y);
+      await pressed("dots:0:1:a");
 
       assert.strictEqual(
         await chart("empty").locator("svg[tabindex]").count(),
