@@ -25,7 +25,6 @@
         Pressed: { chart: Schema.String, index: Schema.Number, x: ChartValue },
       });
 
-      // The last press is shown as text, so the test reads what the user sees.
       const Pressed = Html.component({
         name: "Pressed",
         model: Schema.Struct({ pressed: Schema.String }),

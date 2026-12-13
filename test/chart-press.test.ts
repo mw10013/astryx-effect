@@ -46,8 +46,6 @@ describe("Chart press", () => {
       await bars.nth(1).click();
       await shows("bars:1:Boots");
 
-      // Day 5's stretch starts halfway from day 2, so a click near the
-      // right edge of the plot lands on it, away from the point itself.
       const lines = columns("lines");
       assert.strictEqual(await lines.count(), 3, "one column per point");
       const last = await lines.nth(2).boundingBox();
