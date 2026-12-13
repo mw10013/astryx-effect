@@ -248,6 +248,21 @@ const dotKey = (plot: Layout, series: number) => {
 };
 
 /**
+ * `active` while the chart still draws its point, and `null` once a change
+ * to its data or marks took the point away.
+ */
+const currentActive = (plot: Layout, active: ChartActive | null) =>
+  active !== null &&
+  (active.mode === "point"
+    ? chartTargets(plot).filter(({ mode }) => mode === "point")
+    : hoverColumns(plot)
+  ).some(
+    ({ index, series }) => index === active.index && series === active.series,
+  )
+    ? active
+    : null;
+
+/**
  * The point a step key moves to among `targets`: the next or previous, the
  * first or last. With none active, ArrowRight picks the first and ArrowLeft
  * the last.
@@ -729,8 +744,8 @@ export const Chart = Html.component({
     Missed: ($) => $.evolve({ active: () => null }),
     Left: ($) => $.evolve({ active: () => null }),
     PressedKey: ($, { key }) => {
-      const { active } = $.model;
       const plot = layout($.props, $.model.width);
+      const active = currentActive(plot, $.model.active);
       if (key === "Escape")
         return active?.by === "keyboard"
           ? $.evolve({ active: () => null })
@@ -773,7 +788,8 @@ export const Chart = Html.component({
         : props.tooltip === false
           ? undefined
           : props.tooltip;
-    const active = tooltip === undefined ? null : model.active;
+    const active =
+      tooltip === undefined ? null : currentActive(plot, model.active);
     const pressable = props.isPointPressable === true;
     const axisLines = axes.flatMap((axis) => {
       const axisLine = ChartAxisLine(h, plot, axis);
@@ -849,18 +865,17 @@ export const Chart = Html.component({
       : [];
     const pointMode = isPointMode(plot);
     const cells = (pointMode ? pointCells(plot) : []).map(
-      ({ index, series, d }) => {
+      ({ index, series, row, d }) => {
         const cell = h.path.attrs({ d, fill: "transparent" });
         const hoverable =
           tooltip === undefined
             ? cell
             : cell.on("pointerenter", ({ pointerType }) =>
                 ChartMessage.Hovered({
-                  target: {
-                    index,
-                    series,
-                    mode: pointerType === "touch" ? "row" : "point",
-                  },
+                  target:
+                    pointerType === "touch"
+                      ? { ...row, mode: "row" }
+                      : { index, series, mode: "point" },
                 }),
               );
         return pressable
@@ -935,7 +950,7 @@ export const Chart = Html.component({
         overflow: "visible",
       });
     const svg = (
-      tooltip === undefined
+      tooltip === undefined || chartTargets(plot).length === 0
         ? image
         : image
             .attr("tabindex", "0")

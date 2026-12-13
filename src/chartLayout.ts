@@ -1219,7 +1219,7 @@ const reachCell = (dot: Dot, rank: number, dots: readonly Dot[]) => {
     const dx = neighbor.x - dot.x;
     const dy = neighbor.y - dot.y;
     if (dx === 0 && dy === 0) {
-      if (other > rank) return "";
+      if (other > rank) return [];
       continue;
     }
     if (Math.hypot(dx, dy) >= 2 * reach) continue;
@@ -1227,16 +1227,22 @@ const reachCell = (dot: Dot, rank: number, dots: readonly Dot[]) => {
     const my = (dot.y + neighbor.y) / 2;
     polygon = clipPolygon(polygon, ([x, y]) => (x - mx) * dx + (y - my) * dy);
   }
-  const at = (value: number) => String(Math.round(value * 100) / 100);
-  return polygon.length < 3
-    ? ""
-    : `M${polygon.map(([x, y]) => `${at(x)},${at(y)}`).join("L")}Z`;
+  return polygon;
 };
 
-/** A dot the pointer can pick, and the path `d` where it picks it. */
+const pathOf = (polygon: readonly Vertex[]) => {
+  const at = (value: number) => String(Math.round(value * 100) / 100);
+  return `M${polygon.map(([x, y]) => `${at(x)},${at(y)}`).join("L")}Z`;
+};
+
+/**
+ * A dot the pointer can pick, the path `d` where it picks it within one hover
+ * column, and that column's `row`, which a touch there picks as the columns do.
+ */
 export interface PointCell {
   readonly index: number;
   readonly series: number;
+  readonly row: { readonly index: number; readonly series: number };
   readonly d: string;
 }
 
@@ -1244,15 +1250,34 @@ export interface PointCell {
  * The cells a measured point-mode chart draws over its plot, in the order to
  * draw them: the topmost cell under a mouse or pen is the dot Astryx's
  * `pointPick.ts` picks, the nearest whose radius plus 8px reaches it, the
- * later-painted on a tie. Nothing is under a pointer beyond every reach.
+ * later-painted on a tie. Nothing is under a pointer beyond every reach. Each
+ * cell is cut at the hover columns' edges, so a touch picks the row of the
+ * column under it.
  */
 export const pointCells = (plot: Layout): readonly PointCell[] => {
   const dots = eligibleDots(plot);
+  const columns = hoverColumns(plot);
   return dots
-    .map((dot, rank) => ({ ...dot, d: reachCell(dot, rank, dots) }))
-    .filter(({ d }) => d !== "")
+    .map((dot, rank) => ({ ...dot, polygon: reachCell(dot, rank, dots) }))
     .toSorted((a, b) => b.radius - a.radius)
-    .map(({ index, series, d }) => ({ index, series, d }));
+    .flatMap(({ index, series, polygon }) =>
+      columns.flatMap((column) => {
+        const piece = clipPolygon(
+          clipPolygon(polygon, ([x]) => column.x0 - x),
+          ([x]) => x - column.x1,
+        );
+        return piece.length < 3
+          ? []
+          : [
+              {
+                index,
+                series,
+                row: { index: column.index, series: column.series },
+                d: pathOf(piece),
+              },
+            ];
+      }),
+    );
 };
 
 /**

@@ -141,7 +141,9 @@ describe("Chart active point", () => {
         const placed = await settle(
           page,
           () => boxOf(popover("dots")),
-          (box) => Math.abs(box.x - (at.x + 5 + 8)) < 1,
+          (box) =>
+            Math.abs(box.x - (at.x + 5 + 8)) < 1 &&
+            Math.abs(box.y + box.height / 2 - at.y) < 1,
         );
         assert.closeTo(placed.x, at.x + 5 + 8, 1, "right of the dot");
         assert.closeTo(
@@ -222,6 +224,56 @@ describe("Chart active point", () => {
         await chart("grouped").locator('rect[fill="currentColor"]').count(),
         1,
         "the hovered band is shaded",
+      );
+
+      await chart("shrinking").scrollIntoViewIfNeeded();
+      await chart("shrinking").locator("svg[tabindex]").focus();
+      await page.keyboard.press("End");
+      await shows("shrinking", /^4\s*5$/u);
+      const before = await page.locator("output").textContent();
+      await page
+        .getByRole("button", { name: "Cut data" })
+        .evaluate((button: HTMLButtonElement) => {
+          button.click();
+        });
+      await hidden("shrinking");
+      await page.keyboard.press("Enter");
+      await page.waitForTimeout(200);
+      assert.strictEqual(
+        await page.locator("output").textContent(),
+        before,
+        "Enter presses no point once the data drops it",
+      );
+      await page.keyboard.press("ArrowLeft");
+      await shows("shrinking", /^2\s*4$/u);
+
+      assert.strictEqual(
+        await chart("empty").locator("svg[tabindex]").count(),
+        0,
+        "a chart with no points is no Tab stop",
+      );
+
+      const touch = await (
+        await browser.newContext({ hasTouch: true })
+      ).newPage();
+      await touch.goto(server.resolvedUrls?.local[0] ?? "");
+      const close = touch.locator('[data-chart="close"]');
+      await close.scrollIntoViewIfNeeded();
+      const closeDots = close.locator('circle[opacity="0.8"]');
+      await closeDots.nth(1).waitFor();
+      const first = center(await boxOf(closeDots.nth(0)));
+      const second = center(await boxOf(closeDots.nth(1)));
+      assert.isBelow(second.x - (first.x + 9), 9, "nearer the second's x");
+      const cdp = await touch.context().newCDPSession(touch);
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [{ x: first.x + 9, y: first.y }],
+      });
+      await touch.waitForFunction(
+        () =>
+          document
+            .querySelector('[data-chart="close"] [role="tooltip"]')
+            ?.textContent?.startsWith("1.1") === true,
       );
     } finally {
       await browser.close();
