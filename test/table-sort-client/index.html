@@ -17,6 +17,7 @@
 
       import "@astryxdesign/core/reset.css";
       import "@astryxdesign/core/astryx.css";
+      import { InfoTip } from "../../src/InfoTip.ts";
       import { Table } from "../../src/Table.ts";
 
       const SortEntry = Schema.Struct({
@@ -41,8 +42,8 @@
           h.div.children(
             Table(h, {
               data: [
-                { name: "Ada", age: 36 },
-                { name: "Alan", age: 41 },
+                { name: "Ada", age: 36, stock: 3 },
+                { name: "Alan", age: 41, stock: 5 },
               ],
               sort: model.sort,
               isMultiSortEnabled: true,
@@ -50,6 +51,15 @@
               columns: [
                 { key: "name", header: "Name", sortable: true },
                 { key: "age", header: "Age", sortable: true },
+                {
+                  key: "stock",
+                  header: "Stock value",
+                  headerEnd: InfoTip(h, {
+                    label: "About stock value",
+                    content: "Each counted variant's value",
+                  }),
+                  sortable: true,
+                },
               ],
             }),
             h.output.children(

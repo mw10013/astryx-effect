@@ -60,6 +60,16 @@ describe("Table sort", () => {
       if (box !== null) await page.mouse.click(box.x + 2, box.y + 2);
       await page.getByText("Age", { exact: true }).click();
       await shows("age:descending");
+
+      await page
+        .getByRole("columnheader", { name: "Stock value", exact: true })
+        .waitFor();
+      await page.getByRole("button", { name: "About stock value" }).click();
+      await shows("age:descending");
+      await page
+        .getByRole("button", { name: "Stock value", exact: true })
+        .click();
+      await shows("stock:ascending");
     } finally {
       await browser.close();
       await server.close();
