@@ -1,0 +1,43 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>InfoTip</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Effect from "effect/Effect";
+      import * as Layer from "effect/Layer";
+      import * as Schema from "effect/Schema";
+      import * as BrowserHost from "effect/ui/html/BrowserHost";
+      import * as Html from "effect/ui/html/Html";
+
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { InfoTip } from "../../src/InfoTip.ts";
+
+      const InfoTips = Html.component({
+        name: "InfoTips",
+        model: Schema.Struct({}),
+        message: Schema.Never,
+      }).make({
+        init: () => ({}),
+        update: ($) => $.model,
+        view: (h) =>
+          h.div
+            .attr("style", "padding: 80px")
+            .children(
+              h.span.children("Retention"),
+              InfoTip(h, { content: "30-day rolling average." }),
+              h.p.children("Elsewhere"),
+            ),
+      });
+      BrowserHost.mount(InfoTips, {}, document.querySelector("#mounted"), {
+        head: false,
+        key: "info-tips",
+      }).pipe(Layer.launch, Effect.runFork);
+    </script>
+  </body>
+</html>

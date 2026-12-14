@@ -321,29 +321,41 @@ export const Tooltip = <M, R = never>(
       withStyleX(elementOf(h, "div"), styles.wrapperContents).children(
         options.view({ trigger: tooltip.trigger, open: tooltip.open }),
         (tooltip.open || describesTrigger) &&
-          tooltip
-            .positioner(
-              withStyleX(elementOf(h, "div"), [
-                layerTextReset.reset,
-                overlayPaddingReset.reset,
-                positionerStyles.base,
-                positionerStyles[tooltip.side],
-                wholePixelPositioner(tooltip.side, tooltip.align),
-              ]),
-            )
-            .children(
-              tooltip
-                .popup(
-                  withStyleX(
-                    withThemeProps(elementOf(h, "div"), "tooltip", {}),
-                    [styles.container, styles.content, ENTRANCE[tooltip.side]],
-                  ),
-                )
-                .children(options.content),
-            ),
+          tooltipLayer(h, tooltip, options.content),
       ),
   });
 };
+
+/**
+ * The kit tooltip's positioner and popup with Astryx's surface, `content`
+ * its text, for a port that holds the kit's `Tooltip` itself.
+ */
+export const tooltipLayer = <M>(
+  h: Html.H<M>,
+  tooltip: KitParts,
+  content: string,
+) =>
+  tooltip
+    .positioner(
+      withStyleX(elementOf(h, "div"), [
+        layerTextReset.reset,
+        overlayPaddingReset.reset,
+        positionerStyles.base,
+        positionerStyles[tooltip.side],
+        wholePixelPositioner(tooltip.side, tooltip.align),
+      ]),
+    )
+    .children(
+      tooltip
+        .popup(
+          withStyleX(withThemeProps(elementOf(h, "div"), "tooltip", {}), [
+            styles.container,
+            styles.content,
+            ENTRANCE[tooltip.side],
+          ]),
+        )
+        .children(content),
+    );
 
 export const TooltipOmittedProps = {
   children: {

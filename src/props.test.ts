@@ -539,6 +539,7 @@ const PORTS = [
     // left out on purpose (#146).
     narrowed: { statusVariant: "'attached' | 'detached'" },
   },
+  { name: "InfoTip", file: "InfoTip.ts", lookProps: "InfoTipLookProps" },
 ] as const;
 
 const LITERALS =
