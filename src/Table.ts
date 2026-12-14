@@ -47,7 +47,8 @@
  * `renderCell` returns Effect UI content where Astryx's returns React nodes.
  * A column's `headerEnd`, which Astryx lacks, draws after the heading and
  * outside its label, so a control there, such as an `InfoTip`, stays out of
- * the column's and its Sort button's names. Rows are keyed by `idKey`, or by position without it.
+ * the column's and its Sort button's names. Rows are keyed by `idKey`, or by
+ * position without it.
  *
  * Left out: the sort actions of a header's context menu; the `inline` and
  * `inline-compact` filter variants, whose controls clear with `hasClear`,
@@ -203,10 +204,7 @@ export interface TableColumn<T, M, R = never> {
   readonly key: string;
   /** The heading; the key by default. */
   readonly header?: View.Input<M, R> | undefined;
-  /**
-   * Content after the heading, such as an `InfoTip`, kept out of the name
-   * the heading gives its column and its Sort button. Not an Astryx field.
-   */
+  /** Content after the heading, outside the column's and Sort button's names. */
   readonly headerEnd?: View.Input<M, R> | undefined;
   /**
    * `proportional(n)` shares the free space by weight, `pixel(n)` is fixed.
@@ -645,10 +643,6 @@ const headerControlStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Table/BaseTable.tsx`: the row that holds a
-// heading's label and the controls after it.
-// The port's own: a column's `headerEnd` keeps its width beside a heading
-// that cuts its text.
 const headerEndStyles = stylex.create({
   end: {
     display: "inline-flex",
@@ -656,6 +650,8 @@ const headerEndStyles = stylex.create({
   },
 });
 
+// Copied from Astryx 0.7.23 `Table/BaseTable.tsx`: the row that holds a
+// heading's label and the controls after it.
 const labelRowStyles = stylex.create({
   row: {
     display: "inline-flex",
@@ -1442,9 +1438,8 @@ export const Table = <M, T extends object, R = never>(
         : sort.find((entry) => entry.sortKey === sortKey)?.direction;
     const labelId = h.id("table-sort-label", column.key);
     const content =
-      sortKey !== undefined && onSortChange !== undefined
-        ? sortRow(column, sortKey, labelId, heading, onSortChange)
-        : column.headerEnd === undefined
+      sortKey === undefined || onSortChange === undefined
+        ? column.headerEnd === undefined
           ? heading
           : withStyleX(elementOf(h, "div"), labelRowStyles.row).children(
               withStyleX(elementOf(h, "span"), labelRowStyles.label).children(
@@ -1453,7 +1448,8 @@ export const Table = <M, T extends object, R = never>(
               withStyleX(elementOf(h, "span"), headerEndStyles.end).children(
                 column.headerEnd,
               ),
-            );
+            )
+        : sortRow(column, sortKey, labelId, heading, onSortChange);
     const after = filterTrigger(column);
     const labelDirection =
       after === undefined ? undefined : cutTextDirection(content);
