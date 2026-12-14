@@ -28,11 +28,13 @@ export const TimestampRelative = Html.component({
         HStack(h, { gap: 3 }).children(
           Text(h, { type: "label" }).children(label),
           Timestamp(h, {
+            key: `${label}-long`,
             value: DateTime.subtract(NOW, ago),
             now: NOW,
             timezoneID: "UTC",
           }),
           Timestamp(h, {
+            key: `${label}-short`,
             value: DateTime.subtract(NOW, ago),
             format: "relative_short",
             now: NOW,

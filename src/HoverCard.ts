@@ -188,6 +188,54 @@ export interface HoverCardOptions<M>
   readonly view: (hoverCard: HoverCardParts<M>) => View.Input<M>;
 }
 
+/** The kit's `PreviewCard` parts, as its `view` gets them. */
+export type PreviewCardParts<M> = Parameters<
+  NonNullable<KitPreviewCardOptions<M>["view"]>
+>[0];
+
+/**
+ * The card's portal, positioner and surface around `content`, with Astryx's
+ * look, for a `PreviewCard` whose trigger the caller draws. Undefined while
+ * the card is closed.
+ */
+export const hoverCardSurface = <M>(
+  h: Html.H<M>,
+  previewCard: PreviewCardParts<M>,
+  content: View.Content<M> | string,
+  xstyle?: stylex.StyleXStyles,
+) =>
+  previewCard
+    .portal(elementOf(h, "div"))
+    ?.children(
+      previewCard
+        .positioner(
+          withStyleX(elementOf(h, "div"), [
+            layerTextReset.reset,
+            overlayPaddingReset.reset,
+            positionerStyles.base,
+            positionerStyles[previewCard.side],
+            wholePixelPositioner(previewCard.side, previewCard.align),
+          ]),
+        )
+        .children(
+          withStyleX(
+            withThemeProps(
+              previewCard.popup(elementOf(h, "div")),
+              "hover-card",
+              {},
+            ),
+            [
+              styles.container,
+              styles.viewportFit,
+              ENTRANCE[previewCard.side],
+              xstyle,
+            ],
+          ).children(
+            withStyleX(elementOf(h, "div"), styles.content).children(content),
+          ),
+        ),
+    );
+
 /**
  * A hover card with Astryx's look on the kit's behavior. `view` draws the
  * trigger, and the card follows it in the page, in the top layer while it
@@ -215,39 +263,7 @@ export const HoverCard = <M>(h: Html.H<M>, options: HoverCardOptions<M>) =>
               closeDelay: trigger.closeDelay,
             }),
         }),
-        previewCard
-          .portal(elementOf(h, "div"))
-          ?.children(
-            previewCard
-              .positioner(
-                withStyleX(elementOf(h, "div"), [
-                  layerTextReset.reset,
-                  overlayPaddingReset.reset,
-                  positionerStyles.base,
-                  positionerStyles[previewCard.side],
-                  wholePixelPositioner(previewCard.side, previewCard.align),
-                ]),
-              )
-              .children(
-                withStyleX(
-                  withThemeProps(
-                    previewCard.popup(elementOf(h, "div")),
-                    "hover-card",
-                    {},
-                  ),
-                  [
-                    styles.container,
-                    styles.viewportFit,
-                    ENTRANCE[previewCard.side],
-                    options.xstyle,
-                  ],
-                ).children(
-                  withStyleX(elementOf(h, "div"), styles.content).children(
-                    options.content,
-                  ),
-                ),
-              ),
-          ),
+        hoverCardSurface(h, previewCard, options.content, options.xstyle),
       ),
   });
 

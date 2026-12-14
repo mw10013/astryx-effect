@@ -20,14 +20,34 @@
  * the host that draws it, as Astryx does, so a server-drawn absolute time
  * needs `timezoneID`.
  *
- * Left out: the hover card with the full date, its rows and copy buttons,
- * since the kit's card opens only from a link and previews where it leads;
- * a relative timestamp still carries the full date in its accessible name.
- * The pause of a live refresh while the time names the focused control;
- * calendars other than Gregorian; the check that `href` is a safe URL,
- * which `Link` leaves out too.
+ * A relative timestamp, or one with `tooltipEntries`, opens Astryx's hover
+ * card on hover and keyboard focus, unless `hasTooltip` is `false`: the full
+ * date in the reader's zone, copyable, or one row per entry. Its behavior is
+ * the kit's `PreviewCard`, as `HoverCard` draws it, with the card's open
+ * state and each row's copy status in the timestamp's Model, so such a
+ * timestamp is an instance and two under one parent each need a `key`. The
+ * kit's trigger is an `<a>`: the link when `href` is set, else an `<a>`
+ * with no `href` around the `<time>`, which is generic, as Astryx's
+ * `<time>` is, and takes the tab stop Astryx gives the `<time>`. A copy
+ * button writes its row's text with `CodeBlock`'s `CopyCode`.
+ *
+ * Left out: the card's `dialog` role and name, and the trigger's
+ * `aria-controls`, `aria-haspopup` and `aria-expanded`, since the kit's
+ * popup has no role, as `HoverCard` leaves them out; the kit's 600 and 300
+ * millisecond delays stay, as does its opening only on focus that shows a
+ * ring; the copy's announcement to a live region, and Astryx's 1.5 seconds
+ * of copied feedback, where `CopyCode` keeps two. The pause of a live
+ * refresh while the time names the focused control; calendars other than
+ * Gregorian; the check that `href` is a safe URL, which `Link` leaves out
+ * too.
  */
 
+import {
+  colorVars,
+  fontWeightVars,
+  spacingVars,
+  typeScaleVars,
+} from "@astryxdesign/core/theme/tokens.stylex";
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import * as stylex from "@stylexjs/stylex";
 import * as DateTime from "effect/DateTime";
@@ -37,12 +57,19 @@ import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as Command from "effect/ui/Command";
 import * as Html from "effect/ui/html/Html";
+import * as PreviewCard from "effect/ui/kit/PreviewCard";
 import * as Subscription from "effect/ui/Subscription";
 import * as UiSchema from "effect/ui/UiSchema";
 
+import { CopyCode } from "./CodeBlock.ts";
+import { hoverCardSurface } from "./HoverCard.ts";
+import { Icon } from "./Icon.ts";
+import { IconButton } from "./IconButton.ts";
 import {
   elementOf,
+  LAYER_GUTTER,
   type OmittedProps,
   relFor,
   withStyleX,
@@ -56,6 +83,8 @@ import {
   type TextType,
   type TextWeight,
 } from "./Text.ts";
+import { Tooltip } from "./Tooltip.ts";
+import { VisuallyHidden, visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
 // Copied from Astryx 0.7.23 `Timestamp/Timestamp.tsx`.
 const styles = stylex.create({
@@ -77,6 +106,65 @@ const styles = stylex.create({
       },
     },
   },
+  // The port's: the box around the timestamp and its card, which draws
+  // nothing, as `HoverCard`'s wrapper.
+  wrapperContents: {
+    display: "contents",
+  },
+});
+
+// Copied from Astryx 0.7.23 `Timestamp/TimestampHoverCard.tsx`: the card's
+// `<dl>` grid, one column each for the labels, the values and the copy
+// buttons that some row has.
+const cardStyles = stylex.create({
+  dl: {
+    display: "grid",
+    alignItems: "center",
+    columnGap: spacingVars["--spacing-4"],
+    rowGap: spacingVars["--spacing-2"],
+    margin: 0,
+    padding: 0,
+  },
+  row: {
+    display: "contents",
+  },
+  label: {
+    color: colorVars["--color-text-secondary"],
+    fontSize: typeScaleVars["--text-supporting-size"],
+    lineHeight: typeScaleVars["--text-supporting-leading"],
+    fontWeight: fontWeightVars["--font-weight-normal"],
+    margin: 0,
+    padding: 0,
+    whiteSpace: "nowrap",
+  },
+  value: {
+    color: colorVars["--color-text-primary"],
+    fontSize: typeScaleVars["--text-body-size"],
+    lineHeight: typeScaleVars["--text-body-leading"],
+    fontWeight: fontWeightVars["--font-weight-normal"],
+    margin: 0,
+    padding: 0,
+    whiteSpace: "nowrap",
+  },
+  valueCells: {
+    gridColumn: "span 2",
+    display: {
+      default: "flex",
+      "@supports (grid-template-columns: subgrid)": "grid",
+    },
+    justifyContent: "space-between",
+    gridTemplateColumns: "subgrid",
+    alignItems: "center",
+  },
+  action: {
+    display: "flex",
+    justifyContent: "flex-end",
+    alignItems: "center",
+  },
+  labelValueAction: { gridTemplateColumns: "auto 1fr auto" },
+  labelValue: { gridTemplateColumns: "auto 1fr" },
+  valueAction: { gridTemplateColumns: "1fr auto" },
+  valueOnly: { gridTemplateColumns: "1fr" },
 });
 
 const TimestampFormat = Schema.Literals([
@@ -102,6 +190,9 @@ type RelativeFormat = "relative" | "relative_short";
 
 /** The formats that write a fixed instant, and `full`, the long one. */
 type InstantFormat = Exclude<TimestampFormat, RelativeFormat | "auto"> | "full";
+
+/** How a hover card row writes the instant: a fixed format, `full` by default. */
+export type TimestampTooltipFormat = InstantFormat;
 
 const isRelative = (format: TimestampFormat): format is RelativeFormat =>
   format === "relative" || format === "relative_short";
@@ -276,6 +367,74 @@ const resolveZone = (timezoneID: string | undefined): string | undefined =>
         Option.map(DateTime.zoneMakeNamed(timezoneID), (zone) => zone.id),
       );
 
+/** The long name of the zone an instant is written in, "Coordinated Universal Time". */
+const zoneName = (instant: DateTime.Utc, timeZone: string | undefined) =>
+  new Intl.DateTimeFormat(LOCALE, { timeZoneName: "long", timeZone })
+    .formatToParts(DateTime.toDate(instant))
+    .find((part) => part.type === "timeZoneName")?.value ?? "";
+
+/** One row of the hover card: an instant in one zone and format. */
+export interface TimestampTooltipEntry {
+  /** The IANA zone, `local` for the reader's; the timestamp's `timezoneID` by default. */
+  readonly timezoneID?: string | undefined;
+  /** `full` by default. */
+  readonly format?: TimestampTooltipFormat | undefined;
+  readonly label?: string | undefined;
+  /** Draws a button that copies the row's text. */
+  readonly isCopyable?: boolean | undefined;
+}
+
+/** A drawn row: Astryx's `TimestampTooltipLine`. */
+interface CardLine {
+  readonly label: string | undefined;
+  readonly value: string;
+  /** Names a row without a label, out of sight. */
+  readonly zoneName: string;
+  readonly isCopyable: boolean;
+}
+
+/**
+ * Astryx's `formatTooltipLines`: one row per entry. A row names its zone
+ * when the card shows several zones or the entry names one.
+ */
+const cardLines = (
+  instant: DateTime.Utc,
+  entries: readonly TimestampTooltipEntry[] | undefined,
+  timezoneID: string | undefined,
+): readonly CardLine[] => {
+  if (entries === undefined) {
+    return [
+      {
+        label: undefined,
+        value: formatInstant(instant, "full", {}),
+        zoneName: zoneName(instant, undefined),
+        isCopyable: true,
+      },
+    ];
+  }
+  const fallback = resolveZone(timezoneID);
+  const zones = entries.map((entry) =>
+    entry.timezoneID === undefined ? fallback : resolveZone(entry.timezoneID),
+  );
+  const keys = new Set(
+    [...zones, ...(fallback === undefined ? [] : [fallback])].map(
+      (zone) => zone?.toLowerCase() ?? "local",
+    ),
+  );
+  return entries.map((entry, index) => {
+    const timeZone = zones[index];
+    return {
+      label: entry.label,
+      value: formatInstant(instant, entry.format ?? "full", {
+        timeZone,
+        isTimezoneShown: keys.size > 1 || timeZone !== undefined,
+      }),
+      zoneName: zoneName(instant, timeZone),
+      isCopyable: entry.isCopyable === true,
+    };
+  });
+};
+
 /**
  * Astryx's reading of `value`: a number under 10¹² is seconds, a larger one
  * milliseconds, a string is parsed as `Date` parses it.
@@ -375,44 +534,74 @@ export interface TimestampProps {
   readonly href?: string | undefined;
   readonly target?: string | undefined;
   readonly rel?: string | undefined;
+  /** The hover card with the full date, on a relative time or with `tooltipEntries`; `true` by default. */
+  readonly hasTooltip?: boolean | undefined;
+  /** The hover card's rows, in place of the full date; they open it on any format. */
+  readonly tooltipEntries?: readonly TimestampTooltipEntry[] | undefined;
 }
 
 export const TimestampOmittedProps = {
-  hasTooltip: {
-    rule: "out-of-scope",
-    reason:
-      "No hover card: the kit's card opens only from a link and previews where it leads.",
-  },
-  tooltipEntries: {
-    rule: "out-of-scope",
-    reason: "The hover card's rows; there is no hover card.",
-  },
   as: {
     rule: "react-runtime",
     reason: "A React router component drawn in place of the `<a>`.",
   },
 } satisfies OmittedProps;
 
+const CopyStatus = Schema.Literals(["idle", "copied", "failed"]);
+
 const TimestampMessage = UiSchema.TaggedEnum({
   ReadClock: { now: Schema.DateTimeUtc },
+  RequestedOpenCard: {},
+  RequestedCloseCard: {},
+  PressedCopy: { row: Schema.Number, value: Schema.String },
+  ChangedCopyStatus: { row: Schema.Number, status: CopyStatus },
 });
 
-/** The clock: read once it mounts, and again on Astryx's intervals while live. */
-const Clock = Html.component({
+/**
+ * The clock, read once it mounts when `readsClock`, and again on Astryx's
+ * intervals while live; the kit's `PreviewCard` with `open` in the Model,
+ * which grants each request; and the copy status of the card's last pressed
+ * row.
+ */
+const HeldTimestamp = Html.component({
   name: "AstryxTimestamp",
   props: Schema.Struct({
     value: Schema.DateTimeUtc,
     format: TimestampFormat,
     autoThreshold: Schema.Number,
     isLive: Schema.Boolean,
+    readsClock: Schema.Boolean,
   }),
-  model: Schema.Struct({ now: Schema.Option(Schema.DateTimeUtc) }),
+  model: Schema.Struct({
+    now: Schema.Option(Schema.DateTimeUtc),
+    open: Schema.Boolean,
+    copy: Schema.Struct({ row: Schema.Number, status: CopyStatus }),
+  }),
   message: TimestampMessage,
   restore: false,
 }).make({
-  init: () => ({ now: Option.none() }),
-  update: ($, { now }) => $.evolve({ now: () => Option.some(now) }),
+  init: () => ({
+    now: Option.none(),
+    open: false,
+    copy: { row: 0, status: "idle" as const },
+  }),
+  update: {
+    ReadClock: ($, { now }) => $.evolve({ now: () => Option.some(now) }),
+    RequestedOpenCard: ($) => $.evolve({ open: true }),
+    RequestedCloseCard: ($) => $.evolve({ open: false }),
+    PressedCopy: ($, { row, value }) =>
+      $.run(
+        CopyCode.make({ code: value }).pipe(
+          Command.map((status) =>
+            TimestampMessage.ChangedCopyStatus({ row, status }),
+          ),
+        ),
+      ),
+    ChangedCopyStatus: ($, { row, status }) =>
+      $.evolve({ copy: { row, status } }),
+  },
   subscriptions: ({ model, props }) => {
+    if (!props.readsClock) return [];
     const read = Effect.map(DateTime.now, (now) =>
       TimestampMessage.ReadClock({ now }),
     );
@@ -434,22 +623,177 @@ const Clock = Html.component({
         ),
     ];
   },
-  parts: (_p, model) => ({ now: model.now }),
+  parts: (p, model) =>
+    p.child(PreviewCard.PreviewCard, {
+      props: { open: model.open, side: "top", collisionPadding: LAYER_GUTTER },
+      onEmit: {
+        RequestedOpen: () => TimestampMessage.RequestedOpenCard(),
+        RequestedClose: () => TimestampMessage.RequestedCloseCard(),
+        Settled: () => undefined,
+      },
+      parts: (card) => ({
+        card,
+        now: model.now,
+        copy: model.copy,
+        copyButton: p.part("button", (b, row: number, value: string) =>
+          b
+            .attr("type", "button")
+            .on("click", () => TimestampMessage.PressedCopy({ row, value })),
+        ),
+      }),
+    }),
 });
 
-/** The `<time>`, in a link when `href` is set, in Astryx's `Text`. */
+type HeldParts<M> = Parameters<
+  Parameters<typeof HeldTimestamp<M>>[1]["view"]
+>[0];
+
+// Copied from Astryx 0.7.23's English catalog, `@astryx.timestamp.*`.
+const COPY_TOOLTIPS = {
+  idle: "Copy",
+  copied: "Copied",
+  failed: "Failed to copy value to clipboard.",
+} as const satisfies Record<typeof CopyStatus.Type, string>;
+
+const COPY_GLYPHS = {
+  idle: "copy",
+  copied: "check",
+  failed: "close",
+} as const satisfies Record<typeof CopyStatus.Type, string>;
+
+/** A row's copy button: Astryx's ghost `IconButton`, its tooltip short. */
+const copyButton = <M>(
+  h: Html.H<M>,
+  held: HeldParts<M>,
+  row: number,
+  value: string,
+) => {
+  const status = held.copy.row === row ? held.copy.status : "idle";
+  return Tooltip(h, {
+    key: `copy-${String(row)}`,
+    content: COPY_TOOLTIPS[status],
+    props: { describesTrigger: false },
+    view: (tooltip) =>
+      withThemeProps(
+        IconButton(h, {
+          label: status === "idle" ? `Copy ${value}` : COPY_TOOLTIPS[status],
+          icon: Icon(h, { icon: COPY_GLYPHS[status], size: "sm" }),
+          variant: "ghost",
+          size: "sm",
+          element: held.copyButton(elementOf(h, "button"), row, value),
+          tooltip: tooltip.trigger,
+        }),
+        "timestamp-copy-button",
+        {},
+      ),
+  });
+};
+
+/**
+ * The card's rows as Astryx's `<dl>` grid: a label column when some row has
+ * a label, an action column when some row copies. A row without a label is
+ * named by its zone, out of sight.
+ */
+const cardContent = <M>(
+  h: Html.H<M>,
+  held: HeldParts<M>,
+  lines: readonly CardLine[],
+) => {
+  const hasLabels = lines.some(
+    (line) => line.label !== undefined && line.label !== "",
+  );
+  const hasActions = lines.some((line) => line.isCopyable);
+  return withStyleX(elementOf(h, "dl"), [
+    cardStyles.dl,
+    hasLabels
+      ? hasActions
+        ? cardStyles.labelValueAction
+        : cardStyles.labelValue
+      : hasActions
+        ? cardStyles.valueAction
+        : cardStyles.valueOnly,
+  ]).children(
+    ...lines.map((line, row) => {
+      const hiddenName = VisuallyHidden(h).children(line.zoneName);
+      return withStyleX(elementOf(h, "div"), cardStyles.row).children(
+        hasLabels
+          ? withStyleX(elementOf(h, "dt"), cardStyles.label).children(
+              line.label !== undefined && line.label !== ""
+                ? line.label
+                : hiddenName,
+            )
+          : withStyleX(
+              elementOf(h, "dt"),
+              visuallyHiddenStyles.visuallyHidden,
+            ).children(line.zoneName),
+        withStyleX(elementOf(h, "dd"), [
+          cardStyles.value,
+          hasActions && cardStyles.valueCells,
+        ]).children(
+          ...(hasActions
+            ? [
+                h.span(line.value),
+                withStyleX(elementOf(h, "span"), cardStyles.action).children(
+                  ...(line.isCopyable
+                    ? [copyButton(h, held, row, line.value)]
+                    : []),
+                ),
+              ]
+            : [line.value]),
+        ),
+      );
+    }),
+  );
+};
+
+/**
+ * The `<time>` in Astryx's `Text`, in a link when `href` is set. With
+ * `held`, while the shown text is relative or `tooltipEntries` has rows, the
+ * link, else an `<a>` with no `href` around the time, is the card's trigger,
+ * and the card follows the `Text`.
+ */
 const draw = <M>(
   h: Html.H<M>,
   instant: DateTime.Utc,
   props: TimestampProps,
-  now: Option.Option<DateTime.Utc>,
+  held: Option.Option<HeldParts<M>>,
 ) => {
+  const now = Option.orElse(Option.fromNullishOr(props.now), () =>
+    Option.flatMap(held, (parts) => parts.now),
+  );
   const written = write(instant, props, now);
+  const entries =
+    props.tooltipEntries !== undefined && props.tooltipEntries.length > 0
+      ? props.tooltipEntries
+      : undefined;
+  const card = Option.filter(
+    held,
+    () =>
+      props.hasTooltip !== false &&
+      (isRelative(written.format) || entries !== undefined),
+  );
   const time = withStyleX(elementOf(h, "time"), styles.time)
     .attr("datetime", DateTime.formatIso(instant))
     .attr("aria-label", written.label)
     .children(written.text);
-  return withThemeProps(
+  const link =
+    props.href === undefined
+      ? undefined
+      : withStyleX(elementOf(h, "a"), [
+          focusOutlineStyles.focusVisible,
+          styles.link,
+        ])
+          .attr("href", props.href)
+          .attr("target", props.target)
+          .attr("rel", relFor(props.target, props.rel));
+  const trigger = Option.match(card, {
+    onNone: () => link,
+    onSome: ({ card: previewCard }) =>
+      previewCard.trigger({
+        element: link ?? elementOf(h, "a").attr("tabindex", "0"),
+      }),
+  });
+  const text = withThemeProps(
     Text(h, {
       type: props.type ?? "supporting",
       size: props.size,
@@ -458,18 +802,19 @@ const draw = <M>(
     }),
     "timestamp",
     { format: written.format },
-  ).children(
-    props.href === undefined
-      ? time
-      : withStyleX(elementOf(h, "a"), [
-          focusOutlineStyles.focusVisible,
-          styles.link,
-        ])
-          .attr("href", props.href)
-          .attr("target", props.target)
-          .attr("rel", relFor(props.target, props.rel))
-          .children(time),
-  );
+  ).children(trigger === undefined ? time : trigger.children(time));
+  return Option.match(card, {
+    onNone: () => text,
+    onSome: (parts) =>
+      withStyleX(elementOf(h, "span"), styles.wrapperContents).children(
+        text,
+        hoverCardSurface(
+          h,
+          parts.card,
+          cardContent(h, parts, cardLines(instant, entries, props.timezoneID)),
+        ),
+      ),
+  });
 };
 
 /**
@@ -479,7 +824,7 @@ const draw = <M>(
 export const Timestamp = <M>(
   h: Html.H<M>,
   props: TimestampProps & {
-    /** Names a timestamp that reads the clock under its parent. */
+    /** Names a timestamp that reads the clock or has a hover card under its parent. */
     readonly key?: string | undefined;
   },
 ) =>
@@ -487,17 +832,24 @@ export const Timestamp = <M>(
     onNone: () => null,
     onSome: (instant) => {
       const format = props.format ?? "auto";
-      return props.now !== undefined || !countsFromNow(format)
-        ? draw(h, instant, props, Option.fromNullishOr(props.now))
-        : Clock(h, {
+      const readsClock = props.now === undefined && countsFromNow(format);
+      const hasCard =
+        props.hasTooltip !== false &&
+        (countsFromNow(format) ||
+          (props.tooltipEntries !== undefined &&
+            props.tooltipEntries.length > 0));
+      return readsClock || hasCard
+        ? HeldTimestamp(h, {
             key: props.key,
             props: {
               value: instant,
               format,
               autoThreshold: props.autoThreshold ?? DEFAULT_AUTO_THRESHOLD,
               isLive: props.isLive === true,
+              readsClock,
             },
-            view: (clock) => draw(h, instant, props, clock.now),
-          });
+            view: (held) => draw(h, instant, props, Option.some(held)),
+          })
+        : draw(h, instant, props, Option.none());
     },
   });

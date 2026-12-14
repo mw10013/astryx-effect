@@ -10,8 +10,8 @@ import type {
   TimestampFormat,
   TimestampProps,
 } from "#astryx-effect/Timestamp.ts";
-import type { Case, Node } from "#parity/cases.ts";
-import { STATES, W } from "#parity/shared/cases.ts";
+import type { Case, CaseState, Node } from "#parity/cases.ts";
+import { STATES, vstack, W } from "#parity/shared/cases.ts";
 
 /** Astryx's `value`, a string or a number, and no `now`, which Astryx lacks. */
 type TimestampSpec = Omit<TimestampProps, "value" | "now"> & {
@@ -41,6 +41,34 @@ const timestamp = (props: Partial<TimestampSpec> = {}): Node => ({
   props: { value: VALUE, format: "date", ...props },
   children: [],
 });
+
+/**
+ * A linked timestamp whose card holds `tooltipEntries`, with room above it
+ * for the card. The script focuses a control by its role, so the card opens
+ * from keyboard focus on the link; a time with no link has no role.
+ */
+const withCard = (entries: TimestampSpec["tooltipEntries"]): Node =>
+  vstack(
+    { height: 240, vAlign: "end", hAlign: "center", padding: 2 },
+    timestamp({ href: "#comment-1", tooltipEntries: entries }),
+  );
+
+const OPEN = {
+  pseudo: "focus-visible",
+  target: "Feb 19, 2026",
+  opensPopover: true,
+} as const satisfies CaseState;
+
+/** Room for the widest card, its rows on one line each. */
+const CARD_WIDTH = 560;
+
+const UTC_ROW = "February 19, 2026 at 5:00:00 PM UTC";
+
+const ZONES = [
+  { timezoneID: "UTC", label: "UTC", isCopyable: true },
+  { timezoneID: "America/New_York", label: "New York" },
+  { format: "unix_seconds", label: "Unix", isCopyable: true },
+] as const;
 
 const ABSOLUTE: readonly TimestampFormat[] = [
   "date",
@@ -120,4 +148,32 @@ export const cases: readonly Case[] = [
     node: timestamp({ href: "#comment-1" }),
     state: { pseudo: state, target: "Feb 19, 2026" },
   })),
+  {
+    id: "timestamp-card-copyable",
+    width: CARD_WIDTH,
+    node: withCard([{ timezoneID: "UTC", isCopyable: true }]),
+    state: OPEN,
+  },
+  {
+    id: "timestamp-card-read-only",
+    width: CARD_WIDTH,
+    node: withCard([{ timezoneID: "UTC" }]),
+    state: OPEN,
+  },
+  {
+    id: "timestamp-card-zones",
+    width: CARD_WIDTH,
+    node: withCard(ZONES),
+    state: OPEN,
+  },
+  {
+    id: "timestamp-card-copy-focus",
+    width: CARD_WIDTH,
+    node: withCard([{ timezoneID: "UTC", isCopyable: true }]),
+    state: { ...OPEN, focusInside: `Copy ${UTC_ROW}` },
+    expectedDiff: {
+      reason:
+        "The kit sets the copy button's tooltip's `left` and `top` on whole device pixels; Astryx leaves it at the fraction of a pixel it computes, so the tooltip's text sits up to half a pixel apart",
+    },
+  },
 ];
