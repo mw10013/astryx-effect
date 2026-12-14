@@ -65,6 +65,7 @@ import {
   wrapperStyles,
 } from "./field.ts";
 import { Icon } from "./Icon.ts";
+import type { InputGroupMember } from "./inputGroupMember.ts";
 import {
   elementOf,
   LAYER_GUTTER,
@@ -114,6 +115,14 @@ const styles = stylex.create({
   },
   placeholder: {
     color: colorVars["--color-text-secondary"],
+  },
+  // Copied from Astryx 0.7.23 `Selector/Selector.tsx`'s `triggerInGroup` and
+  // `Field/inputStyles.stylex.ts`'s `selectorTriggerUncappedLineBoxStyles`:
+  // in a group the row is the height, so the box drops its floor and padding.
+  inGroup: {
+    minHeight: 0,
+    paddingBlock: 0,
+    lineHeight: `max(${spacingVars["--spacing-5"]}, 20px, 1rem)`,
   },
   value: {
     flexGrow: 1,
@@ -404,6 +413,12 @@ export interface SelectorOptions<M> extends SelectorLookProps {
   readonly onEmit?: HeldOptions<M>["onEmit"];
   /** The kit's error part while `props.invalid`; "Invalid value", hidden, when left out. */
   readonly error?: string | undefined;
+  /**
+   * The `InputGroup` the select sits in, which its members callback hands
+   * over. The group then draws the label, description and message, and the
+   * select draws only its trigger and popup, joined to its neighbours.
+   */
+  readonly inputGroup?: InputGroupMember | undefined;
 }
 
 export const SelectorOmittedProps = {
@@ -524,12 +539,17 @@ export const SelectorOmittedProps = {
  * `key`.
  */
 export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
-  const size = options.size ?? "md";
+  const group = options.inputGroup;
+  const size = options.size ?? group?.size ?? "md";
   const { invalid, ...props } = options.props;
   const { isRequired } = resolveOptionality(options);
   return HeldSelect(h, {
     key: options.key,
-    props: { ...props, required: props.required ?? isRequired },
+    props: {
+      ...props,
+      disabled: props.disabled === true || group?.isDisabled === true,
+      required: props.required ?? isRequired,
+    },
     onEmit: options.onEmit,
     view: (select) =>
       TextField(h, {
@@ -537,8 +557,17 @@ export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
         look: options,
         props: { disabled: props.disabled, invalid },
         error: options.error,
-        label: select.label(elementOf(h, "div")),
-        control: ({ member, status, isAttached, isDisabled }) => {
+        label:
+          group === undefined ? select.label(elementOf(h, "div")) : undefined,
+        inputGroup: group,
+        control: ({
+          member,
+          status,
+          isAttached,
+          isDisabled,
+          name,
+          boxXstyle,
+        }) => {
           const isReadOnly = select.readOnly && !isDisabled;
           const icon =
             status !== undefined && isAttached
@@ -570,13 +599,17 @@ export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
                   );
           return [
             withStyleX(
-              withThemeProps(select.trigger(member(h.button)), "selector", {
-                variant: "input",
-                size,
-                status,
-                disabled: isDisabled ? "disabled" : undefined,
-                readonly: isReadOnly ? "readonly" : undefined,
-              }),
+              withThemeProps(
+                select.trigger(member(h.button.attr("aria-label", name))),
+                "selector",
+                {
+                  variant: "input",
+                  size,
+                  status,
+                  disabled: isDisabled ? "disabled" : undefined,
+                  readonly: isReadOnly ? "readonly" : undefined,
+                },
+              ),
               [
                 wrapperStyles.base,
                 styles.box,
@@ -588,6 +621,8 @@ export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
                 status !== undefined &&
                   !isDisabled &&
                   statusHoverShadowStyles[status],
+                group !== undefined && styles.inGroup,
+                boxXstyle,
                 options.controlXstyle,
               ],
             ).children(
@@ -604,7 +639,7 @@ export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
               .children(
                 withStyleX(
                   withThemeProps(
-                    select.popup(elementOf(h, "div")),
+                    select.popup(elementOf(h, "div").attr("aria-label", name)),
                     "selector-popup",
                     {},
                   ),

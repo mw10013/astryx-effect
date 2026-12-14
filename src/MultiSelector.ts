@@ -85,6 +85,7 @@ import {
 import type { Glyph } from "./glyph.ts";
 import { Icon } from "./Icon.ts";
 import type { IconName } from "./icons.ts";
+import type { InputGroupMember } from "./inputGroupMember.ts";
 import {
   elementOf,
   LAYER_GUTTER,
@@ -201,6 +202,11 @@ const styles = stylex.create({
   },
   placeholder: {
     color: colorVars["--color-text-secondary"],
+  },
+  // Copied from Astryx 0.7.23 `MultiSelector/MultiSelector.tsx`'s
+  // `triggerInGroup`: in a group the row is the height.
+  inGroup: {
+    paddingBlock: 0,
   },
   content: {
     display: "flex",
@@ -1026,6 +1032,12 @@ export interface MultiSelectorOptions<M> extends MultiSelectorLookProps {
   readonly onEmit?: HeldOptions<M>["onEmit"];
   /** The kit's error part while `props.invalid`; "Invalid value", hidden, when left out. */
   readonly error?: string | undefined;
+  /**
+   * The `InputGroup` the selector sits in, which its members callback hands
+   * over. The group then draws the label, description and message, and the
+   * selector draws only its box and popup, joined to its neighbours.
+   */
+  readonly inputGroup?: InputGroupMember | undefined;
 }
 
 export const MultiSelectorOmittedProps = {
@@ -1311,7 +1323,8 @@ export const MultiSelector = <M>(
   h: Html.H<M>,
   options: MultiSelectorOptions<M>,
 ) => {
-  const size = options.size ?? "md";
+  const group = options.inputGroup;
+  const size = options.size ?? group?.size ?? "md";
   const variant = options.variant ?? "input";
   const isInput = variant === "input";
   const hasSearch = options.hasSearch === true;
@@ -1328,6 +1341,7 @@ export const MultiSelector = <M>(
     key: options.key,
     props: {
       ...props,
+      disabled: props.disabled === true || group?.isDisabled === true,
       required: props.required ?? isRequired,
       options: options.options,
       hasSearch,
@@ -1349,8 +1363,17 @@ export const MultiSelector = <M>(
         },
         props: { disabled: props.disabled, invalid },
         error: options.error,
-        label: parts.label(elementOf(h, "div")),
-        control: ({ member, status, isAttached, isDisabled }) => {
+        label:
+          group === undefined ? parts.label(elementOf(h, "div")) : undefined,
+        inputGroup: group,
+        control: ({
+          member,
+          status,
+          isAttached,
+          isDisabled,
+          name,
+          boxXstyle,
+        }) => {
           const isReadOnly = props.readOnly === true && !isDisabled;
           const keepsFocusLook = isInput && !hasSearch && parts.open;
           const indicator =
@@ -1382,7 +1405,7 @@ export const MultiSelector = <M>(
             styles.dropdown,
           ).children(
             withStyleX(
-              parts.list(elementOf(h, "div")),
+              parts.list(elementOf(h, "div").attr("aria-label", name)),
               styles.listbox,
             ).children(rows(h, options, parts)),
           );
@@ -1462,6 +1485,8 @@ export const MultiSelector = <M>(
                 !isDisabled &&
                 statusHoverShadowStyles[status],
               keepsFocusLook && openStyles.ring,
+              group !== undefined && [styles.inGroup, rowStyles.uncapped],
+              boxXstyle,
               options.controlXstyle,
             ],
           )
@@ -1473,10 +1498,10 @@ export const MultiSelector = <M>(
                   size: "sm",
                   color: "secondary",
                 }),
-              withStyleX(parts.trigger(member(h.button)), [
-                styles.trigger,
-                isReadOnly && styles.readOnly,
-              ]).children(
+              withStyleX(
+                parts.trigger(member(h.button.attr("aria-label", name))),
+                [styles.trigger, isReadOnly && styles.readOnly],
+              ).children(
                 withStyleX(elementOf(h, "span"), styles.content).children(
                   display(h, options, selected),
                 ),

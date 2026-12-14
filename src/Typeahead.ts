@@ -72,6 +72,7 @@ import {
 } from "./field.ts";
 import type { Glyph } from "./glyph.ts";
 import { Icon } from "./Icon.ts";
+import type { InputGroupMember } from "./inputGroupMember.ts";
 import {
   elementOf,
   LAYER_GUTTER,
@@ -473,6 +474,12 @@ export interface TypeaheadOptions<M> extends TypeaheadLookProps {
   readonly onEmit?: HeldOptions<M>["onEmit"];
   /** The kit's error part while `props.invalid`; "Invalid value", hidden, when left out. */
   readonly error?: string | undefined;
+  /**
+   * The `InputGroup` the field sits in, which its members callback hands
+   * over. The group then draws the label, description and message, and the
+   * field draws only its bordered box and popup, joined to its neighbours.
+   */
+  readonly inputGroup?: InputGroupMember | undefined;
 }
 
 export const TypeaheadOmittedProps = {
@@ -555,7 +562,8 @@ const flag = (on: boolean) => (on ? "" : undefined);
  * draws several gives each a `key`.
  */
 export const Typeahead = <M>(h: Html.H<M>, options: TypeaheadOptions<M>) => {
-  const size = options.size ?? "md";
+  const group = options.inputGroup;
+  const size = options.size ?? group?.size ?? "md";
   const { invalid, ...props } = options.props;
   const { isRequired } = resolveOptionality(options);
   const selectedLabel = labelOf(props);
@@ -563,6 +571,7 @@ export const Typeahead = <M>(h: Html.H<M>, options: TypeaheadOptions<M>) => {
     key: options.key,
     props: {
       ...props,
+      disabled: props.disabled === true || group?.isDisabled === true,
       limit: props.limit ?? options.maxMenuItems ?? 10,
       required: props.required ?? isRequired,
       autoHighlight: props.autoHighlight ?? true,
@@ -576,7 +585,16 @@ export const Typeahead = <M>(h: Html.H<M>, options: TypeaheadOptions<M>) => {
         look: options,
         props: { disabled: props.disabled, invalid },
         error: options.error,
-        control: ({ control, status, isAttached, isDisabled, describedBy }) => {
+        inputGroup: group,
+        control: ({
+          control,
+          status,
+          isAttached,
+          isDisabled,
+          describedBy,
+          name,
+          boxXstyle,
+        }) => {
           const { showToken } = combobox;
           const clear =
             options.hasClear !== false && !isDisabled
@@ -607,6 +625,7 @@ export const Typeahead = <M>(h: Html.H<M>, options: TypeaheadOptions<M>) => {
                   !isDisabled &&
                   statusHoverShadowStyles[status],
                 isDisabled && wrapperStyles.disabled,
+                boxXstyle,
                 options.controlXstyle,
               ],
             ).children(
@@ -639,6 +658,7 @@ export const Typeahead = <M>(h: Html.H<M>, options: TypeaheadOptions<M>) => {
                   .attr("autocorrect", "off")
                   .attr("autofocus", flag(options.hasAutoFocus === true))
                   .attr("data-autofocus", flag(options.hasAutoFocus === true))
+                  .attr("aria-label", name)
                   .attr("aria-describedby", describedBy),
               ),
               (clear !== undefined || statusIcon !== false) &&

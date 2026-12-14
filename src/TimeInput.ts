@@ -43,6 +43,7 @@ import {
   wrapperStyles,
 } from "./field.ts";
 import { Icon } from "./Icon.ts";
+import type { InputGroupMember } from "./inputGroupMember.ts";
 import {
   elementOf,
   type OmittedProps,
@@ -266,6 +267,12 @@ export interface TimeInputOptions<M> extends TimeInputLookProps {
   readonly onEmit?: HeldOptions<M>["onEmit"];
   /** The kit's error part while `props.invalid`; "Invalid value", hidden, when left out. */
   readonly error?: string | undefined;
+  /**
+   * The `InputGroup` the field sits in, which its members callback hands
+   * over. The group then draws the label, description and message, and the
+   * field draws only its bordered box, joined to its neighbours.
+   */
+  readonly inputGroup?: InputGroupMember | undefined;
 }
 
 export const TimeInputOmittedProps = {
@@ -374,7 +381,8 @@ export const timeSegment = <M>(
  * its input has focus, so a view that draws several gives each a `key`.
  */
 export const TimeInput = <M>(h: Html.H<M>, options: TimeInputOptions<M>) => {
-  const size = options.size ?? "md";
+  const group = options.inputGroup;
+  const size = options.size ?? group?.size ?? "md";
   const { invalid, ...props } = options.props;
   const isLoading = options.isLoading === true;
   const { isRequired } = resolveOptionality(options);
@@ -386,7 +394,8 @@ export const TimeInput = <M>(h: Html.H<M>, options: TimeInputOptions<M>) => {
       min: options.min,
       max: options.max,
       increment: options.increment,
-      disabled: props.disabled === true || isLoading,
+      disabled:
+        props.disabled === true || group?.isDisabled === true || isLoading,
       required: props.required ?? isRequired,
     },
     onEmit: options.onEmit,
@@ -400,7 +409,16 @@ export const TimeInput = <M>(h: Html.H<M>, options: TimeInputOptions<M>) => {
         look: options,
         props: { disabled: props.disabled, invalid },
         error: options.error,
-        control: ({ control, status, isAttached, isDisabled, describedBy }) => {
+        inputGroup: group,
+        control: ({
+          control,
+          status,
+          isAttached,
+          isDisabled,
+          describedBy,
+          name,
+          boxXstyle,
+        }) => {
           const isOff = isDisabled || isLoading;
           return timeSegment(h, {
             theme: {
@@ -419,6 +437,7 @@ export const TimeInput = <M>(h: Html.H<M>, options: TimeInputOptions<M>) => {
               isDisabled && wrapperStyles.disabled,
               status !== undefined && statusBorderStyles[status],
               status !== undefined && !isOff && statusHoverShadowStyles[status],
+              boxXstyle,
               options.controlXstyle,
             ],
             input: withStyleX(time.input(control(h.input)), [
@@ -427,6 +446,7 @@ export const TimeInput = <M>(h: Html.H<M>, options: TimeInputOptions<M>) => {
             ])
               .attr("placeholder", hint)
               .attr("autocomplete", "off")
+              .attr("aria-label", name)
               .attr("aria-describedby", describedBy),
             trailing: [
               isLoading &&

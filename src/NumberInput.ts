@@ -24,9 +24,8 @@
  *
  * Left out: a disabled input is natively `disabled`, as the kit makes it, so it
  * leaves the tab order, where Astryx keeps it focusable; the press feedback on
- * a stepper under touch; `InputGroup` placement; `statusVariant: 'tooltip'`,
- * which hides the status message behind hover and focus; use `attached` or
- * `detached` (#146).
+ * a stepper under touch; `statusVariant: 'tooltip'`, which hides the status
+ * message behind hover and focus; use `attached` or `detached` (#146).
  */
 
 import {
@@ -55,6 +54,7 @@ import {
   wrapperStyles,
 } from "./field.ts";
 import { Icon } from "./Icon.ts";
+import type { InputGroupMember } from "./inputGroupMember.ts";
 import {
   elementOf,
   type OmittedProps,
@@ -266,6 +266,12 @@ export interface NumberInputBehaviorProps<M> extends Pick<
     Pick<Field.FieldProps, "invalid">;
   /** The kit's error part while `props.invalid`; "Invalid value", hidden, when left out. */
   readonly error?: string | undefined;
+  /**
+   * The `InputGroup` the field sits in, which its members callback hands
+   * over. The group then draws the label, description and message, and the
+   * field draws only its bordered box, joined to its neighbours.
+   */
+  readonly inputGroup?: InputGroupMember | undefined;
 }
 
 export type NumberInputProps<M> = NumberInputLookProps &
@@ -380,7 +386,7 @@ const StepperIcon = <M>(h: Html.H<M>, isUp: boolean) =>
  * being typed, so a view that draws several gives each a `key`.
  */
 export const NumberInput = <M>(h: Html.H<M>, props: NumberInputProps<M>) => {
-  const inputSize = props.size ?? "md";
+  const inputSize = props.size ?? props.inputGroup?.size ?? "md";
   const hasNumberSteppers = props.hasNumberSteppers === true;
   const { invalid: _invalid, ...kitProps } = props.props;
   const isReadOnly = kitProps.readOnly === true;
@@ -390,6 +396,7 @@ export const NumberInput = <M>(h: Html.H<M>, props: NumberInputProps<M>) => {
     look: props,
     props: props.props,
     error: props.error,
+    inputGroup: props.inputGroup,
     control: ({
       control,
       status,
@@ -397,6 +404,8 @@ export const NumberInput = <M>(h: Html.H<M>, props: NumberInputProps<M>) => {
       isDisabled,
       isRequired,
       describedBy,
+      name,
+      boxXstyle,
     }) =>
       NumberField.NumberField(h, {
         props: { ...kitProps, disabled: isDisabled, required: isRequired },
@@ -424,6 +433,7 @@ export const NumberInput = <M>(h: Html.H<M>, props: NumberInputProps<M>) => {
                   status !== undefined &&
                     !isDisabled &&
                     statusHoverShadowStyles[status],
+                  boxXstyle,
                   props.controlXstyle,
                 ],
               ),
@@ -440,6 +450,7 @@ export const NumberInput = <M>(h: Html.H<M>, props: NumberInputProps<M>) => {
                     .attr("autofocus", flag(props.hasAutoFocus === true))
                     .attr("data-autofocus", flag(props.hasAutoFocus === true))
                     .attr("aria-required", isRequired ? "true" : undefined)
+                    .attr("aria-label", name)
                     .attr("aria-describedby", describedBy),
                 ),
               ),

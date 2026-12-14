@@ -37,7 +37,6 @@ import {
   type FieldLookStatusType,
   type FieldStatusType,
   type FieldStatusVariant,
-  resolveOptionality,
   statusBorderStyles,
   statusHoverShadowStyles,
   type TextEntryLookProps,
@@ -46,11 +45,7 @@ import {
   wrapperStyles,
 } from "./field.ts";
 import { Icon } from "./Icon.ts";
-import {
-  INPUT_GROUP_ITEM,
-  type InputGroupMember,
-  inputGroupMemberStyles,
-} from "./inputGroupMember.ts";
+import type { InputGroupMember } from "./inputGroupMember.ts";
 import {
   elementOf,
   type OmittedProps,
@@ -253,8 +248,7 @@ const flag = (on: boolean) => (on ? "" : undefined);
  * own place in the tree.
  */
 export const TextInput = <M>(h: Html.H<M>, props: TextInputProps<M>) => {
-  const group = props.inputGroup;
-  const inputSize = props.size ?? group?.size ?? "md";
+  const inputSize = props.size ?? props.inputGroup?.size ?? "md";
   const isReadOnly = props.isReadOnly === true;
   const box = ({
     control,
@@ -263,7 +257,9 @@ export const TextInput = <M>(h: Html.H<M>, props: TextInputProps<M>) => {
     isDisabled,
     isRequired,
     describedBy,
-  }: Omit<FieldControl, "member" | "group">) => {
+    name,
+    boxXstyle,
+  }: FieldControl) => {
     const input = Input.Input(h, {
       element: control(
         withTextEntry(
@@ -287,11 +283,7 @@ export const TextInput = <M>(h: Html.H<M>, props: TextInputProps<M>) => {
           .attr("autofocus", flag(props.hasAutoFocus === true))
           .attr("data-autofocus", flag(props.hasAutoFocus === true))
           .attr("aria-required", isRequired ? "true" : undefined)
-          // Astryx names a member by the group's label, then its own.
-          .attr(
-            "aria-label",
-            group === undefined ? undefined : `${group.label} ${props.label}`,
-          )
+          .attr("aria-label", name)
           .attr("aria-describedby", describedBy),
       ),
       props: { value: props.props.value, disabled: isDisabled },
@@ -311,39 +303,27 @@ export const TextInput = <M>(h: Html.H<M>, props: TextInputProps<M>) => {
         isDisabled && wrapperStyles.disabled,
         status !== undefined && statusBorderStyles[status],
         status !== undefined && !isDisabled && statusHoverShadowStyles[status],
-        group !== undefined && inputGroupMemberStyles.inGroup,
+        boxXstyle,
         props.controlXstyle,
       ],
-    )
-      .attr(INPUT_GROUP_ITEM, group === undefined ? undefined : "")
-      .children(
-        input,
-        status !== undefined &&
-          isAttached &&
-          withThemeProps(
-            Icon(h, { icon: status, size: "md", color: status }),
-            "input-status-icon",
-            { size: "md", status },
-          ),
-      );
+    ).children(
+      input,
+      status !== undefined &&
+        isAttached &&
+        withThemeProps(
+          Icon(h, { icon: status, size: "md", color: status }),
+          "input-status-icon",
+          { size: "md", status },
+        ),
+    );
   };
-  // In a group, the group's field draws the label, description and message,
-  // and its status icon is left out, as Astryx's is.
-  if (group !== undefined)
-    return box({
-      control: group.member,
-      status: props.props.invalid === true ? "error" : props.status?.type,
-      isAttached: false,
-      isDisabled: props.props.disabled === true || group.isDisabled,
-      isRequired: resolveOptionality(props).isRequired,
-      describedBy: group.describedBy,
-    });
   return TextField(h, {
     id: "text-input",
     key: props.key,
     look: props,
     props: props.props,
     error: props.error,
+    inputGroup: props.inputGroup,
     control: box,
   });
 };

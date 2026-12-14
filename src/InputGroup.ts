@@ -9,10 +9,16 @@
  *
  * Astryx's members read the group from React context. Here the members are
  * the third argument, a function of the group, and each member takes it as
- * its `inputGroup`: `TextInput` then draws only its bordered box, named by
- * the group's label and its own, and `Button` joins as an addon. Each takes the
- * group's size unless it sets its own, and is disabled with the group.
- * `InputGroupText` needs nothing from the group.
+ * its `inputGroup`. An input (`TextInput`, `NumberInput`, `Selector`,
+ * `MultiSelector`, `Typeahead`, `DateInput` or `TimeInput`) then draws only
+ * its bordered box and its popup, named by the group's label and its own,
+ * and `Button` joins as an addon. Each takes the group's size unless it sets
+ * its own, and is disabled with the group. `InputGroupText` needs nothing
+ * from the group, and draws a text or an `Icon` addon.
+ *
+ * Unlike Astryx's, an input's box and popup sit in a `display: contents`
+ * `<div>` that holds the input's place in the row, since a view returns one
+ * element.
  *
  * The behavior props, `key`, `props` and `error`, are the kit `Field`'s, as
  * `effect/ui/kit/Field` documents them: `props.disabled` disables the group
@@ -20,10 +26,8 @@
  * look props keep Astryx's names.
  *
  * Left out: the group's own `aria-describedby`, since the kit points each
- * input at the description and the message instead; the other members
- * Astryx's context reaches (`NumberInput`, `Selector`, `DateInput`,
- * `TimeInput`, `Typeahead`, `MultiSelector`, `Tokenizer`), which take no
- * `inputGroup` yet.
+ * input at the description and the message instead; `Tokenizer`, which is
+ * not ported.
  */
 
 import {
@@ -165,9 +169,9 @@ export const InputGroupOmittedProps = {
 
 /**
  * A labelled row that joins an input with its addons, with Astryx's look.
- * `members` draws the row's children, each given the group: a `TextInput`
- * and any `Button` take it as `inputGroup`, and `InputGroupText` draws a
- * text addon.
+ * `members` draws the row's children, each given the group: the input and
+ * any `Button` take it as `inputGroup`, and `InputGroupText` draws a text or
+ * icon addon.
  */
 export const InputGroup = <M>(
   h: Html.H<M>,
