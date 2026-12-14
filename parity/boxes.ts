@@ -1,12 +1,14 @@
 import { type Case, CASE_FOLDERS, CASES } from "./cases.ts";
 
 /**
- * A case that draws a modal dialog, in the top layer over the whole page,
- * which a box can't hold. `scripts/parity.ts` opens each on a page of its
- * own and screenshots the viewport.
+ * A case whose node's props set `isModal`, such as a modal `Dialog` or a
+ * `Drawer`: it draws in the top layer over the whole page, which a box can't
+ * hold. `scripts/parity.ts` opens each on a page of its own and screenshots
+ * the viewport. The flag rides on the node, so a port's own folder declares
+ * it.
  */
-export const isModal = (item: Case) =>
-  item.node.component === "Dialog" && item.node.props.isModal === true;
+export const isModal = ({ node }: Case) =>
+  "isModal" in node.props && node.props.isModal === true;
 
 /**
  * Appends one box per case to `#cases`, the element `scripts/parity.ts`

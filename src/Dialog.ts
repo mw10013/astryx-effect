@@ -226,7 +226,7 @@ const styles = stylex.create({
 });
 
 // Copied from Astryx 0.7.23 `Layer/layerStructureReset.stylex.ts`.
-const layerStructureReset = stylex.create({
+export const layerStructureReset = stylex.create({
   reset: {
     "--step-connector-gap": "initial",
     "--_astryx-text-overflow-wrap": "initial",
@@ -308,6 +308,37 @@ export const DialogOmittedProps = {
   },
 } satisfies OmittedProps;
 
+/**
+ * The container padding of a dialog's or a drawer's content area: the theme's
+ * `padding` on `kind` when `padding` is left out, else the step.
+ */
+export const overlayContainer = (
+  kind: "dialog" | "drawer",
+  padding: SpacingStep | undefined,
+  maxHeight?: string,
+) => {
+  const token = spacingStepToToken[padding ?? 4] as SpacingToken;
+  const ownPadding = padding !== undefined && padding !== 4;
+  const containerMaxHeight = maxHeight === undefined ? {} : { maxHeight };
+  return [
+    ...container(
+      padding === undefined
+        ? { useThemeDefault: kind, ...containerMaxHeight }
+        : {
+            paddingInnerX: token,
+            paddingInnerY: token,
+            paddingOuterX: token,
+            paddingOuterY: token,
+            ...containerMaxHeight,
+          },
+    ),
+    ownPadding && paddingStyles[padding],
+    ownPadding && containerPaddingInlineVarStyles[padding],
+    ownPadding && containerPaddingBlockStartVarStyles[padding],
+    ownPadding && containerPaddingBlockEndVarStyles[padding],
+  ];
+};
+
 const drawDialog = <M>(
   h: Html.H<M>,
   look: DialogLookProps<M>,
@@ -337,27 +368,10 @@ const drawDialog = <M>(
           "inset-inline-start": cssSize(look.position.start ?? "auto"),
           "inset-inline-end": cssSize(look.position.end ?? "auto"),
         };
-  const token = spacingStepToToken[padding ?? 4] as SpacingToken;
-  const ownPadding = padding !== undefined && padding !== 4;
-  const containerMaxHeight = maxHeight === undefined ? {} : { maxHeight };
   return (dialog: DialogParts) => {
     const inner = withStyleX(elementOf(h, "div"), [
       styles.inner,
-      ...container(
-        padding === undefined
-          ? { useThemeDefault: "dialog", ...containerMaxHeight }
-          : {
-              paddingInnerX: token,
-              paddingInnerY: token,
-              paddingOuterX: token,
-              paddingOuterY: token,
-              ...containerMaxHeight,
-            },
-      ),
-      ownPadding && paddingStyles[padding],
-      ownPadding && containerPaddingInlineVarStyles[padding],
-      ownPadding && containerPaddingBlockStartVarStyles[padding],
-      ownPadding && containerPaddingBlockEndVarStyles[padding],
+      ...overlayContainer("dialog", padding, maxHeight),
       isFullscreen && padding === undefined && styles.fullscreenSafeArea,
     ]).children(view(dialog));
     const popup = dialog
@@ -516,17 +530,24 @@ const isDrawn = (content: unknown) =>
   content !== false &&
   content !== "";
 
+/** What a header names and closes its dialog or drawer with. */
+export interface OverlayHeaderParts<M> {
+  readonly kind: "dialog" | "drawer";
+  readonly title: (title: ElementOf<M, "h2">) => ElementOf<M, "h2">;
+  readonly subtitle: (subtitle: ElementOf<M, "p">) => ElementOf<M, "p">;
+  readonly close: ElementOf<M, "button">;
+}
+
 /**
- * A dialog's header, in a `LayoutHeader`: the title, its subtitle, and a close
- * button. `dialog` is the kit's parts `Dialog` hands its view, so the title
- * names the dialog and the close button is its `close` part. Returns the
- * header's root builder.
+ * A dialog's or a drawer's header, in a `LayoutHeader`, with the theme's
+ * `astryx-<kind>-header` targets. Returns the header's root builder.
  */
-export const DialogHeader = <M>(
+export const overlayHeader = <M>(
   h: Html.H<M>,
-  dialog: DialogParts,
+  parts: OverlayHeaderParts<M>,
   props: DialogHeaderProps<M>,
 ): ElementOf<M, "div"> => {
+  const { kind } = parts;
   const hasClose = props.hasClose === true;
   const hasEnd = isDrawn(props.endContent) || hasClose;
   const compensation = props.endContentEdgeCompensation;
@@ -541,7 +562,7 @@ export const DialogHeader = <M>(
   return LayoutHeader(
     h,
     { hasDivider: props.hasDivider },
-    withStyleX(withThemeProps(elementOf(h, "div"), "dialog-header", {}), [
+    withStyleX(withThemeProps(elementOf(h, "div"), `${kind}-header`, {}), [
       headerStyles.container,
       compensateBlock && hasEnd && headerStyles.endBlockEdgeCompensation,
     ]).children(
@@ -549,16 +570,16 @@ export const DialogHeader = <M>(
         withStyleX(
           withThemeProps(
             elementOf(h, "div"),
-            "dialog-header-start-content",
+            `${kind}-header-start-content`,
             {},
           ),
           [headerStyles.actions, headerStyles.startSlot],
         ).children(props.startContent),
       withStyleX(
-        withThemeProps(elementOf(h, "div"), "dialog-header-title-block", {}),
+        withThemeProps(elementOf(h, "div"), `${kind}-header-title-block`, {}),
         headerStyles.titleWrapper,
       ).children(
-        dialog
+        parts
           .title(
             withStyleX(
               withThemeProps(elementOf(h, "h2"), "heading", {
@@ -575,8 +596,8 @@ export const DialogHeader = <M>(
           )
           .children(props.title),
         isDrawn(props.subtitle) &&
-          dialog
-            .description(
+          parts
+            .subtitle(
               Text(h, {
                 type: "body",
                 size: "sm",
@@ -588,7 +609,7 @@ export const DialogHeader = <M>(
       ),
       hasEnd &&
         withStyleX(
-          withThemeProps(elementOf(h, "div"), "dialog-header-end-content", {}),
+          withThemeProps(elementOf(h, "div"), `${kind}-header-end-content`, {}),
           [
             headerStyles.actions,
             headerStyles.endSlot,
@@ -608,10 +629,32 @@ export const DialogHeader = <M>(
                   variant: "ghost" satisfies ButtonVariant,
                   icon: Icon(h, { icon: "close", size: "sm" }),
                   isIconOnly: true,
-                  element: dialog.close(h.button),
+                  element: parts.close,
                 }),
             }),
         ),
     ),
   );
 };
+
+/**
+ * A dialog's header, in a `LayoutHeader`: the title, its subtitle, and a close
+ * button. `dialog` is the kit's parts `Dialog` hands its view, so the title
+ * names the dialog and the close button is its `close` part. Returns the
+ * header's root builder.
+ */
+export const DialogHeader = <M>(
+  h: Html.H<M>,
+  dialog: DialogParts,
+  props: DialogHeaderProps<M>,
+): ElementOf<M, "div"> =>
+  overlayHeader(
+    h,
+    {
+      kind: "dialog",
+      title: (title) => dialog.title(title),
+      subtitle: (subtitle) => dialog.description(subtitle),
+      close: dialog.close(h.button),
+    },
+    props,
+  );

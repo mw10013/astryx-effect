@@ -540,6 +540,22 @@ const PORTS = [
     narrowed: { statusVariant: "'attached' | 'detached'" },
   },
   { name: "InfoTip", file: "InfoTip.ts", lookProps: "InfoTipLookProps" },
+  {
+    name: "Drawer",
+    file: "Drawer.ts",
+    lookProps: "DrawerLookProps",
+    unlisted: ["xstyle"],
+    // The kit's drawer has no `role="alertdialog"`.
+    narrowed: { purpose: "'form' | 'info'" },
+  },
+  // `hasClose` draws the kit's `close` part, where Astryx draws a close
+  // button for `onOpenChange`.
+  {
+    name: "DrawerHeader",
+    file: "Drawer.ts",
+    args: "unknown",
+    unlisted: ["hasClose"],
+  },
 ] as const;
 
 const LITERALS =
