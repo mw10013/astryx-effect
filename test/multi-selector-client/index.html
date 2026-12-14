@@ -26,15 +26,30 @@
 
       const Message = UiSchema.TaggedEnum({
         Picked: { value: Schema.Array(Schema.String) },
+        Created: { value: Schema.Array(Schema.String), query: Schema.String },
       });
+      const onEmit = {
+        Picked: ({ value }) => Message.Picked({ value }),
+        Created: ({ value, query }) => Message.Created({ value, query }),
+      };
 
       const Page = Html.component({
         name: "Page",
-        model: Schema.Struct({ tags: Schema.Array(Schema.String) }),
+        model: Schema.Struct({
+          tags: Schema.Array(Schema.String),
+          created: Schema.Array(Schema.String),
+        }),
         message: Message,
       }).make({
-        init: () => ({ tags: [] }),
-        update: ($, { value }) => $.evolve({ tags: () => value }),
+        init: () => ({ tags: [], created: [] }),
+        update: {
+          Picked: ($, { value }) => $.evolve({ tags: () => value }),
+          Created: ($, { value, query }) =>
+            $.evolve({
+              tags: () => value,
+              created: (created) => [...created, query],
+            }),
+        },
         view: (h, model) =>
           h.div.children(
             MultiSelector(h, {
@@ -45,7 +60,7 @@
               hasSelectAll: true,
               hasClear: true,
               props: { value: model.tags },
-              onEmit: { Picked: ({ value }) => Message.Picked({ value }) },
+              onEmit,
             }),
             MultiSelector(h, {
               key: "search",
@@ -55,7 +70,16 @@
               hasSearch: true,
               hasSelectAll: true,
               props: { value: model.tags },
-              onEmit: { Picked: ({ value }) => Message.Picked({ value }) },
+              onEmit,
+            }),
+            MultiSelector(h, {
+              key: "create",
+              label: "New tags",
+              options: [...TAGS, ...model.created],
+              hasSearch: true,
+              hasCreate: true,
+              props: { value: model.tags },
+              onEmit,
             }),
             h.output.children(`tags=${model.tags.join(",")}`),
           ),

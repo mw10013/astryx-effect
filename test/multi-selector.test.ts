@@ -111,4 +111,40 @@ describe("MultiSelector", () => {
       }),
     60_000,
   );
+
+  it(
+    "with create, Enter on a new query creates it, and an existing label offers no create row",
+    () =>
+      withPage(async (page) => {
+        await page
+          .getByRole("combobox", { name: "New tags", exact: true })
+          .click();
+        const search = page.getByRole("combobox", { name: "Search options" });
+        const options = page.getByRole("option");
+        await search.waitFor();
+
+        // A query no label equals shows the create row first; Enter picks it.
+        await search.pressSequentially("Linen");
+        await page
+          .getByRole("option", { name: 'Create "Linen"', exact: true })
+          .waitFor();
+        assert.deepStrictEqual(await options.allTextContents(), [
+          'Create "Linen"',
+        ]);
+        await page.keyboard.press("Enter");
+        await outputIs(page, "tags=Linen");
+
+        // The search clears, and the option the app added shows selected.
+        const linen = page.getByRole("option", { name: "Linen", exact: true });
+        await linen.waitFor();
+        assert.strictEqual(await linen.getAttribute("aria-selected"), "true");
+        assert.strictEqual(await search.inputValue(), "");
+
+        // A query that is an option's label, in any case, creates nothing.
+        await search.pressSequentially("sale");
+        await page.getByRole("option", { name: "Sale", exact: true }).waitFor();
+        assert.deepStrictEqual(await options.allTextContents(), ["Sale"]);
+      }),
+    60_000,
+  );
 });

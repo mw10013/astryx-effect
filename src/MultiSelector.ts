@@ -12,16 +12,21 @@
  *
  * The behavior is the kit's, as `effect/ui/kit/Select` and
  * `effect/ui/kit/Combobox` document it: the keyboard, the popup, picking a
- * row while the list stays open, and the form inputs. Its one event is
- * `Picked`, the whole new selection. With `hasSearch`, the kit's combobox
- * closes the list on a pick that a query filtered, and the kit's matcher
- * ignores accents and punctuation besides case.
+ * row while the list stays open, and the form inputs. It emits `Picked`, the
+ * whole new selection, and `Created`. With `hasSearch`, the kit's combobox
+ * clears the query on a pick that it filtered, and the kit's matcher ignores
+ * accents and punctuation besides case.
  *
  * The selector holds whether its list is open, the search's text, and the
  * values selected when the list opened, so each run of options and each
  * section lists those first, as Astryx's does. The select-all row is a kit
  * item of its own value, which `Picked` turns into every enabled option the
- * list draws, or none of them.
+ * list draws, or none of them. With `hasCreate`, so is the `Create "<query>"`
+ * row, drawn first while the trimmed query equals no option's label under the
+ * kit's matcher. Picking it emits `Created`, the query and the selection with
+ * it added, and the app adds the option. The kit's `autoHighlight` highlights
+ * the first row as the query changes, so Enter picks the create row where
+ * Astryx's Enter creates with no row highlighted.
  *
  * The bordered box is a `<div>` around the kit's trigger `<button>`, as in
  * Astryx; the button's `::after` covers the box, so a press anywhere on it
@@ -31,10 +36,10 @@
  * Astryx keeps it on the trigger, so the option's keyboard ring draws on its
  * `:focus-visible`.
  *
- * Left out: the clear button in the search row; `hasCreate`; option
- * actions; the bottom sheet; `statusVariant: 'tooltip'`, which hides the
- * status message behind hover and focus; use `attached` or `detached`
- * (#146).
+ * Left out: the clear button in the search row; the announcements of the
+ * create row and of a created option; option actions; the bottom sheet;
+ * `statusVariant: 'tooltip'`, which hides the status message behind hover
+ * and focus; use `attached` or `detached` (#146).
  */
 
 import { layerAnimations } from "@astryxdesign/core/Layer/layerAnimations.stylex";
@@ -139,6 +144,8 @@ const IOS = "@supports (-webkit-touch-callout: none)";
 
 // Astryx's sentinel for the select-all row.
 const SELECT_ALL = "__xds_select_all__";
+// Astryx's prefix for the create row's value, before the query it creates.
+const CREATE = "__astryx_multi_selector_create__";
 
 // Copied from Astryx 0.7.23 `MultiSelector/MultiSelector.tsx`. `trigger`
 // adds the `::after` that carries a press on the box to the button.
@@ -597,6 +604,8 @@ const HeldProps = Schema.Struct({
   hasSearch: Schema.Boolean,
   hasSelectAll: Schema.Boolean,
   selectAllLabel: Schema.String,
+  /** A search that can create: `hasSearch` and `hasCreate`, not loading. */
+  hasCreate: Schema.Boolean,
 });
 type HeldProps = typeof HeldProps.Type;
 
@@ -610,9 +619,14 @@ const HeldModel = Schema.Struct({
 });
 type HeldModel = typeof HeldModel.Type;
 
-/** What the selector emits: the whole new selection. */
+/**
+ * What the selector emits: `Picked`, the whole new selection, or `Created`,
+ * the trimmed query of the create row picked and the selection with it
+ * added, Astryx's `create` change. The app adds an option for the query.
+ */
 export const MultiSelectorEvents = UiSchema.TaggedEnum({
   Picked: { value: Schema.Array(Schema.String) },
+  Created: { value: Schema.Array(Schema.String), query: Schema.String },
 });
 
 const MultiSelectorMessage = UiSchema.TaggedEnum({
@@ -648,6 +662,16 @@ const itemOf = (option: string | MultiSelectorOptionData): Item =>
         label: option.label ?? option.value,
         disabled: option.disabled,
       };
+
+/** Every option, sections' included, in order. */
+const itemsOf = (options: readonly MultiSelectorOption[]): readonly Item[] =>
+  options.flatMap((option) =>
+    typeof option !== "string" && "type" in option
+      ? option.type === "section"
+        ? option.options.map(itemOf)
+        : []
+      : [itemOf(option)],
+  );
 
 const filter = KitCombobox.makeComboboxFilter(LOCALE);
 
@@ -706,9 +730,24 @@ interface Listing {
   readonly hasSelectAllRow: boolean;
   /** A query filters the list. */
   readonly isSearching: boolean;
-  /** The kit's items: the select-all row, when drawn, and `items`. */
+  /** The create row, while the query names no option. */
+  readonly create: Item | undefined;
+  /** The kit's items: the create and select-all rows, when drawn, and `items`. */
   readonly kitItems: readonly Item[];
 }
+
+/** The create row for a query no option's label equals, as Astryx's `hasLabel`. */
+const createOf = (props: HeldProps, query: string): Item | undefined => {
+  const trimmed = query.trim();
+  if (!props.hasCreate || trimmed === "") return undefined;
+  const isTaken = itemsOf(props.options).some(
+    ({ label }) =>
+      filter.contains(label, trimmed) && filter.contains(trimmed, label),
+  );
+  return isTaken
+    ? undefined
+    : { value: `${CREATE}${trimmed}`, label: `Create "${trimmed}"` };
+};
 
 const listingOf = (props: HeldProps, model: HeldModel): Listing => {
   const query = props.hasSearch ? model.query : "";
@@ -724,6 +763,7 @@ const listingOf = (props: HeldProps, model: HeldModel): Listing => {
   const enabled = items.filter((item) => item.disabled !== true);
   const picked = enabled.filter((item) => chosen.has(item.value)).length;
   const hasSelectAllRow = props.hasSelectAll && items.length > 0;
+  const create = createOf(props, query);
   return {
     blocks,
     items,
@@ -735,9 +775,14 @@ const listingOf = (props: HeldProps, model: HeldModel): Listing => {
           : "none",
     hasSelectAllRow,
     isSearching: query !== "",
-    kitItems: hasSelectAllRow
-      ? [{ value: SELECT_ALL, label: props.selectAllLabel }, ...items]
-      : items,
+    create,
+    kitItems: [
+      ...(create === undefined ? [] : [create]),
+      ...(hasSelectAllRow
+        ? [{ value: SELECT_ALL, label: props.selectAllLabel }]
+        : []),
+      ...items,
+    ],
   };
 };
 
@@ -752,9 +797,8 @@ const valuesOf = (value: KitSelect.SelectValue): readonly string[] =>
 const pickedValue = (
   props: HeldProps,
   model: HeldModel,
-  next: KitSelect.SelectValue,
+  values: readonly string[],
 ): readonly string[] => {
-  const values = valuesOf(next);
   if (!values.includes(SELECT_ALL)) return values;
   const listing = listingOf(props, model);
   const enabled = listing.items
@@ -792,12 +836,24 @@ const HeldMultiSelector = Html.component({
     RequestedMultiSelectorQuery: ($, { query }) => $.evolve({ query }),
     HighlightedMultiSelector: ($, { isKey }) =>
       $.evolve({ isKeyHighlight: isKey }),
-    PickedMultiSelector: ($, { value }) =>
-      $.emit(
-        MultiSelectorEvents.Picked({
-          value: pickedValue($.props, $.model, value),
-        }),
-      ),
+    PickedMultiSelector: ($, { value }) => {
+      const values = valuesOf(value);
+      const query = values
+        .find((next) => next.startsWith(CREATE))
+        ?.slice(CREATE.length);
+      return $.emit(
+        query === undefined
+          ? MultiSelectorEvents.Picked({
+              value: pickedValue($.props, $.model, values),
+            })
+          : MultiSelectorEvents.Created({
+              value: $.props.value.includes(query)
+                ? $.props.value
+                : [...$.props.value, query],
+              query,
+            }),
+      );
+    },
     ClearedMultiSelector: ($) =>
       $.emit(MultiSelectorEvents.Picked({ value: [] })),
   },
@@ -807,6 +863,7 @@ const HeldMultiSelector = Html.component({
       hasSearch,
       hasSelectAll: _hasSelectAll,
       selectAllLabel: _selectAllLabel,
+      hasCreate,
       value,
       ...props
     } = p.props;
@@ -845,6 +902,7 @@ const HeldMultiSelector = Html.component({
           value,
           multiple: true,
           inputInPopup: true,
+          autoHighlight: hasCreate,
           locale: LOCALE,
         },
         onEmit: {
@@ -938,6 +996,8 @@ export interface MultiSelectorLookProps extends FieldLookProps {
   readonly selectAllLabel?: string | undefined;
   /** A search field at the top of the list, which filters it. */
   readonly hasSearch?: boolean | undefined;
+  /** With `hasSearch`, a `Create "<query>"` row first while no option's label is the query. */
+  readonly hasCreate?: boolean | undefined;
   /** The search field's placeholder; "Search…" by default. */
   readonly searchPlaceholder?: string | undefined;
   /** The list's text with no options; "No options" by default. */
@@ -961,7 +1021,7 @@ export interface MultiSelectorOptions<M> extends MultiSelectorLookProps {
   readonly props: MultiSelectorProps & {
     readonly invalid?: boolean | undefined;
   };
-  /** `Picked`, the whole new selection. */
+  /** `Picked`, the whole new selection, and `Created`. */
   readonly onEmit?: HeldOptions<M>["onEmit"];
   /** The kit's error part while `props.invalid`; "Invalid value", hidden, when left out. */
   readonly error?: string | undefined;
@@ -977,11 +1037,6 @@ export const MultiSelectorOmittedProps = {
     rule: "react-runtime",
     reason:
       "An async handler whose promise drives the pending state; `Picked` sends a message.",
-  },
-  hasCreate: {
-    rule: "out-of-scope",
-    reason:
-      "The row that creates an option from the query; the kit's lists pick only the items they hold.",
   },
   isDisabled: {
     rule: "kit-owns-it",
@@ -1111,7 +1166,10 @@ const display = <M>(
   }
 };
 
-/** The list's rows: the select-all row, the options, dividers and sections. */
+/**
+ * The list's rows: the create row, the select-all row, the options, dividers
+ * and sections.
+ */
 const rows = <M>(
   h: Html.H<M>,
   options: MultiSelectorOptions<M>,
@@ -1121,30 +1179,35 @@ const rows = <M>(
   const chosen = new Set(options.props.value);
   const isEnd = options.indicatorPosition === "end";
   const idKey = options.key ?? options.label;
-  const row = (item: Item, isSelectAll: boolean) => {
+  // The create row is a plain labelled option, never selected, with no
+  // checkbox, as Astryx's.
+  const row = (item: Item, kind: "option" | "select-all" | "create") => {
+    const isSelectAll = kind === "select-all";
     const isSelected = isSelectAll
       ? parts.selectAll === "all"
-      : chosen.has(item.value);
+      : kind === "option" && chosen.has(item.value);
     const isDisabled = item.disabled === true;
     const isHighlighted = parts.highlighted === item.value;
-    const checkbox = withStyleX(elementOf(h, "div"), [
-      styles.checkbox,
-      isEnd && styles.checkboxEnd,
-    ])
-      .attr("inert", "")
-      .children(
-        CheckboxInput(h, {
-          key: `${idKey}-${item.value}`,
-          label: "",
-          isLabelHidden: true,
-          size: size === "lg" ? "md" : size,
-          props: {
-            checked: isSelected,
-            indeterminate: isSelectAll && parts.selectAll === "some",
-            disabled: isDisabled,
-          },
-        }),
-      );
+    const checkbox =
+      kind !== "create" &&
+      withStyleX(elementOf(h, "div"), [
+        styles.checkbox,
+        isEnd && styles.checkboxEnd,
+      ])
+        .attr("inert", "")
+        .children(
+          CheckboxInput(h, {
+            key: `${idKey}-${item.value}`,
+            label: "",
+            isLabelHidden: true,
+            size: size === "lg" ? "md" : size,
+            props: {
+              checked: isSelected,
+              indeterminate: isSelectAll && parts.selectAll === "some",
+              disabled: isDisabled,
+            },
+          }),
+        );
     const base = withStyleX(
       withThemeProps(
         parts.item({ element: elementOf(h, "div"), value: item.value }),
@@ -1184,7 +1247,8 @@ const rows = <M>(
       isEnd && checkbox,
     );
   };
-  if (parts.items.length === 0) {
+  // A create row is a result of its own, so the empty state stays out.
+  if (parts.items.length === 0 && parts.create === undefined) {
     const text = parts.isSearching
       ? (options.emptySearchText ?? "No results found")
       : (options.emptyText ?? "No options");
@@ -1201,10 +1265,11 @@ const rows = <M>(
     ];
   }
   return [
+    parts.create !== undefined && row(parts.create, "create"),
     parts.hasSelectAllRow &&
       row(
         { value: SELECT_ALL, label: options.selectAllLabel ?? "Select all" },
-        true,
+        "select-all",
       ),
     ...parts.blocks.flatMap((block) => {
       if (block.kind === "divider") {
@@ -1212,7 +1277,7 @@ const rows = <M>(
           .attr("aria-hidden", "true")
           .key(`divider-${block.key}`);
       }
-      const items = block.items.map((item) => row(item, false));
+      const items = block.items.map((item) => row(item, "option"));
       return block.kind === "run" || block.title === undefined
         ? items
         : parts
@@ -1252,15 +1317,7 @@ export const MultiSelector = <M>(
   const { invalid, ...props } = options.props;
   const isRequired = options.isRequired === true && options.isOptional !== true;
   const labels = new Map(
-    options.options
-      .flatMap((option) =>
-        typeof option !== "string" && "type" in option
-          ? option.type === "section"
-            ? option.options.map(itemOf)
-            : []
-          : [itemOf(option)],
-      )
-      .map((item) => [item.value, item.label]),
+    itemsOf(options.options).map((item) => [item.value, item.label]),
   );
   const selected = props.value.map((value) => ({
     value,
@@ -1275,6 +1332,9 @@ export const MultiSelector = <M>(
       hasSearch,
       hasSelectAll: options.hasSelectAll === true,
       selectAllLabel: options.selectAllLabel ?? "Select all",
+      // Astryx offers nothing while loading: a label about to arrive is not new.
+      hasCreate:
+        hasSearch && options.hasCreate === true && options.isLoading !== true,
     },
     onEmit: options.onEmit,
     view: (parts) =>

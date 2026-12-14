@@ -45,6 +45,7 @@ export const MultiSelectorSections = Html.component({
       onEmit: {
         Picked: ({ value }) =>
           MultiSelectorSectionsMessage.PickedFabrics({ value }),
+        Created: () => undefined,
       },
     }),
 });
