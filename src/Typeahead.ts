@@ -142,8 +142,9 @@ const wrapperSizeStyles = stylex.create({
   lg: { minHeight: sizeVars["--size-element-lg"] },
 });
 
-// Copied from Astryx 0.7.23 `Typeahead/BaseTypeahead.tsx`.
-const baseStyles = stylex.create({
+// Copied from Astryx 0.7.23 `Typeahead/BaseTypeahead.tsx`: the input, which
+// `Tokenizer` draws too.
+export const typeaheadInputStyles = stylex.create({
   input: {
     display: "block",
     flex: 1,
@@ -166,9 +167,13 @@ const baseStyles = stylex.create({
       color: colorVars["--color-text-secondary"],
     },
   },
-  inputDisabled: {
+  disabled: {
     cursor: "default",
   },
+});
+
+// Copied from Astryx 0.7.23 `Typeahead/BaseTypeahead.tsx`.
+const baseStyles = stylex.create({
   dropdown: {
     boxSizing: "border-box",
     maxHeight: "min(300px, var(--available-height))",
@@ -552,6 +557,120 @@ export const TypeaheadOmittedProps = {
   },
 } satisfies OmittedProps;
 
+type ComboboxParts<M> = Parameters<
+  NonNullable<Parameters<typeof KitCombobox.Combobox<M>>[1]["view"]>
+>[0];
+
+/**
+ * Astryx's `BaseTypeahead` popup, which `Tokenizer` draws too: the matches
+ * under the field, a check on the selected one, and the empty text.
+ */
+export const typeaheadPopup = <M>(
+  h: Html.H<M>,
+  combobox: Pick<
+    ComboboxParts<M>,
+    "positioner" | "popup" | "list" | "items" | "highlighted" | "item" | "empty"
+  >,
+  options: {
+    readonly size: TypeaheadSize;
+    readonly selected: KitCombobox.ComboboxValue | undefined;
+    readonly emptySearchText: string | undefined;
+  },
+) => {
+  const { size } = options;
+  return combobox
+    .positioner(
+      withStyleX(elementOf(h, "div"), [
+        layerTextReset.reset,
+        positionerStyles.base,
+      ]),
+    )
+    .children(
+      withStyleX(
+        withThemeProps(
+          combobox.popup(elementOf(h, "div")),
+          "typeahead-popup",
+          {},
+        ),
+        [
+          surfaceEdgeStyles.edgeWithFocusRing,
+          surfaceStyles.surface,
+          layerAnimations.below,
+        ],
+      ).children(
+        withStyleX(
+          withThemeProps(
+            combobox.list(elementOf(h, "div")),
+            "typeahead-dropdown",
+            {},
+          ),
+          baseStyles.dropdown,
+        )
+          .attr("aria-label", "Search results")
+          .children(
+            combobox.items.map((item) => {
+              const isSelected = item.value === options.selected;
+              const isHighlighted = combobox.highlighted === item.value;
+              return withStyleX(
+                withThemeProps(
+                  combobox.item({
+                    element: elementOf(h, "div"),
+                    value: item.value,
+                  }),
+                  "typeahead-option",
+                  {
+                    size,
+                    highlighted: isHighlighted ? "highlighted" : undefined,
+                    selected: isSelected ? "selected" : undefined,
+                  },
+                ),
+                [
+                  baseStyles.item,
+                  itemSizeStyles[size],
+                  isHighlighted && baseStyles.itemHighlighted,
+                  isSelected && baseStyles.itemSelected,
+                ],
+              ).children(
+                withStyleX(
+                  elementOf(h, "span"),
+                  baseStyles.itemContent,
+                ).children(
+                  withStyleX(
+                    withThemeProps(elementOf(h, "div"), "typeahead-item", {}),
+                    itemStyles.container,
+                  ).children(
+                    withStyleX(
+                      elementOf(h, "div"),
+                      itemStyles.content,
+                    ).children(
+                      withStyleX(
+                        elementOf(h, "span"),
+                        itemStyles.label,
+                      ).children(item.label),
+                    ),
+                  ),
+                ),
+                isSelected &&
+                  Icon(h, {
+                    icon: "check",
+                    xstyle: checkStyles.primary,
+                    size: "sm",
+                  }),
+              );
+            }),
+            withStyleX(
+              withThemeProps(
+                combobox.empty(elementOf(h, "div")),
+                "typeahead-empty-state",
+                {},
+              ),
+              combobox.items.length === 0 && baseStyles.emptyState,
+            ).children(options.emptySearchText ?? "No results found"),
+          ),
+      ),
+    );
+};
+
 const flag = (on: boolean) => (on ? "" : undefined);
 
 /**
@@ -644,8 +763,8 @@ export const Typeahead = <M>(h: Html.H<M>, options: TypeaheadOptions<M>) => {
                     xstyle: styles.tokenOverlay,
                   }).attr("aria-hidden", "true"),
                 withStyleX(combobox.input(control(h.input)), [
-                  baseStyles.input,
-                  isDisabled && baseStyles.inputDisabled,
+                  typeaheadInputStyles.input,
+                  isDisabled && typeaheadInputStyles.disabled,
                   showToken && styles.inputHidden,
                 ])
                   .attr("type", "text")
@@ -684,104 +803,11 @@ export const Typeahead = <M>(h: Html.H<M>, options: TypeaheadOptions<M>) => {
                   statusIcon,
                 ),
             ),
-            combobox
-              .positioner(
-                withStyleX(elementOf(h, "div"), [
-                  layerTextReset.reset,
-                  positionerStyles.base,
-                ]),
-              )
-              .children(
-                withStyleX(
-                  withThemeProps(
-                    combobox.popup(elementOf(h, "div")),
-                    "typeahead-popup",
-                    {},
-                  ),
-                  [
-                    surfaceEdgeStyles.edgeWithFocusRing,
-                    surfaceStyles.surface,
-                    layerAnimations.below,
-                  ],
-                ).children(
-                  withStyleX(
-                    withThemeProps(
-                      combobox.list(elementOf(h, "div")),
-                      "typeahead-dropdown",
-                      {},
-                    ),
-                    baseStyles.dropdown,
-                  )
-                    .attr("aria-label", "Search results")
-                    .children(
-                      combobox.items.map((item) => {
-                        const isSelected = item.value === props.value;
-                        const isHighlighted =
-                          combobox.highlighted === item.value;
-                        return withStyleX(
-                          withThemeProps(
-                            combobox.item({
-                              element: elementOf(h, "div"),
-                              value: item.value,
-                            }),
-                            "typeahead-option",
-                            {
-                              size,
-                              highlighted: isHighlighted
-                                ? "highlighted"
-                                : undefined,
-                              selected: isSelected ? "selected" : undefined,
-                            },
-                          ),
-                          [
-                            baseStyles.item,
-                            itemSizeStyles[size],
-                            isHighlighted && baseStyles.itemHighlighted,
-                            isSelected && baseStyles.itemSelected,
-                          ],
-                        ).children(
-                          withStyleX(
-                            elementOf(h, "span"),
-                            baseStyles.itemContent,
-                          ).children(
-                            withStyleX(
-                              withThemeProps(
-                                elementOf(h, "div"),
-                                "typeahead-item",
-                                {},
-                              ),
-                              itemStyles.container,
-                            ).children(
-                              withStyleX(
-                                elementOf(h, "div"),
-                                itemStyles.content,
-                              ).children(
-                                withStyleX(
-                                  elementOf(h, "span"),
-                                  itemStyles.label,
-                                ).children(item.label),
-                              ),
-                            ),
-                          ),
-                          isSelected &&
-                            Icon(h, {
-                              icon: "check",
-                              xstyle: checkStyles.primary,
-                              size: "sm",
-                            }),
-                        );
-                      }),
-                      withStyleX(
-                        withThemeProps(
-                          combobox.empty(elementOf(h, "div")),
-                          "typeahead-empty-state",
-                          {},
-                        ),
-                        combobox.items.length === 0 && baseStyles.emptyState,
-                      ).children(options.emptySearchText ?? "No results found"),
-                    ),
-                ),
-              ),
+            typeaheadPopup(h, combobox, {
+              size,
+              selected: props.value,
+              emptySearchText: options.emptySearchText,
+            }),
           ];
         },
       }),
