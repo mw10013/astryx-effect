@@ -1,0 +1,49 @@
+import { InputGroup, InputGroupText } from "@astryxdesign/core/InputGroup";
+import { Tokenizer } from "@astryxdesign/core/Tokenizer";
+import { createStaticSource } from "@astryxdesign/core/Typeahead";
+import { createElement } from "react";
+
+import type { Renderers } from "#parity/astryx.ts";
+import type { NodeOf } from "#parity/cases.ts";
+import { glyphComponent, loose } from "#parity/shared/astryx.ts";
+
+const toAstryxTokenizerProps = ({
+  props,
+  error,
+  status,
+  startIcon,
+  ...look
+}: NodeOf<"Tokenizer">["props"]) => {
+  const item = ({ value, label }: { value: string; label: string }) => ({
+    id: value,
+    label,
+  });
+  return {
+    ...look,
+    startIcon:
+      startIcon === undefined || typeof startIcon === "string"
+        ? startIcon
+        : glyphComponent(startIcon),
+    searchSource: createStaticSource(props.items.map(item)),
+    value: props.value.map(item),
+    isDisabled: props.disabled,
+    debounceMs: 0,
+    status: props.invalid === true ? { type: "error", message: error } : status,
+    onChange: () => undefined,
+  };
+};
+
+export const renderers: Renderers = {
+  Tokenizer: (node) =>
+    createElement(loose(Tokenizer), toAstryxTokenizerProps(node.props)),
+  TokenizerInGroup: ({ props: { tokenizer, addon, ...group } }) =>
+    createElement(
+      loose(InputGroup),
+      group,
+      createElement(loose(InputGroupText), { key: "addon" }, addon),
+      createElement(loose(Tokenizer), {
+        key: "tokenizer",
+        ...toAstryxTokenizerProps(tokenizer),
+      }),
+    ),
+};

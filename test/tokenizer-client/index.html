@@ -1,0 +1,90 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Tokenizer picks</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Effect from "effect/Effect";
+      import * as Layer from "effect/Layer";
+      import * as Schema from "effect/Schema";
+      import * as BrowserHost from "effect/ui/html/BrowserHost";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import { Tokenizer, TokenizerItem } from "../../src/Tokenizer.ts";
+
+      const TAGS = [
+        { value: "sale", label: "Sale" },
+        { value: "new", label: "New arrival" },
+        { value: "gift", label: "Gift idea" },
+        { value: "staff", label: "Staff pick" },
+      ];
+      const Items = Schema.Array(TokenizerItem);
+
+      const Message = UiSchema.TaggedEnum({
+        PickedTags: { value: Items },
+        PickedCapped: { value: Items },
+        Queried: { query: Schema.String },
+      });
+
+      const Page = Html.component({
+        name: "Page",
+        model: Schema.Struct({
+          tags: Items,
+          capped: Items,
+          query: Schema.String,
+        }),
+        message: Message,
+      }).make({
+        init: () => ({ tags: [], capped: [], query: "" }),
+        update: {
+          PickedTags: ($, { value }) => $.evolve({ tags: () => value }),
+          PickedCapped: ($, { value }) => $.evolve({ capped: () => value }),
+          Queried: ($, { query }) => $.evolve({ query: () => query }),
+        },
+        view: (h, model) =>
+          h.div.children(
+            Tokenizer(h, {
+              key: "tags",
+              label: "Tags",
+              placeholder: "Add tags...",
+              props: { items: TAGS, value: model.tags },
+              onEmit: {
+                Picked: ({ value }) => Message.PickedTags({ value }),
+                Created: () => undefined,
+                Queried: ({ query }) => Message.Queried({ query }),
+              },
+            }),
+            Tokenizer(h, {
+              key: "capped",
+              label: "Two tags",
+              maxEntries: 2,
+              props: { items: TAGS, value: model.capped },
+              onEmit: {
+                Picked: ({ value }) => Message.PickedCapped({ value }),
+                Created: () => undefined,
+                Queried: () => undefined,
+              },
+            }),
+            h.output
+              .attr("id", "tags")
+              .children(`tags=${model.tags.map((tag) => tag.value).join(",")}`),
+            h.output
+              .attr("id", "capped")
+              .children(
+                `capped=${model.capped.map((tag) => tag.value).join(",")}`,
+              ),
+            h.output.attr("id", "query").children(`query=${model.query}`),
+          ),
+      });
+      BrowserHost.mount(Page, {}, document.querySelector("#mounted"), {
+        head: false,
+        key: "page",
+      }).pipe(Layer.launch, Effect.runFork);
+    </script>
+  </body>
+</html>

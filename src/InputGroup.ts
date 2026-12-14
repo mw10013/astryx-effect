@@ -10,9 +10,9 @@
  * Astryx's members read the group from React context. Here the members are
  * the third argument, a function of the group, and each member takes it as
  * its `inputGroup`. An input (`TextInput`, `NumberInput`, `Selector`,
- * `MultiSelector`, `Typeahead`, `DateInput` or `TimeInput`) then draws only
- * its bordered box and its popup, named by the group's label and its own,
- * and `Button` joins as an addon. Each takes the group's size unless it sets
+ * `MultiSelector`, `Typeahead`, `Tokenizer`, `DateInput` or `TimeInput`)
+ * then draws only its bordered box and its popup, named by the group's label
+ * and its own, and `Button` joins as an addon. Each takes the group's size unless it sets
  * its own, and is disabled with the group. `InputGroupText` needs nothing
  * from the group, and draws a text or an `Icon` addon.
  *
@@ -26,8 +26,7 @@
  * look props keep Astryx's names.
  *
  * Left out: the group's own `aria-describedby`, since the kit points each
- * input at the description and the message instead; `Tokenizer`, which is
- * not ported.
+ * input at the description and the message instead.
  */
 
 import {

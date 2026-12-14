@@ -295,6 +295,11 @@ export interface TokenBehaviorProps<M> {
   readonly onPress?: KitButtonOptions<M>["onPress"];
   /** Sent when the remove button is pressed; draws it. */
   readonly onRemove?: KitButtonOptions<M>["onPress"];
+  /**
+   * The remove button's own builder, such as the kit combobox's `chipRemove`
+   * part, which handles its press; draws it in place of `onRemove`'s.
+   */
+  readonly removeElement?: ElementOf<M, "button"> | undefined;
 }
 
 export type TokenProps<M> = TokenLookProps<M> & TokenBehaviorProps<M>;
@@ -347,22 +352,26 @@ export const Token = <M>(
       styles.endContent,
       isButton && styles.aboveAction,
     ]).children(props.endContent);
+  const remove = (element: ElementOf<M, "button">) =>
+    withStyleX(element, [
+      focusOutlineStyles.focusVisible,
+      styles.removeButton,
+      interactionOverlayStyles.backgroundImage,
+    ])
+      .attr("aria-label", `Remove ${props.label}`)
+      .attr("data-astryx-token-remove", "")
+      .children(
+        Icon(h, { icon: "close", xstyle: removeIconStyles.xsm, size: "sm" }),
+      );
   const removeButton =
-    props.onRemove !== undefined &&
-    KitButton.Button(h, {
-      element: withStyleX(elementOf(h, "button"), [
-        focusOutlineStyles.focusVisible,
-        styles.removeButton,
-        interactionOverlayStyles.backgroundImage,
-      ])
-        .attr("aria-label", `Remove ${props.label}`)
-        .attr("data-astryx-token-remove", "")
-        .children(
-          Icon(h, { icon: "close", xstyle: removeIconStyles.xsm, size: "sm" }),
-        ),
-      props: disabledProps,
-      onPress: props.onRemove,
-    });
+    props.removeElement === undefined
+      ? props.onRemove !== undefined &&
+        KitButton.Button(h, {
+          element: remove(elementOf(h, "button")),
+          props: disabledProps,
+          onPress: props.onRemove,
+        })
+      : remove(props.removeElement);
   const root = withStyleX(
     withThemeProps(elementOf(h, "span"), "token", {
       color,
