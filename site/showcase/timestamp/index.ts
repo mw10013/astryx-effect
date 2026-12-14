@@ -2,6 +2,8 @@ import type { Showcase } from "#site/showcase.ts";
 
 import { TimestampFormats } from "./examples/TimestampFormats.ts";
 import timestampFormatsCode from "./examples/TimestampFormats.ts?raw";
+import { TimestampHoverCard } from "./examples/TimestampHoverCard.ts";
+import timestampHoverCardCode from "./examples/TimestampHoverCard.ts?raw";
 import { TimestampLink } from "./examples/TimestampLink.ts";
 import timestampLinkCode from "./examples/TimestampLink.ts?raw";
 import { TimestampLive } from "./examples/TimestampLive.ts";
@@ -27,7 +29,7 @@ export const showcase: Showcase = {
       id: "relative",
       title: "Relative",
       description:
-        "auto, the default, is relative within seven days and the date and time after; relative_short is the narrow phrase. now gives the instant they count from.",
+        "auto, the default, is relative within seven days and the date and time after; relative_short is the narrow phrase. now gives the instant they count from. Hover or focus a relative time for its full date, copyable. Each such timestamp under one parent takes a key.",
       code: timestampRelativeCode,
       render: (h) => TimestampRelative(h, {}),
     },
@@ -46,6 +48,14 @@ export const showcase: Showcase = {
         "href makes the time a link, such as a comment's permalink, underlined on hover.",
       code: timestampLinkCode,
       render: (h) => TimestampLink(h, {}),
+    },
+    {
+      id: "hover-card",
+      title: "Hover card",
+      description:
+        "tooltipEntries puts its rows in the hover card, on any format: one instant in several zones and formats, each row copyable with isCopyable. A linked timestamp opens it from the link.",
+      code: timestampHoverCardCode,
+      render: (h) => TimestampHoverCard(h, {}),
     },
   ],
 };

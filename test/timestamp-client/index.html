@@ -1,0 +1,52 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Timestamp</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as DateTime from "effect/DateTime";
+      import * as Effect from "effect/Effect";
+      import * as Layer from "effect/Layer";
+      import * as Schema from "effect/Schema";
+      import * as BrowserHost from "effect/ui/html/BrowserHost";
+      import * as Html from "effect/ui/html/Html";
+
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { Button } from "../../src/Button.ts";
+      import { Timestamp } from "../../src/Timestamp.ts";
+
+      const VALUE = "2026-02-19T17:00:00Z";
+
+      // A button before the timestamp, so Tab reaches it from the keyboard.
+      const Timestamps = Html.component({
+        name: "Timestamps",
+        model: Schema.Struct({}),
+        message: Schema.Never,
+      }).make({
+        init: () => ({}),
+        update: ($) => $.model,
+        view: (h) =>
+          h.div.attr("style", "padding: 120px 40px").children(
+            Button(h, { label: "Before" }),
+            h.p(
+              "Edited ",
+              Timestamp(h, {
+                value: VALUE,
+                format: "relative",
+                now: DateTime.add(DateTime.makeUnsafe(VALUE), { hours: 2 }),
+              }),
+            ),
+          ),
+      });
+      BrowserHost.mount(Timestamps, {}, document.querySelector("#mounted"), {
+        head: false,
+        key: "timestamps",
+      }).pipe(Layer.launch, Effect.runFork);
+    </script>
+  </body>
+</html>
