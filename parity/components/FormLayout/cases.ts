@@ -52,6 +52,12 @@ const category = (
   children: [],
 });
 
+const tracksStock = (look: { readonly isOptional?: boolean }): Node => ({
+  component: "Switch",
+  props: { label: "Track stock", ...look, props: { checked: true } },
+  children: [],
+});
+
 const fields = () => [
   textInput("Name", "Waxed jacket"),
   textInput("SKU", "WJ-0142"),
@@ -126,6 +132,31 @@ export const cases: readonly Case[] = [
         description: "As it appears on the tag",
       }),
       category(),
+    ),
+  },
+  {
+    // In a form of optional fields only the required one is marked; an
+    // optional field restates the default and draws no marker.
+    id: "form-layout-default-optionality-optional",
+    width: 480,
+    node: formLayout(
+      { defaultOptionality: "optional" },
+      textInput("Name", "Waxed jacket", { isRequired: true }),
+      textInput("SKU", "WJ-0142", { isOptional: true }),
+      category(),
+      tracksStock({ isOptional: true }),
+    ),
+  },
+  {
+    // In a form of required fields only the optional one is marked.
+    id: "form-layout-default-optionality-required",
+    width: 480,
+    node: formLayout(
+      { defaultOptionality: "required" },
+      textInput("Name", "Waxed jacket", { isRequired: true }),
+      textInput("Notes", "", { isOptional: true }),
+      category(),
+      tracksStock({ isOptional: true }),
     ),
   },
   {

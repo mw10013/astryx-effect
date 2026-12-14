@@ -58,6 +58,7 @@ import {
   type FieldLookStatusType,
   type FieldStatusType,
   type FieldStatusVariant,
+  resolveOptionality,
   statusBorderStyles,
   statusHoverShadowStyles,
   TextField,
@@ -525,7 +526,7 @@ export const SelectorOmittedProps = {
 export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
   const size = options.size ?? "md";
   const { invalid, ...props } = options.props;
-  const isRequired = options.isRequired === true && options.isOptional !== true;
+  const { isRequired } = resolveOptionality(options);
   return HeldSelect(h, {
     key: options.key,
     props: { ...props, required: props.required ?? isRequired },

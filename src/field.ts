@@ -26,6 +26,10 @@
  * control and message box in the second, as Astryx draws them from
  * `FormLayout`'s context.
  *
+ * A field handed its `FormLayout` as `formLayout` follows the layout's
+ * `defaultOptionality`: the label marks only the exception, and under
+ * `required` the field is required unless it sets `isOptional`.
+ *
  * Left out: the message box's entry animation; a click on the wrapper or the
  * description focusing the control.
  */
@@ -446,6 +450,41 @@ export const labelStyles = stylex.create({
   },
 });
 
+/**
+ * Which state a form's fields take unless one says otherwise, so only the
+ * exception carries an "Optional" or "Required" marker.
+ */
+export type FormOptionality = "optional" | "required";
+
+/** What a `FormLayout` hands the fields it draws. */
+export interface FormLayoutDefaults {
+  readonly defaultOptionality: FormOptionality | undefined;
+}
+
+/**
+ * A field's required state and the marker its label draws, against its
+ * layout's `defaultOptionality`. Copied from Astryx 0.7.23
+ * `hooks/useResolvedRequired.ts`'s `useResolvedOptionality`: a field that
+ * restates the default draws no marker, and `isOptional` wins.
+ */
+export const resolveOptionality = (look: {
+  readonly isOptional?: boolean | undefined;
+  readonly isRequired?: boolean | undefined;
+  readonly formLayout?: FormLayoutDefaults | undefined;
+}) => {
+  const isOptional = look.isOptional === true;
+  const isRequired = look.isRequired === true;
+  const defaultOptionality = look.formLayout?.defaultOptionality;
+  const showsOptional = isOptional && defaultOptionality !== "optional";
+  const showsRequired =
+    !showsOptional && isRequired && defaultOptionality !== "required";
+  return {
+    isRequired:
+      !isOptional && (isRequired || defaultOptionality === "required"),
+    marker: showsOptional ? "Optional" : showsRequired ? "Required" : null,
+  };
+};
+
 /** The look props of a text field, with Astryx's names and values. */
 export interface FieldLookProps {
   /** Names the control; always drawn, visually hidden when `isLabelHidden`. */
@@ -457,6 +496,12 @@ export interface FieldLookProps {
   readonly isOptional?: boolean | undefined;
   /** Shows "Required" after the label and sets `aria-required`. */
   readonly isRequired?: boolean | undefined;
+  /**
+   * The `FormLayout` the field sits in, which its fields callback hands
+   * over. Its `defaultOptionality` decides which marker the label shows and
+   * whether a field with neither `isOptional` nor `isRequired` is required.
+   */
+  readonly formLayout?: FormLayoutDefaults | undefined;
   /**
    * Colors the border of a valid field. A `message` draws below the control,
    * which it describes.
@@ -579,8 +624,7 @@ export const TextField = <M>(
   const { look } = options;
   const isLabelHidden = look.isLabelHidden === true;
   const isDisabled = options.props.disabled === true;
-  const isOptional = look.isOptional === true;
-  const isRequired = look.isRequired === true && !isOptional;
+  const { isRequired, marker } = resolveOptionality(look);
   const isError = options.props.invalid === true;
   const status: FieldStatusType | undefined = isError
     ? "error"
@@ -600,7 +644,6 @@ export const TextField = <M>(
       described: description !== undefined,
     },
     view: (field) => {
-      const marker = isOptional ? "Optional" : isRequired ? "Required" : null;
       const label = withStyleX(
         withThemeProps(
           options.isGroup === true

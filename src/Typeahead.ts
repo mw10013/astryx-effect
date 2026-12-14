@@ -64,6 +64,7 @@ import {
   type FieldLookStatusType,
   type FieldStatusType,
   type FieldStatusVariant,
+  resolveOptionality,
   statusBorderStyles,
   statusHoverShadowStyles,
   TextField,
@@ -556,7 +557,7 @@ const flag = (on: boolean) => (on ? "" : undefined);
 export const Typeahead = <M>(h: Html.H<M>, options: TypeaheadOptions<M>) => {
   const size = options.size ?? "md";
   const { invalid, ...props } = options.props;
-  const isRequired = options.isRequired === true && options.isOptional !== true;
+  const { isRequired } = resolveOptionality(options);
   const selectedLabel = labelOf(props);
   return HeldTypeahead(h, {
     key: options.key,

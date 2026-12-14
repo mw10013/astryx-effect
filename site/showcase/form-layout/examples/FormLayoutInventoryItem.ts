@@ -59,11 +59,11 @@ export const FormLayoutInventoryItem = Html.component({
     Saved: ($) => $.evolve({ saved: () => $.model.name }),
   },
   view: (h, model) =>
-    FormLayout(h).children(
+    FormLayout(h, { defaultOptionality: "required" }, (form) => [
       TextInput(h, {
         key: "name",
         label: "Name",
-        isRequired: true,
+        formLayout: form,
         props: { value: model.name, invalid: model.name.trim() === "" },
         error: "Enter a name",
         onUpdate: ({ value }) =>
@@ -73,6 +73,7 @@ export const FormLayoutInventoryItem = Html.component({
         TextInput(h, {
           key: "sku",
           label: "SKU",
+          formLayout: form,
           props: { value: model.sku },
           onUpdate: ({ value }) =>
             FormLayoutInventoryItemMessage.ChangedSku({ value }),
@@ -80,6 +81,7 @@ export const FormLayoutInventoryItem = Html.component({
         NumberInput(h, {
           key: "quantity",
           label: "Quantity",
+          formLayout: form,
           props: { value: model.quantity, min: 0, step: 1 },
           onEmit: {
             Updated: ({ value }) =>
@@ -90,6 +92,7 @@ export const FormLayoutInventoryItem = Html.component({
         NumberInput(h, {
           key: "price",
           label: "Price",
+          formLayout: form,
           props: {
             value: model.price,
             min: 0,
@@ -107,6 +110,7 @@ export const FormLayoutInventoryItem = Html.component({
       Selector(h, {
         key: "category",
         label: "Category",
+        formLayout: form,
         props: { items: CATEGORIES, value: model.category },
         onEmit: {
           Picked: ({ value }) =>
@@ -117,6 +121,7 @@ export const FormLayoutInventoryItem = Html.component({
         key: "notes",
         label: "Notes",
         isOptional: true,
+        formLayout: form,
         rows: 3,
         props: { value: model.notes },
         onUpdate: ({ value }) =>
@@ -131,5 +136,5 @@ export const FormLayoutInventoryItem = Html.component({
         model.saved !== null &&
           Text(h, { type: "supporting" }).children(`Saved ${model.saved}`),
       ),
-    ),
+    ]),
 });

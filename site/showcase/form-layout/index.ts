@@ -17,7 +17,7 @@ export const showcase: Showcase = {
       id: "inventory-item",
       title: "Inventory item",
       description:
-        "A vertical form with a horizontal row of SKU, quantity and price nested inside it.",
+        "A vertical form with a horizontal row of SKU, quantity and price nested inside it. defaultOptionality required makes every field required and marks only Notes, the optional one; the row's fields take the outer form's layout.",
       code: formLayoutInventoryItemCode,
       render: (h) => FormLayoutInventoryItem(h, {}),
     },

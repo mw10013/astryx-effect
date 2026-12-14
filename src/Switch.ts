@@ -42,7 +42,9 @@ import * as KitSwitch from "effect/ui/kit/Switch";
 import {
   type FieldLookStatusType,
   type FieldStatusType,
+  type FormLayoutDefaults,
   labelStyles,
+  resolveOptionality,
   statusColorStyles,
   statusStyles,
 } from "./field.ts";
@@ -276,6 +278,12 @@ export interface SwitchLookProps {
   readonly isOptional?: boolean | undefined;
   /** Shows "Required" after the label; the kit's `required`. */
   readonly isRequired?: boolean | undefined;
+  /**
+   * The `FormLayout` the switch sits in, which its fields callback hands
+   * over. Its `defaultOptionality` decides which marker the label shows, but
+   * never makes the switch required: unchecked is an answer.
+   */
+  readonly formLayout?: FormLayoutDefaults | undefined;
   /** A spinner in the thumb and `aria-busy`; a click sends nothing. */
   readonly isLoading?: boolean | undefined;
   /** `md` by default: a 40 × 24 track, or 32 × 20 for `sm`. */
@@ -366,8 +374,7 @@ export const Switch = <M>(h: Html.H<M>, props: SwitchProps<M>) => {
   const isLabelHidden = props.isLabelHidden === true;
   const isLoading = props.isLoading === true;
   const isDisabled = props.props.disabled === true;
-  const isOptional = props.isOptional === true;
-  const isRequired = props.isRequired === true && !isOptional;
+  const isRequired = props.isRequired === true && props.isOptional !== true;
   const isError = props.props.invalid === true;
   const isOn = props.props.checked;
   const status: FieldStatusType | undefined = isError
@@ -423,7 +430,7 @@ export const Switch = <M>(h: Html.H<M>, props: SwitchProps<M>) => {
         elementOf(h, "div"),
         styles.switchWrapper,
       ).children(track);
-      const marker = isOptional ? "Optional" : isRequired ? "Required" : null;
+      const { marker } = resolveOptionality(props);
       const label = withStyleX(
         withThemeProps(
           withThemeProps(field.label(h.label), "switch-label", {}),

@@ -40,7 +40,9 @@ import type * as View from "effect/ui/View";
 
 import {
   type FieldStatusType,
+  type FormLayoutDefaults,
   labelStyles,
+  resolveOptionality,
   statusColorStyles,
   statusStyles,
 } from "./field.ts";
@@ -240,6 +242,12 @@ export interface CheckboxInputLookProps<M> {
   readonly isOptional?: boolean | undefined;
   /** Shows "Required" after the label, and is the kit's `required`. */
   readonly isRequired?: boolean | undefined;
+  /**
+   * The `FormLayout` the checkbox sits in, which its fields callback hands
+   * over. Its `defaultOptionality` decides which marker the label shows, but
+   * never makes the checkbox required: unchecked is an answer.
+   */
+  readonly formLayout?: FormLayoutDefaults | undefined;
   /** `md` by default. */
   readonly size?: CheckboxInputSize | undefined;
   /** Drawn before the label text, such as an `Icon` of size `sm`. */
@@ -319,7 +327,6 @@ export const CheckboxInput = <M>(
 ) => {
   const boxSize = props.size ?? "md";
   const isLabelHidden = props.isLabelHidden === true;
-  const isOptional = props.isOptional === true;
   const isRequired = props.isRequired === true;
   const { description, status } = props;
   const message = status?.message ?? "";
@@ -415,7 +422,7 @@ export const CheckboxInput = <M>(
           ],
         ),
       );
-      const marker = isOptional ? "Optional" : isRequired ? "Required" : null;
+      const { marker } = resolveOptionality(props);
       const label = withStyleX(
         withThemeProps(
           withThemeProps(elementOf(h, "label"), "checkbox-label", {}),

@@ -47,7 +47,7 @@ import type * as Field from "effect/ui/kit/Field";
 import * as RadioGroup from "effect/ui/kit/RadioGroup";
 import type * as View from "effect/ui/View";
 
-import { type FieldLookProps, TextField } from "./field.ts";
+import { type FieldLookProps, resolveOptionality, TextField } from "./field.ts";
 import { indicatorScope } from "./indicatorMarkers.stylex";
 import {
   elementOf,
@@ -348,7 +348,7 @@ export const makeRadioList = <V extends string>(options: {
   ) => {
     const size = props.size ?? "md";
     const orientation = props.orientation ?? "vertical";
-    const isRequired = props.isRequired === true && props.isOptional !== true;
+    const { isRequired } = resolveOptionality(props);
     // The group around the field, as `Selector` holds its select: the kit's
     // group is generic in its value, which a field's control cannot be.
     return Group(h, {
