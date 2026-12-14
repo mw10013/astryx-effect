@@ -33,6 +33,7 @@ export const MultiSelectorVariants = Html.component({
           onEmit: {
             Picked: ({ value }) =>
               MultiSelectorVariantsMessage.PickedSizes({ value }),
+            Created: () => undefined,
           },
         }),
       ),

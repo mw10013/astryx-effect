@@ -31,6 +31,7 @@ export const MultiSelectorDisplays = Html.component({
           onEmit: {
             Picked: ({ value }) =>
               MultiSelectorDisplaysMessage.PickedColors({ value }),
+            Created: () => undefined,
           },
         }),
       ),

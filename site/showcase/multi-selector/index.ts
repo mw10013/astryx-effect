@@ -19,7 +19,7 @@ export const showcase: Showcase = {
       id: "tags",
       title: "Categories",
       description:
-        "Badges in the box, a search that filters the list, select-all over what it shows, and a clear button.",
+        "Badges in the box, a search that filters the list and creates a category it doesn't find, select-all over what it shows, and a clear button.",
       code: multiSelectorTagsCode,
       render: (h) => MultiSelectorTags(h, {}),
     },
