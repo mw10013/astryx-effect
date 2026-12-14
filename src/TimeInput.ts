@@ -36,6 +36,7 @@ import {
   type FieldLookStatusType,
   type FieldStatusType,
   type FieldStatusVariant,
+  resolveOptionality,
   statusBorderStyles,
   statusHoverShadowStyles,
   TextField,
@@ -376,7 +377,7 @@ export const TimeInput = <M>(h: Html.H<M>, options: TimeInputOptions<M>) => {
   const size = options.size ?? "md";
   const { invalid, ...props } = options.props;
   const isLoading = options.isLoading === true;
-  const isRequired = options.isRequired === true && options.isOptional !== true;
+  const { isRequired } = resolveOptionality(options);
   const placeholder = options.placeholder ?? "Select a time";
   return HeldTimeInput(h, {
     key: options.key,

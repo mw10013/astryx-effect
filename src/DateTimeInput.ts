@@ -45,6 +45,7 @@ import {
 import {
   type FieldLookProps,
   type FieldStatusType,
+  resolveOptionality,
   statusBorderStyles,
   statusHoverShadowStyles,
   TextField,
@@ -504,7 +505,7 @@ export const DateTimeInput = <M>(
   const size = options.size ?? "md";
   const { invalid, ...props } = options.props;
   const isLoading = options.isLoading === true;
-  const isRequired = options.isRequired === true && options.isOptional !== true;
+  const { isRequired } = resolveOptionality(options);
   const timePlaceholder = options.timePlaceholder ?? "Select a time";
   return HeldDateTimeInput(h, {
     key: options.key,

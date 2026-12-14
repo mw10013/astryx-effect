@@ -212,6 +212,7 @@ const PORTS = [
     name: "TextInput",
     file: "TextInput.ts",
     lookProps: "TextInputLookProps",
+    unlisted: ["formLayout"],
     // Astryx's `tooltip` hides the status message behind hover and focus;
     // left out on purpose (#146).
     narrowed: { statusVariant: "'attached' | 'detached'" },
@@ -220,6 +221,7 @@ const PORTS = [
     name: "FileInput",
     file: "FileInput.ts",
     lookProps: "FileInputLookProps",
+    unlisted: ["formLayout"],
     // Astryx's `tooltip` hides the status message behind hover and focus;
     // left out on purpose (#146).
     narrowed: { statusVariant: "'attached' | 'detached'" },
@@ -229,12 +231,13 @@ const PORTS = [
     file: "CheckboxInput.ts",
     lookProps: "CheckboxInputLookProps",
     args: "unknown",
-    unlisted: ["xstyle"],
+    unlisted: ["xstyle", "formLayout"],
   },
   {
     name: "CheckboxList",
     file: "CheckboxList.ts",
     lookProps: "CheckboxListLookProps",
+    unlisted: ["formLayout"],
   },
   {
     name: "CheckboxListItem",
@@ -246,6 +249,7 @@ const PORTS = [
     name: "RadioList",
     file: "RadioList.ts",
     lookProps: "RadioListLookProps",
+    unlisted: ["formLayout"],
     // Astryx prints `data-testid`, which the check cannot list.
   },
   {
@@ -258,6 +262,7 @@ const PORTS = [
     name: "TextArea",
     file: "TextArea.ts",
     lookProps: "TextAreaLookProps",
+    unlisted: ["formLayout"],
     // Astryx's `tooltip` hides the status message behind hover and focus;
     // left out on purpose (#146).
     narrowed: { statusVariant: "'attached' | 'detached'" },
@@ -292,6 +297,7 @@ const PORTS = [
     name: "Selector",
     file: "Selector.ts",
     lookProps: "SelectorLookProps",
+    unlisted: ["formLayout"],
     // Astryx's `tooltip` hides the status message behind hover and focus;
     // left out on purpose (#146).
     narrowed: { statusVariant: "'attached' | 'detached'" },
@@ -300,6 +306,7 @@ const PORTS = [
     name: "Typeahead",
     file: "Typeahead.ts",
     lookProps: "TypeaheadLookProps",
+    unlisted: ["formLayout"],
     // Astryx's `tooltip` hides the status message behind hover and focus;
     // left out on purpose (#146).
     narrowed: { statusVariant: "'attached' | 'detached'" },
@@ -409,11 +416,17 @@ const PORTS = [
     unlisted: ["items"],
   },
   { name: "NavHeadingMenuItem", file: "NavHeadingMenu.ts" },
-  { name: "Slider", file: "Slider.ts", lookProps: "SliderLookProps" },
+  {
+    name: "Slider",
+    file: "Slider.ts",
+    lookProps: "SliderLookProps",
+    unlisted: ["formLayout"],
+  },
   {
     name: "DateInput",
     file: "DateInput.ts",
     lookProps: "DateInputLookProps",
+    unlisted: ["formLayout"],
     // Astryx's `tooltip` hides the status message behind hover and focus;
     // left out on purpose (#146).
     narrowed: { statusVariant: "'attached' | 'detached'" },
@@ -422,6 +435,7 @@ const PORTS = [
     name: "DateRangeInput",
     file: "DateRangeInput.ts",
     lookProps: "DateRangeInputLookProps",
+    unlisted: ["formLayout"],
     // Astryx's `tooltip` hides the status message behind hover and focus;
     // left out on purpose (#146).
     narrowed: { statusVariant: "'attached' | 'detached'" },
@@ -430,6 +444,7 @@ const PORTS = [
     name: "TimeInput",
     file: "TimeInput.ts",
     lookProps: "TimeInputLookProps",
+    unlisted: ["formLayout"],
     // Astryx's `tooltip` hides the status message behind hover and focus;
     // left out on purpose (#146).
     narrowed: { statusVariant: "'attached' | 'detached'" },
@@ -438,11 +453,13 @@ const PORTS = [
     name: "DateTimeInput",
     file: "DateTimeInput.ts",
     lookProps: "DateTimeInputLookProps",
+    unlisted: ["formLayout"],
   },
   {
     name: "NumberInput",
     file: "NumberInput.ts",
     lookProps: "NumberInputLookProps",
+    unlisted: ["formLayout"],
     // Astryx's `tooltip` hides the status message behind hover and focus;
     // left out on purpose (#146).
     narrowed: { statusVariant: "'attached' | 'detached'" },
@@ -458,7 +475,7 @@ const PORTS = [
     name: "Switch",
     file: "Switch.ts",
     lookProps: "SwitchLookProps",
-    unlisted: ["xstyle"],
+    unlisted: ["xstyle", "formLayout"],
   },
   {
     name: "Tab",
@@ -505,6 +522,7 @@ const PORTS = [
     name: "InputGroup",
     file: "InputGroup.ts",
     lookProps: "InputGroupLookProps",
+    unlisted: ["formLayout"],
   },
   {
     name: "InputGroupText",
@@ -516,6 +534,7 @@ const PORTS = [
     name: "MultiSelector",
     file: "MultiSelector.ts",
     lookProps: "MultiSelectorLookProps",
+    unlisted: ["formLayout"],
     // Astryx's `tooltip` hides the status message behind hover and focus;
     // left out on purpose (#146).
     narrowed: { statusVariant: "'attached' | 'detached'" },

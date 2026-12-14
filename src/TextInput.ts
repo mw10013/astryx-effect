@@ -37,6 +37,7 @@ import {
   type FieldLookStatusType,
   type FieldStatusType,
   type FieldStatusVariant,
+  resolveOptionality,
   statusBorderStyles,
   statusHoverShadowStyles,
   type TextEntryLookProps,
@@ -334,7 +335,7 @@ export const TextInput = <M>(h: Html.H<M>, props: TextInputProps<M>) => {
       status: props.props.invalid === true ? "error" : props.status?.type,
       isAttached: false,
       isDisabled: props.props.disabled === true || group.isDisabled,
-      isRequired: props.isRequired === true && props.isOptional !== true,
+      isRequired: resolveOptionality(props).isRequired,
       describedBy: group.describedBy,
     });
   return TextField(h, {

@@ -114,7 +114,12 @@ const textStyles = stylex.create({
 /** The props that draw the group, with Astryx's names and values. */
 export interface InputGroupLookProps extends Pick<
   FieldLookProps,
-  "label" | "isLabelHidden" | "description" | "isOptional" | "isRequired"
+  | "label"
+  | "isLabelHidden"
+  | "description"
+  | "isOptional"
+  | "isRequired"
+  | "formLayout"
 > {
   /**
    * The members' size, `md` by default. A member that sets its own size

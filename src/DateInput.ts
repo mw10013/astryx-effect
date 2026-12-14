@@ -52,6 +52,7 @@ import {
   type FieldLookStatusType,
   type FieldStatusType,
   type FieldStatusVariant,
+  resolveOptionality,
   statusBorderStyles,
   statusHoverShadowStyles,
   TextField,
@@ -446,7 +447,7 @@ export const DateInput = <M>(h: Html.H<M>, options: DateInputOptions<M>) => {
   const size = options.size ?? "md";
   const { invalid, ...props } = options.props;
   const isLoading = options.isLoading === true;
-  const isRequired = options.isRequired === true && options.isOptional !== true;
+  const { isRequired } = resolveOptionality(options);
   return HeldDateInput(h, {
     key: options.key,
     props: {

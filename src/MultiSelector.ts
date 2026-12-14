@@ -76,6 +76,7 @@ import {
   type FieldLookStatusType,
   type FieldStatusType,
   type FieldStatusVariant,
+  resolveOptionality,
   statusBorderStyles,
   statusHoverShadowStyles,
   TextField,
@@ -1315,7 +1316,7 @@ export const MultiSelector = <M>(
   const isInput = variant === "input";
   const hasSearch = options.hasSearch === true;
   const { invalid, ...props } = options.props;
-  const isRequired = options.isRequired === true && options.isOptional !== true;
+  const { isRequired } = resolveOptionality(options);
   const labels = new Map(
     itemsOf(options.options).map((item) => [item.value, item.label]),
   );
