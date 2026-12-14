@@ -30,6 +30,9 @@
  * `defaultOptionality`: the label marks only the exception, and under
  * `required` the field is required unless it sets `isOptional`.
  *
+ * A control handed its `InputGroup` as `inputGroup` draws no field: the
+ * group's field is its field, and the control draws only its box.
+ *
  * Left out: the message box's entry animation; a click on the wrapper or the
  * description focusing the control.
  */
@@ -55,6 +58,11 @@ import type * as View from "effect/ui/View";
 
 import { formLayoutMarker } from "./formLayoutMarker.stylex.ts";
 import { Icon } from "./Icon.ts";
+import {
+  INPUT_GROUP_ITEM,
+  type InputGroupMember,
+  inputGroupMemberStyles,
+} from "./inputGroupMember.ts";
 import {
   elementOf,
   type ElementOf,
@@ -567,8 +575,6 @@ export interface FieldControl {
   readonly control: FieldParts["control"];
   /** The kit's `member` part, for the trigger of a field with `label`. */
   readonly member: FieldParts["member"];
-  /** The kit's `group` part, around a group field's members. */
-  readonly group: FieldParts["group"];
   readonly status: FieldStatusType | undefined;
   readonly isAttached: boolean;
   readonly isDisabled: boolean;
@@ -579,6 +585,22 @@ export interface FieldControl {
    * the hidden "Required" of `describesRequired`.
    */
   readonly describedBy: string | undefined;
+  /**
+   * In an `InputGroup`, the control's name, the group's label then its own,
+   * which no label of its own gives it.
+   */
+  readonly name?: string | undefined;
+  /**
+   * In an `InputGroup`, the styles that fit the control's bordered box to
+   * its place in the row.
+   */
+  readonly boxXstyle?: stylex.StyleXStyles | undefined;
+}
+
+/** What a group field tells the controls it draws. */
+export interface GroupFieldControl extends FieldControl {
+  /** The kit's `group` part, around a group field's members. */
+  readonly group: FieldParts["group"];
 }
 
 const size = (value: SizeValue | undefined) =>
@@ -609,19 +631,58 @@ export const TextField = <M>(
     /** The control's own label part, in place of the field's `<label>`. */
     readonly label?: ElementOf<M, "div"> | undefined;
     /**
-     * A group of controls, each drawn with `member` inside `group`, named by
-     * the label drawn as the kit's `legend`, as Astryx draws a group label.
-     */
-    readonly isGroup?: boolean | undefined;
-    /**
      * A required control that can't carry `aria-required`, as a button or a
      * slider's thumb, is described by a visually hidden "Required" instead.
      */
     readonly describesRequired?: boolean | undefined;
-    readonly control: (field: FieldControl) => View.Input<M>;
-  },
+  } & (
+    | {
+        /**
+         * A group of controls, each drawn with `member` inside `group`,
+         * named by the label drawn as the kit's `legend`, as Astryx draws a
+         * group label.
+         */
+        readonly isGroup: true;
+        readonly control: (field: GroupFieldControl) => View.Input<M>;
+      }
+    | {
+        readonly isGroup?: false | undefined;
+        /**
+         * The `InputGroup` the control sits in. The group's field then draws
+         * the label, description and message, and the control draws only its
+         * box, pointed at the group's description and message, disabled with
+         * the group, named by the group's label and its own, and with no
+         * status icon, as Astryx's draws none.
+         */
+        readonly inputGroup?: InputGroupMember | undefined;
+        readonly control: (field: FieldControl) => View.Input<M>;
+      }
+  ),
 ) => {
   const { look } = options;
+  // The control's place in the row holds its box, and its popup when it has
+  // one, so it is one member whatever it draws.
+  if (options.isGroup !== true && options.inputGroup !== undefined) {
+    const { inputGroup } = options;
+    return withStyleX(elementOf(h, "div"), [
+      inputGroupMemberStyles.inGroup,
+      inputGroupMemberStyles.input,
+    ])
+      .attr(INPUT_GROUP_ITEM, "")
+      .children(
+        options.control({
+          control: inputGroup.member,
+          member: inputGroup.member,
+          status: options.props.invalid === true ? "error" : look.status?.type,
+          isAttached: false,
+          isDisabled: options.props.disabled === true || inputGroup.isDisabled,
+          isRequired: resolveOptionality(look).isRequired,
+          describedBy: inputGroup.describedBy,
+          name: `${inputGroup.label} ${look.label}`,
+          boxXstyle: inputGroupMemberStyles.inputBox,
+        }),
+      );
+  }
   const isLabelHidden = look.isLabelHidden === true;
   const isDisabled = options.props.disabled === true;
   const { isRequired, marker } = resolveOptionality(look);

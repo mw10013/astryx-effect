@@ -1,4 +1,5 @@
 import type { ButtonVariant } from "#astryx-effect/Button.ts";
+import type { BuiltInIconName } from "#astryx-effect/Icon.ts";
 import type {
   InputGroupSize,
   InputGroupProps as PortInputGroupProps,
@@ -12,9 +13,40 @@ type InputGroupProps = Omit<PortInputGroupProps, "xstyle"> & {
   readonly members: readonly InputGroupMemberNode[];
 };
 
-/** A member of the row, which each host draws as its own component. */
+/** An option of a select member. */
+interface Option {
+  readonly value: string;
+  readonly label: string;
+}
+
+/**
+ * A member of the row, which each host draws as its own component. Dates
+ * and times are left empty, since each side writes a value its own way.
+ */
 export type InputGroupMemberNode =
   | { readonly kind: "text"; readonly text: string }
+  | { readonly kind: "icon"; readonly icon: BuiltInIconName }
+  | { readonly kind: "number"; readonly label: string; readonly value: number }
+  | {
+      readonly kind: "selector";
+      readonly label: string;
+      readonly options: readonly Option[];
+      readonly value: string;
+    }
+  | {
+      readonly kind: "multi-selector";
+      readonly label: string;
+      readonly options: readonly Option[];
+      readonly value: readonly string[];
+    }
+  | {
+      readonly kind: "typeahead";
+      readonly label: string;
+      readonly options: readonly Option[];
+      readonly placeholder: string;
+    }
+  | { readonly kind: "date"; readonly label: string }
+  | { readonly kind: "time"; readonly label: string }
   | {
       readonly kind: "input";
       readonly label: string;
@@ -78,6 +110,75 @@ const SEARCH = [
   button("Search"),
 ];
 
+const STATUSES: readonly Option[] = [
+  { value: "open", label: "Open" },
+  { value: "closed", label: "Closed" },
+  { value: "draft", label: "Draft" },
+];
+
+/**
+ * Each input that joins a group besides `TextInput`, under its group label
+ * after its text addon.
+ */
+const MEMBERS: readonly {
+  readonly id: string;
+  readonly label: string;
+  readonly addon: string;
+  readonly member: InputGroupMemberNode;
+}[] = [
+  {
+    id: "number",
+    label: "Price",
+    addon: "$",
+    member: { kind: "number", label: "Amount", value: 42 },
+  },
+  {
+    id: "selector",
+    label: "Filter",
+    addon: "Status",
+    member: {
+      kind: "selector",
+      label: "Status",
+      options: STATUSES,
+      value: "open",
+    },
+  },
+  {
+    id: "multi-selector",
+    label: "Filter",
+    addon: "Statuses",
+    member: {
+      kind: "multi-selector",
+      label: "Statuses",
+      options: STATUSES,
+      value: ["open", "draft"],
+    },
+  },
+  {
+    id: "typeahead",
+    label: "Filter",
+    addon: "Status",
+    member: {
+      kind: "typeahead",
+      label: "Status",
+      options: STATUSES,
+      placeholder: "Search statuses",
+    },
+  },
+  {
+    id: "date",
+    label: "Due",
+    addon: "On",
+    member: { kind: "date", label: "Date" },
+  },
+  {
+    id: "time",
+    label: "Due",
+    addon: "At",
+    member: { kind: "time", label: "Time" },
+  },
+];
+
 export const cases: readonly Case[] = [
   {
     id: "input-group-prefix",
@@ -109,6 +210,63 @@ export const cases: readonly Case[] = [
     node: inputGroup(
       [input({ label: "Query", value: "shirts" }), button("Search", "primary")],
       { label: "Search" },
+    ),
+  },
+  ...MEMBERS.map(({ id, label, addon, member }) => ({
+    id: `input-group-member-${id}`,
+    width: W,
+    node: inputGroup([text(addon), member, button("Apply")], { label }),
+  })),
+  {
+    id: "input-group-member-selector-lg",
+    width: W,
+    node: inputGroup(
+      [
+        text("Status"),
+        { kind: "selector", label: "Status", options: STATUSES, value: "open" },
+        button("Apply"),
+      ],
+      { label: "Filter", size: "lg" },
+    ),
+  },
+  {
+    id: "input-group-icon",
+    width: W,
+    node: inputGroup(
+      [
+        { kind: "icon", icon: "search" },
+        input({ label: "Query", value: "", placeholder: "Search" }),
+      ],
+      { label: "Search" },
+    ),
+  },
+  {
+    id: "input-group-filter-bar",
+    width: W,
+    node: inputGroup(
+      [
+        {
+          kind: "selector",
+          label: "Status",
+          options: STATUSES,
+          value: "open",
+        },
+        input({ label: "Query", value: "", placeholder: "Search issues" }),
+        button("Search", "primary"),
+      ],
+      { label: "Search issues", isLabelHidden: true },
+    ),
+  },
+  {
+    id: "input-group-member-disabled",
+    width: W,
+    node: inputGroup(
+      [
+        text("Status"),
+        { kind: "selector", label: "Status", options: STATUSES, value: "open" },
+        button("Apply"),
+      ],
+      { label: "Filter", props: { disabled: true } },
     ),
   },
   {

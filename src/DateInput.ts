@@ -59,6 +59,7 @@ import {
   wrapperStyles,
 } from "./field.ts";
 import { Icon } from "./Icon.ts";
+import type { InputGroupMember } from "./inputGroupMember.ts";
 import {
   elementOf,
   LAYER_GUTTER,
@@ -242,6 +243,12 @@ export interface DateInputOptions<M> extends DateInputLookProps {
   readonly onEmit?: HeldOptions<M>["onEmit"];
   /** The kit's error part while `props.invalid`; "Invalid value", hidden, when left out. */
   readonly error?: string | undefined;
+  /**
+   * The `InputGroup` the field sits in, which its members callback hands
+   * over. The group then draws the label, description and message, and the
+   * field draws only its bordered box and popover, joined to its neighbours.
+   */
+  readonly inputGroup?: InputGroupMember | undefined;
 }
 
 export const DateInputOmittedProps = {
@@ -444,7 +451,8 @@ export const fieldEnd = <M>(
  * several gives each a `key`.
  */
 export const DateInput = <M>(h: Html.H<M>, options: DateInputOptions<M>) => {
-  const size = options.size ?? "md";
+  const group = options.inputGroup;
+  const size = options.size ?? group?.size ?? "md";
   const { invalid, ...props } = options.props;
   const isLoading = options.isLoading === true;
   const { isRequired } = resolveOptionality(options);
@@ -452,7 +460,8 @@ export const DateInput = <M>(h: Html.H<M>, options: DateInputOptions<M>) => {
     key: options.key,
     props: {
       ...props,
-      disabled: props.disabled === true || isLoading,
+      disabled:
+        props.disabled === true || group?.isDisabled === true || isLoading,
       required: props.required ?? isRequired,
     },
     onEmit: options.onEmit,
@@ -462,7 +471,16 @@ export const DateInput = <M>(h: Html.H<M>, options: DateInputOptions<M>) => {
         look: options,
         props: { disabled: props.disabled, invalid },
         error: options.error,
-        control: ({ control, status, isAttached, isDisabled, describedBy }) => {
+        inputGroup: group,
+        control: ({
+          control,
+          status,
+          isAttached,
+          isDisabled,
+          describedBy,
+          name,
+          boxXstyle,
+        }) => {
           const isOff = isDisabled || isLoading;
           return [
             dateSegment(h, {
@@ -488,6 +506,7 @@ export const DateInput = <M>(h: Html.H<M>, options: DateInputOptions<M>) => {
                 status !== undefined &&
                   !isOff &&
                   statusHoverShadowStyles[status],
+                boxXstyle,
                 options.controlXstyle,
               ],
               input: withStyleX(picker.input(control(h.input)), [
@@ -497,6 +516,7 @@ export const DateInput = <M>(h: Html.H<M>, options: DateInputOptions<M>) => {
                 .attr("type", "text")
                 .attr("placeholder", options.placeholder ?? "Select a date")
                 .attr("autocomplete", "off")
+                .attr("aria-label", name)
                 .attr("aria-describedby", describedBy),
               trailing: [
                 options.hasClear === true &&

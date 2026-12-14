@@ -7,7 +7,7 @@
  * which Astryx keeps private.
  *
  * Astryx's members read their group from React context. Here `InputGroup`
- * hands its members an `InputGroupMember`, and `TextInput` and `Button` take
+ * hands its members an `InputGroupMember`, and each input and `Button` take
  * it as `inputGroup`.
  */
 
@@ -108,5 +108,20 @@ export const inputGroupMemberStyles = stylex.create({
     // A focused member goes above the input wrapper's own z-index 1, so a
     // neighbour cannot cover its focus ring.
     zIndex: { default: 1, ":focus-within": 2 },
+  },
+  // Not Astryx's: an input's place in the row, which holds its bordered box
+  // and its popup, where Astryx's box is the member and its popup a sibling.
+  // It draws no box, so the bordered box is the row's flex item, and takes
+  // the edge this place computes.
+  input: {
+    display: "contents",
+  },
+  inputBox: {
+    flex: 1,
+    minWidth: 0,
+    height: "100%",
+    marginInlineStart: "inherit",
+    borderRadius: "inherit",
+    zIndex: "inherit",
   },
 });

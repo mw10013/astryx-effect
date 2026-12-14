@@ -1,5 +1,7 @@
 import type { Showcase } from "#site/showcase.ts";
 
+import { InputGroupFilterBar } from "./examples/InputGroupFilterBar.ts";
+import inputGroupFilterBarCode from "./examples/InputGroupFilterBar.ts?raw";
 import { InputGroupPrice } from "./examples/InputGroupPrice.ts";
 import inputGroupPriceCode from "./examples/InputGroupPrice.ts?raw";
 import { InputGroupSearch } from "./examples/InputGroupSearch.ts";
@@ -27,6 +29,14 @@ export const showcase: Showcase = {
       description: "A Button addon joins the row and takes the group's size.",
       code: inputGroupSearchCode,
       render: (h) => InputGroupSearch(h, {}),
+    },
+    {
+      id: "filter-bar",
+      title: "Search and filter bar",
+      description:
+        "A Selector, a search TextInput and a Button join one row; each input is named by the group's label and its own.",
+      code: inputGroupFilterBarCode,
+      render: (h) => InputGroupFilterBar(h, {}),
     },
     {
       id: "states",
