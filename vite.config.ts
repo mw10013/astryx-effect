@@ -66,13 +66,7 @@ export default defineConfig({
       ...lint.jsPlugins,
       { name: "astryx", specifier: "./scripts/lint/astryx.ts" },
     ],
-    ignorePatterns: [
-      "refs/",
-      "node_modules/",
-      ".parity/",
-      ".cache/",
-      "site/dist/",
-    ],
+    ignorePatterns: ["node_modules/", ".parity/", ".cache/", "site/dist/"],
     overrides: [
       ...lint.overrides,
       {
