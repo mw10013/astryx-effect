@@ -48,7 +48,7 @@ export class Website extends Cloudflare.Website.StaticSite<Website>()(
 
 /**
  * Providers, state store and `secrets` are rigging's, so a deployed stage runs
- * only from Workers Builds or `rigging stage`.
+ * only from GitHub Actions or `rigging stage`.
  */
 export default Alchemy.Stack(
   "astryx-effect",

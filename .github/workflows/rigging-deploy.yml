@@ -1,0 +1,30 @@
+# Written by rigging stage workflow from package.json. Change rigging.deployPathsIgnore there and rerun it.
+name: rigging deploy
+
+on:
+  push:
+    branches: [main, production]
+  workflow_dispatch:
+
+concurrency:
+  group: rigging-deploy-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/production'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec rigging stage deploy ${{ github.ref_name == 'production' && 'production' || 'staging' }}
+        env:
+          RIGGING_STAGE_ENV: ${{ github.ref_name == 'production' && secrets.RIGGING_PRODUCTION || secrets.RIGGING_STAGING }}
