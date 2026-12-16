@@ -130,16 +130,16 @@ The docs site in `site/` draws one page per component with this repo's component
 
 ## Deploy
 
-The docs site deploys to Cloudflare with Alchemy (`alchemy.run.ts`) as an assets-only Worker: `site/dist/` served by Cloudflare's asset layer, a missing page answered with `404.html`. A push to `main` deploys `staging`, through Workers Builds. Production, `astryx-effect.mw10013.com`, deploys from the `production` branch, promoted by fast-forward: `git push origin <sha>:production`. The staging site's address is the `websiteUrl` the deploy prints.
+The docs site deploys to Cloudflare with Alchemy (`alchemy.run.ts`) as an assets-only Worker: `site/dist/` served by Cloudflare's asset layer, a missing page answered with `404.html`. A push to `main` deploys `staging`, through GitHub Actions. Production, `astryx-effect.mw10013.com`, deploys from the `production` branch, promoted by fast-forward: `git push origin <sha>:production`. The staging site's address is the `websiteUrl` the deploy prints.
 
 ```sh
-vp run stage up <stage>     # make the stage's Workers Builds deploy match .env.<stage>
-vp run stage check <stage>  # read only: the plan, the build configuration, the last build
-vp run stage wait <stage>   # wait for the build of the stage's branch head
+vp run stage up <stage>     # write the stage's token and repository secret from .env.<stage>, then deploy
+vp run stage check <stage>  # read only: the plan, the CI stack, the last deploy run
+vp run stage wait <stage>   # wait for the deploy run of the stage's branch head
 ```
 
 These are rigging's deployed stages: `vp run stage --help`, and `src/cloudflare/deployed-stage.ts` in [rigging](https://github.com/mw10013/rigging). The site reads no issued values, so `stacks/stage-env.ts` declares no fields, but `up` and `check` still read `.env.<stage>`: keep an empty `.env.staging` and `.env.production` in the main checkout. They are gitignored.
 
-Steps only the owner can take: give the Cloudflare GitHub App access to `mw10013/astryx-effect` (GitHub, Settings, Applications, Cloudflare Workers and Pages), and give `CLOUDFLARE_API_TOKEN` User API Tokens Edit (My Profile, API Tokens) and set `CLOUDFLARE_ACCOUNT_ID` to the account that owns it, because `up` makes the app's own build token, `rigging astryx-effect`, and Workers Builds deploys both stages with it. The token belongs to the user who ran `up`. A stage made before rigging 0.13.0 moves to it on the next `vp run stage up <stage>`; until then `check` reports drift. Then run `vp run stage up staging` from a clean checkout of `main` at `origin/main`. That first `up` deploys from the laptop, then makes the build configuration that deploys every later push. Production has no branch yet: its first deploy is `git push origin <sha>:production` with a commit staging serves, then `vp run stage up production --confirm production` from a clean checkout of `production`.
+Steps only the owner can take: set `CLOUDFLARE_API_TOKEN` with Account API Tokens Edit and `CLOUDFLARE_ACCOUNT_ID` on the laptop, and sign `gh` in with the `repo` scope, because `up` makes each stage's account-owned deploy token, `rigging astryx-effect <stage>`, and writes the repository secret `RIGGING_STAGING` or `RIGGING_PRODUCTION` with them. GitHub Actions deploys each stage with `.github/workflows/rigging-deploy.yml`, which `vp run stage workflow` writes: never edit it by hand. Run `vp run stage up staging` from a clean checkout of `main` at `origin/main`; it starts the deploy in Actions and follows it. Production has no branch yet: its first deploy is `git push origin <sha>:production` with a commit staging serves, then `vp run stage up production --confirm production` from a clean checkout of `production`. Anyone with write access to the repository can read the production token, since GitHub Free private repositories have no environment secrets.
 
 The history before this repo's first commit comes from the `astryx-effect/` folder of xnotes, split out with `git subtree split`.
