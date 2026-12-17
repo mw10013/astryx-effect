@@ -18,7 +18,7 @@ overrides:
   vite@*: "catalog:"
   vitest@*: "catalog:"
 minimumReleaseAgeExclude:
-  - "@mw10013/rigging@0.20.0"
+  - "@mw10013/rigging"
   - effect@4.2.1
   - "@effect/platform-node@4.2.1"
   - "@effect/ui-devtools@4.2.1"
