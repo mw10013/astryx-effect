@@ -26,7 +26,10 @@
       const max = new URLSearchParams(location.search).get("max");
       const menuMaxHeight = max === null ? undefined : Number(max);
 
-      const items = Array.from({ length: 20 }, (_, i) => ({
+      const rows = Number(
+        new URLSearchParams(location.search).get("rows") ?? 20,
+      );
+      const items = Array.from({ length: rows }, (_, i) => ({
         value: `item-${i}`,
         label: `Item ${i}`,
       }));

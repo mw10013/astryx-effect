@@ -33,6 +33,7 @@ import type * as Html from "effect/ui/html/Html";
 import * as KitMenu from "effect/ui/kit/Menu";
 import type * as View from "effect/ui/View";
 
+import { HoldFittingMenu } from "./holdFittingMenu.ts";
 import {
   type ElementOf,
   elementOf,
@@ -288,6 +289,7 @@ export const dropdownMenuOfSize = <M>(
                     ],
                   ),
                 )
+                .onMount(HoldFittingMenu())
                 .children(
                   menuRows(h, menu, props.props.items, props.items, size),
                 ),
