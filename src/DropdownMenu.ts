@@ -15,12 +15,11 @@
  *
  * Left out: the built-in `button` trigger and its chevron; the bottom sheet;
  * the header and footer regions; submenus; the press model where a held
- * finger drives the highlight; `menuMaxHeight`.
+ * finger drives the highlight.
  */
 
 import { layerAnimations } from "@astryxdesign/core/Layer/layerAnimations.stylex";
 import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
-import { layerViewportInset } from "@astryxdesign/core/Layer/layerViewportInset.stylex";
 import {
   colorVars,
   durationVars,
@@ -34,6 +33,7 @@ import type * as Html from "effect/ui/html/Html";
 import * as KitMenu from "effect/ui/kit/Menu";
 import type * as View from "effect/ui/View";
 
+import { HoldFittingMenu } from "./holdFittingMenu.ts";
 import {
   type ElementOf,
   elementOf,
@@ -42,6 +42,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { layerViewportInset } from "./layerViewportInset.stylex.ts";
 import {
   type DropdownMenuOption,
   menuRows,
@@ -98,6 +99,9 @@ const styles = stylex.create({
   },
   popoverCustomWidth: (width: string) => ({
     minWidth: width,
+  }),
+  menuMaxHeight: (maxHeight: string) => ({
+    maxHeight: `min(${maxHeight}, ${layerViewportInset.maxBlockSize})`,
   }),
   wrapperContents: {
     display: "contents",
@@ -169,6 +173,11 @@ export interface DropdownMenuLookProps<M> {
   readonly items?: readonly DropdownMenuOption<M>[] | undefined;
   /** The menu's least width; the trigger's when left out. Numbers are pixels. */
   readonly menuWidth?: number | string | undefined;
+  /**
+   * The menu's greatest height in pixels, in place of 300px, for a menu that
+   * should fit its rows. The viewport still bounds it.
+   */
+  readonly menuMaxHeight?: number | undefined;
   /** The caller's `h.div` for the menu, to set its attributes, such as `aria-label`. */
   readonly element?: ElementOf<M, "div"> | undefined;
 }
@@ -198,10 +207,6 @@ export const DropdownMenuOmittedProps = {
   onOpenChange: {
     rule: "kit-owns-it",
     reason: "The kit's `RequestedOpen` and `RequestedClose` events.",
-  },
-  menuMaxHeight: {
-    rule: "out-of-scope",
-    reason: "No menu in the app has more rows than the 300px cap shows.",
   },
   header: {
     rule: "out-of-scope",
@@ -277,9 +282,14 @@ export const dropdownMenuOfSize = <M>(
                         presentation: "popover",
                       },
                     ),
-                    styles.dropdown,
+                    [
+                      styles.dropdown,
+                      props.menuMaxHeight !== undefined &&
+                        styles.menuMaxHeight(cssSize(props.menuMaxHeight)),
+                    ],
                   ),
                 )
+                .onMount(HoldFittingMenu())
                 .children(
                   menuRows(h, menu, props.props.items, props.items, size),
                 ),

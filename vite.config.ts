@@ -5,6 +5,14 @@ import { defineConfig, type PluginOption } from "vite-plus";
 /** `src/` ships to apps, so a component file reaches only the port's own deps. */
 const componentImports = {
   ...baseRestrictions,
+  paths: [
+    ...baseRestrictions.paths,
+    {
+      name: "@astryxdesign/core/Layer/layerViewportInset.stylex",
+      message:
+        "Astryx ships its `defineConsts` compiled away, so StyleX leaves a `var()` nothing defines. Import ./layerViewportInset.stylex.ts, the copy.",
+    },
+  ],
   patterns: [
     ...baseRestrictions.patterns,
     {

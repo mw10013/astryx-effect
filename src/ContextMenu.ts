@@ -20,7 +20,6 @@
 
 import { layerAnimations } from "@astryxdesign/core/Layer/layerAnimations.stylex";
 import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
-import { layerViewportInset } from "@astryxdesign/core/Layer/layerViewportInset.stylex";
 import {
   colorVars,
   durationVars,
@@ -34,6 +33,7 @@ import type * as Html from "effect/ui/html/Html";
 import * as KitContextMenu from "effect/ui/kit/ContextMenu";
 import type * as View from "effect/ui/View";
 
+import { HoldFittingMenu } from "./holdFittingMenu.ts";
 import {
   type ElementOf,
   elementOf,
@@ -42,6 +42,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { layerViewportInset } from "./layerViewportInset.stylex.ts";
 import {
   type DropdownMenuOption,
   menuRows,
@@ -70,6 +71,7 @@ const styles = stylex.create({
       `min(300px, ${layerViewportInset.maxBlockSizeFallback})`,
     ),
     overflowY: "auto",
+    overscrollBehavior: "contain",
     "--_dropdown-menu-radius": radiusVars["--radius-container"],
     "--_dropdown-menu-padding": spacingVars["--spacing-1"],
     padding: spacingVars["--spacing-1"],
@@ -89,6 +91,9 @@ const styles = stylex.create({
   },
   popoverCustomWidth: (width: string) => ({
     minWidth: width,
+  }),
+  menuMaxHeight: (maxHeight: string) => ({
+    maxHeight: `min(${maxHeight}, ${layerViewportInset.maxBlockSize})`,
   }),
   wrapperContents: {
     display: "contents",
@@ -115,6 +120,12 @@ export interface ContextMenuLookProps<M> {
   readonly items?: readonly DropdownMenuOption<M>[] | undefined;
   /** The menu's least width, `160px` by default. Numbers are pixels. */
   readonly menuWidth?: number | string | undefined;
+  /**
+   * The menu's greatest height in pixels, in place of 300px, for a menu that
+   * should fit its rows. The viewport still bounds it. Astryx has it on
+   * `DropdownMenu` alone; a context menu can hold the same rows.
+   */
+  readonly menuMaxHeight?: number | undefined;
   /** The rows' padding, `md` by default. */
   readonly size?: ContextMenuSize | undefined;
   /** The menu's accessible name, `Context menu` by default. */
@@ -194,10 +205,16 @@ export const ContextMenu = <M>(h: Html.H<M>, props: ContextMenuProps<M>) =>
               .popup(
                 withStyleX(
                   withThemeProps(elementOf(h, "div"), "context-menu", {}),
-                  [styles.menu, surfaceEdgeStyles.edgeKeepingFocus],
+                  [
+                    styles.menu,
+                    props.menuMaxHeight !== undefined &&
+                      styles.menuMaxHeight(cssSize(props.menuMaxHeight)),
+                    surfaceEdgeStyles.edgeKeepingFocus,
+                  ],
                 ),
               )
               .attr("aria-label", props.label ?? "Context menu")
+              .onMount(HoldFittingMenu())
               .children(
                 menuRows(
                   h,
