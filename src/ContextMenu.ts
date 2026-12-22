@@ -20,7 +20,6 @@
 
 import { layerAnimations } from "@astryxdesign/core/Layer/layerAnimations.stylex";
 import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
-import { layerViewportInset } from "@astryxdesign/core/Layer/layerViewportInset.stylex";
 import {
   colorVars,
   durationVars,
@@ -41,6 +40,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { layerViewportInset } from "./layerViewportInset.stylex.ts";
 import {
   type DropdownMenuOption,
   menuRows,
@@ -69,6 +69,7 @@ const styles = stylex.create({
       `min(300px, ${layerViewportInset.maxBlockSizeFallback})`,
     ),
     overflowY: "auto",
+    overscrollBehavior: "contain",
     "--_dropdown-menu-radius": radiusVars["--radius-container"],
     "--_dropdown-menu-radius-top-left": "initial",
     "--_dropdown-menu-radius-top-right": "initial",

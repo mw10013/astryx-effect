@@ -37,7 +37,6 @@
 
 import { layerAnimations } from "@astryxdesign/core/Layer/layerAnimations.stylex";
 import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
-import { layerViewportInset } from "@astryxdesign/core/Layer/layerViewportInset.stylex";
 import { overlayPaddingReset } from "@astryxdesign/core/Layout/padding.stylex";
 import {
   colorVars,
@@ -58,6 +57,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { layerViewportInset } from "./layerViewportInset.stylex.ts";
 import { wholePixelPositioner } from "./wholePixelPositioner.ts";
 
 // Copied from Astryx 0.7.19: `wrapperContents`, `wrapperInline` and

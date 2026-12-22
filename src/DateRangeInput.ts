@@ -25,7 +25,6 @@
  */
 
 import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
-import { layerViewportInset } from "@astryxdesign/core/Layer/layerViewportInset.stylex";
 import { overlayPaddingReset } from "@astryxdesign/core/Layout/padding.stylex";
 import {
   borderVars,
@@ -67,6 +66,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { layerViewportInset } from "./layerViewportInset.stylex.ts";
 import { LOCALE } from "./locale.ts";
 import {
   POPOVER_ENTRANCE,
