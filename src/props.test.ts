@@ -335,7 +335,7 @@ const PORTS = [
     file: "ContextMenu.ts",
     lookProps: "ContextMenuLookProps",
     args: "unknown",
-    unlisted: ["element"],
+    unlisted: ["element", "menuMaxHeight"],
   },
   {
     name: "Toolbar",

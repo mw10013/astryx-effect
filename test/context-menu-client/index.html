@@ -23,6 +23,9 @@
         RequestedClose: {},
       });
 
+      const max = new URLSearchParams(location.search).get("max");
+      const menuMaxHeight = max === null ? undefined : Number(max);
+
       const items = Array.from({ length: 20 }, (_, i) => ({
         value: `item-${i}`,
         label: `Item ${i}`,
@@ -49,6 +52,7 @@
               Settled: () => undefined,
             },
             label: "Actions",
+            menuMaxHeight,
             children: h.div.attr("style", "height: 3000px").children("Area"),
           }),
       });
