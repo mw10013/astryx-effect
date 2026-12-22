@@ -33,6 +33,7 @@ import type * as Html from "effect/ui/html/Html";
 import * as KitContextMenu from "effect/ui/kit/ContextMenu";
 import type * as View from "effect/ui/View";
 
+import { HoldFittingMenu } from "./holdFittingMenu.ts";
 import {
   type ElementOf,
   elementOf,
@@ -220,6 +221,7 @@ export const ContextMenu = <M>(h: Html.H<M>, props: ContextMenuProps<M>) =>
                 ),
               )
               .attr("aria-label", props.label ?? "Context menu")
+              .onMount(HoldFittingMenu())
               .children(
                 menuRows(
                   h,
