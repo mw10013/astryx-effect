@@ -1,0 +1,60 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>ContextMenu</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Effect from "effect/Effect";
+      import * as Layer from "effect/Layer";
+      import * as Schema from "effect/Schema";
+      import * as BrowserHost from "effect/ui/html/BrowserHost";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import { ContextMenu } from "../../src/ContextMenu.ts";
+
+      const Message = UiSchema.TaggedEnum({
+        RequestedOpen: {},
+        RequestedClose: {},
+      });
+
+      const items = Array.from({ length: 20 }, (_, i) => ({
+        value: `item-${i}`,
+        label: `Item ${i}`,
+      }));
+
+      const Page = Html.component({
+        name: "Page",
+        model: Schema.Struct({ open: Schema.Boolean }),
+        message: Message,
+      }).make({
+        init: () => ({ open: false }),
+        update: {
+          RequestedOpen: ($) => $.evolve({ open: () => true }),
+          RequestedClose: ($) => $.evolve({ open: () => false }),
+        },
+        view: (h, model) =>
+          ContextMenu(h, {
+            props: { open: model.open, items },
+            onEmit: {
+              RequestedOpen: () => Message.RequestedOpen(),
+              RequestedClose: () => Message.RequestedClose(),
+              Picked: () => undefined,
+              Highlighted: () => undefined,
+              Settled: () => undefined,
+            },
+            label: "Actions",
+            children: h.div.attr("style", "height: 3000px").children("Area"),
+          }),
+      });
+      BrowserHost.mount(Page, {}, document.querySelector("#mounted"), {
+        head: false,
+        key: "page",
+      }).pipe(Layer.launch, Effect.runFork);
+    </script>
+  </body>
+</html>
