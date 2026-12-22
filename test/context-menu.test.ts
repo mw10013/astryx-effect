@@ -48,6 +48,9 @@ describe("ContextMenu", () => {
 
       await touch("touchStart", [{ x: 100, y: 300 }]);
       await menu.waitFor();
+      // Past Chromium's own long press, or the release is a tap, whose focus
+      // on the page closes the menu.
+      await page.waitForTimeout(250);
       await touch("touchEnd", []);
 
       const box = await menu.boundingBox();

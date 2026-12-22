@@ -20,7 +20,6 @@
 
 import { layerAnimations } from "@astryxdesign/core/Layer/layerAnimations.stylex";
 import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
-import { layerViewportInset } from "@astryxdesign/core/Layer/layerViewportInset.stylex";
 import {
   colorVars,
   durationVars,
@@ -42,6 +41,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { layerViewportInset } from "./layerViewportInset.stylex.ts";
 import {
   type DropdownMenuOption,
   menuRows,

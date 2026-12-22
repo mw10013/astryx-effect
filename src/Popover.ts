@@ -22,7 +22,6 @@
 
 import { layerAnimations } from "@astryxdesign/core/Layer/layerAnimations.stylex";
 import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
-import { layerViewportInset } from "@astryxdesign/core/Layer/layerViewportInset.stylex";
 import {
   overlayPaddingReset,
   paddingStyles,
@@ -46,6 +45,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { layerViewportInset } from "./layerViewportInset.stylex.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 
 // Copied from Astryx 0.7.23: `anchorWrapper` from `Popover/Popover.tsx`, the
