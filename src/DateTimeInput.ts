@@ -34,7 +34,12 @@ import * as KitDatePicker from "effect/ui/kit/DatePicker";
 import * as KitTimeField from "effect/ui/kit/TimeField";
 import * as UiSchema from "effect/ui/UiSchema";
 
-import { type CalendarLookProps, singleState } from "./Calendar.ts";
+import {
+  type CalendarLookProps,
+  DateConstraints,
+  singleState,
+  unavailableDays,
+} from "./Calendar.ts";
 import {
   clearButton,
   datePopover,
@@ -206,7 +211,10 @@ const pickerMonth = (props: DateTimeInputProps) =>
  */
 const HeldDateTimeInput = Html.component({
   name: "AstryxDateTimeInput",
-  props: DateTimeInputProps,
+  props: Schema.Struct({
+    ...DateTimeInputProps.fields,
+    dateConstraints: Schema.optional(DateConstraints),
+  }),
   model: Schema.Struct({
     open: Schema.Boolean,
     month: Schema.DateTimeUtc,
@@ -286,19 +294,25 @@ const HeldDateTimeInput = Html.component({
     const anchor = p.id("anchor");
     const day = props.value === null ? null : dayOf(props.value);
     const locked = props.disabled === true || props.readOnly === true;
+    const shown = {
+      value: day,
+      today: props.today,
+      min: props.min === undefined ? undefined : dayOf(props.min),
+      max: props.max === undefined ? undefined : dayOf(props.max),
+      firstDayOfWeek: props.firstDayOfWeek ?? 0,
+      months: props.months,
+      month: model.month,
+    };
     return p.child(KitDatePicker.DatePicker, {
       props: {
-        value: day,
-        today: props.today,
-        min: props.min === undefined ? undefined : dayOf(props.min),
-        max: props.max === undefined ? undefined : dayOf(props.max),
-        firstDayOfWeek: props.firstDayOfWeek ?? 0,
-        months: props.months,
+        ...shown,
+        unavailable: unavailableDays(shown, singleState(shown), {
+          dateConstraints: props.dateConstraints,
+        }),
         disabled: props.disabled,
         readOnly: props.readOnly,
         required: props.required,
         open: model.open,
-        month: model.month,
         locale: LOCALE,
         collisionPadding: LAYER_GUTTER,
         anchor,
@@ -439,7 +453,10 @@ export const DateTimeInputOmittedProps = {
     reason:
       "A list of preset times under the time input, which no caller in the app shows.",
   },
-  calendar: { rule: "out-of-scope", reason: "The kit's grid is Gregorian." },
+  calendar: {
+    rule: "out-of-scope",
+    reason: "The port draws Gregorian months only.",
+  },
   presentation: {
     rule: "out-of-scope",
     reason:
@@ -514,6 +531,7 @@ export const DateTimeInput = <M>(
       increment: options.timeIncrement,
       disabled: props.disabled === true || isLoading,
       required: props.required ?? isRequired,
+      dateConstraints: options.dateConstraints,
     },
     onEmit: options.onEmit,
     view: (field) =>

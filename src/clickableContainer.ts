@@ -18,7 +18,7 @@ import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import * as Mount from "effect/ui/Mount";
 
-import { FOCUS_OWNER } from "./focusOwner.ts";
+import { FOCUS_OWNER, KIT_SPAN } from "./focusOwner.ts";
 
 /**
  * Marks a clickable container, so a container inside it owns its clicks. The
@@ -83,7 +83,7 @@ export const hasTextSelection = (container: Element) => {
 
 const ownControl = (container: HTMLElement) =>
   container.querySelector<HTMLElement>(
-    `:scope > [${FOCUS_OWNER}], :scope > [style="display:contents"] > [${FOCUS_OWNER}]`,
+    `:scope > [${FOCUS_OWNER}], :scope > ${KIT_SPAN} > [${FOCUS_OWNER}]`,
   );
 
 const isSurfaceClick = (container: HTMLElement, event: MouseEvent) =>

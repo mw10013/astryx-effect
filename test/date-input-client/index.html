@@ -20,6 +20,11 @@
 
       const day = (iso) => DateTime.makeUnsafe(`${iso}T00:00:00Z`);
 
+      // With `?weekdays`, weekends are refused, from a Sunday `min` on.
+      const isWeekday = (date) =>
+        ![0, 6].includes(DateTime.getPartUtc(date, "weekDay"));
+      const weekdaysOnly = new URLSearchParams(location.search).has("weekdays");
+
       const DateInputsMessage = UiSchema.TaggedEnum({
         PickedDate: { date: Schema.NullOr(Schema.DateTimeUtc) },
         PressedBelow: {},
@@ -35,7 +40,10 @@
         }),
         message: DateInputsMessage,
       }).make({
-        init: () => ({ date: day("2025-06-18"), below: 0 }),
+        init: () => ({
+          date: weekdaysOnly ? null : day("2025-06-18"),
+          below: 0,
+        }),
         update: {
           PickedDate: ($, { date }) => $.evolve({ date: () => date }),
           PressedBelow: ($) => $.evolve({ below: (n) => n + 1 }),
@@ -46,7 +54,12 @@
               label: "Start date",
               hasClear: true,
               width: 280,
-              props: { value: model.date, today: day("2025-06-20") },
+              ...(weekdaysOnly && { dateConstraints: [isWeekday] }),
+              props: {
+                value: model.date,
+                today: day(weekdaysOnly ? "2025-05-20" : "2025-06-20"),
+                ...(weekdaysOnly && { min: day("2025-06-01") }),
+              },
               onEmit: {
                 Picked: ({ date }) => DateInputsMessage.PickedDate({ date }),
               },

@@ -24,6 +24,11 @@
         end: Schema.DateTimeUtc,
       });
 
+      // With `?weekdays`, weekends are refused, from a Sunday `min` on.
+      const isWeekday = (date) =>
+        ![0, 6].includes(DateTime.getPartUtc(date, "weekDay"));
+      const weekdaysOnly = new URLSearchParams(location.search).has("weekdays");
+
       const DateRangeInputsMessage = UiSchema.TaggedEnum({
         PickedRange: { range: Schema.NullOr(Range) },
         PressedBelow: {},
@@ -60,7 +65,15 @@
                   }),
                 },
               ],
-              props: { value: model.range, today: day("2025-06-20") },
+              ...(weekdaysOnly && {
+                dateConstraints: [isWeekday],
+                maxRangeSpan: 5,
+              }),
+              props: {
+                value: model.range,
+                today: day(weekdaysOnly ? "2025-05-20" : "2025-06-20"),
+                ...(weekdaysOnly && { min: day("2025-06-01") }),
+              },
               onEmit: {
                 Picked: ({ range }) =>
                   DateRangeInputsMessage.PickedRange({ range }),
