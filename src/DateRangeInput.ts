@@ -42,12 +42,13 @@ import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as KitPopover from "effect/ui/kit/Popover";
-import * as KitRangeCalendar from "effect/ui/kit/RangeCalendar";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import {
   type CalendarLookProps,
   drawCalendar,
+  HeldRangeCalendar,
+  rangeCalendarFields,
   rangeState,
 } from "./Calendar.ts";
 import { clearButton } from "./DateInput.ts";
@@ -216,13 +217,15 @@ const Range = Schema.Struct({
   end: Schema.DateTimeUtc,
 });
 
+const { month: _month, ...heldFields } = rangeCalendarFields;
 const {
-  month: _month,
-  locale: _locale,
+  dateConstraints: _dateConstraints,
+  maxRangeSpan: _maxRangeSpan,
+  minRangeSpan: _minRangeSpan,
   ...calendarFields
-} = KitRangeCalendar.RangeCalendarProps.fields;
+} = heldFields;
 
-/** The kit's `RangeCalendarProps` without `month` and `locale`. */
+/** `Calendar`'s kit props for a range, without `month`. */
 export const DateRangeInputProps = Schema.Struct(calendarFields);
 export type DateRangeInputProps = typeof DateRangeInputProps.Type;
 
@@ -275,7 +278,7 @@ const monthOf = (props: DateRangeInputProps) => {
  */
 const HeldDateRangeInput = Html.component({
   name: "AstryxDateRangeInput",
-  props: DateRangeInputProps,
+  props: Schema.Struct(heldFields),
   model: Schema.Struct({ open: Schema.Boolean, month: Schema.DateTimeUtc }),
   message: DateRangeInputMessage,
   events: DateRangeInputEvents,
@@ -310,13 +313,8 @@ const HeldDateRangeInput = Html.component({
         Settled: () => undefined,
       },
       parts: (popover) =>
-        p.child(KitRangeCalendar.RangeCalendar, {
-          props: {
-            ...p.props,
-            month: model.month,
-            locale: LOCALE,
-            firstDayOfWeek: p.props.firstDayOfWeek ?? 0,
-          },
+        p.child(HeldRangeCalendar, {
+          props: { ...p.props, month: model.month },
           onEmit: {
             Picked: ({ start, end }) =>
               DateRangeInputMessage.PickedDateRangeInput({
@@ -417,7 +415,10 @@ export const DateRangeInputOmittedProps = {
     reason:
       "The kit's `props.firstDayOfWeek`, Sunday unless it says otherwise.",
   },
-  calendar: { rule: "out-of-scope", reason: "The kit's grid is Gregorian." },
+  calendar: {
+    rule: "out-of-scope",
+    reason: "The port draws Gregorian months only.",
+  },
   disabledMessage: {
     rule: "out-of-scope",
     reason: "A tooltip on the field, which no caller in the app shows.",
@@ -506,7 +507,13 @@ export const DateRangeInput = <M>(
   };
   return HeldDateRangeInput(h, {
     key: options.key,
-    props: { ...props, months: props.months ?? 2, disabled: isOff },
+    props: {
+      ...props,
+      ...spans,
+      dateConstraints: options.dateConstraints,
+      months: props.months ?? 2,
+      disabled: isOff,
+    },
     onEmit: options.onEmit,
     view: (field) => {
       const state = rangeState(

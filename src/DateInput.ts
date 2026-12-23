@@ -44,8 +44,10 @@ import { Button } from "./Button.ts";
 import {
   type CalendarLookProps,
   type CalendarState,
+  DateConstraints,
   drawCalendar,
   singleState,
+  unavailableDays,
 } from "./Calendar.ts";
 import {
   type FieldLookProps,
@@ -123,10 +125,14 @@ const {
   open: _open,
   month: _month,
   locale: _locale,
+  unavailable: _unavailable,
   ...pickerFields
 } = KitDatePicker.DatePickerProps.fields;
 
-/** The kit's `DatePickerProps` without `open`, `month` and `locale`. */
+/**
+ * The kit's `DatePickerProps` without `open`, `month`, `locale` and
+ * `unavailable`, which `dateConstraints` gives.
+ */
 export const DateInputProps = Schema.Struct(pickerFields);
 export type DateInputProps = typeof DateInputProps.Type;
 
@@ -167,7 +173,10 @@ export const monthOf = (
  */
 const HeldDateInput = Html.component({
   name: "AstryxDateInput",
-  props: DateInputProps,
+  props: Schema.Struct({
+    ...pickerFields,
+    dateConstraints: Schema.optional(DateConstraints),
+  }),
   model: Schema.Struct({ open: Schema.Boolean, month: Schema.DateTimeUtc }),
   message: DateInputMessage,
   events: DateInputEvents,
@@ -184,14 +193,18 @@ const HeldDateInput = Html.component({
   },
   parts: (p, model) => {
     const anchor = p.id("anchor");
+    const { dateConstraints, ...props } = p.props;
+    const shown = { ...props, month: model.month };
     return p.child(KitDatePicker.DatePicker, {
       props: {
         collisionPadding: LAYER_GUTTER,
-        ...p.props,
+        ...shown,
         open: model.open,
-        month: model.month,
         locale: LOCALE,
-        firstDayOfWeek: p.props.firstDayOfWeek ?? 0,
+        firstDayOfWeek: props.firstDayOfWeek ?? 0,
+        unavailable: unavailableDays(shown, singleState(shown), {
+          dateConstraints,
+        }),
         anchor,
       },
       onEmit: {
@@ -284,7 +297,10 @@ export const DateInputOmittedProps = {
     rule: "kit-owns-it",
     reason: "No entry error arises; see `onEntryErrorChange`.",
   },
-  calendar: { rule: "out-of-scope", reason: "The kit's grid is Gregorian." },
+  calendar: {
+    rule: "out-of-scope",
+    reason: "The port draws Gregorian months only.",
+  },
   presentation: {
     rule: "out-of-scope",
     reason:
@@ -463,6 +479,7 @@ export const DateInput = <M>(h: Html.H<M>, options: DateInputOptions<M>) => {
       disabled:
         props.disabled === true || group?.isDisabled === true || isLoading,
       required: props.required ?? isRequired,
+      dateConstraints: options.dateConstraints,
     },
     onEmit: options.onEmit,
     view: (picker) =>

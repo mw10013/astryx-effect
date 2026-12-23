@@ -16,19 +16,27 @@
  * labels are in `LOCALE`.
  *
  * Every day the grid shows is drawn; Astryx's six rows unless
- * `hasVariableRowCount`. A day outside its month, out of `min` and `max`,
- * refused by `dateConstraints`, or out of the range spans from a range's
- * first press is the kit's unavailable day: it keeps focus, reads as
- * disabled and picks nothing, as Astryx's does.
+ * `hasVariableRowCount`. A day outside its month, refused by
+ * `dateConstraints`, or out of the range spans from a range's first press is
+ * the kit's unavailable day: it keeps focus, reads as disabled and picks
+ * nothing, as Astryx's does. A day out of `min` and `max` is natively
+ * disabled.
  *
  * A range's first press draws its day as the selected start, and the kit's
  * preview, from that day to the day last hovered or focused, as Astryx's
  * hover band. The kit draws the preview on focus too, where Astryx's follows
  * the pointer alone.
  *
- * Left out: the calendar systems other than Gregorian, which the kit's grid
- * is; the screen-reader announcements of a range's start, end and clearing;
- * the press feedback under touch.
+ * Tab, and `DateInput` and `DateTimeInput` as they open, land on the value,
+ * or a range's start, else today, else the first day in `min` and `max`.
+ * When that day is refused, the kit keeps a value, and from any other day
+ * takes the next allowed one shown, else the last before it. Astryx goes
+ * from a refused value to today, then to the month's first allowed day, and
+ * in a range starts from today.
+ *
+ * Left out: the calendar systems other than Gregorian; the screen-reader
+ * announcements of a range's start, end and clearing; the press feedback
+ * under touch.
  */
 
 import {
@@ -45,9 +53,14 @@ import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex
 import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
 import * as stylex from "@stylexjs/stylex";
 import * as DateTime from "effect/DateTime";
-import type * as Html from "effect/ui/html/Html";
+import * as Predicate from "effect/Predicate";
+import * as Schema from "effect/Schema";
+import * as SchemaGetter from "effect/SchemaGetter";
+import * as Html from "effect/ui/html/Html";
 import * as KitCalendar from "effect/ui/kit/Calendar";
 import * as KitRangeCalendar from "effect/ui/kit/RangeCalendar";
+import * as Mount from "effect/ui/Mount";
+import * as UiSchema from "effect/ui/UiSchema";
 
 import { Button } from "./Button.ts";
 import { Icon } from "./Icon.ts";
@@ -347,6 +360,20 @@ const isoWeek = (week: readonly Day[]): number => {
   return Math.floor(daysBetween(toDay(yearStart), thursday) / 7) + 1;
 };
 
+type DateConstraint = (date: DateTime.Utc) => boolean;
+
+/** `dateConstraints` as a component's prop, which DevTools logs by name. */
+export const DateConstraints = Schema.Array(
+  Schema.declare((u): u is DateConstraint => Predicate.isFunction(u), {
+    expected: "a date constraint",
+    toCodecJson: () =>
+      Schema.link<DateConstraint>()(Schema.String, {
+        decode: SchemaGetter.forbidden(() => "a function has no JSON form"),
+        encode: SchemaGetter.transform((constraint) => constraint.name),
+      }),
+  }),
+);
+
 /** The look props, with Astryx's names and values. */
 export interface CalendarLookProps {
   /** Draws the days of the months before and after; `true` by default. */
@@ -359,9 +386,7 @@ export interface CalendarLookProps {
    * Each takes a day, at midnight UTC, and returns whether it can be
    * picked; a day any of them refuses is unavailable.
    */
-  readonly dateConstraints?:
-    | readonly ((date: DateTime.Utc) => boolean)[]
-    | undefined;
+  readonly dateConstraints?: readonly DateConstraint[] | undefined;
   /** StyleX styles merged after the calendar's own. */
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
@@ -377,12 +402,18 @@ export type CalendarGridParts<M> = Pick<
   "root" | "previous" | "next" | "weekday" | "weekdays" | "months"
 >;
 
-/** The kit's `Calendar` props, its `locale` aside, which is `LOCALE`. */
-export type CalendarKitProps = Omit<KitCalendar.CalendarProps, "locale">;
-/** The kit's `RangeCalendar` props, its `locale` aside. */
+/**
+ * The kit's `Calendar` props without `locale`, which is `LOCALE`, `calendar`,
+ * which is Gregorian, and `unavailable`, which `dateConstraints` gives.
+ */
+export type CalendarKitProps = Omit<
+  KitCalendar.CalendarProps,
+  "locale" | "calendar" | "unavailable"
+>;
+/** The kit's `RangeCalendar` props, without the ones `CalendarKitProps` drops. */
 export type RangeCalendarKitProps = Omit<
   KitRangeCalendar.RangeCalendarProps,
-  "locale"
+  "locale" | "calendar" | "unavailable"
 >;
 
 /** One day picked, on the kit's `Calendar`. */
@@ -442,7 +473,7 @@ export const CalendarOmittedProps = {
   },
   calendar: {
     rule: "out-of-scope",
-    reason: "The kit's grid is Gregorian.",
+    reason: "The port draws Gregorian months only.",
   },
 } satisfies OmittedProps;
 
@@ -534,6 +565,121 @@ const inRange = (state: CalendarState, date: Day) =>
   !isBefore(state.range.end, date);
 
 const ROWS = 6;
+
+/**
+ * The days of the months shown and of the rows around them that can't be
+ * picked, for the kit's `unavailable`: those outside the months, and those
+ * `state` or `dateConstraints` refuses.
+ */
+export const unavailableDays = (
+  shown: Pick<CalendarKitProps, "month" | "months" | "firstDayOfWeek">,
+  state: CalendarState,
+  look: Pick<CalendarLookProps, "dateConstraints">,
+): readonly Day[] => {
+  const months = Math.max(1, Math.floor(shown.months ?? 1));
+  const weekStartsOn = shown.firstDayOfWeek ?? 0;
+  const start = DateTime.startOf(toDay(shown.month), "month");
+  const end = DateTime.add(start, { months });
+  const first = DateTime.startOf(start, "week", { weekStartsOn });
+  const lastGrid = DateTime.startOf(
+    DateTime.add(start, { months: months - 1 }),
+    "week",
+    { weekStartsOn },
+  );
+  return Array.from(
+    { length: daysBetween(first, lastGrid) + ROWS * 7 },
+    (_, index) => addDays(first, index),
+  ).filter(
+    (date) =>
+      isBefore(date, start) ||
+      !isBefore(date, end) ||
+      isUnavailable(state, look, date),
+  );
+};
+
+const {
+  locale: _locale,
+  calendar: _calendar,
+  unavailable: _unavailable,
+  ...kitFields
+} = KitRangeCalendar.RangeCalendarProps.fields;
+
+/** The fields of `RangeCalendarKitProps`, with `dateConstraints` and the range spans. */
+export const rangeCalendarFields = {
+  ...kitFields,
+  dateConstraints: Schema.optional(DateConstraints),
+  maxRangeSpan: Schema.optional(Schema.Number),
+  minRangeSpan: Schema.optional(Schema.Number),
+};
+
+const ReportAnchor = Mount.makeStream(
+  "Calendar.ReportAnchor",
+  { args: { anchor: Schema.NullOr(Schema.DateTimeUtc) } },
+  (_node, _args, changes) => changes,
+);
+
+const HeldRangeCalendarMessage = UiSchema.TaggedEnum({
+  PickedHeldRange: { start: Schema.DateTimeUtc, end: Schema.DateTimeUtc },
+  RequestedMonthHeldRange: { month: Schema.DateTimeUtc },
+  ChangedAnchorHeldRange: { anchor: Schema.NullOr(Schema.DateTimeUtc) },
+});
+
+/**
+ * The kit's `RangeCalendar`, with the days `dateConstraints` and the spans
+ * refuse unavailable. The spans run from the range's first press, which the
+ * kit gives only through its parts, so a mount on `root` copies it into this
+ * component's Model.
+ */
+export const HeldRangeCalendar = Html.component({
+  name: "AstryxRangeCalendar",
+  props: Schema.Struct(rangeCalendarFields),
+  model: Schema.Struct({ anchor: Schema.NullOr(Schema.DateTimeUtc) }),
+  message: HeldRangeCalendarMessage,
+  events: KitRangeCalendar.RangeCalendarEvents,
+  restore: false,
+}).make({
+  init: () => ({ anchor: null }),
+  update: {
+    PickedHeldRange: ($, { start, end }) =>
+      $.emit(KitRangeCalendar.RangeCalendarEvents.Picked({ start, end })),
+    RequestedMonthHeldRange: ($, { month }) =>
+      $.emit(KitRangeCalendar.RangeCalendarEvents.RequestedMonth({ month })),
+    ChangedAnchorHeldRange: ($, { anchor }) => $.evolve({ anchor }),
+  },
+  parts: (p, model) => {
+    const { dateConstraints, maxRangeSpan, minRangeSpan, ...props } = p.props;
+    return p.child(KitRangeCalendar.RangeCalendar, {
+      props: {
+        ...props,
+        firstDayOfWeek: props.firstDayOfWeek ?? 0,
+        locale: LOCALE,
+        unavailable: unavailableDays(
+          props,
+          rangeState(props, model.anchor, { maxRangeSpan, minRangeSpan }),
+          { dateConstraints },
+        ),
+      },
+      onEmit: {
+        Picked: ({ start, end }) =>
+          HeldRangeCalendarMessage.PickedHeldRange({ start, end }),
+        RequestedMonth: ({ month }) =>
+          HeldRangeCalendarMessage.RequestedMonthHeldRange({ month }),
+      },
+      parts: (calendar) => ({
+        ...calendar,
+        root: p.part(calendar.root, (b) =>
+          b.onMount(
+            ReportAnchor({ anchor: calendar.anchor }).pipe(
+              Mount.map(({ anchor }) =>
+                HeldRangeCalendarMessage.ChangedAnchorHeldRange({ anchor }),
+              ),
+            ),
+          ),
+        ),
+      }),
+    });
+  },
+});
 
 /**
  * Draws the kit's calendar parts with Astryx's look: the header with its
@@ -679,7 +825,6 @@ export const drawCalendar = <M>(
               ],
             ),
             date,
-            unavailable: disabledOf(date, parts.month),
           })
           .attr("aria-label", dayLabel)
           .children(DAY_NUMBER.format(DateTime.getPartUtc(date, "day"))),
@@ -793,36 +938,32 @@ export const Calendar = <M>(h: Html.H<M>, options: CalendarProps<M>) => {
     dateConstraints,
   };
   if (options.mode === "range") {
-    const props = {
-      firstDayOfWeek: 0 as const,
-      ...options.props,
-      locale: LOCALE,
-    };
-    return KitRangeCalendar.RangeCalendar(h, {
+    const { props, maxRangeSpan, minRangeSpan } = options;
+    const spans = { maxRangeSpan, minRangeSpan };
+    return HeldRangeCalendar(h, {
       key: options.key,
-      props,
+      props: { ...props, ...spans, dateConstraints },
       onEmit: options.onEmit,
       view: (calendar) =>
         drawCalendar(
           h,
           calendar,
-          rangeState(props, calendar.anchor, {
-            maxRangeSpan: options.maxRangeSpan,
-            minRangeSpan: options.minRangeSpan,
-          }),
+          rangeState(props, calendar.anchor, spans),
           look,
         ),
     });
   }
-  const props = {
-    firstDayOfWeek: 0 as const,
-    ...options.props,
-    locale: LOCALE,
-  };
+  const { props } = options;
+  const state = singleState(props);
   return KitCalendar.Calendar(h, {
     key: options.key,
-    props,
+    props: {
+      ...props,
+      firstDayOfWeek: props.firstDayOfWeek ?? 0,
+      locale: LOCALE,
+      unavailable: unavailableDays(props, state, look),
+    },
     onEmit: options.onEmit,
-    view: (calendar) => drawCalendar(h, calendar, singleState(props), look),
+    view: (calendar) => drawCalendar(h, calendar, state, look),
   });
 };

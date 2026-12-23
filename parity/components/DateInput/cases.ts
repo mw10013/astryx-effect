@@ -175,13 +175,10 @@ export const cases: readonly Case[] = [
     state: OPEN,
   },
   {
-    // From Monday the 2nd, so both open on that first day the rule allows:
-    // the kit's calendar still focuses a refused first day, where Astryx's
-    // moves to the first one it allows.
     id: "date-input-open-date-constraints",
     width: W,
     node: openRoom(
-      dateInput({ ...JUNE, min: "2025-06-02", dateConstraints: "weekdays" }),
+      dateInput({ ...JUNE, min: "2025-06-01", dateConstraints: "weekdays" }),
     ),
     state: OPEN,
   },

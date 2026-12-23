@@ -122,4 +122,76 @@ describe("DateRangeInput", () => {
       await server.close();
     }
   }, 60_000);
+
+  it("opens on the first day `dateConstraints` allows, and picks no day it refuses", async () => {
+    const server = await createServer({
+      configFile: false,
+      root: path.join(import.meta.dirname, "date-range-input-client"),
+      cacheDir: path.join(
+        import.meta.dirname,
+        "../node_modules/.vite/date-range-input",
+      ),
+      server: { port: 0, host: "127.0.0.1" },
+      logLevel: "silent",
+      plugins: [stylex.vite({ dev: true, classNamePrefix: "app" })],
+    });
+    const browser = await chromium.launch();
+    try {
+      await server.listen();
+      const page = await browser.newPage();
+      await page.goto(`${server.resolvedUrls?.local[0] ?? ""}?weekdays`);
+      const output = page.locator("output");
+      await output.waitFor();
+      const dialog = page.getByRole("dialog");
+      const focusOn = (label: string) =>
+        page.waitForFunction(
+          (name) => document.activeElement?.getAttribute("aria-label") === name,
+          label,
+          { timeout: 2000 },
+        );
+
+      await page.getByRole("button", { name: /^Trip dates/u }).focus();
+      await page.keyboard.press("Enter");
+      await dialog.waitFor();
+      const day = (name: string) =>
+        dialog.getByRole("button", { name, exact: true });
+      await day("Next month").focus();
+      await page.keyboard.press("Tab");
+      await focusOn("Monday, June 2, 2025");
+      await page.keyboard.press("ArrowLeft");
+      await focusOn("Sunday, June 1, 2025");
+      await page.keyboard.press("Enter");
+      await focusOn("Sunday, June 1, 2025");
+
+      await day("Wednesday, June 4, 2025").click();
+      for (const refused of [
+        "Saturday, June 7, 2025",
+        "Monday, June 9, 2025",
+        "Thursday, July 17, 2025",
+      ]) {
+        await dialog
+          .locator(`button[aria-disabled="true"][aria-label="${refused}"]`)
+          .waitFor({ timeout: 2000 });
+        await day(refused).click({ force: true });
+        assert.strictEqual(await output.textContent(), "range=none below=0");
+      }
+
+      await day("Friday, June 6, 2025").focus();
+      await page.keyboard.press("Escape");
+      await dialog
+        .locator(
+          'button:not([aria-disabled])[aria-label="Monday, June 9, 2025"]',
+        )
+        .waitFor({ timeout: 2000 });
+      await day("Monday, June 9, 2025").click();
+      await day("Friday, June 13, 2025").click();
+      assert.strictEqual(
+        await output.textContent(),
+        "range=2025-06-09..2025-06-13 below=0",
+      );
+    } finally {
+      await browser.close();
+      await server.close();
+    }
+  }, 60_000);
 });

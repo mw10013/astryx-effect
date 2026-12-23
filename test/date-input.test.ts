@@ -95,4 +95,67 @@ describe("DateInput", () => {
       await server.close();
     }
   }, 60_000);
+
+  it("opens on the first day `dateConstraints` allows, and picks no day it refuses", async () => {
+    const server = await createServer({
+      configFile: false,
+      root: path.join(import.meta.dirname, "date-input-client"),
+      cacheDir: path.join(
+        import.meta.dirname,
+        "../node_modules/.vite/date-input",
+      ),
+      server: { port: 0, host: "127.0.0.1" },
+      logLevel: "silent",
+      plugins: [stylex.vite({ dev: true, classNamePrefix: "app" })],
+    });
+    const browser = await chromium.launch();
+    try {
+      await server.listen();
+      const page = await browser.newPage();
+      await page.goto(`${server.resolvedUrls?.local[0] ?? ""}?weekdays`);
+      const output = page.locator("output");
+      await output.waitFor();
+      const dialog = page.getByRole("dialog");
+      const focusOn = (label: string) =>
+        page.waitForFunction(
+          (name) => document.activeElement?.getAttribute("aria-label") === name,
+          label,
+          { timeout: 2000 },
+        );
+
+      await page.getByRole("button", { name: "Open calendar" }).focus();
+      await page.keyboard.press("Enter");
+      await dialog.waitFor();
+      await focusOn("Monday, June 2, 2025");
+
+      await page.keyboard.press("ArrowLeft");
+      await focusOn("Sunday, June 1, 2025");
+      assert.strictEqual(
+        await dialog
+          .getByRole("button", { name: "Sunday, June 1, 2025", exact: true })
+          .getAttribute("aria-disabled"),
+        "true",
+      );
+      await page.keyboard.press("Enter");
+      assert.strictEqual(await output.textContent(), "date=none below=0");
+      assert.isTrue(await dialog.isVisible());
+
+      await page.keyboard.press("PageDown");
+      await focusOn("Tuesday, July 1, 2025");
+      const saturday = dialog.getByRole("button", {
+        name: "Saturday, July 5, 2025",
+        exact: true,
+      });
+      assert.strictEqual(await saturday.getAttribute("aria-disabled"), "true");
+      await saturday.click({ force: true });
+      assert.strictEqual(await output.textContent(), "date=none below=0");
+      await dialog
+        .getByRole("button", { name: "Monday, July 7, 2025", exact: true })
+        .click();
+      assert.strictEqual(await output.textContent(), "date=2025-07-07 below=0");
+    } finally {
+      await browser.close();
+      await server.close();
+    }
+  }, 60_000);
 });
