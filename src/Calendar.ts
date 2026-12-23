@@ -16,20 +16,23 @@
  * labels are in `LOCALE`.
  *
  * Every day the grid shows is drawn; Astryx's six rows unless
- * `hasVariableRowCount`. A day outside its month, out of `min` and `max`,
- * refused by `dateConstraints`, or out of the range spans from a range's
- * first press is the kit's unavailable day: it keeps focus, reads as
- * disabled and picks nothing, as Astryx's does.
+ * `hasVariableRowCount`. A day outside its month, refused by
+ * `dateConstraints`, or out of the range spans from a range's first press is
+ * the kit's unavailable day: it keeps focus, reads as disabled and picks
+ * nothing, as Astryx's does. A day out of `min` and `max` is natively
+ * disabled.
  *
  * A range's first press draws its day as the selected start, and the kit's
  * preview, from that day to the day last hovered or focused, as Astryx's
  * hover band. The kit draws the preview on focus too, where Astryx's follows
  * the pointer alone.
  *
- * Tab, and a field as it opens, lands on the value, else today, else the
- * first day in `min` and `max`. When that is refused, Astryx takes the
- * month's first allowed day; the kit keeps a value, and from any other day
- * takes the next allowed one, else the last before it.
+ * Tab, and `DateInput` and `DateTimeInput` as they open, land on the value,
+ * or a range's start, else today, else the first day in `min` and `max`.
+ * When that day is refused, the kit keeps a value, and from any other day
+ * takes the next allowed one shown, else the last before it. Astryx goes
+ * from a refused value to today, then to the month's first allowed day, and
+ * in a range starts from today.
  *
  * Left out: the calendar systems other than Gregorian; the screen-reader
  * announcements of a range's start, end and clearing; the press feedback
@@ -357,7 +360,6 @@ const isoWeek = (week: readonly Day[]): number => {
   return Math.floor(daysBetween(toDay(yearStart), thursday) / 7) + 1;
 };
 
-/** Whether a day, at midnight UTC, can be picked. */
 type DateConstraint = (date: DateTime.Utc) => boolean;
 
 /** `dateConstraints` as a component's prop, which DevTools logs by name. */
@@ -574,7 +576,7 @@ export const unavailableDays = (
   state: CalendarState,
   look: Pick<CalendarLookProps, "dateConstraints">,
 ): readonly Day[] => {
-  const months = shown.months ?? 1;
+  const months = Math.max(1, Math.floor(shown.months ?? 1));
   const weekStartsOn = shown.firstDayOfWeek ?? 0;
   const start = DateTime.startOf(toDay(shown.month), "month");
   const end = DateTime.add(start, { months });
@@ -602,7 +604,7 @@ const {
   ...kitFields
 } = KitRangeCalendar.RangeCalendarProps.fields;
 
-/** The fields of `RangeCalendarKitProps`, and what refuses a range's days. */
+/** The fields of `RangeCalendarKitProps`, with `dateConstraints` and the range spans. */
 export const rangeCalendarFields = {
   ...kitFields,
   dateConstraints: Schema.optional(DateConstraints),
@@ -610,7 +612,6 @@ export const rangeCalendarFields = {
   minRangeSpan: Schema.optional(Schema.Number),
 };
 
-/** Reports its `anchor`, and each one after it. */
 const ReportAnchor = Mount.makeStream(
   "Calendar.ReportAnchor",
   { args: { anchor: Schema.NullOr(Schema.DateTimeUtc) } },
@@ -626,8 +627,8 @@ const HeldRangeCalendarMessage = UiSchema.TaggedEnum({
 /**
  * The kit's `RangeCalendar`, with the days `dateConstraints` and the spans
  * refuse unavailable. The spans run from the range's first press, which the
- * kit's Model holds and only its parts tell, so `root` reports it back to
- * the props.
+ * kit gives only through its parts, so a mount on `root` copies it into this
+ * component's Model.
  */
 export const HeldRangeCalendar = Html.component({
   name: "AstryxRangeCalendar",

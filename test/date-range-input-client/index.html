@@ -24,7 +24,6 @@
         end: Schema.DateTimeUtc,
       });
 
-      // With `?weekdays`, weekends are refused, from a Sunday `min` on.
       const isWeekday = (date) =>
         ![0, 6].includes(DateTime.getPartUtc(date, "weekDay"));
       const weekdaysOnly = new URLSearchParams(location.search).has("weekdays");

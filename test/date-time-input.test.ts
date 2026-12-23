@@ -141,7 +141,6 @@ describe("DateTimeInput", () => {
       const output = page.locator("output");
       await output.waitFor();
       const dialog = page.getByRole("dialog");
-      // Waits for focus to reach the control the label names.
       const focusOn = (label: string) =>
         page.waitForFunction(
           (name) => document.activeElement?.getAttribute("aria-label") === name,
@@ -149,13 +148,11 @@ describe("DateTimeInput", () => {
           { timeout: 2000 },
         );
 
-      // June opens on a Sunday, so focus takes Monday the 2nd.
       await page.getByRole("button", { name: "Open calendar" }).focus();
       await page.keyboard.press("Enter");
       await dialog.waitFor();
       await focusOn("Monday, June 2, 2025");
 
-      // The arrows stop on the Sunday, which picks nothing.
       await page.keyboard.press("ArrowLeft");
       await focusOn("Sunday, June 1, 2025");
       assert.strictEqual(
@@ -168,7 +165,6 @@ describe("DateTimeInput", () => {
       assert.strictEqual(await output.textContent(), "value=none below=0");
       assert.isTrue(await dialog.isVisible());
 
-      // `max` is in June, so the month stays; a Saturday picks nothing.
       await dialog
         .getByRole("button", { name: "Saturday, June 7, 2025", exact: true })
         .click({ force: true });

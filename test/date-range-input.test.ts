@@ -143,7 +143,6 @@ describe("DateRangeInput", () => {
       const output = page.locator("output");
       await output.waitFor();
       const dialog = page.getByRole("dialog");
-      // Waits for focus to reach the control the label names.
       const focusOn = (label: string) =>
         page.waitForFunction(
           (name) => document.activeElement?.getAttribute("aria-label") === name,
@@ -151,8 +150,6 @@ describe("DateRangeInput", () => {
           { timeout: 2000 },
         );
 
-      // June opens on a Sunday, so Tab past the preset and the month buttons
-      // takes Monday the 2nd.
       await page.getByRole("button", { name: /^Trip dates/u }).focus();
       await page.keyboard.press("Enter");
       await dialog.waitFor();
@@ -166,8 +163,6 @@ describe("DateRangeInput", () => {
       await page.keyboard.press("Enter");
       await focusOn("Sunday, June 1, 2025");
 
-      // The first press starts the five-day span: the days past it and the
-      // weekend refuse the second press, which leaves the range open.
       await day("Wednesday, June 4, 2025").click();
       for (const refused of [
         "Saturday, June 7, 2025",
@@ -181,7 +176,6 @@ describe("DateRangeInput", () => {
         assert.strictEqual(await output.textContent(), "range=none below=0");
       }
 
-      // Escape drops the first press, and the span with it.
       await day("Friday, June 6, 2025").focus();
       await page.keyboard.press("Escape");
       await dialog
