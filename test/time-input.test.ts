@@ -6,7 +6,7 @@ import { chromium } from "playwright";
 import { createServer } from "vite";
 
 describe("TimeInput", () => {
-  it("commits a typed time, reverts unreadable text, shows the app's error, and clears", async () => {
+  it("commits a typed time, reverts unreadable text, shows the app's error, and clears with focus back in the field", async () => {
     const server = await createServer({
       configFile: false,
       root: path.join(import.meta.dirname, "time-input-client"),
@@ -53,6 +53,11 @@ describe("TimeInput", () => {
 
       const clear = page.getByRole("button", { name: "Clear Start time" });
       await clear.click();
+      await page.waitForFunction(
+        () => document.activeElement?.tagName === "INPUT",
+        undefined,
+        { timeout: 2000 },
+      );
       assert.strictEqual(await output.textContent(), "time=none");
       assert.strictEqual(await input.inputValue(), "");
       assert.strictEqual(await clear.count(), 0);
