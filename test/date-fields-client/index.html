@@ -1,0 +1,170 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Date fields</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as DateTime from "effect/DateTime";
+      import * as Effect from "effect/Effect";
+      import * as Layer from "effect/Layer";
+      import * as Schema from "effect/Schema";
+      import * as BrowserHost from "effect/ui/html/BrowserHost";
+      import * as Html from "effect/ui/html/Html";
+      import * as Form from "effect/ui/kit/Form";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import "@astryxdesign/core/astryx.css";
+      import { Calendar } from "../../src/Calendar.ts";
+      import { DateInput } from "../../src/DateInput.ts";
+      import { DateRangeInput } from "../../src/DateRangeInput.ts";
+      import { DateTimeInput } from "../../src/DateTimeInput.ts";
+      import { Dialog } from "../../src/Dialog.ts";
+
+      const search = new URLSearchParams(location.search);
+      const field = search.get("field");
+      const place = search.get("place");
+
+      const at = (iso) => DateTime.makeUnsafe(`${iso}:00Z`);
+      const day = (iso) => at(`${iso}T00:00`);
+      const isWeekday = (date) =>
+        ![0, 6].includes(DateTime.getPartUtc(date, "weekDay"));
+
+      const Range = Schema.Struct({
+        start: Schema.DateTimeUtc,
+        end: Schema.DateTimeUtc,
+      });
+      const DateFieldsMessage = UiSchema.TaggedEnum({
+        PickedValue: { value: Schema.NullOr(Schema.DateTimeUtc) },
+        PickedRange: { range: Schema.NullOr(Range) },
+        MovedMonth: { month: Schema.DateTimeUtc },
+        SubmittedForm: { start: Schema.UndefinedOr(Schema.String) },
+      });
+
+      const bounds = {
+        today: day("2025-06-20"),
+        min: day("2025-05-10"),
+        max: day("2025-08-20"),
+      };
+      const picked = {
+        Picked: (event) =>
+          DateFieldsMessage.PickedValue({ value: event.date ?? event.value }),
+      };
+      const draw = {
+        date: (h, model) =>
+          DateInput(h, {
+            label: "Start",
+            hasClear: true,
+            dateConstraints: [isWeekday],
+            props: { ...bounds, value: model.value, name: "start" },
+            onEmit: picked,
+          }),
+        "date-time": (h, model) =>
+          DateTimeInput(h, {
+            label: "Start",
+            hasClear: true,
+            dateConstraints: [isWeekday],
+            props: { ...bounds, value: model.value },
+            onEmit: picked,
+          }),
+        "date-range": (h, model) =>
+          DateRangeInput(h, {
+            label: "Start",
+            props: { ...bounds, value: model.range },
+            onEmit: {
+              Picked: ({ range }) => DateFieldsMessage.PickedRange({ range }),
+            },
+          }),
+        calendar: (h, model) =>
+          Calendar(h, {
+            props: { ...bounds, value: model.value, month: model.month },
+            onEmit: {
+              ...picked,
+              RequestedMonth: ({ month }) =>
+                DateFieldsMessage.MovedMonth({ month }),
+            },
+          }),
+      };
+
+      const DateFields = Html.component({
+        name: "DateFields",
+        model: Schema.Struct({
+          value: Schema.NullOr(Schema.DateTimeUtc),
+          range: Schema.NullOr(Range),
+          month: Schema.DateTimeUtc,
+          submits: Schema.Array(Schema.String),
+        }),
+        message: DateFieldsMessage,
+      }).make({
+        init: () => ({
+          value: at("2025-06-18T10:30"),
+          range: { start: day("2025-06-18"), end: day("2025-06-19") },
+          month: day("2025-06-01"),
+          submits: [],
+        }),
+        update: {
+          PickedValue: ($, { value }) => $.evolve({ value: () => value }),
+          PickedRange: ($, { range }) => $.evolve({ range: () => range }),
+          MovedMonth: ($, { month }) => $.evolve({ month: () => month }),
+          SubmittedForm: ($, { start }) =>
+            $.evolve({
+              submits: (submits) => [
+                ...submits,
+                `posts=${start} holds=${iso($.model.value)}`,
+              ],
+            }),
+        },
+        view: (h, model) => {
+          const content = [
+            draw[field](h, model),
+            h.input.attr("type", "text").attr("aria-label", "Note"),
+            h.button.attr("type", "submit").children("Send"),
+          ];
+          const submitted = ({ fields }) =>
+            DateFieldsMessage.SubmittedForm({ start: fields.start });
+          return h.div.children(
+            place === "form" &&
+              h.form
+                .on("submit", submitted, { preventDefault: true })
+                .children(...content),
+            place === "novalidate" &&
+              Form.Form(h, {
+                onEmit: { Submitted: submitted },
+                view: (form) => form.root(h.form).children(...content),
+              }),
+            place === "dialog" &&
+              Dialog(
+                h,
+                {
+                  props: { open: true },
+                  onEmit: {
+                    RequestedOpen: () => undefined,
+                    RequestedClose: () => undefined,
+                    Settled: () => undefined,
+                  },
+                },
+                (dialog) => [
+                  dialog.title(h.h2).children("Booking"),
+                  ...content,
+                ],
+              ),
+            place === null && draw[field](h, model),
+            h.output.children(
+              `value=${iso(model.value)} submits=[${model.submits.join("; ")}]`,
+            ),
+          );
+        },
+      });
+      const iso = (value) =>
+        value === null ? "none" : DateTime.formatIsoDateUtc(value);
+
+      BrowserHost.mount(DateFields, {}, document.querySelector("#mounted"), {
+        head: false,
+        key: "date-fields",
+      }).pipe(Layer.launch, Effect.runFork);
+    </script>
+  </body>
+</html>

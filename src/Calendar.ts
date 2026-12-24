@@ -762,6 +762,16 @@ export const drawCalendar = <M>(
       : undefined;
   const hasOutsideDays = look.hasOutsideDays !== false;
   const hasWeekNumbers = look.hasWeekNumbers === true;
+  const firstMonth = calendar.months[0].month;
+  const isAtLimit = {
+    prev: state.min !== null && !isBefore(state.min, firstMonth),
+    next:
+      state.max !== null &&
+      isBefore(
+        state.max,
+        DateTime.add(firstMonth, { months: calendar.months.length }),
+      ),
+  };
   const navButton = (
     part: CalendarGridParts<M>["previous"],
     nav: "prev" | "next",
@@ -781,7 +791,19 @@ export const drawCalendar = <M>(
           color: "inherit",
         }),
       ),
-      element: withThemeProps(element, "calendar-nav", { nav }),
+      element: withThemeProps(
+        // Focusable, as Astryx's, so the press that reaches the last month
+        // allowed keeps focus. The kit's step then does nothing. Out of the
+        // Tab order, so a popover opens with focus on a day.
+        isAtLimit[nav] && !state.disabled
+          ? element
+              .disabled(false)
+              .attr("aria-disabled", "true")
+              .attr("tabindex", "-1")
+          : element,
+        "calendar-nav",
+        { nav },
+      ),
     });
   };
   const disabledOf = (date: Day, gridMonth: Day) =>

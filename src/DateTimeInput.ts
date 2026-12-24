@@ -20,7 +20,8 @@
  * The date input is the kit's `DateField`, showing the locale's numeric
  * date, and text either field can't read, or a time out of range, reverts,
  * as `DateInput` and `TimeInput` describe. A typed day `min`, `max` or
- * `dateConstraints` refuses stays in the date box, invalid, as `DateInput`'s.
+ * `dateConstraints` refuses stays in the date box, invalid, and holds back a
+ * form, as `DateInput`'s.
  *
  * Left out: the preset-time list; the bottom sheet and the native pickers
  * under a finger; calendar systems other than Gregorian.
@@ -31,6 +32,7 @@ import * as stylex from "@stylexjs/stylex";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
+import * as Command from "effect/ui/Command";
 import * as Html from "effect/ui/html/Html";
 import * as KitDatePicker from "effect/ui/kit/DatePicker";
 import * as KitTimeField from "effect/ui/kit/TimeField";
@@ -52,8 +54,11 @@ import {
   focusOnClear,
   isSameValue,
   monthOf,
+  refusedAttrs,
   RefusedDate,
   refusedEntry,
+  refusedText,
+  SettleMonth,
 } from "./DateInput.ts";
 import {
   type FieldLookProps,
@@ -133,6 +138,7 @@ const DateTimeInputMessage = UiSchema.TaggedEnum({
   SteppedTimeDateTimeInput: { up: Schema.Boolean, text: Schema.String },
   EditedTimeDateTimeInput: {},
   RequestedOpenDateTimeInput: {},
+  SettledMonthDateTimeInput: {},
   RequestedCloseDateTimeInput: {},
   FocusedDayDateTimeInput: {},
   EditedDateDateTimeInput: {},
@@ -315,7 +321,19 @@ const HeldDateTimeInput = Html.component({
           : $.evolve({ ...next, dropped: text });
     },
     RequestedOpenDateTimeInput: ($) =>
-      $.evolve({ open: true, isOpening: true, month: pickerMonth($.props) }),
+      $.run(
+        SettleMonth.make().pipe(
+          Command.as(DateTimeInputMessage.SettledMonthDateTimeInput()),
+        ),
+      ),
+    SettledMonthDateTimeInput: ($) =>
+      $.props.disabled === true
+        ? $.model
+        : $.evolve({
+            open: true,
+            isOpening: true,
+            month: pickerMonth($.props),
+          }),
     RequestedCloseDateTimeInput: ($) => $.evolve({ open: false }),
     FocusedDayDateTimeInput: ($) =>
       $.model.isOpening ? $.evolve({ isOpening: false }) : $.model,
@@ -347,47 +365,49 @@ const HeldDateTimeInput = Html.component({
       months: props.months,
       month: model.open ? model.month : pickerMonth(props),
     };
-    return p.child(KitDatePicker.DatePicker, {
+    return p.child(DateEntry, {
       props: {
-        ...shown,
-        unavailable: unavailableDays(shown, singleState(shown), {
-          dateConstraints: props.dateConstraints,
-        }),
-        disabled: props.disabled,
-        readOnly: props.readOnly,
-        required: props.required,
-        open: model.open,
-        locale: LOCALE,
-        collisionPadding: LAYER_GUTTER,
-        anchor,
+        ...Struct.pick(props, [
+          "min",
+          "max",
+          "disabled",
+          "readOnly",
+          "dateConstraints",
+        ]),
+        value: day,
+        isRefused: refused !== undefined,
       },
       onEmit: {
-        Picked: ({ date }) =>
-          DateTimeInputMessage.PickedDateDateTimeInput({ date }),
-        RequestedOpen: () => DateTimeInputMessage.RequestedOpenDateTimeInput(),
-        RequestedClose: () =>
-          DateTimeInputMessage.RequestedCloseDateTimeInput(),
-        RequestedMonth: ({ month }) =>
-          DateTimeInputMessage.RequestedMonthDateTimeInput({ month }),
+        Edited: () => DateTimeInputMessage.EditedDateDateTimeInput(),
+        Refused: ({ text, date }) =>
+          DateTimeInputMessage.RefusedDateDateTimeInput({ text, date }),
       },
-      parts: (picker) =>
-        p.child(DateEntry, {
+      parts: (entry) =>
+        p.child(KitDatePicker.DatePicker, {
           props: {
-            ...Struct.pick(props, [
-              "min",
-              "max",
-              "disabled",
-              "readOnly",
-              "dateConstraints",
-            ]),
-            value: day,
+            ...shown,
+            unavailable: unavailableDays(shown, singleState(shown), {
+              dateConstraints: props.dateConstraints,
+            }),
+            disabled: props.disabled,
+            readOnly: props.readOnly,
+            required: props.required,
+            open: model.open,
+            locale: LOCALE,
+            collisionPadding: LAYER_GUTTER,
+            anchor,
           },
           onEmit: {
-            Edited: () => DateTimeInputMessage.EditedDateDateTimeInput(),
-            Refused: ({ text, date }) =>
-              DateTimeInputMessage.RefusedDateDateTimeInput({ text, date }),
+            Picked: ({ date }) =>
+              DateTimeInputMessage.PickedDateDateTimeInput({ date }),
+            RequestedOpen: () =>
+              DateTimeInputMessage.RequestedOpenDateTimeInput(),
+            RequestedClose: () =>
+              DateTimeInputMessage.RequestedCloseDateTimeInput(),
+            RequestedMonth: ({ month }) =>
+              DateTimeInputMessage.RequestedMonthDateTimeInput({ month }),
           },
-          parts: (entry) =>
+          parts: (picker) =>
             p.child(KitTimeField.TimeField, {
               props: {
                 value:
@@ -416,7 +436,10 @@ const HeldDateTimeInput = Html.component({
                     input: p.part(picker.input, (b) =>
                       refused === undefined
                         ? b.ref(DateBox)
-                        : b.ref(DateBox).value(refused.text),
+                        : b
+                            .ref(DateBox)
+                            .value(refusedText(picker, refused))
+                            .attrs(refusedAttrs(refused)),
                     ),
                     entry,
                     refused,
@@ -664,9 +687,7 @@ export const DateTimeInput = <M>(
                 },
                 xstyle: segmentStyles(size, status, isOff),
                 input: withStyleX(
-                  field.input(
-                    field.entry.reader(field.entry.edits(control(h.input))),
-                  ),
+                  field.input(field.entry.reader(control(h.input))),
                   [
                     textInputStyles.input,
                     isOff && textInputStyles.inputDisabled,
