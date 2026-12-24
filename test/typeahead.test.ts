@@ -265,12 +265,11 @@ describe("Typeahead keyboard", () => {
             "false",
           );
 
-          // In a dialog, Escape on a closed list is the dialog's (#271).
-          if (place === "form") {
-            await page.keyboard.press("Escape");
-            assert.isTrue(await isFocusedAfterDraw(), "after clearing");
-            assert.strictEqual(await output.textContent(), "picked=none");
-          }
+          const picked = await output.textContent();
+          assert.notStrictEqual(picked, "picked=none");
+          await page.keyboard.press("Escape");
+          assert.isTrue(await isFocusedAfterDraw(), "after a second Escape");
+          assert.strictEqual(await output.textContent(), picked);
         },
         place,
         fieldProp,
@@ -300,6 +299,33 @@ describe("Typeahead keyboard", () => {
   );
 
   it(
+    "Enter on a query too short to open the list submits nothing, and leaving puts the value back",
+    () =>
+      withPage(async (page) => {
+        const field = page.getByRole("combobox", {
+          name: "Browsed city",
+          exact: true,
+        });
+        const enter = async () => {
+          await page.keyboard.press("Enter");
+          await isOpenAfterDraw(field);
+          return page.locator("#submits").textContent();
+        };
+        await field.focus();
+        await page.keyboard.press("ControlOrMeta+a");
+        await page.keyboard.type("L");
+        assert.isFalse(await isOpenAfterDraw(field));
+        assert.strictEqual(await enter(), "submits=0");
+        assert.strictEqual(await field.inputValue(), "L");
+
+        await page.keyboard.press("Escape");
+        await isOpenAfterDraw(field);
+        assert.strictEqual(await field.inputValue(), "Paris");
+      }, "short-query"),
+    60_000,
+  );
+
+  it(
     "closes on a press outside after an Enter that picked nothing",
     () =>
       withPage(async (page) => {
@@ -316,6 +342,67 @@ describe("Typeahead keyboard", () => {
           "picked=none",
         );
       }),
+    60_000,
+  );
+
+  it(
+    "in a popover, Escape closes the popover, not the page's Escape shortcut",
+    () =>
+      withPage(async (page) => {
+        const field = page.getByRole("combobox", {
+          name: "Browsed city",
+          exact: true,
+        });
+        const shortcuts = page.locator("#shortcuts");
+
+        await field.click();
+        await page.keyboard.press("Escape");
+        await field
+          .waitFor({ state: "hidden", timeout: 2000 })
+          .catch(() => undefined);
+        assert.strictEqual(await shortcuts.textContent(), "shortcuts=0");
+        assert.isFalse(await field.isVisible());
+
+        await page.keyboard.press("Escape");
+        await page.waitForFunction(
+          () =>
+            document.querySelector("#shortcuts")?.textContent === "shortcuts=1",
+        );
+      }, "popover"),
+    60_000,
+  );
+
+  it(
+    "the page hears one press of Escape once",
+    () =>
+      withPage(async (page) => {
+        const field = page.getByRole("combobox", {
+          name: "Browsed city",
+          exact: true,
+        });
+        await field.click();
+        await page.getByRole("listbox").waitFor();
+        await page.keyboard.press("Escape");
+        await page.getByRole("listbox").waitFor({ state: "hidden" });
+
+        const heard = await page.evaluateHandle(() => {
+          const events: string[] = [];
+          document.addEventListener(
+            "keydown",
+            ({ key, isTrusted, target }) => {
+              events.push(
+                `${key} trusted=${String(isTrusted)} on ${target instanceof Element ? target.tagName : "none"}`,
+              );
+            },
+            { capture: true },
+          );
+          return events;
+        });
+        await page.keyboard.press("Escape");
+        assert.deepStrictEqual(await heard.jsonValue(), [
+          "Escape trusted=true on INPUT",
+        ]);
+      }, "form"),
     60_000,
   );
 

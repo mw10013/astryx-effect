@@ -16,8 +16,11 @@
  * whole new selection, and `Created`. With `hasSearch`, the kit's combobox
  * clears the query on a pick that it filtered, and the kit's matcher ignores
  * accents and punctuation besides case. Enter in the search never submits a
- * form, as in Astryx, and Shift+Tab closes the list and returns to the
- * trigger, as without search; Astryx's goes on to the field before it.
+ * form and Space there types, as in Astryx, and Shift+Tab closes the list and
+ * returns to the trigger, as without search; Astryx's goes on to the field
+ * before it.
+ *
+ * A read-only selector opens no list.
  *
  * The selector holds whether its list is open, the search's text, and the
  * values selected when the list opened, so each run of options and each
@@ -100,6 +103,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { HoldListLayer, keepInputKeys } from "./listField.ts";
 import { LOCALE } from "./locale.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { Spinner } from "./Spinner.ts";
@@ -835,10 +839,10 @@ const pickedValue = (
 /**
  * The kit's `Select` with `multiple`, or with `hasSearch` its `Combobox`
  * with `multiple` and `inputInPopup`, holding `open`, the query and the
- * values selected at opening in its Model. It grants each request and emits
- * `Picked`. Its parts are the ones both kit lists share, `box`, the id the
- * popup lines up with, `clear`, the clear button, `search`, the combobox's
- * input and empty parts with `hasSearch`, and the listing.
+ * values selected at opening in its Model. Its parts are the ones both kit
+ * lists share, `box`, the id the popup lines up with, `clear`, the clear
+ * button, `search`, the combobox's input and empty parts with `hasSearch`,
+ * and the listing.
  */
 const HeldMultiSelector = Html.component({
   name: "AstryxMultiSelector",
@@ -851,7 +855,9 @@ const HeldMultiSelector = Html.component({
   init: () => ({ open: false, query: "", first: [], isKeyHighlight: false }),
   update: {
     RequestedOpenMultiSelector: ($) =>
-      $.evolve({ open: true, first: $.props.value }),
+      $.props.readOnly === true
+        ? $.model
+        : $.evolve({ open: true, first: $.props.value }),
     RequestedCloseMultiSelector: ($) => $.evolve({ open: false }),
     RequestedMultiSelectorQuery: ($, { query }) => $.evolve({ query }),
     PressedMultiSelectorEnter: ($) => $.model,
@@ -894,6 +900,7 @@ const HeldMultiSelector = Html.component({
     } = p.props;
     const box = p.id("box");
     const listing = listingOf(p.props, model);
+    const open = model.open && props.readOnly !== true;
     const clear = p.part("button", (b) =>
       b
         .attr("type", "button")
@@ -920,7 +927,7 @@ const HeldMultiSelector = Html.component({
         props: {
           ...props,
           ...placement,
-          open: model.open,
+          open,
           inputValue: model.query,
           items: listingOf(p.props, { ...model, query: "" }).kitItems,
           filteredItems: listing.kitItems,
@@ -955,7 +962,9 @@ const HeldMultiSelector = Html.component({
           isKeyHighlight: model.isKeyHighlight,
           label: combobox.label,
           trigger: p.part(combobox.trigger, (b) => b.ref(Trigger)),
-          positioner: combobox.positioner,
+          positioner: p.part(combobox.positioner, (b) =>
+            open ? b.onMount(HoldListLayer()) : b,
+          ),
           popup: combobox.popup,
           list: combobox.list,
           item: combobox.item,
@@ -966,7 +975,7 @@ const HeldMultiSelector = Html.component({
             // highlighted would submit the form around the selector, and
             // Shift+Tab would move focus in the box with the list still open.
             // Closing returns focus to the trigger, as the kit's select does.
-            input: p.part(combobox.input, (b) =>
+            input: p.part(keepInputKeys(combobox.input, { open }), (b) =>
               b.on(
                 "keydown",
                 ({ alt, composing, ctrl, key, meta, shift }) => {
@@ -992,7 +1001,7 @@ const HeldMultiSelector = Html.component({
       props: {
         ...props,
         ...placement,
-        open: model.open,
+        open,
         items: listing.kitItems,
         value,
         multiple: true,
@@ -1019,7 +1028,9 @@ const HeldMultiSelector = Html.component({
               { preventDefault: true },
             ),
         ),
-        positioner: select.positioner,
+        positioner: p.part(select.positioner, (b) =>
+          open ? b.onMount(HoldListLayer()) : b,
+        ),
         popup: select.popup,
         list: select.list,
         item: select.item,

@@ -11,12 +11,13 @@ A searchable multi-select. Typing filters the list, Enter adds the highlighted i
 - `tk-backspace`: Backspace in the empty input removes the last token. With text in the input, it only edits the text.
 - `tk-chip-keys`: ArrowLeft from the start of the input focuses the last token. ArrowLeft and ArrowRight move between tokens and back to the input. Delete or Backspace removes the focused token.
 - `tk-remove`: a token's "Remove <label>" button removes that token, "Clear all" removes every one, and focus is in the input afterwards.
-- `tk-dismiss-max`: Escape closes the list, clears the query and keeps the tokens. At `maxEntries` the list stays shut.
+- `tk-space`: Space types, also first in an empty field with the list open. It never picks a row.
+- `tk-dismiss-max`: Escape closes the list, clears the query and keeps the tokens. In a dialog, the next Escape closes the dialog. So it goes for presses outside. At `maxEntries` the list stays shut.
 
 ## How to get to it (user POV)
 
 - `${URL}components/tokenizer`, example "Tag picker" (`combobox "Tags"`, the only combobox on the page). Source: `site/showcase/tokenizer/examples/TokenizerTags.ts`. Items: Vintage, Handmade, Linen, Wool, Gift idea, On sale, New arrival. Vintage and Handmade start picked. It sets `hasCreate`, `hasClear`, `hasEntriesOnFocus` and `maxEntries: 5`.
-- Browser test: `test/tokenizer.test.ts`, page `test/tokenizer-client/index.html`, with `combobox "Tags"` and `combobox "Two tags"` (`maxEntries` of 2). It writes `tags=`, `query=` and `capped=` to `<output>`s. It covers picking, Escape, Backspace, the remove button, the limit, and Enter with no row highlighted in a form and in a form in a dialog (`?place=form` and `?place=dialog`, `combobox "Browsed tags"`), whose submits it counts in `submits=`. `combobox "Own tags"` (`hasCreate`, writes `made=`) covers a query that is an item's `value`, in the same letter case and another, picked and not. It does not cover the token arrow keys or "Clear all".
+- Browser test: `test/tokenizer.test.ts`, page `test/tokenizer-client/index.html`, with `combobox "Tags"` and `combobox "Two tags"` (`maxEntries` of 2). It writes `tags=`, `query=` and `capped=` to `<output>`s. It covers picking, Escape, Backspace, the remove button, the limit, and Enter with no row highlighted in a form and in a form in a dialog (`?place=form` and `?place=dialog`, `combobox "Browsed tags"`), whose submits it counts in `submits=`. `combobox "Own tags"` (`hasCreate`, writes `made=`) covers a query that is an item's `value`, in the same letter case and another, picked and not. In `?place=popover` it covers a page's Escape shortcut, counted in `shortcuts=`. It does not cover the token arrow keys or "Clear all".
 
 ## Driving it with Playwright CLI and inspect
 
@@ -339,7 +340,7 @@ $B --raw run-code 'async (page) => {
 - **Read the token keys.** ArrowLeft in the input is a `PressedInputKey` with the command `HtmlCommand.focus` on `ComboboxChip[handmade]`. Arrow moves from one token to another log no key message. Enter on an open list also logs `PressedTokenizerEnter` on `AstryxTokenizer[]`, with `"changed": false`: it only keeps the browser from submitting a form. Delete on a token, and a press on its remove button, log `RequestedChipRemoval` with the token's `value`, then `PickedTokenizer` and `PickedTags`.
 - **End state.** `get_state` on `AstryxTokenizer[]` returns the Model `{"open": …, "query": …}`. The tokens are not in it: they are its `value` prop, and `tags` in the Model of `TokenizerTags[]`, beside `created`.
 - **Proof.** `$B screenshot --filename .verify/$RUN/tokenizer.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
-- **Regression.** `vp test run test/tokenizer.test.ts`: 11 tests. Add the bug's journey as a new case before the fix.
+- **Regression.** `vp test run test/tokenizer.test.ts`: 15 tests. Add the bug's journey as a new case before the fix.
 - **Look.** `vp run parity --only Tokenizer`: 28 cases, all matching, with no expected differences.
 
 ## Gotchas
@@ -347,5 +348,5 @@ $B --raw run-code 'async (page) => {
 - Focus on a token also opens the list here, because `hasEntriesOnFocus` opens it on any `focusin` in the box. A remove or clear button pressed while focus is outside the field puts focus in the input, so the list opens then too. After Escape, with focus already in the input, the press leaves the list closed. Neither is a bug.
 - A `PickedTokenizer` row says `"changed": false`. That is normal: the port emits the new selection and holds none of it.
 - The tokens keep the order they were picked in, and a removed item goes back to its own place in the list (`rowsOf` in `src/Tokenizer.ts` filters `items` in order).
-- The behavior comes from the kit's `Combobox` with `multiple` (`node_modules/effect/src/ui/kit/Combobox.ts`, whose JSDoc documents the keys). The port is `src/Tokenizer.ts`, which works out the rows, the create row and the limit, and ignores the kit's Escape that would clear the value. Fix the port. Don't edit `node_modules`.
+- The behavior comes from the kit's `Combobox` with `multiple` (`node_modules/effect/src/ui/kit/Combobox.ts`, whose JSDoc documents the keys). The port is `src/Tokenizer.ts`, which works out the rows, the create row and the limit. `keepInputKeys` in `src/listField.ts` takes two keys out of the kit's own handler: Escape on a closed list, which would clear the tokens, and Space in an empty field, which would pick a row. Fix the port. Don't edit `node_modules`.
 - Astryx reaches each remove button with Shift+Tab. Here those buttons have `tabindex="-1"`, and the arrow keys reach the tokens instead (JSDoc of `src/Tokenizer.ts`).

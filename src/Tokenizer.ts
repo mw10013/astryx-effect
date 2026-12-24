@@ -80,6 +80,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { HoldListLayer, keepInputKeys } from "./listField.ts";
 import { LOCALE } from "./locale.ts";
 import { Spinner } from "./Spinner.ts";
 import { Token } from "./Token.ts";
@@ -305,10 +306,7 @@ const TokenizerMessage = UiSchema.TaggedEnum({
   RequestedOpenTokenizer: {},
   RequestedCloseTokenizer: {},
   RequestedTokenizerQuery: { query: Schema.String },
-  PickedTokenizer: {
-    value: KitCombobox.ComboboxValue,
-    reason: KitCombobox.ComboboxChangeReason,
-  },
+  PickedTokenizer: { value: KitCombobox.ComboboxValue },
   FocusedTokenizer: {},
   PressedTokenizerEnter: {},
 });
@@ -377,10 +375,7 @@ const HeldTokenizer = Html.component({
       query === $.model.query
         ? $.model
         : $.evolve({ query }).emit(TokenizerEvents.Queried({ query })),
-    // Escape on a closed kit combobox clears its value; Astryx's Escape
-    // keeps the tokens.
-    PickedTokenizer: ($, { value, reason }) => {
-      if (reason === "escape-key") return $.model;
+    PickedTokenizer: ($, { value }) => {
       const values = valuesOf(value);
       const created = values
         .find((next) => next.startsWith(CREATE))
@@ -450,8 +445,8 @@ const HeldTokenizer = Html.component({
           reason === "none"
             ? undefined
             : TokenizerMessage.RequestedCloseTokenizer(),
-        Picked: ({ value: next, reason }) =>
-          TokenizerMessage.PickedTokenizer({ value: next, reason }),
+        Picked: ({ value: next }) =>
+          TokenizerMessage.PickedTokenizer({ value: next }),
         // While open, the kit's "input-clear" only comes with a close request,
         // whose reason it lacks: the granted close clears the query.
         RequestedInputValue: ({ inputValue, reason }) =>
@@ -461,25 +456,39 @@ const HeldTokenizer = Html.component({
         Highlighted: () => undefined,
         Settled: () => undefined,
       },
-      parts: (combobox) => ({
-        ...combobox,
-        isAtMax,
-        inputGroup: p.part(combobox.inputGroup, (b) =>
-          b.on("focusin", () => TokenizerMessage.FocusedTokenizer()),
-        ),
-        // The kit leaves an Enter with no row highlighted to the browser,
-        // which would submit the form around the field.
-        input: p.part(combobox.input, (b) =>
-          b.on(
-            "keydown",
-            ({ composing, key }) =>
-              open && key === "Enter" && !composing
-                ? TokenizerMessage.PressedTokenizerEnter()
-                : undefined,
-            { preventDefault: true },
+      parts: (combobox) => {
+        // Apart from the Enter handler below, which cancels its key: a dialog
+        // around the field takes this Escape too.
+        const escapable = p.part(keepInputKeys(combobox.input, { open }), (b) =>
+          b.on("keydown", ({ composing, key }) =>
+            key === "Escape" && !open && !composing
+              ? TokenizerMessage.RequestedCloseTokenizer()
+              : undefined,
           ),
-        ),
-      }),
+        );
+        return {
+          ...combobox,
+          isAtMax,
+          inputGroup: p.part(combobox.inputGroup, (b) =>
+            b.on("focusin", () => TokenizerMessage.FocusedTokenizer()),
+          ),
+          positioner: p.part(combobox.positioner, (b) =>
+            open ? b.onMount(HoldListLayer()) : b,
+          ),
+          // The kit leaves an Enter with no row highlighted to the browser,
+          // which would submit the form around the field.
+          input: p.part(escapable, (b) =>
+            b.on(
+              "keydown",
+              ({ composing, key }) =>
+                open && key === "Enter" && !composing
+                  ? TokenizerMessage.PressedTokenizerEnter()
+                  : undefined,
+              { preventDefault: true },
+            ),
+          ),
+        };
+      },
     });
   },
 });

@@ -16,10 +16,10 @@
  *
  * The kit's combobox is controlled. No caller decides when the list opens or
  * what the input holds, so this one keeps `open` and the input's text in its
- * own Model and grants every request, as `Selector` does, except to close on
- * an Enter with no row highlighted: Astryx's list stays open there. Enter
- * submits a form only while the list is closed and no token shows, as in
- * Astryx, or the closed field is read-only.
+ * own Model and grants every request, as `Selector` does, except to open while
+ * read-only, and to close on an Enter with no row highlighted: Astryx's list
+ * stays open there. Enter submits a form only while the list is closed, the
+ * text is no query and no token shows, or while the field is read-only.
  *
  * A selected value shows as Astryx's token over the input. Pressing the field,
  * typing or opening the list edits the value: the token goes and the input
@@ -33,8 +33,10 @@
  * Unlike Astryx's, a disabled field is natively `disabled`, as the kit makes
  * it, so it leaves the tab order. The token is not its own tab stop: focus
  * stays on the input under it, so Backspace on the token edits the text
- * rather than clearing the value. Escape on a closed field clears it, the
- * kit's behavior, where Astryx restores the token.
+ * rather than clearing the value. Escape on a closed field shows the token
+ * again, as Astryx's does, and closes a dialog around the field, where the
+ * kit's clears the value. Enter on text that is only spaces clears the value
+ * before it submits, since the field shows none.
  *
  * Left out: async and debounced search (`debounceMs`, the busy spinner);
  * `renderItem` and item icons or descriptions; group headings; the `menu` slot;
@@ -58,7 +60,9 @@ import {
 } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
 import * as Schema from "effect/Schema";
+import * as Command from "effect/ui/Command";
 import * as Html from "effect/ui/html/Html";
+import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as KitCombobox from "effect/ui/kit/Combobox";
 import * as UiSchema from "effect/ui/UiSchema";
 
@@ -85,6 +89,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { HoldListLayer, keepInputKeys } from "./listField.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 import { Token } from "./Token.ts";
 
@@ -352,8 +357,9 @@ const TypeaheadMessage = UiSchema.TaggedEnum({
   },
   FocusedTypeahead: {},
   PressedTypeahead: {},
-  LeftTypeahead: {},
+  EndedTypeaheadEdit: {},
   PressedTypeaheadEnter: {},
+  SubmittedBlankTypeahead: {},
 });
 
 const labelOf = (props: TypeaheadProps): string => {
@@ -363,6 +369,23 @@ const labelOf = (props: TypeaheadProps): string => {
     : "";
 };
 
+const Input = Html.ref("TypeaheadInput", "input");
+
+const TypeaheadModel = Schema.Struct({
+  open: Schema.Boolean,
+  inputValue: Schema.String,
+  isEditing: Schema.Boolean,
+});
+
+const isListOpen = (
+  props: TypeaheadProps,
+  model: typeof TypeaheadModel.Type,
+): boolean =>
+  model.open &&
+  props.readOnly !== true &&
+  (props.hasEntriesOnFocus === true ||
+    model.inputValue.length >= (props.minQueryLength ?? 1));
+
 /**
  * The kit's `Combobox` with `open`, the input's text, and whether the value
  * is being edited in its Model. It passes `Picked` on. Its parts are the
@@ -371,11 +394,7 @@ const labelOf = (props: TypeaheadProps): string => {
 const HeldTypeahead = Html.component({
   name: "AstryxTypeahead",
   props: TypeaheadProps,
-  model: Schema.Struct({
-    open: Schema.Boolean,
-    inputValue: Schema.String,
-    isEditing: Schema.Boolean,
-  }),
+  model: TypeaheadModel,
   message: TypeaheadMessage,
   events: TypeaheadEvents,
   restore: false,
@@ -386,7 +405,10 @@ const HeldTypeahead = Html.component({
     isEditing: false,
   }),
   update: {
-    RequestedOpenTypeahead: ($) => $.evolve({ open: true, isEditing: true }),
+    RequestedOpenTypeahead: ($) =>
+      $.props.readOnly === true
+        ? $.model
+        : $.evolve({ open: true, isEditing: true }),
     RequestedCloseTypeahead: ($) => $.evolve({ open: false }),
     PickedTypeahead: ($, { value, reason }) =>
       $.evolve({ isEditing: false }).emit(
@@ -398,20 +420,39 @@ const HeldTypeahead = Html.component({
         isEditing: reason === "input-change" || $.model.isEditing,
       }),
     FocusedTypeahead: ($) =>
-      $.props.hasEntriesOnFocus === true && labelOf($.props) === ""
+      $.props.hasEntriesOnFocus === true &&
+      $.props.readOnly !== true &&
+      labelOf($.props) === ""
         ? $.evolve({ open: true, isEditing: true })
         : $.model,
     PressedTypeahead: ($) => $.evolve({ isEditing: true }),
-    LeftTypeahead: ($) => $.evolve({ open: false, isEditing: false }),
+    // An open list's text stays while the list fades; the kit then resets it.
+    EndedTypeaheadEdit: ($) =>
+      $.evolve({
+        open: false,
+        isEditing: false,
+        inputValue: isListOpen($.props, $.model)
+          ? $.model.inputValue
+          : labelOf($.props),
+      }),
     PressedTypeaheadEnter: ($) => $.model,
+    SubmittedBlankTypeahead: ($) =>
+      $.emit(
+        TypeaheadEvents.Picked({ value: null, reason: "input-clear" }),
+      ).run(
+        HtmlCommand.RequestSubmit.make({ ref: Input }).pipe(Command.asNoop),
+      ),
   },
   parts: (p, model) => {
-    const { hasEntriesOnFocus, minQueryLength, ...props } = p.props;
-    const showToken = labelOf(p.props) !== "" && !model.isEditing;
-    const isQueryShort =
-      hasEntriesOnFocus !== true &&
-      model.inputValue.length < (minQueryLength ?? 1);
-    const open = model.open && !isQueryShort;
+    const {
+      hasEntriesOnFocus,
+      minQueryLength: _minQueryLength,
+      ...props
+    } = p.props;
+    const label = labelOf(p.props);
+    const showToken = label !== "" && !model.isEditing;
+    const open = isListOpen(p.props, model);
+    const isBlank = model.inputValue.trim() === "";
     return p.child(KitCombobox.Combobox, {
       props: {
         ...props,
@@ -438,35 +479,56 @@ const HeldTypeahead = Html.component({
         Highlighted: () => undefined,
         Settled: () => undefined,
       },
-      parts: (combobox) => ({
-        ...combobox,
-        showToken,
-        inputGroup: p.part(combobox.inputGroup, (b) =>
-          b
-            .on("focusin", () => TypeaheadMessage.FocusedTypeahead())
-            .on("focusout", ({ within }) =>
-              within ? undefined : TypeaheadMessage.LeftTypeahead(),
-            )
-            .on("click", () =>
-              showToken ? TypeaheadMessage.PressedTypeahead() : undefined,
-            ),
-        ),
-        // The kit leaves an Enter with no row highlighted to the browser,
-        // which would submit the form around the field.
-        input: p.part(combobox.input, (b) =>
-          b.on(
-            "keydown",
-            ({ composing, key }) => {
-              if (key !== "Enter" || composing) return undefined;
-              if (open) return TypeaheadMessage.PressedTypeaheadEnter();
-              return showToken && props.readOnly !== true
-                ? TypeaheadMessage.RequestedOpenTypeahead()
-                : undefined;
-            },
-            { preventDefault: true },
+      parts: (combobox) => {
+        // Apart from the Enter handler below, which cancels its key: a dialog
+        // around the field takes this Escape too.
+        const escapable = p.part(keepInputKeys(combobox.input, { open }), (b) =>
+          b.on("keydown", ({ composing, key }) =>
+            key === "Escape" && !open && !composing
+              ? TypeaheadMessage.EndedTypeaheadEdit()
+              : undefined,
           ),
-        ),
-      }),
+        );
+        return {
+          ...combobox,
+          showToken,
+          positioner: p.part(combobox.positioner, (b) =>
+            open ? b.onMount(HoldListLayer()) : b,
+          ),
+          inputGroup: p.part(combobox.inputGroup, (b) =>
+            b
+              .on("focusin", () => TypeaheadMessage.FocusedTypeahead())
+              .on("focusout", ({ within }) =>
+                within ? undefined : TypeaheadMessage.EndedTypeaheadEdit(),
+              )
+              .on("click", () =>
+                showToken ? TypeaheadMessage.PressedTypeahead() : undefined,
+              ),
+          ),
+          // The kit leaves an Enter with no row highlighted to the browser,
+          // which would submit the form around the field. So would an Enter on a
+          // query too short to open the list, with the value it doesn't show.
+          input: p.part(escapable, (b) =>
+            b.ref(Input).on(
+              "keydown",
+              ({ composing, key }) => {
+                if (key !== "Enter" || composing) return undefined;
+                if (open) return TypeaheadMessage.PressedTypeaheadEnter();
+                if (props.readOnly === true) return undefined;
+                if (showToken) return TypeaheadMessage.RequestedOpenTypeahead();
+                if (!model.isEditing || model.inputValue === label) {
+                  return undefined;
+                }
+                if (!isBlank) return TypeaheadMessage.PressedTypeaheadEnter();
+                return label === ""
+                  ? undefined
+                  : TypeaheadMessage.SubmittedBlankTypeahead();
+              },
+              { preventDefault: true },
+            ),
+          ),
+        };
+      },
     });
   },
 });
