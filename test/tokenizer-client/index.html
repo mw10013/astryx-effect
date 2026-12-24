@@ -35,20 +35,26 @@
         PickedMade: { value: Items },
         CreatedMade: { value: Items },
         Queried: { query: Schema.String },
+        Submitted: {},
       });
 
+      // A handled submit is cancelled, so it never leaves the page.
       const browsed = (h, model) =>
-        Tokenizer(h, {
-          key: "browsed",
-          label: "Browsed tags",
-          hasEntriesOnFocus: true,
-          props: { items: TAGS, value: model.tags },
-          onEmit: {
-            Picked: ({ value }) => Message.PickedTags({ value }),
-            Created: () => undefined,
-            Queried: ({ query }) => Message.Queried({ query }),
-          },
-        });
+        h.form
+          .on("submit", () => Message.Submitted())
+          .children(
+            Tokenizer(h, {
+              key: "browsed",
+              label: "Browsed tags",
+              hasEntriesOnFocus: true,
+              props: { items: TAGS, value: model.tags },
+              onEmit: {
+                Picked: ({ value }) => Message.PickedTags({ value }),
+                Created: () => undefined,
+                Queried: ({ query }) => Message.Queried({ query }),
+              },
+            }),
+          );
 
       const Page = Html.component({
         name: "Page",
@@ -58,6 +64,7 @@
           made: Items,
           offered: Items,
           query: Schema.String,
+          submits: Schema.Number,
         }),
         message: Message,
       }).make({
@@ -67,6 +74,7 @@
           made: [],
           offered: OFFERED,
           query: "",
+          submits: 0,
         }),
         update: {
           PickedTags: ($, { value }) => $.evolve({ tags: () => value }),
@@ -78,6 +86,7 @@
               offered: (offered) => [...offered, ...value.slice(-1)],
             }),
           Queried: ($, { query }) => $.evolve({ query: () => query }),
+          Submitted: ($) => $.evolve({ submits: (submits) => submits + 1 }),
         },
         view: (h, model) =>
           h.div.children(
@@ -114,9 +123,7 @@
                 Queried: () => undefined,
               },
             }),
-            // A handled submit is cancelled, so it never leaves the page.
-            place === "form" &&
-              h.form.on("submit", () => undefined).children(browsed(h, model)),
+            place === "form" && browsed(h, model),
             place === "dialog" &&
               Dialog(
                 h,
@@ -145,6 +152,7 @@
                 `capped=${model.capped.map((tag) => tag.value).join(",")}`,
               ),
             h.output.attr("id", "query").children(`query=${model.query}`),
+            h.output.attr("id", "submits").children(`submits=${model.submits}`),
           ),
       });
       BrowserHost.mount(Page, {}, document.querySelector("#mounted"), {

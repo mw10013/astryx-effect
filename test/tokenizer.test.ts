@@ -260,6 +260,47 @@ describe("Tokenizer", () => {
     60_000,
   );
 
+  it.each(["form", "dialog"])(
+    "in a %s, Enter submits the form only while the list is closed",
+    (place) =>
+      withPage(async (page) => {
+        const field = page.getByRole("combobox", {
+          name: "Browsed tags",
+          exact: true,
+        });
+        const submitsAfter = async (key: string) => {
+          await page.keyboard.press(key);
+          await isOpenAfterDraw(field);
+          return page.locator("#submits").textContent();
+        };
+
+        await field.click();
+        await page.getByRole("listbox").waitFor();
+        assert.strictEqual(await submitsAfter("Enter"), "submits=0");
+        assert.strictEqual(await submitsAfter("Shift+Enter"), "submits=0");
+
+        await page.keyboard.type("zzz");
+        await page.getByText("No results found", { exact: true }).waitFor();
+        assert.strictEqual(await submitsAfter("Enter"), "submits=0");
+
+        for (let i = 0; i < 3; i++) await page.keyboard.press("Backspace");
+        await page.getByRole("option", { name: "Sale", exact: true }).click();
+        await outputIs(page, "tags", "tags=sale");
+        assert.strictEqual(await submitsAfter("Enter"), "submits=0");
+
+        await page.keyboard.type("gi");
+        await page
+          .getByRole("option", { name: "Staff pick", exact: true })
+          .waitFor({ state: "detached" });
+        assert.strictEqual(await submitsAfter("Enter"), "submits=0");
+        await outputIs(page, "tags", "tags=sale,gift");
+
+        await page.getByRole("listbox").waitFor({ state: "hidden" });
+        assert.strictEqual(await submitsAfter("Enter"), "submits=1");
+      }, place),
+    60_000,
+  );
+
   it(
     "keeps the list open after a pick with no query, and closes it on a press outside",
     () =>

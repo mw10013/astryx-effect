@@ -6,6 +6,7 @@ A searchable multi-select. Typing filters the list, Enter adds the highlighted i
 
 - `tk-pick`: focus opens the list without the picked items. Typing filters it with a contains match and highlights the first row. ArrowDown and ArrowUp move the highlight, and Enter adds the row as the last token, clears the query and closes the list. A pick with no query leaves the list open for the next one. Comma commits nothing.
 - `tk-enter-none`: Enter with no row highlighted leaves the list open and the query as typed.
+- `tk-enter-form`: in a form, Enter submits only while the list is closed. Enter on an open list never does, with or without a row highlighted.
 - `tk-create`: with `hasCreate`, a `Create "<query>"` row follows the matches, and picking it adds the query as a token. A query that is already a token's label, in any case, gets no such row, so a duplicate can't be added. Nor does a query that is an item's `value`, letter case included: the last row is then that item, whatever its label, and a picked item's value adds no row.
 - `tk-backspace`: Backspace in the empty input removes the last token. With text in the input, it only edits the text.
 - `tk-chip-keys`: ArrowLeft from the start of the input focuses the last token. ArrowLeft and ArrowRight move between tokens and back to the input. Delete or Backspace removes the focused token.
@@ -15,7 +16,7 @@ A searchable multi-select. Typing filters the list, Enter adds the highlighted i
 ## How to get to it (user POV)
 
 - `${URL}components/tokenizer`, example "Tag picker" (`combobox "Tags"`, the only combobox on the page). Source: `site/showcase/tokenizer/examples/TokenizerTags.ts`. Items: Vintage, Handmade, Linen, Wool, Gift idea, On sale, New arrival. Vintage and Handmade start picked. It sets `hasCreate`, `hasClear`, `hasEntriesOnFocus` and `maxEntries: 5`.
-- Browser test: `test/tokenizer.test.ts`, page `test/tokenizer-client/index.html`, with `combobox "Tags"` and `combobox "Two tags"` (`maxEntries` of 2). It writes `tags=`, `query=` and `capped=` to `<output>`s. It covers picking, Escape, Backspace, the remove button, the limit, and Enter with no row highlighted in a form and in a dialog (`?place=form` and `?place=dialog`, `combobox "Browsed tags"`). `combobox "Own tags"` (`hasCreate`, writes `made=`) covers a query that is an item's `value`, in the same letter case and another, picked and not. It does not cover the token arrow keys or "Clear all".
+- Browser test: `test/tokenizer.test.ts`, page `test/tokenizer-client/index.html`, with `combobox "Tags"` and `combobox "Two tags"` (`maxEntries` of 2). It writes `tags=`, `query=` and `capped=` to `<output>`s. It covers picking, Escape, Backspace, the remove button, the limit, and Enter with no row highlighted in a form and in a form in a dialog (`?place=form` and `?place=dialog`, `combobox "Browsed tags"`), whose submits it counts in `submits=`. `combobox "Own tags"` (`hasCreate`, writes `made=`) covers a query that is an item's `value`, in the same letter case and another, picked and not. It does not cover the token arrow keys or "Clear all".
 
 ## Driving it with Playwright CLI and inspect
 
@@ -109,6 +110,42 @@ $B --raw run-code 'async (page) => {
   await enter();
   await page.keyboard.type("VINTAGE");
   await page.getByText("No results found", { exact: true }).waitFor();
+  await enter();
+  return seen;
+}'
+```
+
+**Enter in a form.** Returns `["0","0","1"]`: how often the form was submitted after Enter on the list focus opened, on a query with no match, and on the closed list. The examples hold no form, so the recipe adds one and points the input's `form` at it.
+
+```sh
+$B --raw run-code 'async (page) => {
+  await page.reload();
+  const field = page.getByRole("combobox", { name: "Tags", exact: true });
+  await field.evaluate((el) => {
+    const form = document.createElement("form");
+    form.id = "probe";
+    form.dataset.submits = "0";
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      form.dataset.submits = `${Number(form.dataset.submits) + 1}`;
+    });
+    document.body.append(form);
+    el.setAttribute("form", "probe");
+  });
+  const seen = [];
+  const enter = async () => {
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(300);
+    seen.push(await page.locator("#probe").getAttribute("data-submits"));
+  };
+  await field.click();
+  await page.getByRole("listbox").waitFor();
+  await enter();
+  await page.keyboard.type("VINTAGE");
+  await page.getByText("No results found", { exact: true }).waitFor();
+  await enter();
+  await page.keyboard.press("Escape");
+  await page.getByRole("listbox").waitFor({ state: "hidden" });
   await enter();
   return seen;
 }'
@@ -299,15 +336,14 @@ $B --raw run-code 'async (page) => {
 ```
 
 - **Read the keys.** `list_entries` with `"filter":"messages"` shows, for a pick, `ChangedInput` and one `PressedInputKey` per key on the instance whose path ends `TokenizerTags[]/AstryxTokenizer[]/Combobox[]`. Enter's `PressedInputKey` causes `PickedTokenizer`, `RequestedTokenizerQuery` and `RequestedCloseTokenizer` on `AstryxTokenizer[]`, and `PickedTags` on `TokenizerTags[]`. `get_entry` on it shows `"key": "Enter"`, the source `keydown`, and the event `Picked` with `"value": ["vintage","handmade","sale"]` and `"reason": "item-press"`. Backspace in the input is also a `PressedInputKey`, whose `Picked` has `"reason": "none"`.
-- **Read the token keys.** ArrowLeft in the input is a `PressedInputKey` with the command `HtmlCommand.focus` on `ComboboxChip[handmade]`. Arrow moves from one token to another log no key message. Delete on a token, and a press on its remove button, log `RequestedChipRemoval` with the token's `value`, then `PickedTokenizer` and `PickedTags`.
+- **Read the token keys.** ArrowLeft in the input is a `PressedInputKey` with the command `HtmlCommand.focus` on `ComboboxChip[handmade]`. Arrow moves from one token to another log no key message. Enter on an open list also logs `PressedTokenizerEnter` on `AstryxTokenizer[]`, with `"changed": false`: it only keeps the browser from submitting a form. Delete on a token, and a press on its remove button, log `RequestedChipRemoval` with the token's `value`, then `PickedTokenizer` and `PickedTags`.
 - **End state.** `get_state` on `AstryxTokenizer[]` returns the Model `{"open": …, "query": …}`. The tokens are not in it: they are its `value` prop, and `tags` in the Model of `TokenizerTags[]`, beside `created`.
 - **Proof.** `$B screenshot --filename .verify/$RUN/tokenizer.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
-- **Regression.** `vp test run test/tokenizer.test.ts`: 9 tests. Add the bug's journey as a new case before the fix.
+- **Regression.** `vp test run test/tokenizer.test.ts`: 11 tests. Add the bug's journey as a new case before the fix.
 - **Look.** `vp run parity --only Tokenizer`: 28 cases, all matching, with no expected differences.
 
 ## Gotchas
 
-- Enter with no row highlighted in a list inside a form submits the form, on the keydown, which the kit leaves to the browser (`node_modules/effect/src/ui/kit/internal/combobox.ts`, the `keydown` handler of `input`). Astryx's never submits while its list is open. MultiSelector has the same bug (#249).
 - Focus on a token also opens the list here, because `hasEntriesOnFocus` opens it on any `focusin` in the box. A remove or clear button pressed while focus is outside the field puts focus in the input, so the list opens then too. After Escape, with focus already in the input, the press leaves the list closed. Neither is a bug.
 - A `PickedTokenizer` row says `"changed": false`. That is normal: the port emits the new selection and holds none of it.
 - The tokens keep the order they were picked in, and a removed item goes back to its own place in the list (`rowsOf` in `src/Tokenizer.ts` filters `items` in order).

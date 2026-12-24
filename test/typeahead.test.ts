@@ -131,6 +131,94 @@ describe("Typeahead keyboard", () => {
     60_000,
   );
 
+  it.each(["form", "dialog"])(
+    "in a %s, Enter submits the form only while the list is closed and no value shows",
+    (place) =>
+      withPage(async (page) => {
+        const field = page.getByRole("combobox", {
+          name: "Browsed city",
+          exact: true,
+        });
+        const submitsAfter = async (key: string) => {
+          await page.keyboard.press(key);
+          await isOpenAfterDraw(field);
+          return page.locator("#submits").textContent();
+        };
+
+        await field.click();
+        await page.getByRole("listbox").waitFor();
+        assert.strictEqual(await submitsAfter("Enter"), "submits=0");
+        assert.strictEqual(await submitsAfter("Shift+Enter"), "submits=0");
+
+        await page.keyboard.type("zzz");
+        await page.getByText("No results found", { exact: true }).waitFor();
+        assert.strictEqual(await submitsAfter("Enter"), "submits=0");
+
+        await page.keyboard.press("Escape");
+        await page.getByRole("listbox").waitFor({ state: "hidden" });
+        assert.strictEqual(await submitsAfter("Enter"), "submits=1");
+
+        await page.keyboard.type("par");
+        await page
+          .getByRole("option", { name: "London", exact: true })
+          .waitFor({ state: "detached" });
+        assert.strictEqual(await submitsAfter("Enter"), "submits=1");
+        assert.strictEqual(
+          await page.locator("output").textContent(),
+          "picked=par",
+        );
+      }, place),
+    60_000,
+  );
+
+  it.each(["Enter", "mouse"])(
+    "after a pick by %s, Enter edits the value instead of submitting",
+    (pick) =>
+      withPage(async (page) => {
+        const field = page.getByRole("combobox", {
+          name: "Browsed city",
+          exact: true,
+        });
+        await field.click();
+        await page.keyboard.type("par");
+        const paris = page.getByRole("option", { name: "Paris", exact: true });
+        await paris.waitFor();
+        await (pick === "Enter" ? page.keyboard.press("Enter") : paris.click());
+        await page.getByRole("listbox").waitFor({ state: "hidden" });
+
+        await page.keyboard.press("Enter");
+        const isOpen = await isOpenAfterDraw(field);
+        assert.strictEqual(
+          await page.locator("#submits").textContent(),
+          "submits=0",
+        );
+        assert.isTrue(isOpen);
+        assert.strictEqual(await field.inputValue(), "Paris");
+      }, "form"),
+    60_000,
+  );
+
+  it(
+    "Enter on a read-only value submits the form",
+    () =>
+      withPage(async (page) => {
+        const field = page.getByRole("combobox", {
+          name: "Browsed city",
+          exact: true,
+        });
+        await field.focus();
+        for (const submits of ["submits=1", "submits=2"]) {
+          await page.keyboard.press("Enter");
+          assert.isFalse(await isOpenAfterDraw(field));
+          assert.strictEqual(
+            await page.locator("#submits").textContent(),
+            submits,
+          );
+        }
+      }, "read-only"),
+    60_000,
+  );
+
   it(
     "closes on a press outside after an Enter that picked nothing",
     () =>
