@@ -148,7 +148,7 @@ These come from the 52 issues of the overnight run and its undone pull requests.
 | DateInput                                                     | Types a date that the calendar shows as unavailable. The field accepts it.                                                                                      | #235                   | Kit, documented                                                 |
 | MultiSelector, Tokenizer, Typeahead                           | Types text and presses Enter with no row highlighted. The list closes and the form around it submits.                                                           | #243, #249, #256       | Kit, documented                                                 |
 | Date and time inputs                                          | Types an out-of-range date, or an unreadable date or time, and submits. The form sends the old value.                                                           | #251, #261, #265       | Kit, documented                                                 |
-| Calendar popup, Lightbox, Pagination                          | Presses Next until the last month, image or page. The button turns off and focus goes to the page.                                                              | #252, #289             | Kit for the calendar. Port for Lightbox and Pagination, not run |
+| Calendar popup                                                | Presses Next until the last month. The button turns off and focus goes to the page.                                                                             | #252                   | Kit                                                             |
 | MultiSelector, Tokenizer, Typeahead                           | Types over the text in the field. The first letter can be lost, so "Lon" becomes "on". In MultiSelector and Tokenizer, only if the app does not store the text. | #258                   | Kit. Fixed in Effect-TS/effect#12307, which 4.2.2 does not have |
 | MultiSelector with search                                     | Types a space first in the empty search. The highlighted row is picked or removed.                                                                              | #262                   | Kit, documented                                                 |
 | Tokenizer, Typeahead                                          | Presses a key in a read-only field. The list opens, though nothing can be picked.                                                                               | #266                   | Kit, documented                                                 |
@@ -160,51 +160,9 @@ The other 22 issues are dropped. They are rare sequences, sub-second timing, a p
 
 ## Audit
 
-This is a work list. The change that fixes a component deletes its table here, until only Patterns is left. Port files are in `src/` at `d213c1d8`. In the citations, `kit/` is `packages/effect/src/ui/kit/`, `kit-test/` is `packages/effect/test/ui/kit/`, and `guide/` is `ai-docs/src/90_ui/`.
-
-"Delete" means that the kit or the browser already does it, or that it changes the kit's behavior or is the app's rule. "Thin" means that the need is real and a kit prop, part or event meets it with less code.
-
-The four audits found these rows, before the rulings that shaped this list. `InfoTip` is in two of them.
-
-| Audit             | Delete | Thin | Keep | Rows |
-| ----------------- | ------ | ---- | ---- | ---- |
-| Fields            | 28     | 17   | 22   | 67   |
-| Pickers and menus | 33     | 9    | 11   | 53   |
-| Overlays and nav  | 8      | 13   | 17   | 38   |
-| Controls          | 7      | 18   | 30   | 55   |
-| Total             | 76     | 57   | 80   | 213  |
-
-**Order of work:** Dialog, the rest.
-
 **The audits found nothing to change in:** Selector, Button, IconButton, ToggleButtonGroup, SegmentedControl, Collapsible, TabList, Toolbar, List, ListItem, Link, Avatar, Banner, EmptyState, Spinner, ProgressBar, Kbd, CodeBlock, ScrollableArea, FormLayout, MoreMenu, SideNav, SideNavSection, SideNavHeading, TopNav, TopNavItem, Breadcrumbs, BreadcrumbItem, ChartAxis, ChartGrid, ChartLegend and ChartSwatch.
 
 **Waiting on the kit:**
 
-- `NavHeadingMenu`'s 300ms hover pause stays (`NavHeadingMenu.ts:272-318`). Without it, WebKit and Chromium reopen the menu under a still pointer after Escape.
-- `NavHeadingMenu` and `menuRows.ts` still remove `href` from a disabled link. The kit cancels only its click (`kit/Menu.ts:3585-3589`), and in Chromium a middle click opens the page.
-
-### Dialog
-
-| What the port does                                                         | Where                          | Effect's way                                        | Verdict |
-| -------------------------------------------------------------------------- | ------------------------------ | --------------------------------------------------- | ------- |
-| `purpose: "form"` forces `disablePointerDismissal` over the caller's props | `Dialog.ts:260-266`, `430-433` | The caller passes the prop. `kit/Dialog.ts:363-364` | delete  |
-
-### Popover
-
-| What the port does                                               | Where                           | Effect's way                                                                       | Verdict |
-| ---------------------------------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------- | ------- |
-| `content` never gets the parts, and `label` becomes `aria-label` | `Popover.ts:157-167`, `238-239` | Pass it `title`, `description`, `close` and `initialFocus`. `kit/Popover.ts:23-27` | thin    |
-| CSS padding for the gap                                          | `Popover.ts:104-109`, `213`     | `sideOffset: 4`. `kit/Popover.ts:54-57`                                            | thin    |
-
-### HoverCard
-
-| What the port does      | Where                         | Effect's way                              | Verdict |
-| ----------------------- | ----------------------------- | ----------------------------------------- | ------- |
-| CSS padding for the gap | `HoverCard.ts:128-133`, `216` | `sideOffset: 4`. `kit/PreviewCard.ts:294` | thin    |
-
-### Pagination and Lightbox
-
-| What the port does                                                               | Where                                         | Effect's way                                                            | Verdict |
-| -------------------------------------------------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------- | ------- |
-| A plain Close button that calls the caller's `onEmit`                            | `Lightbox.ts:361-372`, `458-460`              | The `close` part. `kit/Dialog.ts:1727-1735`                             | delete  |
-| Next and Previous turn off natively at the end, so focus goes to the page (#289) | `Lightbox.ts:397`, `Pagination.ts:224`, `239` | `focusableWhenDisabled` keeps the button focused. `kit/Button.ts:26-28` | thin    |
+- `NavHeadingMenu`'s 300ms hover pause stays (`src/NavHeadingMenu.ts:272-318`). Without it, WebKit and Chromium reopen the menu under a still pointer after Escape.
+- `NavHeadingMenu` and `menuRows.ts` still remove `href` from a disabled link. The kit cancels only its click (`packages/effect/src/ui/kit/Menu.ts:3585-3589`), and in Chromium a middle click opens the page.

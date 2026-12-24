@@ -1,34 +1,18 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Lightbox`, ported from Astryx 0.7.23 `Lightbox/Lightbox.tsx` to
- * an Effect UI view function over the kit's `Dialog`. The styles, which
- * Astryx keeps private, are copied; the layer resets are Astryx's own; the
- * controls are `IconButton`s drawing `Icon`'s `close`, `chevronLeft` and
- * `chevronRight` names.
+ * Astryx's `Lightbox`: the kit's `Dialog` with the look of Astryx 0.7.23
+ * `Lightbox/Lightbox.tsx`.
  *
- * The behavior props, `key`, `props` and `onEmit`, are the kit `Dialog`'s,
- * as `effect/ui/kit/Dialog` documents them: the caller owns `props.open` and
- * closes on `RequestedClose`, which Escape, the Close button and a press
- * beside the media send. Astryx's `<dialog>` is the kit's popup, in the top
- * layer, over a backdrop that stands for `::backdrop`. The popup takes no
- * presses of its own, as Astryx's click-through control layers take none, so
- * a press beside the media lands on the backdrop and asks to close. Focus
- * moves to Close on open, as the browser moves it to Astryx's first control,
- * and back where it came from on close.
+ * The behavior is the kit's, as `effect/ui/kit/Dialog` documents it, and the
+ * swipe between photos is the kit's `TrackSwipe`. The caller holds `index`,
+ * and the port sends the next one from the buttons, the arrow keys and the
+ * swipe.
  *
- * `index` is the caller's, and `onIndexChange` sends the next one: the
- * Previous and Next buttons, the arrow keys and a horizontal swipe, the kit's
- * `TrackSwipe`, which moves the photo with the finger. A gallery's live
- * region reads "<alt>, 3 of 12", or "Image 3 of 12" without an alt.
- *
- * Left out: zoom (`hasZoom`), Astryx's pinch, ctrl-wheel, double-click and
- * keyboard zoom and pan, about 1,700 lines of its own; the pager's slide
- * between photos and its neighbours drawn beside the current photo, so a
- * photo shows at once; the drag down to close on touch; the caption's
- * "more" link, so a caption stops at two lines; the arrow keys' mirroring
- * under right-to-left, where they stay physical; the announcement only on
- * a change, where the live region holds the position from the open.
+ * Left out: zoom (`hasZoom`); the pager's slide between photos and the
+ * neighbours drawn beside the current one; the drag down to close on touch;
+ * the caption's "more" link, so a caption stops at two lines; the arrow keys'
+ * mirroring under right-to-left.
  */
 
 import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
@@ -46,6 +30,8 @@ import * as Swipe from "effect/ui/kit/Swipe";
 import * as Mount from "effect/ui/Mount";
 import type * as View from "effect/ui/View";
 
+import type { ButtonBehaviorProps } from "./Button.ts";
+import { layerStructureReset } from "./Dialog.ts";
 import { Icon } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
 import {
@@ -253,14 +239,6 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Layer/layerStructureReset.stylex.ts`.
-const layerStructureReset = stylex.create({
-  reset: {
-    "--step-connector-gap": "initial",
-    "--_astryx-text-overflow-wrap": "initial",
-  },
-});
-
 // Copied from Astryx 0.7.23 `theme/MediaTheme.tsx`: the box that puts the
 // controls and the caption on the dark media surface, which draws nothing.
 const mediaStyles = stylex.create({
@@ -358,18 +336,6 @@ export const Lightbox = <M>(h: Html.H<M>, props: LightboxProps<M>) => {
     if (key.key === "ArrowRight" && canNext) return step(1);
     return undefined;
   };
-  // Close is a plain button, not the kit's `close` part, whose own keydown
-  // would keep the arrow keys from the popup while it has focus. It asks to
-  // close as the part does.
-  const closeRequest = () => {
-    const event = KitDialog.DialogEvents.RequestedClose({
-      reason: "close-press",
-    });
-    const { onEmit } = props;
-    return typeof onEmit === "function"
-      ? onEmit(event)
-      : onEmit?.RequestedClose?.(event);
-  };
   const hasCaptionBand = items.some(
     (one) => one.caption !== undefined && one.caption !== "",
   );
@@ -378,24 +344,19 @@ export const Lightbox = <M>(h: Html.H<M>, props: LightboxProps<M>) => {
     place: stylex.StyleXStyles,
     label: string,
     icon: "close" | "chevronLeft" | "chevronRight",
-    options: {
-      readonly isMirrored?: boolean;
-      readonly isDisabled?: boolean;
-      readonly onPress?: M | undefined;
-    },
+    behavior: ButtonBehaviorProps<M>,
   ) =>
     IconButton(h, {
+      ...behavior,
       label,
       variant: "ghost",
       icon: Icon(h, {
         icon,
         size: "sm",
         color: "inherit",
-        xstyle: options.isMirrored === true ? rtlStyles.mirror : undefined,
+        xstyle: icon === "close" ? undefined : rtlStyles.mirror,
       }),
       xstyle: [place, styles.controlButton],
-      props: { disabled: options.isDisabled === true },
-      onPress: options.onPress,
     });
 
   const media = (one: LightboxMedia) =>
@@ -456,7 +417,7 @@ export const Lightbox = <M>(h: Html.H<M>, props: LightboxProps<M>) => {
                 withStyleX(elementOf(h, "div"), styles.container).children(
                   withStyleX(elementOf(h, "div"), styles.chromeLayer).children(
                     control(styles.closeButton, CLOSE_LABEL, "close", {
-                      onPress: closeRequest(),
+                      element: dialog.close(h.button),
                     }),
                     isGallery &&
                       control(
@@ -464,8 +425,10 @@ export const Lightbox = <M>(h: Html.H<M>, props: LightboxProps<M>) => {
                         PREVIOUS_LABEL,
                         "chevronLeft",
                         {
-                          isMirrored: true,
-                          isDisabled: !canPrev,
+                          props: {
+                            disabled: !canPrev,
+                            focusableWhenDisabled: true,
+                          },
                           onPress: step(-1),
                         },
                       ),
@@ -525,8 +488,10 @@ export const Lightbox = <M>(h: Html.H<M>, props: LightboxProps<M>) => {
                         NEXT_LABEL,
                         "chevronRight",
                         {
-                          isMirrored: true,
-                          isDisabled: !canNext,
+                          props: {
+                            disabled: !canNext,
+                            focusableWhenDisabled: true,
+                          },
                           onPress: step(1),
                         },
                       ),

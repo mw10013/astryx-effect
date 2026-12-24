@@ -25,7 +25,7 @@ export const showcase: Showcase = {
       id: "content",
       title: "Interactive content",
       description:
-        "A wider, padded popover whose button sends a message that closes it.",
+        "The content function draws the kit's title, which names the popover, its description and its close button. Copy link sends a message that closes it.",
       code: popoverContentCode,
       render: (h) => PopoverContent(h, {}),
     },

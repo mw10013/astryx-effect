@@ -7,7 +7,7 @@ A modal overlay opened from a button. Focus moves into it, Tab stays inside, and
 - `dlg-focus`: the trigger opens the dialog by press or Enter, focus lands on the first tabbable element, and Tab and Shift+Tab wrap inside.
 - `dlg-dismiss`: Escape, a backdrop press, Cancel and the header's Close each close the dialog, change nothing else, and return focus to the trigger.
 - `dlg-confirm`: the confirm button closes the dialog and applies its action.
-- `dlg-form`: with `purpose: "form"`, a backdrop press keeps the dialog and its draft. Save commits the draft, and Escape discards it.
+- `dlg-form`: with `disablePointerDismissal`, a backdrop press keeps the dialog and its draft. Save commits the draft, and Escape discards it.
 - `dlg-alert`: a backdrop press keeps an `AlertDialog` open. Escape and both of its buttons close it.
 
 ## How to get to it (user POV)
@@ -16,7 +16,7 @@ A modal overlay opened from a button. Focus moves into it, Tab stays inside, and
   - "Confirm" (`DialogConfirm.ts`): `button "Trash folder"` opens `dialog "Trash folder?"`, with Close, Cancel and Move to Trash. Confirming shows the text `Moved to Trash` beside the trigger.
   - "Form" (`DialogForm.ts`): `button "Rename"` opens `dialog "Rename folder"`, with `textbox "Name"`, Cancel and Save. The saved name, first `model-001`, shows beside the trigger.
   - "Alert dialog" (`AlertDialogConfirm.ts`): `button "Discard changes"` opens `alertdialog "Discard unsaved changes?"`, with Keep editing and Discard.
-- Browser test: `test/dialog.test.ts`, page `test/dialog-client/index.html?purpose=info|form`. It writes `open=<bool>` to an `<output>`. It covers only the backdrop press for both purposes and Escape for `form`. It has no case for focus, Tab or `AlertDialog`.
+- Browser test: `test/dialog.test.ts`, page `test/dialog-client/index.html`. It covers the name from the header's title, a refused backdrop press and the Close button. It has no case for focus, Escape, Tab or `AlertDialog`.
 
 ## Driving it with Playwright CLI and inspect
 
@@ -164,7 +164,7 @@ $B --raw run-code 'async (page) => {
 - **End state.** After Confirm, `get_state` on `DialogConfirm[]` returns `{"open": false, "trashed": true}`, and on its `Dialog[]` it returns `"mounted": false`. After the form recipe, `DialogForm[]` returns `{"open": true, "name": "model-002", "draft": "model-002"}`.
 - **Proof.** `$B screenshot --filename .verify/$RUN/dialog.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
 - **Regression.** `vp test run test/dialog.test.ts`. Add the bug's journey as a new case before the fix.
-- **Look.** `vp run parity --only Dialog`: 23 cases. `dialog-modal-fullscreen`, `dialog-modal-max-height`, `dialog-modal-position` and `dialog-modal-width-560` differ as expected, because the kit focuses the close button on open and its tooltip shows.
+- **Look.** `vp run parity --only Dialog`: 22 cases. `dialog-modal-fullscreen`, `dialog-modal-max-height`, `dialog-modal-position` and `dialog-modal-width-560` differ as expected, because the kit focuses the close button on open and its tooltip shows.
 
 ## Gotchas
 
@@ -175,4 +175,4 @@ $B --raw run-code 'async (page) => {
 - While a dialog is closing it is still visible. Wait for `state: "hidden"` before you assert that it closed.
 - Every path on this site contains `Drawer[]/Dialog[]`, the app shell's own drawer, which also logs `ChangedNested` when an example's dialog opens or closes. Match on the end of the path.
 - A dialog closes only when the caller changes `open` after `RequestedClose`. If `RequestedClose` is logged and the dialog stays, the caller refused it.
-- The behavior comes from the kit's `Dialog` and `AlertDialog` (`node_modules/effect/src/ui/kit/Dialog.ts` and `AlertDialog.ts`, whose JSDoc documents it). The port is `src/Dialog.ts`, which holds both and turns `purpose: "form"` into `disablePointerDismissal`. Don't edit `node_modules`.
+- The behavior comes from the kit's `Dialog` and `AlertDialog` (`node_modules/effect/src/ui/kit/Dialog.ts` and `AlertDialog.ts`, whose JSDoc documents it). The port is `src/Dialog.ts`, which holds both. Don't edit `node_modules`.

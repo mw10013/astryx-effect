@@ -1,0 +1,78 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Lightbox and Pagination</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Effect from "effect/Effect";
+      import * as Layer from "effect/Layer";
+      import * as Schema from "effect/Schema";
+      import * as BrowserHost from "effect/ui/html/BrowserHost";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import { Button } from "../../src/Button.ts";
+      import { Lightbox } from "../../src/Lightbox.ts";
+      import { Pagination } from "../../src/Pagination.ts";
+
+      const Message = UiSchema.TaggedEnum({
+        ChangedPage: { page: Schema.Number },
+        ChangedIndex: { index: Schema.Number },
+        ChangedOpen: { open: Schema.Boolean },
+      });
+
+      const photo = (alt) => ({
+        src: "data:image/gif;base64,R0lGODlhAQABAAAAACw=",
+        alt,
+      });
+
+      const Page = Html.component({
+        name: "Page",
+        model: Schema.Struct({
+          page: Schema.Number,
+          index: Schema.Number,
+          open: Schema.Boolean,
+        }),
+        message: Message,
+      }).make({
+        init: () => ({ page: 2, index: 0, open: false }),
+        update: {
+          ChangedPage: ($, { page }) => $.evolve({ page }),
+          ChangedIndex: ($, { index }) => $.evolve({ index }),
+          ChangedOpen: ($, { open }) => $.evolve({ open }),
+        },
+        view: (h, model) =>
+          h.div.children(
+            Pagination(h, {
+              page: model.page,
+              totalPages: 3,
+              onChange: (page) => Message.ChangedPage({ page }),
+            }),
+            Button(h, {
+              label: "Show photos",
+              onPress: Message.ChangedOpen({ open: true }),
+            }),
+            Lightbox(h, {
+              media: [photo("A lake"), photo("A hill"), photo("A dune")],
+              index: model.index,
+              onIndexChange: (index) => Message.ChangedIndex({ index }),
+              props: { open: model.open },
+              onEmit: {
+                RequestedOpen: () => undefined,
+                RequestedClose: () => Message.ChangedOpen({ open: false }),
+                Settled: () => undefined,
+              },
+            }),
+          ),
+      });
+      BrowserHost.mount(Page, {}, document.querySelector("#mounted"), {
+        head: false,
+        key: "page",
+      }).pipe(Layer.launch, Effect.runFork);
+    </script>
+  </body>
+</html>

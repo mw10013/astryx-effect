@@ -1,32 +1,18 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Dialog` and `DialogHeader`, ported from Astryx 0.7.23
- * `Dialog/Dialog.tsx` and `Dialog/DialogHeader.tsx` to Effect UI view
- * functions over the kit's `Dialog` and `AlertDialog`. The padding is
- * Astryx's own `container()`; the dialog's and the header's styles, the
- * layer resets Astryx keeps private are copied; the `close` glyph is
- * `Icon`'s name.
+ * Astryx's `Dialog` and `DialogHeader`: the kit's `Dialog` and `AlertDialog`
+ * with the look of Astryx 0.7.23 `Dialog/Dialog.tsx` and
+ * `Dialog/DialogHeader.tsx`.
  *
- * The behavior props, `key`, `props` and `onEmit`, and the parts the content
- * draws with are the kit's, as `effect/ui/kit/Dialog` and
- * `effect/ui/kit/AlertDialog` document them. The look props keep Astryx's
- * names. Astryx's `<dialog>` is the kit's popup, in the top layer, over a
- * backdrop that stands for `::backdrop`; the popup keeps the native modal
- * dialog's box, fixed to the viewport and centered by `margin: auto`. The
- * kit's focus and dismissal rules stand: focus moves to the kit's
- * `initialFocus` part or the first field, not to the header's title, and
- * returns where it came from on close; a dialog closes when the caller
- * changes `open` after `RequestedClose`. A dialog with `topLayer: false`
+ * The behavior is the kit's, as `effect/ui/kit/Dialog` and
+ * `effect/ui/kit/AlertDialog` document it. With `topLayer: false` the dialog
  * draws in place, in Astryx's inline wrapper, with no backdrop.
  *
- * Left out: the entrance's direction from the trigger (it rises from below,
- * Astryx's direction when nothing opened it) and the settled open of a dialog
- * present on page load; the touch entrance hold, `ModalAnnounceProvider` and
- * the focus repair Astryx runs on removal; the corner variables a full-bleed
- * child reads; the title's `tabIndex` and autofocus. `Dialog` takes no
- * `purpose: 'required'`: draw `AlertDialog`, a `role="alertdialog"` whose
- * caller refuses the Escape close.
+ * Left out: the entrance's direction from the trigger, so it rises from
+ * below; the settled open of a dialog present on page load; the touch
+ * entrance hold and `ModalAnnounceProvider`; the corner variables a
+ * full-bleed child reads.
  */
 
 import type { ButtonVariant } from "@astryxdesign/core/Button";
@@ -233,12 +219,6 @@ export const layerStructureReset = stylex.create({
   },
 });
 
-/**
- * Astryx's `DialogPurpose` without `required`, which blocks Escape too: the
- * kit's `AlertDialog` draws that, and its caller refuses the Escape close.
- */
-export type DialogPurpose = "form" | "info";
-
 const GUTTER = spacingVars["--spacing-4"];
 const MAX_WIDTH = `min(100%, calc(100dvw - ${GUTTER} - ${GUTTER}))`;
 
@@ -258,13 +238,6 @@ export interface DialogLookProps<M> {
   /** The padding inside the dialog, on the spacing scale; the theme's when left out. */
   readonly padding?: SpacingStep | undefined;
   /**
-   * How the dialog dismisses, `info` by default: `info` closes on Escape and
-   * a press outside, `form` on Escape only, the kit's
-   * `disablePointerDismissal`. Astryx's `required` is `AlertDialog`, whose
-   * caller refuses the `escape-key` close.
-   */
-  readonly purpose?: DialogPurpose | undefined;
-  /**
    * The caller's `h.div` for the popup, to set an attribute or a handler on
    * it, such as a keydown that hears keys while the popup itself has focus.
    * `h.div` when left out.
@@ -282,7 +255,7 @@ export type DialogProps<M> = DialogLookProps<M> &
   >;
 
 /** The kit `AlertDialog`'s `key`, `props` and `onEmit`. */
-export type AlertDialogProps<M> = Omit<DialogLookProps<M>, "purpose"> &
+export type AlertDialogProps<M> = DialogLookProps<M> &
   Pick<
     View.Child.Options<
       KitAlertDialog.AlertDialogProps,
@@ -305,6 +278,11 @@ export const DialogOmittedProps = {
   isInline: {
     rule: "kit-owns-it",
     reason: "The kit's `props.topLayer: false`.",
+  },
+  purpose: {
+    rule: "kit-owns-it",
+    reason:
+      "The kit's `props.disablePointerDismissal`, or `AlertDialog`; the caller refuses an `escape-key` close.",
   },
 } satisfies OmittedProps;
 
@@ -427,10 +405,7 @@ export const Dialog = <M>(
 ) =>
   KitDialog.Dialog(h, {
     key: props.key,
-    props:
-      props.purpose === "form"
-        ? { ...props.props, disablePointerDismissal: true }
-        : props.props,
+    props: props.props,
     onEmit: props.onEmit,
     view: drawDialog(h, props, props.props.topLayer === false, view),
   });
@@ -481,9 +456,6 @@ const headerStyles = stylex.create({
     flex: 1,
     minWidth: 0,
     marginBlock: `calc(var(${TITLE_OFFSET}) - ${ROW_OFFSET})`,
-  },
-  titleFocusable: {
-    outline: "none",
   },
   actions: {
     display: "flex",
@@ -586,12 +558,7 @@ export const overlayHeader = <M>(
                 level: 2,
                 color: "primary",
               }),
-              [
-                colorStyles.primary,
-                sizeByLevelStyles[2],
-                displayStyles.block,
-                headerStyles.titleFocusable,
-              ],
+              [colorStyles.primary, sizeByLevelStyles[2], displayStyles.block],
             ),
           )
           .children(props.title),

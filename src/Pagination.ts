@@ -1,23 +1,17 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Pagination`, ported from Astryx 0.7.23
- * `Pagination/Pagination.tsx`. Its styles are copied from that file, which
- * keeps them private, and its strings are Astryx's English catalog.
+ * Astryx's `Pagination`, with the look and the English strings of Astryx
+ * 0.7.23 `Pagination/Pagination.tsx`.
  *
- * No kit module paginates, so each control is the port's `Button`, the
- * kit's `Button` with Astryx's look, and pressing it sends `onChange` with
- * the page it goes to. The caller's model holds the page, so the controls
- * count from `page` itself, where Astryx counts from an optimistic copy
- * while its transition runs. Previous, next, first and last are icon
- * buttons that a `Tooltip` names on hover and keyboard focus, as Astryx's
- * `tooltip` does; an unavailable one is natively disabled and its tooltip
- * off. The tooltips are keyed by `label`, so two paginations under one
- * parent need different labels.
+ * No kit module paginates. Each control is the kit's `Button`, as
+ * `effect/ui/kit/Button` documents it, and sends `onChange` with the page it
+ * goes to; the caller holds the page. The tooltips are keyed by `label`, so
+ * two paginations under one parent need different labels.
  *
- * Left out: the polite announcement of each page change, which needs a live
- * region the kit asks the caller for; the `dots` and `input` variants and
- * the page-size selector, with their props; links from `getPageHref`.
+ * Left out: the polite announcement of each page change; the `dots` and
+ * `input` variants and the page-size selector, with their props; links from
+ * `getPageHref`.
  */
 
 import {
@@ -236,7 +230,7 @@ export const Pagination = <M>(h: Html.H<M>, props: PaginationProps<M>) => {
             }),
             xstyle: options.xstyle,
             tooltip: trigger,
-            props: { disabled },
+            props: { disabled, focusableWhenDisabled: true },
             onPress: props.onChange(options.target),
           }),
           "pagination-item",

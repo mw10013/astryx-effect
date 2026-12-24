@@ -15,7 +15,7 @@ import { LONG } from "#parity/shared/cases.ts";
 export interface DialogProps {
   readonly dialog: Pick<
     PortDialogProps<never>,
-    "width" | "maxHeight" | "padding" | "variant" | "position" | "purpose"
+    "width" | "maxHeight" | "padding" | "variant" | "position"
   >;
   readonly isModal?: boolean | undefined;
   /**
@@ -164,16 +164,6 @@ export const cases: readonly Case[] = [
       },
     }),
   })),
-  {
-    // `form` changes only how the dialog dismisses, so it draws as `info`.
-    id: "dialog-modal-purpose-form",
-    width: 400,
-    node: dialog({
-      isModal: true,
-      header: { title: "Trash folder?" },
-      dialog: { purpose: "form" },
-    }),
-  },
   {
     id: "dialog-long-title",
     width: 400,

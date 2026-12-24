@@ -1,23 +1,15 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Popover`, its look ported from Astryx 0.7.23 `Popover/Popover.tsx`
- * and `Popover/usePopover.tsx`, and drawn on the kit's `Popover`. The
- * surface's styles are copied from those files, which keep them private; the
- * entrance is Astryx's exported `layerAnimations`.
+ * Astryx's `Popover`: the kit's `Popover` with the look of Astryx 0.7.23
+ * `Popover/Popover.tsx` and `Popover/usePopover.tsx`.
  *
- * The behavior is the kit's, as `effect/ui/kit/Popover` documents it: the
- * press that opens it, focus into the popup and back to the trigger, Escape
- * and a press outside, and the placement. Its props and events are the
- * kit's `PopoverProps` and `PopoverEvents`, and `view` draws the trigger with
- * the kit's `trigger` part. The caller holds `open`, as the kit asks. Astryx
- * places a popover below its trigger at the start, so `align` is `start`
- * unless `props` says otherwise, and keeps it Astryx's gutter from the
- * viewport's edges, `collisionPadding` `LAYER_GUTTER`.
+ * The behavior is the kit's, as `effect/ui/kit/Popover` documents it. Pass
+ * `content` as a function to name the popover with the kit's `title` part and
+ * to draw its `description`, `close` and `initialFocus`.
  *
- * Left out: Astryx's hidden close button, which shows when Tab reaches it,
- * where the kit closes on Tab out of the popup; the bottom sheet under a
- * finger and its grow-from-trigger motion; the `none` role.
+ * Left out: the bottom sheet under a finger and its grow-from-trigger motion;
+ * the `none` role.
  */
 
 import { layerAnimations } from "@astryxdesign/core/Layer/layerAnimations.stylex";
@@ -31,7 +23,6 @@ import {
   colorVars,
   radiusVars,
   shadowVars,
-  spacingVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
@@ -90,9 +81,8 @@ export const popoverStyles = stylex.create({
   customWidth: (width: string) => ({ width }),
 });
 
-// The positioner is the kit's popover, which the browser gives a border, a
-// fill and padding. Astryx's gap, `--spacing-1`, is padding on the side
-// facing the trigger, as the kit's `sideOffset` would be.
+// For the date fields: the kit's `DatePicker` puts `popover`, and with it the
+// browser's popover box, on the positioner.
 export const popoverPositionerStyles = stylex.create({
   base: {
     borderWidth: 0,
@@ -101,12 +91,6 @@ export const popoverPositionerStyles = stylex.create({
     backgroundColor: "transparent",
     overflow: "visible",
   },
-  top: { paddingBlockEnd: spacingVars["--spacing-1"] },
-  bottom: { paddingBlockStart: spacingVars["--spacing-1"] },
-  left: { paddingInlineEnd: spacingVars["--spacing-1"] },
-  right: { paddingInlineStart: spacingVars["--spacing-1"] },
-  "inline-start": { paddingInlineEnd: spacingVars["--spacing-1"] },
-  "inline-end": { paddingInlineStart: spacingVars["--spacing-1"] },
 });
 
 export const POPOVER_ENTRANCE = {
@@ -154,16 +138,22 @@ type KitParts = Parameters<
 export type PopoverTrigger = KitParts["trigger"];
 
 /** What `view` gets: the kit's `trigger` part, and whether it shows. */
-export interface PopoverParts {
-  readonly trigger: PopoverTrigger;
-  readonly open: boolean;
-}
+export type PopoverParts = Pick<KitParts, "trigger" | "open">;
+
+/** The kit's parts that `content` draws with. */
+export type PopoverContentParts = Pick<
+  KitParts,
+  "title" | "description" | "close" | "initialFocus"
+>;
 
 /** The props that draw the popover, with Astryx's names and values. */
 export interface PopoverLookProps<M> {
-  /** What the popover shows. */
-  readonly content: View.Content<M> | string;
-  /** The popup's `aria-label`. */
+  /** What the popover shows, or a function that draws it from the kit's parts. */
+  readonly content:
+    | View.Content<M>
+    | string
+    | ((popover: PopoverContentParts) => View.Input<M>);
+  /** Names a popover without a `title`, which wins over it. */
   readonly label?: string | undefined;
   /**
    * Numbers are pixels; strings are CSS widths. Without one, the popover is
@@ -198,19 +188,22 @@ export interface PopoverOptions<M>
 export const Popover = <M>(h: Html.H<M>, options: PopoverOptions<M>) =>
   KitPopover.Popover(h, {
     key: options.key,
-    props: { align: "start", collisionPadding: LAYER_GUTTER, ...options.props },
+    props: {
+      align: "start",
+      sideOffset: 4,
+      collisionPadding: LAYER_GUTTER,
+      ...options.props,
+    },
     onEmit: options.onEmit,
     view: (popover) =>
       withStyleX(elementOf(h, "div"), popoverStyles.anchorWrapper).children(
-        options.view({ trigger: popover.trigger, open: popover.open }),
+        options.view(popover),
         popover.portal(elementOf(h, "div"))?.children(
           popover
             .positioner(
               withStyleX(elementOf(h, "div"), [
                 layerTextReset.reset,
                 overlayPaddingReset.reset,
-                popoverPositionerStyles.base,
-                popoverPositionerStyles[popover.side],
               ]),
             )
             .children(
@@ -236,7 +229,11 @@ export const Popover = <M>(h: Html.H<M>, options: PopoverOptions<M>) =>
                 ],
               )
                 .attr("aria-label", options.label)
-                .children(options.content),
+                .children(
+                  typeof options.content === "function"
+                    ? options.content(popover)
+                    : options.content,
+                ),
             ),
         ),
       ),
@@ -268,17 +265,16 @@ export const PopoverOmittedProps = {
   },
   isModal: { rule: "kit-owns-it", reason: "The kit's `props.modal`." },
   hasCloseButton: {
-    rule: "out-of-scope",
-    reason:
-      "Astryx's hidden close button; the kit closes on Escape, a press outside, and Tab out of the popup.",
+    rule: "kit-owns-it",
+    reason: "The kit's `close` part, which `content` draws.",
   },
   closeButtonLabel: {
-    rule: "out-of-scope",
-    reason: "Belongs to `hasCloseButton`.",
+    rule: "kit-owns-it",
+    reason: "The label of the button `content` draws with the `close` part.",
   },
   hasAutoFocus: {
     rule: "kit-owns-it",
-    reason: "The kit's `props.initialFocus`.",
+    reason: "The kit's `props.initialFocus`, and its `initialFocus` part.",
   },
   hasLightDismiss: {
     rule: "kit-owns-it",

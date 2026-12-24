@@ -1,38 +1,16 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `HoverCard`, its look ported from Astryx 0.7.23
- * `HoverCard/HoverCard.tsx` and `HoverCard/useHoverCard.tsx`, and drawn on
- * the kit's `PreviewCard`; there is no kit hover card. The trigger's and the
- * surface's styles are copied from those files, which keep them private; the
- * entrance is Astryx's exported `layerAnimations`.
+ * Astryx's `HoverCard`: the kit's `PreviewCard` with the look of Astryx
+ * 0.7.23 `HoverCard/HoverCard.tsx` and `HoverCard/useHoverCard.tsx`.
  *
- * The behavior is the kit's, as `effect/ui/kit/PreviewCard` documents it:
- * the hover and keyboard-focus timing, the pointer's path from the trigger to
- * the card, Escape and a press outside, and the placement. Its props and
- * events are the kit's `PreviewCardProps` and `PreviewCardEvents`, and `view`
- * draws the trigger with `hoverCard.trigger`, the kit's `trigger` part with
- * Astryx's text-trigger look. The caller holds `open`, as the kit asks.
- * Astryx places a hover card above its trigger, so `side` is `top` unless
- * `props` says otherwise.
+ * The behavior is the kit's, as `effect/ui/kit/PreviewCard` documents it. Its
+ * trigger is always a link and its popup has no role, so put nothing in the
+ * card that the link's own page doesn't also offer.
  *
- * The kit's trigger is always an `<a>`, a link the card previews, so it
- * takes the look of Astryx's text trigger: inline, in the text's color, with
- * Astryx's focus ring and, unless `hasHoverIndication` is `false`, the dashed
- * underline.
- *
- * Left out: a trigger other than a link (Astryx wraps any element, and
- * makes a text trigger a focusable `<span>`); the popup's role, `dialog`
- * with a `label` or `group` without, and the trigger's `aria-controls` or
- * `aria-describedby`, since the kit keeps the link the only way in for
- * assistive technology and gives the popup no role; opening on a tap, where
- * the kit opens nothing on touch; opening on any focus, where the kit opens
- * only on focus that shows a ring, after the same delay as a hover;
- * `isEnabled`; Astryx's 300 and 200 millisecond delays, where the kit's are
- * 600 and 300 unless the trigger's `delay` and `closeDelay` say otherwise.
- * Focus moves into the card only by Tab from the trigger, which the card
- * follows in the page, and never by itself; put nothing in the card that the
- * link's own page doesn't also offer.
+ * Left out: a trigger other than a link; the popup's role and name; opening
+ * on a tap, and on focus that shows no ring; Astryx's 300 and 200 millisecond
+ * delays.
  */
 
 import { layerAnimations } from "@astryxdesign/core/Layer/layerAnimations.stylex";
@@ -111,26 +89,6 @@ const styles = stylex.create({
     paddingInlineStart: spacingVars["--spacing-3"],
     paddingInlineEnd: spacingVars["--spacing-3"],
   },
-});
-
-// The positioner is the kit's popover, which the browser gives a border, a
-// fill and padding. Astryx's gap, `--spacing-1`, is padding on the side
-// facing the trigger, as the kit's `sideOffset` is, so the pointer crosses
-// it without leaving the card.
-const positionerStyles = stylex.create({
-  base: {
-    borderWidth: 0,
-    paddingBlock: 0,
-    paddingInline: 0,
-    backgroundColor: "transparent",
-    overflow: "visible",
-  },
-  top: { paddingBlockEnd: spacingVars["--spacing-1"] },
-  bottom: { paddingBlockStart: spacingVars["--spacing-1"] },
-  left: { paddingInlineEnd: spacingVars["--spacing-1"] },
-  right: { paddingInlineStart: spacingVars["--spacing-1"] },
-  "inline-start": { paddingInlineEnd: spacingVars["--spacing-1"] },
-  "inline-end": { paddingInlineStart: spacingVars["--spacing-1"] },
 });
 
 const ENTRANCE = {
@@ -212,8 +170,6 @@ export const hoverCardSurface = <M>(
           withStyleX(elementOf(h, "div"), [
             layerTextReset.reset,
             overlayPaddingReset.reset,
-            positionerStyles.base,
-            positionerStyles[previewCard.side],
             wholePixelPositioner(previewCard.side, previewCard.align),
           ]),
         )
@@ -245,7 +201,12 @@ export const hoverCardSurface = <M>(
 export const HoverCard = <M>(h: Html.H<M>, options: HoverCardOptions<M>) =>
   PreviewCard.PreviewCard(h, {
     key: options.key,
-    props: { side: "top", collisionPadding: LAYER_GUTTER, ...options.props },
+    props: {
+      side: "top",
+      sideOffset: 4,
+      collisionPadding: LAYER_GUTTER,
+      ...options.props,
+    },
     onEmit: options.onEmit,
     view: (previewCard) =>
       withStyleX(elementOf(h, "span"), styles.wrapperContents).children(
@@ -253,14 +214,13 @@ export const HoverCard = <M>(h: Html.H<M>, options: HoverCardOptions<M>) =>
           open: previewCard.open,
           trigger: (trigger = {}) =>
             previewCard.trigger({
+              ...trigger,
               element: withStyleX(trigger.element ?? elementOf(h, "a"), [
                 focusOutlineStyles.focusVisible,
                 styles.wrapperInline,
                 styles.link,
                 options.hasHoverIndication !== false && styles.hoverIndication,
               ]),
-              delay: trigger.delay,
-              closeDelay: trigger.closeDelay,
             }),
         }),
         hoverCardSurface(h, previewCard, options.content, options.xstyle),

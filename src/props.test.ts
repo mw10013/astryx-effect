@@ -275,8 +275,6 @@ const PORTS = [
     lookProps: "DialogLookProps",
     args: "unknown",
     unlisted: ["xstyle", "element"],
-    // `required` is `AlertDialog`.
-    narrowed: { purpose: "'form' | 'info'" },
   },
   // `hasClose` draws the kit's `close` part, where Astryx draws a close
   // button for `onOpenChange`.

@@ -4,6 +4,8 @@ import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlServer from "effect/ui/html/HtmlServer";
+import * as HtmlLocator from "effect/ui/html/testing/HtmlLocator";
+import * as HtmlScene from "effect/ui/html/testing/HtmlScene";
 import * as KitNavigationLinks from "effect/ui/kit/NavigationLinks";
 import * as UiSchema from "effect/ui/UiSchema";
 import * as View from "effect/ui/View";
@@ -22,6 +24,7 @@ import type { NamespacedIconName } from "./icons.ts";
 import { InputGroup } from "./InputGroup.ts";
 import { MultiSelector } from "./MultiSelector.ts";
 import { NumberInput } from "./NumberInput.ts";
+import { Popover, type PopoverLookProps } from "./Popover.ts";
 import { Selector } from "./Selector.ts";
 import { SideNav, type SideNavRenderMode } from "./SideNav.ts";
 import { SideNavHeading } from "./SideNavHeading.ts";
@@ -1103,6 +1106,43 @@ describe("Table", () => {
       }),
     );
   });
+});
+
+describe("Popover", () => {
+  it.effect("is named by its label, or by the title its content draws", () =>
+    Effect.gen(function* () {
+      const drawn = (look: PopoverLookProps<never>) =>
+        HtmlScene.make(
+          Html.component({
+            name: "Opened",
+            model: Schema.Struct({}),
+            message: UiSchema.TaggedEnum({ Pressed: {} }),
+          }).make({
+            init: () => ({}),
+            update: ($) => $.model,
+            view: (h) =>
+              Popover(h, {
+                ...look,
+                props: { open: true },
+                onEmit: () => undefined,
+                view: ({ trigger }) =>
+                  trigger({ element: h.button }).children("Open"),
+              }),
+          }),
+          {},
+        );
+      const named = (name: string) => HtmlLocator.role("dialog", { name });
+      (yield* drawn({ label: "Hint", content: "Saved prompts" }))
+        .expect(named("Hint"))
+        .toExist();
+      (yield* drawn({
+        label: "Hint",
+        content: ({ title }) => title(h.h2).children("Share folder"),
+      }))
+        .expect(named("Share folder"))
+        .toExist();
+    }),
+  );
 });
 
 describe("Thumbnail", () => {
