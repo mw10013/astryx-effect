@@ -1,31 +1,15 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `NumberInput`, ported from Astryx 0.7.23
- * `NumberInput/NumberInput.tsx` to an Effect UI view function over the kit's
- * `NumberField` and `Field`. The field around it, its label, description and
- * message box, is `field.ts`'s, shared with `TextInput`.
+ * Astryx's `NumberInput`: the kit's `NumberField` inside its `Field`, with the
+ * look of Astryx 0.7.23 `NumberInput/NumberInput.tsx`.
  *
- * The behavior props, `key`, `props`, `onEmit` and `error`, are the kit's,
- * as `effect/ui/kit/NumberField` and `effect/ui/kit/Field` document them:
- * the value, `min`, `max`, the steps, the `Intl.NumberFormat` options that
- * format and read the text, the wheel, `disabled`, `readOnly`, `name` and
- * `invalid`. The field emits the kit's `Updated` for each value the user
- * asks for, while typing and for each step, and `Committed` once the user is
- * done. The look props keep Astryx's names; `isRequired` also makes the form
- * need a value, as the kit's `required` does.
+ * The behavior is the kit's, as `effect/ui/kit/NumberField` and
+ * `effect/ui/kit/Field` document it.
  *
- * The input is the kit's text input, which refuses a character the format
- * can't show and drops unreadable text on blur, where Astryx keeps it and
- * reports an entry error. It has no `spinbutton` role or `aria-valuenow`,
- * as the kit draws none. The steppers are the kit's `increment` and
- * `decrement` buttons, out of the tab order, which step once on a press and
- * repeat while held.
- *
- * Left out: a disabled input is natively `disabled`, as the kit makes it, so it
- * leaves the tab order, where Astryx keeps it focusable; the press feedback on
- * a stepper under touch; `statusVariant: 'tooltip'`, which hides the status
- * message behind hover and focus; use `attached` or `detached` (#146).
+ * Left out: the press feedback on a stepper under touch; `statusVariant:
+ * 'tooltip'`, which hides the status message behind hover and focus; use
+ * `attached` or `detached` (#146).
  */
 
 import {
@@ -369,8 +353,6 @@ export const NumberInputOmittedProps = {
   },
 } satisfies OmittedProps;
 
-const flag = (on: boolean) => (on ? "" : undefined);
-
 /** Astryx's `numberInput:stepperDown` glyph at `xsm`, turned over for up. */
 const StepperIcon = <M>(h: Html.H<M>, isUp: boolean) =>
   Icon(h, {
@@ -447,9 +429,10 @@ export const NumberInput = <M>(h: Html.H<M>, props: NumberInputProps<M>) => {
                   ])
                     .attr("placeholder", props.placeholder)
                     .attr("autocomplete", props.autoComplete)
-                    .attr("autofocus", flag(props.hasAutoFocus === true))
-                    .attr("data-autofocus", flag(props.hasAutoFocus === true))
-                    .attr("aria-required", isRequired ? "true" : undefined)
+                    .attr(
+                      "autofocus",
+                      props.hasAutoFocus === true ? "" : undefined,
+                    )
                     .attr("aria-label", name)
                     .attr("aria-describedby", describedBy),
                 ),

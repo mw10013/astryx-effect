@@ -755,7 +755,7 @@ describe("TextInput", () => {
       assert.isDefined(id);
       assert.strictEqual(attrOf(html, "label", "for"), id);
       assert.strictEqual(attrOf(html, "input", "aria-invalid"), "true");
-      assert.strictEqual(attrOf(html, "input", "aria-required"), "true");
+      assert.match(html, /<input [^>]*\srequired/u);
       assert.include(html, 'value="Ada"');
       const describedBy = attrOf(html, "input", "aria-describedby") ?? "";
       const [description, error] = describedBy.split(" ");
@@ -783,18 +783,6 @@ describe("TextInput", () => {
         assert.match(html, new RegExp(`id="${id}"[^>]*>${message}<`, "u"));
         assert.notInclude(html, "Invalid value");
       }
-    }),
-  );
-
-  it.effect("disables the input natively and drops its name", () =>
-    Effect.gen(function* () {
-      const html = yield* renderTextInput({
-        label: "Name",
-        props: { value: "", disabled: true },
-        htmlName: "name",
-      });
-      assert.match(html, /<input [^>]*disabled/u);
-      assert.isUndefined(attrOf(html, "input", "name"));
     }),
   );
 });

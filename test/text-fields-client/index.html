@@ -1,0 +1,136 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Text fields</title>
+  </head>
+  <body>
+    <form id="mounted"></form>
+    <script type="module">
+      import * as Effect from "effect/Effect";
+      import * as Layer from "effect/Layer";
+      import * as Schema from "effect/Schema";
+      import * as BrowserHost from "effect/ui/html/BrowserHost";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import { Dialog } from "../../src/Dialog.ts";
+      import { InputGroup } from "../../src/InputGroup.ts";
+      import { NumberInput } from "../../src/NumberInput.ts";
+      import { TextArea } from "../../src/TextArea.ts";
+      import { TextInput } from "../../src/TextInput.ts";
+
+      const FieldsMessage = UiSchema.TaggedEnum({
+        ChangedName: { value: Schema.String },
+        ChangedNotes: { value: Schema.String },
+        ChangedSeats: { value: Schema.NullOr(Schema.Number) },
+        ToggledDialog: { field: Schema.String },
+      });
+
+      const Fields = Html.component({
+        name: "Fields",
+        model: Schema.Struct({
+          name: Schema.String,
+          notes: Schema.String,
+          seats: Schema.NullOr(Schema.Number),
+          dialog: Schema.String,
+        }),
+        message: FieldsMessage,
+      }).make({
+        init: () => ({ name: "", notes: "", seats: 1, dialog: "" }),
+        update: {
+          ChangedName: ($, { value }) => $.evolve({ name: () => value }),
+          ChangedNotes: ($, { value }) => $.evolve({ notes: () => value }),
+          ChangedSeats: ($, { value }) => $.evolve({ seats: () => value }),
+          ToggledDialog: ($, { field }) => $.evolve({ dialog: () => field }),
+        },
+        view: (h, model) => {
+          const name = (look, props) =>
+            TextInput(h, {
+              label: "Name",
+              htmlName: "name",
+              ...look,
+              props: { value: model.name, ...props },
+              onUpdate: ({ value }) => FieldsMessage.ChangedName({ value }),
+            });
+          const notes = (look, props) =>
+            TextArea(h, {
+              label: "Notes",
+              htmlName: "notes",
+              ...look,
+              props: { value: model.notes, ...props },
+              onUpdate: ({ value }) => FieldsMessage.ChangedNotes({ value }),
+            });
+          const seats = (look, props) =>
+            NumberInput(h, {
+              label: "Seats",
+              hasNumberSteppers: true,
+              ...look,
+              props: { value: model.seats, name: "seats", ...props },
+              onEmit: {
+                Updated: ({ value }) => FieldsMessage.ChangedSeats({ value }),
+                Committed: () => undefined,
+              },
+            });
+          const locked = (label) => ({ key: label, label });
+          return h.div.children(
+            name({ key: "name", isRequired: true }),
+            notes({ key: "notes" }),
+            seats({ key: "seats" }),
+            name(
+              { ...locked("Locked name"), htmlName: "locked-name" },
+              { disabled: true },
+            ),
+            notes(
+              { ...locked("Locked notes"), htmlName: "locked-notes" },
+              { disabled: true },
+            ),
+            seats(locked("Locked seats"), {
+              name: "locked-seats",
+              disabled: true,
+            }),
+            InputGroup(
+              h,
+              { ...locked("Locked group"), props: { disabled: true } },
+              (inputGroup) =>
+                name({ label: "Code", htmlName: "code", inputGroup }),
+            ),
+            h.button.children("Save"),
+            ["name", "notes", "seats"].map((field) =>
+              h.button
+                .key(field)
+                .attr("type", "button")
+                .on("click", FieldsMessage.ToggledDialog({ field }))
+                .children(`Edit ${field}`),
+            ),
+            Dialog(
+              h,
+              {
+                props: { open: model.dialog !== "" },
+                onEmit: {
+                  RequestedOpen: () => undefined,
+                  RequestedClose: () =>
+                    FieldsMessage.ToggledDialog({ field: "" }),
+                  Settled: () => undefined,
+                },
+              },
+              (dialog) =>
+                h.div.children(
+                  dialog.title(h.h2).children("Edit"),
+                  dialog.close(h.button).children("Close"),
+                  name({ key: "n", hasAutoFocus: model.dialog === "name" }),
+                  notes({ key: "o", hasAutoFocus: model.dialog === "notes" }),
+                  seats({ key: "s", hasAutoFocus: model.dialog === "seats" }),
+                ),
+            ),
+          );
+        },
+      });
+      BrowserHost.mount(Fields, {}, document.querySelector("#mounted"), {
+        head: false,
+        key: "text-fields",
+      }).pipe(Layer.launch, Effect.runFork);
+    </script>
+  </body>
+</html>

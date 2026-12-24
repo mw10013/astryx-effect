@@ -1,32 +1,17 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `InputGroup` and `InputGroupText`, ported from Astryx 0.7.23
- * `InputGroup/InputGroup.tsx` and `InputGroup/InputGroupText.tsx`: an input
- * joined in one row with prefix and suffix addons, such as "$" before a price
- * or a Search button after a query. The field around the row, its label,
- * description and message box, is `field.ts`'s, drawn as a group of members.
+ * Astryx's `InputGroup` and `InputGroupText`: the kit's `Field` as a group,
+ * with the look of Astryx 0.7.23 `InputGroup/InputGroup.tsx` and
+ * `InputGroup/InputGroupText.tsx`.
+ *
+ * The behavior is the kit's, as `effect/ui/kit/Field` documents it.
  *
  * Astryx's members read the group from React context. Here the members are
- * the third argument, a function of the group, and each member takes it as
- * its `inputGroup`. An input (`TextInput`, `NumberInput`, `Selector`,
- * `MultiSelector`, `Typeahead`, `Tokenizer`, `DateInput` or `TimeInput`)
- * then draws only its bordered box and its popup, named by the group's label
- * and its own, and `Button` joins as an addon. Each takes the group's size unless it sets
- * its own, and is disabled with the group. `InputGroupText` needs nothing
- * from the group, and draws a text or an `Icon` addon.
- *
- * Unlike Astryx's, an input's box and popup sit in a `display: contents`
- * `<div>` that holds the input's place in the row, since a view returns one
+ * the third argument, a function of the group, and each input or `Button`
+ * takes the group as its `inputGroup`. An input then draws only its box and
+ * its popup, in a `display: contents` `<div>`, since a view returns one
  * element.
- *
- * The behavior props, `key`, `props` and `error`, are the kit `Field`'s, as
- * `effect/ui/kit/Field` documents them: `props.disabled` disables the group
- * and its members, and `props.invalid` with `error` is the group's error. The
- * look props keep Astryx's names.
- *
- * Left out: the group's own `aria-describedby`, since the kit points each
- * input at the description and the message instead.
  */
 
 import {
@@ -197,17 +182,15 @@ export const InputGroup = <M>(
           isDisabled && groupStyles.disabled,
           props.xstyle,
         ],
-      )
-        .attr("aria-disabled", isDisabled ? "true" : undefined)
-        .children(
-          members({
-            label: props.label,
-            size,
-            isDisabled,
-            member,
-            describedBy,
-          }),
-        ),
+      ).children(
+        members({
+          label: props.label,
+          size,
+          isDisabled,
+          member,
+          describedBy,
+        }),
+      ),
   });
 };
 
