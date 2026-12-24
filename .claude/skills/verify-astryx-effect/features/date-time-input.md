@@ -1,23 +1,24 @@
 # DateTimeInput
 
-A date box with a calendar popover and a time box, side by side under one label. Both edit one value: a new day keeps the time, and a new time keeps the day. A time typed while the field is empty waits for a day.
+A date box with a calendar popover and a time box, side by side under one label. The field hands over a day (`Picked`) and a time (`Committed`), each a value or null, and the app joins them. The behavior is the kit's `DatePicker` and `TimeField`; the port adds the look, a clear button, and whether the calendar shows and its month.
 
 ## Sub-features
 
 - `dti-pick`: from the keyboard, the calendar opens on the selected day, the arrows move, Enter picks, the time stays, and focus returns to the calendar button.
 - `dti-dismiss`: Escape, the calendar button and an outside press each close the calendar and change nothing.
-- `dti-type`: a typed day or time, or an arrow in the time box, updates its half of the value.
-- `dti-bounds`: `min` and `max` limit the days, and limit the times on their own days.
-- `dti-empty`: clearing empties both boxes. A time typed first is held until a day joins it. A day alone takes `now`.
+- `dti-type`: a typed day or time reaches the app on Enter or blur, with or without the other half. Text that isn't one stays on Enter and reverts on blur.
+- `dti-rule`: the field commits any valid time, and `min` and `max` bound only the days. The example's own check marks a time outside 8 AM to 6 PM invalid and shows its error.
+- `dti-clear`: the clear button sends `Cleared`, and the app empties both. It shows when either half is set, and never while disabled, loading or read-only.
+- `dti-touched`: moving between the boxes or into the calendar doesn't mark the field touched. Leaving the field does (`data-touched` on the inputs and the group).
 
 ## How to get to it (user POV)
 
 - `${URL}components/date-time-input`. Sources are in `site/showcase/date-time-input/examples/`.
-  - "Controlled, within a window" (`DateTimeInputMeeting.ts`): `textbox "Meeting"` and `textbox "Meeting time"`, first `12/03/2026` and `10:30 AM`, with the text `Stored as 2026-12-03T10:30:00.000Z` under them. Days from November 26, 2026 to December 31, 2026, times to 5 PM on the last day, 15-minute steps, `now` 09:00.
-  - "Sizes, 24-hour, status, loading and disabled" (`DateTimeInputStates.ts`): `Launch` shows `11/27/2026` and `21:15`. `Saving` (loading) and `Locked` are disabled and show `9:15 PM`.
-- `button "Open calendar"` opens `dialog "Choose date"`, and is named `Close calendar` while it is open. The page has four, so use `.first()` for Meeting's.
-- Format: `LOCALE` in `src/locale.ts` is `en`, so dates show as `12/03/2026`, days are named `Friday, December 4, 2026`, and times show as `10:30 AM`. The value is stored in UTC. The dates are fixed in the example, so they don't drift with the clock.
-- Browser test: `test/date-time-input.test.ts`, page `test/date-time-input-client/index.html`, with `?weekdays` for `dateConstraints`. It writes `value=<YYYY-MM-DDTHH:mm|none> below=<count>` to an `<output>`.
+  - "Controlled, joined by the app" (`DateTimeInputMeeting.ts`): `group "Meeting"` around `textbox "Meeting"` and `textbox "Meeting time"`, first `12/03/2026` and `10:30 AM`, with the text `Stored as 2026-12-03T10:30:00.000Z` above them, or `Nothing stored`. Days from November 26, 2026 to December 31, 2026.
+  - "Sizes, 24-hour, status, loading, disabled and read-only" (`DateTimeInputStates.ts`): `Launch` shows `11/27/2026` and `21:15`. `Saving` (loading) and `Locked` are disabled, `Announced` is read-only, and all three show `9:15 PM`.
+- `button "Open calendar"` opens `dialog "Choose date"`, and is named `Close calendar` while it is open. The page has five, so use `.first()` for Meeting's.
+- Format: `LOCALE` in `src/locale.ts` is `en`, so dates show as `12/03/2026`, days are named `Friday, December 4, 2026`, and times show as `10:30 AM`. The example joins them in UTC. The dates are fixed in the example, so they don't drift with the clock.
+- Browser test: `test/date-time-input.test.ts`, page `test/date-time-input-client/index.html`, with `?readonly`. It writes `date=<iso|none> time=<HH:mm|none>` to an `<output>`. `dateConstraints` and the month it opens on are `DateInput`'s, in `test/date-input.test.ts`.
 
 ## Driving it with Playwright CLI and inspect
 
@@ -78,7 +79,7 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
-**Type and step each half.** Returns `[["12/03/2026","2:30 PM"],["12/07/2026","2:45 PM"],["12/07/2026","6:00 PM"]]`. The second pair follows ArrowUp in the time box, then a typed day. The third shows that 6 PM is allowed on a day before the last.
+**Type each half.** Returns `[["12/07/2026","10:30 AM"],["12/07/2026","2:30 PM"],"someday","12/07/2026","teatime","2:30 PM","12/07/2026"]`: a typed day, a typed time, then nonsense in each after Enter and after Tab, and last a day past `max` after Enter.
 
 ```sh
 $B --raw run-code 'async (page) => {
@@ -86,102 +87,97 @@ $B --raw run-code 'async (page) => {
   const date = page.getByRole("textbox", { name: "Meeting", exact: true });
   const time = page.getByRole("textbox", { name: "Meeting time", exact: true });
   const stored = (iso) => page.getByText(`Stored as ${iso}:00.000Z`, { exact: true }).waitFor();
+  const shows = async (box, value) => { const input = await box.elementHandle(); await page.waitForFunction(([i, v]) => i.value === v, [input, value], { timeout: 3000 }); return value; };
   const seen = [];
-  const commit = async (field, text, iso) => {
-    await field.fill(text);
-    await field.press("Enter");
+  for (const [box, text, iso] of [[date, "12/7/2026", "2026-12-07T10:30"], [time, "2:30 pm", "2026-12-07T14:30"]]) {
+    await box.fill(text);
+    await box.press("Enter");
     await stored(iso);
     seen.push([await date.inputValue(), await time.inputValue()]);
-  };
-  await commit(time, "2:30 pm", "2026-12-03T14:30");
-  await time.press("ArrowUp");
-  await stored("2026-12-03T14:45");
-  await commit(date, "12/7/2026", "2026-12-07T14:45");
-  await commit(time, "18:00", "2026-12-07T18:00");
-  return seen;
-}'
-```
-
-**Bounds.** Returns `["5:00 PM","5:00 PM","4:45 PM","12/31/2026","12/31/2026",true,true]`. Moving 6 PM to the last day clamps it to 5 PM, and typing 6 PM there reverts. ArrowUp at 5 PM is refused, so ArrowDown gives 4:45 PM. Days past `max` and before `min` revert. The last two say that Next month and January 1 are disabled.
-
-```sh
-$B --raw run-code 'async (page) => {
-  await page.reload();
-  const date = page.getByRole("textbox", { name: "Meeting", exact: true });
-  const time = page.getByRole("textbox", { name: "Meeting time", exact: true });
-  const stored = (iso) => page.getByText(`Stored as ${iso}:00.000Z`, { exact: true }).waitFor();
-  const input = { date: await date.elementHandle(), time: await time.elementHandle() };
-  const shows = (box, value) => page.waitForFunction(([i, v]) => i.value === v, [input[box], value], { timeout: 3000 });
-  const seen = [];
-  await time.fill("6:00 pm");
-  await time.press("Enter");
-  await stored("2026-12-03T18:00");
-  await date.fill("12/31/2026");
-  await date.press("Enter");
-  await stored("2026-12-31T17:00");
-  seen.push(await time.inputValue());
-  await time.fill("6:00 pm");
-  await time.press("Enter");
-  await shows("time", "5:00 PM");
-  seen.push(await time.inputValue());
-  await time.press("ArrowUp");
-  await time.press("ArrowDown");
-  await stored("2026-12-31T16:45");
-  seen.push(await time.inputValue());
-  for (const text of ["1/1/2027", "11/25/2026"]) {
-    await date.fill(text);
-    await date.press("Enter");
-    await shows("date", "12/31/2026");
-    seen.push(await date.inputValue());
   }
-  await page.getByRole("button", { name: "Open calendar", exact: true }).first().click();
-  const dialog = page.getByRole("dialog", { name: "Choose date", exact: true });
-  await dialog.waitFor();
-  seen.push(await dialog.getByRole("button", { name: "Next month", exact: true }).isDisabled(), await dialog.getByRole("button", { name: "Friday, January 1, 2027", exact: true }).isDisabled());
+  for (const [box, text, value] of [[date, "someday", "12/07/2026"], [time, "teatime", "2:30 PM"]]) {
+    await box.fill(text);
+    await box.press("Enter");
+    await page.waitForTimeout(200);
+    seen.push(await box.inputValue());
+    await box.press("Tab");
+    seen.push(await shows(box, value));
+  }
+  await date.fill("1/1/2027");
+  await date.press("Enter");
+  seen.push(await shows(date, "12/07/2026"));
+  await stored("2026-12-07T14:30");
   return seen;
 }'
 ```
 
-**Clear, then join a time and a day.** Returns `[["","","true"],["2:30 PM",true],["12/07/2026","2:30 PM",null],"9:00 AM"]`: both boxes empty and invalid, the held time with the error still showing, the joined value, then the time a day alone takes.
+**Break the app's rule, clear, then a time before a day.** Returns `[["7:00 PM","Choose a time from 8 AM to 6 PM","true","true"],["","",0,"Choose a day and a time"],["10:00 AM","Nothing stored",1],["12/07/2026","10:00 AM",null]]`: the refused time with the error and `aria-invalid` on both boxes, both boxes after Clear with the count of clear buttons, the time alone with its clear button, and the joined value.
 
 ```sh
 $B --raw run-code 'async (page) => {
   await page.reload();
   const date = page.getByRole("textbox", { name: "Meeting", exact: true });
   const time = page.getByRole("textbox", { name: "Meeting time", exact: true });
-  const error = page.getByText("Choose when the meeting starts", { exact: true });
   const clear = page.getByRole("button", { name: "Clear Meeting", exact: true });
-  await clear.click();
-  await error.waitFor();
-  const seen = [[await date.inputValue(), await time.inputValue(), await date.getAttribute("aria-invalid")]];
-  await time.fill("2:30 pm");
+  const error = page.getByRole("alert").filter({ hasText: "Choose a" });
+  const nothing = page.getByText("Nothing stored", { exact: true });
+  await time.fill("7:00 pm");
   await time.press("Enter");
-  await page.waitForFunction(() => document.activeElement?.value === "2:30 PM");
-  seen.push([await time.inputValue(), await error.isVisible()]);
-  await date.fill("12/7/2026");
-  await date.press("Enter");
-  await page.getByText("Stored as 2026-12-07T14:30:00.000Z", { exact: true }).waitFor();
-  seen.push([await date.inputValue(), await time.inputValue(), await date.getAttribute("aria-invalid")]);
+  await nothing.waitFor();
+  const seen = [[await time.inputValue(), await error.textContent(), await date.getAttribute("aria-invalid"), await time.getAttribute("aria-invalid")]];
   await clear.click();
-  await error.waitFor();
+  await clear.waitFor({ state: "detached" });
+  seen.push([await date.inputValue(), await time.inputValue(), await clear.count(), await error.textContent()]);
+  await time.fill("10:00 am");
+  await time.press("Enter");
+  await clear.waitFor();
+  seen.push([await time.inputValue(), await nothing.textContent(), await clear.count()]);
   await date.fill("12/7/2026");
   await date.press("Enter");
-  await page.getByText("Stored as 2026-12-07T09:00:00.000Z", { exact: true }).waitFor();
-  seen.push(await time.inputValue());
+  await page.getByText("Stored as 2026-12-07T10:00:00.000Z", { exact: true }).waitFor();
+  seen.push([await date.inputValue(), await time.inputValue(), await date.getAttribute("aria-invalid")]);
+  return seen;
+}'
+```
+
+**Touched and read-only.** Returns `[false,true,0,"11/27/2026","9:15 PM",true]`: `data-touched` on Meeting after its time box and with its calendar open, then after an outside press, then for Announced the clear buttons, and the boxes and popover after a press on November 28.
+
+```sh
+$B --raw run-code 'async (page) => {
+  await page.reload();
+  const date = page.getByRole("textbox", { name: "Meeting", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Choose date", exact: true });
+  const announced = page.getByRole("group", { name: "Announced", exact: true });
+  const touched = () => date.evaluate((el) => el.hasAttribute("data-touched"));
+  const inGrid = () => page.waitForFunction(() => document.activeElement?.closest("[role=grid]"));
+  const seen = [];
+  await date.click();
+  await page.getByRole("textbox", { name: "Meeting time", exact: true }).click();
+  await page.getByRole("button", { name: "Open calendar", exact: true }).first().click();
+  await inGrid();
+  seen.push(await touched());
+  await page.getByRole("heading", { name: "DateTimeInput", exact: true, level: 1 }).click();
+  await dialog.waitFor({ state: "hidden" });
+  seen.push(await touched());
+  seen.push(await announced.getByRole("button", { name: "Clear Announced", exact: true }).count());
+  await announced.getByRole("button", { name: "Open calendar", exact: true }).click();
+  await inGrid();
+  await dialog.getByRole("button", { name: "Saturday, November 28, 2026", exact: true }).click();
+  seen.push(await announced.getByRole("textbox", { name: "Announced", exact: true }).inputValue(), await announced.getByRole("textbox", { name: "Announced time", exact: true }).inputValue(), await dialog.isVisible());
   return seen;
 }'
 ```
 
 - **Read the messages.** `list_entries` with `"filter":"messages"` and `"limit":100` shows these rows. The paths nest, so match on the end of each path.
-  - `DateTimeInputMeeting[]/AstryxDateTimeInput[]/DatePicker[]`: `ClickedTrigger` on open, `PickedCalendar` on a pick, and `Dismissed` on Escape.
-  - `AstryxDateTimeInput[]/DatePicker[]/DateField[]/Calendar[]`: `FocusedDay`, one `PressedKey` per arrow, and `ClickedDay` for Enter.
-  - The same path plus `/TimeField[]`: `UpdatedInput` and `PressedEnter` for the time box.
-  - `AstryxDateTimeInput[]` (the port): `RequestedOpenDateTimeInput`, `PickedDateDateTimeInput`, `RequestedCloseDateTimeInput`, `CommittedTimeDateTimeInput` and `SteppedTimeDateTimeInput`. Each change then logs `Picked` on `DateTimeInputMeeting[]`.
-- **Read the key.** `get_entry` on `PressedKey` shows `"move": "nextDay"` for ArrowRight and `"nextWeek"` for ArrowDown. On `PickedDateDateTimeInput` it shows the picked `date` at midnight and the event `{"_tag": "Picked", "value": "2026-12-11T10:30:00.000Z"}`, which is where the day and the time join.
-- **End state.** After the keyboard pick, `get_state` on `DateTimeInputMeeting[]` returns `{"value": "2026-12-11T10:30:00.000Z"}`, and on `AstryxDateTimeInput[]` it returns `{"open": false, "month": "2026-12-01T00:00:00.000Z", "pendingTime": null, "timeFocused": false}`. `pendingTime` is the time held for a day.
+  - `DateTimeInputMeeting[]/AstryxDateInput[]`, the holder it shares with `DateInput`: `RequestedOpenDateInput`, `PickedDateInput` and `RequestedCloseDateInput`. Under it, `DatePicker[]` logs `ClickedTrigger`, `PickedCalendar` and `Dismissed`.
+  - `AstryxDateInput[]/DatePicker[]/DateField[]/Calendar[]`: `FocusedDay`, one `PressedKey` per arrow, and `ClickedDay` for Enter.
+  - The same path plus `/TimeField[]`: `UpdatedInput` and `PressedEnter` for the time box. `/TimeField[]/Field[]`: `FocusedControl` and `BlurredControl` for the whole field.
+  - `DateTimeInputMeeting[]` (the app): `PickedDate`, `CommittedTime` and `ClearedMeeting`. The join is in its `update`.
+- **Read the key.** `get_entry` on `PressedKey` shows `"move": "nextDay"` for ArrowRight and `"nextWeek"` for ArrowDown.
+- **End state.** After the keyboard pick, `get_state` on `DateTimeInputMeeting[]` returns the `date` at midnight, the `time` `"10:30"` and the joined `start` `"2026-12-11T10:30:00.000Z"`, and on `AstryxDateInput[]` it returns `{"open": false, "month": "2026-12-01T00:00:00.000Z"}`.
 - **Proof.** `$B screenshot --filename .verify/$RUN/date-time-input.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
-- **Regression.** `vp test run test/date-time-input.test.ts`, 2 cases. Add the bug's journey as a new case before the fix.
-- **Look.** `vp run parity --only DateTimeInput`: 30 cases. `date-time-input-clear`, `-disabled-value`, `-time-increment`, `-value`, `-value-12h` and `-value-24h-seconds` differ as expected, because the kit shows a numeric date where Astryx shows a long one.
+- **Regression.** `vp test run test/date-time-input.test.ts`, 3 cases. Add the bug's journey as a new case before the fix.
+- **Look.** `vp run parity --only DateTimeInput`: 29 cases. `date-time-input-clear`, `-disabled-value`, `-value`, `-value-12h` and `-value-24h-seconds` differ as expected, because the kit shows a numeric date where Astryx shows a long one, and `-time-focus-visible` because the hint is the kit's pattern.
 
 ## Gotchas
 
@@ -210,9 +206,9 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
-- **Observed bug: an arrow doesn't replace typed time text.** Type `2:00 pm` over 10:30 AM and press ArrowUp without Enter. The value becomes 10:45, but the box still shows `2:00 pm`, and leaving it then stores 14:00. `TimeInput` does the same; see [TimeInput](./time-input.md).
 - **Observed bug: clearing loses focus.** After Clear Meeting, `document.activeElement` is `body`. Astryx's `handleClear` moves focus to the date input.
-- Emptying the date box clears the whole value, the time included. Emptying the time box does nothing: the time comes back on Enter.
-- A day or time out of range reverts on Enter, with no error. Text that isn't a date or a time stays on Enter and reverts on blur.
+- Emptying either box sends null for that half and leaves the other.
+- The empty time box shows the kit's pattern, `hh:mm am`, while focus is anywhere in the field, since the group's field can't tell which box has it.
+- A day out of range reverts on Enter, with no error.
 - The calendar moves focus on an animation frame. Wait for the focused day before you press an arrow.
-- The behavior comes from the kit's `DatePicker` and `TimeField` (`node_modules/effect/src/ui/kit/DatePicker.ts` and `TimeField.ts`, whose JSDoc documents it). Joining the halves, the bounds, stepping and the held time are the port's, in `src/DateTimeInput.ts`. Don't edit `node_modules`.
+- The behavior comes from the kit's `DatePicker` and `TimeField` (`node_modules/effect/src/ui/kit/DatePicker.ts` and `TimeField.ts`, whose JSDoc documents it). The look and the clear button are the port's, in `src/DateTimeInput.ts`; joining the halves and any rule on the time are the app's. Don't edit `node_modules`.

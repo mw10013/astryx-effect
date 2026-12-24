@@ -57,7 +57,13 @@ const NUMERIC_TEXT = {
     "The kit's DateField shows the locale's numeric date, 6/18/2025, where Astryx's field shows its long format, June 18, 2025",
 };
 
-const JUNE = { min: "2025-06-01T00:00", max: "2025-06-30T23:59" } as const;
+const KIT_PATTERN_PLACEHOLDER = { timePlaceholder: "hh:mm am" } as const;
+
+const JUNE = {
+  ...KIT_PATTERN_PLACEHOLDER,
+  min: "2025-06-01T00:00",
+  max: "2025-06-30T23:59",
+} as const;
 const OPEN: CaseState = {
   pseudo: "focus-visible",
   target: "Open calendar",
@@ -148,7 +154,7 @@ export const cases: readonly Case[] = [
   {
     id: "date-time-input-date-focus-visible",
     width: WIDE,
-    node: ringRoom(dateTimeInput()),
+    node: ringRoom(dateTimeInput(KIT_PATTERN_PLACEHOLDER)),
     state: { pseudo: "focus-visible", target: LABEL },
   },
   {
@@ -156,11 +162,15 @@ export const cases: readonly Case[] = [
     width: WIDE,
     node: ringRoom(dateTimeInput()),
     state: { pseudo: "focus-visible", target: `${LABEL} time` },
+    expectedDiff: {
+      reason:
+        "The kit's pattern, hh:mm am, is the focused empty time box's hint, where Astryx's is e.g., 2:30 PM",
+    },
   },
   {
     id: "date-time-input-button-focus-visible",
     width: WIDE,
-    node: ringRoom(dateTimeInput()),
+    node: ringRoom(dateTimeInput(KIT_PATTERN_PLACEHOLDER)),
     state: { pseudo: "focus-visible", target: "Open calendar" },
   },
   {
@@ -213,13 +223,7 @@ export const cases: readonly Case[] = [
     id: "date-time-input-time-label",
     width: WIDE,
     node: ringRoom(dateTimeInput({ timeLabel: "Start time" })),
-    state: { pseudo: "focus-visible", target: "Start time" },
-  },
-  {
-    id: "date-time-input-time-increment",
-    width: WIDE,
-    node: dateTimeInput({ value: "2025-06-18T14:30", timeIncrement: 15 }),
-    expectedDiff: NUMERIC_TEXT,
+    state: { pseudo: "hover", target: "Start time" },
   },
   {
     id: "date-time-input-value-12h",
