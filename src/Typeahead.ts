@@ -8,7 +8,7 @@
  *
  * The behavior is the kit's, as `effect/ui/kit/Combobox` documents it. The
  * port holds only whether the list shows and the input's text. The picked
- * value shows as Astryx's token over the input until the field has focus.
+ * value shows as Astryx's token over the input until the input has focus.
  *
  * Left out: async and debounced search; item icons, descriptions and group
  * headings; the `menu` slot; selecting the text when editing starts;
@@ -96,7 +96,7 @@ const styles = stylex.create({
     minWidth: 0,
   },
   inputUnderToken: {
-    opacity: { default: 0, ":is([data-focused])": 1 },
+    opacity: { default: 0, ":focus": 1 },
   },
   tokenOverlay: {
     position: "absolute",
@@ -111,7 +111,7 @@ const styles = stylex.create({
     // The kit wraps the input in a span when it has a form input.
     visibility: {
       default: null,
-      ":is([data-focused] ~ *, :has(> [data-focused]) ~ *)": "hidden",
+      ":is(:focus ~ *, :has(> :focus) ~ *)": "hidden",
     },
   },
 });
