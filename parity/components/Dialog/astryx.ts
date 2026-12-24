@@ -45,7 +45,7 @@ const dialog = (
       isOpen,
       onOpenChange,
     },
-    props.isBare === true
+    props.isWithoutLayout === true
       ? createElement("div", null, header, props.body)
       : createElement(loose(Layout), {
           header,

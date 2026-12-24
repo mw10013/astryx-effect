@@ -47,7 +47,8 @@ const dialog = <M>(
               startContent: ghost(h, props.header.startContent),
               endContent: ghost(h, props.header.endContent),
             });
-      if (props.isBare === true) return h.div.children(header, props.body);
+      if (props.isWithoutLayout === true)
+        return h.div.children(header, props.body);
       return Layout(h, {
         header,
         content: LayoutContent(h).children(props.body),
