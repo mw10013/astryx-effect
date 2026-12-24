@@ -322,6 +322,19 @@ describe("takes-effect", () => {
     assert.deepStrictEqual(search("Discounted"), []);
   });
 
+  it("rejects a Space on a row that picks nothing", () => {
+    assert.deepStrictEqual(
+      rulesOf(
+        trace(
+          multiSelector,
+          { ...LIST, focus: "option", text: null, active: row("New arrival") },
+          [[key("Space"), {}]],
+        ),
+      ),
+      ["takes-effect"],
+    );
+  });
+
   it("rejects a disabled row that is picked", () => {
     assert.deepStrictEqual(
       rulesOf(
@@ -440,6 +453,26 @@ describe("submit-honest", () => {
     );
   });
 
+  const disabledPost = (posted: string | null) =>
+    judgeSteps(
+      trace(
+        typeahead,
+        PARIS,
+        [[press("send"), { focus: "send", submits: [posted] }]],
+        { state: "disabled" },
+      ),
+    ).map(({ message }) => message);
+
+  it("rejects a disabled field that posts its value", () => {
+    assert.deepStrictEqual(disabledPost("par"), [
+      'a disabled field posted "par"',
+    ]);
+  });
+
+  it("accepts a disabled field that posts nothing", () => {
+    assert.deepStrictEqual(disabledPost(null), []);
+  });
+
   it("rejects a posted value the app doesn't hold", () => {
     assert.deepStrictEqual(
       judgeSteps(
@@ -547,6 +580,18 @@ describe("one-layer", () => {
 });
 
 describe("behavior journeys", () => {
+  it("steps an untouched value, and a typed one, twice in a row", () => {
+    const ids = journeysOf(timeInput).map((journey) =>
+      describeJourney(timeInput, journey),
+    );
+    for (const steps of [
+      "press field, ArrowUp, ArrowUp",
+      'tab to field, ControlOrMeta+A, type "2:00 pm", Enter, ArrowDown, ArrowDown',
+    ]) {
+      assert.include(ids, `TimeInput/bounded/form/value: ${steps}, press send`);
+    }
+  });
+
   it.each([multiSelector, timeInput, typeahead])(
     "$name: covers each place and state, with no journey twice",
     (subject) => {

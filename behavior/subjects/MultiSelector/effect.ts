@@ -9,7 +9,7 @@ export const draw: DrawField = (h, field) =>
     options: [...TAGS, ...field.created],
     triggerDisplay: "badges",
     maxBadges: 9,
-    hasSearch: true,
+    hasSearch: field.variant !== "plain",
     hasCreate: field.variant === "create",
     hasClear: !field.decorations.includes("no-clear"),
     description: field.decorations.includes("description")

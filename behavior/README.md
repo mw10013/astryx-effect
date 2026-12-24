@@ -8,8 +8,10 @@ Everything goes in the port's own folder, `subjects/<Name>/`. If a port needs a 
 
 1. `subject.ts` exports `subject`, the port's traits. `trace.ts` documents each one.
    - Give the roles and names a user meets, never a class. Only `value.shownBy` takes a selector.
+   - A group, such as a radio group, names every one of its controls in `field`.
    - `value.reads` is your own reading of what the field shows. Write it from what a user would think, not from the port's code.
    - List the port's `states`, its `variants` (props that change what the keys do) and its `decorations` (what the app can turn on around it).
+   - A field with no text and no `value.shownBy` shows its ARIA state, so `shown` is `"false"` when a checkbox or radio isn't picked. `value.reads` takes that as nothing.
    - Stored values are strings: `"12"` for a number, `"on"` for a switch, a list of strings for several. `effect.ts` converts them.
    - If arrow keys step the value, say what each key stores in `value.steps`. If a row's name isn't what the field shows for it, say what it stands for in `value.picks`.
    - A field that drops characters as they are typed, such as a number field, lists the ones it takes in `text.chars`. The journeys then type those, and the rules expect the rest to be dropped. Its `unreadable` text must be one it lets a user type, or left out.
@@ -45,4 +47,5 @@ One bug hides others, so rerun the port after each fix. `.behavior/latest/traces
 
 - What a message says, or that one is missing: an error text, a hint, "No results".
 - How many rows a list shows. The rules check the rows a journey picks, and that a query leaves no other row in its place.
+- A row that stands for several values, such as "Select all", or a pick that stores half a range. `takes-effect` expects a pick to store, add or remove one value.
 - Looks, which are parity's, and ARIA attributes past an element's role and name.

@@ -351,7 +351,7 @@ export const installProbe = (subject: Subject, stored: () => Value) => {
       return button !== null;
     },
     focusIsOn: (part) =>
-      document.activeElement !== null && document.activeElement === find(part),
+      document.activeElement !== null && is(document.activeElement, part),
     middleOf: (part) => {
       if (part === "blank") return uncoveredCorner();
       const element =

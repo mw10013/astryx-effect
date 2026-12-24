@@ -182,9 +182,9 @@ const focusKept = eachStep(({ step, before, after, journey }) => {
 
 /**
  * Enter in the form's text and the submit button submit it, and nothing else
- * does. It posts the value the app holds.
+ * does. It posts the value the app holds, and nothing for a disabled field.
  */
-const submitsOnRequest = eachActedStep((move) => {
+const submitsOnRequest = eachActedStep((move, { subject }) => {
   const { step, before, after, journey } = move;
   const [value] = newSubmits(move);
   if (value === undefined) return undefined;
@@ -194,9 +194,12 @@ const submitsOnRequest = eachActedStep((move) => {
     (isEnter(step) &&
       ["field", "text", "before", "note"].includes(before.focus.on));
   if (!isAsked) return `${describeStep(step)} submitted the form`;
-  return journey.state === "disabled" ||
-    isSame(value, before.stored) ||
-    isSame(value, after.stored)
+  if (journey.state === "disabled") {
+    return isSame(value, subject.value.none)
+      ? undefined
+      : `a disabled field posted ${show(value)}`;
+  }
+  return isSame(value, before.stored) || isSame(value, after.stored)
     ? undefined
     : `posted ${show(value)}, and the app holds ${show(after.stored)}`;
 });
@@ -279,14 +282,15 @@ const showsValue = both(
  * and in a field of several values it joins or leaves the others. A query
  * narrows the list, and a key that steps the value steps it.
  */
-const takesEffect = eachActedStep((move, { subject }) => {
+const takesEffect = eachActedStep((move, trace) => {
+  const { subject } = trace;
   const { step, before, after, journey } = move;
   if (!isEditable(journey.state)) return undefined;
   const { reads, picks = reads, steps, none } = subject.value;
   const isPickKey =
     isPopupOpen(before) &&
     (isKey(step, "Enter") ||
-      (isKey(step, "Space") && subject.text === undefined));
+      (isKey(step, "Space") && !isInText(trace, before)));
   const row = isPress(step, "option")
     ? before.option
     : isPickKey

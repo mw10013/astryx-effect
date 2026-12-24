@@ -16,7 +16,7 @@ export const subject: Subject = {
     field: [{ role: "combobox", name: "Tags" }],
     clear: { role: "button", name: "Clear" },
   },
-  variants: ["search", "create"],
+  variants: ["search", "create", "plain"],
   states: STATES,
   popup: "listbox",
   text: {

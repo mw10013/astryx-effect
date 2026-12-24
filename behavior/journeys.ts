@@ -190,6 +190,17 @@ const decorating = ({
     ];
   });
 
+const stepping = ({ good }: TextTrait): readonly (readonly Step[])[] =>
+  [press("field"), tabTo("field")].flatMap((start) =>
+    [start, [...start, ...SELECT_ALL, ...type(good), ...key("Enter")]].flatMap(
+      (held) =>
+        ["ArrowUp", "ArrowDown"].flatMap((name) => [
+          [...held, ...key(name)],
+          [...held, ...key(name, name)],
+        ]),
+    ),
+  );
+
 const operating: readonly (readonly Step[])[] = [
   press("field"),
   tabTo("field"),
@@ -238,6 +249,9 @@ const stepsFor = (
           fromOpen(subject).map((next) => [...open, ...next]),
         )),
     ...(text === undefined ? [] : editing(text)),
+    ...(text === undefined || subject.value.steps === undefined
+      ? []
+      : stepping(text)),
     ...(text === undefined && popup === undefined ? operating : []),
     ...(subject.parts.clear !== undefined && state === "value"
       ? clearing(subject)

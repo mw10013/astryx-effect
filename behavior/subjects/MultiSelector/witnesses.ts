@@ -14,4 +14,6 @@ export const witnesses: readonly string[] = [
   "MultiSelector/search/form/value: press clear, press send",
   "MultiSelector/search/form/value: tab to clear, Enter, press send",
   'MultiSelector/search/form/value: tab to field, ArrowDown, ControlOrMeta+A, type "Disc", press clear, press send',
+  "MultiSelector/plain/dialog/read-only: press opener, press field, ArrowDown, Escape, Escape",
+  "MultiSelector/plain/form/read-only: tab to field, Backspace, press send",
 ];

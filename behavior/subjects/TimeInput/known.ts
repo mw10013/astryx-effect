@@ -106,7 +106,7 @@ export const known: readonly Known[] = [
     issue: 283,
     rule: "takes-effect",
     message:
-      /^Arrow(?:Up|Down) in a field that shows "2:00 pm" left "(?:12:01|11:59|10:31|10:29)"/u,
+      /^Arrow(?:Up in a field that shows "2:00 pm" left "(?:12:01|10:31)"|Down in a field that shows "2:00 pm" left "(?:11:59|10:29)")/u,
     when: ({ step, before, done, journey }) =>
       isKey(step, "ArrowUp", "ArrowDown") &&
       isEditable(journey.state) &&
