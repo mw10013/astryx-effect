@@ -38,9 +38,12 @@ import {
 } from "@astryxdesign/core/theme/tokens.stylex";
 import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
 import * as stylex from "@stylexjs/stylex";
+import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
 import type * as Html from "effect/ui/html/Html";
 import type * as Field from "effect/ui/kit/Field";
 import * as NumberField from "effect/ui/kit/NumberField";
+import * as Mount from "effect/ui/Mount";
 import type * as View from "effect/ui/View";
 
 import {
@@ -380,6 +383,33 @@ const StepperIcon = <M>(h: Html.H<M>, isUp: boolean) =>
   });
 
 /**
+ * Settles the typed text on Enter, as Astryx does, so the field shows the
+ * number the form posts. The kit settles it only on blur, and has no message
+ * for it, so this sends the input a `blur` that leaves focus where it is.
+ */
+const SettleOnEnter = Mount.makeStream(
+  "NumberInput.SettleOnEnter",
+  {},
+  (input: HTMLElement) =>
+    Stream.callback<never>(() =>
+      Effect.acquireRelease(
+        Effect.sync(() => {
+          const onKeyDown = ({ key, isComposing }: KeyboardEvent) => {
+            if (key === "Enter" && !isComposing)
+              input.dispatchEvent(new FocusEvent("blur"));
+          };
+          input.addEventListener("keydown", onKeyDown);
+          return onKeyDown;
+        }),
+        (onKeyDown) =>
+          Effect.sync(() => {
+            input.removeEventListener("keydown", onKeyDown);
+          }),
+      ),
+    ),
+);
+
+/**
  * A labelled number field with Astryx's look, over the kit's `NumberField`.
  * Draws the label, the description when there is one, the bordered input
  * with its units and steppers, and the message box; the kit keeps the text
@@ -451,7 +481,8 @@ export const NumberInput = <M>(h: Html.H<M>, props: NumberInputProps<M>) => {
                     .attr("data-autofocus", flag(props.hasAutoFocus === true))
                     .attr("aria-required", isRequired ? "true" : undefined)
                     .attr("aria-label", name)
-                    .attr("aria-describedby", describedBy),
+                    .attr("aria-describedby", describedBy)
+                    .onMount(SettleOnEnter()),
                 ),
               ),
               props.units !== undefined &&

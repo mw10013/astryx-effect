@@ -1,0 +1,68 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Number input in a form</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Effect from "effect/Effect";
+      import * as Layer from "effect/Layer";
+      import * as Schema from "effect/Schema";
+      import * as BrowserHost from "effect/ui/html/BrowserHost";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import "@astryxdesign/core/astryx.css";
+      import { NumberInput } from "../../src/NumberInput.ts";
+
+      const SeatsMessage = UiSchema.TaggedEnum({
+        UpdatedSeats: { value: Schema.NullOr(Schema.Number) },
+        SubmittedForm: { seats: Schema.UndefinedOr(Schema.String) },
+      });
+
+      const Seats = Html.component({
+        name: "Seats",
+        model: Schema.Struct({
+          seats: Schema.NullOr(Schema.Number),
+          posted: Schema.Array(Schema.String),
+        }),
+        message: SeatsMessage,
+      }).make({
+        init: () => ({ seats: 5, posted: [] }),
+        update: {
+          UpdatedSeats: ($, { value }) => $.evolve({ seats: () => value }),
+          SubmittedForm: ($, { seats }) =>
+            $.evolve({ posted: (posted) => [...posted, seats] }),
+        },
+        view: (h, model) =>
+          h.form
+            .on(
+              "submit",
+              ({ fields }) =>
+                SeatsMessage.SubmittedForm({ seats: fields.seats }),
+              { preventDefault: true },
+            )
+            .children(
+              NumberInput(h, {
+                label: "Seats",
+                props: { value: model.seats, min: 1, max: 50, name: "seats" },
+                onEmit: {
+                  Updated: ({ value }) => SeatsMessage.UpdatedSeats({ value }),
+                  Committed: () => undefined,
+                },
+              }),
+              h.button.attr("type", "submit").children("Send"),
+              h.output.children(model.posted.join(", ")),
+            ),
+      });
+
+      BrowserHost.mount(Seats, {}, document.querySelector("#mounted"), {
+        head: false,
+        key: "seats",
+      }).pipe(Layer.launch, Effect.runFork);
+    </script>
+  </body>
+</html>

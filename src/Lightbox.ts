@@ -20,7 +20,8 @@
  * `index` is the caller's, and `onIndexChange` sends the next one: the
  * Previous and Next buttons, the arrow keys and a horizontal swipe, the kit's
  * `TrackSwipe`, which moves the photo with the finger. A gallery's live
- * region reads "<alt>, 3 of 12", or "Image 3 of 12" without an alt.
+ * region reads "<alt>, 3 of 12", or "Image 3 of 12" without an alt. Previous
+ * and Next keep focus when they turn off at an end, as Astryx's do.
  *
  * Left out: zoom (`hasZoom`), Astryx's pinch, ctrl-wheel, double-click and
  * keyboard zoom and pan, about 1,700 lines of its own; the pager's slide
@@ -394,7 +395,10 @@ export const Lightbox = <M>(h: Html.H<M>, props: LightboxProps<M>) => {
         xstyle: options.isMirrored === true ? rtlStyles.mirror : undefined,
       }),
       xstyle: [place, styles.controlButton],
-      props: { disabled: options.isDisabled === true },
+      props: {
+        disabled: options.isDisabled === true,
+        focusableWhenDisabled: true,
+      },
       onPress: options.onPress,
     });
 
