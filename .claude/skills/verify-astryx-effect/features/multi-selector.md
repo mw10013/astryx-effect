@@ -4,13 +4,14 @@ A button that opens a list of checkbox rows. Each pick toggles its row and leave
 
 ## Sub-features
 
-- `ms-toggle`: Enter or Space toggles the highlighted row, picks or removes it, and leaves the list open.
+- `ms-toggle`: Enter toggles the highlighted row, picks or removes it, and leaves the list open. Space does too without search. With search, Space types, also first in an empty search.
 - `ms-search`: typing filters the list. A query that no label equals adds a `Create "…"` row first, highlighted, and Enter creates it. With create, a query that is an option's `value`, letter case included, lists that option, whatever its label, and no create row.
 - `ms-sections`: without search, the arrow keys, Home, End and typed letters move focus between options, across sections and onto disabled rows.
 - `ms-display`: the button shows a count, or up to three labels or badges and then `+N`.
 - `ms-open`: Enter, Space, ArrowDown and a click open the list. With search, Enter with no row highlighted leaves it open, and never submits a form around it.
 - `ms-clear`: the clear button, one Tab after the trigger, empties the selection and moves focus to the trigger. Without search, Delete and Backspace on the closed trigger empty it too.
-- `ms-close`: Escape closes the list and returns focus to the trigger, and so does Shift+Tab, even when the clear button is between the two. A press outside closes it too. All keep the picks.
+- `ms-close`: Escape closes the list and returns focus to the trigger, and so does Shift+Tab, even when the clear button is between the two. A press outside closes it too, and in a dialog it closes the list alone. All keep the picks.
+- `ms-read-only`: a read-only selector never opens its list, so in a dialog the first Escape closes the dialog.
 
 ## How to get to it (user POV)
 
@@ -26,7 +27,7 @@ Preconditions:
 
 - `$B open "${URL}components/multi-selector"`. Each recipe reloads the page itself, because the picks stay until a reload. After a reload "Categories" shows Knitwear and Denim.
 
-**Toggle by keyboard, then Escape (`ms-toggle`, `ms-close`).** Returns `[["Knitwear"],["Knitwear","Outerwear"],true,true,["Knitwear","Outerwear"]]`: the badges after Enter removed Denim, the badges after Space added Outerwear, the list still open, focus back on the trigger after Escape, and the picks kept.
+**Toggle by keyboard, then Escape (`ms-toggle`, `ms-close`).** Returns `[["Knitwear"],["Knitwear","Outerwear"],true,true,["Knitwear","Outerwear"]]`: the badges after Enter removed Denim, the badges after Enter added Outerwear, the list still open, focus back on the trigger after Escape, and the picks kept.
 
 ```sh
 $B --raw run-code 'async (page) => {
@@ -46,7 +47,7 @@ $B --raw run-code 'async (page) => {
   const removed = await badges();
   await page.keyboard.press("ArrowDown");
   await highlighted("Outerwear");
-  await page.keyboard.press("Space");
+  await page.keyboard.press("Enter");
   await page.getByRole("option", { name: "Outerwear", exact: true, selected: true }).waitFor();
   const added = await badges();
   const open = await list.isVisible();
@@ -54,6 +55,23 @@ $B --raw run-code 'async (page) => {
   await list.waitFor({ state: "hidden" });
   await page.waitForFunction(() => document.activeElement?.getAttribute("role") === "combobox");
   return [removed, added, open, await trigger.evaluate((el) => el === document.activeElement), await badges()];
+}'
+```
+
+**Space in the search (`ms-toggle`).** Returns `[" ",["Knitwear","Denim"]]`: the search's text after Space, and the badges, unchanged. Before `KeepInputKeys` in `src/listField.ts`, the Space removed Knitwear.
+
+```sh
+$B --raw run-code 'async (page) => {
+  await page.reload();
+  const trigger = page.getByRole("combobox", { name: "Categories", exact: true });
+  await trigger.click();
+  await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Search options");
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(300);
+  return [
+    await page.getByRole("combobox", { name: "Search options" }).inputValue(),
+    await trigger.locator(".astryx-badge").allTextContents(),
+  ];
 }'
 ```
 
@@ -255,7 +273,7 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
-- **Read the keys.** After the toggle recipe, `list_entries` with `"filter":"messages"` shows, on the instance whose path ends `MultiSelectorTags[]/AstryxMultiSelector[]/Combobox[]`, `ClickedTrigger` for the opening Enter, `ShowedPopup`, then one `PressedInputKey` per key. On the port's instance (path ending `AstryxMultiSelector[]`) it shows `RequestedOpenMultiSelector`, `HighlightedMultiSelector`, one `PickedMultiSelector` per toggle and `RequestedCloseMultiSelector`. Each pick is followed by `PickedCategories` on `MultiSelectorTags[]`. `get_entry` on the Space shows `"key": " "` and the source `keydown`.
+- **Read the keys.** After the toggle recipe, `list_entries` with `"filter":"messages"` shows, on the instance whose path ends `MultiSelectorTags[]/AstryxMultiSelector[]/Combobox[]`, `ClickedTrigger` for the opening Enter, `ShowedPopup`, then one `PressedInputKey` per key. On the port's instance (path ending `AstryxMultiSelector[]`) it shows `RequestedOpenMultiSelector`, `HighlightedMultiSelector`, one `PickedMultiSelector` per toggle and `RequestedCloseMultiSelector`. Each pick is followed by `PickedCategories` on `MultiSelectorTags[]`. `get_entry` on the last Enter shows `"key": "Enter"` and the source `keydown`.
 - **Without search** the kit's instance ends `AstryxMultiSelector[]/Select[]`, and its keys are `PressedPopupKey`. Enter picks on that row. Space picks on the `ReleasedSpace` row after it, at keyup.
 - **End state.** After the toggle recipe, `get_state` on `AstryxMultiSelector[]` returns the Model `{"open": false, "query": "", "first": ["knitwear", "denim"], "isKeyHighlight": false}`. `first` is what was selected when the list opened. The selection is the app's: `MultiSelectorTags[]` holds `{"categories": ["knitwear", "outerwear"], "created": []}`.
 - **Proof.** `$B screenshot --filename .verify/$RUN/multi-selector.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.

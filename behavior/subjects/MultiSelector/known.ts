@@ -1,8 +1,5 @@
 import type { Known } from "#behavior/known.ts";
-import { isKey, type Step } from "#behavior/trace.ts";
-
-const isSpaceFirst = (step: Step) =>
-  isKey(step, "Space") || (step.do === "type" && step.text.startsWith(" "));
+import { isKey } from "#behavior/trace.ts";
 
 export const known: readonly Known[] = [
   {
@@ -30,13 +27,5 @@ export const known: readonly Known[] = [
         isKey(left, "ArrowLeft")
       );
     },
-  },
-  {
-    issue: 262,
-    rule: "text-kept",
-    message:
-      /^typed " (?:b1 )?", expected " (?:b1 )?", the field holds "(?:b1 )?"$/u,
-    when: ({ step, before }) =>
-      isSpaceFirst(step) && before.focus.on === "text" && before.text === "",
   },
 ];

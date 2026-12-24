@@ -16,7 +16,7 @@
  * whole new selection, and `Created`. With `hasSearch`, the kit's combobox
  * clears the query on a pick that it filtered, and the kit's matcher ignores
  * accents and punctuation besides case. Enter in the search never submits a
- * form, as in Astryx, and Shift+Tab closes the list and
+ * form and Space there types, as in Astryx, and Shift+Tab closes the list and
  * returns to the trigger, as without search; Astryx's goes on to the field
  * before it.
  *
@@ -103,7 +103,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { HoldListLayer } from "./listField.ts";
+import { HoldListLayer, KeepInputKeys } from "./listField.ts";
 import { LOCALE } from "./locale.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { Spinner } from "./Spinner.ts";
@@ -976,7 +976,7 @@ const HeldMultiSelector = Html.component({
             // Shift+Tab would move focus in the box with the list still open.
             // Closing returns focus to the trigger, as the kit's select does.
             input: p.part(combobox.input, (b) =>
-              b.on(
+              b.onMount(KeepInputKeys()).on(
                 "keydown",
                 ({ alt, composing, ctrl, key, meta, shift }) => {
                   if (composing) return undefined;

@@ -330,4 +330,57 @@ describe("Tokenizer", () => {
       }, "form"),
     60_000,
   );
+
+  it(
+    "in a dialog, one Escape or press outside closes the list, and the next the dialog",
+    () =>
+      withPage(async (page) => {
+        const field = page.getByRole("combobox", {
+          name: "Browsed tags",
+          exact: true,
+        });
+        const closes = async () => {
+          await isOpenAfterDraw(field);
+          return page.locator("#closes").textContent();
+        };
+        await field.click();
+        await page.getByRole("option", { name: "Sale", exact: true }).click();
+        await outputIs(page, "tags", "tags=sale");
+
+        await page.keyboard.press("Escape");
+        assert.isFalse(await isOpenAfterDraw(field));
+        assert.strictEqual(await closes(), "closes=0");
+        await page.keyboard.press("Escape");
+        await outputIs(page, "closes", "closes=1");
+
+        await field.click();
+        await page.getByRole("listbox").waitFor();
+        await page.mouse.click(5, 5);
+        assert.isFalse(await isOpenAfterDraw(field));
+        assert.strictEqual(await closes(), "closes=1");
+        await page.mouse.click(5, 5);
+        await outputIs(page, "closes", "closes=2");
+        await outputIs(page, "tags", "tags=sale");
+      }, "dialog"),
+    60_000,
+  );
+
+  it(
+    "a space typed first goes in the field, and picks no row",
+    () =>
+      withPage(async (page) => {
+        const field = page.getByRole("combobox", {
+          name: "Browsed tags",
+          exact: true,
+        });
+        await field.click();
+        await page.getByRole("listbox").waitFor();
+        await page.keyboard.press("ArrowDown");
+        await page.keyboard.press("Space");
+        assert.isTrue(await isOpenAfterDraw(field));
+        assert.strictEqual(await field.inputValue(), " ");
+        await outputIs(page, "tags", "tags=");
+      }, "form"),
+    60_000,
+  );
 });

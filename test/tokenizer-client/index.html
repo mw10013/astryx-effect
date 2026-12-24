@@ -36,6 +36,7 @@
         CreatedMade: { value: Items },
         Queried: { query: Schema.String },
         Submitted: {},
+        AskedToClose: {},
       });
 
       // A handled submit is cancelled, so it never leaves the page.
@@ -65,6 +66,7 @@
           offered: Items,
           query: Schema.String,
           submits: Schema.Number,
+          closes: Schema.Number,
         }),
         message: Message,
       }).make({
@@ -75,6 +77,7 @@
           offered: OFFERED,
           query: "",
           submits: 0,
+          closes: 0,
         }),
         update: {
           PickedTags: ($, { value }) => $.evolve({ tags: () => value }),
@@ -87,6 +90,7 @@
             }),
           Queried: ($, { query }) => $.evolve({ query: () => query }),
           Submitted: ($) => $.evolve({ submits: (submits) => submits + 1 }),
+          AskedToClose: ($) => $.evolve({ closes: (closes) => closes + 1 }),
         },
         view: (h, model) =>
           h.div.children(
@@ -131,7 +135,7 @@
                   props: { open: true },
                   onEmit: {
                     RequestedOpen: () => undefined,
-                    RequestedClose: () => undefined,
+                    RequestedClose: () => Message.AskedToClose(),
                     Settled: () => undefined,
                   },
                 },
@@ -153,6 +157,7 @@
               ),
             h.output.attr("id", "query").children(`query=${model.query}`),
             h.output.attr("id", "submits").children(`submits=${model.submits}`),
+            h.output.attr("id", "closes").children(`closes=${model.closes}`),
           ),
       });
       BrowserHost.mount(Page, {}, document.querySelector("#mounted"), {

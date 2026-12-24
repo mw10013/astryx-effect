@@ -1,15 +1,5 @@
 import type { Known } from "#behavior/known.ts";
-import {
-  isEditable,
-  isKey,
-  type Snapshot,
-  type Step,
-} from "#behavior/trace.ts";
-
-const isListOpen = ({ layers }: Snapshot) => layers.includes("popup");
-
-const isSpaceFirst = (step: Step) =>
-  isKey(step, "Space") || (step.do === "type" && step.text.startsWith(" "));
+import { isEditable, isKey } from "#behavior/trace.ts";
 
 export const known: readonly Known[] = [
   {
@@ -39,42 +29,5 @@ export const known: readonly Known[] = [
         isKey(left, "ArrowLeft")
       );
     },
-  },
-  {
-    issue: 262,
-    rule: "text-kept",
-    message:
-      /^typed " (?:b1 )?", expected " (?:b1 )?", the field holds "(?:|b1 |New York|London)"$/u,
-    when: ({ step, before, journey }) =>
-      isSpaceFirst(step) &&
-      isEditable(journey.state) &&
-      isListOpen(before) &&
-      before.focus.on === "field" &&
-      before.text === "",
-  },
-  {
-    issue: 271,
-    rule: "one-layer",
-    message:
-      /^Escape with dialog open changed the value from "[a-z]+" to null$/u,
-    when: ({ step, before, journey }) =>
-      isKey(step, "Escape") &&
-      isEditable(journey.state) &&
-      before.layers.join(" > ") === "dialog" &&
-      before.focus.on === "field" &&
-      before.stored !== null &&
-      before.shown !== " ",
-  },
-  {
-    issue: 272,
-    rule: "submit-honest",
-    message: /^posted "par" while the field showed " ", null$/u,
-    when: ({ step, before, done }) =>
-      isKey(step, "Enter", "Shift+Enter") &&
-      done.at(-1)?.do === "key" &&
-      isSpaceFirst(done.at(-1) ?? step) &&
-      before.shown === " " &&
-      before.stored !== null &&
-      !isListOpen(before),
   },
 ];

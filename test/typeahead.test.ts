@@ -265,12 +265,11 @@ describe("Typeahead keyboard", () => {
             "false",
           );
 
-          // In a dialog, Escape on a closed list is the dialog's (#271).
-          if (place === "form") {
-            await page.keyboard.press("Escape");
-            assert.isTrue(await isFocusedAfterDraw(), "after clearing");
-            assert.strictEqual(await output.textContent(), "picked=none");
-          }
+          const picked = await output.textContent();
+          assert.notStrictEqual(picked, "picked=none");
+          await page.keyboard.press("Escape");
+          assert.isTrue(await isFocusedAfterDraw(), "after a second Escape");
+          assert.strictEqual(await output.textContent(), picked);
         },
         place,
         fieldProp,
@@ -296,6 +295,33 @@ describe("Typeahead keyboard", () => {
           );
         }
       }, "read-only"),
+    60_000,
+  );
+
+  it(
+    "Enter on a query too short to open the list submits nothing, and leaving puts the value back",
+    () =>
+      withPage(async (page) => {
+        const field = page.getByRole("combobox", {
+          name: "Browsed city",
+          exact: true,
+        });
+        const enter = async () => {
+          await page.keyboard.press("Enter");
+          await isOpenAfterDraw(field);
+          return page.locator("#submits").textContent();
+        };
+        await field.focus();
+        await page.keyboard.press("ControlOrMeta+a");
+        await page.keyboard.type("L");
+        assert.isFalse(await isOpenAfterDraw(field));
+        assert.strictEqual(await enter(), "submits=0");
+        assert.strictEqual(await field.inputValue(), "L");
+
+        await page.keyboard.press("Escape");
+        await isOpenAfterDraw(field);
+        assert.strictEqual(await field.inputValue(), "Paris");
+      }, "short-query"),
     60_000,
   );
 
