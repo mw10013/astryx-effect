@@ -236,10 +236,8 @@ export interface RadioIndicatorProps {
   readonly size?: RadioListSize | undefined;
 }
 
-/**
- * Astryx's circle on `element`. It goes after the kit's `radio` part, so
- * Astryx's `data-checked="checked"` replaces the kit's empty flag.
- */
+// Applied after the kit's `radio` part, so Astryx's `data-checked="checked"`
+// replaces the kit's empty flag.
 const drawCircle = <B extends Styled<B>>(
   element: B,
   { state, isDisabled = false, size = "md" }: RadioIndicatorProps,

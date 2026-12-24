@@ -315,7 +315,6 @@ export interface CheckboxIndicatorProps {
   readonly size?: CheckboxInputSize | undefined;
 }
 
-/** Astryx's box and marks on `element`. */
 const drawBox = <M, T extends "button" | "span">(
   h: Html.H<M>,
   element: ElementOf<M, T>,

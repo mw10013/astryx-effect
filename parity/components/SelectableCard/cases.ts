@@ -5,7 +5,6 @@ import { ringRoom, text, vstack, W } from "#parity/shared/cases.ts";
 // Without `xstyle`, which each host compiles on its own; Astryx's
 // `isSelected` and `isDisabled`, which the port takes as the kit's props.
 // `isRequired` is the kit's `required` alone: Astryx's card has none.
-// `indicator` is the `renderIndicator` each host passes.
 type SelectableCardProps = Omit<
   SelectableCardLookProps<never>,
   "xstyle" | "renderIndicator"
