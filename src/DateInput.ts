@@ -46,6 +46,7 @@ import type * as View from "effect/ui/View";
 import { Button } from "./Button.ts";
 import {
   type CalendarLookProps,
+  type CalendarOpening,
   type CalendarState,
   DateConstraints,
   drawCalendar,
@@ -148,6 +149,7 @@ const DateInputMessage = UiSchema.TaggedEnum({
   PickedDateInput: { date: Schema.NullOr(Schema.DateTimeUtc) },
   RequestedOpenDateInput: {},
   RequestedCloseDateInput: {},
+  FocusedDayDateInput: {},
   RequestedMonthDateInput: { month: Schema.DateTimeUtc },
   ClearedDateInput: {},
 });
@@ -192,17 +194,27 @@ const HeldDateInput = Html.component({
     ...pickerFields,
     dateConstraints: Schema.optional(DateConstraints),
   }),
-  model: Schema.Struct({ open: Schema.Boolean, month: Schema.DateTimeUtc }),
+  model: Schema.Struct({
+    open: Schema.Boolean,
+    isOpening: Schema.Boolean,
+    month: Schema.DateTimeUtc,
+  }),
   message: DateInputMessage,
   events: DateInputEvents,
   restore: false,
 }).make({
-  init: ({ props }) => ({ open: false, month: monthOf(props) }),
+  init: ({ props }) => ({
+    open: false,
+    isOpening: false,
+    month: monthOf(props),
+  }),
   update: {
     PickedDateInput: ($, { date }) => $.emit(DateInputEvents.Picked({ date })),
     RequestedOpenDateInput: ($) =>
-      $.evolve({ open: true, month: monthOf($.props) }),
+      $.evolve({ open: true, isOpening: true, month: monthOf($.props) }),
     RequestedCloseDateInput: ($) => $.evolve({ open: false }),
+    FocusedDayDateInput: ($) =>
+      $.model.isOpening ? $.evolve({ isOpening: false }) : $.model,
     RequestedMonthDateInput: ($, { month }) => $.evolve({ month }),
     ClearedDateInput: ($) =>
       $.emit(DateInputEvents.Picked({ date: null })).run(focusOnClear(DateBox)),
@@ -234,6 +246,12 @@ const HeldDateInput = Html.component({
         ...picker,
         input: p.part(picker.input, (b) => b.ref(DateBox)),
         anchor,
+        opening: {
+          isOpening: model.isOpening,
+          grid: p.part("table", (b) =>
+            b.on("focusin", () => DateInputMessage.FocusedDayDateInput()),
+          ),
+        },
         clear: p.part("button", (b) =>
           b
             .attr("type", "button")
@@ -433,6 +451,7 @@ export const datePopover = <M>(
   picker: DatePickerParts<M>,
   state: CalendarState,
   look: Pick<CalendarLookProps, "dateConstraints">,
+  opening: CalendarOpening<M>,
 ) =>
   picker
     .positioner(
@@ -454,7 +473,7 @@ export const datePopover = <M>(
         ],
       )
         .attr("aria-label", "Choose date")
-        .children(drawCalendar(h, picker, state, look)),
+        .children(drawCalendar(h, picker, state, look, opening)),
     );
 
 /** The spinner and the attached status icon at the end of a field's box. */
@@ -574,6 +593,7 @@ export const DateInput = <M>(h: Html.H<M>, options: DateInputOptions<M>) => {
                 disabled: isOff,
               }),
               { dateConstraints: options.dateConstraints },
+              picker.opening,
             ),
           ];
         },

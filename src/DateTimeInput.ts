@@ -127,6 +127,7 @@ const DateTimeInputMessage = UiSchema.TaggedEnum({
   EditedTimeDateTimeInput: {},
   RequestedOpenDateTimeInput: {},
   RequestedCloseDateTimeInput: {},
+  FocusedDayDateTimeInput: {},
   RequestedMonthDateTimeInput: { month: Schema.DateTimeUtc },
   FocusedTimeDateTimeInput: {},
   BlurredTimeDateTimeInput: {},
@@ -224,6 +225,7 @@ const HeldDateTimeInput = Html.component({
   }),
   model: Schema.Struct({
     open: Schema.Boolean,
+    isOpening: Schema.Boolean,
     month: Schema.DateTimeUtc,
     pendingTime: Schema.NullOr(TimeOfDay),
     timeFocused: Schema.Boolean,
@@ -235,6 +237,7 @@ const HeldDateTimeInput = Html.component({
 }).make({
   init: ({ props }) => ({
     open: false,
+    isOpening: false,
     month: pickerMonth(props),
     pendingTime: null,
     timeFocused: false,
@@ -293,8 +296,10 @@ const HeldDateTimeInput = Html.component({
           : $.evolve({ ...next, dropped: text });
     },
     RequestedOpenDateTimeInput: ($) =>
-      $.evolve({ open: true, month: pickerMonth($.props) }),
+      $.evolve({ open: true, isOpening: true, month: pickerMonth($.props) }),
     RequestedCloseDateTimeInput: ($) => $.evolve({ open: false }),
+    FocusedDayDateTimeInput: ($) =>
+      $.model.isOpening ? $.evolve({ isOpening: false }) : $.model,
     RequestedMonthDateTimeInput: ($, { month }) => $.evolve({ month }),
     FocusedTimeDateTimeInput: ($) => $.evolve({ timeFocused: true }),
     BlurredTimeDateTimeInput: ($) =>
@@ -367,6 +372,14 @@ const HeldDateTimeInput = Html.component({
                 input: p.part(picker.input, (b) => b.ref(DateBox)),
                 timeFocused: model.timeFocused,
                 anchor,
+                opening: {
+                  isOpening: model.isOpening,
+                  grid: p.part("table", (b) =>
+                    b.on("focusin", () =>
+                      DateTimeInputMessage.FocusedDayDateTimeInput(),
+                    ),
+                  ),
+                },
                 time: {
                   ...time,
                   inputValue,
@@ -654,6 +667,7 @@ export const DateTimeInput = <M>(
                 disabled: isOff,
               }),
               { dateConstraints: options.dateConstraints },
+              field.opening,
             ),
           ];
         },

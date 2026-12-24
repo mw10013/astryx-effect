@@ -272,4 +272,78 @@ describe("DateTimeInput", () => {
       await server.close();
     }
   }, 60_000);
+
+  it("reopens its calendar on the value", async () => {
+    const server = await createServer({
+      configFile: false,
+      root: path.join(import.meta.dirname, "date-time-input-client"),
+      cacheDir: path.join(
+        import.meta.dirname,
+        "../node_modules/.vite/date-time-input",
+      ),
+      server: { port: 0, host: "127.0.0.1" },
+      logLevel: "silent",
+      plugins: [stylex.vite({ dev: true, classNamePrefix: "app" })],
+    });
+    const browser = await chromium.launch();
+    try {
+      await server.listen();
+      const page = await browser.newPage();
+      await page.goto(server.resolvedUrls?.local[0] ?? "");
+      const output = page.locator("output");
+      await output.waitFor();
+      const input = page.getByRole("textbox", { name: "Starts", exact: true });
+      const toggle = page.getByRole("button", { name: "Open calendar" });
+      const dialog = page.getByRole("dialog", { name: "Choose date" });
+      // The day that has focus once the calendar takes it.
+      const focusedDay = async () => {
+        await page.waitForFunction(
+          () => document.activeElement?.closest("[role=grid]") !== null,
+          undefined,
+          { timeout: 2000 },
+        );
+        return page.evaluate(() =>
+          document.activeElement?.getAttribute("aria-label"),
+        );
+      };
+
+      await input.fill("6/18/2025");
+      await input.press("Enter");
+      await toggle.click();
+      assert.strictEqual(
+        await focusedDay(),
+        "Wednesday, June 18, 2025, selected",
+      );
+      await page.keyboard.press("ArrowRight");
+      assert.strictEqual(await focusedDay(), "Thursday, June 19, 2025");
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "hidden" });
+      await input.fill("6/25/2025");
+      await input.press("Enter");
+      assert.strictEqual(
+        await output.textContent(),
+        "value=2025-06-25T12:00 below=0",
+      );
+
+      await toggle.click();
+      assert.strictEqual(
+        await focusedDay(),
+        "Wednesday, June 25, 2025, selected",
+      );
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "hidden" });
+      assert.isTrue(
+        await toggle.evaluate((element) => element === document.activeElement),
+      );
+      await page.keyboard.press("Enter");
+      assert.strictEqual(
+        await focusedDay(),
+        "Wednesday, June 25, 2025, selected",
+      );
+    } finally {
+      await browser.close();
+      await server.close();
+    }
+  }, 60_000);
 });

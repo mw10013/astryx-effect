@@ -71,7 +71,7 @@ describe("DateRangeInput", () => {
       );
 
       // From the keyboard: Enter opens it on its first control, the
-      // preset; Tab passes the month buttons to the day picked last, the
+      // preset; Tab passes the month buttons to the range's first day, the
       // arrows move, Enter picks each end, the later first, and focus comes
       // back.
       await trigger.focus();
@@ -79,8 +79,9 @@ describe("DateRangeInput", () => {
       await dialog.waitFor();
       await focusOn("Last 7 days");
       for (const _ of [0, 1, 2]) await page.keyboard.press("Tab");
-      await focusOn("Thursday, June 19, 2025, range end");
-      await page.keyboard.press("ArrowLeft");
+      await focusOn("Tuesday, June 10, 2025, range start");
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("ArrowRight");
       await focusOn("Wednesday, June 18, 2025, in range");
       await page.keyboard.press("Enter");
       // While a pick is under way, the committed range leaves the labels.
@@ -237,6 +238,53 @@ describe("DateRangeInput", () => {
       assert.strictEqual(
         await output.textContent(),
         "range=2025-06-16..2025-06-17 below=0",
+      );
+    } finally {
+      await browser.close();
+      await server.close();
+    }
+  }, 60_000);
+
+  it("reopens on the range's start", async () => {
+    const server = await createServer({
+      configFile: false,
+      root: path.join(import.meta.dirname, "date-range-input-client"),
+      cacheDir: path.join(
+        import.meta.dirname,
+        "../node_modules/.vite/date-range-input",
+      ),
+      server: { port: 0, host: "127.0.0.1" },
+      logLevel: "silent",
+      plugins: [stylex.vite({ dev: true, classNamePrefix: "app" })],
+    });
+    const browser = await chromium.launch();
+    try {
+      await server.listen();
+      const page = await browser.newPage();
+      await page.goto(server.resolvedUrls?.local[0] ?? "");
+      const output = page.locator("output");
+      await output.waitFor();
+      const trigger = page.getByRole("button", { name: /^Trip dates: /u });
+      const dialog = page.getByRole("dialog", { name: "Choose date range" });
+      const day = (name: string) =>
+        dialog.getByRole("button", { name, exact: true });
+
+      await trigger.click();
+      await day("Tuesday, June 10, 2025").click();
+      await day("Thursday, June 19, 2025").click();
+      await dialog.waitFor({ state: "hidden" });
+      await trigger.click();
+      await day("Monday, June 23, 2025").focus();
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "hidden" });
+
+      await trigger.click();
+      await dialog.waitFor();
+      assert.strictEqual(
+        await dialog
+          .locator('[role="grid"] [tabindex="0"]')
+          .getAttribute("aria-label"),
+        "Tuesday, June 10, 2025, range start",
       );
     } finally {
       await browser.close();

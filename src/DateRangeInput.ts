@@ -239,6 +239,7 @@ const DateRangeInputMessage = UiSchema.TaggedEnum({
   ClearedDateRangeInput: {},
   RequestedOpenDateRangeInput: {},
   RequestedCloseDateRangeInput: {},
+  FocusedDayDateRangeInput: {},
   RequestedMonthDateRangeInput: { month: Schema.DateTimeUtc },
 });
 
@@ -283,12 +284,20 @@ const RangeButton = Html.ref("AstryxDateRangeInput", "button");
 const HeldDateRangeInput = Html.component({
   name: "AstryxDateRangeInput",
   props: Schema.Struct(heldFields),
-  model: Schema.Struct({ open: Schema.Boolean, month: Schema.DateTimeUtc }),
+  model: Schema.Struct({
+    open: Schema.Boolean,
+    isOpening: Schema.Boolean,
+    month: Schema.DateTimeUtc,
+  }),
   message: DateRangeInputMessage,
   events: DateRangeInputEvents,
   restore: false,
 }).make({
-  init: ({ props }) => ({ open: false, month: monthOf(props) }),
+  init: ({ props }) => ({
+    open: false,
+    isOpening: false,
+    month: monthOf(props),
+  }),
   update: {
     PickedDateRangeInput: ($, { range }) =>
       $.evolve({ open: false }).emit(DateRangeInputEvents.Picked({ range })),
@@ -299,8 +308,10 @@ const HeldDateRangeInput = Html.component({
     RequestedOpenDateRangeInput: ($) =>
       $.props.disabled === true
         ? $.model
-        : $.evolve({ open: true, month: monthOf($.props) }),
+        : $.evolve({ open: true, isOpening: true, month: monthOf($.props) }),
     RequestedCloseDateRangeInput: ($) => $.evolve({ open: false }),
+    FocusedDayDateRangeInput: ($) =>
+      $.model.isOpening ? $.evolve({ isOpening: false }) : $.model,
     RequestedMonthDateRangeInput: ($, { month }) => $.evolve({ month }),
   },
   parts: (p, model) => {
@@ -335,6 +346,14 @@ const HeldDateRangeInput = Html.component({
             ...popover,
             calendar,
             anchor,
+            opening: {
+              isOpening: model.isOpening,
+              grid: p.part("table", (b) =>
+                b.on("focusin", () =>
+                  DateRangeInputMessage.FocusedDayDateRangeInput(),
+                ),
+              ),
+            },
             button: p.part("button", (b) => b.ref(RangeButton)),
             clear: p.part("button", (b) =>
               b
@@ -730,10 +749,16 @@ export const DateRangeInput = <M>(
                                 ).children(preset.label);
                               }),
                             ),
-                        drawCalendar(h, field.calendar, state, {
-                          dateConstraints: options.dateConstraints,
-                          xstyle: presets.length > 0 && styles.calendarPane,
-                        }),
+                        drawCalendar(
+                          h,
+                          field.calendar,
+                          state,
+                          {
+                            dateConstraints: options.dateConstraints,
+                            xstyle: presets.length > 0 && styles.calendarPane,
+                          },
+                          field.opening,
+                        ),
                       ),
                     ),
                   ),
