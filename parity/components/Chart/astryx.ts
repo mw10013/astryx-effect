@@ -1,10 +1,12 @@
 import * as Match from "effect/Match";
 import { createElement, Fragment, lazy, Suspense } from "react";
 
+import { seriesColors } from "#astryx-effect/chartColors.ts";
 import type { ValueFormat } from "#astryx-effect/chartFormat.ts";
 import { isPrimaryMark, type Mark } from "#astryx-effect/chartMarks.ts";
 import type { Renderers } from "#parity/astryx.ts";
 import type { NodeOf } from "#parity/cases.ts";
+import { ICONS } from "#parity/shared/icons.ts";
 
 type AstryxValueFormat = (
   value: number | string | null | undefined,
@@ -37,7 +39,10 @@ const AstryxChart = lazy(async () => {
     format === undefined
       ? undefined
       : Match.valueTags(format, {
-          currency: ({ symbol }) => charts.currency(symbol),
+          currency: ({ _tag, symbol, compact, ...digits }) =>
+            compact === false
+              ? charts.currency(symbol, { compact, ...digits })
+              : charts.currency(symbol),
           percent: () => charts.percent,
           compactNumber: () => charts.compactNumber,
           shortDate: () => charts.shortDate,
@@ -86,11 +91,20 @@ const AstryxChart = lazy(async () => {
    * the two by identity as its own callers do.
    */
   const defsOf = (series: readonly Mark[]) => {
+    // Astryx reads its palette from the theme object, which the marker page
+    // leaves out, so there each series takes its slot's variable.
+    const palette = seriesColors(
+      series.filter(isPrimaryMark).map((mark) => mark.color),
+    );
+    let slot = 0;
     const primary = series.map((mark) => {
       if (!isPrimaryMark(mark)) return undefined;
+      const color = ICONS === "marker" ? palette[slot] : mark.color;
+      slot += 1;
       const { _tag, key, formatValue, ...options } = mark;
       return charts[_tag](key, {
         ...options,
+        color,
         formatValue: formatOf(formatValue),
       });
     });

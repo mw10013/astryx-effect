@@ -22,11 +22,16 @@
  * costs more than the few lines it would replace. Ticks and stacking are
  * `d3-array`'s and `d3-shape`'s, as in Astryx.
  *
+ * The inset of an edge with category labels grows to hold them, as in
+ * `labelRoom.ts`. Its store exists because Astryx's axes render after the
+ * chart lays out; here the layout plans the labels itself.
+ *
  * Left out: the categorical y band scale (`yBandKey`), which only the
  * heatmap uses.
  */
 
 import { colorVars } from "@astryxdesign/core/theme/tokens.stylex";
+import { truncateCharacters } from "@astryxdesign/core/utils";
 import { tickIncrement, ticks } from "d3-array";
 import {
   curveLinear,
@@ -41,7 +46,17 @@ import {
 } from "d3-shape";
 import * as Schema from "effect/Schema";
 
+import type { ChartAxisProps } from "./ChartAxis.ts";
 import { DEFAULT_SERIES_COLOR, seriesColors } from "./chartColors.ts";
+import { formatValueText } from "./chartFormat.ts";
+import { safeTickCount } from "./ChartGrid.ts";
+import {
+  AXIS_LABEL_GAP,
+  type CategoryLabelPlan,
+  DEFAULT_LABEL_METRICS,
+  type LabelMetrics,
+  planCategoryLabels,
+} from "./chartLabelFit.ts";
 import {
   type AreaMark,
   type BandMark,
@@ -108,6 +123,13 @@ export interface LayoutInput {
   readonly yBaseline?: YBaseline | undefined;
   readonly yDomain?: readonly [number, number] | undefined;
   readonly xDomain?: readonly [number, number] | undefined;
+  readonly axes?: readonly ChartAxisProps[] | undefined;
+  readonly alignsLabelsWithHeading?: boolean | undefined;
+}
+
+export interface TextMeasure {
+  readonly metrics: LabelMetrics;
+  readonly leftAxisWidth: number | null;
 }
 
 export interface LinearScale {
@@ -273,6 +295,9 @@ export interface Layout {
   readonly x: XScale;
   readonly y: LinearScale;
   readonly series: readonly SeriesLayout[];
+  readonly labelMetrics: LabelMetrics;
+  readonly labelPlans: ReadonlyMap<ChartAxisProps, CategoryLabelPlan>;
+  readonly alignedAxis: ChartAxisProps | undefined;
 }
 
 export const DEFAULT_HEIGHT = 300;
@@ -289,6 +314,10 @@ export const DEFAULT_MARGIN: ChartMargin = {
  */
 const CONTINUOUS_HEADROOM = 0.08;
 const BAND_PADDING = 0.2;
+const HORIZONTAL_EDGE_SHARE = 0.25;
+const VERTICAL_EDGE_SHARE = 0.3;
+export const SIDE_LABEL_STEP = 18;
+const DEFAULT_MAX_LABEL_LINES = 2;
 const NICE_COUNT = 10;
 const DEFAULT_DOT_RADIUS = 4;
 const LINE_DOT_RADIUS = 3;
@@ -814,27 +843,54 @@ const referenceGeometry = (
   };
 };
 
+export const UNMEASURED_TEXT: TextMeasure = {
+  metrics: DEFAULT_LABEL_METRICS,
+  leftAxisWidth: null,
+};
+
+export const tickText = (value: number | string, axis: ChartAxisProps) => {
+  const text = formatValueText(value, axis.formatTick);
+  if (axis.truncate === undefined || axis.truncate === 0) return text;
+  const cut = truncateCharacters(text, axis.truncate, "");
+  return cut === text ? text : `${cut}…`;
+};
+
+const alignedAxisOf = (
+  input: LayoutInput,
+  [lo, hi]: readonly [number, number],
+  shortestPlot: number,
+) => {
+  const left = input.axes?.find(({ position }) => position === "left");
+  if (
+    left === undefined ||
+    input.alignsLabelsWithHeading !== true ||
+    input.margin?.left !== undefined
+  )
+    return undefined;
+  const tickCount = ticks(lo, hi, safeTickCount(left.tickCount)).length;
+  const alwaysDrawsSameTicks =
+    left.maxTicks !== undefined || tickCount * SIDE_LABEL_STEP <= shortestPlot;
+  return alwaysDrawsSameTicks ? left : undefined;
+};
+
 /**
  * Lays out `input` for a chart `width` pixels wide, or for the first paint
  * when `width` is `null`.
  */
-export const layout = (input: LayoutInput, width: number | null): Layout => {
-  const margin: ChartMargin = {
+export const layout = (
+  input: LayoutInput,
+  width: number | null,
+  measured?: TextMeasure,
+): Layout => {
+  const { metrics, leftAxisWidth } = measured ?? UNMEASURED_TEXT;
+  const margin = {
     top: input.margin?.top ?? DEFAULT_MARGIN.top,
     right: input.margin?.right ?? DEFAULT_MARGIN.right,
     bottom: input.margin?.bottom ?? DEFAULT_MARGIN.bottom,
     left: input.margin?.left ?? DEFAULT_MARGIN.left,
   };
   const height = Math.max(0, finiteOr(input.height ?? DEFAULT_HEIGHT, 0));
-  const plotHeight = Math.max(
-    0,
-    finiteOr(height - margin.top - margin.bottom, 0),
-  );
-  const plotWidth =
-    width === null
-      ? 1
-      : Math.max(0, finiteOr(width - margin.left - margin.right, 0));
-  const { data, xKey, series } = input;
+  const { data, xKey, series, axes = [] } = input;
 
   // Each stack's layers by name, bottom first, and each bar group's slots.
   const stacks = new Map<string, string[]>();
@@ -851,12 +907,59 @@ export const layout = (input: LayoutInput, width: number | null): Layout => {
     }
   }
 
-  const x = xScaleOf(input, plotWidth, width !== null);
   const yDomain = yDomainOf(input, stacks);
-  const y = linearScale(
-    yDomain.isNice ? nice(yDomain.domain) : yDomain.domain,
-    [plotHeight, 0],
+  const domain = yDomain.isNice ? nice(yDomain.domain) : yDomain.domain;
+  const roomCap = (edge: "top" | "bottom") =>
+    axes.some(({ position }) => position === edge)
+      ? Math.max(margin[edge], height * HORIZONTAL_EDGE_SHARE)
+      : margin[edge];
+  const alignedAxis = alignedAxisOf(
+    input,
+    domain,
+    height - roomCap("top") - roomCap("bottom"),
   );
+  if (alignedAxis !== undefined && leftAxisWidth !== null && width !== null) {
+    const unmeasuredGap = alignedAxis.showTicks === true ? 0 : AXIS_LABEL_GAP;
+    margin.left = Math.min(
+      leftAxisWidth + unmeasuredGap,
+      Math.max(margin.left, width * VERTICAL_EDGE_SHARE),
+    );
+  }
+  const plotWidth =
+    width === null
+      ? 1
+      : Math.max(0, finiteOr(width - margin.left - margin.right, 0));
+  const x = xScaleOf(input, plotWidth, width !== null);
+
+  const labelPlans = new Map<ChartAxisProps, CategoryLabelPlan>();
+  if (x._tag === "band" && width !== null)
+    for (const axis of axes) {
+      const { position, maxLabelLines, maxTicks } = axis;
+      if (position === "left" || position === "right") continue;
+      const plan = planCategoryLabels({
+        labels: x.domain.map((value) => ({
+          text: tickText(value, axis),
+          offset: (x.at(value) ?? 0) + x.bandwidth / 2,
+        })),
+        length: plotWidth,
+        insetStart: margin.left,
+        insetEnd: margin.right,
+        roomCap: roomCap(position),
+        maxLines: maxLabelLines ?? DEFAULT_MAX_LABEL_LINES,
+        maxTicks,
+        metrics,
+      });
+      labelPlans.set(axis, plan);
+      margin[position] = Math.max(
+        margin[position],
+        Math.min(plan.room, roomCap(position)),
+      );
+    }
+  const plotHeight = Math.max(
+    0,
+    finiteOr(height - margin.top - margin.bottom, 0),
+  );
+  const y = linearScale(domain, [plotHeight, 0]);
 
   const layers = new Map<string, readonly (readonly [number, number])[]>();
   for (const keys of stacks.values())
@@ -1052,6 +1155,9 @@ export const layout = (input: LayoutInput, width: number | null): Layout => {
     plotHeight,
     x,
     y,
+    labelMetrics: metrics,
+    labelPlans,
+    alignedAxis,
     series: laidOut.map((entry) =>
       entry._tag === "primary" ? entry.series : utilityLayout(entry.mark),
     ),

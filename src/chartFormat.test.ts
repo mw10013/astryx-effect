@@ -6,6 +6,7 @@ import {
   dateTimeFormat,
   fileSize,
   formatValueText,
+  fullNumber,
   monthYear,
   numberFormat,
   percent,
@@ -35,6 +36,25 @@ describe("formatValueText", () => {
       "$0",
     ]);
     assert.deepStrictEqual(texts(currency("€"), [2_000_000]), ["€2M"]);
+  });
+
+  it("writes currency and numbers in full when asked", () => {
+    const full = currency("$", { compact: false, minimumFractionDigits: 2 });
+    assert.deepStrictEqual(texts(full, [1_234_567, -0.0001]), [
+      "$1,234,567.00",
+      "$0.00",
+    ]);
+    assert.deepStrictEqual(texts(fullNumber(), [1_234_567.5]), ["1,234,567.5"]);
+  });
+
+  it("writes no minus sign on a number that rounds to zero", () => {
+    assert.deepStrictEqual(texts(compactNumber, [-0.04]), ["0"]);
+    assert.deepStrictEqual(texts(percent, [-0.0004]), ["0%"]);
+    assert.deepStrictEqual(texts(currency(), [-0.0001]), ["$0"]);
+  });
+
+  it("reads blank text as No data in a number format", () => {
+    assert.deepStrictEqual(texts(compactNumber, [" "]), ["No data"]);
   });
 
   it("writes a ratio as a percent with at most one decimal", () => {
