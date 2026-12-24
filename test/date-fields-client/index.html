@@ -43,6 +43,8 @@
         PickedRange: { range: Schema.NullOr(Range) },
         MovedMonth: { month: Schema.DateTimeUtc },
         ToggledLoading: {},
+        ToggledReadOnly: {},
+        ToggledDisabled: {},
         SubmittedForm: { start: Schema.UndefinedOr(Schema.String) },
       });
 
@@ -64,7 +66,13 @@
             hasClear: true,
             isLoading: model.isLoading,
             dateConstraints: [isWeekday],
-            props: { ...bounds, readOnly, value: model.value, name: "start" },
+            props: {
+              ...bounds,
+              readOnly: model.readOnly,
+              disabled: model.disabled,
+              value: model.value,
+              name: "start",
+            },
             onEmit: picked,
           }),
         "date-time": (h, model) =>
@@ -73,7 +81,12 @@
             hasClear: true,
             isLoading: model.isLoading,
             dateConstraints: [isWeekday],
-            props: { ...bounds, readOnly, value: model.value },
+            props: {
+              ...bounds,
+              readOnly: model.readOnly,
+              disabled: model.disabled,
+              value: model.value,
+            },
             onEmit: picked,
           }),
         "date-range": (h, model) =>
@@ -108,6 +121,8 @@
           range: Schema.NullOr(Range),
           month: Schema.DateTimeUtc,
           isLoading: Schema.Boolean,
+          readOnly: Schema.Boolean,
+          disabled: Schema.Boolean,
           submits: Schema.Array(Schema.String),
         }),
         message: DateFieldsMessage,
@@ -117,6 +132,8 @@
           range: { start: day("2025-06-18"), end: day("2025-06-19") },
           month: day("2025-06-01"),
           isLoading: false,
+          readOnly,
+          disabled: false,
           submits: [],
         }),
         update: {
@@ -125,6 +142,10 @@
           MovedMonth: ($, { month }) => $.evolve({ month: () => month }),
           ToggledLoading: ($) =>
             $.evolve({ isLoading: (isLoading) => !isLoading }),
+          ToggledReadOnly: ($) =>
+            $.evolve({ readOnly: (readOnly) => !readOnly }),
+          ToggledDisabled: ($) =>
+            $.evolve({ disabled: (disabled) => !disabled }),
           SubmittedForm: ($, { start }) =>
             $.evolve({
               submits: (submits) => [
@@ -173,6 +194,16 @@
               .attr("hidden", "")
               .attr("id", "loading")
               .on("input", () => DateFieldsMessage.ToggledLoading()),
+            h.input
+              .attr("type", "checkbox")
+              .attr("hidden", "")
+              .attr("id", "readOnly")
+              .on("input", () => DateFieldsMessage.ToggledReadOnly()),
+            h.input
+              .attr("type", "checkbox")
+              .attr("hidden", "")
+              .attr("id", "disabled")
+              .on("input", () => DateFieldsMessage.ToggledDisabled()),
             h.output.children(
               `value=${iso(model.value)} submits=[${model.submits.join("; ")}]`,
             ),

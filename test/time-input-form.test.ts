@@ -69,6 +69,9 @@ const send = (page: Page) => page.getByRole("button", { name: "Send" });
 const appTogglesLoading = (page: Page) =>
   page.locator("#loading").dispatchEvent("input");
 
+const appToggles = (page: Page, prop: "readOnly" | "disabled") =>
+  page.locator(`#${prop}`).dispatchEvent("input");
+
 const typeOver = async (page: Page, text: string) => {
   await timeBox(page).selectText();
   await page.keyboard.type(text);
@@ -325,6 +328,78 @@ describe("time fields in a form", () => {
       text: "",
     });
   }, 60_000);
+
+  it.each([
+    ["time", "soon"],
+    ["time", TOO_LATE],
+    ["date-time", "soon"],
+    ["date-time", TOO_LATE],
+    ["date-time", ""],
+  ] as const)(
+    "%s: once read-only over refused %j, shows, posts and submits its value, and brings the text back after",
+    async (field, text) => {
+      for (const place of ["form", "novalidate"] as const) {
+        const page = await open(field, place);
+        await typeOver(page, text);
+        if (text === "") await page.keyboard.press("Backspace");
+        await page.keyboard.press("Tab");
+        const before = await seen(page);
+        assert.strictEqual(before.ariaInvalid, "true");
+        await appToggles(page, "readOnly");
+        const log = submitLog(field, "10:30");
+        const locked = { ...accepted, text: "10:30 AM" };
+        await timeBox(page).press("Enter");
+        assert.deepStrictEqual(await seen(page), {
+          ...locked,
+          output: `value=10:30 submits=[${log}]`,
+        });
+        await send(page).click();
+        const output = `value=10:30 submits=[${log}; ${log}]`;
+        assert.deepStrictEqual(await seen(page), { ...locked, output });
+
+        await appToggles(page, "readOnly");
+        assert.deepStrictEqual(await seen(page), { ...before, output });
+        await appToggles(page, "disabled");
+        assert.strictEqual(await timeBox(page).inputValue(), "10:30 AM");
+        await appToggles(page, "disabled");
+        assert.deepStrictEqual(await seen(page), { ...before, output });
+        await page.close();
+      }
+    },
+    60_000,
+  );
+
+  it.each(FIELDS)(
+    "%s: text not left yet as the field locks doesn't show or submit, nor return as refused",
+    async (field) => {
+      for (const text of ["soon", "2:00 pm", TOO_LATE]) {
+        const page = await open(field, "form");
+        await typeOver(page, text);
+        await appToggles(page, "readOnly");
+        await page.keyboard.press("Enter");
+        const stored = {
+          ...accepted,
+          output: `value=10:30 submits=[${submitLog(field, "10:30")}]`,
+          text: "10:30 AM",
+        };
+        assert.deepStrictEqual(await seen(page), stored);
+        await page.keyboard.press("Tab");
+        await appToggles(page, "readOnly");
+        assert.deepStrictEqual(await seen(page), stored);
+
+        await typeOver(page, text);
+        await appToggles(page, "disabled");
+        // The kit drops the text a moment after it is disabled.
+        await page.waitForTimeout(300);
+        await appToggles(page, "disabled");
+        await timeBox(page).focus();
+        await page.keyboard.press("Tab");
+        assert.deepStrictEqual(await seen(page), stored);
+        await page.close();
+      }
+    },
+    60_000,
+  );
 
   describe("date-time: an emptied time box", () => {
     const emptied = {

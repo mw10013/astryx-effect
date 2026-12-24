@@ -22,7 +22,9 @@
  * of range, or text that reads as neither, stays in its box, invalid, and holds
  * back a form that uses the browser's checks, as `DateInput`'s and
  * `TimeInput`'s. The day's message comes first. In a form with `novalidate` a
- * submit button submits, and with no `name` here, no refused text posts.
+ * submit button still submits, while the app holds the last value the field
+ * took, and with no `name` here, no refused text posts. While `disabled` or
+ * `readOnly`, both boxes show the value, as `DateInput`'s.
  *
  * An emptied time box is refused too while there is a value, where Astryx's
  * brings the old time back. An emptied date box clears the whole value.
@@ -58,15 +60,16 @@ import {
   DateEntry,
   datePopover,
   dateSegment,
+  dateText,
   fieldEnd,
   focusOnClear,
+  isLocked,
   isSameValue,
   loadingAttrs,
   monthOf,
   refusedAttrs,
   RefusedDate,
   refusedEntry,
-  refusedText,
   SettleMonth,
   SettleText,
   tabbableWithText,
@@ -164,7 +167,7 @@ const DateTimeInputMessage = UiSchema.TaggedEnum({
   ReplacedValueDateTimeInput: { isNewDay: Schema.Boolean },
   RequestedMonthDateTimeInput: { month: Schema.DateTimeUtc },
   FocusedTimeDateTimeInput: {},
-  BlurredTimeDateTimeInput: {},
+  BlurredTimeDateTimeInput: { isPending: Schema.Boolean },
   PressedClearDateTimeInput: {},
   ClickedClearDateTimeInput: {},
   ClearedDateTimeInput: {},
@@ -406,8 +409,11 @@ const HeldDateTimeInput = Html.component({
       $.model.isOpening ? $.evolve({ isOpening: false }) : $.model,
     RequestedMonthDateTimeInput: ($, { month }) => $.evolve({ month }),
     FocusedTimeDateTimeInput: ($) => $.evolve({ timeFocused: true }),
-    BlurredTimeDateTimeInput: ($) => {
-      const refusedTime = unreadableTime($.model.typedTime, $.props);
+    BlurredTimeDateTimeInput: ($, { isPending }) => {
+      const refusedTime =
+        isPending && !isLocked($.props)
+          ? unreadableTime($.model.typedTime, $.props)
+          : undefined;
       return $.evolve({
         timeFocused: false,
         dropped: null,
@@ -439,13 +445,9 @@ const HeldDateTimeInput = Html.component({
     const anchor = p.id("anchor");
     const day = props.value === null ? null : dayOf(props.value);
     const bounds = boundsOn(day, props);
-    const refusedTime = refusedTimeEntry(
-      model.refusedTime,
-      bounds,
-      props.disabled,
-    );
+    const refusedTime = refusedTimeEntry(model.refusedTime, bounds, props);
     const { isLoading } = props;
-    const locked = props.disabled === true || props.readOnly === true;
+    const locked = isLocked(props);
     const shown = {
       value: day,
       today: props.today,
@@ -533,12 +535,14 @@ const HeldDateTimeInput = Html.component({
                   parts: ({ edits }) => ({
                     ...picker,
                     input: p.part(picker.input, (b) =>
-                      refused === undefined
-                        ? b.ref(DateBox).attrs(loadingAttrs(isLoading))
-                        : b
-                            .ref(DateBox)
-                            .value(refusedText(picker, refused))
-                            .attrs(refusedAttrs(refused)),
+                      b
+                        .ref(DateBox)
+                        .value(dateText(picker, refused, props))
+                        .attrs(
+                          refused === undefined
+                            ? loadingAttrs(isLoading)
+                            : refusedAttrs(refused),
+                        ),
                     ),
                     entry,
                     refused,
@@ -579,7 +583,9 @@ const HeldDateTimeInput = Html.component({
                             DateTimeInputMessage.FocusedTimeDateTimeInput(),
                           )
                           .on("blur", () =>
-                            DateTimeInputMessage.BlurredTimeDateTimeInput(),
+                            DateTimeInputMessage.BlurredTimeDateTimeInput({
+                              isPending: time.inputValue === model.typedTime,
+                            }),
                           )
                           .on(
                             "keydown",

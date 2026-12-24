@@ -183,6 +183,7 @@ $B --raw run-code 'async (page) => {
 
 ## Gotchas
 
+- While `readOnly` or `disabled`, the field hides refused text and shows its value. The text and its error come back after, unless the value changed. `test/date-fields.test.ts` and `test/time-input-form.test.ts` prove it.
 - After a step over typed text, the kit's `TimeField[]` still holds the text as its `draft` until Enter or blur. The port's `dropped` holds the same text, hides it and ignores its commit until the next edit, so read the field, not the kit's Model.
 - `Invalid time`, for a time out of range, is the field's own error. `Choose a start time` shows only while the value is empty, which is the example's own rule. Text that isn't a time shows it too.
 - The kit doesn't export its parser, so `readTime` in `src/TimeInput.ts` decides whether Enter may submit. Text that only the kit reads commits on the first Enter and submits on the second.

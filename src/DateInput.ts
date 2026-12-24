@@ -30,7 +30,11 @@
  * Astryx's. Enter on text it can't read never submits, where Astryx's second
  * Enter does. While the field shows a refused date, the browser submits no
  * form with it, where Astryx's posts the refused text from a submit button. A
- * form with `novalidate`, such as the kit's `Form`, does as Astryx's.
+ * form with `novalidate`, such as the kit's `Form`, does as Astryx's: a submit
+ * button still submits, and the app holds the last value the field took.
+ *
+ * While `disabled` or `readOnly`, the field shows its value, which it posts only
+ * while `readOnly`. Refused text comes back after, unless the value changed.
  *
  * While `isLoading`, the field keeps its text and focus and takes no edits: the
  * input is read-only, the calendar stays shut, and Enter submits nothing, as
@@ -242,21 +246,18 @@ const NUMERIC_DATE = new Intl.DateTimeFormat(LOCALE, {
 const numericDate = (date: DateTime.DateTime) =>
   NUMERIC_DATE.format(DateTime.toDate(DateTime.removeTime(date)));
 
-const differsFromValue = (field: {
-  readonly value: DateTime.DateTime | null;
-  readonly inputValue: string;
-}) =>
-  field.inputValue !== (field.value === null ? "" : numericDate(field.value));
+const storedText = (value: DateTime.DateTime | null) =>
+  value === null ? "" : numericDate(value);
 
-/**
- * The refused text the field shows and Astryx's message for it, while the
- * field is enabled and still refuses its date.
- */
+export const isLocked = (
+  props: Pick<DateInputProps, "disabled" | "readOnly">,
+) => props.disabled === true || props.readOnly === true;
+
 export const refusedEntry = (
-  props: DateLimits & Pick<DateInputProps, "disabled">,
+  props: DateLimits & Pick<DateInputProps, "disabled" | "readOnly">,
   refused: typeof RefusedDate.Type | null,
 ): { readonly text: string; readonly message: string } | undefined => {
-  if (refused === null || props.disabled === true) return undefined;
+  if (refused === null || isLocked(props)) return undefined;
   if (refused.date === null) {
     return { text: refused.text, message: "Invalid date" };
   }
@@ -342,7 +343,10 @@ export const DateEntry = Html.component({
     BlurredDateEntry: ($, { isPending }) => {
       const { typed } = $.model;
       const settled = $.evolve({ typed: null });
-      return isPending && typed !== null && typed.trim() !== ""
+      return isPending &&
+        !isLocked($.props) &&
+        typed !== null &&
+        typed.trim() !== ""
         ? settled.emit(DateEntryEvents.Refused({ text: typed, date: null }))
         : settled;
     },
@@ -359,11 +363,9 @@ export const DateEntry = Html.component({
       },
       parts: (field) => {
         const isPending =
+          !isLocked(p.props) &&
           field.inputValue === model.typed &&
-          differsFromValue({
-            value: p.props.value,
-            inputValue: field.inputValue,
-          });
+          field.inputValue !== storedText(p.props.value);
         return {
           reader: p.part(field.input, (b) =>
             b
@@ -393,10 +395,24 @@ export const DateEntry = Html.component({
 
 type RefusedEntry = NonNullable<ReturnType<typeof refusedEntry>>;
 
-export const refusedText = (
-  picker: Parameters<typeof differsFromValue>[0],
-  refused: RefusedEntry,
-) => (differsFromValue(picker) ? picker.inputValue : refused.text);
+/**
+ * The text the date input shows: what was typed, a refused date's text once
+ * the kit dropped it, or, while read-only, the value.
+ */
+export const dateText = (
+  picker: {
+    readonly value: DateTime.DateTime | null;
+    readonly inputValue: string;
+  },
+  refused: RefusedEntry | undefined,
+  { readOnly }: Pick<DateInputProps, "readOnly">,
+) => {
+  const stored = storedText(picker.value);
+  if (readOnly === true) return stored;
+  return refused !== undefined && picker.inputValue === stored
+    ? refused.text
+    : picker.inputValue;
+};
 
 /**
  * The attributes of the input of a refused date. No text matches its
@@ -565,12 +581,14 @@ const HeldDateInput = Html.component({
           parts: (picker) => ({
             ...picker,
             input: p.part(picker.input, (b) =>
-              refused === undefined
-                ? b.ref(DateBox).attrs(loadingAttrs(isLoading))
-                : b
-                    .ref(DateBox)
-                    .value(refusedText(picker, refused))
-                    .attrs(refusedAttrs(refused, props.name)),
+              b
+                .ref(DateBox)
+                .value(dateText(picker, refused, props))
+                .attrs(
+                  refused === undefined
+                    ? loadingAttrs(isLoading)
+                    : refusedAttrs(refused, props.name),
+                ),
             ),
             entry,
             refused,

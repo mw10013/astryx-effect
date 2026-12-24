@@ -73,6 +73,9 @@ const send = (page: Page) => page.getByRole("button", { name: "Send" });
 const appTogglesLoading = (page: Page) =>
   page.locator("#loading").dispatchEvent("input");
 
+const appToggles = (page: Page, prop: "readOnly" | "disabled") =>
+  page.locator(`#${prop}`).dispatchEvent("input");
+
 const typeOver = async (page: Page, text: string) => {
   await dateBox(page).selectText();
   await page.keyboard.type(text);
@@ -306,6 +309,68 @@ describe("date fields", () => {
         assert.isFalse(
           await page.getByRole("dialog", { name: /^Choose date/u }).isVisible(),
         );
+      }
+    },
+    60_000,
+  );
+
+  it.each(["date", "date-time"] as const)(
+    "%s: once read-only, shows, posts and submits its date, and brings refused text back after",
+    async (field) => {
+      const posts = `posts=${field === "date" ? "2025-06-18" : "undefined"} holds=2025-06-18`;
+      const shown = async (page: Page) => [
+        await dateBox(page).inputValue(),
+        await dateBox(page).getAttribute("aria-invalid"),
+      ];
+      for (const place of ["form", "novalidate"] as const) {
+        for (const text of ["soon", BEFORE_MIN, WEEKEND]) {
+          const page = await open(field, place);
+          await typeOver(page, text);
+          await page.keyboard.press("Tab");
+          await appToggles(page, "readOnly");
+          await dateBox(page).press("Enter");
+          assert.strictEqual(
+            await inForm(page),
+            `value=2025-06-18 submits=[${posts}]`,
+          );
+          await send(page).click();
+          assert.strictEqual(
+            await inForm(page),
+            `value=2025-06-18 submits=[${posts}; ${posts}]`,
+          );
+          assert.deepStrictEqual(await shown(page), ["06/18/2025", null]);
+          await appToggles(page, "readOnly");
+          assert.deepStrictEqual(await shown(page), [text, "true"]);
+          await appToggles(page, "disabled");
+          assert.strictEqual(await dateBox(page).inputValue(), "06/18/2025");
+          await appToggles(page, "disabled");
+          assert.deepStrictEqual(await shown(page), [text, "true"]);
+          await page.close();
+        }
+      }
+      for (const text of ["soon", "6/10/2025", BEFORE_MIN]) {
+        const page = await open(field, "form");
+        await typeOver(page, text);
+        await appToggles(page, "readOnly");
+        await page.keyboard.press("Enter");
+        assert.strictEqual(
+          await inForm(page),
+          `value=2025-06-18 submits=[${posts}]`,
+        );
+        assert.deepStrictEqual(await shown(page), ["06/18/2025", null]);
+        await page.keyboard.press("Tab");
+        await appToggles(page, "readOnly");
+        assert.deepStrictEqual(await shown(page), ["06/18/2025", null]);
+
+        await typeOver(page, text);
+        await appToggles(page, "disabled");
+        // The kit drops the text a moment after it is disabled.
+        await page.waitForTimeout(300);
+        await appToggles(page, "disabled");
+        await dateBox(page).focus();
+        await page.keyboard.press("Tab");
+        assert.deepStrictEqual(await shown(page), ["06/18/2025", null]);
+        await page.close();
       }
     },
     60_000,

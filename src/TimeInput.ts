@@ -27,7 +27,8 @@
  * a modifier key on typed text, which the kit doesn't commit. While the field
  * shows refused text, the browser submits no form with it, and a form with
  * `novalidate`, such as the kit's `Form`, posts the refused text from a submit
- * button, as `DateInput`'s.
+ * button, as `DateInput`'s, while the app holds the last value the field took.
+ * While `disabled` or `readOnly`, it shows its value, as `DateInput`'s.
  *
  * Left out: the bottom sheet and the native picker under a finger;
  * `statusVariant: 'tooltip'`, which hides the status message behind hover and
@@ -46,6 +47,7 @@ import {
   clearButton,
   fieldEnd,
   focusOnClear,
+  isLocked,
   refusedAttrs,
   SettleText,
   tabbableWithText,
@@ -121,7 +123,7 @@ const TimeInputMessage = UiSchema.TaggedEnum({
   ClickedClearTimeInput: {},
   ClearedTimeInput: {},
   FocusedTimeInput: {},
-  BlurredTimeInput: {},
+  BlurredTimeInput: { isPending: Schema.Boolean },
 });
 
 const HeldProps = Schema.Struct({
@@ -223,10 +225,10 @@ export const RefusedTime = Schema.Struct({
 export const refusedTimeEntry = (
   refused: typeof RefusedTime.Type | null,
   bounds: TimeBounds,
-  disabled: boolean | undefined,
+  props: Pick<TimeInputProps, "disabled" | "readOnly">,
 ) =>
   refused === null ||
-  disabled === true ||
+  isLocked(props) ||
   (refused.time !== null && isTimeInRange(refused.time, bounds))
     ? undefined
     : {
@@ -251,15 +253,17 @@ const formattedTime = (value: TimeOfDay | null, format: TimeFormat) =>
 
 /**
  * The text the time input shows: what was typed, a refused time's text once
- * the kit dropped it, or the time in place of text a step dropped.
+ * the kit dropped it, or the time, in place of text a step dropped and while
+ * read-only.
  */
 export const timeText = (
   field: TimeFieldText,
   dropped: string | null,
   refused: { readonly text: string } | undefined,
-  format: TimeFormat,
+  format: TimeFormat & Pick<TimeInputProps, "readOnly">,
 ) => {
   const formatted = formattedTime(field.value, format);
+  if (format.readOnly === true) return formatted;
   if (refused !== undefined && field.inputValue === formatted) {
     return refused.text;
   }
@@ -421,8 +425,11 @@ const HeldTimeInput = Html.component({
         .emit(TimeInputEvents.Committed({ time: null }))
         .run(focusOnClear(TimeBox)),
     FocusedTimeInput: ($) => $.evolve({ focused: true }),
-    BlurredTimeInput: ($) => {
-      const refused = unreadableTime($.model.typed, $.props);
+    BlurredTimeInput: ($, { isPending }) => {
+      const refused =
+        isPending && !isLocked($.props)
+          ? unreadableTime($.model.typed, $.props)
+          : undefined;
       return $.evolve({
         focused: false,
         dropped: null,
@@ -436,8 +443,8 @@ const HeldTimeInput = Html.component({
       ? undefined
       : TimeInputMessage.ReplacedValueTimeInput(),
   parts: (p, model) => {
-    const refused = refusedTimeEntry(model.refused, p.props, p.props.disabled);
-    const locked = p.props.disabled === true || p.props.readOnly === true;
+    const refused = refusedTimeEntry(model.refused, p.props, p.props);
+    const locked = isLocked(p.props);
     return p.child(KitTimeField.TimeField, {
       props: {
         value: p.props.value,
@@ -478,7 +485,11 @@ const HeldTimeInput = Html.component({
                   TimeInputMessage.TypedTimeInput({ text: value }),
                 )
                 .on("focus", () => TimeInputMessage.FocusedTimeInput())
-                .on("blur", () => TimeInputMessage.BlurredTimeInput())
+                .on("blur", () =>
+                  TimeInputMessage.BlurredTimeInput({
+                    isPending: field.inputValue === model.typed,
+                  }),
+                )
                 .on(
                   "keydown",
                   (key) => {
