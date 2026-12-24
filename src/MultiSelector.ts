@@ -62,7 +62,9 @@ import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex
 import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
 import * as stylex from "@stylexjs/stylex";
 import * as Schema from "effect/Schema";
+import * as Command from "effect/ui/Command";
 import * as Html from "effect/ui/html/Html";
+import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as KitCombobox from "effect/ui/kit/Combobox";
 import * as KitSelect from "effect/ui/kit/Select";
 import * as UiSchema from "effect/ui/UiSchema";
@@ -613,6 +615,7 @@ const HeldProps = Schema.Struct({
   selectAllLabel: Schema.String,
   /** A search that can create: `hasSearch` and `hasCreate`, not loading. */
   hasCreate: Schema.Boolean,
+  hasClear: Schema.Boolean,
 });
 type HeldProps = typeof HeldProps.Type;
 
@@ -644,6 +647,8 @@ const MultiSelectorMessage = UiSchema.TaggedEnum({
   PickedMultiSelector: { value: KitSelect.SelectValue },
   ClearedMultiSelector: {},
 });
+
+const Trigger = Html.ref("MultiSelectorTrigger", "button");
 
 type Item = KitSelect.SelectItem;
 
@@ -861,8 +866,11 @@ const HeldMultiSelector = Html.component({
             }),
       );
     },
+    // The clear button leaves with the selection, and would take focus along.
     ClearedMultiSelector: ($) =>
-      $.emit(MultiSelectorEvents.Picked({ value: [] })),
+      $.emit(MultiSelectorEvents.Picked({ value: [] })).run(
+        HtmlCommand.Focus.make({ ref: Trigger }).pipe(Command.asNoop),
+      ),
   },
   parts: (p, model) => {
     const {
@@ -871,6 +879,7 @@ const HeldMultiSelector = Html.component({
       hasSelectAll: _hasSelectAll,
       selectAllLabel: _selectAllLabel,
       hasCreate,
+      hasClear,
       value,
       ...props
     } = p.props;
@@ -914,6 +923,11 @@ const HeldMultiSelector = Html.component({
         },
         onEmit: {
           ...shared,
+          // "none" is an Enter keyup with no row highlighted, which the Enter
+          // that opened the list also sends: focus has moved to the search.
+          // Astryx's Enter leaves the list open there.
+          RequestedClose: ({ reason }) =>
+            reason === "none" ? undefined : shared.RequestedClose(),
           RequestedInputValue: ({ inputValue }) =>
             MultiSelectorMessage.RequestedMultiSelectorQuery({
               query: inputValue,
@@ -931,7 +945,7 @@ const HeldMultiSelector = Html.component({
           highlighted: combobox.highlighted,
           isKeyHighlight: model.isKeyHighlight,
           label: combobox.label,
-          trigger: combobox.trigger,
+          trigger: p.part(combobox.trigger, (b) => b.ref(Trigger)),
           positioner: combobox.positioner,
           popup: combobox.popup,
           list: combobox.list,
@@ -942,6 +956,8 @@ const HeldMultiSelector = Html.component({
         }),
       });
     }
+    const canClearByKey =
+      hasClear && !model.open && value.length > 0 && props.readOnly !== true;
     return p.child(KitSelect.Select, {
       props: {
         ...props,
@@ -961,7 +977,18 @@ const HeldMultiSelector = Html.component({
         highlighted: select.highlighted,
         isKeyHighlight: false,
         label: select.label,
-        trigger: select.trigger,
+        trigger: p.part(select.trigger, (b) =>
+          b
+            .ref(Trigger)
+            .on(
+              "keydown",
+              ({ key }) =>
+                canClearByKey && (key === "Delete" || key === "Backspace")
+                  ? MultiSelectorMessage.ClearedMultiSelector()
+                  : undefined,
+              { preventDefault: true },
+            ),
+        ),
         positioner: select.positioner,
         popup: select.popup,
         list: select.list,
@@ -1017,7 +1044,10 @@ export interface MultiSelectorLookProps extends FieldLookProps {
   readonly startIcon?: Glyph | IconName | undefined;
   /** A spinner in the box. */
   readonly isLoading?: boolean | undefined;
-  /** A button in the box that clears the selection. */
+  /**
+   * A button in the box that clears the selection. Without `hasSearch`,
+   * Delete and Backspace on the closed trigger clear it too.
+   */
   readonly hasClear?: boolean | undefined;
 }
 
@@ -1350,6 +1380,7 @@ export const MultiSelector = <M>(
       // Astryx offers nothing while loading: a label about to arrive is not new.
       hasCreate:
         hasSearch && options.hasCreate === true && options.isLoading !== true,
+      hasClear: options.hasClear === true,
     },
     onEmit: options.onEmit,
     view: (parts) =>

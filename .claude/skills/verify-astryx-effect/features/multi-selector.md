@@ -8,13 +8,14 @@ A button that opens a list of checkbox rows. Each pick toggles its row and leave
 - `ms-search`: typing filters the list. A query that no label equals adds a `Create "…"` row first, highlighted, and Enter creates it.
 - `ms-sections`: without search, the arrow keys, Home, End and typed letters move focus between options, across sections and onto disabled rows.
 - `ms-display`: the button shows a count, or up to three labels or badges and then `+N`.
-- `ms-clear`: the clear button, one Tab after the trigger, empties the selection.
+- `ms-open`: Enter, Space, ArrowDown and a click open the list. With search, Enter with no row highlighted leaves it open.
+- `ms-clear`: the clear button, one Tab after the trigger, empties the selection and moves focus to the trigger. Without search, Delete and Backspace on the closed trigger empty it too.
 - `ms-close`: Escape closes the list and returns focus to the trigger. A press outside closes it too. Both keep the picks.
 
 ## How to get to it (user POV)
 
 - `${URL}components/multi-selector`, example "Categories" (`combobox "Categories"`, starts with the badges Knitwear and Denim). It has search, create, select-all and clear. Source: `site/showcase/multi-selector/examples/MultiSelectorTags.ts`. Options: Outerwear, Knitwear, Denim, Shirts, Accessories, Footwear, and Archive, which is disabled.
-- Example "Sections" (`combobox "Fabrics"`, no search, starts empty with the text `Any fabric`). Source: `MultiSelectorSections.ts`. Natural holds Wool, Cotton and Linen. Synthetic holds Nylon and Polyester, which is disabled.
+- Example "Sections" (`combobox "Fabrics"`, no search, with clear, starts empty with the text `Any fabric`). Source: `MultiSelectorSections.ts`. Natural holds Wool, Cotton and Linen. Synthetic holds Nylon and Polyester, which is disabled.
 - Example "Count, labels and badges" (`combobox "Colors as count"`, `"Colors as labels"` and `"Colors as badges"`, which share one selection). Source: `MultiSelectorDisplays.ts`.
 - Example "Variants" (`combobox "Sizes, input"`, `"Sizes, secondary"`, `"Sizes, ghost"` and `"Sizes, disabled"`). Source: `MultiSelectorVariants.ts`.
 - Browser test: `test/multi-selector.test.ts`, page `test/multi-selector-client/index.html`. It writes `tags=<values>` to an `<output>`.
@@ -141,7 +142,29 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
-**Clear by keyboard (`ms-clear`).** Returns `[["Knitwear","Denim"],true,"Select…","BODY"]`: Backspace on the trigger removes nothing, Tab reaches the clear button, and Enter empties the selection. The last value is the lost focus described in Gotchas.
+**Enter on an empty selector with search (`ms-open`).** Returns `["true","true","true"]`: `aria-expanded` with Enter down, after Enter up, and after a second Enter with no row highlighted.
+
+```sh
+$B --raw run-code 'async (page) => {
+  await page.reload();
+  const trigger = page.getByRole("combobox", { name: "Categories", exact: true });
+  const settled = async () => {
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    return trigger.getAttribute("aria-expanded");
+  };
+  await page.getByRole("button", { name: "Clear all Categories", exact: true }).click();
+  await trigger.focus();
+  await page.keyboard.down("Enter");
+  await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Search options");
+  const down = await trigger.getAttribute("aria-expanded");
+  await page.keyboard.up("Enter");
+  const up = await settled();
+  await page.keyboard.press("Enter");
+  return [down, up, await settled()];
+}'
+```
+
+**Clear by keyboard (`ms-clear`).** Returns `[["Knitwear","Denim"],true,"Select…",true]`: Backspace on a trigger with search removes nothing, Tab reaches the clear button, Enter empties the selection, and focus is on the trigger. A mouse press on the clear button moves focus there too.
 
 ```sh
 $B --raw run-code 'async (page) => {
@@ -155,7 +178,27 @@ $B --raw run-code 'async (page) => {
   const onClear = await clear.evaluate((el) => el === document.activeElement);
   await page.keyboard.press("Enter");
   await clear.waitFor({ state: "hidden" });
-  return [afterBackspace, onClear, await trigger.textContent(), await page.evaluate(() => document.activeElement?.tagName)];
+  return [afterBackspace, onClear, await trigger.textContent(), await trigger.evaluate((el) => el === document.activeElement)];
+}'
+```
+
+**Clear with Delete, without search (`ms-clear`).** Returns `["Cotton","Any fabric",true]`: Delete with the list open changes nothing, Delete on the closed trigger empties the selection, and focus stays on the trigger. Backspace does the same.
+
+```sh
+$B --raw run-code 'async (page) => {
+  await page.reload();
+  const trigger = page.getByRole("combobox", { name: "Fabrics", exact: true });
+  await trigger.click();
+  await page.getByRole("option", { name: "Cotton", exact: true }).click();
+  await page.getByRole("option", { name: "Cotton", exact: true, selected: true }).waitFor();
+  await page.keyboard.press("Delete");
+  const open = await trigger.textContent();
+  await page.keyboard.press("Escape");
+  await page.getByRole("listbox").waitFor({ state: "hidden" });
+  await page.waitForFunction(() => document.activeElement?.getAttribute("role") === "combobox");
+  await page.keyboard.press("Delete");
+  await page.getByRole("button", { name: "Clear all Fabrics", exact: true }).waitFor({ state: "hidden" });
+  return [open, await trigger.textContent(), await trigger.evaluate((el) => el === document.activeElement)];
 }'
 ```
 
@@ -180,35 +223,13 @@ $B --raw run-code 'async (page) => {
 - **Without search** the kit's instance ends `AstryxMultiSelector[]/Select[]`, and its keys are `PressedPopupKey`. Enter picks on that row. Space picks on the `ReleasedSpace` row after it, at keyup.
 - **End state.** After the toggle recipe, `get_state` on `AstryxMultiSelector[]` returns the Model `{"open": false, "query": "", "first": ["knitwear", "denim"], "isKeyHighlight": false}`. `first` is what was selected when the list opened. The selection is the app's: `MultiSelectorTags[]` holds `{"categories": ["knitwear", "outerwear"], "created": []}`.
 - **Proof.** `$B screenshot --filename .verify/$RUN/multi-selector.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
-- **Regression.** `vp test run test/multi-selector.test.ts` (3 tests: badges with select-all and clear, select-all over a search, and create).
+- **Regression.** `vp test run test/multi-selector.test.ts` (6 tests: badges with select-all and clear, select-all over a search, create, Enter on an empty selector with search, focus after a clear, and Delete and Backspace).
 - **Look.** `vp run parity --only MultiSelector`: 48 cases. `multiselector-open-search`, `multiselector-open-select-all` and `multiselector-open-select-all-checked` differ as expected, because the kit highlights the first selected option on opening.
 
 ## Gotchas
 
-- **Observed bug (Effect 4.2.2): Enter does not open an empty selector that has search.** With nothing selected in "Categories", Enter on the trigger opens the list on keydown and closes it on keyup. Space, ArrowDown and a click open it and it stays open. "Fabrics", without search, stays open on Enter. The recipe below returns `["true","false","true"]`: `aria-expanded` with Enter down, after Enter up, and after ArrowDown. Inspect shows a `ReleasedInputKey` with `"key": "Enter"`, the source `keyup` and `"active": null` on `Combobox[]`, which causes `RequestedCloseMultiSelector`. Focus moved to the search field between the keydown and the keyup, and the kit closes on an Enter keyup with nothing highlighted (`ReleasedInputKey` in `node_modules/effect/src/ui/kit/internal/combobox.ts`). With a selection, the first selected row is highlighted, so it stays open.
-
-```sh
-$B --raw run-code 'async (page) => {
-  await page.reload();
-  const trigger = page.getByRole("combobox", { name: "Categories", exact: true });
-  const search = page.getByRole("combobox", { name: "Search options", exact: true });
-  const inSearch = () => page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Search options");
-  await page.getByRole("button", { name: "Clear all Categories", exact: true }).click();
-  await trigger.focus();
-  await page.keyboard.down("Enter");
-  await inSearch();
-  const down = await trigger.getAttribute("aria-expanded");
-  await page.keyboard.up("Enter");
-  await search.waitFor({ state: "hidden" });
-  const up = await trigger.getAttribute("aria-expanded");
-  await page.keyboard.press("ArrowDown");
-  await inSearch();
-  return [down, up, await trigger.getAttribute("aria-expanded")];
-}'
-```
-
-- **Observed bug (Effect 4.2.2): clearing drops focus to `body`.** The clear button unmounts once the selection is empty, and with the list closed focus goes with it, by keyboard or by mouse. If the list was open when the clear button was pressed, the closing list returns focus to the trigger, which hides the bug. So reload first. Astryx hands focus to its trigger after a keyboard clear (`handleClear` in `node_modules/@astryxdesign/core/src/MultiSelector/MultiSelector.tsx`).
-- The badges are not removable on their own. Backspace and Delete on the trigger, and Backspace in an empty search field, remove nothing. The kit's Backspace needs drawn chips, and the port draws badges. To remove one pick by keyboard, toggle its row.
+- The kit asks to close with reason `"none"` on an Enter keyup in the search field with no row highlighted, which includes the keyup of the Enter that opened the list. The port refuses that request, so a `ReleasedInputKey` on `Combobox[]` with no `RequestedCloseMultiSelector` after it is correct.
+- The badges are not removable on their own. With search, Backspace and Delete on the trigger, and Backspace in an empty search field, remove nothing. Without search, and with a clear button, Backspace and Delete on the closed trigger remove every pick. The kit's Backspace needs drawn chips, and the port draws badges. To remove one pick by keyboard, toggle its row.
 - Escape on a closed trigger does nothing. It doesn't clear the picks, unlike Typeahead.
 - With search, focus stays in `combobox "Search options"` and the highlight is `aria-activedescendant`. Without search, focus is on the option itself. Opening highlights or focuses the first selected row, or without search and with no picks, the first row.
 - Escape drops the query, so the list reopens unfiltered.
