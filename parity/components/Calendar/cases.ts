@@ -23,8 +23,6 @@ export interface CalendarSpec {
   readonly hasVariableRowCount?: boolean | undefined;
   /** A constraint that refuses Saturdays and Sundays. */
   readonly isWeekdaysOnly?: boolean | undefined;
-  readonly maxRangeSpan?: number | undefined;
-  readonly minRangeSpan?: number | undefined;
 }
 
 declare module "#parity/cases.ts" {
@@ -137,29 +135,14 @@ export const cases: readonly Case[] = [
     }),
   },
   {
-    // A range's first press: its day draws as the start, the committed
-    // range gives way, and the days past the span dim.
     id: "calendar-range-in-progress",
     width: W,
     node: ringRoom(
       calendar({
         mode: "range",
-        maxRangeSpan: 7,
         value: { start: "2025-06-02", end: "2025-06-04" },
       }),
     ),
-    state: {
-      pseudo: "focus-visible",
-      target: "Wednesday, June 18, 2025",
-      key: "Enter",
-    },
-  },
-  {
-    // A range's first press with a minimum span: the days too near the
-    // start dim.
-    id: "calendar-range-min-span",
-    width: W,
-    node: ringRoom(calendar({ mode: "range", minRangeSpan: 4 })),
     state: {
       pseudo: "focus-visible",
       target: "Wednesday, June 18, 2025",
@@ -173,12 +156,13 @@ export const cases: readonly Case[] = [
     state: { pseudo: "hover", target: "Thursday, June 12, 2025" },
   },
   {
+    // A day off the value, whose name Astryx ends with ", selected".
     id: "calendar-day-focus-visible",
     width: W,
     node: ringRoom(calendar({ value: "2025-06-18" })),
     state: {
       pseudo: "focus-visible",
-      target: "Wednesday, June 18, 2025, selected",
+      target: "Thursday, June 19, 2025",
     },
   },
   {

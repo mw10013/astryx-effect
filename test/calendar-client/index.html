@@ -22,6 +22,9 @@
       const iso = (date) =>
         date === null ? "none" : DateTime.formatIsoDateUtc(date);
 
+      const isWeekday = (date) =>
+        ![0, 6].includes(DateTime.getPartUtc(date, "weekDay"));
+
       const Range = Schema.Struct({
         start: Schema.DateTimeUtc,
         end: Schema.DateTimeUtc,
@@ -77,7 +80,7 @@
             h.section.attr("data-testid", "range").children(
               Calendar(h, {
                 mode: "range",
-                maxRangeSpan: 7,
+                dateConstraints: [isWeekday],
                 props: {
                   value: model.range,
                   month: model.rangeMonth,

@@ -181,11 +181,10 @@ The four audits found these rows, before the rulings that shaped this list. `Inf
 | Controls          | 7      | 18   | 30   | 55   |
 | Total             | 76     | 57   | 80   | 213  |
 
-**Order of work:** Calendar, DateInput, DateTimeInput, DateRangeInput, Tooltip, Drawer, Toast, Typeahead, Tokenizer, MultiSelector, Switch and ToggleButton, CheckboxInput and the disabled look in a `Fieldset`, the click-forwarding cards, NumberInput and the text fields, FileInput, the menus, Dialog, the rest.
+**Order of work:** DateInput, DateTimeInput, DateRangeInput, Tooltip, Drawer, Toast, Typeahead, Tokenizer, MultiSelector, Switch and ToggleButton, CheckboxInput and the disabled look in a `Fieldset`, the click-forwarding cards, NumberInput and the text fields, FileInput, the menus, Dialog, the rest.
 
-Three changes reach outside their own component:
+Two changes reach outside their own component:
 
-- `DateRangeInput` draws `Calendar`'s `HeldRangeCalendar`, so its span row goes in the same change as Calendar's.
 - `CheckboxList` passes a field member to `CheckboxInput`. Split the box out of `CheckboxInput` first, or a second `Field` writes over it.
 - `Table` and `FileInput` import `clickableContainer.ts`. The cards' change moves `belongsToControl` and `hasTextSelection` into `Table.ts`, and `FileInput`'s change deletes the file.
 
@@ -195,18 +194,6 @@ Three changes reach outside their own component:
 
 - `NavHeadingMenu`'s 300ms hover pause stays (`NavHeadingMenu.ts:274-317`). Without it, WebKit reopens the menu under a still pointer after Escape.
 - `NavHeadingMenu` and `menuRows.ts` still remove `href` from a disabled link. The kit cancels only its click (`kit/Menu.ts:3585-3589`), and in Chromium a middle click opens the page.
-
-### Calendar
-
-| What the port does                                                                          | Where                                                  | Effect's way                                                                                                         | Verdict |
-| ------------------------------------------------------------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- | ------- |
-| Refuses days by range span, through a mount that copies the kit's anchor into its own Model | `Calendar.ts:435-438`, `548-558`, `607-682`            | The app's rule. It refuses a range by not storing `Picked`. `kit/RangeCalendar.ts:3-6`                               | delete  |
-| Marks days outside the shown months unavailable                                             | `Calendar.ts:592-595`                                  | The kit lets a user pick them. `kit/Calendar.ts:87-91`                                                               | delete  |
-| Marks days outside `min` and `max` unavailable                                              | `Calendar.ts:546-547`                                  | The kit disables them. `kit/Calendar.ts:274-275`                                                                     | delete  |
-| Adds "selected", "range start" and so on to each day's label                                | `Calendar.ts:330-336`, `759-772`, `829`                | The kit writes the label, and `aria-selected` on the cell. `kit/Calendar.ts:460-464`, `kit/RangeCalendar.ts:259-262` | delete  |
-| Works out selected, today, disabled and in-range days again                                 | `Calendar.ts:480-538`, `562-565`, `733-742`, `805-809` | Style from the day's data attributes. `kit/Calendar.ts:55-56`, `kit/RangeCalendar.ts:44-50`                          | thin    |
-| Formats the day number                                                                      | `Calendar.ts:337`, `830`                               | `dayNumber(date)`. `kit/Calendar.ts:22-24`                                                                           | thin    |
-| Writes `aria-multiselectable` on a range's grid                                             | `Calendar.ts:849-852`                                  | The kit writes it. `kit/RangeCalendar.ts:259`                                                                        | delete  |
 
 ### DateInput
 
@@ -229,13 +216,12 @@ Three changes reach outside their own component:
 
 ### DateRangeInput
 
-| What the port does                                                                          | Where                                         | Effect's way                                                                                      | Verdict |
-| ------------------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------- |
-| Refuses days by `minRangeSpan` and `maxRangeSpan`                                           | `DateRangeInput.ts:376-379`, `504-507`, `512` | As in Calendar. `kit/RangeCalendar.ts:3-6`                                                        | delete  |
-| Checks each preset against the bounds, the spans and `dateConstraints`                      | `DateRangeInput.ts:657-703`                   | The app supplies the presets and can refuse a range. `guide/05_state/10_who-owns-the-state.ts:13` | delete  |
-| Refuses to open while disabled                                                              | `DateRangeInput.ts:292-293`                   | The trigger takes `disabled`. `kit/Popover.ts:1235-1246`                                          | delete  |
-| Writes `aria-invalid` over the field's                                                      | `DateRangeInput.ts:565`                       | `field.control` writes it. `kit/Field.ts:458-459`                                                 | delete  |
-| Draws the button with `field.control`, so moving to its own popover marks the field touched | `DateRangeInput.ts:555-561`                   | `field.focusWithin` and `field.member`. `kit/Field.ts:44-48`                                      | thin    |
+| What the port does                                                                          | Where                       | Effect's way                                                                                      | Verdict |
+| ------------------------------------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------- | ------- |
+| Checks each preset against the bounds and `dateConstraints`                                 | `DateRangeInput.ts:657-703` | The app supplies the presets and can refuse a range. `guide/05_state/10_who-owns-the-state.ts:13` | delete  |
+| Refuses to open while disabled                                                              | `DateRangeInput.ts:292-293` | The trigger takes `disabled`. `kit/Popover.ts:1235-1246`                                          | delete  |
+| Writes `aria-invalid` over the field's                                                      | `DateRangeInput.ts:565`     | `field.control` writes it. `kit/Field.ts:458-459`                                                 | delete  |
+| Draws the button with `field.control`, so moving to its own popover marks the field touched | `DateRangeInput.ts:555-561` | `field.focusWithin` and `field.member`. `kit/Field.ts:44-48`                                      | thin    |
 
 ### Tooltip
 

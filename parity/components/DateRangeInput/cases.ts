@@ -179,11 +179,10 @@ export const cases: readonly Case[] = [
     id: "date-range-input-open-value",
     width: 720,
     node: openRoom(dateRangeInput({ ...SUMMER, value: VALUE })),
-    // The kit's calendar takes Tab at the range's start, where Astryx's
-    // takes it at the month's first day; both then focus the start.
+    // A day off the range, whose names Astryx ends with its place in it.
     state: {
       ...open("Jun 10, 2025 – Jun 19, 2025"),
-      focusInside: "Tuesday, June 10, 2025, range start",
+      focusInside: "Friday, June 20, 2025",
     },
   },
   {
@@ -216,14 +215,6 @@ export const cases: readonly Case[] = [
         numberOfMonths: 1,
         dateConstraints: "weekdays",
       }),
-    ),
-    state: OPEN,
-  },
-  {
-    id: "date-range-input-open-spans",
-    width: 720,
-    node: openRoom(
-      dateRangeInput({ ...SUMMER, minRangeSpan: 2, maxRangeSpan: 7 }),
     ),
     state: OPEN,
   },

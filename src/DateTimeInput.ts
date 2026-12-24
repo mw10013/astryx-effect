@@ -36,7 +36,6 @@ import * as UiSchema from "effect/ui/UiSchema";
 import {
   type CalendarLookProps,
   DateConstraints,
-  singleState,
   unavailableDays,
 } from "./Calendar.ts";
 import {
@@ -349,9 +348,7 @@ const HeldDateTimeInput = Html.component({
     return p.child(KitDatePicker.DatePicker, {
       props: {
         ...shown,
-        unavailable: unavailableDays(shown, singleState(shown), {
-          dateConstraints: props.dateConstraints,
-        }),
+        unavailable: unavailableDays(shown, props.dateConstraints),
         disabled: props.disabled,
         readOnly: props.readOnly,
         required: props.required,
@@ -653,19 +650,7 @@ export const DateTimeInput = <M>(
                 trailing: [],
               }),
             ),
-            datePopover(
-              h,
-              field,
-              singleState({
-                value: field.value,
-                today: props.today,
-                min: props.min === undefined ? undefined : dayOf(props.min),
-                max: props.max === undefined ? undefined : dayOf(props.max),
-                month: field.months[0].month,
-                disabled: isOff,
-              }),
-              { dateConstraints: options.dateConstraints },
-            ),
+            datePopover(h, field),
           ];
         },
       }),

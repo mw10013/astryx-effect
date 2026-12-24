@@ -16,6 +16,12 @@ const DateRangeInputStayMessage = UiSchema.TaggedEnum({
 const TODAY = DateTime.makeUnsafe("2026-11-26T00:00:00Z");
 const after = (days: number) => DateTime.add(TODAY, { days });
 
+const errorOf = ({ start, end }: typeof Range.Type) =>
+  DateTime.isLessThan(end, DateTime.add(start, { days: 1 })) ||
+  DateTime.isGreaterThan(end, DateTime.add(start, { days: 13 }))
+    ? "Choose a stay of 2 to 14 days"
+    : undefined;
+
 export const DateRangeInputStay = Html.component({
   name: "DateRangeInputStay",
   model: Schema.Struct({ range: Schema.NullOr(Range) }),
@@ -23,16 +29,15 @@ export const DateRangeInputStay = Html.component({
 }).make({
   init: () => ({ range: { start: after(5), end: after(9) } }),
   update: ($, { range }) => $.evolve({ range: () => range }),
-  view: (h, model) =>
-    DateRangeInput(h, {
+  view: (h, model) => {
+    const error = model.range === null ? undefined : errorOf(model.range);
+    return DateRangeInput(h, {
       label: "Stay",
       description:
         model.range === null
           ? "No dates yet"
           : `${DateTime.formatIsoDateUtc(model.range.start)} to ${DateTime.formatIsoDateUtc(model.range.end)}`,
       width: 300,
-      minRangeSpan: 2,
-      maxRangeSpan: 14,
       presets: [
         {
           label: "This weekend",
@@ -51,9 +56,16 @@ export const DateRangeInputStay = Html.component({
           getRange: () => ({ start: after(1), end: after(30) }),
         },
       ],
-      props: { value: model.range, today: TODAY, min: TODAY },
+      props: {
+        value: model.range,
+        today: TODAY,
+        min: TODAY,
+        invalid: error !== undefined,
+      },
+      error,
       onEmit: {
         Picked: ({ range }) => DateRangeInputStayMessage.PickedRange({ range }),
       },
-    }),
+    });
+  },
 });

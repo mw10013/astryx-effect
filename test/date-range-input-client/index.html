@@ -64,10 +64,7 @@
                   }),
                 },
               ],
-              ...(weekdaysOnly && {
-                dateConstraints: [isWeekday],
-                maxRangeSpan: 5,
-              }),
+              ...(weekdaysOnly && { dateConstraints: [isWeekday] }),
               props: {
                 value: model.range,
                 today: day(weekdaysOnly ? "2025-05-20" : "2025-06-20"),

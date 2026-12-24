@@ -1,3 +1,4 @@
+import { Banner } from "astryx-effect/Banner.ts";
 import { Calendar } from "astryx-effect/Calendar.ts";
 import { Text } from "astryx-effect/Text.ts";
 import { VStack } from "astryx-effect/VStack.ts";
@@ -15,6 +16,12 @@ const CalendarRangeMessage = UiSchema.TaggedEnum({
   PickedStay: { start: Schema.DateTimeUtc, end: Schema.DateTimeUtc },
   RequestedMonth: { month: Schema.DateTimeUtc },
 });
+
+const isTooLong = (stay: typeof Stay.Type) =>
+  DateTime.isGreaterThanOrEqualTo(
+    stay.end,
+    DateTime.add(stay.start, { days: 14 }),
+  );
 
 export const CalendarRange = Html.component({
   name: "CalendarRange",
@@ -40,7 +47,6 @@ export const CalendarRange = Html.component({
     VStack(h, { gap: 2, hAlign: "start" }).children(
       Calendar(h, {
         mode: "range",
-        maxRangeSpan: 14,
         props: {
           value: model.stay,
           month: model.month,
@@ -60,5 +66,11 @@ export const CalendarRange = Html.component({
           ? "No stay"
           : `${DateTime.formatIsoDateUtc(model.stay.start)} to ${DateTime.formatIsoDateUtc(model.stay.end)}`,
       ),
+      model.stay !== null &&
+        isTooLong(model.stay) &&
+        Banner(h, {
+          status: "error",
+          title: "Choose a stay of at most 14 days",
+        }),
     ),
 });

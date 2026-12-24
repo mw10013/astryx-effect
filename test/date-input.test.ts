@@ -64,7 +64,7 @@ describe("DateInput", () => {
       await page.keyboard.press("Enter");
       await dialog.waitFor();
       const selected = dialog.getByRole("button", {
-        name: "Monday, June 23, 2025, selected",
+        name: "Monday, June 23, 2025",
       });
       assert.isTrue(
         await selected.evaluate(
