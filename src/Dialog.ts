@@ -15,10 +15,12 @@
  * backdrop that stands for `::backdrop`; the popup keeps the native modal
  * dialog's box, fixed to the viewport and centered by `margin: auto`. The
  * kit's focus and dismissal rules stand: focus moves to the kit's
- * `initialFocus` part or the first field, not to the header's title, and
- * returns where it came from on close; a dialog closes when the caller
- * changes `open` after `RequestedClose`. A dialog with `topLayer: false`
- * draws in place, in Astryx's inline wrapper, with no backdrop.
+ * `initialFocus` part or the first control, and returns where it came from
+ * on close; a dialog closes when the caller changes `open` after
+ * `RequestedClose`. Under a header with a close button, focus with no
+ * `initialFocus` part moves to the popup, which the title names. Astryx
+ * focuses the title there. A dialog with `topLayer: false` draws in place, in
+ * Astryx's inline wrapper, with no backdrop.
  *
  * Left out: the entrance's direction from the trigger (it rises from below,
  * Astryx's direction when nothing opened it) and the settled open of a dialog
@@ -64,7 +66,7 @@ import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
 import * as KitAlertDialog from "effect/ui/kit/AlertDialog";
 import * as KitDialog from "effect/ui/kit/Dialog";
-import type * as View from "effect/ui/View";
+import * as View from "effect/ui/View";
 
 import { Button } from "./Button.ts";
 import { Icon } from "./Icon.ts";
@@ -197,6 +199,9 @@ const styles = stylex.create({
       default: SAFE_INLINE_END_LTR,
       ':is([dir="rtl"] *)': SAFE_INLINE_END_RTL,
     },
+  },
+  openingFocus: {
+    outline: "none",
   },
   inner: {
     display: "flex",
@@ -339,6 +344,37 @@ export const overlayContainer = (
   ];
 };
 
+const partsWithCloseHeader = new WeakSet<object>();
+
+/**
+ * What `view` draws from the kit's `parts`, and whether focus opens on the
+ * popup: a header drew a close button and nothing marked `initialFocus`.
+ */
+export const drawContent = <
+  M,
+  P extends { readonly initialFocus: DialogParts["initialFocus"] },
+>(
+  parts: P,
+  view: (parts: P) => View.Content<M>,
+) => {
+  let isMarked = false;
+  const tracked: P = {
+    ...parts,
+    initialFocus: View.wrapPart(
+      parts.initialFocus,
+      <B extends View.PartTarget<string>>(element: B) => {
+        isMarked = true;
+        return parts.initialFocus(element);
+      },
+    ),
+  };
+  const content = view(tracked);
+  return {
+    content,
+    focusesPopup: partsWithCloseHeader.has(tracked) && !isMarked,
+  };
+};
+
 const drawDialog = <M>(
   h: Html.H<M>,
   look: DialogLookProps<M>,
@@ -369,11 +405,14 @@ const drawDialog = <M>(
           "inset-inline-end": cssSize(look.position.end ?? "auto"),
         };
   return (dialog: DialogParts) => {
+    const portal = dialog.portal(h.div);
+    if (portal === undefined) return h.div();
+    const { content, focusesPopup } = drawContent(dialog, view);
     const inner = withStyleX(elementOf(h, "div"), [
       styles.inner,
       ...overlayContainer("dialog", padding, maxHeight),
       isFullscreen && padding === undefined && styles.fullscreenSafeArea,
-    ]).children(view(dialog));
+    ]).children(content);
     const popup = dialog
       .popup(
         withStyleX(
@@ -390,7 +429,9 @@ const drawDialog = <M>(
                 look.xstyle,
               ]
             : [
-                focusOutlineStyles.focusVisible,
+                focusesPopup
+                  ? styles.openingFocus
+                  : focusOutlineStyles.focusVisible,
                 layerTextReset.reset,
                 layerStructureReset.reset,
                 styles.modal,
@@ -405,13 +446,11 @@ const drawDialog = <M>(
       )
       .children(inner);
     return h.div(
-      dialog
-        .portal(h.div)
-        ?.children(
-          !isInline &&
-            dialog.backdrop(withStyleX(elementOf(h, "div"), styles.backdrop)),
-          popup,
-        ),
+      portal.children(
+        !isInline &&
+          dialog.backdrop(withStyleX(elementOf(h, "div"), styles.backdrop)),
+        focusesPopup ? dialog.initialFocus(popup) : popup,
+      ),
     );
   };
 };
@@ -532,6 +571,8 @@ const isDrawn = (content: unknown) =>
 
 /** What a header names and closes its dialog or drawer with. */
 export interface OverlayHeaderParts<M> {
+  /** The `dialog` or `drawer` the caller's view got. */
+  readonly owner: object;
   readonly kind: "dialog" | "drawer";
   readonly title: (title: ElementOf<M, "h2">) => ElementOf<M, "h2">;
   readonly subtitle: (subtitle: ElementOf<M, "p">) => ElementOf<M, "p">;
@@ -549,6 +590,7 @@ export const overlayHeader = <M>(
 ): ElementOf<M, "div"> => {
   const { kind } = parts;
   const hasClose = props.hasClose === true;
+  if (hasClose) partsWithCloseHeader.add(parts.owner);
   const hasEnd = isDrawn(props.endContent) || hasClose;
   const compensation = props.endContentEdgeCompensation;
   const compensateBlock =
@@ -652,6 +694,7 @@ export const DialogHeader = <M>(
     h,
     {
       kind: "dialog",
+      owner: dialog,
       title: (title) => dialog.title(title),
       subtitle: (subtitle) => dialog.description(subtitle),
       close: dialog.close(h.button),

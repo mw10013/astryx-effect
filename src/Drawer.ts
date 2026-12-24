@@ -15,10 +15,12 @@
  * picks the kit's mode: modal with a backdrop, or `modal: false` with no
  * close on a press outside or on focus leaving, so the page stays usable as
  * beside Astryx's popover. The kit's focus rules stand: focus moves to the
- * first field or button, not to the content area, and returns where it came
- * from on close. A touch swipe toward the drawer's edge asks to close, as the
- * kit's drawer does. The content area is the kit's `content` part and fills the
- * drawer, so a mouse or pen drag selects text, as in Astryx, and never swipes.
+ * `initialFocus` part or the first field or button, and returns where it came
+ * from on close. As in `Dialog`, under a header with a close button it moves
+ * to the popup, not to that button; Astryx focuses the content area.
+ * A touch swipe toward the drawer's edge asks to close, as the kit's drawer
+ * does. The content area is the kit's `content` part and fills the drawer, so
+ * a mouse or pen drag selects text, as in Astryx, and never swipes.
  *
  * Left out: the side latched while the drawer slides out, so a caller that
  * flips `side` as it closes sees the panel jump; the swipe's mirroring under
@@ -46,6 +48,7 @@ import type * as View from "effect/ui/View";
 
 import {
   type DialogHeaderProps,
+  drawContent,
   layerStructureReset,
   overlayContainer,
   overlayHeader,
@@ -244,43 +247,47 @@ export const Drawer = <M>(
         : { modal: false, disablePointerDismissal: true }),
     },
     onEmit: props.onEmit,
-    view: (drawer) =>
-      h.div(
-        drawer.portal(h.div)?.children(
+    view: (drawer) => {
+      const portal = drawer.portal(h.div);
+      if (portal === undefined) return h.div();
+      const { content, focusesPopup } = drawContent(drawer, view);
+      const popup = drawer
+        .popup(
+          withStyleX(
+            withThemeProps(elementOf(h, "div"), "drawer", { side }),
+            [
+              layerTextReset.reset,
+              layerStructureReset.reset,
+              styles.dialog,
+              overlayPaddingReset.reset,
+              side === "start" ? styles.start : styles.end,
+              styles.slide,
+              props.xstyle,
+            ],
+            {
+              [WIDTH]: typeof width === "number" ? `${String(width)}px` : width,
+            },
+          ).attr("aria-label", props.label),
+        )
+        .children(
+          drawer
+            .content(
+              withStyleX(elementOf(h, "div"), [
+                styles.content,
+                ...overlayContainer("drawer", props.padding),
+                styles.contentSafeArea,
+              ]),
+            )
+            .children(content),
+        );
+      return h.div(
+        portal.children(
           hasScrim &&
             drawer.backdrop(withStyleX(elementOf(h, "div"), styles.scrim)),
-          drawer
-            .popup(
-              withStyleX(
-                withThemeProps(elementOf(h, "div"), "drawer", { side }),
-                [
-                  layerTextReset.reset,
-                  layerStructureReset.reset,
-                  styles.dialog,
-                  overlayPaddingReset.reset,
-                  side === "start" ? styles.start : styles.end,
-                  styles.slide,
-                  props.xstyle,
-                ],
-                {
-                  [WIDTH]:
-                    typeof width === "number" ? `${String(width)}px` : width,
-                },
-              ).attr("aria-label", props.label),
-            )
-            .children(
-              drawer
-                .content(
-                  withStyleX(elementOf(h, "div"), [
-                    styles.content,
-                    ...overlayContainer("drawer", props.padding),
-                    styles.contentSafeArea,
-                  ]),
-                )
-                .children(view(drawer)),
-            ),
+          focusesPopup ? drawer.initialFocus(popup) : popup,
         ),
-      ),
+      );
+    },
   });
 };
 
@@ -309,6 +316,7 @@ export const DrawerHeader = <M>(
     h,
     {
       kind: "drawer",
+      owner: drawer,
       title: (title) => title,
       subtitle: (subtitle) => subtitle,
       close: drawer.close(h.button),
