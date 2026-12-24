@@ -460,6 +460,7 @@ export const DateRangeInput = <M>(
   const isLoading = options.isLoading === true;
   const isDisabled = props.disabled === true;
   const isOff = isDisabled || isLoading;
+  const isPresetOff = isOff || props.readOnly === true;
   const placeholder = options.placeholder ?? "Select date range";
   const text =
     props.value === null ? "" : formatRange(props.value, props.today);
@@ -611,7 +612,7 @@ export const DateRangeInput = <M>(
                                     field
                                       .close(elementOf(h, "button"))
                                       .key(preset.label)
-                                      .disabled(isOff)
+                                      .disabled(isPresetOff)
                                       .attr(
                                         "aria-current",
                                         isActive ? "true" : undefined,
@@ -624,14 +625,16 @@ export const DateRangeInput = <M>(
                                       selected: isActive
                                         ? "selected"
                                         : undefined,
-                                      disabled: isOff ? "disabled" : undefined,
+                                      disabled: isPresetOff
+                                        ? "disabled"
+                                        : undefined,
                                     },
                                   ),
                                   [
                                     focusOutlineStyles.focusVisible,
                                     styles.presetButton,
                                     isActive && styles.presetButtonActive,
-                                    isOff && styles.presetButtonDisabled,
+                                    isPresetOff && styles.presetButtonDisabled,
                                   ],
                                 ).children(preset.label);
                               }),

@@ -10,7 +10,7 @@ A button that shows a date range and opens a popover with presets and a calendar
 - `dri-presets`: a preset picks its range and closes the popover, and Clear empties the field.
 - `dri-weekdays`: the calendar refuses the days `dateConstraints` refuses as either end. A preset is never checked against `min`, `max` or `dateConstraints`.
 - `dri-touched`: moving focus into the popover doesn't mark the field touched. Leaving the field does (`data-touched` on the button).
-- `dri-read-only`: a read-only field opens its calendar, but a day press picks nothing, and it has no clear button.
+- `dri-read-only`: a read-only field opens its calendar, but a day press picks nothing, its presets are disabled, and it has no clear button.
 
 ## How to get to it (user POV)
 

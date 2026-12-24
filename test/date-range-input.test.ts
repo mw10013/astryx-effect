@@ -110,10 +110,13 @@ describe("DateRangeInput", () => {
     );
   }, 60_000);
 
-  it("draws no clear button while read-only", async () => {
-    const { field, clear } = await open("?readonly");
+  it("draws no clear button and turns presets off while read-only", async () => {
+    const { field, clear, preset } = await open("?readonly");
     assert.strictEqual(await field.textContent(), "Aug 5 – Aug 7");
     assert.strictEqual(await clear.count(), 0);
+    await field.click();
+    await preset.waitFor();
+    assert.isTrue(await preset.isDisabled());
   }, 60_000);
 
   it("shows a zoned range, and opens, on its own days", async () => {
