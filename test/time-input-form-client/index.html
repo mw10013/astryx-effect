@@ -33,6 +33,10 @@
       const TimeFieldsMessage = UiSchema.TaggedEnum({
         PickedTime: { time: Schema.NullOr(TimeOfDay) },
         PickedValue: { value: Schema.NullOr(Schema.DateTimeUtc) },
+        ToggledLoading: {},
+        SetValue: {},
+        ToggledReadOnly: {},
+        ToggledDisabled: {},
         SubmittedForm: { start: Schema.UndefinedOr(Schema.String) },
       });
 
@@ -40,10 +44,16 @@
         TimeInput(h, {
           label: "Start time",
           hasClear: true,
+          isLoading: model.isLoading,
           inputGroup,
           min: TimeOfDay.make("09:00"),
           max: TimeOfDay.make("17:00"),
-          props: { value: model.time, name: "start" },
+          props: {
+            value: model.time,
+            name: "start",
+            readOnly: model.readOnly,
+            disabled: model.disabled,
+          },
           onEmit: {
             Committed: ({ time }) => TimeFieldsMessage.PickedTime({ time }),
           },
@@ -54,11 +64,16 @@
           DateTimeInput(h, {
             label: "Start",
             hasClear: true,
+            isLoading: model.isLoading,
             props: {
               value: model.value,
+              readOnly: model.readOnly,
+              disabled: model.disabled,
               today: at("00:00"),
-              min: at("09:00"),
-              max: at("17:00"),
+              ...(search.get("days") !== "any" && {
+                min: at("09:00"),
+                max: at("17:00"),
+              }),
             },
             onEmit: {
               Picked: ({ value }) => TimeFieldsMessage.PickedValue({ value }),
@@ -78,6 +93,9 @@
         model: Schema.Struct({
           time: Schema.NullOr(TimeOfDay),
           value: Schema.NullOr(Schema.DateTimeUtc),
+          isLoading: Schema.Boolean,
+          readOnly: Schema.Boolean,
+          disabled: Schema.Boolean,
           submits: Schema.Array(Schema.String),
         }),
         message: TimeFieldsMessage,
@@ -85,11 +103,24 @@
         init: () => ({
           time: TimeOfDay.make("10:30"),
           value: at("10:30"),
+          isLoading: false,
+          readOnly: false,
+          disabled: false,
           submits: [],
         }),
         update: {
           PickedTime: ($, { time }) => $.evolve({ time: () => time }),
           PickedValue: ($, { value }) => $.evolve({ value: () => value }),
+          ToggledLoading: ($) =>
+            $.evolve({ isLoading: (isLoading) => !isLoading }),
+          ToggledReadOnly: ($) =>
+            $.evolve({ readOnly: (readOnly) => !readOnly }),
+          ToggledDisabled: ($) =>
+            $.evolve({ disabled: (disabled) => !disabled }),
+          SetValue: ($) =>
+            $.evolve({
+              value: () => DateTime.makeUnsafe("2025-06-23T10:30:00Z"),
+            }),
           SubmittedForm: ($, { start }) =>
             $.evolve({
               submits: (submits) => [
@@ -136,6 +167,26 @@
               InputGroup(h, { label: "Shift", props: {} }, (group) => [
                 time(h, model, group),
               ]),
+            h.input
+              .attr("type", "checkbox")
+              .attr("hidden", "")
+              .attr("id", "loading")
+              .on("input", () => TimeFieldsMessage.ToggledLoading()),
+            h.input
+              .attr("type", "checkbox")
+              .attr("hidden", "")
+              .attr("id", "set")
+              .on("input", () => TimeFieldsMessage.SetValue()),
+            h.input
+              .attr("type", "checkbox")
+              .attr("hidden", "")
+              .attr("id", "readOnly")
+              .on("input", () => TimeFieldsMessage.ToggledReadOnly()),
+            h.input
+              .attr("type", "checkbox")
+              .attr("hidden", "")
+              .attr("id", "disabled")
+              .on("input", () => TimeFieldsMessage.ToggledDisabled()),
             h.output.children(
               `value=${held(model)} submits=[${model.submits.join("; ")}]`,
             ),

@@ -194,11 +194,12 @@
         DateInput: {
           form: true,
           control: `${TEXT}, [aria-label="Open calendar"]`,
-          siblings: [...FIELD_SIBLINGS, "value"],
+          siblings: [...FIELD_SIBLINGS, "value", "isLoading"],
           draw: (h, on, form, group) =>
             DateInput(h, {
               ...look(on),
               inputGroup: group,
+              isLoading: on.isLoading,
               hasClear: true,
               props: {
                 ...form,
@@ -212,10 +213,11 @@
         DateTimeInput: {
           form: true,
           control: `${TEXT}, [aria-label="Open calendar"]`,
-          siblings: [...FIELD_SIBLINGS, "value"],
+          siblings: [...FIELD_SIBLINGS, "value", "isLoading"],
           draw: (h, on, form) =>
             DateTimeInput(h, {
               ...look(on),
+              isLoading: on.isLoading,
               hasClear: true,
               props: {
                 ...form,
@@ -229,7 +231,7 @@
         },
         DateRangeInput: {
           control: "button[aria-haspopup]",
-          siblings: [...FIELD_SIBLINGS, "value"],
+          siblings: [...FIELD_SIBLINGS, "value", "isLoading"],
           draw: (h, on) => dateRange(h, on),
         },
         "DateRangeInput, open": {
@@ -242,11 +244,12 @@
         TimeInput: {
           form: true,
           control: TEXT,
-          siblings: [...FIELD_SIBLINGS, "value"],
+          siblings: [...FIELD_SIBLINGS, "value", "isLoading"],
           draw: (h, on, form, group) =>
             TimeInput(h, {
               ...look(on),
               inputGroup: group,
+              isLoading: on.isLoading,
               hasClear: true,
               props: {
                 ...form,
@@ -324,11 +327,12 @@
             `FileInput, ${mode}`,
             {
               control: "button[data-astryx-focus-owner]",
-              siblings: [...FIELD_SIBLINGS, "files"],
+              siblings: [...FIELD_SIBLINGS, "files", "isLoading"],
               draw: (h, on) =>
                 FileInput(h, {
                   ...look(on),
                   mode,
+                  isLoading: on.isLoading,
                   props: invalid(on),
                   fileNames: on.files ? ["a.txt"] : [],
                   onEmit: none,
@@ -928,6 +932,7 @@
       const dateRange = (h, on) =>
         DateRangeInput(h, {
           ...look(on),
+          isLoading: on.isLoading,
           presets: on.presets
             ? [
                 {

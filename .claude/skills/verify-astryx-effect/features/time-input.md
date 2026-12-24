@@ -5,17 +5,17 @@ A labelled text field for a time of day. The user types a time and commits it wi
 ## Sub-features
 
 - `ti-commit`: Enter or blur commits a typed time, in 12-hour or 24-hour spelling, and the field shows it reformatted.
-- `ti-step`: ArrowUp and ArrowDown move the value by `increment` minutes, drop typed text, and stop at `min` and `max`.
-- `ti-reject`: a time out of range stays in the field on Enter or blur, invalid, until the next edit. Text that isn't a time stays on Enter and reverts on blur.
-- `ti-form`: in a form, Enter submits a valid typed time at once. Enter on a refused time, or on text that isn't a time, submits nothing. A refused time submits no form that uses the browser's checks, or posts its own text from a submit button in a `novalidate` one. No example on the site has a form, so `test/time-input-form.test.ts` proves it.
-- `ti-clear`: the clear button empties the field and moves focus to it. The empty field with focus shows a format hint and steps from `now`.
+- `ti-step`: ArrowUp and ArrowDown move the typed time, or else the value, by `increment` minutes, and stop at `min` and `max`.
+- `ti-reject`: a time out of range, or text that isn't a time, stays in the field on Enter or blur, invalid, until the next edit.
+- `ti-form`: in a form, Enter submits a valid typed time at once. Enter on refused text, or with a modifier key on typed text, submits nothing. Refused text submits no form that uses the browser's checks, or posts its own text from a submit button in a `novalidate` one. No example on the site has a form, so `test/time-input-form.test.ts` proves it.
+- `ti-clear`: the clear button empties the field and moves focus to it, whatever text it held. An emptied field's clear button is no Tab stop, and a read-only field has none. The empty field with focus shows a format hint and steps from `now`.
 - `ti-24h`: a 24-hour field with seconds formats, steps and wraps at midnight.
 
 ## How to get to it (user POV)
 
 - `${URL}components/time-input`. Sources are in `site/showcase/time-input/examples/`.
   - "Controlled, in office hours" (`TimeInputMeeting.ts`): `textbox "Starts at"`, first `9:30 AM`, with the text `Stored as 09:30` under it. 8 AM to 6 PM, 15-minute steps, `now` 12:00.
-  - "Sizes, 24-hour, seconds, status, loading and disabled" (`TimeInputStates.ts`): `textbox "Launch"`, first `21:15:30`, with 1-minute steps. `Saving` (loading) and `Locked` are both disabled and show `10:00 AM`.
+  - "Sizes, 24-hour, seconds, status, loading and disabled" (`TimeInputStates.ts`): `textbox "Launch"`, first `21:15:30`, with 1-minute steps. `Saving` (loading, and still editable) and `Locked` (disabled) show `10:00 AM`.
 - Format: `LOCALE` in `src/locale.ts` is `en`, so times show as `9:30 AM`, with no leading zero and a plain space before AM or PM. The stored value is always 24-hour `HH:mm`.
 - Browser test: `test/time-input.test.ts`, page `test/time-input-client/index.html`. It writes `time=<HH:mm|none>` to an `<output>`. `test/time-input-form.test.ts`, page `test/time-input-form-client/index.html` (`?field=time|date-time`, `&place=form|novalidate|dialog|group`), covers both time fields in a form, a dialog and an `InputGroup`. It writes `value=<HH:mm|none> submits=[posts=<start> holds=<HH:mm>; …]`, without `posts` for `date-time`.
 
@@ -69,7 +69,7 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
-**Step over typed text.** Returns `["9:45 AM","9:45 AM","Stored as 09:45","4:00 pm","2:00 pm","Stored as 18:00"]`: the field after `2:00 pm` and ArrowUp, the field and the stored time after Tab, then `4:00 pm` typed key by key right after another step. The last two show that a refused step, up from 6 PM, keeps the typed text.
+**Step over typed text.** Returns `["2:15 PM","2:15 PM","Stored as 14:15","4:00 pm","6:00 pm","Stored as 16:00"]`: the field after `2:00 pm` and ArrowUp, the field and the stored time after Tab, then `4:00 pm` typed key by key right after another step. The last two show that a refused step, up from a typed 6 PM, keeps the typed text and stores nothing.
 
 ```sh
 $B --raw run-code 'async (page) => {
@@ -79,7 +79,7 @@ $B --raw run-code 'async (page) => {
   const stored = (time) => page.getByText(`Stored as ${time}`, { exact: true }).waitFor();
   await field.fill("2:00 pm");
   await field.press("ArrowUp");
-  await stored("09:45");
+  await stored("14:15");
   const seen = [await field.inputValue()];
   await field.press("Tab");
   await page.waitForTimeout(200);
@@ -91,9 +91,6 @@ $B --raw run-code 'async (page) => {
   await field.press("Enter");
   await stored("16:00");
   await field.fill("6:00 pm");
-  await field.press("Enter");
-  await stored("18:00");
-  await field.fill("2:00 pm");
   await field.press("ArrowUp");
   await page.waitForTimeout(200);
   seen.push(await field.inputValue(), await shown.textContent());
@@ -101,14 +98,12 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
-**Reject.** Returns `["7:00 pm","true","7:00 pm","7:00",null,"3pm","9:30 AM","13:00 PM","9:30 AM","9:30:15 AM","9:30 AM",1]`. `7:00 pm` is past `max`: it stays after Enter with `aria-invalid` and the alert `Invalid time`, and after Tab. An edit removes the error. Each of the next three texts stays after Enter and reverts after Tab. The 1 means the stored time never changed.
+**Reject.** Returns `["7:00 pm","true","7:00 pm","7:00",null,"3pm","true","13:00 PM","true","9:30:15 AM","true",1]`. `7:00 pm` is past `max`: it stays after Enter with `aria-invalid` and the alert `Invalid time`, and after Tab. An edit removes the error. Each of the next three texts stays, invalid, after Enter and Tab. The 1 means the stored time never changed.
 
 ```sh
 $B --raw run-code 'async (page) => {
   await page.reload();
   const field = page.getByRole("textbox", { name: "Starts at", exact: true });
-  const input = await field.elementHandle();
-  const reverted = () => page.waitForFunction((i) => i.value === "9:30 AM", input, { timeout: 3000 });
   const seen = [];
   await field.fill("7:00 pm");
   await field.press("Enter");
@@ -124,11 +119,9 @@ $B --raw run-code 'async (page) => {
   for (const text of ["3pm", "13:00 PM", "9:30:15 AM"]) {
     await field.fill(text);
     await field.press("Enter");
-    await page.waitForTimeout(200);
-    seen.push(await field.inputValue());
     await field.press("Tab");
-    await reverted();
-    seen.push(await field.inputValue());
+    await error.waitFor();
+    seen.push(await field.inputValue(), await field.getAttribute("aria-invalid"));
   }
   seen.push(await page.getByText("Stored as 09:30", { exact: true }).count());
   return seen;
@@ -155,7 +148,7 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
-**24-hour field, and the disabled ones.** Returns `["21:15:30","21:16:30","07:05:00","00:00:59",true,true]`: the first value, ArrowUp, `7:05` with Enter, ArrowUp from 23:59:59, then whether Saving and Locked are disabled.
+**24-hour field, and the loading and disabled ones.** Returns `["21:15:30","21:16:30","07:05:00","00:00:59",false,true]`: the first value, ArrowUp, `7:05` with Enter, ArrowUp from 23:59:59, then whether Saving and Locked are disabled.
 
 ```sh
 $B --raw run-code 'async (page) => {
@@ -182,16 +175,17 @@ $B --raw run-code 'async (page) => {
 ```
 
 - **Read the messages.** `list_entries` with `"filter":"messages"` and `"limit":100` shows, on the instance whose path ends `TimeInputMeeting[]/AstryxTimeInput[]/TimeField[]`, one `UpdatedInput` per typed character (after an `EditedText` on `AstryxTimeEdits[]` and an `EditedTimeInput` on the port's instance, and before its `TypedTimeInput`), then `PressedEnter` or `BlurredInput`. The port's instance (path ending `AstryxTimeInput[]`) shows `CommittedTimeInput`, and `TimeInputMeeting[]` shows `CommittedTime`. An arrow logs `SteppedTimeInput` on the port's instance, then `CommittedTime`.
-- **Read the key.** `get_entry` on `SteppedTimeInput` shows `"up": true`, the source `keydown`, the props `min`, `max` and `increment`, and the event `{"_tag": "Committed", "time": "09:45"}`. A refused step, and a `CommittedTimeInput` out of range, show `"events": []`, and the second sets `refused`. An Enter that must not submit a form also logs `HeldEnterTimeInput`. `PressedEnter` on text that isn't a time shows the Model `{"draft": "3pm"}` and `"events": []`.
-- **End state.** After ArrowUp from 9:15 AM, `get_state` returns `{"time": "09:30"}` on `TimeInputMeeting[]`, `{"focused": true, "dropped": "9:15 AM", "text": "", "refused": null}` on `AstryxTimeInput[]` and `{"draft": null}` on `TimeField[]`.
+- **Read the key.** `get_entry` on `SteppedTimeInput` shows `"up": true`, the source `keydown`, the props `min`, `max` and `increment`, and the event `{"_tag": "Committed", "time": "09:45"}`. A refused step, and a `CommittedTimeInput` out of range, show `"events": []`, and the second sets `refused`. An Enter that must not submit a form also logs `HeldEnterTimeInput`. `PressedEnter` on text that isn't a time shows the Model `{"draft": "3pm"}` and `"events": []`, and `HeldEnterTimeInput`, or `BlurredTimeInput`, sets `refused` with a null `time`. The clear button logs `PressedClearTimeInput`, `ClickedClearTimeInput`, `DateInput.SettleText`, whose blur commits or drops the typed text, and then `ClearedTimeInput`.
+- **End state.** After ArrowUp from 9:15 AM, `get_state` returns `{"time": "09:30"}` on `TimeInputMeeting[]`, `{"focused": true, "dropped": "9:15 AM", "typed": null, "refused": null}` on `AstryxTimeInput[]` and `{"draft": null}` on `TimeField[]`.
 - **Proof.** `$B screenshot --filename .verify/$RUN/time-input.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
 - **Regression.** `vp test run test/time-input.test.ts test/time-input-form.test.ts`. Add the bug's journey as a new case before the fix.
 - **Look.** `vp run parity --only TimeInput`: 28 cases, and none differ.
 
 ## Gotchas
 
+- While `readOnly` or `disabled`, the field hides refused text and shows its value. The text and its error come back after, unless the value changed. `test/text-entry.test.ts` crosses what the box holds with what the app changes, and proves it. A bound that comes to allow the text hides it too (#294).
 - After a step over typed text, the kit's `TimeField[]` still holds the text as its `draft` until Enter or blur. The port's `dropped` holds the same text, hides it and ignores its commit until the next edit, so read the field, not the kit's Model.
-- `Invalid time`, for a time out of range, is the field's own error. `Choose a start time` shows only while the value is empty, which is the example's own rule. Text that isn't a time shows no error.
+- `Invalid time`, for a time out of range, is the field's own error. `Choose a start time` shows only while the value is empty, which is the example's own rule. Text that isn't a time shows it too.
 - The kit doesn't export its parser, so `readTime` in `src/TimeInput.ts` decides whether Enter may submit. Text that only the kit reads commits on the first Enter and submits on the second.
 - `3pm` isn't a time here: the kit's parser needs minutes. Seconds are refused unless the field has `seconds`.
 - ArrowLeft and ArrowRight only move the text cursor. An arrow with Control, Alt or Meta held doesn't step (`stepKey` in `src/TimeInput.ts`).

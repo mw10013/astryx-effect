@@ -154,23 +154,23 @@ describe("DateTimeInput", () => {
 
       await time.fill("2:00 pm");
       await time.press("ArrowUp");
-      assert.strictEqual(await time.inputValue(), "12:15 PM");
+      assert.strictEqual(await time.inputValue(), "2:15 PM");
       await time.press("Tab");
-      assert.strictEqual(await time.inputValue(), "12:15 PM");
+      assert.strictEqual(await time.inputValue(), "2:15 PM");
       await date.fill("6/20/2025");
       await date.press("Enter");
       assert.strictEqual(
         await output.textContent(),
-        "value=2025-06-20T12:15 below=0",
+        "value=2025-06-20T14:15 below=0",
       );
 
       await time.fill("2:00 pm");
       await time.press("ArrowDown");
-      assert.strictEqual(await time.inputValue(), "12:00 PM");
+      assert.strictEqual(await time.inputValue(), "1:45 PM");
       await time.press("Tab");
       assert.strictEqual(
         await output.textContent(),
-        "value=2025-06-20T12:00 below=0",
+        "value=2025-06-20T13:45 below=0",
       );
       await time.press("ArrowUp");
       await time.fill("3:00 pm");

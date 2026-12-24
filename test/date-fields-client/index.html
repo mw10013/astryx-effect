@@ -27,6 +27,7 @@
       const search = new URLSearchParams(location.search);
       const field = search.get("field");
       const place = search.get("place");
+      const readOnly = search.has("readOnly");
 
       const at = (iso) => DateTime.makeUnsafe(`${iso}:00Z`);
       const day = (iso) => at(`${iso}T00:00`);
@@ -41,6 +42,9 @@
         PickedValue: { value: Schema.NullOr(Schema.DateTimeUtc) },
         PickedRange: { range: Schema.NullOr(Range) },
         MovedMonth: { month: Schema.DateTimeUtc },
+        ToggledLoading: {},
+        ToggledReadOnly: {},
+        ToggledDisabled: {},
         SubmittedForm: { start: Schema.UndefinedOr(Schema.String) },
       });
 
@@ -51,36 +55,57 @@
       };
       const picked = {
         Picked: (event) =>
-          DateFieldsMessage.PickedValue({ value: event.date ?? event.value }),
+          DateFieldsMessage.PickedValue({
+            value: "date" in event ? event.date : event.value,
+          }),
       };
       const draw = {
         date: (h, model) =>
           DateInput(h, {
             label: "Start",
             hasClear: true,
+            isLoading: model.isLoading,
             dateConstraints: [isWeekday],
-            props: { ...bounds, value: model.value, name: "start" },
+            props: {
+              ...bounds,
+              readOnly: model.readOnly,
+              disabled: model.disabled,
+              value: model.value,
+              name: "start",
+            },
             onEmit: picked,
           }),
         "date-time": (h, model) =>
           DateTimeInput(h, {
             label: "Start",
             hasClear: true,
+            isLoading: model.isLoading,
             dateConstraints: [isWeekday],
-            props: { ...bounds, value: model.value },
+            props: {
+              ...bounds,
+              readOnly: model.readOnly,
+              disabled: model.disabled,
+              value: model.value,
+            },
             onEmit: picked,
           }),
         "date-range": (h, model) =>
           DateRangeInput(h, {
             label: "Start",
-            props: { ...bounds, value: model.range },
+            isLoading: model.isLoading,
+            props: { ...bounds, readOnly, value: model.range },
             onEmit: {
               Picked: ({ range }) => DateFieldsMessage.PickedRange({ range }),
             },
           }),
         calendar: (h, model) =>
           Calendar(h, {
-            props: { ...bounds, value: model.value, month: model.month },
+            props: {
+              ...bounds,
+              readOnly,
+              value: model.value,
+              month: model.month,
+            },
             onEmit: {
               ...picked,
               RequestedMonth: ({ month }) =>
@@ -95,6 +120,9 @@
           value: Schema.NullOr(Schema.DateTimeUtc),
           range: Schema.NullOr(Range),
           month: Schema.DateTimeUtc,
+          isLoading: Schema.Boolean,
+          readOnly: Schema.Boolean,
+          disabled: Schema.Boolean,
           submits: Schema.Array(Schema.String),
         }),
         message: DateFieldsMessage,
@@ -103,12 +131,21 @@
           value: at("2025-06-18T10:30"),
           range: { start: day("2025-06-18"), end: day("2025-06-19") },
           month: day("2025-06-01"),
+          isLoading: false,
+          readOnly,
+          disabled: false,
           submits: [],
         }),
         update: {
           PickedValue: ($, { value }) => $.evolve({ value: () => value }),
           PickedRange: ($, { range }) => $.evolve({ range: () => range }),
           MovedMonth: ($, { month }) => $.evolve({ month: () => month }),
+          ToggledLoading: ($) =>
+            $.evolve({ isLoading: (isLoading) => !isLoading }),
+          ToggledReadOnly: ($) =>
+            $.evolve({ readOnly: (readOnly) => !readOnly }),
+          ToggledDisabled: ($) =>
+            $.evolve({ disabled: (disabled) => !disabled }),
           SubmittedForm: ($, { start }) =>
             $.evolve({
               submits: (submits) => [
@@ -152,6 +189,21 @@
                 ],
               ),
             place === null && draw[field](h, model),
+            h.input
+              .attr("type", "checkbox")
+              .attr("hidden", "")
+              .attr("id", "loading")
+              .on("input", () => DateFieldsMessage.ToggledLoading()),
+            h.input
+              .attr("type", "checkbox")
+              .attr("hidden", "")
+              .attr("id", "readOnly")
+              .on("input", () => DateFieldsMessage.ToggledReadOnly()),
+            h.input
+              .attr("type", "checkbox")
+              .attr("hidden", "")
+              .attr("id", "disabled")
+              .on("input", () => DateFieldsMessage.ToggledDisabled()),
             h.output.children(
               `value=${iso(model.value)} submits=[${model.submits.join("; ")}]`,
             ),

@@ -6,16 +6,16 @@ A date box with a calendar popover and a time box, side by side under one label.
 
 - `dti-pick`: from the keyboard, the calendar opens on the selected day, the arrows move, Enter picks, the time stays, and focus returns to the calendar button.
 - `dti-dismiss`: Escape, the calendar button and an outside press each close the calendar and change nothing.
-- `dti-type`: a typed day or time, or an arrow in the time box, updates its half of the value. An arrow drops typed time text.
+- `dti-type`: a typed day or time, or an arrow in the time box, updates its half of the value. An arrow steps the typed time, or else the value's.
 - `dti-bounds`: `min` and `max` limit the days, typed or picked, and limit the times on their own days.
 - `dti-form`: in a form, Enter commits a typed day and the next Enter submits. A refused day submits no form that uses the browser's checks. In a `novalidate` one, such as the kit's `Form`, Enter is held but a submit button submits, while the app still holds the old value. A refused time does the same, but a valid typed time submits on the first Enter. No example on the site has a form, so `test/date-fields.test.ts` and `test/time-input-form.test.ts` prove it.
-- `dti-empty`: clearing empties both boxes and moves focus to the date box. A time typed first is held until a day joins it. A day alone takes `now`.
+- `dti-empty`: clearing empties both boxes and moves focus to the date box. An emptied time box alone is refused. A time typed first is held until a day joins it. A day alone takes `now`.
 
 ## How to get to it (user POV)
 
 - `${URL}components/date-time-input`. Sources are in `site/showcase/date-time-input/examples/`.
   - "Controlled, within a window" (`DateTimeInputMeeting.ts`): `textbox "Meeting"` and `textbox "Meeting time"`, first `12/03/2026` and `10:30 AM`, with the text `Stored as 2026-12-03T10:30:00.000Z` under them. Days from November 26, 2026 to December 31, 2026, times to 5 PM on the last day, 15-minute steps, `now` 09:00.
-  - "Sizes, 24-hour, status, loading and disabled" (`DateTimeInputStates.ts`): `Launch` shows `11/27/2026` and `21:15`. `Saving` (loading) and `Locked` are disabled and show `9:15 PM`.
+  - "Sizes, 24-hour, status, loading and disabled" (`DateTimeInputStates.ts`): `Launch` shows `11/27/2026` and `21:15`. `Saving` (loading, and read-only) and `Locked` (disabled) show `9:15 PM`.
 - `button "Open calendar"` opens `dialog "Choose date"`, and is named `Close calendar` while it is open. The page has four, so use `.first()` for Meeting's.
 - Format: `LOCALE` in `src/locale.ts` is `en`, so dates show as `12/03/2026`, days are named `Friday, December 4, 2026`, and times show as `10:30 AM`. The value is stored in UTC. The dates are fixed in the example, so they don't drift with the clock.
 - Browser test: `test/date-time-input.test.ts`, page `test/date-time-input-client/index.html`, with `?weekdays` for `dateConstraints` and `?unbounded` for no `min` or `max`. It writes `value=<YYYY-MM-DDTHH:mm|none> below=<count>` to an `<output>`. `test/date-fields.test.ts`, page `test/date-fields-client/index.html` (`?field=date|date-time|date-range|calendar`, `&place=form|novalidate|dialog`), covers the date fields in a form and a dialog. It writes `value=<date> submits=[posts=<start> holds=<date>; …]` to an `<output>`.
@@ -168,7 +168,7 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
-**Type and step each half.** Returns `[["12/03/2026","2:30 PM"],["12/07/2026","2:45 PM"],["12/07/2026","6:00 PM"],["12/07/2026","6:15 PM"]]`. The second pair follows ArrowUp in the time box, then a typed day. The third shows that 6 PM is allowed on a day before the last. The fourth follows a typed `2:00 pm`, ArrowUp and Tab: the step drops the text.
+**Type and step each half.** Returns `[["12/03/2026","2:30 PM"],["12/07/2026","2:45 PM"],["12/07/2026","6:00 PM"],["12/07/2026","2:15 PM"]]`. The second pair follows ArrowUp in the time box, then a typed day. The third shows that 6 PM is allowed on a day before the last. The fourth follows a typed `2:00 pm`, ArrowUp and Tab: the step leaves from the typed time.
 
 ```sh
 $B --raw run-code 'async (page) => {
@@ -190,10 +190,10 @@ $B --raw run-code 'async (page) => {
   await commit(time, "18:00", "2026-12-07T18:00");
   await time.fill("2:00 pm");
   await time.press("ArrowUp");
-  await stored("2026-12-07T18:15");
+  await stored("2026-12-07T14:15");
   await time.press("Tab");
   await page.waitForTimeout(200);
-  await stored("2026-12-07T18:15");
+  await stored("2026-12-07T14:15");
   seen.push([await date.inputValue(), await time.inputValue()]);
   return seen;
 }'
@@ -267,21 +267,49 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
+**Empty the time.** Returns `[["","true",true],["12/07/2026","","true"],["11:00 AM",null]]`: the emptied time box after Tab with its alert `Enter a time`, still empty after another day is typed, then valid once a time is typed.
+
+```sh
+$B --raw run-code 'async (page) => {
+  await page.reload();
+  const date = page.getByRole("textbox", { name: "Meeting", exact: true });
+  const time = page.getByRole("textbox", { name: "Meeting time", exact: true });
+  const stored = (iso) => page.getByText(`Stored as ${iso}:00.000Z`, { exact: true }).waitFor();
+  await stored("2026-12-03T10:30");
+  await time.fill("");
+  await time.press("Tab");
+  const alert = page.getByRole("alert").filter({ hasText: "Enter a time" });
+  await alert.waitFor();
+  const seen = [[await time.inputValue(), await time.getAttribute("aria-invalid"), await alert.isVisible()]];
+  await date.fill("12/7/2026");
+  await date.press("Enter");
+  await stored("2026-12-07T10:30");
+  seen.push([await date.inputValue(), await time.inputValue(), await time.getAttribute("aria-invalid")]);
+  await time.fill("11:00 am");
+  await time.press("Enter");
+  await stored("2026-12-07T11:00");
+  seen.push([await time.inputValue(), await time.getAttribute("aria-invalid")]);
+  return seen;
+}'
+```
+
 - **Read the messages.** `list_entries` with `"filter":"messages"` and `"limit":100` shows these rows. The paths nest, so match on the end of each path.
   - `DateTimeInputMeeting[]/AstryxDateTimeInput[]/AstryxDateEntry[]/DateField[]/DatePicker[]`: `ClickedTrigger` on open, `PickedCalendar` on a pick, and `Dismissed` on Escape.
   - `AstryxDateTimeInput[]/AstryxDateEntry[]/DateField[]/DatePicker[]/DateField[]/Calendar[]`: `FocusedDay`, one `PressedKey` per arrow, and `ClickedDay` for Enter.
   - The same path plus `/TimeField[]`: `UpdatedInput` and `PressedEnter` for the time box.
   - `AstryxDateTimeInput[]` (the port): `RequestedOpenDateTimeInput`, `SettledMonthDateTimeInput`, `PickedDateDateTimeInput`, `RequestedCloseDateTimeInput`, `CommittedTimeDateTimeInput` and `SteppedTimeDateTimeInput`. Each change then logs `Picked` on `DateTimeInputMeeting[]`.
 - **Read the key.** `get_entry` on `PressedKey` shows `"move": "nextDay"` for ArrowRight and `"nextWeek"` for ArrowDown. On `PickedDateDateTimeInput` it shows the picked `date` at midnight and the event `{"_tag": "Picked", "value": "2026-12-11T10:30:00.000Z"}`, which is where the day and the time join.
-- **End state.** After the keyboard pick, `get_state` on `DateTimeInputMeeting[]` returns `{"value": "2026-12-11T10:30:00.000Z"}`, and on `AstryxDateTimeInput[]` it returns `{"open": false, "isOpening": false, "month": "2026-12-01T00:00:00.000Z", "pendingTime": null, "timeFocused": false, "dropped": null, "refused": null, "typedTime": "", "refusedTime": null}`. `pendingTime` is the time held for a day.
+- **End state.** After the keyboard pick, `get_state` on `DateTimeInputMeeting[]` returns `{"value": "2026-12-11T10:30:00.000Z"}`, and on `AstryxDateTimeInput[]` it returns `{"open": false, "isOpening": false, "month": "2026-12-01T00:00:00.000Z", "pendingTime": null, "timeFocused": false, "dropped": null, "refused": null, "typedTime": null, "refusedTime": null, "valueFromPickedDay": null}`. `pendingTime` is the time held for a day.
 - **Proof.** `$B screenshot --filename .verify/$RUN/date-time-input.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
-- **Regression.** `vp test run test/date-time-input.test.ts test/date-fields.test.ts test/time-input-form.test.ts`: 35 tests. Add the bug's journey as a new case before the fix.
+- **Regression.** `vp test run test/date-time-input.test.ts test/date-fields.test.ts test/time-input-form.test.ts`: 75 tests. Add the bug's journey as a new case before the fix.
 - **Look.** `vp run parity --only DateTimeInput`: 30 cases. `date-time-input-clear`, `-disabled-value`, `-time-increment`, `-value`, `-value-12h` and `-value-24h-seconds` differ as expected, because the kit shows a numeric date where Astryx shows a long one.
 
 ## Gotchas
 
-- Emptying the date box clears the whole value, the time included. Emptying the time box does nothing: the time comes back on Enter, which submits no form.
+- While `readOnly` or `disabled`, the field hides refused text and shows its value. The text and its error come back after, unless the value changed. For a refused date, only another day counts: it survives a change to the time alone. `test/text-entry.test.ts` crosses what the box holds with what the app changes, and proves it. A bound that comes to allow the text hides it too (#294).
+- While loading, a box takes no edits, except over refused text: then it takes keys until that edit is committed or left.
+- Emptying the date box clears the whole value, the time included. While there is a value, an emptied time box stays empty on Enter or blur, with the error `Enter a time`, and holds the form as a refused time does. A typed time, an arrow, the clear button, an emptied date box or a value the app sets removes the error; another day picked in the field doesn't. Astryx brings the old time back instead. Emptying a time held for a day drops it.
 - While the popup is closed, the port gives the kit the month the next opening shows, not the Model's `month`. The kit takes that month from a Subscription, so the popup opens on `SettledMonthDateTimeInput`, which `RequestedOpenDateTimeInput` causes once `SyncedMonth` had its turn. A log with `FocusedDay`, `BlurredDay`, then `SyncedMonth` means that focus fell to the page's body, where arrows and Escape do nothing.
-- A typed day `min`, `max` or `dateConstraints` refuses, or a time out of range, stays, with an error, until the next edit. A new value also removes a refused time. When both boxes are refused, the date's message shows. Text that isn't a date or a time stays on Enter and reverts on blur.
+- A typed day `min`, `max` or `dateConstraints` refuses, or a time out of range, stays, with an error, until the next edit. A value the app sets also removes a refused time. When both boxes are refused, the date's message shows. Text that isn't a date or a time stays too, as `Invalid date` or `Invalid time`.
 - The calendar moves focus on an animation frame. Wait for the focused day before you press an arrow.
 - The behavior comes from the kit's `DatePicker` and `TimeField` (`node_modules/effect/src/ui/kit/DatePicker.ts` and `TimeField.ts`, whose JSDoc documents it). Joining the halves, the bounds, stepping and the held time are the port's, in `src/DateTimeInput.ts`. Don't edit `node_modules`.
