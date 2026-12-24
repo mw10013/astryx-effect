@@ -309,8 +309,8 @@ export const DateTimeInput = <M>(
                       clearButton(
                         h,
                         `Clear ${options.label}`,
-                        h.button
-                          .attr("type", "button")
+                        picker
+                          .clear(h.button.attr("type", "button"))
                           .on("click", () => options.onEmit?.Cleared()),
                       ),
                     ...fieldEnd(h, { isLoading, status, isAttached: false }),

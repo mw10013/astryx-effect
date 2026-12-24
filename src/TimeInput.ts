@@ -289,6 +289,7 @@ export const TimeInput = <M>(h: Html.H<M>, options: TimeInputOptions<M>) => {
                   `Clear ${options.label}`,
                   h.button
                     .attr("type", "button")
+                    .attr("tabindex", "-1")
                     .on("click", () =>
                       options.onEmit?.Committed(
                         KitTimeField.TimeFieldEvents.Committed({ time: null }),

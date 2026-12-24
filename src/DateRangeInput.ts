@@ -36,7 +36,9 @@ import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex
 import * as stylex from "@stylexjs/stylex";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
+import * as Command from "effect/ui/Command";
 import * as Html from "effect/ui/html/Html";
+import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as KitPopover from "effect/ui/kit/Popover";
 import * as KitRangeCalendar from "effect/ui/kit/RangeCalendar";
 import * as UiSchema from "effect/ui/UiSchema";
@@ -235,7 +237,10 @@ const DateRangeInputMessage = UiSchema.TaggedEnum({
   RequestedOpenDateRangeInput: {},
   RequestedCloseDateRangeInput: {},
   RequestedMonthDateRangeInput: { month: Schema.DateTimeUtc },
+  PressedClearDateRangeInput: {},
 });
+
+const Trigger = Html.ref("AstryxDateRangeInput.trigger", "button");
 
 const openingMonth = (props: DateRangeInputProps) =>
   monthOf({ ...props, value: props.value?.start ?? null });
@@ -259,6 +264,10 @@ const HeldDateRangeInput = Html.component({
       $.evolve({ open: true, month: openingMonth($.props) }),
     RequestedCloseDateRangeInput: ($) => $.evolve({ open: false }),
     RequestedMonthDateRangeInput: ($, { month }) => $.evolve({ month }),
+    PressedClearDateRangeInput: ($) =>
+      $.emit(DateRangeInputEvents.Picked({ range: null })).run(
+        HtmlCommand.Focus.make({ ref: Trigger }).pipe(Command.asNoop),
+      ),
   },
   parts: (p, model) => {
     const anchorId = p.id("anchor");
@@ -297,6 +306,15 @@ const HeldDateRangeInput = Html.component({
           },
           parts: (calendar) => ({
             ...popover,
+            button: p.part("button", (b) => b.ref(Trigger)),
+            clear: p.part("button", (b) =>
+              b
+                .attr("type", "button")
+                .on(
+                  "click",
+                  DateRangeInputMessage.PressedClearDateRangeInput(),
+                ),
+            ),
             calendar,
             anchorId,
             buttonId: p.id("button"),
@@ -462,7 +480,7 @@ export const DateRangeInput = <M>(
   const placeholder = options.placeholder ?? "Select date range";
   const text =
     props.value === null ? "" : formatRange(props.value, props.today);
-  const picked = (range: typeof Range.Type | null) =>
+  const picked = (range: typeof Range.Type) =>
     options.onEmit?.Picked(DateRangeInputEvents.Picked({ range }));
   return HeldDateRangeInput(h, {
     key: options.key,
@@ -510,7 +528,9 @@ export const DateRangeInput = <M>(
               withStyleX(
                 member(
                   field.trigger({
-                    element: elementOf(h, "button").attr("id", field.buttonId),
+                    element: field
+                      .button(elementOf(h, "button"))
+                      .attr("id", field.buttonId),
                     disabled: isOff,
                   }),
                 ),
@@ -539,13 +559,7 @@ export const DateRangeInput = <M>(
                 props.value !== null &&
                 !isOff &&
                 props.readOnly !== true &&
-                clearButton(
-                  h,
-                  `Clear ${options.label}`,
-                  h.button
-                    .attr("type", "button")
-                    .on("click", () => picked(null)),
-                ),
+                clearButton(h, `Clear ${options.label}`, field.clear(h.button)),
               isLoading &&
                 Spinner(h, { size: "sm" }).attr("aria-hidden", "true"),
               status !== undefined &&

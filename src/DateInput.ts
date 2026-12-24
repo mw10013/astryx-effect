@@ -25,7 +25,9 @@ import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex
 import * as stylex from "@stylexjs/stylex";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
+import * as Command from "effect/ui/Command";
 import * as Html from "effect/ui/html/Html";
+import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as KitDatePicker from "effect/ui/kit/DatePicker";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
@@ -134,7 +136,10 @@ const DateInputMessage = UiSchema.TaggedEnum({
   RequestedOpenDateInput: {},
   RequestedCloseDateInput: {},
   RequestedMonthDateInput: { month: Schema.DateTimeUtc },
+  PressedClearDateInput: {},
 });
+
+const Input = Html.ref("AstryxDateInput.input", "input");
 
 /** Clamps today, since the kit focuses no day in a grid with none in range. */
 export const monthOf = ({
@@ -167,6 +172,8 @@ export const HeldDateInput = Html.component({
       $.evolve({ open: true, month: monthOf($.props) }),
     RequestedCloseDateInput: ($) => $.evolve({ open: false }),
     RequestedMonthDateInput: ($, { month }) => $.evolve({ month }),
+    PressedClearDateInput: ($) =>
+      $.run(HtmlCommand.Focus.make({ ref: Input }).pipe(Command.asNoop)),
   },
   parts: (p, model) => {
     const anchorId = p.id("anchor");
@@ -196,6 +203,12 @@ export const HeldDateInput = Html.component({
       },
       parts: (picker) => ({
         ...picker,
+        input: p.part(picker.input, (b) => b.ref(Input)),
+        clear: p.part("button", (b) =>
+          b
+            .attr("tabindex", "-1")
+            .on("click", DateInputMessage.PressedClearDateInput()),
+        ),
         anchorId,
         inputId: p.id("input"),
       }),
@@ -516,8 +529,8 @@ export const DateInput = <M>(h: Html.H<M>, options: DateInputOptions<M>) => {
                   clearButton(
                     h,
                     `Clear ${options.label}`,
-                    h.button
-                      .attr("type", "button")
+                    picker
+                      .clear(h.button.attr("type", "button"))
                       .on("click", () =>
                         options.onEmit?.Picked(
                           DateInputEvents.Picked({ date: null }),

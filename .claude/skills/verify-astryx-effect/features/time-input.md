@@ -124,6 +124,6 @@ $B --raw run-code 'async (page) => {
 
 ## Gotchas
 
-- **Observed bug: clearing loses focus.** After the clear button is pressed by click or by Enter, `document.activeElement` is `body`, because the button unmounts. Astryx's `handleClear` moves focus to the input. Focus the field yourself before you press a key.
+- **Observed bug: clearing loses focus.** After a press on the clear button, `document.activeElement` is `body`, because the button unmounts. The button is out of the tab order, so the keyboard clears by emptying the text. Focus the field yourself before you press a key.
 - `3pm` isn't a time here: the kit's parser needs minutes. Seconds are refused unless the field has `seconds`.
 - Typing, committing and formatting come from the kit's `TimeField` (`node_modules/effect/src/ui/kit/TimeField.ts`, whose JSDoc documents them). Don't edit `node_modules`.

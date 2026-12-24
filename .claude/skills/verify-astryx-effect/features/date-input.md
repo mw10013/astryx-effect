@@ -227,7 +227,6 @@ $B --raw run-code 'async (page) => {
 ## Gotchas
 
 - `dateConstraints` doesn't apply to typed dates. "Meeting" accepts `12/12/2026`, a Saturday, and shows no error. The kit documents that `unavailable` applies only to the calendar grid (`DatePicker.ts`), so the app checks a typed date and sets `props.invalid` and `error`.
-- Observed gap: Clear drops focus to `body`, because the button unmounts. Astryx's `handleClear` moves focus to the input.
 - Every closed field has a button named `Open calendar`, and an open one is named `Close calendar`. Use `.first()` for Departure and `.nth(1)` for Meeting only while both are closed.
 - With two months, the days beside a month repeat in both grids, and the copies are disabled. Scope a day to its grid, such as `grid "December 2026"`.
 - After a dismiss in the selected day's month, the calendar reopens on the day that last had focus, not on the selected day. After browsing to another month, it reopens on the selected day.
