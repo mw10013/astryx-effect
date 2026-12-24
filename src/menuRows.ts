@@ -250,8 +250,7 @@ const rowSizeStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.35 `DropdownMenu/menuRowSize.stylex.ts`: lets the
-// radio overhang the label's line, so its row stays as tall as an action row.
+// Copied from Astryx 0.7.35 `DropdownMenu/menuRowSize.stylex.ts`.
 const indicatorFit = stylex.create({
   sm: { marginBlock: "min(0px, calc((1lh - 20px) / 2))" },
   md: { marginBlock: "min(0px, calc((1lh - 24px) / 2))" },

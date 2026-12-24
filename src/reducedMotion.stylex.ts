@@ -3,7 +3,7 @@
 /**
  * Copied from Astryx 0.7.35 `motion/reducedMotion.stylex.ts`, which it keeps
  * private: the factor a transform's duration takes, zero under a theme that
- * reduces motion for everyone, and the scale of a press, none under one.
+ * reduces motion for everyone.
  */
 
 import * as stylex from "@stylexjs/stylex";

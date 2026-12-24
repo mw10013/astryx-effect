@@ -99,8 +99,6 @@ const FORCED_COLORS = "@media (forced-colors: active)";
 
 // Copied from Astryx 0.7.35 `Button/Button.tsx`.
 const styles = stylex.create({
-  // Where every pointer is coarse, as on a phone, a held finger selects none
-  // of the label.
   noHoldSelection: {
     userSelect: {
       default: null,

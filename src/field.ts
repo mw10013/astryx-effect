@@ -109,13 +109,9 @@ const COARSE = "@media (pointer: coarse)";
 const NOT_DISABLED_HOVER =
   ':hover:not(:focus-within):where(:not(:disabled,[aria-disabled="true"]))';
 const EDITOR = "data-astryx-field-editor";
-/**
- * A status box shows focus only while its editor has it, so its clear or
- * calendar button shows just that button's own ring. A box with no marked
- * editor inside, such as `Selector`'s, which is its own, shows any focus.
- */
 const EDITOR_FOCUSED = ":has([data-astryx-field-editor]:focus)";
-const UNMARKED_FOCUSED = ":focus-within:not(:has([data-astryx-field-editor]))";
+const FOCUSED_WITH_NO_EDITOR_INSIDE =
+  ":focus-within:not(:has([data-astryx-field-editor]))";
 const FOCUS_RING = `inset 0px 0px 0px 2px ${colorVars["--color-accent-muted"]}`;
 
 // Copied from Astryx 0.7.35 `Field/inputStyles.stylex.ts`.
@@ -171,8 +167,7 @@ export const wrapperStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.35 `privateAttributes/focusOwner.stylex.ts`, which
-// marks the box too.
+// Copied from Astryx 0.7.35 `privateAttributes/focusOwner.stylex.ts`.
 export const statusBorderStyles = stylex.create({
   warning: {
     borderColor: {
@@ -181,7 +176,7 @@ export const statusBorderStyles = stylex.create({
         default: colorVars["--color-border-warning"],
         "@media (forced-colors: active)": "Highlight",
       },
-      [UNMARKED_FOCUSED]: {
+      [FOCUSED_WITH_NO_EDITOR_INSIDE]: {
         default: colorVars["--color-border-warning"],
         "@media (forced-colors: active)": "Highlight",
       },
@@ -194,7 +189,7 @@ export const statusBorderStyles = stylex.create({
         default: colorVars["--color-border-error"],
         "@media (forced-colors: active)": "Highlight",
       },
-      [UNMARKED_FOCUSED]: {
+      [FOCUSED_WITH_NO_EDITOR_INSIDE]: {
         default: colorVars["--color-border-error"],
         "@media (forced-colors: active)": "Highlight",
       },
@@ -207,7 +202,7 @@ export const statusBorderStyles = stylex.create({
         default: colorVars["--color-border-success"],
         "@media (forced-colors: active)": "Highlight",
       },
-      [UNMARKED_FOCUSED]: {
+      [FOCUSED_WITH_NO_EDITOR_INSIDE]: {
         default: colorVars["--color-border-success"],
         "@media (forced-colors: active)": "Highlight",
       },
@@ -224,7 +219,7 @@ export const statusHoverShadowStyles = stylex.create({
         "@media (hover: hover)": shadowVars["--shadow-inset-warning"],
       },
       [EDITOR_FOCUSED]: FOCUS_RING,
-      [UNMARKED_FOCUSED]: FOCUS_RING,
+      [FOCUSED_WITH_NO_EDITOR_INSIDE]: FOCUS_RING,
     },
   },
   error: {
@@ -234,7 +229,7 @@ export const statusHoverShadowStyles = stylex.create({
         "@media (hover: hover)": shadowVars["--shadow-inset-error"],
       },
       [EDITOR_FOCUSED]: FOCUS_RING,
-      [UNMARKED_FOCUSED]: FOCUS_RING,
+      [FOCUSED_WITH_NO_EDITOR_INSIDE]: FOCUS_RING,
     },
   },
   success: {
@@ -244,7 +239,7 @@ export const statusHoverShadowStyles = stylex.create({
         "@media (hover: hover)": shadowVars["--shadow-inset-success"],
       },
       [EDITOR_FOCUSED]: FOCUS_RING,
-      [UNMARKED_FOCUSED]: FOCUS_RING,
+      [FOCUSED_WITH_NO_EDITOR_INSIDE]: FOCUS_RING,
     },
   },
 });
@@ -628,8 +623,7 @@ export interface GroupFieldControl extends FieldControl {
   readonly group: FieldParts["group"];
 }
 
-/** A kit part that also marks its element as the field's editor. */
-const editor = (part: FieldParts["control"]): FieldParts["control"] =>
+const markAsEditor = (part: FieldParts["control"]): FieldParts["control"] =>
   View.wrapPart(
     part,
     <B extends Parameters<typeof part>[0]>(element: B): ReturnType<B["attr"]> =>
@@ -888,8 +882,8 @@ export const TextField = <M>(
         xstyle: isAttached ? fieldStyles.attachedStatusLayer : undefined,
       });
       const control = options.control({
-        control: editor(field.control),
-        member: editor(field.member),
+        control: markAsEditor(field.control),
+        member: markAsEditor(field.member),
         group: field.group,
         status,
         isAttached,
