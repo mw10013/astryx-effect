@@ -199,6 +199,27 @@ describe("Typeahead keyboard", () => {
   );
 
   it(
+    "Enter on a read-only value submits the form",
+    () =>
+      withPage(async (page) => {
+        const field = page.getByRole("combobox", {
+          name: "Browsed city",
+          exact: true,
+        });
+        await field.focus();
+        for (const submits of ["submits=1", "submits=2"]) {
+          await page.keyboard.press("Enter");
+          assert.isFalse(await isOpenAfterDraw(field));
+          assert.strictEqual(
+            await page.locator("#submits").textContent(),
+            submits,
+          );
+        }
+      }, "read-only"),
+    60_000,
+  );
+
+  it(
     "closes on a press outside after an Enter that picked nothing",
     () =>
       withPage(async (page) => {

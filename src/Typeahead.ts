@@ -23,11 +23,12 @@
  *
  * A selected value shows as Astryx's token over the input. Pressing the field,
  * typing or opening the list edits the value: the token goes and the input
- * shows the text. Enter on the token opens the list. Picking an item or leaving
- * the field shows the token again. Each new list highlights its first item, so
- * Enter picks it, as Astryx's does. With `hasEntriesOnFocus`, an empty field
- * opens its list on focus, and a press opens it at any length; without it the
- * list opens from `minQueryLength` characters.
+ * shows the text. Enter on the token opens the list, unless the field is
+ * read-only. Picking an item or leaving the field shows the token again. Each
+ * new list highlights its first item, so Enter picks it, as Astryx's does. With
+ * `hasEntriesOnFocus`, an empty field opens its list on focus, and a press
+ * opens it at any length; without it the list opens from `minQueryLength`
+ * characters.
  *
  * Unlike Astryx's, a disabled field is natively `disabled`, as the kit makes
  * it, so it leaves the tab order. The token is not its own tab stop: focus
@@ -458,7 +459,7 @@ const HeldTypeahead = Html.component({
             ({ composing, key }) => {
               if (key !== "Enter" || composing) return undefined;
               if (open) return TypeaheadMessage.PressedTypeaheadEnter();
-              return showToken
+              return showToken && props.readOnly !== true
                 ? TypeaheadMessage.RequestedOpenTypeahead()
                 : undefined;
             },

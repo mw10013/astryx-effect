@@ -34,7 +34,7 @@
       });
 
       // A handled submit is cancelled, so it never leaves the page.
-      const browsed = (h, model) =>
+      const browsed = (h, model, props) =>
         h.form
           .on("submit", () => Message.Submitted())
           .children(
@@ -42,7 +42,7 @@
               key: "browsed",
               label: "Browsed city",
               hasEntriesOnFocus: true,
-              props: { items: CITIES, value: model.city },
+              props: { items: CITIES, value: model.city, ...props },
               onEmit: { Picked: ({ value }) => Message.Picked({ value }) },
             }),
           );
@@ -76,6 +76,8 @@
               onEmit: { Picked: ({ value }) => Message.Picked({ value }) },
             }),
             place === "form" && browsed(h, model),
+            place === "read-only" &&
+              browsed(h, { city: "par" }, { readOnly: true }),
             place === "dialog" &&
               Dialog(
                 h,

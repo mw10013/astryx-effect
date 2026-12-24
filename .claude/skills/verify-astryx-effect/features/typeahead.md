@@ -8,7 +8,7 @@ A search field. Typing filters the list, the arrow keys move the highlight, Ente
 - `ta-arrows`: ArrowDown and ArrowUp move the highlight.
 - `ta-enter`: Enter picks the highlighted item, closes the list and shows the token.
 - `ta-enter-none`: Enter with no row highlighted leaves the list open and the text as typed.
-- `ta-enter-form`: in a form, Enter submits only while the list is closed and no token shows. Enter on the token edits the value and opens the list, with no row highlighted.
+- `ta-enter-form`: in a form, Enter submits only while the list is closed and no token shows. Enter on the token edits the value and opens the list, with no row highlighted; on a read-only field it submits.
 - `ta-escape`: Escape closes an open list. On a closed field, it clears the value.
 - `ta-entries-on-focus`: with `hasEntriesOnFocus`, focusing an empty field opens the full list.
 
@@ -16,7 +16,7 @@ A search field. Typing filters the list, the arrow keys move the highlight, Ente
 
 - `${URL}components/typeahead`, example "Pick" (`combobox "City"`, with the text `Picked: …` under it). Source: `site/showcase/typeahead/examples/TypeaheadPick.ts`. Items: New York, London, Paris, Tokyo, Sydney, San Francisco.
 - The same page has `combobox "Search"` (entries on focus), the `Fruit (sm|md|lg)` sizes and `Reviewer` (states).
-- Browser test: `test/typeahead.test.ts`, page `test/typeahead-client/index.html`. Items: New York, London, Paris, San Francisco. It writes `picked=<value>` to an `<output>`, with the item's value (`sfo`), not its label. Its entries-on-focus Enter case is `it.fails`, so a clean run reports `9 passed | 1 expected fail`. `?place=form` and `?place=dialog` add `combobox "Browsed city"` in a form, for Enter with no row highlighted and on the token. It counts the submits in `submits=`.
+- Browser test: `test/typeahead.test.ts`, page `test/typeahead-client/index.html`. Items: New York, London, Paris, San Francisco. It writes `picked=<value>` to an `<output>`, with the item's value (`sfo`), not its label. Its entries-on-focus Enter case is `it.fails`, so a clean run reports `10 passed | 1 expected fail`. `?place=form` and `?place=dialog` add `combobox "Browsed city"` in a form, for Enter with no row highlighted and on the token. `?place=read-only` adds it read-only with Paris as its value. It counts the submits in `submits=`.
 
 ## Driving it with Playwright CLI and inspect
 
