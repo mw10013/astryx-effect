@@ -605,9 +605,12 @@ const hoverOpens = eachActedStep((move, { subject }) => {
   const isFocusOpening =
     layer === "tooltip" && step.do === "tab-to" && step.part === "field";
   if (isFocusOpening) return isOpen ? undefined : `${did} opened nothing`;
+  // The mouse gives a menu's row focus on its way out, which no user asked for.
+  const isFocusChosen =
+    layer === "tooltip" ||
+    done.some((one) => one.do === "key" || isPress(one, "field"));
   const isThere =
-    after.focus.on === "field" ||
-    after.focus.inPopup ||
+    (isFocusChosen && (after.focus.on === "field" || after.focus.inPopup)) ||
     isMouseOver([...done, step]);
   const hasLeft = step.do === "leave" || isKey(step, "Tab", "Shift+Tab");
   return hasLeft && isOpen && !isThere ? `${did} left it open` : undefined;

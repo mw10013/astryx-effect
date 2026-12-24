@@ -696,8 +696,14 @@ describe("a menu that hovering opens", () => {
       [
         ...inDialog(HOVER, { layers: ["dialog"], focus: "before" }, {}),
         ...inDialog(LEAVE, MENU, {}),
+        ...rulesOf(
+          trace(topNavMenu, { focus: "body" }, [
+            [HOVER, { layers: ["popup"] }],
+            [LEAVE, { focus: 'menuitem "Analytics"' }],
+          ]),
+        ),
       ],
-      ["hover-opens", "hover-opens"],
+      ["hover-opens", "hover-opens", "hover-opens"],
     );
   });
 
