@@ -14,18 +14,103 @@ import {
 declare global {
   interface Window {
     portNames: (isPhone: boolean) => readonly string[];
-    lostFocus: (name: string) => Promise<readonly string[]>;
+    problemsWith: (name: string) => Promise<readonly string[]>;
   }
 }
 
-const PAGES = 4;
+const PAGES = 8;
 const UNTHROTTLED_FRAMES = [
   "--disable-frame-rate-limit",
   "--disable-gpu-vsync",
 ];
+const DESKTOP_SCENES = [
+  "Typeahead",
+  "Tokenizer",
+  "Selector",
+  "MultiSelector",
+  "MultiSelector with search",
+  "MultiSelector's search",
+  "DateInput",
+  "DateTimeInput",
+  "DateRangeInput",
+  "DateRangeInput, open",
+  "TimeInput",
+  "NumberInput",
+  "TextInput",
+  "TextArea",
+  "Slider",
+  "Slider with a range",
+  "FileInput, input",
+  "FileInput, dropzone",
+  "CheckboxInput",
+  "Switch",
+  "SelectableCard",
+  "CheckboxList",
+  "RadioList",
+  "SegmentedControl",
+  "Button",
+  "ListItem, none",
+  "ListItem, disc",
+  "ListItem, decimal",
+  "Token",
+  "Token, removable",
+  "Thumbnail",
+  "Banner",
+  "EmptyState",
+  "EmptyState, control in description",
+  "Breadcrumbs",
+  "CodeBlock",
+  "Toast",
+  "Layout",
+  "MetadataList",
+  "DialogHeader",
+  "Lightbox",
+  "Pagination",
+  "TabList",
+  "Toolbar",
+  "TopNav",
+  "TopNav, start",
+  "TopNav, mobile bar",
+  "TopNavHeading",
+  "SideNavHeading",
+  "SideNavItem",
+  "SideNavSection",
+  "SideNav",
+  "SideNav without a collapse button",
+  "SideNav, control in top content",
+  "SideNav, topbar",
+  "SideNav, drawer content",
+  "AppShell",
+  "AppShell, topNav function, desktop",
+  "Table, sort",
+  "Table, control in headerEnd",
+  "Table, selection",
+  "Calendar",
+  "Typeahead in an InputGroup",
+  "Tokenizer in an InputGroup",
+  "Selector in an InputGroup",
+  "MultiSelector in an InputGroup",
+  "MultiSelector with search in an InputGroup",
+  "DateInput in an InputGroup",
+  "TimeInput in an InputGroup",
+  "NumberInput in an InputGroup",
+  "TextInput in an InputGroup",
+];
+const PHONE_SCENES = [
+  "AppShell, topNav function, phone",
+  "AppShell, phone drawer",
+];
 const VIEWPORTS = [
-  { isPhone: false, viewport: { width: 1280, height: 800 } },
-  { isPhone: true, viewport: { width: 500, height: 800 } },
+  {
+    isPhone: false,
+    scenes: DESKTOP_SCENES,
+    viewport: { width: 1280, height: 800 },
+  },
+  {
+    isPhone: true,
+    scenes: PHONE_SCENES,
+    viewport: { width: 500, height: 800 },
+  },
 ];
 
 describe("A port's control beside siblings that come and go", () => {
@@ -62,7 +147,7 @@ describe("A port's control beside siblings that come and go", () => {
 
   it.each(VIEWPORTS)(
     "keeps focus, phone width: $isPhone",
-    async ({ isPhone, viewport }) => {
+    async ({ isPhone, scenes, viewport }) => {
       const open = async () => {
         const page = await browser.newPage({ viewport });
         await page.goto(server.resolvedUrls?.local[0] ?? "");
@@ -74,25 +159,25 @@ describe("A port's control beside siblings that come and go", () => {
         (phone) => window.portNames(phone),
         isPhone,
       );
+      assert.sameMembers([...names], scenes);
       const rest = Array.from(
         { length: Math.min(PAGES, names.length) - 1 },
         open,
       );
       const queue = names.values();
-      const lost: Record<string, readonly string[]> = {};
+      const problems: Record<string, readonly string[]> = {};
       await Promise.all(
         [first, ...(await Promise.all(rest))].map(async (page) => {
           for (const name of queue) {
-            const changes = await page.evaluate(
-              (port) => window.lostFocus(port),
+            const found = await page.evaluate(
+              (port) => window.problemsWith(port),
               name,
             );
-            if (changes.length > 0) lost[name] = changes;
+            if (found.length > 0) problems[name] = found;
           }
         }),
       );
-      assert.isAbove(names.length, 0);
-      assert.deepStrictEqual(lost, {});
+      assert.deepStrictEqual(problems, {});
     },
     180_000,
   );
