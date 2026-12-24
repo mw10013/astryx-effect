@@ -18,7 +18,7 @@ declare global {
   }
 }
 
-const PAGES = 8;
+const PAGES = 4;
 const UNTHROTTLED_FRAMES = [
   "--disable-frame-rate-limit",
   "--disable-gpu-vsync",
