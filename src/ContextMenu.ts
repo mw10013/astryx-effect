@@ -197,33 +197,37 @@ export const ContextMenu = <M>(h: Html.H<M>, props: ContextMenuProps<M>) =>
               props.menuWidth === undefined
                 ? styles.popover
                 : styles.popoverCustomWidth(cssSize(props.menuWidth)),
-              layerAnimations.below,
             ]),
           )
           .children(
-            menu
-              .popup(
-                withStyleX(
-                  withThemeProps(elementOf(h, "div"), "context-menu", {}),
-                  [
-                    styles.menu,
-                    props.menuMaxHeight !== undefined &&
-                      styles.menuMaxHeight(cssSize(props.menuMaxHeight)),
-                    surfaceEdgeStyles.edgeKeepingFocus,
-                  ],
+            // Not on the positioner, whose transform would shrink the kit's
+            // fixed press blocker to the menu, nor on the popup, whose
+            // animations the kit finishes before it closes.
+            withStyleX(elementOf(h, "div"), layerAnimations.below).children(
+              menu
+                .popup(
+                  withStyleX(
+                    withThemeProps(elementOf(h, "div"), "context-menu", {}),
+                    [
+                      styles.menu,
+                      props.menuMaxHeight !== undefined &&
+                        styles.menuMaxHeight(cssSize(props.menuMaxHeight)),
+                      surfaceEdgeStyles.edgeKeepingFocus,
+                    ],
+                  ),
+                )
+                .attr("aria-label", props.label ?? "Context menu")
+                .onMount(HoldFittingMenu())
+                .children(
+                  menuRows(
+                    h,
+                    menu,
+                    props.props.items,
+                    props.items,
+                    props.size ?? "md",
+                  ),
                 ),
-              )
-              .attr("aria-label", props.label ?? "Context menu")
-              .onMount(HoldFittingMenu())
-              .children(
-                menuRows(
-                  h,
-                  menu,
-                  props.props.items,
-                  props.items,
-                  props.size ?? "md",
-                ),
-              ),
+            ),
           ),
       ),
   });
