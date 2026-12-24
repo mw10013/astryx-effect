@@ -20,7 +20,6 @@ export const MultiSelectorSections = Html.component({
       placeholder: "Any fabric",
       triggerDisplay: "labels",
       indicatorPosition: "end",
-      hasClear: true,
       width: 320,
       options: [
         {

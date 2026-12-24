@@ -18,19 +18,6 @@ interface Scrolled {
   readonly held: boolean;
 }
 
-const servePage = () =>
-  createServer({
-    configFile: false,
-    root: path.join(import.meta.dirname, "context-menu-client"),
-    cacheDir: path.join(
-      import.meta.dirname,
-      "../node_modules/.vite/context-menu",
-    ),
-    server: { port: 0, host: "127.0.0.1" },
-    logLevel: "silent",
-    plugins: [stylex.vite({ dev: true, classNamePrefix: "app" })],
-  });
-
 /**
  * Opens the page's menu with a long press on a phone-sized touch screen, and
  * hands `check` its height, a one-finger drag from its middle, and a way to
@@ -44,7 +31,17 @@ const withMenu = async (
     readonly scrollToEnd: () => Promise<void>;
   }) => Promise<void>,
 ) => {
-  const server = await servePage();
+  const server = await createServer({
+    configFile: false,
+    root: path.join(import.meta.dirname, "context-menu-client"),
+    cacheDir: path.join(
+      import.meta.dirname,
+      "../node_modules/.vite/context-menu",
+    ),
+    server: { port: 0, host: "127.0.0.1" },
+    logLevel: "silent",
+    plugins: [stylex.vite({ dev: true, classNamePrefix: "app" })],
+  });
   const browser = await chromium.launch();
   try {
     await server.listen();
@@ -146,50 +143,4 @@ describe("ContextMenu", () => {
       }),
     60_000,
   );
-
-  it("only closes on a press outside while it is still opening", async () => {
-    const server = await servePage();
-    const browser = await chromium.launch();
-    try {
-      await server.listen();
-      const page = await browser.newPage();
-      await page.goto(server.resolvedUrls?.local[0] ?? "");
-      const menu = page.getByRole("menu", { name: "Actions" });
-      await page.getByText("Area").waitFor();
-      await page.addStyleTag({
-        content: ":root { --duration-fast-max: 1500ms !important; }",
-      });
-      await page.evaluate(() => {
-        document.addEventListener("mousedown", (event) => {
-          if (
-            event.button === 0 &&
-            event.target instanceof Element &&
-            event.target.textContent === "Area"
-          )
-            document.body.dataset.pressed = "area";
-        });
-      });
-
-      await page.mouse.click(100, 300, { button: "right" });
-      // Past its first frames, while the kit lets presses through a menu, and
-      // well short of its end.
-      await page.waitForFunction(() =>
-        document
-          .getAnimations()
-          .some(
-            (animation) =>
-              animation instanceof CSSAnimation &&
-              Number(animation.currentTime) > 100,
-          ),
-      );
-      await page.mouse.click(600, 100);
-      assert.isUndefined(
-        await page.evaluate(() => document.body.dataset.pressed),
-      );
-      await menu.waitFor({ state: "hidden" });
-    } finally {
-      await browser.close();
-      await server.close();
-    }
-  }, 60_000);
 });

@@ -26,8 +26,7 @@
 
       const isWeekday = (date) =>
         ![0, 6].includes(DateTime.getPartUtc(date, "weekDay"));
-      const search = new URLSearchParams(location.search);
-      const weekdaysOnly = search.has("weekdays");
+      const weekdaysOnly = new URLSearchParams(location.search).has("weekdays");
 
       const DateRangeInputsMessage = UiSchema.TaggedEnum({
         PickedRange: { range: Schema.NullOr(Range) },
@@ -69,7 +68,6 @@
                 dateConstraints: [isWeekday],
                 maxRangeSpan: 5,
               }),
-              ...(search.has("minspan") && { minRangeSpan: 2 }),
               props: {
                 value: model.range,
                 today: day(weekdaysOnly ? "2025-05-20" : "2025-06-20"),

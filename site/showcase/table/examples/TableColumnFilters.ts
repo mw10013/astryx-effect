@@ -10,9 +10,7 @@ import {
   TableFilterValue,
 } from "astryx-effect/Table.ts";
 import * as Schema from "effect/Schema";
-import * as Command from "effect/ui/Command";
 import * as Html from "effect/ui/html/Html";
-import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as UiSchema from "effect/ui/UiSchema";
 
 interface Job {
@@ -107,8 +105,6 @@ const COLUMNS: readonly TableColumn<Job, TableColumnFiltersMessage>[] = [
   },
 ];
 
-const JobsTable = Html.ref("JobsTable", "div");
-
 export const TableColumnFilters = Html.component({
   name: "TableColumnFilters",
   model: Schema.Struct({
@@ -123,10 +119,7 @@ export const TableColumnFilters = Html.component({
         $.evolve({
           filters: (filters) => setTableFilter(filters, columnKey, value),
         }),
-      ClearedFilters: () =>
-        $.evolve({ filters: () => ({}) }).run(
-          HtmlCommand.Focus.make({ ref: JobsTable }).pipe(Command.asNoop),
-        ),
+      ClearedFilters: () => $.evolve({ filters: () => ({}) }),
     }),
   view: (h, model) =>
     Table(h, {
@@ -147,7 +140,5 @@ export const TableColumnFilters = Html.component({
           onPress: TableColumnFiltersMessage.ClearedFilters(),
         }),
       }),
-    })
-      .ref(JobsTable)
-      .attr("tabindex", "-1"),
+    }),
 });

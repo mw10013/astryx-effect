@@ -15,7 +15,7 @@ A menu over an area of the page. A right click or a long press opens it at the p
 
 - `${URL}components/context-menu`, example "Actions": a card reading `model-001`, which opens `menu "Folder actions"`. The line under the name turns from `Right-click, or focus and press Shift+F10` into `Picked …`. Source: `site/showcase/context-menu/examples/ContextMenuActions.ts`. Rows: Rename, Duplicate, Archive (disabled), Move to Trash.
 - The same page has "Small radio group": a card reading `Viewing as Icons. Right-click to change.`, which opens `menu "View options"`. Source: `site/showcase/context-menu/examples/ContextMenuRadio.ts`. Rows, in `group "View as"`: Icons, List, Columns.
-- Browser test: `test/context-menu.test.ts`, page `test/context-menu-client/index.html`. It opens the menu with a long press on a phone-sized touch screen, then drags on it: a long menu scrolls and the page does not, and `menuMaxHeight` lifts the 300px cap. Another test presses outside the menu while it is still opening. It covers no key and no pick.
+- Browser test: `test/context-menu.test.ts`, page `test/context-menu-client/index.html`. It opens the menu with a long press on a phone-sized touch screen, then drags on it: a long menu scrolls and the page does not, and `menuMaxHeight` lifts the 300px cap. It covers no key and no pick.
 
 ## Driving it with Playwright CLI and inspect
 
@@ -157,7 +157,7 @@ Preconditions:
   }'
   ```
 
-  It returns `[[["Icons"],["List"],["Columns"]],"Viewing as Columns. Right-click to change."]`: Enter picks List, a click picks Columns, one open menu takes both picks, and Escape closes it.
+  It returns `[[["Icons"],["List"],["Columns"]],"Viewing as Columns. Right-click to change."]`: Enter picks List, a click picks Columns, one open menu takes both picks, and Escape closes it. The keyboard pick comes first, because a click leaves the pointer resting on a row, and a still pointer takes the highlight back from the arrow keys (see Gotchas).
 
 - **Dismiss.**
 
@@ -186,30 +186,6 @@ Preconditions:
   ```
 
   It returns `["Escape: model-001Right-click, or focus and press Shift+F10","Tab: model-001Right-click, or focus and press Shift+F10","outside: model-001Right-click, or focus and press Shift+F10"]`. Each value is the focused element after the close.
-
-- **Press outside while the menu opens.** The `Code` tab under the press must not switch, however soon the press comes after the first two frames.
-
-  ```sh
-  $B --raw run-code 'async (page) => {
-    await page.reload();
-    await page.mouse.move(5, 5);
-    const area = page.getByText("model-001", { exact: true });
-    const tab = page.getByRole("tab", { name: "Code", exact: true }).first();
-    const box = await tab.boundingBox();
-    await area.click({ button: "right" });
-    await page.waitForFunction(() => document.activeElement?.closest("[role=menu]"));
-    const opening = await page.evaluate(async () => {
-      for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
-      return document.activeElement.parentElement.getAnimations({ subtree: true }).length > 0;
-    });
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-    await page.getByRole("menu", { name: "Folder actions", exact: true }).waitFor({ state: "hidden" });
-    await page.waitForFunction(() => document.activeElement?.textContent.startsWith("model-001"));
-    return [opening, await tab.getAttribute("aria-selected")];
-  }'
-  ```
-
-  It returns `[true,"false"]`: the animation was running, and the press only closed the menu and gave focus back to the area.
 
 - **Long press.** CDP sends the touch, so the page needs no touch emulation.
 
@@ -242,14 +218,38 @@ Preconditions:
 - **Read the keys.** After the keyboard recipe, `list_entries` with `"filter":"messages"` shows, on the instance whose path ends `ContextMenuActions[]/Menu[]`, `PressedContextKey`, then `ShowedPopup`, then one `PressedKey` per key. On `ContextMenuActions[]` it shows `RequestedOpen` caused by the `PressedContextKey`, then `Picked` and `RequestedClose`, both caused by the Enter's `PressedKey`. `get_entry` on that `PressedKey` shows the source `keydown`, `"key": "Enter"`, `"action": {"value": "duplicate", "kind": "item", "closeOnClick": true}`, and the events `Picked` and `RequestedClose` with `"reason": "item-press"`. A right click logs `PressedContextTrigger`, a held touch `TouchedContextTrigger`, and a press outside `PressedOutside`.
 - **End state.** After the keyboard recipe, `get_state` on the `ContextMenuActions[]` instance returns `{"open": false, "picked": "duplicate"}`. On its `Menu[]`, the Model has `"mounted": false`, `"active": null` and `"closeReason": "item-press"`. While the menu is open, `active` holds the highlighted row's value.
 - **Proof.** `$B screenshot --filename .verify/$RUN/context-menu.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
-- **Regression.** `vp test run test/context-menu.test.ts`: 4 tests. Add the bug's journey as a new case before the fix.
+- **Regression.** `vp test run test/context-menu.test.ts`: 3 tests. Add the bug's journey as a new case before the fix.
 - **Look.** `vp run parity --only ContextMenu`: 5 cases. `context-menu-sm`, `context-menu-md`, `context-menu-lg` and `context-menu-menu-width` differ as expected, because the kit puts the corner at (2, -5) from the pointer and highlights no row. `context-menu-closed` matches.
 
 ## Gotchas
 
-- The kit handles a pointer move about a frame late, so a key sent within about 35 ms of the pointer reaching a row can lose to it. In a script that clicks a row and at once presses ArrowDown and Enter, the late `MovedPointer` can put the highlight back on the row under the pointer. Focus then ends there, and an Enter that comes after it picks that row or nothing. Wait 50 ms after the click. The pointer did move, so this isn't a still pointer taking the highlight, and a hand isn't fast enough to cause it (#226).
-- For its first frame or so, the menu lets a press through to the page: the kit gives a positioner `pointer-events: none` until its first frames have run (`positioner` in `Menu.ts`). Every kit menu does this, and only a script presses that fast. Wait two animation frames after focus reaches the menu.
-- Before you measure the menu or click a row, wait for the opening animation, as the recipes do with `getAnimations`. `menu.waitFor()` alone returns too early: the offset reads about `[6,-9]`, and a `click({ force: true })` on a row can land outside the menu and close it. Keys work at once, Escape included.
+- **Observed, looks like a bug: a still pointer takes the highlight back from the arrow keys.** Click a row, leaving the pointer on it, then press ArrowDown and Enter. In 2 of 4 runs Enter picked nothing and focus went back to the row under the pointer, though the pointer never moved. Moving the pointer off the menu instead clears the highlight. TopNavMenu shows the same thing in the kit's `Menu` (see `top-nav-menu.md`). A recipe that mixes mouse and keys does the keys first.
+- Observed bug: for the 165 ms of the opening animation, a press outside goes through to the page. The same press on the "Actions" example's `Code` tab only closes a settled menu, but switches the tab when the menu is still opening. A press then on empty page also leaves focus on `main`, not on the area. The kit's blocker is a fixed layer inside the positioner, and `src/ContextMenu.ts` puts `layerAnimations.below`, which animates `transform`, on that positioner. A transform makes the blocker as small as the menu until the animation ends. This recipe shows it, and returns `[["settled","false"],["opening","true"]]`, the tab's `aria-selected` after each press:
+
+  ```sh
+  $B --raw run-code 'async (page) => {
+    await page.reload();
+    await page.mouse.move(5, 5);
+    const area = page.getByText("model-001", { exact: true });
+    const tab = page.getByRole("tab", { name: "Code", exact: true }).first();
+    const box = await tab.boundingBox();
+    const at = [box.x + box.width / 2, box.y + box.height / 2];
+    const seen = [];
+    for (const settle of [true, false]) {
+      await area.click({ button: "right" });
+      await page.waitForFunction((settle) => {
+        const menu = document.activeElement?.closest("[role=menu]");
+        return menu && (!settle || menu.parentElement.getAnimations({ subtree: true }).length === 0);
+      }, settle);
+      await page.mouse.click(...at);
+      await page.getByRole("menu", { name: "Folder actions", exact: true }).waitFor({ state: "hidden" });
+      seen.push([settle ? "settled" : "opening", await tab.getAttribute("aria-selected")]);
+    }
+    return seen;
+  }'
+  ```
+
+- So wait for the animation before you press with the mouse or measure the menu, as the recipes do with `getAnimations`. `menu.waitFor()` alone returns too early: the offset reads about `[6,-9]`, and a `click({ force: true })` on a row can land outside the menu and close it. Keys work at once, Escape included.
 - Real focus moves to the highlighted row. There is no `aria-activedescendant`.
 - A disabled row can hold the highlight. That is the kit's documented behavior, not a bug.
 - The area is a `div` with `tabindex="0"` and no role or name. Reach it through its text. The recipes pass `run-code` a single-quoted string, so they hold no `'`.

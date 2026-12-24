@@ -104,7 +104,7 @@ export const FormLayoutOmittedProps = {
   defaultEntryErrorBehavior: {
     rule: "kit-owns-it",
     reason:
-      "No field here takes `entryErrorBehavior`: DateInput, DateTimeInput and TimeInput always show refused text as invalid on Enter or blur, and the kit's number field reverts text it can't read.",
+      "No field here raises an entry error: the kit's date, time and number fields revert text they can't read, so DateInput, DateTimeInput, TimeInput and NumberInput leave out `entryErrorBehavior`.",
   },
 } satisfies OmittedProps;
 

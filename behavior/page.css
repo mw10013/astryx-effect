@@ -1,6 +1,0 @@
-.unmoving-uncovered-row {
-  display: grid;
-  grid-template-columns: 60px 260px 60px 60px;
-  gap: 8px;
-  align-items: start;
-}

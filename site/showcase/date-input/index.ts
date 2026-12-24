@@ -9,7 +9,7 @@ export const showcase: Showcase = {
   slug: "date-input",
   name: "DateInput",
   description:
-    "A labelled date field whose value lives in your model: type a date, or pick one from the calendar in its popover. A form without the browser's checks holds its submit with `onEntryErrorChange`, as DateTimeInput's form example does.",
+    "A labelled date field whose value lives in your model: type a date, or pick one from the calendar in its popover.",
   examples: [
     {
       id: "trip",

@@ -15,12 +15,7 @@
  * row while the list stays open, and the form inputs. It emits `Picked`, the
  * whole new selection, and `Created`. With `hasSearch`, the kit's combobox
  * clears the query on a pick that it filtered, and the kit's matcher ignores
- * accents and punctuation besides case. Enter in the search never submits a
- * form and Space there types, as in Astryx, and Shift+Tab closes the list and
- * returns to the trigger, as without search; Astryx's goes on to the field
- * before it.
- *
- * A read-only selector opens no list.
+ * accents and punctuation besides case.
  *
  * The selector holds whether its list is open, the search's text, and the
  * values selected when the list opened, so each run of options and each
@@ -29,11 +24,9 @@
  * list draws, or none of them. With `hasCreate`, so is the `Create "<query>"`
  * row, drawn first while the trimmed query equals no option's label under the
  * kit's matcher. Picking it emits `Created`, the query and the selection with
- * it added, and the app adds the option. Unlike Astryx's, a query that is an
- * option's value lists that option instead: a created option's value is its
- * text, so creating it would give two options one value. The kit's
- * `autoHighlight` highlights the first row as the query changes, so Enter
- * picks the create row where Astryx's Enter creates with no row highlighted.
+ * it added, and the app adds the option. The kit's `autoHighlight` highlights
+ * the first row as the query changes, so Enter picks the create row where
+ * Astryx's Enter creates with no row highlighted.
  *
  * The bordered box is a `<div>` around the kit's trigger `<button>`, as in
  * Astryx; the button's `::after` covers the box, so a press anywhere on it
@@ -69,9 +62,7 @@ import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex
 import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
 import * as stylex from "@stylexjs/stylex";
 import * as Schema from "effect/Schema";
-import * as Command from "effect/ui/Command";
 import * as Html from "effect/ui/html/Html";
-import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as KitCombobox from "effect/ui/kit/Combobox";
 import * as KitSelect from "effect/ui/kit/Select";
 import * as UiSchema from "effect/ui/UiSchema";
@@ -103,7 +94,6 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { HoldListLayer, keepInputKeys } from "./listField.ts";
 import { LOCALE } from "./locale.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { Spinner } from "./Spinner.ts";
@@ -623,7 +613,6 @@ const HeldProps = Schema.Struct({
   selectAllLabel: Schema.String,
   /** A search that can create: `hasSearch` and `hasCreate`, not loading. */
   hasCreate: Schema.Boolean,
-  hasClear: Schema.Boolean,
 });
 type HeldProps = typeof HeldProps.Type;
 
@@ -651,13 +640,10 @@ const MultiSelectorMessage = UiSchema.TaggedEnum({
   RequestedOpenMultiSelector: {},
   RequestedCloseMultiSelector: {},
   RequestedMultiSelectorQuery: { query: Schema.String },
-  PressedMultiSelectorEnter: {},
   HighlightedMultiSelector: { isKey: Schema.Boolean },
   PickedMultiSelector: { value: KitSelect.SelectValue },
   ClearedMultiSelector: {},
 });
-
-const Trigger = Html.ref("MultiSelectorTrigger", "button");
 
 type Item = KitSelect.SelectItem;
 
@@ -702,14 +688,12 @@ const filter = KitCombobox.makeComboboxFilter(LOCALE);
  * matches, no dividers, and no section left empty.
  */
 const blocksOf = (
-  { options, hasCreate }: HeldProps,
+  options: readonly MultiSelectorOption[],
   first: ReadonlySet<string>,
   query: string,
 ): readonly Block[] => {
   const matches = (item: Item) =>
-    query === "" ||
-    filter.contains(item.label, query) ||
-    (hasCreate && item.value === query.trim());
+    query === "" || filter.contains(item.label, query);
   const ordered = (items: readonly Item[]) => [
     ...items.filter((item) => first.has(item.value)),
     ...items.filter((item) => !first.has(item.value)),
@@ -759,14 +743,13 @@ interface Listing {
   readonly kitItems: readonly Item[];
 }
 
-/** The create row for a query no option's value or, as Astryx's `hasLabel`, label equals. */
+/** The create row for a query no option's label equals, as Astryx's `hasLabel`. */
 const createOf = (props: HeldProps, query: string): Item | undefined => {
   const trimmed = query.trim();
   if (!props.hasCreate || trimmed === "") return undefined;
   const isTaken = itemsOf(props.options).some(
-    ({ label, value }) =>
-      value === trimmed ||
-      (filter.contains(label, trimmed) && filter.contains(trimmed, label)),
+    ({ label }) =>
+      filter.contains(label, trimmed) && filter.contains(trimmed, label),
   );
   return isTaken
     ? undefined
@@ -776,7 +759,7 @@ const createOf = (props: HeldProps, query: string): Item | undefined => {
 const listingOf = (props: HeldProps, model: HeldModel): Listing => {
   const query = props.hasSearch ? model.query : "";
   const blocks = blocksOf(
-    props,
+    props.options,
     new Set(model.open ? model.first : props.value),
     query,
   );
@@ -839,10 +822,10 @@ const pickedValue = (
 /**
  * The kit's `Select` with `multiple`, or with `hasSearch` its `Combobox`
  * with `multiple` and `inputInPopup`, holding `open`, the query and the
- * values selected at opening in its Model. Its parts are the ones both kit
- * lists share, `box`, the id the popup lines up with, `clear`, the clear
- * button, `search`, the combobox's input and empty parts with `hasSearch`,
- * and the listing.
+ * values selected at opening in its Model. It grants each request and emits
+ * `Picked`. Its parts are the ones both kit lists share, `box`, the id the
+ * popup lines up with, `clear`, the clear button, `search`, the combobox's
+ * input and empty parts with `hasSearch`, and the listing.
  */
 const HeldMultiSelector = Html.component({
   name: "AstryxMultiSelector",
@@ -855,12 +838,9 @@ const HeldMultiSelector = Html.component({
   init: () => ({ open: false, query: "", first: [], isKeyHighlight: false }),
   update: {
     RequestedOpenMultiSelector: ($) =>
-      $.props.readOnly === true
-        ? $.model
-        : $.evolve({ open: true, first: $.props.value }),
+      $.evolve({ open: true, first: $.props.value }),
     RequestedCloseMultiSelector: ($) => $.evolve({ open: false }),
     RequestedMultiSelectorQuery: ($, { query }) => $.evolve({ query }),
-    PressedMultiSelectorEnter: ($) => $.model,
     HighlightedMultiSelector: ($, { isKey }) =>
       $.evolve({ isKeyHighlight: isKey }),
     PickedMultiSelector: ($, { value }) => {
@@ -881,11 +861,8 @@ const HeldMultiSelector = Html.component({
             }),
       );
     },
-    // The clear button leaves with the selection, and would take focus along.
     ClearedMultiSelector: ($) =>
-      $.emit(MultiSelectorEvents.Picked({ value: [] })).run(
-        HtmlCommand.Focus.make({ ref: Trigger }).pipe(Command.asNoop),
-      ),
+      $.emit(MultiSelectorEvents.Picked({ value: [] })),
   },
   parts: (p, model) => {
     const {
@@ -894,13 +871,11 @@ const HeldMultiSelector = Html.component({
       hasSelectAll: _hasSelectAll,
       selectAllLabel: _selectAllLabel,
       hasCreate,
-      hasClear,
       value,
       ...props
     } = p.props;
     const box = p.id("box");
     const listing = listingOf(p.props, model);
-    const open = model.open && props.readOnly !== true;
     const clear = p.part("button", (b) =>
       b
         .attr("type", "button")
@@ -927,7 +902,7 @@ const HeldMultiSelector = Html.component({
         props: {
           ...props,
           ...placement,
-          open,
+          open: model.open,
           inputValue: model.query,
           items: listingOf(p.props, { ...model, query: "" }).kitItems,
           filteredItems: listing.kitItems,
@@ -939,11 +914,6 @@ const HeldMultiSelector = Html.component({
         },
         onEmit: {
           ...shared,
-          // "none" is an Enter keyup with no row highlighted, which the Enter
-          // that opened the list also sends: focus has moved to the search.
-          // Astryx's Enter leaves the list open there.
-          RequestedClose: ({ reason }) =>
-            reason === "none" ? undefined : shared.RequestedClose(),
           RequestedInputValue: ({ inputValue }) =>
             MultiSelectorMessage.RequestedMultiSelectorQuery({
               query: inputValue,
@@ -961,47 +931,22 @@ const HeldMultiSelector = Html.component({
           highlighted: combobox.highlighted,
           isKeyHighlight: model.isKeyHighlight,
           label: combobox.label,
-          trigger: p.part(combobox.trigger, (b) => b.ref(Trigger)),
-          positioner: p.part(combobox.positioner, (b) =>
-            open ? b.onMount(HoldListLayer()) : b,
-          ),
+          trigger: combobox.trigger,
+          positioner: combobox.positioner,
           popup: combobox.popup,
           list: combobox.list,
           item: combobox.item,
           group: combobox.group,
           groupLabel: combobox.groupLabel,
-          search: {
-            // The kit leaves both keys to the browser: Enter with no row
-            // highlighted would submit the form around the selector, and
-            // Shift+Tab would move focus in the box with the list still open.
-            // Closing returns focus to the trigger, as the kit's select does.
-            input: p.part(keepInputKeys(combobox.input, { open }), (b) =>
-              b.on(
-                "keydown",
-                ({ alt, composing, ctrl, key, meta, shift }) => {
-                  if (composing) return undefined;
-                  if (key === "Enter") {
-                    return MultiSelectorMessage.PressedMultiSelectorEnter();
-                  }
-                  return key === "Tab" && shift && !alt && !ctrl && !meta
-                    ? MultiSelectorMessage.RequestedCloseMultiSelector()
-                    : undefined;
-                },
-                { preventDefault: true },
-              ),
-            ),
-            empty: combobox.empty,
-          },
+          search: { input: combobox.input, empty: combobox.empty },
         }),
       });
     }
-    const canClearByKey =
-      hasClear && !model.open && value.length > 0 && props.readOnly !== true;
     return p.child(KitSelect.Select, {
       props: {
         ...props,
         ...placement,
-        open,
+        open: model.open,
         items: listing.kitItems,
         value,
         multiple: true,
@@ -1016,21 +961,8 @@ const HeldMultiSelector = Html.component({
         highlighted: select.highlighted,
         isKeyHighlight: false,
         label: select.label,
-        trigger: p.part(select.trigger, (b) =>
-          b
-            .ref(Trigger)
-            .on(
-              "keydown",
-              ({ key }) =>
-                canClearByKey && (key === "Delete" || key === "Backspace")
-                  ? MultiSelectorMessage.ClearedMultiSelector()
-                  : undefined,
-              { preventDefault: true },
-            ),
-        ),
-        positioner: p.part(select.positioner, (b) =>
-          open ? b.onMount(HoldListLayer()) : b,
-        ),
+        trigger: select.trigger,
+        positioner: select.positioner,
         popup: select.popup,
         list: select.list,
         item: select.item,
@@ -1071,7 +1003,7 @@ export interface MultiSelectorLookProps extends FieldLookProps {
   readonly selectAllLabel?: string | undefined;
   /** A search field at the top of the list, which filters it. */
   readonly hasSearch?: boolean | undefined;
-  /** With `hasSearch`, a `Create "<query>"` row first while no option's label or value is the query. */
+  /** With `hasSearch`, a `Create "<query>"` row first while no option's label is the query. */
   readonly hasCreate?: boolean | undefined;
   /** The search field's placeholder; "Search…" by default. */
   readonly searchPlaceholder?: string | undefined;
@@ -1085,10 +1017,7 @@ export interface MultiSelectorLookProps extends FieldLookProps {
   readonly startIcon?: Glyph | IconName | undefined;
   /** A spinner in the box. */
   readonly isLoading?: boolean | undefined;
-  /**
-   * A button in the box that clears the selection. Without `hasSearch`,
-   * Delete and Backspace on the closed trigger clear it too.
-   */
+  /** A button in the box that clears the selection. */
   readonly hasClear?: boolean | undefined;
 }
 
@@ -1421,7 +1350,6 @@ export const MultiSelector = <M>(
       // Astryx offers nothing while loading: a label about to arrive is not new.
       hasCreate:
         hasSearch && options.hasCreate === true && options.isLoading !== true,
-      hasClear: options.hasClear === true,
     },
     onEmit: options.onEmit,
     view: (parts) =>
@@ -1571,9 +1499,7 @@ export const MultiSelector = <M>(
                   color: "secondary",
                 }),
               withStyleX(
-                parts
-                  .trigger(member(h.button.attr("aria-label", name)))
-                  .key("trigger"),
+                parts.trigger(member(h.button.attr("aria-label", name))),
                 [styles.trigger, isReadOnly && styles.readOnly],
               ).children(
                 withStyleX(elementOf(h, "span"), styles.content).children(

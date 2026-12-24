@@ -15,7 +15,6 @@
       import * as Html from "effect/ui/html/Html";
       import * as UiSchema from "effect/ui/UiSchema";
 
-      import { Dialog } from "../../src/Dialog.ts";
       import { MultiSelector } from "../../src/MultiSelector.ts";
 
       const TAGS = [
@@ -24,13 +23,10 @@
         { value: "gift", label: "Gift idea" },
         { value: "rare", label: "Rare", disabled: true },
       ];
-      const PROMO = { value: "promo", label: "Discounted" };
 
       const Message = UiSchema.TaggedEnum({
         Picked: { value: Schema.Array(Schema.String) },
         Created: { value: Schema.Array(Schema.String), query: Schema.String },
-        OpenedDialog: {},
-        ClosedDialog: {},
       });
       const onEmit = {
         Picked: ({ value }) => Message.Picked({ value }),
@@ -42,11 +38,10 @@
         model: Schema.Struct({
           tags: Schema.Array(Schema.String),
           created: Schema.Array(Schema.String),
-          dialog: Schema.Boolean,
         }),
         message: Message,
       }).make({
-        init: () => ({ tags: [], created: [], dialog: false }),
+        init: () => ({ tags: [], created: [] }),
         update: {
           Picked: ($, { value }) => $.evolve({ tags: () => value }),
           Created: ($, { value, query }) =>
@@ -54,75 +49,38 @@
               tags: () => value,
               created: (created) => [...created, query],
             }),
-          OpenedDialog: ($) => $.evolve({ dialog: true }),
-          ClosedDialog: ($) => $.evolve({ dialog: false }),
         },
         view: (h, model) =>
           h.div.children(
-            h.form.children(
-              h.input.attr("aria-label", "Before"),
-              MultiSelector(h, {
-                key: "tags",
-                label: "Tags",
-                options: TAGS,
-                triggerDisplay: "badges",
-                hasSelectAll: true,
-                hasClear: true,
-                props: { value: model.tags },
-                onEmit,
-              }),
-              MultiSelector(h, {
-                key: "search",
-                label: "Searched tags",
-                options: TAGS,
-                triggerDisplay: "badges",
-                hasSearch: true,
-                hasSelectAll: true,
-                hasClear: true,
-                props: { value: model.tags },
-                onEmit,
-              }),
-              MultiSelector(h, {
-                key: "create",
-                label: "New tags",
-                options: [...TAGS, PROMO, ...model.created],
-                hasSearch: true,
-                hasCreate: true,
-                props: { value: model.tags },
-                onEmit,
-              }),
-              h.button.attr("type", "submit").children("Send"),
-            ),
-            h.button
-              .attr("type", "button")
-              .on("click", () => Message.OpenedDialog())
-              .children("Open dialog"),
-            Dialog(
-              h,
-              {
-                props: { open: model.dialog },
-                onEmit: {
-                  RequestedOpen: () => Message.OpenedDialog(),
-                  RequestedClose: () => Message.ClosedDialog(),
-                  Settled: () => undefined,
-                },
-              },
-              (dialog) => [
-                dialog.title(h.h2).children("Edit"),
-                h.form.children(
-                  MultiSelector(h, {
-                    key: "dialog",
-                    label: "Dialog tags",
-                    options: TAGS,
-                    hasSearch: true,
-                    hasClear: true,
-                    props: { value: model.tags },
-                    onEmit,
-                  }),
-                  h.button.attr("type", "submit").children("Save"),
-                ),
-              ],
-            ),
+            MultiSelector(h, {
+              key: "tags",
+              label: "Tags",
+              options: TAGS,
+              triggerDisplay: "badges",
+              hasSelectAll: true,
+              hasClear: true,
+              props: { value: model.tags },
+              onEmit,
+            }),
+            MultiSelector(h, {
+              key: "search",
+              label: "Searched tags",
+              options: TAGS,
+              triggerDisplay: "badges",
+              hasSearch: true,
+              hasSelectAll: true,
+              props: { value: model.tags },
+              onEmit,
+            }),
+            MultiSelector(h, {
+              key: "create",
+              label: "New tags",
+              options: [...TAGS, ...model.created],
+              hasSearch: true,
+              hasCreate: true,
+              props: { value: model.tags },
+              onEmit,
+            }),
             h.output.children(`tags=${model.tags.join(",")}`),
           ),
       });

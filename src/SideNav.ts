@@ -421,9 +421,9 @@ export const SideNav = <M, R = never>(
         [styles.topbar, props.xstyle],
       ).children(
         props.header,
-        withStyleX(elementOf(h, "div").key("side-nav-footer-icons"), [
-          styles.topbarIcons,
-        ]).children(props.footerIcons),
+        withStyleX(elementOf(h, "div"), [styles.topbarIcons]).children(
+          props.footerIcons,
+        ),
       );
     }
     case "drawer-header": {
@@ -434,12 +434,10 @@ export const SideNav = <M, R = never>(
         props.topContent,
         props.children,
         hasStickyBottom
-          ? withStyleX(elementOf(h, "div").key("side-nav-footer"), [
-              styles.drawerFooter,
-            ]).children(
+          ? withStyleX(elementOf(h, "div"), [styles.drawerFooter]).children(
               props.footer,
               hasFooterIcons
-                ? withStyleX(elementOf(h, "div").key("side-nav-footer-icons"), [
+                ? withStyleX(elementOf(h, "div"), [
                     styles.drawerFooterIcons,
                   ]).children(props.footerIcons)
                 : null,
@@ -496,13 +494,13 @@ export const SideNav = <M, R = never>(
           ]).children(
             props.header,
             hasTopContent
-              ? withStyleX(elementOf(h, "div").key("side-nav-top-content"), [
-                  styles.topContent,
-                ]).children(props.topContent)
+              ? withStyleX(elementOf(h, "div"), [styles.topContent]).children(
+                  props.topContent,
+                )
               : null,
           )
         : null,
-      withStyleX(elementOf(h, "div").key("side-nav-items"), [
+      withStyleX(elementOf(h, "div"), [
         styles.scrollable,
         isCollapsed && styles.scrollableCollapsed,
         hasStickyTop ? styles.scrollableWithTop : styles.scrollableNoTop,
@@ -517,7 +515,7 @@ export const SideNav = <M, R = never>(
           ]).children(
             props.footer,
             hasFooterIcons || hasCollapseButton
-              ? withStyleX(elementOf(h, "div").key("side-nav-footer-icons"), [
+              ? withStyleX(elementOf(h, "div"), [
                   styles.footerRow,
                   isCollapsed && styles.footerRowCollapsed,
                 ]).children(

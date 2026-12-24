@@ -476,22 +476,20 @@ export const Thumbnail = <M>(h: Html.H<M>, props: ThumbnailProps<M> = {}) => {
     span([
       styles.removeSlot,
       isHoverReveal && revealStyles.contentLayoutPreserved,
-    ])
-      .key("remove")
-      .children(
-        Button(h, {
-          label: `Remove ${name}`,
-          icon: Icon(h, { icon: "close", size: "xsm" }),
-          variant: "secondary",
-          size: "sm",
-          isIconOnly: true,
-          props: isDisabled
-            ? { disabled: true, focusableWhenDisabled: true }
-            : undefined,
-          onPress: onRemove,
-          xstyle: styles.removeButtonOverrides,
-        }),
-      );
+    ]).children(
+      Button(h, {
+        label: `Remove ${name}`,
+        icon: Icon(h, { icon: "close", size: "xsm" }),
+        variant: "secondary",
+        size: "sm",
+        isIconOnly: true,
+        props: isDisabled
+          ? { disabled: true, focusableWhenDisabled: true }
+          : undefined,
+        onPress: onRemove,
+        xstyle: styles.removeButtonOverrides,
+      }),
+    );
 
   const imageContent = [
     hasSrc &&
