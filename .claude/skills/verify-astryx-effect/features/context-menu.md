@@ -247,7 +247,7 @@ Preconditions:
 
 ## Gotchas
 
-- The kit reports a pointer move about a frame after it happens. A click on a row, ArrowDown and Enter sent within about 20 ms of the pointer reaching that row pick the right row, but focus then goes back to the row under the pointer. A 50 ms wait after the click avoids it. The pointer did move, so this isn't a still pointer taking the highlight.
+- The kit handles a pointer move about a frame late, so a key sent within about 35 ms of the pointer reaching a row can lose to it. In a script that clicks a row and at once presses ArrowDown and Enter, the late `MovedPointer` can put the highlight back on the row under the pointer. Focus then ends there, and an Enter that comes after it picks that row or nothing. Wait 50 ms after the click. The pointer did move, so this isn't a still pointer taking the highlight, and a hand isn't fast enough to cause it (#226).
 - For its first frame or so, the menu lets a press through to the page: the kit gives a positioner `pointer-events: none` until its first frames have run (`positioner` in `Menu.ts`). Every kit menu does this, and only a script presses that fast. Wait two animation frames after focus reaches the menu.
 - Before you measure the menu or click a row, wait for the opening animation, as the recipes do with `getAnimations`. `menu.waitFor()` alone returns too early: the offset reads about `[6,-9]`, and a `click({ force: true })` on a row can land outside the menu and close it. Keys work at once, Escape included.
 - Real focus moves to the highlighted row. There is no `aria-activedescendant`.
