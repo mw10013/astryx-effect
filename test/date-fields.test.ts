@@ -283,6 +283,23 @@ describe("date fields", () => {
     60_000,
   );
 
+  it.each(["date", "date-time"] as const)(
+    "%s: takes every key typed over refused text while it loads, until the box is left",
+    async (field) => {
+      const page = await open(field, "form");
+      await typeOver(page, "soon");
+      await page.keyboard.press("Tab");
+      await appTogglesLoading(page);
+      await typeOver(page, "6/16/2025");
+      assert.strictEqual(await dateBox(page).inputValue(), "6/16/2025");
+      await page.keyboard.press("Tab");
+      assert.strictEqual(await dateBox(page).inputValue(), "06/16/2025");
+      assert.strictEqual(await inForm(page), "value=2025-06-16 submits=[]");
+      assert.isFalse(await dateBox(page).isEditable());
+    },
+    60_000,
+  );
+
   it.each(["date", "date-time", "date-range"] as const)(
     "%s: picks no day while it loads, and keeps focus in its calendar",
     async (field) => {

@@ -38,8 +38,9 @@
  *
  * While `isLoading`, the field keeps its text and focus and takes no edits: the
  * input is read-only, the calendar stays shut, and Enter submits nothing, as
- * Astryx's. Text typed before still commits on blur, and refused text can
- * still be fixed.
+ * Astryx's, unless the field is `readOnly` too. Text typed before still commits
+ * on blur, and refused text can still be fixed: the input takes keys until that
+ * edit is committed or left.
  *
  * Left out: a click or ArrowDown in the input opening the popover, where the
  * kit opens it from the button alone; the popover's hidden close button; the
@@ -278,8 +279,41 @@ export const refusedEntry = (
   return { text: refused.text, message: message() };
 };
 
+export const TypedText = Schema.Struct({
+  text: Schema.String,
+  beganWhileLoading: Schema.Boolean,
+});
+type TypedText = typeof TypedText.Type;
+
+export const typedText = (
+  text: string,
+  typed: TypedText | null,
+  isLoading: boolean | undefined,
+): TypedText => ({
+  text,
+  beganWhileLoading: isLoading === true || typed?.beganWhileLoading === true,
+});
+
+export const boxState = (
+  props: Pick<DateInputProps, "disabled" | "readOnly"> & {
+    readonly isLoading?: boolean | undefined;
+  },
+  {
+    isRefused,
+    typed,
+  }: { readonly isRefused: boolean; readonly typed: TypedText | null },
+): "locked" | "waiting" | "editable" =>
+  isLocked(props)
+    ? "locked"
+    : props.isLoading === true &&
+        !isRefused &&
+        typed?.beganWhileLoading !== true
+      ? "waiting"
+      : "editable";
+type BoxState = ReturnType<typeof boxState>;
+
 const DateEntryMessage = UiSchema.TaggedEnum({
-  EditedDateEntry: { text: Schema.String },
+  EditedDateEntry: { typed: TypedText },
   CommittedDateEntry: { date: Schema.NullOr(Schema.DateTimeUtc) },
   HeldEnterDateEntry: { isPlain: Schema.Boolean },
   BlurredDateEntry: { isPending: Schema.Boolean },
@@ -315,15 +349,22 @@ export const DateEntry = Html.component({
     isRefused: Schema.Boolean,
     isLoading: Schema.optional(Schema.Boolean),
   }),
-  model: Schema.Struct({ typed: Schema.NullOr(Schema.String) }),
+  model: Schema.Struct({
+    typed: Schema.NullOr(TypedText),
+    // The kit's fields keep text they can't read on Enter and take no request
+    // to drop it, so the port hides it once refused, until the next edit.
+    dropped: Schema.NullOr(Schema.String),
+  }),
   message: DateEntryMessage,
   events: DateEntryEvents,
   restore: false,
 }).make({
-  init: () => ({ typed: null }),
+  init: () => ({ typed: null, dropped: null }),
   update: {
-    EditedDateEntry: ($, { text }) =>
-      $.evolve({ typed: () => text }).emit(DateEntryEvents.Edited()),
+    EditedDateEntry: ($, { typed }) =>
+      $.evolve({ typed: () => typed, dropped: null }).emit(
+        DateEntryEvents.Edited(),
+      ),
     CommittedDateEntry: ($, { date }) => {
       const settled = $.evolve({ typed: null });
       return date === null ||
@@ -331,23 +372,22 @@ export const DateEntry = Html.component({
         refusalOf($.props, $.props, date) === undefined
         ? settled
         : settled.emit(
-            DateEntryEvents.Refused({ text: $.model.typed ?? "", date }),
+            DateEntryEvents.Refused({ text: $.model.typed?.text ?? "", date }),
           );
     },
     HeldEnterDateEntry: ($, { isPlain }) => {
-      const { typed } = $.model;
-      return isPlain && typed !== null && typed.trim() !== ""
-        ? $.emit(DateEntryEvents.Refused({ text: typed, date: null }))
-        : $.model;
+      const text = $.model.typed?.text;
+      if (!isPlain || text === undefined) return $.model;
+      const settled = $.evolve({ typed: null, dropped: text });
+      return text.trim() === ""
+        ? settled
+        : settled.emit(DateEntryEvents.Refused({ text, date: null }));
     },
     BlurredDateEntry: ($, { isPending }) => {
-      const { typed } = $.model;
-      const settled = $.evolve({ typed: null });
-      return isPending &&
-        !isLocked($.props) &&
-        typed !== null &&
-        typed.trim() !== ""
-        ? settled.emit(DateEntryEvents.Refused({ text: typed, date: null }))
+      const text = $.model.typed?.text ?? "";
+      const settled = $.evolve({ typed: null, dropped: null });
+      return isPending && !isLocked($.props) && text.trim() !== ""
+        ? settled.emit(DateEntryEvents.Refused({ text, date: null }))
         : settled;
     },
   },
@@ -362,22 +402,31 @@ export const DateEntry = Html.component({
         Committed: ({ date }) => DateEntryMessage.CommittedDateEntry({ date }),
       },
       parts: (field) => {
+        const { isRefused } = p.props;
+        const isTyped = field.inputValue === model.typed?.text;
+        const typed = isTyped ? model.typed : null;
+        const box = boxState(p.props, { isRefused, typed });
         const isPending =
-          !isLocked(p.props) &&
-          field.inputValue === model.typed &&
+          box !== "locked" &&
+          isTyped &&
           field.inputValue !== storedText(p.props.value);
         return {
+          box,
+          dropped: model.dropped,
           reader: p.part(field.input, (b) =>
             b
               .on("input", ({ value }) =>
-                DateEntryMessage.EditedDateEntry({ text: value }),
+                DateEntryMessage.EditedDateEntry({
+                  typed: typedText(value, typed, p.props.isLoading),
+                }),
               )
               .on(
                 "keydown",
                 ({ key, composing, shift, ctrl, alt, meta }) =>
                   key === "Enter" &&
                   !composing &&
-                  (isPending || p.props.isRefused || p.props.isLoading === true)
+                  box !== "locked" &&
+                  (isPending || isRefused || p.props.isLoading === true)
                     ? DateEntryMessage.HeldEnterDateEntry({
                         isPlain: isPending && !(shift || ctrl || alt || meta),
                       })
@@ -395,22 +444,19 @@ export const DateEntry = Html.component({
 
 type RefusedEntry = NonNullable<ReturnType<typeof refusedEntry>>;
 
-/**
- * The text the date input shows: what was typed, a refused date's text once
- * the kit dropped it, or, while read-only, the value.
- */
 export const dateText = (
   picker: {
     readonly value: DateTime.DateTime | null;
     readonly inputValue: string;
   },
+  dropped: string | null,
   refused: RefusedEntry | undefined,
   { readOnly }: Pick<DateInputProps, "readOnly">,
 ) => {
   const stored = storedText(picker.value);
   if (readOnly === true) return stored;
-  return refused !== undefined && picker.inputValue === stored
-    ? refused.text
+  return picker.inputValue === stored || picker.inputValue === dropped
+    ? (refused?.text ?? stored)
     : picker.inputValue;
 };
 
@@ -426,13 +472,8 @@ export const refusedAttrs = (refused: RefusedEntry, name?: string) => ({
   title: refused.message,
 });
 
-/**
- * The attributes of the input while the field loads: as Astryx's, it keeps
- * focus and takes no typing. Text typed before still commits. Refused text
- * doesn't take these: the browser submits a form past a read-only input.
- */
-export const loadingAttrs = (isLoading: boolean | undefined) =>
-  isLoading === true ? { readonly: "", "aria-disabled": "true" as const } : {};
+export const boxAttrs = (box: BoxState) =>
+  box === "waiting" ? { readonly: "", "aria-disabled": "true" as const } : {};
 
 export const constraintsWhileLoading = (
   isLoading: boolean | undefined,
@@ -583,10 +624,10 @@ const HeldDateInput = Html.component({
             input: p.part(picker.input, (b) =>
               b
                 .ref(DateBox)
-                .value(dateText(picker, refused, props))
+                .value(dateText(picker, entry.dropped, refused, props))
                 .attrs(
                   refused === undefined
-                    ? loadingAttrs(isLoading)
+                    ? boxAttrs(entry.box)
                     : refusedAttrs(refused, props.name),
                 ),
             ),

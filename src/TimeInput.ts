@@ -251,11 +251,6 @@ const formattedTime = (value: TimeOfDay | null, format: TimeFormat) =>
         seconds: format.seconds,
       });
 
-/**
- * The text the time input shows: what was typed, a refused time's text once
- * the kit dropped it, or the time, in place of text a step dropped and while
- * read-only.
- */
 export const timeText = (
   field: TimeFieldText,
   dropped: string | null,
@@ -264,10 +259,9 @@ export const timeText = (
 ) => {
   const formatted = formattedTime(field.value, format);
   if (format.readOnly === true) return formatted;
-  if (refused !== undefined && field.inputValue === formatted) {
-    return refused.text;
-  }
-  return field.inputValue === dropped ? formatted : field.inputValue;
+  return field.inputValue === formatted || field.inputValue === dropped
+    ? (refused?.text ?? formatted)
+    : field.inputValue;
 };
 
 const TYPED_TIME =
@@ -361,9 +355,9 @@ const HeldTimeInput = Html.component({
   props: HeldProps,
   model: Schema.Struct({
     focused: Schema.Boolean,
-    // The kit's `TimeField` keeps typed text until Enter or blur and takes no
-    // request to drop it, so the port hides the text a step dropped, and
-    // ignores its commit, until the next edit.
+    // The kit's `TimeField` keeps typed text until blur, or an Enter it can
+    // read, and takes no request to drop it. So the port hides text a step
+    // dropped or Enter refused, and ignores its commit, until the next edit.
     dropped: Schema.NullOr(Schema.String),
     typed: Schema.NullOr(Schema.String),
     refused: Schema.NullOr(RefusedTime),
@@ -412,7 +406,11 @@ const HeldTimeInput = Html.component({
       const refused = unreadableTime($.model.typed, $.props);
       return refused === undefined
         ? $.model
-        : $.evolve({ refused: () => refused });
+        : $.evolve({
+            refused: () => refused,
+            dropped: refused.text,
+            typed: null,
+          });
     },
     ReplacedValueTimeInput: ($) => $.evolve({ refused: null }),
     PressedClearTimeInput: ($) => $.model,

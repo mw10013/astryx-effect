@@ -215,7 +215,7 @@ $B --raw run-code 'async (page) => {
 - **Read the messages.** After the pick recipe, `list_entries` with `"filter":"messages"` and `"limit":100` shows `RequestedOpenDateRangeInput` on the instance whose path ends `DateRangeInputStay[]/AstryxDateRangeInput[]`. The calendar is under it, at `Popover[]/Dialog[]/AstryxRangeCalendar[]/RangeCalendar[]/Calendar[]`. The start is `ClickedDay` there, `PickedDay` on `RangeCalendar[]` and `ChangedAnchorHeldRange` on `AstryxRangeCalendar[]`. The refused press logs `ClickedDay` with no `PickedDay`. The end adds `PickedHeldRange`, `PickedDateRangeInput` and `PickedRange` on `DateRangeInputStay[]`.
 - **End state.** `get_state` on `DateRangeInputStay[]` returns `{"range": {"start": "2026-12-10T00:00:00.000Z", "end": "2026-12-16T00:00:00.000Z"}}`. The recipe leaves the popover open, so `AstryxDateRangeInput[]` returns `{"open": true, "isOpening": true, "month": "2026-12-01T00:00:00.000Z"}`, where `isOpening` turns `false` once a day takes focus. `AstryxRangeCalendar[]` returns `{"anchor": null}`, and its anchor is the start day while a pick is under way.
 - **Proof.** `$B screenshot --filename .verify/$RUN/date-range-input.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
-- **Regression.** `vp test run test/date-range-input.test.ts test/date-fields.test.ts test/calendar.test.ts`: 36 tests. Add the bug's journey as a new case before the fix.
+- **Regression.** `vp test run test/date-range-input.test.ts test/date-fields.test.ts test/calendar.test.ts`: 38 tests. Add the bug's journey as a new case before the fix.
 - **Look.** `vp run parity --only DateRangeInput`: 29 cases, all matching.
 
 ## Gotchas

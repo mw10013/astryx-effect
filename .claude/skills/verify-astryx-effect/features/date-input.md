@@ -257,12 +257,13 @@ $B --raw run-code 'async (page) => {
 - **Read a typed date.** `UpdatedInput` and `PressedEnter` (or `BlurredInput`) on `DateField[]`, then `CommittedDateField` on `DatePicker[]` and `PickedDateInput` on `AstryxDateInput[]`. A refused date also logs `CommittedDateEntry` on `AstryxDateEntry[]` and `RefusedDateInput` on `AstryxDateInput[]`, which keeps its text in `refused` and emits nothing. Text that isn't a date stops at `PressedEnter`, and `HeldEnterDateEntry`, or `BlurredDateEntry`, logs `RefusedDateInput` with a null `date`.
 - **End state.** After the keyboard recipe, `get_state` on `AstryxDateInput[]` returns `{"open": false, "isOpening": false, "month": "2027-01-01T00:00:00.000Z", "refused": null}`, and on `DateInputTrip[]` it returns `{"date": "2027-01-12T00:00:00.000Z"}`.
 - **Proof.** `$B screenshot --filename .verify/$RUN/date-input.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
-- **Regression.** `vp test run test/date-input.test.ts test/date-fields.test.ts test/calendar.test.ts`: 38 tests. Add the bug's journey as a new case before the fix.
+- **Regression.** `vp test run test/date-input.test.ts test/date-fields.test.ts test/calendar.test.ts`: 40 tests. Add the bug's journey as a new case before the fix.
 - **Look.** `vp run parity --only DateInput`: 30 cases. `date-input-value`, `date-input-clear`, `date-input-clear-hover` and `date-input-clear-focus-visible` differ as expected, because the kit shows the numeric date where Astryx shows `June 18, 2025`.
 
 ## Gotchas
 
-- While `readOnly` or `disabled`, the field hides refused text and shows its value. The text and its error come back after, unless the value changed. `test/date-fields.test.ts` and `test/time-input-form.test.ts` prove it.
+- While `readOnly` or `disabled`, the field hides refused text and shows its value. The text and its error come back after, unless the value changed. `test/text-entry.test.ts` crosses what the box holds with what the app changes, and proves it. A bound that comes to allow the text hides it too (#294).
+- While loading, a box takes no edits, except over refused text: then it takes keys until that edit is committed or left.
 - The kit's `DatePicker` drops a typed date out of `min` and `max` without an event, and never checks `unavailable` for one. The port reads the input with a second `DateField`, in `DateEntry`, so a typed date logs `UpdatedInput` and `PressedEnter` twice. An Enter that a form must not get also logs `HeldEnterDateEntry`.
 - A month button at the last month allowed is `aria-disabled`, not `disabled`, so it keeps focus. It is out of the Tab order.
 - The error for a refused date shows on Enter or blur, and any edit removes it. Text that isn't a date shows `Invalid date`.

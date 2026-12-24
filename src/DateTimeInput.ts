@@ -55,6 +55,8 @@ import {
   unavailableDays,
 } from "./Calendar.ts";
 import {
+  boxAttrs,
+  boxState,
   clearButton,
   constraintsWhileLoading,
   DateEntry,
@@ -65,7 +67,6 @@ import {
   focusOnClear,
   isLocked,
   isSameValue,
-  loadingAttrs,
   monthOf,
   refusedAttrs,
   RefusedDate,
@@ -73,6 +74,8 @@ import {
   SettleMonth,
   SettleText,
   tabbableWithText,
+  TypedText,
+  typedText,
 } from "./DateInput.ts";
 import {
   type FieldLookProps,
@@ -156,7 +159,7 @@ const DateTimeInputMessage = UiSchema.TaggedEnum({
   CommittedTimeDateTimeInput: { time: Schema.NullOr(TimeOfDay) },
   SteppedTimeDateTimeInput: { up: Schema.Boolean, text: Schema.String },
   EditedTimeDateTimeInput: {},
-  TypedTimeDateTimeInput: { text: Schema.String },
+  TypedTimeDateTimeInput: { typed: TypedText },
   HeldEnterDateTimeInput: {},
   RequestedOpenDateTimeInput: {},
   SettledMonthDateTimeInput: {},
@@ -272,7 +275,7 @@ const HeldDateTimeInput = Html.component({
     timeFocused: Schema.Boolean,
     dropped: Schema.NullOr(Schema.String),
     refused: Schema.NullOr(RefusedDate),
-    typedTime: Schema.NullOr(Schema.String),
+    typedTime: Schema.NullOr(TypedText),
     refusedTime: Schema.NullOr(RefusedTime),
     valueFromPickedDay: Schema.NullOr(Schema.DateTimeUtc),
   }),
@@ -329,31 +332,36 @@ const HeldDateTimeInput = Html.component({
       });
     },
     CommittedTimeDateTimeInput: ($, { time }) => {
-      const text = $.model.typedTime ?? "";
-      const settled = $.evolve({ dropped: null, typedTime: null });
+      const text = $.model.typedTime?.text ?? "";
+      const idle = { dropped: null, typedTime: null };
+      const settled = $.evolve(idle);
       if ($.model.dropped !== null) return settled;
       if (time === null && $.props.value === null) {
-        return $.evolve({ typedTime: null, pendingTime: null });
+        return $.evolve({ ...idle, pendingTime: null });
       }
       const next = time === null ? undefined : committedTime($.props, time);
       return next === undefined
-        ? $.evolve({
-            typedTime: null,
-            refusedTime: () => ({ text, time }),
-          })
+        ? $.evolve({ ...idle, refusedTime: () => ({ text, time }) })
         : DateTime.isDateTime(next)
           ? settled.emit(DateTimeInputEvents.Picked({ value: next }))
-          : $.evolve({ ...next, dropped: null, typedTime: null });
+          : $.evolve({ ...next, ...idle });
     },
     EditedTimeDateTimeInput: ($) =>
       $.model.dropped === null ? $.model : $.evolve({ dropped: null }),
-    TypedTimeDateTimeInput: ($, { text }) =>
-      $.evolve({ typedTime: () => text, refusedTime: null }),
+    TypedTimeDateTimeInput: ($, { typed }) =>
+      $.evolve({ typedTime: () => typed, refusedTime: null }),
     HeldEnterDateTimeInput: ($) => {
-      const refusedTime = unreadableTime($.model.typedTime, $.props);
+      const refusedTime = unreadableTime(
+        $.model.typedTime?.text ?? null,
+        $.props,
+      );
       return refusedTime === undefined
         ? $.model
-        : $.evolve({ refusedTime: () => refusedTime });
+        : $.evolve({
+            refusedTime: () => refusedTime,
+            dropped: refusedTime.text,
+            typedTime: null,
+          });
     },
     SteppedTimeDateTimeInput: ($, { up, text }) => {
       const day = $.props.value === null ? null : dayOf($.props.value);
@@ -412,7 +420,7 @@ const HeldDateTimeInput = Html.component({
     BlurredTimeDateTimeInput: ($, { isPending }) => {
       const refusedTime =
         isPending && !isLocked($.props)
-          ? unreadableTime($.model.typedTime, $.props)
+          ? unreadableTime($.model.typedTime?.text ?? null, $.props)
           : undefined;
       return $.evolve({
         timeFocused: false,
@@ -447,7 +455,6 @@ const HeldDateTimeInput = Html.component({
     const bounds = boundsOn(day, props);
     const refusedTime = refusedTimeEntry(model.refusedTime, bounds, props);
     const { isLoading } = props;
-    const locked = isLocked(props);
     const shown = {
       value: day,
       today: props.today,
@@ -527,6 +534,12 @@ const HeldDateTimeInput = Html.component({
                   refusedTime,
                   props,
                 );
+                const isTyped = time.inputValue === model.typedTime?.text;
+                const typed = isTyped ? model.typedTime : null;
+                const timeBox = boxState(props, {
+                  isRefused: refusedTime !== undefined,
+                  typed,
+                });
                 return p.child(TimeEdits, {
                   onEmit: {
                     Edited: () =>
@@ -537,10 +550,10 @@ const HeldDateTimeInput = Html.component({
                     input: p.part(picker.input, (b) =>
                       b
                         .ref(DateBox)
-                        .value(dateText(picker, refused, props))
+                        .value(dateText(picker, entry.dropped, refused, props))
                         .attrs(
                           refused === undefined
-                            ? loadingAttrs(isLoading)
+                            ? boxAttrs(entry.box)
                             : refusedAttrs(refused),
                         ),
                     ),
@@ -566,7 +579,7 @@ const HeldDateTimeInput = Html.component({
                           .value(inputValue)
                           .attrs(
                             refusedTime === undefined
-                              ? loadingAttrs(isLoading)
+                              ? boxAttrs(timeBox)
                               : {
                                   ...refusedAttrs(refusedTime),
                                   // The browser checks no `pattern` on an
@@ -576,7 +589,7 @@ const HeldDateTimeInput = Html.component({
                           )
                           .on("input", ({ value }) =>
                             DateTimeInputMessage.TypedTimeDateTimeInput({
-                              text: value,
+                              typed: typedText(value, typed, isLoading),
                             }),
                           )
                           .on("focus", () =>
@@ -584,15 +597,15 @@ const HeldDateTimeInput = Html.component({
                           )
                           .on("blur", () =>
                             DateTimeInputMessage.BlurredTimeDateTimeInput({
-                              isPending: time.inputValue === model.typedTime,
+                              isPending: isTyped,
                             }),
                           )
                           .on(
                             "keydown",
                             (key) => {
-                              if (locked) return undefined;
+                              if (timeBox === "locked") return undefined;
                               const up = stepKey(key);
-                              if (up !== undefined && isLoading !== true) {
+                              if (up !== undefined && timeBox === "editable") {
                                 return DateTimeInputMessage.SteppedTimeDateTimeInput(
                                   { up, text: time.inputValue },
                                 );
