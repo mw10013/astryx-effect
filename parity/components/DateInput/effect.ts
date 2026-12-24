@@ -29,6 +29,7 @@ const toPortDateInput = ({
   isDisabled,
   numberOfMonths,
   error,
+  astryxFormat: _,
   ...look
 }: DateInputSpec) => ({
   ...look,

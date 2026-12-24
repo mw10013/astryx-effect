@@ -21,6 +21,7 @@ export type DateInputSpec = Omit<
   readonly max?: string | undefined;
   readonly isDisabled?: boolean | undefined;
   readonly numberOfMonths?: 1 | 2 | undefined;
+  readonly astryxFormat?: "numeric" | undefined;
   /** An error status, the kit's `invalid` and `error` on the port. */
   readonly error?: string | undefined;
   /** The calendar's first column, Sunday (`0`) by default. */
@@ -154,6 +155,14 @@ export const cases: readonly Case[] = [
     id: "date-input-open",
     width: W,
     node: openRoom(dateInput(JUNE)),
+    state: OPEN,
+  },
+  {
+    id: "date-input-open-value",
+    width: W,
+    node: openRoom(
+      dateInput({ ...JUNE, value: "2025-06-18", astryxFormat: "numeric" }),
+    ),
     state: OPEN,
   },
   {

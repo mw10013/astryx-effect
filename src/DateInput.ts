@@ -169,9 +169,14 @@ export const HeldDateInput = Html.component({
     RequestedMonthDateInput: ($, { month }) => $.evolve({ month }),
   },
   parts: (p, model) => {
-    const anchor = p.id("anchor");
+    const anchorId = p.id("anchor");
     const { dateConstraints, ...props } = p.props;
-    const shown = { ...props, month: model.month };
+    // Closed, it already shows the month it opens on: the kit's Calendar drops
+    // focus when `open` and `month` change together.
+    const shown = {
+      ...props,
+      month: model.open ? model.month : monthOf(props),
+    };
     return p.child(KitDatePicker.DatePicker, {
       props: {
         collisionPadding: LAYER_GUTTER,
@@ -180,7 +185,7 @@ export const HeldDateInput = Html.component({
         locale: LOCALE,
         firstDayOfWeek: props.firstDayOfWeek ?? 0,
         unavailable: unavailableDays(shown, dateConstraints),
-        anchor,
+        anchor: anchorId,
       },
       onEmit: {
         Picked: ({ date }) => DateInputMessage.PickedDateInput({ date }),
@@ -191,7 +196,7 @@ export const HeldDateInput = Html.component({
       },
       parts: (picker) => ({
         ...picker,
-        anchor,
+        anchorId,
         inputId: p.id("input"),
       }),
     });
@@ -471,7 +476,7 @@ export const DateInput = <M>(h: Html.H<M>, options: DateInputOptions<M>) => {
           return [
             dateSegment(h, {
               picker,
-              anchor: picker.anchor,
+              anchor: picker.anchorId,
               isOff,
               theme: {
                 segment: "date-input",

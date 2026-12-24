@@ -12,14 +12,19 @@ const constraintsOf = (rule: "weekdays" | undefined) =>
     ? undefined
     : [(date: Date) => date.getDay() !== 0 && date.getDay() !== 6];
 
+const numericDate = (value: string) =>
+  `${value.slice(5, 7)}/${value.slice(8)}/${value.slice(0, 4)}`;
+
 const toAstryxDateInputProps = ({
   error,
   status,
   dateConstraints,
+  astryxFormat,
   ...spec
 }: DateInputSpec) => ({
   ...spec,
   dateConstraints: constraintsOf(dateConstraints),
+  format: astryxFormat === "numeric" ? numericDate : undefined,
   presentation: "popover",
   status: error === undefined ? status : { type: "error", message: error },
   onChange: () => undefined,

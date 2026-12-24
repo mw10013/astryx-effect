@@ -221,8 +221,8 @@ $B --raw run-code 'async (page) => {
 - **Read a typed date.** `UpdatedInput` and `PressedEnter` (or `BlurredInput`) on `DateField[]`, then `CommittedDateField` on `DatePicker[]` and `PickedDateInput` on `AstryxDateInput[]`. A date before `min` stops at `CommittedDateField`. Text that isn't a date stops at `PressedEnter`.
 - **End state.** After the keyboard recipe, `get_state` on `AstryxDateInput[]` returns `{"open": false, "month": "2027-01-01T00:00:00.000Z"}`, and on `DateInputTrip[]` it returns `{"date": "2027-01-12T00:00:00.000Z"}`.
 - **Proof.** `$B screenshot --filename .verify/$RUN/date-input.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
-- **Regression.** `vp test run test/date-input.test.ts test/calendar.test.ts`: 6 tests. Add the bug's journey as a new case before the fix.
-- **Look.** `vp run parity --only DateInput`: 30 cases. `date-input-value`, `date-input-clear`, `date-input-clear-hover` and `date-input-clear-focus-visible` differ as expected, because the kit shows the numeric date where Astryx shows `June 18, 2025`.
+- **Regression.** `vp test run test/date-input.test.ts test/calendar.test.ts`: 7 tests. Add the bug's journey as a new case before the fix.
+- **Look.** `vp run parity --only DateInput`: 31 cases. `date-input-value`, `date-input-clear`, `date-input-clear-hover` and `date-input-clear-focus-visible` differ as expected, because the kit shows the numeric date where Astryx shows `June 18, 2025`.
 
 ## Gotchas
 
@@ -230,6 +230,6 @@ $B --raw run-code 'async (page) => {
 - Observed gap: Clear drops focus to `body`, because the button unmounts. Astryx's `handleClear` moves focus to the input.
 - Every closed field has a button named `Open calendar`, and an open one is named `Close calendar`. Use `.first()` for Departure and `.nth(1)` for Meeting only while both are closed.
 - With two months, the days beside a month repeat in both grids, and the copies are disabled. Scope a day to its grid, such as `grid "December 2026"`.
-- After a dismiss, the calendar reopens on the day that last had focus, not on the selected day.
+- After a dismiss in the selected day's month, the calendar reopens on the day that last had focus, not on the selected day. After browsing to another month, it reopens on the selected day.
 - A click or ArrowDown in the input doesn't open the popover. The port leaves that out on purpose.
 - The behavior comes from the kit's `DatePicker`, `DateField` and `Calendar` (`node_modules/effect/src/ui/kit/`, whose JSDoc documents it). The port is `src/DateInput.ts`, and `src/Calendar.ts` turns `dateConstraints` into `unavailable`. Don't edit `node_modules`.
