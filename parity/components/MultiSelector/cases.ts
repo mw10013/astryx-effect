@@ -40,13 +40,15 @@ const TAGS = [
   { value: "silk", label: "Silk" },
   { value: "denim", label: "Denim, raw selvedge" },
 ];
+// The selected options are the first: Astryx lists the selected ones first, the
+// kit lists every option in the order given.
 const multiSelector = ({ props, ...look }: MultiSelectorCase = {}): Node => ({
   component: "MultiSelector",
   props: {
     label: "Fabrics",
     options: TAGS,
     ...look,
-    props: { value: ["wool", "linen"], ...props },
+    props: { value: ["wool", "cotton"], ...props },
   },
   children: [],
 });
@@ -66,11 +68,6 @@ const DISPLAYS = [
   "badges",
 ] as const satisfies readonly MultiSelectorTriggerDisplay[];
 const ALL = TAGS.map(({ value }) => value);
-// The kit's lists open on the first selected option; Astryx's on the first row.
-const OPENS_ON_SELECTED = {
-  reason:
-    "The kit's select opens on the first selected option and focuses it, so its ring is there; Astryx's opens on the first row, the select-all row",
-};
 
 const open = (node: Node): Pick<Case, "node" | "state"> => ({
   // Room below the box for the list.
@@ -210,18 +207,6 @@ export const cases: readonly Case[] = [
     ...open(multiSelector({ size })),
   })),
   {
-    id: "multiselector-open-select-all",
-    width: W,
-    ...open(multiSelector({ hasSelectAll: true })),
-    expectedDiff: OPENS_ON_SELECTED,
-  },
-  {
-    id: "multiselector-open-select-all-checked",
-    width: W,
-    ...open(multiSelector({ hasSelectAll: true, props: { value: ALL } })),
-    expectedDiff: OPENS_ON_SELECTED,
-  },
-  {
     id: "multiselector-open-indicator-end",
     width: W,
     ...open(multiSelector({ indicatorPosition: "end" })),
@@ -243,7 +228,7 @@ export const cases: readonly Case[] = [
   {
     id: "multiselector-open-search",
     width: W,
-    ...open(multiSelector({ hasSearch: true, hasSelectAll: true })),
+    ...open(multiSelector({ hasSearch: true })),
     expectedDiff: {
       reason:
         "The kit's combobox highlights the first selected option when its list opens; Astryx's highlights no row until a key moves it",

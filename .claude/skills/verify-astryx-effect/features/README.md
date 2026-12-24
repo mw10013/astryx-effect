@@ -24,7 +24,7 @@ Each file describes one user journey on the docs site, how to drive it, and what
 - [Tooltip](./tooltip.md): hover delay, focus, Escape, press, `aria-describedby` and sides.
 - [InfoTip](./info-tip.md): hover, focus, pin by press, dismissal, and one open at a time.
 - [Top nav menu](./top-nav-menu.md): open by key, click and hover; arrows, Home and End, typeahead, picks and links.
-- [Multi-selector](./multi-selector.md): toggle rows without closing, search and create, sections, the selected display, and clear.
+- [Multi-selector](./multi-selector.md): toggle rows without closing, search, the example's create and select-all, sections, the selected display, clear, and read-only.
 - [Tokenizer](./tokenizer.md): pick and create tokens, Backspace, token arrow keys, remove, Escape, the example's limit, and read-only.
 - [Date input](./date-input.md): typed dates, calendar keys, dismissal, `min` and invalid input, and weekdays only.
 - [Date range input](./date-range-input.md): start and end picks, calendar keys, dismissal, presets, and weekdays only.

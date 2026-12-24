@@ -1,15 +1,16 @@
 import { MultiSelector } from "astryx-effect/MultiSelector.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
+import * as Combobox from "effect/ui/kit/Combobox";
 import * as UiSchema from "effect/ui/UiSchema";
 
 const MultiSelectorSectionsMessage = UiSchema.TaggedEnum({
-  PickedFabrics: { value: Schema.Array(Schema.String) },
+  PickedFabrics: { value: Combobox.ComboboxValue },
 });
 
 export const MultiSelectorSections = Html.component({
   name: "MultiSelectorSections",
-  model: Schema.Struct({ fabrics: Schema.Array(Schema.String) }),
+  model: Schema.Struct({ fabrics: Combobox.ComboboxValue }),
   message: MultiSelectorSectionsMessage,
 }).make({
   init: () => ({ fabrics: [] }),
@@ -45,7 +46,7 @@ export const MultiSelectorSections = Html.component({
       onEmit: {
         Picked: ({ value }) =>
           MultiSelectorSectionsMessage.PickedFabrics({ value }),
-        Created: () => undefined,
+        RequestedInputValue: () => undefined,
       },
     }),
 });

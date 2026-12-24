@@ -2,7 +2,7 @@ import path from "node:path";
 
 import { assert, describe, it } from "@effect/vitest";
 import stylex from "@stylexjs/unplugin";
-import { chromium, type Page } from "playwright";
+import { chromium, type Locator, type Page } from "playwright";
 import { createServer } from "vite";
 
 const withPage = async (journey: (page: Page) => Promise<void>) => {
@@ -22,7 +22,7 @@ const withPage = async (journey: (page: Page) => Promise<void>) => {
     await server.listen();
     const page = await browser.newPage();
     await page.goto(server.resolvedUrls?.local[0] ?? "");
-    await page.locator("output").waitFor();
+    await page.locator("output").first().waitFor();
     await journey(page);
   } finally {
     await browser.close();
@@ -30,120 +30,122 @@ const withPage = async (journey: (page: Page) => Promise<void>) => {
   }
 };
 
-const outputIs = (page: Page, text: string) =>
+const outputIs = (page: Page, id: string, text: string) =>
   page.waitForFunction(
-    (expected) => document.querySelector("output")?.textContent === expected,
-    text,
+    ([selector, expected]) =>
+      document.querySelector(selector)?.textContent === expected,
+    [`#${id}`, text] as const,
     { timeout: 2000 },
   );
 
+const fieldOf = (page: Page, name: string) => {
+  const trigger = page.getByRole("combobox", { name, exact: true });
+  const box = page.locator(".astryx-multi-selector").filter({ has: trigger });
+  return {
+    trigger,
+    badges: box.locator(".astryx-badge"),
+    clear: page.getByRole("button", { name: `Clear all ${name}`, exact: true }),
+  };
+};
+
+const isFocused = (element: Locator) =>
+  element.evaluate((node) => node === document.activeElement);
+
 describe("MultiSelector", () => {
   it(
-    "shows two picked options as badges, and selects all and clears",
+    "shows two picks as badges, keeps focus in a form with a name, and clears",
     () =>
       withPage(async (page) => {
-        const trigger = page.getByRole("combobox", {
-          name: "Tags",
-          exact: true,
-        });
-        const badges = page
-          .locator(".astryx-multi-selector")
-          .first()
-          .locator(".astryx-badge");
+        const { trigger, badges, clear } = fieldOf(page, "Tags");
         const list = page.getByRole("listbox");
-        const option = (name: string | RegExp) =>
-          page.getByRole("option", { name, exact: typeof name === "string" });
+        const sale = page.getByRole("option", { name: "Sale", exact: true });
+        const gift = page.getByRole("option", { name: "Gift idea" });
 
-        // Each pick toggles its option and leaves the list open.
         await trigger.click();
-        await list.waitFor();
-        await option("Sale").click();
-        await option("Gift idea").click();
-        await outputIs(page, "tags=sale,gift");
+        await sale.click();
+        await outputIs(page, "tags", "tags=sale");
+        assert.isTrue(await isFocused(sale));
+        await gift.click();
+        await outputIs(page, "tags", "tags=sale,gift");
+        assert.isTrue(await isFocused(gift));
         assert.deepStrictEqual(await badges.allTextContents(), [
           "Sale",
           "Gift idea",
         ]);
-        assert.isTrue(await list.isVisible());
 
-        // Select all adds every enabled option; again, it clears them.
-        await option(/^Select all/u).click();
-        await outputIs(page, "tags=sale,gift,new");
-        assert.deepStrictEqual(await badges.allTextContents(), [
-          "Sale",
-          "Gift idea",
-          "New arrival",
-        ]);
-        await option(/^Select all/u).click();
-        await outputIs(page, "tags=");
-
-        // The clear button empties the selection.
-        await option("New arrival").click();
-        await outputIs(page, "tags=new");
         await page.keyboard.press("Escape");
         await list.waitFor({ state: "hidden" });
-        await page.getByRole("button", { name: "Clear all Tags" }).click();
-        await outputIs(page, "tags=");
+        assert.isTrue(await isFocused(trigger));
+
+        await clear.click();
+        await outputIs(page, "tags", "tags=");
         assert.strictEqual(await badges.count(), 0);
+        assert.strictEqual(await clear.count(), 0);
       }),
     60_000,
   );
 
   it(
-    "with search, selects all of the options the query matches",
+    "with search, filters the list, drops an empty section, passes the text on, and clears",
     () =>
       withPage(async (page) => {
-        await page
-          .getByRole("combobox", { name: "Searched tags", exact: true })
-          .click();
+        const { trigger, badges, clear } = fieldOf(page, "Searched tags");
         const search = page.getByRole("combobox", { name: "Search options" });
-        await search.waitFor();
+        const list = page.getByRole("listbox");
+        const gift = page.getByRole("option", { name: "Gift idea" });
+
+        await trigger.click();
+        await list.getByText("Offers", { exact: true }).waitFor();
+        assert.strictEqual(await list.locator(".astryx-divider").count(), 1);
+
         await search.pressSequentially("gi");
+        await outputIs(page, "text", "text=gi");
         await page
-          .getByRole("option", { name: "Gift idea", exact: true })
+          .getByRole("option", { name: "Sale" })
+          .waitFor({ state: "detached" });
+        assert.strictEqual(await list.textContent(), "OccasionsGift idea");
+        assert.strictEqual(await list.locator(".astryx-divider").count(), 0);
+
+        await gift.click();
+        await outputIs(page, "tags", "tags=gift");
+        await outputIs(page, "text", "text=");
+        assert.isTrue(await isFocused(search));
+        assert.deepStrictEqual(await badges.allTextContents(), ["Gift idea"]);
+
+        await search.pressSequentially("zz");
+        await page
+          .getByRole("status")
+          .filter({ hasText: "No results found" })
           .waitFor();
-        assert.deepStrictEqual(
-          await page.getByRole("option").allTextContents(),
-          ["Select all", "Gift idea"],
-        );
-        await page.getByRole("option", { name: /^Select all/u }).click();
-        await outputIs(page, "tags=gift");
+
+        await page.keyboard.press("Escape");
+        await list.waitFor({ state: "hidden" });
+        await clear.click();
+        await outputIs(page, "tags", "tags=");
+        assert.strictEqual(await clear.count(), 0);
       }),
     60_000,
   );
 
   it(
-    "with create, Enter on a new query creates it, and an existing label offers no create row",
+    "while read-only, opens but changes nothing and has no clear button",
     () =>
       withPage(async (page) => {
-        await page
-          .getByRole("combobox", { name: "New tags", exact: true })
-          .click();
-        const search = page.getByRole("combobox", { name: "Search options" });
-        const options = page.getByRole("option");
-        await search.waitFor();
+        await fieldOf(page, "Tags").trigger.click();
+        await page.getByRole("option", { name: "Sale", exact: true }).click();
+        await outputIs(page, "tags", "tags=sale");
+        await page.keyboard.press("Escape");
+        await page.getByRole("listbox").waitFor({ state: "hidden" });
 
-        // A query no label equals shows the create row first; Enter picks it.
-        await search.pressSequentially("Linen");
-        await page
-          .getByRole("option", { name: 'Create "Linen"', exact: true })
-          .waitFor();
-        assert.deepStrictEqual(await options.allTextContents(), [
-          'Create "Linen"',
-        ]);
-        await page.keyboard.press("Enter");
-        await outputIs(page, "tags=Linen");
-
-        // The search clears, and the option the app added shows selected.
-        const linen = page.getByRole("option", { name: "Linen", exact: true });
-        await linen.waitFor();
-        assert.strictEqual(await linen.getAttribute("aria-selected"), "true");
-        assert.strictEqual(await search.inputValue(), "");
-
-        // A query that is an option's label, in any case, creates nothing.
-        await search.pressSequentially("sale");
-        await page.getByRole("option", { name: "Sale", exact: true }).waitFor();
-        assert.deepStrictEqual(await options.allTextContents(), ["Sale"]);
+        for (const name of ["Read-only tags", "Read-only searched tags"]) {
+          const { trigger, clear } = fieldOf(page, name);
+          assert.strictEqual(await clear.count(), 0);
+          await trigger.click();
+          await page.getByRole("option", { name: "Gift idea" }).click();
+          await page.keyboard.press("Escape");
+          await page.getByRole("listbox").waitFor({ state: "hidden" });
+        }
+        await outputIs(page, "tags", "tags=sale");
       }),
     60_000,
   );

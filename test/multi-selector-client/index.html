@@ -13,76 +13,78 @@
       import * as Schema from "effect/Schema";
       import * as BrowserHost from "effect/ui/html/BrowserHost";
       import * as Html from "effect/ui/html/Html";
+      import * as Combobox from "effect/ui/kit/Combobox";
       import * as UiSchema from "effect/ui/UiSchema";
 
       import { MultiSelector } from "../../src/MultiSelector.ts";
 
-      const TAGS = [
-        { value: "sale", label: "Sale" },
-        { value: "new", label: "New arrival" },
-        { value: "gift", label: "Gift idea" },
-        { value: "rare", label: "Rare", disabled: true },
+      const OPTIONS = [
+        {
+          type: "section",
+          title: "Offers",
+          options: [
+            { value: "sale", label: "Sale" },
+            { value: "new", label: "New arrival" },
+          ],
+        },
+        { type: "divider" },
+        {
+          type: "section",
+          title: "Occasions",
+          options: [
+            { value: "gift", label: "Gift idea" },
+            { value: "rare", label: "Rare", disabled: true },
+          ],
+        },
       ];
 
       const Message = UiSchema.TaggedEnum({
-        Picked: { value: Schema.Array(Schema.String) },
-        Created: { value: Schema.Array(Schema.String), query: Schema.String },
+        Picked: { value: Combobox.ComboboxValue },
+        ChangedText: { text: Schema.String },
       });
-      const onEmit = {
-        Picked: ({ value }) => Message.Picked({ value }),
-        Created: ({ value, query }) => Message.Created({ value, query }),
-      };
 
       const Page = Html.component({
         name: "Page",
         model: Schema.Struct({
-          tags: Schema.Array(Schema.String),
-          created: Schema.Array(Schema.String),
+          tags: Combobox.ComboboxValue,
+          text: Schema.String,
         }),
         message: Message,
       }).make({
-        init: () => ({ tags: [], created: [] }),
+        init: () => ({ tags: [], text: "" }),
         update: {
           Picked: ($, { value }) => $.evolve({ tags: () => value }),
-          Created: ($, { value, query }) =>
-            $.evolve({
-              tags: () => value,
-              created: (created) => [...created, query],
-            }),
+          ChangedText: ($, { text }) => $.evolve({ text: () => text }),
         },
-        view: (h, model) =>
-          h.div.children(
+        view: (h, model) => {
+          const selector = (label, hasSearch, props) =>
             MultiSelector(h, {
-              key: "tags",
-              label: "Tags",
-              options: TAGS,
+              key: label,
+              label,
+              options: OPTIONS,
               triggerDisplay: "badges",
-              hasSelectAll: true,
+              hasSearch,
               hasClear: true,
-              props: { value: model.tags },
-              onEmit,
-            }),
-            MultiSelector(h, {
-              key: "search",
-              label: "Searched tags",
-              options: TAGS,
-              triggerDisplay: "badges",
-              hasSearch: true,
-              hasSelectAll: true,
-              props: { value: model.tags },
-              onEmit,
-            }),
-            MultiSelector(h, {
-              key: "create",
-              label: "New tags",
-              options: [...TAGS, ...model.created],
-              hasSearch: true,
-              hasCreate: true,
-              props: { value: model.tags },
-              onEmit,
-            }),
-            h.output.children(`tags=${model.tags.join(",")}`),
-          ),
+              props: { value: model.tags, ...props },
+              onEmit: {
+                Picked: ({ value }) => Message.Picked({ value }),
+                RequestedInputValue: ({ inputValue }) =>
+                  Message.ChangedText({ text: inputValue }),
+              },
+            });
+          return h.div.children(
+            h.form.children(
+              selector("Tags", false, { name: "tags" }),
+              selector("Searched tags", true, { name: "searched" }),
+            ),
+            selector("Read-only tags", false, { readOnly: true }),
+            selector("Read-only searched tags", true, { readOnly: true }),
+            h.output
+              .attr("id", "tags")
+              .children(`tags=${model.tags.join(",")}`),
+            h.output.attr("id", "text").children(`text=${model.text}`),
+          );
+        },
       });
       BrowserHost.mount(Page, {}, document.querySelector("#mounted"), {
         head: false,
