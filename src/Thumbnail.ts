@@ -521,6 +521,7 @@ export const Thumbnail = <M>(h: Html.H<M>, props: ThumbnailProps<M> = {}) => {
         isLoading &&
           hasSrc &&
           span(styles.uploadOverlay)
+            .key("overlay")
             .attr("aria-hidden", "true")
             .children(Spinner(h, { size: "sm", shade: "onMedia" })),
         removeButton,
