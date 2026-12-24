@@ -135,8 +135,6 @@ export const cases: readonly Case[] = [
     }),
   },
   {
-    // A range's first press: its day draws as the start, the committed
-    // range gives way.
     id: "calendar-range-in-progress",
     width: W,
     node: ringRoom(

@@ -55,7 +55,6 @@ describe("Calendar", () => {
         "date=2025-07-01 range=none",
       );
 
-      // Saturday is refused, so Tuesday is still the range's first press.
       await picks(
         "range",
         "Tuesday, June 17, 2025",

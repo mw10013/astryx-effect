@@ -137,25 +137,33 @@ const monthGridStyles = stylex.create({
 const BAND_INSET = "2px";
 const HIT_BLEED = "-2px";
 
-// The kit's marks on a day, which the day and the band before it are drawn
-// by. A copy is another shown month's day, which only its own month marks.
-const COPY = "[data-outside-month]:disabled";
-const PICKED = `:is([data-range-start],[data-range-end],[data-selected]:not([data-in-range])):not(${COPY})`;
-const OUTSIDE = `:is(${COPY},[data-outside-month]:not([data-selected],[data-in-range]))`;
+const DISABLED_OUTSIDE = "[data-outside-month]:disabled";
+const PICKED = `:is([data-range-start],[data-range-end],[data-selected]:not([data-in-range])):not(${DISABLED_OUTSIDE})`;
+const OUTSIDE = `:is(${DISABLED_OUTSIDE},[data-outside-month]:not([data-selected],[data-in-range]))`;
 const FAINT = `:is(:disabled,[aria-disabled="true"],${OUTSIDE})`;
 const TODAY = ":is([data-today]:not([data-outside-month]))";
 const TODAY_ALONE =
   ":is([data-today]:not([data-outside-month],[data-selected],[data-in-range]))";
 const TODAY_IN_RANGE =
   ":is([data-today][data-in-range]:not([data-outside-month],[data-range-start],[data-range-end]))";
-const IN_RANGE = `:has(~ [data-in-range]:not(${COPY}))`;
+const IN_RANGE = `:has(~ [data-in-range]:not(${DISABLED_OUTSIDE}))`;
 
-// A band rounds at the range's ends, at a row's ends, and beside a day that
-// is missing or refused.
-const REFUSED = `:is([data-unavailable],${COPY})`;
+const REFUSED = `:is([data-unavailable],${DISABLED_OUTSIDE})`;
 const LIVE_GRID = '[role="grid"]:not([data-disabled])';
-const BAND_START = `:is(:has(~ [data-range-start]),td:first-of-type > *,td:empty + td > *,td:has(> ${REFUSED}) + td > *,${LIVE_GRID} td:has(> :disabled) + td > *)`;
-const BAND_END = `:is(:has(~ [data-range-end]),td:last-of-type > *,td:has(+ td:empty) > *,td:has(+ td > ${REFUSED}) > *,${LIVE_GRID} td:has(+ td > :disabled) > *)`;
+
+const RANGE_START = ":has(~ [data-range-start])";
+const ROW_START = "td:first-of-type > *";
+const AFTER_EMPTY = "td:empty + td > *";
+const AFTER_REFUSED = `td:has(> ${REFUSED}) + td > *`;
+const AFTER_DISABLED = `${LIVE_GRID} td:has(> :disabled) + td > *`;
+const BAND_START = `:is(${RANGE_START},${ROW_START},${AFTER_EMPTY},${AFTER_REFUSED},${AFTER_DISABLED})`;
+
+const RANGE_END = ":has(~ [data-range-end])";
+const ROW_END = "td:last-of-type > *";
+const BEFORE_EMPTY = "td:has(+ td:empty) > *";
+const BEFORE_REFUSED = `td:has(+ td > ${REFUSED}) > *`;
+const BEFORE_DISABLED = `${LIVE_GRID} td:has(+ td > :disabled) > *`;
+const BAND_END = `:is(${RANGE_END},${ROW_END},${BEFORE_EMPTY},${BEFORE_REFUSED},${BEFORE_DISABLED})`;
 
 // Copied from Astryx 0.7.23 `Calendar/styles.ts`: `dayCellStyles` and
 // `dayCellTheme`.
@@ -239,7 +247,6 @@ const dayCellStyles = stylex.create({
       insetInlineStart: HIT_BLEED,
     },
   },
-  // The value; while a range is in progress, only its first press.
   dayPicked: {
     forcedColorAdjust: { default: null, [PICKED]: "none" },
     backgroundColor: {
