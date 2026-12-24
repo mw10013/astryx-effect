@@ -2,7 +2,7 @@
 
 /**
  * Astryx's `ToggleButton`: this folder's ghost `Button` with the kit's
- * `Toggle` as its `element`, and the look of Astryx 0.7.23
+ * `Toggle` as its `element`, and the look of Astryx 0.7.35
  * `ToggleButton/ToggleButton.tsx`.
  *
  * The behavior is the kit's, as `effect/ui/kit/Toggle` documents it.
@@ -28,7 +28,7 @@ import {
 } from "./internal.ts";
 import type { TooltipTrigger } from "./Tooltip.ts";
 
-// Copied from Astryx 0.7.23 `ToggleButton/ToggleButton.tsx`. The width
+// Copied from Astryx 0.7.35 `ToggleButton/ToggleButton.tsx`. The width
 // reservation keeps a button as wide as its semibold pressed label.
 const labelStyles = stylex.create({
   wrapper: {

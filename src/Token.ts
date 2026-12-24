@@ -2,7 +2,7 @@
 
 /**
  * Astryx's `Token`: a label whose press and remove button are each the kit's
- * `Button`, with the look of Astryx 0.7.23 `Token/Token.tsx`.
+ * `Button`, with the look of Astryx 0.7.35 `Token/Token.tsx`.
  *
  * The behavior is the kit's, as `effect/ui/kit/Button` documents it.
  *
@@ -41,7 +41,7 @@ import { cutTextDirection, truncatedTextStyles } from "./textDirection.ts";
 
 export type { TokenColor, TokenSize } from "@astryxdesign/core/Token";
 
-// Copied from Astryx 0.7.23 `Token/Token.tsx`. `actionHost`, `stretched`
+// Copied from Astryx 0.7.35 `Token/Token.tsx`. `actionHost`, `stretched`
 // and `aboveAction` are the port's: the inner button's `::after` covers the
 // token, and the end content sits above it.
 const styles = stylex.create({
@@ -152,7 +152,7 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `privateAttributes/focusOwner.stylex.ts`.
+// Copied from Astryx 0.7.35 `privateAttributes/focusOwner.stylex.ts`.
 const FOCUS_OWNER = "data-astryx-focus-owner";
 const OWNER_FOCUSED =
   ':has(> [data-astryx-focus-owner]:focus-visible, > [data-astryx-focus-owner="group"] > [data-astryx-focus-owner]:focus-visible)';
@@ -186,7 +186,7 @@ const removeIconStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Token/Token.tsx`.
+// Copied from Astryx 0.7.35 `Token/Token.tsx`.
 const sizeStyles = stylex.create({
   sm: {
     height: `calc(${sizeVars["--size-element-sm"]} - 8px)`,
@@ -204,7 +204,7 @@ const sizeStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Token/Token.tsx`.
+// Copied from Astryx 0.7.35 `Token/Token.tsx`.
 const colorStyles = stylex.create({
   default: {
     backgroundColor: colorVars["--color-neutral"],

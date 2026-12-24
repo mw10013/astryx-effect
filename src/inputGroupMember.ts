@@ -2,7 +2,7 @@
 
 /**
  * What an `InputGroup` member needs from its group, and the styles that join
- * it to its neighbours. Copied from Astryx 0.7.23 `InputGroup/groupStyles.ts`
+ * it to its neighbours. Copied from Astryx 0.7.35 `InputGroup/groupStyles.ts`
  * and the group end styles of `privateAttributes/tooltipDescription.stylex.ts`,
  * which Astryx keeps private.
  *
@@ -50,7 +50,7 @@ const ANY_MEMBER =
 const IS_LAST_MEMBER = `:nth-last-child(1 of ${ANY_MEMBER})`;
 const GROUP_CHILD_FOLLOWED = `:where(.astryx-input-group > *):not(${IS_LAST_MEMBER})`;
 
-// Copied from Astryx 0.7.23 `InputGroup/groupStyles.ts` and
+// Copied from Astryx 0.7.35 `InputGroup/groupStyles.ts` and
 // `privateAttributes/tooltipDescription.stylex.ts`: each style with its
 // trailing edge.
 export const inputGroupMemberStyles = stylex.create({

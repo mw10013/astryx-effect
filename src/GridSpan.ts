@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `GridSpan`, ported from Astryx 0.7.23 `Grid/GridSpan.tsx`. The
+ * Astryx's `GridSpan`, ported from Astryx 0.7.35 `Grid/GridSpan.tsx`. The
  * style is copied from Astryx's file, which keeps it private.
  */
 
@@ -17,7 +17,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 
-// Copied from Astryx 0.7.23 `Grid/GridSpan.tsx`.
+// Copied from Astryx 0.7.35 `Grid/GridSpan.tsx`.
 const baseStyles = stylex.create({
   span: {
     minWidth: 0,

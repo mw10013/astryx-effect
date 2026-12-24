@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `SideNavHeading`, ported from Astryx 0.7.23
+ * Astryx's `SideNavHeading`, ported from Astryx 0.7.35
  * `SideNav/SideNavHeading.tsx` to an Effect UI view function: the product's
  * name at the top of a `SideNav`, with an optional icon, a line above and a
  * line below it, and end content. With `headingHref` the whole heading is a
@@ -62,7 +62,7 @@ const wrapperStyles = stylex.create({
   contents: { display: "contents" },
 });
 
-// Copied from Astryx 0.7.23 `SideNav/SideNavHeading.tsx`. On the rail the
+// Copied from Astryx 0.7.35 `SideNav/SideNavHeading.tsx`. On the rail the
 // heading draws its icon alone, centred, with its text visually hidden so
 // it still names the link; without an icon it is not on the rail.
 const styles = stylex.create({

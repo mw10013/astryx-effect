@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Copied from Astryx 0.7.23 `Table/table.stylex.ts`, which it keeps private:
+ * Copied from Astryx 0.7.35 `Table/table.stylex.ts`, which it keeps private:
  * the marker on each table row, so a cell's `:last-child` row test reads its
  * own `<tr>`, not the `<tbody>` or `<table>` around it.
  */

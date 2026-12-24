@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `FormLayout`, ported from Astryx 0.7.23
+ * Astryx's `FormLayout`, ported from Astryx 0.7.35
  * `FormLayout/FormLayout.tsx`: a `div` that arranges form fields, stacked
  * (`vertical`, the default), side by side in equal columns (`horizontal`),
  * or with each label beside its control (`horizontal-labels`, which stacks
@@ -53,10 +53,10 @@ export type FormLayoutDirection =
   | "horizontal"
   | "horizontal-labels";
 
-// Copied from Astryx 0.7.23 `FormLayout/FormLayout.tsx`.
+// Copied from Astryx 0.7.35 `FormLayout/FormLayout.tsx`.
 const HORIZONTAL_LABELS_COLLAPSE = "@media (max-width: 480px)";
 
-// Copied from Astryx 0.7.23 `FormLayout/FormLayout.tsx`.
+// Copied from Astryx 0.7.35 `FormLayout/FormLayout.tsx`.
 const styles = stylex.create({
   base: {
     display: "flex",

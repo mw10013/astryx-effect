@@ -2,7 +2,7 @@
 
 /**
  * Astryx's `Calendar`: the kit's `Calendar`, or its `RangeCalendar` when
- * `mode` is `range`, with the look of Astryx 0.7.23 `Calendar/Calendar.tsx`.
+ * `mode` is `range`, with the look of Astryx 0.7.35 `Calendar/Calendar.tsx`.
  *
  * The behavior is the kit's, as `effect/ui/kit/Calendar` and
  * `effect/ui/kit/RangeCalendar` document it. A rule on a range's length is
@@ -48,7 +48,7 @@ import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
 export type CalendarMode = "single" | "range";
 
-// Copied from Astryx 0.7.23 `Calendar/styles.ts`.
+// Copied from Astryx 0.7.35 `Calendar/styles.ts`.
 const calendarStyles = stylex.create({
   calendar: {
     display: "inline-block",
@@ -84,7 +84,7 @@ const calendarStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Calendar/styles.ts`. The grid is the kit's
+// Copied from Astryx 0.7.35 `Calendar/styles.ts`. The grid is the kit's
 // `<table>`, its row groups and rows `display: contents` as Astryx's rows
 // are, and its header and data cells reset to Astryx's `<div>`s.
 const monthGridStyles = stylex.create({
@@ -165,7 +165,7 @@ const BEFORE_REFUSED = `td:has(+ td > ${REFUSED}) > *`;
 const BEFORE_DISABLED = `${LIVE_GRID} td:has(+ td > :disabled) > *`;
 const BAND_END = `:is(${RANGE_END},${ROW_END},${BEFORE_EMPTY},${BEFORE_REFUSED},${BEFORE_DISABLED})`;
 
-// Copied from Astryx 0.7.23 `Calendar/styles.ts`: `dayCellStyles` and
+// Copied from Astryx 0.7.35 `Calendar/styles.ts`: `dayCellStyles` and
 // `dayCellTheme`.
 const dayCellStyles = stylex.create({
   cell: {

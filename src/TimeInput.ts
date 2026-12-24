@@ -2,7 +2,7 @@
 
 /**
  * Astryx's `TimeInput`, its typed field for a fine pointer: the kit's
- * `TimeField` inside `field.ts`'s field, with the look of Astryx 0.7.23
+ * `TimeField` inside `field.ts`'s field, with the look of Astryx 0.7.35
  * `TimeInput/TimeInput.tsx`.
  *
  * The behavior is the kit's, as `effect/ui/kit/TimeField` documents it. It
@@ -50,7 +50,7 @@ export type TimeInputStatusType = FieldStatusType;
 export type TimeInputLookStatusType = FieldLookStatusType;
 export type TimeInputStatusVariant = FieldStatusVariant;
 
-// Copied from Astryx 0.7.23 `TimeInput/TimeInput.tsx`; its `input` is
+// Copied from Astryx 0.7.35 `TimeInput/TimeInput.tsx`; its `input` is
 // `TextInput.ts`'s.
 const styles = stylex.create({
   icon: {

@@ -2,7 +2,7 @@
 
 /**
  * Astryx's `TextInput`: the kit's `Input` inside its `Field`, with the look of
- * Astryx 0.7.23 `TextInput/TextInput.tsx`.
+ * Astryx 0.7.35 `TextInput/TextInput.tsx`.
  *
  * The behavior is the kit's, as `effect/ui/kit/Input` and
  * `effect/ui/kit/Field` document it.
@@ -63,7 +63,7 @@ const COARSE = "@media (pointer: coarse)";
 // browsers.
 const IOS = "@supports (-webkit-touch-callout: none)";
 
-// Copied from Astryx 0.7.23 `TextInput/TextInput.tsx`; `DateInput`'s input
+// Copied from Astryx 0.7.35 `TextInput/TextInput.tsx`; `DateInput`'s input
 // is the same.
 export const textInputStyles = stylex.create({
   input: {
@@ -97,7 +97,7 @@ const rowHeight = (size: string, fontSize: string) =>
   `max(${size}, calc(${fontSize} * ${typeScaleVars["--text-body-leading"]} + 2 * ${borderVars["--border-width"]}))`;
 const IOS_FONT = `max(1rem, ${typeScaleVars["--text-body-size"]})`;
 
-// Copied from Astryx 0.7.23 `Field/inputStyles.stylex.ts`: its
+// Copied from Astryx 0.7.35 `Field/inputStyles.stylex.ts`: its
 // `inputRowSizeStyles`.
 export const inputRowSizeStyles = stylex.create({
   sm: {

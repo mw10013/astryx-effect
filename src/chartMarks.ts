@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's mark factories, from `@astryxdesign/charts` 0.7.24-canary.ge73b067
+ * Astryx's mark factories, from `@astryxdesign/charts` 0.7.35-canary.gdc97b22
  * `marks/line.tsx`, `marks/area.tsx`, `marks/bar.tsx`, `marks/dot.tsx`,
  * `marks/referenceLine.tsx`, `marks/errorBar.tsx`, `marks/band.tsx` and
  * `marks/follow.ts`, as data. Astryx's `line('revenue')` returns a

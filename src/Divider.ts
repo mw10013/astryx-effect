@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Divider`, ported from Astryx 0.7.23 `Divider/Divider.tsx` and
+ * Astryx's `Divider`, ported from Astryx 0.7.35 `Divider/Divider.tsx` and
  * built on the kit's `Separator`, which writes `role="separator"`,
  * `aria-orientation` and `data-orientation`. The styles are copied from
  * Astryx's file, which keeps them private.
@@ -39,7 +39,7 @@ export type { DividerVariant } from "@astryxdesign/core/Divider";
 
 export type DividerOrientation = "horizontal" | "vertical";
 
-// Copied from Astryx 0.7.23 `Divider/Divider.tsx`.
+// Copied from Astryx 0.7.35 `Divider/Divider.tsx`.
 const baseStyles = stylex.create({
   horizontal: {
     display: "flex",
@@ -54,7 +54,7 @@ const baseStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Divider/Divider.tsx`.
+// Copied from Astryx 0.7.35 `Divider/Divider.tsx`.
 const lineStyles = stylex.create({
   horizontalLine: {
     height: borderVars["--border-width"],
@@ -74,7 +74,7 @@ const lineStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Divider/Divider.tsx`.
+// Copied from Astryx 0.7.35 `Divider/Divider.tsx`.
 const labelStyles = stylex.create({
   label: {
     flexShrink: 0,
@@ -89,7 +89,7 @@ const labelStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Divider/Divider.tsx`.
+// Copied from Astryx 0.7.35 `Divider/Divider.tsx`.
 const fullBleedStyles = stylex.create({
   horizontal: {
     marginInlineStart: "calc(-1 * var(--container-padding-inline-start, 0px))",

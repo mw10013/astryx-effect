@@ -2,7 +2,7 @@
 
 /**
  * Astryx's `HoverCard`: the kit's `PreviewCard` with the look of Astryx
- * 0.7.23 `HoverCard/HoverCard.tsx` and `HoverCard/useHoverCard.tsx`.
+ * 0.7.35 `HoverCard/HoverCard.tsx` and `HoverCard/useHoverCard.tsx`.
  *
  * The behavior is the kit's, as `effect/ui/kit/PreviewCard` documents it. Its
  * trigger is always a link and its popup has no role, so put nothing in the
@@ -39,7 +39,7 @@ import {
 import { layerViewportInset } from "./layerViewportInset.stylex.ts";
 import { wholePixelPositioner } from "./wholePixelPositioner.ts";
 
-// Copied from Astryx 0.7.23: `wrapperContents`, `wrapperInline` and
+// Copied from Astryx 0.7.35: `wrapperContents`, `wrapperInline` and
 // `hoverIndication` from `HoverCard/HoverCard.tsx`; `container` and `content`
 // from `HoverCard/useHoverCard.tsx`; `viewportFit` from `Layer/useLayer.tsx`,
 // the cap every anchored layer takes. `link` is the port's own: it draws the

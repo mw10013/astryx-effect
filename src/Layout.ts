@@ -2,7 +2,7 @@
 
 /**
  * Astryx's `Layout`, `LayoutHeader`, `LayoutContent`, `LayoutPanel` and
- * `LayoutFooter`, ported from Astryx 0.7.23 `Layout/Layout.tsx` and its
+ * `LayoutFooter`, ported from Astryx 0.7.35 `Layout/Layout.tsx` and its
  * siblings to Effect UI view functions. The padding and stack styles are
  * Astryx's exported ones; the regions' styles are copied from those files,
  * which keep them private.
@@ -67,7 +67,7 @@ const EDGE_BLOCK_END = `var(--_layout-edge-block-end, ${INNER_Y})`;
 const CONTENT_START = `var(--_layout-flush-block-start, var(--_layout-edge-block-start, ${INNER_Y}))`;
 const CONTENT_END = `var(--_layout-flush-block-end, var(--_layout-edge-block-end, ${INNER_Y}))`;
 
-// Copied from Astryx 0.7.23 `Layout/Layout.tsx`, with the edge variables
+// Copied from Astryx 0.7.35 `Layout/Layout.tsx`, with the edge variables
 // that stand in for `LayoutContent`'s slot context.
 const layoutStyles = stylex.create({
   layoutOuter: {
@@ -183,7 +183,7 @@ const layoutStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Layout/LayoutHeader.tsx` and
+// Copied from Astryx 0.7.35 `Layout/LayoutHeader.tsx` and
 // `Layout/LayoutFooter.tsx`.
 const edgeStyles = stylex.create({
   edge: {
@@ -237,7 +237,7 @@ const edgeStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Layout/LayoutContent.tsx`.
+// Copied from Astryx 0.7.35 `Layout/LayoutContent.tsx`.
 const contentStyles = stylex.create({
   content: {
     boxSizing: "border-box",
@@ -304,7 +304,7 @@ const alignsInside = (width: SizeValue) => {
   );
 };
 
-// Copied from Astryx 0.7.23 `Layout/LayoutPanel.tsx`, the slot read from the
+// Copied from Astryx 0.7.35 `Layout/LayoutPanel.tsx`, the slot read from the
 // panel's place in the layout's row: first in the start slot, after the
 // content in the end slot. A panel alone in a wrapper, as `AppShell`'s sticky
 // side nav, is a start panel.

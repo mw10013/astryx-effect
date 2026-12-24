@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Skeleton`, ported from Astryx 0.7.23 `Skeleton/Skeleton.tsx` to an
+ * Astryx's `Skeleton`, ported from Astryx 0.7.35 `Skeleton/Skeleton.tsx` to an
  * Effect UI view function: a block that pulses while content loads. The
  * styles and the stepped pulse are copied, since Astryx keeps them private.
  */
@@ -22,11 +22,11 @@ import {
   withThemeProps,
 } from "./internal.ts";
 
-// Copied from Astryx 0.7.23 `Skeleton/Skeleton.tsx`.
+// Copied from Astryx 0.7.35 `Skeleton/Skeleton.tsx`.
 const DELAY_TIME = 1000;
 const STAGGER_TIME = 100;
 
-// Copied from Astryx 0.7.23 `Skeleton/Skeleton.tsx`: ten opacity steps written
+// Copied from Astryx 0.7.35 `Skeleton/Skeleton.tsx`: ten opacity steps written
 // as holds joined by 0.01% ramps, which every engine runs off the main thread.
 const skeletonFade = stylex.keyframes({
   "0%": { opacity: 0.25 },
@@ -51,7 +51,7 @@ const skeletonFade = stylex.keyframes({
   "100%": { opacity: 0.925 },
 });
 
-// Copied from Astryx 0.7.23 `Skeleton/Skeleton.tsx`.
+// Copied from Astryx 0.7.35 `Skeleton/Skeleton.tsx`.
 const styles = stylex.create({
   root: {
     backgroundColor: {
@@ -76,7 +76,7 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Skeleton/Skeleton.tsx`.
+// Copied from Astryx 0.7.35 `Skeleton/Skeleton.tsx`.
 const radiusStyles = stylex.create({
   none: { borderRadius: 0 },
   0: { borderRadius: radiusVars["--radius-none"] },

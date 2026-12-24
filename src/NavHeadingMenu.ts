@@ -3,7 +3,7 @@
 /**
  * Astryx's `NavHeadingMenu` and `NavHeadingMenuItem`: the menu of links a
  * `SideNavHeading` or a `TopNavHeading` opens, on the kit's `Menu`, with the
- * look of Astryx 0.7.23 `NavMenu/NavHeadingMenu.tsx`,
+ * look of Astryx 0.7.35 `NavMenu/NavHeadingMenu.tsx`,
  * `NavMenu/NavHeadingMenuItem.tsx`, `SideNav/SideNavHeading.tsx`,
  * `TopNav/TopNavHeading.tsx` and `Popover/usePopover.tsx`.
  *
@@ -56,7 +56,7 @@ import { Text } from "./Text.ts";
 
 export type NavHeadingMenuSize = "sm" | "md" | "lg";
 
-// Copied from Astryx 0.7.23 `NavMenu/NavHeadingMenu.tsx`.
+// Copied from Astryx 0.7.35 `NavMenu/NavHeadingMenu.tsx`.
 const menuStyles = stylex.create({
   root: {
     display: "flex",
@@ -72,7 +72,7 @@ const menuSizeStyles = stylex.create({
   lg: { minWidth: 240 },
 });
 
-// Copied from Astryx 0.7.23 `NavMenu/NavHeadingMenuItem.tsx`.
+// Copied from Astryx 0.7.35 `NavMenu/NavHeadingMenuItem.tsx`.
 const itemStyles = stylex.create({
   root: {
     boxSizing: "border-box",
@@ -130,7 +130,7 @@ const itemSizeStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Popover/usePopover.tsx`, the popover's surface,
+// Copied from Astryx 0.7.35 `Popover/usePopover.tsx`, the popover's surface,
 // and `SideNav/SideNavHeading.tsx`, its content's padding and the heading it
 // repeats above the rows.
 const panelStyles = stylex.create({
@@ -276,7 +276,7 @@ const HeadingMenuMessage = UiSchema.TaggedEnum({
 });
 
 /**
- * Copied from Astryx 0.7.23 `hooks/useMenuHover.ts`: `REOPEN_SUPPRESS_MS`. The
+ * Copied from Astryx 0.7.35 `hooks/useMenuHover.ts`: `REOPEN_SUPPRESS_MS`. The
  * panel covers the heading, so the pointer is over the heading again once it
  * closes, and a hover would reopen it at once.
  */

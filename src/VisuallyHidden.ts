@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `VisuallyHidden`, ported from Astryx 0.7.23
+ * Astryx's `VisuallyHidden`, ported from Astryx 0.7.35
  * `VisuallyHidden/VisuallyHidden.tsx`: its children stay in the accessibility
  * tree and take no space on screen. The clip block is copied, since Astryx
  * keeps it private.
@@ -23,7 +23,7 @@ import {
 /** The tags a `VisuallyHidden` renders as: `div` for block content or a live region. */
 export type VisuallyHiddenElement = "span" | "div" | "p" | "h1" | "h2" | "h3";
 
-// Copied from Astryx 0.7.23 `VisuallyHidden/VisuallyHidden.tsx`. Other ports hide their own parts with it.
+// Copied from Astryx 0.7.35 `VisuallyHidden/VisuallyHidden.tsx`. Other ports hide their own parts with it.
 export const visuallyHiddenStyles = stylex.create({
   visuallyHidden: {
     position: "absolute",

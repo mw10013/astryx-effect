@@ -2,7 +2,7 @@
 
 /**
  * Astryx's `TopNavMenu`: a nav item that opens a menu of rich rows, on the
- * kit's `Menu`, with the look of Astryx 0.7.23 `TopNav/TopNavMenu.tsx` and
+ * kit's `Menu`, with the look of Astryx 0.7.35 `TopNav/TopNavMenu.tsx` and
  * `Popover/usePopover.tsx`.
  *
  * The behavior is the kit's, as `effect/ui/kit/Menu` documents it. The menu
@@ -45,7 +45,7 @@ import {
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 
-// Copied from Astryx 0.7.23 `TopNav/TopNavMenu.tsx`.
+// Copied from Astryx 0.7.35 `TopNav/TopNavMenu.tsx`.
 const styles = stylex.create({
   trigger: {
     display: "inline-flex",
@@ -162,7 +162,7 @@ const styles = stylex.create({
   popup: { outline: "none" },
 });
 
-// Copied from Astryx 0.7.23 `Popover/usePopover.tsx`: the popover's surface.
+// Copied from Astryx 0.7.35 `Popover/usePopover.tsx`: the popover's surface.
 const surfaceStyles = stylex.create({
   surface: {
     position: "relative",

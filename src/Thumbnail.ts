@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Thumbnail`, ported from Astryx 0.7.23 `Thumbnail/Thumbnail.tsx`:
+ * Astryx's `Thumbnail`, ported from Astryx 0.7.35 `Thumbnail/Thumbnail.tsx`:
  * a 64px square picture in an inset border, Astryx's image placeholder
  * without `src` or once the picture fails to load, and a pulsing skeleton
  * while `isLoading` has no `src`. The styles, the placeholder glyph, the
@@ -67,7 +67,7 @@ import {
 import { Spinner } from "./Spinner.ts";
 import { Tooltip } from "./Tooltip.ts";
 
-// Copied from Astryx 0.7.23 `Thumbnail/Thumbnail.tsx`, without the press
+// Copied from Astryx 0.7.35 `Thumbnail/Thumbnail.tsx`, without the press
 // controller's arms. The remove button's `opacity` is the port's: Astryx's
 // `Button` dims only for its own `isDisabled`, not for the `aria-disabled`
 // the thumbnail gives it, so it keeps its scrim inside the dimmed thumbnail.
@@ -216,7 +216,7 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Skeleton/Skeleton.tsx`: a skeleton filling its
+// Copied from Astryx 0.7.35 `Skeleton/Skeleton.tsx`: a skeleton filling its
 // box at `radius={2}` and index 0. `display` is the port's, whose skeleton is
 // a `<span>` where Astryx draws a `<div>`.
 const skeletonFade = stylex.keyframes({
@@ -269,7 +269,7 @@ const skeletonStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `hooks/containerReveal.stylex.ts`: the container
+// Copied from Astryx 0.7.35 `hooks/containerReveal.stylex.ts`: the container
 // properties the layout-preserved reveal reads, and that reveal.
 const revealStyles = stylex.create({
   container: {
@@ -303,7 +303,7 @@ const revealStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Thumbnail/Thumbnail.tsx`'s `ImagePlaceholder`.
+// Copied from Astryx 0.7.35 `Thumbnail/Thumbnail.tsx`'s `ImagePlaceholder`.
 const PLACEHOLDER_PATH =
   "M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2M8.5 13.5l2.5 3 3.5-4.5 4.5 6H5l3.5-5.5z";
 

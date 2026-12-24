@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Copied from Astryx 0.7.23 `Layer/layerViewportInset.stylex.ts`: an anchored
+ * Copied from Astryx 0.7.35 `Layer/layerViewportInset.stylex.ts`: an anchored
  * layer's viewport gutter and the size caps derived from it. Astryx exports
  * it, but with its `defineConsts` already compiled to a plain object, so
  * StyleX has no values to inline: a rule that reads Astryx's copy compiles to

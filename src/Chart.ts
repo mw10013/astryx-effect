@@ -2,7 +2,7 @@
 
 /**
  * Astryx's `Chart`: marks against one x and one y scale, with the look of
- * `@astryxdesign/charts` 0.7.24-canary.ge73b067 `Chart.tsx`. The props are data
+ * `@astryxdesign/charts` 0.7.35-canary.gdc97b22 `Chart.tsx`. The props are data
  * where Astryx takes elements.
  *
  * Effect UI has no SVG `<title>` or `<desc>`, so the image takes its name from
@@ -376,7 +376,7 @@ export const TrackPointer = Mount.makeStream(
     ),
 );
 
-// Copied from Astryx's charts 0.7.24-canary.ge73b067 `Chart.tsx`.
+// Copied from Astryx's charts 0.7.35-canary.gdc97b22 `Chart.tsx`.
 const styles = stylex.create({
   container: {
     width: "100%",

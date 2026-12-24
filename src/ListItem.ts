@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `ListItem`, ported from Astryx 0.7.23 `List/ListItem.tsx` and the
+ * Astryx's `ListItem`, ported from Astryx 0.7.35 `List/ListItem.tsx` and the
  * `Item/Item.tsx` row it draws: an `<li>` with a start slot, the label and
  * description, and an end slot. The row is `item.ts`'s `Item` look; the
  * list-row, marker and Item styles `item.ts` lacks are copied, since Astryx
@@ -73,7 +73,7 @@ const NO_LIST: ListSettings = {
   listStyle: "none",
 };
 
-// Copied from Astryx 0.7.23 `List/ListItem.tsx`.
+// Copied from Astryx 0.7.35 `List/ListItem.tsx`.
 const styles = stylex.create({
   numberColumns: {
     display: {
@@ -134,7 +134,7 @@ const styles = stylex.create({
 const MARKER_DOT_SIZE = 6;
 const COUNTER_HANG = "calc(-1 * var(--_item-inset-inline))";
 
-// Copied from Astryx 0.7.23 `List/ListItem.tsx`.
+// Copied from Astryx 0.7.35 `List/ListItem.tsx`.
 const markerStyles = stylex.create({
   container: {
     alignSelf: "baseline",
@@ -183,7 +183,7 @@ const markerStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Item/Item.tsx`; `item.ts` lacks them.
+// Copied from Astryx 0.7.35 `Item/Item.tsx`; `item.ts` lacks them.
 // `stretched` is the port's: the button's `::after` covers the row.
 const rowStyles = stylex.create({
   markerContent: {

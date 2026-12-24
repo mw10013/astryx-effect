@@ -2,7 +2,7 @@
 
 /**
  * Astryx's `Dialog` and `DialogHeader`: the kit's `Dialog` and `AlertDialog`
- * with the look of Astryx 0.7.23 `Dialog/Dialog.tsx` and
+ * with the look of Astryx 0.7.35 `Dialog/Dialog.tsx` and
  * `Dialog/DialogHeader.tsx`.
  *
  * The behavior is the kit's, as `effect/ui/kit/Dialog` and
@@ -104,7 +104,7 @@ const SAFE_INLINE_START_RTL = `var(--astryx-dialog-padding-inline-start, var(--a
 const SAFE_INLINE_END_LTR = `var(--astryx-dialog-padding-inline-end, var(--astryx-dialog-padding-inline, var(--astryx-dialog-padding, max(${SP4}, env(safe-area-inset-right, 0px)))))`;
 const SAFE_INLINE_END_RTL = `var(--astryx-dialog-padding-inline-end, var(--astryx-dialog-padding-inline, var(--astryx-dialog-padding, max(${SP4}, env(safe-area-inset-left, 0px)))))`;
 
-// Copied from Astryx 0.7.23 `Dialog/Dialog.tsx`, with the native modal
+// Copied from Astryx 0.7.35 `Dialog/Dialog.tsx`, with the native modal
 // `<dialog>`'s user-agent box in `modal`.
 const styles = stylex.create({
   modal: {
@@ -211,7 +211,7 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Layer/layerStructureReset.stylex.ts`.
+// Copied from Astryx 0.7.35 `Layer/layerStructureReset.stylex.ts`.
 export const layerStructureReset = stylex.create({
   reset: {
     "--step-connector-gap": "initial",
@@ -432,7 +432,7 @@ const TITLE_OFFSET = "--_dialog-header-title-offset";
 const END_OFFSET = "--_dialog-header-end-offset";
 const ROW_OFFSET = `min(var(${TITLE_OFFSET}), var(${END_OFFSET}), 0px)`;
 
-// Copied from Astryx 0.7.23 `Dialog/DialogHeader.tsx`.
+// Copied from Astryx 0.7.35 `Dialog/DialogHeader.tsx`.
 const headerStyles = stylex.create({
   container: {
     display: "flex",

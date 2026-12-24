@@ -2,7 +2,7 @@
 
 /**
  * Astryx's `TextArea`: a `<textarea>` as the control of the kit's `Field`,
- * with the look of Astryx 0.7.23 `TextArea/TextArea.tsx`.
+ * with the look of Astryx 0.7.35 `TextArea/TextArea.tsx`.
  *
  * The behavior is the kit's, as `effect/ui/kit/Field` documents it. The kit's
  * `Input` takes only an `<input>`, so the value and `onUpdate` go on the
@@ -51,7 +51,7 @@ const COARSE = "@media (pointer: coarse)";
 // browsers.
 const IOS = "@supports (-webkit-touch-callout: none)";
 
-// Copied from Astryx 0.7.23 `TextArea/TextArea.tsx`.
+// Copied from Astryx 0.7.35 `TextArea/TextArea.tsx`.
 const styles = stylex.create({
   wrapper: {
     zIndex: 1,
@@ -111,7 +111,7 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `TextArea/TextArea.tsx`.
+// Copied from Astryx 0.7.35 `TextArea/TextArea.tsx`.
 const sizeStyles = stylex.create({
   sm: {},
   md: {},

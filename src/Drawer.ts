@@ -2,7 +2,7 @@
 
 /**
  * Astryx's `Drawer` and `DrawerHeader`: the kit's `Drawer` with the look of
- * Astryx 0.7.23 `Drawer/Drawer.tsx` and `Drawer/DrawerHeader.tsx`. `Dialog.ts`
+ * Astryx 0.7.35 `Drawer/Drawer.tsx` and `Drawer/DrawerHeader.tsx`. `Dialog.ts`
  * draws the padding and the header.
  *
  * The behavior is the kit's, as `effect/ui/kit/Drawer` documents it.
@@ -54,7 +54,7 @@ const MOBILE_BREAKPOINT = 640;
 const MOBILE_PAGE_REVEAL = 56;
 const WIDTH = "--_drawer-width";
 
-// Copied from Astryx 0.7.23 `Drawer/Drawer.tsx`, with the kit's backdrop part
+// Copied from Astryx 0.7.35 `Drawer/Drawer.tsx`, with the kit's backdrop part
 // for `::backdrop`, its starting and ending styles for `@starting-style` and
 // the slide out, and the swipe's movement in the resting transform.
 const styles = stylex.create({

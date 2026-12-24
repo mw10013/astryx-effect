@@ -2,7 +2,7 @@
 
 /**
  * Astryx's `TabMenu`: a tab-shaped trigger that opens a menu of more tabs, on
- * the kit's `Menu`, with the look of Astryx 0.7.23 `TabList/TabMenu.tsx` and
+ * the kit's `Menu`, with the look of Astryx 0.7.35 `TabList/TabMenu.tsx` and
  * `Popover/usePopover.tsx`.
  *
  * The behavior is the kit's, as `effect/ui/kit/Menu` documents it. The menu
@@ -89,7 +89,7 @@ export interface TabMenuProps<M, V extends string = string>
 
 export const TabMenuOmittedProps = {} satisfies OmittedProps;
 
-// Copied from Astryx 0.7.23 `TabList/TabMenu.tsx`.
+// Copied from Astryx 0.7.35 `TabList/TabMenu.tsx`.
 const styles = stylex.create({
   trigger: {
     position: "relative",
@@ -245,7 +245,7 @@ const sizeStyles = stylex.create({
   lg: { minHeight: sizeVars["--size-element-lg"] },
 });
 
-// Copied from Astryx 0.7.23 `Popover/usePopover.tsx`: the popover's surface.
+// Copied from Astryx 0.7.35 `Popover/usePopover.tsx`: the popover's surface.
 const surfaceStyles = stylex.create({
   surface: {
     position: "relative",

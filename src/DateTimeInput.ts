@@ -3,7 +3,7 @@
 /**
  * Astryx's `DateTimeInput`, its typed field for a fine pointer: the kit's
  * `DatePicker` and `TimeField` side by side in one `field.ts` group, with the
- * look of Astryx 0.7.23 `DateTimeInput/DateTimeInput.tsx`.
+ * look of Astryx 0.7.35 `DateTimeInput/DateTimeInput.tsx`.
  *
  * The behavior is the kit's, as `effect/ui/kit/DatePicker` and
  * `effect/ui/kit/TimeField` document it. The day and the time are separate
@@ -52,7 +52,7 @@ import { timeSegment } from "./TimeInput.ts";
 
 export type DateTimeInputSize = "sm" | "md" | "lg";
 
-// Copied from Astryx 0.7.23 `DateTimeInput/DateTimeInput.tsx`.
+// Copied from Astryx 0.7.35 `DateTimeInput/DateTimeInput.tsx`.
 const SEGMENT_BASIS = 196;
 const styles = stylex.create({
   row: {

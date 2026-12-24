@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Timestamp`, ported from Astryx 0.7.23 `Timestamp/Timestamp.tsx`,
+ * Astryx's `Timestamp`, ported from Astryx 0.7.35 `Timestamp/Timestamp.tsx`,
  * `Timestamp/formatInstant.ts`, `Timestamp/formatRelativeTime.ts` and
  * `Timestamp/tooltipEntries.ts`: an instant written as text in a `Text`, a
  * `<time>` with an ISO `datetime`, inside a link when `href` is set. The
@@ -86,7 +86,7 @@ import {
 import { Tooltip } from "./Tooltip.ts";
 import { VisuallyHidden, visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
-// Copied from Astryx 0.7.23 `Timestamp/Timestamp.tsx`.
+// Copied from Astryx 0.7.35 `Timestamp/Timestamp.tsx`.
 const styles = stylex.create({
   time: {
     display: "inline",
@@ -113,7 +113,7 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Timestamp/TimestampHoverCard.tsx`: the card's
+// Copied from Astryx 0.7.35 `Timestamp/TimestampHoverCard.tsx`: the card's
 // `<dl>` grid, one column each for the labels, the values and the copy
 // buttons that some row has.
 const cardStyles = stylex.create({
@@ -201,7 +201,7 @@ const isRelative = (format: TimestampFormat): format is RelativeFormat =>
 const countsFromNow = (format: TimestampFormat) =>
   format === "auto" || isRelative(format);
 
-// Copied from Astryx 0.7.23 `Timestamp/formatInstant.ts` and the date
+// Copied from Astryx 0.7.35 `Timestamp/formatInstant.ts` and the date
 // formats of `utils/plainDate.ts`.
 const TIME_OPTIONS: Intl.DateTimeFormatOptions = {
   hour: "numeric",
@@ -294,7 +294,7 @@ const formatInstant = (
   }).format(DateTime.toDate(instant));
 };
 
-// Copied from Astryx 0.7.23 `Timestamp/formatRelativeTime.ts`: the tiers in
+// Copied from Astryx 0.7.35 `Timestamp/formatRelativeTime.ts`: the tiers in
 // seconds, and the skew under which a future instant still reads as now.
 const MINUTE = 60;
 const HOUR = 3600;
@@ -653,7 +653,7 @@ type HeldParts<M> = Parameters<
   Parameters<typeof HeldTimestamp<M>>[1]["view"]
 >[0];
 
-// Copied from Astryx 0.7.23's English catalog, `@astryx.timestamp.*`.
+// Copied from Astryx 0.7.35's English catalog, `@astryx.timestamp.*`.
 const COPY_TOOLTIPS = {
   idle: "Copy",
   copied: "Copied",

@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `MoreMenu`, ported from Astryx 0.7.23 `MoreMenu/MoreMenu.tsx`: a
+ * Astryx's `MoreMenu`, ported from Astryx 0.7.35 `MoreMenu/MoreMenu.tsx`: a
  * `DropdownMenu` that hangs off an icon-only `IconButton` drawing the
  * registry's `moreHorizontal` glyph, with a `Tooltip` that shows `label`.
  *
@@ -71,7 +71,7 @@ export const MoreMenuOmittedProps = {
   },
 } satisfies OmittedProps;
 
-// Copied from Astryx 0.7.23 `DropdownMenu/DropdownMenu.tsx`: the built-in
+// Copied from Astryx 0.7.35 `DropdownMenu/DropdownMenu.tsx`: the built-in
 // trigger's fill while its menu is open.
 const styles = stylex.create({
   triggerOpen: {

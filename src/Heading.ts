@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Heading`, ported from Astryx 0.7.23 `Heading/Heading.tsx`, which
+ * Astryx's `Heading`, ported from Astryx 0.7.35 `Heading/Heading.tsx`, which
  * `Text` re-exports.
  *
  * `level` picks the element, `h1` to `h6`, and the size, unless a display

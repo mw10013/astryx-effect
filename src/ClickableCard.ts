@@ -2,7 +2,7 @@
 
 /**
  * Astryx's `ClickableCard`: a `Card` that is one action, with the look of
- * Astryx 0.7.23 `ClickableCard/ClickableCard.tsx`.
+ * Astryx 0.7.35 `ClickableCard/ClickableCard.tsx`.
  *
  * The control is a link with `href`, and the kit's `Button` without it. It is
  * stretched over the card behind the content, so each click on it is the
@@ -45,7 +45,7 @@ const REDUCED_COARSE =
 const REDUCED_FINE =
   "@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))";
 
-// Copied from Astryx 0.7.23 `ClickableCard/ClickableCard.tsx`, without the
+// Copied from Astryx 0.7.35 `ClickableCard/ClickableCard.tsx`, without the
 // press controller's `data-astryx-press` arms.
 const styles = stylex.create({
   interactive: {

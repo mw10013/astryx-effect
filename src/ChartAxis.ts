@@ -2,7 +2,7 @@
 
 /**
  * Astryx's `ChartAxis`, ported from `@astryxdesign/charts`
- * 0.7.24-canary.ge73b067 `ChartAxis.tsx`: tick labels on one edge of the plot,
+ * 0.7.35-canary.gdc97b22 `ChartAxis.tsx`: tick labels on one edge of the plot,
  * its edge line, and optional tick marks. Astryx's axis is a child element of
  * `Chart`; here it is an entry of `Chart`'s `axes` prop, this config, and
  * `Chart` draws it: the edge line in the plot's axis layer, the labels above
@@ -58,7 +58,7 @@ export type ChartAxisProps = typeof ChartAxisProps.Type;
 
 export const ChartAxisOmittedProps = {} as const satisfies OmittedProps;
 
-// Copied from Astryx's charts 0.7.24-canary.ge73b067 `ChartAxis.tsx`.
+// Copied from Astryx's charts 0.7.35-canary.gdc97b22 `ChartAxis.tsx`.
 const styles = stylex.create({
   axisLine: {
     stroke: colorVars["--color-text-primary"],

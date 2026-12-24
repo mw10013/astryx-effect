@@ -2,7 +2,7 @@
 
 /**
  * Astryx's `SelectableCard`: a `Card` that selects, with the look of Astryx
- * 0.7.23 `SelectableCard/SelectableCard.tsx`.
+ * 0.7.35 `SelectableCard/SelectableCard.tsx`.
  *
  * The behavior is the kit's, as `effect/ui/kit/Checkbox` documents it. The
  * checkbox is stretched over the card behind the content, as `ClickableCard`'s
@@ -45,7 +45,7 @@ const REDUCED_FINE =
 
 const ring = (color: string) => `inset 0 0 0 2px ${color}`;
 
-// Copied from Astryx 0.7.23 `SelectableCard/SelectableCard.tsx`, without the
+// Copied from Astryx 0.7.35 `SelectableCard/SelectableCard.tsx`, without the
 // press controller's `data-astryx-press` arms.
 const styles = stylex.create({
   interactive: {
@@ -131,7 +131,7 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `SelectableCard/SelectableCard.tsx`: each
+// Copied from Astryx 0.7.35 `SelectableCard/SelectableCard.tsx`: each
 // variant's ring, the accent on the neutral ones.
 const selectedStyles: Partial<Record<CardVariant, stylex.StyleXStyles>> =
   stylex.create({

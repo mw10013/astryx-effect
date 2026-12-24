@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Lightbox`: the kit's `Dialog` with the look of Astryx 0.7.23
+ * Astryx's `Lightbox`: the kit's `Dialog` with the look of Astryx 0.7.35
  * `Lightbox/Lightbox.tsx`.
  *
  * The behavior is the kit's, as `effect/ui/kit/Dialog` documents it, and the
@@ -56,10 +56,10 @@ export interface LightboxMedia {
   readonly type?: LightboxMediaType | undefined;
 }
 
-// Copied from Astryx 0.7.23 `Lightbox/Lightbox.tsx`.
+// Copied from Astryx 0.7.35 `Lightbox/Lightbox.tsx`.
 const CAPTION_BACKING = `color-mix(in srgb, ${colorVars["--color-on-light"]} 90%, transparent)`;
 
-// Copied from Astryx 0.7.23 `Lightbox/Lightbox.tsx`, with `pointerEvents:
+// Copied from Astryx 0.7.35 `Lightbox/Lightbox.tsx`, with `pointerEvents:
 // none` on the dialog and its stage, and `auto` on the media and the caption,
 // so a press beside the media reaches the kit's backdrop. `backdrop` is
 // Astryx's `::backdrop`.
@@ -239,7 +239,7 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `theme/MediaTheme.tsx`: the box that puts the
+// Copied from Astryx 0.7.35 `theme/MediaThemeSurface.tsx`: the box that puts the
 // controls and the caption on the dark media surface, which draws nothing.
 const mediaStyles = stylex.create({
   root: {
@@ -248,7 +248,7 @@ const mediaStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `utils/rtlStyles.ts`.
+// Copied from Astryx 0.7.35 `utils/rtlStyles.ts`.
 const rtlStyles = stylex.create({
   mirror: {
     transform: { default: null, ':is([dir="rtl"] *)': "scaleX(-1)" },

@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `SideNavItem`, a row in a `SideNav`: the look of Astryx 0.7.23
+ * Astryx's `SideNavItem`, a row in a `SideNav`: the look of Astryx 0.7.35
  * `SideNav/SideNavItem.tsx` on the kit's `Button`, `Collapsible`, `Popover`
  * and `Tooltip`, whose behavior is the kit's.
  *
@@ -72,7 +72,7 @@ export type SideNavItemSize = "sm" | "md" | "lg";
 // its tag and the `data-collapsed` it carries.
 const RAIL = ":where(nav[data-collapsed] *):not([data-side-nav-flyout] *)";
 
-// Copied from Astryx 0.7.23 `SideNav/SideNavItem.tsx`, with the rail look
+// Copied from Astryx 0.7.35 `SideNav/SideNavItem.tsx`, with the rail look
 // keyed on `RAIL` where Astryx draws a separate collapsed row.
 const styles = stylex.create({
   root: {
@@ -230,7 +230,7 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Popover/usePopover.tsx`: the flyout's surface.
+// Copied from Astryx 0.7.35 `Popover/usePopover.tsx`: the flyout's surface.
 const flyoutStyles = stylex.create({
   surface: {
     position: "relative",

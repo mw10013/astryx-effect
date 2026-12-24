@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-/** Astryx's `VStack`, ported from Astryx 0.7.23 `VStack/VStack.tsx`. */
+/** Astryx's `VStack`, ported from Astryx 0.7.35 `VStack/VStack.tsx`. */
 
 import type {
   StackCrossAlignment,

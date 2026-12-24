@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `BreadcrumbItem`, ported from Astryx 0.7.23
+ * Astryx's `BreadcrumbItem`, ported from Astryx 0.7.35
  * `Breadcrumbs/BreadcrumbItem.tsx`: an `<li>` with its leading separator,
  * hidden on the first item, and its content: a link with `href`, the kit's
  * `Button` with `onPress`, a menu trigger with `menu`, or a span. The styles
@@ -51,7 +51,7 @@ export type BreadcrumbsVariant = "default" | "supporting";
 
 const HOVER = ':hover:where(:not(:disabled,[aria-disabled="true"]))';
 
-// Copied from Astryx 0.7.23 `Breadcrumbs/BreadcrumbItem.tsx`.
+// Copied from Astryx 0.7.35 `Breadcrumbs/BreadcrumbItem.tsx`.
 const itemStyles = stylex.create({
   root: {
     display: "flex",

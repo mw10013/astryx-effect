@@ -3,7 +3,7 @@
 /**
  * Astryx's `ChartTooltip`: what `Chart` draws at its active point, a card the
  * kit's `Positioning` places, with the look of `@astryxdesign/charts`
- * 0.7.24-canary.ge73b067 `ChartTooltip.tsx` and `tooltip.ts`.
+ * 0.7.35-canary.gdc97b22 `ChartTooltip.tsx` and `tooltip.ts`.
  *
  * Left out: `render`, a function, and `series`, which `Chart` passes.
  */
@@ -76,7 +76,7 @@ export const ChartTooltipOmittedProps = {
   },
 } as const satisfies OmittedProps;
 
-// Copied from Astryx's charts 0.7.24-canary.ge73b067 `ChartTooltip.tsx`.
+// Copied from Astryx's charts 0.7.35-canary.gdc97b22 `ChartTooltip.tsx`.
 const styles = stylex.create({
   card: {
     backgroundColor: colorVars["--color-background-popover"],

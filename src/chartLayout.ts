@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's chart layout, from `@astryxdesign/charts` 0.7.24-canary.ge73b067
+ * Astryx's chart layout, from `@astryxdesign/charts` 0.7.35-canary.gdc97b22
  * `layout.ts` and each mark's `resolve`: the shared x and y scales, the y
  * domain policy, stacking, bar grouping, and one point per series per row.
  * Pure, with no Effect UI.

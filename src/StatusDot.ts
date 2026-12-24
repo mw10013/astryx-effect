@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `StatusDot`, ported from Astryx 0.7.23 `StatusDot/StatusDot.tsx`:
+ * Astryx's `StatusDot`, ported from Astryx 0.7.35 `StatusDot/StatusDot.tsx`:
  * an 8px dot in a status color, named by `label` as an image, that can pulse
  * and can hold an icon. The styles are copied, since Astryx keeps them
  * private.
@@ -23,7 +23,7 @@ import {
 
 export type { StatusDotVariant } from "@astryxdesign/core/StatusDot";
 
-// Copied from Astryx 0.7.23 `StatusDot/StatusDot.tsx`.
+// Copied from Astryx 0.7.35 `StatusDot/StatusDot.tsx`.
 const pulseKeyframes = stylex.keyframes({
   "0%": { opacity: 1 },
   "50%": { opacity: 0.5 },
@@ -32,7 +32,7 @@ const pulseKeyframes = stylex.keyframes({
 
 const DOT_SIZE = 8;
 
-// Copied from Astryx 0.7.23 `StatusDot/StatusDot.tsx`.
+// Copied from Astryx 0.7.35 `StatusDot/StatusDot.tsx`.
 const styles = stylex.create({
   base: {
     display: "inline-flex",
@@ -71,7 +71,7 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `StatusDot/StatusDot.tsx`.
+// Copied from Astryx 0.7.35 `StatusDot/StatusDot.tsx`.
 const variants = stylex.create({
   success: {
     backgroundColor: colorVars["--color-icon-success"],

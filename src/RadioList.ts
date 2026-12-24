@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `RadioList` and `RadioListItem`, ported from Astryx 0.7.23
+ * Astryx's `RadioList` and `RadioListItem`, ported from Astryx 0.7.35
  * `RadioList/RadioList.tsx`, `RadioList/RadioListItem.tsx` and
  * `Indicator/RadioIndicator.tsx` to an Effect UI view function over the
  * kit's `RadioGroup` and `Field`. Each row draws `item.ts`'s `Item` look; the
@@ -67,7 +67,7 @@ const ROUND = "@supports (width: round(1px, 1px))";
 const share = (s: string) =>
   `calc((100% + 2 * ${borderVars["--border-width"]}) * ${s})`;
 
-// Copied from Astryx 0.7.23 `RadioList/RadioList.tsx`.
+// Copied from Astryx 0.7.35 `RadioList/RadioList.tsx`.
 const groupStyles = stylex.create({
   radiogroup: {
     display: "flex",
@@ -82,7 +82,7 @@ const groupStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `RadioList/RadioListItem.tsx`.
+// Copied from Astryx 0.7.35 `RadioList/RadioListItem.tsx`.
 const rowStyles = stylex.create({
   root: {
     paddingBlock: 0,
@@ -122,7 +122,7 @@ const rowStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Indicator/RadioIndicator.tsx`, with the
+// Copied from Astryx 0.7.35 `Indicator/RadioIndicator.tsx`, with the
 // button's own resets and cursor, which Astryx's hidden input carries.
 const circleStyles = stylex.create({
   circle: {
@@ -197,13 +197,13 @@ const circleStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Indicator/RadioIndicator.tsx`.
+// Copied from Astryx 0.7.35 `Indicator/RadioIndicator.tsx`.
 const circleSizeStyles = stylex.create({
   sm: { width: 20, height: 20 },
   md: { width: 24, height: 24 },
 });
 
-// Copied from Astryx 0.7.23 `Indicator/RadioIndicator.tsx`.
+// Copied from Astryx 0.7.35 `Indicator/RadioIndicator.tsx`.
 const dotSizeStyles = stylex.create({
   sm: {
     width: {

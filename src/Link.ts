@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Link`, ported from Astryx 0.7.23 `Link/Link.tsx`: an `<a>` with
+ * Astryx's `Link`, ported from Astryx 0.7.35 `Link/Link.tsx`: an `<a>` with
  * its label in a `Text`. The styles are copied from Astryx's file, which
  * keeps them private; the focus ring and the pressed overlay are Astryx's
  * exported ones. A new tab's link ends in the `externalLink` glyph at
@@ -53,7 +53,7 @@ export type LinkColor = TextColor;
 
 const HOVER = ':hover:where(:not(:disabled,[aria-disabled="true"]))';
 
-// Copied from Astryx 0.7.23 `Link/Link.tsx`.
+// Copied from Astryx 0.7.35 `Link/Link.tsx`.
 const styles = stylex.create({
   base: {
     display: "inline-flex",
@@ -98,7 +98,7 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Link/Link.tsx`.
+// Copied from Astryx 0.7.35 `Link/Link.tsx`.
 const linkColorStyles = stylex.create({
   primary: {
     color: {

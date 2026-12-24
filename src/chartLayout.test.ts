@@ -25,7 +25,7 @@ import {
   referenceLine,
 } from "./chartMarks.ts";
 
-// Expected values are Astryx's charts 0.7.24-canary.ge73b067 `computeLayout`'s
+// Expected values are Astryx's charts 0.7.35-canary.gdc97b22 `computeLayout`'s
 // for the same input, in a 600 px chart with the default margins: a 528 x 244
 // plot.
 const WIDTH = 600;

@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's value formatters, from `@astryxdesign/charts` 0.7.24-canary.ge73b067
+ * Astryx's value formatters, from `@astryxdesign/charts` 0.7.35-canary.gdc97b22
  * `formatters.ts` and `valueText.ts`, as data. Astryx's `formatTick`,
  * `formatXValue` and `formatValue` take a function, such as its
  * `compactNumber` or `currency('$')`; here they take a `ValueFormat`, such as

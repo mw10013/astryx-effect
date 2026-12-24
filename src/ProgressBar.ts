@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `ProgressBar`, ported from Astryx 0.7.23
+ * Astryx's `ProgressBar`, ported from Astryx 0.7.35
  * `ProgressBar/ProgressBar.tsx` and built on the kit's `Progress`. The styles
  * are copied from Astryx's file, which keeps them private.
  *
@@ -48,25 +48,25 @@ import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
 export type { ProgressBarVariant } from "@astryxdesign/core/ProgressBar";
 
-// Copied from Astryx 0.7.23 `ProgressBar/ProgressBar.tsx`.
+// Copied from Astryx 0.7.35 `ProgressBar/ProgressBar.tsx`.
 const indeterminateSlide = stylex.keyframes({
   "0%": { transform: "translateX(-100%)" },
   "100%": { transform: "translateX(250%)" },
 });
 
-// Copied from Astryx 0.7.23 `ProgressBar/ProgressBar.tsx`.
+// Copied from Astryx 0.7.35 `ProgressBar/ProgressBar.tsx`.
 const indeterminateSlideRtl = stylex.keyframes({
   "0%": { transform: "translateX(100%)" },
   "100%": { transform: "translateX(-250%)" },
 });
 
-// Copied from Astryx 0.7.23 `ProgressBar/ProgressBar.tsx`.
+// Copied from Astryx 0.7.35 `ProgressBar/ProgressBar.tsx`.
 const indeterminatePulse = stylex.keyframes({
   from: { opacity: 1 },
   to: { opacity: "var(--_progress-bar-pulse-floor)" },
 });
 
-// Copied from Astryx 0.7.23 `motion/uikit/progressBar.ts`: the reduced-motion
+// Copied from Astryx 0.7.35 `motion/uikit/progressBar.ts`: the reduced-motion
 // pulse's vars, `progress.reducedMotionPulseMs` and its floor on
 // `timing.curves.move`, resolved with no element.
 const PULSE_STYLE = {
@@ -75,7 +75,7 @@ const PULSE_STYLE = {
   "--_progress-bar-pulse-floor": "0.84",
 };
 
-// Copied from Astryx 0.7.23 `ProgressBar/ProgressBar.tsx`.
+// Copied from Astryx 0.7.35 `ProgressBar/ProgressBar.tsx`.
 const styles = stylex.create({
   container: {
     display: "flex",
@@ -225,7 +225,7 @@ const styles = stylex.create({
 
 type FillVariant = ProgressBarVariant | "disabled";
 
-// Copied from Astryx 0.7.23 `ProgressBar/ProgressBar.tsx`.
+// Copied from Astryx 0.7.35 `ProgressBar/ProgressBar.tsx`.
 const variantStyles: Record<FillVariant, stylex.StyleXStyles> = stylex.create({
   accent: { backgroundColor: colorVars["--color-accent"] },
   success: { backgroundColor: colorVars["--color-text-success"] },
@@ -235,7 +235,7 @@ const variantStyles: Record<FillVariant, stylex.StyleXStyles> = stylex.create({
   disabled: { backgroundColor: colorVars["--color-text-secondary"] },
 });
 
-// Copied from Astryx 0.7.23 `ProgressBar/ProgressBar.tsx`.
+// Copied from Astryx 0.7.35 `ProgressBar/ProgressBar.tsx`.
 const markOnFillStyles: Record<FillVariant, stylex.StyleXStyles> =
   stylex.create({
     accent: { backgroundColor: colorVars["--color-on-accent"] },
@@ -246,7 +246,7 @@ const markOnFillStyles: Record<FillVariant, stylex.StyleXStyles> =
     disabled: { backgroundColor: colorVars["--color-background-surface"] },
   });
 
-// Copied from Astryx 0.7.23 `ProgressBar/ProgressBar.tsx`.
+// Copied from Astryx 0.7.35 `ProgressBar/ProgressBar.tsx`.
 const markOnTrackStyles = stylex.create({
   track: { backgroundColor: colorVars["--color-text-primary"] },
   trackDisabled: { backgroundColor: colorVars["--color-text-secondary"] },

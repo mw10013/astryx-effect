@@ -2,7 +2,7 @@
 
 /**
  * Astryx's `Toast` and `ToastViewport`: the kit's `ToastProvider` with the
- * look of Astryx 0.7.23 `Toast/Toast.tsx` and `Toast/ToastViewport.tsx`.
+ * look of Astryx 0.7.35 `Toast/Toast.tsx` and `Toast/ToastViewport.tsx`.
  *
  * Render one `ToastViewport` near the root, with the app's body in its
  * `view`. Any component inside that `view` shows a toast from its `update`:
@@ -62,7 +62,7 @@ export { Toaster, ToasterRelay } from "effect/ui/kit/Toaster";
 const TOAST_EDGE_DRIFT = spacingVars["--spacing-2"];
 const TOAST_EDGE_DRIFT_NEGATIVE = `calc(-1 * ${TOAST_EDGE_DRIFT})`;
 
-// Copied from Astryx 0.7.23 `Toast/Toast.tsx`. `swipe` hands the kit's swipe
+// Copied from Astryx 0.7.35 `Toast/Toast.tsx`. `swipe` hands the kit's swipe
 // movement to Astryx's own variable.
 const styles = stylex.create({
   root: {
@@ -131,7 +131,7 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `theme/MediaTheme.tsx`: the box that names the
+// Copied from Astryx 0.7.35 `theme/MediaThemeSurface.tsx`: the box that names the
 // card's text side, which draws nothing.
 const mediaStyles = stylex.create({
   root: {
@@ -140,7 +140,7 @@ const mediaStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Layer/layerStructureReset.stylex.ts`.
+// Copied from Astryx 0.7.35 `Layer/layerStructureReset.stylex.ts`.
 const layerStructureReset = stylex.create({
   reset: {
     "--step-connector-gap": "initial",
@@ -154,7 +154,7 @@ const SAFE_AREA_BLOCK_START = `max(${spacingVars["--spacing-4"]}, env(safe-area-
 const SAFE_AREA_BLOCK_END = `calc(${spacingVars["--spacing-4"]} + env(safe-area-inset-bottom, 0px))`;
 const SAFE_AREA_BLOCK_END_IOS = `calc(${spacingVars["--spacing-4"]} + max(env(safe-area-inset-bottom, 0px), 34px))`;
 
-// Copied from Astryx 0.7.23 `Toast/ToastViewport.tsx`. `holder` is new:
+// Copied from Astryx 0.7.35 `Toast/ToastViewport.tsx`. `holder` is new:
 // the box that holds the app's body and the viewport, which draws nothing.
 const viewportStyles = stylex.create({
   holder: {

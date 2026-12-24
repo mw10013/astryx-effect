@@ -2,7 +2,7 @@
 
 /**
  * Astryx's `FileInput`: the kit's `FileDrop` inside its `Field`, with the look
- * of Astryx 0.7.23 `FileInput/FileInput.tsx`.
+ * of Astryx 0.7.35 `FileInput/FileInput.tsx`.
  *
  * The behavior is the kit's, as `effect/ui/kit/FileDrop` and
  * `effect/ui/kit/Field` document it. The drop target and the trigger are one
@@ -64,7 +64,7 @@ const BODY_SIZE = {
   [COARSE]: { [IOS]: `max(1rem, ${typeScaleVars["--text-body-size"]})` },
 };
 
-// Copied from Astryx 0.7.23 `FileInput/FileInput.tsx`.
+// Copied from Astryx 0.7.35 `FileInput/FileInput.tsx`.
 const styles = stylex.create({
   dropzone: {
     boxSizing: "border-box",
@@ -214,7 +214,7 @@ const styles = stylex.create({
     minWidth: 0,
     overflowWrap: "break-word",
   },
-  // Copied from Astryx 0.7.23 `Field/InputClearButton.tsx`, without its
+  // Copied from Astryx 0.7.35 `Field/InputClearButton.tsx`, without its
   // pointer-only hit area.
   clearButton: {
     height: "20px",
@@ -222,7 +222,7 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `FileInput/FileInput.tsx`.
+// Copied from Astryx 0.7.35 `FileInput/FileInput.tsx`.
 const statusBorderStyles = stylex.create({
   warning: { borderColor: colorVars["--color-border-warning"] },
   error: { borderColor: colorVars["--color-border-error"] },

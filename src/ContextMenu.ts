@@ -2,7 +2,7 @@
 
 /**
  * Astryx's `ContextMenu`: the kit's `ContextMenu` with the look of Astryx
- * 0.7.23 `ContextMenu/ContextMenu.tsx`. The rows are `menuRows.ts`'s, shared
+ * 0.7.35 `ContextMenu/ContextMenu.tsx`. The rows are `menuRows.ts`'s, shared
  * with `DropdownMenu`.
  *
  * The behavior is the kit's, as `effect/ui/kit/ContextMenu` documents it, and
@@ -46,8 +46,9 @@ import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 
 export type ContextMenuSize = MenuSize;
 
-// Copied from Astryx 0.7.23 `ContextMenu/ContextMenu.tsx`: `trigger` is the
-// area, `menu` the surface, `popover` its layer's width.
+// Copied from Astryx 0.7.35 `ContextMenu/ContextMenu.tsx` and
+// `ContextMenu/ContextMenuSurface.tsx`: `trigger` is the area, `menu` the
+// surface, `popover` its layer's width.
 const styles = stylex.create({
   trigger: {
     position: "relative",
