@@ -15,6 +15,7 @@ Citations are paths from the root of the Effect checkout at commit `41ae3ce37fa4
 - A close event is a request. The app can refuse it by not changing `open`, and can decide by its `reason`. `ai-docs/src/90_ui/11_kit/10_dialog-form.ts:39-45`
 - A text field keeps the draft while the user types, and the app keeps the value. `TimeField` sends `Committed` on blur or Enter. `packages/effect/src/ui/kit/TimeField.ts:2-5`, `packages/effect/src/ui/kit/TimeField.ts:61-65`
 - `NumberField` sends `Updated` while the user types and `Committed` when they finish. An app that refuses a change does not store it. The typed text stays until blur, and then the field shows the stored value. `packages/effect/src/ui/kit/NumberField.ts:116-126`
+- A port may choose the value or default of one of the kit's own props, such as `closeOnClick`, if the caller can set it. That is not an override. `packages/effect/src/ui/kit/Menu.ts:46-47`
 - A parent can only pass props to a child. Do not pass a counter prop that means "do it again". `ai-docs/src/90_ui/05_state/10_who-owns-the-state.ts:95-100`
 
 ### View function or component
@@ -188,7 +189,7 @@ Three changes reach outside their own component:
 - `CheckboxList` passes a field member to `CheckboxInput`. Split the box out of `CheckboxInput` first, or a second `Field` writes over it.
 - `Table` and `FileInput` import `clickableContainer.ts`. The cards' change moves `belongsToControl` and `hasTextSelection` into `Table.ts`, and `FileInput`'s change deletes the file.
 
-**The audits found nothing to change in:** Selector, Button, IconButton, ToggleButtonGroup, SegmentedControl, Collapsible, TabList, Toolbar, Pagination, List, ListItem, Link, Avatar, Banner, EmptyState, Spinner, ProgressBar, Kbd, CodeBlock, ScrollableArea, FormLayout, MoreMenu, SideNav, SideNavSection, SideNavHeading, TopNav, TopNavItem, Breadcrumbs, BreadcrumbItem, ChartAxis, ChartGrid, ChartLegend and ChartSwatch.
+**The audits found nothing to change in:** Selector, Button, IconButton, ToggleButtonGroup, SegmentedControl, Collapsible, TabList, Toolbar, List, ListItem, Link, Avatar, Banner, EmptyState, Spinner, ProgressBar, Kbd, CodeBlock, ScrollableArea, FormLayout, MoreMenu, SideNav, SideNavSection, SideNavHeading, TopNav, TopNavItem, Breadcrumbs, BreadcrumbItem, ChartAxis, ChartGrid, ChartLegend and ChartSwatch.
 
 **Waiting on the kit:**
 
@@ -268,7 +269,6 @@ Three changes reach outside their own component:
 | Opens the list on focus (`hasEntriesOnFocus`)                                               | `Typeahead.ts:396-399`, `435`                   | It opens on a press, an arrow or typing. `kit/Combobox.ts:123-130`, `kit/Combobox.ts:487-488`                            | delete  |
 | Closes the list from its own `focusout` handler                                             | `Typeahead.ts:401`, `436-438`                   | The kit asks to close. `kit/internal/combobox.ts:1475`                                                                   | delete  |
 | Tracks `isEditing` to show the picked value as a token                                      | `Typeahead.ts:373`, `385-401`, `405`, `439-441` | Style from the field's `data-focused`. The token then stays hidden after a pick until focus leaves. `kit/Field.ts:65-66` | thin    |
-| Turns `autoHighlight` on by default                                                         | `Typeahead.ts:696`                              | It is off by default. `kit/Combobox.ts:481-482`                                                                          | delete  |
 | `maxMenuItems`, 10 by default                                                               | `Typeahead.ts:694`                              | `limit`. `kit/Combobox.ts:480`                                                                                           | thin    |
 | Sets `autocomplete` and `autocorrect`                                                       | `Typeahead.ts:775`, `777`                       | The kit sets both. `kit/internal/combobox.ts:1681-1684`                                                                  | delete  |
 | Writes `data-autofocus` beside `autofocus`                                                  | `Typeahead.ts:779`                              | Effect reads only `[autofocus]`. `kit/Dialog.ts:711`                                                                     | delete  |
@@ -285,7 +285,6 @@ Three changes reach outside their own component:
 | Create row, as a fake item with its own `Created` event | `Tokenizer.ts:253`, `329-341`, `374-384`               | The app adds the item and reads it from `Picked`. `kit/Combobox.ts:158-162`                                  | delete  |
 | `maxEntries` closes the list and hides the input        | `Tokenizer.ts:312-313`, `320`, `395`, `418`, `688-689` | The app's rule, shown by its `Field`. `kit/Combobox.ts:566-567`                                              | delete  |
 | Drops repeated queries and renames the event `Queried`  | `Tokenizer.ts:365-368`                                 | Pass `RequestedInputValue` on. `kit/Combobox.ts:568-571`                                                     | thin    |
-| Fixes `autoHighlight: true`                             | `Tokenizer.ts:424`                                     | It is off by default. `kit/Combobox.ts:481-482`                                                              | delete  |
 | Writes `data-autofocus` beside `autofocus`              | `Tokenizer.ts:701`                                     | As in Typeahead. `kit/Dialog.ts:711`                                                                         | delete  |
 
 ### MultiSelector
@@ -349,34 +348,29 @@ These are `SelectableCard`, `ClickableCard` and `clickableContainer.ts`.
 
 ### NavHeadingMenu
 
-| What the port does                      | Where                                                         | Effect's way                                                 | Verdict |
-| --------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------ | ------- |
-| `modal: false`                          | `NavHeadingMenu.ts:389`                                       | A menu opened by hover is never modal. `kit/Menu.ts:512-515` | delete  |
-| `closeDelay: 200`                       | `NavHeadingMenu.ts:392`                                       | It is 0 by default. `kit/Menu.ts:527-528`                    | delete  |
-| Links close the menu in `TopNavHeading` | `NavHeadingMenu.ts:360`, `461`, `490`, `TopNavHeading.ts:299` | A link leaves it open by default. `kit/Menu.ts:46-47`        | delete  |
+| What the port does | Where                   | Effect's way                                                 | Verdict |
+| ------------------ | ----------------------- | ------------------------------------------------------------ | ------- |
+| `modal: false`     | `NavHeadingMenu.ts:389` | A menu opened by hover is never modal. `kit/Menu.ts:512-515` | delete  |
 
 ### TopNavMenu
 
-| What the port does                         | Where                      | Effect's way                                                                  | Verdict |
-| ------------------------------------------ | -------------------------- | ----------------------------------------------------------------------------- | ------- |
-| `delay` 150 and `hideDelay` 200 by default | `TopNavMenu.ts:301-302`    | `delay` and `closeDelay`, with the kit's defaults. `kit/Menu.ts:527-528`      | thin    |
-| `modal: false`                             | `TopNavMenu.ts:299`        | As in NavHeadingMenu. `kit/Menu.ts:512-515`                                   | delete  |
-| Links close the menu by default            | `TopNavMenu.ts:360`, `372` | As in NavHeadingMenu. `kit/Menu.ts:46-47`                                     | delete  |
-| `aria-label` on the popup                  | `TopNavMenu.ts:352`        | `aria-labelledby` names it from the trigger and wins. `kit/Menu.ts:2605-2608` | delete  |
+| What the port does                            | Where               | Effect's way                                                                  | Verdict |
+| --------------------------------------------- | ------------------- | ----------------------------------------------------------------------------- | ------- |
+| Renames the kit's `closeDelay` to `hideDelay` | `TopNavMenu.ts:302` | Take `closeDelay` under its own name. `kit/Menu.ts:527-528`                   | thin    |
+| `modal: false`                                | `TopNavMenu.ts:299` | As in NavHeadingMenu. `kit/Menu.ts:512-515`                                   | delete  |
+| `aria-label` on the popup                     | `TopNavMenu.ts:352` | `aria-labelledby` names it from the trigger and wins. `kit/Menu.ts:2605-2608` | delete  |
 
 ### TabMenu
 
-| What the port does                       | Where                | Effect's way                                       | Verdict |
-| ---------------------------------------- | -------------------- | -------------------------------------------------- | ------- |
-| Radio rows close the menu                | `TabMenu.ts:458`     | They leave it open by default. `kit/Menu.ts:46-47` | delete  |
-| `aria-label` on the popup                | `TabMenu.ts:441`     | As in TopNavMenu. `kit/Menu.ts:2605-2608`          | delete  |
-| Draws the heading as a presentation span | `TabMenu.ts:443-445` | `group` and `groupLabel`. `kit/Menu.ts:2618-2621`  | thin    |
+| What the port does                       | Where                | Effect's way                                      | Verdict |
+| ---------------------------------------- | -------------------- | ------------------------------------------------- | ------- |
+| `aria-label` on the popup                | `TabMenu.ts:441`     | As in TopNavMenu. `kit/Menu.ts:2605-2608`         | delete  |
+| Draws the heading as a presentation span | `TabMenu.ts:443-445` | `group` and `groupLabel`. `kit/Menu.ts:2618-2621` | thin    |
 
 ### DropdownMenu and ContextMenu
 
 | What the port does                                    | Where                                                                   | Effect's way                                                                                                           | Verdict |
 | ----------------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------- |
-| Link rows close the menu by default                   | `menuRows.ts:504`, `519`                                                | As in NavHeadingMenu. `kit/Menu.ts:46-47`                                                                              | delete  |
 | Cancels a touch drag on a menu with nothing to scroll | `holdFittingMenu.ts:17-41`, `DropdownMenu.ts:292`, `ContextMenu.ts:217` | The kit leaves the page scrollable under a narrow popup. Check pull-to-refresh on iOS. `kit/internal/modal.ts:434-439` | delete  |
 
 ### Dialog
@@ -398,11 +392,12 @@ These are `SelectableCard`, `ClickableCard` and `clickableContainer.ts`.
 | ----------------------- | ----------------------------- | ----------------------------------------- | ------- |
 | CSS padding for the gap | `HoverCard.ts:128-133`, `216` | `sideOffset: 4`. `kit/PreviewCard.ts:294` | thin    |
 
-### Lightbox
+### Pagination and Lightbox
 
-| What the port does                                    | Where                            | Effect's way                                | Verdict |
-| ----------------------------------------------------- | -------------------------------- | ------------------------------------------- | ------- |
-| A plain Close button that calls the caller's `onEmit` | `Lightbox.ts:361-372`, `458-460` | The `close` part. `kit/Dialog.ts:1727-1735` | delete  |
+| What the port does                                                               | Where                                         | Effect's way                                                            | Verdict |
+| -------------------------------------------------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------- | ------- |
+| A plain Close button that calls the caller's `onEmit`                            | `Lightbox.ts:361-372`, `458-460`              | The `close` part. `kit/Dialog.ts:1727-1735`                             | delete  |
+| Next and Previous turn off natively at the end, so focus goes to the page (#289) | `Lightbox.ts:397`, `Pagination.ts:224`, `239` | `focusableWhenDisabled` keeps the button focused. `kit/Button.ts:26-28` | thin    |
 
 ### AppShell
 
