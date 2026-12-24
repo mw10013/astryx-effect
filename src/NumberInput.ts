@@ -390,6 +390,7 @@ export const NumberInput = <M>(h: Html.H<M>, props: NumberInputProps<M>) => {
       boxXstyle,
     }) =>
       NumberField.NumberField(h, {
+        key: props.key,
         props: { ...kitProps, disabled: isDisabled, required: isRequired },
         onEmit: props.onEmit,
         view: (field) =>
