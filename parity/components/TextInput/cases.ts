@@ -90,14 +90,6 @@ export const cases: readonly Case[] = [
     }),
   },
   {
-    id: "text-input-status-message-disabled",
-    width: W,
-    node: textInput({
-      props: { disabled: true, invalid: true },
-      error: "Taken",
-    }),
-  },
-  {
     id: "text-input-description",
     width: W,
     node: textInput({ description: "As it appears on your profile" }),

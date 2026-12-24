@@ -458,9 +458,7 @@ export const DateRangeInput = <M>(
   const size = options.size ?? "md";
   const { invalid, ...props } = options.props;
   const isLoading = options.isLoading === true;
-  const isDisabled = props.disabled === true;
-  const isOff = isDisabled || isLoading;
-  const isPresetOff = isOff || props.readOnly === true;
+  const disabled = props.disabled === true || isLoading;
   const placeholder = options.placeholder ?? "Select date range";
   const text =
     props.value === null ? "" : formatRange(props.value, props.today);
@@ -472,7 +470,7 @@ export const DateRangeInput = <M>(
       ...props,
       dateConstraints: options.dateConstraints,
       months: props.months ?? 2,
-      disabled: isOff,
+      disabled,
     },
     onEmit: options.onEmit,
     view: (field) => {
@@ -480,15 +478,21 @@ export const DateRangeInput = <M>(
       return TextField(h, {
         id: "date-range-input",
         look: options,
-        props: { disabled: isOff, invalid },
+        props: { disabled, invalid },
         error: options.error,
         label: elementOf(h, "label").attr("for", field.buttonId),
-        control: ({ member, status, isAttached, describedBy }) => [
+        control: ({
+          member,
+          status,
+          isAttached,
+          isDisabled: isOff,
+          describedBy,
+        }) => [
           withStyleX(
             withThemeProps(elementOf(h, "div"), "date-range-input", {
               size,
               status,
-              disabled: isDisabled ? "disabled" : undefined,
+              disabled: isOff ? "disabled" : undefined,
             }),
             [
               wrapperStyles.base,
@@ -600,6 +604,8 @@ export const DateRangeInput = <M>(
                             .attr("aria-label", "Preset date ranges")
                             .children(
                               ...presets.map((preset) => {
+                                const isPresetOff =
+                                  isOff || props.readOnly === true;
                                 const range = preset.getRange();
                                 const start = DateTime.removeTime(range.start);
                                 const end = DateTime.removeTime(range.end);
