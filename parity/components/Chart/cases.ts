@@ -62,6 +62,22 @@ const DAYS: readonly ChartRow[] = Array.from({ length: 30 }, (_, i) => ({
   value: 20 + ((i * 7) % 13),
 }));
 
+/** `count` categories named by cycling `names`, each made its own by a number. */
+const named = (names: readonly string[], count: number): readonly ChartRow[] =>
+  Array.from({ length: count }, (_, i) => ({
+    name: `${names[i % names.length] ?? ""}${i < names.length ? "" : ` ${String(i)}`}`,
+    value: 20 + ((i * 7) % 13),
+  }));
+
+const REGIONS = [
+  "North America",
+  "Latin America",
+  "Western Europe",
+  "Middle East and Africa",
+  "Asia Pacific",
+  "Oceania",
+];
+
 /** Values on both sides of zero. */
 const SWINGS: readonly ChartRow[] = MONTHS.map((row, i) => ({
   month: row.month ?? "",
@@ -266,6 +282,31 @@ export const cases: readonly Case[] = [
       axes: AXES,
     }),
   })),
+  // Each form a crowded category label takes, in the order Astryx tries them.
+  ...(
+    [
+      ["wrapped", 700, named(REGIONS, 6), {}],
+      ["shortened", 480, named(REGIONS, 6), {}],
+      ["one-line", 480, named(REGIONS, 6), { maxLabelLines: 1 }],
+      ["three-lines", 400, named(REGIONS, 6), { maxLabelLines: 3 }],
+      ["rotated", 600, named(REGIONS, 16), {}],
+      ["vertical", 420, named(REGIONS, 20), {}],
+      ["max-ticks-rotated", 600, named(REGIONS, 40), { maxTicks: 14 }],
+      ["japanese", 480, named(["東京都の売上高", "大阪府の売上高"], 6), {}],
+    ] as const
+  ).flatMap(([form, width, data, options]) =>
+    (["bottom", "top"] as const).map((position) => ({
+      id: `chart-axis-${form}-${position}`,
+      width,
+      node: chart({
+        data,
+        xKey: "name",
+        series: [bar("value")],
+        grid: {},
+        axes: [{ position, showTicks: true, ...options }, { position: "left" }],
+      }),
+    })),
+  ),
   {
     id: "chart-axis-max-ticks-truncate",
     width: 600,
@@ -698,6 +739,24 @@ export const cases: readonly Case[] = [
       subtitle: "Revenue and cost, first half of the year",
     }),
   },
+  ...[600, 320].map((width) => ({
+    id: `chart-title-wide-labels-${String(width)}`,
+    width,
+    node: chart({
+      data: SALES,
+      xKey: "date",
+      series: [bar("revenue")],
+      axes: [
+        { position: "bottom", formatTick: monthYear },
+        {
+          position: "left",
+          formatTick: currency("$", { compact: false }),
+          showTicks: true,
+        },
+      ],
+      title: "Revenue",
+    }),
+  })),
   {
     id: "chart-title-legend-start",
     width: 577,

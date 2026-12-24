@@ -73,7 +73,7 @@ export const ChartLegend = <M>(h: Html.H<M>, props: ChartLegendProps) => {
   const { items = [], alignment = "start" } = props;
   if (items.length === 0) return undefined;
   const entries = items.map((item) =>
-    HStack(h, { gap: 2, vAlign: "center" })
+    HStack(h, { gap: 1, vAlign: "center" })
       .attr("role", "listitem")
       .children(
         ChartSwatch(h, {
@@ -84,8 +84,8 @@ export const ChartLegend = <M>(h: Html.H<M>, props: ChartLegendProps) => {
       ),
   );
   const list = isSideLegend(props.position)
-    ? VStack(h, { gap: 2, hAlign: alignment })
-    : HStack(h, { gap: 4, justify: alignment, vAlign: "center", wrap: "wrap" });
+    ? VStack(h, { gap: 3, hAlign: alignment })
+    : HStack(h, { gap: 3, justify: alignment, vAlign: "center", wrap: "wrap" });
   return list
     .attrs({ role: "list", "aria-label": "Chart legend" })
     .children(...entries);

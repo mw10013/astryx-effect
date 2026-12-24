@@ -24,7 +24,12 @@ import * as ListNavigation from "effect/ui/kit/ListNavigation";
 import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 
-import { ChartAxis, ChartAxisLine, ChartAxisProps } from "./ChartAxis.ts";
+import {
+  ChartAxis,
+  ChartAxisLine,
+  ChartAxisProps,
+  ChartLabelProbe,
+} from "./ChartAxis.ts";
 import { formatValueText, ValueFormat } from "./chartFormat.ts";
 import { ChartGrid, ChartGridProps } from "./ChartGrid.ts";
 import {
@@ -49,6 +54,7 @@ import {
   rowAt,
   type Segment,
   type SeriesLayout,
+  UNMEASURED_TEXT,
   YBaseline,
 } from "./chartLayout.ts";
 import {
@@ -74,6 +80,7 @@ import {
 } from "./internal.ts";
 import { LOCALE } from "./locale.ts";
 import { Text } from "./Text.ts";
+import { cutTextDirection } from "./textDirection.ts";
 import { VisuallyHidden } from "./VisuallyHidden.ts";
 import { VStack } from "./VStack.ts";
 
@@ -128,6 +135,14 @@ export const ChartOmittedProps = {
     reason:
       "React elements over the plot; `isPointPressable` and `ChartEvents` press a point.",
   },
+  bottomAxisTitle: {
+    rule: "out-of-scope",
+    reason: "Say what an axis measures in `title` or `subtitle`.",
+  },
+  leftAxisTitle: {
+    rule: "out-of-scope",
+    reason: "Say what an axis measures in `title` or `subtitle`.",
+  },
   xstyle: {
     rule: "out-of-scope",
     reason: "Props here are data; style the element around the chart.",
@@ -173,6 +188,10 @@ const ChartKey = Schema.Literals([
 
 const ChartMessage = UiSchema.TaggedEnum({
   MeasuredWidth: { width: Schema.Number },
+  /** The label type's size and line height in the current theme. */
+  MeasuredLabelType: { fontSize: Schema.Number, lineHeight: Schema.Number },
+  /** The width of the left axis that aligns with the title. */
+  MeasuredLeftAxis: { width: Schema.Number },
   /** The pointer moved onto the column or the dot's reach where `target` is active. */
   Hovered: { target: ChartTarget },
   /** The pointer left the plot, or, in point mode, every dot's reach. */
@@ -188,6 +207,34 @@ const ChartMessage = UiSchema.TaggedEnum({
     series: Schema.optional(Schema.String),
   },
 });
+
+/** What the browser has reported of the chart's size and its labels' type. */
+const Measured = {
+  width: Schema.NullOr(Schema.Number),
+  metrics: Schema.Struct({
+    fontSize: Schema.Number,
+    lineHeight: Schema.Number,
+  }),
+  leftAxisWidth: Schema.NullOr(Schema.Number),
+};
+
+const isShown = (text: string | undefined): text is string =>
+  text !== undefined && text !== "";
+
+/** Lays the chart out, its labels under the title unless the legend is there. */
+const plotOf = (
+  props: ChartProps,
+  measured: Schema.Struct.Type<typeof Measured>,
+) => {
+  const { legend } = props;
+  const isLegendAtStart =
+    typeof legend === "object" && legend.position === "start";
+  return layout(
+    { ...props, alignsLabels: isShown(props.title) && !isLegendAtStart },
+    measured.width,
+    measured,
+  );
+};
 
 /** The `key` of the series at `series` when it is a dot, as a picked dot's is. */
 const dotKey = (plot: Layout, series: number) => {
@@ -422,9 +469,6 @@ const accessibleLabel = (props: ChartProps) => {
   );
 };
 
-const isShown = (text: string | undefined): text is string =>
-  text !== undefined && text !== "";
-
 /**
  * The data as a table for assistive technology: the x and a column per
  * primary series key, in the first of its series' formats, while it holds at
@@ -478,7 +522,7 @@ const plotLayer = <M>(
     y: "0",
     height: String(plot.plotHeight),
     viewBox: `0 0 ${String(plot.plotWidth)} ${String(plot.plotHeight)}`,
-    width: "100%",
+    width: plot.width === null ? "100%" : String(plot.plotWidth),
     preserveAspectRatio: "none",
     overflow,
   });
@@ -790,7 +834,7 @@ export const Chart = Html.component({
   name: "AstryxChart",
   props: ChartProps,
   model: Schema.Struct({
-    width: Schema.NullOr(Schema.Number),
+    ...Measured,
     active: Schema.NullOr(ChartActive),
     /** The keyboard's last step as the live region reads it. */
     announcement: Schema.String,
@@ -799,14 +843,24 @@ export const Chart = Html.component({
   events: ChartEvents,
   restore: false,
 }).make({
-  init: () => ({ width: null, active: null, announcement: "" }),
+  init: () => ({
+    width: null,
+    ...UNMEASURED_TEXT,
+    active: null,
+    announcement: "",
+  }),
   update: {
     MeasuredWidth: ($, { width }) => $.evolve({ width: () => width }),
+    // A chart that isn't displayed, as in a closed tab, reports 0.
+    MeasuredLabelType: ($, metrics) =>
+      metrics.fontSize > 0 ? $.evolve({ metrics: () => metrics }) : $.model,
+    MeasuredLeftAxis: ($, { width }) =>
+      $.evolve({ leftAxisWidth: () => width }),
     Hovered: ($, { target }) =>
       $.evolve({ active: () => ({ ...target, by: "pointer" as const }) }),
     Left: ($) => $.evolve({ active: () => null }),
     PressedKey: ($, { key }) => {
-      const plot = layout($.props, $.model.width);
+      const plot = plotOf($.props, $.model);
       const active = currentActive(plot, $.model.active);
       if (key === "Escape")
         return $.model.active?.by === "keyboard"
@@ -852,7 +906,7 @@ export const Chart = Html.component({
   },
   view: (h, model) => {
     const { props } = h;
-    const plot = layout(props, model.width);
+    const plot = plotOf(props, model);
     const axes = props.axes ?? [];
     const tooltip =
       props.tooltip === true
@@ -1020,6 +1074,17 @@ export const Chart = Html.component({
     const measure = HtmlMount.Size().pipe(
       Mount.map(({ width }) => ChartMessage.MeasuredWidth({ width })),
     );
+    const measureLabelType = HtmlMount.Size().pipe(
+      Mount.map(({ width, height }) =>
+        ChartMessage.MeasuredLabelType({ fontSize: width, lineHeight: height }),
+      ),
+    );
+    const measureLeftAxis = HtmlMount.Size().pipe(
+      Mount.map(({ width }) => ChartMessage.MeasuredLeftAxis({ width })),
+    );
+    // The browser paints an `<svg>` from a whole pixel, so the fraction of an
+    // inset measured from text goes on the plot inside it.
+    const start = Math.floor(plot.margin.left);
     const image = h.svg
       .attrs({
         role: "img",
@@ -1028,8 +1093,8 @@ export const Chart = Html.component({
         "aria-describedby": subtitle === undefined ? undefined : descriptionId,
       })
       .style({
-        width: `calc(100% - ${String(plot.margin.left + plot.margin.right)}px)`,
-        marginLeft: `${String(plot.margin.left)}px`,
+        width: `calc(100% - ${String(start + plot.margin.right)}px)`,
+        marginLeft: `${String(start)}px`,
         overflow: "visible",
       });
     const svg = (
@@ -1042,7 +1107,10 @@ export const Chart = Html.component({
             .on("blur", ChartMessage.Blurred())
     ).children(
       h.g
-        .attr("transform", `translate(0,${String(plot.margin.top)})`)
+        .attr(
+          "transform",
+          `translate(${String(plot.margin.left - start)},${String(plot.margin.top)})`,
+        )
         .children(
           props.grid === undefined
             ? undefined
@@ -1062,7 +1130,14 @@ export const Chart = Html.component({
           axisLines.length === 0
             ? undefined
             : plotLayer(h, plot, "visible").children(...axisLines),
-          ...axes.map((axis) => ChartAxis(h, plot, axis)),
+          plot.x._tag === "band" && axes.length > 0
+            ? ChartLabelProbe(h).onMount(measureLabelType)
+            : undefined,
+          ...axes.map((axis) =>
+            axis === plot.alignedAxis
+              ? ChartAxis(h, plot, axis).onMount(measureLeftAxis)
+              : ChartAxis(h, plot, axis),
+          ),
           pointColumns,
           tooltip === undefined || active === null
             ? undefined
@@ -1081,13 +1156,21 @@ export const Chart = Html.component({
                   type: "body",
                   weight: "semibold",
                   display: "block",
-                }).children(props.title)
+                }).children(
+                  h.span
+                    .attr("dir", cutTextDirection(props.title))
+                    .children(props.title),
+                )
               : undefined,
             subtitle === undefined
               ? undefined
               : Text(h, { type: "supporting", display: "block" })
                   .id(descriptionId)
-                  .children(subtitle),
+                  .children(
+                    h.span
+                      .attr("dir", cutTextDirection(subtitle))
+                      .children(subtitle),
+                  ),
           )
         : undefined,
       legend === undefined
