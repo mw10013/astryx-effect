@@ -13,8 +13,7 @@
  * error look, and `error` in Astryx's message box: the kit's error, a live
  * `role="alert"`. A `status` message, a warning's or a success's, draws in
  * the same box with `role="status"`, where Astryx speaks each through its
- * own live regions. A disabled field keeps its message, but the kit marks no
- * disabled field invalid.
+ * own live regions. A disabled field shows its `status` in place of its error.
  *
  * The description is a polite live region, where neither Astryx's nor the
  * kit's is, so a hint that follows the value, such as the name a value
@@ -583,8 +582,8 @@ export interface FieldControl {
   readonly isRequired: boolean;
   /**
    * The ids that describe the control where the kit doesn't: the message
-   * box's, for a warning's or a success's message or a disabled error's, then
-   * the hidden "Required" of `describesRequired`.
+   * box's, for a warning's or a success's message, then the hidden "Required"
+   * of `describesRequired`.
    */
   readonly describedBy: string | undefined;
   /**
@@ -666,6 +665,7 @@ export const TextField = <M>(
   // one, so it is one member whatever it draws.
   if (options.isGroup !== true && options.inputGroup !== undefined) {
     const { inputGroup } = options;
+    const isDisabled = options.props.disabled === true || inputGroup.isDisabled;
     return withStyleX(elementOf(h, "div"), [
       inputGroupMemberStyles.inGroup,
       inputGroupMemberStyles.input,
@@ -675,9 +675,12 @@ export const TextField = <M>(
         options.control({
           control: inputGroup.member,
           member: inputGroup.member,
-          status: options.props.invalid === true ? "error" : look.status?.type,
+          status:
+            options.props.invalid === true && !isDisabled
+              ? "error"
+              : look.status?.type,
           isAttached: false,
-          isDisabled: options.props.disabled === true || inputGroup.isDisabled,
+          isDisabled,
           isFocused: false,
           isRequired: resolveOptionality(look).isRequired,
           describedBy: inputGroup.describedBy,
@@ -687,13 +690,7 @@ export const TextField = <M>(
       );
   }
   const isLabelHidden = look.isLabelHidden === true;
-  const isDisabled = options.props.disabled === true;
   const { isRequired, marker } = resolveOptionality(look);
-  const isError = options.props.invalid === true;
-  const status: FieldStatusType | undefined = isError
-    ? "error"
-    : look.status?.type;
-  const message = (isError ? options.error : look.status?.message) ?? "";
   const isAttached = look.statusVariant !== "detached";
   const { description } = look;
   const showsDescription = description !== undefined && !isLabelHidden;
@@ -703,11 +700,17 @@ export const TextField = <M>(
   return Field.Field(h, {
     key: options.key,
     props: {
-      disabled: isDisabled,
+      disabled: options.props.disabled,
       invalid: options.props.invalid,
       described: description !== undefined,
     },
     view: (field) => {
+      const isDisabled = field.disabled;
+      const isError = field.invalid && !isDisabled;
+      const status: FieldStatusType | undefined = isError
+        ? "error"
+        : look.status?.type;
+      const message = (isError ? options.error : look.status?.message) ?? "";
       const label = withStyleX(
         withThemeProps(
           options.isGroup === true
@@ -745,7 +748,7 @@ export const TextField = <M>(
         isRequired,
         describedBy:
           [
-            message !== "" && !(isError && !isDisabled) ? statusId : undefined,
+            message !== "" && !isError ? statusId : undefined,
             describesRequired ? requiredId : undefined,
           ]
             .filter((id) => id !== undefined)
@@ -761,7 +764,7 @@ export const TextField = <M>(
           ? null
           : withStyleX(
               withThemeProps(
-                (isError ? field.error(h.div) : undefined) ??
+                field.error(h.div) ??
                   h.div.attr("id", statusId).attr("role", "status"),
                 "field-status",
                 { type: status, variant: isAttached ? "attached" : "detached" },
@@ -795,7 +798,6 @@ export const TextField = <M>(
       // Astryx's fallback for an error without a message, so assistive
       // technology hears the error. Not an alert, as Astryx's isn't.
       const fallback =
-        isError &&
         message === "" &&
         field
           .error(

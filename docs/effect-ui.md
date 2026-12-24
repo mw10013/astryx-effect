@@ -175,7 +175,7 @@ The four audits found these rows, before the rulings that shaped this list. `Inf
 | Controls          | 7      | 18   | 30   | 55   |
 | Total             | 76     | 57   | 80   | 213  |
 
-**Order of work:** CheckboxInput and the disabled look in a `Fieldset`, the click-forwarding cards, NumberInput and the text fields, FileInput, the menus, Dialog, the rest.
+**Order of work:** CheckboxInput, the click-forwarding cards, NumberInput and the text fields, FileInput, the menus, Dialog, the rest.
 
 Two changes reach outside their own component:
 
@@ -189,16 +189,15 @@ Two changes reach outside their own component:
 - `NavHeadingMenu`'s 300ms hover pause stays (`NavHeadingMenu.ts:274-317`). Without it, WebKit reopens the menu under a still pointer after Escape.
 - `NavHeadingMenu` and `menuRows.ts` still remove `href` from a disabled link. The kit cancels only its click (`kit/Menu.ts:3585-3589`), and in Chromium a middle click opens the page.
 
-### CheckboxInput, CheckboxList and the disabled look
+### CheckboxInput and CheckboxList
 
-| What the port does                                                            | Where                                                          | Effect's way                                                                                 | Verdict |
-| ----------------------------------------------------------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------- |
-| `CheckboxInput` writes its own ids, `for`, `aria-describedby` and alert       | `CheckboxInput.ts:333-340`, `364-370`, `438`, `484`, `502-503` | `checkbox.root(field.control(h.button))`. `kit/Checkbox.ts:41-45`                            | thin    |
-| `CheckboxInput` shows its error while disabled                                | `CheckboxInput.ts:259-261`, `371-373`, `489-503`               | `invalid`, and `Field` hides it while disabled. `kit/Field.ts:50-53`, `kit/Field.ts:195-200` | delete  |
-| `CheckboxInput` writes `aria-invalid="false"` when required                   | `CheckboxInput.ts:374-376`                                     | The kit writes `"true"` or nothing. `kit/Field.ts:459`                                       | delete  |
-| `CheckboxList`'s parent row works out whether all are ticked                  | `CheckboxList.ts:267-273`                                      | The checkbox part returns `checked`. `kit/Checkbox.ts:322-324`                               | thin    |
-| `CheckboxList` draws two labels a row and joins the description ids           | `CheckboxList.ts:278-283`, `320-365`                           | One label, and `field.member` adds the ids. `kit/Checkbox.ts:39-41`, `kit/Field.ts:335-337`  | thin    |
-| Slider, RadioList and CheckboxList take the disabled look from their own prop | `field.ts:690`, `723`, `743`                                   | `field.disabled` includes a `Fieldset`. `kit/Field.ts:87-93`, `kit/Fieldset.ts:49-53`        | thin    |
+| What the port does                                                      | Where                                                          | Effect's way                                                                                 | Verdict |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------- |
+| `CheckboxInput` writes its own ids, `for`, `aria-describedby` and alert | `CheckboxInput.ts:333-340`, `364-370`, `438`, `484`, `502-503` | `checkbox.root(field.control(h.button))`. `kit/Checkbox.ts:41-45`                            | thin    |
+| `CheckboxInput` shows its error while disabled                          | `CheckboxInput.ts:259-261`, `371-373`, `489-503`               | `invalid`, and `Field` hides it while disabled. `kit/Field.ts:50-53`, `kit/Field.ts:195-200` | delete  |
+| `CheckboxInput` writes `aria-invalid="false"` when required             | `CheckboxInput.ts:374-376`                                     | The kit writes `"true"` or nothing. `kit/Field.ts:459`                                       | delete  |
+| `CheckboxList`'s parent row works out whether all are ticked            | `CheckboxList.ts:267-273`                                      | The checkbox part returns `checked`. `kit/Checkbox.ts:322-324`                               | thin    |
+| `CheckboxList` draws two labels a row and joins the description ids     | `CheckboxList.ts:278-283`, `320-365`                           | One label, and `field.member` adds the ids. `kit/Checkbox.ts:39-41`, `kit/Field.ts:335-337`  | thin    |
 
 ### Click-forwarding cards
 
@@ -219,7 +218,6 @@ These are `SelectableCard`, `ClickableCard` and `clickableContainer.ts`.
 | `NumberInput`, `TextInput` and `TextArea` write `data-autofocus` beside `autofocus` | `NumberInput.ts:451`, `TextInput.ts:284`, `TextArea.ts:332` | Effect reads only `[autofocus]`. `kit/Dialog.ts:711`                                             | delete  |
 | `TextInput` and `TextArea` remove `name` while disabled                             | `TextInput.ts:273`, `TextArea.ts:319`                       | A disabled control submits nothing. `kit/Input.ts:34-35`, `kit/Field.ts:345-349`                 | delete  |
 | `TextArea` copies the inside of the kit's `Input`                                   | `TextArea.ts:254-274`, `300`, `336-338`                     | `field.control` takes a `<textarea>` and disables it. `kit/Field.ts:345-347`, `kit/Field.ts:451` | thin    |
-| `field.ts` shows the error of a disabled field                                      | `field.ts:748`, `759-766`                                   | The kit hides it. `kit/Field.ts:50-51`, `kit/Field.ts:195-196`                                   | delete  |
 | `InputGroup` writes `aria-disabled` on the group                                    | `InputGroup.ts:201`                                         | The kit marks the group and disables each member. `kit/Field.ts:59-61`, `kit/Field.ts:345-346`   | delete  |
 
 ### FileInput

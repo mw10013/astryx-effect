@@ -238,7 +238,7 @@ export const CheckboxList = <M>(
         props: {
           value: props.props.value,
           allValues,
-          disabled: props.props.disabled,
+          disabled: isDisabled,
           name: props.props.name,
         },
         onEmit: props.onEmit,

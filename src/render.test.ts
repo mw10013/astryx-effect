@@ -786,21 +786,6 @@ describe("TextInput", () => {
     }),
   );
 
-  it.effect(
-    "keeps a disabled error's message and describes the input by it",
-    () =>
-      Effect.gen(function* () {
-        const html = yield* renderTextInput({
-          label: "Name",
-          props: { value: "Ada", disabled: true, invalid: true },
-          error: "Taken",
-        });
-        const id = attrOf(html, "input", "aria-describedby");
-        assert.isDefined(id);
-        assert.match(html, new RegExp(`id="${id}"[^>]*>Taken<`, "u"));
-      }),
-  );
-
   it.effect("disables the input natively and drops its name", () =>
     Effect.gen(function* () {
       const html = yield* renderTextInput({
