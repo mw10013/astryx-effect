@@ -1,28 +1,19 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `NavHeadingMenu` and `NavHeadingMenuItem`, their look ported from
- * Astryx 0.7.23 `NavMenu/NavHeadingMenu.tsx` and
- * `NavMenu/NavHeadingMenuItem.tsx`, and the popover a `SideNavHeading` or a
- * `TopNavHeading` opens them in, from `SideNav/SideNavHeading.tsx`,
- * `TopNav/TopNavHeading.tsx` and `Popover/usePopover.tsx`, drawn on the
- * kit's `Menu`.
+ * Astryx's `NavHeadingMenu` and `NavHeadingMenuItem`: the menu of links a
+ * `SideNavHeading` or a `TopNavHeading` opens, on the kit's `Menu`, with the
+ * look of Astryx 0.7.23 `NavMenu/NavHeadingMenu.tsx`,
+ * `NavMenu/NavHeadingMenuItem.tsx`, `SideNav/SideNavHeading.tsx`,
+ * `TopNav/TopNavHeading.tsx` and `Popover/usePopover.tsx`.
  *
- * A heading takes the menu as data, `NavHeadingMenuProps`, as `DropdownMenu`
- * takes its rows: the kit draws the rows with its own parts, so it lists
- * them. Each row is a link, the kit's `linkItem`, and a `divider` draws a
- * rule. The behavior is the kit's, as `effect/ui/kit/Menu` documents it: the
- * keyboard, the typeahead, the pointer, the hover open and the placement. No
- * caller decides when a heading's menu opens, so it holds `open` in its own
- * Model and grants every request, as `TabMenu` does.
+ * The behavior is the kit's, as `effect/ui/kit/Menu` documents it. The rows
+ * are data, since the kit lists them, and the menu holds its own `open`. The
+ * panel covers the heading and repeats it as a button that closes the menu.
  *
- * The open panel covers the heading and repeats it, a button that closes the
- * menu, above the rows, as Astryx's does.
- *
- * Left out: a row's `onClick`, so every row is a link (see
- * `NavHeadingMenuItemOmittedProps`); custom content between the rows; the
- * press model where a held pointer slides across the rows; the touch-action
- * a scrolling menu takes.
+ * Left out: a row's `onClick`, so every row is a link; custom content between
+ * the rows; the press model where a held pointer slides across the rows; the
+ * touch-action a scrolling menu takes.
  */
 
 import { layerAnimations } from "@astryxdesign/core/Layer/layerAnimations.stylex";
@@ -233,6 +224,13 @@ export interface NavHeadingMenuProps {
   readonly size?: NavHeadingMenuSize | undefined;
   /** The menu's least width, over `size`'s. Numbers are pixels. */
   readonly minWidth?: number | string | undefined;
+  /** The kit's `closeDelay`; 200 by default. */
+  readonly closeDelay?: number | undefined;
+  /**
+   * The kit's `closeOnClick`, for every row; by default true in a
+   * `TopNavHeading` and false in a `SideNavHeading`.
+   */
+  readonly closeOnClick?: boolean | undefined;
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
 
@@ -356,8 +354,8 @@ export interface HeadingMenuOptions<M, R> {
   readonly menu: NavHeadingMenuProps;
   /** Hover opens it after this many milliseconds. */
   readonly hoverDelay: number;
-  /** Picking a row closes the menu. */
-  readonly closeOnPick: boolean;
+  /** The heading's default for the menu's `closeOnClick`. */
+  readonly closeOnClick: boolean;
   /**
    * Places the panel against the heading, the trigger. Its margin on the side
    * facing the heading goes in `--_panel-overlap`, so a flip keeps it there.
@@ -386,10 +384,9 @@ export const headingMenu = <M, R>(
       side: "bottom",
       align: "start",
       collisionPadding: LAYER_GUTTER,
-      modal: false,
       openOnHover: true,
       delay: options.hoverDelay,
-      closeDelay: 200,
+      closeDelay: menu.closeDelay ?? 200,
       items: menu.items.flatMap((option, index) =>
         isDivider(option)
           ? []
@@ -458,7 +455,7 @@ export const headingMenu = <M, R>(
                               option,
                               values[index] ?? "",
                               size,
-                              options.closeOnPick,
+                              menu.closeOnClick ?? options.closeOnClick,
                             ),
                       ),
                     ),
@@ -479,7 +476,7 @@ const row = <M>(
   item: NavHeadingMenuItemProps,
   value: string,
   size: NavHeadingMenuSize,
-  closeOnPick: boolean,
+  closeOnClick: boolean,
 ) => {
   const isDisabled = item.isDisabled === true;
   return withStyleX(
@@ -487,7 +484,7 @@ const row = <M>(
       held.linkItem({
         element: elementOf(h, "a"),
         value,
-        closeOnClick: closeOnPick,
+        closeOnClick,
       }),
       "nav-heading-menu-item",
       { size },

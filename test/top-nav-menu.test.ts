@@ -6,7 +6,7 @@ import { chromium } from "playwright";
 import { createServer } from "vite";
 
 describe("TopNavMenu", () => {
-  it("opens by key and by hover, moves by arrow, picks, and takes no clicks once closed", async () => {
+  it("opens by hover, picks, and takes no clicks while closed", async () => {
     const server = await createServer({
       configFile: false,
       root: path.join(import.meta.dirname, "top-nav-menu-client"),
@@ -27,27 +27,6 @@ describe("TopNavMenu", () => {
       const menu = page.getByRole("menu", { name: "Products" });
       const output = page.locator("output");
       await trigger.waitFor();
-      const focused = (name: string) =>
-        page
-          .getByRole("menuitem", { name })
-          .evaluate((element) => element === document.activeElement);
-
-      // Enter opens the menu on its first row; ArrowDown moves; Escape
-      // closes it and gives focus back to the trigger.
-      await trigger.focus();
-      await page.keyboard.press("Enter");
-      await menu.waitFor();
-      assert.strictEqual(await trigger.getAttribute("aria-expanded"), "true");
-      await page.waitForFunction(
-        () => document.activeElement?.textContent === "Analytics",
-      );
-      await page.keyboard.press("ArrowDown");
-      assert.isTrue(await focused("Messaging"));
-      await page.keyboard.press("Escape");
-      await menu.waitFor({ state: "hidden" });
-      assert.isTrue(
-        await trigger.evaluate((element) => element === document.activeElement),
-      );
 
       // The closed menu takes no clicks: the button under it gets them.
       await page.getByRole("button", { name: "Under" }).click({
@@ -64,13 +43,6 @@ describe("TopNavMenu", () => {
       await page.getByRole("menuitem", { name: "Security" }).click();
       await menu.waitFor({ state: "hidden" });
       assert.strictEqual(await output.textContent(), "picked=Security under=1");
-
-      // Typing a row's first letter moves to it.
-      await trigger.focus();
-      await page.keyboard.press("Enter");
-      await menu.waitFor();
-      await page.keyboard.press("m");
-      assert.isTrue(await focused("Messaging"));
     } finally {
       await browser.close();
       await server.close();

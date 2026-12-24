@@ -1,29 +1,19 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `TabMenu`, its look ported from Astryx 0.7.23
- * `TabList/TabMenu.tsx` and `Popover/usePopover.tsx`, and drawn on the
- * kit's `Menu`: a tab-shaped trigger, labelled with the selected option or
- * `label`, that opens a menu of more tabs under a `label` heading.
+ * Astryx's `TabMenu`: a tab-shaped trigger that opens a menu of more tabs, on
+ * the kit's `Menu`, with the look of Astryx 0.7.23 `TabList/TabMenu.tsx` and
+ * `Popover/usePopover.tsx`.
  *
- * The behavior is the kit's, as `effect/ui/kit/Menu` documents it: the
- * keyboard, the typeahead, the pointer, the placement and the ARIA, each
- * option a radio item checked while it is the selected tab. No caller in
- * this app decides when the menu opens, so it holds `open` in its own Model
- * and grants every request, as `Selector` does. Picking an option closes the
- * menu and emits `Selected` with its value, as `TabList`'s `Selected` does,
- * so one message serves both.
- *
- * Astryx reads the selected value and the size from its `TabList` parent.
- * Here they are props: the menu sits after a `TabList` in the same row, and
- * the caller passes it the strip's `value` and `size`.
+ * The behavior is the kit's, as `effect/ui/kit/Menu` documents it. The menu
+ * holds its own `open`, and a pick emits `Selected`, as `TabList`'s does, so
+ * one message serves both. It sits after a `TabList` in the same row, and
+ * takes the strip's `value` and `size` as props.
  *
  * Left out: the trigger's place among the strip's arrow-key stops, which the
- * kit's `Tabs` keeps to its own tabs, so the trigger is a tab stop of its
- * own; the press model where a held pointer slides across the options; the
- * indicator's drop onto a `hasDivider` strip's rail, whose offset the strip
- * sets for its own children, so beside such a strip the trigger's indicator
- * sits on its own bottom edge.
+ * kit's `Tabs` keeps to its own tabs; the press model where a held pointer
+ * slides across the options; the indicator's drop onto a `hasDivider` strip's
+ * rail.
  */
 
 import { layerAnimations } from "@astryxdesign/core/Layer/layerAnimations.stylex";
@@ -90,6 +80,8 @@ export interface TabMenuProps<M, V extends string = string>
   extends TabMenuLookProps<V>, TabMenuStripProps<V> {
   /** Names the instance under its parent; two menus there each need one. */
   readonly key?: string | undefined;
+  /** The kit's `closeOnClick`, for every option; true by default. */
+  readonly closeOnClick?: boolean | undefined;
   readonly onEmit: {
     readonly Selected: (event: { readonly value: V }) => M | undefined;
   };
@@ -437,59 +429,66 @@ export const TabMenu = <M, V extends string>(
                   {},
                 ),
                 styles.dropdown,
-              )
-                .attr("aria-label", props.label)
-                .children(
-                  withStyleX(elementOf(h, "span"), styles.menuHeading)
-                    .attr("role", "presentation")
-                    .children(props.label),
-                  menu
-                    .radioGroup(
+              ).children(
+                menu
+                  .group({
+                    element: menu.radioGroup(
                       withStyleX(elementOf(h, "div"), styles.wrapperContents),
-                    )
-                    .children(
-                      props.options.map((option) => {
-                        const isChecked = option.value === props.value;
-                        return withStyleX(
-                          withThemeProps(
-                            menu.radioItem({
-                              element: elementOf(h, "div"),
-                              value: option.value,
-                              closeOnClick: true,
-                            }),
-                            "tab-menu-item",
-                            {},
-                          ),
-                          [
-                            focusOutlineStyles.focusVisible,
-                            styles.menuItem,
-                            isChecked && styles.menuItemSelected,
-                          ],
-                        ).children(
-                          withStyleX(
-                            elementOf(h, "span"),
-                            styles.menuItemContent,
-                          ).children(
-                            option.icon === undefined
-                              ? null
-                              : Icon(h, {
-                                  icon: option.icon,
-                                  size: "sm",
-                                  color: "secondary",
-                                }),
-                            option.label,
-                          ),
-                          isChecked
-                            ? Icon(h, {
-                                icon: "check",
-                                color: "accent",
-                                size: "sm",
-                              })
-                            : null,
-                        );
-                      }),
                     ),
-                ),
+                    group: "options",
+                  })
+                  .children(
+                    menu
+                      .groupLabel({
+                        element: withStyleX(
+                          elementOf(h, "div"),
+                          styles.menuHeading,
+                        ),
+                        group: "options",
+                      })
+                      .children(props.label),
+                    props.options.map((option) => {
+                      const isChecked = option.value === props.value;
+                      return withStyleX(
+                        withThemeProps(
+                          menu.radioItem({
+                            element: elementOf(h, "div"),
+                            value: option.value,
+                            closeOnClick: props.closeOnClick ?? true,
+                          }),
+                          "tab-menu-item",
+                          {},
+                        ),
+                        [
+                          focusOutlineStyles.focusVisible,
+                          styles.menuItem,
+                          isChecked && styles.menuItemSelected,
+                        ],
+                      ).children(
+                        withStyleX(
+                          elementOf(h, "span"),
+                          styles.menuItemContent,
+                        ).children(
+                          option.icon === undefined
+                            ? null
+                            : Icon(h, {
+                                icon: option.icon,
+                                size: "sm",
+                                color: "secondary",
+                              }),
+                          option.label,
+                        ),
+                        isChecked
+                          ? Icon(h, {
+                              icon: "check",
+                              color: "accent",
+                              size: "sm",
+                            })
+                          : null,
+                      );
+                    }),
+                  ),
+              ),
             ),
           ),
       ),

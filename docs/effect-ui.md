@@ -175,7 +175,7 @@ The four audits found these rows, before the rulings that shaped this list. `Inf
 | Controls          | 7      | 18   | 30   | 55   |
 | Total             | 76     | 57   | 80   | 213  |
 
-**Order of work:** the click-forwarding cards, FileInput, the menus, Dialog, the rest.
+**Order of work:** the click-forwarding cards, FileInput, Dialog, the rest.
 
 One change reaches outside its own component:
 
@@ -185,7 +185,7 @@ One change reaches outside its own component:
 
 **Waiting on the kit:**
 
-- `NavHeadingMenu`'s 300ms hover pause stays (`NavHeadingMenu.ts:274-317`). Without it, WebKit reopens the menu under a still pointer after Escape.
+- `NavHeadingMenu`'s 300ms hover pause stays (`NavHeadingMenu.ts:270-316`). Without it, WebKit and Chromium reopen the menu under a still pointer after Escape.
 - `NavHeadingMenu` and `menuRows.ts` still remove `href` from a disabled link. The kit cancels only its click (`kit/Menu.ts:3585-3589`), and in Chromium a middle click opens the page.
 
 ### Click-forwarding cards
@@ -204,33 +204,6 @@ These are `SelectableCard`, `ClickableCard` and `clickableContainer.ts`.
 | What the port does                                        | Where                     | Effect's way                                                                                           | Verdict |
 | --------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------ | ------- |
 | Hides the trigger and clicks it from listeners on the box | `FileInput.ts:444`, `456` | Stack `root` and `trigger` on one `<button>`, with the clear button beside it. `kit/FileDrop.ts:14-16` | thin    |
-
-### NavHeadingMenu
-
-| What the port does | Where                   | Effect's way                                                 | Verdict |
-| ------------------ | ----------------------- | ------------------------------------------------------------ | ------- |
-| `modal: false`     | `NavHeadingMenu.ts:389` | A menu opened by hover is never modal. `kit/Menu.ts:512-515` | delete  |
-
-### TopNavMenu
-
-| What the port does                            | Where               | Effect's way                                                                  | Verdict |
-| --------------------------------------------- | ------------------- | ----------------------------------------------------------------------------- | ------- |
-| Renames the kit's `closeDelay` to `hideDelay` | `TopNavMenu.ts:302` | Take `closeDelay` under its own name. `kit/Menu.ts:527-528`                   | thin    |
-| `modal: false`                                | `TopNavMenu.ts:299` | As in NavHeadingMenu. `kit/Menu.ts:512-515`                                   | delete  |
-| `aria-label` on the popup                     | `TopNavMenu.ts:352` | `aria-labelledby` names it from the trigger and wins. `kit/Menu.ts:2605-2608` | delete  |
-
-### TabMenu
-
-| What the port does                       | Where                | Effect's way                                      | Verdict |
-| ---------------------------------------- | -------------------- | ------------------------------------------------- | ------- |
-| `aria-label` on the popup                | `TabMenu.ts:441`     | As in TopNavMenu. `kit/Menu.ts:2605-2608`         | delete  |
-| Draws the heading as a presentation span | `TabMenu.ts:443-445` | `group` and `groupLabel`. `kit/Menu.ts:2618-2621` | thin    |
-
-### DropdownMenu and ContextMenu
-
-| What the port does                                    | Where                                                                   | Effect's way                                                                                                           | Verdict |
-| ----------------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------- |
-| Cancels a touch drag on a menu with nothing to scroll | `holdFittingMenu.ts:17-41`, `DropdownMenu.ts:292`, `ContextMenu.ts:217` | The kit leaves the page scrollable under a narrow popup. Check pull-to-refresh on iOS. `kit/internal/modal.ts:434-439` | delete  |
 
 ### Dialog
 

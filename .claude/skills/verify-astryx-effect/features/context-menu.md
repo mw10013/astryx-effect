@@ -218,7 +218,7 @@ Preconditions:
 - **Read the keys.** After the keyboard recipe, `list_entries` with `"filter":"messages"` shows, on the instance whose path ends `ContextMenuActions[]/Menu[]`, `PressedContextKey`, then `ShowedPopup`, then one `PressedKey` per key. On `ContextMenuActions[]` it shows `RequestedOpen` caused by the `PressedContextKey`, then `Picked` and `RequestedClose`, both caused by the Enter's `PressedKey`. `get_entry` on that `PressedKey` shows the source `keydown`, `"key": "Enter"`, `"action": {"value": "duplicate", "kind": "item", "closeOnClick": true}`, and the events `Picked` and `RequestedClose` with `"reason": "item-press"`. A right click logs `PressedContextTrigger`, a held touch `TouchedContextTrigger`, and a press outside `PressedOutside`.
 - **End state.** After the keyboard recipe, `get_state` on the `ContextMenuActions[]` instance returns `{"open": false, "picked": "duplicate"}`. On its `Menu[]`, the Model has `"mounted": false`, `"active": null` and `"closeReason": "item-press"`. While the menu is open, `active` holds the highlighted row's value.
 - **Proof.** `$B screenshot --filename .verify/$RUN/context-menu.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
-- **Regression.** `vp test run test/context-menu.test.ts`: 3 tests. Add the bug's journey as a new case before the fix.
+- **Regression.** `vp test run test/context-menu.test.ts`: 2 tests. Add the bug's journey as a new case before the fix.
 - **Look.** `vp run parity --only ContextMenu`: 5 cases. `context-menu-sm`, `context-menu-md`, `context-menu-lg` and `context-menu-menu-width` differ as expected, because the kit puts the corner at (2, -5) from the pointer and highlights no row. `context-menu-closed` matches.
 
 ## Gotchas

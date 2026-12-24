@@ -1,23 +1,16 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `TopNavMenu`, its look ported from Astryx 0.7.23
- * `TopNav/TopNavMenu.tsx` and `Popover/usePopover.tsx`, and drawn on the
- * kit's `Menu`: a nav item whose hover or press opens a menu of rich rows,
- * each an icon tile, a title and a line below it.
+ * Astryx's `TopNavMenu`: a nav item that opens a menu of rich rows, on the
+ * kit's `Menu`, with the look of Astryx 0.7.23 `TopNav/TopNavMenu.tsx` and
+ * `Popover/usePopover.tsx`.
  *
- * The behavior is the kit's, as `effect/ui/kit/Menu` documents it: the hover
- * open after `delay` and the close `hideDelay` after the pointer leaves, the
- * keyboard, the typeahead, the placement and the ARIA, Astryx's own menu
- * pattern. No caller decides when the menu opens, so it holds `open` in its
- * own Model and grants every request, as `TabMenu` does. A row with `href` is
- * the kit's `linkItem`; a row without one is an `item`, and picking it emits
- * `Picked` with its title, which stands for Astryx's `onClick`.
+ * The behavior is the kit's, as `effect/ui/kit/Menu` documents it. The menu
+ * holds its own `open`. A row with `href` is the kit's `linkItem`, one without
+ * is an `item`, and picking either emits `Picked` with its title.
  *
- * Left out: an item's `onClick`, which the `Picked` event replaces; the
- * drawer and phone bar an `AppShell` draws a `TopNav` in; the press model
- * where a held pointer slides across the rows; a mouse pick closes the menu,
- * where Astryx's leaves it open.
+ * Left out: the drawer and phone bar an `AppShell` draws a `TopNav` in; the
+ * press model where a held pointer slides across the rows.
  */
 
 import { layerAnimations } from "@astryxdesign/core/Layer/layerAnimations.stylex";
@@ -216,14 +209,14 @@ export interface TopNavMenuLookProps {
   readonly items: readonly TopNavMenuItemData[];
   /** Milliseconds the pointer rests on the trigger before it opens; 150. */
   readonly delay?: number | undefined;
-  /** Milliseconds after the pointer leaves before it closes; 200. */
-  readonly hideDelay?: number | undefined;
   /** StyleX styles merged after the trigger's own. */
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
 
 export interface TopNavMenuProps<M> extends TopNavMenuLookProps {
   readonly key?: string | undefined;
+  /** The kit's `closeDelay`; 200 by default. */
+  readonly closeDelay?: number | undefined;
   readonly onEmit?:
     | {
         readonly Picked: (event: { readonly title: string }) => M | undefined;
@@ -231,7 +224,9 @@ export interface TopNavMenuProps<M> extends TopNavMenuLookProps {
     | undefined;
 }
 
-export const TopNavMenuOmittedProps = {} satisfies OmittedProps;
+export const TopNavMenuOmittedProps = {
+  hideDelay: { rule: "kit-owns-it", reason: "The kit's `closeDelay`." },
+} satisfies OmittedProps;
 
 const { open: _open, ...menuPropsFields } = KitMenu.MenuProps.fields;
 
@@ -296,10 +291,9 @@ export const TopNavMenu = <M>(h: Html.H<M>, props: TopNavMenuProps<M>) =>
       // Astryx's `offset`, `--spacing-1`.
       sideOffset: 4,
       collisionPadding: LAYER_GUTTER,
-      modal: false,
       openOnHover: true,
       delay: props.delay ?? 150,
-      closeDelay: props.hideDelay ?? 200,
+      closeDelay: props.closeDelay ?? 200,
       items: props.items.map((item) => ({
         value: item.title,
         label: item.title,
@@ -348,9 +342,7 @@ export const TopNavMenu = <M>(h: Html.H<M>, props: TopNavMenuProps<M>) =>
               withStyleX(menu.popup(elementOf(h, "div")), [
                 styles.popup,
                 styles.menuContainer,
-              ])
-                .attr("aria-label", props.label)
-                .children(props.items.map((item) => row(h, menu, item))),
+              ]).children(props.items.map((item) => row(h, menu, item))),
             ),
           ),
       ),
