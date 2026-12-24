@@ -665,7 +665,8 @@ type HeldParts<M> = Parameters<
   Parameters<typeof HeldTimestamp<M>>[1]["view"]
 >[0];
 
-// Copied from Astryx 0.7.35's English catalog, `@astryx.timestamp.*`.
+// Copied from Astryx 0.7.35 `Timestamp/TimestampHoverCard.tsx`: the English of
+// its `@astryx.timestamp.*` messages.
 const COPY_TOOLTIPS = {
   idle: "Copy",
   copied: "Copied",

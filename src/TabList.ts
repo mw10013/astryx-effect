@@ -17,8 +17,8 @@
  * Left out: the edge fades and the scroll buttons of a strip wider than its
  * tabs, and its scrolling the focused tab into view, which Astryx measures
  * in React; a strip that overflows still scrolls. The navigation pattern,
- * a `<nav>` of `aria-current` tabs and link tabs; `TabMenu`; the arrow-key
- * hint; the touch press.
+ * a `<nav>` of `aria-current` tabs and link tabs; the arrow-key hint; the
+ * touch press.
  */
 
 import { EDGE_COMP_ATTR } from "@astryxdesign/core/Layout/edgeCompensation.stylex";

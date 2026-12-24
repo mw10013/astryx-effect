@@ -56,8 +56,7 @@
  * a field of a PowerSearch config, with an operator other than the field's
  * default (a column's `filter` is the operator value itself); the
  * `enum_list`, `date_absolute`, `time`, `string_list` and `entity_list`
- * filters, whose controls (`MultiSelector`, `DateInput`, `TimeInput`,
- * `Tokenizer`) have no port; `TableSelectionToolbar`; row and column
+ * filters; `TableSelectionToolbar`; row and column
  * virtualization (`virtualization`), column resizing
  * (`useTableColumnResize`), and every other plugin (`plugins`:
  * pagination, column settings, sticky columns, grouped rows, tree data, row
