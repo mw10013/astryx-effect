@@ -52,9 +52,14 @@ afterAll(async () => {
 const open = async (
   field: "date" | "date-time" | "date-range" | "calendar",
   place?: "form" | "novalidate" | "dialog",
+  isReadOnly = false,
 ) => {
   const page = await context.newPage();
-  const query = new URLSearchParams({ field, ...(place && { place }) });
+  const query = new URLSearchParams({
+    field,
+    ...(place && { place }),
+    ...(isReadOnly && { readOnly: "" }),
+  });
   await page.goto(`${server.resolvedUrls?.local[0] ?? ""}?${query}`);
   await page.locator("output").waitFor({ state: "attached" });
   return page;
@@ -62,6 +67,11 @@ const open = async (
 
 const dateBox = (page: Page) =>
   page.getByRole("textbox", { name: "Start", exact: true });
+
+const send = (page: Page) => page.getByRole("button", { name: "Send" });
+
+const appTogglesLoading = (page: Page) =>
+  page.locator("#loading").dispatchEvent("input");
 
 const typeOver = async (page: Page, text: string) => {
   await dateBox(page).selectText();
@@ -73,7 +83,9 @@ const focusOnceSettled = async (page: Page) => {
   return page.evaluate(
     () =>
       document.activeElement?.getAttribute("aria-label") ??
-      document.activeElement?.tagName,
+      (document.activeElement instanceof HTMLInputElement
+        ? document.activeElement.labels?.[0]?.textContent
+        : document.activeElement?.tagName),
   );
 };
 
@@ -146,6 +158,155 @@ describe("date fields", () => {
       await page.keyboard.press("Enter");
       assert.strictEqual(await inForm(page), "value=2025-06-18 submits=[]");
       assert.strictEqual(await dateBox(page).inputValue(), "soon");
+    },
+    60_000,
+  );
+
+  it.each(["date", "date-time"] as const)(
+    "%s: keeps unreadable text on blur, and submits no old date for it",
+    async (field) => {
+      for (const leave of ["Tab", "press"] as const) {
+        const page = await open(field, "form");
+        await typeOver(page, "soon");
+        await (leave === "Tab"
+          ? page.keyboard.press("Tab")
+          : send(page).click());
+        await send(page).click();
+        assert.strictEqual(await dateBox(page).inputValue(), "soon");
+        assert.strictEqual(
+          await dateBox(page).getAttribute("aria-invalid"),
+          "true",
+        );
+        assert.deepStrictEqual(
+          await page.getByRole("alert").allTextContents(),
+          ["Invalid date"],
+        );
+        assert.strictEqual(await inForm(page), "value=2025-06-18 submits=[]");
+        await page.close();
+      }
+    },
+    60_000,
+  );
+
+  it.each(["date", "date-time"] as const)(
+    "%s: retyping the date it holds shows no error, and Shift+Enter submits no old date",
+    async (field) => {
+      const page = await open(field, "form");
+      await typeOver(page, "6/18/2025");
+      await page.keyboard.press("Tab");
+      assert.strictEqual(await dateBox(page).inputValue(), "06/18/2025");
+      assert.isNull(await dateBox(page).getAttribute("aria-invalid"));
+      await typeOver(page, "6/10/2025");
+      await page.keyboard.press("Shift+Enter");
+      assert.strictEqual(await inForm(page), "value=2025-06-18 submits=[]");
+      assert.strictEqual(await dateBox(page).inputValue(), "6/10/2025");
+    },
+    60_000,
+  );
+
+  it.each(["date", "date-time"] as const)(
+    "%s: clears any text at once, and an emptied box hands focus on",
+    async (field) => {
+      for (const text of ["", "soon", BEFORE_MIN, "6/10/2025"]) {
+        const page = await open(field, "form");
+        await typeOver(page, text);
+        if (text === "") await page.keyboard.press("Backspace");
+        await page.getByRole("button", { name: "Clear Start" }).click();
+        assert.strictEqual(await focusOnceSettled(page), "Start", text);
+        assert.strictEqual(await dateBox(page).inputValue(), "", text);
+        assert.strictEqual(await inForm(page), "value=none submits=[]", text);
+        assert.isNull(await dateBox(page).getAttribute("aria-invalid"));
+        await page.close();
+      }
+      const page = await open(field, "form");
+      await dateBox(page).selectText();
+      await page.keyboard.press("Backspace");
+      await page.keyboard.press("Tab");
+      assert.strictEqual(
+        await focusOnceSettled(page),
+        field === "date" ? "Note" : "Start time",
+      );
+      assert.strictEqual(await inForm(page), "value=none submits=[]");
+    },
+    60_000,
+  );
+
+  it.each(["date", "date-time", "date-range"] as const)(
+    "%s: draws no clear button while read-only",
+    async (field) => {
+      const clear = (page: Page) =>
+        page.getByRole("button", { name: "Clear Start" });
+      assert.strictEqual(await clear(await open(field)).count(), 1);
+      assert.strictEqual(
+        await clear(await open(field, undefined, true)).count(),
+        0,
+      );
+    },
+    60_000,
+  );
+
+  it.each(["date", "date-time"] as const)(
+    "%s: keeps text and focus while it loads, takes no edits, and submits what it shows",
+    async (field) => {
+      for (const [text, value, shown, submits] of [
+        ["6/10/2025", "2025-06-10", "06/10/2025", 1],
+        ["soon", "2025-06-18", "soon", 0],
+      ] as const) {
+        const page = await open(field, "form");
+        await typeOver(page, text);
+        await appTogglesLoading(page);
+        assert.strictEqual(await focusOnceSettled(page), "Start");
+        await page.keyboard.type("9");
+        assert.strictEqual(await dateBox(page).inputValue(), text);
+        await page.getByRole("button", { name: "Open calendar" }).click({
+          force: true,
+        });
+        await page.waitForTimeout(300);
+        assert.isFalse(
+          await page.getByRole("dialog", { name: "Choose date" }).isVisible(),
+        );
+        await send(page).click();
+        assert.strictEqual(await dateBox(page).inputValue(), shown);
+        const posts = field === "date" ? value : "undefined";
+        assert.strictEqual(
+          await inForm(page),
+          `value=${value} submits=[${
+            submits === 1 ? `posts=${posts} holds=${value}` : ""
+          }]`,
+        );
+        await page.close();
+      }
+    },
+    60_000,
+  );
+
+  it.each(["date", "date-time", "date-range"] as const)(
+    "%s: picks no day while it loads, and keeps focus in its calendar",
+    async (field) => {
+      const page = await open(field);
+      const start = page.getByRole("button", { name: /June 18, 2025/u });
+      await page
+        .getByRole("button", { name: /^(?:Open calendar|Start:)/u })
+        .click();
+      await focusOnceSettled(page);
+      await start.focus();
+      await appTogglesLoading(page);
+      assert.include(await focusOnceSettled(page), "June 18, 2025");
+      const before = await inForm(page);
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("Enter");
+      assert.strictEqual(await inForm(page), before);
+      await page.keyboard.press("Escape");
+      if (field === "date-range") {
+        const button = page.getByRole("button", { name: /^Start:/u });
+        assert.include(await focusOnceSettled(page), "Start:");
+        assert.strictEqual(await button.getAttribute("aria-disabled"), "true");
+        await page.keyboard.press("Enter");
+        await page.waitForTimeout(300);
+        assert.isFalse(
+          await page.getByRole("dialog", { name: /^Choose date/u }).isVisible(),
+        );
+      }
     },
     60_000,
   );

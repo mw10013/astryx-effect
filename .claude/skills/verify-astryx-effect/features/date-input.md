@@ -4,7 +4,7 @@ A date field you can type in, with a button that opens a calendar popover. Typin
 
 ## Sub-features
 
-- `di-type`: Enter or blur commits a typed date. One `min`, `max` or `dateConstraints` refuses stays in the field, invalid. Text that isn't a date stays on Enter and reverts on blur.
+- `di-type`: Enter or blur commits a typed date. One `min`, `max` or `dateConstraints` refuses stays in the field, invalid, and so does text that isn't a date.
 - `di-keys`: Enter on the calendar button opens the grid on the selected day. The arrows, Home, End and PageDown move, Enter picks, and focus returns to the button.
 - `di-dismiss`: Escape, the calendar button and an outside press each close the popover without picking.
 - `di-min-invalid`: a date before `min` is refused, typed or in the grid. A typed one shows why until the next edit. Clearing the field shows the error, and a new date removes it.
@@ -26,7 +26,7 @@ Preconditions:
 
 - `$B open "${URL}components/date-input"`. Each recipe reloads the page itself.
 
-**Type a date.** Returns `["12/04/2026","12/15/2026","12/20/2026","soon","12/20/2026"]`: the first value, a date committed by Enter, an ISO date committed by Tab, then `soon` after Enter and after Tab.
+**Type a date.** Returns `["12/04/2026","12/15/2026","12/20/2026","soon","soon","true"]`: the first value, a date committed by Enter, an ISO date committed by Tab, then `soon` after Enter and after Tab, which stays and is invalid.
 
 ```sh
 $B --raw run-code 'async (page) => {
@@ -47,8 +47,8 @@ $B --raw run-code 'async (page) => {
   await page.keyboard.press("Enter");
   out.push(await field.inputValue());
   await page.keyboard.press("Tab");
-  await page.waitForFunction((el) => el.value !== "soon", await field.elementHandle());
-  out.push(await field.inputValue());
+  await page.waitForTimeout(200);
+  out.push(await field.inputValue(), await field.getAttribute("aria-invalid"));
   return out;
 }'
 ```
@@ -254,7 +254,7 @@ $B --raw run-code 'async (page) => {
 
 - **Read the messages.** After the keyboard recipe, `list_entries` with `"filter":"messages"` and `"limit":100` shows `ClickedTrigger` on the instance whose path ends `DateInputTrip[]/AstryxDateInput[]/AstryxDateEntry[]/DateField[]/DatePicker[]`, then `RequestedOpenDateInput` and `SettledMonthDateInput` on `AstryxDateInput[]`. Each move is a `PressedKey` on `DatePicker[]/DateField[]/Calendar[]`. PageDown also causes `RequestedMonthDateInput`. The pick is `ClickedDay` there, which causes `PickedCalendar`, `PickedDateInput`, `PickedDate` on `DateInputTrip[]` and `RequestedCloseDateInput`.
 - **Read the key.** `get_entry` on the first `PressedKey` shows `{"_tag": "PressedKey", "move": "nextDay"}`, the source `keydown`, and the props `min` and `unavailable`. The message holds the move, not the key's name.
-- **Read a typed date.** `UpdatedInput` and `PressedEnter` (or `BlurredInput`) on `DateField[]`, then `CommittedDateField` on `DatePicker[]` and `PickedDateInput` on `AstryxDateInput[]`. A refused date also logs `CommittedDateEntry` on `AstryxDateEntry[]` and `RefusedDateInput` on `AstryxDateInput[]`, which keeps its text in `refused` and emits nothing. Text that isn't a date stops at `PressedEnter`.
+- **Read a typed date.** `UpdatedInput` and `PressedEnter` (or `BlurredInput`) on `DateField[]`, then `CommittedDateField` on `DatePicker[]` and `PickedDateInput` on `AstryxDateInput[]`. A refused date also logs `CommittedDateEntry` on `AstryxDateEntry[]` and `RefusedDateInput` on `AstryxDateInput[]`, which keeps its text in `refused` and emits nothing. Text that isn't a date stops at `PressedEnter`, and `HeldEnterDateEntry`, or `BlurredDateEntry`, logs `RefusedDateInput` with a null `date`.
 - **End state.** After the keyboard recipe, `get_state` on `AstryxDateInput[]` returns `{"open": false, "isOpening": false, "month": "2027-01-01T00:00:00.000Z", "refused": null}`, and on `DateInputTrip[]` it returns `{"date": "2027-01-12T00:00:00.000Z"}`.
 - **Proof.** `$B screenshot --filename .verify/$RUN/date-input.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
 - **Regression.** `vp test run test/date-input.test.ts test/date-fields.test.ts test/calendar.test.ts`: 22 tests. Add the bug's journey as a new case before the fix.
@@ -264,7 +264,7 @@ $B --raw run-code 'async (page) => {
 
 - The kit's `DatePicker` drops a typed date out of `min` and `max` without an event, and never checks `unavailable` for one. The port reads the input with a second `DateField`, in `DateEntry`, so a typed date logs `UpdatedInput` and `PressedEnter` twice. An Enter that a form must not get also logs `HeldEnterDateEntry`.
 - A month button at the last month allowed is `aria-disabled`, not `disabled`, so it keeps focus. It is out of the Tab order.
-- The error for a refused date shows on Enter or blur, and any edit removes it. Text that isn't a date still reverts on blur with no error.
+- The error for a refused date shows on Enter or blur, and any edit removes it. Text that isn't a date shows `Invalid date`.
 - Every closed field has a button named `Open calendar`, and an open one is named `Close calendar`. Use `.first()` for Departure and `.nth(1)` for Meeting only while both are closed.
 - With two months, the days beside a month repeat in both grids, and the copies are disabled. Scope a day to its grid, such as `grid "December 2026"`.
 - While the popup is closed, the port gives the kit the month the next opening shows, not the Model's `month`. The kit takes that month from a Subscription, so the popup opens on `SettledMonthDateInput`, which `RequestedOpenDateInput` causes once `SyncedMonth` had its turn. A log with `FocusedDay`, `BlurredDay`, then `SyncedMonth` means that focus fell to the page's body, where arrows and Escape do nothing.

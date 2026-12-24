@@ -65,6 +65,9 @@ const timeBox = (page: Page) =>
   page.getByRole("textbox", { name: "Start time", exact: true });
 const send = (page: Page) => page.getByRole("button", { name: "Send" });
 
+const appTogglesLoading = (page: Page) =>
+  page.locator("#loading").dispatchEvent("input");
+
 const typeOver = async (page: Page, text: string) => {
   await timeBox(page).selectText();
   await page.keyboard.type(text);
@@ -197,7 +200,7 @@ describe("time fields in a form", () => {
   );
 
   it.each(FIELDS)(
-    "%s: holds Enter on text that isn't a time, which reverts on blur",
+    "%s: keeps text that isn't a time, shows it as invalid, and never submits the old time",
     async (field) => {
       for (const place of ["form", "novalidate"] as const) {
         for (const text of ["soon", "3pm", "13:00 pm", "10:30:15"]) {
@@ -205,20 +208,105 @@ describe("time fields in a form", () => {
           await typeOver(page, text);
           await page.keyboard.press("Enter");
           await page.keyboard.press("Enter");
-          const held = {
-            ...accepted,
-            output: "value=10:30 submits=[]",
-            text,
-          };
+          const held = { ...refused, text };
           assert.deepStrictEqual(await seen(page), held);
           await page.keyboard.press("Tab");
-          assert.deepStrictEqual(await seen(page), {
-            ...held,
-            text: "10:30 AM",
-          });
+          assert.deepStrictEqual(await seen(page), held);
           await page.close();
+
+          const other = await open(field, place);
+          await typeOver(other, text);
+          await send(other).press("Enter");
+          const posted =
+            field === "time" ? `posts=${text} holds=10:30` : "holds=10:30";
+          assert.deepStrictEqual(await seen(other), {
+            ...held,
+            output: `value=10:30 submits=[${place === "form" ? "" : posted}]`,
+          });
+          await other.close();
         }
       }
+    },
+    60_000,
+  );
+
+  it.each(FIELDS)(
+    "%s: takes a time the kit reads with spaces around its colon",
+    async (field) => {
+      for (const text of ["2 : 00 pm", "10 : 30 am"]) {
+        const page = await open(field, "form");
+        await typeOver(page, text);
+        await page.keyboard.press("Tab");
+        const { ariaInvalid, text: shown } = await seen(page);
+        assert.isNull(ariaInvalid);
+        assert.strictEqual(
+          shown,
+          text.startsWith("2") ? "2:00 PM" : "10:30 AM",
+        );
+        await page.close();
+      }
+    },
+    60_000,
+  );
+
+  it.each(FIELDS)(
+    "%s: submits nothing on Enter with a modifier key while typed text is unstored",
+    async (field) => {
+      const page = await open(field, "form");
+      await typeOver(page, "2:00 pm");
+      await page.keyboard.press("Shift+Enter");
+      const { output, text } = await seen(page);
+      assert.strictEqual(output, "value=10:30 submits=[]");
+      assert.strictEqual(text, "2:00 pm");
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Shift+Enter");
+      const log = submitLog(field, "14:00");
+      assert.strictEqual(
+        (await seen(page)).output,
+        `value=14:00 submits=[${log}; ${log}]`,
+      );
+    },
+    60_000,
+  );
+
+  it.each(FIELDS)(
+    "%s: steps from the typed time, and on from there",
+    async (field) => {
+      const page = await open(field, "form");
+      await typeOver(page, "2:00 pm");
+      for (const [key, time, text] of [
+        ["ArrowUp", "14:01", "2:01 PM"],
+        ["ArrowUp", "14:02", "2:02 PM"],
+        ["ArrowDown", "14:01", "2:01 PM"],
+      ] as const) {
+        await page.keyboard.press(key);
+        assert.deepStrictEqual(await seen(page), {
+          ...accepted,
+          output: `value=${time} submits=[]`,
+          text,
+        });
+      }
+    },
+    60_000,
+  );
+
+  it.each(FIELDS)(
+    "%s: keeps typed text and focus as the app starts loading",
+    async (field) => {
+      const page = await open(field, "form");
+      await typeOver(page, "2:00 pm");
+      await appTogglesLoading(page);
+      assert.isTrue(
+        await timeBox(page).evaluate((box) => box === document.activeElement),
+      );
+      assert.strictEqual(await timeBox(page).inputValue(), "2:00 pm");
+      await page.keyboard.press("ArrowUp");
+      const time = field === "time" ? "14:01" : "14:00";
+      await send(page).click();
+      assert.strictEqual(
+        (await seen(page)).output,
+        `value=${time} submits=[${submitLog(field, time)}]`,
+      );
     },
     60_000,
   );

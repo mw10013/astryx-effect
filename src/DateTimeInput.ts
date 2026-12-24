@@ -18,12 +18,13 @@
  * `timeIncrement` minutes, as `TimeInput`'s.
  *
  * The date input is the kit's `DateField`, showing the locale's numeric
- * date, and text either field can't read reverts, as `DateInput` and
- * `TimeInput` describe. A typed day `min`, `max` or `dateConstraints` refuses,
- * or a typed time out of range, stays in its box, invalid, and holds back a
- * form that uses the browser's checks, as `DateInput`'s and `TimeInput`'s. The
- * day's message comes first. In a form with `novalidate` a submit button
- * submits, and with no `name` here, no refused text posts.
+ * date. A typed day `min`, `max` or `dateConstraints` refuses, a typed time out
+ * of range, or text that reads as neither, stays in its box, invalid, and holds
+ * back a form that uses the browser's checks, as `DateInput`'s and
+ * `TimeInput`'s. The day's message comes first. In a form with `novalidate` a
+ * submit button submits, and with no `name` here, no refused text posts.
+ *
+ * While `isLoading`, both boxes take no edits, as `DateInput`'s.
  *
  * Left out: the preset-time list; the bottom sheet and the native pickers
  * under a finger; calendar systems other than Gregorian.
@@ -50,18 +51,22 @@ import {
 } from "./Calendar.ts";
 import {
   clearButton,
+  constraintsWhileLoading,
   DateEntry,
   datePopover,
   dateSegment,
   fieldEnd,
   focusOnClear,
   isSameValue,
+  loadingAttrs,
   monthOf,
   refusedAttrs,
   RefusedDate,
   refusedEntry,
   refusedText,
   SettleMonth,
+  SettleText,
+  tabbableWithText,
 } from "./DateInput.ts";
 import {
   type FieldLookProps,
@@ -93,6 +98,8 @@ import {
   timeHint,
   timeSegment,
   timeText,
+  unreadableTime,
+  unstoredTimeInRange,
 } from "./TimeInput.ts";
 
 export type DateTimeInputSize = "sm" | "md" | "lg";
@@ -155,6 +162,8 @@ const DateTimeInputMessage = UiSchema.TaggedEnum({
   RequestedMonthDateTimeInput: { month: Schema.DateTimeUtc },
   FocusedTimeDateTimeInput: {},
   BlurredTimeDateTimeInput: {},
+  PressedClearDateTimeInput: {},
+  ClickedClearDateTimeInput: {},
   ClearedDateTimeInput: {},
 });
 
@@ -247,6 +256,7 @@ const HeldDateTimeInput = Html.component({
   props: Schema.Struct({
     ...DateTimeInputProps.fields,
     dateConstraints: Schema.optional(DateConstraints),
+    isLoading: Schema.optional(Schema.Boolean),
   }),
   model: Schema.Struct({
     open: Schema.Boolean,
@@ -256,7 +266,7 @@ const HeldDateTimeInput = Html.component({
     timeFocused: Schema.Boolean,
     dropped: Schema.NullOr(Schema.String),
     refused: Schema.NullOr(RefusedDate),
-    typedTime: Schema.String,
+    typedTime: Schema.NullOr(Schema.String),
     refusedTime: Schema.NullOr(RefusedTime),
   }),
   message: DateTimeInputMessage,
@@ -271,7 +281,7 @@ const HeldDateTimeInput = Html.component({
     timeFocused: false,
     dropped: null,
     refused: null,
-    typedTime: "",
+    typedTime: null,
     refusedTime: null,
   }),
   update: {
@@ -302,31 +312,44 @@ const HeldDateTimeInput = Html.component({
         ? $.evolve({ refused: null, refusedTime: null })
         : $.evolve({ refusedTime: null }),
     CommittedTimeDateTimeInput: ($, { time }) => {
-      const settled = $.evolve({ dropped: null });
+      const text = $.model.typedTime ?? "";
+      const settled = $.evolve({ dropped: null, typedTime: null });
       if (time === null || $.model.dropped !== null) return settled;
       const next = committedTime($.props, time);
       return next === undefined
         ? $.evolve({
-            refusedTime: () => ({ text: $.model.typedTime, time }),
+            typedTime: null,
+            refusedTime: () => ({ text, time }),
           })
         : DateTime.isDateTime(next)
           ? settled.emit(DateTimeInputEvents.Picked({ value: next }))
-          : $.evolve({ ...next, dropped: null });
+          : $.evolve({ ...next, dropped: null, typedTime: null });
     },
     EditedTimeDateTimeInput: ($) =>
       $.model.dropped === null ? $.model : $.evolve({ dropped: null }),
     TypedTimeDateTimeInput: ($, { text }) =>
       $.evolve({ typedTime: () => text, refusedTime: null }),
-    HeldEnterDateTimeInput: ($) => $.model,
+    HeldEnterDateTimeInput: ($) => {
+      const refusedTime = unreadableTime($.model.typedTime, $.props);
+      return refusedTime === undefined
+        ? $.model
+        : $.evolve({ refusedTime: () => refusedTime });
+    },
     SteppedTimeDateTimeInput: ($, { up, text }) => {
       const day = $.props.value === null ? null : dayOf($.props.value);
       const bounds = boundsOn(day, $.props);
+      const held =
+        $.props.value === null ? $.model.pendingTime : timeOf($.props.value);
+      const typed =
+        text === $.model.dropped
+          ? undefined
+          : unstoredTimeInRange(text, held, {
+              hourCycle: $.props.hourCycle,
+              seconds: $.props.seconds,
+              ...bounds,
+            });
       const time = stepTime(
-        ($.props.value === null ? null : timeOf($.props.value)) ??
-          $.model.pendingTime ??
-          $.props.now ??
-          bounds.min ??
-          TimeOfDay.make("00:00"),
+        typed ?? held ?? $.props.now ?? bounds.min ?? TimeOfDay.make("00:00"),
         up,
         { ...bounds, increment: $.props.increment, seconds: $.props.seconds },
       );
@@ -335,10 +358,17 @@ const HeldDateTimeInput = Html.component({
       return next === undefined
         ? $.model
         : DateTime.isDateTime(next)
-          ? $.evolve({ dropped: text, refusedTime: null }).emit(
-              DateTimeInputEvents.Picked({ value: next }),
-            )
-          : $.evolve({ ...next, dropped: text });
+          ? $.evolve({
+              dropped: text,
+              typedTime: null,
+              refusedTime: null,
+            }).emit(DateTimeInputEvents.Picked({ value: next }))
+          : $.evolve({
+              ...next,
+              dropped: text,
+              typedTime: null,
+              refusedTime: null,
+            });
     },
     RequestedOpenDateTimeInput: ($) =>
       $.run(
@@ -347,7 +377,7 @@ const HeldDateTimeInput = Html.component({
         ),
       ),
     SettledMonthDateTimeInput: ($) =>
-      $.props.disabled === true
+      $.props.disabled === true || $.props.isLoading === true
         ? $.model
         : $.evolve({
             open: true,
@@ -359,10 +389,24 @@ const HeldDateTimeInput = Html.component({
       $.model.isOpening ? $.evolve({ isOpening: false }) : $.model,
     RequestedMonthDateTimeInput: ($, { month }) => $.evolve({ month }),
     FocusedTimeDateTimeInput: ($) => $.evolve({ timeFocused: true }),
-    BlurredTimeDateTimeInput: ($) =>
-      $.evolve({ timeFocused: false, dropped: null }),
+    BlurredTimeDateTimeInput: ($) => {
+      const refusedTime = unreadableTime($.model.typedTime, $.props);
+      return $.evolve({
+        timeFocused: false,
+        dropped: null,
+        typedTime: null,
+        ...(refusedTime !== undefined && { refusedTime: () => refusedTime }),
+      });
+    },
+    PressedClearDateTimeInput: ($) => $.model,
+    ClickedClearDateTimeInput: ($) =>
+      $.run(
+        SettleText.make().pipe(
+          Command.as(DateTimeInputMessage.ClearedDateTimeInput()),
+        ),
+      ),
     ClearedDateTimeInput: ($) =>
-      $.evolve({ pendingTime: null })
+      $.evolve({ pendingTime: null, refused: null, refusedTime: null })
         .emit(DateTimeInputEvents.Picked({ value: null }))
         .run(focusOnClear(DateBox)),
   },
@@ -383,6 +427,7 @@ const HeldDateTimeInput = Html.component({
       bounds,
       props.disabled,
     );
+    const { isLoading } = props;
     const locked = props.disabled === true || props.readOnly === true;
     const shown = {
       value: day,
@@ -401,6 +446,7 @@ const HeldDateTimeInput = Html.component({
           "disabled",
           "readOnly",
           "dateConstraints",
+          "isLoading",
         ]),
         value: day,
         isRefused: refused !== undefined,
@@ -415,7 +461,10 @@ const HeldDateTimeInput = Html.component({
           props: {
             ...shown,
             unavailable: unavailableDays(shown, singleState(shown), {
-              dateConstraints: props.dateConstraints,
+              dateConstraints: constraintsWhileLoading(
+                isLoading,
+                props.dateConstraints,
+              ),
             }),
             disabled: props.disabled,
             readOnly: props.readOnly,
@@ -468,7 +517,7 @@ const HeldDateTimeInput = Html.component({
                     ...picker,
                     input: p.part(picker.input, (b) =>
                       refused === undefined
-                        ? b.ref(DateBox)
+                        ? b.ref(DateBox).attrs(loadingAttrs(isLoading))
                         : b
                             .ref(DateBox)
                             .value(refusedText(picker, refused))
@@ -496,7 +545,7 @@ const HeldDateTimeInput = Html.component({
                           .value(inputValue)
                           .attrs(
                             refusedTime === undefined
-                              ? {}
+                              ? loadingAttrs(isLoading)
                               : refusedAttrs(refusedTime),
                           )
                           .on("input", ({ value }) =>
@@ -515,7 +564,7 @@ const HeldDateTimeInput = Html.component({
                             (key) => {
                               if (locked) return undefined;
                               const up = stepKey(key);
-                              if (up !== undefined) {
+                              if (up !== undefined && isLoading !== true) {
                                 return DateTimeInputMessage.SteppedTimeDateTimeInput(
                                   { up, text: time.inputValue },
                                 );
@@ -524,7 +573,9 @@ const HeldDateTimeInput = Html.component({
                                 ...bounds,
                                 hourCycle: props.hourCycle,
                                 seconds: props.seconds,
-                                isRefused: refusedTime !== undefined,
+                                isRefused:
+                                  refusedTime !== undefined ||
+                                  isLoading === true,
                                 emptyClearsValue: false,
                               })
                                 ? DateTimeInputMessage.HeldEnterDateTimeInput()
@@ -536,9 +587,15 @@ const HeldDateTimeInput = Html.component({
                     },
                     clear: p.part("button", (b) =>
                       b
-                        .attr("type", "button")
+                        .attrs(tabbableWithText(picker.inputValue))
+                        .on(
+                          "mousedown",
+                          () =>
+                            DateTimeInputMessage.PressedClearDateTimeInput(),
+                          { preventDefault: true },
+                        )
                         .on("click", () =>
-                          DateTimeInputMessage.ClearedDateTimeInput(),
+                          DateTimeInputMessage.ClickedClearDateTimeInput(),
                         ),
                     ),
                   }),
@@ -567,7 +624,7 @@ export interface DateTimeInputLookProps
   readonly timeLabel?: string | undefined;
   /** The button that clears the value. */
   readonly hasClear?: boolean | undefined;
-  /** A spinner in the field, which disables it. */
+  /** A spinner in the field, which keeps focus and takes no edits. */
   readonly isLoading?: boolean | undefined;
   /** The minutes ArrowUp adds to the time and ArrowDown takes away; 1 by default. */
   readonly timeIncrement?: 1 | 5 | 10 | 15 | 30 | undefined;
@@ -613,8 +670,7 @@ export const DateTimeInputOmittedProps = {
   },
   onEntryErrorChange: {
     rule: "kit-owns-it",
-    reason:
-      "The field words a refused day or time itself, and text the kit's fields can't read reverts.",
+    reason: "The field words refused text itself.",
   },
   entryErrorBehavior: {
     rule: "kit-owns-it",
@@ -701,7 +757,8 @@ export const DateTimeInput = <M>(
     props: {
       ...props,
       increment: options.timeIncrement,
-      disabled: props.disabled === true || isLoading,
+      disabled: props.disabled,
+      isLoading,
       required: props.required ?? isRequired,
       dateConstraints: options.dateConstraints,
     },
@@ -751,6 +808,7 @@ export const DateTimeInput = <M>(
                   ],
                 )
                   .attr("type", "text")
+                  .attr("aria-busy", isLoading ? "true" : undefined)
                   .attr("placeholder", options.placeholder ?? "Select a date")
                   .attr("autocomplete", "off")
                   .attr(
@@ -761,12 +819,13 @@ export const DateTimeInput = <M>(
                 trailing: [
                   options.hasClear === true &&
                     props.value !== null &&
+                    props.readOnly !== true &&
                     !isOff &&
                     clearButton(
                       h,
                       `Clear ${options.label}`,
                       field.clear(elementOf(h, "button")),
-                    ),
+                    ).key("clear"),
                   ...fieldEnd(h, { isLoading, status, isAttached: false }),
                 ],
               }),
@@ -788,6 +847,7 @@ export const DateTimeInput = <M>(
                       : timePlaceholder,
                   )
                   .attr("autocomplete", "off")
+                  .attr("aria-busy", isLoading ? "true" : undefined)
                   .attr(
                     "aria-label",
                     options.timeLabel ?? `${options.label} time`,
@@ -812,9 +872,14 @@ export const DateTimeInput = <M>(
                 min: props.min === undefined ? undefined : dayOf(props.min),
                 max: props.max === undefined ? undefined : dayOf(props.max),
                 month: field.months[0].month,
-                disabled: isOff,
+                disabled: isDisabled,
               }),
-              { dateConstraints: options.dateConstraints },
+              {
+                dateConstraints: constraintsWhileLoading(
+                  isLoading,
+                  options.dateConstraints,
+                ),
+              },
               field.opening,
             ),
           ];

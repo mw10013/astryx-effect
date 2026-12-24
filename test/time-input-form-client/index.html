@@ -33,6 +33,7 @@
       const TimeFieldsMessage = UiSchema.TaggedEnum({
         PickedTime: { time: Schema.NullOr(TimeOfDay) },
         PickedValue: { value: Schema.NullOr(Schema.DateTimeUtc) },
+        ToggledLoading: {},
         SubmittedForm: { start: Schema.UndefinedOr(Schema.String) },
       });
 
@@ -40,6 +41,7 @@
         TimeInput(h, {
           label: "Start time",
           hasClear: true,
+          isLoading: model.isLoading,
           inputGroup,
           min: TimeOfDay.make("09:00"),
           max: TimeOfDay.make("17:00"),
@@ -54,6 +56,7 @@
           DateTimeInput(h, {
             label: "Start",
             hasClear: true,
+            isLoading: model.isLoading,
             props: {
               value: model.value,
               today: at("00:00"),
@@ -78,6 +81,7 @@
         model: Schema.Struct({
           time: Schema.NullOr(TimeOfDay),
           value: Schema.NullOr(Schema.DateTimeUtc),
+          isLoading: Schema.Boolean,
           submits: Schema.Array(Schema.String),
         }),
         message: TimeFieldsMessage,
@@ -85,11 +89,14 @@
         init: () => ({
           time: TimeOfDay.make("10:30"),
           value: at("10:30"),
+          isLoading: false,
           submits: [],
         }),
         update: {
           PickedTime: ($, { time }) => $.evolve({ time: () => time }),
           PickedValue: ($, { value }) => $.evolve({ value: () => value }),
+          ToggledLoading: ($) =>
+            $.evolve({ isLoading: (isLoading) => !isLoading }),
           SubmittedForm: ($, { start }) =>
             $.evolve({
               submits: (submits) => [
@@ -136,6 +143,11 @@
               InputGroup(h, { label: "Shift", props: {} }, (group) => [
                 time(h, model, group),
               ]),
+            h.input
+              .attr("type", "checkbox")
+              .attr("hidden", "")
+              .attr("id", "loading")
+              .on("input", () => TimeFieldsMessage.ToggledLoading()),
             h.output.children(
               `value=${held(model)} submits=[${model.submits.join("; ")}]`,
             ),

@@ -100,20 +100,21 @@ describe("TimeInput", () => {
 
       await input.fill("2:00 pm");
       await input.press("ArrowUp");
-      assert.strictEqual(await output.textContent(), "time=09:15");
-      assert.strictEqual(await input.inputValue(), "9:15 AM");
+      assert.strictEqual(await output.textContent(), "time=14:15");
+      assert.strictEqual(await input.inputValue(), "2:15 PM");
 
       await input.press("Enter");
       await input.press("Tab");
-      assert.strictEqual(await output.textContent(), "time=09:15");
-      assert.strictEqual(await input.inputValue(), "9:15 AM");
+      assert.strictEqual(await output.textContent(), "time=14:15");
+      assert.strictEqual(await input.inputValue(), "2:15 PM");
 
       await input.fill("2:00 pm");
       await input.press("ArrowUp");
       await input.press("Home");
       await input.press("Delete");
       await page.keyboard.type("10");
-      assert.strictEqual(await input.inputValue(), "10:30 AM");
+      assert.strictEqual(await input.inputValue(), "10:15 PM");
+      await input.fill("10:30");
       await input.press("Enter");
       assert.strictEqual(await output.textContent(), "time=10:30");
 
@@ -132,7 +133,7 @@ describe("TimeInput", () => {
       await input.press("ArrowUp");
       await input.press("Home");
       await page.keyboard.type("10");
-      assert.strictEqual(await input.inputValue(), "104:30 PM");
+      assert.strictEqual(await input.inputValue(), "104:15 PM");
 
       await input.fill("4");
       await input.press("ArrowUp");
@@ -143,13 +144,11 @@ describe("TimeInput", () => {
       assert.strictEqual(await output.textContent(), "time=16:00");
 
       await input.fill("6:00 pm");
-      await input.press("Enter");
-      await input.fill("2:00 pm");
       await input.press("ArrowUp");
-      assert.strictEqual(await output.textContent(), "time=18:00");
-      assert.strictEqual(await input.inputValue(), "2:00 pm");
+      assert.strictEqual(await output.textContent(), "time=16:00");
+      assert.strictEqual(await input.inputValue(), "6:00 pm");
       await input.press("Tab");
-      assert.strictEqual(await output.textContent(), "time=14:00");
+      assert.strictEqual(await output.textContent(), "time=18:00");
 
       await input.fill("9:00");
       await input.press("Enter");
