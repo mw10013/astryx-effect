@@ -103,6 +103,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { HoldListLayer } from "./listField.ts";
 import { LOCALE } from "./locale.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { Spinner } from "./Spinner.ts";
@@ -961,7 +962,9 @@ const HeldMultiSelector = Html.component({
           isKeyHighlight: model.isKeyHighlight,
           label: combobox.label,
           trigger: p.part(combobox.trigger, (b) => b.ref(Trigger)),
-          positioner: combobox.positioner,
+          positioner: p.part(combobox.positioner, (b) =>
+            open ? b.onMount(HoldListLayer()) : b,
+          ),
           popup: combobox.popup,
           list: combobox.list,
           item: combobox.item,
@@ -1025,7 +1028,9 @@ const HeldMultiSelector = Html.component({
               { preventDefault: true },
             ),
         ),
-        positioner: select.positioner,
+        positioner: p.part(select.positioner, (b) =>
+          open ? b.onMount(HoldListLayer()) : b,
+        ),
         popup: select.popup,
         list: select.list,
         item: select.item,

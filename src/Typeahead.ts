@@ -85,6 +85,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { HoldListLayer } from "./listField.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 import { Token } from "./Token.ts";
 
@@ -458,6 +459,9 @@ const HeldTypeahead = Html.component({
       parts: (combobox) => ({
         ...combobox,
         showToken,
+        positioner: p.part(combobox.positioner, (b) =>
+          open ? b.onMount(HoldListLayer()) : b,
+        ),
         inputGroup: p.part(combobox.inputGroup, (b) =>
           b
             .on("focusin", () => TypeaheadMessage.FocusedTypeahead())

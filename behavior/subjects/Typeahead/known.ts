@@ -2,7 +2,6 @@ import type { Known } from "#behavior/known.ts";
 import {
   isEditable,
   isKey,
-  isPress,
   type Snapshot,
   type Step,
 } from "#behavior/trace.ts";
@@ -77,12 +76,5 @@ export const known: readonly Known[] = [
       before.shown === " " &&
       before.stored !== null &&
       !isListOpen(before),
-  },
-  {
-    issue: 273,
-    rule: "one-layer",
-    message: /^a press outside with dialog > popup open left nothing open$/u,
-    when: ({ step, before }) =>
-      isPress(step, "blank") && before.layers.join(" > ") === "dialog > popup",
   },
 ];

@@ -80,6 +80,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { HoldListLayer } from "./listField.ts";
 import { LOCALE } from "./locale.ts";
 import { Spinner } from "./Spinner.ts";
 import { Token } from "./Token.ts";
@@ -466,6 +467,9 @@ const HeldTokenizer = Html.component({
         isAtMax,
         inputGroup: p.part(combobox.inputGroup, (b) =>
           b.on("focusin", () => TokenizerMessage.FocusedTokenizer()),
+        ),
+        positioner: p.part(combobox.positioner, (b) =>
+          open ? b.onMount(HoldListLayer()) : b,
         ),
         // The kit leaves an Enter with no row highlighted to the browser,
         // which would submit the form around the field.

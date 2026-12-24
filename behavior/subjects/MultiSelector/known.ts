@@ -1,5 +1,5 @@
 import type { Known } from "#behavior/known.ts";
-import { isKey, isPress, type Step } from "#behavior/trace.ts";
+import { isKey, type Step } from "#behavior/trace.ts";
 
 const isSpaceFirst = (step: Step) =>
   isKey(step, "Space") || (step.do === "type" && step.text.startsWith(" "));
@@ -38,12 +38,5 @@ export const known: readonly Known[] = [
       /^typed " (?:b1 )?", expected " (?:b1 )?", the field holds "(?:b1 )?"$/u,
     when: ({ step, before }) =>
       isSpaceFirst(step) && before.focus.on === "text" && before.text === "",
-  },
-  {
-    issue: 273,
-    rule: "one-layer",
-    message: /^a press outside with dialog > popup open left nothing open$/u,
-    when: ({ step, before }) =>
-      isPress(step, "blank") && before.layers.join(" > ") === "dialog > popup",
   },
 ];
