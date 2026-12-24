@@ -68,7 +68,7 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
-**Step over typed text.** Returns `["9:45 AM","9:45 AM","Stored as 09:45","2:00 pm","Stored as 18:00"]`: the field after `2:00 pm` and ArrowUp, then the field and the stored time after Tab. The last two show that a refused step, up from 6 PM, keeps the typed text.
+**Step over typed text.** Returns `["9:45 AM","9:45 AM","Stored as 09:45","4:00 pm","2:00 pm","Stored as 18:00"]`: the field after `2:00 pm` and ArrowUp, the field and the stored time after Tab, then `4:00 pm` typed key by key right after another step. The last two show that a refused step, up from 6 PM, keeps the typed text.
 
 ```sh
 $B --raw run-code 'async (page) => {
@@ -83,6 +83,12 @@ $B --raw run-code 'async (page) => {
   await field.press("Tab");
   await page.waitForTimeout(200);
   seen.push(await field.inputValue(), await shown.textContent());
+  await field.press("ArrowUp");
+  await field.press("ControlOrMeta+a");
+  await page.keyboard.type("4:00 pm");
+  seen.push(await field.inputValue());
+  await field.press("Enter");
+  await stored("16:00");
   await field.fill("6:00 pm");
   await field.press("Enter");
   await stored("18:00");
@@ -167,16 +173,16 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
-- **Read the messages.** `list_entries` with `"filter":"messages"` and `"limit":100` shows, on the instance whose path ends `TimeInputMeeting[]/AstryxTimeInput[]/TimeField[]`, one `UpdatedInput` per typed character, then `PressedEnter` or `BlurredInput`. The port's instance (path ending `AstryxTimeInput[]`) shows `TypedTimeInput` per character and `CommittedTimeInput`, and `TimeInputMeeting[]` shows `CommittedTime`. An arrow logs `SteppedTimeInput` on the port's instance, then `CommittedTime`.
+- **Read the messages.** `list_entries` with `"filter":"messages"` and `"limit":100` shows, on the instance whose path ends `TimeInputMeeting[]/AstryxTimeInput[]/TimeField[]`, one `UpdatedInput` per typed character (after an `EditedText` on `AstryxTimeEdits[]` and an `EditedTimeInput` on the port's instance), then `PressedEnter` or `BlurredInput`. The port's instance (path ending `AstryxTimeInput[]`) shows `CommittedTimeInput`, and `TimeInputMeeting[]` shows `CommittedTime`. An arrow logs `SteppedTimeInput` on the port's instance, then `CommittedTime`.
 - **Read the key.** `get_entry` on `SteppedTimeInput` shows `"up": true`, the source `keydown`, the props `min`, `max` and `increment`, and the event `{"_tag": "Committed", "time": "09:45"}`. A refused step, and a `CommittedTimeInput` out of range, show `"events": []`. `PressedEnter` on text that isn't a time shows the Model `{"draft": "3pm"}` and `"events": []`.
-- **End state.** After ArrowUp from 9:15 AM, `get_state` returns `{"time": "09:30"}` on `TimeInputMeeting[]`, `{"focused": true, "isTextDropped": true}` on `AstryxTimeInput[]` and `{"draft": null}` on `TimeField[]`.
+- **End state.** After ArrowUp from 9:15 AM, `get_state` returns `{"time": "09:30"}` on `TimeInputMeeting[]`, `{"focused": true, "dropped": {"text": "9:15 AM", "edit": null}}` on `AstryxTimeInput[]` and `{"draft": null}` on `TimeField[]`.
 - **Proof.** `$B screenshot --filename .verify/$RUN/time-input.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
 - **Regression.** `vp test run test/time-input.test.ts`. Add the bug's journey as a new case before the fix.
 - **Look.** `vp run parity --only TimeInput`: 28 cases, and none differ.
 
 ## Gotchas
 
-- After a step over typed text, the kit's `TimeField[]` still holds the text as its `draft` until Enter or blur. The port's `isTextDropped` hides it and ignores its commit, so read the field, not the kit's Model.
+- After a step over typed text, the kit's `TimeField[]` still holds the text as its `draft` until Enter or blur. The port's `dropped` holds the same text, hides it and ignores its commit until the next edit, so read the field, not the kit's Model.
 - A rejected time shows no error. `Choose a start time` shows only while the value is empty, which is the example's own rule.
 - `3pm` isn't a time here: the kit's parser needs minutes. Seconds are refused unless the field has `seconds`.
 - ArrowLeft and ArrowRight only move the text cursor. An arrow with Control, Alt or Meta held doesn't step (`stepKey` in `src/TimeInput.ts`).

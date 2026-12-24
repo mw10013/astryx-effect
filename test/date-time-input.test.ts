@@ -188,7 +188,7 @@ describe("DateTimeInput", () => {
         await output.textContent(),
         "value=2025-06-20T16:00 below=0",
       );
-      await time.fill("2:00 pm");
+      await time.fill("5");
       await time.press("ArrowUp");
       await time.press("ControlOrMeta+a");
       await page.keyboard.type("5:00 pm");
