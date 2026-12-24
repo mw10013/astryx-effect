@@ -18,12 +18,12 @@
  * `timeIncrement` minutes, as `TimeInput`'s.
  *
  * The date input is the kit's `DateField`, showing the locale's numeric
- * date, and text either field can't read, or a time out of range, reverts,
- * as `DateInput` and `TimeInput` describe. A typed day `min`, `max` or
- * `dateConstraints` refuses stays in the date box, invalid, and holds back a
- * form that uses the browser's checks, as `DateInput`'s. In a form with
- * `novalidate` a submit button submits, and with no `name` here, no refused
- * text posts.
+ * date, and text either field can't read reverts, as `DateInput` and
+ * `TimeInput` describe. A typed day `min`, `max` or `dateConstraints` refuses,
+ * or a typed time out of range, stays in its box, invalid, and holds back a
+ * form that uses the browser's checks, as `DateInput`'s and `TimeInput`'s. The
+ * day's message comes first. In a form with `novalidate` a submit button
+ * submits, and with no `name` here, no refused text posts.
  *
  * Left out: the preset-time list; the bottom sheet and the native pickers
  * under a finger; calendar systems other than Gregorian.
@@ -32,6 +32,7 @@
 import { spacingVars } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
 import * as DateTime from "effect/DateTime";
+import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
 import * as Command from "effect/ui/Command";
@@ -81,7 +82,10 @@ import {
 import { LOCALE } from "./locale.ts";
 import { inputRowSizeStyles, textInputStyles } from "./TextInput.ts";
 import {
+  holdsEnter,
   isTimeInRange,
+  RefusedTime,
+  refusedTimeEntry,
   stepKey,
   stepTime,
   type TimeBounds,
@@ -139,13 +143,15 @@ const DateTimeInputMessage = UiSchema.TaggedEnum({
   CommittedTimeDateTimeInput: { time: Schema.NullOr(TimeOfDay) },
   SteppedTimeDateTimeInput: { up: Schema.Boolean, text: Schema.String },
   EditedTimeDateTimeInput: {},
+  TypedTimeDateTimeInput: { text: Schema.String },
+  HeldEnterDateTimeInput: {},
   RequestedOpenDateTimeInput: {},
   SettledMonthDateTimeInput: {},
   RequestedCloseDateTimeInput: {},
   FocusedDayDateTimeInput: {},
   EditedDateDateTimeInput: {},
   RefusedDateDateTimeInput: RefusedDate.fields,
-  ReplacedDayDateTimeInput: {},
+  ReplacedValueDateTimeInput: { isNewDay: Schema.Boolean },
   RequestedMonthDateTimeInput: { month: Schema.DateTimeUtc },
   FocusedTimeDateTimeInput: {},
   BlurredTimeDateTimeInput: {},
@@ -230,10 +236,10 @@ const DateBox = Html.ref("AstryxDateTimeInput", "input");
 /**
  * The kit's `DatePicker` around its `TimeField`, with `open`, the month, a
  * time typed before a day, whether the time has focus, and the text a step
- * dropped, as `TimeInput`'s does, in its Model. It grants each request and
- * passes the day and time on as `Picked`. Its parts are the picker's, `time`,
- * the time field's with its `input`'s arrows and focus and `edits` from
- * `TimeEdits`, `anchor`, the id the popover lines up with, `clear`, and
+ * dropped and a refused time, as `TimeInput`'s does, in its Model. It grants
+ * each request and passes the day and time on as `Picked`. Its parts are the
+ * picker's, `time`, the time field's with its `input`'s arrows and focus,
+ * `edits` from `TimeEdits` and `refused`, as `TimeInput`'s, `anchor`, the id the popover lines up with, `clear`, and
  * `entry`, `refused` and `opening`, as `DateInput`'s.
  */
 const HeldDateTimeInput = Html.component({
@@ -250,6 +256,8 @@ const HeldDateTimeInput = Html.component({
     timeFocused: Schema.Boolean,
     dropped: Schema.NullOr(Schema.String),
     refused: Schema.NullOr(RefusedDate),
+    typedTime: Schema.String,
+    refusedTime: Schema.NullOr(RefusedTime),
   }),
   message: DateTimeInputMessage,
   events: DateTimeInputEvents,
@@ -263,6 +271,8 @@ const HeldDateTimeInput = Html.component({
     timeFocused: false,
     dropped: null,
     refused: null,
+    typedTime: "",
+    refusedTime: null,
   }),
   update: {
     PickedDateDateTimeInput: ($, { date }) => {
@@ -287,19 +297,27 @@ const HeldDateTimeInput = Html.component({
       $.model.refused === null ? $.model : $.evolve({ refused: null }),
     RefusedDateDateTimeInput: ($, { text, date }) =>
       $.evolve({ refused: () => ({ text, date }) }),
-    ReplacedDayDateTimeInput: ($) => $.evolve({ refused: null }),
+    ReplacedValueDateTimeInput: ($, { isNewDay }) =>
+      isNewDay
+        ? $.evolve({ refused: null, refusedTime: null })
+        : $.evolve({ refusedTime: null }),
     CommittedTimeDateTimeInput: ($, { time }) => {
       const settled = $.evolve({ dropped: null });
       if (time === null || $.model.dropped !== null) return settled;
       const next = committedTime($.props, time);
       return next === undefined
-        ? settled
+        ? $.evolve({
+            refusedTime: () => ({ text: $.model.typedTime, time }),
+          })
         : DateTime.isDateTime(next)
           ? settled.emit(DateTimeInputEvents.Picked({ value: next }))
           : $.evolve({ ...next, dropped: null });
     },
     EditedTimeDateTimeInput: ($) =>
       $.model.dropped === null ? $.model : $.evolve({ dropped: null }),
+    TypedTimeDateTimeInput: ($, { text }) =>
+      $.evolve({ typedTime: () => text, refusedTime: null }),
+    HeldEnterDateTimeInput: ($) => $.model,
     SteppedTimeDateTimeInput: ($, { up, text }) => {
       const day = $.props.value === null ? null : dayOf($.props.value);
       const bounds = boundsOn(day, $.props);
@@ -317,7 +335,7 @@ const HeldDateTimeInput = Html.component({
       return next === undefined
         ? $.model
         : DateTime.isDateTime(next)
-          ? $.evolve({ dropped: text }).emit(
+          ? $.evolve({ dropped: text, refusedTime: null }).emit(
               DateTimeInputEvents.Picked({ value: next }),
             )
           : $.evolve({ ...next, dropped: text });
@@ -349,14 +367,22 @@ const HeldDateTimeInput = Html.component({
         .run(focusOnClear(DateBox)),
   },
   onPropsChange: (props, previous) =>
-    isSameValue(props.value, previous.value)
+    Equal.equals(props.value, previous.value)
       ? undefined
-      : DateTimeInputMessage.ReplacedDayDateTimeInput(),
+      : DateTimeInputMessage.ReplacedValueDateTimeInput({
+          isNewDay: !isSameValue(props.value, previous.value),
+        }),
   parts: (p, model) => {
     const props = p.props;
     const refused = refusedEntry(props, model.refused);
     const anchor = p.id("anchor");
     const day = props.value === null ? null : dayOf(props.value);
+    const bounds = boundsOn(day, props);
+    const refusedTime = refusedTimeEntry(
+      model.refusedTime,
+      bounds,
+      props.disabled,
+    );
     const locked = props.disabled === true || props.readOnly === true;
     const shown = {
       value: day,
@@ -427,7 +453,12 @@ const HeldDateTimeInput = Html.component({
                   DateTimeInputMessage.CommittedTimeDateTimeInput({ time }),
               },
               parts: (time) => {
-                const inputValue = timeText(time, model.dropped, props);
+                const inputValue = timeText(
+                  time,
+                  model.dropped,
+                  refusedTime,
+                  props,
+                );
                 return p.child(TimeEdits, {
                   onEmit: {
                     Edited: () =>
@@ -458,10 +489,21 @@ const HeldDateTimeInput = Html.component({
                     time: {
                       ...time,
                       inputValue,
+                      refused: refusedTime,
                       edits,
                       input: p.part(time.input, (b) =>
                         b
                           .value(inputValue)
+                          .attrs(
+                            refusedTime === undefined
+                              ? {}
+                              : refusedAttrs(refusedTime),
+                          )
+                          .on("input", ({ value }) =>
+                            DateTimeInputMessage.TypedTimeDateTimeInput({
+                              text: value,
+                            }),
+                          )
                           .on("focus", () =>
                             DateTimeInputMessage.FocusedTimeDateTimeInput(),
                           )
@@ -471,15 +513,22 @@ const HeldDateTimeInput = Html.component({
                           .on(
                             "keydown",
                             (key) => {
-                              const up = locked ? undefined : stepKey(key);
-                              return up === undefined
-                                ? undefined
-                                : DateTimeInputMessage.SteppedTimeDateTimeInput(
-                                    {
-                                      up,
-                                      text: time.inputValue,
-                                    },
-                                  );
+                              if (locked) return undefined;
+                              const up = stepKey(key);
+                              if (up !== undefined) {
+                                return DateTimeInputMessage.SteppedTimeDateTimeInput(
+                                  { up, text: time.inputValue },
+                                );
+                              }
+                              return holdsEnter(key, time, inputValue, {
+                                ...bounds,
+                                hourCycle: props.hourCycle,
+                                seconds: props.seconds,
+                                isRefused: refusedTime !== undefined,
+                                emptyClearsValue: false,
+                              })
+                                ? DateTimeInputMessage.HeldEnterDateTimeInput()
+                                : undefined;
                             },
                             { preventDefault: true },
                           ),
@@ -565,7 +614,7 @@ export const DateTimeInputOmittedProps = {
   onEntryErrorChange: {
     rule: "kit-owns-it",
     reason:
-      "The field words a refused day itself, and text the kit's fields can't read, or a time out of range, reverts.",
+      "The field words a refused day or time itself, and text the kit's fields can't read reverts.",
   },
   entryErrorBehavior: {
     rule: "kit-owns-it",
@@ -657,18 +706,24 @@ export const DateTimeInput = <M>(
       dateConstraints: options.dateConstraints,
     },
     onEmit: options.onEmit,
-    view: (field) =>
-      TextField(h, {
+    view: (field) => {
+      const refused = field.refused ?? field.time.refused;
+      return TextField(h, {
         id: "date-time-input",
         look: { ...options, statusVariant: "detached" },
         props: {
           disabled: props.disabled,
-          invalid: field.refused === undefined ? invalid : true,
+          invalid: refused === undefined ? invalid : true,
         },
-        error: field.refused?.message ?? options.error,
+        error: refused?.message ?? options.error,
         control: ({ control, status, isDisabled, describedBy }) => {
           const isOff = isDisabled || isLoading;
           const { time } = field;
+          const isDateInvalid = invalid === true || field.refused !== undefined;
+          const dateStatus =
+            time.refused === undefined || isDateInvalid
+              ? status
+              : options.status?.type;
           return [
             withStyleX(
               withThemeProps(elementOf(h, "div"), "date-time-input", {
@@ -685,9 +740,9 @@ export const DateTimeInput = <M>(
                 theme: {
                   segment: "date-time-input-date-segment",
                   toggleIcon: "date-time-input-toggle-icon",
-                  props: { size, status },
+                  props: { size, status: dateStatus },
                 },
-                xstyle: segmentStyles(size, status, isOff),
+                xstyle: segmentStyles(size, dateStatus, isOff),
                 input: withStyleX(
                   field.input(field.entry.reader(control(h.input))),
                   [
@@ -698,6 +753,10 @@ export const DateTimeInput = <M>(
                   .attr("type", "text")
                   .attr("placeholder", options.placeholder ?? "Select a date")
                   .attr("autocomplete", "off")
+                  .attr(
+                    "aria-invalid",
+                    isDateInvalid && !isDisabled ? "true" : undefined,
+                  )
                   .attr("aria-describedby", describedBy),
                 trailing: [
                   options.hasClear === true &&
@@ -734,7 +793,12 @@ export const DateTimeInput = <M>(
                     options.timeLabel ?? `${options.label} time`,
                   )
                   .attr("aria-required", isRequired ? "true" : undefined)
-                  .attr("aria-invalid", invalid === true ? "true" : undefined)
+                  .attr(
+                    "aria-invalid",
+                    invalid === true || time.refused !== undefined
+                      ? "true"
+                      : undefined,
+                  )
                   .attr("aria-describedby", describedBy),
                 trailing: [],
               }),
@@ -755,6 +819,7 @@ export const DateTimeInput = <M>(
             ),
           ];
         },
-      }),
+      });
+    },
   });
 };

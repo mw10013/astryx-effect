@@ -87,8 +87,8 @@ describe("DateTimeInput", () => {
       await dialog.waitFor({ state: "hidden" });
       await focusOn("Open calendar");
 
-      // On max's day, a typed time past max's reverts and a step past it is
-      // refused.
+      // On max's day, a typed time past max's stays, as invalid, and a step past
+      // it is refused.
       await date.fill("6/30/2025");
       await date.press("Enter");
       assert.strictEqual(
@@ -101,7 +101,8 @@ describe("DateTimeInput", () => {
         await output.textContent(),
         "value=2025-06-30T14:45 below=2",
       );
-      assert.strictEqual(await time.inputValue(), "2:45 PM");
+      assert.strictEqual(await time.inputValue(), "6:00 pm");
+      assert.strictEqual(await time.getAttribute("aria-invalid"), "true");
       await time.fill("4:50 pm");
       await time.press("Enter");
       await time.press("ArrowUp");

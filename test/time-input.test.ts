@@ -35,11 +35,12 @@ describe("TimeInput", () => {
       assert.strictEqual(await output.textContent(), "time=14:30");
       assert.strictEqual(await input.inputValue(), "2:30 PM");
 
-      // A typed time past max commits nothing and reverts on blur.
+      // A typed time past max commits nothing and stays, as invalid.
       await input.fill("7:00 pm");
       await input.press("Tab");
       assert.strictEqual(await output.textContent(), "time=14:30");
-      assert.strictEqual(await input.inputValue(), "2:30 PM");
+      assert.strictEqual(await input.inputValue(), "7:00 pm");
+      assert.strictEqual(await input.getAttribute("aria-invalid"), "true");
 
       // The arrows step by the increment and stop at max.
       await input.focus();
