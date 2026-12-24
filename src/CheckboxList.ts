@@ -234,12 +234,16 @@ const listItem = <M>(
       const descriptionId = h.id("checkbox-list-description", item.value);
       return withStyleX(
         withThemeProps(
-          withThemeProps(elementOf(h, "li"), "item", {
-            density,
-            align,
-            disabled: checkbox.disabled ? "disabled" : undefined,
-          }),
-          "list-item",
+          withThemeProps(
+            withThemeProps(elementOf(h, "li"), "item", {
+              density,
+              align,
+              disabled: checkbox.disabled ? "disabled" : undefined,
+            }),
+            "list-item",
+            {},
+          ),
+          "checkbox-list-item",
           { selected: isSelected ? "selected" : undefined },
         ),
         [
