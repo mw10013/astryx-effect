@@ -42,6 +42,7 @@ import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
 import * as Command from "effect/ui/Command";
+import type * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as KitDatePicker from "effect/ui/kit/DatePicker";
 import * as KitTimeField from "effect/ui/kit/TimeField";
@@ -96,9 +97,11 @@ import {
   nextTimeEntry,
   type TimeBounds,
   TimeEntry,
-  TimeEntryAction,
+  type TimeEntryMessage,
+  timeEntryMessages,
   timeEntryParts,
   type TimeEntryProps,
+  timeEntryUpdate,
   timeHint,
   timeSegment,
   withoutRefusal,
@@ -149,7 +152,7 @@ export const DateTimeInputEvents = UiSchema.TaggedEnum({
 
 const DateTimeInputMessage = UiSchema.TaggedEnum({
   PickedDateDateTimeInput: { date: Schema.NullOr(Schema.DateTimeUtc) },
-  ActedOnTimeDateTimeInput: { action: TimeEntryAction },
+  ...timeEntryMessages,
   RequestedOpenDateTimeInput: {},
   SettledMonthDateTimeInput: {},
   RequestedCloseDateTimeInput: {},
@@ -243,22 +246,48 @@ const pickerMonth = (props: DateTimeInputProps) =>
 
 const DateBox = Html.ref("AstryxDateTimeInput", "input");
 
+const HeldProps = Schema.Struct({
+  ...DateTimeInputProps.fields,
+  dateConstraints: Schema.optional(DateConstraints),
+  isLoading: Schema.optional(Schema.Boolean),
+});
+const HeldModel = Schema.Struct({
+  open: Schema.Boolean,
+  isOpening: Schema.Boolean,
+  month: Schema.DateTimeUtc,
+  pendingTime: Schema.NullOr(TimeOfDay),
+  timeEntry: TimeEntry,
+  refused: Schema.NullOr(RefusedDate),
+  valueFromPickedDay: Schema.NullOr(Schema.DateTimeUtc),
+});
+
+const updateTime = (
+  $: Component.Update<
+    typeof HeldModel.Type,
+    typeof DateTimeInputMessage.Type,
+    typeof DateTimeInputEvents.Type,
+    typeof HeldProps.Type
+  >,
+  message: TimeEntryMessage,
+) => {
+  const { value } = $.props;
+  const { entry, committed } = nextTimeEntry(
+    $.model.timeEntry,
+    message,
+    timeEntryProps($.props, $.model.pendingTime),
+  );
+  const next = $.evolve({ timeEntry: () => entry });
+  if (committed === undefined) return next;
+  const { time } = committed;
+  return value === null || time === null
+    ? $.evolve({ timeEntry: () => entry, pendingTime: () => time })
+    : next.emit(DateTimeInputEvents.Picked({ value: combine(value, time) }));
+};
+
 const HeldDateTimeInput = Html.component({
   name: "AstryxDateTimeInput",
-  props: Schema.Struct({
-    ...DateTimeInputProps.fields,
-    dateConstraints: Schema.optional(DateConstraints),
-    isLoading: Schema.optional(Schema.Boolean),
-  }),
-  model: Schema.Struct({
-    open: Schema.Boolean,
-    isOpening: Schema.Boolean,
-    month: Schema.DateTimeUtc,
-    pendingTime: Schema.NullOr(TimeOfDay),
-    timeEntry: TimeEntry,
-    refused: Schema.NullOr(RefusedDate),
-    valueFromPickedDay: Schema.NullOr(Schema.DateTimeUtc),
-  }),
+  props: HeldProps,
+  model: HeldModel,
   message: DateTimeInputMessage,
   events: DateTimeInputEvents,
   restore: false,
@@ -311,22 +340,7 @@ const HeldDateTimeInput = Html.component({
         }),
       });
     },
-    ActedOnTimeDateTimeInput: ($, { action }) => {
-      const { value } = $.props;
-      const { entry, committed } = nextTimeEntry(
-        $.model.timeEntry,
-        action,
-        timeEntryProps($.props, $.model.pendingTime),
-      );
-      const next = $.evolve({ timeEntry: () => entry });
-      if (committed === undefined) return next;
-      const { time } = committed;
-      return value === null || time === null
-        ? $.evolve({ timeEntry: () => entry, pendingTime: () => time })
-        : next.emit(
-            DateTimeInputEvents.Picked({ value: combine(value, time) }),
-          );
-    },
+    ...timeEntryUpdate(updateTime),
     RequestedOpenDateTimeInput: ($) =>
       $.run(
         SettleMonth.make().pipe(
@@ -432,8 +446,6 @@ const HeldDateTimeInput = Html.component({
             timeEntryParts(p, {
               entry: model.timeEntry,
               props: timeEntryProps(props, model.pendingTime),
-              acted: (action) =>
-                DateTimeInputMessage.ActedOnTimeDateTimeInput({ action }),
               parts: (time) => ({
                 ...picker,
                 input: p.part(picker.input, (b) =>
