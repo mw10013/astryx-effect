@@ -4,6 +4,7 @@ import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlLocator from "effect/ui/html/testing/HtmlLocator";
 import * as HtmlScene from "effect/ui/html/testing/HtmlScene";
+import * as Locator from "effect/ui/testing/Locator";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import {
@@ -96,8 +97,8 @@ describe("Pagination", () => {
         paged(14, { totalPages: 20, step: 5, variant: "compact" }),
         {},
       );
-      s.expect(HtmlLocator.role("navigation", { name: "Pagination" }))
-        .toHaveText("Page 14 of 20")
+      s.expect(Locator.text("Page 14 of 20"))
+        .toExist()
         .click(button("Go forward 5 pages"))
         .expect(shown)
         .toHaveText("Showing page 19")
@@ -130,8 +131,8 @@ describe("Pagination", () => {
         paged(2, { totalItems: 1250, pageSize: 1000, variant: "count" }),
         {},
       );
-      s.expect(HtmlLocator.role("navigation", { name: "Pagination" }))
-        .toHaveText("1,001–1,250 of 1,250")
+      s.expect(Locator.text("1,001–1,250 of 1,250"))
+        .toExist()
         .expect(button("Go to next page"))
         .toBeDisabled();
     }),

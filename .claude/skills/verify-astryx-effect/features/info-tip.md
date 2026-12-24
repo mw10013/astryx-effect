@@ -171,4 +171,4 @@ Preconditions:
 - `getByRole("tooltip")` finds only an open tip. Add `includeHidden: true` to read a closed one.
 - `More information` matches four buttons. Use `.nth()`, or find the tip by its text.
 - Playwright keeps the pointer where it was across a reload, so park it at `0, 0` before a hover journey.
-- The preview comes from the kit's `Tooltip` (`node_modules/effect/src/ui/kit/Tooltip.ts`). The pin is the port's own (`src/InfoTip.ts`). InfoTip leaves Escape to the kit, so inside a dialog the first Escape closes only the tip. [Tooltip](./tooltip.md) differs there: see its Gotchas.
+- The preview comes from the kit's `Tooltip` (`node_modules/effect/src/ui/kit/Tooltip.ts`). The pin is the port's own (`src/InfoTip.ts`). Inside a dialog, the first Escape closes only the tip.

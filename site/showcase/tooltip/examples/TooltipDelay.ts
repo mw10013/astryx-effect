@@ -16,6 +16,7 @@ export const TooltipDelay = Html.component({
       Tooltip(h, {
         key: "default",
         content: "Opens after 600 ms",
+        props: { describesTrigger: true },
         view: (tooltip) =>
           Button(h, {
             label: "Default delay",
@@ -26,7 +27,7 @@ export const TooltipDelay = Html.component({
       Tooltip(h, {
         key: "instant",
         content: "Opens at once",
-        props: { delay: 0 },
+        props: { delay: 0, describesTrigger: true },
         view: (tooltip) =>
           Button(h, {
             label: "No delay",

@@ -146,7 +146,6 @@ These come from the 52 issues of the overnight run and its undone pull requests.
 | MultiSelector, date and time inputs, FileInput | Presses the clear button, or empties a TimeInput and presses Tab. Focus goes to the page.                                  | #225, #232, #269, #290 | Port. FileInput not run                                           |
 | Drawer, AppShell                               | Drags the mouse over text to select it. The drawer swipes closed.                                                          | #228, #245             | Port. Not run                                                     |
 | Tokenizer, MultiSelector                       | Creates an entry whose text is an existing item's value. The two collide, and removing the token makes a Tokenizer vanish. | #229, #246             | Port. Only the offer to create the duplicate in Tokenizer was run |
-| Tooltip                                        | Presses Escape once with a tooltip open in a dialog. Both close.                                                           | #230                   | Port                                                              |
 | DateRangeInput                                 | Picks one day, or a range shorter than the app wants. The field accepts it.                                                | #231                   | The app's rule, shown with `props.invalid` and `error`            |
 | DateInput                                      | Types a date that the calendar shows as unavailable. The field accepts it.                                                 | #235                   | Kit, documented                                                   |
 | MultiSelector, Tokenizer, Typeahead            | Types text and presses Enter with no row highlighted. The list closes and the form around it submits.                      | #243, #249, #256       | Kit, documented                                                   |
@@ -178,7 +177,7 @@ The four audits found these rows, before the rulings that shaped this list. `Inf
 | Controls          | 7      | 18   | 30   | 55   |
 | Total             | 76     | 57   | 80   | 213  |
 
-**Order of work:** Tooltip, Drawer, Toast, Typeahead, Tokenizer, MultiSelector, Switch and ToggleButton, CheckboxInput and the disabled look in a `Fieldset`, the click-forwarding cards, NumberInput and the text fields, FileInput, the menus, Dialog, the rest.
+**Order of work:** Drawer, Toast, Typeahead, Tokenizer, MultiSelector, Switch and ToggleButton, CheckboxInput and the disabled look in a `Fieldset`, the click-forwarding cards, NumberInput and the text fields, FileInput, the menus, Dialog, the rest.
 
 Two changes reach outside their own component:
 
@@ -191,15 +190,6 @@ Two changes reach outside their own component:
 
 - `NavHeadingMenu`'s 300ms hover pause stays (`NavHeadingMenu.ts:274-317`). Without it, WebKit reopens the menu under a still pointer after Escape.
 - `NavHeadingMenu` and `menuRows.ts` still remove `href` from a disabled link. The kit cancels only its click (`kit/Menu.ts:3585-3589`), and in Chromium a middle click opens the page.
-
-### Tooltip
-
-| What the port does                                                                | Where                           | Effect's way                                                                                    | Verdict |
-| --------------------------------------------------------------------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------- | ------- |
-| Closes on Escape from its own document listener, so a dialog around it closes too | `Tooltip.ts:148-160`            | The kit closes only the tooltip. `kit/Tooltip.ts:97-100`, `kit-test/DialogDocument.test.ts:759` | delete  |
-| Runs the caller's `view` twice to guess `describesTrigger`                        | `Tooltip.ts:206-297`, `310-312` | The caller passes the prop. It is false by default. `kit/Tooltip.ts:320-322`                    | delete  |
-| Leaves the layer out of the view while closed                                     | `Tooltip.ts:323`                | The popover hides it. `kit/Tooltip.ts:791-792`                                                  | delete  |
-| CSS padding for the gap                                                           | `Tooltip.ts:105-110`            | `sideOffset: 4`. `kit/Tooltip.ts:327`                                                           | thin    |
 
 ### Drawer
 

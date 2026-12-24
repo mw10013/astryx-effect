@@ -88,9 +88,7 @@ export const MoreMenu = <M>(h: Html.H<M>, props: MoreMenuProps<M>) => {
   return Tooltip(h, {
     key: props.key,
     content: label,
-    // The tooltip repeats the trigger's name, which Astryx then leaves off
-    // its description.
-    props: { disabled: props.props.disabled, describesTrigger: false },
+    props: { disabled: props.props.disabled },
     view: (tooltip) =>
       dropdownMenuOfSize(
         h,

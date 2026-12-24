@@ -171,7 +171,7 @@ $B --raw run-code 'async (page) => {
 - A backdrop press on the form or alert dialog logs no row at all. The kit's listener checks `dismissible` before it sends `PressedOutside`. To confirm why, read `"disablePointerDismissal": true` in the `Dialog[]` instance's `props`.
 - Enter in the form's Name field does nothing: the dialog stays open and the name isn't saved. The example draws no `<form>` and only the Save button sends `Saved`.
 - Discard in the alert example only closes the dialog, as Keep editing does. Both are the kit's `close` part, so the page shows no outcome text to assert.
-- Opened by keyboard, the Confirm dialog also shows the Close button's tooltip, because focus lands on that button. One Escape closes both.
+- Opened by keyboard, the Confirm dialog also shows the Close button's tooltip, because focus lands on that button. The first Escape closes the tooltip, and the next one closes the dialog.
 - While a dialog is closing it is still visible. Wait for `state: "hidden"` before you assert that it closed.
 - Every path on this site contains `Drawer[]/Dialog[]`, the app shell's own drawer, which also logs `ChangedNested` when an example's dialog opens or closes. Match on the end of the path.
 - A dialog closes only when the caller changes `open` after `RequestedClose`. If `RequestedClose` is logged and the dialog stays, the caller refused it.

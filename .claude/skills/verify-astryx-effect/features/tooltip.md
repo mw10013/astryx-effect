@@ -6,9 +6,9 @@ A short text hint on a button or link. Hover shows it after a delay, keyboard fo
 
 - `tt-hover`: hover opens the tooltip after `delay`, 600 ms by default. The pointer can move onto the popup without closing it. Leaving both closes it.
 - `tt-focus`: keyboard focus opens it with no delay and holds it open when the pointer leaves. Tab away closes it.
-- `tt-escape`: Escape closes it while the pointer is still on the trigger. It opens again after the pointer leaves and comes back.
+- `tt-escape`: Escape closes it while the pointer is still on the trigger. It opens again after the pointer leaves and comes back. In a dialog, the first Escape closes only the tooltip.
 - `tt-press`: activating the trigger (click or Enter) closes it, and so does a mouse press outside.
-- `tt-describe`: a tooltip that adds to the trigger's name is its `aria-describedby` target with `role="tooltip"`, in the page even while closed. One that repeats the name is neither.
+- `tt-describe`: with `describesTrigger`, the tooltip is its trigger's `aria-describedby` target with `role="tooltip"`. Without it, the default, it is neither. The popup is in the page even while closed.
 - `tt-side`: `side` places the popup, and it flips to the opposite side when there is no room.
 
 ## How to get to it (user POV)
@@ -16,7 +16,7 @@ A short text hint on a button or link. Hover shows it after a delay, keyboard fo
 - `${URL}components/tooltip`, example "Delay" (buttons `Default delay` and `No delay`). Source: `site/showcase/tooltip/examples/TooltipDelay.ts`. Texts: "Opens after 600 ms" and "Opens at once".
 - Example "Sides" (buttons `top`, `bottom`, `left`, `right`). Source: `TooltipSides.ts`. Text: `Shown on the <side>`.
 - Example "Icon buttons" (`Copy`, `Download`, `Move to Trash`). Source: `TooltipIconButtons.ts`. Each text repeats its button's name.
-- Browser test: `test/tooltip.test.ts`, page `test/tooltip-client/index.html`. It covers the description, hover and Escape. It doesn't cover focus, the press, or the side.
+- Browser test: `test/tooltip.test.ts`, page `test/tooltip-client/index.html`. It covers the description, hover, and Escape in a dialog. It doesn't cover focus, the press, or the side.
 
 ## Driving it with Playwright CLI and inspect
 
@@ -75,7 +75,7 @@ Preconditions:
   }'
   ```
 
-- **Escape.** Returns `[null,true,true]`: no `data-instant` (see Gotchas), the pointer still on the button after the close, and open again after a second hover.
+- **Escape.** Returns `["dismiss",true,true]`: the reason for the close, the pointer still on the button after the close, and open again after a second hover.
 
   ```sh
   $B --raw run-code 'async (page) => {
@@ -118,7 +118,7 @@ Preconditions:
   }'
   ```
 
-- **Description.** Returns `[true,false,null,0,1,null]`: "Default delay" points at its closed, hidden tooltip. "Copy" has no `aria-describedby`, its popup is in the page only while open, and that popup has no role.
+- **Description.** Returns `[true,false,null,false,true,null]`: "Default delay" points at its closed, hidden tooltip. "Copy" has no `aria-describedby`, its popup is hidden until hover, and that popup has no role.
 
   ```sh
   $B --raw run-code 'async (page) => {
@@ -131,10 +131,10 @@ Preconditions:
     const linked = (await describedBy("Default delay")) === (await closed.getAttribute("id"));
     const copy = page.getByRole("button", { name: "Copy", exact: true });
     const popup = page.locator(".astryx-tooltip").filter({ hasText: /^Copy$/ });
-    const before = await popup.count();
+    const before = await popup.isVisible();
     await copy.hover();
     await popup.waitFor();
-    return [linked, await closed.isVisible(), await describedBy("Copy"), before, await popup.count(), await popup.getAttribute("role")];
+    return [linked, await closed.isVisible(), await describedBy("Copy"), before, await popup.isVisible(), await popup.getAttribute("role")];
   }'
   ```
 
@@ -164,7 +164,7 @@ Preconditions:
   ```
 
 - **Read the messages.** `list_entries` with `"filter":"messages"` shows, for a hover on the instance whose path ends `TooltipDelay[]/AstryxTooltip[default]/Tooltip[]`: `EnteredTrigger`, `WaitBeforeOpening started`, `CompletedWaitBeforeOpening`, then `RequestedOpenTooltip` on the port's instance (path ending `AstryxTooltip[default]`), then `ShowedPositioner` and `ChangedPlacement`. Leaving shows `LeftTrigger`, `LeftHoverArea`, `CompletedWaitBeforeClosing`, `RequestedCloseTooltip` and `ChangedMovement`. Reaching the popup shows `ReturnedToHoverArea`.
-- **Read the Escape.** It logs one `RequestedCloseTooltip` on `AstryxTooltip[instant]` with `causedBy` null. `get_entry` shows the source `{"_tag": "Subscription", "key": "effect/ui/html/document:\"keydown\",\"capture\""}`. The kit's `PressedEscape` doesn't appear.
+- **Read the Escape.** It logs the kit's `PressedEscape` on `Tooltip[]`, then `RequestedCloseTooltip` on `AstryxTooltip[instant]` with `causedBy` set to its seq.
 - **End state.** `get_state` on `AstryxTooltip[instant]` returns the Model `{"open": true}` or `{"open": false}`. On its `Tooltip[]` child, the Model has `onTrigger`, `inArea`, `focused`, `instant` and `placement`.
 - **Proof.** `$B screenshot --filename .verify/$RUN/tooltip.png` while it is open, plus the `list_entries`, `get_entry` and `get_state` JSON.
 - **Regression.** `vp test run test/tooltip.test.ts`: 1 test.
@@ -172,10 +172,8 @@ Preconditions:
 
 ## Gotchas
 
-- **Observed bug: in a dialog, one Escape closes both the tooltip and the dialog.** The kit's JSDoc (`node_modules/effect/src/ui/kit/Tooltip.ts`, "Keyboard") says an enclosing dialog stays open until the next Escape. The port's own capture-phase `keydown` subscription (`src/Tooltip.ts`, `subscriptions`) closes the tooltip first and doesn't cancel the key, so the kit's tooltip never takes it. No page example has a tooltip in a dialog. A scratch page with `Tooltip` and `InfoTip` inside `AlertDialog` showed it: the dialog closed with `Tooltip` and stayed open with `InfoTip`. On this page, `defaultPrevented` on that Escape is `false`, while on the InfoTip page it is `true`.
-- For the same reason, `data-instant` is absent after Escape, though the kit documents `dismiss`. After a click or Enter on the trigger it is `dismiss`.
 - `getByRole("tooltip")` finds only an open tooltip. Add `includeHidden: true` to read a closed one's attributes. In "Icon buttons" the popup has no role, so use `.astryx-tooltip` with its text.
 - Playwright keeps the pointer where it was across a reload. A `hover()` on the spot it already occupies sends no new enter, so the tooltip stays closed. Park the pointer at `0, 0` first.
 - A Preview tab sits between two examples in the Tab order. To reach "Default delay" by keyboard, focus the "Delay" example's Preview tab and press Tab once.
 - The `bottom` tooltip shows on top if `hover()` scrolled its button to the viewport's end. That is the flip, not a bug. Center the button first.
-- The behavior comes from the kit's `Tooltip`. The port holds `open`, grants each request, and decides `describesTrigger` from the trigger's name.
+- The behavior comes from the kit's `Tooltip`. The port holds `open` and grants each request.

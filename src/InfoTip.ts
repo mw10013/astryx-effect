@@ -45,7 +45,7 @@ import {
   type OmittedProps,
   withStyleX,
 } from "./internal.ts";
-import { tooltipLayer } from "./Tooltip.ts";
+import { TOOLTIP_GAP, tooltipLayer } from "./Tooltip.ts";
 
 // Copied from Astryx 0.7.23 `InfoTip/InfoTip.tsx`. `wrapper` draws nothing,
 // so the button lays out as the caller's child.
@@ -113,6 +113,7 @@ const HeldInfoTip = Html.component({
         open: model.shown,
         closeOnClick: false,
         describesTrigger: true,
+        sideOffset: TOOLTIP_GAP,
         collisionPadding: LAYER_GUTTER,
         ...(model.pinned && { closeDelay: PINNED_CLOSE_DELAY }),
       },
