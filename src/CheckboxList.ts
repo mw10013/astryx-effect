@@ -208,7 +208,6 @@ export const CheckboxListItemOmittedProps = {
   },
 } satisfies OmittedProps;
 
-/** One row: its checkbox drawn on the field's `member`, in the one `<label>`. */
 const listItem = <M>(
   h: Html.H<M>,
   list: CheckboxListProps<M>,
