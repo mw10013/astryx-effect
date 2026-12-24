@@ -625,7 +625,12 @@ const HeldTimestamp = Html.component({
   },
   parts: (p, model) =>
     p.child(PreviewCard.PreviewCard, {
-      props: { open: model.open, side: "top", collisionPadding: LAYER_GUTTER },
+      props: {
+        open: model.open,
+        side: "top",
+        sideOffset: 4,
+        collisionPadding: LAYER_GUTTER,
+      },
       onEmit: {
         RequestedOpen: () => TimestampMessage.RequestedOpenCard(),
         RequestedClose: () => TimestampMessage.RequestedCloseCard(),

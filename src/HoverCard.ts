@@ -91,15 +91,6 @@ const styles = stylex.create({
   },
 });
 
-const gapStyles = stylex.create({
-  top: { paddingBlockEnd: spacingVars["--spacing-1"] },
-  bottom: { paddingBlockStart: spacingVars["--spacing-1"] },
-  left: { paddingInlineEnd: spacingVars["--spacing-1"] },
-  right: { paddingInlineStart: spacingVars["--spacing-1"] },
-  "inline-start": { paddingInlineEnd: spacingVars["--spacing-1"] },
-  "inline-end": { paddingInlineStart: spacingVars["--spacing-1"] },
-});
-
 const ENTRANCE = {
   top: layerAnimations.above,
   bottom: layerAnimations.below,
@@ -163,14 +154,13 @@ export type PreviewCardParts<M> = Parameters<
 /**
  * The card's portal, positioner and surface around `content`, with Astryx's
  * look, for a `PreviewCard` whose trigger the caller draws. Undefined while
- * the card is closed. Pass `hasSideOffset` when the card's props set the gap.
+ * the card is closed.
  */
 export const hoverCardSurface = <M>(
   h: Html.H<M>,
   previewCard: PreviewCardParts<M>,
   content: View.Content<M> | string,
   xstyle?: stylex.StyleXStyles,
-  hasSideOffset = false,
 ) =>
   previewCard
     .portal(elementOf(h, "div"))
@@ -180,7 +170,6 @@ export const hoverCardSurface = <M>(
           withStyleX(elementOf(h, "div"), [
             layerTextReset.reset,
             overlayPaddingReset.reset,
-            !hasSideOffset && gapStyles[previewCard.side],
             wholePixelPositioner(previewCard.side, previewCard.align),
           ]),
         )
@@ -234,7 +223,7 @@ export const HoverCard = <M>(h: Html.H<M>, options: HoverCardOptions<M>) =>
               ]),
             }),
         }),
-        hoverCardSurface(h, previewCard, options.content, options.xstyle, true),
+        hoverCardSurface(h, previewCard, options.content, options.xstyle),
       ),
   });
 
