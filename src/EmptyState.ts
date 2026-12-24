@@ -144,22 +144,24 @@ export const EmptyState = <M>(
   ).children(
     isRenderable(props.icon) &&
       h.div.attr("aria-hidden", "true").children(props.icon),
-    div(styles.textGroup).children(
-      withThemeProps(
-        withStyleX(elementOf(h, HEADING_TAG[props.headingLevel ?? 3]), [
-          styles.title,
-          isCompact && styles.titleCompact,
-        ]),
-        "empty-state-title",
-        { variant },
-      ).children(props.title),
-      isRenderable(props.description) &&
+    div(styles.textGroup)
+      .key("text")
+      .children(
         withThemeProps(
-          div([styles.description, isCompact && styles.descriptionCompact]),
-          "empty-state-description",
+          withStyleX(elementOf(h, HEADING_TAG[props.headingLevel ?? 3]), [
+            styles.title,
+            isCompact && styles.titleCompact,
+          ]),
+          "empty-state-title",
           { variant },
-        ).children(props.description),
-    ),
+        ).children(props.title),
+        isRenderable(props.description) &&
+          withThemeProps(
+            div([styles.description, isCompact && styles.descriptionCompact]),
+            "empty-state-description",
+            { variant },
+          ).children(props.description),
+      ),
     isRenderable(props.actions) &&
       div([styles.actions, isCompact && styles.actionsCompact]).children(
         props.actions,

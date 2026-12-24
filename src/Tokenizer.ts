@@ -748,6 +748,7 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
                 }),
               ),
             withStyleX(combobox.chips(elementOf(h, "div")), styles.chips)
+              .key("chips")
               .attr("aria-label", options.label)
               .children(...tokens, input),
           ];

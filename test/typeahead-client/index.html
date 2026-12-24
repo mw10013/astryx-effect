@@ -19,7 +19,14 @@
       import { Dialog } from "../../src/Dialog.ts";
       import { Typeahead } from "../../src/Typeahead.ts";
 
-      const place = new URLSearchParams(location.search).get("place");
+      const search = new URLSearchParams(location.search);
+      const place = search.get("place");
+      // Each makes the kit draw form inputs beside the field's own.
+      const formProps = {
+        name: { name: "city" },
+        required: { required: true },
+      }[search.get("fieldProp")];
+      const isIconInEmpty = search.get("fieldProp") === "startIconWhileEmpty";
 
       const CITIES = [
         { value: "nyc", label: "New York" },
@@ -42,7 +49,14 @@
               key: "browsed",
               label: "Browsed city",
               hasEntriesOnFocus: true,
-              props: { items: CITIES, value: model.city, ...props },
+              startIcon:
+                isIconInEmpty && model.city === null ? "search" : undefined,
+              props: {
+                items: CITIES,
+                value: model.city,
+                ...formProps,
+                ...props,
+              },
               onEmit: { Picked: ({ value }) => Message.Picked({ value }) },
             }),
           );

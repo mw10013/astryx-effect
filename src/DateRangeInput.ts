@@ -758,7 +758,7 @@ export const DateRangeInput = <M>(
                             xstyle: presets.length > 0 && styles.calendarPane,
                           },
                           field.opening,
-                        ),
+                        ).key("calendar"),
                       ),
                     ),
                   ),

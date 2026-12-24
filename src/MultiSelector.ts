@@ -1560,7 +1560,9 @@ export const MultiSelector = <M>(
                   color: "secondary",
                 }),
               withStyleX(
-                parts.trigger(member(h.button.attr("aria-label", name))),
+                parts
+                  .trigger(member(h.button.attr("aria-label", name)))
+                  .key("trigger"),
                 [styles.trigger, isReadOnly && styles.readOnly],
               ).children(
                 withStyleX(elementOf(h, "span"), styles.content).children(

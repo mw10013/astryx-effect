@@ -10,13 +10,14 @@ A search field. Typing filters the list, the arrow keys move the highlight, Ente
 - `ta-enter-none`: Enter with no row highlighted leaves the list open and the text as typed.
 - `ta-enter-form`: in a form, Enter submits only while the list is closed and no token shows. Enter on the token edits the value and opens the list, with no row highlighted; on a read-only field it submits.
 - `ta-escape`: Escape closes an open list. On a closed field, it clears the value.
+- `ta-form-focus`: with a form `name` or `required`, the input keeps focus on a pick, an edit and Escape, as it does without them. It also keeps focus when a `startIcon`, the token or the clear button comes or goes, which `test/focus-siblings.test.ts` covers for every port.
 - `ta-entries-on-focus`: with `hasEntriesOnFocus`, focusing an empty field opens the full list.
 
 ## How to get to it (user POV)
 
 - `${URL}components/typeahead`, example "Pick" (`combobox "City"`, with the text `Picked: …` under it). Source: `site/showcase/typeahead/examples/TypeaheadPick.ts`. Items: New York, London, Paris, Tokyo, Sydney, San Francisco.
 - The same page has `combobox "Search"` (entries on focus), the `Fruit (sm|md|lg)` sizes and `Reviewer` (states).
-- Browser test: `test/typeahead.test.ts`, page `test/typeahead-client/index.html`. Items: New York, London, Paris, San Francisco. It writes `picked=<value>` to an `<output>`, with the item's value (`sfo`), not its label. Its entries-on-focus Enter case is `it.fails`, so a clean run reports `10 passed | 1 expected fail`. `?place=form` and `?place=dialog` add `combobox "Browsed city"` in a form, for Enter with no row highlighted and on the token. `?place=read-only` adds it read-only with Paris as its value. It counts the submits in `submits=`.
+- Browser test: `test/typeahead.test.ts`, page `test/typeahead-client/index.html`. Items: New York, London, Paris, San Francisco. It writes `picked=<value>` to an `<output>`, with the item's value (`sfo`), not its label. Its entries-on-focus Enter case is `it.fails`, so a clean run reports `16 passed | 1 expected fail`. `?place=form` and `?place=dialog` add `combobox "Browsed city"` in a form, for Enter with no row highlighted and on the token. `?place=read-only` adds it read-only with Paris as its value. `&fieldProp=name`, `&fieldProp=required` and `&fieldProp=startIconWhileEmpty` give that field a form `name`, make it required, or show an icon in it while it is empty. It counts the submits in `submits=`.
 
 ## Driving it with Playwright CLI and inspect
 
@@ -93,6 +94,30 @@ $B --raw run-code 'async (page) => {
   await page.getByRole("listbox").waitFor({ state: "hidden" });
   await enter();
   seen.push(await field.getAttribute("aria-expanded"));
+  return seen;
+}'
+```
+
+- **Focus in a named field.** No example has a `name`, so add `name: "city"` to the `props` in `TypeaheadPick.ts` while you drive, then take it out. Returns `["INPUT","London","INPUT","Londonx"]`: the focused element and the field's text after a pick by Enter, then after typing on. A field that loses focus returns `BODY`.
+
+```sh
+$B --raw run-code 'async (page) => {
+  await page.reload();
+  const field = page.getByRole("combobox", { name: "City", exact: true });
+  const seen = [];
+  const press = async (keys) => {
+    await keys();
+    await page.waitForTimeout(300);
+    seen.push(
+      await page.evaluate(() => document.activeElement.tagName),
+      await field.inputValue(),
+    );
+  };
+  await field.click();
+  await page.keyboard.type("lon");
+  await page.getByRole("option", { name: "London", exact: true }).waitFor();
+  await press(() => page.keyboard.press("Enter"));
+  await press(() => page.keyboard.type("x"));
   return seen;
 }'
 ```

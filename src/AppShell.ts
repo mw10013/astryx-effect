@@ -641,7 +641,7 @@ const drawShell = <M, R>(
                 hasTopNav
                   ? typeof props.topNav === "function"
                     ? withStyleX(
-                        elementOf(h, "div"),
+                        elementOf(h, "div").key("app-shell-bar"),
                         mobileBarStyles.bar,
                       ).children(
                         withStyleX(
@@ -749,7 +749,9 @@ const drawShell = <M, R>(
                       label: "Close navigation",
                       variant: "ghost",
                       icon: Icon(h, { icon: "close", size: "sm" }),
-                      element: nav.close(elementOf(h, "button")),
+                      element: nav.close(
+                        elementOf(h, "button").key("app-shell-drawer-close"),
+                      ),
                       xstyle: styles.drawerClose,
                     }),
                   ),

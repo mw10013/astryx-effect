@@ -351,7 +351,9 @@ const drawCard = <M>(
               icon: Icon(h, { icon: "close", size: "sm" }),
               isIconOnly: true,
               xstyle: styles.close,
-              element: builders.close.class(stableClassName("toast-close")),
+              element: builders.close
+                .key("toast-close")
+                .class(stableClassName("toast-close")),
             }),
           ),
         ),

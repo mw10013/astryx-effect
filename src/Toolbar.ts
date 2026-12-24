@@ -276,7 +276,7 @@ export const Toolbar = <M>(h: Html.H<M>, props: ToolbarProps<M>) => {
                       !isVertical && [styles.twoLane, styles.twoLaneEnd],
                     !hasStart && styles.endOnly,
                     edgeCompSlot.inset(EDGE_COMP_INSET),
-                  ])
+                  ]).key("end")
                 : null,
             ]
           : [
@@ -292,7 +292,7 @@ export const Toolbar = <M>(h: Html.H<M>, props: ToolbarProps<M>) => {
                 styles.sideLane,
                 styles.sideLaneBasis(EDGE_COMP_INSET),
                 edgeCompSlot.inset(EDGE_COMP_INSET),
-              ]),
+              ]).key("end"),
             ];
       return withStyleX(elementOf(h, "div"), [
         sectionStyles.outer,
