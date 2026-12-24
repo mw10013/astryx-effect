@@ -1,6 +1,7 @@
-import { Tokenizer, TokenizerItem } from "astryx-effect/Tokenizer.ts";
+import { Tokenizer } from "astryx-effect/Tokenizer.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
+import * as Combobox from "effect/ui/kit/Combobox";
 import * as UiSchema from "effect/ui/UiSchema";
 
 const TAGS = [
@@ -12,45 +13,69 @@ const TAGS = [
   { value: "sale", label: "On sale" },
   { value: "new", label: "New arrival" },
 ];
+const MAX_TAGS = 5;
 
-const Tags = Schema.Array(TokenizerItem);
+const { contains } = Combobox.makeComboboxFilter("en");
 
 const TokenizerTagsMessage = UiSchema.TaggedEnum({
-  PickedTags: { value: Tags },
-  CreatedTag: { value: Tags },
+  PickedTags: { value: Combobox.ComboboxValue },
+  ChangedText: { text: Schema.String },
 });
 
 export const TokenizerTags = Html.component({
   name: "TokenizerTags",
-  model: Schema.Struct({ tags: Tags, created: Tags }),
+  model: Schema.Struct({
+    tags: Schema.Array(Combobox.ComboboxItem),
+    picked: Schema.Array(Schema.String),
+    isOverLimit: Schema.Boolean,
+    text: Schema.String,
+  }),
   message: TokenizerTagsMessage,
 }).make({
-  init: () => ({ tags: TAGS.slice(0, 2), created: [] }),
+  init: () => ({
+    tags: TAGS,
+    picked: ["vintage", "handmade"],
+    isOverLimit: false,
+    text: "",
+  }),
   update: {
-    PickedTags: ($, { value }) => $.evolve({ tags: () => value }),
-    // The new tag is the last one picked; the app adds it to what it offers.
-    CreatedTag: ($, { value }) =>
-      $.evolve({
-        tags: () => value,
-        created: (created) => [...created, ...value.slice(-1)],
-      }),
+    PickedTags: ($, { value }) => {
+      const picked = [value ?? []].flat();
+      if (picked.length > MAX_TAGS) return $.evolve({ isOverLimit: true });
+      const created = picked.filter(
+        (tag) => !$.model.tags.some((known) => known.value === tag),
+      );
+      return $.evolve({
+        picked: () => picked,
+        isOverLimit: false,
+        tags: (tags) => [
+          ...tags,
+          ...created.map((tag) => ({ value: tag, label: tag })),
+        ],
+      });
+    },
+    ChangedText: ($, { text }) => $.evolve({ text: text.trim() }),
   },
-  view: (h, model) =>
+  view: (h, { tags, picked, isOverLimit, text }) =>
     Tokenizer(h, {
       label: "Tags",
       description:
         "Up to five tags that help buyers find the item. Type a new one to create it.",
-      placeholder: "Add tags...",
-      hasCreate: true,
       hasClear: true,
-      hasEntriesOnFocus: true,
-      maxEntries: 5,
       width: 360,
-      props: { items: [...TAGS, ...model.created], value: model.tags },
+      props: {
+        items: tags.some(({ label }) => contains(label, text))
+          ? tags
+          : [...tags, { value: text, label: `Create "${text}"` }],
+        value: picked,
+        placeholder: "Add tags...",
+        invalid: isOverLimit,
+      },
+      error: "Five tags at most. Remove one to add another.",
       onEmit: {
         Picked: ({ value }) => TokenizerTagsMessage.PickedTags({ value }),
-        Created: ({ value }) => TokenizerTagsMessage.CreatedTag({ value }),
-        Queried: () => undefined,
+        RequestedInputValue: ({ inputValue }) =>
+          TokenizerTagsMessage.ChangedText({ text: inputValue }),
       },
     }),
 });

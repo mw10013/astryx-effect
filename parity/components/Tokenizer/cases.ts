@@ -57,15 +57,19 @@ const TAGS = [
   { value: "seasonal", label: "Seasonal" },
   { value: "limited", label: "Limited edition" },
 ];
-const PICKED = TAGS.slice(0, 2);
+const PICKED = ["sale", "new"];
 const tokenizerProps = ({
   props,
   ...look
 }: TokenizerCase = {}): TokenizerProps => ({
   label: "Tags",
-  placeholder: "Add tags...",
   ...look,
-  props: { items: TAGS, value: PICKED, ...props },
+  props: {
+    items: TAGS,
+    value: PICKED,
+    placeholder: "Add tags...",
+    ...props,
+  },
 });
 const tokenizer = (look: TokenizerCase = {}): Node => ({
   component: "Tokenizer",
@@ -96,7 +100,10 @@ export const cases: readonly Case[] = [
     // Tokens wrap onto a second row, short of the end lane.
     id: "tokenizer-wrap",
     width: W,
-    node: tokenizer({ hasClear: true, props: { value: TAGS.slice(0, 5) } }),
+    node: tokenizer({
+      hasClear: true,
+      props: { value: TAGS.slice(0, 5).map(({ value }) => value) },
+    }),
   },
   {
     id: "tokenizer-clear",
@@ -131,33 +138,17 @@ export const cases: readonly Case[] = [
     node: tokenizer({ startIcon: Search, props: { value: [] } }),
   },
   {
-    // At the limit the input hides.
-    id: "tokenizer-max-entries",
-    width: W,
-    node: tokenizer({ maxEntries: 2 }),
-  },
-  {
     id: "tokenizer-description",
     width: W,
     node: tokenizer({ description: "Tags help buyers find the item" }),
   },
   ...SIZES.map((size) => ({
-    // The matches leave out the picked tags; the first is highlighted.
+    // The matches are not picked: Astryx's list leaves out the picked ones.
     id: `tokenizer-open-${size}`,
     width: W,
     node: vstack({ padding: 10, hAlign: "start" }, tokenizer({ size })),
-    state: typed("e"),
+    state: typed("f"),
   })),
-  {
-    // A query nothing matches offers to create it.
-    id: "tokenizer-open-create",
-    width: W,
-    node: vstack(
-      { padding: 10, hAlign: "start" },
-      tokenizer({ hasCreate: true }),
-    ),
-    state: typed("q"),
-  },
   {
     // A query nothing matches. The field has a whole width: the kit rounds
     // the list's width, which centers the text a fraction of a pixel apart.

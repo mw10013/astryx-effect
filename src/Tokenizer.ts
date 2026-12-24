@@ -1,46 +1,20 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Tokenizer`, its look ported from Astryx 0.7.23
- * `Tokenizer/Tokenizer.tsx`, and drawn on the kit's `Combobox` with
- * `multiple` and its chips. The field around it, its label, description and
- * message box, is `field.ts`'s; each pick is this repo's `Token`, and the
- * list is `Typeahead`'s.
+ * Astryx's `Tokenizer`: the kit's `Combobox` with `multiple` and its chips,
+ * inside `field.ts`'s field, with the look of Astryx 0.7.23
+ * `Tokenizer/Tokenizer.tsx`. Each pick is a `Token`, and the input and the
+ * list are `Typeahead`'s.
  *
- * The behavior is the kit's, as `effect/ui/kit/Combobox` documents it: the
- * keyboard, the popup, the chips and the form inputs. Backspace in an empty
- * input removes the last token. A token's remove button is the kit's
- * `chipRemove`, and the clear button its `clear`; neither takes focus from
- * the input. Where Astryx's Shift+Tab reaches each remove button, the kit's
- * ArrowLeft, from the start of the input, moves to the last token, and
- * Backspace or Delete there removes it. Escape closes the list and clears
- * the query; unlike the kit's, it never clears the tokens.
+ * The behavior is the kit's, as `effect/ui/kit/Combobox` documents it. The
+ * port holds only whether the list shows and the input's text, which it
+ * passes on.
  *
- * Astryx's `searchSource` is `props.items`. The tokenizer lists the items
- * the kit's matcher finds for the query, without the picked ones, up to
- * `maxMenuItems`, and with `hasCreate` a `Create "<query>"` row after them
- * while no item's label is the query. It emits `Queried` as the query
- * changes, so an app that searches a server-side list replaces `items` with
- * the results, and sets `props.filter` to `none` when the server matches
- * otherwise. The picks are items, value and label, so a token keeps its
- * label once the results no longer hold it.
- *
- * The tokenizer holds whether its list is open and the query, and grants
- * every request, as `Typeahead` does. With `hasEntriesOnFocus`, focus opens
- * the list; without it the list opens from `minQueryLength` characters. At
- * `maxEntries` the input hides and the list stays shut.
- *
- * Each token sits in the kit's chip, a `<div>` that takes focus with the
- * arrow keys, where Astryx's token is the row's item. Unlike Astryx's, a
- * disabled field is natively `disabled`, as the kit makes it, so it leaves
- * the tab order.
- *
- * Left out: async and debounced search (`debounceMs`, the busy spinner);
- * `endContent`; `tokenOverflowBehavior`; the bottom sheet; the end lane's
- * measured reserve, which here is the sum of what the lane draws;
- * `renderToken` and `renderItem`; `disabledMessage` and `labelTooltip`;
- * `statusVariant: 'tooltip'`, which hides the status message behind hover
- * and focus; use `attached` or `detached` (#146).
+ * Left out: async and debounced search; `endContent`;
+ * `tokenOverflowBehavior`; the bottom sheet; `renderToken` and `renderItem`;
+ * `disabledMessage` and `labelTooltip`; `statusVariant: 'tooltip'`, which
+ * hides the status message behind hover and focus; use `attached` or
+ * `detached` (#146).
  */
 
 import { sizeVars, spacingVars } from "@astryxdesign/core/theme/tokens.stylex";
@@ -75,8 +49,6 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { LOCALE } from "./locale.ts";
-import { Spinner } from "./Spinner.ts";
 import { Token } from "./Token.ts";
 import { typeaheadInputStyles, typeaheadPopup } from "./Typeahead.ts";
 
@@ -90,9 +62,12 @@ const TOKEN_ROW_INSET = `calc(${spacingVars["--spacing-1"]} - 1px)`;
 const END_LANE_RESERVE_VAR = "--_tokenizer-end-lane-reserve";
 const INPUT_TEXT_INSET = `calc(${spacingVars["--spacing-2"]} - ${spacingVars["--spacing-1"]} + 1px)`;
 const INPUT_CARET_ROOM = "2px";
+// Beside tokens Astryx keeps room for its search spinner, which this port
+// doesn't draw.
+const SPINNER_WIDTH = "14px";
 
-// Copied from Astryx 0.7.23 `Tokenizer/Tokenizer.tsx`. `chips` is the
-// port's: the kit's chips `<div>`, which leaves the row to its children.
+// Copied from Astryx 0.7.23 `Tokenizer/Tokenizer.tsx`. `spinnerRoom` and
+// `chips` are the port's.
 const styles = stylex.create({
   wrapper: {
     position: "relative",
@@ -134,17 +109,8 @@ const styles = stylex.create({
     flexShrink: 0,
     zIndex: 1,
   },
-  idleSpinner: {
-    visibility: "hidden",
-    contentVisibility: "hidden",
-  },
-  inputAtMax: {
-    width: 0,
-    minWidth: 0,
-    flex: "0 0 0",
-    padding: 0,
-    opacity: 0,
-    position: "absolute",
+  spinnerRoom: {
+    width: SPINNER_WIDTH,
   },
   inputCompact: {
     position: "relative",
@@ -243,235 +209,99 @@ const endSectionSizeStyles = stylex.create({
   },
 });
 
-// The widths of what the end lane draws: the small spinner's frame, the
-// clear button and the status icon.
-const SPINNER_WIDTH = "14px";
 const CLEAR_WIDTH = "20px";
 const STATUS_ICON_WIDTH = "1.25rem";
 
-// Astryx's prefix for the create row's value, before the query it creates.
-const CREATE = "__xds_create__";
-
-/** A pick: the value it stands for and the label its token and row show. */
-export const TokenizerItem = Schema.Struct({
-  value: Schema.String,
-  label: Schema.String,
-});
-export type TokenizerItem = typeof TokenizerItem.Type;
-
-/** The behavior props the tokenizer passes to the kit. */
-export const TokenizerProps = Schema.Struct({
-  /** The picked items, in order, each drawn as a token. */
-  value: Schema.Array(TokenizerItem),
-  /** The items to search, which an app may replace on `Queried`. */
-  items: Schema.Array(TokenizerItem),
-  /** How the query matches an item's label; `contains` by default. */
-  filter: Schema.optional(KitCombobox.ComboboxFilterMode),
-  disabled: Schema.optional(Schema.Boolean),
-  required: Schema.optional(Schema.Boolean),
-  name: Schema.optional(Schema.String),
-  form: Schema.optional(Schema.String),
-  id: Schema.optional(Schema.String),
-});
-export type TokenizerProps = typeof TokenizerProps.Type;
-
-const HeldProps = Schema.Struct({
-  ...TokenizerProps.fields,
-  maxEntries: Schema.optional(Schema.Number),
-  maxMenuItems: Schema.Number,
-  minQueryLength: Schema.Number,
-  hasEntriesOnFocus: Schema.Boolean,
-  hasCreate: Schema.Boolean,
-});
-type HeldProps = typeof HeldProps.Type;
+const {
+  multiple: _multiple,
+  open: _open,
+  inputValue: _inputValue,
+  ...propsFields
+} = KitCombobox.ComboboxProps.fields;
 
 /**
- * What the tokenizer emits: `Picked`, the whole new selection; `Created`,
- * the trimmed query of the create row picked and the selection with it
- * added, Astryx's `create` change; and `Queried`, the query as it changes.
+ * The kit's `ComboboxProps` without `multiple`, which is always on, and
+ * `open` and `inputValue`, which the field holds.
  */
+export const TokenizerProps = Schema.Struct(propsFields);
+export type TokenizerProps = typeof TokenizerProps.Type;
+
+/** What the field emits: the kit's `Picked` and `RequestedInputValue`. */
 export const TokenizerEvents = UiSchema.TaggedEnum({
-  Picked: { value: Schema.Array(TokenizerItem) },
-  Created: { value: Schema.Array(TokenizerItem), query: Schema.String },
-  Queried: { query: Schema.String },
+  Picked: {
+    value: KitCombobox.ComboboxValue,
+    reason: KitCombobox.ComboboxChangeReason,
+  },
+  RequestedInputValue: {
+    inputValue: Schema.String,
+    reason: KitCombobox.ComboboxChangeReason,
+  },
 });
 
 const TokenizerMessage = UiSchema.TaggedEnum({
   RequestedOpenTokenizer: {},
   RequestedCloseTokenizer: {},
-  RequestedTokenizerQuery: { query: Schema.String },
   PickedTokenizer: {
     value: KitCombobox.ComboboxValue,
     reason: KitCombobox.ComboboxChangeReason,
   },
-  FocusedTokenizer: {},
+  RequestedInputValueTokenizer: {
+    inputValue: Schema.String,
+    reason: KitCombobox.ComboboxChangeReason,
+  },
 });
 
-const filter = KitCombobox.makeComboboxFilter(LOCALE);
-
-const isAtMaxOf = (props: HeldProps) =>
-  props.maxEntries !== undefined && props.value.length >= props.maxEntries;
-
-/**
- * The rows the list draws for a query: the matching items not picked, up to
- * `maxMenuItems`, then the create row while no label is the query.
- */
-const rowsOf = (props: HeldProps, query: string): readonly TokenizerItem[] => {
-  if (isAtMaxOf(props)) return [];
-  const picked = new Set(props.value.map(({ value }) => value));
-  const mode = props.filter ?? "contains";
-  const results = props.items
-    .filter(
-      ({ value, label }) =>
-        !picked.has(value) && (mode === "none" || filter[mode](label, query)),
-    )
-    .slice(0, props.maxMenuItems);
-  const trimmed = query.trim();
-  const lower = trimmed.toLowerCase();
-  const isTaken =
-    picked.has(trimmed) ||
-    [...props.value, ...results].some(
-      ({ label }) => label.toLowerCase() === lower,
-    );
-  return props.hasCreate && trimmed !== "" && !isTaken
-    ? [
-        ...results,
-        { value: `${CREATE}${trimmed}`, label: `Create "${trimmed}"` },
-      ]
-    : results;
-};
-
-const valuesOf = (value: KitCombobox.ComboboxValue): readonly string[] =>
-  value === null ? [] : typeof value === "string" ? [value] : value;
-
-/**
- * The kit's `Combobox` with `multiple`, holding `open` and the query in its
- * Model. It grants each request, and turns each kit pick into the picked
- * items. Its parts are the kit's, its `inputGroup` the bordered box, and
- * `isAtMax`.
- */
 const HeldTokenizer = Html.component({
   name: "AstryxTokenizer",
-  props: HeldProps,
-  model: Schema.Struct({ open: Schema.Boolean, query: Schema.String }),
+  props: TokenizerProps,
+  model: Schema.Struct({ open: Schema.Boolean, inputValue: Schema.String }),
   message: TokenizerMessage,
   events: TokenizerEvents,
   restore: false,
 }).make({
-  init: () => ({ open: false, query: "" }),
+  init: () => ({ open: false, inputValue: "" }),
   update: {
     RequestedOpenTokenizer: ($) => $.evolve({ open: true }),
     RequestedCloseTokenizer: ($) => $.evolve({ open: false }),
-    RequestedTokenizerQuery: ($, { query }) =>
-      query === $.model.query
-        ? $.model
-        : $.evolve({ query }).emit(TokenizerEvents.Queried({ query })),
-    // Escape on a closed kit combobox clears its value; Astryx's Escape
-    // keeps the tokens.
-    PickedTokenizer: ($, { value, reason }) => {
-      if (reason === "escape-key") return $.model;
-      const values = valuesOf(value);
-      const created = values
-        .find((next) => next.startsWith(CREATE))
-        ?.slice(CREATE.length);
-      if (created !== undefined) {
-        return $.emit(
-          TokenizerEvents.Created({
-            value: [...$.props.value, { value: created, label: created }],
-            query: created,
-          }),
-        );
-      }
-      const known = new Map(
-        [...$.props.items, ...$.props.value].map((item) => [item.value, item]),
-      );
-      return $.emit(
-        TokenizerEvents.Picked({
-          value: values.flatMap((next) => known.get(next) ?? []),
-        }),
-      );
-    },
-    FocusedTokenizer: ($) =>
-      $.props.hasEntriesOnFocus && !isAtMaxOf($.props)
-        ? $.evolve({ open: true })
-        : $.model,
+    PickedTokenizer: ($, { value, reason }) =>
+      $.emit(TokenizerEvents.Picked({ value, reason })),
+    RequestedInputValueTokenizer: ($, { inputValue, reason }) =>
+      $.evolve({ inputValue }).emit(
+        TokenizerEvents.RequestedInputValue({ inputValue, reason }),
+      ),
   },
-  parts: (p, model) => {
-    const {
-      value,
-      items,
-      filter: _filter,
-      maxEntries: _maxEntries,
-      maxMenuItems: _maxMenuItems,
-      minQueryLength,
-      hasEntriesOnFocus,
-      hasCreate: _hasCreate,
-      ...props
-    } = p.props;
-    const isAtMax = isAtMaxOf(p.props);
-    const picked = new Set(value.map((item) => item.value));
-    const isQueryShort =
-      !hasEntriesOnFocus && model.query.length < minQueryLength;
-    return p.child(KitCombobox.Combobox, {
+  parts: (p, model) =>
+    p.child(KitCombobox.Combobox, {
       props: {
-        ...props,
-        open: model.open && !isQueryShort && !isAtMax,
-        inputValue: model.query,
-        items: [...value, ...items.filter((item) => !picked.has(item.value))],
-        filteredItems: rowsOf(p.props, model.query),
-        value: value.map((item) => item.value),
+        ...p.props,
         multiple: true,
-        autoHighlight: true,
-        openOnInputClick: hasEntriesOnFocus,
-        locale: LOCALE,
-        side: "bottom",
-        align: "start",
-        sideOffset: 4,
-        collisionPadding: LAYER_GUTTER,
+        open: model.open,
+        inputValue: model.inputValue,
       },
       onEmit: {
         RequestedOpen: () => TokenizerMessage.RequestedOpenTokenizer(),
         RequestedClose: () => TokenizerMessage.RequestedCloseTokenizer(),
-        Picked: ({ value: next, reason }) =>
-          TokenizerMessage.PickedTokenizer({ value: next, reason }),
-        RequestedInputValue: ({ inputValue }) =>
-          TokenizerMessage.RequestedTokenizerQuery({ query: inputValue }),
+        Picked: ({ value, reason }) =>
+          TokenizerMessage.PickedTokenizer({ value, reason }),
+        RequestedInputValue: ({ inputValue, reason }) =>
+          TokenizerMessage.RequestedInputValueTokenizer({ inputValue, reason }),
         Highlighted: () => undefined,
         Settled: () => undefined,
       },
-      parts: (combobox) => ({
-        ...combobox,
-        isAtMax,
-        inputGroup: p.part(combobox.inputGroup, (b) =>
-          b.on("focusin", () => TokenizerMessage.FocusedTokenizer()),
-        ),
-      }),
-    });
-  },
+      parts: (combobox) => combobox,
+    }),
 });
 
 type HeldOptions<M> = Parameters<typeof HeldTokenizer<M>>[1];
 
 /** The props that draw the field, with Astryx's names and values. */
 export interface TokenizerLookProps extends FieldLookProps {
-  /** The input's text while nothing is picked. */
-  readonly placeholder?: string | undefined;
   /** `md` by default. */
   readonly size?: TokenizerSize | undefined;
   /** A glyph, or a registered name, before the tokens. */
   readonly startIcon?: Glyph | IconName | undefined;
-  /** The most picks; at it the input hides and the list stays shut. */
-  readonly maxEntries?: number | undefined;
   /** A button that removes every token. */
   readonly hasClear?: boolean | undefined;
-  /** A `Create "<query>"` row after the matches while no label is the query. */
-  readonly hasCreate?: boolean | undefined;
-  /** Opens the list on focus, before anything is typed. */
-  readonly hasEntriesOnFocus?: boolean | undefined;
-  /** The most matches the list draws; 10 by default. */
-  readonly maxMenuItems?: number | undefined;
-  /** The query's length before the list opens; 1 by default. */
-  readonly minQueryLength?: number | undefined;
   /** The list's text when nothing matches; "No results found" by default. */
   readonly emptySearchText?: string | undefined;
   /** Focuses the input once it is drawn. */
@@ -479,11 +309,14 @@ export interface TokenizerLookProps extends FieldLookProps {
 }
 
 export interface TokenizerOptions<M> extends TokenizerLookProps {
-  /** Names the instance under its parent; two tokenizers there each need one. */
+  /** Names the instance under its parent; two fields there each need one. */
   readonly key?: string | undefined;
-  /** The kit's props and `Field`'s `invalid`. */
+  /**
+   * The kit's props, `multiple`, `open` and `inputValue` aside, and `Field`'s
+   * `invalid`. `limit` is 10 and `autoHighlight` true by default.
+   */
   readonly props: TokenizerProps & { readonly invalid?: boolean | undefined };
-  /** `Picked`, `Created` and `Queried`. */
+  /** The kit's `Picked` and `RequestedInputValue`. */
   readonly onEmit?: HeldOptions<M>["onEmit"];
   /** The kit's error part while `props.invalid`; "Invalid value", hidden, when left out. */
   readonly error?: string | undefined;
@@ -500,17 +333,37 @@ export const TokenizerOmittedProps = {
   searchSource: {
     rule: "kit-owns-it",
     reason:
-      "`props.items`, which the kit's matcher filters; an app that searches a server replaces them on `Queried`.",
+      "The kit's `props.items`, which its `contains` matcher filters; an app that searches a server replaces them on `RequestedInputValue`.",
   },
-  value: {
-    rule: "kit-owns-it",
-    reason:
-      "`props.value`, the picked items, the kit's `value` with `multiple`.",
-  },
-  onChange: { rule: "kit-owns-it", reason: "`Picked` and `Created`." },
+  value: { rule: "kit-owns-it", reason: "The kit's `props.value`." },
+  onChange: { rule: "kit-owns-it", reason: "The kit's `Picked`." },
   onChangeQuery: {
     rule: "kit-owns-it",
-    reason: "`Queried`, after the kit's `RequestedInputValue`.",
+    reason: "The kit's `RequestedInputValue`.",
+  },
+  placeholder: {
+    rule: "kit-owns-it",
+    reason: "The kit's `props.placeholder`.",
+  },
+  hasEntriesOnFocus: {
+    rule: "kit-owns-it",
+    reason:
+      "The kit opens the list on a press, an arrow key or typing; `props.openOnInputClick` turns the press off.",
+  },
+  minQueryLength: {
+    rule: "kit-owns-it",
+    reason: "The kit opens the list at any length of text.",
+  },
+  maxMenuItems: { rule: "kit-owns-it", reason: "The kit's `props.limit`." },
+  maxEntries: {
+    rule: "kit-owns-it",
+    reason:
+      "The app stores the kit's `Picked` or refuses it, and says why with `props.invalid` and `error`.",
+  },
+  hasCreate: {
+    rule: "kit-owns-it",
+    reason:
+      "The app adds the new item to the kit's `props.items` and reads it from `Picked`.",
   },
   isDisabled: {
     rule: "kit-owns-it",
@@ -542,7 +395,7 @@ export const TokenizerOmittedProps = {
   debounceMs: {
     rule: "out-of-scope",
     reason:
-      "The delay before an async search; the app debounces its own fetch on `Queried`.",
+      "The delay before an async search; the app debounces its own fetch on `RequestedInputValue`.",
   },
   menuWidth: {
     rule: "out-of-scope",
@@ -566,7 +419,7 @@ export const TokenizerOmittedProps = {
   onOpenChange: {
     rule: "out-of-scope",
     reason:
-      "Whether the list shows is the tokenizer's own; no caller in the app reads it.",
+      "Whether the list shows is the field's own; no caller in the app reads it.",
   },
   onFocus: { rule: "kit-owns-it", reason: "The kit's `Field` tracks focus." },
   onBlur: { rule: "kit-owns-it", reason: "The kit's `Field` tracks focus." },
@@ -592,14 +445,11 @@ export const TokenizerOmittedProps = {
   },
 } satisfies OmittedProps;
 
-const flag = (on: boolean) => (on ? "" : undefined);
-
 /**
  * A labelled multi-select with Astryx's look: the label, the description
  * when there is one, the bordered box with a token per pick, the input and
- * the clear button, the message box, and the popup of matches. The
- * tokenizer keeps whether its list is open and its query, so a view that
- * draws several gives each a `key`.
+ * the clear button, the message box, and the popup of matches. A view
+ * that draws several gives each a `key`.
  */
 export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
   const group = options.inputGroup;
@@ -607,18 +457,17 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
   const size = options.size ?? group?.size ?? "md";
   const { invalid, ...props } = options.props;
   const { isRequired } = resolveOptionality(options);
-  const hasTokens = props.value.length > 0;
   return HeldTokenizer(h, {
     key: options.key,
     props: {
+      align: "start",
+      sideOffset: 4,
+      collisionPadding: LAYER_GUTTER,
+      limit: 10,
+      autoHighlight: true,
       ...props,
       disabled: props.disabled === true || group?.isDisabled === true,
       required: props.required ?? isRequired,
-      maxEntries: options.maxEntries,
-      maxMenuItems: options.maxMenuItems ?? 10,
-      minQueryLength: options.minQueryLength ?? 1,
-      hasEntriesOnFocus: options.hasEntriesOnFocus === true,
-      hasCreate: options.hasCreate === true,
     },
     onEmit: options.onEmit,
     view: (combobox) =>
@@ -637,10 +486,11 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
           name,
           boxXstyle,
         }) => {
-          const { isAtMax } = combobox;
-          const hasBusySlot = hasTokens && !isDisabled && !isAtMax;
+          const { selectedItems } = combobox;
+          const hasTokens = selectedItems.length > 0;
+          const isLocked = isDisabled || combobox.readOnly;
           const clear =
-            options.hasClear === true && hasTokens && !isDisabled
+            options.hasClear === true && !isLocked
               ? combobox.clear({ element: elementOf(h, "button") })
               : undefined;
           const statusIcon =
@@ -651,8 +501,9 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
               "input-status-icon",
               { size: "md", status },
             );
+          const hasSpinnerRoom = hasTokens && !isDisabled;
           const lane = [
-            hasBusySlot && SPINNER_WIDTH,
+            hasSpinnerRoom && SPINNER_WIDTH,
             clear !== undefined && CLEAR_WIDTH,
             statusIcon !== false && STATUS_ICON_WIDTH,
           ].filter((width) => width !== false);
@@ -661,7 +512,7 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
             lane.length === 0
               ? undefined
               : `calc(${END_LANE_INSET} + ${lane.join(" + ")} + ${String(lane.length - 1)} * ${spacingVars["--spacing-2"]})`;
-          const tokens = props.value.map((item) =>
+          const tokens = selectedItems.map((item) =>
             withStyleX(
               combobox.chip({
                 element: elementOf(h, "div"),
@@ -673,7 +524,7 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
                 label: item.label,
                 size,
                 isDisabled,
-                removeElement: isDisabled
+                removeElement: isLocked
                   ? undefined
                   : combobox.chipRemove({
                       element: elementOf(h, "button"),
@@ -685,20 +536,16 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
           const input = withStyleX(combobox.input(control(h.input)), [
             typeaheadInputStyles.input,
             isDisabled && typeaheadInputStyles.disabled,
-            isAtMax
-              ? styles.inputAtMax
-              : hasTokens
-                ? isInGroup
-                  ? styles.inGroupInput
-                  : styles.inputCompact
-                : styles.inputReserve,
+            hasTokens
+              ? isInGroup
+                ? styles.inGroupInput
+                : styles.inputCompact
+              : styles.inputReserve,
           ])
-            .attr("type", "text")
             // A space keeps `:placeholder-shown` beside tokens, as Astryx's.
-            .attr("placeholder", hasTokens ? " " : options.placeholder)
+            .attr("placeholder", hasTokens ? " " : props.placeholder)
             .attr("enterkeyhint", "search")
-            .attr("autofocus", flag(options.hasAutoFocus === true))
-            .attr("data-autofocus", flag(options.hasAutoFocus === true))
+            .attr("autofocus", options.hasAutoFocus === true ? "" : undefined)
             .attr("aria-label", name)
             .attr("aria-describedby", describedBy);
           const row = [
@@ -771,18 +618,14 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
                       hasTokens &&
                       styles.inGroupEndSectionWithTokens,
                   ]).children(
-                    hasBusySlot &&
-                      withStyleX(
-                        Spinner(h, { size: "sm" }),
-                        styles.idleSpinner,
-                      ).attr("aria-hidden", "true"),
+                    hasSpinnerRoom &&
+                      withStyleX(elementOf(h, "span"), styles.spinnerRoom),
                     clear !== undefined && clearButton(h, "Clear all", clear),
                     statusIcon,
                   ),
               ),
             typeaheadPopup(h, combobox, {
               size,
-              selected: undefined,
               emptySearchText: options.emptySearchText,
             }),
           ];

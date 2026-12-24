@@ -485,21 +485,28 @@ type ComboboxParts<M> = Parameters<
 
 /**
  * Astryx's `BaseTypeahead` popup, which `Tokenizer` draws too: the matches
- * under the field, a check on the selected one, and the empty text.
+ * under the field, a check on each selected one, and the empty text.
  */
 export const typeaheadPopup = <M>(
   h: Html.H<M>,
   combobox: Pick<
     ComboboxParts<M>,
-    "positioner" | "popup" | "list" | "items" | "highlighted" | "item" | "empty"
+    | "positioner"
+    | "popup"
+    | "list"
+    | "items"
+    | "selectedItems"
+    | "highlighted"
+    | "item"
+    | "empty"
   >,
   options: {
     readonly size: TypeaheadSize;
-    readonly selected: KitCombobox.ComboboxValue | undefined;
     readonly emptySearchText: string | undefined;
   },
 ) => {
   const { size } = options;
+  const selected = new Set(combobox.selectedItems.map(({ value }) => value));
   return combobox
     .positioner(
       withStyleX(elementOf(h, "div"), [
@@ -531,7 +538,7 @@ export const typeaheadPopup = <M>(
           .attr("aria-label", "Search results")
           .children(
             combobox.items.map((item) => {
-              const isSelected = item.value === options.selected;
+              const isSelected = selected.has(item.value);
               const isHighlighted = combobox.highlighted === item.value;
               return withStyleX(
                 withThemeProps(
@@ -722,7 +729,6 @@ export const Typeahead = <M>(h: Html.H<M>, options: TypeaheadOptions<M>) => {
             ),
             typeaheadPopup(h, combobox, {
               size,
-              selected: props.value,
               emptySearchText: options.emptySearchText,
             }),
           ];

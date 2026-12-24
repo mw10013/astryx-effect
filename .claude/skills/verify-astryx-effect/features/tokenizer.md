@@ -1,29 +1,32 @@
 # Tokenizer
 
-A searchable multi-select. Typing filters the list, Enter adds the highlighted item as a token inside the field, and the tokens are removed by Backspace, by their own remove buttons, or all at once by "Clear all". A query that no label matches can be created as a new token.
+A searchable multi-select. A press, an arrow key or typing opens the list. Typing filters it, Enter adds the highlighted item as a token inside the field, and the tokens are removed by Backspace, by their own remove buttons, or all at once by "Clear all". The example's app offers to create a tag that no label matches, and refuses a sixth.
 
 ## Sub-features
 
-- `tk-pick`: focus opens the list without the picked items. Typing filters it with a contains match and highlights the first row. ArrowDown and ArrowUp move the highlight, and Enter adds the row as the last token, clears the query and closes the list. Comma commits nothing.
-- `tk-create`: with `hasCreate`, a `Create "<query>"` row follows the matches, and picking it adds the query as a token. A query that is already a token's label, in any case, gets no such row, so a duplicate can't be added.
+- `tk-pick`: a press opens the list, with a check on the picked items. Typing filters it with a contains match and highlights the first row. Enter on a row adds it as the last token, or removes it if it was picked. A pick from typed text clears the text and closes the list. A pick from the full list leaves it open.
+- `tk-create`: the app offers `Create "<text>"` while no label contains the text, and picking it adds the text as a tag and a token. The tag stays in the list after its token is removed.
 - `tk-backspace`: Backspace in the empty input removes the last token. With text in the input, it only edits the text.
 - `tk-chip-keys`: ArrowLeft from the start of the input focuses the last token. ArrowLeft and ArrowRight move between tokens and back to the input. Delete or Backspace removes the focused token.
-- `tk-remove`: a token's "Remove <label>" button removes that token, "Clear all" removes every one, and focus is in the input afterwards.
-- `tk-dismiss-max`: Escape closes the list, clears the query and keeps the tokens. At `maxEntries` the list stays shut.
+- `tk-remove`: a token's "Remove <label>" button removes that token, "Clear all" removes every one and the text, and focus is in the input afterwards.
+- `tk-escape`: Escape closes an open list and clears the text. On a closed field, it removes every token.
+- `tk-limit`: the app refuses a sixth tag, and the field shows "Five tags at most. Remove one to add another." until the next pick or removal.
+- `tk-read-only`: a read-only field opens its list, but nothing can be added or removed, and it draws no remove or clear button.
 
 ## How to get to it (user POV)
 
-- `${URL}components/tokenizer`, example "Tag picker" (`combobox "Tags"`, the only combobox on the page). Source: `site/showcase/tokenizer/examples/TokenizerTags.ts`. Items: Vintage, Handmade, Linen, Wool, Gift idea, On sale, New arrival. Vintage and Handmade start picked. It sets `hasCreate`, `hasClear`, `hasEntriesOnFocus` and `maxEntries: 5`.
-- Browser test: `test/tokenizer.test.ts`, page `test/tokenizer-client/index.html`, with `combobox "Tags"` and `combobox "Two tags"` (`maxEntries` of 2). It writes `tags=`, `query=` and `capped=` to `<output>`s. It covers picking, Escape, Backspace, the remove button and the limit. It does not cover the token arrow keys, creating or "Clear all".
+- `${URL}components/tokenizer`, example "Tag picker" (`combobox "Tags"`). Source: `site/showcase/tokenizer/examples/TokenizerTags.ts`. Items: Vintage, Handmade, Linen, Wool, Gift idea, On sale, New arrival. Vintage and Handmade start picked.
+- The same page has `combobox "Authors"` (read-only) and `combobox "Approvers"` (disabled), each with two tokens.
+- Browser test: `test/tokenizer.test.ts`, page `test/tokenizer-client/index.html`, with `combobox "Tags"` in a form with a `name`, and `combobox "Read-only tags"`. It writes `tags=` and `text=` to `<output>`s.
 
 ## Driving it with Playwright CLI and inspect
 
 Preconditions:
 
 - `$B open "${URL}components/tokenizer"`. Each recipe below reloads first, so it starts with the tokens Vintage and Handmade. Each one is a complete command.
-- `[data-combobox-chip]` is the kit's token element, and its attribute holds the item's value. The tokens have no role, so this is the handle for them.
+- `[data-combobox-chip]` is the kit's token element, and its attribute holds the item's value. The tokens have no role, so this is the handle for them. The other two fields have tokens too, so take them within the first field, `.astryx-tokenizer`.
 
-**Filter, then pick by keyboard.** Returns `[["Linen","On sale","New arrival","Create \"n\""],["Vintage","Handmade","On sale"],""]`: the rows for "n", the tokens, and the cleared query.
+**Filter, then pick by keyboard.** Returns `[["Vintage","Handmade","Linen","On sale","New arrival"],["Vintage","Handmade","Linen"],""]`: the rows for "n", the tokens, and the cleared text.
 
 ```sh
 $B --raw run-code 'async (page) => {
@@ -33,30 +36,30 @@ $B --raw run-code 'async (page) => {
   await page.getByRole("listbox").waitFor();
   await field.pressSequentially("n");
   await page
-    .getByRole("option", { name: `Create "n"`, exact: true })
-    .waitFor();
+    .getByRole("option", { name: "Wool", exact: true })
+    .waitFor({ state: "detached" });
   const rows = await page.getByRole("option").allTextContents();
+  await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await page
-    .getByRole("button", { name: "Remove On sale", exact: true })
+    .getByRole("button", { name: "Remove Linen", exact: true })
     .waitFor();
   await page.getByRole("listbox").waitFor({ state: "hidden" });
   return [
     rows,
-    await page.locator("[data-combobox-chip]").allTextContents(),
+    await page.locator(".astryx-tokenizer").first().locator("[data-combobox-chip]").allTextContents(),
     await field.inputValue(),
   ];
 }'
 ```
 
-**Create, then try duplicates.** Returns `[["Vintage","Handmade","silk"],[],["Vintage","Handmade","silk"],"",["Create \"a,b\""]]`: the tokens, no rows for "SILK", the same tokens after Enter, the query that Enter cleared, and a comma kept as text.
+**Create.** Returns `[["Vintage","Handmade","silk"],"",["silk"]]`: the tokens, the cleared text, and the row for "SILK", which is the new tag and no second offer.
 
 ```sh
 $B --raw run-code 'async (page) => {
   await page.reload();
   const field = page.getByRole("combobox", { name: "Tags", exact: true });
-  const tokens = () => page.locator("[data-combobox-chip]").allTextContents();
   await field.click();
   await field.pressSequentially("silk");
   await page
@@ -66,23 +69,13 @@ $B --raw run-code 'async (page) => {
   await page
     .getByRole("button", { name: "Remove silk", exact: true })
     .waitFor();
-  const created = await tokens();
+  await page.getByRole("listbox").waitFor({ state: "hidden" });
+  const text = await field.inputValue();
   await field.pressSequentially("SILK");
-  await page.getByText("No results found", { exact: true }).waitFor();
-  const rows = await page.getByRole("option").allTextContents();
-  await page.keyboard.press("Enter");
-  await page.waitForFunction(() => document.activeElement?.value === "");
-  const after = await tokens();
-  const query = await field.inputValue();
-  await field.pressSequentially("a,b");
-  await page
-    .getByRole("option", { name: `Create "a,b"`, exact: true })
-    .waitFor();
+  await page.getByRole("option", { name: "silk", exact: true }).waitFor();
   return [
-    created,
-    rows,
-    after,
-    query,
+    await page.locator(".astryx-tokenizer").first().locator("[data-combobox-chip]").allTextContents(),
+    text,
     await page.getByRole("option").allTextContents(),
   ];
 }'
@@ -94,7 +87,7 @@ $B --raw run-code 'async (page) => {
 $B --raw run-code 'async (page) => {
   await page.reload();
   const field = page.getByRole("combobox", { name: "Tags", exact: true });
-  const chips = page.locator("[data-combobox-chip]");
+  const chips = page.locator(".astryx-tokenizer").first().locator("[data-combobox-chip]");
   const seen = [];
   await field.click();
   await field.pressSequentially("x");
@@ -120,7 +113,7 @@ $B --raw run-code 'async (page) => {
 ```sh
 $B --raw run-code 'async (page) => {
   await page.reload();
-  const chips = page.locator("[data-combobox-chip]");
+  const chips = page.locator(".astryx-tokenizer").first().locator("[data-combobox-chip]");
   const focusOn = (at) =>
     page.waitForFunction(
       (at) => {
@@ -168,7 +161,7 @@ $B --raw run-code 'async (page) => {
 ```sh
 $B --raw run-code 'async (page) => {
   await page.reload();
-  const chips = page.locator("[data-combobox-chip]");
+  const chips = page.locator(".astryx-tokenizer").first().locator("[data-combobox-chip]");
   const focused = () =>
     page.waitForFunction(
       () => document.activeElement?.getAttribute("role") === "combobox",
@@ -189,13 +182,13 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
-**Escape.** Returns `["",["Vintage","Handmade"],["Vintage"]]`: the query, the tokens after Escape, and the tokens after a second Escape on the closed field and one Backspace. If the second Escape cleared the tokens, the last list would be empty.
+**Escape.** Returns `["",["Vintage","Handmade"],[]]`: the text and the tokens after Escape on the open list, and the tokens after a second Escape on the closed field.
 
 ```sh
 $B --raw run-code 'async (page) => {
   await page.reload();
   const field = page.getByRole("combobox", { name: "Tags", exact: true });
-  const chips = page.locator("[data-combobox-chip]");
+  const chips = page.locator(".astryx-tokenizer").first().locator("[data-combobox-chip]");
   await field.click();
   await field.pressSequentially("li");
   await page.getByRole("option", { name: "Linen", exact: true }).waitFor();
@@ -203,7 +196,6 @@ $B --raw run-code 'async (page) => {
   await page.getByRole("listbox").waitFor({ state: "hidden" });
   const kept = [await field.inputValue(), await chips.allTextContents()];
   await page.keyboard.press("Escape");
-  await page.keyboard.press("Backspace");
   await page
     .getByRole("button", { name: "Remove Handmade", exact: true })
     .waitFor({ state: "detached" });
@@ -211,47 +203,37 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
-**The limit.** Returns `["sale",0,["Vintage","Handmade","Linen","Wool","Gift idea"]]`: at five tokens the field still takes text, but shows no row, and Enter adds nothing.
+**The limit.** Returns `["true",["Vintage","Handmade","Linen","Wool","Gift idea"]]`: the sixth pick marks the field invalid and adds nothing.
 
 ```sh
 $B --raw run-code 'async (page) => {
   await page.reload();
   const field = page.getByRole("combobox", { name: "Tags", exact: true });
   await field.click();
-  for (const name of ["Linen", "Wool", "Gift idea"]) {
+  for (const name of ["Linen", "Wool", "Gift idea", "On sale"]) {
     await field.pressSequentially(name);
     await page.getByRole("option", { name, exact: true }).waitFor();
     await page.keyboard.press("Enter");
-    await page
-      .getByRole("button", { name: `Remove ${name}`, exact: true })
-      .waitFor();
+    await page.getByRole("listbox").waitFor({ state: "hidden" });
   }
-  await page.getByRole("listbox").waitFor({ state: "hidden" });
-  await page.keyboard.type("sale");
-  const query = await field.inputValue();
-  const rows = await page.getByRole("option").count();
-  await page.keyboard.press("Enter");
-  await page.waitForTimeout(300);
+  await page.getByRole("alert").filter({ hasText: "Five tags at most" }).waitFor();
   return [
-    query,
-    rows,
-    await page.locator("[data-combobox-chip]").allTextContents(),
+    await field.getAttribute("aria-invalid"),
+    await page.locator(".astryx-tokenizer").first().locator("[data-combobox-chip]").allTextContents(),
   ];
 }'
 ```
 
-- **Read the keys.** `list_entries` with `"filter":"messages"` shows, for a pick, `ChangedInput` and one `PressedInputKey` per key on the instance whose path ends `TokenizerTags[]/AstryxTokenizer[]/Combobox[]`. Enter's `PressedInputKey` causes `PickedTokenizer`, `RequestedTokenizerQuery` and `RequestedCloseTokenizer` on `AstryxTokenizer[]`, and `PickedTags` on `TokenizerTags[]`. `get_entry` on it shows `"key": "Enter"`, the source `keydown`, and the event `Picked` with `"value": ["vintage","handmade","sale"]` and `"reason": "item-press"`. Backspace in the input is also a `PressedInputKey`, whose `Picked` has `"reason": "none"`.
+- **Read the keys.** `list_entries` with `"filter":"messages"` shows, for a pick, `ChangedInput` and one `PressedInputKey` per key on the instance whose path ends `TokenizerTags[]/AstryxTokenizer[]/Combobox[]`. Enter's `PressedInputKey` causes `PickedTokenizer`, `RequestedInputValueTokenizer` and `RequestedCloseTokenizer` on `AstryxTokenizer[]`, and `PickedTags` on `TokenizerTags[]`. `get_entry` on it shows `"key": "Enter"`, the source `keydown`, and the event `Picked` with `"value": ["vintage","handmade","linen"]` and `"reason": "item-press"`. Backspace in the input is also a `PressedInputKey`, whose `Picked` has `"reason": "none"`.
 - **Read the token keys.** ArrowLeft in the input is a `PressedInputKey` with the command `HtmlCommand.focus` on `ComboboxChip[handmade]`. Arrow moves from one token to another log no key message. Delete on a token, and a press on its remove button, log `RequestedChipRemoval` with the token's `value`, then `PickedTokenizer` and `PickedTags`.
-- **End state.** `get_state` on `AstryxTokenizer[]` returns the Model `{"open": …, "query": …}`. The tokens are not in it: they are its `value` prop, and `tags` in the Model of `TokenizerTags[]`, beside `created`.
+- **End state.** `get_state` on `AstryxTokenizer[]` returns the Model `{"open": …, "inputValue": …}`. The tokens are not in it: they are its `value` prop, and `picked` in the Model of `TokenizerTags[]`.
 - **Proof.** `$B screenshot --filename .verify/$RUN/tokenizer.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
 - **Regression.** `vp test run test/tokenizer.test.ts`: 2 tests. Add the bug's journey as a new case before the fix.
-- **Look.** `vp run parity --only Tokenizer`: 28 cases, all matching, with no expected differences.
+- **Look.** `vp run parity --only Tokenizer`: 26 cases, all matching, with no expected differences.
 
 ## Gotchas
 
-- **Open bug, seen 2026-12-23: creating a tag whose text is another item's `value` breaks the field.** Type `gift`: the list offers `Gift idea` and `Create "gift"`, since only labels are compared. Pick the create row, then remove the new token by Backspace or its button. The whole field disappears from the page, and the console logs `two siblings share the key div[gift]`. Inspect shows `Failed view` on `Combobox[]/Field[]`. The created item takes the query as its value (`PickedTokenizer` in `src/Tokenizer.ts`), so once it is unpicked, the list draws two rows with the value `gift`. `sale` and `new` are the same kind of query. A reload restores the page.
-- Focus on a token also opens the list here, because `hasEntriesOnFocus` opens it on any `focusin` in the box. A remove or clear button pressed while focus is outside the field puts focus in the input, so the list opens then too. After Escape, with focus already in the input, the press leaves the list closed. Neither is a bug.
 - A `PickedTokenizer` row says `"changed": false`. That is normal: the port emits the new selection and holds none of it.
-- The tokens keep the order they were picked in, and a removed item goes back to its own place in the list (`rowsOf` in `src/Tokenizer.ts` filters `items` in order).
-- The behavior comes from the kit's `Combobox` with `multiple` (`node_modules/effect/src/ui/kit/Combobox.ts`, whose JSDoc documents the keys). The port is `src/Tokenizer.ts`, which works out the rows, the create row and the limit, and ignores the kit's Escape that would clear the value. Fix the port. Don't edit `node_modules`.
-- Astryx reaches each remove button with Shift+Tab. Here those buttons have `tabindex="-1"`, and the arrow keys reach the tokens instead (JSDoc of `src/Tokenizer.ts`).
+- The tokens keep the order they were picked in.
+- The behavior comes from the kit's `Combobox` with `multiple` (`node_modules/effect/src/ui/kit/Combobox.ts`, whose JSDoc documents the keys). The port is `src/Tokenizer.ts`, which holds only `open` and the text. Creating and the limit are the example's own `update` and `items`. Don't edit `node_modules`.
+- Astryx reaches each remove button with Shift+Tab. Here those buttons have `tabindex="-1"`, and the arrow keys reach the tokens instead (the kit's `Combobox` JSDoc).

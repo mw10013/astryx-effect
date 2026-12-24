@@ -140,23 +140,23 @@ Ask these in order, and stop at the first yes.
 
 These come from the 52 issues of the overnight run and its undone pull requests. "Port" means that the port's own code causes it. "Kit" means that it shows in the kit alone, and "documented" means that the kit's JSDoc describes it. "Not run" means that the line comes from the issue and was not reproduced for this page.
 
-| Component                                      | What a user does and sees                                                                                                  | Issue                  | Origin                                                            |
-| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ----------------------------------------------------------------- |
-| MultiSelector with search                      | Presses Enter on the empty, closed selector. The list does not stay open.                                                  | #224                   | Kit                                                               |
-| MultiSelector, date and time inputs, FileInput | Presses the clear button, or empties a TimeInput and presses Tab. Focus goes to the page.                                  | #225, #232, #269, #290 | Port. FileInput not run                                           |
-| AppShell                                       | Drags the mouse over text to select it. The drawer swipes closed.                                                          | #245                   | Port. Not run                                                     |
-| Tokenizer, MultiSelector                       | Creates an entry whose text is an existing item's value. The two collide, and removing the token makes a Tokenizer vanish. | #229, #246             | Port. Only the offer to create the duplicate in Tokenizer was run |
-| DateRangeInput                                 | Picks one day, or a range shorter than the app wants. The field accepts it.                                                | #231                   | The app's rule, shown with `props.invalid` and `error`            |
-| DateInput                                      | Types a date that the calendar shows as unavailable. The field accepts it.                                                 | #235                   | Kit, documented                                                   |
-| MultiSelector, Tokenizer, Typeahead            | Types text and presses Enter with no row highlighted. The list closes and the form around it submits.                      | #243, #249, #256       | Kit, documented                                                   |
-| Date and time inputs                           | Types an out-of-range date, or an unreadable date or time, and submits. The form sends the old value.                      | #251, #261, #265       | Kit, documented                                                   |
-| Calendar popup, Lightbox, Pagination           | Presses Next until the last month, image or page. The button turns off and focus goes to the page.                         | #252, #289             | Kit for the calendar. Port for Lightbox and Pagination, not run   |
-| MultiSelector, Tokenizer, Typeahead            | Types over the text in the field. The first letter can be lost, so "Lon" becomes "on".                                     | #258                   | Kit. Fixed in Effect-TS/effect#12307, which 4.2.2 does not have   |
-| MultiSelector with search                      | Types a space first in the empty search. The highlighted row is picked or removed.                                         | #262                   | Kit, documented                                                   |
-| Tokenizer, Typeahead                           | Presses a key in a read-only field. The list opens, though nothing can be picked.                                          | #266                   | Kit, documented                                                   |
-| Typeahead                                      | Presses Escape in a dialog with the list closed. The picked value is erased and the dialog stays open.                     | #271                   | Kit, documented                                                   |
-| MultiSelector, Typeahead, DateInput            | Presses outside an open list or calendar in a dialog. Both the popup and the dialog close.                                 | #273, PR #302          | Kit. The port also passes `modal: false` in MultiSelector         |
-| NumberInput                                    | Types 90 where the limit is 50 and presses Enter. The field shows 90, and 50 is stored and sent.                           | #282                   | Kit, documented                                                   |
+| Component                                      | What a user does and sees                                                                             | Issue                  | Origin                                                          |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------- | --------------------------------------------------------------- |
+| MultiSelector with search                      | Presses Enter on the empty, closed selector. The list does not stay open.                             | #224                   | Kit                                                             |
+| MultiSelector, date and time inputs, FileInput | Presses the clear button, or empties a TimeInput and presses Tab. Focus goes to the page.             | #225, #232, #269, #290 | Port. FileInput not run                                         |
+| AppShell                                       | Drags the mouse over text to select it. The drawer swipes closed.                                     | #245                   | Port. Not run                                                   |
+| MultiSelector                                  | Creates an entry whose text is an existing item's value. The two collide.                             | #229, #246             | Port. Not run                                                   |
+| DateRangeInput                                 | Picks one day, or a range shorter than the app wants. The field accepts it.                           | #231                   | The app's rule, shown with `props.invalid` and `error`          |
+| DateInput                                      | Types a date that the calendar shows as unavailable. The field accepts it.                            | #235                   | Kit, documented                                                 |
+| MultiSelector, Tokenizer, Typeahead            | Types text and presses Enter with no row highlighted. The list closes and the form around it submits. | #243, #249, #256       | Kit, documented                                                 |
+| Date and time inputs                           | Types an out-of-range date, or an unreadable date or time, and submits. The form sends the old value. | #251, #261, #265       | Kit, documented                                                 |
+| Calendar popup, Lightbox, Pagination           | Presses Next until the last month, image or page. The button turns off and focus goes to the page.    | #252, #289             | Kit for the calendar. Port for Lightbox and Pagination, not run |
+| MultiSelector, Tokenizer, Typeahead            | Types over the text in the field. The first letter can be lost, so "Lon" becomes "on".                | #258                   | Kit. Fixed in Effect-TS/effect#12307, which 4.2.2 does not have |
+| MultiSelector with search                      | Types a space first in the empty search. The highlighted row is picked or removed.                    | #262                   | Kit, documented                                                 |
+| Tokenizer, Typeahead                           | Presses a key in a read-only field. The list opens, though nothing can be picked.                     | #266                   | Kit, documented                                                 |
+| Tokenizer, Typeahead                           | Presses Escape in a dialog with the list closed. The picks are erased and the dialog stays open.      | #271                   | Kit, documented                                                 |
+| MultiSelector, Typeahead, DateInput            | Presses outside an open list or calendar in a dialog. Both the popup and the dialog close.            | #273, PR #302          | Kit. The port also passes `modal: false` in MultiSelector       |
+| NumberInput                                    | Types 90 where the limit is 50 and presses Enter. The field shows 90, and 50 is stored and sent.      | #282                   | Kit, documented                                                 |
 
 The other 22 issues are dropped. They are rare sequences, sub-second timing, a prop that the app changes during use, problems in the docs site's examples, or effects of the overnight code itself.
 
@@ -176,7 +176,7 @@ The four audits found these rows, before the rulings that shaped this list. `Inf
 | Controls          | 7      | 18   | 30   | 55   |
 | Total             | 76     | 57   | 80   | 213  |
 
-**Order of work:** Tokenizer, MultiSelector, Switch and ToggleButton, CheckboxInput and the disabled look in a `Fieldset`, the click-forwarding cards, NumberInput and the text fields, FileInput, the menus, Dialog, the rest.
+**Order of work:** MultiSelector, Switch and ToggleButton, CheckboxInput and the disabled look in a `Fieldset`, the click-forwarding cards, NumberInput and the text fields, FileInput, the menus, Dialog, the rest.
 
 Two changes reach outside their own component:
 
@@ -190,20 +190,6 @@ Two changes reach outside their own component:
 - `NavHeadingMenu`'s 300ms hover pause stays (`NavHeadingMenu.ts:274-317`). Without it, WebKit reopens the menu under a still pointer after Escape.
 - `NavHeadingMenu` and `menuRows.ts` still remove `href` from a disabled link. The kit cancels only its click (`kit/Menu.ts:3585-3589`), and in Chromium a middle click opens the page.
 
-### Tokenizer
-
-| What the port does                                      | Where                                                  | Effect's way                                                                                                 | Verdict |
-| ------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ | ------- |
-| Drops the `Picked` that Escape sends on a closed field  | `Tokenizer.ts:369-372`                                 | Escape clears the value, and the app may refuse it. `kit/Combobox.ts:129-130`                                | delete  |
-| Reports the list closed under `minQueryLength`          | `Tokenizer.ts:413-418`                                 | The arrows open the list. `kit/Combobox.ts:123-125`                                                          | delete  |
-| Opens the list on focus (`hasEntriesOnFocus`)           | `Tokenizer.ts:394-397`, `446`                          | It opens on a press, an arrow or typing. `kit/Combobox.ts:123-130`, `kit/Combobox.ts:487-488`                | delete  |
-| Filters, limits and hides picked items itself           | `Tokenizer.ts:319-343`, `421`                          | `filter`, `locale` and `limit`. `kit/Combobox.ts:475-480`                                                    | thin    |
-| Takes and emits values as `{ value, label }`            | `Tokenizer.ts:256-265`, `385-392`, `420-422`           | Values are strings, and `selectedItems` has the labels. `kit/Combobox.ts:470-471`, `kit/Combobox.ts:759-760` | delete  |
-| Create row, as a fake item with its own `Created` event | `Tokenizer.ts:253`, `329-341`, `374-384`               | The app adds the item and reads it from `Picked`. `kit/Combobox.ts:158-162`                                  | delete  |
-| `maxEntries` closes the list and hides the input        | `Tokenizer.ts:312-313`, `320`, `395`, `418`, `688-689` | The app's rule, shown by its `Field`. `kit/Combobox.ts:566-567`                                              | delete  |
-| Drops repeated queries and renames the event `Queried`  | `Tokenizer.ts:365-368`                                 | Pass `RequestedInputValue` on. `kit/Combobox.ts:568-571`                                                     | thin    |
-| Writes `data-autofocus` beside `autofocus`              | `Tokenizer.ts:701`                                     | Effect reads only `[autofocus]`. `kit/Dialog.ts:711`                                                         | delete  |
-
 ### MultiSelector
 
 | What the port does                                      | Where                                                     | Effect's way                                                                                                                                     | Verdict |
@@ -211,7 +197,7 @@ Two changes reach outside their own component:
 | Lists the values selected at opening first              | `MultiSelector.ts:623`, `690-701`, `763`, `841`           | Items are drawn in the order given. `kit/Combobox.ts:469`, `kit/Select.ts:411-412`                                                               | delete  |
 | Filters the options and drops empty sections itself     | `MultiSelector.ts:690-730`, `759-771`, `907-908`          | `filter`, `locale` and `groups`. Only the dividers need a walk. `kit/Combobox.ts:56-60`, `kit/Combobox.ts:475-479`                               | thin    |
 | Select-all row, as a fake item and a rewritten `Picked` | `MultiSelector.ts:148`, `774-792`, `804-820`, `1246-1256` | A pick toggles one value, so a bulk pick is the app's. `kit/Combobox.ts:472-474`, `kit-test/Combobox.test.ts:657-690`                            | delete  |
-| Create row, as a fake item with its own `Created` event | `MultiSelector.ts:150`, `747-757`, `847-861`, `912`       | As in Tokenizer. `kit/Combobox.ts:158-162`                                                                                                       | delete  |
+| Create row, as a fake item with its own `Created` event | `MultiSelector.ts:150`, `747-757`, `847-861`, `912`       | The app adds the item and reads it from `Picked`. `kit/Combobox.ts:158-162`                                                                      | delete  |
 | Clear button that emits an empty `Picked`               | `MultiSelector.ts:864-865`, `879-883`, `1511-1519`        | The `clear` part, which also moves focus. Only the `Select` branch needs a button. `kit/Combobox.ts:50-52`, `kit/internal/combobox.ts:1415-1423` | thin    |
 | Draws the empty part only while the list is empty       | `MultiSelector.ts:1264-1278`                              | Always draw it, so that its live region stays. `kit/Combobox.ts:52-53`                                                                           | thin    |
 | `modal: false` on the `Select` branch                   | `MultiSelector.ts:891`                                    | It is true by default. `kit/Select.ts:422-424`                                                                                                   | delete  |

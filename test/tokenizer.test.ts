@@ -2,7 +2,7 @@ import path from "node:path";
 
 import { assert, describe, it } from "@effect/vitest";
 import stylex from "@stylexjs/unplugin";
-import { chromium, type Page } from "playwright";
+import { chromium, type Locator, type Page } from "playwright";
 import { createServer } from "vite";
 
 const withPage = async (journey: (page: Page) => Promise<void>) => {
@@ -35,101 +35,78 @@ const outputIs = (page: Page, id: string, text: string) =>
     { timeout: 2000 },
   );
 
+const fieldOf = (page: Page, name: string) => {
+  const input = page.getByRole("combobox", { name, exact: true });
+  const box = page.locator(".astryx-tokenizer").filter({ has: input });
+  return { input, box, tokens: box.locator(".astryx-token") };
+};
+
+const isFocused = (input: Locator) =>
+  input.evaluate((element) => element === document.activeElement);
+
 describe("Tokenizer", () => {
   it(
-    "adds a token for each match picked, and removes them by Backspace and the remove button",
+    "picks by keyboard and by pointer, removes by Backspace and by a token's button, and clears",
     () =>
       withPage(async (page) => {
-        const input = page.getByRole("combobox", { name: "Tags", exact: true });
-        const tokens = page
-          .locator(".astryx-tokenizer")
-          .first()
-          .locator(".astryx-token");
+        const { input, box, tokens } = fieldOf(page, "Tags");
+        const list = page.getByRole("listbox");
 
-        // Typing filters the list, and the app hears the query.
         await input.click();
-        await input.pressSequentially("gi");
-        await page
-          .getByRole("option", { name: "Gift idea", exact: true })
-          .waitFor();
-        assert.deepStrictEqual(
-          await page.getByRole("option").allTextContents(),
-          ["Gift idea"],
-        );
-        await outputIs(page, "query", "query=gi");
-
-        // Enter adds the highlighted match as a token and clears the query.
+        await page.keyboard.type("gi");
+        await outputIs(page, "text", "text=gi");
+        await page.getByRole("option", { name: "Gift idea" }).waitFor();
         await page.keyboard.press("Enter");
+        await list.waitFor({ state: "hidden" });
         await outputIs(page, "tags", "tags=gift");
-        assert.deepStrictEqual(await tokens.allTextContents(), ["Gift idea"]);
-        assert.strictEqual(await input.inputValue(), "");
+        await outputIs(page, "text", "text=");
+        assert.isTrue(await isFocused(input));
 
-        // A picked tag leaves the list.
-        await input.pressSequentially("s");
-        await page.getByRole("option", { name: "Sale", exact: true }).waitFor();
-        assert.deepStrictEqual(
-          await page.getByRole("option").allTextContents(),
-          ["Sale", "Staff pick"],
-        );
-        await page.keyboard.press("Enter");
+        await input.click();
+        await page.getByRole("option", { name: "Sale" }).click();
         await outputIs(page, "tags", "tags=gift,sale");
+        assert.deepStrictEqual(await tokens.allTextContents(), [
+          "Gift idea",
+          "Sale",
+        ]);
+        assert.isTrue(await isFocused(input));
 
-        // Escape closes the list and keeps the tokens, closed or open.
-        await page.keyboard.press("Escape");
-        await page.getByRole("listbox").waitFor({ state: "hidden" });
-        await page.keyboard.press("Escape");
-        await page.waitForTimeout(300);
-        assert.strictEqual(
-          await page.locator("#tags").textContent(),
-          "tags=gift,sale",
-        );
+        await box.getByRole("button", { name: "Remove Gift idea" }).click();
+        await outputIs(page, "tags", "tags=sale");
+        assert.isTrue(await isFocused(input));
 
-        // Backspace in the empty input removes the last token.
         await page.keyboard.press("Backspace");
-        await outputIs(page, "tags", "tags=gift");
-        assert.deepStrictEqual(await tokens.allTextContents(), ["Gift idea"]);
-
-        // A token's remove button removes it, and focus stays in the input.
-        await page
-          .getByRole("button", { name: "Remove Gift idea", exact: true })
-          .click();
         await outputIs(page, "tags", "tags=");
         assert.strictEqual(await tokens.count(), 0);
-        assert.isTrue(
-          await input.evaluate((el) => el === document.activeElement),
-        );
+
+        await page.keyboard.type("ne");
+        await page.keyboard.press("Enter");
+        await outputIs(page, "tags", "tags=new");
+        await page.keyboard.type("sa");
+        await outputIs(page, "text", "text=sa");
+        await box.getByRole("button", { name: "Clear all" }).click();
+        await outputIs(page, "tags", "tags=");
+        await outputIs(page, "text", "text=");
+        assert.strictEqual(await input.inputValue(), "");
+        assert.strictEqual(await tokens.count(), 0);
       }),
     60_000,
   );
 
   it(
-    "stops adding at maxEntries",
+    "removes nothing while read-only",
     () =>
       withPage(async (page) => {
-        const input = page.getByRole("combobox", {
-          name: "Two tags",
-          exact: true,
-        });
-        for (const [query, value] of [
-          ["sa", "capped=sale"],
-          ["ne", "capped=sale,new"],
-        ] as const) {
-          await input.click();
-          await input.pressSequentially(query);
-          await page.getByRole("option").first().waitFor();
-          await page.keyboard.press("Enter");
-          await outputIs(page, "capped", value);
-        }
-
-        // At the limit, typing opens no list and Enter adds nothing.
-        await input.pressSequentially("gi");
-        await page.keyboard.press("Enter");
+        const { input, box, tokens } = fieldOf(page, "Read-only tags");
+        assert.strictEqual(await box.getByRole("button").count(), 0);
+        await input.click();
+        await page.getByRole("option", { name: "Sale" }).click();
+        await page.keyboard.press("Backspace");
+        await page.keyboard.press("Escape");
+        await page.getByRole("listbox").waitFor({ state: "hidden" });
+        await page.keyboard.press("Escape");
         await page.waitForTimeout(300);
-        assert.strictEqual(await page.getByRole("option").count(), 0);
-        assert.strictEqual(
-          await page.locator("#capped").textContent(),
-          "capped=sale,new",
-        );
+        assert.strictEqual(await tokens.count(), 2);
       }),
     60_000,
   );
