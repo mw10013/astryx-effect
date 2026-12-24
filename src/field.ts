@@ -578,6 +578,8 @@ export interface FieldControl {
   readonly status: FieldStatusType | undefined;
   readonly isAttached: boolean;
   readonly isDisabled: boolean;
+  /** The kit's `focused`; false in an `InputGroup`, whose field keeps none for each member. */
+  readonly isFocused: boolean;
   readonly isRequired: boolean;
   /**
    * The ids that describe the control where the kit doesn't: the message
@@ -676,6 +678,7 @@ export const TextField = <M>(
           status: options.props.invalid === true ? "error" : look.status?.type,
           isAttached: false,
           isDisabled: options.props.disabled === true || inputGroup.isDisabled,
+          isFocused: false,
           isRequired: resolveOptionality(look).isRequired,
           describedBy: inputGroup.describedBy,
           name: `${inputGroup.label} ${look.label}`,
@@ -738,6 +741,7 @@ export const TextField = <M>(
         status,
         isAttached,
         isDisabled,
+        isFocused: field.focused,
         isRequired,
         describedBy:
           [

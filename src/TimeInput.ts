@@ -1,22 +1,14 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `TimeInput`, its typed field for a fine pointer ported from
- * Astryx 0.7.23 `TimeInput/TimeInput.tsx` and drawn on the kit's
- * `TimeField`: the clock glyph and the typed time in Astryx's input box. The
- * field around it, its label, description and message box, is `field.ts`'s.
+ * Astryx's `TimeInput`, its typed field for a fine pointer: the kit's
+ * `TimeField` inside `field.ts`'s field, with the look of Astryx 0.7.23
+ * `TimeInput/TimeInput.tsx`.
  *
- * The behavior props, `key`, `props`, `onEmit` and `error`, are the kit's,
- * as `effect/ui/kit/TimeField` and `effect/ui/kit/Field` document them: the
- * value, `hourCycle`, `seconds`, `disabled`, `readOnly`, `name`, `required`
- * and `invalid`, with `now`, the time ArrowUp and ArrowDown step from while
- * the field is empty. The caller holds the value and handles `Committed`,
- * for a typed time, a step and the clear button.
- *
- * ArrowUp and ArrowDown step the value by `increment` minutes, wrapping at
- * midnight, and refuse a step past `min` or `max`, as Astryx's do. A typed
- * time outside them commits nothing and reverts, as text the kit can't read
- * does on blur, where Astryx keeps it and reports an entry error.
+ * The behavior is the kit's, as `effect/ui/kit/TimeField` documents it. It
+ * commits any valid time typed, so a rule such as opening hours is the app's:
+ * check the time and set `props.invalid` and `error`. The clear button sends
+ * the same `Committed`, with null.
  *
  * Left out: the bottom sheet and the native picker under a finger;
  * `statusVariant: 'tooltip'`, which hides the status message behind hover and
@@ -24,10 +16,8 @@
  */
 
 import * as stylex from "@stylexjs/stylex";
-import * as Schema from "effect/Schema";
-import * as Html from "effect/ui/html/Html";
+import type * as Html from "effect/ui/html/Html";
 import * as KitTimeField from "effect/ui/kit/TimeField";
-import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
 import { clearButton, fieldEnd } from "./DateInput.ts";
@@ -59,9 +49,6 @@ export type TimeInputStatusType = FieldStatusType;
 export type TimeInputLookStatusType = FieldLookStatusType;
 export type TimeInputStatusVariant = FieldStatusVariant;
 
-const { TimeOfDay } = KitTimeField;
-type TimeOfDay = KitTimeField.TimeOfDay;
-
 // Copied from Astryx 0.7.23 `TimeInput/TimeInput.tsx`; its `input` is
 // `TextInput.ts`'s.
 const styles = stylex.create({
@@ -76,170 +63,6 @@ const styles = stylex.create({
   },
 });
 
-const { locale: _locale, ...timeFields } = KitTimeField.TimeFieldProps.fields;
-
-/** The kit's `TimeFieldProps` without `locale`, and `now`. */
-export const TimeInputProps = Schema.Struct({
-  ...timeFields,
-  now: Schema.optional(TimeOfDay),
-});
-export type TimeInputProps = typeof TimeInputProps.Type;
-
-/** What the field emits: the kit's `Committed`, a null time when cleared. */
-export const TimeInputEvents = UiSchema.TaggedEnum({
-  Committed: { time: Schema.NullOr(TimeOfDay) },
-});
-
-const TimeInputMessage = UiSchema.TaggedEnum({
-  CommittedTimeInput: { time: Schema.NullOr(TimeOfDay) },
-  SteppedTimeInput: { up: Schema.Boolean },
-  FocusedTimeInput: {},
-  BlurredTimeInput: {},
-});
-
-const HeldProps = Schema.Struct({
-  ...TimeInputProps.fields,
-  min: Schema.optional(TimeOfDay),
-  max: Schema.optional(TimeOfDay),
-  increment: Schema.optional(Schema.Number),
-});
-type HeldProps = typeof HeldProps.Type;
-
-const pad = (n: number) => String(n).padStart(2, "0");
-
-/** The times a step or a typed time may reach. */
-export interface TimeBounds {
-  readonly min?: TimeOfDay | undefined;
-  readonly max?: TimeOfDay | undefined;
-}
-
-/** Astryx's `isTimeInRange`; equal-length spellings compare as times. */
-export const isTimeInRange = (time: TimeOfDay, bounds: TimeBounds) =>
-  (bounds.min === undefined || time >= bounds.min) &&
-  (bounds.max === undefined || time <= bounds.max);
-
-/**
- * Astryx's arrow step, its `adjustTime`: `increment` whole minutes, wrapping
- * at midnight, refused past `min` or `max`.
- */
-export const stepTime = (
-  from: TimeOfDay,
-  up: boolean,
-  options: TimeBounds & {
-    readonly increment?: number | undefined;
-    readonly seconds?: boolean | undefined;
-  },
-): TimeOfDay | undefined => {
-  const increment = options.increment ?? 1;
-  if (!Number.isInteger(increment)) return undefined;
-  const { hour, minute, second } = KitTimeField.timeOfDayParts(from);
-  const day = 24 * 60;
-  const total =
-    (((hour * 60 + minute + (up ? increment : -increment)) % day) + day) % day;
-  const seconds =
-    options.seconds === true && second !== 0 ? `:${pad(second)}` : "";
-  const time = TimeOfDay.make(
-    `${pad(Math.floor(total / 60))}:${pad(total % 60)}${seconds}`,
-  );
-  return isTimeInRange(time, options) ? time : undefined;
-};
-
-/** Whether a key steps the time up, down, or not at all. */
-export const stepKey = (key: Html.KeyPayload): boolean | undefined =>
-  key.composing || key.alt || key.ctrl || key.meta
-    ? undefined
-    : key.key === "ArrowUp"
-      ? true
-      : key.key === "ArrowDown"
-        ? false
-        : undefined;
-
-/** Astryx's hint in an empty time field with focus, for the kit's pattern. */
-export const timeHint = (pattern: string) =>
-  pattern.includes("a") ? "e.g., 2:30 PM" : "e.g., 14:30";
-
-/**
- * The kit's `TimeField`, with whether its input has focus in its Model, for
- * Astryx's hint. It passes `Committed` on when the time is in range, steps
- * the value with the arrows. Its parts are the kit's, its `input` with the
- * arrows and focus, and `clear`.
- */
-const HeldTimeInput = Html.component({
-  name: "AstryxTimeInput",
-  props: HeldProps,
-  model: Schema.Struct({ focused: Schema.Boolean }),
-  message: TimeInputMessage,
-  events: TimeInputEvents,
-  restore: false,
-}).make({
-  init: () => ({ focused: false }),
-  update: {
-    CommittedTimeInput: ($, { time }) =>
-      time !== null && !isTimeInRange(time, $.props)
-        ? $.model
-        : $.emit(TimeInputEvents.Committed({ time })),
-    SteppedTimeInput: ($, { up }) => {
-      const time = stepTime(
-        $.props.value ?? $.props.now ?? $.props.min ?? TimeOfDay.make("00:00"),
-        up,
-        $.props,
-      );
-      return time === undefined || time === $.props.value
-        ? $.model
-        : $.emit(TimeInputEvents.Committed({ time }));
-    },
-    FocusedTimeInput: ($) => $.evolve({ focused: true }),
-    BlurredTimeInput: ($) => $.evolve({ focused: false }),
-  },
-  parts: (p, model) => {
-    const locked = p.props.disabled === true || p.props.readOnly === true;
-    return p.child(KitTimeField.TimeField, {
-      props: {
-        value: p.props.value,
-        hourCycle: p.props.hourCycle,
-        seconds: p.props.seconds,
-        name: p.props.name,
-        form: p.props.form,
-        disabled: p.props.disabled,
-        readOnly: p.props.readOnly,
-        required: p.props.required,
-        locale: LOCALE,
-      },
-      onEmit: {
-        Committed: ({ time }) => TimeInputMessage.CommittedTimeInput({ time }),
-      },
-      parts: (field) => ({
-        ...field,
-        focused: model.focused,
-        input: p.part(field.input, (b) =>
-          b
-            .on("focus", () => TimeInputMessage.FocusedTimeInput())
-            .on("blur", () => TimeInputMessage.BlurredTimeInput())
-            .on(
-              "keydown",
-              (key) => {
-                const up = locked ? undefined : stepKey(key);
-                return up === undefined
-                  ? undefined
-                  : TimeInputMessage.SteppedTimeInput({ up });
-              },
-              { preventDefault: true },
-            ),
-        ),
-        clear: p.part("button", (b) =>
-          b
-            .attr("type", "button")
-            .on("click", () =>
-              TimeInputMessage.CommittedTimeInput({ time: null }),
-            ),
-        ),
-      }),
-    });
-  },
-});
-
-type HeldOptions<M> = Parameters<typeof HeldTimeInput<M>>[1];
-
 /** The props that draw the field, with Astryx's names and values. */
 export interface TimeInputLookProps extends FieldLookProps {
   /** `md` by default. */
@@ -250,21 +73,23 @@ export interface TimeInputLookProps extends FieldLookProps {
   readonly hasClear?: boolean | undefined;
   /** A spinner in the field, which disables it. */
   readonly isLoading?: boolean | undefined;
-  /** The earliest time a step or a typed time may reach. */
-  readonly min?: TimeOfDay | undefined;
-  /** The latest time a step or a typed time may reach. */
-  readonly max?: TimeOfDay | undefined;
-  /** The minutes ArrowUp adds and ArrowDown takes away; 1 by default. */
-  readonly increment?: number | undefined;
 }
 
 export interface TimeInputOptions<M> extends TimeInputLookProps {
   /** Names the instance under its parent; two fields there each need one. */
   readonly key?: string | undefined;
-  /** The kit's props, `locale` aside, `now`, and `Field`'s `invalid`. */
-  readonly props: TimeInputProps & { readonly invalid?: boolean | undefined };
-  /** `Committed`: the time, or null when cleared. */
-  readonly onEmit?: HeldOptions<M>["onEmit"];
+  /** The kit's props, `locale` aside, and `Field`'s `invalid`. */
+  readonly props: Omit<KitTimeField.TimeFieldProps, "locale"> & {
+    readonly invalid?: boolean | undefined;
+  };
+  /** The kit's `Committed`: the time, or null when cleared. */
+  readonly onEmit?:
+    | {
+        readonly Committed: (
+          event: KitTimeField.TimeFieldEvents,
+        ) => M | undefined;
+      }
+    | undefined;
   /** The kit's error part while `props.invalid`; "Invalid value", hidden, when left out. */
   readonly error?: string | undefined;
   /**
@@ -287,6 +112,16 @@ export const TimeInputOmittedProps = {
     rule: "kit-owns-it",
     reason: "The kit's and `Field`'s `props.disabled`.",
   },
+  min: {
+    rule: "kit-owns-it",
+    reason:
+      "The kit commits any valid time; the app checks it and sets `props.invalid` and `error`.",
+  },
+  max: { rule: "kit-owns-it", reason: "The app's check; see `min`." },
+  increment: {
+    rule: "kit-owns-it",
+    reason: "The kit's `TimeField` has no arrow stepping.",
+  },
   hasSeconds: { rule: "kit-owns-it", reason: "The kit's `props.seconds`." },
   hourFormat: {
     rule: "kit-owns-it",
@@ -295,7 +130,7 @@ export const TimeInputOmittedProps = {
   onEntryErrorChange: {
     rule: "kit-owns-it",
     reason:
-      "Text the kit's `TimeField` can't read, or a time out of range, reverts, so no entry error arises.",
+      "Text the kit's `TimeField` can't read reverts, so no entry error arises.",
   },
   entryErrorBehavior: {
     rule: "kit-owns-it",
@@ -377,8 +212,8 @@ export const timeSegment = <M>(
 /**
  * A labelled time field with Astryx's look, over the kit's `TimeField`: the
  * label, the description when there is one, the bordered box with the clock
- * glyph and the typed time, and the message box. The field keeps whether
- * its input has focus, so a view that draws several gives each a `key`.
+ * glyph and the typed time, and the message box. The kit keeps the text being
+ * typed, so a view that draws several gives each a `key`.
  */
 export const TimeInput = <M>(h: Html.H<M>, options: TimeInputOptions<M>) => {
   const group = options.inputGroup;
@@ -387,24 +222,18 @@ export const TimeInput = <M>(h: Html.H<M>, options: TimeInputOptions<M>) => {
   const isLoading = options.isLoading === true;
   const { isRequired } = resolveOptionality(options);
   const placeholder = options.placeholder ?? "Select a time";
-  return HeldTimeInput(h, {
+  return KitTimeField.TimeField(h, {
     key: options.key,
     props: {
       ...props,
-      min: options.min,
-      max: options.max,
-      increment: options.increment,
       disabled:
         props.disabled === true || group?.isDisabled === true || isLoading,
       required: props.required ?? isRequired,
+      locale: LOCALE,
     },
     onEmit: options.onEmit,
-    view: (time) => {
-      const hint =
-        time.focused && time.inputValue === "" && !time.disabled
-          ? timeHint(time.pattern)
-          : placeholder;
-      return TextField(h, {
+    view: (time) =>
+      TextField(h, {
         id: "time-input",
         look: options,
         props: { disabled: props.disabled, invalid },
@@ -415,6 +244,7 @@ export const TimeInput = <M>(h: Html.H<M>, options: TimeInputOptions<M>) => {
           status,
           isAttached,
           isDisabled,
+          isFocused,
           describedBy,
           name,
           boxXstyle,
@@ -444,8 +274,7 @@ export const TimeInput = <M>(h: Html.H<M>, options: TimeInputOptions<M>) => {
               textInputStyles.input,
               isOff && textInputStyles.inputDisabled,
             ])
-              .attr("placeholder", hint)
-              .attr("autocomplete", "off")
+              .attr("placeholder", isFocused ? time.pattern : placeholder)
               .attr("aria-label", name)
               .attr("aria-describedby", describedBy),
             trailing: [
@@ -454,16 +283,22 @@ export const TimeInput = <M>(h: Html.H<M>, options: TimeInputOptions<M>) => {
               options.hasClear === true &&
                 props.value !== null &&
                 !isOff &&
+                !time.readOnly &&
                 clearButton(
                   h,
                   `Clear ${options.label}`,
-                  time.clear(elementOf(h, "button")),
+                  h.button
+                    .attr("type", "button")
+                    .on("click", () =>
+                      options.onEmit?.Committed(
+                        KitTimeField.TimeFieldEvents.Committed({ time: null }),
+                      ),
+                    ),
                 ),
               ...fieldEnd(h, { isLoading: false, status, isAttached }),
             ],
           });
         },
-      });
-    },
+      }),
   });
 };

@@ -10,6 +10,16 @@ const TimeInputMeetingMessage = UiSchema.TaggedEnum({
   CommittedTime: { time: Schema.NullOr(TimeOfDay) },
 });
 
+const OPENS = TimeOfDay.make("08:00");
+const CLOSES = TimeOfDay.make("18:00");
+
+const errorOf = (time: TimeField.TimeOfDay | null) =>
+  time === null
+    ? "Choose a start time"
+    : time < OPENS || time > CLOSES
+      ? "Choose a time from 8 AM to 6 PM"
+      : undefined;
+
 export const TimeInputMeeting = Html.component({
   name: "TimeInputMeeting",
   model: Schema.Struct({ time: Schema.NullOr(TimeOfDay) }),
@@ -17,25 +27,20 @@ export const TimeInputMeeting = Html.component({
 }).make({
   init: () => ({ time: TimeOfDay.make("09:30") }),
   update: ($, { time }) => $.evolve({ time: () => time }),
-  view: (h, model) =>
-    TimeInput(h, {
+  view: (h, model) => {
+    const error = errorOf(model.time);
+    return TimeInput(h, {
       label: "Starts at",
       description:
         model.time === null ? "No time yet" : `Stored as ${model.time}`,
       hasClear: true,
       width: 240,
-      min: TimeOfDay.make("08:00"),
-      max: TimeOfDay.make("18:00"),
-      increment: 15,
-      props: {
-        value: model.time,
-        now: TimeOfDay.make("12:00"),
-        invalid: model.time === null,
-      },
-      error: "Choose a start time",
+      props: { value: model.time, invalid: error !== undefined },
+      error,
       onEmit: {
         Committed: ({ time }) =>
           TimeInputMeetingMessage.CommittedTime({ time }),
       },
-    }),
+    });
+  },
 });

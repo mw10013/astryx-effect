@@ -6,7 +6,7 @@ import { chromium } from "playwright";
 import { createServer } from "vite";
 
 describe("TimeInput", () => {
-  it("takes a typed time, steps with the arrows inside min and max, and clears", async () => {
+  it("commits a typed time, reverts unreadable text, shows the app's error, and clears", async () => {
     const server = await createServer({
       configFile: false,
       root: path.join(import.meta.dirname, "time-input-client"),
@@ -29,41 +29,33 @@ describe("TimeInput", () => {
       assert.strictEqual(await output.textContent(), "time=09:00");
       assert.strictEqual(await input.inputValue(), "9:00 AM");
 
-      // A typed time commits on Enter.
       await input.fill("2:30 pm");
       await input.press("Enter");
       assert.strictEqual(await output.textContent(), "time=14:30");
       assert.strictEqual(await input.inputValue(), "2:30 PM");
 
-      // A typed time past max commits nothing and reverts on blur.
-      await input.fill("7:00 pm");
+      await input.fill("3:15 pm");
       await input.press("Tab");
-      assert.strictEqual(await output.textContent(), "time=14:30");
-      assert.strictEqual(await input.inputValue(), "2:30 PM");
+      assert.strictEqual(await output.textContent(), "time=15:15");
 
-      // The arrows step by the increment and stop at max.
-      await input.focus();
-      await input.press("ArrowUp");
-      assert.strictEqual(await output.textContent(), "time=14:45");
-      await input.press("ArrowDown");
-      await input.press("ArrowDown");
-      assert.strictEqual(await output.textContent(), "time=14:15");
-      await input.fill("5:50 pm");
+      await input.fill("teatime");
+      await input.press("Tab");
+      assert.strictEqual(await output.textContent(), "time=15:15");
+      assert.strictEqual(await input.inputValue(), "3:15 PM");
+
+      const error = page.getByRole("alert");
+      assert.strictEqual(await error.count(), 0);
+      await input.fill("7:00 pm");
       await input.press("Enter");
-      await input.press("ArrowUp");
-      assert.strictEqual(await output.textContent(), "time=17:50");
+      assert.strictEqual(await output.textContent(), "time=19:00");
+      assert.strictEqual(await error.textContent(), "Closed then");
+      assert.strictEqual(await input.getAttribute("aria-invalid"), "true");
 
-      // The clear button empties the field, and the empty focused field
-      // shows the format hint; the arrows then step from `now`.
-      await page.getByRole("button", { name: "Clear Start time" }).click();
+      const clear = page.getByRole("button", { name: "Clear Start time" });
+      await clear.click();
       assert.strictEqual(await output.textContent(), "time=none");
-      await input.focus();
-      assert.strictEqual(
-        await input.getAttribute("placeholder"),
-        "e.g., 2:30 PM",
-      );
-      await input.press("ArrowUp");
-      assert.strictEqual(await output.textContent(), "time=12:15");
+      assert.strictEqual(await input.inputValue(), "");
+      assert.strictEqual(await clear.count(), 0);
     } finally {
       await browser.close();
       await server.close();
