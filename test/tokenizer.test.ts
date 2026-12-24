@@ -35,6 +35,19 @@ const outputIs = (page: Page, id: string, text: string) =>
     { timeout: 2000 },
   );
 
+const ownTags = (page: Page) =>
+  page.getByRole("combobox", { name: "Own tags", exact: true });
+
+const rowsFor = async (page: Page, query: string) => {
+  const input = ownTags(page);
+  await input.click();
+  await input.fill("");
+  await page.getByRole("listbox").waitFor({ state: "hidden" });
+  await input.fill(query);
+  await page.getByRole("listbox").waitFor();
+  return page.getByRole("option").allTextContents();
+};
+
 describe("Tokenizer", () => {
   it(
     "adds a token for each match picked, and removes them by Backspace and the remove button",
@@ -130,6 +143,71 @@ describe("Tokenizer", () => {
           await page.locator("#capped").textContent(),
           "capped=sale,new",
         );
+      }),
+    60_000,
+  );
+
+  it(
+    "keeps the field when the last row for an item's value is picked and removed",
+    () =>
+      withPage(async (page) => {
+        const input = ownTags(page);
+        await input.click();
+        await input.pressSequentially("gift");
+        await page.getByRole("option").last().click();
+        await outputIs(page, "made", "made=gift");
+        await page.keyboard.press("Backspace");
+        await outputIs(page, "made", "made=");
+        assert.strictEqual(await input.count(), 1);
+      }),
+    60_000,
+  );
+
+  it(
+    "offers the item whose value is the query, not a create row, whatever its label",
+    () =>
+      withPage(async (page) => {
+        assert.deepStrictEqual(await rowsFor(page, "gift"), ["Gift idea"]);
+        assert.deepStrictEqual(await rowsFor(page, "promo"), ["Discounted"]);
+      }),
+    60_000,
+  );
+
+  it(
+    "creates and removes a token whose text is an item's value in another letter case",
+    () =>
+      withPage(async (page) => {
+        assert.deepStrictEqual(await rowsFor(page, "GIFT"), [
+          "Gift idea",
+          'Create "GIFT"',
+        ]);
+        await page
+          .getByRole("option", { name: 'Create "GIFT"', exact: true })
+          .click();
+        await outputIs(page, "made", "made=GIFT");
+        await page.keyboard.press("Backspace");
+        await outputIs(page, "made", "made=");
+        assert.deepStrictEqual(await rowsFor(page, "gift"), [
+          "Gift idea",
+          "GIFT",
+        ]);
+      }),
+    60_000,
+  );
+
+  it(
+    "offers no row for a picked item's value until the item is removed",
+    () =>
+      withPage(async (page) => {
+        await rowsFor(page, "promo");
+        await page.getByRole("option").last().click();
+        await outputIs(page, "made", "made=promo");
+        assert.deepStrictEqual(await rowsFor(page, "promo"), []);
+        await ownTags(page).fill("");
+        await page.keyboard.press("Backspace");
+        await outputIs(page, "made", "made=");
+        assert.strictEqual(await ownTags(page).count(), 1);
+        assert.deepStrictEqual(await rowsFor(page, "promo"), ["Discounted"]);
       }),
     60_000,
   );

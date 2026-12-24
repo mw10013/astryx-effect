@@ -19,11 +19,14 @@
  * Astryx's `searchSource` is `props.items`. The tokenizer lists the items
  * the kit's matcher finds for the query, without the picked ones, up to
  * `maxMenuItems`, and with `hasCreate` a `Create "<query>"` row after them
- * while no item's label is the query. It emits `Queried` as the query
- * changes, so an app that searches a server-side list replaces `items` with
- * the results, and sets `props.filter` to `none` when the server matches
- * otherwise. The picks are items, value and label, so a token keeps its
- * label once the results no longer hold it.
+ * while no item's label is the query. Unlike Astryx's, when the query is an
+ * unpicked item's value, that row is the item instead of the create row: a
+ * created item's value is its text, so creating it would give two items one
+ * value. Values are compared by case, labels are not. It emits `Queried` as
+ * the query changes, so an app that searches a server-side list replaces
+ * `items` with the results, and sets `props.filter` to `none` when the server
+ * matches otherwise. The picks are items, value and label, so a token keeps
+ * its label once the results no longer hold it.
  *
  * The tokenizer holds whether its list is open and the query, and grants
  * every request, as `Typeahead` does. With `hasEntriesOnFocus`, focus opens
@@ -314,7 +317,8 @@ const isAtMaxOf = (props: HeldProps) =>
 
 /**
  * The rows the list draws for a query: the matching items not picked, up to
- * `maxMenuItems`, then the create row while no label is the query.
+ * `maxMenuItems`, then, while no label is the query, the create row, or the
+ * item that already has the query as its value.
  */
 const rowsOf = (props: HeldProps, query: string): readonly TokenizerItem[] => {
   if (isAtMaxOf(props)) return [];
@@ -333,12 +337,12 @@ const rowsOf = (props: HeldProps, query: string): readonly TokenizerItem[] => {
     [...props.value, ...results].some(
       ({ label }) => label.toLowerCase() === lower,
     );
-  return props.hasCreate && trimmed !== "" && !isTaken
-    ? [
-        ...results,
-        { value: `${CREATE}${trimmed}`, label: `Create "${trimmed}"` },
-      ]
-    : results;
+  if (!props.hasCreate || trimmed === "" || isTaken) return results;
+  const itemOrCreate = props.items.find(({ value }) => value === trimmed) ?? {
+    value: `${CREATE}${trimmed}`,
+    label: `Create "${trimmed}"`,
+  };
+  return results.includes(itemOrCreate) ? results : [...results, itemOrCreate];
 };
 
 const valuesOf = (value: KitCombobox.ComboboxValue): readonly string[] =>
@@ -464,7 +468,7 @@ export interface TokenizerLookProps extends FieldLookProps {
   readonly maxEntries?: number | undefined;
   /** A button that removes every token. */
   readonly hasClear?: boolean | undefined;
-  /** A `Create "<query>"` row after the matches while no label is the query. */
+  /** A `Create "<query>"` row after the matches while no label or value is it. */
   readonly hasCreate?: boolean | undefined;
   /** Opens the list on focus, before anything is typed. */
   readonly hasEntriesOnFocus?: boolean | undefined;

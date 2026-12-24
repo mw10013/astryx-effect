@@ -23,11 +23,14 @@
         { value: "gift", label: "Gift idea" },
         { value: "staff", label: "Staff pick" },
       ];
+      const OFFERED = [...TAGS, { value: "promo", label: "Discounted" }];
       const Items = Schema.Array(TokenizerItem);
 
       const Message = UiSchema.TaggedEnum({
         PickedTags: { value: Items },
         PickedCapped: { value: Items },
+        PickedMade: { value: Items },
+        CreatedMade: { value: Items },
         Queried: { query: Schema.String },
       });
 
@@ -36,14 +39,28 @@
         model: Schema.Struct({
           tags: Items,
           capped: Items,
+          made: Items,
+          offered: Items,
           query: Schema.String,
         }),
         message: Message,
       }).make({
-        init: () => ({ tags: [], capped: [], query: "" }),
+        init: () => ({
+          tags: [],
+          capped: [],
+          made: [],
+          offered: OFFERED,
+          query: "",
+        }),
         update: {
           PickedTags: ($, { value }) => $.evolve({ tags: () => value }),
           PickedCapped: ($, { value }) => $.evolve({ capped: () => value }),
+          PickedMade: ($, { value }) => $.evolve({ made: () => value }),
+          CreatedMade: ($, { value }) =>
+            $.evolve({
+              made: () => value,
+              offered: (offered) => [...offered, ...value.slice(-1)],
+            }),
           Queried: ($, { query }) => $.evolve({ query: () => query }),
         },
         view: (h, model) =>
@@ -70,6 +87,20 @@
                 Queried: () => undefined,
               },
             }),
+            Tokenizer(h, {
+              key: "made",
+              label: "Own tags",
+              hasCreate: true,
+              props: { items: model.offered, value: model.made },
+              onEmit: {
+                Picked: ({ value }) => Message.PickedMade({ value }),
+                Created: ({ value }) => Message.CreatedMade({ value }),
+                Queried: () => undefined,
+              },
+            }),
+            h.output
+              .attr("id", "made")
+              .children(`made=${model.made.map((tag) => tag.value).join(",")}`),
             h.output
               .attr("id", "tags")
               .children(`tags=${model.tags.map((tag) => tag.value).join(",")}`),

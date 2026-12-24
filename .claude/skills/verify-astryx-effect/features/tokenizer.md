@@ -5,7 +5,7 @@ A searchable multi-select. Typing filters the list, Enter adds the highlighted i
 ## Sub-features
 
 - `tk-pick`: focus opens the list without the picked items. Typing filters it with a contains match and highlights the first row. ArrowDown and ArrowUp move the highlight, and Enter adds the row as the last token, clears the query and closes the list. Comma commits nothing.
-- `tk-create`: with `hasCreate`, a `Create "<query>"` row follows the matches, and picking it adds the query as a token. A query that is already a token's label, in any case, gets no such row, so a duplicate can't be added.
+- `tk-create`: with `hasCreate`, a `Create "<query>"` row follows the matches, and picking it adds the query as a token. A query that is already a token's label, in any case, gets no such row, so a duplicate can't be added. Nor does a query that is an item's `value`, letter case included: the last row is then that item, whatever its label, and a picked item's value adds no row.
 - `tk-backspace`: Backspace in the empty input removes the last token. With text in the input, it only edits the text.
 - `tk-chip-keys`: ArrowLeft from the start of the input focuses the last token. ArrowLeft and ArrowRight move between tokens and back to the input. Delete or Backspace removes the focused token.
 - `tk-remove`: a token's "Remove <label>" button removes that token, "Clear all" removes every one, and focus is in the input afterwards.
@@ -14,7 +14,7 @@ A searchable multi-select. Typing filters the list, Enter adds the highlighted i
 ## How to get to it (user POV)
 
 - `${URL}components/tokenizer`, example "Tag picker" (`combobox "Tags"`, the only combobox on the page). Source: `site/showcase/tokenizer/examples/TokenizerTags.ts`. Items: Vintage, Handmade, Linen, Wool, Gift idea, On sale, New arrival. Vintage and Handmade start picked. It sets `hasCreate`, `hasClear`, `hasEntriesOnFocus` and `maxEntries: 5`.
-- Browser test: `test/tokenizer.test.ts`, page `test/tokenizer-client/index.html`, with `combobox "Tags"` and `combobox "Two tags"` (`maxEntries` of 2). It writes `tags=`, `query=` and `capped=` to `<output>`s. It covers picking, Escape, Backspace, the remove button and the limit. It does not cover the token arrow keys, creating or "Clear all".
+- Browser test: `test/tokenizer.test.ts`, page `test/tokenizer-client/index.html`, with `combobox "Tags"` and `combobox "Two tags"` (`maxEntries` of 2). It writes `tags=`, `query=` and `capped=` to `<output>`s. It covers picking, Escape, Backspace, the remove button and the limit. `combobox "Own tags"` (`hasCreate`, writes `made=`) covers a query that is an item's `value`, in the same letter case and another, picked and not. It does not cover the token arrow keys or "Clear all".
 
 ## Driving it with Playwright CLI and inspect
 
@@ -85,6 +85,38 @@ $B --raw run-code 'async (page) => {
     query,
     await page.getByRole("option").allTextContents(),
   ];
+}'
+```
+
+**Type an item's value, then create it in another case.** Returns `[["Gift idea"],["Gift idea","Create \"GIFT\""],["Vintage","Handmade","GIFT"],["Vintage","Handmade"],["Gift idea","GIFT"]]`: the rows for "gift", the value of Gift idea, then for "GIFT", which is a new value, the tokens after creating it and after Backspace, and the rows for "gift" again. A field that is gone after the Backspace means that two rows share a value.
+
+```sh
+$B --raw run-code 'async (page) => {
+  await page.reload();
+  const field = page.getByRole("combobox", { name: "Tags", exact: true });
+  const tokens = () => page.locator("[data-combobox-chip]").allTextContents();
+  const rows = () => page.getByRole("option").allTextContents();
+  await field.click();
+  await field.pressSequentially("gift");
+  await page.getByRole("option", { name: "Linen" }).waitFor({ state: "detached" });
+  const seen = [await rows()];
+  await field.fill("GIFT");
+  const create = page.getByRole("option", {
+    name: `Create "GIFT"`,
+    exact: true,
+  });
+  await create.waitFor();
+  seen.push(await rows());
+  await create.click();
+  const remove = page.getByRole("button", { name: "Remove GIFT", exact: true });
+  await remove.waitFor();
+  seen.push(await tokens());
+  await page.keyboard.press("Backspace");
+  await remove.waitFor({ state: "detached" });
+  seen.push(await tokens());
+  await field.fill("gift", { timeout: 3000 });
+  await page.getByRole("option", { name: "GIFT", exact: true }).waitFor();
+  return [...seen, await rows()];
 }'
 ```
 
@@ -244,12 +276,11 @@ $B --raw run-code 'async (page) => {
 - **Read the token keys.** ArrowLeft in the input is a `PressedInputKey` with the command `HtmlCommand.focus` on `ComboboxChip[handmade]`. Arrow moves from one token to another log no key message. Delete on a token, and a press on its remove button, log `RequestedChipRemoval` with the token's `value`, then `PickedTokenizer` and `PickedTags`.
 - **End state.** `get_state` on `AstryxTokenizer[]` returns the Model `{"open": …, "query": …}`. The tokens are not in it: they are its `value` prop, and `tags` in the Model of `TokenizerTags[]`, beside `created`.
 - **Proof.** `$B screenshot --filename .verify/$RUN/tokenizer.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
-- **Regression.** `vp test run test/tokenizer.test.ts`: 2 tests. Add the bug's journey as a new case before the fix.
+- **Regression.** `vp test run test/tokenizer.test.ts`: 6 tests. Add the bug's journey as a new case before the fix.
 - **Look.** `vp run parity --only Tokenizer`: 28 cases, all matching, with no expected differences.
 
 ## Gotchas
 
-- **Open bug, seen 2026-12-23: creating a tag whose text is another item's `value` breaks the field.** Type `gift`: the list offers `Gift idea` and `Create "gift"`, since only labels are compared. Pick the create row, then remove the new token by Backspace or its button. The whole field disappears from the page, and the console logs `two siblings share the key div[gift]`. Inspect shows `Failed view` on `Combobox[]/Field[]`. The created item takes the query as its value (`PickedTokenizer` in `src/Tokenizer.ts`), so once it is unpicked, the list draws two rows with the value `gift`. `sale` and `new` are the same kind of query. A reload restores the page.
 - Focus on a token also opens the list here, because `hasEntriesOnFocus` opens it on any `focusin` in the box. A remove or clear button pressed while focus is outside the field puts focus in the input, so the list opens then too. After Escape, with focus already in the input, the press leaves the list closed. Neither is a bug.
 - A `PickedTokenizer` row says `"changed": false`. That is normal: the port emits the new selection and holds none of it.
 - The tokens keep the order they were picked in, and a removed item goes back to its own place in the list (`rowsOf` in `src/Tokenizer.ts` filters `items` in order).
