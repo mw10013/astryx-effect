@@ -12,4 +12,5 @@ export const witnesses: readonly string[] = [
   "TimeInput/bounded/form/value: tab to clear, Enter, press send",
   "TimeInput/bounded/form/value: tab to field, ControlOrMeta+A, Backspace, press clear, press send",
   'TimeInput/bounded/form/value: tab to field, ControlOrMeta+A, type "7:00 pm", press clear, press send',
+  'TimeInput/bounded/form/value: tab to field, ControlOrMeta+A, type "2:00 pm", Enter, ArrowUp, ArrowUp, press send',
 ];
