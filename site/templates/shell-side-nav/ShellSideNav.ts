@@ -1,9 +1,9 @@
 import {
-  colorVars,
   durationVars,
   spacingVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
+import { AppShell } from "astryx-effect/AppShell.ts";
 import { Button } from "astryx-effect/Button.ts";
 import { Card } from "astryx-effect/Card.ts";
 import { AlertDialog } from "astryx-effect/Dialog.ts";
@@ -16,7 +16,7 @@ import { Icon } from "astryx-effect/Icon.ts";
 import { IconButton } from "astryx-effect/IconButton.ts";
 import { Layout, LayoutContent, LayoutFooter } from "astryx-effect/Layout.ts";
 import { NavIcon } from "astryx-effect/NavIcon.ts";
-import { SideNav } from "astryx-effect/SideNav.ts";
+import { SideNav, type SideNavRenderMode } from "astryx-effect/SideNav.ts";
 import { SideNavHeading } from "astryx-effect/SideNavHeading.ts";
 import { SideNavItem } from "astryx-effect/SideNavItem.ts";
 import { SideNavSection } from "astryx-effect/SideNavSection.ts";
@@ -176,6 +176,9 @@ const demoToast = (chat: string, verb: string) =>
   });
 
 const ShellSideNavMessage = UiSchema.TaggedEnum({
+  RequestedOpenNav: {},
+  RequestedCloseNav: {},
+  PressedNavLink: {},
   ChangedNavCollapsed: { isCollapsed: Schema.Boolean },
   ResizedNav: { width: Schema.Number },
   ToggledWorkspace: { name: WorkspaceName, open: Schema.Boolean },
@@ -189,6 +192,7 @@ const Message = ShellSideNavMessage;
 type Message = typeof Message.Type;
 
 const Model = Schema.Struct({
+  isNavOpen: Schema.Boolean,
   isNavCollapsed: Schema.Boolean,
   navWidth: Schema.Number,
   closedWorkspaces: Schema.Array(WorkspaceName),
@@ -198,20 +202,8 @@ const Model = Schema.Struct({
 type Model = typeof Model.Type;
 
 const styles = stylex.create({
-  // Astryx's AppShell at `height="fill"`, capped to the preview frame.
-  shell: {
-    display: "flex",
-    height: "100dvh",
-    maxHeight: "100%",
-    overflow: "clip",
-    backgroundColor: colorVars["--color-background-body"],
-  },
-  main: {
-    flex: 1,
-    minWidth: 0,
-    height: "100%",
-    backgroundColor: colorVars["--color-background-surface"],
-  },
+  // Capped to the preview frame.
+  shell: { maxHeight: "100%" },
   // Layout's `contentWidth={768}`.
   contentColumn: {
     width: "100%",
@@ -276,8 +268,8 @@ const section = <M>(
 ) => SideNavSection(h, { title, isHeaderHidden: true, children: items });
 
 /** A top-level link row; on the collapsed rail, its icon alone. */
-const linkItem = <M>(
-  h: Html.H<M>,
+const linkItem = (
+  h: Html.H<Message>,
   model: Model,
   { label, icon }: { readonly label: string; readonly icon: Glyph },
 ) =>
@@ -286,7 +278,7 @@ const linkItem = <M>(
     icon,
     href: "#",
     isNavCollapsed: model.isNavCollapsed,
-  });
+  }).on("click", Message.PressedNavLink());
 
 const conversationItem = (
   h: Html.H<Message>,
@@ -337,7 +329,9 @@ const conversationItem = (
           }),
       }),
     ),
-  }).class(sx(styles.revealContainer, isMenuOpen && styles.revealActive));
+  })
+    .class(sx(styles.revealContainer, isMenuOpen && styles.revealActive))
+    .on("click", Message.PressedNavLink());
 };
 
 /**
@@ -367,8 +361,13 @@ const workspaceItem = (
     ),
   });
 
-const sideNav = (h: Html.H<Message>, model: Model) =>
+const sideNav = (
+  h: Html.H<Message>,
+  model: Model,
+  renderMode: SideNavRenderMode,
+) =>
   SideNav(h, {
+    renderMode,
     collapsible: {
       isCollapsed: model.isNavCollapsed,
       onCollapsedChange: (isCollapsed) =>
@@ -455,7 +454,7 @@ const confirmDialog = (h: Html.H<Message>, model: Model) =>
  * are placeholder cards. The nav collapses to an icon rail, where each row's
  * label shows in a tooltip and each workspace opens its conversations in a
  * flyout, and resizes by its edge; each conversation's options menu shows a demo toast, and its
- * Delete asks to confirm first.
+ * Delete asks to confirm first. Below 768px the nav is in a drawer.
  */
 export const ShellSideNav = Html.component({
   name: "ShellSideNav",
@@ -463,6 +462,7 @@ export const ShellSideNav = Html.component({
   message: ShellSideNavMessage,
 }).make({
   init: () => ({
+    isNavOpen: false,
     isNavCollapsed: false,
     navWidth: NAV_WIDTH.default,
     closedWorkspaces: [],
@@ -470,6 +470,9 @@ export const ShellSideNav = Html.component({
     confirmingDelete: null,
   }),
   update: {
+    RequestedOpenNav: ($) => $.evolve({ isNavOpen: true }),
+    RequestedCloseNav: ($) => $.evolve({ isNavOpen: false }),
+    PressedNavLink: ($) => $.evolve({ isNavOpen: false }),
     ChangedNavCollapsed: ($, { isCollapsed }) =>
       $.evolve({ isNavCollapsed: () => isCollapsed }),
     ResizedNav: ($, { width }) => $.evolve({ navWidth: () => width }),
@@ -508,43 +511,57 @@ export const ShellSideNav = Html.component({
     },
   },
   view: (h, model) =>
-    h.div.class(sx(styles.shell)).children(
-      sideNav(h, model),
-      h.div
-        .class(sx(styles.main))
-        .attr("role", "main")
-        .children(
-          Layout(h, {
-            height: "fill",
-            content: LayoutContent(h, { padding: 6 }).children(
-              VStack(h, { gap: 5, xstyle: styles.contentColumn }).children(
-                ...MESSAGES.map((message) =>
-                  HStack(h, {
-                    hAlign: message.role === "assistant" ? "start" : "end",
-                  }).children(
-                    Card(h, {
-                      variant: "muted",
-                      padding: 0,
-                      width: message.width,
-                      height: message.height,
-                    }),
-                  ),
+    AppShell(h, {
+      xstyle: styles.shell,
+      sideNav: (renderMode) =>
+        sideNav(
+          h,
+          {
+            ...model,
+            // The rail is the wide layout's alone.
+            isNavCollapsed: model.isNavCollapsed && renderMode === "default",
+          },
+          renderMode,
+        ),
+      mobileNav: {
+        props: { open: model.isNavOpen },
+        onEmit: {
+          RequestedOpen: () => Message.RequestedOpenNav(),
+          RequestedClose: () => Message.RequestedCloseNav(),
+        },
+      },
+      children: [
+        Layout(h, {
+          height: "fill",
+          content: LayoutContent(h, { padding: 6 }).children(
+            VStack(h, { gap: 5, xstyle: styles.contentColumn }).children(
+              ...MESSAGES.map((message) =>
+                HStack(h, {
+                  hAlign: message.role === "assistant" ? "start" : "end",
+                }).children(
+                  Card(h, {
+                    variant: "muted",
+                    padding: 0,
+                    width: message.width,
+                    height: message.height,
+                  }),
                 ),
               ),
             ),
-            footer: LayoutFooter(
-              h,
-              {},
-              Card(h, {
-                variant: "muted",
-                padding: 0,
-                width: "100%",
-                height: 56,
-                xstyle: styles.contentColumn,
-              }),
-            ),
-          }),
-          confirmDialog(h, model),
-        ),
-    ),
+          ),
+          footer: LayoutFooter(
+            h,
+            {},
+            Card(h, {
+              variant: "muted",
+              padding: 0,
+              width: "100%",
+              height: 56,
+              xstyle: styles.contentColumn,
+            }),
+          ),
+        }),
+        confirmDialog(h, model),
+      ],
+    }),
 });

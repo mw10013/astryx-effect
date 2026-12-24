@@ -144,7 +144,6 @@ These come from the 52 issues of the overnight run and its undone pull requests.
 | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | --------------------------------------------------------------- |
 | MultiSelector with search                                     | Presses Enter on the empty, closed selector. The list does not stay open.                                                                                       | #224                   | Kit                                                             |
 | MultiSelector without search, date and time inputs, FileInput | Presses the clear button, or empties a TimeInput and presses Tab. Focus goes to the page.                                                                       | #225, #232, #269, #290 | Port. FileInput not run                                         |
-| AppShell                                                      | Drags the mouse over text to select it. The drawer swipes closed.                                                                                               | #245                   | Port. Not run                                                   |
 | DateRangeInput                                                | Picks one day, or a range shorter than the app wants. The field accepts it.                                                                                     | #231                   | The app's rule, shown with `props.invalid` and `error`          |
 | DateInput                                                     | Types a date that the calendar shows as unavailable. The field accepts it.                                                                                      | #235                   | Kit, documented                                                 |
 | MultiSelector, Tokenizer, Typeahead                           | Types text and presses Enter with no row highlighted. The list closes and the form around it submits.                                                           | #243, #249, #256       | Kit, documented                                                 |
@@ -230,22 +229,6 @@ These are `SelectableCard`, `ClickableCard` and `clickableContainer.ts`.
 | -------------------------------------------------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------- | ------- |
 | A plain Close button that calls the caller's `onEmit`                            | `Lightbox.ts:361-372`, `458-460`              | The `close` part. `kit/Dialog.ts:1727-1735`                             | delete  |
 | Next and Previous turn off natively at the end, so focus goes to the page (#289) | `Lightbox.ts:397`, `Pagination.ts:224`, `239` | `focusableWhenDisabled` keeps the button focused. `kit/Button.ts:26-28` | thin    |
-
-### AppShell
-
-| What the port does                                                      | Where                                       | Effect's way                                                                | Verdict |
-| ----------------------------------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------- | ------- |
-| Reads clicks in the drawer by tag and class name, to close it on a pick | `AppShell.ts:467-500`, `544-550`, `748-751` | The app knows when it navigates, so it decides `open`. `kit/Drawer.ts:7-10` | thin    |
-| Focuses main from a click listener on the skip link                     | `AppShell.ts:107-121`, `780`                | None. Chromium does it. Check in Firefox and Safari first.                  | delete  |
-| The drawer skips the `content` part                                     | `AppShell.ts:748-752`                       | As in `Drawer.ts`. `kit/Drawer.ts:22`, `kit/Drawer.ts:40-41`                | thin    |
-
-### SideNavItem
-
-| What the port does                              | Where                                      | Effect's way                                                                                                                  | Verdict |
-| ----------------------------------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | ------- |
-| Stops a disabled row's clicks with a mount      | `SideNavItem.ts:382-396`, `652`            | `Button` with `disabled` and `focusableWhenDisabled`. `kit/Button.ts:26-28`                                                   | thin    |
-| Closes the rail's flyout on any click inside it | `SideNavItem.ts:398-407`, `449-455`, `803` | `closeOnClick` on each `NavigationMenu` link. Probe first, since the rows are separate views. `kit/NavigationMenu.ts:644-647` | thin    |
-| CSS padding for the flyout's gap                | `SideNavItem.ts:280`                       | `sideOffset: 4`. `kit/Popover.ts:54-57`                                                                                       | thin    |
 
 ### Table
 

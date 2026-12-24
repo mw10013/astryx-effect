@@ -12,7 +12,7 @@ import { hstack, text } from "#parity/shared/cases.ts";
  */
 type AppShellProps = Omit<
   PortAppShellProps<never>,
-  "children" | "topNav" | "banner" | "sideNav" | "xstyle"
+  "children" | "topNav" | "banner" | "sideNav" | "mobileNav" | "xstyle"
 > & {
   readonly topNav?: Node | undefined;
   readonly sideNav?: NodeOf<"SideNav"> | undefined;
