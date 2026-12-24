@@ -10,7 +10,7 @@ import {
 /** A time field, its times written as `HH:mm` as both sides read them. */
 export type TimeInputSpec = Omit<
   TimeInputLookProps,
-  "containerXstyle" | "controlXstyle" | "min" | "max"
+  "containerXstyle" | "controlXstyle"
 > & {
   readonly value?: string | undefined;
   readonly isDisabled?: boolean | undefined;
@@ -122,15 +122,10 @@ export const cases: readonly Case[] = [
   { id: "time-input-loading", width: W, node: timeInput({ isLoading: true }) },
   { id: "time-input-width", width: W, node: timeInput({ width: 180 }) },
   {
+    // With a value: the empty field's hint is the kit's `pattern`.
     id: "time-input-focus-visible",
     width: W,
-    node: ringRoom(timeInput()),
-    state: { pseudo: "focus-visible", target: LABEL },
-  },
-  {
-    id: "time-input-focus-visible-24h",
-    width: W,
-    node: ringRoom(timeInput({ hourFormat: "24h" })),
+    node: ringRoom(timeInput({ value: "14:30" })),
     state: { pseudo: "focus-visible", target: LABEL },
   },
   {

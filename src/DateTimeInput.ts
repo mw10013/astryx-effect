@@ -15,11 +15,10 @@
  * value's time, else the time typed before it, else `now`; a time waits for
  * a day before it emits. `min` and `max` bound the days, and the times on
  * their days, as Astryx's do. ArrowUp and ArrowDown step the time by
- * `timeIncrement` minutes, as `TimeInput`'s.
+ * `timeIncrement` minutes.
  *
  * The date input is the kit's `DateField`, showing the locale's numeric
- * date, and text either field can't read, or a time out of range, reverts,
- * as `DateInput` and `TimeInput` describe.
+ * date, and text either field can't read, or a time out of range, reverts.
  *
  * Left out: the preset-time list; the bottom sheet and the native pickers
  * under a finger; calendar systems other than Gregorian.
@@ -65,14 +64,7 @@ import {
 } from "./internal.ts";
 import { LOCALE } from "./locale.ts";
 import { inputRowSizeStyles, textInputStyles } from "./TextInput.ts";
-import {
-  isTimeInRange,
-  stepKey,
-  stepTime,
-  type TimeBounds,
-  timeHint,
-  timeSegment,
-} from "./TimeInput.ts";
+import { timeSegment } from "./TimeInput.ts";
 
 export type DateTimeInputSize = "sm" | "md" | "lg";
 
@@ -130,6 +122,57 @@ const DateTimeInputMessage = UiSchema.TaggedEnum({
 });
 
 const pad = (n: number) => String(n).padStart(2, "0");
+
+/** The times a step or a typed time may reach. */
+interface TimeBounds {
+  readonly min?: TimeOfDay | undefined;
+  readonly max?: TimeOfDay | undefined;
+}
+
+/** Astryx's `isTimeInRange`; equal-length spellings compare as times. */
+const isTimeInRange = (time: TimeOfDay, bounds: TimeBounds) =>
+  (bounds.min === undefined || time >= bounds.min) &&
+  (bounds.max === undefined || time <= bounds.max);
+
+/**
+ * Astryx's arrow step, its `adjustTime`: `increment` whole minutes, wrapping
+ * at midnight, refused past `min` or `max`.
+ */
+const stepTime = (
+  from: TimeOfDay,
+  up: boolean,
+  options: TimeBounds & {
+    readonly increment?: number | undefined;
+    readonly seconds?: boolean | undefined;
+  },
+): TimeOfDay | undefined => {
+  const increment = options.increment ?? 1;
+  if (!Number.isInteger(increment)) return undefined;
+  const { hour, minute, second } = KitTimeField.timeOfDayParts(from);
+  const day = 24 * 60;
+  const total =
+    (((hour * 60 + minute + (up ? increment : -increment)) % day) + day) % day;
+  const seconds =
+    options.seconds === true && second !== 0 ? `:${pad(second)}` : "";
+  const time = TimeOfDay.make(
+    `${pad(Math.floor(total / 60))}:${pad(total % 60)}${seconds}`,
+  );
+  return isTimeInRange(time, options) ? time : undefined;
+};
+
+/** Whether a key steps the time up, down, or not at all. */
+const stepKey = (key: Html.KeyPayload): boolean | undefined =>
+  key.composing || key.alt || key.ctrl || key.meta
+    ? undefined
+    : key.key === "ArrowUp"
+      ? true
+      : key.key === "ArrowDown"
+        ? false
+        : undefined;
+
+/** Astryx's hint in an empty time field with focus, for the kit's pattern. */
+const timeHint = (pattern: string) =>
+  pattern.includes("a") ? "e.g., 2:30 PM" : "e.g., 14:30";
 
 /** The value's UTC wall-clock time, its seconds left off when zero. */
 const timeOf = (value: DateTime.Utc): TimeOfDay => {

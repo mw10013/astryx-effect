@@ -32,23 +32,26 @@
       }).make({
         init: () => ({ time: TimeOfDay.make("09:00") }),
         update: ($, { time }) => $.evolve({ time: () => time }),
-        view: (h, model) =>
-          h.div.children(
+        view: (h, model) => {
+          const isClosed =
+            model.time !== null &&
+            (model.time < TimeOfDay.make("08:00") ||
+              model.time > TimeOfDay.make("18:00"));
+          return h.div.children(
             TimeInput(h, {
               label: "Start time",
               hasClear: true,
               width: 240,
-              min: TimeOfDay.make("08:00"),
-              max: TimeOfDay.make("18:00"),
-              increment: 15,
-              props: { value: model.time, now: TimeOfDay.make("12:00") },
+              props: { value: model.time, invalid: isClosed },
+              error: "Closed then",
               onEmit: {
                 Committed: ({ time }) =>
                   TimeInputsMessage.CommittedTime({ time }),
               },
             }),
             h.output.children(`time=${model.time ?? "none"}`),
-          ),
+          );
+        },
       });
       BrowserHost.mount(TimeInputs, {}, document.querySelector("#mounted"), {
         head: false,

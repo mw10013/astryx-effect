@@ -9,13 +9,13 @@ export const showcase: Showcase = {
   slug: "time-input",
   name: "TimeInput",
   description:
-    "A labelled time field whose value lives in your model: type a time, or step it with the arrow keys.",
+    "A labelled time field whose value lives in your model: type a time, then press Enter or leave the field.",
   examples: [
     {
       id: "meeting",
-      title: "Controlled, in office hours",
+      title: "Controlled, with opening hours",
       description:
-        "Type a time and press Enter, or press ArrowUp and ArrowDown to move by 15 minutes; times outside 8 AM to 6 PM are refused.",
+        "The field commits any time you type. The app keeps it, checks it against 8 AM to 6 PM, and shows its own error.",
       code: timeInputMeetingCode,
       render: (h) => TimeInputMeeting(h, {}),
     },
