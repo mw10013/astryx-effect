@@ -45,6 +45,7 @@ import {
   datePopover,
   dateSegment,
   fieldEnd,
+  focusOnClear,
   monthOf,
 } from "./DateInput.ts";
 import {
@@ -70,8 +71,10 @@ import {
   stepKey,
   stepTime,
   type TimeBounds,
+  TimeEdits,
   timeHint,
   timeSegment,
+  timeText,
 } from "./TimeInput.ts";
 
 export type DateTimeInputSize = "sm" | "md" | "lg";
@@ -120,7 +123,8 @@ export const DateTimeInputEvents = UiSchema.TaggedEnum({
 const DateTimeInputMessage = UiSchema.TaggedEnum({
   PickedDateDateTimeInput: { date: Schema.NullOr(Schema.DateTimeUtc) },
   CommittedTimeDateTimeInput: { time: Schema.NullOr(TimeOfDay) },
-  SteppedTimeDateTimeInput: { up: Schema.Boolean },
+  SteppedTimeDateTimeInput: { up: Schema.Boolean, text: Schema.String },
+  EditedTimeDateTimeInput: {},
   RequestedOpenDateTimeInput: {},
   RequestedCloseDateTimeInput: {},
   RequestedMonthDateTimeInput: { month: Schema.DateTimeUtc },
@@ -202,12 +206,15 @@ const pickerMonth = (props: DateTimeInputProps) =>
     value: props.value === null ? null : dayOf(props.value),
   });
 
+const DateBox = Html.ref("AstryxDateTimeInput", "input");
+
 /**
  * The kit's `DatePicker` around its `TimeField`, with `open`, the month, a
- * time typed before a day, and whether the time has focus in its Model. It
- * grants each request and passes the day and time on as `Picked`. Its parts
- * are the picker's, `time`, the time field's with its `input`'s arrows and
- * focus, `anchor`, the id the popover lines up with, and `clear`.
+ * time typed before a day, whether the time has focus, and the text a step
+ * dropped, as `TimeInput`'s does, in its Model. It grants each request and
+ * passes the day and time on as `Picked`. Its parts are the picker's, `time`,
+ * the time field's with its `input`'s arrows and focus and `edits` from
+ * `TimeEdits`, `anchor`, the id the popover lines up with, and `clear`.
  */
 const HeldDateTimeInput = Html.component({
   name: "AstryxDateTimeInput",
@@ -220,6 +227,7 @@ const HeldDateTimeInput = Html.component({
     month: Schema.DateTimeUtc,
     pendingTime: Schema.NullOr(TimeOfDay),
     timeFocused: Schema.Boolean,
+    dropped: Schema.NullOr(Schema.String),
   }),
   message: DateTimeInputMessage,
   events: DateTimeInputEvents,
@@ -230,6 +238,7 @@ const HeldDateTimeInput = Html.component({
     month: pickerMonth(props),
     pendingTime: null,
     timeFocused: false,
+    dropped: null,
   }),
   update: {
     PickedDateDateTimeInput: ($, { date }) => {
@@ -250,15 +259,18 @@ const HeldDateTimeInput = Html.component({
       );
     },
     CommittedTimeDateTimeInput: ($, { time }) => {
-      if (time === null) return $.model;
+      const settled = $.evolve({ dropped: null });
+      if (time === null || $.model.dropped !== null) return settled;
       const next = committedTime($.props, time);
       return next === undefined
-        ? $.model
+        ? settled
         : DateTime.isDateTime(next)
-          ? $.emit(DateTimeInputEvents.Picked({ value: next }))
-          : $.evolve(next);
+          ? settled.emit(DateTimeInputEvents.Picked({ value: next }))
+          : $.evolve({ ...next, dropped: null });
     },
-    SteppedTimeDateTimeInput: ($, { up }) => {
+    EditedTimeDateTimeInput: ($) =>
+      $.model.dropped === null ? $.model : $.evolve({ dropped: null }),
+    SteppedTimeDateTimeInput: ($, { up, text }) => {
       const day = $.props.value === null ? null : dayOf($.props.value);
       const bounds = boundsOn(day, $.props);
       const time = stepTime(
@@ -275,19 +287,22 @@ const HeldDateTimeInput = Html.component({
       return next === undefined
         ? $.model
         : DateTime.isDateTime(next)
-          ? $.emit(DateTimeInputEvents.Picked({ value: next }))
-          : $.evolve(next);
+          ? $.evolve({ dropped: text }).emit(
+              DateTimeInputEvents.Picked({ value: next }),
+            )
+          : $.evolve({ ...next, dropped: text });
     },
     RequestedOpenDateTimeInput: ($) =>
       $.evolve({ open: true, month: pickerMonth($.props) }),
     RequestedCloseDateTimeInput: ($) => $.evolve({ open: false }),
     RequestedMonthDateTimeInput: ($, { month }) => $.evolve({ month }),
     FocusedTimeDateTimeInput: ($) => $.evolve({ timeFocused: true }),
-    BlurredTimeDateTimeInput: ($) => $.evolve({ timeFocused: false }),
+    BlurredTimeDateTimeInput: ($) =>
+      $.evolve({ timeFocused: false, dropped: null }),
     ClearedDateTimeInput: ($) =>
-      $.evolve({ pendingTime: null }).emit(
-        DateTimeInputEvents.Picked({ value: null }),
-      ),
+      $.evolve({ pendingTime: null })
+        .emit(DateTimeInputEvents.Picked({ value: null }))
+        .run(focusOnClear(DateBox)),
   },
   parts: (p, model) => {
     const props = p.props;
@@ -341,38 +356,55 @@ const HeldDateTimeInput = Html.component({
             Committed: ({ time }) =>
               DateTimeInputMessage.CommittedTimeDateTimeInput({ time }),
           },
-          parts: (time) => ({
-            ...picker,
-            timeFocused: model.timeFocused,
-            anchor,
-            time: {
-              ...time,
-              input: p.part(time.input, (b) =>
-                b
-                  .on("focus", () =>
-                    DateTimeInputMessage.FocusedTimeDateTimeInput(),
-                  )
-                  .on("blur", () =>
-                    DateTimeInputMessage.BlurredTimeDateTimeInput(),
-                  )
-                  .on(
-                    "keydown",
-                    (key) => {
-                      const up = locked ? undefined : stepKey(key);
-                      return up === undefined
-                        ? undefined
-                        : DateTimeInputMessage.SteppedTimeDateTimeInput({ up });
-                    },
-                    { preventDefault: true },
+          parts: (time) => {
+            const inputValue = timeText(time, model.dropped, props);
+            return p.child(TimeEdits, {
+              onEmit: {
+                Edited: () => DateTimeInputMessage.EditedTimeDateTimeInput(),
+              },
+              parts: ({ edits }) => ({
+                ...picker,
+                input: p.part(picker.input, (b) => b.ref(DateBox)),
+                timeFocused: model.timeFocused,
+                anchor,
+                time: {
+                  ...time,
+                  inputValue,
+                  edits,
+                  input: p.part(time.input, (b) =>
+                    b
+                      .value(inputValue)
+                      .on("focus", () =>
+                        DateTimeInputMessage.FocusedTimeDateTimeInput(),
+                      )
+                      .on("blur", () =>
+                        DateTimeInputMessage.BlurredTimeDateTimeInput(),
+                      )
+                      .on(
+                        "keydown",
+                        (key) => {
+                          const up = locked ? undefined : stepKey(key);
+                          return up === undefined
+                            ? undefined
+                            : DateTimeInputMessage.SteppedTimeDateTimeInput({
+                                up,
+                                text: time.inputValue,
+                              });
+                        },
+                        { preventDefault: true },
+                      ),
                   ),
-              ),
-            },
-            clear: p.part("button", (b) =>
-              b
-                .attr("type", "button")
-                .on("click", () => DateTimeInputMessage.ClearedDateTimeInput()),
-            ),
-          }),
+                },
+                clear: p.part("button", (b) =>
+                  b
+                    .attr("type", "button")
+                    .on("click", () =>
+                      DateTimeInputMessage.ClearedDateTimeInput(),
+                    ),
+                ),
+              }),
+            });
+          },
         }),
     });
   },
@@ -589,7 +621,7 @@ export const DateTimeInput = <M>(
                   props: { size, status },
                 },
                 xstyle: segmentStyles(size, status, isOff),
-                input: withStyleX(time.input(h.input), [
+                input: withStyleX(time.input(time.edits(h.input)), [
                   textInputStyles.input,
                   isOff && textInputStyles.inputDisabled,
                 ])

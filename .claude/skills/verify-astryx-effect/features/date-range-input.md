@@ -115,7 +115,7 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
-**Presets and Clear.** Returns `["true",true,"2026-12-01 to 2026-12-05","Stay: Nov 30 – Dec 6","2026-11-30 to 2026-12-06","true","Stay: Select date range",0]`: "A month" is disabled and a press on it changes nothing, "Next week" picks its range and is `aria-current` on the next open, and Clear empties the field and removes its own button.
+**Presets and Clear.** Returns `["true",true,"2026-12-01 to 2026-12-05","Stay: Nov 30 – Dec 6","2026-11-30 to 2026-12-06","true","Stay: Select date range",0,true]`: "A month" is disabled and a press on it changes nothing, "Next week" picks its range and is `aria-current` on the next open, and Clear, pressed by keyboard, empties the field, removes its own button and moves focus to the field.
 
 ```sh
 $B --raw run-code 'async (page) => {
@@ -138,9 +138,9 @@ $B --raw run-code 'async (page) => {
   out.push(await preset("Next week").getAttribute("aria-current"));
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
-  await page.getByRole("button", { name: "Clear Stay", exact: true }).click();
+  await page.getByRole("button", { name: "Clear Stay", exact: true }).press("Enter");
   await page.getByText("No dates yet", { exact: true }).waitFor();
-  out.push(await field.getAttribute("aria-label"), await page.getByRole("button", { name: "Clear Stay", exact: true }).count());
+  out.push(await field.getAttribute("aria-label"), await page.getByRole("button", { name: "Clear Stay", exact: true }).count(), await field.evaluate((el) => el === document.activeElement));
   return out;
 }'
 ```
@@ -177,7 +177,7 @@ $B --raw run-code 'async (page) => {
 ## Gotchas
 
 - Observed bug: pressing the start day a second time picks a one-day range, even with `minRangeSpan: 2`. In "Stay", two presses on December 10 close the popover with `Stay: Dec 10 – Dec 10`. Astryx clears the start there instead (`pickRangeDay` in its `Calendar/calendarPicking.js`). The port's `isUnavailable` in `src/Calendar.ts` skips the start day (`distance > 0`), so the kit accepts it.
-- Observed gap: Clear pressed by keyboard drops focus to `body`, because the button unmounts. Astryx's `handleClear` moves focus to the field's button.
+- Clear moves focus to the field's button however it is pressed. Astryx moves it only for a keyboard press, because a pointer press there never focuses its clear button. Here it does.
 - Match the field with `/^Stay: /`, since its name holds the range. The name uses an en dash, not a hyphen.
 - While a range is started, the committed range leaves the day labels. Only the start is labelled `, range start`, and a day under the pointer or focus adds no text to its name.
 - With two months, the days beside a month repeat in both grids, and the copies are disabled. Scope a day to its grid, such as `grid "December 2026"`.

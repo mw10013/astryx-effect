@@ -115,11 +115,11 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
-**Minimum date and the error.** Returns `["Leaves 2026-12-04",true,true,"","true","Choose a departure date","12/01/2026",null,0]`:
+**Minimum date and the error.** Returns `["Leaves 2026-12-04",true,true,"",true,"true","Choose a departure date","12/01/2026",null,0]`:
 
 - a typed `11/25/2026` changes nothing, and the field goes back to `12/04/2026` on Enter,
 - in the grid, November 25 and Previous month are disabled,
-- after Clear, the field is empty, `aria-invalid` is `true` and the alert shows,
+- after Clear, the field is empty and has focus, `aria-invalid` is `true` and the alert shows,
 - after a new date, the field shows it, and `aria-invalid` and the alert are gone.
 
 ```sh
@@ -146,7 +146,7 @@ $B --raw run-code 'async (page) => {
   await dialog.waitFor({ state: "hidden" });
   await page.getByRole("button", { name: "Clear Departure", exact: true }).click();
   await page.getByText("No date yet", { exact: true }).waitFor();
-  out.push(await field.inputValue(), await field.getAttribute("aria-invalid"), await page.getByRole("alert").textContent());
+  out.push(await field.inputValue(), await field.evaluate((el) => el === document.activeElement), await field.getAttribute("aria-invalid"), await page.getByRole("alert").textContent());
   await field.fill("12/1/2026");
   await page.keyboard.press("Enter");
   await page.getByText("Leaves 2026-12-01", { exact: true }).waitFor();
@@ -197,7 +197,6 @@ $B --raw run-code 'async (page) => {
 ## Gotchas
 
 - Observed gap: `dateConstraints` doesn't apply to typed dates. "Meeting" accepts `12/12/2026`, a Saturday, and shows no error. The kit documents that `unavailable` applies only to the calendar grid (`DatePicker.ts`), and Astryx's `DateInput` passes its constraint check to the typed field too.
-- Observed gap: Clear drops focus to `body`, because the button unmounts. Astryx's `handleClear` moves focus to the input.
 - Every closed field has a button named `Open calendar`, and an open one is named `Close calendar`. Use `.first()` for Departure and `.nth(1)` for Meeting only while both are closed.
 - With two months, the days beside a month repeat in both grids, and the copies are disabled. Scope a day to its grid, such as `grid "December 2026"`.
 - After a dismiss, the calendar reopens on the day that last had focus, not on the selected day.

@@ -14,9 +14,10 @@
  * for a typed time, a step and the clear button.
  *
  * ArrowUp and ArrowDown step the value by `increment` minutes, wrapping at
- * midnight, and refuse a step past `min` or `max`, as Astryx's do. A typed
- * time outside them commits nothing and reverts, as text the kit can't read
- * does on blur, where Astryx keeps it and reports an entry error.
+ * midnight, drop typed text, and refuse a step past `min` or `max`, as
+ * Astryx's do. A typed time outside them commits nothing and reverts, as text
+ * the kit can't read does on blur, where Astryx keeps it and reports an entry
+ * error.
  *
  * Left out: the bottom sheet and the native picker under a finger;
  * `statusVariant: 'tooltip'`, which hides the status message behind hover and
@@ -30,7 +31,7 @@ import * as KitTimeField from "effect/ui/kit/TimeField";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
-import { clearButton, fieldEnd } from "./DateInput.ts";
+import { clearButton, fieldEnd, focusOnClear } from "./DateInput.ts";
 import {
   type FieldLookProps,
   type FieldLookStatusType,
@@ -92,7 +93,9 @@ export const TimeInputEvents = UiSchema.TaggedEnum({
 
 const TimeInputMessage = UiSchema.TaggedEnum({
   CommittedTimeInput: { time: Schema.NullOr(TimeOfDay) },
-  SteppedTimeInput: { up: Schema.Boolean },
+  SteppedTimeInput: { up: Schema.Boolean, text: Schema.String },
+  EditedTimeInput: {},
+  ClearedTimeInput: {},
   FocusedTimeInput: {},
   BlurredTimeInput: {},
 });
@@ -158,38 +161,108 @@ export const stepKey = (key: Html.KeyPayload): boolean | undefined =>
 export const timeHint = (pattern: string) =>
   pattern.includes("a") ? "e.g., 2:30 PM" : "e.g., 14:30";
 
+const TimeEditsMessage = UiSchema.TaggedEnum({
+  EditedText: {},
+});
+const TimeEditsEvents = UiSchema.TaggedEnum({
+  Edited: {},
+});
+
 /**
- * The kit's `TimeField`, with whether its input has focus in its Model, for
- * Astryx's hint. It passes `Committed` on when the time is in range, steps
- * the value with the arrows. Its parts are the kit's, its `input` with the
- * arrows and focus, and `clear`.
+ * Tells of each edit of the time input before the kit's `TimeField` renders
+ * it: an element's handlers run from the deepest component out, so it goes
+ * inside the `TimeField`. Its part is `edits`, for the input.
+ */
+export const TimeEdits = Html.component({
+  name: "AstryxTimeEdits",
+  model: Schema.Struct({}),
+  message: TimeEditsMessage,
+  events: TimeEditsEvents,
+  restore: false,
+}).make({
+  init: () => ({}),
+  update: {
+    EditedText: ($) => $.emit(TimeEditsEvents.Edited()),
+  },
+  parts: (p) => ({
+    edits: p.part("input", (b) =>
+      b.on("input", () => TimeEditsMessage.EditedText()),
+    ),
+  }),
+});
+
+/**
+ * The text the time input shows: what was typed, or the time in place of text
+ * a step dropped.
+ */
+export const timeText = (
+  field: { readonly value: TimeOfDay | null; readonly inputValue: string },
+  dropped: string | null,
+  props: Pick<TimeInputProps, "hourCycle" | "seconds">,
+) => {
+  if (dropped === null || field.inputValue !== dropped) {
+    return field.inputValue;
+  }
+  if (field.value === null) return "";
+  return KitTimeField.formatTimeOfDay(field.value, {
+    locale: LOCALE,
+    hourCycle: props.hourCycle,
+    seconds: props.seconds,
+  });
+};
+
+const TimeBox = Html.ref("AstryxTimeInput", "input");
+
+/**
+ * The kit's `TimeField`, with whether its input has focus, for Astryx's hint,
+ * and the text a step dropped in its Model. It passes `Committed` on when the
+ * time is in range and its text was not dropped, and steps the value with the
+ * arrows. Its parts are the kit's, its `input` with the arrows and focus,
+ * `edits` from `TimeEdits`, and `clear`.
  */
 const HeldTimeInput = Html.component({
   name: "AstryxTimeInput",
   props: HeldProps,
-  model: Schema.Struct({ focused: Schema.Boolean }),
+  model: Schema.Struct({
+    focused: Schema.Boolean,
+    // The kit's `TimeField` keeps typed text until Enter or blur and takes no
+    // request to drop it, so the port hides the text a step dropped, and
+    // ignores its commit, until the next edit.
+    dropped: Schema.NullOr(Schema.String),
+  }),
   message: TimeInputMessage,
   events: TimeInputEvents,
   restore: false,
 }).make({
-  init: () => ({ focused: false }),
+  init: () => ({ focused: false, dropped: null }),
   update: {
-    CommittedTimeInput: ($, { time }) =>
-      time !== null && !isTimeInRange(time, $.props)
-        ? $.model
-        : $.emit(TimeInputEvents.Committed({ time })),
-    SteppedTimeInput: ($, { up }) => {
+    CommittedTimeInput: ($, { time }) => {
+      const next = $.evolve({ dropped: null });
+      return $.model.dropped !== null ||
+        (time !== null && !isTimeInRange(time, $.props))
+        ? next
+        : next.emit(TimeInputEvents.Committed({ time }));
+    },
+    SteppedTimeInput: ($, { up, text }) => {
       const time = stepTime(
         $.props.value ?? $.props.now ?? $.props.min ?? TimeOfDay.make("00:00"),
         up,
         $.props,
       );
-      return time === undefined || time === $.props.value
-        ? $.model
-        : $.emit(TimeInputEvents.Committed({ time }));
+      if (time === undefined) return $.model;
+      const next = $.evolve({ dropped: text });
+      return time === $.props.value
+        ? next
+        : next.emit(TimeInputEvents.Committed({ time }));
     },
+    EditedTimeInput: ($) =>
+      $.model.dropped === null ? $.model : $.evolve({ dropped: null }),
+    ClearedTimeInput: ($) =>
+      $.emit(TimeInputEvents.Committed({ time: null })).run(
+        focusOnClear(TimeBox),
+      ),
     FocusedTimeInput: ($) => $.evolve({ focused: true }),
-    BlurredTimeInput: ($) => $.evolve({ focused: false }),
+    BlurredTimeInput: ($) => $.evolve({ focused: false, dropped: null }),
   },
   parts: (p, model) => {
     const locked = p.props.disabled === true || p.props.readOnly === true;
@@ -208,32 +281,45 @@ const HeldTimeInput = Html.component({
       onEmit: {
         Committed: ({ time }) => TimeInputMessage.CommittedTimeInput({ time }),
       },
-      parts: (field) => ({
-        ...field,
-        focused: model.focused,
-        input: p.part(field.input, (b) =>
-          b
-            .on("focus", () => TimeInputMessage.FocusedTimeInput())
-            .on("blur", () => TimeInputMessage.BlurredTimeInput())
-            .on(
-              "keydown",
-              (key) => {
-                const up = locked ? undefined : stepKey(key);
-                return up === undefined
-                  ? undefined
-                  : TimeInputMessage.SteppedTimeInput({ up });
-              },
-              { preventDefault: true },
+      parts: (field) => {
+        const inputValue = timeText(field, model.dropped, p.props);
+        return p.child(TimeEdits, {
+          onEmit: {
+            Edited: () => TimeInputMessage.EditedTimeInput(),
+          },
+          parts: ({ edits }) => ({
+            ...field,
+            inputValue,
+            focused: model.focused,
+            edits,
+            input: p.part(field.input, (b) =>
+              b
+                .ref(TimeBox)
+                .value(inputValue)
+                .on("focus", () => TimeInputMessage.FocusedTimeInput())
+                .on("blur", () => TimeInputMessage.BlurredTimeInput())
+                .on(
+                  "keydown",
+                  (key) => {
+                    const up = locked ? undefined : stepKey(key);
+                    return up === undefined
+                      ? undefined
+                      : TimeInputMessage.SteppedTimeInput({
+                          up,
+                          text: field.inputValue,
+                        });
+                  },
+                  { preventDefault: true },
+                ),
             ),
-        ),
-        clear: p.part("button", (b) =>
-          b
-            .attr("type", "button")
-            .on("click", () =>
-              TimeInputMessage.CommittedTimeInput({ time: null }),
+            clear: p.part("button", (b) =>
+              b
+                .attr("type", "button")
+                .on("click", () => TimeInputMessage.ClearedTimeInput()),
             ),
-        ),
-      }),
+          }),
+        });
+      },
     });
   },
 });
@@ -440,7 +526,7 @@ export const TimeInput = <M>(h: Html.H<M>, options: TimeInputOptions<M>) => {
               boxXstyle,
               options.controlXstyle,
             ],
-            input: withStyleX(time.input(control(h.input)), [
+            input: withStyleX(time.input(time.edits(control(h.input))), [
               textInputStyles.input,
               isOff && textInputStyles.inputDisabled,
             ])

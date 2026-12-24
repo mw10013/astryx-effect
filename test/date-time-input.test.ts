@@ -110,11 +110,102 @@ describe("DateTimeInput", () => {
         "value=2025-06-30T16:50 below=2",
       );
 
-      // The clear button empties both boxes.
-      await page.getByRole("button", { name: "Clear Starts" }).click();
+      const clear = page.getByRole("button", { name: "Clear Starts" });
+      const hasFocus = () =>
+        date.evaluate((element) => element === document.activeElement);
+      await clear.press("Enter");
       assert.strictEqual(await output.textContent(), "value=none below=2");
       assert.strictEqual(await date.inputValue(), "");
       assert.strictEqual(await time.inputValue(), "");
+      assert.isTrue(await hasFocus());
+      await date.fill("6/20/2025");
+      await date.press("Enter");
+      await clear.click();
+      assert.strictEqual(await output.textContent(), "value=none below=2");
+      assert.isTrue(await hasFocus());
+    } finally {
+      await browser.close();
+      await server.close();
+    }
+  }, 60_000);
+
+  it("drops a typed time on an arrow step, with a day and before one", async () => {
+    const server = await createServer({
+      configFile: false,
+      root: path.join(import.meta.dirname, "date-time-input-client"),
+      cacheDir: path.join(
+        import.meta.dirname,
+        "../node_modules/.vite/date-time-input",
+      ),
+      server: { port: 0, host: "127.0.0.1" },
+      logLevel: "silent",
+      plugins: [stylex.vite({ dev: true, classNamePrefix: "app" })],
+    });
+    const browser = await chromium.launch();
+    try {
+      await server.listen();
+      const page = await browser.newPage();
+      await page.goto(server.resolvedUrls?.local[0] ?? "");
+      const output = page.locator("output");
+      await output.waitFor();
+      const date = page.getByRole("textbox", { name: "Starts", exact: true });
+      const time = page.getByRole("textbox", { name: "Starts time" });
+
+      await time.fill("2:00 pm");
+      await time.press("ArrowUp");
+      assert.strictEqual(await time.inputValue(), "12:15 PM");
+      await time.press("Tab");
+      assert.strictEqual(await time.inputValue(), "12:15 PM");
+      await date.fill("6/20/2025");
+      await date.press("Enter");
+      assert.strictEqual(
+        await output.textContent(),
+        "value=2025-06-20T12:15 below=0",
+      );
+
+      await time.fill("2:00 pm");
+      await time.press("ArrowDown");
+      assert.strictEqual(await time.inputValue(), "12:00 PM");
+      await time.press("Tab");
+      assert.strictEqual(
+        await output.textContent(),
+        "value=2025-06-20T12:00 below=0",
+      );
+      await time.press("ArrowUp");
+      await time.fill("3:00 pm");
+      await time.press("Tab");
+      assert.strictEqual(
+        await output.textContent(),
+        "value=2025-06-20T15:00 below=0",
+      );
+
+      await time.press("ArrowUp");
+      await time.press("ControlOrMeta+a");
+      await page.keyboard.type("4:00 pm");
+      assert.strictEqual(await time.inputValue(), "4:00 pm");
+      await time.press("Enter");
+      assert.strictEqual(
+        await output.textContent(),
+        "value=2025-06-20T16:00 below=0",
+      );
+      await time.fill("5");
+      await time.press("ArrowUp");
+      await time.press("ControlOrMeta+a");
+      await page.keyboard.type("5:00 pm");
+      assert.strictEqual(await time.inputValue(), "5:00 pm");
+
+      await time.fill("9:00");
+      await time.press("Enter");
+      await time.fill("9:15 AM");
+      await time.press("ArrowUp");
+      await time.press("ControlOrMeta+a");
+      await page.keyboard.type("9:15");
+      await time.press("Enter");
+      assert.strictEqual(
+        await output.textContent(),
+        "value=2025-06-20T09:15 below=0",
+      );
+      assert.strictEqual(await time.inputValue(), "9:15 AM");
     } finally {
       await browser.close();
       await server.close();
