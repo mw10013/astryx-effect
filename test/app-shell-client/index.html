@@ -8,6 +8,8 @@
   <body>
     <div id="mounted"></div>
     <script type="module">
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
       import * as Effect from "effect/Effect";
       import * as Layer from "effect/Layer";
       import * as Schema from "effect/Schema";
@@ -16,15 +18,18 @@
 
       import { AppShell } from "../../src/AppShell.ts";
       import { SideNav } from "../../src/SideNav.ts";
+      import { SideNavHeading } from "../../src/SideNavHeading.ts";
       import { SideNavItem } from "../../src/SideNavItem.ts";
       import { TopNav } from "../../src/TopNav.ts";
       import { TopNavItem } from "../../src/TopNavItem.ts";
 
       // `?topNav=content`, `?topNav=function`, `?topNav=items` (a TopNav with
-      // an item) or no top nav; `?sideNav=none` drops the side nav.
+      // an item) or no top nav; `?sideNav=none` drops the side nav, and
+      // `?sideNav=long` gives it a heading, a footer and rows that scroll.
       const search = new URLSearchParams(location.search);
       const form = search.get("topNav");
       const hasSideNav = search.get("sideNav") !== "none";
+      const isLong = search.get("sideNav") === "long";
       const Shell = Html.component({
         name: "Shell",
         model: Schema.Struct({}),
@@ -61,10 +66,21 @@
               ? (renderMode) =>
                   SideNav(h, {
                     renderMode,
-                    children: SideNavItem(h, {
-                      label: "Inbox",
-                      href: "#inbox",
-                    }),
+                    header: isLong
+                      ? SideNavHeading(h, { heading: "Acme Workspace" })
+                      : undefined,
+                    children: [
+                      SideNavItem(h, { label: "Inbox", href: "#inbox" }),
+                      ...Array.from({ length: isLong ? 30 : 0 }, (_, index) =>
+                        SideNavItem(h, {
+                          label: `Folder ${index + 1}`,
+                          href: `#folder-${index + 1}`,
+                        }),
+                      ),
+                    ],
+                    footer: isLong
+                      ? h.span.children("Signed in as ada@example.com")
+                      : undefined,
                   })
               : undefined,
             children: "Main",
