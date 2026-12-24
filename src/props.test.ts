@@ -7,7 +7,7 @@
  * upgrade: a prop Astryx adds, drops or retypes fails here until the port
  * follows or `LEFT_OUT` names it.
  */
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
@@ -579,19 +579,28 @@ type Port = (typeof PORTS)[number];
 
 const MAX_NAMES = 100;
 
-/** What `vp run astryx component <Name>` prints for each port. */
+/**
+ * What `vp run astryx component <Name>` prints for each port Astryx knows. The
+ * batches are even, since the CLI prints a lone name's page with no `selector:`.
+ */
 const printPages = () => {
   const names = PORTS.map(({ name }) => name);
+  const size = Math.ceil(names.length / Math.ceil(names.length / MAX_NAMES));
   const pages = new Map<string, string>();
-  for (let start = 0; start < names.length; start += MAX_NAMES) {
-    const batch = names.slice(start, start + MAX_NAMES);
-    const out = execFileSync("node", [CLI, "component", ...batch], {
-      encoding: "utf8",
-      maxBuffer: Number.POSITIVE_INFINITY,
-    });
-    const [, ...parts] = out.split(/^selector: (?<name>.+)$/mu);
+  for (let start = 0; start < names.length; start += size) {
+    // It exits 1 when it doesn't know a name, and still prints the others.
+    const { error, stdout, stderr } = spawnSync(
+      "node",
+      [CLI, "component", ...names.slice(start, start + size)],
+      { encoding: "utf8", maxBuffer: Number.POSITIVE_INFINITY },
+    );
+    if (error !== undefined) throw error;
+    const [, ...parts] = stdout.split(/^selector: (?<name>.+)$/mu);
+    if (parts.length === 0)
+      throw new Error(`Astryx printed no page: ${stderr}`);
     for (let at = 0; at < parts.length; at += 2) {
-      pages.set(parts[at] ?? "", parts[at + 1] ?? "");
+      const page = parts[at + 1] ?? "";
+      if (/^status: +found$/mu.test(page)) pages.set(parts[at] ?? "", page);
     }
   }
   return pages;
@@ -603,7 +612,7 @@ let printed: ReadonlyMap<string, string> | undefined;
 const astryxProps = (name: string) => {
   printed ??= printPages();
   const page = printed.get(name);
-  if (page === undefined) throw new Error(`Astryx printed no page for ${name}`);
+  if (page === undefined) throw new Error(`Astryx has no component ${name}`);
   // A component's props sit under `## Props`, or under `### <Name>` where one
   // page documents several (`Stack` holds `HStack`, `VStack` and `StackItem`).
   const sections = page.split(/^(?<heading>#+ .*)$/mu);
