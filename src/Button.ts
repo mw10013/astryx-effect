@@ -79,6 +79,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { Spinner } from "./Spinner.ts";
 import type { TooltipTrigger } from "./Tooltip.ts";
 
@@ -98,6 +99,18 @@ const FORCED_COLORS = "@media (forced-colors: active)";
 
 // Copied from Astryx 0.7.35 `Button/Button.tsx`.
 const styles = stylex.create({
+  // Where every pointer is coarse, as on a phone, a held finger selects none
+  // of the label.
+  noHoldSelection: {
+    userSelect: {
+      default: null,
+      "@media (pointer: coarse) and (not (any-pointer: fine))": "none",
+    },
+    WebkitUserSelect: {
+      default: null,
+      "@media (pointer: coarse) and (not (any-pointer: fine))": "none",
+    },
+  },
   base: {
     "--button-focus-offset": focusVars["--focus-outline-offset"],
     outlineOffset: {
@@ -140,12 +153,9 @@ const styles = stylex.create({
     transform: {
       default: "scale(1)",
       [`:active:where(:not(:disabled,[aria-disabled="true"],${POPUP_OPEN}))`]: {
-        default: "scale(var(--_astryx-press-scale, 0.98))",
+        default: reducedMotionTransform.pressScale,
         "@media (pointer: coarse)": "scale(1)",
-        "@media (prefers-reduced-motion: reduce) and (pointer: coarse)":
-          "scale(1)",
-        "@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))":
-          "scale(1)",
+        "@media (prefers-reduced-motion: reduce)": "scale(1)",
       },
     },
   },
@@ -173,6 +183,7 @@ const styles = stylex.create({
     alignItems: "center",
     justifyContent: "center",
     flexShrink: 0,
+    pointerEvents: "none",
   },
   contentWrapper: {
     display: "flex",
@@ -424,6 +435,7 @@ const dress = <M, T extends "a" | "button">(
       isIconOnly ? iconOnlySizeStyles[buttonSize] : sizeStyles[buttonSize],
       isIconOnly && styles.iconOnly,
       interactionOverlayStyles.backgroundImage,
+      !isLink && styles.noHoldSelection,
       styles.disabled,
       styles.pressable,
       elevationStyles[elevation],
@@ -446,6 +458,9 @@ const dress = <M, T extends "a" | "button">(
     .attr("aria-busy", isLoading ? "true" : undefined)
     .attr(INPUT_GROUP_ITEM, isGroupAddon ? "" : undefined)
     .attr(EDGE_COMP_ATTR, variant === "ghost" ? "" : undefined)
+    .forward((node) =>
+      node.attr("data-is-pressed", node.elementAttrs["aria-pressed"]),
+    )
     .children(
       isLoading &&
         withStyleX(elementOf(h, "span"), loadingStyles.spinnerOverlay)
