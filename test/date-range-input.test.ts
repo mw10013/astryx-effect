@@ -203,4 +203,44 @@ describe("DateRangeInput", () => {
       await server.close();
     }
   }, 60_000);
+
+  it("clears the start on its second press when `minRangeSpan` refuses one day", async () => {
+    const server = await createServer({
+      configFile: false,
+      root: path.join(import.meta.dirname, "date-range-input-client"),
+      cacheDir: path.join(
+        import.meta.dirname,
+        "../node_modules/.vite/date-range-input",
+      ),
+      server: { port: 0, host: "127.0.0.1" },
+      logLevel: "silent",
+      plugins: [stylex.vite({ dev: true, classNamePrefix: "app" })],
+    });
+    const browser = await chromium.launch();
+    try {
+      await server.listen();
+      const page = await browser.newPage();
+      await page.goto(`${server.resolvedUrls?.local[0] ?? ""}?minspan`);
+      const output = page.locator("output");
+      await output.waitFor();
+      const dialog = page.getByRole("dialog", { name: "Choose date range" });
+      const day = (name: string) =>
+        dialog.getByRole("button", { name, exact: true });
+
+      await page.getByRole("button", { name: /^Trip dates: /u }).click();
+      await day("Tuesday, June 10, 2025").click();
+      await day("Tuesday, June 10, 2025, range start").click();
+      assert.strictEqual(await output.textContent(), "range=none below=0");
+      assert.isTrue(await dialog.isVisible());
+      await day("Monday, June 16, 2025").click();
+      await day("Tuesday, June 17, 2025").click();
+      assert.strictEqual(
+        await output.textContent(),
+        "range=2025-06-16..2025-06-17 below=0",
+      );
+    } finally {
+      await browser.close();
+      await server.close();
+    }
+  }, 60_000);
 });

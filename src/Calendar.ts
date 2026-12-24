@@ -25,7 +25,8 @@
  * A range's first press draws its day as the selected start, and the kit's
  * preview, from that day to the day last hovered or focused, as Astryx's
  * hover band. The kit draws the preview on focus too, where Astryx's follows
- * the pointer alone.
+ * the pointer alone. A second press on the start ends a one-day range, or
+ * clears the start when `minRangeSpan` refuses one.
  *
  * Tab, and `DateInput` and `DateTimeInput` as they open, land on the value,
  * or a range's start, else today, else the first day in `min` and `max`.
@@ -640,8 +641,12 @@ export const HeldRangeCalendar = Html.component({
 }).make({
   init: () => ({ anchor: null }),
   update: {
+    // The kit drops the first press before it emits, so a range refused here
+    // clears the start, as Astryx's `pickRangeDay` does.
     PickedHeldRange: ($, { start, end }) =>
-      $.emit(KitRangeCalendar.RangeCalendarEvents.Picked({ start, end })),
+      daysBetween(start, end) + 1 < ($.props.minRangeSpan ?? 1)
+        ? $.model
+        : $.emit(KitRangeCalendar.RangeCalendarEvents.Picked({ start, end })),
     RequestedMonthHeldRange: ($, { month }) =>
       $.emit(KitRangeCalendar.RangeCalendarEvents.RequestedMonth({ month })),
     ChangedAnchorHeldRange: ($, { anchor }) => $.evolve({ anchor }),
