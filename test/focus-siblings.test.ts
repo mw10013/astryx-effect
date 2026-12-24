@@ -19,6 +19,10 @@ declare global {
 }
 
 const PAGES = 4;
+const UNTHROTTLED_FRAMES = [
+  "--disable-frame-rate-limit",
+  "--disable-gpu-vsync",
+];
 const VIEWPORTS = [
   { isPhone: false, viewport: { width: 1280, height: 800 } },
   { isPhone: true, viewport: { width: 500, height: 800 } },
@@ -46,9 +50,8 @@ describe("A port's control beside siblings that come and go", () => {
     };
     await build(config);
     server = await preview(config);
-    // The page waits on frames, thousands in all.
     browser = await chromium.launch({
-      args: ["--disable-frame-rate-limit", "--disable-gpu-vsync"],
+      args: UNTHROTTLED_FRAMES,
     });
   }, 60_000);
 

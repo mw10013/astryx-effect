@@ -210,8 +210,7 @@ describe("Typeahead keyboard", () => {
     { pick: "Enter", place: "dialog", fieldProp: "name" },
     { pick: "mouse", place: "dialog", fieldProp: "name" },
     { pick: "Enter", place: "form", fieldProp: "required" },
-    // Shown only while the field is empty.
-    { pick: "Enter", place: "form", fieldProp: "startIcon" },
+    { pick: "Enter", place: "form", fieldProp: "startIconWhileEmpty" },
   ])(
     "in a $place with `$fieldProp`, keeps focus on a pick by $pick, an edit and Escape",
     ({ pick, place, fieldProp }) =>

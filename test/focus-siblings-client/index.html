@@ -82,9 +82,7 @@
       const mine = (h, name = "Mine") =>
         h.button.attr("type", "button").children(name);
 
-      // What every labelled field can gain: a description, a status with its
-      // icon and message, and an error.
-      const FIELD = ["description", "status", "error"];
+      const FIELD_SIBLINGS = ["description", "status", "error"];
       const look = (on) => ({
         label: "Field",
         description: on.description ? "Help" : undefined,
@@ -96,7 +94,7 @@
         Typeahead: {
           form: true,
           control: BOX,
-          siblings: [...FIELD, "startIcon", "value"],
+          siblings: [...FIELD_SIBLINGS, "startIcon", "value"],
           draw: (h, on, form, group) =>
             Typeahead(h, {
               ...look(on),
@@ -114,7 +112,7 @@
         Tokenizer: {
           form: true,
           control: BOX,
-          siblings: [...FIELD, "startIcon", "value", "hasClear"],
+          siblings: [...FIELD_SIBLINGS, "startIcon", "value", "hasClear"],
           draw: (h, on, form, group) =>
             Tokenizer(h, {
               ...look(on),
@@ -133,7 +131,7 @@
         Selector: {
           form: true,
           control: BOX,
-          siblings: [...FIELD, "value"],
+          siblings: [...FIELD_SIBLINGS, "value"],
           draw: (h, on, form, group) =>
             Selector(h, {
               ...look(on),
@@ -153,7 +151,7 @@
             {
               form: true,
               control: `button${BOX}`,
-              siblings: [...FIELD, "startIcon", "value", "isLoading"],
+              siblings: [...FIELD_SIBLINGS, "startIcon", "value", "isLoading"],
               draw: (h, on, form, group) =>
                 MultiSelector(h, {
                   ...look(on),
@@ -195,7 +193,7 @@
         DateInput: {
           form: true,
           control: `${TEXT}, [aria-label="Open calendar"]`,
-          siblings: [...FIELD, "value"],
+          siblings: [...FIELD_SIBLINGS, "value"],
           draw: (h, on, form, group) =>
             DateInput(h, {
               ...look(on),
@@ -213,7 +211,7 @@
         DateTimeInput: {
           form: true,
           control: `${TEXT}, [aria-label="Open calendar"]`,
-          siblings: [...FIELD, "value"],
+          siblings: [...FIELD_SIBLINGS, "value"],
           draw: (h, on, form) =>
             DateTimeInput(h, {
               ...look(on),
@@ -230,7 +228,7 @@
         },
         DateRangeInput: {
           control: "button[aria-haspopup]",
-          siblings: [...FIELD, "value", "presets"],
+          siblings: [...FIELD_SIBLINGS, "value", "presets"],
           draw: (h, on) => dateRange(h, on),
         },
         "DateRangeInput, open": {
@@ -243,7 +241,7 @@
         TimeInput: {
           form: true,
           control: TEXT,
-          siblings: [...FIELD, "value"],
+          siblings: [...FIELD_SIBLINGS, "value"],
           draw: (h, on, form, group) =>
             TimeInput(h, {
               ...look(on),
@@ -261,7 +259,7 @@
         NumberInput: {
           form: true,
           control: TEXT,
-          siblings: [...FIELD, "units", "hasNumberSteppers"],
+          siblings: [...FIELD_SIBLINGS, "units", "hasNumberSteppers"],
           draw: (h, on, { name, required }, group) =>
             NumberInput(h, {
               ...look(on),
@@ -276,7 +274,7 @@
         TextInput: {
           form: true,
           control: TEXT,
-          siblings: FIELD,
+          siblings: FIELD_SIBLINGS,
           draw: (h, on, { name, required }, group) =>
             TextInput(h, {
               ...look(on),
@@ -290,7 +288,7 @@
         TextArea: {
           form: true,
           control: "textarea",
-          siblings: FIELD,
+          siblings: FIELD_SIBLINGS,
           draw: (h, on, { name, required }) =>
             TextArea(h, {
               ...look(on),
@@ -306,7 +304,7 @@
             {
               form: true,
               control: "input[type=range]",
-              siblings: [...FIELD, "marks", "text"],
+              siblings: [...FIELD_SIBLINGS, "marks", "text"],
               draw: (h, on, { name, required }) =>
                 Slider(h, {
                   ...look(on),
@@ -325,7 +323,7 @@
             `FileInput, ${mode}`,
             {
               control: "button[data-astryx-focus-owner]",
-              siblings: [...FIELD, "files"],
+              siblings: [...FIELD_SIBLINGS, "files"],
               draw: (h, on) =>
                 FileInput(h, {
                   ...look(on),
@@ -354,7 +352,7 @@
         Switch: {
           form: true,
           control: "button",
-          siblings: [...FIELD, "isLoading"],
+          siblings: [...FIELD_SIBLINGS, "isLoading"],
           draw: (h, on, { name, required }) =>
             Switch(h, {
               ...look(on),
@@ -382,7 +380,7 @@
         CheckboxList: {
           form: true,
           control: "button",
-          siblings: [...FIELD, "itemDescription", "endContent"],
+          siblings: [...FIELD_SIBLINGS, "itemDescription", "endContent"],
           draw: (h, on, { name, required }) =>
             CheckboxList(
               h,
@@ -398,7 +396,12 @@
         RadioList: {
           form: true,
           control: "button",
-          siblings: [...FIELD, "itemDescription", "startContent", "endContent"],
+          siblings: [
+            ...FIELD_SIBLINGS,
+            "itemDescription",
+            "startContent",
+            "endContent",
+          ],
           draw: (h, on, { name, required }) =>
             RadioList(
               h,
@@ -939,15 +942,13 @@
         while (document.querySelector("#drawn")?.dataset.scene !== value);
         await frame();
       };
-      // A dialog is drawn outside its place in the page.
       const controlsOf = ({ control }) =>
-        [...document.querySelectorAll(control)].filter(
-          (element) => element.id !== "scene" && element.checkVisibility(),
+        [...document.querySelector("#drawn").querySelectorAll(control)].filter(
+          (element) => element.checkVisibility(),
         );
 
       let run = 0;
-      // Every sibling alone, all at once, and one going as the rest arrive.
-      const changes = (siblings) => [
+      const siblingTransitions = (siblings) => [
         [[], siblings],
         ...(siblings.length === 1
           ? []
@@ -962,7 +963,6 @@
         Object.keys(PORTS).filter(
           (name) => (PORTS[name].isPhone === true) === isPhone,
         );
-      /** The changes of `name`'s siblings that took focus off its control. */
       window.lostFocus = async (name) => {
         const port = PORTS[name];
         const lost = [];
@@ -993,7 +993,7 @@
             }
         };
         for (const form of port.form === true ? Object.keys(FORMS) : ["plain"])
-          for (const [from, to] of changes(port.siblings))
+          for (const [from, to] of siblingTransitions(port.siblings))
             await visit(form, from, to);
         return lost;
       };
