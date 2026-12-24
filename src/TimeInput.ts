@@ -15,8 +15,9 @@
  *
  * ArrowUp and ArrowDown step the value by `increment` minutes, wrapping at
  * midnight, drop typed text, and refuse a step past `min` or `max`, as
- * Astryx's do. A typed time outside them commits nothing and reverts, as text the kit can't read
- * does on blur, where Astryx keeps it and reports an entry error.
+ * Astryx's do. A typed time outside them commits nothing and reverts, as text
+ * the kit can't read does on blur, where Astryx keeps it and reports an entry
+ * error.
  *
  * Left out: the bottom sheet and the native picker under a finger;
  * `statusVariant: 'tooltip'`, which hides the status message behind hover and
@@ -161,9 +162,9 @@ export const timeHint = (pattern: string) =>
   pattern.includes("a") ? "e.g., 2:30 PM" : "e.g., 14:30";
 
 /**
- * The text the time input shows. The kit's `TimeField` keeps typed text until
- * Enter or blur and takes no request to drop it, so once a step replaces the
- * text, `isTextDropped`, the field shows the time instead.
+ * The kit's `TimeField` keeps typed text until Enter or blur and takes no
+ * request to drop it, so once a step replaces the text, `isTextDropped`, the
+ * field shows the time instead.
  */
 export const timeText = (
   field: { readonly value: TimeOfDay | null; readonly inputValue: string },

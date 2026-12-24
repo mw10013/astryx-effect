@@ -53,9 +53,6 @@ describe("TimeInput", () => {
       await input.press("ArrowUp");
       assert.strictEqual(await output.textContent(), "time=17:50");
 
-      // The clear button empties the field and hands its focus to the input,
-      // pressed by pointer or by keyboard. The empty focused field shows the
-      // format hint; the arrows then step from `now`.
       const clear = page.getByRole("button", { name: "Clear Start time" });
       const hasFocus = () =>
         input.evaluate((element) => element === document.activeElement);
@@ -100,19 +97,16 @@ describe("TimeInput", () => {
       await output.waitFor();
       const input = page.getByRole("textbox", { name: "Start time" });
 
-      // The step leaves from the value, and shows in place of the text.
       await input.fill("2:00 pm");
       await input.press("ArrowUp");
       assert.strictEqual(await output.textContent(), "time=09:15");
       assert.strictEqual(await input.inputValue(), "9:15 AM");
 
-      // Neither Enter nor leaving the field commits the dropped text.
       await input.press("Enter");
       await input.press("Tab");
       assert.strictEqual(await output.textContent(), "time=09:15");
       assert.strictEqual(await input.inputValue(), "9:15 AM");
 
-      // An edit of the stepped time starts from what the field shows.
       await input.fill("2:00 pm");
       await input.press("ArrowUp");
       await input.press("Home");
@@ -122,7 +116,6 @@ describe("TimeInput", () => {
       await input.press("Enter");
       assert.strictEqual(await output.textContent(), "time=10:30");
 
-      // A step past max is refused and keeps the text.
       await input.fill("6:00 pm");
       await input.press("Enter");
       await input.fill("2:00 pm");

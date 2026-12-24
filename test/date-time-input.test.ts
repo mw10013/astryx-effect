@@ -110,8 +110,6 @@ describe("DateTimeInput", () => {
         "value=2025-06-30T16:50 below=2",
       );
 
-      // The clear button empties both boxes and hands its focus to the date,
-      // pressed by keyboard or by pointer.
       const clear = page.getByRole("button", { name: "Clear Starts" });
       const hasFocus = () =>
         date.evaluate((element) => element === document.activeElement);
@@ -153,7 +151,6 @@ describe("DateTimeInput", () => {
       const date = page.getByRole("textbox", { name: "Starts", exact: true });
       const time = page.getByRole("textbox", { name: "Starts time" });
 
-      // With no day, the step leaves from `now` and waits for one.
       await time.fill("2:00 pm");
       await time.press("ArrowUp");
       assert.strictEqual(await time.inputValue(), "12:15 PM");
@@ -166,8 +163,6 @@ describe("DateTimeInput", () => {
         "value=2025-06-20T12:15 below=0",
       );
 
-      // With a day, it steps the value. Leaving the box doesn't commit the
-      // dropped text, and text typed after the step does commit.
       await time.fill("2:00 pm");
       await time.press("ArrowDown");
       assert.strictEqual(await time.inputValue(), "12:00 PM");

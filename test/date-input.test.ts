@@ -86,8 +86,6 @@ describe("DateInput", () => {
       await dialog.waitFor({ state: "hidden" });
       assert.strictEqual(await output.textContent(), "date=2025-07-01 below=2");
 
-      // The clear button empties the field and hands its focus to the input,
-      // pressed by keyboard or by pointer.
       const clear = page.getByRole("button", { name: "Clear Start date" });
       const hasFocus = () =>
         input.evaluate((element) => element === document.activeElement);

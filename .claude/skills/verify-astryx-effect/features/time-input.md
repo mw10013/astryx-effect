@@ -5,9 +5,9 @@ A labelled text field for a time of day. The user types a time and commits it wi
 ## Sub-features
 
 - `ti-commit`: Enter or blur commits a typed time, in 12-hour or 24-hour spelling, and the field shows it reformatted.
-- `ti-step`: ArrowUp and ArrowDown move the value by `increment` minutes and stop at `min` and `max`.
+- `ti-step`: ArrowUp and ArrowDown move the value by `increment` minutes, drop typed text, and stop at `min` and `max`.
 - `ti-reject`: a time out of range reverts on Enter. Text that isn't a time stays on Enter and reverts on blur.
-- `ti-clear`: the clear button empties the field. The empty field shows a format hint on focus and steps from `now`.
+- `ti-clear`: the clear button empties the field and moves focus to it. The empty field with focus shows a format hint and steps from `now`.
 - `ti-24h`: a 24-hour field with seconds formats, steps and wraps at midnight.
 
 ## How to get to it (user POV)
@@ -68,6 +68,32 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
+**Step over typed text.** Returns `["9:45 AM","9:45 AM","Stored as 09:45","2:00 pm","Stored as 18:00"]`: the field after `2:00 pm` and ArrowUp, then the field and the stored time after Tab. The last two show that a refused step, up from 6 PM, keeps the typed text.
+
+```sh
+$B --raw run-code 'async (page) => {
+  await page.reload();
+  const field = page.getByRole("textbox", { name: "Starts at", exact: true });
+  const shown = page.getByText(/^Stored as /);
+  const stored = (time) => page.getByText(`Stored as ${time}`, { exact: true }).waitFor();
+  await field.fill("2:00 pm");
+  await field.press("ArrowUp");
+  await stored("09:45");
+  const seen = [await field.inputValue()];
+  await field.press("Tab");
+  await page.waitForTimeout(200);
+  seen.push(await field.inputValue(), await shown.textContent());
+  await field.fill("6:00 pm");
+  await field.press("Enter");
+  await stored("18:00");
+  await field.fill("2:00 pm");
+  await field.press("ArrowUp");
+  await page.waitForTimeout(200);
+  seen.push(await field.inputValue(), await shown.textContent());
+  return seen;
+}'
+```
+
 **Reject.** Returns `["9:30 AM","3pm","9:30 AM","13:00 PM","9:30 AM","9:30:15 AM","9:30 AM",1]`. `7:00 pm` is past `max` and reverts on Enter. Each of the next three texts stays after Enter and reverts after Tab. The 1 means the stored time never changed.
 
 ```sh
@@ -95,7 +121,7 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
-**Clear, then step from empty.** Returns `["","true",0,"Select a time","e.g., 2:30 PM","12:15 PM",null]`: the empty value, `aria-invalid`, the count of clear buttons left, the placeholder before and after focus, then the value and `aria-invalid` after ArrowUp.
+**Clear, then step from empty.** Returns `["","true",0,"e.g., 2:30 PM","Select a time","12:15 PM",null]`: the empty value, `aria-invalid`, the count of clear buttons left, the placeholder with the focus Clear gave the field and after it leaves, then the value and `aria-invalid` after ArrowUp.
 
 ```sh
 $B --raw run-code 'async (page) => {
@@ -105,9 +131,9 @@ $B --raw run-code 'async (page) => {
   await clear.click();
   await page.getByText("Choose a start time", { exact: true }).waitFor();
   const seen = [await field.inputValue(), await field.getAttribute("aria-invalid"), await clear.count(), await field.getAttribute("placeholder")];
-  await field.focus();
-  await page.waitForFunction(() => document.activeElement?.placeholder === "e.g., 2:30 PM");
+  await field.press("Tab");
   seen.push(await field.getAttribute("placeholder"));
+  await field.focus();
   await page.keyboard.press("ArrowUp");
   await page.getByText("Stored as 12:15", { exact: true }).waitFor();
   seen.push(await field.inputValue(), await field.getAttribute("aria-invalid"));
@@ -141,33 +167,16 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
-- **Read the messages.** `list_entries` with `"filter":"messages"` and `"limit":100` shows, on the instance whose path ends `TimeInputMeeting[]/AstryxTimeInput[]/TimeField[]`, one `UpdatedInput` per typed character, then `PressedEnter` or `BlurredInput`. The port's instance (path ending `AstryxTimeInput[]`) shows `CommittedTimeInput`, and `TimeInputMeeting[]` shows `CommittedTime`. An arrow logs `SteppedTimeInput` on the port's instance, then `CommittedTime`.
+- **Read the messages.** `list_entries` with `"filter":"messages"` and `"limit":100` shows, on the instance whose path ends `TimeInputMeeting[]/AstryxTimeInput[]/TimeField[]`, one `UpdatedInput` per typed character, then `PressedEnter` or `BlurredInput`. The port's instance (path ending `AstryxTimeInput[]`) shows `TypedTimeInput` per character and `CommittedTimeInput`, and `TimeInputMeeting[]` shows `CommittedTime`. An arrow logs `SteppedTimeInput` on the port's instance, then `CommittedTime`.
 - **Read the key.** `get_entry` on `SteppedTimeInput` shows `"up": true`, the source `keydown`, the props `min`, `max` and `increment`, and the event `{"_tag": "Committed", "time": "09:45"}`. A refused step, and a `CommittedTimeInput` out of range, show `"events": []`. `PressedEnter` on text that isn't a time shows the Model `{"draft": "3pm"}` and `"events": []`.
-- **End state.** After ArrowUp from 9:15 AM, `get_state` returns `{"time": "09:30"}` on `TimeInputMeeting[]`, `{"focused": true}` on `AstryxTimeInput[]` and `{"draft": null}` on `TimeField[]`.
+- **End state.** After ArrowUp from 9:15 AM, `get_state` returns `{"time": "09:30"}` on `TimeInputMeeting[]`, `{"focused": true, "isTextDropped": true}` on `AstryxTimeInput[]` and `{"draft": null}` on `TimeField[]`.
 - **Proof.** `$B screenshot --filename .verify/$RUN/time-input.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
 - **Regression.** `vp test run test/time-input.test.ts`. Add the bug's journey as a new case before the fix.
 - **Look.** `vp run parity --only TimeInput`: 28 cases, and none differ.
 
 ## Gotchas
 
-- **Observed bug: an arrow doesn't replace typed text.** Type `2:00 pm` over 9:30 AM and press ArrowUp without Enter. The stored time becomes 09:45, but the field still shows `2:00 pm`, and leaving the field then stores 14:00. Astryx drops the typed text on a step (`typedTime.reset()` in `node_modules/@astryxdesign/core/src/TimeInput/TimeInput.tsx`). This recipe returns `["2:00 pm","2:00 PM"]` while the bug is there. Commit with Enter before you step in any other journey.
-
-```sh
-$B --raw run-code 'async (page) => {
-  await page.reload();
-  const field = page.getByRole("textbox", { name: "Starts at", exact: true });
-  await field.fill("2:00 pm");
-  await field.press("ArrowUp");
-  await page.getByText("Stored as 09:45", { exact: true }).waitFor();
-  const seen = [await field.inputValue()];
-  await field.press("Tab");
-  await page.getByText("Stored as 14:00", { exact: true }).waitFor();
-  seen.push(await field.inputValue());
-  return seen;
-}'
-```
-
-- **Observed bug: clearing loses focus.** After the clear button is pressed by click or by Enter, `document.activeElement` is `body`, because the button unmounts. Astryx's `handleClear` moves focus to the input. Focus the field yourself before you press a key.
+- After a step over typed text, the kit's `TimeField[]` still holds the text as its `draft` until Enter or blur. The port's `isTextDropped` hides it and ignores its commit, so read the field, not the kit's Model.
 - A rejected time shows no error. `Choose a start time` shows only while the value is empty, which is the example's own rule.
 - `3pm` isn't a time here: the kit's parser needs minutes. Seconds are refused unless the field has `seconds`.
 - ArrowLeft and ArrowRight only move the text cursor. An arrow with Control, Alt or Meta held doesn't step (`stepKey` in `src/TimeInput.ts`).

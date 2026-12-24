@@ -6,9 +6,9 @@ A date box with a calendar popover and a time box, side by side under one label.
 
 - `dti-pick`: from the keyboard, the calendar opens on the selected day, the arrows move, Enter picks, the time stays, and focus returns to the calendar button.
 - `dti-dismiss`: Escape, the calendar button and an outside press each close the calendar and change nothing.
-- `dti-type`: a typed day or time, or an arrow in the time box, updates its half of the value.
+- `dti-type`: a typed day or time, or an arrow in the time box, updates its half of the value. An arrow drops typed time text.
 - `dti-bounds`: `min` and `max` limit the days, and limit the times on their own days.
-- `dti-empty`: clearing empties both boxes. A time typed first is held until a day joins it. A day alone takes `now`.
+- `dti-empty`: clearing empties both boxes and moves focus to the date box. A time typed first is held until a day joins it. A day alone takes `now`.
 
 ## How to get to it (user POV)
 
@@ -78,7 +78,7 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
-**Type and step each half.** Returns `[["12/03/2026","2:30 PM"],["12/07/2026","2:45 PM"],["12/07/2026","6:00 PM"]]`. The second pair follows ArrowUp in the time box, then a typed day. The third shows that 6 PM is allowed on a day before the last.
+**Type and step each half.** Returns `[["12/03/2026","2:30 PM"],["12/07/2026","2:45 PM"],["12/07/2026","6:00 PM"],["12/07/2026","6:15 PM"]]`. The second pair follows ArrowUp in the time box, then a typed day. The third shows that 6 PM is allowed on a day before the last. The fourth follows a typed `2:00 pm`, ArrowUp and Tab: the step drops the text.
 
 ```sh
 $B --raw run-code 'async (page) => {
@@ -98,6 +98,13 @@ $B --raw run-code 'async (page) => {
   await stored("2026-12-03T14:45");
   await commit(date, "12/7/2026", "2026-12-07T14:45");
   await commit(time, "18:00", "2026-12-07T18:00");
+  await time.fill("2:00 pm");
+  await time.press("ArrowUp");
+  await stored("2026-12-07T18:15");
+  await time.press("Tab");
+  await page.waitForTimeout(200);
+  await stored("2026-12-07T18:15");
+  seen.push([await date.inputValue(), await time.inputValue()]);
   return seen;
 }'
 ```
@@ -142,7 +149,7 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
-**Clear, then join a time and a day.** Returns `[["","","true"],["2:30 PM",true],["12/07/2026","2:30 PM",null],"9:00 AM"]`: both boxes empty and invalid, the held time with the error still showing, the joined value, then the time a day alone takes.
+**Clear, then join a time and a day.** Returns `[["","","true",true],["2:30 PM",true],["12/07/2026","2:30 PM",null],"9:00 AM"]`: both boxes empty and invalid with focus on the date, the held time with the error still showing, the joined value, then the time a day alone takes.
 
 ```sh
 $B --raw run-code 'async (page) => {
@@ -153,7 +160,7 @@ $B --raw run-code 'async (page) => {
   const clear = page.getByRole("button", { name: "Clear Meeting", exact: true });
   await clear.click();
   await error.waitFor();
-  const seen = [[await date.inputValue(), await time.inputValue(), await date.getAttribute("aria-invalid")]];
+  const seen = [[await date.inputValue(), await time.inputValue(), await date.getAttribute("aria-invalid"), await date.evaluate((el) => el === document.activeElement)]];
   await time.fill("2:30 pm");
   await time.press("Enter");
   await page.waitForFunction(() => document.activeElement?.value === "2:30 PM");
@@ -178,9 +185,9 @@ $B --raw run-code 'async (page) => {
   - The same path plus `/TimeField[]`: `UpdatedInput` and `PressedEnter` for the time box.
   - `AstryxDateTimeInput[]` (the port): `RequestedOpenDateTimeInput`, `PickedDateDateTimeInput`, `RequestedCloseDateTimeInput`, `CommittedTimeDateTimeInput` and `SteppedTimeDateTimeInput`. Each change then logs `Picked` on `DateTimeInputMeeting[]`.
 - **Read the key.** `get_entry` on `PressedKey` shows `"move": "nextDay"` for ArrowRight and `"nextWeek"` for ArrowDown. On `PickedDateDateTimeInput` it shows the picked `date` at midnight and the event `{"_tag": "Picked", "value": "2026-12-11T10:30:00.000Z"}`, which is where the day and the time join.
-- **End state.** After the keyboard pick, `get_state` on `DateTimeInputMeeting[]` returns `{"value": "2026-12-11T10:30:00.000Z"}`, and on `AstryxDateTimeInput[]` it returns `{"open": false, "month": "2026-12-01T00:00:00.000Z", "pendingTime": null, "timeFocused": false}`. `pendingTime` is the time held for a day.
+- **End state.** After the keyboard pick, `get_state` on `DateTimeInputMeeting[]` returns `{"value": "2026-12-11T10:30:00.000Z"}`, and on `AstryxDateTimeInput[]` it returns `{"open": false, "month": "2026-12-01T00:00:00.000Z", "pendingTime": null, "timeFocused": false, "isTextDropped": false}`. `pendingTime` is the time held for a day.
 - **Proof.** `$B screenshot --filename .verify/$RUN/date-time-input.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
-- **Regression.** `vp test run test/date-time-input.test.ts`, 2 cases. Add the bug's journey as a new case before the fix.
+- **Regression.** `vp test run test/date-time-input.test.ts`, 3 cases. Add the bug's journey as a new case before the fix.
 - **Look.** `vp run parity --only DateTimeInput`: 30 cases. `date-time-input-clear`, `-disabled-value`, `-time-increment`, `-value`, `-value-12h` and `-value-24h-seconds` differ as expected, because the kit shows a numeric date where Astryx shows a long one.
 
 ## Gotchas
@@ -210,8 +217,6 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
-- **Observed bug: an arrow doesn't replace typed time text.** Type `2:00 pm` over 10:30 AM and press ArrowUp without Enter. The value becomes 10:45, but the box still shows `2:00 pm`, and leaving it then stores 14:00. `TimeInput` does the same; see [TimeInput](./time-input.md).
-- **Observed bug: clearing loses focus.** After Clear Meeting, `document.activeElement` is `body`. Astryx's `handleClear` moves focus to the date input.
 - Emptying the date box clears the whole value, the time included. Emptying the time box does nothing: the time comes back on Enter.
 - A day or time out of range reverts on Enter, with no error. Text that isn't a date or a time stays on Enter and reverts on blur.
 - The calendar moves focus on an animation frame. Wait for the focused day before you press an arrow.

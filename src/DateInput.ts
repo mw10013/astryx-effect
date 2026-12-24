@@ -170,9 +170,8 @@ export const monthOf = (
 };
 
 /**
- * Moves focus to `target` as the clear button is pressed, as Astryx's
- * `handleClear` does: the button leaves with the value, and its focus would
- * fall to the page.
+ * Moves focus to `target` as the clear button is pressed: the button leaves
+ * with the value, and its focus would fall to the page.
  */
 export const focusOnClear = <N extends HTMLElement>(target: Renderer.Ref<N>) =>
   HtmlCommand.Focus.make({

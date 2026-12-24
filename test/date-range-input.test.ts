@@ -114,8 +114,6 @@ describe("DateRangeInput", () => {
       );
       await dialog.waitFor({ state: "hidden" });
 
-      // The clear button empties the field and hands its focus to the
-      // field's button, pressed by keyboard or by pointer.
       const clear = page.getByRole("button", { name: "Clear Trip dates" });
       const hasFocus = () =>
         trigger.evaluate((element) => element === document.activeElement);
