@@ -25,7 +25,7 @@ export const showcase: Showcase = {
       id: "form",
       title: "Form",
       description:
-        "Focus moves to the first field on open; Save commits the draft, and closing any other way discards it.",
+        "Focus moves to the first field on open; with disablePointerDismissal, a press outside keeps the draft. Save commits it, and closing any other way discards it.",
       code: dialogFormCode,
       render: (h) => DialogForm(h, {}),
     },

@@ -149,7 +149,7 @@ These come from the 52 issues of the overnight run and its undone pull requests.
 | DateInput                                                     | Types a date that the calendar shows as unavailable. The field accepts it.                                                                                      | #235                   | Kit, documented                                                 |
 | MultiSelector, Tokenizer, Typeahead                           | Types text and presses Enter with no row highlighted. The list closes and the form around it submits.                                                           | #243, #249, #256       | Kit, documented                                                 |
 | Date and time inputs                                          | Types an out-of-range date, or an unreadable date or time, and submits. The form sends the old value.                                                           | #251, #261, #265       | Kit, documented                                                 |
-| Calendar popup, Lightbox, Pagination                          | Presses Next until the last month, image or page. The button turns off and focus goes to the page.                                                              | #252, #289             | Kit for the calendar. Port for Lightbox and Pagination, not run |
+| Calendar popup                                                | Presses Next until the last month. The button turns off and focus goes to the page.                                                                             | #252                   | Kit                                                             |
 | MultiSelector, Tokenizer, Typeahead                           | Types over the text in the field. The first letter can be lost, so "Lon" becomes "on". In MultiSelector and Tokenizer, only if the app does not store the text. | #258                   | Kit. Fixed in Effect-TS/effect#12307, which 4.2.2 does not have |
 | MultiSelector with search                                     | Types a space first in the empty search. The highlighted row is picked or removed.                                                                              | #262                   | Kit, documented                                                 |
 | Tokenizer, Typeahead                                          | Presses a key in a read-only field. The list opens, though nothing can be picked.                                                                               | #266                   | Kit, documented                                                 |
@@ -175,7 +175,7 @@ The four audits found these rows, before the rulings that shaped this list. `Inf
 | Controls          | 7      | 18   | 30   | 55   |
 | Total             | 76     | 57   | 80   | 213  |
 
-**Order of work:** the click-forwarding cards, FileInput, Dialog, the rest.
+**Order of work:** the click-forwarding cards, FileInput, the rest.
 
 One change reaches outside its own component:
 
@@ -204,32 +204,6 @@ These are `SelectableCard`, `ClickableCard` and `clickableContainer.ts`.
 | What the port does                                        | Where                     | Effect's way                                                                                           | Verdict |
 | --------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------ | ------- |
 | Hides the trigger and clicks it from listeners on the box | `FileInput.ts:444`, `456` | Stack `root` and `trigger` on one `<button>`, with the clear button beside it. `kit/FileDrop.ts:14-16` | thin    |
-
-### Dialog
-
-| What the port does                                                         | Where                          | Effect's way                                        | Verdict |
-| -------------------------------------------------------------------------- | ------------------------------ | --------------------------------------------------- | ------- |
-| `purpose: "form"` forces `disablePointerDismissal` over the caller's props | `Dialog.ts:260-266`, `430-433` | The caller passes the prop. `kit/Dialog.ts:363-364` | delete  |
-
-### Popover
-
-| What the port does                                               | Where                           | Effect's way                                                                       | Verdict |
-| ---------------------------------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------- | ------- |
-| `content` never gets the parts, and `label` becomes `aria-label` | `Popover.ts:157-167`, `238-239` | Pass it `title`, `description`, `close` and `initialFocus`. `kit/Popover.ts:23-27` | thin    |
-| CSS padding for the gap                                          | `Popover.ts:104-109`, `213`     | `sideOffset: 4`. `kit/Popover.ts:54-57`                                            | thin    |
-
-### HoverCard
-
-| What the port does      | Where                         | Effect's way                              | Verdict |
-| ----------------------- | ----------------------------- | ----------------------------------------- | ------- |
-| CSS padding for the gap | `HoverCard.ts:128-133`, `216` | `sideOffset: 4`. `kit/PreviewCard.ts:294` | thin    |
-
-### Pagination and Lightbox
-
-| What the port does                                                               | Where                                         | Effect's way                                                            | Verdict |
-| -------------------------------------------------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------- | ------- |
-| A plain Close button that calls the caller's `onEmit`                            | `Lightbox.ts:361-372`, `458-460`              | The `close` part. `kit/Dialog.ts:1727-1735`                             | delete  |
-| Next and Previous turn off natively at the end, so focus goes to the page (#289) | `Lightbox.ts:397`, `Pagination.ts:224`, `239` | `focusableWhenDisabled` keeps the button focused. `kit/Button.ts:26-28` | thin    |
 
 ### AppShell
 

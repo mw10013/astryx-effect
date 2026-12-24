@@ -1,4 +1,5 @@
 import { Button } from "astryx-effect/Button.ts";
+import { Heading } from "astryx-effect/Heading.ts";
 import { HStack } from "astryx-effect/HStack.ts";
 import { Popover } from "astryx-effect/Popover.ts";
 import { Text } from "astryx-effect/Text.ts";
@@ -27,25 +28,31 @@ export const PopoverContent = Html.component({
   view: (h, model) =>
     HStack(h, { gap: 3, vAlign: "center" }).children(
       Popover(h, {
-        label: "Share folder",
         width: 280,
         padding: 4,
-        content: VStack(h, { gap: 3 }).children(
-          VStack(h, { gap: 1 }).children(
-            Text(h, { weight: "semibold" }).children("Share folder"),
-            Text(h, { type: "supporting" }).children(
-              "Anyone with the link can view the images in this folder.",
+        content: ({ title, description, close }) =>
+          VStack(h, { gap: 3 }).children(
+            VStack(h, { gap: 1 }).children(
+              title(Heading(h, { level: 4 })).children("Share folder"),
+              description(Text(h, { as: "p", type: "supporting" })).children(
+                "Anyone with the link can view the images in this folder.",
+              ),
+            ),
+            HStack(h, { gap: 2, hAlign: "end" }).children(
+              Button(h, {
+                label: "Close",
+                variant: "ghost",
+                size: "sm",
+                element: close(h.button),
+              }),
+              Button(h, {
+                label: "Copy link",
+                variant: "primary",
+                size: "sm",
+                onPress: PopoverContentMessage.CopiedLink(),
+              }),
             ),
           ),
-          HStack(h, { gap: 2, hAlign: "end" }).children(
-            Button(h, {
-              label: "Copy link",
-              variant: "primary",
-              size: "sm",
-              onPress: PopoverContentMessage.CopiedLink(),
-            }),
-          ),
-        ),
         props: { open: model.open },
         onEmit: {
           RequestedOpen: () => PopoverContentMessage.RequestedOpen(),

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
-    <title>Dialog purpose</title>
+    <title>Dialog</title>
   </head>
   <body>
     <div id="mounted"></div>
@@ -15,9 +15,7 @@
       import * as Html from "effect/ui/html/Html";
       import * as UiSchema from "effect/ui/UiSchema";
 
-      import { Dialog } from "../../src/Dialog.ts";
-
-      const purpose = new URLSearchParams(location.search).get("purpose");
+      import { Dialog, DialogHeader } from "../../src/Dialog.ts";
 
       const Message = UiSchema.TaggedEnum({
         RequestedOpen: {},
@@ -36,12 +34,10 @@
         },
         view: (h, model) =>
           h.div.children(
-            h.output.children(`open=${model.open}`),
             Dialog(
               h,
               {
-                purpose: purpose ?? undefined,
-                props: { open: model.open },
+                props: { open: model.open, disablePointerDismissal: true },
                 onEmit: {
                   RequestedOpen: () => Message.RequestedOpen(),
                   RequestedClose: () => Message.RequestedClose(),
@@ -49,7 +45,7 @@
                 },
               },
               (dialog) => [
-                dialog.title(h.h2).children("Rename"),
+                DialogHeader(h, dialog, { title: "Rename", hasClose: true }),
                 h.input.attr("aria-label", "Name"),
               ],
             ),
