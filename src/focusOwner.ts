@@ -18,7 +18,7 @@ export const FOCUS_OWNER = "data-astryx-focus-owner";
  * The kit's `display: contents` span. Its `style` reads `display:contents` in
  * server HTML and `display: contents;` where the browser drew it.
  */
-export const KIT_SPAN = '[style*="contents"]';
+const KIT_SPAN = '[style*="contents"]';
 
 const OWNER_FOCUSED = `:has(> [data-astryx-focus-owner]:focus-visible, > ${KIT_SPAN} > [data-astryx-focus-owner]:focus-visible, > [data-astryx-focus-owner="group"] > [data-astryx-focus-owner]:focus-visible)`;
 

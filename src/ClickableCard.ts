@@ -1,18 +1,14 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `ClickableCard`, ported from Astryx 0.7.23
- * `ClickableCard/ClickableCard.tsx`: a `Card` whose surface is one action,
- * a visually hidden button or link inside it. The styles are copied from
- * Astryx's file, which keeps them private; the ring is `focusOwner.ts`'s,
- * drawn on the card while its hidden control has keyboard focus.
+ * Astryx's `ClickableCard`: a `Card` that is one action, with the look of
+ * Astryx 0.7.23 `ClickableCard/ClickableCard.tsx`.
  *
- * With `href`, the control is an `<a>`. Without it, the control is the kit's
- * `Button`, and its behavior prop, `onPress`, is the kit's, as
- * `effect/ui/kit/Button` documents it. A click on the card's surface clicks
- * the control (`clickableContainer.ts`); a click on a button or link inside
- * the card stays with it. A disabled card keeps its tab stop: its link drops
- * `href` and its button is the kit's `focusableWhenDisabled`.
+ * The control is a link with `href`, and the kit's `Button` without it. It is
+ * stretched over the card behind the content, so each click on it is the
+ * browser's own. The content lets the pointer through, except for the
+ * controls in it, so the card's text cannot be selected. A disabled card
+ * keeps its tab stop.
  *
  * Left out: the touch press that Astryx's press controller paints; the
  * router component from `LinkProvider`; putting focus back on a link that a
@@ -34,15 +30,12 @@ import * as KitButton from "effect/ui/kit/Button";
 import type * as View from "effect/ui/View";
 
 import { Card, type CardElevation, type CardVariant } from "./Card.ts";
-import {
-  ClickableContainer,
-  PRESSABLE_CONTAINER,
-} from "./clickableContainer.ts";
 import { FOCUS_OWNER, focusOwnerStyles } from "./focusOwner.ts";
 import { elementOf, type OmittedProps, withStyleX } from "./internal.ts";
 
 const ENABLED = ':where(:not(:disabled,[aria-disabled="true"]))';
 const HOVER = ':hover:where(:not(:disabled,[aria-disabled="true"]))';
+const PRESSED = ":active:has(> [data-astryx-focus-owner]:active)";
 const REDUCED_COARSE =
   "@media (prefers-reduced-motion: reduce) and (pointer: coarse)";
 const REDUCED_FINE =
@@ -53,6 +46,11 @@ const REDUCED_FINE =
 const styles = stylex.create({
   interactive: {
     position: "relative",
+    isolation: "isolate",
+    pointerEvents: "none",
+    // `:not([stylex-hack])` always matches, as in `AspectRatio.ts`.
+    ":not([stylex-hack]) :is(a, button, input, select, textarea, summary, label, [tabindex], dialog, [popover])":
+      { pointerEvents: "auto" },
     cursor: {
       default: "pointer",
       ':is(:disabled,[aria-disabled="true"])': "default",
@@ -61,29 +59,18 @@ const styles = stylex.create({
     color: "inherit",
   },
   overlay: {
-    "--_nested-press-paint": "initial",
-    "--_nested-press-rest": {
-      default: "transparent",
-      [ENABLED]: {
-        default: null,
-        "@media (hover: hover)": {
-          default: null,
-          [HOVER]: colorVars["--color-overlay-hover"],
-        },
-      },
-    },
     "--_press-overlay": {
       default: "transparent",
       [ENABLED]: {
         default: null,
-        ":active": {
-          default: `var(--_nested-press-paint, ${colorVars["--color-overlay-pressed"]})`,
+        [PRESSED]: {
+          default: colorVars["--color-overlay-pressed"],
           "@media (pointer: coarse)": "transparent",
         },
         "@media (hover: hover)": {
           default: null,
           [HOVER]: colorVars["--color-overlay-hover"],
-          ":active": `var(--_nested-press-paint, ${colorVars["--color-overlay-pressed"]})`,
+          [PRESSED]: colorVars["--color-overlay-pressed"],
         },
       },
     },
@@ -142,22 +129,21 @@ const styles = stylex.create({
     cursor: "default",
     opacity: 0.5,
   },
-  srOnly: {
+  control: {
     position: "absolute",
-    width: "1px",
-    height: "1px",
+    inset: 0,
+    zIndex: -1,
     padding: 0,
-    margin: "-1px",
-    overflow: "hidden",
-    clip: "rect(0, 0, 0, 0)",
-    whiteSpace: "nowrap",
     borderWidth: 0,
+    backgroundColor: "transparent",
+    outline: "none",
+    cursor: "inherit",
   },
 });
 
 /** The props that draw the card, with Astryx's names and values. */
 export interface ClickableCardLookProps {
-  /** The hidden control's accessible name, as `aria-label`. */
+  /** The control's accessible name, as `aria-label`. */
   readonly label: string;
   /** Makes the control a link to this address. */
   readonly href?: string | undefined;
@@ -210,7 +196,7 @@ export const ClickableCard = <M, R = never>(
   const control =
     props.href === undefined
       ? KitButton.Button(h, {
-          element: withStyleX(elementOf(h, "button"), styles.srOnly)
+          element: withStyleX(elementOf(h, "button"), styles.control)
             .attr("aria-label", props.label)
             .attr(FOCUS_OWNER, ""),
           props: isDisabled
@@ -218,15 +204,15 @@ export const ClickableCard = <M, R = never>(
             : undefined,
           onPress: props.onPress,
         })
-      : withStyleX(elementOf(h, "a"), styles.srOnly)
+      : withStyleX(elementOf(h, "a"), styles.control)
           .attr("href", isDisabled ? undefined : props.href)
           .attr("target", isDisabled ? undefined : props.target)
           .attr("role", isDisabled ? "link" : undefined)
           .attr("aria-disabled", isDisabled ? "true" : undefined)
           .attr("aria-label", props.label)
-          .attr("tabindex", "0")
+          .attr("tabindex", isDisabled ? "0" : undefined)
           .attr(FOCUS_OWNER, "");
-  const card = Card(h, {
+  return Card(h, {
     width: props.width,
     height: props.height,
     maxWidth: props.maxWidth,
@@ -245,9 +231,5 @@ export const ClickableCard = <M, R = never>(
     ] as unknown as stylex.StyleXStyles,
   })
     .class(stableClassName("clickable-card"))
-    .attr(PRESSABLE_CONTAINER, "");
-  return (isDisabled ? card : card.onMount(ClickableContainer())).children(
-    control,
-    children,
-  );
+    .children(control, children);
 };

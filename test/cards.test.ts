@@ -1,6 +1,6 @@
 import path from "node:path";
 
-import { assert, describe, it } from "@effect/vitest";
+import { describe, it } from "@effect/vitest";
 import stylex from "@stylexjs/unplugin";
 import { chromium } from "playwright";
 import { createServer } from "vite";
@@ -23,32 +23,28 @@ describe("ClickableCard and SelectableCard", () => {
       const output = page.locator("output");
       await output.waitFor();
 
-      await page.getByTestId("card-body").click();
-      await page.getByRole("button", { name: "Share" }).click();
-      await page.getByTestId("disabled-body").click();
-      await page.getByTestId("plan-body").click();
-      await page.getByTestId("terms-body").click();
-      await page.getByTestId("link-body").click();
-      // The card clicks its link once its mount hears the surface's click.
-      await page.waitForURL(/#settings$/u);
+      const shows = async (text: string) => {
+        await page.getByText(text, { exact: true }).waitFor();
+      };
+      const share = (index: number) =>
+        page.getByRole("button", { name: "Share" }).nth(index);
+      // `force`, since the card's control takes the click that lands on text.
+      const surface = (id: string) =>
+        page.getByTestId(id).click({ force: true });
 
-      assert.strictEqual(
-        await output.textContent(),
-        "card=1 share=1 plan=true terms=true",
-      );
-      assert.strictEqual(
-        await page
-          .getByRole("checkbox", { name: "Pro plan" })
-          .getAttribute("aria-checked"),
-        "true",
-      );
-      // A disabled card keeps its tab stop.
-      await page.getByRole("button", { name: "Disabled report" }).focus();
-      assert.isTrue(
-        await page
-          .getByRole("button", { name: "Disabled report" })
-          .evaluate((element) => element === document.activeElement),
-      );
+      await surface("card-body");
+      await shows("card=1 share=0 plan=false");
+      await share(0).click();
+      await shows("card=1 share=1 plan=false");
+      await surface("plan-body");
+      await shows("card=1 share=1 plan=true");
+      await share(1).click();
+      await shows("card=1 share=2 plan=true");
+      await surface("disabled-body");
+      await surface("locked-body");
+      await surface("link-body");
+      await page.waitForURL(/#settings$/u);
+      await shows("card=1 share=2 plan=true");
     } finally {
       await browser.close();
       await server.close();

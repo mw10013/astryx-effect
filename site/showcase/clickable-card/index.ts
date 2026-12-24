@@ -15,7 +15,7 @@ export const showcase: Showcase = {
       id: "action",
       title: "Action",
       description:
-        "A click anywhere on the card presses its hidden button; the Share button inside presses only itself.",
+        "A click anywhere on the card presses its button; the Share button inside presses only itself.",
       code: clickableCardActionCode,
       render: (h) => ClickableCardAction(h, {}),
     },
@@ -23,7 +23,7 @@ export const showcase: Showcase = {
       id: "links",
       title: "Links",
       description:
-        "With href the card is a link; a disabled card fades and keeps its tab stop.",
+        "With href the card is a link, so a middle click opens it in a new tab; a disabled card fades and keeps its tab stop.",
       code: clickableCardLinksCode,
       render: (h) => ClickableCardLinks(h, {}),
     },
