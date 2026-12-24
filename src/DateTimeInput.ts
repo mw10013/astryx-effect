@@ -214,8 +214,8 @@ const DateBox = Html.ref("AstryxDateTimeInput", "input");
  * time typed before a day, whether the time has focus, and the text a step
  * dropped, as `TimeInput`'s does, in its Model. It grants each request and
  * passes the day and time on as `Picked`. Its parts are the picker's, `time`,
- * the time field's with its `input`'s arrows and focus, `anchor`, the id the
- * popover lines up with, and `clear`.
+ * the time field's with its `input`'s arrows and focus and `edits` from
+ * `TimeEdits`, `anchor`, the id the popover lines up with, and `clear`.
  */
 const HeldDateTimeInput = Html.component({
   name: "AstryxDateTimeInput",

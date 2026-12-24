@@ -206,7 +206,7 @@ export const TimeEdits = Html.component({
 /**
  * The text the time input shows: what was typed, or the time in place of text
  * a step dropped. Showing anything but an edit just made rewrites the input
- * and moves the caret.
+ * and can move the caret.
  */
 export const timeText = (
   field: { readonly value: TimeOfDay | null; readonly inputValue: string },
@@ -231,8 +231,8 @@ const TimeBox = Html.ref("AstryxTimeInput", "input");
  * The kit's `TimeField`, with whether its input has focus, for Astryx's hint,
  * and the text a step dropped in its Model. It passes `Committed` on when the
  * time is in range and its text was not dropped, and steps the value with the
- * arrows. Its parts are the kit's, its `input` with the arrows and focus, and
- * `clear`.
+ * arrows. Its parts are the kit's, its `input` with the arrows and focus,
+ * `edits` from `TimeEdits`, and `clear`.
  */
 const HeldTimeInput = Html.component({
   name: "AstryxTimeInput",
