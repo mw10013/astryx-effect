@@ -497,6 +497,26 @@ export const drawCalendar = <M>(
         parts.month,
       );
       if (isOutside && !hasOutsideDays) return cell;
+      const isPicked = !isPreviewing || DateTime.Equivalence(date, anchor);
+      const day = parts.day({
+        element: withStyleX(
+          withThemeProps(elementOf(h, "button"), "calendar-day", {}),
+          [
+            focusOutlineStyles.focusVisible,
+            dayCellStyles.day,
+            interactionOverlayStyles.backgroundImage,
+            isPicked && dayCellStyles.dayPicked,
+          ],
+        ),
+        date,
+      });
+      const has = (name: string) => day.elementAttrs[name] !== undefined;
+      const isInRange = isPicked && has("data-in-range");
+      const isEnd =
+        isPicked &&
+        (has("data-range-start") ||
+          has("data-range-end") ||
+          (has("data-selected") && !isInRange));
       return cell.children(
         anchor !== undefined &&
           withStyleX(
@@ -507,19 +527,11 @@ export const drawCalendar = <M>(
             ),
             [dayCellStyles.band, isPreviewing && dayCellStyles.bandPreview],
           ),
-        parts
-          .day({
-            element: withStyleX(
-              withThemeProps(elementOf(h, "button"), "calendar-day", {}),
-              [
-                focusOutlineStyles.focusVisible,
-                dayCellStyles.day,
-                interactionOverlayStyles.backgroundImage,
-                (!isPreviewing || DateTime.Equivalence(date, anchor)) &&
-                  dayCellStyles.dayPicked,
-              ],
-            ),
-            date,
+        day
+          // The theme matches these values, where the kit's are empty.
+          .attrs({
+            ...(isEnd && { "data-selected": "selected" }),
+            ...(isInRange && { "data-in-range": "in-range" }),
           })
           .children(calendar.dayNumber(date)),
       );

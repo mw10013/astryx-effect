@@ -109,6 +109,12 @@ const clearStyles = stylex.create({
     height: "20px",
     flexShrink: 0,
   },
+  // Gives the glyph back the pointer events that Button's icon box drops, for
+  // a theme's hover on it.
+  glyphPointer: {
+    display: "contents",
+    pointerEvents: "auto",
+  },
 });
 
 const {
@@ -338,10 +344,12 @@ export const clearButton = <M>(
     variant: "ghost",
     size: "sm",
     isIconOnly: true,
-    icon: withThemeProps(
-      Icon(h, { icon: "close", color: "secondary", size: "sm" }),
-      "input-clear-icon",
-      {},
+    icon: withStyleX(elementOf(h, "span"), clearStyles.glyphPointer).children(
+      withThemeProps(
+        Icon(h, { icon: "close", color: "secondary", size: "sm" }),
+        "input-clear-icon",
+        {},
+      ),
     ),
     element: withThemeProps(element, "input-clear-button", {}),
     xstyle: clearStyles.button,

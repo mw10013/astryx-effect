@@ -4,9 +4,10 @@ import type { Renderers } from "#parity/effect.ts";
 
 export const renderers: Renderers = {
   Tooltip: (h, node) => {
-    const { content, side, align, disabled, button } = node.props;
+    const { content, side, align, disabled, maxWidth, button } = node.props;
     return Tooltip(h, {
       content,
+      maxWidth,
       props: {
         describesTrigger: true,
         ...(side !== undefined && { side }),

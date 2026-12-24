@@ -63,6 +63,7 @@ const styles = stylex.create({
     maxWidth: 300,
     wordBreak: "break-word",
   },
+  contentMaxWidth: (maxWidth: string) => ({ maxWidth }),
 });
 
 // Resets the browser's popover box.
@@ -142,6 +143,8 @@ export interface TooltipParts {
 export interface TooltipLookProps {
   /** The text, short and on one subject. */
   readonly content: string;
+  /** The width at which the text wraps, padding included; 300 pixels by default. */
+  readonly maxWidth?: number | string | undefined;
 }
 
 export interface TooltipOptions<M, R = never> extends TooltipLookProps {
@@ -171,7 +174,7 @@ export const Tooltip = <M, R = never>(
     view: (tooltip) =>
       withStyleX(elementOf(h, "div"), styles.wrapperContents).children(
         options.view(tooltip),
-        tooltipLayer(h, tooltip, options.content),
+        tooltipLayer(h, tooltip, options.content, options.maxWidth),
       ),
   });
 
@@ -183,6 +186,7 @@ export const tooltipLayer = <M>(
   h: Html.H<M>,
   tooltip: KitParts,
   content: string,
+  maxWidth?: TooltipLookProps["maxWidth"],
 ) =>
   tooltip
     .positioner(
@@ -199,6 +203,12 @@ export const tooltipLayer = <M>(
           withStyleX(withThemeProps(elementOf(h, "div"), "tooltip", {}), [
             styles.container,
             styles.content,
+            maxWidth !== undefined &&
+              styles.contentMaxWidth(
+                typeof maxWidth === "number"
+                  ? `${String(maxWidth)}px`
+                  : maxWidth,
+              ),
             ENTRANCE[tooltip.side],
           ]),
         )

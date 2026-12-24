@@ -6,7 +6,7 @@ import type { Renderers } from "#parity/astryx.ts";
 import { loose, toAstryxButtonProps } from "#parity/shared/astryx.ts";
 
 export const renderers: Renderers = {
-  Tooltip: ({ props: { content, side, align, disabled, button } }) =>
+  Tooltip: ({ props: { content, side, align, disabled, maxWidth, button } }) =>
     createElement(
       Tooltip,
       {
@@ -20,6 +20,7 @@ export const renderers: Renderers = {
                 ? "end"
                 : "above",
         ...(disabled === true && { isEnabled: false }),
+        ...(maxWidth !== undefined && { maxWidth }),
         ...(align !== undefined && { alignment: align }),
       },
       createElement(loose(Button), toAstryxButtonProps(button)),
