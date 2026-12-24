@@ -14,8 +14,7 @@
  * drawn in CSS from the nav's `data-collapsed`, a row shows its icon alone.
  * The app passes `isNavCollapsed` to each top-level row, which then shows its
  * label in a `Tooltip`, or its children in a flyout, the kit's `Popover`. The
- * flyout holds its own `open` and closes on a click inside: its rows are the
- * caller's views, so the kit has no part to put on their links.
+ * flyout holds its own `open` and closes on a click inside.
  *
  * Left out: a tooltip on hovering a disabled rail row, which takes no pointer;
  * the touch press; the small size Astryx hands the controls in `actions`,

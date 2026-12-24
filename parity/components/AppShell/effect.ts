@@ -42,7 +42,6 @@ const ShellMessage = UiSchema.TaggedEnum({
   RequestedCloseNav: {},
 });
 
-/** The shell with its drawer's `open` in its Model, as an app holds it. */
 const Shell = Html.component({
   name: "Shell",
   props: Schema.Struct({ node: Schema.Unknown, render: Schema.Unknown }),

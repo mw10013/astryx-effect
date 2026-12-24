@@ -91,7 +91,6 @@ describe("AppShell at a phone's width", () => {
       await toggle.click();
       const drawer = page.getByRole("dialog", { name: "Navigation" });
       await drawer.waitFor();
-      // A mouse drag over the drawer's text selects it.
       const heading = await drawer.getByText("Acme").boundingBox();
       assert.isNotNull(heading);
       await page.mouse.move(heading.x + 1, heading.y + 8);

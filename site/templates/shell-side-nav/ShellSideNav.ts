@@ -202,8 +202,7 @@ const Model = Schema.Struct({
 type Model = typeof Model.Type;
 
 const styles = stylex.create({
-  // Capped to the preview frame.
-  shell: { maxHeight: "100%" },
+  cappedToPreview: { maxHeight: "100%" },
   // Layout's `contentWidth={768}`.
   contentColumn: {
     width: "100%",
@@ -454,7 +453,7 @@ const confirmDialog = (h: Html.H<Message>, model: Model) =>
  * are placeholder cards. The nav collapses to an icon rail, where each row's
  * label shows in a tooltip and each workspace opens its conversations in a
  * flyout, and resizes by its edge; each conversation's options menu shows a demo toast, and its
- * Delete asks to confirm first. Below 768px the nav is in a drawer.
+ * Delete asks to confirm first.
  */
 export const ShellSideNav = Html.component({
   name: "ShellSideNav",
@@ -512,13 +511,12 @@ export const ShellSideNav = Html.component({
   },
   view: (h, model) =>
     AppShell(h, {
-      xstyle: styles.shell,
+      xstyle: styles.cappedToPreview,
       sideNav: (renderMode) =>
         sideNav(
           h,
           {
             ...model,
-            // The rail is the wide layout's alone.
             isNavCollapsed: model.isNavCollapsed && renderMode === "default",
           },
           renderMode,

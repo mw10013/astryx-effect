@@ -8,9 +8,7 @@
  * Below 768px the side nav and the top nav's items move to the drawer, whose
  * behavior is the kit's, as `effect/ui/kit/Drawer` documents it. The app holds
  * whether it is open in `mobileNav`, and closes it when it navigates. The
- * shell holds only whether the width is a phone's, so the server draws the
- * wide layout, and CSS hides its navigation on a phone until the page's script
- * reads the width.
+ * shell holds only whether the width is a phone's.
  *
  * `sideNav` and `topNav` are functions of the piece to draw, which Astryx's
  * shell hands its navs through React context.
@@ -371,7 +369,6 @@ const contentAreaStyles = {
 const isDrawn = (content: unknown) =>
   content !== undefined && content !== null && content !== false;
 
-/** The kit `Drawer`'s `open`, and its requests to change it. */
 export interface AppShellMobileNav<M> {
   readonly props: Pick<KitDrawer.DrawerProps, "open">;
   readonly onEmit: Pick<
@@ -430,7 +427,6 @@ const AppShellMessage = UiSchema.TaggedEnum({
   ChangedAppShellWidth: { isMobile: Schema.Boolean },
 });
 
-/** Whether the width is a phone's. */
 const PhoneWidth = Html.component({
   name: "AstryxAppShell",
   model: Schema.Struct({ isMobile: Schema.Boolean }),
