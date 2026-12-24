@@ -717,6 +717,9 @@ describe("Spinner", () => {
     const labelled = Spinner(h, { label: "Loading images" });
     assert.strictEqual(labelled.tag, "div");
     assert.include(labelled.elementAttrs.class.split(" "), "astryx-spinner");
+    assert.strictEqual(labelled.elementAttrs.role, "progressbar");
+    assert.strictEqual(labelled.elementAttrs["aria-label"], "Loading images");
+    assert.strictEqual(Spinner(h, { label: " " }).tag, "span");
   });
 
   it.effect(
@@ -726,7 +729,12 @@ describe("Spinner", () => {
         const nameOf = (props: SpinnerProps) =>
           Effect.map(
             renderView((h) => Spinner(h, props)),
-            (html) => attrOf(html, "span", "aria-label"),
+            (html) =>
+              attrOf(
+                html,
+                props.label === undefined ? "span" : "div",
+                "aria-label",
+              ),
           );
         assert.strictEqual(
           yield* nameOf({ "aria-label": "Loading data" }),

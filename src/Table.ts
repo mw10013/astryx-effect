@@ -64,7 +64,7 @@
  * expansion, row status, row index, infinite scroll); children mode
  * (`TableHeader`, `TableBody`, `TableFooter`, `TableRow`, `TableCell`,
  * `TableHeaderCell`); cell and header context menus; the scroll region's
- * edge fade and its measured tab stop (a browser that makes scrollers
+ * measured tab stop (a browser that makes scrollers
  * focusable still reaches it, with Astryx's ring) and its `clip` overflow
  * while nothing overflows (here it is always `auto`); a cut heading's
  * keyboard-focus tooltip and a cut cell's hover tooltip; the divider a row
@@ -114,6 +114,7 @@ import {
 import { LOCALE } from "./locale.ts";
 import { NumberInput } from "./NumberInput.ts";
 import { Popover } from "./Popover.ts";
+import { scrollEdgeFade } from "./scrollEdgeFade.ts";
 import { Selector } from "./Selector.ts";
 import { tableRowMarker } from "./tableRowMarker.stylex.ts";
 import { Text } from "./Text.ts";
@@ -330,6 +331,10 @@ export const TableOmittedProps = {
     rule: "out-of-scope",
     reason:
       "Children mode, a table composed from `TableHeader`, `TableBody` and `TableRow`.",
+  },
+  accessibility: {
+    rule: "out-of-scope",
+    reason: "A keyboard grid, a feature of its own.",
   },
   scrollWrapper: {
     rule: "react-runtime",
@@ -621,7 +626,7 @@ const sortStyles = stylex.create({
   buttonUnsorted: {
     opacity: {
       default: 0.35,
-      ":is(th:hover *)": 1,
+      ":is(th:hover *)": { default: null, "@media (hover: hover)": 1 },
       ":focus-visible": 1,
     },
   },
@@ -695,7 +700,7 @@ const filterStyles = stylex.create({
   triggerInactive: {
     opacity: {
       default: 0.35,
-      ":is(th:hover *)": 1,
+      ":is(th:hover *)": { default: null, "@media (hover: hover)": 1 },
       ":focus-visible": 1,
     },
   },
@@ -764,7 +769,10 @@ const rowStyles = stylex.create({
       },
     },
     transitionProperty: "background-color",
-    transitionDuration: durationVars["--duration-fast"],
+    transitionDuration: {
+      default: durationVars["--duration-fast"],
+      "@media (prefers-reduced-motion: reduce)": "0s",
+    },
     transitionTimingFunction: easeVars["--ease-standard"],
   },
   stripedHover: {
@@ -783,7 +791,10 @@ const rowStyles = stylex.create({
       },
     },
     transitionProperty: "background-color",
-    transitionDuration: durationVars["--duration-fast"],
+    transitionDuration: {
+      default: durationVars["--duration-fast"],
+      "@media (prefers-reduced-motion: reduce)": "0s",
+    },
     transitionTimingFunction: easeVars["--ease-standard"],
   },
 });
@@ -1650,6 +1661,7 @@ export const Table = <M, T extends object, R = never>(
       scrollWrapperStyles.containerBleed,
       focusOutlineStyles.focusVisible,
       scrollWrapperStyles.focusRingInset,
+      scrollEdgeFade,
     ],
     { overscrollBehaviorX: "auto" },
   )

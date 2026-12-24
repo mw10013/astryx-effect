@@ -108,6 +108,13 @@ export const cases: readonly Case[] = [
     width: W,
     node: thumbnail({ ...NAMED, isRemovable: true }),
     state: { pseudo, target: `Remove ${NAME}` },
+    expectedDiff:
+      pseudo === "focus-visible"
+        ? {
+            reason:
+              "The port draws the label's tooltip on the open button alone. Astryx's also opens on the remove button's focus, and its top edge shows",
+          }
+        : undefined,
   })),
   {
     id: "thumbnail-open-remove",

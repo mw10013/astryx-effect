@@ -434,6 +434,17 @@ const isolate = (page: Page, id: string) =>
  */
 const settle = (page: Page) =>
   page.evaluate(async () => {
+    // A scroll-driven animation never finishes, and the screenshot would
+    // cancel it, so its look at this scroll position becomes the element's own.
+    // A box just shown has its scroll timeline two frames later.
+    await new Promise((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(resolve));
+    });
+    for (const animation of document.getAnimations()) {
+      if (animation.timeline === document.timeline) continue;
+      animation.commitStyles();
+      animation.cancel();
+    }
     await Promise.all(
       document
         .getAnimations()
