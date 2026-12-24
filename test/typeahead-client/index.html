@@ -30,24 +30,36 @@
 
       const Message = UiSchema.TaggedEnum({
         Picked: { value: Combobox.ComboboxValue },
+        Submitted: {},
       });
 
+      // A handled submit is cancelled, so it never leaves the page.
       const browsed = (h, model) =>
-        Typeahead(h, {
-          key: "browsed",
-          label: "Browsed city",
-          hasEntriesOnFocus: true,
-          props: { items: CITIES, value: model.city },
-          onEmit: { Picked: ({ value }) => Message.Picked({ value }) },
-        });
+        h.form
+          .on("submit", () => Message.Submitted())
+          .children(
+            Typeahead(h, {
+              key: "browsed",
+              label: "Browsed city",
+              hasEntriesOnFocus: true,
+              props: { items: CITIES, value: model.city },
+              onEmit: { Picked: ({ value }) => Message.Picked({ value }) },
+            }),
+          );
 
       const Page = Html.component({
         name: "Page",
-        model: Schema.Struct({ city: Combobox.ComboboxValue }),
+        model: Schema.Struct({
+          city: Combobox.ComboboxValue,
+          submits: Schema.Number,
+        }),
         message: Message,
       }).make({
-        init: () => ({ city: null }),
-        update: ($, { value }) => $.evolve({ city: () => value }),
+        init: () => ({ city: null, submits: 0 }),
+        update: {
+          Picked: ($, { value }) => $.evolve({ city: () => value }),
+          Submitted: ($) => $.evolve({ submits: (submits) => submits + 1 }),
+        },
         view: (h, model) =>
           h.div.children(
             Typeahead(h, {
@@ -63,9 +75,7 @@
               props: { items: CITIES, value: model.city },
               onEmit: { Picked: ({ value }) => Message.Picked({ value }) },
             }),
-            // A handled submit is cancelled, so it never leaves the page.
-            place === "form" &&
-              h.form.on("submit", () => undefined).children(browsed(h, model)),
+            place === "form" && browsed(h, model),
             place === "dialog" &&
               Dialog(
                 h,
@@ -83,6 +93,7 @@
                 ],
               ),
             h.output.children(`picked=${model.city ?? "none"}`),
+            h.p.attr("id", "submits").children(`submits=${model.submits}`),
           ),
       });
       BrowserHost.mount(Page, {}, document.querySelector("#mounted"), {
