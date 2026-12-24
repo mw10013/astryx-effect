@@ -2,10 +2,10 @@ import path from "node:path";
 
 import { assert, describe, it } from "@effect/vitest";
 import stylex from "@stylexjs/unplugin";
-import { chromium, type Page } from "playwright";
+import { chromium, type Locator, type Page } from "playwright";
 import { createServer } from "vite";
 
-const withPage = async (journey: (page: Page) => Promise<void>) => {
+const withPage = async (journey: (page: Page) => Promise<void>, place = "") => {
   const server = await createServer({
     configFile: false,
     root: path.join(import.meta.dirname, "tokenizer-client"),
@@ -18,7 +18,7 @@ const withPage = async (journey: (page: Page) => Promise<void>) => {
   try {
     await server.listen();
     const page = await browser.newPage();
-    await page.goto(server.resolvedUrls?.local[0] ?? "");
+    await page.goto(`${server.resolvedUrls?.local[0] ?? ""}?place=${place}`);
     await page.locator("output").first().waitFor();
     await journey(page);
   } finally {
@@ -34,6 +34,20 @@ const outputIs = (page: Page, id: string, text: string) =>
     [`#${id}`, text] as const,
     { timeout: 2000 },
   );
+
+const isOpenAfterDraw = async (field: Locator) => {
+  await field.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            resolve();
+          });
+        });
+      }),
+  );
+  return (await field.getAttribute("aria-expanded")) === "true";
+};
 
 const ownTags = (page: Page) =>
   page.getByRole("combobox", { name: "Own tags", exact: true });
@@ -209,6 +223,70 @@ describe("Tokenizer", () => {
         assert.strictEqual(await ownTags(page).count(), 1);
         assert.deepStrictEqual(await rowsFor(page, "promo"), ["Discounted"]);
       }),
+    60_000,
+  );
+
+  it.each(["form", "dialog"])(
+    "in a %s, Enter with no row highlighted keeps the list open and the query",
+    (place) =>
+      withPage(async (page) => {
+        const field = page.getByRole("combobox", {
+          name: "Browsed tags",
+          exact: true,
+        });
+        await field.click();
+        await page.getByRole("listbox").waitFor();
+        await page.keyboard.press("Enter");
+        assert.isTrue(await isOpenAfterDraw(field));
+
+        await page.keyboard.type("zzz");
+        await page.getByText("No results found", { exact: true }).waitFor();
+        await page.keyboard.press("Enter");
+        assert.isTrue(await isOpenAfterDraw(field));
+        assert.strictEqual(await field.inputValue(), "zzz");
+        await outputIs(page, "query", "query=zzz");
+
+        for (let i = 0; i < 3; i++) await page.keyboard.press("Backspace");
+        await page.keyboard.type("gi");
+        await page
+          .getByRole("option", { name: "Sale", exact: true })
+          .waitFor({ state: "detached" });
+        await page.keyboard.press("Enter");
+        await outputIs(page, "tags", "tags=gift");
+        await outputIs(page, "query", "query=");
+        assert.isFalse(await isOpenAfterDraw(field));
+        assert.strictEqual(await field.inputValue(), "");
+      }, place),
+    60_000,
+  );
+
+  it(
+    "keeps the list open after a pick with no query, and closes it on a press outside",
+    () =>
+      withPage(async (page) => {
+        const field = page.getByRole("combobox", {
+          name: "Browsed tags",
+          exact: true,
+        });
+        await field.click();
+        await page.getByRole("listbox").waitFor();
+        await page.keyboard.press("ArrowDown");
+        await page.keyboard.press("Enter");
+        await outputIs(page, "tags", "tags=sale");
+        assert.isTrue(await isOpenAfterDraw(field));
+        await page
+          .getByRole("option", { name: "Gift idea", exact: true })
+          .click();
+        await outputIs(page, "tags", "tags=sale,gift");
+        assert.isTrue(await isOpenAfterDraw(field));
+
+        await page.keyboard.type("zzz");
+        await page.keyboard.press("Enter");
+        await page.mouse.click(1200, 700);
+        await outputIs(page, "query", "query=");
+        assert.isFalse(await isOpenAfterDraw(field));
+        assert.strictEqual(await field.inputValue(), "");
+      }, "form"),
     60_000,
   );
 });

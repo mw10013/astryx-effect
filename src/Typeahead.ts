@@ -16,7 +16,8 @@
  *
  * The kit's combobox is controlled. No caller decides when the list opens or
  * what the input holds, so this one keeps `open` and the input's text in its
- * own Model and grants every request, as `Selector` does.
+ * own Model and grants every request, as `Selector` does, except to close on
+ * an Enter with no row highlighted: Astryx's list stays open there.
  *
  * A selected value shows as Astryx's token over the input. Pressing the
  * field, typing or opening the list edits the value: the token goes and the
@@ -360,9 +361,8 @@ const labelOf = (props: TypeaheadProps): string => {
 
 /**
  * The kit's `Combobox` with `open`, the input's text, and whether the value
- * is being edited in its Model. It grants each request and passes `Picked`
- * on. Its parts are the kit's, its `inputGroup` the bordered box, and
- * `showToken`.
+ * is being edited in its Model. It passes `Picked` on. Its parts are the
+ * kit's, its `inputGroup` the bordered box, and `showToken`.
  */
 const HeldTypeahead = Html.component({
   name: "AstryxTypeahead",
@@ -419,7 +419,12 @@ const HeldTypeahead = Html.component({
       },
       onEmit: {
         RequestedOpen: () => TypeaheadMessage.RequestedOpenTypeahead(),
-        RequestedClose: () => TypeaheadMessage.RequestedCloseTypeahead(),
+        // "none" is an Enter keyup with no row highlighted, where Astryx's
+        // Enter leaves the list open.
+        RequestedClose: ({ reason }) =>
+          reason === "none"
+            ? undefined
+            : TypeaheadMessage.RequestedCloseTypeahead(),
         Picked: ({ value, reason }) =>
           TypeaheadMessage.PickedTypeahead({ value, reason }),
         RequestedInputValue: ({ inputValue, reason }) =>

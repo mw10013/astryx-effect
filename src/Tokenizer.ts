@@ -28,10 +28,11 @@
  * matches otherwise. The picks are items, value and label, so a token keeps
  * its label once the results no longer hold it.
  *
- * The tokenizer holds whether its list is open and the query, and grants
- * every request, as `Typeahead` does. With `hasEntriesOnFocus`, focus opens
- * the list; without it the list opens from `minQueryLength` characters. At
- * `maxEntries` the input hides and the list stays shut.
+ * The tokenizer holds whether its list is open and the query, and refuses to
+ * close on an Enter with no row highlighted, as `Typeahead` does. With
+ * `hasEntriesOnFocus`, focus opens the list; without it the list opens from
+ * `minQueryLength` characters. At `maxEntries` the input hides and the list
+ * stays shut.
  *
  * Each token sits in the kit's chip, a `<div>` that takes focus with the
  * arrow keys, where Astryx's token is the row's item. Unlike Astryx's, a
@@ -350,9 +351,8 @@ const valuesOf = (value: KitCombobox.ComboboxValue): readonly string[] =>
 
 /**
  * The kit's `Combobox` with `multiple`, holding `open` and the query in its
- * Model. It grants each request, and turns each kit pick into the picked
- * items. Its parts are the kit's, its `inputGroup` the bordered box, and
- * `isAtMax`.
+ * Model. It turns each kit pick into the picked items. Its parts are the
+ * kit's, its `inputGroup` the bordered box, and `isAtMax`.
  */
 const HeldTokenizer = Html.component({
   name: "AstryxTokenizer",
@@ -365,7 +365,12 @@ const HeldTokenizer = Html.component({
   init: () => ({ open: false, query: "" }),
   update: {
     RequestedOpenTokenizer: ($) => $.evolve({ open: true }),
-    RequestedCloseTokenizer: ($) => $.evolve({ open: false }),
+    RequestedCloseTokenizer: ($) => {
+      const closed = $.evolve({ open: false, query: "" });
+      return $.model.query === ""
+        ? closed
+        : closed.emit(TokenizerEvents.Queried({ query: "" }));
+    },
     RequestedTokenizerQuery: ($, { query }) =>
       query === $.model.query
         ? $.model
@@ -416,10 +421,11 @@ const HeldTokenizer = Html.component({
     const picked = new Set(value.map((item) => item.value));
     const isQueryShort =
       !hasEntriesOnFocus && model.query.length < minQueryLength;
+    const open = model.open && !isQueryShort && !isAtMax;
     return p.child(KitCombobox.Combobox, {
       props: {
         ...props,
-        open: model.open && !isQueryShort && !isAtMax,
+        open,
         inputValue: model.query,
         items: [...value, ...items.filter((item) => !picked.has(item.value))],
         filteredItems: rowsOf(p.props, model.query),
@@ -435,11 +441,20 @@ const HeldTokenizer = Html.component({
       },
       onEmit: {
         RequestedOpen: () => TokenizerMessage.RequestedOpenTokenizer(),
-        RequestedClose: () => TokenizerMessage.RequestedCloseTokenizer(),
+        // "none" is an Enter keyup with no row highlighted, where Astryx's
+        // Enter leaves the list open and the query as typed.
+        RequestedClose: ({ reason }) =>
+          reason === "none"
+            ? undefined
+            : TokenizerMessage.RequestedCloseTokenizer(),
         Picked: ({ value: next, reason }) =>
           TokenizerMessage.PickedTokenizer({ value: next, reason }),
-        RequestedInputValue: ({ inputValue }) =>
-          TokenizerMessage.RequestedTokenizerQuery({ query: inputValue }),
+        // While open, the kit's "input-clear" only comes with a close request,
+        // whose reason it lacks: the granted close clears the query.
+        RequestedInputValue: ({ inputValue, reason }) =>
+          open && reason === "input-clear"
+            ? undefined
+            : TokenizerMessage.RequestedTokenizerQuery({ query: inputValue }),
         Highlighted: () => undefined,
         Settled: () => undefined,
       },

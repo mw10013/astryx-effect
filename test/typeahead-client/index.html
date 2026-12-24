@@ -16,7 +16,10 @@
       import * as Combobox from "effect/ui/kit/Combobox";
       import * as UiSchema from "effect/ui/UiSchema";
 
+      import { Dialog } from "../../src/Dialog.ts";
       import { Typeahead } from "../../src/Typeahead.ts";
+
+      const place = new URLSearchParams(location.search).get("place");
 
       const CITIES = [
         { value: "nyc", label: "New York" },
@@ -28,6 +31,15 @@
       const Message = UiSchema.TaggedEnum({
         Picked: { value: Combobox.ComboboxValue },
       });
+
+      const browsed = (h, model) =>
+        Typeahead(h, {
+          key: "browsed",
+          label: "Browsed city",
+          hasEntriesOnFocus: true,
+          props: { items: CITIES, value: model.city },
+          onEmit: { Picked: ({ value }) => Message.Picked({ value }) },
+        });
 
       const Page = Html.component({
         name: "Page",
@@ -51,6 +63,25 @@
               props: { items: CITIES, value: model.city },
               onEmit: { Picked: ({ value }) => Message.Picked({ value }) },
             }),
+            // A handled submit is cancelled, so it never leaves the page.
+            place === "form" &&
+              h.form.on("submit", () => undefined).children(browsed(h, model)),
+            place === "dialog" &&
+              Dialog(
+                h,
+                {
+                  props: { open: true },
+                  onEmit: {
+                    RequestedOpen: () => undefined,
+                    RequestedClose: () => undefined,
+                    Settled: () => undefined,
+                  },
+                },
+                (dialog) => [
+                  dialog.title(h.h2).children("Edit"),
+                  browsed(h, model),
+                ],
+              ),
             h.output.children(`picked=${model.city ?? "none"}`),
           ),
       });
