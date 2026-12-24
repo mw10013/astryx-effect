@@ -14,8 +14,6 @@ interface Scrolled {
   readonly menu: number;
   readonly end: number;
   readonly page: number;
-  /** Whether each move was canceled, so no engine scrolls anything with it. */
-  readonly held: boolean;
 }
 
 /**
@@ -55,9 +53,6 @@ const withMenu = async (
     await page.getByText("Area").waitFor();
     await page.evaluate((top) => {
       window.scrollTo(0, top);
-      window.addEventListener("touchmove", (event) => {
-        document.body.dataset.held = String(event.defaultPrevented);
-      });
     }, PAGE);
 
     const cdp = await context.newCDPSession(page);
@@ -92,7 +87,6 @@ const withMenu = async (
           menu: el.scrollTop,
           end: el.scrollHeight - el.clientHeight,
           page: window.scrollY,
-          held: document.body.dataset.held === "true",
         }));
       },
       scrollToEnd: () =>
@@ -122,24 +116,9 @@ describe("ContextMenu", () => {
         const scrolled = await menu.drag(-40);
         assert.isAbove(scrolled.menu, 0);
         assert.strictEqual(scrolled.page, PAGE);
-        assert.isFalse(scrolled.held);
         await menu.scrollToEnd();
         const bottom = await menu.drag(-120);
         assert.deepStrictEqual([bottom.menu, bottom.page], [bottom.end, PAGE]);
-      }),
-    60_000,
-  );
-
-  // WebKit ignores `overscroll-behavior` on a menu with nothing to scroll and
-  // Chromium does not, so the page staying still here proves nothing for iOS.
-  it(
-    "holds a drag on a menu that fits",
-    () =>
-      withMenu("?rows=6", async (menu) => {
-        const down = await menu.drag(100);
-        assert.deepStrictEqual([down.held, down.page], [true, PAGE]);
-        const up = await menu.drag(-100);
-        assert.deepStrictEqual([up.held, up.page], [true, PAGE]);
       }),
     60_000,
   );

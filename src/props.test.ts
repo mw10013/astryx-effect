@@ -413,7 +413,7 @@ const PORTS = [
   {
     name: "NavHeadingMenu",
     file: "NavHeadingMenu.ts",
-    unlisted: ["items"],
+    unlisted: ["items", "closeDelay", "closeOnClick"],
   },
   { name: "NavHeadingMenuItem", file: "NavHeadingMenu.ts" },
   {
