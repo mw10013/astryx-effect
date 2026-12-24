@@ -3,35 +3,43 @@ import path from "node:path";
 import { afterAll, assert, beforeAll, describe, it } from "@effect/vitest";
 import stylex from "@stylexjs/unplugin";
 import { type Browser, chromium } from "playwright";
-import { createServer, type ViteDevServer } from "vite";
+import { build, preview, type PreviewServer } from "vite";
 
 const KINDS = ["dialog", "alertdialog", "drawer"] as const;
 type Kind = (typeof KINDS)[number];
 
 describe.concurrent("Opening a dialog or drawer whose header has Close", () => {
-  let server: ViteDevServer;
+  let server: PreviewServer;
   let browser: Browser;
 
   beforeAll(async () => {
-    server = await createServer({
-      configFile: false,
-      root: path.join(import.meta.dirname, "dialog-client"),
-      cacheDir: path.join(
-        import.meta.dirname,
-        "../node_modules/.vite/dialog-opening",
-      ),
-      server: { port: 0, host: "127.0.0.1" },
-      logLevel: "silent",
-      plugins: [stylex.vite({ dev: true, classNamePrefix: "app" })],
-    });
-    await server.listen();
-    browser = await chromium.launch();
-    const page = await browser.newPage();
-    await page.goto(
-      `${server.resolvedUrls?.local[0] ?? ""}opening.html?kind=dialog`,
+    // Built once: a dev server sends every module again for each case's page.
+    const root = path.join(import.meta.dirname, "dialog-client");
+    const outDir = path.join(
+      import.meta.dirname,
+      "../node_modules/.vite/dialog-opening",
     );
-    await page.getByRole("button", { name: "Rename", exact: true }).waitFor();
-    await page.close();
+    await build({
+      configFile: false,
+      root,
+      logLevel: "silent",
+      build: {
+        outDir,
+        emptyOutDir: true,
+        minify: false,
+        rolldownOptions: { input: path.join(root, "opening.html") },
+      },
+      // oxlint-disable-next-line typescript/no-unsafe-assignment -- StyleX types its Vite plugin as `any`
+      plugins: [stylex.vite({ classNamePrefix: "app" })],
+    });
+    server = await preview({
+      configFile: false,
+      root,
+      build: { outDir },
+      preview: { port: 0, host: "127.0.0.1" },
+      logLevel: "silent",
+    });
+    browser = await chromium.launch();
   }, 60_000);
 
   afterAll(async () => {
