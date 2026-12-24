@@ -25,6 +25,7 @@ A rule a check enforces needs no prose above; the check's message names the fix.
 | The site draws an Astryx component through its port, never Astryx's own styles       | `no-restricted-imports` override for `site/**` (`vp lint`)                                                          |
 | A parity folder imports no other component's folder                                  | `no-restricted-imports` override (`vp lint`)                                                                        |
 | Each parity folder has `cases.ts`, `astryx.ts` and `effect.ts`                       | `test/repo-layout.test.ts`                                                                                          |
+| An element that holds a control has a `.key` when a sibling can come or go           | `test/focus-siblings.test.ts`; add a new port's siblings to its page                                                |
 | Each script is an `effect/cli` Command run by `NodeRuntime`                          | `test/repo-layout.test.ts`                                                                                          |
 | A port takes each Astryx prop or lists it in `<Name>OmittedProps`                    | `src/props.test.ts`                                                                                                 |
 | An `expectedDiff` names only a difference a user sees on every machine               | Nothing: `vp run parity` notes a declared case that matches. Drop the declaration once it matches on every platform |
