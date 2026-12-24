@@ -644,11 +644,7 @@ export const overlayHeader = <M>(
         ),
       hasEnd &&
         withStyleX(
-          withThemeProps(
-            elementOf(h, "div").key("end"),
-            `${kind}-header-end-content`,
-            {},
-          ),
+          withThemeProps(elementOf(h, "div"), `${kind}-header-end-content`, {}),
           [
             headerStyles.actions,
             headerStyles.endSlot,

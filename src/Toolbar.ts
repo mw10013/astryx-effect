@@ -252,19 +252,17 @@ export const Toolbar = <M>(h: Html.H<M>, props: ToolbarProps<M>) => {
       const hasStart = start !== undefined;
       const hasEnd = end !== undefined;
       const slot = (
-        key: "start" | "center" | "end",
         content: View.Input<M>,
         slotStyles: stylex.StyleXArray<unknown>,
       ) =>
-        withStyleX(elementOf(h, "div").key(key), [
-          slotStyles,
-          styles.gap(gap),
-        ]).children(content);
+        withStyleX(elementOf(h, "div"), [slotStyles, styles.gap(gap)]).children(
+          content,
+        );
       const lanes =
         center === undefined
           ? [
               hasStart
-                ? slot("start", start, [
+                ? slot(start, [
                     styles.startSlot,
                     !hasEnd && styles.startOnly,
                     hasEnd && !isVertical && styles.twoLane,
@@ -272,29 +270,29 @@ export const Toolbar = <M>(h: Html.H<M>, props: ToolbarProps<M>) => {
                   ])
                 : null,
               hasEnd
-                ? slot("end", end, [
+                ? slot(end, [
                     styles.endSlot,
                     hasStart &&
                       !isVertical && [styles.twoLane, styles.twoLaneEnd],
                     !hasStart && styles.endOnly,
                     edgeCompSlot.inset(EDGE_COMP_INSET),
-                  ])
+                  ]).key("end")
                 : null,
             ]
           : [
-              slot("start", start ?? null, [
+              slot(start ?? null, [
                 styles.startSlot,
                 styles.sideLane,
                 styles.sideLaneBasis(EDGE_COMP_INSET),
                 edgeCompSlot.inset(EDGE_COMP_INSET),
               ]),
-              slot("center", center, styles.centerSlot),
-              slot("end", end ?? null, [
+              slot(center, styles.centerSlot),
+              slot(end ?? null, [
                 styles.endSlot,
                 styles.sideLane,
                 styles.sideLaneBasis(EDGE_COMP_INSET),
                 edgeCompSlot.inset(EDGE_COMP_INSET),
-              ]),
+              ]).key("end"),
             ];
       return withStyleX(elementOf(h, "div"), [
         sectionStyles.outer,

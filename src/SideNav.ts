@@ -511,7 +511,7 @@ export const SideNav = <M, R = never>(
           : styles.scrollableNoBottom,
       ]).children(props.children),
       hasStickyBottom || hasCollapseButton
-        ? withStyleX(elementOf(h, "div").key("side-nav-footer"), [
+        ? withStyleX(elementOf(h, "div"), [
             styles.stickyBottom,
             isCollapsed && styles.stickyBottomCollapsed,
           ]).children(

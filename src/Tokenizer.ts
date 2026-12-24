@@ -788,7 +788,7 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
               .children(
                 isInGroup
                   ? withStyleX(
-                      elementOf(h, "div").key("track"),
+                      elementOf(h, "div"),
                       styles.inGroupTrack,
                     ).children(
                       withStyleX(

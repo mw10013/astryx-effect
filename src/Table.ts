@@ -1380,9 +1380,9 @@ export const Table = <M, T extends object, R = never>(
         .attr("dir", labelDirection)
         .children(content),
       column.headerEnd !== undefined &&
-        withStyleX(elementOf(h, "span"), headerEndStyles.end).children(
-          column.headerEnd,
-        ),
+        withStyleX(elementOf(h, "span"), headerEndStyles.end)
+          .key("header-end")
+          .children(column.headerEnd),
       IconButton(h, {
         label: "",
         variant: "ghost",
