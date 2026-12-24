@@ -1464,6 +1464,7 @@ export const Table = <M, T extends object, R = never>(
           ),
         ),
       })
+        .key("sort")
         .attr(SORT_BUTTON, "")
         .attr("aria-labelledby", labelId)
         .attr(
@@ -1602,7 +1603,14 @@ export const Table = <M, T extends object, R = never>(
               "aria-rowindex",
               numbersRows ? String(firstRowIndex + index) : undefined,
             )
-            .children(columns.map((column) => bodyCell(item, column))),
+            .children(
+              columns.map((column) => {
+                const cell = bodyCell(item, column);
+                return column.key === SELECTION_COLUMN_KEY
+                  ? cell.key(column.key)
+                  : cell;
+              }),
+            ),
         )
       : data !== undefined && props.emptyState !== false
         ? [

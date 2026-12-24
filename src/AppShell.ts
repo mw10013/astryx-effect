@@ -542,7 +542,7 @@ const drawShell = <M, R>(
                 hasTopNav
                   ? typeof props.topNav === "function"
                     ? withStyleX(
-                        elementOf(h, "div"),
+                        elementOf(h, "div").key("bar"),
                         mobileBarStyles.bar,
                       ).children(
                         withStyleX(

@@ -460,7 +460,7 @@ export const Layout = <M, R = never>(
         dynamicStyles.contentAlignmentWidthVar(contentWidth),
     ]).children(
       props.header,
-      withStyleX(elementOf(h, "div"), [
+      withStyleX(elementOf(h, "div").key("middle"), [
         ...stack({ direction: "horizontal" }),
         layoutStyles.middle,
         contentWidth !== undefined &&
@@ -479,7 +479,7 @@ export const Layout = <M, R = never>(
         !hasStart && hasEnd && layoutStyles.alignEndPanel,
       ]).children(
         hasStart ? props.start : null,
-        withStyleX(elementOf(h, "div"), [
+        withStyleX(elementOf(h, "div").key("content"), [
           ...stackItem({ size: "fill" }),
           alignInside &&
             !hasStart &&

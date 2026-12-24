@@ -82,6 +82,7 @@ Citations are paths from the root of the Effect checkout at commit `41ae3ce37fa4
 - If the focused element disappears inside a dialog, the dialog moves focus to its popup. `packages/effect/src/ui/kit/Dialog.ts:87`
 - For a button that turns off while it has focus, pass `focusableWhenDisabled`. It then uses `aria-disabled` and stays in the tab order. `packages/effect/src/ui/kit/Button.ts:26-28`, `packages/effect/src/ui/kit/Button.ts:35-38`
 - Changing `required` on a `Switch` or `Checkbox` rebuilds the button and loses its focus. `packages/effect/src/ui/kit/Switch.ts:16-18`, `packages/effect/src/ui/kit/Checkbox.ts:24-27`
+- Key an element when a conditional sibling before it has the same tag. Otherwise it can take that sibling's node, and a control in it loses focus. `packages/effect/src/ui/View.ts:17-19`
 - Changing a component's `key` replaces its Model and its elements, and focus is lost with them. `ai-docs/src/90_ui/05_state/20_resetting-a-draft.ts:22-27`
 
 ### Dismissal and nested overlays
