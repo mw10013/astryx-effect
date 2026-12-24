@@ -21,7 +21,13 @@ const drawer = <M>(
     {
       ...props.drawer,
       label: "Details",
-      props: { open: isOpen },
+      props: {
+        open: isOpen,
+        ...(props.hasScrim === false && {
+          modal: false,
+          disablePointerDismissal: true,
+        }),
+      },
       onEmit: {
         RequestedOpen: () => undefined,
         RequestedClose: () => closed,

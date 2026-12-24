@@ -545,8 +545,6 @@ const PORTS = [
     file: "Drawer.ts",
     lookProps: "DrawerLookProps",
     unlisted: ["xstyle"],
-    // The kit's drawer has no `role="alertdialog"`.
-    narrowed: { purpose: "'form' | 'info'" },
   },
   // `hasClose` draws the kit's `close` part, where Astryx draws a close
   // button for `onOpenChange`.
