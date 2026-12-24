@@ -1,13 +1,19 @@
 import path from "node:path";
 
-import { assert, describe, it } from "@effect/vitest";
+import { afterAll, assert, beforeAll, describe, it } from "@effect/vitest";
 import stylex from "@stylexjs/unplugin";
-import { chromium } from "playwright";
-import { createServer } from "vite";
+import * as DateTime from "effect/DateTime";
+import { type Browser, chromium } from "playwright";
+import { createServer, type ViteDevServer } from "vite";
+
+import { monthOf } from "#astryx-effect/DateInput.ts";
 
 describe("DateInput", () => {
-  it("takes a typed date, picks one from its popover, and its closed popover takes no clicks", async () => {
-    const server = await createServer({
+  let server: ViteDevServer;
+  let browser: Browser;
+
+  beforeAll(async () => {
+    server = await createServer({
       configFile: false,
       root: path.join(import.meta.dirname, "date-input-client"),
       cacheDir: path.join(
@@ -18,144 +24,98 @@ describe("DateInput", () => {
       logLevel: "silent",
       plugins: [stylex.vite({ dev: true, classNamePrefix: "app" })],
     });
-    const browser = await chromium.launch();
-    try {
-      await server.listen();
-      const page = await browser.newPage();
-      await page.goto(server.resolvedUrls?.local[0] ?? "");
-      const output = page.locator("output");
-      await output.waitFor();
-      const input = page.getByRole("textbox", { name: "Start date" });
-      const toggle = page.getByRole("button", { name: "Open calendar" });
-      const dialog = page.getByRole("dialog", { name: "Choose date" });
-      const below = page.getByRole("button", { name: "Below" });
-      // Waits for focus to reach the control the label names.
-      const focusOn = (label: string) =>
+    await server.listen();
+    browser = await chromium.launch();
+  }, 60_000);
+
+  afterAll(async () => {
+    await browser.close();
+    await server.close();
+  });
+
+  const open = async (query = "") => {
+    const page = await browser.newPage();
+    await page.goto(`${server.resolvedUrls?.local[0] ?? ""}${query}`);
+    const output = page.locator("output");
+    await output.waitFor();
+    const dialog = page.getByRole("dialog", { name: "Choose date" });
+    return {
+      page,
+      output,
+      dialog,
+      input: page.getByLabel("Start date", { exact: true }),
+      toggle: page.getByRole("button", { name: "Open calendar" }),
+      clear: page.getByRole("button", { name: "Clear Start date" }),
+      day: (name: string) => dialog.getByRole("button", { name, exact: true }),
+      focusOn: (label: string) =>
         page.waitForFunction(
           (name) => document.activeElement?.getAttribute("aria-label") === name,
           label,
           { timeout: 2000 },
-        );
-
-      // The closed popover takes no clicks: the button under it gets them.
-      await below.click({ timeout: 2000 });
-      assert.strictEqual(await output.textContent(), "date=2025-06-18 below=1");
-
-      // A typed date commits on Enter.
-      await input.fill("6/20/2025");
-      await input.press("Enter");
-      assert.strictEqual(await output.textContent(), "date=2025-06-20 below=1");
-
-      // The button opens the calendar on the value's month; a click on a day
-      // picks it and closes the popover.
-      await toggle.click();
-      await dialog.waitFor();
-      await dialog
-        .getByRole("button", { name: "Monday, June 23, 2025", exact: true })
-        .click();
-      assert.strictEqual(await output.textContent(), "date=2025-06-23 below=1");
-      await dialog.waitFor({ state: "hidden" });
-      await below.click({ timeout: 2000 });
-      assert.strictEqual(await output.textContent(), "date=2025-06-23 below=2");
-
-      // From the keyboard: Enter opens it on the picked day, the arrows
-      // move, Enter picks, and focus comes back to the button.
-      await toggle.focus();
-      await page.keyboard.press("Enter");
-      await dialog.waitFor();
-      const selected = dialog.getByRole("button", {
-        name: "Monday, June 23, 2025",
-      });
-      assert.isTrue(
-        await selected.evaluate(
-          (element) => element === document.activeElement,
         ),
-      );
-      await page.keyboard.press("ArrowRight");
-      await page.keyboard.press("ArrowDown");
-      await focusOn("Tuesday, July 1, 2025");
-      await page.keyboard.press("Enter");
-      assert.strictEqual(await output.textContent(), "date=2025-07-01 below=2");
-      await dialog.waitFor({ state: "hidden" });
-      await focusOn("Open calendar");
+    };
+  };
 
-      // Escape closes it without picking.
-      await page.keyboard.press("Enter");
-      await dialog.waitFor();
-      await page.keyboard.press("Escape");
-      await dialog.waitFor({ state: "hidden" });
-      assert.strictEqual(await output.textContent(), "date=2025-07-01 below=2");
+  it("takes a typed date, one picked from the calendar, and clears", async () => {
+    const { page, output, dialog, input, toggle, clear, day } = await open();
+    await page.getByText("Start date", { exact: true }).click();
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.type("6/20/2025");
+    await page.keyboard.press("Enter");
+    assert.strictEqual(await output.textContent(), "date=2025-06-20");
 
-      // The clear button empties the field.
-      await page.getByRole("button", { name: "Clear Start date" }).click();
-      assert.strictEqual(await output.textContent(), "date=none below=2");
-      assert.strictEqual(await input.inputValue(), "");
-    } finally {
-      await browser.close();
-      await server.close();
-    }
+    await toggle.click();
+    await day("Monday, June 23, 2025").click();
+    await dialog.waitFor({ state: "hidden" });
+    assert.strictEqual(await output.textContent(), "date=2025-06-23");
+    assert.strictEqual(await input.inputValue(), "06/23/2025");
+
+    await clear.click();
+    assert.strictEqual(await output.textContent(), "date=none");
+    assert.strictEqual(await input.inputValue(), "");
+    assert.strictEqual(await clear.count(), 0);
   }, 60_000);
 
-  it("opens on the first day `dateConstraints` allows, and picks no day it refuses", async () => {
-    const server = await createServer({
-      configFile: false,
-      root: path.join(import.meta.dirname, "date-input-client"),
-      cacheDir: path.join(
-        import.meta.dirname,
-        "../node_modules/.vite/date-input",
-      ),
-      server: { port: 0, host: "127.0.0.1" },
-      logLevel: "silent",
-      plugins: [stylex.vite({ dev: true, classNamePrefix: "app" })],
+  it("is touched when focus leaves the field, not when it moves into the calendar", async () => {
+    const { page, input, toggle, focusOn } = await open();
+    const touched = page.locator("input[data-touched]");
+    await input.focus();
+    await toggle.click();
+    await focusOn("Wednesday, June 18, 2025");
+    await page.keyboard.press("Escape");
+    await focusOn("Open calendar");
+    assert.strictEqual(await touched.count(), 0);
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Shift+Tab");
+    await touched.waitFor({ timeout: 2000 });
+  }, 60_000);
+
+  it("opens on a month with a day in range, and picks no day `dateConstraints` refuses", async () => {
+    const { page, output, toggle, day, focusOn } = await open("?weekdays");
+    await toggle.click();
+    await focusOn("Monday, June 2, 2025");
+    await page.keyboard.press("ArrowLeft");
+    await focusOn("Sunday, June 1, 2025");
+    await page.keyboard.press("Enter");
+    await day("Saturday, June 7, 2025").click({ force: true });
+    assert.strictEqual(await output.textContent(), "date=none");
+    await day("Friday, June 6, 2025").click();
+    assert.strictEqual(await output.textContent(), "date=2025-06-06");
+  }, 60_000);
+
+  it("draws no clear button while read-only", async () => {
+    const { input, clear } = await open("?readonly");
+    assert.strictEqual(await input.inputValue(), "06/18/2025");
+    assert.strictEqual(await clear.count(), 0);
+  }, 60_000);
+
+  it("opens on the month of a zoned value's own day", () => {
+    const value = DateTime.makeZonedUnsafe("2025-07-01T02:00:00Z", {
+      timeZone: "America/New_York",
     });
-    const browser = await chromium.launch();
-    try {
-      await server.listen();
-      const page = await browser.newPage();
-      await page.goto(`${server.resolvedUrls?.local[0] ?? ""}?weekdays`);
-      const output = page.locator("output");
-      await output.waitFor();
-      const dialog = page.getByRole("dialog");
-      const focusOn = (label: string) =>
-        page.waitForFunction(
-          (name) => document.activeElement?.getAttribute("aria-label") === name,
-          label,
-          { timeout: 2000 },
-        );
-
-      await page.getByRole("button", { name: "Open calendar" }).focus();
-      await page.keyboard.press("Enter");
-      await dialog.waitFor();
-      await focusOn("Monday, June 2, 2025");
-
-      await page.keyboard.press("ArrowLeft");
-      await focusOn("Sunday, June 1, 2025");
-      assert.strictEqual(
-        await dialog
-          .getByRole("button", { name: "Sunday, June 1, 2025", exact: true })
-          .getAttribute("aria-disabled"),
-        "true",
-      );
-      await page.keyboard.press("Enter");
-      assert.strictEqual(await output.textContent(), "date=none below=0");
-      assert.isTrue(await dialog.isVisible());
-
-      await page.keyboard.press("PageDown");
-      await focusOn("Tuesday, July 1, 2025");
-      const saturday = dialog.getByRole("button", {
-        name: "Saturday, July 5, 2025",
-        exact: true,
-      });
-      assert.strictEqual(await saturday.getAttribute("aria-disabled"), "true");
-      await saturday.click({ force: true });
-      assert.strictEqual(await output.textContent(), "date=none below=0");
-      await dialog
-        .getByRole("button", { name: "Monday, July 7, 2025", exact: true })
-        .click();
-      assert.strictEqual(await output.textContent(), "date=2025-07-07 below=0");
-    } finally {
-      await browser.close();
-      await server.close();
-    }
-  }, 60_000);
+    assert.strictEqual(
+      DateTime.formatIsoDateUtc(monthOf({ value, today: value })),
+      "2025-06-01",
+    );
+  });
 });

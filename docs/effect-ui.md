@@ -149,7 +149,7 @@ These come from the 52 issues of the overnight run and its undone pull requests.
 | Tooltip                                        | Presses Escape once with a tooltip open in a dialog. Both close.                                                            | #230                   | Port                                                                                  |
 | DateRangeInput                                 | Presses the start day twice. A range shorter than `minRangeSpan` is accepted.                                               | #231                   | Port. Not run                                                                         |
 | DateTimeInput                                  | Types a time and presses an arrow key. The field still shows the typed time, and leaving the field stores it over the step. | #234                   | Port                                                                                  |
-| DateInput                                      | Types a date that the calendar shows as unavailable. The field accepts it.                                                  | #235                   | Kit, documented. Not run                                                              |
+| DateInput                                      | Types a date that the calendar shows as unavailable. The field accepts it.                                                  | #235                   | Kit, documented                                                                       |
 | MultiSelector, Tokenizer, Typeahead            | Types text and presses Enter with no row highlighted. The list closes and the form around it submits.                       | #243, #249, #256       | Kit, documented                                                                       |
 | Date and time inputs                           | Types a date or time that is out of range or unreadable, and submits. The form sends the old value.                         | #251, #261, #265       | Kit for dates and unreadable text. Port for a time's range, now only in DateTimeInput |
 | Calendar popup, Lightbox, Pagination           | Presses Next until the last month, image or page. The button turns off and focus goes to the page.                          | #252, #289             | Kit for the calendar. Port for Lightbox and Pagination, not run                       |
@@ -157,7 +157,7 @@ These come from the 52 issues of the overnight run and its undone pull requests.
 | MultiSelector with search                      | Types a space first in the empty search. The highlighted row is picked or removed.                                          | #262                   | Kit, documented                                                                       |
 | Tokenizer, Typeahead                           | Presses a key in a read-only field. The list opens, though nothing can be picked.                                           | #266                   | Kit, documented                                                                       |
 | Typeahead with a form name                     | Picks an item. Focus goes to the page.                                                                                      | #267                   | Port                                                                                  |
-| DateInput, DateTimeInput, DateRangeInput       | Presses the clear button of a read-only field. The value is cleared.                                                        | #268                   | Port. Only DateInput was run                                                          |
+| DateTimeInput, DateRangeInput                  | Presses the clear button of a read-only field. The value is cleared.                                                        | #268                   | Port. Not run                                                                         |
 | Typeahead                                      | Presses Escape in a dialog with the list closed. The picked value is erased and the dialog stays open.                      | #271                   | Kit, documented                                                                       |
 | MultiSelector, Typeahead, DateInput            | Presses outside an open list or calendar in a dialog. Both the popup and the dialog close.                                  | #273, PR #302          | Kit. The port also passes `modal: false` in MultiSelector                             |
 | NumberInput                                    | Types 90 where the limit is 50 and presses Enter. The field shows 90, and 50 is stored and sent.                            | #282                   | Kit, documented                                                                       |
@@ -181,7 +181,7 @@ The four audits found these rows, before the rulings that shaped this list. `Inf
 | Controls          | 7      | 18   | 30   | 55   |
 | Total             | 76     | 57   | 80   | 213  |
 
-**Order of work:** DateInput, DateTimeInput, DateRangeInput, Tooltip, Drawer, Toast, Typeahead, Tokenizer, MultiSelector, Switch and ToggleButton, CheckboxInput and the disabled look in a `Fieldset`, the click-forwarding cards, NumberInput and the text fields, FileInput, the menus, Dialog, the rest.
+**Order of work:** DateTimeInput, DateRangeInput, Tooltip, Drawer, Toast, Typeahead, Tokenizer, MultiSelector, Switch and ToggleButton, CheckboxInput and the disabled look in a `Fieldset`, the click-forwarding cards, NumberInput and the text fields, FileInput, the menus, Dialog, the rest.
 
 Two changes reach outside their own component:
 
@@ -194,13 +194,6 @@ Two changes reach outside their own component:
 
 - `NavHeadingMenu`'s 300ms hover pause stays (`NavHeadingMenu.ts:274-317`). Without it, WebKit reopens the menu under a still pointer after Escape.
 - `NavHeadingMenu` and `menuRows.ts` still remove `href` from a disabled link. The kit cancels only its click (`kit/Menu.ts:3585-3589`), and in Chromium a middle click opens the page.
-
-### DateInput
-
-| What the port does                                                                          | Where                         | Effect's way                                                      | Verdict |
-| ------------------------------------------------------------------------------------------- | ----------------------------- | ----------------------------------------------------------------- | ------- |
-| Draws the input with `field.control`, so moving to its own calendar marks the field touched | `DateInput.ts:492-493`, `529` | `field.focusWithin` and `field.member`. `kit/DatePicker.ts:55-61` | thin    |
-| Writes `type="text"` and `autocomplete="off"`                                               | `DateInput.ts:533`, `535`     | The kit writes both. `kit/DateField.ts:338-344`                   | delete  |
 
 ### DateTimeInput
 

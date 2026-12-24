@@ -631,7 +631,7 @@ export const TextField = <M>(
     };
     readonly error?: string | undefined;
     /** The control's own label part, in place of the field's `<label>`. */
-    readonly label?: ElementOf<M, "div"> | undefined;
+    readonly label?: ElementOf<M, "div"> | ElementOf<M, "label"> | undefined;
     /**
      * A required control that can't carry `aria-required`, as a button or a
      * slider's thumb, is described by a visually hidden "Required" instead.
