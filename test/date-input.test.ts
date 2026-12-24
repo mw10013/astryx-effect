@@ -90,6 +90,26 @@ describe("DateInput", () => {
     assert.strictEqual(await input.inputValue(), "");
   }, 60_000);
 
+  it("draws a status field's focus ring for its input, not for its buttons", async () => {
+    const { page, input, toggle, clear } = await open("?warning");
+    // The page loads no theme, which gives the ring its color.
+    await page.addStyleTag({
+      content: ":root { --color-accent-muted: rgb(0, 0, 255); }",
+    });
+    const box = page.locator(".astryx-date-input");
+    const shadow = () =>
+      box.evaluate((element) => {
+        for (const animation of element.getAnimations()) animation.finish();
+        return getComputedStyle(element).boxShadow;
+      });
+    await input.focus();
+    assert.include(await shadow(), "inset");
+    await clear.focus();
+    assert.strictEqual(await shadow(), "none");
+    await toggle.focus();
+    assert.strictEqual(await shadow(), "none");
+  }, 60_000);
+
   it("is touched when focus leaves the field, not when it moves into the calendar", async () => {
     const { page, input, toggle, focusOn } = await open();
     const touched = page.locator("input[data-touched]");

@@ -84,6 +84,20 @@ describe("Text", () => {
 });
 
 describe("Button", () => {
+  it.effect("tells the theme the caller's `aria-pressed`", () =>
+    Effect.gen(function* () {
+      const html = yield* renderView((h) =>
+        h.div.children(
+          Button(h, { label: "Bold" }).attr("aria-pressed", "mixed"),
+          Button(h, { label: "Save" }),
+        ),
+      );
+      assert.deepStrictEqual(html.match(/data-is-pressed="[^"]*"/gu), [
+        'data-is-pressed="mixed"',
+      ]);
+    }),
+  );
+
   it.effect("carries Astryx's theme class and data attributes", () =>
     Effect.gen(function* () {
       const { elementAttrs, tag } = Button(h, {

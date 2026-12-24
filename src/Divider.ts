@@ -72,11 +72,18 @@ const lineStyles = stylex.create({
   strong: {
     backgroundColor: colorVars["--color-border-emphasized"],
   },
+  // A variant a theme adds draws the subtle line until the theme paints the
+  // root. That paint makes the `calc()` invalid, so the line is transparent.
+  themeAdded: {
+    backgroundColor: `color-mix(in srgb, ${colorVars["--color-border"]} calc(100% * var(--_divider-root-paint, 1)), transparent)`,
+  },
 });
 
 // Copied from Astryx 0.7.35 `Divider/Divider.tsx`.
 const labelStyles = stylex.create({
   label: {
+    // Keeps the root's paint from a divider in the label.
+    "--_divider-root-paint": "initial",
     flexShrink: 0,
     paddingInline: spacingVars["--spacing-3"],
     fontSize: typeScaleVars["--text-supporting-size"],
@@ -136,6 +143,7 @@ export const Divider = <M>(
   const line = () =>
     withStyleX(elementOf(h, "div"), [
       isHorizontal ? lineStyles.horizontalLine : lineStyles.verticalLine,
+      lineStyles.themeAdded,
       lineStyles[variant],
     ]);
   const root = withStyleX(
