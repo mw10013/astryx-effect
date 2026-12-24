@@ -4,7 +4,9 @@ import { Text } from "astryx-effect/Text.ts";
 import { TextInput } from "astryx-effect/TextInput.ts";
 import { VStack } from "astryx-effect/VStack.ts";
 import * as Schema from "effect/Schema";
+import * as Command from "effect/ui/Command";
 import * as Html from "effect/ui/html/Html";
+import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as UiSchema from "effect/ui/UiSchema";
 
 const FRUITS = ["Apple", "Banana", "Cherry", "Grape", "Mango", "Pear"];
@@ -14,6 +16,8 @@ const EmptyStateSearchMessage = UiSchema.TaggedEnum({
   ClearedQuery: {},
 });
 
+const SearchBox = Html.ref("EmptyStateSearchBox", "input");
+
 export const EmptyStateSearch = Html.component({
   name: "EmptyStateSearch",
   model: Schema.Struct({ query: Schema.String }),
@@ -22,7 +26,10 @@ export const EmptyStateSearch = Html.component({
   init: () => ({ query: "kiwi" }),
   update: {
     ChangedQuery: ($, { value }) => $.evolve({ query: () => value }),
-    ClearedQuery: ($) => $.evolve({ query: () => "" }),
+    ClearedQuery: ($) =>
+      $.evolve({ query: () => "" }).run(
+        HtmlCommand.Focus.make({ ref: SearchBox }).pipe(Command.asNoop),
+      ),
   },
   view: (h, model) => {
     const matches = FRUITS.filter((fruit) =>
@@ -31,6 +38,7 @@ export const EmptyStateSearch = Html.component({
     return VStack(h, { gap: 3, width: 360 }).children(
       TextInput(h, {
         label: "Search fruit",
+        element: h.input.ref(SearchBox),
         props: { value: model.query },
         onUpdate: ({ value }) =>
           EmptyStateSearchMessage.ChangedQuery({ value }),

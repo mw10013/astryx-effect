@@ -25,7 +25,9 @@ import { TextInput } from "astryx-effect/TextInput.ts";
 import { showToast, ToastProvider } from "astryx-effect/Toast.ts";
 import { VStack } from "astryx-effect/VStack.ts";
 import * as Schema from "effect/Schema";
+import * as Command from "effect/ui/Command";
 import * as Html from "effect/ui/html/Html";
+import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as UiSchema from "effect/ui/UiSchema";
 import { Download as DownloadSvg } from "lucide-static";
 
@@ -341,6 +343,8 @@ const TotalRow = <M>(
   );
 };
 
+const SearchBox = Html.ref("TablePageSearch", "input");
+
 export const TablePage = Html.component({
   name: "TablePage",
   model: Schema.Struct({
@@ -370,7 +374,9 @@ export const TablePage = Html.component({
         return $.evolve({ basis: () => message.value });
       }
       case "PressedClearFilters": {
-        return $.evolve({ query: () => "", basis: () => "all" as const });
+        return $.evolve({ query: () => "", basis: () => "all" as const }).run(
+          HtmlCommand.Focus.make({ ref: SearchBox }).pipe(Command.asNoop),
+        );
       }
       case "OpenedDetails": {
         return $.evolve({ detailsFor: () => message.id });
@@ -574,6 +580,7 @@ export const TablePage = Html.component({
                 label: "Search line items",
                 isLabelHidden: true,
                 placeholder: "Search…",
+                element: h.input.ref(SearchBox),
                 props: { value: model.query },
                 onUpdate: ({ value }) =>
                   TablePageMessage.ChangedQuery({ value }),
