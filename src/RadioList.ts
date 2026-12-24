@@ -17,8 +17,8 @@
  * Astryx draws as its indicator, beside a hidden native `<input>`; the focus
  * ring is the button's own, on the same circle. The kit keeps one radio in
  * the tab order and moves the pick with the arrow keys, as native radios do.
- * A disabled list's radios are natively `disabled`, as the kit makes them,
- * where Astryx keeps them focusable.
+ * A disabled radio, on its own or in a disabled list, is natively `disabled`,
+ * as the kit makes it, where Astryx keeps it focusable.
  *
  * A row's label and description are a `<label>` for its radio, so a click on
  * them picks it, where Astryx forwards a click anywhere on the row; the radio
@@ -53,6 +53,7 @@ import {
   elementOf,
   type OmittedProps,
   sharedOmissions,
+  type Styled,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
@@ -227,6 +228,49 @@ const dotSizeStyles = stylex.create({
   },
 });
 
+/** What `RadioIndicator` draws, with Astryx's names and values. */
+export interface RadioIndicatorProps {
+  readonly state: "checked" | "unchecked";
+  readonly isDisabled?: boolean | undefined;
+  /** `md` by default. */
+  readonly size?: RadioListSize | undefined;
+}
+
+// Applied after the kit's `radio` part, so Astryx's `data-checked="checked"`
+// replaces the kit's empty flag.
+const drawCircle = <B extends Styled<B>>(
+  element: B,
+  { state, isDisabled = false, size = "md" }: RadioIndicatorProps,
+) => {
+  const isChecked = state === "checked";
+  return withStyleX(
+    withThemeProps(element, "radio-indicator", {
+      size,
+      checked: isChecked ? "checked" : undefined,
+      disabled: isDisabled ? "disabled" : undefined,
+    }),
+    [
+      circleStyles.circle,
+      circleSizeStyles[size],
+      isChecked ? circleStyles.checked : circleStyles.unchecked,
+      isDisabled && circleStyles.disabled,
+      isDisabled && !isChecked && circleStyles.disabledUnchecked,
+    ],
+  );
+};
+
+const drawDot = <M>(h: Html.H<M>, size: RadioListSize) =>
+  withStyleX(
+    withThemeProps(elementOf(h, "span"), "radio-indicator-dot", { size }),
+    [circleStyles.dot, dotSizeStyles[size]],
+  );
+
+/** Astryx's `RadioIndicator`: the circle alone, for a control drawn elsewhere. */
+export const RadioIndicator = <M>(h: Html.H<M>, props: RadioIndicatorProps) =>
+  drawCircle(elementOf(h, "span"), props)
+    .attr("aria-hidden", "true")
+    .children(props.state === "checked" && drawDot(h, props.size ?? "md"));
+
 /** The props that draw the list, with Astryx's names and values. */
 export interface RadioListLookProps extends Omit<
   FieldLookProps,
@@ -268,6 +312,10 @@ export const RadioListOmittedProps = {
   },
   value: { rule: "kit-owns-it", reason: "The kit's `props.value`." },
   onChange: { rule: "kit-owns-it", reason: "The kit's `Picked` event." },
+  isClearable: {
+    rule: "out-of-scope",
+    reason: "A second press that clears the pick, which the kit does not send.",
+  },
   isDisabled: { rule: "kit-owns-it", reason: "The kit's `props.disabled`." },
   htmlName: { rule: "kit-owns-it", reason: "The kit's `props.name`." },
   labelTooltip: {
@@ -399,16 +447,10 @@ export const makeRadioList = <V extends string>(options: {
                     item.value,
                   );
                   const hasDescription = item.description !== undefined;
-                  const radio = withStyleX(member(h.button), [
+                  const radio = withStyleX(
+                    member(h.button),
                     focusOutlineStyles.focusVisible,
-                    circleStyles.circle,
-                    circleSizeStyles[size],
-                    isChecked ? circleStyles.checked : circleStyles.unchecked,
-                    isItemDisabled && circleStyles.disabled,
-                    isItemDisabled &&
-                      !isChecked &&
-                      circleStyles.disabledUnchecked,
-                  ])
+                  )
                     .attr("id", id)
                     .attr("aria-labelledby", labelId)
                     .attr(
@@ -417,26 +459,16 @@ export const makeRadioList = <V extends string>(options: {
                         .filter((part) => part !== undefined)
                         .join(" ") || undefined,
                     );
-                  // After the part, so Astryx's `data-checked="checked"`
-                  // replaces the kit's empty flag.
-                  const circle = withThemeProps(
+                  const circle = drawCircle(
                     radioGroup.radio({ element: radio, value: item.value }),
-                    "radio-indicator",
                     {
+                      state: isChecked ? "checked" : "unchecked",
+                      isDisabled: isItemDisabled,
                       size,
-                      checked: isChecked ? "checked" : undefined,
-                      disabled: isItemDisabled ? "disabled" : undefined,
                     },
                   ).children(
                     radioGroup.indicator({
-                      element: withStyleX(
-                        withThemeProps(
-                          elementOf(h, "span"),
-                          "radio-indicator-dot",
-                          { size },
-                        ),
-                        [circleStyles.dot, dotSizeStyles[size]],
-                      ),
+                      element: drawDot(h, size),
                       value: item.value,
                     }),
                   );

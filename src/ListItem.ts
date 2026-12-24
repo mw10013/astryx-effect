@@ -23,8 +23,9 @@
  * `aria-disabled`, as Astryx's does.
  *
  * Left out: the reorder handle and swipe actions; delegating the row to a
- * nested control (`interactiveRef`); the touch press paint and hit band; the
- * `LinkProvider` router link.
+ * nested control (`interactiveRef`); the touch and held-Space press paint and
+ * the hit band; a click on a link row's padding or end slot, which follows
+ * only from its text here; the `LinkProvider` router link.
  */
 
 import type { ItemAlign } from "@astryxdesign/core/Item";
@@ -329,6 +330,7 @@ export const ListItem = <M>(
   ];
   const actionStyles = [
     rowStyles.invisibleAction,
+    align === "center" && itemStyles.centeredAction,
     isDisabled && itemStyles.disabledContent,
   ];
   const main = isButton

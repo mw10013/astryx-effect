@@ -10,9 +10,9 @@
  * controls in it, so the card's text cannot be selected. A disabled card
  * keeps its tab stop.
  *
- * Left out: the touch press that Astryx's press controller paints; the
- * router component from `LinkProvider`; putting focus back on a link that a
- * change of `isDisabled` replaces.
+ * Left out: the touch and held-Space press that Astryx's press controller
+ * paints; the router component from `LinkProvider`; putting focus back on a
+ * link that a change of `isDisabled` replaces.
  */
 
 import { stableClassName } from "@astryxdesign/core/naming";
@@ -40,10 +40,7 @@ import { elementOf, type OmittedProps, withStyleX } from "./internal.ts";
 const ENABLED = ':where(:not(:disabled,[aria-disabled="true"]))';
 const HOVER = ':hover:where(:not(:disabled,[aria-disabled="true"]))';
 const PRESSED = ":active:has(> [data-astryx-focus-owner]:active)";
-const REDUCED_COARSE =
-  "@media (prefers-reduced-motion: reduce) and (pointer: coarse)";
-const REDUCED_FINE =
-  "@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))";
+const REDUCED = "@media (prefers-reduced-motion: reduce)";
 
 // Copied from Astryx 0.7.35 `ClickableCard/ClickableCard.tsx`, without the
 // press controller's `data-astryx-press` arms.
@@ -79,16 +76,15 @@ const styles = stylex.create({
       pointerEvents: "none",
       transitionProperty: {
         default: "background-color",
-        [REDUCED_COARSE]: "opacity",
+        [REDUCED]: "opacity",
       },
       transitionDuration: {
         default: durationVars["--duration-fast"],
-        [REDUCED_FINE]: "0s",
-        [REDUCED_COARSE]: `min(${durationVars["--duration-exit"]}, 200ms)`,
+        [REDUCED]: `min(${durationVars["--duration-exit"]}, 200ms)`,
       },
       transitionTimingFunction: {
         default: easeVars["--ease-standard"],
-        [REDUCED_COARSE]: easeVars["--ease-exit"],
+        [REDUCED]: easeVars["--ease-exit"],
       },
       backgroundColor: "var(--_press-overlay)",
     },
@@ -104,16 +100,15 @@ const styles = stylex.create({
     paddingBlockEnd: `calc(var(--container-padding-block-end) - ${borderVars["--border-width"]})`,
     transitionProperty: {
       default: "border-color",
-      [REDUCED_COARSE]: "opacity",
+      [REDUCED]: "opacity",
     },
     transitionDuration: {
       default: durationVars["--duration-fast"],
-      [REDUCED_FINE]: "0s",
-      [REDUCED_COARSE]: `min(${durationVars["--duration-exit"]}, 200ms)`,
+      [REDUCED]: `min(${durationVars["--duration-exit"]}, 200ms)`,
     },
     transitionTimingFunction: {
       default: easeVars["--ease-standard"],
-      [REDUCED_COARSE]: easeVars["--ease-exit"],
+      [REDUCED]: easeVars["--ease-exit"],
     },
   },
   borderedHoverOnPointer: {

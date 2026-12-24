@@ -244,7 +244,10 @@ const listItem = <M>(
             {},
           ),
           "checkbox-list-item",
-          { selected: isSelected ? "selected" : undefined },
+          {
+            selected: isSelected ? "selected" : undefined,
+            disabled: checkbox.disabled ? "disabled" : undefined,
+          },
         ),
         [
           focusOutlineStyles.focusWithin,

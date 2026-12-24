@@ -8,8 +8,9 @@
  * checkbox is stretched over the card behind the content, as `ClickableCard`'s
  * control is, so the card's text cannot be selected.
  *
- * Left out: the touch press that Astryx's press controller paints; the radio
- * a `SelectableCardGroup` makes of the checkbox.
+ * Left out: the touch and held-Space press that Astryx's press controller
+ * paints; `SelectableCardGroup`, which makes the checkbox and its indicator a
+ * radio.
  */
 
 import { stableClassName } from "@astryxdesign/core/naming";
@@ -18,6 +19,7 @@ import {
   colorVars,
   durationVars,
   easeVars,
+  spacingVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
 import type { SizeValue } from "@astryxdesign/core/utils";
 import * as stylex from "@stylexjs/stylex";
@@ -26,28 +28,48 @@ import * as Checkbox from "effect/ui/kit/Checkbox";
 import type * as View from "effect/ui/View";
 
 import { Card, type CardElevation, type CardVariant } from "./Card.ts";
+import { CheckboxIndicator } from "./CheckboxInput.ts";
 import {
   FOCUS_OWNER,
   focusOwnerStyles,
   stretchedStyles,
 } from "./focusOwner.ts";
-import { elementOf, type OmittedProps, withStyleX } from "./internal.ts";
+import {
+  elementOf,
+  isRenderable,
+  type OmittedProps,
+  withStyleX,
+} from "./internal.ts";
 
 const ENABLED = ':where(:not(:disabled,[aria-disabled="true"]))';
 const HOVER = ':hover:where(:not(:disabled,[aria-disabled="true"]))';
 const PRESSED =
   ':active:has(> [data-astryx-focus-owner]:active, > [style*="contents"] > [data-astryx-focus-owner]:active)';
 const FORCED_COLORS = "@media (forced-colors: active)";
-const REDUCED_COARSE =
-  "@media (prefers-reduced-motion: reduce) and (pointer: coarse)";
-const REDUCED_FINE =
-  "@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))";
+const REDUCED = "@media (prefers-reduced-motion: reduce)";
 
 const ring = (color: string) => `inset 0 0 0 2px ${color}`;
 
 // Copied from Astryx 0.7.35 `SelectableCard/SelectableCard.tsx`, without the
 // press controller's `data-astryx-press` arms.
 const styles = stylex.create({
+  withIndicator: {
+    display: "flex",
+    alignItems: "flex-start",
+    gap: spacingVars["--spacing-2"],
+  },
+  indicator: {
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+    minWidth: spacingVars["--spacing-6"],
+    minHeight: spacingVars["--spacing-6"],
+  },
+  content: {
+    flexGrow: 1,
+    minWidth: 0,
+  },
   interactive: {
     "--selectable-card-ring-color": colorVars["--color-accent"],
     cursor: {
@@ -56,16 +78,15 @@ const styles = stylex.create({
     },
     transitionProperty: {
       default: "box-shadow, border-color",
-      [REDUCED_COARSE]: "opacity",
+      [REDUCED]: "opacity",
     },
     transitionDuration: {
       default: durationVars["--duration-fast"],
-      [REDUCED_FINE]: "0s",
-      [REDUCED_COARSE]: `min(${durationVars["--duration-exit"]}, 200ms)`,
+      [REDUCED]: `min(${durationVars["--duration-exit"]}, 200ms)`,
     },
     transitionTimingFunction: {
       default: easeVars["--ease-standard"],
-      [REDUCED_COARSE]: easeVars["--ease-exit"],
+      [REDUCED]: easeVars["--ease-exit"],
     },
   },
   overlay: {
@@ -92,16 +113,15 @@ const styles = stylex.create({
       pointerEvents: "none",
       transitionProperty: {
         default: "background-color",
-        [REDUCED_COARSE]: "opacity",
+        [REDUCED]: "opacity",
       },
       transitionDuration: {
         default: durationVars["--duration-fast"],
-        [REDUCED_FINE]: "0s",
-        [REDUCED_COARSE]: `min(${durationVars["--duration-exit"]}, 200ms)`,
+        [REDUCED]: `min(${durationVars["--duration-exit"]}, 200ms)`,
       },
       transitionTimingFunction: {
         default: easeVars["--ease-standard"],
-        [REDUCED_COARSE]: easeVars["--ease-exit"],
+        [REDUCED]: easeVars["--ease-exit"],
       },
       backgroundColor: "var(--_press-overlay)",
     },
@@ -189,10 +209,23 @@ const selectedStyles: Partial<Record<CardVariant, stylex.StyleXStyles>> =
     },
   });
 
+/** What `renderIndicator` draws from, as `RadioIndicator` takes it. */
+export interface SelectableCardIndicatorProps {
+  readonly state: "checked" | "unchecked";
+  readonly isDisabled: boolean;
+}
+
 /** The props that draw the card, with Astryx's names and values. */
-export interface SelectableCardLookProps {
+export interface SelectableCardLookProps<M> {
   /** The checkbox's accessible name, as `aria-label`. */
   readonly label: string;
+  /**
+   * Draws the indicator at the card's start, hidden from assistive
+   * technology: a `CheckboxIndicator` by default. `() => null` draws none.
+   */
+  readonly renderIndicator?:
+    | ((props: SelectableCardIndicatorProps) => View.Input<M>)
+    | undefined;
   /** A step of the spacing scale; omitted, the theme's card padding. */
   readonly padding?: SpacingStep | undefined;
   /** `default`, the only one with a border, by default. */
@@ -210,7 +243,7 @@ export interface SelectableCardLookProps {
 }
 
 /** The kit `Checkbox`'s `key`, `props` and `onEmit`. */
-export type SelectableCardProps<M> = SelectableCardLookProps &
+export type SelectableCardProps<M> = SelectableCardLookProps<M> &
   Pick<
     View.Child.Options<never, Checkbox.CheckboxEvents, M>,
     "key" | "onEmit"
@@ -224,6 +257,10 @@ export const SelectableCardOmittedProps = {
   isSelected: { rule: "kit-owns-it", reason: "The kit's `props.checked`." },
   onChange: { rule: "kit-owns-it", reason: "The kit's `Toggled` event." },
   isDisabled: { rule: "kit-owns-it", reason: "The kit's `props.disabled`." },
+  labelField: {
+    rule: "out-of-scope",
+    reason: "A text input in the label's place that picks the card.",
+  },
   value: {
     rule: "out-of-scope",
     reason: "The card's value in a `SelectableCardGroup`, which is left out.",
@@ -244,6 +281,11 @@ export const SelectableCard = <M, R = never>(
       const variant = props.variant ?? "default";
       const isSelected = checkbox.checked;
       const isDisabled = checkbox.disabled;
+      const state = isSelected ? "checked" : "unchecked";
+      const indicator =
+        props.renderIndicator === undefined
+          ? CheckboxIndicator(h, { state, isDisabled })
+          : props.renderIndicator({ state, isDisabled });
       return Card(h, {
         width: props.width,
         height: props.height,
@@ -275,7 +317,16 @@ export const SelectableCard = <M, R = never>(
               .attr("aria-label", props.label)
               .attr(FOCUS_OWNER, ""),
           ),
-          children,
+          isRenderable(indicator)
+            ? withStyleX(elementOf(h, "div"), styles.withIndicator).children(
+                withStyleX(elementOf(h, "span"), styles.indicator)
+                  .attr("aria-hidden", "true")
+                  .children(indicator),
+                withStyleX(elementOf(h, "div"), styles.content).children(
+                  children,
+                ),
+              )
+            : children,
         );
     },
   });
