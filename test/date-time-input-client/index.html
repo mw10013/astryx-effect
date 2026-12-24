@@ -23,7 +23,8 @@
 
       const isWeekday = (date) =>
         ![0, 6].includes(DateTime.getPartUtc(date, "weekDay"));
-      const weekdaysOnly = new URLSearchParams(location.search).has("weekdays");
+      const search = new URLSearchParams(location.search);
+      const weekdaysOnly = search.has("weekdays");
 
       const DateTimeInputsMessage = UiSchema.TaggedEnum({
         Picked: { value: Schema.NullOr(Schema.DateTimeUtc) },
@@ -58,8 +59,10 @@
                 today: at(
                   weekdaysOnly ? "2025-05-20T00:00" : "2025-06-20T00:00",
                 ),
-                min: at("2025-06-01T09:00"),
-                max: at("2025-06-30T17:00"),
+                ...(!search.has("unbounded") && {
+                  min: at("2025-06-01T09:00"),
+                  max: at("2025-06-30T17:00"),
+                }),
                 now: TimeField.TimeOfDay.make("12:00"),
               },
               onEmit: {

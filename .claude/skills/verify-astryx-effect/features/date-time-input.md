@@ -7,7 +7,7 @@ A date box with a calendar popover and a time box, side by side under one label.
 - `dti-pick`: from the keyboard, the calendar opens on the selected day, the arrows move, Enter picks, the time stays, and focus returns to the calendar button.
 - `dti-dismiss`: Escape, the calendar button and an outside press each close the calendar and change nothing.
 - `dti-type`: a typed day or time, or an arrow in the time box, updates its half of the value. An arrow drops typed time text.
-- `dti-bounds`: `min` and `max` limit the days, and limit the times on their own days.
+- `dti-bounds`: `min` and `max` limit the days, typed or picked, and limit the times on their own days.
 - `dti-empty`: clearing empties both boxes and moves focus to the date box. A time typed first is held until a day joins it. A day alone takes `now`.
 
 ## How to get to it (user POV)
@@ -17,7 +17,7 @@ A date box with a calendar popover and a time box, side by side under one label.
   - "Sizes, 24-hour, status, loading and disabled" (`DateTimeInputStates.ts`): `Launch` shows `11/27/2026` and `21:15`. `Saving` (loading) and `Locked` are disabled and show `9:15 PM`.
 - `button "Open calendar"` opens `dialog "Choose date"`, and is named `Close calendar` while it is open. The page has four, so use `.first()` for Meeting's.
 - Format: `LOCALE` in `src/locale.ts` is `en`, so dates show as `12/03/2026`, days are named `Friday, December 4, 2026`, and times show as `10:30 AM`. The value is stored in UTC. The dates are fixed in the example, so they don't drift with the clock.
-- Browser test: `test/date-time-input.test.ts`, page `test/date-time-input-client/index.html`, with `?weekdays` for `dateConstraints`. It writes `value=<YYYY-MM-DDTHH:mm|none> below=<count>` to an `<output>`.
+- Browser test: `test/date-time-input.test.ts`, page `test/date-time-input-client/index.html`, with `?weekdays` for `dateConstraints` and `?unbounded` for no `min` or `max`. It writes `value=<YYYY-MM-DDTHH:mm|none> below=<count>` to an `<output>`.
 
 ## Driving it with Playwright CLI and inspect
 
@@ -78,6 +78,59 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
+**Reopen on the selected day.** Returns `["Monday, December 21, 2026, selected",1]`: after December 4 had focus and `12/21/2026` was typed, the calendar opens on December 21.
+
+```sh
+$B --raw run-code 'async (page) => {
+  await page.reload();
+  const date = page.getByRole("textbox", { name: "Meeting", exact: true });
+  const open = page.getByRole("button", { name: "Open calendar", exact: true }).first();
+  const dialog = page.getByRole("dialog", { name: "Choose date", exact: true });
+  const focused = async (label) => { await page.waitForFunction((l) => document.activeElement?.ariaLabel === l, label, { timeout: 3000 }); return label; };
+  await open.click();
+  await dialog.waitFor();
+  await focused("Thursday, December 3, 2026, selected");
+  await page.keyboard.press("ArrowRight");
+  await focused("Friday, December 4, 2026");
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  await date.fill("12/21/2026");
+  await date.press("Enter");
+  await page.getByText("Stored as 2026-12-21T10:30:00.000Z", { exact: true }).waitFor();
+  await open.click();
+  await dialog.waitFor();
+  return [await focused("Monday, December 21, 2026, selected"), await dialog.getByRole("button", { name: "Monday, December 21, 2026, selected", exact: true }).count()];
+}'
+```
+
+**Page away, then reopen.** Returns `["Saturday, November 28, 2026","Saturday, November 28, 2026"]`: in "Launch", after paging to December by PageDown and by the button, the next opening focuses November 27, and ArrowRight moves on from it.
+
+```sh
+$B --raw run-code 'async (page) => {
+  await page.reload();
+  const toggle = page.getByRole("button", { name: "Open calendar", exact: true }).nth(1);
+  const dialog = page.getByRole("dialog", { name: "Choose date", exact: true });
+  const focused = (label) => page.waitForFunction((l) => document.activeElement?.getAttribute("aria-label") === l, label, { timeout: 3000 });
+  const out = [];
+  for (const next of [() => page.keyboard.press("PageDown"), () => dialog.getByRole("button", { name: "Next month", exact: true }).click()]) {
+    await toggle.click();
+    await focused("Friday, November 27, 2026, selected");
+    await next();
+    await dialog.getByRole("grid", { name: "December 2026", exact: true }).waitFor();
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    await toggle.click();
+    await focused("Friday, November 27, 2026, selected");
+    await page.keyboard.press("ArrowRight");
+    await focused("Saturday, November 28, 2026");
+    out.push(await page.evaluate(() => document.activeElement.getAttribute("aria-label")));
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+  }
+  return out;
+}'
+```
+
 **Type and step each half.** Returns `[["12/03/2026","2:30 PM"],["12/07/2026","2:45 PM"],["12/07/2026","6:00 PM"],["12/07/2026","6:15 PM"]]`. The second pair follows ArrowUp in the time box, then a typed day. The third shows that 6 PM is allowed on a day before the last. The fourth follows a typed `2:00 pm`, ArrowUp and Tab: the step drops the text.
 
 ```sh
@@ -109,7 +162,7 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
-**Bounds.** Returns `["5:00 PM","5:00 PM","4:45 PM","12/31/2026","12/31/2026",true,true]`. Moving 6 PM to the last day clamps it to 5 PM, and typing 6 PM there reverts. ArrowUp at 5 PM is refused, so ArrowDown gives 4:45 PM. Days past `max` and before `min` revert. The last two say that Next month and January 1 are disabled.
+**Bounds.** Returns `["5:00 PM","5:00 PM","4:45 PM","1/1/2027","true","11/25/2026","true",true,true]`. Moving 6 PM to the last day clamps it to 5 PM, and typing 6 PM there reverts. ArrowUp at 5 PM is refused, so ArrowDown gives 4:45 PM. Days past `max` and before `min` stay in the date box, invalid, with the alert `Enter a date from 11/26/2026 to 12/31/2026`. The last two say that Next month and January 1 are disabled.
 
 ```sh
 $B --raw run-code 'async (page) => {
@@ -138,8 +191,8 @@ $B --raw run-code 'async (page) => {
   for (const text of ["1/1/2027", "11/25/2026"]) {
     await date.fill(text);
     await date.press("Enter");
-    await shows("date", "12/31/2026");
-    seen.push(await date.inputValue());
+    await page.getByRole("alert").getByText("Enter a date from 11/26/2026 to 12/31/2026", { exact: true }).waitFor();
+    seen.push(await date.inputValue(), await date.getAttribute("aria-invalid"));
   }
   await page.getByRole("button", { name: "Open calendar", exact: true }).first().click();
   const dialog = page.getByRole("dialog", { name: "Choose date", exact: true });
@@ -185,39 +238,15 @@ $B --raw run-code 'async (page) => {
   - The same path plus `/TimeField[]`: `UpdatedInput` and `PressedEnter` for the time box.
   - `AstryxDateTimeInput[]` (the port): `RequestedOpenDateTimeInput`, `PickedDateDateTimeInput`, `RequestedCloseDateTimeInput`, `CommittedTimeDateTimeInput` and `SteppedTimeDateTimeInput`. Each change then logs `Picked` on `DateTimeInputMeeting[]`.
 - **Read the key.** `get_entry` on `PressedKey` shows `"move": "nextDay"` for ArrowRight and `"nextWeek"` for ArrowDown. On `PickedDateDateTimeInput` it shows the picked `date` at midnight and the event `{"_tag": "Picked", "value": "2026-12-11T10:30:00.000Z"}`, which is where the day and the time join.
-- **End state.** After the keyboard pick, `get_state` on `DateTimeInputMeeting[]` returns `{"value": "2026-12-11T10:30:00.000Z"}`, and on `AstryxDateTimeInput[]` it returns `{"open": false, "month": "2026-12-01T00:00:00.000Z", "pendingTime": null, "timeFocused": false, "dropped": null}`. `pendingTime` is the time held for a day.
+- **End state.** After the keyboard pick, `get_state` on `DateTimeInputMeeting[]` returns `{"value": "2026-12-11T10:30:00.000Z"}`, and on `AstryxDateTimeInput[]` it returns `{"open": false, "isOpening": false, "month": "2026-12-01T00:00:00.000Z", "pendingTime": null, "timeFocused": false, "dropped": null, "refused": null}`. `pendingTime` is the time held for a day.
 - **Proof.** `$B screenshot --filename .verify/$RUN/date-time-input.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
-- **Regression.** `vp test run test/date-time-input.test.ts`, 3 cases. Add the bug's journey as a new case before the fix.
+- **Regression.** `vp test run test/date-time-input.test.ts`, 6 cases. Add the bug's journey as a new case before the fix.
 - **Look.** `vp run parity --only DateTimeInput`: 30 cases. `date-time-input-clear`, `-disabled-value`, `-time-increment`, `-value`, `-value-12h` and `-value-24h-seconds` differ as expected, because the kit shows a numeric date where Astryx shows a long one.
 
 ## Gotchas
 
-- **Observed: the calendar can reopen away from the selected day.** Open it, press ArrowRight to December 4, press Escape, type `12/21/2026` and Enter, then open it again. Focus is on December 4, not on the selected December 21. The kit's `Calendar` keeps its `focusedDay` while the month stays the same. This recipe returns `["Friday, December 4, 2026",1]` while that holds. Reload between journeys that depend on the first focus.
-
-```sh
-$B --raw run-code 'async (page) => {
-  await page.reload();
-  const date = page.getByRole("textbox", { name: "Meeting", exact: true });
-  const open = page.getByRole("button", { name: "Open calendar", exact: true }).first();
-  const dialog = page.getByRole("dialog", { name: "Choose date", exact: true });
-  const focused = async (label) => { await page.waitForFunction((l) => document.activeElement?.ariaLabel === l, label, { timeout: 3000 }); return label; };
-  await open.click();
-  await dialog.waitFor();
-  await focused("Thursday, December 3, 2026, selected");
-  await page.keyboard.press("ArrowRight");
-  await focused("Friday, December 4, 2026");
-  await page.keyboard.press("Escape");
-  await dialog.waitFor({ state: "hidden" });
-  await date.fill("12/21/2026");
-  await date.press("Enter");
-  await page.getByText("Stored as 2026-12-21T10:30:00.000Z", { exact: true }).waitFor();
-  await open.click();
-  await dialog.waitFor();
-  return [await focused("Friday, December 4, 2026"), await dialog.getByRole("button", { name: "Monday, December 21, 2026, selected", exact: true }).count()];
-}'
-```
-
 - Emptying the date box clears the whole value, the time included. Emptying the time box does nothing: the time comes back on Enter.
-- A day or time out of range reverts on Enter, with no error. Text that isn't a date or a time stays on Enter and reverts on blur.
+- While the popup is closed, the port gives the kit the month the next opening shows, not the Model's `month`. A month that changes as the popup opens logs `FocusedDay`, `BlurredDay`, then `SyncedMonth`, and leaves focus on the page's body, where arrows and Escape do nothing.
+- A typed day `min`, `max` or `dateConstraints` refuses stays, with an error, until the next edit. A time out of range reverts on Enter, with no error. Text that isn't a date or a time stays on Enter and reverts on blur.
 - The calendar moves focus on an animation frame. Wait for the focused day before you press an arrow.
 - The behavior comes from the kit's `DatePicker` and `TimeField` (`node_modules/effect/src/ui/kit/DatePicker.ts` and `TimeField.ts`, whose JSDoc documents it). Joining the halves, the bounds, stepping and the held time are the port's, in `src/DateTimeInput.ts`. Don't edit `node_modules`.

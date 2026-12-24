@@ -105,4 +105,81 @@ describe("Calendar", () => {
       await server.close();
     }
   }, 60_000);
+
+  it("clears a range's start on its second press when `minRangeSpan` refuses one day", async () => {
+    const server = await createServer({
+      configFile: false,
+      root: path.join(import.meta.dirname, "calendar-client"),
+      cacheDir: path.join(
+        import.meta.dirname,
+        "../node_modules/.vite/calendar",
+      ),
+      server: { port: 0, host: "127.0.0.1" },
+      logLevel: "silent",
+      plugins: [stylex.vite({ dev: true, classNamePrefix: "app" })],
+    });
+    const browser = await chromium.launch();
+    try {
+      await server.listen();
+      const page = await browser.newPage();
+      await page.goto(`${server.resolvedUrls?.local[0] ?? ""}?minspan`);
+      const output = page.locator("output");
+      await output.waitFor();
+      const range = page.getByTestId("range");
+      const day = (name: string) =>
+        range.getByRole("button", { name, exact: true });
+
+      await day("Tuesday, June 10, 2025").click();
+      await day("Tuesday, June 10, 2025, range start").click();
+      assert.strictEqual(
+        await output.textContent(),
+        "date=2025-06-18 range=none",
+      );
+
+      await day("Monday, June 16, 2025").click();
+      await day("Wednesday, June 18, 2025").click();
+      assert.strictEqual(
+        await output.textContent(),
+        "date=2025-06-18 range=2025-06-16..2025-06-18",
+      );
+    } finally {
+      await browser.close();
+      await server.close();
+    }
+  }, 60_000);
+
+  it("ends a one-day range on its start's second press without `minRangeSpan`", async () => {
+    const server = await createServer({
+      configFile: false,
+      root: path.join(import.meta.dirname, "calendar-client"),
+      cacheDir: path.join(
+        import.meta.dirname,
+        "../node_modules/.vite/calendar",
+      ),
+      server: { port: 0, host: "127.0.0.1" },
+      logLevel: "silent",
+      plugins: [stylex.vite({ dev: true, classNamePrefix: "app" })],
+    });
+    const browser = await chromium.launch();
+    try {
+      await server.listen();
+      const page = await browser.newPage();
+      await page.goto(server.resolvedUrls?.local[0] ?? "");
+      const output = page.locator("output");
+      await output.waitFor();
+      const range = page.getByTestId("range");
+      const day = (name: string) =>
+        range.getByRole("button", { name, exact: true });
+
+      await day("Tuesday, June 10, 2025").click();
+      await day("Tuesday, June 10, 2025, range start").click();
+      assert.strictEqual(
+        await output.textContent(),
+        "date=2025-06-18 range=2025-06-10..2025-06-10",
+      );
+    } finally {
+      await browser.close();
+      await server.close();
+    }
+  }, 60_000);
 });

@@ -25,14 +25,18 @@
  * A range's first press draws its day as the selected start, and the kit's
  * preview, from that day to the day last hovered or focused, as Astryx's
  * hover band. The kit draws the preview on focus too, where Astryx's follows
- * the pointer alone.
+ * the pointer alone. A second press on the start ends a one-day range, or
+ * clears the start when `minRangeSpan` refuses one.
  *
- * Tab, and `DateInput` and `DateTimeInput` as they open, land on the value,
- * or a range's start, else today, else the first day in `min` and `max`.
+ * Tab lands on the value, or a range's start, else today, else the first day
+ * in `min` and `max`. Once a day has had focus it lands on that day, until
+ * the month changes.
  * When that day is refused, the kit keeps a value, and from any other day
  * takes the next allowed one shown, else the last before it. Astryx goes
  * from a refused value to today, then to the month's first allowed day, and
- * in a range starts from today.
+ * in a range starts from today. In `DateInput`, `DateTimeInput` and
+ * `DateRangeInput` it lands there on every opening, and without a value goes
+ * from a refused today to the first allowed day, as Astryx's does.
  *
  * Left out: the calendar systems other than Gregorian; the screen-reader
  * announcements of a range's start, end and clearing; the press feedback
@@ -318,8 +322,7 @@ const sameDay = (a: Day, b: Day) =>
 const sameMonth = (a: Day, b: Day) =>
   DateTime.getPartUtc(a, "year") === DateTime.getPartUtc(b, "year") &&
   DateTime.getPartUtc(a, "month") === DateTime.getPartUtc(b, "month");
-const toDay = (date: DateTime.DateTime): Day =>
-  DateTime.removeTime(DateTime.toUtc(date));
+const toDay = (date: DateTime.DateTime): Day => DateTime.removeTime(date);
 const addDays = (date: Day, days: number): Day => DateTime.add(date, { days });
 const daysBetween = (a: Day, b: Day) =>
   Math.round(
@@ -537,14 +540,20 @@ export const rangeState = (
   };
 };
 
+const isOutOfBounds = (state: Pick<CalendarState, "min" | "max">, date: Day) =>
+  (state.min !== null && isBefore(date, state.min)) ||
+  (state.max !== null && isBefore(state.max, date));
+
 /** Astryx's `isDateDisabled`, with a day of another month disabled too. */
 const isUnavailable = (
-  state: CalendarState,
+  state: Pick<
+    CalendarState,
+    "min" | "max" | "anchor" | "minRangeSpan" | "maxRangeSpan"
+  >,
   look: CalendarLookProps,
   date: Day,
 ): boolean => {
-  if (state.min !== null && isBefore(date, state.min)) return true;
-  if (state.max !== null && isBefore(state.max, date)) return true;
+  if (isOutOfBounds(state, date)) return true;
   if (state.anchor !== null) {
     const distance = Math.abs(daysBetween(state.anchor, date));
     if (state.maxRangeSpan !== undefined && distance > state.maxRangeSpan - 1)
@@ -557,6 +566,20 @@ const isUnavailable = (
       return true;
   }
   return (look.dateConstraints ?? []).some((allows) => !allows(date));
+};
+
+/** Why a day can't be picked on its own: out of `min` and `max`, or refused. */
+export const refusalOf = (
+  bounds: Pick<CalendarKitProps, "min" | "max">,
+  look: Pick<CalendarLookProps, "dateConstraints">,
+  date: Day,
+): "out-of-bounds" | "unavailable" | undefined => {
+  const state = { min: nullable(bounds.min), max: nullable(bounds.max) };
+  return isOutOfBounds(state, date)
+    ? "out-of-bounds"
+    : isUnavailable({ ...state, anchor: null }, look, date)
+      ? "unavailable"
+      : undefined;
 };
 
 const inRange = (state: CalendarState, date: Day) =>
@@ -640,8 +663,12 @@ export const HeldRangeCalendar = Html.component({
 }).make({
   init: () => ({ anchor: null }),
   update: {
+    // The kit drops the first press before it emits, so a range refused here
+    // clears the start, as Astryx's `pickRangeDay` does.
     PickedHeldRange: ($, { start, end }) =>
-      $.emit(KitRangeCalendar.RangeCalendarEvents.Picked({ start, end })),
+      daysBetween(start, end) + 1 < ($.props.minRangeSpan ?? 1)
+        ? $.model
+        : $.emit(KitRangeCalendar.RangeCalendarEvents.Picked({ start, end })),
     RequestedMonthHeldRange: ($, { month }) =>
       $.emit(KitRangeCalendar.RangeCalendarEvents.RequestedMonth({ month })),
     ChangedAnchorHeldRange: ($, { anchor }) => $.evolve({ anchor }),
@@ -682,6 +709,42 @@ export const HeldRangeCalendar = Html.component({
 });
 
 /**
+ * What a popover adds to its calendar as it opens. The kit's `Calendar` keeps
+ * the day last focused while its month stays the same, so until a day has
+ * focus, `isOpening`, the port places the tab stop, which the popover focuses.
+ * `grid` tells the popover that a day has it.
+ */
+export interface CalendarOpening<M> {
+  readonly isOpening: boolean;
+  readonly grid: CalendarGridParts<M>["months"][number]["grid"];
+}
+
+const openingDay = (
+  months: readonly Pick<
+    CalendarGridParts<never>["months"][number],
+    "month" | "weeks"
+  >[],
+  state: CalendarState,
+  look: CalendarLookProps,
+): Day | undefined => {
+  const days = months.flatMap(({ month, weeks }) =>
+    weeks.flat().filter((date) => sameMonth(date, month)),
+  );
+  const value = state.selected ?? state.range?.start;
+  const allowed = days.filter((date) => !isUnavailable(state, look, date));
+  return (
+    days.find(
+      (date) =>
+        value !== undefined &&
+        sameDay(date, value) &&
+        !isOutOfBounds(state, date),
+    ) ??
+    allowed.find((date) => sameDay(date, state.today)) ??
+    allowed[0]
+  );
+};
+
+/**
  * Draws the kit's calendar parts with Astryx's look: the header with its
  * month buttons and title, and each month's grid. `DateInput` draws its
  * popup's calendar with it.
@@ -691,7 +754,12 @@ export const drawCalendar = <M>(
   calendar: CalendarGridParts<M>,
   state: CalendarState,
   look: CalendarLookProps,
+  opening?: CalendarOpening<M>,
 ) => {
+  const tabStop =
+    opening?.isOpening === true
+      ? openingDay(calendar.months, state, look)
+      : undefined;
   const hasOutsideDays = look.hasOutsideDays !== false;
   const hasWeekNumbers = look.hasWeekNumbers === true;
   const navButton = (
@@ -774,6 +842,32 @@ export const drawCalendar = <M>(
         index === 0 || prev === undefined || disabledOf(prev, parts.month);
       const nextBreaks =
         index === 6 || next === undefined || disabledOf(next, parts.month);
+      const day = parts.day({
+        element: withStyleX(
+          withThemeProps(elementOf(h, "button"), "calendar-day", {
+            selected: isEndpoint ? "selected" : undefined,
+            today: isToday ? "today" : undefined,
+            disabled: isDisabled ? "disabled" : undefined,
+            inRange: isInRange ? "in-range" : undefined,
+            marker: showsTodayRing
+              ? "today-only"
+              : showsTodayInRangeRing
+                ? "today-in-range"
+                : undefined,
+          }),
+          [
+            focusOutlineStyles.focusVisible,
+            dayCellStyles.day,
+            interactionOverlayStyles.backgroundImage,
+            isOutside && dayCellStyles.dayOutside,
+            showsTodayRing && dayCellStyles.dayToday,
+            showsTodayInRangeRing && dayCellStyles.dayTodayInRange,
+            isEndpoint && dayCellStyles.daySelected,
+            isDisabled && dayCellStyles.dayDisabled,
+          ],
+        ),
+        date,
+      });
       return parts.cell({ element: cell, date }).children(
         isInRange &&
           withStyleX(
@@ -799,33 +893,13 @@ export const drawCalendar = <M>(
               nextBreaks && dayCellStyles.previewBgRadiusEnd,
             ],
           ),
-        parts
-          .day({
-            element: withStyleX(
-              withThemeProps(elementOf(h, "button"), "calendar-day", {
-                selected: isEndpoint ? "selected" : undefined,
-                today: isToday ? "today" : undefined,
-                disabled: isDisabled ? "disabled" : undefined,
-                inRange: isInRange ? "in-range" : undefined,
-                marker: showsTodayRing
-                  ? "today-only"
-                  : showsTodayInRangeRing
-                    ? "today-in-range"
-                    : undefined,
-              }),
-              [
-                focusOutlineStyles.focusVisible,
-                dayCellStyles.day,
-                interactionOverlayStyles.backgroundImage,
-                isOutside && dayCellStyles.dayOutside,
-                showsTodayRing && dayCellStyles.dayToday,
-                showsTodayInRangeRing && dayCellStyles.dayTodayInRange,
-                isEndpoint && dayCellStyles.daySelected,
-                isDisabled && dayCellStyles.dayDisabled,
-              ],
-            ),
-            date,
-          })
+        (tabStop === undefined
+          ? day
+          : day.attr(
+              "tabindex",
+              !isOutside && sameDay(date, tabStop) ? "0" : "-1",
+            )
+        )
           .attr("aria-label", dayLabel)
           .children(DAY_NUMBER.format(DateTime.getPartUtc(date, "day"))),
       );
@@ -835,6 +909,7 @@ export const drawCalendar = <M>(
       "role",
       "row",
     );
+    const table = elementOf(h, "table");
     return withStyleX(elementOf(h, "div"), monthGridStyles.monthGrid).children(
       parts
         .heading(
@@ -843,7 +918,7 @@ export const drawCalendar = <M>(
         .children(parts.title),
       parts
         .grid(
-          withStyleX(elementOf(h, "table"), [
+          withStyleX(opening === undefined ? table : opening.grid(table), [
             monthGridStyles.daysGrid,
             hasWeekNumbers && monthGridStyles.daysGridWithNumbers,
           ]).attr(

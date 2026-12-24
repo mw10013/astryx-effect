@@ -20,6 +20,12 @@
  * June 18, 2025, and reads many spellings. Text it can't read reverts on
  * blur, where Astryx keeps it and reports an entry error.
  *
+ * A typed date out of `min` and `max`, or refused by `dateConstraints`,
+ * changes no value. Enter or blur keeps its text and shows the field as
+ * invalid with Astryx's message, in place of `status` and `error`, as Astryx's
+ * `entryErrorBehavior: 'blur-or-enter'` does. Any edit takes the error away,
+ * where Astryx's waits for one that makes a date or empties the text.
+ *
  * Left out: a click or ArrowDown in the input opening the popover, where the
  * kit opens it from the button alone; the popover's hidden close button; the
  * bottom sheet and the native picker under a finger; calendar systems other
@@ -38,6 +44,7 @@ import * as Struct from "effect/Struct";
 import * as Command from "effect/ui/Command";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlCommand from "effect/ui/html/HtmlCommand";
+import * as KitDateField from "effect/ui/kit/DateField";
 import * as KitDatePicker from "effect/ui/kit/DatePicker";
 import type * as Renderer from "effect/ui/Renderer";
 import * as UiSchema from "effect/ui/UiSchema";
@@ -46,9 +53,11 @@ import type * as View from "effect/ui/View";
 import { Button } from "./Button.ts";
 import {
   type CalendarLookProps,
+  type CalendarOpening,
   type CalendarState,
   DateConstraints,
   drawCalendar,
+  refusalOf,
   singleState,
   unavailableDays,
 } from "./Calendar.ts";
@@ -81,6 +90,7 @@ import {
 import { Spinner } from "./Spinner.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 import { inputRowSizeStyles, textInputStyles } from "./TextInput.ts";
+import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
 export type DateInputSize = "sm" | "md" | "lg";
 export type DateInputStatusType = FieldStatusType;
@@ -144,10 +154,20 @@ export const DateInputEvents = UiSchema.TaggedEnum({
   Picked: { date: Schema.NullOr(Schema.DateTimeUtc) },
 });
 
+/** A typed date the field refused, and its text, which the field keeps. */
+export const RefusedDate = Schema.Struct({
+  text: Schema.String,
+  date: Schema.DateTimeUtc,
+});
+
 const DateInputMessage = UiSchema.TaggedEnum({
   PickedDateInput: { date: Schema.NullOr(Schema.DateTimeUtc) },
   RequestedOpenDateInput: {},
   RequestedCloseDateInput: {},
+  FocusedDayDateInput: {},
+  EditedDateInput: {},
+  RefusedDateInput: RefusedDate.fields,
+  ReplacedValueDateInput: {},
   RequestedMonthDateInput: { month: Schema.DateTimeUtc },
   ClearedDateInput: {},
 });
@@ -179,12 +199,152 @@ export const focusOnClear = <N extends HTMLElement>(target: Renderer.Ref<N>) =>
     options: { preventScroll: true },
   }).pipe(Command.asNoop);
 
+type DateLimits = Pick<DateInputProps, "min" | "max"> &
+  Pick<CalendarLookProps, "dateConstraints">;
+
+const NUMERIC_DATE = new Intl.DateTimeFormat(LOCALE, {
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  timeZone: "UTC",
+});
+
+/**
+ * The refused text the field shows and Astryx's message for it, while the
+ * field is enabled and still refuses its date.
+ */
+export const refusedEntry = (
+  props: DateLimits & Pick<DateInputProps, "disabled">,
+  refused: typeof RefusedDate.Type | null,
+): { readonly text: string; readonly message: string } | undefined => {
+  if (refused === null || props.disabled === true) return undefined;
+  const refusal = refusalOf(props, props, refused.date);
+  if (refusal === undefined) return undefined;
+  const at = (date: DateTime.DateTime) =>
+    NUMERIC_DATE.format(DateTime.toDate(DateTime.removeTime(date)));
+  const message = () => {
+    const { min, max } = props;
+    if (refusal === "unavailable") return "Enter an available date";
+    if (min === undefined) {
+      return max === undefined
+        ? "Enter an available date"
+        : `Enter a date on or before ${at(max)}`;
+    }
+    return max === undefined
+      ? `Enter a date on or after ${at(min)}`
+      : `Enter a date from ${at(min)} to ${at(max)}`;
+  };
+  return { text: refused.text, message: message() };
+};
+
+const DateEditsMessage = UiSchema.TaggedEnum({
+  EditedText: { text: Schema.String },
+});
+const DateEditsEvents = UiSchema.TaggedEnum({
+  Edited: { text: Schema.String },
+});
+
+/**
+ * Tells of each edit before the kit's `DateField` renders it, as `TimeInput`'s
+ * `TimeEdits` does.
+ */
+const DateEdits = Html.component({
+  name: "AstryxDateEdits",
+  model: Schema.Struct({}),
+  message: DateEditsMessage,
+  events: DateEditsEvents,
+  restore: false,
+}).make({
+  init: () => ({}),
+  update: {
+    EditedText: ($, { text }) => $.emit(DateEditsEvents.Edited({ text })),
+  },
+  parts: (p) => ({
+    edits: p.part("input", (b) =>
+      b.on("input", ({ value }) =>
+        DateEditsMessage.EditedText({ text: value }),
+      ),
+    ),
+  }),
+});
+
+const DateEntryMessage = UiSchema.TaggedEnum({
+  EditedDateEntry: { text: Schema.String },
+  CommittedDateEntry: { date: Schema.NullOr(Schema.DateTimeUtc) },
+});
+const DateEntryEvents = UiSchema.TaggedEnum({
+  Edited: {},
+  Refused: RefusedDate.fields,
+});
+
+/**
+ * Tells of a typed date the limits refuse. The kit's `DatePicker` drops one
+ * out of `min` and `max` without an event, so a `DateField` of this
+ * component's own, which has no limits, reads the same input. Its parts,
+ * `edits` and `reader`, go on the input before the picker's.
+ */
+export const DateEntry = Html.component({
+  name: "AstryxDateEntry",
+  props: Schema.Struct({
+    ...Struct.pick(pickerFields, [
+      "value",
+      "min",
+      "max",
+      "disabled",
+      "readOnly",
+    ]),
+    dateConstraints: Schema.optional(DateConstraints),
+  }),
+  model: Schema.Struct({ text: Schema.String }),
+  message: DateEntryMessage,
+  events: DateEntryEvents,
+  restore: false,
+}).make({
+  init: () => ({ text: "" }),
+  update: {
+    EditedDateEntry: ($, { text }) =>
+      $.evolve({ text: () => text }).emit(DateEntryEvents.Edited()),
+    CommittedDateEntry: ($, { date }) =>
+      date === null || refusalOf($.props, $.props, date) === undefined
+        ? $.model
+        : $.emit(DateEntryEvents.Refused({ text: $.model.text, date })),
+  },
+  parts: (p) =>
+    p.child(KitDateField.DateField, {
+      props: {
+        ...Struct.pick(p.props, ["value", "disabled", "readOnly"]),
+        locale: LOCALE,
+      },
+      onEmit: {
+        Committed: ({ date }) => DateEntryMessage.CommittedDateEntry({ date }),
+      },
+      parts: (field) =>
+        p.child(DateEdits, {
+          onEmit: {
+            Edited: ({ text }) => DateEntryMessage.EditedDateEntry({ text }),
+          },
+          parts: ({ edits }) => ({ edits, reader: field.input }),
+        }),
+    }),
+});
+
+/** Whether two values are the same day, or both none. */
+export const isSameValue = (
+  a: DateTime.DateTime | null,
+  b: DateTime.DateTime | null,
+) =>
+  a === null || b === null
+    ? a === b
+    : DateTime.Equivalence(DateTime.removeTime(a), DateTime.removeTime(b));
+
 const DateBox = Html.ref("AstryxDateInput", "input");
 
 /**
  * The kit's `DatePicker` with `open` and its month in its Model. It grants
  * each request and passes `Picked` on. Its parts are the kit's, `anchor`,
- * the id the popover lines up with, and `clear`, the clear button.
+ * the id the popover lines up with, `clear`, the clear button, `entry`, from
+ * `DateEntry`, `refused`, the refused text and its message, and `opening`,
+ * for `drawCalendar`.
  */
 const HeldDateInput = Html.component({
   name: "AstryxDateInput",
@@ -192,25 +352,55 @@ const HeldDateInput = Html.component({
     ...pickerFields,
     dateConstraints: Schema.optional(DateConstraints),
   }),
-  model: Schema.Struct({ open: Schema.Boolean, month: Schema.DateTimeUtc }),
+  model: Schema.Struct({
+    open: Schema.Boolean,
+    isOpening: Schema.Boolean,
+    month: Schema.DateTimeUtc,
+    refused: Schema.NullOr(RefusedDate),
+  }),
   message: DateInputMessage,
   events: DateInputEvents,
   restore: false,
 }).make({
-  init: ({ props }) => ({ open: false, month: monthOf(props) }),
+  init: ({ props }) => ({
+    open: false,
+    isOpening: false,
+    month: monthOf(props),
+    refused: null,
+  }),
   update: {
-    PickedDateInput: ($, { date }) => $.emit(DateInputEvents.Picked({ date })),
+    PickedDateInput: ($, { date }) =>
+      date !== null && refusalOf($.props, $.props, date) !== undefined
+        ? $.model
+        : $.evolve({ refused: null }).emit(DateInputEvents.Picked({ date })),
+    EditedDateInput: ($) =>
+      $.model.refused === null ? $.model : $.evolve({ refused: null }),
+    RefusedDateInput: ($, { text, date }) =>
+      $.evolve({ refused: () => ({ text, date }) }),
+    ReplacedValueDateInput: ($) => $.evolve({ refused: null }),
     RequestedOpenDateInput: ($) =>
-      $.evolve({ open: true, month: monthOf($.props) }),
+      $.evolve({ open: true, isOpening: true, month: monthOf($.props) }),
     RequestedCloseDateInput: ($) => $.evolve({ open: false }),
+    FocusedDayDateInput: ($) =>
+      $.model.isOpening ? $.evolve({ isOpening: false }) : $.model,
     RequestedMonthDateInput: ($, { month }) => $.evolve({ month }),
     ClearedDateInput: ($) =>
       $.emit(DateInputEvents.Picked({ date: null })).run(focusOnClear(DateBox)),
   },
+  onPropsChange: (props, previous) =>
+    isSameValue(props.value, previous.value)
+      ? undefined
+      : DateInputMessage.ReplacedValueDateInput(),
   parts: (p, model) => {
     const anchor = p.id("anchor");
     const { dateConstraints, ...props } = p.props;
-    const shown = { ...props, month: model.month };
+    const refused = refusedEntry(p.props, model.refused);
+    // If the month changed as the popup opens, the kit's `Calendar` would lose
+    // the day it focused.
+    const shown = {
+      ...props,
+      month: model.open ? model.month : monthOf(props),
+    };
     return p.child(KitDatePicker.DatePicker, {
       props: {
         collisionPadding: LAYER_GUTTER,
@@ -230,16 +420,46 @@ const HeldDateInput = Html.component({
         RequestedMonth: ({ month }) =>
           DateInputMessage.RequestedMonthDateInput({ month }),
       },
-      parts: (picker) => ({
-        ...picker,
-        input: p.part(picker.input, (b) => b.ref(DateBox)),
-        anchor,
-        clear: p.part("button", (b) =>
-          b
-            .attr("type", "button")
-            .on("click", () => DateInputMessage.ClearedDateInput()),
-        ),
-      }),
+      parts: (picker) =>
+        p.child(DateEntry, {
+          props: {
+            ...Struct.pick(props, [
+              "value",
+              "min",
+              "max",
+              "disabled",
+              "readOnly",
+            ]),
+            dateConstraints,
+          },
+          onEmit: {
+            Edited: () => DateInputMessage.EditedDateInput(),
+            Refused: ({ text, date }) =>
+              DateInputMessage.RefusedDateInput({ text, date }),
+          },
+          parts: (entry) => ({
+            ...picker,
+            input: p.part(picker.input, (b) =>
+              refused === undefined
+                ? b.ref(DateBox)
+                : b.ref(DateBox).value(refused.text),
+            ),
+            entry,
+            refused,
+            anchor,
+            opening: {
+              isOpening: model.isOpening,
+              grid: p.part("table", (b) =>
+                b.on("focusin", () => DateInputMessage.FocusedDayDateInput()),
+              ),
+            },
+            clear: p.part("button", (b) =>
+              b
+                .attr("type", "button")
+                .on("click", () => DateInputMessage.ClearedDateInput()),
+            ),
+          }),
+        }),
     });
   },
 });
@@ -308,11 +528,12 @@ export const DateInputOmittedProps = {
   onEntryErrorChange: {
     rule: "kit-owns-it",
     reason:
-      "Text the kit's `DateField` can't read reverts on blur, so no entry error arises.",
+      "The field words a refused date itself, and text the kit's `DateField` can't read reverts on blur.",
   },
   entryErrorBehavior: {
     rule: "kit-owns-it",
-    reason: "No entry error arises; see `onEntryErrorChange`.",
+    reason:
+      "The kit's `DateField` commits on Enter or blur, so an error shows then.",
   },
   calendar: {
     rule: "out-of-scope",
@@ -433,6 +654,7 @@ export const datePopover = <M>(
   picker: DatePickerParts<M>,
   state: CalendarState,
   look: Pick<CalendarLookProps, "dateConstraints">,
+  opening: CalendarOpening<M>,
 ) =>
   picker
     .positioner(
@@ -454,7 +676,7 @@ export const datePopover = <M>(
         ],
       )
         .attr("aria-label", "Choose date")
-        .children(drawCalendar(h, picker, state, look)),
+        .children(drawCalendar(h, picker, state, look, opening)),
     );
 
 /** The spinner and the attached status icon at the end of a field's box. */
@@ -503,8 +725,11 @@ export const DateInput = <M>(h: Html.H<M>, options: DateInputOptions<M>) => {
       TextField(h, {
         id: "date-input",
         look: options,
-        props: { disabled: props.disabled, invalid },
-        error: options.error,
+        props: {
+          disabled: props.disabled,
+          invalid: picker.refused === undefined ? invalid : true,
+        },
+        error: picker.refused?.message ?? options.error,
         inputGroup: group,
         control: ({
           control,
@@ -516,6 +741,11 @@ export const DateInput = <M>(h: Html.H<M>, options: DateInputOptions<M>) => {
           boxXstyle,
         }) => {
           const isOff = isDisabled || isLoading;
+          const { entry, refused } = picker;
+          const input = picker.input(
+            entry.reader(entry.edits(control(h.input))),
+          );
+          const refusedInGroup = group !== undefined && refused !== undefined;
           return [
             dateSegment(h, {
               picker,
@@ -543,10 +773,10 @@ export const DateInput = <M>(h: Html.H<M>, options: DateInputOptions<M>) => {
                 boxXstyle,
                 options.controlXstyle,
               ],
-              input: withStyleX(picker.input(control(h.input)), [
-                textInputStyles.input,
-                isOff && textInputStyles.inputDisabled,
-              ])
+              input: withStyleX(
+                refusedInGroup ? input.attr("aria-invalid", "true") : input,
+                [textInputStyles.input, isOff && textInputStyles.inputDisabled],
+              )
                 .attr("type", "text")
                 .attr("placeholder", options.placeholder ?? "Select a date")
                 .attr("autocomplete", "off")
@@ -574,7 +804,15 @@ export const DateInput = <M>(h: Html.H<M>, options: DateInputOptions<M>) => {
                 disabled: isOff,
               }),
               { dateConstraints: options.dateConstraints },
+              picker.opening,
             ),
+            refusedInGroup &&
+              withStyleX(
+                elementOf(h, "span"),
+                visuallyHiddenStyles.visuallyHidden,
+              )
+                .attr("role", "alert")
+                .children(refused.message),
           ];
         },
       }),

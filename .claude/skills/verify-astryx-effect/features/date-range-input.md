@@ -8,6 +8,7 @@ A button that shows a date range and opens a popover with presets and a calendar
 - `dri-keys`: Enter opens the popover on the first preset, Tab reaches the grid, and the arrows and Enter pick both ends, in either order.
 - `dri-dismiss`: Escape on a day first drops a started range, then closes the popover. An outside press closes it at once.
 - `dri-presets`: a preset picks its range and closes the popover, a preset that breaks the limits does nothing, and Clear empties the field.
+- `dri-span`: a second press on the start clears it when `minRangeSpan` is over 1, and otherwise ends a one-day range.
 - `dri-weekdays`: the calendar refuses the days `dateConstraints` refuses as either end.
 
 ## How to get to it (user POV)
@@ -17,7 +18,7 @@ A button that shows a date range and opens a popover with presets and a calendar
   - "Sizes, one month, status, loading and disabled" (`DateRangeInputStates.ts`): `button "Sprint: Select date range"` (one month, weekdays only), `Saving` (loading) and `Locked` (disabled).
 - The popover is `dialog "Choose date range"`. Day buttons are named in full, with `, range start`, `, in range` or `, range end` after the days of the range.
 - The field shows `Dec 1 – Dec 5`, in `LOCALE` (`en`, `src/locale.ts`) and with an en dash. `formatRange` in `src/DateRangeInput.ts` adds the year unless both ends are in today's year. The button's name is the label, a colon and that text, so it changes with every pick.
-- Browser test: `test/date-range-input.test.ts`, page `test/date-range-input-client/index.html` (`?weekdays` for `dateConstraints`). It writes `range=<start>..<end>` or `range=none`, then `below=<n>`, to an `<output>`. The calendar itself is in `test/calendar.test.ts`.
+- Browser test: `test/date-range-input.test.ts`, page `test/date-range-input-client/index.html` (`?weekdays` for `dateConstraints`, `?minspan` for a two-day `minRangeSpan`). It writes `range=<start>..<end>` or `range=none`, then `below=<n>`, to an `<output>`. The calendar itself is in `test/calendar.test.ts`.
 
 ## Driving it with Playwright CLI and inspect
 
@@ -53,6 +54,30 @@ $B --raw run-code 'async (page) => {
   await field.click();
   await dialog.waitFor();
   out.push(await day("Wednesday, December 16, 2026, range end").count(), await day(/, in range$/).count());
+  return out;
+}'
+```
+
+**Press the start twice.** Returns `[true,"2026-12-01 to 2026-12-05",0,"2026-12-01 to 2026-12-05","Tuesday, December 1, 2026, range start"]`: the popover still open, the text unchanged, no start left on December 10, and the text after Escape. The last is the calendar's tab stop on the next open, which is the range's start and not December 10.
+
+```sh
+$B --raw run-code 'async (page) => {
+  await page.reload();
+  const field = page.getByRole("button", { name: /^Stay: / });
+  const dialog = page.getByRole("dialog", { name: "Choose date range", exact: true });
+  const shown = page.getByText(/^(2026-.* to |No dates yet)/);
+  const day = (name) => dialog.getByRole("grid", { name: "December 2026", exact: true }).getByRole("button", { name, exact: true });
+  await field.click();
+  await day("Thursday, December 10, 2026").click();
+  await day("Thursday, December 10, 2026, range start").click();
+  await day("Tuesday, December 1, 2026, range start").waitFor();
+  const out = [await dialog.isVisible(), await shown.textContent(), await day("Thursday, December 10, 2026, range start").count()];
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  out.push(await shown.textContent());
+  await field.click();
+  await dialog.waitFor();
+  out.push(await dialog.locator("[role=grid] [tabindex=\"0\"]").getAttribute("aria-label"));
   return out;
 }'
 ```
@@ -169,14 +194,14 @@ $B --raw run-code 'async (page) => {
 ```
 
 - **Read the messages.** After the pick recipe, `list_entries` with `"filter":"messages"` and `"limit":100` shows `RequestedOpenDateRangeInput` on the instance whose path ends `DateRangeInputStay[]/AstryxDateRangeInput[]`. The calendar is under it, at `Popover[]/Dialog[]/AstryxRangeCalendar[]/RangeCalendar[]/Calendar[]`. The start is `ClickedDay` there, `PickedDay` on `RangeCalendar[]` and `ChangedAnchorHeldRange` on `AstryxRangeCalendar[]`. The refused press logs `ClickedDay` with no `PickedDay`. The end adds `PickedHeldRange`, `PickedDateRangeInput` and `PickedRange` on `DateRangeInputStay[]`.
-- **End state.** `get_state` on `DateRangeInputStay[]` returns `{"range": {"start": "2026-12-10T00:00:00.000Z", "end": "2026-12-16T00:00:00.000Z"}}`. The recipe leaves the popover open, so `AstryxDateRangeInput[]` returns `{"open": true, "month": "2026-12-01T00:00:00.000Z"}`. `AstryxRangeCalendar[]` returns `{"anchor": null}`, and its anchor is the start day while a pick is under way.
+- **End state.** `get_state` on `DateRangeInputStay[]` returns `{"range": {"start": "2026-12-10T00:00:00.000Z", "end": "2026-12-16T00:00:00.000Z"}}`. The recipe leaves the popover open, so `AstryxDateRangeInput[]` returns `{"open": true, "isOpening": true, "month": "2026-12-01T00:00:00.000Z"}`, where `isOpening` turns `false` once a day takes focus. `AstryxRangeCalendar[]` returns `{"anchor": null}`, and its anchor is the start day while a pick is under way.
 - **Proof.** `$B screenshot --filename .verify/$RUN/date-range-input.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
-- **Regression.** `vp test run test/date-range-input.test.ts test/calendar.test.ts`: 3 tests. Add the bug's journey as a new case before the fix.
+- **Regression.** `vp test run test/date-range-input.test.ts test/calendar.test.ts`: 7 tests. Add the bug's journey as a new case before the fix.
 - **Look.** `vp run parity --only DateRangeInput`: 29 cases, all matching.
 
 ## Gotchas
 
-- Observed bug: pressing the start day a second time picks a one-day range, even with `minRangeSpan: 2`. In "Stay", two presses on December 10 close the popover with `Stay: Dec 10 – Dec 10`. Astryx clears the start there instead (`pickRangeDay` in its `Calendar/calendarPicking.js`). The port's `isUnavailable` in `src/Calendar.ts` skips the start day (`distance > 0`), so the kit accepts it.
+- An outside press closes the popover but keeps a started range: the next open still shows its start, where Astryx drops it. Escape on a day drops it.
 - Clear moves focus to the field's button however it is pressed. Astryx moves it only for a keyboard press, because a pointer press there never focuses its clear button. Here it does.
 - Match the field with `/^Stay: /`, since its name holds the range. The name uses an en dash, not a hyphen.
 - While a range is started, the committed range leaves the day labels. Only the start is labelled `, range start`, and a day under the pointer or focus adds no text to its name.
