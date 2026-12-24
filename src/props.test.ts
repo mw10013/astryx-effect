@@ -577,28 +577,41 @@ const narrowed = (port: (typeof PORTS)[number], prop: string) =>
 
 type Port = (typeof PORTS)[number];
 
-const printed = new Map<string, readonly { prop: string; type: string }[]>();
+const MAX_NAMES = 100;
 
-/** The props `vp run astryx component <Name>` prints, with their types. */
+/** What `vp run astryx component <Name>` prints for each port. */
+const printPages = () => {
+  const names = PORTS.map(({ name }) => name);
+  const pages = new Map<string, string>();
+  for (let start = 0; start < names.length; start += MAX_NAMES) {
+    const batch = names.slice(start, start + MAX_NAMES);
+    const out = execFileSync("node", [CLI, "component", ...batch], {
+      encoding: "utf8",
+      maxBuffer: Number.POSITIVE_INFINITY,
+    });
+    const [, ...parts] = out.split(/^selector: (?<name>.+)$/mu);
+    for (let at = 0; at < parts.length; at += 2) {
+      pages.set(parts[at] ?? "", parts[at + 1] ?? "");
+    }
+  }
+  return pages;
+};
+
+let printed: ReadonlyMap<string, string> | undefined;
+
+/** The props Astryx's CLI prints for one component, with their types. */
 const astryxProps = (name: string) => {
-  const cached = printed.get(name);
-  if (cached !== undefined) return cached;
-  const out = execFileSync("node", [CLI, "component", name], {
-    encoding: "utf8",
-  });
+  printed ??= printPages();
+  const page = printed.get(name);
+  if (page === undefined) throw new Error(`Astryx printed no page for ${name}`);
   // A component's props sit under `## Props`, or under `### <Name>` where one
   // page documents several (`Stack` holds `HStack`, `VStack` and `StackItem`).
-  const sections = out.split(/^(?<heading>#+ .*)$/mu);
+  const sections = page.split(/^(?<heading>#+ .*)$/mu);
   const heading = sections.includes(`### ${name}`) ? `### ${name}` : "## Props";
   const section = sections[sections.indexOf(heading) + 1] ?? "";
-  const props = [
-    ...section.matchAll(/^- `(?<prop>\w+)`: `(?<type>[^`]*)`/gmu),
-  ].map(({ groups }) => ({
-    prop: groups?.prop ?? "",
-    type: groups?.type ?? "",
-  }));
-  printed.set(name, props);
-  return props;
+  return [...section.matchAll(/^- `(?<prop>\w+)`: `(?<type>[^`]*)`/gmu)].map(
+    ({ groups }) => ({ prop: groups?.prop ?? "", type: groups?.type ?? "" }),
+  );
 };
 
 const omittedProps = (port: Port): OmittedProps | undefined =>
