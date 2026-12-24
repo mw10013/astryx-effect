@@ -6,6 +6,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 const ToggleButtonStatesMessage = UiSchema.TaggedEnum({
   ToggledSync: { pressed: Schema.Boolean },
+  ToggledWhileSaving: {},
 });
 
 export const ToggleButtonStates = Html.component({
@@ -14,7 +15,10 @@ export const ToggleButtonStates = Html.component({
   message: ToggleButtonStatesMessage,
 }).make({
   init: () => ({ sync: false }),
-  update: ($, { pressed }) => $.evolve({ sync: () => pressed }),
+  update: {
+    ToggledSync: ($, { pressed }) => $.evolve({ sync: () => pressed }),
+    ToggledWhileSaving: ($) => $.model,
+  },
   view: (h, model) =>
     HStack(h, { gap: 2, wrap: "wrap" }).children(
       ToggleButton(h, {
@@ -27,6 +31,7 @@ export const ToggleButtonStates = Html.component({
         label: "Saving",
         isLoading: true,
         props: { pressed: true },
+        onToggle: () => ToggleButtonStatesMessage.ToggledWhileSaving(),
       }),
       ToggleButton(h, {
         label: "Locked on",

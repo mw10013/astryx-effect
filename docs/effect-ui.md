@@ -175,7 +175,7 @@ The four audits found these rows, before the rulings that shaped this list. `Inf
 | Controls          | 7      | 18   | 30   | 55   |
 | Total             | 76     | 57   | 80   | 213  |
 
-**Order of work:** Switch and ToggleButton, CheckboxInput and the disabled look in a `Fieldset`, the click-forwarding cards, NumberInput and the text fields, FileInput, the menus, Dialog, the rest.
+**Order of work:** CheckboxInput and the disabled look in a `Fieldset`, the click-forwarding cards, NumberInput and the text fields, FileInput, the menus, Dialog, the rest.
 
 Two changes reach outside their own component:
 
@@ -188,13 +188,6 @@ Two changes reach outside their own component:
 
 - `NavHeadingMenu`'s 300ms hover pause stays (`NavHeadingMenu.ts:274-317`). Without it, WebKit reopens the menu under a still pointer after Escape.
 - `NavHeadingMenu` and `menuRows.ts` still remove `href` from a disabled link. The kit cancels only its click (`kit/Menu.ts:3585-3589`), and in Chromium a middle click opens the page.
-
-### Switch and ToggleButton
-
-| What the port does                                                                                   | Where                                    | Effect's way                                                                                            | Verdict |
-| ---------------------------------------------------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------- |
-| `isLoading` drops the toggle without telling the app                                                 | `Switch.ts:396`, `ToggleButton.ts:190`   | The app ignores it in `update`. `kit/Button.ts:35-38`, `kit/Switch.ts:224-229`, `kit/Toggle.ts:113-116` | delete  |
-| `Switch` takes the disabled look from `props.disabled`, so it looks enabled in a disabled `Fieldset` | `Switch.ts:376`, `406-407`, `442`, `538` | `field.disabled`. `kit/Switch.ts:31-33`                                                                 | thin    |
 
 ### CheckboxInput, CheckboxList and the disabled look
 

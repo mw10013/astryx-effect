@@ -33,7 +33,7 @@ export const showcase: Showcase = {
       id: "states",
       title: "Required, loading and disabled",
       description:
-        "The required switch shows its error while off and a success message once on.",
+        "The required switch shows its error while off and a success message once on. `isLoading` is only a look, so the app ignores the toggle while it saves.",
       code: switchStatesCode,
       render: (h) => SwitchStates(h, {}),
     },
