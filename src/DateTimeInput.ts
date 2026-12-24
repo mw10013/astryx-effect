@@ -126,6 +126,7 @@ const DateTimeInputMessage = UiSchema.TaggedEnum({
   CommittedTimeDateTimeInput: { time: Schema.NullOr(TimeOfDay) },
   SteppedTimeDateTimeInput: { up: Schema.Boolean, text: Schema.String },
   EditedTimeDateTimeInput: { value: Schema.String },
+  AppliedTimeEditDateTimeInput: {},
   RequestedOpenDateTimeInput: {},
   RequestedCloseDateTimeInput: {},
   RequestedMonthDateTimeInput: { month: Schema.DateTimeUtc },
@@ -273,6 +274,8 @@ const HeldDateTimeInput = Html.component({
       $.model.dropped === null
         ? $.model
         : $.evolve({ dropped: { text: $.model.dropped.text, edit: value } }),
+    AppliedTimeEditDateTimeInput: ($) =>
+      $.model.dropped === null ? $.model : $.evolve({ dropped: null }),
     SteppedTimeDateTimeInput: ($, { up, text }) => {
       const day = $.props.value === null ? null : dayOf($.props.value);
       const bounds = boundsOn(day, $.props);
@@ -379,6 +382,9 @@ const HeldDateTimeInput = Html.component({
                   input: p.part(time.input, (b) =>
                     b
                       .value(inputValue)
+                      .on("input", () =>
+                        DateTimeInputMessage.AppliedTimeEditDateTimeInput(),
+                      )
                       .on("focus", () =>
                         DateTimeInputMessage.FocusedTimeDateTimeInput(),
                       )

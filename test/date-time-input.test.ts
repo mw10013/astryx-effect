@@ -193,6 +193,19 @@ describe("DateTimeInput", () => {
       await time.press("ControlOrMeta+a");
       await page.keyboard.type("5:00 pm");
       assert.strictEqual(await time.inputValue(), "5:00 pm");
+
+      await time.fill("9:00");
+      await time.press("Enter");
+      await time.fill("9:15 AM");
+      await time.press("ArrowUp");
+      await time.press("ControlOrMeta+a");
+      await page.keyboard.type("9:15");
+      await time.press("Enter");
+      assert.strictEqual(
+        await output.textContent(),
+        "value=2025-06-20T09:15 below=0",
+      );
+      assert.strictEqual(await time.inputValue(), "9:15 AM");
     } finally {
       await browser.close();
       await server.close();

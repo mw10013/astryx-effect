@@ -92,10 +92,10 @@ export const TimeInputEvents = UiSchema.TaggedEnum({
 });
 
 /**
- * The typed text an arrow step dropped, and the edit made since. The kit's
- * `TimeField` keeps typed text until Enter or blur and takes no request to
- * drop it, so the port hides it, and ignores its commit, until an edit
- * replaces it.
+ * The typed text an arrow step dropped, and the edit replacing it, held until
+ * the kit has that edit. The kit's `TimeField` keeps typed text until Enter or
+ * blur and takes no request to drop it, so the port hides it, and ignores its
+ * commit, until an edit replaces it.
  */
 export const DroppedText = Schema.Struct({
   text: Schema.String,
@@ -106,6 +106,7 @@ type DroppedText = typeof DroppedText.Type;
 const TimeInputMessage = UiSchema.TaggedEnum({
   CommittedTimeInput: { time: Schema.NullOr(TimeOfDay) },
   SteppedTimeInput: { up: Schema.Boolean, text: Schema.String },
+  AppliedEditTimeInput: {},
   EditedTimeInput: { value: Schema.String },
   ClearedTimeInput: {},
   FocusedTimeInput: {},
@@ -270,6 +271,8 @@ const HeldTimeInput = Html.component({
       $.model.dropped === null
         ? $.model
         : $.evolve({ dropped: { text: $.model.dropped.text, edit: value } }),
+    AppliedEditTimeInput: ($) =>
+      $.model.dropped === null ? $.model : $.evolve({ dropped: null }),
     ClearedTimeInput: ($) =>
       $.emit(TimeInputEvents.Committed({ time: null })).run(
         focusOnClear(TimeBox),
@@ -309,6 +312,7 @@ const HeldTimeInput = Html.component({
               b
                 .ref(TimeBox)
                 .value(inputValue)
+                .on("input", () => TimeInputMessage.AppliedEditTimeInput())
                 .on("focus", () => TimeInputMessage.FocusedTimeInput())
                 .on("blur", () => TimeInputMessage.BlurredTimeInput())
                 .on(

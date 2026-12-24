@@ -149,6 +149,16 @@ describe("TimeInput", () => {
       assert.strictEqual(await input.inputValue(), "2:00 pm");
       await input.press("Tab");
       assert.strictEqual(await output.textContent(), "time=14:00");
+
+      await input.fill("9:00");
+      await input.press("Enter");
+      await input.fill("9:15 AM");
+      await input.press("ArrowUp");
+      await input.press("ControlOrMeta+a");
+      await page.keyboard.type("9:15");
+      await input.press("Enter");
+      assert.strictEqual(await output.textContent(), "time=09:15");
+      assert.strictEqual(await input.inputValue(), "9:15 AM");
     } finally {
       await browser.close();
       await server.close();
