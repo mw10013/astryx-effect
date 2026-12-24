@@ -30,6 +30,24 @@ const AXES = [
 ] as const satisfies readonly CenterAxis[];
 
 export const cases: readonly Case[] = [
+  {
+    id: "center-padding-in-card",
+    width: W,
+    node: {
+      component: "Card",
+      props: { padding: 6 },
+      children: [
+        center(
+          { axis: "vertical", padding: 2 },
+          {
+            component: "Divider",
+            props: { isFullBleed: true, variant: "strong", label: "Label" },
+            children: [],
+          },
+        ),
+      ],
+    },
+  },
   ...AXES.map((axis) => ({
     id: `center-axis-${axis}`,
     width: W,

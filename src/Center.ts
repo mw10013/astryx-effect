@@ -26,6 +26,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { paddedEdgeReset } from "./Stack.ts";
 
 export type CenterAxis = "both" | "horizontal" | "vertical";
 
@@ -107,6 +108,10 @@ export const Center = <M>(
       inlineEnd !== undefined && paddingInlineEndStyles[inlineEnd],
       blockStart !== undefined && paddingBlockStartStyles[blockStart],
       blockEnd !== undefined && paddingBlockEndStyles[blockEnd],
+      (inlineStart ?? 0) !== 0 && paddedEdgeReset.inlineStart,
+      (inlineEnd ?? 0) !== 0 && paddedEdgeReset.inlineEnd,
+      (blockStart ?? 0) !== 0 && paddedEdgeReset.blockStart,
+      (blockEnd ?? 0) !== 0 && paddedEdgeReset.blockEnd,
       props.xstyle,
     ],
     {

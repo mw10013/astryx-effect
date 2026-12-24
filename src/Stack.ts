@@ -40,6 +40,14 @@ const overflowStyles = stylex.create({
   },
 });
 
+// Copied from Astryx 0.7.35 `Layout/paddedEdgeReset.stylex.ts`.
+export const paddedEdgeReset = stylex.create({
+  inlineStart: { "--container-padding-inline-start": "initial" },
+  inlineEnd: { "--container-padding-inline-end": "initial" },
+  blockStart: { "--container-padding-block-start": "initial" },
+  blockEnd: { "--container-padding-block-end": "initial" },
+});
+
 /** Every main-axis and cross-axis value; which apply depends on `direction`. */
 export type StackAlignment = StackMainAlignment | StackCrossAlignment;
 
@@ -161,6 +169,10 @@ export const Stack = <M, T extends StackElement = "div">(
       inlineEnd !== undefined && paddingInlineEndStyles[inlineEnd],
       blockStart !== undefined && paddingBlockStartStyles[blockStart],
       blockEnd !== undefined && paddingBlockEndStyles[blockEnd],
+      (inlineStart ?? 0) !== 0 && paddedEdgeReset.inlineStart,
+      (inlineEnd ?? 0) !== 0 && paddedEdgeReset.inlineEnd,
+      (blockStart ?? 0) !== 0 && paddedEdgeReset.blockStart,
+      (blockEnd ?? 0) !== 0 && paddedEdgeReset.blockEnd,
       props.isScrollable === true && overflowStyles.scrollable,
       props.xstyle,
     ],

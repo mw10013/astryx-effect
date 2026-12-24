@@ -7,9 +7,6 @@
  * and the rotor's turn (`Spinner/spinnerRotor.ts`) are copied, since Astryx
  * keeps them private.
  *
- * A string `label` is drawn below the ring and names it through `aria-label`,
- * with the drawn text hidden, where Astryx points `aria-labelledby` at it.
- *
  * Left out: the `<length>` registration of the private geometry vars, which
  * only matters to a theme that writes a bare `0`; the rotor's phase sync,
  * which pins every ring to one start time; the announcement when the spinner
@@ -200,7 +197,7 @@ export const Spinner = <M>(
   const frame = diameter + border * 2;
   const circumference = Math.PI * diameter;
   const arc = circumference * ARC_FRACTION;
-  const hasLabel = props.label !== undefined;
+  const hasLabel = props.label !== undefined && props.label.trim() !== "";
   const circle = (
     styled: stylex.StyleXArray<unknown>,
     attributes: Readonly<Record<string, string>> = {},
@@ -212,6 +209,13 @@ export const Spinner = <M>(
       "stroke-width": String(border),
       ...attributes,
     });
+  const progressbar = {
+    role: "progressbar" as const,
+    "aria-label":
+      [props["aria-label"], props.label].find(
+        (name) => name !== undefined && name.trim() !== "",
+      ) ?? "Loading",
+  };
   // The theme's vars sit on whichever element carries `astryx-spinner`.
   const ring = withStyleX(
     hasLabel
@@ -227,40 +231,34 @@ export const Spinner = <M>(
       width: `var(${BOX_SIZE}, ${String(frame)}px)`,
       height: `var(${BOX_SIZE}, ${String(frame)}px)`,
     },
-  )
-    .attr("role", "progressbar")
-    .attr(
-      "aria-label",
-      [props["aria-label"], props.label].find(
-        (name) => name !== undefined && name.trim() !== "",
-      ) ?? "Loading",
-    )
-    .children(
-      h.svg
-        .class(classOf(styles.ring))
-        .attrs({ width: "0", height: "0", "aria-hidden": "true" })
-        .children(circle([styles.track, trackOpacityStyles[shade]])),
-      withStyleX(elementOf(h, "span"), [styles.rotor, rotorStyles.turn])
-        .attr("aria-hidden", "true")
-        .children(
-          h.svg
-            .class(classOf(styles.ring))
-            .attrs({ width: String(frame), height: String(frame) })
-            .children(
-              circle(styles.arc, {
-                "stroke-dasharray": `${String(arc)} ${String(circumference - arc)}`,
-              }),
-            ),
-        ),
-    );
-  if (props.label === undefined) return ring;
+  ).children(
+    h.svg
+      .class(classOf(styles.ring))
+      .attrs({ width: "0", height: "0", "aria-hidden": "true" })
+      .children(circle([styles.track, trackOpacityStyles[shade]])),
+    withStyleX(elementOf(h, "span"), [styles.rotor, rotorStyles.turn])
+      .attr("aria-hidden", "true")
+      .children(
+        h.svg
+          .class(classOf(styles.ring))
+          .attrs({ width: String(frame), height: String(frame) })
+          .children(
+            circle(styles.arc, {
+              "stroke-dasharray": `${String(arc)} ${String(circumference - arc)}`,
+            }),
+          ),
+      ),
+  );
+  if (!hasLabel) return ring.attrs(progressbar);
   return withStyleX(
     withThemeProps(elementOf(h, "div"), "spinner", { size, shade }),
     [styles.wrapper, sizeStyles[size], shadeStyles[shade], props.xstyle],
-  ).children(
-    ring,
-    Text(h, { type: "body", weight: "bold" })
-      .attr("aria-hidden", "true")
-      .children(props.label),
-  );
+  )
+    .attrs(progressbar)
+    .children(
+      ring,
+      Text(h, { type: "body", weight: "bold" })
+        .attr("aria-hidden", "true")
+        .children(props.label),
+    );
 };

@@ -19,8 +19,8 @@
  * Left out: `highlightMode`'s CSS Custom Highlight ranges (always spans); the
  * asynchronous tokenizing of long code (always synchronous); the
  * `content-visibility` chunks of a code over 100 lines; collapsing; the
- * viewport's scroll edge fade and its measured tab stop (a browser that makes
- * scrollers focusable still reaches it, with Astryx's ring); Copy's "Copy
+ * viewport's measured tab stop (a browser that makes scrollers focusable
+ * still reaches it, with Astryx's ring); Copy's "Copy
  * code" tooltip and its screen reader announcement; the syntax fallback
  * colors Astryx injects when a theme sets none.
  */
@@ -56,6 +56,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { scrollEdgeFade } from "./scrollEdgeFade.ts";
 
 export type { CodeLanguage } from "@astryxdesign/core/CodeBlock";
 
@@ -677,6 +678,7 @@ export const CodeBlock = <M>(
       styles.viewport,
       focusOutlineStyles.focusVisible,
       styles.viewportFocusRingInset,
+      scrollEdgeFade,
     ],
     { overflow: "auto", ...(maxHeight === undefined ? {} : { maxHeight }) },
   )

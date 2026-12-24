@@ -54,6 +54,7 @@ const skeletonFade = stylex.keyframes({
 // Copied from Astryx 0.7.35 `Skeleton/Skeleton.tsx`.
 const styles = stylex.create({
   root: {
+    display: "block",
     backgroundColor: {
       default: colorVars["--color-skeleton"],
       "@media (prefers-contrast: more) and (not (forced-colors: active))": `color-mix(in srgb, ${colorVars["--color-skeleton"]}, ${colorVars["--color-text-primary"]} 30%)`,
@@ -113,9 +114,9 @@ const length = (value: number | string): string =>
 export const Skeleton = <M>(
   h: Html.H<M>,
   props: SkeletonProps = {},
-): ElementOf<M, "div"> =>
+): ElementOf<M, "span"> =>
   withStyleX(
-    withThemeProps(elementOf(h, "div"), "skeleton", {}),
+    withThemeProps(elementOf(h, "span"), "skeleton", {}),
     [
       styles.root,
       styles.animate,
