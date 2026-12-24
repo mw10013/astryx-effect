@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
-    <title>Tokenizer picks</title>
+    <title>Tokenizer</title>
   </head>
   <body>
     <div id="mounted"></div>
@@ -13,72 +13,67 @@
       import * as Schema from "effect/Schema";
       import * as BrowserHost from "effect/ui/html/BrowserHost";
       import * as Html from "effect/ui/html/Html";
+      import * as Combobox from "effect/ui/kit/Combobox";
       import * as UiSchema from "effect/ui/UiSchema";
 
-      import { Tokenizer, TokenizerItem } from "../../src/Tokenizer.ts";
+      import { Tokenizer } from "../../src/Tokenizer.ts";
 
       const TAGS = [
         { value: "sale", label: "Sale" },
         { value: "new", label: "New arrival" },
         { value: "gift", label: "Gift idea" },
-        { value: "staff", label: "Staff pick" },
       ];
-      const Items = Schema.Array(TokenizerItem);
 
       const Message = UiSchema.TaggedEnum({
-        PickedTags: { value: Items },
-        PickedCapped: { value: Items },
-        Queried: { query: Schema.String },
+        Picked: { value: Combobox.ComboboxValue },
+        PickedReadOnly: { value: Combobox.ComboboxValue },
+        ChangedText: { text: Schema.String },
       });
 
       const Page = Html.component({
         name: "Page",
         model: Schema.Struct({
-          tags: Items,
-          capped: Items,
-          query: Schema.String,
+          tags: Combobox.ComboboxValue,
+          readOnly: Combobox.ComboboxValue,
+          text: Schema.String,
         }),
         message: Message,
       }).make({
-        init: () => ({ tags: [], capped: [], query: "" }),
+        init: () => ({ tags: [], readOnly: ["sale", "gift"], text: "" }),
         update: {
-          PickedTags: ($, { value }) => $.evolve({ tags: () => value }),
-          PickedCapped: ($, { value }) => $.evolve({ capped: () => value }),
-          Queried: ($, { query }) => $.evolve({ query: () => query }),
+          Picked: ($, { value }) => $.evolve({ tags: () => value }),
+          PickedReadOnly: ($, { value }) => $.evolve({ readOnly: () => value }),
+          ChangedText: ($, { text }) => $.evolve({ text: () => text }),
         },
         view: (h, model) =>
           h.div.children(
+            h.form.children(
+              Tokenizer(h, {
+                key: "tags",
+                label: "Tags",
+                hasClear: true,
+                props: { items: TAGS, value: model.tags, name: "tags" },
+                onEmit: {
+                  Picked: ({ value }) => Message.Picked({ value }),
+                  RequestedInputValue: ({ inputValue }) =>
+                    Message.ChangedText({ text: inputValue }),
+                },
+              }),
+            ),
             Tokenizer(h, {
-              key: "tags",
-              label: "Tags",
-              placeholder: "Add tags...",
-              props: { items: TAGS, value: model.tags },
+              key: "read-only",
+              label: "Read-only tags",
+              hasClear: true,
+              props: { items: TAGS, value: model.readOnly, readOnly: true },
               onEmit: {
-                Picked: ({ value }) => Message.PickedTags({ value }),
-                Created: () => undefined,
-                Queried: ({ query }) => Message.Queried({ query }),
-              },
-            }),
-            Tokenizer(h, {
-              key: "capped",
-              label: "Two tags",
-              maxEntries: 2,
-              props: { items: TAGS, value: model.capped },
-              onEmit: {
-                Picked: ({ value }) => Message.PickedCapped({ value }),
-                Created: () => undefined,
-                Queried: () => undefined,
+                Picked: ({ value }) => Message.PickedReadOnly({ value }),
+                RequestedInputValue: () => undefined,
               },
             }),
             h.output
               .attr("id", "tags")
-              .children(`tags=${model.tags.map((tag) => tag.value).join(",")}`),
-            h.output
-              .attr("id", "capped")
-              .children(
-                `capped=${model.capped.map((tag) => tag.value).join(",")}`,
-              ),
-            h.output.attr("id", "query").children(`query=${model.query}`),
+              .children(`tags=${model.tags.join(",")}`),
+            h.output.attr("id", "text").children(`text=${model.text}`),
           ),
       });
       BrowserHost.mount(Page, {}, document.querySelector("#mounted"), {

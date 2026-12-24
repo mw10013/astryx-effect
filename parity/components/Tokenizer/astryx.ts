@@ -14,6 +14,7 @@ const toAstryxTokenizerProps = ({
   startIcon,
   ...look
 }: NodeOf<"Tokenizer">["props"]) => {
+  const picked = new Set(props.value);
   const item = ({ value, label }: { value: string; label: string }) => ({
     id: value,
     label,
@@ -25,7 +26,9 @@ const toAstryxTokenizerProps = ({
         ? startIcon
         : glyphComponent(startIcon),
     searchSource: createStaticSource(props.items.map(item)),
-    value: props.value.map(item),
+    value: props.items.filter(({ value }) => picked.has(value)).map(item),
+    placeholder: props.placeholder,
+    maxMenuItems: props.limit,
     isDisabled: props.disabled,
     debounceMs: 0,
     status: props.invalid === true ? { type: "error", message: error } : status,
