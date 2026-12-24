@@ -501,7 +501,7 @@ export interface FieldLookProps {
   readonly description?: string | undefined;
   /** Shows "Optional" after the label; wins over `isRequired`. */
   readonly isOptional?: boolean | undefined;
-  /** Shows "Required" after the label and sets `aria-required`. */
+  /** Shows "Required" after the label and marks the control required. */
   readonly isRequired?: boolean | undefined;
   /**
    * The `FormLayout` the field sits in, which its fields callback hands
