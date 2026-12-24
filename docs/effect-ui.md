@@ -185,7 +185,7 @@ One change reaches outside its own component:
 
 **Waiting on the kit:**
 
-- `NavHeadingMenu`'s 300ms hover pause stays (`NavHeadingMenu.ts:270-316`). Without it, WebKit and Chromium reopen the menu under a still pointer after Escape.
+- `NavHeadingMenu`'s 300ms hover pause stays (`NavHeadingMenu.ts:272-318`). Without it, WebKit and Chromium reopen the menu under a still pointer after Escape.
 - `NavHeadingMenu` and `menuRows.ts` still remove `href` from a disabled link. The kit cancels only its click (`kit/Menu.ts:3585-3589`), and in Chromium a middle click opens the page.
 
 ### Click-forwarding cards

@@ -296,7 +296,7 @@ export const TopNavHeading = <M, R = never>(
     return headingMenu<M, R>(h, {
       menu: props.menu,
       hoverDelay: 0,
-      closeOnClick: true,
+      defaultCloseOnClick: true,
       panelStyle: styles.popoverOverlap,
       trigger: (trigger) =>
         root(trigger({ element: elementOf(h, "button") }), [

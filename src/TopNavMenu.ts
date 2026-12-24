@@ -193,10 +193,7 @@ export interface TopNavMenuItemData {
   readonly description?: string | undefined;
   /** A glyph, or a registered name, in the tile before the title. */
   readonly icon?: Glyph | IconName | NamespacedIconName | undefined;
-  /**
-   * The row's link. A row without one emits `Picked` with its title, which
-   * stands for Astryx's item `onClick`.
-   */
+  /** The row's link. A row without one is an action, reported by `Picked`. */
   readonly href?: string | undefined;
   /** `false` keeps the menu open after the row is picked. */
   readonly hasCloseOnSelect?: boolean | undefined;

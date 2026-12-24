@@ -490,7 +490,7 @@ const menuHeading = <M, R>(
     key: keyOf(props),
     menu,
     hoverDelay: 150,
-    closeOnClick: false,
+    defaultCloseOnClick: false,
     panelStyle: menuStyles.panel,
     trigger: (trigger) => {
       const button = (element: ElementOf<M, "button">) =>

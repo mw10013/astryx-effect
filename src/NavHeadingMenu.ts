@@ -10,6 +10,8 @@
  * The behavior is the kit's, as `effect/ui/kit/Menu` documents it. The rows
  * are data, since the kit lists them, and the menu holds its own `open`. The
  * panel covers the heading and repeats it as a button that closes the menu.
+ * Hover does not open it for 300ms after a close, and a disabled row has no
+ * `href`.
  *
  * Left out: a row's `onClick`, so every row is a link; custom content between
  * the rows; the press model where a held pointer slides across the rows; the
@@ -354,8 +356,7 @@ export interface HeadingMenuOptions<M, R> {
   readonly menu: NavHeadingMenuProps;
   /** Hover opens it after this many milliseconds. */
   readonly hoverDelay: number;
-  /** The heading's default for the menu's `closeOnClick`. */
-  readonly closeOnClick: boolean;
+  readonly defaultCloseOnClick: boolean;
   /**
    * Places the panel against the heading, the trigger. Its margin on the side
    * facing the heading goes in `--_panel-overlap`, so a flip keeps it there.
@@ -455,7 +456,7 @@ export const headingMenu = <M, R>(
                               option,
                               values[index] ?? "",
                               size,
-                              menu.closeOnClick ?? options.closeOnClick,
+                              menu.closeOnClick ?? options.defaultCloseOnClick,
                             ),
                       ),
                     ),
