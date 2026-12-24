@@ -39,9 +39,11 @@ Run this first, and again whenever anything looks off:
 ```sh
 node_modules/.bin/rigging server status dev | jq '{state, url, log}'   # state must be "running"
 vpx scripts/inspect.ts list_sessions                                   # your page: "connected": true, "controllable": true
+jq -r .version node_modules/effect/package.json; jq -r .dependencies.effect package.json   # the two must match
 ```
 
 - `This checkout's dev server is not running` means you should run `vp run dev`.
+- Two different Effect versions mean the install is stale, usually after a pull. Run `vp install`, then `vp run dev:stop` and `vp run dev`. A stale kit fails without an error: a prop the newer kit added is ignored, so journeys and browser tests disagree with the map.
 - `has no effect-ui-devtools tag` or `did not answer` means you should read the `log` file from status, then run `vp run dev:stop` and `vp run dev`.
 - No session, or `"connected": false`, means you should run `$B reload`. The log lives in memory, so a dev-server restart empties it, and so does each page load, which starts a new session.
 - Each reload leaves the old sessions listed as `"connected": false`. Take the one that is connected. If more than one is connected, someone else has a tab open on this server too, so take the one whose `last` grows when you act.
