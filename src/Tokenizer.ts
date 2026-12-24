@@ -29,7 +29,8 @@
  * its label once the results no longer hold it.
  *
  * The tokenizer holds whether its list is open and the query, and refuses to
- * close on an Enter with no row highlighted, as `Typeahead` does. With
+ * close on an Enter with no row highlighted, as `Typeahead` does. Enter
+ * submits a form only while the list is closed, as in Astryx. With
  * `hasEntriesOnFocus`, focus opens the list; without it the list opens from
  * `minQueryLength` characters. At `maxEntries` the input hides and the list
  * stays shut.
@@ -309,6 +310,7 @@ const TokenizerMessage = UiSchema.TaggedEnum({
     reason: KitCombobox.ComboboxChangeReason,
   },
   FocusedTokenizer: {},
+  PressedTokenizerEnter: {},
 });
 
 const filter = KitCombobox.makeComboboxFilter(LOCALE);
@@ -404,6 +406,7 @@ const HeldTokenizer = Html.component({
       $.props.hasEntriesOnFocus && !isAtMaxOf($.props)
         ? $.evolve({ open: true })
         : $.model,
+    PressedTokenizerEnter: ($) => $.model,
   },
   parts: (p, model) => {
     const {
@@ -463,6 +466,18 @@ const HeldTokenizer = Html.component({
         isAtMax,
         inputGroup: p.part(combobox.inputGroup, (b) =>
           b.on("focusin", () => TokenizerMessage.FocusedTokenizer()),
+        ),
+        // The kit leaves an Enter with no row highlighted to the browser,
+        // which would submit the form around the field.
+        input: p.part(combobox.input, (b) =>
+          b.on(
+            "keydown",
+            ({ composing, key }) =>
+              open && key === "Enter" && !composing
+                ? TokenizerMessage.PressedTokenizerEnter()
+                : undefined,
+            { preventDefault: true },
+          ),
         ),
       }),
     });
