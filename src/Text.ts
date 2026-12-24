@@ -80,6 +80,7 @@ export interface TextProps<T extends TextElement = "span"> {
 
 export const TextOmittedProps = {
   children: sharedOmissions.children,
+  ref: sharedOmissions.ref,
   id: {
     rule: "kit-owns-it",
     reason: "An attribute on the returned builder.",

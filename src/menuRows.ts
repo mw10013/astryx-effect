@@ -180,7 +180,6 @@ const rowStyles = stylex.create({
   root: {
     boxSizing: "border-box",
     width: "100%",
-    paddingBlock: spacingVars["--spacing-2"],
     paddingInline: spacingVars["--spacing-2"],
     fontFamily: typographyVars["--font-family-body"],
     fontSize: typeScaleVars["--text-label-size"],
@@ -242,12 +241,19 @@ const rowStyles = stylex.create({
 const rowSizeStyles = stylex.create({
   sm: {
     paddingBlock: spacingVars["--spacing-1"],
-    paddingInline: spacingVars["--spacing-2"],
   },
   md: {
     paddingBlock: spacingVars["--spacing-1-5"],
   },
-  lg: {},
+  lg: {
+    paddingBlock: spacingVars["--spacing-2"],
+  },
+});
+
+// Copied from Astryx 0.7.35 `DropdownMenu/menuRowSize.stylex.ts`.
+const indicatorFit = stylex.create({
+  sm: { marginBlock: "min(0px, calc((1lh - 20px) / 2))" },
+  md: { marginBlock: "min(0px, calc((1lh - 24px) / 2))" },
 });
 
 // Copied from Astryx 0.7.35 `DropdownMenu/menuRowCorners.stylex.ts`.
@@ -431,6 +437,7 @@ const radioRow = <M>(
     [
       ...ROW_BASE,
       rowStyles.radioRoot,
+      rowSizeStyles[size],
       cornerStyles.root,
       isDisabled && rowStyles.disabled,
     ],
@@ -457,6 +464,7 @@ const radioRow = <M>(
         isDisabled && radioStyles.disabled,
         isDisabled && !isChecked && radioStyles.disabledUnchecked,
         rowStyles.marker,
+        indicatorFit[controlSize],
       ],
     )
       .attr("aria-hidden", "true")

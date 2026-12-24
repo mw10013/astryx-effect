@@ -66,6 +66,9 @@ export const itemStyles = stylex.create({
   disabledContent: {
     opacity: 0.5,
   },
+  centeredAction: {
+    justifyContent: "center",
+  },
   content: {
     display: "flex",
     flexDirection: "column",

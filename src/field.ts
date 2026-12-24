@@ -53,7 +53,7 @@ import type { SizeValue } from "@astryxdesign/core/utils";
 import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
 import * as Field from "effect/ui/kit/Field";
-import type * as View from "effect/ui/View";
+import * as View from "effect/ui/View";
 
 import { formLayoutMarker } from "./formLayoutMarker.stylex.ts";
 import { Icon } from "./Icon.ts";
@@ -68,6 +68,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { Text } from "./Text.ts";
 import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
 export type FieldStatusType = "error" | "warning" | "success";
@@ -107,6 +108,10 @@ export type AutoCapitalize =
 const COARSE = "@media (pointer: coarse)";
 const NOT_DISABLED_HOVER =
   ':hover:not(:focus-within):where(:not(:disabled,[aria-disabled="true"]))';
+const EDITOR = "data-astryx-field-editor";
+const EDITOR_FOCUSED = ":has([data-astryx-field-editor]:focus)";
+const FOCUSED_WITH_NO_EDITOR_INSIDE =
+  ":focus-within:not(:has([data-astryx-field-editor]))";
 const FOCUS_RING = `inset 0px 0px 0px 2px ${colorVars["--color-accent-muted"]}`;
 
 // Copied from Astryx 0.7.35 `Field/inputStyles.stylex.ts`.
@@ -162,14 +167,16 @@ export const wrapperStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.35 `Field/inputStyles.stylex.ts` and
-// `privateAttributes/focusOwner.stylex.ts`: their status border and
-// focus-within border, which set the same colors.
+// Copied from Astryx 0.7.35 `privateAttributes/focusOwner.stylex.ts`.
 export const statusBorderStyles = stylex.create({
   warning: {
     borderColor: {
       default: colorVars["--color-border-warning"],
-      ":focus-within": {
+      [EDITOR_FOCUSED]: {
+        default: colorVars["--color-border-warning"],
+        "@media (forced-colors: active)": "Highlight",
+      },
+      [FOCUSED_WITH_NO_EDITOR_INSIDE]: {
         default: colorVars["--color-border-warning"],
         "@media (forced-colors: active)": "Highlight",
       },
@@ -178,7 +185,11 @@ export const statusBorderStyles = stylex.create({
   error: {
     borderColor: {
       default: colorVars["--color-border-error"],
-      ":focus-within": {
+      [EDITOR_FOCUSED]: {
+        default: colorVars["--color-border-error"],
+        "@media (forced-colors: active)": "Highlight",
+      },
+      [FOCUSED_WITH_NO_EDITOR_INSIDE]: {
         default: colorVars["--color-border-error"],
         "@media (forced-colors: active)": "Highlight",
       },
@@ -187,7 +198,11 @@ export const statusBorderStyles = stylex.create({
   success: {
     borderColor: {
       default: colorVars["--color-border-success"],
-      ":focus-within": {
+      [EDITOR_FOCUSED]: {
+        default: colorVars["--color-border-success"],
+        "@media (forced-colors: active)": "Highlight",
+      },
+      [FOCUSED_WITH_NO_EDITOR_INSIDE]: {
         default: colorVars["--color-border-success"],
         "@media (forced-colors: active)": "Highlight",
       },
@@ -203,7 +218,8 @@ export const statusHoverShadowStyles = stylex.create({
       [NOT_DISABLED_HOVER]: {
         "@media (hover: hover)": shadowVars["--shadow-inset-warning"],
       },
-      ":focus-within": FOCUS_RING,
+      [EDITOR_FOCUSED]: FOCUS_RING,
+      [FOCUSED_WITH_NO_EDITOR_INSIDE]: FOCUS_RING,
     },
   },
   error: {
@@ -212,7 +228,8 @@ export const statusHoverShadowStyles = stylex.create({
       [NOT_DISABLED_HOVER]: {
         "@media (hover: hover)": shadowVars["--shadow-inset-error"],
       },
-      ":focus-within": FOCUS_RING,
+      [EDITOR_FOCUSED]: FOCUS_RING,
+      [FOCUSED_WITH_NO_EDITOR_INSIDE]: FOCUS_RING,
     },
   },
   success: {
@@ -221,7 +238,8 @@ export const statusHoverShadowStyles = stylex.create({
       [NOT_DISABLED_HOVER]: {
         "@media (hover: hover)": shadowVars["--shadow-inset-success"],
       },
-      ":focus-within": FOCUS_RING,
+      [EDITOR_FOCUSED]: FOCUS_RING,
+      [FOCUSED_WITH_NO_EDITOR_INSIDE]: FOCUS_RING,
     },
   },
 });
@@ -418,7 +436,7 @@ const labelStyles = stylex.create({
     fontSize: typeScaleVars["--text-label-size"],
     lineHeight: typeScaleVars["--text-label-leading"],
     fontWeight: fontWeightVars["--font-weight-medium"],
-    color: colorVars["--color-text-primary"],
+    color: colorVars["--color-text-secondary"],
     cursor: {
       default: "pointer",
       ':is(:disabled,[aria-disabled="true"])': "default",
@@ -605,6 +623,13 @@ export interface GroupFieldControl extends FieldControl {
   readonly group: FieldParts["group"];
 }
 
+const markAsEditor = (part: FieldParts["control"]): FieldParts["control"] =>
+  View.wrapPart(
+    part,
+    <B extends Parameters<typeof part>[0]>(element: B): ReturnType<B["attr"]> =>
+      part(element.attr(EDITOR, "") as B),
+  );
+
 const size = (value: SizeValue | undefined) =>
   typeof value === "number" ? `${String(value)}px` : value;
 
@@ -657,11 +682,20 @@ export const fieldLabel = <M>(
         isLabelHidden && labelStyles.labelGroupHidden,
       ]).children(
         label,
-        withStyleX(field.description(h.span), [
-          labelStyles.description,
-          options.descriptionXstyle,
-          isLabelHidden && labelStyles.srOnly,
-        ]).children(look.description),
+        field
+          .description(
+            isLabelHidden
+              ? withStyleX(elementOf(h, "span"), [
+                  labelStyles.description,
+                  options.descriptionXstyle,
+                  labelStyles.srOnly,
+                ])
+              : Text(h, {
+                  type: "supporting",
+                  xstyle: options.descriptionXstyle,
+                }),
+          )
+          .children(look.description),
       );
 };
 
@@ -848,8 +882,8 @@ export const TextField = <M>(
         xstyle: isAttached ? fieldStyles.attachedStatusLayer : undefined,
       });
       const control = options.control({
-        control: field.control,
-        member: field.member,
+        control: markAsEditor(field.control),
+        member: markAsEditor(field.member),
         group: field.group,
         status,
         isAttached,
