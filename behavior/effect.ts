@@ -14,7 +14,9 @@ import {
   DIALOG_TEXT,
   fieldSetting,
   type FieldSetting,
+  type Held,
   installProbe,
+  LOCKS,
   readSetting,
   startValue,
 } from "./page.ts";
@@ -25,24 +27,23 @@ export interface Field<M> extends FieldSetting {
   readonly changed: (value: Value, created?: string) => M;
   /** The app opens or closes the subject's layer. */
   readonly toggled: (isOpen: boolean) => M;
+  /** The app does what a press asks for: `what` is the part, or a row's name. */
+  readonly did: (what: string) => M;
 }
 export type DrawField = <M>(h: Html.H<M>, field: Field<M>) => View.Content<M>;
 
 registerIcons(neutralIcons);
 
 const setting = readSetting();
-const { subject } = Object.values(
-  import.meta.glob<{ readonly subject: Subject }>("./subjects/*/subject.ts", {
-    eager: true,
-  }),
-).find((module) => module.subject.name === setting.subject) ?? {
-  subject: undefined,
-};
+const subjects = import.meta.glob<{ readonly subject: Subject }>(
+  "./subjects/*/subject.ts",
+);
 const draws = import.meta.glob<{ readonly draw: DrawField }>(
   "./subjects/*/effect.ts",
-  { eager: true },
 );
-const draw = draws[`./subjects/${setting.subject}/effect.ts`]?.draw;
+const folder = `./subjects/${setting.subject}`;
+const subject = (await subjects[`${folder}/subject.ts`]?.())?.subject;
+const draw = (await draws[`${folder}/effect.ts`]?.())?.draw;
 if (subject === undefined || draw === undefined) {
   throw new Error(`no subject ${setting.subject}`);
 }
@@ -52,12 +53,14 @@ const StoredValue = Schema.Union([
   Schema.String,
   Schema.Array(Schema.String),
 ]);
-let stored: Value = startValue(subject, setting);
+let held: Held = { value: startValue(subject, setting), did: [] };
 
 const PageMessage = UiSchema.TaggedEnum({
   Changed: { value: StoredValue, created: Schema.NullOr(Schema.String) },
   Decorated: { decoration: Schema.String },
+  Locked: { to: Schema.Literals(LOCKS) },
   Toggled: { isOpen: Schema.Boolean },
+  Did: { what: Schema.String },
   OpenedDialog: {},
   ClosedDialog: {},
 });
@@ -68,15 +71,18 @@ const Page = Html.component({
     value: StoredValue,
     created: Schema.Array(Schema.String),
     decorations: Schema.Array(Schema.String),
+    lock: Schema.NullOr(Schema.Literals(LOCKS)),
     isOpen: Schema.Boolean,
+    did: Schema.Array(Schema.String),
     isDialogOpen: Schema.Boolean,
   }),
   message: PageMessage,
 }).make({
   init: () => ({
-    value: stored,
+    ...held,
     created: [],
     decorations: [],
+    lock: null,
     isOpen: false,
     isDialogOpen: false,
   }),
@@ -94,19 +100,25 @@ const Page = Html.component({
             ? all.filter((one) => one !== decoration)
             : [...all, decoration],
       }),
+    Locked: ($, { to }) => $.evolve({ lock: () => to }),
     Toggled: ($, { isOpen }) => $.evolve({ isOpen }),
+    Did: ($, { what }) => $.evolve({ did: (all) => [...all, what] }),
     OpenedDialog: ($) => $.evolve({ isDialogOpen: true }),
     ClosedDialog: ($) => $.evolve({ isDialogOpen: false }),
   },
   view: (h, model) => {
-    stored = model.value;
+    held = model;
     const field = () => [
       h.input.attr("type", "text").attr("aria-label", "Before"),
       draw(h, {
-        ...fieldSetting(setting, model),
+        ...fieldSetting(
+          { ...setting, state: model.lock ?? setting.state },
+          model,
+        ),
         changed: (value, created) =>
           PageMessage.Changed({ value, created: created ?? null }),
         toggled: (isOpen) => PageMessage.Toggled({ isOpen }),
+        did: (what) => PageMessage.Did({ what }),
       }),
       h.input.attr("type", "text").attr("aria-label", "Note"),
     ];
@@ -115,8 +127,14 @@ const Page = Html.component({
         ...subject.decorations.map((decoration) =>
           h.button
             .attr("type", "button")
-            .attr("data-behavior-decoration", decoration)
+            .attr("data-behavior-change", decoration)
             .on("click", () => PageMessage.Decorated({ decoration })),
+        ),
+        ...LOCKS.map((to) =>
+          h.button
+            .attr("type", "button")
+            .attr("data-behavior-change", to)
+            .on("click", () => PageMessage.Locked({ to })),
         ),
       );
     const form = () =>
@@ -157,7 +175,7 @@ const Page = Html.component({
   },
 });
 
-installProbe(subject, () => stored);
+installProbe(subject, () => held);
 const box = document.querySelector("#mounted");
 if (box === null) throw new Error("the page has no #mounted");
 BrowserHost.mount(Page, {}, box, { head: false, key: "behavior" }).pipe(

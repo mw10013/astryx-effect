@@ -27,10 +27,19 @@ const PAGE: Snapshot = {
   stored: "10:30",
   hasField: true,
   layers: [],
+  hasNotice: false,
+  isHalfPicked: false,
+  did: [],
   option: null,
   active: null,
   flips: 0,
-  focus: { on: "field", isVisible: true, isBox: false, inPopup: false },
+  focus: {
+    on: "field",
+    name: "",
+    isVisible: true,
+    isBox: false,
+    inPopup: false,
+  },
   submits: [],
   errors: [],
   selected: "",
@@ -132,6 +141,13 @@ describe("coverage", () => {
         exempt: new Map([["Line", "It only draws."]]),
         pending: ["Panel"],
       }),
+      [],
+    );
+  });
+
+  it("accepts a port with a subject for each kind of value", () => {
+    assert.deepStrictEqual(
+      problems({ ports: ["Knob"], subjects: ["Knob", "Knob.range"] }),
       [],
     );
   });

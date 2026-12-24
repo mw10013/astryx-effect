@@ -15,6 +15,18 @@ Everything goes in the port's own folder, `subjects/<Name>/`. If a port needs a 
    - Stored values are strings: `"12"` for a number, `"on"` for a switch, a list of strings for several. `effect.ts` converts them.
    - If arrow keys step the value, say what each key stores in `value.steps`. If a row's name isn't what the field shows for it, say what it stands for in `value.picks`.
    - A field that drops characters as they are typed, such as a number field, lists the ones it takes in `text.chars`. The journeys then type those, and the rules expect the rest to be dropped. Its `unreadable` text must be one it lets a user type, or left out.
+   - Hidden controls: where the control is visually hidden and a box around it takes the mouse, such as a card's, give the box's texts in `pressedOn`.
+   - Actions: list each part that does something in the app in `acts`, with `option` for menu rows, and call `field.did` from `effect.ts` with the part, or the row's name. The page records a link a user follows, so a link calls nothing. The kit's menu emits `Picked` for a row that is a link too, so skip those rows in `effect.ts`.
+   - Its own controls: name each in `own`, with `isInPopup` for one in a popup or notice. Its journeys press it, and Tab to it for Enter and Space.
+   - Hover: `hover` says what hovering opens. Say `hover: { text }` for a tooltip or card, and `"popup"` for a menu. The page's clock then runs a second after each step, so every delay is over.
+   - A menu the right button opens takes `opensOnRightPress`.
+   - One Tab stop for several controls, or a menu's rows: `roves` names them in order, with the keys.
+   - A drag that closes a popup or notice: `pullsClosed`. A drag that sets a value: a `pull` step in `extra`, and its value in `value.steps`.
+   - `value.steps` also covers a press, on the field or an `own` part, for a switch, a calendar's day or a "Select all". Its `cause` holds the steps before, so a range can count its presses.
+   - A value picked in two steps, such as a range: give `value.halfPickedBy` the selector of what the port draws in between. Escape then drops the half before it closes a layer.
+   - A port with no form name, such as tabs, says `value.isUnposted`.
+   - A port that holds another kind of value in another mode is one subject for each: `Slider` and `Slider.range`. `--only Slider` runs both.
+   - Files: `files`. Messages that leave by themselves: `notice`. Variants to draw at a phone's width: `phoneVariants`.
    - A step that finds nothing to act on fails. If that is on purpose, such as a clear button out of the Tab order, state it in `misses` with the reason.
    - A port that stores nothing takes `NO_VALUE`. A layer the app opens uses `field.isOpen` and `field.toggled` in `effect.ts`.
 2. `effect.ts` exports `draw`, which draws the port from the field it gets, with `name: field.name`. Turn on each decoration when `field.decorations` has it.
@@ -30,6 +42,7 @@ A port no one can press, type in or focus gets `exempt/<Name>.md` with the reaso
 - **A rule is broken.** Watch the journey, then decide. If a user would call it wrong, it is a bug: fix it, or file an issue and declare it in `known.ts`. If not, the rule is wrong for every port: change it in its own PR.
 - **A declared step passes.** The bug is fixed there, or the declaration is too wide.
 - **A kind of violation has no witness.** Paste the journey the run prints into `witnesses.ts`. Keep it after the fix: `vp test run` drives it from then on.
+- **The app locked the field.** From that step on, the rules take the field as read-only or disabled, and a declaration's `when` reads it as `state`.
 - **There was nothing to press or Tab to** (`reached`). The part is gone in that variant, place and state, or its role or name in `subject.ts` is wrong.
 - **An error on load.** It can't be declared. Fix it first.
 
@@ -47,5 +60,11 @@ One bug hides others, so rerun the port after each fix. `.behavior/latest/traces
 
 - What a message says, or that one is missing: an error text, a hint, "No results".
 - How many rows a list shows. The rules check the rows a journey picks, and that a query leaves no other row in its place.
-- A row that stands for several values, such as "Select all", or a pick that stores half a range. `takes-effect` expects a pick to store, add or remove one value.
+- A popup's row that stands for several values. `takes-effect` expects a pick to store, add or remove one value.
+- A finger. Every press, swipe and drag is the mouse's, so a long press or a port that acts on touch alone needs its own test.
+- A key or press before a hover delay is over, since a hover subject's clock runs a second after each step. A press right after the mouse arrives is seen.
+- A drag of a file onto a field, scrolling, and resizing by a handle. Give the port a DOM test.
+- A key held with Shift or Ctrl that changes what a press does, such as a table's second sort.
+- Typing to find a menu row, and submenus, which no port draws. A port that adds one can put its steps in `extra`.
+- What the mouse finds in a chart away from its middle. A subject names parts by role, and a chart's points have none.
 - Looks, which are parity's, and ARIA attributes past an element's role and name.

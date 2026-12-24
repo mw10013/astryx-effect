@@ -6,9 +6,12 @@ import {
   isKey,
   isPress,
   type Miss,
+  type Part,
+  type PartName,
   type Reading,
   type Snapshot,
   type Step,
+  type Subject,
   type Trace,
   type Value,
   type ValueTrait,
@@ -37,12 +40,15 @@ export const movesOf = ({ journey, snapshots }: Trace): readonly Move[] =>
   journey.steps.flatMap((step, index) => {
     const before = snapshots[index];
     const after = snapshots[index + 1];
+    const done = journey.steps.slice(0, index);
     return before === undefined || after === undefined
       ? []
       : [
           {
             index,
-            done: journey.steps.slice(0, index),
+            done,
+            state:
+              done.findLast((one) => one.do === "lock")?.to ?? journey.state,
             step,
             before,
             after,
@@ -98,8 +104,30 @@ const isEnter = (step: Step) => isKey(step, "Enter", "Shift+Enter");
 const isPopupOpen = ({ layers }: Snapshot) => layers.includes("popup");
 
 const isInText = ({ subject }: Trace, { focus, text }: Snapshot) =>
-  focus.on === (subject.text?.search === undefined ? "field" : "text") &&
+  subject.text !== undefined &&
+  focus.on === (subject.text.search === undefined ? "field" : "text") &&
   text !== null;
+
+const isOn = (step: Step, part: Part) => "part" in step && step.part === part;
+const isPointed = (step: Step) =>
+  step.do === "press" || step.do === "right-press";
+
+const isField = (on: string) => on === "field" || on.startsWith("own:");
+const nameOf = ({ parts }: Subject, part: string): PartName | undefined =>
+  part === "field" ? parts.field[0] : parts.own?.[part.replace("own:", "")];
+const FOCUSLESS_ROLES = new Set(["image", "img"]);
+const isFocusless = (subject: Subject, step: Step) => {
+  const part =
+    step.do === "choose" ? "field" : "part" in step ? step.part : undefined;
+  if (part === undefined) return false;
+  const name = nameOf(subject, part);
+  return (
+    part === "blank" ||
+    part === "layer" ||
+    name?.pressedOn !== undefined ||
+    FOCUSLESS_ROLES.has(name?.role ?? "")
+  );
+};
 
 const newSubmits = ({ before, after }: Move) =>
   after.submits.slice(before.submits.length);
@@ -115,7 +143,7 @@ const typedBy = (step: Step) =>
  * selection, less the characters the field says it drops. Nothing the app
  * draws around it changes the text or the caret.
  */
-const textKept = eachActedStep(({ step, before, after }, trace) => {
+const textKept = eachActedStep(({ step, before, after, state }, trace) => {
   if (step.do === "decorate") {
     return before.text === after.text &&
       show(before.selection) === show(after.selection)
@@ -125,7 +153,7 @@ const textKept = eachActedStep(({ step, before, after }, trace) => {
   const typed = typedBy(step);
   if (
     typed === undefined ||
-    !isEditable(trace.journey.state) ||
+    !isEditable(state) ||
     !isInText(trace, before) ||
     before.text === null ||
     before.selection === null
@@ -152,21 +180,31 @@ const textKept = eachActedStep(({ step, before, after }, trace) => {
 
 /**
  * Focus never falls to the page or to a dialog's box, or stays on something
- * hidden. Nothing the app draws around a control moves it.
+ * hidden. Nothing the app draws around a control moves it. With no popup open,
+ * neither does the mouse passing over, nor the control turning read-only.
  */
-const focusKept = eachStep(({ step, before, after, journey }) => {
+const focusKept = eachStep(({ step, before, after, state }, { subject }) => {
   if (step.do === "decorate") {
     return before.focus.on === after.focus.on
       ? undefined
       : `the app toggled ${step.decoration}, and focus went from ${before.focus.on} to ${after.focus.on}`;
   }
+  if (step.do === "lock" && step.to === "disabled") return undefined;
+  if (
+    (step.do === "hover" || step.do === "leave" || step.do === "lock") &&
+    !isPopupOpen(before) &&
+    !isPopupOpen(after)
+  ) {
+    return before.focus.on === after.focus.on
+      ? undefined
+      : `${describeStep(step)} took focus from ${before.focus.on} to ${after.focus.on}`;
+  }
   const pressedNothing =
-    isPress(step, "blank") ||
-    (step.do === "press" && journey.state === "disabled");
+    isFocusless(subject, step) || (isPointed(step) && state === "disabled");
   // A press on a control gives it focus, so even from the page it can't end
   // there. A dialog may open with focus on its box.
   const wasOnControl =
-    (step.do === "press" && after.missed === undefined) ||
+    (isPointed(step) && after.missed === undefined) ||
     (before.focus.on !== "body" && !before.focus.isBox);
   const hasOpened = after.layers.length > before.layers.length;
   const fell = after.focus.on === "body" || (after.focus.isBox && !hasOpened);
@@ -182,27 +220,39 @@ const focusKept = eachStep(({ step, before, after, journey }) => {
 
 /**
  * Enter in the form's text and the submit button submit it, and nothing else
- * does. It posts the value the app holds, and nothing for a disabled field.
+ * does. It posts the value the app holds, and nothing for a disabled
+ * field or a port with no form name.
  */
 const submitsOnRequest = eachActedStep((move, { subject }) => {
-  const { step, before, after, journey } = move;
+  const { step, before, after, state } = move;
   const [value] = newSubmits(move);
   if (value === undefined) return undefined;
+  const { on } = before.focus;
+  const isAction =
+    subject.acts?.some((part) => part === on) === true ||
+    (on.startsWith("own:") && nameOf(subject, on)?.role === "button");
   const isAsked =
     isPress(step, "send") ||
-    before.focus.on === "send" ||
+    on === "send" ||
     (isEnter(step) &&
-      ["field", "text", "before", "note"].includes(before.focus.on));
+      !isAction &&
+      (isField(on) || ["text", "before", "note"].includes(on)));
   if (!isAsked) return `${describeStep(step)} submitted the form`;
-  if (journey.state === "disabled") {
-    return isSame(value, subject.value.none)
+  if (state === "disabled" || subject.value.isUnposted === true) {
+    return listed(value).length === 0
       ? undefined
-      : `a disabled field posted ${show(value)}`;
+      : `a ${state === "disabled" ? "disabled field" : "port with no form name"} posted ${show(value)}`;
   }
   return isSame(value, before.stored) || isSame(value, after.stored)
     ? undefined
     : `posted ${show(value)}, and the app holds ${show(after.stored)}`;
 });
+
+const isHoveredOnly = ({ hover }: Subject, { focus, ...at }: Snapshot) =>
+  hover === "popup" &&
+  at.layers.includes("popup") &&
+  !focus.inPopup &&
+  focus.on !== "field";
 
 /**
  * A submit posts what the field showed when the user asked for it. Enter in an
@@ -210,13 +260,18 @@ const submitsOnRequest = eachActedStep((move, { subject }) => {
  * unless the field shows text the app hasn't taken.
  */
 const submitsShown = eachActedStep((move, trace) => {
-  const { step, before, after } = move;
-  const { subject, journey } = trace;
-  if (!isEditable(journey.state)) return undefined;
+  const { step, before, after, state } = move;
+  const { subject } = trace;
+  if (state === "disabled") return undefined;
   const posted = newSubmits(move);
   const enterInText = isEnter(step) && isInText(trace, before);
   if (posted.length > 1) return `submitted ${String(posted.length)} times`;
-  if (posted.length === 1 && isEnter(step) && isPopupOpen(before)) {
+  if (
+    posted.length === 1 &&
+    isEnter(step) &&
+    isPopupOpen(before) &&
+    !isHoveredOnly(subject, before)
+  ) {
     return "Enter in an open list submitted the form";
   }
   const leavesQuery = subject.text?.is === "query" && !enterInText;
@@ -224,11 +279,13 @@ const submitsShown = eachActedStep((move, trace) => {
   const claim = subject.value.reads(shown);
   const [value] = posted;
   if (value !== undefined) {
+    if (subject.value.isUnposted === true) return undefined;
     return claim._tag === "Accepted" && isSame(claim.value, value)
       ? undefined
       : `posted ${show(value)} while the field showed ${show(shown)}, ${describeReading(claim)}`;
   }
   const asked =
+    isEditable(state) &&
     !isPopupOpen(before) &&
     ((isKey(step, "Enter") &&
       isInText(trace, before) &&
@@ -277,16 +334,54 @@ const showsValue = both(
   }),
 );
 
+const actionOf = (step: Step, { focus }: Snapshot) => {
+  if (step.do === "key") return { on: focus.on, action: step.key };
+  if (step.do === "press") return { on: step.part, action: "press" };
+  if (step.do === "pull") return { on: step.part, action: `pull ${step.to}` };
+  return undefined;
+};
+
+const tookFiles = (
+  files: readonly string[],
+  { before, after }: Move,
+  { subject }: Trace,
+) => {
+  const isRefused = files.some((name) => name === subject.files?.refused);
+  const taken = isRefused
+    ? before.stored
+    : holdsSeveral(subject.value)
+      ? files
+      : (files[0] ?? null);
+  return isSame(after.stored, taken)
+    ? undefined
+    : `choosing ${files.join(" and ")} left ${show(after.stored)}, not ${show(taken)}`;
+};
+
 /**
  * An action the field offers has its effect. The row a user picks is stored,
  * and in a field of several values it joins or leaves the others. A query
- * narrows the list, and a key that steps the value steps it.
+ * narrows the list, and a key, press or pull that sets the value sets it. A
+ * layer that can be pulled closed closes.
  */
 const takesEffect = eachActedStep((move, trace) => {
   const { subject } = trace;
-  const { step, before, after, journey } = move;
-  if (!isEditable(journey.state)) return undefined;
+  const { step, before, after, state } = move;
+  if (!isEditable(state)) return undefined;
   const { reads, picks = reads, steps, none } = subject.value;
+  if (step.do === "choose") return tookFiles(step.files, move, trace);
+  const { pullsClosed } = subject;
+  const wasShown = isPopupOpen(before) || before.hasNotice;
+  if (
+    pullsClosed !== undefined &&
+    step.do === "pull" &&
+    wasShown &&
+    step.part === pullsClosed.part &&
+    step.to === pullsClosed.to
+  ) {
+    return isPopupOpen(after) || after.hasNotice
+      ? `${describeStep(step)} left the layer open`
+      : undefined;
+  }
   const isPickKey =
     isPopupOpen(before) &&
     (isKey(step, "Enter") ||
@@ -296,7 +391,7 @@ const takesEffect = eachActedStep((move, trace) => {
     : isPickKey
       ? before.active
       : null;
-  if (row !== null) {
+  if (row !== null && subject.acts?.includes("option") !== true) {
     const reading = picks(row.name);
     if (reading._tag === "NotTaken") {
       return `the row ${show(row.name)} stands for no value. Add value.picks`;
@@ -320,16 +415,21 @@ const takesEffect = eachActedStep((move, trace) => {
   ) {
     return `the list offers ${show(after.option.name)} for ${show(after.text)}`;
   }
-  if (step.do !== "key" || before.focus.on !== "field" || isPopupOpen(before)) {
+  const acted = actionOf(step, before);
+  if (
+    acted === undefined ||
+    !isField(acted.on) ||
+    (acted.on === "field" && isPopupOpen(before))
+  ) {
     return undefined;
   }
   const shown = reads(before.shown);
   if (shown._tag === "NotTaken") return undefined;
   const from = isSame(shown.value, none) ? before.stored : shown.value;
-  const stepped = steps?.(from, step.key);
+  const stepped = steps?.(from, acted.action, move);
   return stepped === undefined || isSame(stepped, after.stored)
     ? undefined
-    : `${step.key} in a field that shows ${show(before.shown)} left ${show(after.stored)}, not ${show(stepped)}`;
+    : `${describeStep(step)} in a field that shows ${show(before.shown)} left ${show(after.stored)}, not ${show(stepped)}`;
 });
 
 const EVERY_FIELD_MISSES: readonly Miss[] = [
@@ -340,13 +440,11 @@ const EVERY_FIELD_MISSES: readonly Miss[] = [
   },
   {
     why: "a field that can't be edited can't be cleared",
-    when: ({ step, journey }) =>
-      isPress(step, "clear") && !isEditable(journey.state),
+    when: ({ step, state }) => isPress(step, "clear") && !isEditable(state),
   },
   {
     why: "a disabled field may leave the Tab order",
-    when: ({ step, journey }) =>
-      step.do === "tab-to" && journey.state === "disabled",
+    when: ({ step, state }) => step.do === "tab-to" && state === "disabled",
   },
 ];
 
@@ -369,14 +467,25 @@ const reached = eachStep((move, { subject }) => {
     : `subject.ts says this step finds nothing, since ${stated.why}. It did`;
 });
 
+const withoutTooltipOnReturn = ({ before, after }: Move) => ({
+  ...after,
+  layers:
+    before.layers.at(-1) === "tooltip"
+      ? after.layers
+      : after.layers.filter((layer) => layer !== "tooltip"),
+});
+
 /**
  * Only Escape or a press outside closes a dialog. A press outside an open list
  * closes the list alone. One Escape closes the top layer alone, changes no
  * value, and gives focus back: from a list to its field, from a dialog to the
  * button that opened it. In a dialog it may first drop text the field hasn't
- * stored.
+ * stored, and it always drops a half-picked value first. An alert dialog stays
+ * open on a press outside.
  */
-const oneLayer = eachActedStep(({ step, before, after }, { subject }) => {
+const oneLayer = eachActedStep((move, { subject }) => {
+  const { step, before, journey } = move;
+  const after = withoutTooltipOnReturn(move);
   const top = before.layers.at(-1);
   if (top === undefined) return undefined;
   if (
@@ -388,8 +497,27 @@ const oneLayer = eachActedStep(({ step, before, after }, { subject }) => {
   ) {
     return `${describeStep(step)} closed the dialog`;
   }
+  if (isPress(step, "layer") && !after.layers.includes(top)) {
+    return `a press on the ${top}'s own text closed it`;
+  }
+  const isOnPage = ["before", "note", "send", "opener"].includes(
+    before.focus.on,
+  );
+  if (isKey(step, "Escape") && before.isHalfPicked && !isOnPage) {
+    return show(after.layers) === show(before.layers) && !after.isHalfPicked
+      ? undefined
+      : `Escape with a value half picked ${after.isHalfPicked ? "kept it" : `closed the ${top}`}`;
+  }
   const isOneLess = show(after.layers) === show(before.layers.slice(0, -1));
   const isOutsidePress = isPress(step, "blank") && top === "popup";
+  if (
+    isOutsidePress &&
+    subject.stayingVariants?.includes(journey.variant) === true
+  ) {
+    return show(after.layers) === show(before.layers)
+      ? undefined
+      : `a press outside left ${after.layers.join(" > ") || "nothing"} open`;
+  }
   if (!isOutsidePress && !isKey(step, "Escape")) return undefined;
   const did = isOutsidePress ? "a press outside" : "Escape";
   const open = before.layers.join(" > ");
@@ -402,9 +530,14 @@ const oneLayer = eachActedStep(({ step, before, after }, { subject }) => {
     top === "dialog" &&
     show(after.layers) === show(before.layers) &&
     (before.shown !== after.shown || before.focus.on !== after.focus.on);
-  const home = { dialog: "opener", popup: "field", tooltip: before.focus.on }[
-    top
-  ];
+  const home = {
+    dialog: "opener",
+    popup:
+      isHoveredOnly(subject, before) && after.focus.on !== "field"
+        ? before.focus.on
+        : "field",
+    tooltip: before.focus.on,
+  }[top];
   const faults: readonly (readonly [boolean, string])[] = [
     [
       hasErased,
@@ -428,7 +561,7 @@ const oneLayer = eachActedStep(({ step, before, after }, { subject }) => {
 
 /** The press or key that opens a popup doesn't close it again. */
 const pressOpensOnce = eachActedStep(({ step, before, after }) =>
-  (step.do === "press" || step.do === "key") &&
+  (isPointed(step) || step.do === "key") &&
   !isPopupOpen(before) &&
   !isPopupOpen(after) &&
   after.flips > 1
@@ -436,9 +569,131 @@ const pressOpensOnce = eachActedStep(({ step, before, after }) =>
     : undefined,
 );
 
+const isMouseOver = (done: readonly Step[]) => {
+  const last = done.findLast(
+    (step) => "part" in step || step.do === "leave" || step.do === "drag",
+  );
+  return (
+    last !== undefined &&
+    last.do !== "tab-to" &&
+    (isOn(last, "field") || isOn(last, "layer"))
+  );
+};
+
+/**
+ * What hovering the field opens shows once the mouse has rested on the field,
+ * stays while the mouse moves onto it, and goes once neither mouse nor focus is
+ * there. Key focus opens a tooltip or card too.
+ */
+const hoverOpens = eachActedStep((move, { subject }) => {
+  const { step, done, before, after, state } = move;
+  if (subject.hover === undefined || state === "disabled") {
+    return undefined;
+  }
+  const layer = subject.hover === "popup" ? "popup" : "tooltip";
+  const wasOpen = before.layers.includes(layer);
+  const isOpen = after.layers.includes(layer);
+  const did = describeStep(step);
+  if (step.do === "hover") {
+    if (step.part === "layer") {
+      return wasOpen && !isOpen ? `${did} closed it` : undefined;
+    }
+    return step.part === "field" && !isOpen && !isMouseOver(done)
+      ? `${did} opened nothing`
+      : undefined;
+  }
+  const isFocusOpening =
+    layer === "tooltip" && step.do === "tab-to" && step.part === "field";
+  if (isFocusOpening) return isOpen ? undefined : `${did} opened nothing`;
+  const isThere =
+    after.focus.on === "field" ||
+    after.focus.inPopup ||
+    isMouseOver([...done, step]);
+  const hasLeft = step.do === "leave" || isKey(step, "Tab", "Shift+Tab");
+  return hasLeft && isOpen && !isThere ? `${did} left it open` : undefined;
+});
+
+/** A notice stays while the mouse or focus is on it, and leaves by itself once neither is. */
+const noticeLeaves = eachActedStep((move, { subject }) => {
+  const { step, done, before, after, state } = move;
+  if (subject.notice === undefined || state === "disabled") {
+    return undefined;
+  }
+  if (isPress(step, "field")) {
+    return after.hasNotice ? undefined : "pressing the field showed no notice";
+  }
+  if (step.do !== "wait" || !before.hasNotice) return undefined;
+  const last = done.findLast((one) => "part" in one || one.do === "leave");
+  const isHeld =
+    (last !== undefined && isOn(last, "layer")) ||
+    before.focus.on.startsWith("own:");
+  if (isHeld) {
+    return after.hasNotice ? undefined : "the notice left while in use";
+  }
+  return after.hasNotice ? "the notice never left" : undefined;
+});
+
+/** A press, Enter or Space (on a link, not Space) does what the part is for, once, and nothing else does. */
+const actsOnce = eachActedStep(({ step, before, after, state }, trace) => {
+  const { subject } = trace;
+  const { acts } = subject;
+  if (acts === undefined) return undefined;
+  const does = (on: string) => acts.some((part) => part === on);
+  const isKeyPress = isEnter(step) || isKey(step, "Space");
+  const row = isPress(step, "option")
+    ? before.option
+    : isKeyPress
+      ? before.active
+      : null;
+  const on =
+    step.do === "press"
+      ? step.part
+      : isKeyPress &&
+          !(
+            isKey(step, "Space") &&
+            nameOf(subject, before.focus.on)?.role === "link"
+          )
+        ? before.focus.on
+        : undefined;
+  const isRow = row !== null && does("option");
+  const acted =
+    on !== undefined && does(on) && state !== "disabled" ? [on] : [];
+  const expected = isRow ? (row.isDisabled ? [] : [row.name]) : acted;
+  const did = after.did.slice(before.did.length);
+  return show(did) === show(expected)
+    ? undefined
+    : `${describeStep(step)} did ${did.join(", ") || "nothing"}, not ${expected.join(", ") || "nothing"}`;
+});
+
+/** Arrow keys move to the next or previous control or row, Home to the first and End to the last. */
+const roves = eachActedStep(({ step, before, after, state }, { subject }) => {
+  if (
+    subject.roves === undefined ||
+    step.do !== "key" ||
+    state === "disabled"
+  ) {
+    return undefined;
+  }
+  const { names, next, previous, loops } = subject.roves;
+  const at = ({ active, focus }: Snapshot) => active?.name ?? focus.name;
+  const from = names.indexOf(at(before));
+  if (from === -1) return undefined;
+  const last = names.length - 1;
+  const to = {
+    [next]: from === last ? (loops ? 0 : last) : from + 1,
+    [previous]: from === 0 ? (loops ? last : 0) : from - 1,
+    Home: 0,
+    End: last,
+  }[step.key];
+  return to === undefined || at(after) === names[to]
+    ? undefined
+    : `${step.key} on ${show(at(before))} went to ${show(at(after))}, not ${show(names[to])}`;
+});
+
 /** A list closes when Tab takes focus out of it. */
-const tabCloses = eachActedStep(({ step, before, after }) =>
+const tabCloses = eachActedStep(({ step, before, after }, { subject }) =>
   isKey(step, "Tab", "Shift+Tab") &&
+  !isHoveredOnly(subject, before) &&
   isPopupOpen(before) &&
   isPopupOpen(after) &&
   !after.focus.inPopup &&
@@ -449,8 +704,7 @@ const tabCloses = eachActedStep(({ step, before, after }) =>
 
 /** A field that can't be edited opens no list, keeps its value, and lets a form submit. */
 const readOnly = eachActedStep((move, trace) => {
-  const { step, before, after } = move;
-  const { state } = trace.journey;
+  const { step, before, after, state } = move;
   if (isEditable(state)) return undefined;
   if (isPopupOpen(after) && !isPopupOpen(before)) {
     return `a ${state} field opened its list`;
@@ -458,7 +712,8 @@ const readOnly = eachActedStep((move, trace) => {
   if (!isSame(before.stored, after.stored)) {
     return `a ${state} field changed its value to ${show(after.stored)}`;
   }
-  if (before.hasField && after.hasField && before.shown !== after.shown) {
+  const showsUnstored = showsStored(after, trace) !== undefined;
+  if (before.hasField && before.shown !== after.shown && showsUnstored) {
     return `a ${state} field showed ${show(before.shown)}, then ${show(after.shown)}`;
   }
   const asked =
@@ -471,12 +726,11 @@ const readOnly = eachActedStep((move, trace) => {
 });
 
 /** Clearing empties the field and leaves focus in it. */
-const clear = eachActedStep(({ step, before, after }, trace) => {
-  const { subject, journey } = trace;
+const clear = eachActedStep(({ step, before, after, state }, { subject }) => {
   const pressed =
     isPress(step, "clear") ||
     (isKey(step, "Enter", "Space") && before.focus.on === "clear");
-  if (!pressed || !isEditable(journey.state)) return undefined;
+  if (!pressed || !isEditable(state)) return undefined;
   if (!isSame(after.stored, subject.value.none)) {
     return `the clear button left ${show(after.stored)}`;
   }
@@ -532,6 +786,10 @@ export const RULES = {
   clear,
   alive,
   "drag-selects": dragSelects,
+  "hover-opens": hoverOpens,
+  "notice-leaves": noticeLeaves,
+  "acts-once": actsOnce,
+  roves,
 } as const satisfies Readonly<Record<string, Rule>>;
 export type RuleName = keyof typeof RULES;
 

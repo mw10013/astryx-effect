@@ -41,6 +41,9 @@ export interface Coverage {
   readonly pending: readonly string[];
 }
 
+/** `Slider.range` is a subject of the port `Slider`. */
+export const portOf = (subject: string) => subject.replace(/\..*$/u, "");
+
 export const coverageProblems = ({
   ports,
   subjects,
@@ -48,7 +51,7 @@ export const coverageProblems = ({
   pending,
 }: Coverage): readonly string[] => {
   const lists = {
-    "behavior/subjects": subjects,
+    "behavior/subjects": [...new Set(subjects.map(portOf))],
     "behavior/exempt": [...exempt.keys()],
     "behavior/pending": pending,
   };

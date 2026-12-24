@@ -2,8 +2,17 @@ import { assert, describe, it } from "@effect/vitest";
 
 import { journeysOf } from "#behavior/journeys.ts";
 import { judge, LOAD, type RuleName, RULES } from "#behavior/rules.ts";
+import { subject as calendarRange } from "#behavior/subjects/Calendar.range/subject.ts";
+import { subject as contextMenu } from "#behavior/subjects/ContextMenu/subject.ts";
+import { subject as alertOrDialog } from "#behavior/subjects/Dialog/subject.ts";
+import { subject as fileInput } from "#behavior/subjects/FileInput/subject.ts";
+import { subject as hoverCard } from "#behavior/subjects/HoverCard/subject.ts";
 import { subject as multiSelector } from "#behavior/subjects/MultiSelector/subject.ts";
+import { subject as slider } from "#behavior/subjects/Slider/subject.ts";
 import { subject as timeInput } from "#behavior/subjects/TimeInput/subject.ts";
+import { subject as toast } from "#behavior/subjects/Toast/subject.ts";
+import { subject as toolbar } from "#behavior/subjects/Toolbar/subject.ts";
+import { subject as topNavMenu } from "#behavior/subjects/TopNavMenu/subject.ts";
 import { subject as typeahead } from "#behavior/subjects/Typeahead/subject.ts";
 import {
   describeJourney,
@@ -18,6 +27,7 @@ import {
 
 type Changes = Partial<Omit<Snapshot, "focus">> & {
   readonly focus?: string;
+  readonly focusName?: string;
   readonly isBox?: boolean;
 };
 
@@ -28,10 +38,19 @@ const PAGE: Snapshot = {
   stored: null,
   hasField: true,
   layers: [],
+  hasNotice: false,
+  isHalfPicked: false,
+  did: [],
   option: null,
   active: null,
   flips: 0,
-  focus: { on: "field", isVisible: true, isBox: false, inPopup: false },
+  focus: {
+    on: "field",
+    name: "",
+    isVisible: true,
+    isBox: false,
+    inPopup: false,
+  },
   submits: [],
   errors: [],
   selected: "",
@@ -40,7 +59,7 @@ const PAGE: Snapshot = {
 
 const look = (
   from: Snapshot,
-  { focus, isBox, ...rest }: Changes,
+  { focus, focusName, isBox, ...rest }: Changes,
 ): Snapshot => ({
   ...from,
   flips: 0,
@@ -48,6 +67,7 @@ const look = (
   focus: {
     ...from.focus,
     on: focus ?? from.focus.on,
+    name: focusName ?? from.focus.name,
     isBox: isBox ?? false,
   },
 });
@@ -56,7 +76,11 @@ const trace = (
   subject: Subject,
   start: Changes,
   moves: readonly (readonly [Step, Changes])[],
-  { place = "form", state = "value" }: { place?: Place; state?: State } = {},
+  {
+    place = "form",
+    state = "value",
+    variant = "",
+  }: { place?: Place; state?: State; variant?: string } = {},
 ): Trace => {
   const snapshots = [look(PAGE, start)];
   for (const [, change] of moves) {
@@ -66,7 +90,7 @@ const trace = (
     subject,
     side: "effect",
     journey: {
-      variant: "",
+      variant,
       place,
       state,
       steps: moves.map(([step]) => step),
@@ -81,6 +105,12 @@ const press = (part: "field" | "clear" | "send" | "option"): Step => ({
   do: "press",
   part,
 });
+
+const HOVER: Step = { do: "hover", part: "field" };
+const LEAVE: Step = { do: "leave" };
+const RIGHT_PRESS: Step = { do: "right-press", part: "field" };
+const WAIT: Step = { do: "wait" };
+const LOCK: Step = { do: "lock", to: "read-only" };
 
 const row = (name: string) => ({ name, isDisabled: false });
 const judgeSteps = (one: Trace) =>
@@ -237,6 +267,45 @@ const PLANTED: Readonly<
       [[{ do: "drag" }, { selected: "Choose one" }]],
       { place: "dialog" },
     ),
+  },
+  "hover-opens": {
+    bad: trace(hoverCard, { focus: "body" }, [
+      [HOVER, { layers: ["tooltip"] }],
+      [LEAVE, {}],
+    ]),
+    good: trace(hoverCard, { focus: "body" }, [
+      [HOVER, { layers: ["tooltip"] }],
+      [{ do: "hover", part: "layer" }, {}],
+      [LEAVE, { layers: [] }],
+    ]),
+  },
+  "notice-leaves": {
+    bad: trace(toast, { hasNotice: true }, [[WAIT, {}]]),
+    good: trace(toast, {}, [
+      [press("field"), { hasNotice: true }],
+      [{ do: "hover", part: "layer" }, {}],
+      [WAIT, {}],
+      [LEAVE, {}],
+      [WAIT, { hasNotice: false }],
+    ]),
+  },
+  "acts-once": {
+    bad: trace(toolbar, {}, [[key("Enter"), { did: ["field", "field"] }]]),
+    good: trace(toolbar, {}, [
+      [key("Enter"), { did: ["field"] }],
+      [key("ArrowRight"), { focus: "own:Move" }],
+      [key("Space"), { did: ["field", "own:Move"] }],
+    ]),
+  },
+  roves: {
+    bad: trace(toolbar, { focusName: "Copy" }, [
+      [key("ArrowRight"), { focusName: "Trash", focus: "own:Trash" }],
+    ]),
+    good: trace(toolbar, { focusName: "Copy" }, [
+      [key("ArrowRight"), { focusName: "Move", focus: "own:Move" }],
+      [key("End"), { focusName: "Trash", focus: "own:Trash" }],
+      [key("ArrowRight"), { focusName: "Copy", focus: "field" }],
+    ]),
   },
 };
 
@@ -576,6 +645,270 @@ describe("one-layer", () => {
 
   it("accepts a press outside that closes the list alone", () => {
     assert.deepStrictEqual(outside({ layers: ["dialog"] }), []);
+  });
+});
+
+describe("hovering", () => {
+  const CARD = { layers: ["dialog", "tooltip"] } as const;
+  const inDialog = (step: Step, from: Changes, left: Changes) =>
+    rulesOf(trace(hoverCard, from, [[step, left]], { place: "dialog" }));
+
+  it("rejects a mouse that opens nothing or moves focus", () => {
+    assert.deepStrictEqual(
+      [
+        ...inDialog(HOVER, { layers: ["dialog"], focus: "before" }, {}),
+        ...inDialog(
+          HOVER,
+          { layers: ["dialog"], focus: "before" },
+          {
+            ...CARD,
+            focus: "field",
+          },
+        ),
+      ],
+      ["hover-opens", "focus-kept"],
+    );
+  });
+
+  it("rejects an Escape that closes the dialog with the card, or no card", () => {
+    const closed = { layers: [], hasField: false, focus: "opener" };
+    assert.deepStrictEqual(inDialog(key("Escape"), CARD, closed), [
+      "one-layer",
+    ]);
+    assert.deepStrictEqual(inDialog(key("Escape"), CARD, {}), ["one-layer"]);
+  });
+
+  it("accepts an Escape that closes the card alone", () => {
+    assert.deepStrictEqual(
+      inDialog(key("Escape"), CARD, { layers: ["dialog"] }),
+      [],
+    );
+  });
+});
+
+describe("a menu that hovering opens", () => {
+  const MENU = { layers: ["dialog", "popup"], focus: "before" } as const;
+  const inDialog = (step: Step, from: Changes, left: Changes) =>
+    rulesOf(trace(topNavMenu, from, [[step, left]], { place: "dialog" }));
+
+  it("rejects a mouse that opens nothing, or leaves it open", () => {
+    assert.deepStrictEqual(
+      [
+        ...inDialog(HOVER, { layers: ["dialog"], focus: "before" }, {}),
+        ...inDialog(LEAVE, MENU, {}),
+      ],
+      ["hover-opens", "hover-opens"],
+    );
+  });
+
+  it("rejects an Escape that drops focus or closes the dialog too", () => {
+    for (const left of [
+      { layers: ["dialog"], focus: "send" },
+      { layers: [], hasField: false, focus: "opener" },
+    ] as const) {
+      assert.include(inDialog(key("Escape"), MENU, left), "one-layer");
+    }
+  });
+
+  it("accepts an Escape that keeps focus or gives it to the field, and Enter in another field", () => {
+    assert.deepStrictEqual(
+      [
+        ...inDialog(key("Escape"), MENU, { layers: ["dialog"] }),
+        ...inDialog(key("Escape"), MENU, {
+          layers: ["dialog"],
+          focus: "field",
+        }),
+        ...inDialog(key("Enter"), MENU, { submits: [null] }),
+      ],
+      [],
+    );
+  });
+});
+
+describe("a range half picked", () => {
+  const escape = (left: Changes, focus = "own:d8") =>
+    rulesOf(
+      trace(
+        calendarRange,
+        { stored: [], layers: ["dialog"], focus, isHalfPicked: true },
+        [[key("Escape"), left]],
+        { place: "dialog" },
+      ),
+    );
+  const closed = { layers: [], hasField: false, focus: "opener" };
+
+  it("rejects an Escape that keeps it, or closes the dialog with it", () => {
+    assert.deepStrictEqual(
+      [...escape({}), ...escape({ ...closed, isHalfPicked: false })],
+      ["one-layer", "one-layer"],
+    );
+  });
+
+  it("accepts an Escape that drops it alone, or closes the dialog from elsewhere", () => {
+    assert.deepStrictEqual(
+      [...escape({ isHalfPicked: false }), ...escape(closed, "send")],
+      [],
+    );
+  });
+});
+
+describe("a right press", () => {
+  const opening = (left: Changes) =>
+    rulesOf(trace(contextMenu, {}, [[RIGHT_PRESS, left]]));
+
+  it("rejects a menu that opens and closes again, or a row that runs", () => {
+    assert.deepStrictEqual(
+      [
+        ...opening({ flips: 2 }),
+        ...opening({ flips: 1, layers: ["popup"], did: ["Rename"] }),
+      ],
+      ["press-opens-once", "acts-once"],
+    );
+  });
+
+  it("accepts a menu that opens once", () => {
+    assert.deepStrictEqual(opening({ flips: 1, layers: ["popup"] }), []);
+  });
+});
+
+describe("acts-once", () => {
+  const space = (did: readonly string[]) =>
+    rulesOf(trace(hoverCard, {}, [[key("Space"), { did }]]));
+
+  it("takes a Space on a link as nothing", () => {
+    assert.deepStrictEqual([...space([]), ...space(["field"])], ["acts-once"]);
+  });
+
+  const pick = (isDisabled: boolean, did: readonly string[]) =>
+    rulesOf(
+      trace(
+        contextMenu,
+        { layers: ["popup"], option: { name: "Rename", isDisabled } },
+        [[press("option"), { layers: [], did }]],
+      ),
+    );
+
+  it("rejects a disabled row that runs, and a row that doesn't", () => {
+    assert.deepStrictEqual(
+      [...pick(true, ["Rename"]), ...pick(false, [])],
+      ["acts-once", "acts-once"],
+    );
+  });
+
+  it("accepts a row that runs once", () => {
+    assert.deepStrictEqual([...pick(true, []), ...pick(false, ["Rename"])], []);
+  });
+});
+
+describe("a layer pulled, or pressed beside", () => {
+  const pull = (hasNotice: boolean) =>
+    rulesOf(
+      trace(toast, { hasNotice: true }, [
+        [{ do: "pull", part: "layer", to: "down" }, { hasNotice }],
+      ]),
+    );
+
+  it("rejects a notice that stays after a pull that closes it", () => {
+    assert.deepStrictEqual([...pull(true), ...pull(false)], ["takes-effect"]);
+  });
+
+  const beside = (variant: string, layers: Snapshot["layers"]) =>
+    rulesOf(
+      trace(
+        alertOrDialog,
+        { layers: ["popup"], focus: "own:name" },
+        [[{ do: "press", part: "blank" }, { layers }]],
+        { variant },
+      ),
+    );
+
+  it("rejects an alert that closes, and a dialog that stays", () => {
+    assert.deepStrictEqual(
+      [...beside("alert", []), ...beside("dialog", ["popup"])],
+      ["one-layer", "one-layer"],
+    );
+  });
+
+  it("accepts an alert that stays, and a dialog that closes", () => {
+    assert.deepStrictEqual(
+      [...beside("alert", ["popup"]), ...beside("dialog", [])],
+      [],
+    );
+  });
+});
+
+describe("a value set by the mouse, or by files", () => {
+  const pull = (value: string) =>
+    rulesOf(
+      trace(slider, { shown: "4", stored: "4" }, [
+        [
+          { do: "pull", part: "field", to: "right" },
+          { shown: value, stored: value },
+        ],
+      ]),
+    );
+
+  it("rejects a pull that stops short", () => {
+    assert.deepStrictEqual([...pull("7"), ...pull("10")], ["takes-effect"]);
+  });
+
+  const choose = (files: readonly string[], left: readonly string[]) =>
+    rulesOf(
+      trace(fileInput, { shown: "dusk.png", stored: ["dusk.png"] }, [
+        [
+          { do: "choose", files },
+          { shown: left.join(", "), stored: left },
+        ],
+      ]),
+    );
+
+  it("rejects a refused file that is taken, and a good one that isn't", () => {
+    assert.deepStrictEqual(
+      [
+        ...choose(["notes.txt"], ["notes.txt"]),
+        ...choose(["dawn.png"], ["dusk.png"]),
+      ],
+      ["takes-effect", "takes-effect"],
+    );
+  });
+
+  it("accepts a good file taken, and a refused one left out", () => {
+    assert.deepStrictEqual(
+      [
+        ...choose(["notes.txt"], ["dusk.png"]),
+        ...choose(["dawn.png"], ["dawn.png"]),
+      ],
+      [],
+    );
+  });
+});
+
+describe("a field the app locks", () => {
+  const SOON = { ...TEN, text: "soon", shown: "soon" };
+  const locked = (after: Changes, enter: Changes) =>
+    rulesOf(
+      trace(timeInput, SOON, [
+        [LOCK, after],
+        [key("Enter"), enter],
+      ]),
+    );
+
+  it("rejects one that posts a value it doesn't show, or no form", () => {
+    assert.deepStrictEqual(
+      [...locked({}, { submits: ["10:30"] }), ...locked(TEN, {})],
+      ["submit-honest", "read-only"],
+    );
+  });
+
+  it("rejects one that loses focus", () => {
+    assert.deepStrictEqual(
+      rulesOf(trace(timeInput, TEN, [[LOCK, { focus: "body" }]])),
+      ["focus-kept"],
+    );
+  });
+
+  it("accepts one that shows its value again and posts it", () => {
+    assert.deepStrictEqual(locked(TEN, { submits: ["10:30"] }), []);
   });
 });
 

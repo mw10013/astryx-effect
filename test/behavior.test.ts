@@ -55,6 +55,6 @@ describe("behavior contract", () => {
         ]);
         assert.deepStrictEqual(problems, []);
       }).pipe(Effect.provide(NodeFileSystem.layer)),
-    180_000,
+    600_000,
   );
 });

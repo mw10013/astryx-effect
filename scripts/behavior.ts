@@ -26,6 +26,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 
 import { firstDifference } from "#behavior/compare.ts";
+import { portOf } from "#behavior/coverage.ts";
 import { missingWitnesses } from "#behavior/fixed.ts";
 import { journeysOf } from "#behavior/journeys.ts";
 import { judgeAll, problemsOf } from "#behavior/known.ts";
@@ -54,7 +55,9 @@ const chooseSubjects = Effect.fn("Behavior.chooseSubjects")(function* (
 ) {
   const all = yield* loadSubjects();
   if (Option.isNone(only)) return all;
-  const chosen = all.filter(({ subject }) => subject.name === only.value);
+  const chosen = all.filter(
+    ({ subject }) => portOf(subject.name) === only.value,
+  );
   if (chosen.length > 0) return chosen;
   const { pending } = yield* loadCoverage();
   return yield* new BehaviorError({
@@ -191,7 +194,7 @@ Command.make(
   "behavior",
   {
     only: Flag.String("only").pipe(
-      Flag.withDescription("Run one subject, by its name"),
+      Flag.withDescription("Run the subjects of one port, by its name"),
       Flag.optional,
     ),
     side: Flag.Literals("side", ["effect", "astryx", "both"]).pipe(

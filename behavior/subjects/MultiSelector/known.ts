@@ -28,4 +28,13 @@ export const known: readonly Known[] = [
       );
     },
   },
+  {
+    issue: 291,
+    rule: "focus-kept",
+    message: /^focus fell from text to the page$/u,
+    when: ({ step, before }) =>
+      step.do === "lock" &&
+      step.to === "read-only" &&
+      before.focus.on === "text",
+  },
 ];
