@@ -122,21 +122,15 @@ const DateTimeInputMessage = UiSchema.TaggedEnum({
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** The times a step or a typed time may reach. */
 interface TimeBounds {
   readonly min?: TimeOfDay | undefined;
   readonly max?: TimeOfDay | undefined;
 }
 
-/** Astryx's `isTimeInRange`; equal-length spellings compare as times. */
 const isTimeInRange = (time: TimeOfDay, bounds: TimeBounds) =>
   (bounds.min === undefined || time >= bounds.min) &&
   (bounds.max === undefined || time <= bounds.max);
 
-/**
- * Astryx's arrow step, its `adjustTime`: `increment` whole minutes, wrapping
- * at midnight, refused past `min` or `max`.
- */
 const stepTime = (
   from: TimeOfDay,
   up: boolean,
@@ -159,7 +153,6 @@ const stepTime = (
   return isTimeInRange(time, options) ? time : undefined;
 };
 
-/** Whether a key steps the time up, down, or not at all. */
 const stepKey = (key: Html.KeyPayload): boolean | undefined =>
   key.composing || key.alt || key.ctrl || key.meta
     ? undefined
@@ -169,7 +162,6 @@ const stepKey = (key: Html.KeyPayload): boolean | undefined =>
         ? false
         : undefined;
 
-/** Astryx's hint in an empty time field with focus, for the kit's pattern. */
 const timeHint = (pattern: string) =>
   pattern.includes("a") ? "e.g., 2:30 PM" : "e.g., 14:30";
 
