@@ -2,10 +2,10 @@ import path from "node:path";
 
 import { assert, describe, it } from "@effect/vitest";
 import stylex from "@stylexjs/unplugin";
-import { chromium, type Page } from "playwright";
+import { chromium, type Locator, type Page } from "playwright";
 import { createServer } from "vite";
 
-const withPage = async (journey: (page: Page) => Promise<void>) => {
+const withPage = async (journey: (page: Page) => Promise<void>, place = "") => {
   const server = await createServer({
     configFile: false,
     root: path.join(import.meta.dirname, "typeahead-client"),
@@ -18,13 +18,27 @@ const withPage = async (journey: (page: Page) => Promise<void>) => {
   try {
     await server.listen();
     const page = await browser.newPage();
-    await page.goto(server.resolvedUrls?.local[0] ?? "");
+    await page.goto(`${server.resolvedUrls?.local[0] ?? ""}?place=${place}`);
     await page.locator("output").waitFor();
     await journey(page);
   } finally {
     await browser.close();
     await server.close();
   }
+};
+
+const isOpenAfterDraw = async (field: Locator) => {
+  await field.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            resolve();
+          });
+        });
+      }),
+  );
+  return (await field.getAttribute("aria-expanded")) === "true";
 };
 
 describe("Typeahead keyboard", () => {
@@ -83,9 +97,63 @@ describe("Typeahead keyboard", () => {
     60_000,
   );
 
+  it.each(["form", "dialog"])(
+    "in a %s, Enter with no row highlighted keeps the list open and the text",
+    (place) =>
+      withPage(async (page) => {
+        const field = page.getByRole("combobox", {
+          name: "Browsed city",
+          exact: true,
+        });
+        await field.click();
+        await page.getByRole("listbox").waitFor();
+        await page.keyboard.press("Enter");
+        assert.isTrue(await isOpenAfterDraw(field));
+
+        await page.keyboard.type("zzz");
+        await page.getByText("No results found", { exact: true }).waitFor();
+        await page.keyboard.press("Enter");
+        assert.isTrue(await isOpenAfterDraw(field));
+        assert.strictEqual(await field.inputValue(), "zzz");
+
+        for (let i = 0; i < 3; i++) await page.keyboard.press("Backspace");
+        await page.keyboard.type("par");
+        await page
+          .getByRole("option", { name: "London", exact: true })
+          .waitFor({ state: "detached" });
+        await page.keyboard.press("Enter");
+        await page.waitForFunction(
+          () => document.querySelector("output")?.textContent === "picked=par",
+        );
+        assert.isFalse(await isOpenAfterDraw(field));
+        assert.strictEqual(await field.inputValue(), "Paris");
+      }, place),
+    60_000,
+  );
+
+  it(
+    "closes on a press outside after an Enter that picked nothing",
+    () =>
+      withPage(async (page) => {
+        const field = page.getByRole("combobox", { name: "City", exact: true });
+        await field.click();
+        await page.keyboard.type("zzz");
+        await page.getByText("No results found", { exact: true }).waitFor();
+        await page.keyboard.press("Enter");
+        assert.isTrue(await isOpenAfterDraw(field));
+        await page.locator("output").click();
+        assert.isFalse(await isOpenAfterDraw(field));
+        assert.strictEqual(
+          await page.locator("output").textContent(),
+          "picked=none",
+        );
+      }),
+    60_000,
+  );
+
   // Fails until the kit's Combobox takes `autoHighlight: "always"`
   // (Effect-TS/effect#11558): a list opened by focus starts with nothing
-  // highlighted, so Enter closes it without a pick. Once this passes, pass
+  // highlighted, so Enter picks nothing. Once this passes, pass
   // `"always"` from src/Typeahead.ts when `hasEntriesOnFocus` is set, make this
   // a plain `it`, and drop the `typeahead-entries-on-focus` expectedDiff.
   it.fails(

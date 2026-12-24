@@ -15,7 +15,10 @@
       import * as Html from "effect/ui/html/Html";
       import * as UiSchema from "effect/ui/UiSchema";
 
+      import { Dialog } from "../../src/Dialog.ts";
       import { Tokenizer, TokenizerItem } from "../../src/Tokenizer.ts";
+
+      const place = new URLSearchParams(location.search).get("place");
 
       const TAGS = [
         { value: "sale", label: "Sale" },
@@ -33,6 +36,19 @@
         CreatedMade: { value: Items },
         Queried: { query: Schema.String },
       });
+
+      const browsed = (h, model) =>
+        Tokenizer(h, {
+          key: "browsed",
+          label: "Browsed tags",
+          hasEntriesOnFocus: true,
+          props: { items: TAGS, value: model.tags },
+          onEmit: {
+            Picked: ({ value }) => Message.PickedTags({ value }),
+            Created: () => undefined,
+            Queried: ({ query }) => Message.Queried({ query }),
+          },
+        });
 
       const Page = Html.component({
         name: "Page",
@@ -98,6 +114,25 @@
                 Queried: () => undefined,
               },
             }),
+            // A handled submit is cancelled, so it never leaves the page.
+            place === "form" &&
+              h.form.on("submit", () => undefined).children(browsed(h, model)),
+            place === "dialog" &&
+              Dialog(
+                h,
+                {
+                  props: { open: true },
+                  onEmit: {
+                    RequestedOpen: () => undefined,
+                    RequestedClose: () => undefined,
+                    Settled: () => undefined,
+                  },
+                },
+                (dialog) => [
+                  dialog.title(h.h2).children("Edit"),
+                  browsed(h, model),
+                ],
+              ),
             h.output
               .attr("id", "made")
               .children(`made=${model.made.map((tag) => tag.value).join(",")}`),
