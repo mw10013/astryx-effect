@@ -21,9 +21,9 @@ export const showcase: Showcase = {
     },
     {
       id: "states",
-      title: "Sizes, months, status, loading and disabled",
+      title: "Sizes, months, status, loading, read-only and disabled",
       description:
-        "Two months in the popover, weekends refused, a spinner while saving, and a disabled field.",
+        "Two months in the popover, weekends refused, a spinner while saving, a read-only field, and a disabled one.",
       code: dateInputStatesCode,
       render: (h) => DateInputStates(h, {}),
     },

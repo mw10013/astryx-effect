@@ -43,6 +43,12 @@ export const DateInputStates = Html.component({
         props: { value: TODAY, today: TODAY },
       }),
       DateInput(h, {
+        key: "read-only",
+        label: "Booked",
+        hasClear: true,
+        props: { value: TODAY, today: TODAY, readOnly: true },
+      }),
+      DateInput(h, {
         key: "disabled",
         label: "Locked",
         size: "lg",

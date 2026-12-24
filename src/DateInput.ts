@@ -1,30 +1,21 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `DateInput`, its pointer field ported from Astryx 0.7.23
- * `DateInput/DateInput.tsx` and drawn on the kit's `DatePicker`: the typed
- * field, the calendar button before it, and the calendar in a popover below
- * the field, drawn by `Calendar.ts`. The field around it, its label,
- * description and message box, is `field.ts`'s.
+ * Astryx's `DateInput`, its typed field for a fine pointer: the kit's
+ * `DatePicker` inside `field.ts`'s field, with the look of Astryx 0.7.23
+ * `DateInput/DateInput.tsx`. `Calendar.ts` draws the popover's calendar.
  *
- * The behavior props, `key`, `props`, `onEmit` and `error`, are the kit's,
- * as `effect/ui/kit/DatePicker` and `effect/ui/kit/Field` document them:
- * the value, `today`, `min`, `max`, the first day of the week, `months`,
- * `disabled`, `readOnly`, `name`, `required` and `invalid`. The caller holds
- * the value and handles `Picked`, for a typed date, a day pressed and the
- * clear button. The field holds whether the popover shows and its month,
- * which opens on the value's month, or today's.
+ * The behavior is the kit's, as `effect/ui/kit/DatePicker` documents it. The
+ * port holds only whether the popover shows and its month. `dateConstraints`
+ * applies to the calendar alone, so a typed date it refuses is the app's to
+ * check, with `props.invalid` and `error`. The clear button sends the same
+ * `Picked`, with null.
  *
- * The input is the kit's `DateField`, which shows and reads the locale's
- * numeric date, such as 6/18/2025, where Astryx shows `format`'s, by default
- * June 18, 2025, and reads many spellings. Text it can't read reverts on
- * blur, where Astryx keeps it and reports an entry error.
- *
- * Left out: a click or ArrowDown in the input opening the popover, where the
- * kit opens it from the button alone; the popover's hidden close button; the
- * bottom sheet and the native picker under a finger; calendar systems other
- * than Gregorian; `statusVariant: 'tooltip'`, which hides the status message
- * behind hover and focus; use `attached` or `detached` (#146).
+ * Left out: a click or ArrowDown in the input opening the popover; the
+ * popover's hidden close button; the bottom sheet and the native picker under
+ * a finger; calendar systems other than Gregorian; `statusVariant:
+ * 'tooltip'`, which hides the status message behind hover and focus; use
+ * `attached` or `detached` (#146).
  */
 
 import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
@@ -143,31 +134,21 @@ const DateInputMessage = UiSchema.TaggedEnum({
   RequestedOpenDateInput: {},
   RequestedCloseDateInput: {},
   RequestedMonthDateInput: { month: Schema.DateTimeUtc },
-  ClearedDateInput: {},
 });
 
-/**
- * The month the popover opens on: the value's, else today's clamped into
- * `min` and `max`, as Astryx's calendar opens.
- */
-export const monthOf = (
-  props: Pick<DateInputProps, "value" | "today" | "min" | "max">,
-) => {
-  const today = DateTime.toUtc(props.today);
-  const clamped =
-    props.min !== undefined && DateTime.isLessThan(today, props.min)
-      ? props.min
-      : props.max !== undefined && DateTime.isGreaterThan(today, props.max)
-        ? props.max
-        : today;
-  return DateTime.startOf(DateTime.toUtc(props.value ?? clamped), "month");
+/** Clamps today, since the kit focuses no day in a grid with none in range. */
+export const monthOf = ({
+  value,
+  today,
+  min,
+  max,
+}: Pick<DateInputProps, "value" | "today" | "min" | "max">) => {
+  const day = DateTime.removeTime;
+  const from = DateTime.max(day(today), day(min ?? today));
+  const clamped = DateTime.min(from, day(max ?? from));
+  return DateTime.startOf(value === null ? clamped : day(value), "month");
 };
 
-/**
- * The kit's `DatePicker` with `open` and its month in its Model. It grants
- * each request and passes `Picked` on. Its parts are the kit's, `anchor`,
- * the id the popover lines up with, and `clear`, the clear button.
- */
 const HeldDateInput = Html.component({
   name: "AstryxDateInput",
   props: Schema.Struct({
@@ -186,7 +167,6 @@ const HeldDateInput = Html.component({
       $.evolve({ open: true, month: monthOf($.props) }),
     RequestedCloseDateInput: ($) => $.evolve({ open: false }),
     RequestedMonthDateInput: ($, { month }) => $.evolve({ month }),
-    ClearedDateInput: ($) => $.emit(DateInputEvents.Picked({ date: null })),
   },
   parts: (p, model) => {
     const anchor = p.id("anchor");
@@ -212,17 +192,11 @@ const HeldDateInput = Html.component({
       parts: (picker) => ({
         ...picker,
         anchor,
-        clear: p.part("button", (b) =>
-          b
-            .attr("type", "button")
-            .on("click", () => DateInputMessage.ClearedDateInput()),
-        ),
+        inputId: p.id("input"),
       }),
     });
   },
 });
-
-type HeldOptions<M> = Parameters<typeof HeldDateInput<M>>[1];
 
 /** The props that draw the field, with Astryx's names and values. */
 export interface DateInputLookProps
@@ -247,8 +221,12 @@ export interface DateInputOptions<M> extends DateInputLookProps {
   readonly key?: string | undefined;
   /** The kit's props, `open`, `month` and `locale` aside, and `Field`'s `invalid`. */
   readonly props: DateInputProps & { readonly invalid?: boolean | undefined };
-  /** The kit's `Picked`. */
-  readonly onEmit?: HeldOptions<M>["onEmit"];
+  /** The kit's `Picked`: the date, or null when cleared. */
+  readonly onEmit?:
+    | {
+        readonly Picked: (event: typeof DateInputEvents.Type) => M | undefined;
+      }
+    | undefined;
   /** The kit's error part while `props.invalid`; "Invalid value", hidden, when left out. */
   readonly error?: string | undefined;
   /**
@@ -478,9 +456,10 @@ export const DateInput = <M>(h: Html.H<M>, options: DateInputOptions<M>) => {
         look: options,
         props: { disabled: props.disabled, invalid },
         error: options.error,
+        label: elementOf(h, "label").attr("for", picker.inputId),
         inputGroup: group,
         control: ({
-          control,
+          member,
           status,
           isAttached,
           isDisabled,
@@ -516,23 +495,29 @@ export const DateInput = <M>(h: Html.H<M>, options: DateInputOptions<M>) => {
                 boxXstyle,
                 options.controlXstyle,
               ],
-              input: withStyleX(picker.input(control(h.input)), [
+              input: withStyleX(picker.input(member(h.input)), [
                 textInputStyles.input,
                 isOff && textInputStyles.inputDisabled,
               ])
-                .attr("type", "text")
+                .attr("id", picker.inputId)
                 .attr("placeholder", options.placeholder ?? "Select a date")
-                .attr("autocomplete", "off")
                 .attr("aria-label", name)
                 .attr("aria-describedby", describedBy),
               trailing: [
                 options.hasClear === true &&
                   props.value !== null &&
                   !isOff &&
+                  !picker.readOnly &&
                   clearButton(
                     h,
                     `Clear ${options.label}`,
-                    picker.clear(elementOf(h, "button")),
+                    h.button
+                      .attr("type", "button")
+                      .on("click", () =>
+                        options.onEmit?.Picked(
+                          DateInputEvents.Picked({ date: null }),
+                        ),
+                      ),
                   ),
                 ...fieldEnd(h, { isLoading, status, isAttached }),
               ],
