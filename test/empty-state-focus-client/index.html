@@ -1,0 +1,45 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Empty state focus</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Effect from "effect/Effect";
+      import * as Layer from "effect/Layer";
+      import * as Schema from "effect/Schema";
+      import * as BrowserHost from "effect/ui/html/BrowserHost";
+      import * as Html from "effect/ui/html/Html";
+
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { EmptyStateInbox } from "../../site/showcase/empty-state/examples/EmptyStateInbox.ts";
+      import { EmptyStateSearch } from "../../site/showcase/empty-state/examples/EmptyStateSearch.ts";
+      import { TablePage } from "../../site/templates/table-page/TablePage.ts";
+      import { ToastViewport } from "../../src/Toast.ts";
+
+      const Page = Html.component({
+        name: "Page",
+        model: Schema.Struct({}),
+        message: Schema.Never,
+      }).make({
+        init: () => ({}),
+        update: ($) => $.model,
+        view: (h) =>
+          h.div.children(
+            EmptyStateInbox(h, {}),
+            EmptyStateSearch(h, {}),
+            ToastViewport(h, { view: () => TablePage(h, {}) }),
+          ),
+      });
+
+      BrowserHost.mount(Page, {}, document.querySelector("#mounted"), {
+        head: false,
+        key: "empty-state-focus",
+      }).pipe(Layer.launch, Effect.runFork);
+    </script>
+  </body>
+</html>
