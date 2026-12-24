@@ -34,8 +34,6 @@ const toPortCalendar = (spec: CalendarSpec) => {
     ? {
         ...look,
         mode: "range" as const,
-        maxRangeSpan: spec.maxRangeSpan,
-        minRangeSpan: spec.minRangeSpan,
         props: {
           ...grid,
           value:

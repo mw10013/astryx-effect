@@ -34,7 +34,6 @@ import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex
 import * as stylex from "@stylexjs/stylex";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
-import * as Struct from "effect/Struct";
 import * as Html from "effect/ui/html/Html";
 import * as KitDatePicker from "effect/ui/kit/DatePicker";
 import * as UiSchema from "effect/ui/UiSchema";
@@ -43,10 +42,8 @@ import type * as View from "effect/ui/View";
 import { Button } from "./Button.ts";
 import {
   type CalendarLookProps,
-  type CalendarState,
   DateConstraints,
   drawCalendar,
-  singleState,
   unavailableDays,
 } from "./Calendar.ts";
 import {
@@ -202,9 +199,7 @@ const HeldDateInput = Html.component({
         open: model.open,
         locale: LOCALE,
         firstDayOfWeek: props.firstDayOfWeek ?? 0,
-        unavailable: unavailableDays(shown, singleState(shown), {
-          dateConstraints,
-        }),
+        unavailable: unavailableDays(shown, dateConstraints),
         anchor,
       },
       onEmit: {
@@ -411,12 +406,7 @@ export const dateSegment = <M>(
  * mounted while closed, so a day that has focus as the popover closes hands
  * it back to the button.
  */
-export const datePopover = <M>(
-  h: Html.H<M>,
-  picker: DatePickerParts<M>,
-  state: CalendarState,
-  look: Pick<CalendarLookProps, "dateConstraints">,
-) =>
+export const datePopover = <M>(h: Html.H<M>, picker: DatePickerParts<M>) =>
   picker
     .positioner(
       withStyleX(elementOf(h, "div"), [
@@ -437,7 +427,7 @@ export const datePopover = <M>(
         ],
       )
         .attr("aria-label", "Choose date")
-        .children(drawCalendar(h, picker, state, look)),
+        .children(drawCalendar(h, picker)),
     );
 
 /** The spinner and the attached status icon at the end of a field's box. */
@@ -547,17 +537,7 @@ export const DateInput = <M>(h: Html.H<M>, options: DateInputOptions<M>) => {
                 ...fieldEnd(h, { isLoading, status, isAttached }),
               ],
             }),
-            datePopover(
-              h,
-              picker,
-              singleState({
-                ...Struct.pick(props, ["min", "max", "today"]),
-                value: props.value,
-                month: picker.months[0].month,
-                disabled: isOff,
-              }),
-              { dateConstraints: options.dateConstraints },
-            ),
+            datePopover(h, picker),
           ];
         },
       }),

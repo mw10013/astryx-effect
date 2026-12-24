@@ -77,7 +77,7 @@ describe("DateTimeInput", () => {
       await toggle.focus();
       await page.keyboard.press("Enter");
       await dialog.waitFor();
-      await focusOn("Monday, June 23, 2025, selected");
+      await focusOn("Monday, June 23, 2025");
       await page.keyboard.press("ArrowRight");
       await page.keyboard.press("Enter");
       assert.strictEqual(

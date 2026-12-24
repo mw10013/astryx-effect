@@ -15,7 +15,7 @@ export const showcase: Showcase = {
       id: "stay",
       title: "Controlled, with presets",
       description:
-        "Pick a stay of two to fourteen nights from today on; presets that break the limits can't be picked.",
+        "Pick any range from today on, or a preset. The app keeps it, checks it against 2 to 14 days, and shows its own error.",
       code: dateRangeInputStayCode,
       render: (h) => DateRangeInputStay(h, {}),
     },

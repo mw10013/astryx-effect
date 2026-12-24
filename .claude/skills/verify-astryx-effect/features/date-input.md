@@ -15,7 +15,7 @@ A date field you can type in, with a button that opens a calendar popover. Typin
 - `${URL}components/date-input`. Sources are in `site/showcase/date-input/examples/`. Both examples fix today at 2026-11-26, so the recipes don't depend on the date you run them.
   - "Controlled" (`DateInputTrip.ts`): `textbox "Departure"`, first `12/04/2026`, with the text `Leaves 2026-12-04`, `button "Open calendar"` and `button "Clear Departure"`. `min` is today.
   - "Sizes, months, status, loading and disabled" (`DateInputStates.ts`): `textbox "Meeting"` (empty, two months, weekdays only), `Saving` (loading) and `Locked` (disabled).
-- The popover is `dialog "Choose date"`. Day buttons are named in full, such as `Friday, December 4, 2026`, with `, selected` after the picked one.
+- The popover is `dialog "Choose date"`. Day buttons are named in full, such as `Friday, December 4, 2026`, and the picked one's cell has `aria-selected`.
 - The field shows the numeric date of `LOCALE` (`en`, `src/locale.ts`), as `MM/DD/YYYY` with zeros: `12/04/2026`. It also reads `12/1/2026` and ISO `2026-12-20`. It is one plain text input, with no segments to step through.
 - Browser test: `test/date-input.test.ts`, page `test/date-input-client/index.html` (`?weekdays` for `dateConstraints`). It writes `date=<iso|none> below=<n>` to an `<output>`. The calendar itself is in `test/calendar.test.ts`.
 
@@ -64,7 +64,7 @@ $B --raw run-code 'async (page) => {
   await toggle.focus();
   await page.keyboard.press("Enter");
   await dialog.waitFor();
-  await focusOn("Friday, December 4, 2026, selected");
+  await focusOn("Friday, December 4, 2026");
   await page.keyboard.press("ArrowRight");
   await focusOn("Saturday, December 5, 2026");
   await page.keyboard.press("ArrowDown");
@@ -92,7 +92,7 @@ $B --raw run-code 'async (page) => {
   const focused = (label) => page.waitForFunction((l) => document.activeElement?.getAttribute("aria-label") === l, label, { timeout: 3000 });
   const out = [];
   await toggle.click();
-  await focused("Friday, December 4, 2026, selected");
+  await focused("Friday, December 4, 2026");
   await page.keyboard.press("ArrowRight");
   await focused("Saturday, December 5, 2026");
   await page.keyboard.press("Escape");
@@ -137,7 +137,7 @@ $B --raw run-code 'async (page) => {
   await page.keyboard.press("Enter");
   await page.getByText("Leaves 2026-11-27", { exact: true }).waitFor();
   await page.getByRole("button", { name: "Open calendar", exact: true }).first().click();
-  await focused("Friday, November 27, 2026, selected");
+  await focused("Friday, November 27, 2026");
   await page.keyboard.press("ArrowUp");
   await focused("Thursday, November 26, 2026");
   out.push(await dialog.getByRole("button", { name: "Wednesday, November 25, 2026", exact: true }).isDisabled());

@@ -42,14 +42,14 @@ import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as KitPopover from "effect/ui/kit/Popover";
+import * as KitRangeCalendar from "effect/ui/kit/RangeCalendar";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import {
   type CalendarLookProps,
+  DateConstraints,
   drawCalendar,
-  HeldRangeCalendar,
-  rangeCalendarFields,
-  rangeState,
+  unavailableDays,
 } from "./Calendar.ts";
 import { clearButton } from "./DateInput.ts";
 import {
@@ -217,13 +217,13 @@ const Range = Schema.Struct({
   end: Schema.DateTimeUtc,
 });
 
-const { month: _month, ...heldFields } = rangeCalendarFields;
 const {
-  dateConstraints: _dateConstraints,
-  maxRangeSpan: _maxRangeSpan,
-  minRangeSpan: _minRangeSpan,
+  month: _month,
+  locale: _locale,
+  calendar: _calendar,
+  unavailable: _unavailable,
   ...calendarFields
-} = heldFields;
+} = KitRangeCalendar.RangeCalendarProps.fields;
 
 /** `Calendar`'s kit props for a range, without `month`. */
 export const DateRangeInputProps = Schema.Struct(calendarFields);
@@ -278,7 +278,10 @@ const monthOf = (props: DateRangeInputProps) => {
  */
 const HeldDateRangeInput = Html.component({
   name: "AstryxDateRangeInput",
-  props: Schema.Struct(heldFields),
+  props: Schema.Struct({
+    ...calendarFields,
+    dateConstraints: Schema.optional(DateConstraints),
+  }),
   model: Schema.Struct({ open: Schema.Boolean, month: Schema.DateTimeUtc }),
   message: DateRangeInputMessage,
   events: DateRangeInputEvents,
@@ -297,6 +300,8 @@ const HeldDateRangeInput = Html.component({
   },
   parts: (p, model) => {
     const anchor = p.id("anchor");
+    const { dateConstraints, ...props } = p.props;
+    const shown = { ...props, month: model.month };
     return p.child(KitPopover.Popover, {
       props: {
         open: model.open,
@@ -313,8 +318,13 @@ const HeldDateRangeInput = Html.component({
         Settled: () => undefined,
       },
       parts: (popover) =>
-        p.child(HeldRangeCalendar, {
-          props: { ...p.props, month: model.month },
+        p.child(KitRangeCalendar.RangeCalendar, {
+          props: {
+            ...shown,
+            firstDayOfWeek: props.firstDayOfWeek ?? 0,
+            locale: LOCALE,
+            unavailable: unavailableDays(shown, dateConstraints),
+          },
           onEmit: {
             Picked: ({ start, end }) =>
               DateRangeInputMessage.PickedDateRangeInput({
@@ -373,10 +383,6 @@ export interface DateRangeInputLookProps
   readonly isLoading?: boolean | undefined;
   /** Ranges offered beside the calendar. */
   readonly presets?: readonly DateRangePreset[] | undefined;
-  /** The most days a range spans, both ends counted. */
-  readonly maxRangeSpan?: number | undefined;
-  /** The fewest days a range spans, both ends counted. */
-  readonly minRangeSpan?: number | undefined;
 }
 
 export interface DateRangeInputOptions<M> extends DateRangeInputLookProps {
@@ -406,6 +412,14 @@ export const DateRangeInputOmittedProps = {
   },
   min: { rule: "kit-owns-it", reason: "The kit's `props.min`." },
   max: { rule: "kit-owns-it", reason: "The kit's `props.max`." },
+  minRangeSpan: {
+    rule: "kit-owns-it",
+    reason: "The app checks the range `Picked` brings.",
+  },
+  maxRangeSpan: {
+    rule: "kit-owns-it",
+    reason: "The app checks the range `Picked` brings.",
+  },
   numberOfMonths: {
     rule: "kit-owns-it",
     reason: "The kit's `props.months`, two unless it says otherwise.",
@@ -501,31 +515,16 @@ export const DateRangeInput = <M>(
   const placeholder = options.placeholder ?? "Select date range";
   const text =
     props.value === null ? "" : formatRange(props.value, props.today);
-  const spans = {
-    maxRangeSpan: options.maxRangeSpan,
-    minRangeSpan: options.minRangeSpan,
-  };
   return HeldDateRangeInput(h, {
     key: options.key,
     props: {
       ...props,
-      ...spans,
       dateConstraints: options.dateConstraints,
       months: props.months ?? 2,
       disabled: isOff,
     },
     onEmit: options.onEmit,
     view: (field) => {
-      const state = rangeState(
-        {
-          ...props,
-          month: field.calendar.months[0].month,
-          months: props.months ?? 2,
-          disabled: isOff,
-        },
-        field.calendar.anchor,
-        spans,
-      );
       const presets = options.presets ?? [];
       return TextField(h, {
         id: "date-range-input",
@@ -654,12 +653,6 @@ export const DateRangeInput = <M>(
                                   props.value !== null &&
                                   sameDay(props.value.start, start) &&
                                   sameDay(props.value.end, end);
-                                const span =
-                                  Math.round(
-                                    (DateTime.toEpochMillis(end) -
-                                      DateTime.toEpochMillis(start)) /
-                                      86_400_000,
-                                  ) + 1;
                                 const isOut = (date: DateTime.Utc) =>
                                   (props.min !== undefined &&
                                     DateTime.isLessThan(
@@ -679,13 +672,7 @@ export const DateRangeInput = <M>(
                                     (allows) => !allows(date),
                                   );
                                 const isPresetDisabled =
-                                  isOff ||
-                                  (options.maxRangeSpan !== undefined &&
-                                    span > options.maxRangeSpan) ||
-                                  (options.minRangeSpan !== undefined &&
-                                    span < options.minRangeSpan) ||
-                                  isOut(start) ||
-                                  isOut(end);
+                                  isOff || isOut(start) || isOut(end);
                                 const button = elementOf(h, "button")
                                   .key(preset.label)
                                   .attr(
@@ -721,8 +708,7 @@ export const DateRangeInput = <M>(
                                 ).children(preset.label);
                               }),
                             ),
-                        drawCalendar(h, field.calendar, state, {
-                          dateConstraints: options.dateConstraints,
+                        drawCalendar(h, field.calendar, {
                           xstyle: presets.length > 0 && styles.calendarPane,
                         }),
                       ),

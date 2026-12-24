@@ -25,7 +25,7 @@ Preconditions:
 
 - `$B open "${URL}components/date-time-input"`. Each recipe reloads the page itself.
 
-**Pick a day by keyboard.** Returns `["12/03/2026","10:30 AM","Thursday, December 3, 2026, selected","Friday, December 4, 2026","Friday, December 11, 2026","Open calendar","12/11/2026","10:30 AM"]`: the first values, the focus on open and after ArrowRight and ArrowDown, the focus after Enter, then the new values.
+**Pick a day by keyboard.** Returns `["12/03/2026","10:30 AM","Thursday, December 3, 2026","Friday, December 4, 2026","Friday, December 11, 2026","Open calendar","12/11/2026","10:30 AM"]`: the first values, the focus on open and after ArrowRight and ArrowDown, the focus after Enter, then the new values.
 
 ```sh
 $B --raw run-code 'async (page) => {
@@ -38,7 +38,7 @@ $B --raw run-code 'async (page) => {
   await page.getByRole("button", { name: "Open calendar", exact: true }).first().focus();
   await page.keyboard.press("Enter");
   await dialog.waitFor();
-  seen.push(await focused("Thursday, December 3, 2026, selected"));
+  seen.push(await focused("Thursday, December 3, 2026"));
   await page.keyboard.press("ArrowRight");
   seen.push(await focused("Friday, December 4, 2026"));
   await page.keyboard.press("ArrowDown");
@@ -66,7 +66,7 @@ $B --raw run-code 'async (page) => {
     await page.reload();
     await page.getByRole("button", { name: "Open calendar", exact: true }).first().click();
     await dialog.waitFor();
-    await page.waitForFunction(() => document.activeElement?.ariaLabel === "Thursday, December 3, 2026, selected");
+    await page.waitForFunction(() => document.activeElement?.ariaLabel === "Thursday, December 3, 2026");
     await page.keyboard.press("ArrowRight");
     await page.waitForFunction(() => document.activeElement?.ariaLabel === "Friday, December 4, 2026");
     await dismiss();
@@ -196,7 +196,7 @@ $B --raw run-code 'async (page) => {
   const focused = async (label) => { await page.waitForFunction((l) => document.activeElement?.ariaLabel === l, label, { timeout: 3000 }); return label; };
   await open.click();
   await dialog.waitFor();
-  await focused("Thursday, December 3, 2026, selected");
+  await focused("Thursday, December 3, 2026");
   await page.keyboard.press("ArrowRight");
   await focused("Friday, December 4, 2026");
   await page.keyboard.press("Escape");
@@ -206,7 +206,7 @@ $B --raw run-code 'async (page) => {
   await page.getByText("Stored as 2026-12-21T10:30:00.000Z", { exact: true }).waitFor();
   await open.click();
   await dialog.waitFor();
-  return [await focused("Friday, December 4, 2026"), await dialog.getByRole("button", { name: "Monday, December 21, 2026, selected", exact: true }).count()];
+  return [await focused("Friday, December 4, 2026"), await dialog.getByRole("gridcell", { name: "Monday, December 21, 2026", exact: true, selected: true }).count()];
 }'
 ```
 

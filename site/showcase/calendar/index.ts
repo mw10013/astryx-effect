@@ -25,7 +25,7 @@ export const showcase: Showcase = {
       id: "range",
       title: "Range",
       description:
-        "Two months from today on; the first press starts the range, and days more than two weeks away dim until the second.",
+        "Two months from today on; two presses pick any range. The app keeps it, checks it against 14 days, and shows its own error.",
       code: calendarRangeCode,
       render: (h) => CalendarRange(h, {}),
     },

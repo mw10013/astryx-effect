@@ -1,38 +1,12 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Calendar`, its look ported from Astryx 0.7.23
- * `Calendar/Calendar.tsx`, `Calendar/styles.ts` and
- * `Calendar/dayCellUtils.ts`, and drawn on the kit's `Calendar`, or the
- * kit's `RangeCalendar` when `mode` is `range`.
+ * Astryx's `Calendar`: the kit's `Calendar`, or its `RangeCalendar` when
+ * `mode` is `range`, with the look of Astryx 0.7.23 `Calendar/Calendar.tsx`.
  *
- * The behavior props, `key`, `props` and `onEmit`, are the kit's, as
- * `effect/ui/kit/Calendar` and `effect/ui/kit/RangeCalendar` document them:
- * the value, the first month shown and the number of months, `today`,
- * `min`, `max`, the first day of the week, `disabled` and `readOnly`. The
- * caller holds the value and the month, as the kit asks: it handles
- * `Picked` and `RequestedMonth`. The first day of the week is Sunday unless
- * `props.firstDayOfWeek` says otherwise, as Astryx's is, and the names and
- * labels are in `LOCALE`.
- *
- * Every day the grid shows is drawn; Astryx's six rows unless
- * `hasVariableRowCount`. A day outside its month, refused by
- * `dateConstraints`, or out of the range spans from a range's first press is
- * the kit's unavailable day: it keeps focus, reads as disabled and picks
- * nothing, as Astryx's does. A day out of `min` and `max` is natively
- * disabled.
- *
- * A range's first press draws its day as the selected start, and the kit's
- * preview, from that day to the day last hovered or focused, as Astryx's
- * hover band. The kit draws the preview on focus too, where Astryx's follows
- * the pointer alone.
- *
- * Tab, and `DateInput` and `DateTimeInput` as they open, land on the value,
- * or a range's start, else today, else the first day in `min` and `max`.
- * When that day is refused, the kit keeps a value, and from any other day
- * takes the next allowed one shown, else the last before it. Astryx goes
- * from a refused value to today, then to the month's first allowed day, and
- * in a range starts from today.
+ * The behavior is the kit's, as `effect/ui/kit/Calendar` and
+ * `effect/ui/kit/RangeCalendar` document it. A rule on a range's length is
+ * the app's: check the range `Picked` brings and show your own error.
  *
  * Left out: the calendar systems other than Gregorian; the screen-reader
  * announcements of a range's start, end and clearing; the press feedback
@@ -53,14 +27,13 @@ import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex
 import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
 import * as stylex from "@stylexjs/stylex";
 import * as DateTime from "effect/DateTime";
+import * as Duration from "effect/Duration";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as SchemaGetter from "effect/SchemaGetter";
-import * as Html from "effect/ui/html/Html";
+import type * as Html from "effect/ui/html/Html";
 import * as KitCalendar from "effect/ui/kit/Calendar";
 import * as KitRangeCalendar from "effect/ui/kit/RangeCalendar";
-import * as Mount from "effect/ui/Mount";
-import * as UiSchema from "effect/ui/UiSchema";
 
 import { Button } from "./Button.ts";
 import { Icon } from "./Icon.ts";
@@ -163,11 +136,26 @@ const monthGridStyles = stylex.create({
 
 const BAND_INSET = "2px";
 const HIT_BLEED = "-2px";
-// The kit marks each day of the range it shows, the preview while a range's
-// first press is set; the band before the day reads those marks.
-const IN_PREVIEW = ":has(~ [data-in-range])";
-const PREVIEW_START = ":has(~ [data-range-start])";
-const PREVIEW_END = ":has(~ [data-range-end])";
+
+// The kit's marks on a day, which the day and the band before it are drawn
+// by. A copy is another shown month's day, which only its own month marks.
+const COPY = "[data-outside-month]:disabled";
+const PICKED = `:is([data-range-start],[data-range-end],[data-selected]:not([data-in-range])):not(${COPY})`;
+const OUTSIDE = `:is(${COPY},[data-outside-month]:not([data-selected],[data-in-range]))`;
+const FAINT = `:is(:disabled,[aria-disabled="true"],${OUTSIDE})`;
+const TODAY = ":is([data-today]:not([data-outside-month]))";
+const TODAY_ALONE =
+  ":is([data-today]:not([data-outside-month],[data-selected],[data-in-range]))";
+const TODAY_IN_RANGE =
+  ":is([data-today][data-in-range]:not([data-outside-month],[data-range-start],[data-range-end]))";
+const IN_RANGE = `:has(~ [data-in-range]:not(${COPY}))`;
+
+// A band rounds at the range's ends, at a row's ends, and beside a day that
+// is missing or refused.
+const REFUSED = `:is([data-unavailable],${COPY})`;
+const LIVE_GRID = '[role="grid"]:not([data-disabled])';
+const BAND_START = `:is(:has(~ [data-range-start]),td:first-of-type > *,td:empty + td > *,td:has(> ${REFUSED}) + td > *,${LIVE_GRID} td:has(> :disabled) + td > *)`;
+const BAND_END = `:is(:has(~ [data-range-end]),td:last-of-type > *,td:has(+ td:empty) > *,td:has(+ td > ${REFUSED}) > *,${LIVE_GRID} td:has(+ td > :disabled) > *)`;
 
 // Copied from Astryx 0.7.23 `Calendar/styles.ts`: `dayCellStyles` and
 // `dayCellTheme`.
@@ -182,64 +170,30 @@ const dayCellStyles = stylex.create({
     padding: BAND_INSET,
     isolation: "isolate",
   },
-  rangeBg: {
+  band: {
+    display: { default: "none", [IN_RANGE]: "block" },
     position: "absolute",
     top: BAND_INSET,
     bottom: BAND_INSET,
-    insetInlineStart: 0,
-    insetInlineEnd: 0,
-    backgroundColor: colorVars["--color-accent-muted"],
-  },
-  rangeBgRadiusStart: {
-    insetInlineStart: BAND_INSET,
-    borderStartStartRadius: radiusVars["--radius-full"],
-    borderEndStartRadius: radiusVars["--radius-full"],
-  },
-  rangeBgRadiusEnd: {
-    insetInlineEnd: BAND_INSET,
-    borderStartEndRadius: radiusVars["--radius-full"],
-    borderEndEndRadius: radiusVars["--radius-full"],
-  },
-  rangeInsetStart: {
-    insetInlineStart: BAND_INSET,
-  },
-  rangeInsetEnd: {
-    insetInlineEnd: BAND_INSET,
-  },
-  previewBg: {
-    display: { default: "none", [IN_PREVIEW]: "block" },
-    position: "absolute",
-    top: BAND_INSET,
-    bottom: BAND_INSET,
-    insetInlineStart: { default: 0, [PREVIEW_START]: BAND_INSET },
-    insetInlineEnd: { default: 0, [PREVIEW_END]: BAND_INSET },
+    insetInlineStart: { default: 0, [BAND_START]: BAND_INSET },
+    insetInlineEnd: { default: 0, [BAND_END]: BAND_INSET },
     borderStartStartRadius: {
       default: 0,
-      [PREVIEW_START]: radiusVars["--radius-full"],
+      [BAND_START]: radiusVars["--radius-full"],
     },
     borderEndStartRadius: {
       default: 0,
-      [PREVIEW_START]: radiusVars["--radius-full"],
+      [BAND_START]: radiusVars["--radius-full"],
     },
     borderStartEndRadius: {
       default: 0,
-      [PREVIEW_END]: radiusVars["--radius-full"],
+      [BAND_END]: radiusVars["--radius-full"],
     },
-    borderEndEndRadius: {
-      default: 0,
-      [PREVIEW_END]: radiusVars["--radius-full"],
-    },
+    borderEndEndRadius: { default: 0, [BAND_END]: radiusVars["--radius-full"] },
+    backgroundColor: colorVars["--color-accent-muted"],
+  },
+  bandPreview: {
     backgroundColor: colorVars["--color-overlay-hover"],
-  },
-  previewBgRadiusStart: {
-    insetInlineStart: BAND_INSET,
-    borderStartStartRadius: radiusVars["--radius-full"],
-    borderEndStartRadius: radiusVars["--radius-full"],
-  },
-  previewBgRadiusEnd: {
-    insetInlineEnd: BAND_INSET,
-    borderStartEndRadius: radiusVars["--radius-full"],
-    borderEndEndRadius: radiusVars["--radius-full"],
   },
   day: {
     minWidth: sizeVars["--size-element-sm"],
@@ -266,7 +220,15 @@ const dayCellStyles = stylex.create({
     },
     transitionDuration: durationVars["--duration-fast"],
     transitionTimingFunction: easeVars["--ease-standard"],
-    color: colorVars["--color-text-primary"],
+    color: {
+      default: colorVars["--color-text-primary"],
+      [OUTSIDE]: colorVars["--color-text-secondary"],
+    },
+    opacity: { default: 1, [FAINT]: 0.3 },
+    boxShadow: {
+      default: "none",
+      [TODAY]: `inset 0 0 0 1px ${colorVars["--color-border-emphasized"]}`,
+    },
     backgroundColor: "transparent",
     "::before": {
       content: '""',
@@ -277,35 +239,28 @@ const dayCellStyles = stylex.create({
       insetInlineStart: HIT_BLEED,
     },
   },
-  dayOutside: {
-    opacity: 0.5,
-    color: colorVars["--color-text-secondary"],
-  },
-  dayToday: {
-    boxShadow: `inset 0 0 0 1px ${colorVars["--color-border-emphasized"]}`,
-  },
-  dayTodayInRange: {
-    boxShadow: `inset 0 0 0 1px ${colorVars["--color-text-primary"]}`,
-  },
-  daySelected: {
-    forcedColorAdjust: "none",
+  // The value; while a range is in progress, only its first press.
+  dayPicked: {
+    forcedColorAdjust: { default: null, [PICKED]: "none" },
     backgroundColor: {
-      default: colorVars["--color-accent"],
-      "@media (forced-colors: active)": "Highlight",
+      default: "transparent",
+      [PICKED]: {
+        default: colorVars["--color-accent"],
+        "@media (forced-colors: active)": "Highlight",
+      },
     },
     color: {
-      default: colorVars["--color-on-accent"],
-      "@media (forced-colors: active)": "HighlightText",
-    },
-  },
-  dayDisabled: {
-    cursor: "default",
-    opacity: 0.3,
-    backgroundImage: {
-      default: "none",
-      ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
-        "@media (hover: hover)": "none",
+      default: colorVars["--color-text-primary"],
+      [OUTSIDE]: colorVars["--color-text-secondary"],
+      [PICKED]: {
+        default: colorVars["--color-on-accent"],
+        "@media (forced-colors: active)": "HighlightText",
       },
+    },
+    boxShadow: {
+      default: "none",
+      [TODAY_ALONE]: `inset 0 0 0 1px ${colorVars["--color-border-emphasized"]}`,
+      [TODAY_IN_RANGE]: `inset 0 0 0 1px ${colorVars["--color-text-primary"]}`,
     },
   },
 });
@@ -313,28 +268,8 @@ const dayCellStyles = stylex.create({
 /** A day's date, normalized to midnight UTC as the kit's are. */
 type Day = DateTime.Utc;
 
-const sameDay = (a: Day, b: Day) =>
-  DateTime.formatIsoDateUtc(a) === DateTime.formatIsoDateUtc(b);
-const sameMonth = (a: Day, b: Day) =>
-  DateTime.getPartUtc(a, "year") === DateTime.getPartUtc(b, "year") &&
-  DateTime.getPartUtc(a, "month") === DateTime.getPartUtc(b, "month");
-const toDay = (date: DateTime.DateTime): Day =>
-  DateTime.removeTime(DateTime.toUtc(date));
 const addDays = (date: Day, days: number): Day => DateTime.add(date, { days });
-const daysBetween = (a: Day, b: Day) =>
-  Math.round(
-    (DateTime.toEpochMillis(b) - DateTime.toEpochMillis(a)) / 86_400_000,
-  );
-const isBefore = (a: Day, b: Day) => DateTime.isLessThan(a, b);
 
-const DATE_LABEL = new Intl.DateTimeFormat(LOCALE, {
-  weekday: "long",
-  year: "numeric",
-  month: "long",
-  day: "numeric",
-  timeZone: "UTC",
-});
-const DAY_NUMBER = new Intl.NumberFormat(LOCALE);
 const WEEK_FIELD = (() => {
   try {
     return (
@@ -352,12 +287,11 @@ const isoWeek = (week: readonly Day[]): number => {
   const first = week[0] ?? DateTime.makeUnsafe(0);
   const weekday = DateTime.getPartUtc(first, "weekDay");
   const thursday = addDays(first, (4 - weekday + 7) % 7);
-  const yearStart = DateTime.makeUnsafe({
-    year: DateTime.getPartUtc(thursday, "year"),
-    month: 1,
-    day: 1,
-  });
-  return Math.floor(daysBetween(toDay(yearStart), thursday) / 7) + 1;
+  const { days } = DateTime.distance(
+    DateTime.startOf(thursday, "year"),
+    thursday,
+  ).pipe(Duration.parts);
+  return Math.floor(days / 7) + 1;
 };
 
 type DateConstraint = (date: DateTime.Utc) => boolean;
@@ -399,8 +333,11 @@ type KitRangeCalendarOptions<M> = Parameters<
 /** The kit's parts this file draws, which a date picker's parts carry too. */
 export type CalendarGridParts<M> = Pick<
   Parameters<KitCalendarOptions<M>["view"]>[0],
-  "root" | "previous" | "next" | "weekday" | "weekdays" | "months"
->;
+  "root" | "previous" | "next" | "weekday" | "weekdays" | "dayNumber" | "months"
+> & {
+  /** A range's first press, on the kit's `RangeCalendar` alone. */
+  readonly anchor?: DateTime.Utc | null;
+};
 
 /**
  * The kit's `Calendar` props without `locale`, which is `LOCALE`, `calendar`,
@@ -432,20 +369,15 @@ export interface CalendarRangeProps<M> extends Pick<
 > {
   readonly mode: "range";
   readonly props: RangeCalendarKitProps;
-  /** The most days a range spans, both ends counted. */
-  readonly maxRangeSpan?: number | undefined;
-  /** The fewest days a range spans, both ends counted. */
-  readonly minRangeSpan?: number | undefined;
 }
 
 export type CalendarProps<M> = CalendarLookProps &
   (CalendarSingleProps<M> | CalendarRangeProps<M>);
 
 /** Every Astryx prop the port takes, for `src/props.test.ts`. */
-export type CalendarAstryxProps = CalendarLookProps &
-  Pick<CalendarRangeProps<never>, "maxRangeSpan" | "minRangeSpan"> & {
-    readonly mode?: CalendarMode | undefined;
-  };
+export type CalendarAstryxProps = CalendarLookProps & {
+  readonly mode?: CalendarMode | undefined;
+};
 
 export const CalendarOmittedProps = {
   value: { rule: "kit-owns-it", reason: "The kit's `props.value`." },
@@ -457,6 +389,14 @@ export const CalendarOmittedProps = {
   numberOfMonths: { rule: "kit-owns-it", reason: "The kit's `props.months`." },
   min: { rule: "kit-owns-it", reason: "The kit's `props.min`." },
   max: { rule: "kit-owns-it", reason: "The kit's `props.max`." },
+  minRangeSpan: {
+    rule: "kit-owns-it",
+    reason: "The app checks the range `Picked` brings.",
+  },
+  maxRangeSpan: {
+    rule: "kit-owns-it",
+    reason: "The app checks the range `Picked` brings.",
+  },
   focusDate: { rule: "kit-owns-it", reason: "The kit's `props.month`." },
   onFocusDateChange: {
     rule: "kit-owns-it",
@@ -477,209 +417,26 @@ export const CalendarOmittedProps = {
   },
 } satisfies OmittedProps;
 
-/** What the grid draws a day by: the kit's props, read once per view. */
-export interface CalendarState {
-  readonly today: Day;
-  readonly min: Day | null;
-  readonly max: Day | null;
-  readonly disabled: boolean;
-  /** The single day picked. */
-  readonly selected: Day | null;
-  /** The committed range, or the first press of one in progress. */
-  readonly range: { readonly start: Day; readonly end: Day } | null;
-  /** A range's first press; the kit's preview runs from it. */
-  readonly anchor: Day | null;
-  readonly mode: CalendarMode;
-  readonly maxRangeSpan?: number | undefined;
-  readonly minRangeSpan?: number | undefined;
-}
-
-const nullable = (date: DateTime.DateTime | null | undefined) =>
-  date === null || date === undefined ? null : toDay(date);
-
-/** The grid's state from the kit's `Calendar` props. */
-export const singleState = (props: CalendarKitProps): CalendarState => ({
-  today: toDay(props.today),
-  min: nullable(props.min),
-  max: nullable(props.max),
-  disabled: props.disabled === true,
-  selected: nullable(props.value),
-  range: null,
-  anchor: null,
-  mode: "single",
-});
-
-/** The grid's state from the kit's `RangeCalendar` props and its first press. */
-export const rangeState = (
-  props: RangeCalendarKitProps,
-  anchor: DateTime.DateTime | null,
-  spans: {
-    maxRangeSpan?: number | undefined;
-    minRangeSpan?: number | undefined;
-  },
-): CalendarState => {
-  const anchorDay = nullable(anchor);
-  return {
-    today: toDay(props.today),
-    min: nullable(props.min),
-    max: nullable(props.max),
-    disabled: props.disabled === true,
-    selected: null,
-    range:
-      anchorDay === null
-        ? props.value === null
-          ? null
-          : { start: toDay(props.value.start), end: toDay(props.value.end) }
-        : { start: anchorDay, end: anchorDay },
-    anchor: anchorDay,
-    mode: "range",
-    ...spans,
-  };
-};
-
-/** Astryx's `isDateDisabled`, with a day of another month disabled too. */
-const isUnavailable = (
-  state: CalendarState,
-  look: CalendarLookProps,
-  date: Day,
-): boolean => {
-  if (state.min !== null && isBefore(date, state.min)) return true;
-  if (state.max !== null && isBefore(state.max, date)) return true;
-  if (state.anchor !== null) {
-    const distance = Math.abs(daysBetween(state.anchor, date));
-    if (state.maxRangeSpan !== undefined && distance > state.maxRangeSpan - 1)
-      return true;
-    if (
-      state.minRangeSpan !== undefined &&
-      distance > 0 &&
-      distance < state.minRangeSpan - 1
-    )
-      return true;
-  }
-  return (look.dateConstraints ?? []).some((allows) => !allows(date));
-};
-
-const inRange = (state: CalendarState, date: Day) =>
-  state.range !== null &&
-  !isBefore(date, state.range.start) &&
-  !isBefore(state.range.end, date);
-
 const ROWS = 6;
 
 /**
- * The days of the months shown and of the rows around them that can't be
- * picked, for the kit's `unavailable`: those outside the months, and those
- * `state` or `dateConstraints` refuses.
+ * The days `dateConstraints` refuses, for the kit's `unavailable`, among all
+ * the months' rows can show: up to six days before the first month, and six
+ * rows from the last one's start.
  */
 export const unavailableDays = (
-  shown: Pick<CalendarKitProps, "month" | "months" | "firstDayOfWeek">,
-  state: CalendarState,
-  look: Pick<CalendarLookProps, "dateConstraints">,
+  { month, months = 1 }: Pick<CalendarKitProps, "month" | "months">,
+  dateConstraints: CalendarLookProps["dateConstraints"] = [],
 ): readonly Day[] => {
-  const months = Math.max(1, Math.floor(shown.months ?? 1));
-  const weekStartsOn = shown.firstDayOfWeek ?? 0;
-  const start = DateTime.startOf(toDay(shown.month), "month");
-  const end = DateTime.add(start, { months });
-  const first = DateTime.startOf(start, "week", { weekStartsOn });
-  const lastGrid = DateTime.startOf(
-    DateTime.add(start, { months: months - 1 }),
-    "week",
-    { weekStartsOn },
+  if (dateConstraints.length === 0) return [];
+  const first = addDays(
+    DateTime.startOf(DateTime.removeTime(month), "month"),
+    -6,
   );
-  return Array.from(
-    { length: daysBetween(first, lastGrid) + ROWS * 7 },
-    (_, index) => addDays(first, index),
-  ).filter(
-    (date) =>
-      isBefore(date, start) ||
-      !isBefore(date, end) ||
-      isUnavailable(state, look, date),
-  );
+  return Array.from({ length: 31 * (months - 1) + 6 + ROWS * 7 }, (_, index) =>
+    addDays(first, index),
+  ).filter((date) => dateConstraints.some((allows) => !allows(date)));
 };
-
-const {
-  locale: _locale,
-  calendar: _calendar,
-  unavailable: _unavailable,
-  ...kitFields
-} = KitRangeCalendar.RangeCalendarProps.fields;
-
-/** The fields of `RangeCalendarKitProps`, with `dateConstraints` and the range spans. */
-export const rangeCalendarFields = {
-  ...kitFields,
-  dateConstraints: Schema.optional(DateConstraints),
-  maxRangeSpan: Schema.optional(Schema.Number),
-  minRangeSpan: Schema.optional(Schema.Number),
-};
-
-const ReportAnchor = Mount.makeStream(
-  "Calendar.ReportAnchor",
-  { args: { anchor: Schema.NullOr(Schema.DateTimeUtc) } },
-  (_node, _args, changes) => changes,
-);
-
-const HeldRangeCalendarMessage = UiSchema.TaggedEnum({
-  PickedHeldRange: { start: Schema.DateTimeUtc, end: Schema.DateTimeUtc },
-  RequestedMonthHeldRange: { month: Schema.DateTimeUtc },
-  ChangedAnchorHeldRange: { anchor: Schema.NullOr(Schema.DateTimeUtc) },
-});
-
-/**
- * The kit's `RangeCalendar`, with the days `dateConstraints` and the spans
- * refuse unavailable. The spans run from the range's first press, which the
- * kit gives only through its parts, so a mount on `root` copies it into this
- * component's Model.
- */
-export const HeldRangeCalendar = Html.component({
-  name: "AstryxRangeCalendar",
-  props: Schema.Struct(rangeCalendarFields),
-  model: Schema.Struct({ anchor: Schema.NullOr(Schema.DateTimeUtc) }),
-  message: HeldRangeCalendarMessage,
-  events: KitRangeCalendar.RangeCalendarEvents,
-  restore: false,
-}).make({
-  init: () => ({ anchor: null }),
-  update: {
-    PickedHeldRange: ($, { start, end }) =>
-      $.emit(KitRangeCalendar.RangeCalendarEvents.Picked({ start, end })),
-    RequestedMonthHeldRange: ($, { month }) =>
-      $.emit(KitRangeCalendar.RangeCalendarEvents.RequestedMonth({ month })),
-    ChangedAnchorHeldRange: ($, { anchor }) => $.evolve({ anchor }),
-  },
-  parts: (p, model) => {
-    const { dateConstraints, maxRangeSpan, minRangeSpan, ...props } = p.props;
-    return p.child(KitRangeCalendar.RangeCalendar, {
-      props: {
-        ...props,
-        firstDayOfWeek: props.firstDayOfWeek ?? 0,
-        locale: LOCALE,
-        unavailable: unavailableDays(
-          props,
-          rangeState(props, model.anchor, { maxRangeSpan, minRangeSpan }),
-          { dateConstraints },
-        ),
-      },
-      onEmit: {
-        Picked: ({ start, end }) =>
-          HeldRangeCalendarMessage.PickedHeldRange({ start, end }),
-        RequestedMonth: ({ month }) =>
-          HeldRangeCalendarMessage.RequestedMonthHeldRange({ month }),
-      },
-      parts: (calendar) => ({
-        ...calendar,
-        root: p.part(calendar.root, (b) =>
-          b.onMount(
-            ReportAnchor({ anchor: calendar.anchor }).pipe(
-              Mount.map(({ anchor }) =>
-                HeldRangeCalendarMessage.ChangedAnchorHeldRange({ anchor }),
-              ),
-            ),
-          ),
-        ),
-      }),
-    });
-  },
-});
 
 /**
  * Draws the kit's calendar parts with Astryx's look: the header with its
@@ -689,9 +446,10 @@ export const HeldRangeCalendar = Html.component({
 export const drawCalendar = <M>(
   h: Html.H<M>,
   calendar: CalendarGridParts<M>,
-  state: CalendarState,
-  look: CalendarLookProps,
+  look: Omit<CalendarLookProps, "dateConstraints"> = {},
 ) => {
+  const { anchor } = calendar;
+  const isPreviewing = anchor !== undefined && anchor !== null;
   const hasOutsideDays = look.hasOutsideDays !== false;
   const hasWeekNumbers = look.hasWeekNumbers === true;
   const navButton = (
@@ -716,118 +474,47 @@ export const drawCalendar = <M>(
       element: withThemeProps(element, "calendar-nav", { nav }),
     });
   };
-  const disabledOf = (date: Day, gridMonth: Day) =>
-    !sameMonth(date, gridMonth) || isUnavailable(state, look, date);
   const month = (parts: CalendarGridParts<M>["months"][number]) => {
     const weeks = [...parts.weeks];
     while (look.hasVariableRowCount !== true && weeks.length < ROWS) {
       const last = weeks.at(-1) ?? [];
       weeks.push(last.map((date) => addDays(date, 7)));
     }
-    const dayCell = (week: readonly Day[], index: number) => {
-      const date = week[index] ?? parts.month;
-      const isOutside = !sameMonth(date, parts.month);
-      const cell = withStyleX(elementOf(h, "td"), dayCellStyles.cell);
-      if (isOutside && !hasOutsideDays)
-        return parts.cell({ element: cell, date });
-      const isDisabled = state.disabled || disabledOf(date, parts.month);
-      const isToday = !isOutside && sameDay(date, state.today);
-      const isSelected =
-        !isOutside && state.selected !== null && sameDay(date, state.selected);
-      const isInRange = !isOutside && inRange(state, date);
-      const isRangeStart =
-        isInRange && state.range !== null && sameDay(date, state.range.start);
-      const isRangeEnd =
-        isInRange && state.range !== null && sameDay(date, state.range.end);
-      const isEndpoint = isSelected || isRangeStart || isRangeEnd;
-      // A neighbor breaks the band when it is out of the month, disabled,
-      // or out of the range.
-      const continues = (other: Day | undefined, inSpan: boolean) =>
-        other !== undefined && inSpan && !disabledOf(other, parts.month);
-      const prev = week[index - 1];
-      const next = week[index + 1];
-      const rangeStart =
-        isRangeStart ||
-        index === 0 ||
-        !continues(prev, prev !== undefined && inRange(state, prev));
-      const rangeEnd =
-        isRangeEnd ||
-        index === 6 ||
-        !continues(next, next !== undefined && inRange(state, next));
-      const showsTodayRing = isToday && !isSelected && !isInRange;
-      const showsTodayInRangeRing = isToday && !isSelected && isInRange;
-      const label = DATE_LABEL.format(DateTime.toDate(date));
-      const dayLabel = isSelected
-        ? `${label}, selected`
-        : isRangeStart && isRangeEnd
-          ? state.anchor === null
-            ? `${label}, range start and range end`
-            : `${label}, range start`
-          : isRangeStart
-            ? `${label}, range start`
-            : isRangeEnd
-              ? `${label}, range end`
-              : isInRange
-                ? `${label}, in range`
-                : label;
-      const prevBreaks =
-        index === 0 || prev === undefined || disabledOf(prev, parts.month);
-      const nextBreaks =
-        index === 6 || next === undefined || disabledOf(next, parts.month);
-      return parts.cell({ element: cell, date }).children(
-        isInRange &&
+    const dayCell = (date: Day) => {
+      const cell = parts.cell({
+        element: withStyleX(elementOf(h, "td"), dayCellStyles.cell),
+        date,
+      });
+      const isOutside = !DateTime.Equivalence(
+        DateTime.startOf(date, "month"),
+        parts.month,
+      );
+      if (isOutside && !hasOutsideDays) return cell;
+      return cell.children(
+        anchor !== undefined &&
           withStyleX(
-            withThemeProps(elementOf(h, "div"), "calendar-range", {
-              start: isRangeStart ? "start" : undefined,
-              end: isRangeEnd ? "end" : undefined,
-            }),
-            [
-              dayCellStyles.rangeBg,
-              rangeStart && dayCellStyles.rangeBgRadiusStart,
-              rangeEnd && dayCellStyles.rangeBgRadiusEnd,
-              isRangeStart && dayCellStyles.rangeInsetStart,
-              isRangeEnd && dayCellStyles.rangeInsetEnd,
-            ],
-          ),
-        state.anchor !== null &&
-          !isOutside &&
-          withStyleX(
-            withThemeProps(elementOf(h, "div"), "calendar-range-preview", {}),
-            [
-              dayCellStyles.previewBg,
-              prevBreaks && dayCellStyles.previewBgRadiusStart,
-              nextBreaks && dayCellStyles.previewBgRadiusEnd,
-            ],
+            withThemeProps(
+              elementOf(h, "div"),
+              isPreviewing ? "calendar-range-preview" : "calendar-range",
+              {},
+            ),
+            [dayCellStyles.band, isPreviewing && dayCellStyles.bandPreview],
           ),
         parts
           .day({
             element: withStyleX(
-              withThemeProps(elementOf(h, "button"), "calendar-day", {
-                selected: isEndpoint ? "selected" : undefined,
-                today: isToday ? "today" : undefined,
-                disabled: isDisabled ? "disabled" : undefined,
-                inRange: isInRange ? "in-range" : undefined,
-                marker: showsTodayRing
-                  ? "today-only"
-                  : showsTodayInRangeRing
-                    ? "today-in-range"
-                    : undefined,
-              }),
+              withThemeProps(elementOf(h, "button"), "calendar-day", {}),
               [
                 focusOutlineStyles.focusVisible,
                 dayCellStyles.day,
                 interactionOverlayStyles.backgroundImage,
-                isOutside && dayCellStyles.dayOutside,
-                showsTodayRing && dayCellStyles.dayToday,
-                showsTodayInRangeRing && dayCellStyles.dayTodayInRange,
-                isEndpoint && dayCellStyles.daySelected,
-                isDisabled && dayCellStyles.dayDisabled,
+                (!isPreviewing || DateTime.Equivalence(date, anchor)) &&
+                  dayCellStyles.dayPicked,
               ],
             ),
             date,
           })
-          .attr("aria-label", dayLabel)
-          .children(DAY_NUMBER.format(DateTime.getPartUtc(date, "day"))),
+          .children(calendar.dayNumber(date)),
       );
     };
     const rowGroup = elementOf(h, "tbody").attr("role", "rowgroup");
@@ -846,10 +533,7 @@ export const drawCalendar = <M>(
           withStyleX(elementOf(h, "table"), [
             monthGridStyles.daysGrid,
             hasWeekNumbers && monthGridStyles.daysGridWithNumbers,
-          ]).attr(
-            "aria-multiselectable",
-            state.mode === "range" ? "true" : undefined,
-          ),
+          ]),
         )
         .children(
           withStyleX(elementOf(h, "thead"), monthGridStyles.weekRow)
@@ -890,8 +574,8 @@ export const drawCalendar = <M>(
                     withStyleX(elementOf(h, "th"), monthGridStyles.weekNumber)
                       .attr("role", "rowheader")
                       .attr("scope", "row")
-                      .children(DAY_NUMBER.format(isoWeek(week))),
-                  ...week.map((_, index) => dayCell(week, index)),
+                      .children(isoWeek(week).toLocaleString(LOCALE)),
+                  ...week.map(dayCell),
                 ),
             ),
           ),
@@ -900,7 +584,7 @@ export const drawCalendar = <M>(
   };
   return withStyleX(
     withThemeProps(calendar.root(elementOf(h, "div")), "calendar", {
-      mode: state.mode,
+      mode: anchor === undefined ? "single" : "range",
     }),
     [calendarStyles.calendar, look.xstyle],
   ).children(
@@ -923,47 +607,22 @@ export const drawCalendar = <M>(
  * month.
  */
 export const Calendar = <M>(h: Html.H<M>, options: CalendarProps<M>) => {
-  const {
-    xstyle,
-    hasOutsideDays,
-    hasWeekNumbers,
-    hasVariableRowCount,
-    dateConstraints,
-  } = options;
-  const look: CalendarLookProps = {
-    xstyle,
-    hasOutsideDays,
-    hasWeekNumbers,
-    hasVariableRowCount,
-    dateConstraints,
+  const grid = {
+    firstDayOfWeek: options.props.firstDayOfWeek ?? 0,
+    locale: LOCALE,
+    unavailable: unavailableDays(options.props, options.dateConstraints),
   };
-  if (options.mode === "range") {
-    const { props, maxRangeSpan, minRangeSpan } = options;
-    const spans = { maxRangeSpan, minRangeSpan };
-    return HeldRangeCalendar(h, {
-      key: options.key,
-      props: { ...props, ...spans, dateConstraints },
-      onEmit: options.onEmit,
-      view: (calendar) =>
-        drawCalendar(
-          h,
-          calendar,
-          rangeState(props, calendar.anchor, spans),
-          look,
-        ),
-    });
-  }
-  const { props } = options;
-  const state = singleState(props);
-  return KitCalendar.Calendar(h, {
-    key: options.key,
-    props: {
-      ...props,
-      firstDayOfWeek: props.firstDayOfWeek ?? 0,
-      locale: LOCALE,
-      unavailable: unavailableDays(props, state, look),
-    },
-    onEmit: options.onEmit,
-    view: (calendar) => drawCalendar(h, calendar, state, look),
-  });
+  return options.mode === "range"
+    ? KitRangeCalendar.RangeCalendar(h, {
+        key: options.key,
+        props: { ...options.props, ...grid },
+        onEmit: options.onEmit,
+        view: (calendar) => drawCalendar(h, calendar, options),
+      })
+    : KitCalendar.Calendar(h, {
+        key: options.key,
+        props: { ...options.props, ...grid },
+        onEmit: options.onEmit,
+        view: (calendar) => drawCalendar(h, calendar, options),
+      });
 };
