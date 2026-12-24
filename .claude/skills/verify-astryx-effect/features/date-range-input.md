@@ -8,16 +8,18 @@ A button that shows a date range and opens a popover with presets and a calendar
 - `dri-keys`: Enter opens the popover on the first preset, Tab reaches the grid, and the arrows and Enter pick both ends, in either order.
 - `dri-dismiss`: Escape on a day first drops a started range, then closes the popover. An outside press closes it at once.
 - `dri-presets`: a preset picks its range and closes the popover, and Clear empties the field.
-- `dri-weekdays`: the calendar refuses the days `dateConstraints` refuses as either end.
+- `dri-weekdays`: the calendar refuses the days `dateConstraints` refuses as either end. A preset is never checked against `min`, `max` or `dateConstraints`.
+- `dri-touched`: moving focus into the popover doesn't mark the field touched. Leaving the field does (`data-touched` on the button).
+- `dri-read-only`: a read-only field opens its calendar, but a day press picks nothing, its presets are disabled, and it has no clear button.
 
 ## How to get to it (user POV)
 
 - `${URL}components/date-range-input`. Sources are in `site/showcase/date-range-input/examples/`. Both examples fix today at 2026-11-26, so the recipes don't depend on the date you run them.
   - "Controlled, with presets" (`DateRangeInputStay.ts`): `button "Stay: Dec 1 – Dec 5"`, with the text `2026-12-01 to 2026-12-05` and `button "Clear Stay"`. Days before today are disabled. The app's rule is 2 to 14 days, both ends counted. Presets: This weekend, Next week, Two weeks, A month (which breaks the rule).
-  - "Sizes, one month, status, loading and disabled" (`DateRangeInputStates.ts`): `button "Sprint: Select date range"` (one month, weekdays only), `Saving` (loading) and `Locked` (disabled).
+  - "Sizes, one month, status, loading, read-only and disabled" (`DateRangeInputStates.ts`): `button "Sprint: Select date range"` (one month, weekdays only), `Saving` (loading), `Booked` (read-only) and `Locked` (disabled).
 - The popover is `dialog "Choose date range"`. Day buttons are named in full, such as `Thursday, December 10, 2026`. `aria-selected` on a day's cell says it is in the committed range, and `data-range-start` and `data-range-end` on the button mark the ends of the range shown.
 - The field shows `Dec 1 – Dec 5`, in `LOCALE` (`en`, `src/locale.ts`) and with an en dash. `formatRange` in `src/DateRangeInput.ts` adds the year unless both ends are in today's year. The button's name is the label, a colon and that text, so it changes with every pick.
-- Browser test: `test/date-range-input.test.ts`, page `test/date-range-input-client/index.html` (`?weekdays` for `dateConstraints`). It writes `range=<start>..<end>` or `range=none`, then `below=<n>`, to an `<output>`. The calendar itself is in `test/calendar.test.ts`.
+- Browser test: `test/date-range-input.test.ts`, page `test/date-range-input-client/index.html` (`?weekdays` for `dateConstraints`, `?readonly`, `?zoned`). It writes `range=<start>..<end>` or `range=none` to an `<output>`. The calendar itself is in `test/calendar.test.ts`.
 
 ## Driving it with Playwright CLI and inspect
 
@@ -184,10 +186,38 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
+**Touched and read-only.** Returns `[false,true,0,"Booked: Nov 26 – Dec 2",true]`: `data-touched` on Stay with the popover open, then after an outside press, then for Booked the clear buttons, and the field and popover after two day presses.
+
+```sh
+$B --raw run-code 'async (page) => {
+  await page.reload();
+  const field = page.getByRole("button", { name: /^Stay: / });
+  const booked = page.getByRole("button", { name: /^Booked: / });
+  const dialog = page.getByRole("dialog", { name: "Choose date range", exact: true });
+  const day = (name) => dialog.getByRole("grid", { name: "November 2026", exact: true }).getByRole("button", { name, exact: true });
+  const touched = () => field.evaluate((el) => el.hasAttribute("data-touched"));
+  const inDialog = () => page.waitForFunction(() => document.activeElement?.closest("[role=dialog]"));
+  const out = [];
+  await field.click();
+  await inDialog();
+  out.push(await touched());
+  await page.getByRole("heading", { name: "DateRangeInput", exact: true }).click();
+  await dialog.waitFor({ state: "hidden" });
+  out.push(await touched());
+  out.push(await page.getByRole("button", { name: "Clear Booked", exact: true }).count());
+  await booked.click();
+  await inDialog();
+  await day("Friday, November 27, 2026").click();
+  await day("Saturday, November 28, 2026").click();
+  out.push(await booked.getAttribute("aria-label"), await dialog.isVisible());
+  return out;
+}'
+```
+
 - **Read the messages.** After the pick recipe, `list_entries` with `"filter":"messages"` and `"limit":100` shows `RequestedOpenDateRangeInput` on the instance whose path ends `DateRangeInputStay[]/AstryxDateRangeInput[]`. The calendar is under it, at `Popover[]/Dialog[]/RangeCalendar[]/Calendar[]`. The start is `ClickedDay` there and `PickedDay` on `RangeCalendar[]`. The end adds `PickedDateRangeInput` and `PickedRange` on `DateRangeInputStay[]`.
 - **End state.** `get_state` on `DateRangeInputStay[]` returns `{"range": {"start": "2026-12-10T00:00:00.000Z", "end": "2026-12-16T00:00:00.000Z"}}`. The recipe leaves the popover open, so `AstryxDateRangeInput[]` returns `{"open": true, "month": "2026-12-01T00:00:00.000Z"}`. `RangeCalendar[]` returns `{"draft": null}`, and its draft holds the start day while a pick is under way.
 - **Proof.** `$B screenshot --filename .verify/$RUN/date-range-input.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
-- **Regression.** `vp test run test/date-range-input.test.ts test/calendar.test.ts`: 3 tests. Add the bug's journey as a new case before the fix.
+- **Regression.** `vp test run test/date-range-input.test.ts test/calendar.test.ts`: 7 tests. Add the bug's journey as a new case before the fix.
 - **Look.** `vp run parity --only DateRangeInput`: 28 cases, all matching.
 
 ## Gotchas

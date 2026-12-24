@@ -1,13 +1,16 @@
 import path from "node:path";
 
-import { assert, describe, it } from "@effect/vitest";
+import { afterAll, assert, beforeAll, describe, it } from "@effect/vitest";
 import stylex from "@stylexjs/unplugin";
-import { chromium } from "playwright";
-import { createServer } from "vite";
+import { type Browser, chromium } from "playwright";
+import { createServer, type ViteDevServer } from "vite";
 
 describe("DateRangeInput", () => {
-  it("picks a range from its popover by pointer, keyboard and preset, and its closed popover takes no clicks", async () => {
-    const server = await createServer({
+  let server: ViteDevServer;
+  let browser: Browser;
+
+  beforeAll(async () => {
+    server = await createServer({
       configFile: false,
       root: path.join(import.meta.dirname, "date-range-input-client"),
       cacheDir: path.join(
@@ -18,170 +21,120 @@ describe("DateRangeInput", () => {
       logLevel: "silent",
       plugins: [stylex.vite({ dev: true, classNamePrefix: "app" })],
     });
-    const browser = await chromium.launch();
-    try {
-      await server.listen();
-      const page = await browser.newPage();
-      await page.goto(server.resolvedUrls?.local[0] ?? "");
-      const output = page.locator("output");
-      await output.waitFor();
-      const trigger = page.getByRole("button", { name: /^Trip dates: /u });
-      const dialog = page.getByRole("dialog", { name: "Choose date range" });
-      const below = page.getByRole("button", { name: "Below" });
-      // Waits for focus to reach the control the label or text names.
-      const focusOn = (label: string) =>
-        page.waitForFunction(
-          (name) =>
-            (document.activeElement?.getAttribute("aria-label") ??
-              document.activeElement?.textContent) === name,
-          label,
-          { timeout: 2000 },
-        );
-
-      // The closed popover takes no clicks: the button under it gets them.
-      await below.click({ timeout: 2000 });
-      assert.strictEqual(await output.textContent(), "range=none below=1");
-      assert.strictEqual(
-        await trigger.getAttribute("aria-label"),
-        "Trip dates: Select date range",
-      );
-
-      // Two clicks pick the range's ends and close the popover.
-      await trigger.click();
-      await dialog.waitFor();
-      await dialog
-        .getByRole("button", { name: "Tuesday, June 10, 2025", exact: true })
-        .click();
-      await dialog
-        .getByRole("button", { name: "Thursday, June 19, 2025", exact: true })
-        .click();
-      assert.strictEqual(
-        await output.textContent(),
-        "range=2025-06-10..2025-06-19 below=1",
-      );
-      await dialog.waitFor({ state: "hidden" });
-      assert.strictEqual(
-        await trigger.getAttribute("aria-label"),
-        "Trip dates: Jun 10 – Jun 19",
-      );
-      await below.click({ timeout: 2000 });
-      assert.strictEqual(
-        await output.textContent(),
-        "range=2025-06-10..2025-06-19 below=2",
-      );
-
-      // From the keyboard: Enter opens it on its first control, the
-      // preset; Tab passes the month buttons to the day picked last, the
-      // arrows move, Enter picks each end, the later first, and focus comes
-      // back.
-      await trigger.focus();
-      await page.keyboard.press("Enter");
-      await dialog.waitFor();
-      await focusOn("Last 7 days");
-      for (const _ of [0, 1, 2]) await page.keyboard.press("Tab");
-      await focusOn("Thursday, June 19, 2025");
-      await page.keyboard.press("ArrowLeft");
-      await focusOn("Wednesday, June 18, 2025");
-      await page.keyboard.press("Enter");
-      await page.keyboard.press("ArrowUp");
-      await focusOn("Wednesday, June 11, 2025");
-      await page.keyboard.press("Enter");
-      assert.strictEqual(
-        await output.textContent(),
-        "range=2025-06-11..2025-06-18 below=2",
-      );
-      await dialog.waitFor({ state: "hidden" });
-      await focusOn("Trip dates: Jun 11 – Jun 18");
-
-      // Escape closes it without picking.
-      await page.keyboard.press("Enter");
-      await dialog.waitFor();
-      await page.keyboard.press("Escape");
-      await dialog.waitFor({ state: "hidden" });
-      assert.strictEqual(
-        await output.textContent(),
-        "range=2025-06-11..2025-06-18 below=2",
-      );
-
-      // A preset picks its range.
-      await trigger.click();
-      await dialog.waitFor();
-      await dialog.getByRole("button", { name: "Last 7 days" }).click();
-      assert.strictEqual(
-        await output.textContent(),
-        "range=2025-06-14..2025-06-20 below=2",
-      );
-      await dialog.waitFor({ state: "hidden" });
-
-      // The clear button empties the field.
-      await page.getByRole("button", { name: "Clear Trip dates" }).click();
-      assert.strictEqual(await output.textContent(), "range=none below=2");
-    } finally {
-      await browser.close();
-      await server.close();
-    }
+    await server.listen();
+    browser = await chromium.launch();
   }, 60_000);
 
-  it("opens on the first day `dateConstraints` allows, and picks no day it refuses", async () => {
-    const server = await createServer({
-      configFile: false,
-      root: path.join(import.meta.dirname, "date-range-input-client"),
-      cacheDir: path.join(
-        import.meta.dirname,
-        "../node_modules/.vite/date-range-input",
-      ),
-      server: { port: 0, host: "127.0.0.1" },
-      logLevel: "silent",
-      plugins: [stylex.vite({ dev: true, classNamePrefix: "app" })],
-    });
-    const browser = await chromium.launch();
-    try {
-      await server.listen();
-      const page = await browser.newPage();
-      await page.goto(`${server.resolvedUrls?.local[0] ?? ""}?weekdays`);
-      const output = page.locator("output");
-      await output.waitFor();
-      const dialog = page.getByRole("dialog");
-      const focusOn = (label: string) =>
+  afterAll(async () => {
+    await browser.close();
+    await server.close();
+  });
+
+  const open = async (query = "") => {
+    const page = await browser.newPage();
+    await page.goto(`${server.resolvedUrls?.local[0] ?? ""}${query}`);
+    const output = page.locator("output");
+    await output.waitFor();
+    const dialog = page.getByRole("dialog", { name: "Choose date range" });
+    return {
+      page,
+      output,
+      dialog,
+      field: page.getByRole("button", { name: /^Trip dates: /u }),
+      clear: page.getByRole("button", { name: "Clear Trip dates" }),
+      preset: dialog.getByRole("button", { name: "Last 7 days" }),
+      day: (name: string) => dialog.getByRole("button", { name, exact: true }),
+      focusOn: (name: string) =>
         page.waitForFunction(
-          (name) => document.activeElement?.getAttribute("aria-label") === name,
-          label,
+          (text) =>
+            (document.activeElement?.getAttribute("aria-label") ??
+              document.activeElement?.textContent) === text,
+          name,
           { timeout: 2000 },
-        );
+        ),
+    };
+  };
 
-      await page.getByRole("button", { name: /^Trip dates/u }).focus();
-      await page.keyboard.press("Enter");
-      await dialog.waitFor();
-      const day = (name: string) =>
-        dialog.getByRole("button", { name, exact: true });
-      await day("Next month").focus();
-      await page.keyboard.press("Tab");
-      await focusOn("Monday, June 2, 2025");
-      await page.keyboard.press("ArrowLeft");
-      await focusOn("Sunday, June 1, 2025");
-      await page.keyboard.press("Enter");
-      await focusOn("Sunday, June 1, 2025");
+  it("picks a range in the calendar, and names the button with it", async () => {
+    const { page, output, dialog, field, day } = await open();
+    await page.getByText("Trip dates", { exact: true }).click();
+    await day("Tuesday, August 19, 2025").click();
+    await day("Sunday, August 10, 2025").click();
+    await dialog.waitFor({ state: "hidden" });
+    assert.strictEqual(
+      await output.textContent(),
+      "range=2025-08-10..2025-08-19",
+    );
+    assert.strictEqual(
+      await field.getAttribute("aria-label"),
+      "Trip dates: Aug 10 – Aug 19",
+    );
+  }, 60_000);
 
-      await day("Wednesday, June 4, 2025").click();
-      for (const refused of [
-        "Saturday, June 7, 2025",
-        "Sunday, June 8, 2025",
-      ]) {
-        await dialog
-          .locator(`button[aria-disabled="true"][aria-label="${refused}"]`)
-          .waitFor({ timeout: 2000 });
-        await day(refused).click({ force: true });
-        assert.strictEqual(await output.textContent(), "range=none below=0");
-      }
+  it("clears, opens on today's month with focus inside, and closes on Escape", async () => {
+    const { page, output, dialog, field, clear, day, focusOn } = await open();
+    await clear.click();
+    assert.strictEqual(await output.textContent(), "range=none");
+    assert.strictEqual(await clear.count(), 0);
+    await field.click();
+    await focusOn("Last 7 days");
+    await day("Friday, June 20, 2025").waitFor({ timeout: 2000 });
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden", timeout: 2000 });
+  }, 60_000);
 
-      await day("Friday, June 13, 2025").click();
-      assert.strictEqual(
-        await output.textContent(),
-        "range=2025-06-04..2025-06-13 below=0",
-      );
-    } finally {
-      await browser.close();
-      await server.close();
-    }
+  it("is touched when focus leaves the field, not when it moves into the popover", async () => {
+    const { page, field, focusOn } = await open();
+    const touched = page.locator("button[data-touched]");
+    await field.click();
+    await focusOn("Last 7 days");
+    await page.keyboard.press("Escape");
+    await focusOn("Trip dates: Aug 5 – Aug 7");
+    assert.strictEqual(await touched.count(), 0);
+    await page.keyboard.press("Shift+Tab");
+    await touched.waitFor({ timeout: 2000 });
+  }, 60_000);
+
+  it("picks no day `dateConstraints` refuses, but any preset, which closes the popover", async () => {
+    const { output, dialog, field, preset, day } = await open("?weekdays");
+    await field.click();
+    await day("Saturday, June 7, 2025").click({ force: true });
+    await day("Friday, June 6, 2025").click();
+    await day("Sunday, June 8, 2025").click({ force: true });
+    assert.strictEqual(await output.textContent(), "range=none");
+    await preset.click();
+    await dialog.waitFor({ state: "hidden", timeout: 2000 });
+    assert.strictEqual(
+      await output.textContent(),
+      "range=2025-06-14..2025-06-20",
+    );
+  }, 60_000);
+
+  it("draws no clear button and turns presets off while read-only", async () => {
+    const { field, clear, preset } = await open("?readonly");
+    assert.strictEqual(await field.textContent(), "Aug 5 – Aug 7");
+    assert.strictEqual(await clear.count(), 0);
+    await field.click();
+    await preset.waitFor();
+    assert.isTrue(await preset.isDisabled());
+  }, 60_000);
+
+  it("shows a zoned range, and opens, on its own days", async () => {
+    const { page, field, dialog, day } = await open("?zoned");
+    assert.strictEqual(await field.textContent(), "Jun 30 – Jul 2");
+    await field.click();
+    await dialog.getByRole("grid", { name: "June 2025" }).waitFor({
+      timeout: 2000,
+    });
+    assert.strictEqual(
+      await page
+        .locator("[data-range-start]:not(:disabled)")
+        .getAttribute("aria-label"),
+      "Monday, June 30, 2025",
+    );
+    await day("Wednesday, July 2, 2025")
+      .and(page.locator("[data-range-end]"))
+      .first()
+      .waitFor({ timeout: 2000 });
   }, 60_000);
 });

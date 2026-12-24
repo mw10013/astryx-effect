@@ -50,6 +50,11 @@ export const DateRangeInputStates = Html.component({
         props: { value: WEEK, today: TODAY },
       }),
       DateRangeInput(h, {
+        key: "read-only",
+        label: "Booked",
+        props: { value: WEEK, today: TODAY, readOnly: true },
+      }),
+      DateRangeInput(h, {
         key: "disabled",
         label: "Locked",
         size: "lg",

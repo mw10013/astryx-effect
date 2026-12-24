@@ -147,7 +147,7 @@ These come from the 52 issues of the overnight run and its undone pull requests.
 | Drawer, AppShell                               | Drags the mouse over text to select it. The drawer swipes closed.                                                          | #228, #245             | Port. Not run                                                     |
 | Tokenizer, MultiSelector                       | Creates an entry whose text is an existing item's value. The two collide, and removing the token makes a Tokenizer vanish. | #229, #246             | Port. Only the offer to create the duplicate in Tokenizer was run |
 | Tooltip                                        | Presses Escape once with a tooltip open in a dialog. Both close.                                                           | #230                   | Port                                                              |
-| DateRangeInput                                 | Presses the start day twice. A range shorter than `minRangeSpan` is accepted.                                              | #231                   | Port. Not run                                                     |
+| DateRangeInput                                 | Picks one day, or a range shorter than the app wants. The field accepts it.                                                | #231                   | The app's rule, shown with `props.invalid` and `error`            |
 | DateInput                                      | Types a date that the calendar shows as unavailable. The field accepts it.                                                 | #235                   | Kit, documented                                                   |
 | MultiSelector, Tokenizer, Typeahead            | Types text and presses Enter with no row highlighted. The list closes and the form around it submits.                      | #243, #249, #256       | Kit, documented                                                   |
 | Date and time inputs                           | Types an out-of-range date, or an unreadable date or time, and submits. The form sends the old value.                      | #251, #261, #265       | Kit, documented                                                   |
@@ -156,7 +156,6 @@ These come from the 52 issues of the overnight run and its undone pull requests.
 | MultiSelector with search                      | Types a space first in the empty search. The highlighted row is picked or removed.                                         | #262                   | Kit, documented                                                   |
 | Tokenizer, Typeahead                           | Presses a key in a read-only field. The list opens, though nothing can be picked.                                          | #266                   | Kit, documented                                                   |
 | Typeahead with a form name                     | Picks an item. Focus goes to the page.                                                                                     | #267                   | Port                                                              |
-| DateRangeInput                                 | Presses the clear button of a read-only field. The value is cleared.                                                       | #268                   | Port. Not run                                                     |
 | Typeahead                                      | Presses Escape in a dialog with the list closed. The picked value is erased and the dialog stays open.                     | #271                   | Kit, documented                                                   |
 | MultiSelector, Typeahead, DateInput            | Presses outside an open list or calendar in a dialog. Both the popup and the dialog close.                                 | #273, PR #302          | Kit. The port also passes `modal: false` in MultiSelector         |
 | NumberInput                                    | Types 90 where the limit is 50 and presses Enter. The field shows 90, and 50 is stored and sent.                           | #282                   | Kit, documented                                                   |
@@ -179,7 +178,7 @@ The four audits found these rows, before the rulings that shaped this list. `Inf
 | Controls          | 7      | 18   | 30   | 55   |
 | Total             | 76     | 57   | 80   | 213  |
 
-**Order of work:** DateRangeInput, Tooltip, Drawer, Toast, Typeahead, Tokenizer, MultiSelector, Switch and ToggleButton, CheckboxInput and the disabled look in a `Fieldset`, the click-forwarding cards, NumberInput and the text fields, FileInput, the menus, Dialog, the rest.
+**Order of work:** Tooltip, Drawer, Toast, Typeahead, Tokenizer, MultiSelector, Switch and ToggleButton, CheckboxInput and the disabled look in a `Fieldset`, the click-forwarding cards, NumberInput and the text fields, FileInput, the menus, Dialog, the rest.
 
 Two changes reach outside their own component:
 
@@ -192,15 +191,6 @@ Two changes reach outside their own component:
 
 - `NavHeadingMenu`'s 300ms hover pause stays (`NavHeadingMenu.ts:274-317`). Without it, WebKit reopens the menu under a still pointer after Escape.
 - `NavHeadingMenu` and `menuRows.ts` still remove `href` from a disabled link. The kit cancels only its click (`kit/Menu.ts:3585-3589`), and in Chromium a middle click opens the page.
-
-### DateRangeInput
-
-| What the port does                                                                          | Where                       | Effect's way                                                                                      | Verdict |
-| ------------------------------------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------- | ------- |
-| Checks each preset against the bounds and `dateConstraints`                                 | `DateRangeInput.ts:657-703` | The app supplies the presets and can refuse a range. `guide/05_state/10_who-owns-the-state.ts:13` | delete  |
-| Refuses to open while disabled                                                              | `DateRangeInput.ts:292-293` | The trigger takes `disabled`. `kit/Popover.ts:1235-1246`                                          | delete  |
-| Writes `aria-invalid` over the field's                                                      | `DateRangeInput.ts:565`     | `field.control` writes it. `kit/Field.ts:458-459`                                                 | delete  |
-| Draws the button with `field.control`, so moving to its own popover marks the field touched | `DateRangeInput.ts:555-561` | `field.focusWithin` and `field.member`. `kit/Field.ts:44-48`                                      | thin    |
 
 ### Tooltip
 

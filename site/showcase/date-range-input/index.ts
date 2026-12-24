@@ -21,9 +21,9 @@ export const showcase: Showcase = {
     },
     {
       id: "states",
-      title: "Sizes, one month, status, loading and disabled",
+      title: "Sizes, one month, status, loading, read-only and disabled",
       description:
-        "A small field with one month and weekdays only, a spinner while saving, and a disabled field.",
+        "A small field with one month and weekdays only, a spinner while saving, a read-only field, and a disabled one.",
       code: dateRangeInputStatesCode,
       render: (h) => DateRangeInputStates(h, {}),
     },
