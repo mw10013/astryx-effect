@@ -18,3 +18,17 @@ Each file describes one user journey on the docs site, how to drive it, and what
 
 - [Typeahead](./typeahead.md): the component page's keyboard journey, which covers filtering, the arrow keys, Enter, Escape and the token.
 - [Settings search](./settings-search.md): the Settings template's header search, built on Typeahead.
+- [Context menu](./context-menu.md): right-click, long press, Shift+F10 and the Menu key open it; arrows, typeahead, picks, radio rows and dismissal.
+- [Dialog](./dialog.md): Dialog and AlertDialog focus, the Tab trap, each way to close, confirm, and the form dialog's draft.
+- [Drawer](./drawer.md): open from a row, the focus trap, dismissal, swipe to close, and switching rows.
+- [Tooltip](./tooltip.md): hover delay, focus, Escape, press, `aria-describedby` and sides.
+- [InfoTip](./info-tip.md): hover, focus, pin by press, dismissal, and one open at a time.
+- [Top nav menu](./top-nav-menu.md): open by key, click and hover; arrows, Home and End, typeahead, picks and links.
+- [Multi-selector](./multi-selector.md): toggle rows without closing, search and create, sections, the selected display, and clear.
+- [Tokenizer](./tokenizer.md): pick and create tokens, Backspace, token arrow keys, remove, Escape, and the entry limit.
+- [Date input](./date-input.md): typed dates, calendar keys, dismissal, `min` and invalid input, and weekdays only.
+- [Date range input](./date-range-input.md): start and end picks, calendar keys, dismissal, presets, and weekdays only.
+- [Time input](./time-input.md): typed times, arrow stepping, rejected input, clear, and 24-hour format.
+- [Date and time input](./date-time-input.md): the date and time halves together, calendar dismissal, bounds, and empty fields.
+- [Table](./table.md): sort by press and key, multi-sort, row selection, the text filter and column filters.
+- [Chart](./chart.md): hover rows and dots, step by keyboard, and press a point by pointer or Enter.
