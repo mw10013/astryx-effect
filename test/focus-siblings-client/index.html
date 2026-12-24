@@ -973,7 +973,6 @@
         PORTS[`${port} in an InputGroup`] = {
           ...rest,
           siblings: [
-            // The group's description takes the place of the field's own.
             ...siblings.filter((sibling) => sibling !== "description"),
             "groupDescription",
             "groupStatus",
