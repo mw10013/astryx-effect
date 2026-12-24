@@ -15,7 +15,9 @@
  * row while the list stays open, and the form inputs. It emits `Picked`, the
  * whole new selection, and `Created`. With `hasSearch`, the kit's combobox
  * clears the query on a pick that it filtered, and the kit's matcher ignores
- * accents and punctuation besides case.
+ * accents and punctuation besides case. Enter in the search never submits a
+ * form, as in Astryx, and Shift+Tab closes the list and returns to the
+ * trigger, as without search; Astryx's goes on to the field before it.
  *
  * The selector holds whether its list is open, the search's text, and the
  * values selected when the list opened, so each run of options and each
@@ -24,9 +26,11 @@
  * list draws, or none of them. With `hasCreate`, so is the `Create "<query>"`
  * row, drawn first while the trimmed query equals no option's label under the
  * kit's matcher. Picking it emits `Created`, the query and the selection with
- * it added, and the app adds the option. The kit's `autoHighlight` highlights
- * the first row as the query changes, so Enter picks the create row where
- * Astryx's Enter creates with no row highlighted.
+ * it added, and the app adds the option. Unlike Astryx's, a query that is an
+ * option's value lists that option instead: a created option's value is its
+ * text, so creating it would give two options one value. The kit's
+ * `autoHighlight` highlights the first row as the query changes, so Enter
+ * picks the create row where Astryx's Enter creates with no row highlighted.
  *
  * The bordered box is a `<div>` around the kit's trigger `<button>`, as in
  * Astryx; the button's `::after` covers the box, so a press anywhere on it
@@ -643,6 +647,7 @@ const MultiSelectorMessage = UiSchema.TaggedEnum({
   RequestedOpenMultiSelector: {},
   RequestedCloseMultiSelector: {},
   RequestedMultiSelectorQuery: { query: Schema.String },
+  PressedMultiSelectorEnter: {},
   HighlightedMultiSelector: { isKey: Schema.Boolean },
   PickedMultiSelector: { value: KitSelect.SelectValue },
   ClearedMultiSelector: {},
@@ -693,12 +698,14 @@ const filter = KitCombobox.makeComboboxFilter(LOCALE);
  * matches, no dividers, and no section left empty.
  */
 const blocksOf = (
-  options: readonly MultiSelectorOption[],
+  { options, hasCreate }: HeldProps,
   first: ReadonlySet<string>,
   query: string,
 ): readonly Block[] => {
   const matches = (item: Item) =>
-    query === "" || filter.contains(item.label, query);
+    query === "" ||
+    filter.contains(item.label, query) ||
+    (hasCreate && item.value === query.trim());
   const ordered = (items: readonly Item[]) => [
     ...items.filter((item) => first.has(item.value)),
     ...items.filter((item) => !first.has(item.value)),
@@ -748,13 +755,14 @@ interface Listing {
   readonly kitItems: readonly Item[];
 }
 
-/** The create row for a query no option's label equals, as Astryx's `hasLabel`. */
+/** The create row for a query no option's value or, as Astryx's `hasLabel`, label equals. */
 const createOf = (props: HeldProps, query: string): Item | undefined => {
   const trimmed = query.trim();
   if (!props.hasCreate || trimmed === "") return undefined;
   const isTaken = itemsOf(props.options).some(
-    ({ label }) =>
-      filter.contains(label, trimmed) && filter.contains(trimmed, label),
+    ({ label, value }) =>
+      value === trimmed ||
+      (filter.contains(label, trimmed) && filter.contains(trimmed, label)),
   );
   return isTaken
     ? undefined
@@ -764,7 +772,7 @@ const createOf = (props: HeldProps, query: string): Item | undefined => {
 const listingOf = (props: HeldProps, model: HeldModel): Listing => {
   const query = props.hasSearch ? model.query : "";
   const blocks = blocksOf(
-    props.options,
+    props,
     new Set(model.open ? model.first : props.value),
     query,
   );
@@ -846,6 +854,7 @@ const HeldMultiSelector = Html.component({
       $.evolve({ open: true, first: $.props.value }),
     RequestedCloseMultiSelector: ($) => $.evolve({ open: false }),
     RequestedMultiSelectorQuery: ($, { query }) => $.evolve({ query }),
+    PressedMultiSelectorEnter: ($) => $.model,
     HighlightedMultiSelector: ($, { isKey }) =>
       $.evolve({ isKeyHighlight: isKey }),
     PickedMultiSelector: ($, { value }) => {
@@ -952,7 +961,28 @@ const HeldMultiSelector = Html.component({
           item: combobox.item,
           group: combobox.group,
           groupLabel: combobox.groupLabel,
-          search: { input: combobox.input, empty: combobox.empty },
+          search: {
+            // The kit leaves both keys to the browser: Enter with no row
+            // highlighted would submit the form around the selector, and
+            // Shift+Tab would move focus in the box with the list still open.
+            // Closing returns focus to the trigger, as the kit's select does.
+            input: p.part(combobox.input, (b) =>
+              b.on(
+                "keydown",
+                ({ alt, composing, ctrl, key, meta, shift }) => {
+                  if (composing) return undefined;
+                  if (key === "Enter") {
+                    return MultiSelectorMessage.PressedMultiSelectorEnter();
+                  }
+                  return key === "Tab" && shift && !alt && !ctrl && !meta
+                    ? MultiSelectorMessage.RequestedCloseMultiSelector()
+                    : undefined;
+                },
+                { preventDefault: true },
+              ),
+            ),
+            empty: combobox.empty,
+          },
         }),
       });
     }
@@ -1030,7 +1060,7 @@ export interface MultiSelectorLookProps extends FieldLookProps {
   readonly selectAllLabel?: string | undefined;
   /** A search field at the top of the list, which filters it. */
   readonly hasSearch?: boolean | undefined;
-  /** With `hasSearch`, a `Create "<query>"` row first while no option's label is the query. */
+  /** With `hasSearch`, a `Create "<query>"` row first while no option's label or value is the query. */
   readonly hasCreate?: boolean | undefined;
   /** The search field's placeholder; "Search…" by default. */
   readonly searchPlaceholder?: string | undefined;
