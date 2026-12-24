@@ -20,7 +20,9 @@ import { type BuiltInIconName, Icon, type IconProps } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
 import type { NamespacedIconName } from "./icons.ts";
 import { InputGroup } from "./InputGroup.ts";
+import { MultiSelector } from "./MultiSelector.ts";
 import { NumberInput } from "./NumberInput.ts";
+import { Selector } from "./Selector.ts";
 import { SideNav, type SideNavRenderMode } from "./SideNav.ts";
 import { SideNavHeading } from "./SideNavHeading.ts";
 import { SideNavItem } from "./SideNavItem.ts";
@@ -741,8 +743,8 @@ const renderTextInput = (props: TextInputProps<never>) =>
   renderView((h) => TextInput(h, props));
 
 const attrOf = (html: string, tag: string, name: string) =>
-  new RegExp(`<${tag} [^>]*\\s${name}="(?<value>[^"]*)"`, "u").exec(html)
-    ?.groups?.value;
+  new RegExp(`<${tag}[^>]*\\s${name}="(?<value>[^"]*)"`, "u").exec(html)?.groups
+    ?.value;
 
 describe("TextInput", () => {
   it.effect("names the input by its label and describes it", () =>
@@ -849,6 +851,30 @@ describe("FileInput", () => {
         FileInput(h, { label: "Resume", props: {} }),
       );
       assert.isUndefined(attrOf(html, "button", "aria-describedby"));
+    }),
+  );
+});
+
+describe("Selector and MultiSelector", () => {
+  const options = [{ value: "ada", label: "Ada" }];
+  const look = {
+    label: "Owner",
+    status: { type: "warning", message: "On leave" },
+  } as const;
+
+  it.effect("describe their trigger by a warning's message", () =>
+    Effect.gen(function* () {
+      for (const view of [
+        (h: Html.H<never>) =>
+          Selector(h, { ...look, props: { items: options, value: "ada" } }),
+        (h: Html.H<never>) =>
+          MultiSelector(h, { ...look, options, props: { value: ["ada"] } }),
+      ]) {
+        const html = yield* renderView(view);
+        const id = attrOf(html, "button", "aria-describedby");
+        assert.isDefined(id);
+        assert.match(html, new RegExp(`id="${id}"[^>]*>On leave<`, "u"));
+      }
     }),
   );
 });

@@ -31,7 +31,6 @@ import {
   type FieldLookStatusType,
   type FieldStatusType,
   type FieldStatusVariant,
-  resolveOptionality,
   statusBorderStyles,
   statusHoverShadowStyles,
   TextField,
@@ -455,37 +454,38 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
   const group = options.inputGroup;
   const isInGroup = group !== undefined;
   const size = options.size ?? group?.size ?? "md";
-  const { invalid, ...props } = options.props;
-  const { isRequired } = resolveOptionality(options);
-  return HeldTokenizer(h, {
+  const { invalid: _invalid, ...props } = options.props;
+  return TextField(h, {
+    id: "tokenizer",
     key: options.key,
-    props: {
-      align: "start",
-      sideOffset: 4,
-      collisionPadding: LAYER_GUTTER,
-      limit: 10,
-      autoHighlight: true,
-      ...props,
-      disabled: props.disabled === true || group?.isDisabled === true,
-      required: props.required ?? isRequired,
-    },
-    onEmit: options.onEmit,
-    view: (combobox) =>
-      TextField(h, {
-        id: "tokenizer",
-        look: options,
-        props: { disabled: props.disabled, invalid },
-        error: options.error,
-        inputGroup: group,
-        control: ({
-          control,
-          status,
-          isAttached,
-          isDisabled,
-          describedBy,
-          name,
-          boxXstyle,
-        }) => {
+    look: options,
+    props: options.props,
+    error: options.error,
+    inputGroup: group,
+    control: ({
+      control,
+      status,
+      isAttached,
+      isDisabled,
+      isRequired,
+      describedBy,
+      name,
+      boxXstyle,
+    }) =>
+      HeldTokenizer(h, {
+        key: options.key,
+        props: {
+          align: "start",
+          sideOffset: 4,
+          collisionPadding: LAYER_GUTTER,
+          limit: 10,
+          autoHighlight: true,
+          ...props,
+          disabled: isDisabled,
+          required: props.required ?? isRequired,
+        },
+        onEmit: options.onEmit,
+        view: (combobox) => {
           const { selectedItems } = combobox;
           const hasTokens = selectedItems.length > 0;
           const isLocked = isDisabled || combobox.readOnly;
@@ -564,71 +564,64 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
               .attr("aria-label", options.label)
               .children(...tokens, input),
           ];
-          return [
-            withStyleX(
-              withThemeProps(
-                combobox.inputGroup(elementOf(h, "div")),
-                "tokenizer",
-                {
-                  size,
-                  status,
-                  disabled: isDisabled ? "disabled" : undefined,
-                },
-              ),
-              [
-                wrapperStyles.base,
-                wrapperStyles.textField,
-                styles.wrapper,
-                hasTokens && styles.wrapperWithTokens,
-                sizeStyles[size],
-                isDisabled && wrapperStyles.disabled,
-                status !== undefined && statusBorderStyles[status],
-                status !== undefined &&
-                  !isDisabled &&
-                  statusHoverShadowStyles[status],
-                isInGroup && styles.inGroupWrapper,
-                boxXstyle,
-                options.controlXstyle,
-              ],
+          return withStyleX(
+            withThemeProps(
+              combobox.inputGroup(elementOf(h, "div")),
+              "tokenizer",
+              {
+                size,
+                status,
+                disabled: isDisabled ? "disabled" : undefined,
+              },
+            ),
+            [
+              wrapperStyles.base,
+              wrapperStyles.textField,
+              styles.wrapper,
+              hasTokens && styles.wrapperWithTokens,
+              sizeStyles[size],
+              isDisabled && wrapperStyles.disabled,
+              status !== undefined && statusBorderStyles[status],
+              status !== undefined &&
+                !isDisabled &&
+                statusHoverShadowStyles[status],
+              isInGroup && styles.inGroupWrapper,
+              boxXstyle,
+              options.controlXstyle,
+            ],
+          )
+            .attr("aria-label", options.label)
+            .style(
+              reserve === undefined || isInGroup
+                ? {}
+                : { [END_LANE_RESERVE_VAR]: reserve },
             )
-              .attr("aria-label", options.label)
-              .style(
-                reserve === undefined || isInGroup
-                  ? {}
-                  : { [END_LANE_RESERVE_VAR]: reserve },
-              )
-              .children(
-                isInGroup
-                  ? withStyleX(
+            .children(
+              isInGroup
+                ? withStyleX(elementOf(h, "div"), styles.inGroupTrack).children(
+                    withStyleX(
                       elementOf(h, "div"),
-                      styles.inGroupTrack,
-                    ).children(
-                      withStyleX(
-                        elementOf(h, "div"),
-                        styles.inGroupTrackContent,
-                      ).children(...row),
-                    )
-                  : row,
-                lane.length > 0 &&
-                  withStyleX(elementOf(h, "div"), [
-                    styles.endSection,
-                    endSectionSizeStyles[size],
-                    isInGroup && styles.inGroupEndSection,
-                    isInGroup &&
-                      hasTokens &&
-                      styles.inGroupEndSectionWithTokens,
-                  ]).children(
-                    hasSpinnerRoom &&
-                      withStyleX(elementOf(h, "span"), styles.spinnerRoom),
-                    clear !== undefined && clearButton(h, "Clear all", clear),
-                    statusIcon,
-                  ),
-              ),
-            typeaheadPopup(h, combobox, {
-              size,
-              emptySearchText: options.emptySearchText,
-            }),
-          ];
+                      styles.inGroupTrackContent,
+                    ).children(...row),
+                  )
+                : row,
+              lane.length > 0 &&
+                withStyleX(elementOf(h, "div"), [
+                  styles.endSection,
+                  endSectionSizeStyles[size],
+                  isInGroup && styles.inGroupEndSection,
+                  isInGroup && hasTokens && styles.inGroupEndSectionWithTokens,
+                ]).children(
+                  hasSpinnerRoom &&
+                    withStyleX(elementOf(h, "span"), styles.spinnerRoom),
+                  clear !== undefined && clearButton(h, "Clear all", clear),
+                  statusIcon,
+                ),
+              typeaheadPopup(h, combobox, {
+                size,
+                emptySearchText: options.emptySearchText,
+              }),
+            );
         },
       }),
   });

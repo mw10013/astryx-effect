@@ -4,8 +4,12 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlServer from "effect/ui/html/HtmlServer";
+import * as HtmlLocator from "effect/ui/html/testing/HtmlLocator";
+import * as HtmlPlay from "effect/ui/html/testing/HtmlPlay";
 import * as Fieldset from "effect/ui/kit/Fieldset";
 import * as TimeField from "effect/ui/kit/TimeField";
+import * as Locator from "effect/ui/testing/Locator";
+import * as TestHost from "effect/ui/testing/TestHost";
 import type * as View from "effect/ui/View";
 
 import { CheckboxList } from "#astryx-effect/CheckboxList.ts";
@@ -114,29 +118,31 @@ const FIELDS: Readonly<Record<string, Draw>> = {
     Typeahead(h, { ...look, props: { ...state, items, value: "ada" } }),
 };
 
-const render = (draw: Draw, disabled: { fieldset: boolean; field: boolean }) =>
-  HtmlServer.renderToHtml(
-    Html.component({
-      name: "Host",
-      model: Schema.Struct({}),
-      message: Schema.Never,
-    }).make({
-      init: () => ({}),
-      update: ($) => $.model,
-      view: (h) =>
-        Fieldset.Fieldset(h, {
-          props: { disabled: disabled.fieldset },
-          view: (fieldset) =>
-            fieldset
-              .root(h.fieldset)
-              .children(
-                fieldset.legend(h.div).children("Stock"),
-                draw(h, { invalid: true, disabled: disabled.field }),
-              ),
-        }),
-    }),
-    {},
-  ).pipe(Effect.map(({ html }) => html));
+const form = (draw: Draw, disabled: { fieldset: boolean; field: boolean }) =>
+  Html.component({
+    name: "Host",
+    model: Schema.Struct({}),
+    message: Schema.Never,
+  }).make({
+    init: () => ({}),
+    update: ($) => $.model,
+    view: (h) =>
+      Fieldset.Fieldset(h, {
+        props: { disabled: disabled.fieldset },
+        view: (fieldset) =>
+          fieldset
+            .root(h.fieldset)
+            .children(
+              fieldset.legend(h.div).children("Stock"),
+              draw(h, { invalid: true, disabled: disabled.field }),
+            ),
+      }),
+  });
+
+const render = (...options: Parameters<typeof form>) =>
+  HtmlServer.renderToHtml(form(...options), {}).pipe(
+    Effect.map(({ html }) => html),
+  );
 
 const classes = (html: string) => html.match(/class="[^"]*"/gu);
 
@@ -158,5 +164,21 @@ describe("a field in a disabled fieldset", () => {
         assert.notDeepEqual(classes(inFieldset), classes(enabled));
         assert.deepStrictEqual(classes(inFieldset), classes(disabled));
       }),
+  );
+
+  it.effect.each([
+    ["Tokenizer", FIELDS.Tokenizer],
+    ["Typeahead", FIELDS.Typeahead],
+  ] as const)("%s opens no list when its box is pressed", ([name, draw]) =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(
+        form(draw, { fieldset: true, field: false }),
+        {},
+      );
+      yield* play.click(Locator.className(`astryx-${name.toLowerCase()}`));
+      yield* play
+        .expect(HtmlLocator.role("combobox"))
+        .toHaveAttribute("aria-expanded", "false");
+    }).pipe(Effect.provide(TestHost.layer())),
   );
 });

@@ -42,7 +42,6 @@ import {
   type FieldLookStatusType,
   type FieldStatusType,
   type FieldStatusVariant,
-  resolveOptionality,
   statusBorderStyles,
   statusHoverShadowStyles,
   TextField,
@@ -291,6 +290,7 @@ const positionerStyles = stylex.create({
     paddingInline: 0,
     backgroundColor: "transparent",
     overflow: "visible",
+    cursor: "auto",
   },
 });
 
@@ -509,7 +509,7 @@ export const typeaheadPopup = <M>(
   const selected = new Set(combobox.selectedItems.map(({ value }) => value));
   return combobox
     .positioner(
-      withStyleX(elementOf(h, "div"), [
+      withStyleX(elementOf(h, "div").key("popup"), [
         layerTextReset.reset,
         positionerStyles.base,
       ]),
@@ -609,38 +609,39 @@ export const typeaheadPopup = <M>(
 export const Typeahead = <M>(h: Html.H<M>, options: TypeaheadOptions<M>) => {
   const group = options.inputGroup;
   const size = options.size ?? group?.size ?? "md";
-  const { invalid, ...props } = options.props;
-  const { isRequired } = resolveOptionality(options);
+  const { invalid: _invalid, ...props } = options.props;
   const selectedLabel = labelOf(props);
-  return HeldTypeahead(h, {
+  return TextField(h, {
+    id: "typeahead",
     key: options.key,
-    props: {
-      align: "start",
-      sideOffset: 4,
-      collisionPadding: LAYER_GUTTER,
-      limit: 10,
-      autoHighlight: true,
-      ...props,
-      disabled: props.disabled === true || group?.isDisabled === true,
-      required: props.required ?? isRequired,
-    },
-    onEmit: options.onEmit,
-    view: (combobox) =>
-      TextField(h, {
-        id: "typeahead",
-        look: options,
-        props: { disabled: props.disabled, invalid },
-        error: options.error,
-        inputGroup: group,
-        control: ({
-          control,
-          status,
-          isAttached,
-          isDisabled,
-          describedBy,
-          name,
-          boxXstyle,
-        }) => {
+    look: options,
+    props: options.props,
+    error: options.error,
+    inputGroup: group,
+    control: ({
+      control,
+      status,
+      isAttached,
+      isDisabled,
+      isRequired,
+      describedBy,
+      name,
+      boxXstyle,
+    }) =>
+      HeldTypeahead(h, {
+        key: options.key,
+        props: {
+          align: "start",
+          sideOffset: 4,
+          collisionPadding: LAYER_GUTTER,
+          limit: 10,
+          autoHighlight: true,
+          ...props,
+          disabled: isDisabled,
+          required: props.required ?? isRequired,
+        },
+        onEmit: options.onEmit,
+        view: (combobox) => {
           const clear =
             options.hasClear !== false && !isDisabled && !combobox.readOnly
               ? combobox.clear({ element: elementOf(h, "button") })
@@ -653,85 +654,83 @@ export const Typeahead = <M>(h: Html.H<M>, options: TypeaheadOptions<M>) => {
               "input-status-icon",
               { size: "md", status },
             );
-          return [
-            withStyleX(
-              withThemeProps(
-                combobox.inputGroup(elementOf(h, "div")),
-                "typeahead",
-                { size, status },
-              ),
-              [
-                wrapperStyles.base,
-                wrapperStyles.textField,
-                styles.wrapper,
-                wrapperSizeStyles[size],
-                status !== undefined && statusBorderStyles[status],
-                status !== undefined &&
-                  !isDisabled &&
-                  statusHoverShadowStyles[status],
-                isDisabled && wrapperStyles.disabled,
-                boxXstyle,
-                options.controlXstyle,
-              ],
-            ).children(
-              options.startIcon !== undefined &&
-                Icon(h, {
-                  icon: options.startIcon,
-                  size: "sm",
-                  color: "secondary",
-                }),
-              withStyleX(elementOf(h, "div"), styles.contentLane).children(
-                withStyleX(combobox.input(control(h.input)), [
-                  typeaheadInputStyles.input,
-                  isDisabled && typeaheadInputStyles.disabled,
-                  selectedLabel !== "" && styles.inputUnderToken,
-                ])
-                  .attr("placeholder", props.placeholder)
-                  .attr("enterkeyhint", "search")
-                  .attr(
-                    "autofocus",
-                    options.hasAutoFocus === true ? "" : undefined,
-                  )
-                  .attr("aria-label", name)
-                  .attr("aria-describedby", describedBy),
-                // After the input: drawn before it, a token that comes or
-                // goes makes the renderer rebuild the kit's input wrapper.
-                selectedLabel !== "" &&
-                  Token(h, {
-                    label: selectedLabel,
-                    size,
-                    isDisabled,
-                    xstyle: styles.tokenOverlay,
-                  }).attr("aria-hidden", "true"),
-              ),
-              (clear !== undefined || statusIcon !== false) &&
-                withStyleX(elementOf(h, "div"), styles.endLane).children(
-                  clear !== undefined &&
-                    Button(h, {
-                      label: "Clear selection",
-                      variant: "ghost",
-                      size: "sm",
-                      isIconOnly: true,
-                      icon: withThemeProps(
-                        Icon(h, {
-                          icon: "close",
-                          color: "secondary",
-                          size: "sm",
-                        }),
-                        "input-clear-icon",
-                        {},
-                      ),
-                      element: withThemeProps(clear, "input-clear-button", {}),
-                      xstyle: clearStyles.button,
-                    }),
-                  statusIcon,
-                ),
+          return withStyleX(
+            withThemeProps(
+              combobox.inputGroup(elementOf(h, "div")),
+              "typeahead",
+              { size, status },
             ),
+            [
+              wrapperStyles.base,
+              wrapperStyles.textField,
+              styles.wrapper,
+              wrapperSizeStyles[size],
+              status !== undefined && statusBorderStyles[status],
+              status !== undefined &&
+                !isDisabled &&
+                statusHoverShadowStyles[status],
+              isDisabled && wrapperStyles.disabled,
+              boxXstyle,
+              options.controlXstyle,
+            ],
+          ).children(
+            options.startIcon !== undefined &&
+              Icon(h, {
+                icon: options.startIcon,
+                size: "sm",
+                color: "secondary",
+              }),
+            withStyleX(elementOf(h, "div"), styles.contentLane).children(
+              withStyleX(combobox.input(control(h.input)), [
+                typeaheadInputStyles.input,
+                isDisabled && typeaheadInputStyles.disabled,
+                selectedLabel !== "" && styles.inputUnderToken,
+              ])
+                .attr("placeholder", props.placeholder)
+                .attr("enterkeyhint", "search")
+                .attr(
+                  "autofocus",
+                  options.hasAutoFocus === true ? "" : undefined,
+                )
+                .attr("aria-label", name)
+                .attr("aria-describedby", describedBy),
+              // After the input: drawn before it, a token that comes or
+              // goes makes the renderer rebuild the kit's input wrapper.
+              selectedLabel !== "" &&
+                Token(h, {
+                  label: selectedLabel,
+                  size,
+                  isDisabled,
+                  xstyle: styles.tokenOverlay,
+                }).attr("aria-hidden", "true"),
+            ),
+            (clear !== undefined || statusIcon !== false) &&
+              withStyleX(elementOf(h, "div"), styles.endLane).children(
+                clear !== undefined &&
+                  Button(h, {
+                    label: "Clear selection",
+                    variant: "ghost",
+                    size: "sm",
+                    isIconOnly: true,
+                    icon: withThemeProps(
+                      Icon(h, {
+                        icon: "close",
+                        color: "secondary",
+                        size: "sm",
+                      }),
+                      "input-clear-icon",
+                      {},
+                    ),
+                    element: withThemeProps(clear, "input-clear-button", {}),
+                    xstyle: clearStyles.button,
+                  }),
+                statusIcon,
+              ),
             typeaheadPopup(h, combobox, {
               size,
               emptySearchText: options.emptySearchText,
             }),
-          ];
+          );
         },
       }),
   });
