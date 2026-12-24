@@ -341,7 +341,7 @@ const horizontalLabelsStyles = stylex.create({
 const ATTACHED_OVERLAP = `var(--_field-status-overlap, ${spacingVars["--spacing-1-5"]})`;
 
 // Copied from Astryx 0.7.23 `FieldStatus/FieldStatus.tsx`.
-export const statusStyles = stylex.create({
+const statusStyles = stylex.create({
   base: {
     outlineWidth: { default: null, "@media (forced-colors: active)": "1px" },
     outlineStyle: { default: null, "@media (forced-colors: active)": "solid" },
@@ -385,7 +385,7 @@ export const statusStyles = stylex.create({
 });
 
 // Copied from Astryx 0.7.23 `FieldStatus/FieldStatus.tsx`.
-export const statusColorStyles = stylex.create({
+const statusColorStyles = stylex.create({
   warning: {
     backgroundColor: colorVars["--color-warning-muted"],
     color: colorVars["--color-on-warning-muted"],
@@ -401,7 +401,7 @@ export const statusColorStyles = stylex.create({
 });
 
 // Copied from Astryx 0.7.23 `Field/FieldLabel.tsx`.
-export const labelStyles = stylex.create({
+const labelStyles = stylex.create({
   labelGroup: {
     display: "flex",
     flexDirection: "column",
@@ -607,6 +607,139 @@ export interface GroupFieldControl extends FieldControl {
 const size = (value: SizeValue | undefined) =>
   typeof value === "number" ? `${String(value)}px` : value;
 
+/** A field's label, with its description below it when it has one. */
+export const fieldLabel = <M>(
+  h: Html.H<M>,
+  field: FieldParts,
+  options: {
+    /** The kit part that names the control. */
+    readonly element: ElementOf<M, "div"> | ElementOf<M, "label">;
+    readonly look: Pick<
+      FieldLookProps,
+      | "label"
+      | "isLabelHidden"
+      | "description"
+      | "isOptional"
+      | "isRequired"
+      | "formLayout"
+    >;
+    readonly isDisabled: boolean;
+    /** Drawn before the label's text. */
+    readonly icon?: View.Input<M> | undefined;
+    readonly labelXstyle?: stylex.StyleXStyles | undefined;
+    readonly groupXstyle?: stylex.StyleXStyles | undefined;
+    readonly descriptionXstyle?: stylex.StyleXStyles | undefined;
+  },
+) => {
+  const { look } = options;
+  const isLabelHidden = look.isLabelHidden === true;
+  const { marker } = resolveOptionality(look);
+  const label = withStyleX(withThemeProps(options.element, "field-label", {}), [
+    labelStyles.label,
+    options.labelXstyle,
+    options.isDisabled && labelStyles.labelDisabled,
+    isLabelHidden && labelStyles.srOnly,
+  ]).children(
+    options.icon,
+    look.label,
+    marker !== null &&
+      withStyleX(elementOf(h, "span"), labelStyles.optionalRequired).children(
+        h.span.attr("aria-hidden", "true").children(" ∙ "),
+        marker,
+      ),
+  );
+  return look.description === undefined
+    ? label
+    : withStyleX(elementOf(h, "div"), [
+        labelStyles.labelGroup,
+        options.groupXstyle,
+        isLabelHidden && labelStyles.labelGroupHidden,
+      ]).children(
+        label,
+        withStyleX(field.description(h.span), [
+          labelStyles.description,
+          options.descriptionXstyle,
+          isLabelHidden && labelStyles.srOnly,
+        ]).children(look.description),
+      );
+};
+
+/**
+ * What a field says below its control: the kit's error while it is invalid
+ * and enabled, else the caller's `status`. `describedBy` is the id of a
+ * `status` message, which the kit doesn't point the control at.
+ */
+export const fieldStatus = <M>(
+  h: Html.H<M>,
+  field: FieldParts,
+  options: {
+    /** The id of a `status` message's box. */
+    readonly id: string;
+    readonly error: string | undefined;
+    readonly status: FieldLookProps["status"];
+    readonly variant: FieldStatusVariant;
+    readonly xstyle?: stylex.StyleXStyles | undefined;
+  },
+) => {
+  const isError = field.invalid && !field.disabled;
+  const status: FieldStatusType | undefined = isError
+    ? "error"
+    : options.status?.type;
+  const message = (isError ? options.error : options.status?.message) ?? "";
+  const isAttached = options.variant === "attached";
+  const box =
+    status === undefined || message === ""
+      ? // Astryx's fallback for an error without a message, so assistive
+        // technology hears the error. Not an alert, as Astryx's isn't.
+        field
+          .error(
+            withStyleX(
+              elementOf(h, "span"),
+              visuallyHiddenStyles.visuallyHidden,
+            ),
+          )
+          ?.attr("role", undefined)
+          .children("Invalid value")
+      : withStyleX(
+          withThemeProps(
+            field.error(h.div) ??
+              h.div.attr("id", options.id).attr("role", "status"),
+            "field-status",
+            { type: status, variant: options.variant },
+          ),
+          [
+            statusStyles.base,
+            isAttached ? statusStyles.attached : statusStyles.detached,
+            statusColorStyles[status],
+            options.xstyle,
+          ],
+        ).children(
+          isAttached
+            ? message
+            : withStyleX(
+                elementOf(h, "span"),
+                statusStyles.detachedContent,
+              ).children(
+                withStyleX(
+                  elementOf(h, "span"),
+                  statusStyles.detachedIcon,
+                ).children(
+                  withThemeProps(
+                    Icon(h, { icon: status, size: "sm" }),
+                    "field-status-icon",
+                    { type: status },
+                  ),
+                ),
+                h.span.children(message),
+              ),
+        );
+  return {
+    status,
+    describedBy: message !== "" && !isError ? options.id : undefined,
+    box,
+  };
+};
+
 /**
  * A labelled field with Astryx's look. Draws the label, the description
  * when there is one, the bordered box that `control` draws, and the message
@@ -690,7 +823,7 @@ export const TextField = <M>(
       );
   }
   const isLabelHidden = look.isLabelHidden === true;
-  const { isRequired, marker } = resolveOptionality(look);
+  const { isRequired } = resolveOptionality(look);
   const isAttached = look.statusVariant !== "detached";
   const { description } = look;
   const showsDescription = description !== undefined && !isLabelHidden;
@@ -706,37 +839,13 @@ export const TextField = <M>(
     },
     view: (field) => {
       const isDisabled = field.disabled;
-      const isError = field.invalid && !isDisabled;
-      const status: FieldStatusType | undefined = isError
-        ? "error"
-        : look.status?.type;
-      const message = (isError ? options.error : look.status?.message) ?? "";
-      const label = withStyleX(
-        withThemeProps(
-          options.isGroup === true
-            ? field.legend(elementOf(h, "div"))
-            : (options.label ?? field.label(h.label)),
-          "field-label",
-          {},
-        ),
-        [
-          labelStyles.label,
-          horizontalLabelsStyles.label,
-          showsDescription && horizontalLabelsStyles.labelBesideDescription,
-          isDisabled && labelStyles.labelDisabled,
-          isLabelHidden && labelStyles.srOnly,
-        ],
-      ).children(
-        look.label,
-        marker !== null &&
-          withStyleX(
-            elementOf(h, "span"),
-            labelStyles.optionalRequired,
-          ).children(
-            h.span.attr("aria-hidden", "true").children(" ∙ "),
-            marker,
-          ),
-      );
+      const { status, describedBy, box } = fieldStatus(h, field, {
+        id: statusId,
+        error: options.error,
+        status: look.status,
+        variant: isAttached ? "attached" : "detached",
+        xstyle: isAttached ? fieldStyles.attachedStatusLayer : undefined,
+      });
       const control = options.control({
         control: field.control,
         member: field.member,
@@ -747,10 +856,7 @@ export const TextField = <M>(
         isFocused: field.focused,
         isRequired,
         describedBy:
-          [
-            message !== "" && !isError ? statusId : undefined,
-            describesRequired ? requiredId : undefined,
-          ]
+          [describedBy, describesRequired ? requiredId : undefined]
             .filter((id) => id !== undefined)
             .join(" ") || undefined,
       });
@@ -759,55 +865,6 @@ export const TextField = <M>(
         withStyleX(elementOf(h, "span"), visuallyHiddenStyles.visuallyHidden)
           .attr("id", requiredId)
           .children("Required");
-      const statusBox =
-        status === undefined || message === ""
-          ? null
-          : withStyleX(
-              withThemeProps(
-                field.error(h.div) ??
-                  h.div.attr("id", statusId).attr("role", "status"),
-                "field-status",
-                { type: status, variant: isAttached ? "attached" : "detached" },
-              ),
-              [
-                statusStyles.base,
-                isAttached ? statusStyles.attached : statusStyles.detached,
-                statusColorStyles[status],
-                isAttached && fieldStyles.attachedStatusLayer,
-              ],
-            ).children(
-              isAttached
-                ? message
-                : withStyleX(
-                    elementOf(h, "span"),
-                    statusStyles.detachedContent,
-                  ).children(
-                    withStyleX(
-                      elementOf(h, "span"),
-                      statusStyles.detachedIcon,
-                    ).children(
-                      withThemeProps(
-                        Icon(h, { icon: status, size: "sm" }),
-                        "field-status-icon",
-                        { type: status },
-                      ),
-                    ),
-                    h.span.children(message),
-                  ),
-            );
-      // Astryx's fallback for an error without a message, so assistive
-      // technology hears the error. Not an alert, as Astryx's isn't.
-      const fallback =
-        message === "" &&
-        field
-          .error(
-            withStyleX(
-              elementOf(h, "span"),
-              visuallyHiddenStyles.visuallyHidden,
-            ),
-          )
-          ?.attr("role", undefined)
-          .children("Invalid value");
       return withStyleX(
         withThemeProps(
           field.root(
@@ -824,27 +881,27 @@ export const TextField = <M>(
         ],
         { width: size(look.width) },
       ).children(
-        description === undefined
-          ? label
-          : withStyleX(elementOf(h, "div"), [
-              labelStyles.labelGroup,
-              horizontalLabelsStyles.labelGroup,
-              isLabelHidden && labelStyles.labelGroupHidden,
-            ]).children(
-              label,
-              withStyleX(field.description(h.span), [
-                labelStyles.description,
-                horizontalLabelsStyles.secondColumn,
-                isLabelHidden && labelStyles.srOnly,
-              ]).children(description),
-            ),
+        fieldLabel(h, field, {
+          element:
+            options.isGroup === true
+              ? field.legend(elementOf(h, "div"))
+              : (options.label ?? field.label(h.label)),
+          look,
+          isDisabled,
+          labelXstyle: [
+            horizontalLabelsStyles.label,
+            showsDescription && horizontalLabelsStyles.labelBesideDescription,
+          ],
+          groupXstyle: horizontalLabelsStyles.labelGroup,
+          descriptionXstyle: horizontalLabelsStyles.secondColumn,
+        }),
         withStyleX(elementOf(h, "div"), [
           isAttached
             ? [fieldStyles.inputStatusWrapper, fieldStyles.stretch]
             : horizontalLabelsStyles.detached,
           horizontalLabelsStyles.secondColumn,
           showsDescription && horizontalLabelsStyles.belowDescription,
-        ]).children(control, fallback, statusBox),
+        ]).children(control, box),
         required,
       );
     },

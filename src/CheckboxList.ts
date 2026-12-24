@@ -1,32 +1,21 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `CheckboxList` and `CheckboxListItem`, ported from Astryx 0.7.23
- * `CheckboxList/CheckboxList.tsx` and `CheckboxList/CheckboxListItem.tsx` to
- * an Effect UI view function over the kit's `CheckboxGroup` and `Field`.
- * Each row draws Astryx's `List` and `ListItem` looks, copied from
- * `List/List.tsx` and `List/ListItem.tsx`, which keep them private, and
- * `item.ts`'s `Item` look, around this repo's `CheckboxInput`, as Astryx
- * draws a `CheckboxInput` in each row. The field around the list is `field.ts`'s,
- * with the label as the group's legend.
+ * Astryx's `CheckboxList` and `CheckboxListItem`: the kit's `CheckboxGroup`
+ * inside its `Field`, with the look of Astryx 0.7.23
+ * `CheckboxList/CheckboxList.tsx` and `CheckboxList/CheckboxListItem.tsx`.
+ * `List/List.tsx`'s and `List/ListItem.tsx`'s styles are copied here.
  *
- * The behavior props, `key`, `props`, `onEmit`, `error` and each item's
- * `value`, `parent` and `disabled`, are the kit's, as
- * `effect/ui/kit/CheckboxGroup`, `effect/ui/kit/Checkbox` and
- * `effect/ui/kit/Field` document them. The look props keep Astryx's names.
- * An item with `parent` is the kit's parent checkbox, ticked while every
- * other item is and indeterminate while some are, where Astryx takes a
- * standalone item's `isChecked` and `onCheck`.
- *
- * A row's label and description are a `<label>` for its checkbox, so a
- * click on them toggles it, where Astryx forwards a click anywhere on the
- * row; the checkbox is named by the row's label and described by its
- * description, as Astryx's is.
+ * The behavior is the kit's, as `effect/ui/kit/CheckboxGroup`,
+ * `effect/ui/kit/Checkbox` and `effect/ui/kit/Field` document it. An item
+ * with `parent` is the kit's parent checkbox, where Astryx takes a standalone
+ * item's `isChecked` and `onCheck`.
  *
  * Left out: `aria-label` on an item, whose label is text; the pending
- * spinner; the touch press paint and hit band; a required group's native
- * validity, so `isRequired` only marks the label; the disabled message's
- * tooltip, which is a `title` on the group instead.
+ * spinner; the touch press paint and hit band; a click on the row's padding or
+ * `endContent` toggling it; a required group's native validity, so
+ * `isRequired` only marks the label; the disabled message's tooltip, which is
+ * a `title` on the group instead.
  */
 
 import {
@@ -38,12 +27,18 @@ import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex
 import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
 import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
+import * as Checkbox from "effect/ui/kit/Checkbox";
 import * as CheckboxGroup from "effect/ui/kit/CheckboxGroup";
 import type * as Field from "effect/ui/kit/Field";
 import type * as View from "effect/ui/View";
 
-import { CheckboxInput } from "./CheckboxInput.ts";
-import { type FieldLookProps, TextField } from "./field.ts";
+import { checkboxBox } from "./CheckboxInput.ts";
+import {
+  type FieldLookProps,
+  type GroupFieldControl,
+  TextField,
+} from "./field.ts";
+import { indicatorScope } from "./indicatorMarkers.stylex";
 import {
   elementOf,
   type OmittedProps,
@@ -89,6 +84,12 @@ const rowStyles = stylex.create({
   },
   noRadius: {
     borderRadius: 0,
+  },
+  // Not Astryx's: names the checkbox and forwards a click to it, without a
+  // box of its own.
+  label: {
+    display: "contents",
+    cursor: "inherit",
   },
   // `CheckboxListItem`'s checked row.
   selected: {
@@ -207,6 +208,106 @@ export const CheckboxListItemOmittedProps = {
   },
 } satisfies OmittedProps;
 
+/** One row: its checkbox drawn on the field's `member`, in the one `<label>`. */
+const listItem = <M>(
+  h: Html.H<M>,
+  list: CheckboxListProps<M>,
+  item: CheckboxListItemProps<M>,
+  member: GroupFieldControl["member"],
+) => {
+  const density = list.density ?? "balanced";
+  const hasDividers = list.hasDividers === true;
+  return Checkbox.Checkbox(h, {
+    key: item.value,
+    props: {
+      value: item.value,
+      parent: item.parent,
+      disabled: item.disabled,
+      readOnly: list.props.readOnly,
+    },
+    view: (checkbox) => {
+      const isInteractive = !checkbox.readOnly;
+      const isSelected =
+        checkbox.checked && !checkbox.disabled && isInteractive;
+      const align = item.align ?? "center";
+      const isFirstLine = align === "first-line";
+      const labelId = h.id("checkbox-list-label", item.value);
+      const descriptionId = h.id("checkbox-list-description", item.value);
+      return withStyleX(
+        withThemeProps(
+          withThemeProps(elementOf(h, "li"), "item", {
+            density,
+            align,
+            disabled: checkbox.disabled ? "disabled" : undefined,
+          }),
+          "list-item",
+          { selected: isSelected ? "selected" : undefined },
+        ),
+        [
+          focusOutlineStyles.focusWithin,
+          itemStyles.root,
+          densityStyles[density],
+          align === "start" && itemStyles.alignStart,
+          isFirstLine && itemStyles.alignFirstLine,
+          isInteractive && itemStyles.interactive,
+          isInteractive && interactionOverlayStyles.backgroundColor,
+          checkbox.disabled && itemStyles.disabled,
+          hasDividers && rowStyles.withDivider,
+          hasDividers && rowStyles.noRadius,
+          isSelected && rowStyles.selected,
+        ],
+      ).children(
+        withStyleX(elementOf(h, "label"), rowStyles.label).children(
+          withStyleX(elementOf(h, "span"), [
+            itemStyles.startContent,
+            isFirstLine && itemStyles.firstLineSlot,
+            !checkbox.disabled && indicatorScope,
+          ]).children(
+            checkboxBox(
+              h,
+              checkbox,
+              // The label holds the description too, which describes the
+              // checkbox and doesn't name it.
+              item.description === undefined
+                ? member(h.button)
+                : member(h.button).attrs({
+                    "aria-labelledby": labelId,
+                    "aria-describedby": descriptionId,
+                  }),
+              density === "compact" ? "sm" : "md",
+            ),
+          ),
+          withStyleX(elementOf(h, "span"), [
+            itemStyles.content,
+            checkbox.disabled && itemStyles.disabledContent,
+          ]).children(
+            withStyleX(elementOf(h, "span"), [
+              itemStyles.label,
+              itemStyles.singleTruncate,
+            ])
+              .attr("id", labelId)
+              .children(item.label),
+            item.description !== undefined &&
+              withStyleX(elementOf(h, "span"), [
+                itemStyles.description,
+                typeof item.description === "string" &&
+                  itemStyles.singleTruncate,
+              ])
+                .attr("id", descriptionId)
+                .children(item.description),
+          ),
+        ),
+        item.endContent !== undefined &&
+          withStyleX(elementOf(h, "span"), [
+            itemStyles.endContent,
+            isFirstLine && itemStyles.firstLineSlot,
+            checkbox.disabled && itemStyles.disabledContent,
+          ]).children(item.endContent),
+      );
+    },
+  });
+};
+
 /**
  * A labelled group of checkboxes with Astryx's look, over the kit's
  * `CheckboxGroup`. A click on a row's checkbox, label or description, or
@@ -221,11 +322,6 @@ export const CheckboxList = <M>(
 ) => {
   const density = props.density ?? "balanced";
   const hasDividers = props.hasDividers === true;
-  const isReadOnly = props.props.readOnly === true;
-  const checkboxSize = density === "compact" ? "sm" : "md";
-  const allValues = items.flatMap((item) =>
-    item.parent === true ? [] : [item.value],
-  );
   return TextField(h, {
     id: "checkbox-list",
     key: props.key,
@@ -237,7 +333,9 @@ export const CheckboxList = <M>(
       CheckboxGroup.CheckboxGroup(h, {
         props: {
           value: props.props.value,
-          allValues,
+          allValues: items.flatMap((item) =>
+            item.parent === true ? [] : [item.value],
+          ),
           disabled: isDisabled,
           name: props.props.name,
         },
@@ -251,6 +349,7 @@ export const CheckboxList = <M>(
             ),
             [props.controlXstyle],
           )
+            .attr("aria-describedby", describedBy)
             .attr("title", isDisabled ? props.disabledMessage : undefined)
             .children(
               withStyleX(
@@ -262,115 +361,7 @@ export const CheckboxList = <M>(
               )
                 .attr("role", "list")
                 .children(
-                  items.map((item) => {
-                    const isItemDisabled = isDisabled || item.disabled === true;
-                    const isChecked =
-                      item.parent === true
-                        ? allValues.length > 0 &&
-                          allValues.every((value) =>
-                            props.props.value.includes(value),
-                          )
-                        : props.props.value.includes(item.value);
-                    const isCheckedRow =
-                      isChecked && !isItemDisabled && !isReadOnly;
-                    const isInteractive = !isReadOnly;
-                    const align = item.align ?? "center";
-                    const id = h.id("checkbox-list-item", item.value);
-                    const labelId = h.id("checkbox-list-label", item.value);
-                    const descriptionId = h.id(
-                      "checkbox-list-description",
-                      item.value,
-                    );
-                    const hasDescription = item.description !== undefined;
-                    const isFirstLine = align === "first-line";
-                    return withStyleX(
-                      withThemeProps(
-                        withThemeProps(elementOf(h, "li"), "item", {
-                          density,
-                          align,
-                          disabled: isItemDisabled ? "disabled" : undefined,
-                        }),
-                        "list-item",
-                        { selected: isCheckedRow ? "selected" : undefined },
-                      ),
-                      [
-                        focusOutlineStyles.focusWithin,
-                        itemStyles.root,
-                        densityStyles[density],
-                        align === "start" && itemStyles.alignStart,
-                        isFirstLine && itemStyles.alignFirstLine,
-                        isInteractive && itemStyles.interactive,
-                        isInteractive &&
-                          interactionOverlayStyles.backgroundColor,
-                        isItemDisabled && itemStyles.disabled,
-                        hasDividers && rowStyles.withDivider,
-                        hasDividers && rowStyles.noRadius,
-                        isCheckedRow && rowStyles.selected,
-                      ],
-                    )
-                      .attr(
-                        "aria-disabled",
-                        isItemDisabled ? "true" : undefined,
-                      )
-                      .children(
-                        withStyleX(elementOf(h, "span"), [
-                          itemStyles.startContent,
-                          isFirstLine && itemStyles.firstLineSlot,
-                        ]).children(
-                          CheckboxInput(h, {
-                            key: item.value,
-                            label: item.label,
-                            isLabelHidden: true,
-                            size: checkboxSize,
-                            props: {
-                              id,
-                              value: item.value,
-                              parent: item.parent,
-                              disabled: item.disabled,
-                              readOnly: isReadOnly,
-                            },
-                            element: member(h.button)
-                              .attr("aria-labelledby", labelId)
-                              .attr(
-                                "aria-describedby",
-                                [
-                                  hasDescription ? descriptionId : undefined,
-                                  describedBy,
-                                ]
-                                  .filter((part) => part !== undefined)
-                                  .join(" ") || undefined,
-                              ),
-                          }),
-                        ),
-                        withStyleX(elementOf(h, "label"), [
-                          itemStyles.content,
-                          isItemDisabled && itemStyles.disabledContent,
-                        ])
-                          .attr("for", id)
-                          .children(
-                            withStyleX(elementOf(h, "span"), [
-                              itemStyles.label,
-                              itemStyles.singleTruncate,
-                            ])
-                              .attr("id", labelId)
-                              .children(item.label),
-                            hasDescription &&
-                              withStyleX(elementOf(h, "span"), [
-                                itemStyles.description,
-                                typeof item.description === "string" &&
-                                  itemStyles.singleTruncate,
-                              ])
-                                .attr("id", descriptionId)
-                                .children(item.description),
-                          ),
-                        item.endContent !== undefined &&
-                          withStyleX(elementOf(h, "span"), [
-                            itemStyles.endContent,
-                            isFirstLine && itemStyles.firstLineSlot,
-                            isItemDisabled && itemStyles.disabledContent,
-                          ]).children(item.endContent),
-                      );
-                  }),
+                  items.map((item) => listItem(h, props, item, member)),
                 ),
             ),
       }),

@@ -8,6 +8,7 @@ import * as Fieldset from "effect/ui/kit/Fieldset";
 import * as TimeField from "effect/ui/kit/TimeField";
 import type * as View from "effect/ui/View";
 
+import { CheckboxInput } from "#astryx-effect/CheckboxInput.ts";
 import { CheckboxList } from "#astryx-effect/CheckboxList.ts";
 import { DateInput } from "#astryx-effect/DateInput.ts";
 import { DateRangeInput } from "#astryx-effect/DateRangeInput.ts";
@@ -41,6 +42,8 @@ type Draw = (
 ) => View.Input<never>;
 
 const FIELDS: Readonly<Record<string, Draw>> = {
+  CheckboxInput: (h, state) =>
+    CheckboxInput(h, { ...look, props: { ...state, checked: false } }),
   CheckboxList: (h, state) =>
     CheckboxList(h, { ...look, props: { ...state, value: ["ada"] } }, items),
   DateInput: (h, state) =>
@@ -78,7 +81,9 @@ const FIELDS: Readonly<Record<string, Draw>> = {
     MultiSelector(h, {
       ...look,
       hasClear: true,
-      options: items,
+      // Disabled in every state: a fieldset reaches the closed list's
+      // checkboxes, and the selector's own `disabled` doesn't.
+      options: items.map((item) => ({ ...item, disabled: true })),
       props: { ...state, value: ["ada"] },
     }),
   NumberInput: (h, state) =>

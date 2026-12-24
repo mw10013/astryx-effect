@@ -9,6 +9,8 @@ import { loose } from "#parity/shared/astryx.ts";
 // in a span as the port draws it.
 const toAstryxCheckboxInputProps = ({
   props,
+  error,
+  status,
   labelIcon,
   ...look
 }: NodeOf<"CheckboxInput">["props"]) => ({
@@ -22,6 +24,7 @@ const toAstryxCheckboxInputProps = ({
   isDisabled: props.disabled,
   isReadOnly: props.readOnly,
   htmlName: props.name,
+  status: props.invalid === true ? { type: "error", message: error } : status,
 });
 
 export const renderers: Renderers = {

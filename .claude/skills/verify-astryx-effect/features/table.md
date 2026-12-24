@@ -418,7 +418,7 @@ $B --raw run-code 'async (page) => {
 
 - **Read the messages.** `list_entries` with `"filter":"messages"` and `"limit":60` shows:
   - Sort: one `ChangedSort` per press on the path ending `Example[table/sort]/TableSort[]`. The table and its Sort button have no instance of their own. A key press shows the source `click`, because the browser turns Enter and Space on a button into one.
-  - Selection: `ClickedRoot` on `TableSelection[]/Checkbox[__xds_selection-INV-1039]` (select-all is `Checkbox[__xds_selection]`), which causes `ChangedSelection` on `TableSelection[]`. `get_entry` on `ClickedRoot` shows the event `{"_tag": "Toggled", "checked": false}`. Enter logs `PressedEnter` with no event.
+  - Selection: `ClickedRoot` on `TableSelection[]/Field[__xds_selection-INV-1039]/Checkbox[]` (select-all is under `Field[__xds_selection]`), which causes `ChangedSelection` on `TableSelection[]`. `get_entry` on `ClickedRoot` shows the event `{"_tag": "Toggled", "checked": false}`. Enter logs `PressedEnter` with no event.
   - Text filter: one `ChangedQuery` per input on `TableFilter[]`.
   - Column filter: on `TableColumnFilters[]/AstryxTableFilter[summary]`, `RequestedOpenFilter`, one `DraftedFilter` per letter, then `AppliedFilter`, which causes `ChangedFilter` on `TableColumnFilters[]`. The kit's rows are on the same path plus `/Popover[]` and `/Popover[]/Dialog[]`.
 - **End state.** `get_state` returns `{"sort": []}` on `TableSort[]` after the keyboard sort, `{"selectedKeys": ["INV-1042", "INV-1041"]}` on `TableSelection[]` after the keyboard selection, and `{"filters": {}}` on `TableColumnFilters[]` after Clear filters. With `zzz` applied, `filters` was `{"status": "scheduled", "summary": "zzz"}`.
