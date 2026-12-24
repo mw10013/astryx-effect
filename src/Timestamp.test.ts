@@ -70,6 +70,28 @@ describe("Timestamp", () => {
     }),
   );
 
+  it.effect.each([
+    [{ days: 1 }, "yesterday"],
+    [{ days: 27 }, "27 days ago"],
+    [{ months: 1 }, "1 month ago"],
+    [{ days: 360 }, "11 months ago"],
+    [{ years: 1 }, "1 year ago"],
+    [{ months: -1 }, "in 1 month"],
+  ] as const)(
+    "counts calendar months and years: %o reads %s",
+    ([after, text]) =>
+      Effect.gen(function* () {
+        assert.strictEqual(
+          yield* serverText({
+            value: VALUE,
+            format: "relative",
+            now: DateTime.add(AT, after),
+          }),
+          text,
+        );
+      }),
+  );
+
   it.effect("reads the clock once mounted, and again while live", () =>
     Effect.gen(function* () {
       yield* TestClock.setTime(DateTime.toEpochMillis(AT) + 5000);

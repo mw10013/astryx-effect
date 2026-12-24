@@ -445,6 +445,10 @@ export const unavailableDays = (
   ).filter((date) => dateConstraints.some((allows) => !allows(date)));
 };
 
+/** One picked day as `drawCalendar`'s `value`. */
+export const dayRange = (day: DateTime.DateTime | null) =>
+  day && { start: day, end: day };
+
 /**
  * Draws the kit's calendar parts with Astryx's look: the header with its
  * month buttons and title, and each month's grid. `DateInput` draws its
@@ -453,10 +457,14 @@ export const unavailableDays = (
 export const drawCalendar = <M>(
   h: Html.H<M>,
   calendar: CalendarGridParts<M>,
+  value: RangeCalendarKitProps["value"],
   look: Omit<CalendarLookProps, "dateConstraints"> = {},
 ) => {
   const { anchor } = calendar;
   const isPreviewing = anchor !== undefined && anchor !== null;
+  const range = isPreviewing ? dayRange(anchor) : value;
+  const start = range && DateTime.removeTime(range.start);
+  const end = range && DateTime.removeTime(range.end);
   const hasOutsideDays = look.hasOutsideDays !== false;
   const hasWeekNumbers = look.hasWeekNumbers === true;
   const navButton = (
@@ -497,6 +505,14 @@ export const drawCalendar = <M>(
         parts.month,
       );
       if (isOutside && !hasOutsideDays) return cell;
+      const isEnd = [start, end].some(
+        (day) => day !== null && DateTime.Equivalence(date, day),
+      );
+      const isInRange =
+        anchor !== undefined &&
+        start !== null &&
+        end !== null &&
+        DateTime.between(date, { minimum: start, maximum: end });
       return cell.children(
         anchor !== undefined &&
           withStyleX(
@@ -520,6 +536,11 @@ export const drawCalendar = <M>(
               ],
             ),
             date,
+          })
+          // The theme matches these values, where the kit's are empty.
+          .attrs({
+            ...(isEnd && { "data-selected": "selected" }),
+            ...(isInRange && { "data-in-range": "in-range" }),
           })
           .children(calendar.dayNumber(date)),
       );
@@ -624,12 +645,14 @@ export const Calendar = <M>(h: Html.H<M>, options: CalendarProps<M>) => {
         key: options.key,
         props: { ...options.props, ...grid },
         onEmit: options.onEmit,
-        view: (calendar) => drawCalendar(h, calendar, options),
+        view: (calendar) =>
+          drawCalendar(h, calendar, options.props.value, options),
       })
     : KitCalendar.Calendar(h, {
         key: options.key,
         props: { ...options.props, ...grid },
         onEmit: options.onEmit,
-        view: (calendar) => drawCalendar(h, calendar, options),
+        view: (calendar) =>
+          drawCalendar(h, calendar, dayRange(options.props.value), options),
       });
 };

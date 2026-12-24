@@ -36,6 +36,7 @@ import { Button } from "./Button.ts";
 import {
   type CalendarLookProps,
   DateConstraints,
+  dayRange,
   drawCalendar,
   unavailableDays,
 } from "./Calendar.ts";
@@ -108,6 +109,12 @@ const clearStyles = stylex.create({
   button: {
     height: "20px",
     flexShrink: 0,
+  },
+  // Gives the glyph back the pointer events that Button's icon box drops, for
+  // a theme's hover on it.
+  glyphPointer: {
+    display: "contents",
+    pointerEvents: "auto",
   },
 });
 
@@ -338,10 +345,12 @@ export const clearButton = <M>(
     variant: "ghost",
     size: "sm",
     isIconOnly: true,
-    icon: withThemeProps(
-      Icon(h, { icon: "close", color: "secondary", size: "sm" }),
-      "input-clear-icon",
-      {},
+    icon: withStyleX(elementOf(h, "span"), clearStyles.glyphPointer).children(
+      withThemeProps(
+        Icon(h, { icon: "close", color: "secondary", size: "sm" }),
+        "input-clear-icon",
+        {},
+      ),
     ),
     element: withThemeProps(element, "input-clear-button", {}),
     xstyle: clearStyles.button,
@@ -402,7 +411,11 @@ export const dateSegment = <M>(
  * mounted while closed, so a day that has focus as the popover closes hands
  * it back to the button.
  */
-export const datePopover = <M>(h: Html.H<M>, picker: DatePickerParts<M>) =>
+export const datePopover = <M>(
+  h: Html.H<M>,
+  picker: DatePickerParts<M>,
+  value: DateInputProps["value"],
+) =>
   picker
     .positioner(
       withStyleX(elementOf(h, "div"), [
@@ -423,7 +436,7 @@ export const datePopover = <M>(h: Html.H<M>, picker: DatePickerParts<M>) =>
         ],
       )
         .attr("aria-label", "Choose date")
-        .children(drawCalendar(h, picker)),
+        .children(drawCalendar(h, picker, dayRange(value))),
     );
 
 /** The spinner and the attached status icon at the end of a field's box. */
@@ -540,7 +553,7 @@ export const DateInput = <M>(h: Html.H<M>, options: DateInputOptions<M>) => {
                 ...fieldEnd(h, { isLoading, status, isAttached }),
               ],
             }),
-            datePopover(h, picker),
+            datePopover(h, picker, props.value),
           ];
         },
       }),
