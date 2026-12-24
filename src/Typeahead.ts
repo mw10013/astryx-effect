@@ -361,9 +361,8 @@ const labelOf = (props: TypeaheadProps): string => {
 
 /**
  * The kit's `Combobox` with `open`, the input's text, and whether the value
- * is being edited in its Model. It passes `Picked`
- * on. Its parts are the kit's, its `inputGroup` the bordered box, and
- * `showToken`.
+ * is being edited in its Model. It passes `Picked` on. Its parts are the
+ * kit's, its `inputGroup` the bordered box, and `showToken`.
  */
 const HeldTypeahead = Html.component({
   name: "AstryxTypeahead",

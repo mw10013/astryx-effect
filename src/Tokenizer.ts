@@ -28,10 +28,11 @@
  * matches otherwise. The picks are items, value and label, so a token keeps
  * its label once the results no longer hold it.
  *
- * The tokenizer holds whether its list is open and the query, and grants
- * the requests `Typeahead` grants. With `hasEntriesOnFocus`, focus opens
- * the list; without it the list opens from `minQueryLength` characters. At
- * `maxEntries` the input hides and the list stays shut.
+ * The tokenizer holds whether its list is open and the query, and refuses to
+ * close on an Enter with no row highlighted, as `Typeahead` does. With
+ * `hasEntriesOnFocus`, focus opens the list; without it the list opens from
+ * `minQueryLength` characters. At `maxEntries` the input hides and the list
+ * stays shut.
  *
  * Each token sits in the kit's chip, a `<div>` that takes focus with the
  * arrow keys, where Astryx's token is the row's item. Unlike Astryx's, a
@@ -350,9 +351,8 @@ const valuesOf = (value: KitCombobox.ComboboxValue): readonly string[] =>
 
 /**
  * The kit's `Combobox` with `multiple`, holding `open` and the query in its
- * Model. It turns each kit pick into the picked
- * items. Its parts are the kit's, its `inputGroup` the bordered box, and
- * `isAtMax`.
+ * Model. It turns each kit pick into the picked items. Its parts are the
+ * kit's, its `inputGroup` the bordered box, and `isAtMax`.
  */
 const HeldTokenizer = Html.component({
   name: "AstryxTokenizer",
