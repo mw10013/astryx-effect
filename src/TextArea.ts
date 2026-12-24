@@ -1,25 +1,16 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `TextArea`, ported from Astryx 0.7.23 `TextArea/TextArea.tsx` to
- * an Effect UI view function over the kit's `Field`, whose `control` takes a
- * `<textarea>`. The field around it is `field.ts`'s, shared with
- * `TextInput`.
+ * Astryx's `TextArea`: a `<textarea>` as the control of the kit's `Field`,
+ * with the look of Astryx 0.7.23 `TextArea/TextArea.tsx`.
  *
- * The behavior props, `key`, `props`, `onUpdate`, `error` and `element`,
- * follow the kit's `Field` and `Input`. The kit has no text-area view
- * function, so this one writes the value, `disabled` and the `input`
- * handler as `Input` does.
- * `props.value` is what the text area shows, and `onUpdate` is what every
- * edit sends. Without `onUpdate`, an `input` handler on the caller's
- * `element` stays, for a caller that needs the selection with the value.
+ * The behavior is the kit's, as `effect/ui/kit/Field` documents it. The kit's
+ * `Input` takes only an `<input>`, so the value and `onUpdate` go on the
+ * `<textarea>` here.
  *
  * A field stretched by `containerXstyle`, with a box stretched by
  * `controlXstyle`, stretches its text area, so a text area can fill a
  * dialog; Astryx's keeps the height `rows` gives it.
- *
- * Unlike Astryx's, a disabled text area is natively `disabled`, as the kit's
- * controls are, so it leaves the tab order.
  *
  * Left out: `statusVariant: 'tooltip'`, which hides the status message behind
  * hover and focus; use `attached` or `detached` (#146).
@@ -140,10 +131,10 @@ export interface TextAreaLookProps extends FieldLookProps, TextEntryLookProps {
   readonly rows?: number | undefined;
   /** The native `maxlength`, in UTF-16 code units. */
   readonly htmlMaxLength?: number | undefined;
-  /** The native `spellcheck`, on by default. */
+  /** The native `spellcheck`; left out, the browser decides. */
   readonly hasSpellCheck?: boolean | undefined;
   readonly hasAutoFocus?: boolean | undefined;
-  /** The native `name`, left out while disabled. */
+  /** The native `name`. */
   readonly htmlName?: string | undefined;
   /** The native `autocomplete`. */
   readonly autoComplete?: string | undefined;
@@ -251,28 +242,6 @@ export const TextAreaOmittedProps = {
 
 const flag = (on: boolean) => (on ? "" : undefined);
 
-const withValue = <M>(
-  element: TextAreaElement<M>,
-  props: TextAreaBehaviorProps<M>["props"],
-  onUpdate: TextAreaBehaviorProps<M>["onUpdate"],
-): TextAreaElement<M> => {
-  const disabled = props.disabled === true;
-  return element.forward((node) => {
-    if (onUpdate !== undefined && node.handlers.input !== undefined) {
-      throw new Error(
-        "TextArea: the element already handles input, which onUpdate would replace. Send the message from onUpdate",
-      );
-    }
-    const textarea = node
-      .value(props.value)
-      .attrs({ "aria-disabled": undefined, "data-disabled": flag(disabled) })
-      .disabled(disabled);
-    return !disabled && onUpdate !== undefined
-      ? textarea.on("input", ({ value }) => onUpdate({ value }))
-      : textarea;
-  });
-};
-
 /**
  * A labelled multi-line text field with Astryx's look. Draws the label, the
  * description when there is one, and the bordered text area; the field keeps
@@ -297,45 +266,35 @@ export const TextArea = <M>(h: Html.H<M>, props: TextAreaProps<M>) => {
       describedBy,
     }) => {
       const hasIcon = status !== undefined && isAttached;
-      const textarea = withValue(
-        control(
-          withTextEntry(
-            withStyleX(
-              withThemeProps(
-                props.element ?? h.textarea,
-                "text-area-control",
-                {},
-              ),
-              [
-                styles.textarea,
-                styles.textareaStretch,
-                sizeStyles[areaSize],
-                isDisabled && styles.textareaDisabled,
-                hasIcon && styles.textareaWithStatus,
-              ],
+      const textarea = control(
+        withTextEntry(
+          withStyleX(
+            withThemeProps(
+              props.element ?? h.textarea,
+              "text-area-control",
+              {},
             ),
-            props,
-          )
-            .attr("name", isDisabled ? undefined : props.htmlName)
-            .attr("placeholder", props.placeholder)
-            .attr("rows", String(props.rows ?? 3))
-            .attr(
-              "maxlength",
-              props.htmlMaxLength === undefined
-                ? undefined
-                : String(props.htmlMaxLength),
-            )
-            .attr("autocomplete", props.autoComplete)
-            .attr("spellcheck", String(props.hasSpellCheck ?? true))
-            .attr("readonly", flag(isReadOnly))
-            .attr("autofocus", flag(props.hasAutoFocus === true))
-            .attr("data-autofocus", flag(props.hasAutoFocus === true))
-            .attr("aria-required", isRequired ? "true" : undefined)
-            .attr("aria-describedby", describedBy),
-        ),
-        { value: props.props.value, disabled: isDisabled },
-        props.onUpdate,
-      );
+            [
+              styles.textarea,
+              styles.textareaStretch,
+              sizeStyles[areaSize],
+              isDisabled && styles.textareaDisabled,
+              hasIcon && styles.textareaWithStatus,
+            ],
+          ),
+          props,
+        )
+          .attr("name", props.htmlName)
+          .attr("placeholder", props.placeholder)
+          .attr("rows", String(props.rows ?? 3))
+          .attr("maxlength", props.htmlMaxLength?.toString())
+          .attr("autocomplete", props.autoComplete)
+          .attr("spellcheck", props.hasSpellCheck?.toString())
+          .attr("readonly", flag(isReadOnly))
+          .attr("autofocus", flag(props.hasAutoFocus === true))
+          .attr("required", flag(isRequired))
+          .attr("aria-describedby", describedBy),
+      ).value(props.props.value);
       return withStyleX(
         withThemeProps(elementOf(h, "div"), "text-area", {
           size: areaSize,
@@ -356,7 +315,9 @@ export const TextArea = <M>(h: Html.H<M>, props: TextAreaProps<M>) => {
           props.controlXstyle,
         ],
       ).children(
-        textarea,
+        props.onUpdate === undefined
+          ? textarea
+          : textarea.on("input", props.onUpdate),
         hasIcon &&
           withStyleX(elementOf(h, "span"), styles.endSlot).children(
             withThemeProps(

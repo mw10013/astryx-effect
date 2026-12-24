@@ -1,19 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `TextInput`, ported from Astryx 0.7.23 `TextInput/TextInput.tsx`
- * to an Effect UI view function over the kit's `Field` and `Input`. The
- * field around it, its label, description and message box, is `field.ts`'s,
- * shared with `TextArea`.
+ * Astryx's `TextInput`: the kit's `Input` inside its `Field`, with the look of
+ * Astryx 0.7.23 `TextInput/TextInput.tsx`.
  *
- * The behavior props, `key`, `props`, `onUpdate`, `error` and `element`,
- * are the kit's, as `effect/ui/kit/Field` and `effect/ui/kit/Input` document
- * them. The look props keep Astryx's names. `Input` shows `props.value` and
- * sends `onUpdate` on every edit.
- *
- * Unlike Astryx's, a disabled input is natively `disabled`, as the kit's
- * `Input` makes it, so it leaves the tab order; Astryx keeps it focusable
- * with `aria-disabled`, and its focus ring for that case is left out.
+ * The behavior is the kit's, as `effect/ui/kit/Input` and
+ * `effect/ui/kit/Field` document it.
  *
  * Left out: `statusVariant: 'tooltip'`, which hides the status message behind
  * hover and focus; use `attached` or `detached` (#146).
@@ -139,7 +131,7 @@ export const inputRowSizeStyles = stylex.create({
 
 /** The props that draw the field, with Astryx's names and values. */
 export interface TextInputLookProps extends FieldLookProps, TextEntryLookProps {
-  /** The native `type`, `text` by default. */
+  /** The native `type`. */
   readonly type?: TextInputType | undefined;
   /** `md` by default. */
   readonly size?: TextInputSize | undefined;
@@ -147,7 +139,7 @@ export interface TextInputLookProps extends FieldLookProps, TextEntryLookProps {
   readonly isReadOnly?: boolean | undefined;
   readonly placeholder?: string | undefined;
   readonly hasAutoFocus?: boolean | undefined;
-  /** The native `name`, left out while disabled. */
+  /** The native `name`. */
   readonly htmlName?: string | undefined;
   /** The native `autocomplete`. */
   readonly autoComplete?: string | undefined;
@@ -269,24 +261,18 @@ export const TextInput = <M>(h: Html.H<M>, props: TextInputProps<M>) => {
           ]),
           props,
         )
-          .attr("type", props.type ?? "text")
-          .attr("name", isDisabled ? undefined : props.htmlName)
+          .attr("type", props.type)
+          .attr("name", props.htmlName)
           .attr("placeholder", props.placeholder)
           .attr("autocomplete", props.autoComplete)
-          .attr(
-            "spellcheck",
-            props.hasSpellCheck === undefined
-              ? undefined
-              : String(props.hasSpellCheck),
-          )
+          .attr("spellcheck", props.hasSpellCheck?.toString())
           .attr("readonly", flag(isReadOnly))
           .attr("autofocus", flag(props.hasAutoFocus === true))
-          .attr("data-autofocus", flag(props.hasAutoFocus === true))
-          .attr("aria-required", isRequired ? "true" : undefined)
+          .attr("required", flag(isRequired))
           .attr("aria-label", name)
           .attr("aria-describedby", describedBy),
       ),
-      props: { value: props.props.value, disabled: isDisabled },
+      props: props.props,
       onUpdate: props.onUpdate,
     });
     return withStyleX(

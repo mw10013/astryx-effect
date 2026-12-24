@@ -19,6 +19,8 @@ import { HStack } from "./HStack.ts";
 import { type BuiltInIconName, Icon, type IconProps } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
 import type { NamespacedIconName } from "./icons.ts";
+import { InputGroup } from "./InputGroup.ts";
+import { NumberInput } from "./NumberInput.ts";
 import { SideNav, type SideNavRenderMode } from "./SideNav.ts";
 import { SideNavHeading } from "./SideNavHeading.ts";
 import { SideNavItem } from "./SideNavItem.ts";
@@ -755,7 +757,7 @@ describe("TextInput", () => {
       assert.isDefined(id);
       assert.strictEqual(attrOf(html, "label", "for"), id);
       assert.strictEqual(attrOf(html, "input", "aria-invalid"), "true");
-      assert.strictEqual(attrOf(html, "input", "aria-required"), "true");
+      assert.match(html, /<input [^>]*\srequired/u);
       assert.include(html, 'value="Ada"');
       const describedBy = attrOf(html, "input", "aria-describedby") ?? "";
       const [description, error] = describedBy.split(" ");
@@ -785,19 +787,26 @@ describe("TextInput", () => {
       }
     }),
   );
-
-  it.effect("disables the input natively and drops its name", () =>
-    Effect.gen(function* () {
-      const html = yield* renderTextInput({
-        label: "Name",
-        props: { value: "", disabled: true },
-        htmlName: "name",
-      });
-      assert.match(html, /<input [^>]*disabled/u);
-      assert.isUndefined(attrOf(html, "input", "name"));
-    }),
-  );
 });
+
+it.effect("InputGroup draws two keyed NumberInputs", () =>
+  Effect.gen(function* () {
+    const html = yield* renderView((h) =>
+      InputGroup(h, { label: "Range", props: {} }, (inputGroup) =>
+        ["From", "To"].map((label) =>
+          NumberInput(h, {
+            key: label,
+            label,
+            props: { value: 1 },
+            inputGroup,
+          }),
+        ),
+      ),
+    );
+    assert.include(html, 'aria-label="Range From"');
+    assert.include(html, 'aria-label="Range To"');
+  }),
+);
 
 describe("FileInput", () => {
   const describedByOf = (html: string) =>
