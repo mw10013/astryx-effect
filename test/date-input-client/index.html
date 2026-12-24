@@ -44,6 +44,7 @@
               label: "Start date",
               hasClear: true,
               width: 280,
+              ...(query.has("warning") && { status: { type: "warning" } }),
               ...(weekdaysOnly && { dateConstraints: [isWeekday] }),
               props: {
                 value: model.date,
