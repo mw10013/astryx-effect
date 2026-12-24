@@ -147,7 +147,7 @@ export interface Subject {
   /** Its folder's name, and its port's. */
   readonly name: string;
   readonly parts: {
-    /** More than one name where a side draws the closed field as another control. */
+    /** More than one name for a group, or where a side draws the closed field as another control. */
     readonly field: readonly PartName[];
     readonly clear?: PartName;
     readonly own?: Readonly<Record<string, PartName>>;
