@@ -781,13 +781,18 @@ export const Typeahead = <M>(h: Html.H<M>, options: TypeaheadOptions<M>) => {
                   color: "secondary",
                 }),
               withStyleX(elementOf(h, "div"), styles.contentLane).children(
+                // Keyed: with a `name` or `required` the kit draws the input
+                // in a span, which an unkeyed token's span would take over,
+                // and the redrawn input would lose focus.
                 showToken &&
                   Token(h, {
                     label: selectedLabel,
                     size,
                     isDisabled,
                     xstyle: styles.tokenOverlay,
-                  }).attr("aria-hidden", "true"),
+                  })
+                    .key("token")
+                    .attr("aria-hidden", "true"),
                 withStyleX(combobox.input(control(h.input)), [
                   typeaheadInputStyles.input,
                   isDisabled && typeaheadInputStyles.disabled,
