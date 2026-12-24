@@ -85,8 +85,7 @@ const refused = {
 };
 const accepted = { ariaInvalid: null, alerts: [] };
 
-/** What a submit of `time` logs: a `DateTimeInput` posts nothing itself. */
-const submit = (field: Field, time: string) =>
+const submitLog = (field: Field, time: string) =>
   field === "time" ? `posts=${time} holds=${time}` : `holds=${time}`;
 
 describe("time fields in a form", () => {
@@ -119,7 +118,7 @@ describe("time fields in a form", () => {
         await page.keyboard.press("Enter");
         assert.deepStrictEqual(await seen(page), {
           ...accepted,
-          output: `value=14:00 submits=[${submit(field, "14:00")}]`,
+          output: `value=14:00 submits=[${submitLog(field, "14:00")}]`,
           text: "2:00 PM",
         });
         await page.close();
@@ -164,7 +163,10 @@ describe("time fields in a form", () => {
 
       await typeOver(page, "2:00 pm");
       await page.keyboard.press("Enter");
-      assert.include((await seen(page)).output, `; ${submit(field, "14:00")}]`);
+      assert.include(
+        (await seen(page)).output,
+        `; ${submitLog(field, "14:00")}]`,
+      );
     },
     60_000,
   );
@@ -185,7 +187,7 @@ describe("time fields in a form", () => {
         await page.keyboard.press("Enter");
         assert.strictEqual(
           (await seen(page)).output,
-          `value=${time} submits=[${submit(field, time)}]`,
+          `value=${time} submits=[${submitLog(field, time)}]`,
           text,
         );
         await page.close();

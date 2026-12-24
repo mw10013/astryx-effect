@@ -207,16 +207,11 @@ export const TimeEdits = Html.component({
   }),
 });
 
-/** A typed time out of range, and its text, which the field keeps. */
 export const RefusedTime = Schema.Struct({
   text: Schema.String,
   time: TimeOfDay,
 });
 
-/**
- * The refused text the time input shows and Astryx's message for it, while
- * the field is enabled and the time is still out of range.
- */
 export const refusedTimeEntry = (
   refused: typeof RefusedTime.Type | null,
   bounds: TimeBounds,
@@ -299,14 +294,13 @@ export const holdsEnter = (
   options: TimeBounds &
     TimeFormat & {
       readonly isRefused: boolean;
-      /** Whether empty text clears the value. */
-      readonly takesEmpty: boolean;
+      readonly emptyClearsValue: boolean;
     },
 ) => {
   if (key !== "Enter" || composing) return false;
   if (options.isRefused) return true;
   if (text === formattedTime(field.value, options)) return false;
-  if (text.trim() === "") return !options.takesEmpty;
+  if (text.trim() === "") return !options.emptyClearsValue;
   const time = readTime(text, options);
   return time === undefined || !isTimeInRange(time, options);
 };
@@ -432,7 +426,7 @@ const HeldTimeInput = Html.component({
                     return holdsEnter(key, field, inputValue, {
                       ...p.props,
                       isRefused: refused !== undefined,
-                      takesEmpty: true,
+                      emptyClearsValue: true,
                     })
                       ? TimeInputMessage.HeldEnterTimeInput()
                       : undefined;

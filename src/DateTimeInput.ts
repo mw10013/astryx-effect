@@ -256,7 +256,7 @@ const HeldDateTimeInput = Html.component({
     timeFocused: Schema.Boolean,
     dropped: Schema.NullOr(Schema.String),
     refused: Schema.NullOr(RefusedDate),
-    timeText: Schema.String,
+    typedTime: Schema.String,
     refusedTime: Schema.NullOr(RefusedTime),
   }),
   message: DateTimeInputMessage,
@@ -271,7 +271,7 @@ const HeldDateTimeInput = Html.component({
     timeFocused: false,
     dropped: null,
     refused: null,
-    timeText: "",
+    typedTime: "",
     refusedTime: null,
   }),
   update: {
@@ -307,7 +307,7 @@ const HeldDateTimeInput = Html.component({
       const next = committedTime($.props, time);
       return next === undefined
         ? $.evolve({
-            refusedTime: () => ({ text: $.model.timeText, time }),
+            refusedTime: () => ({ text: $.model.typedTime, time }),
           })
         : DateTime.isDateTime(next)
           ? settled.emit(DateTimeInputEvents.Picked({ value: next }))
@@ -316,7 +316,7 @@ const HeldDateTimeInput = Html.component({
     EditedTimeDateTimeInput: ($) =>
       $.model.dropped === null ? $.model : $.evolve({ dropped: null }),
     TypedTimeDateTimeInput: ($, { text }) =>
-      $.evolve({ timeText: () => text, refusedTime: null }),
+      $.evolve({ typedTime: () => text, refusedTime: null }),
     HeldEnterDateTimeInput: ($) => $.model,
     SteppedTimeDateTimeInput: ($, { up, text }) => {
       const day = $.props.value === null ? null : dayOf($.props.value);
@@ -525,7 +525,7 @@ const HeldDateTimeInput = Html.component({
                                 hourCycle: props.hourCycle,
                                 seconds: props.seconds,
                                 isRefused: refusedTime !== undefined,
-                                takesEmpty: false,
+                                emptyClearsValue: false,
                               })
                                 ? DateTimeInputMessage.HeldEnterDateTimeInput()
                                 : undefined;
