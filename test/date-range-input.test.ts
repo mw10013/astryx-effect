@@ -286,6 +286,45 @@ describe("DateRangeInput", () => {
           .getAttribute("aria-label"),
         "Tuesday, June 10, 2025, range start",
       );
+
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "hidden" });
+      for (const showNextMonth of [
+        async () => {
+          await dialog
+            .getByRole("grid", { name: "July 2025" })
+            .getByRole("button", { name: "Thursday, July 10, 2025" })
+            .focus();
+          await page.keyboard.press("PageDown");
+        },
+        () => dialog.getByRole("button", { name: "Next month" }).click(),
+      ]) {
+        await trigger.click();
+        await showNextMonth();
+        await dialog.getByRole("grid", { name: "August 2025" }).waitFor();
+        await page.keyboard.press("Escape");
+        await dialog.waitFor({ state: "hidden" });
+
+        await trigger.click();
+        await page.waitForFunction(
+          () => document.activeElement?.closest("[role=dialog]") !== null,
+          undefined,
+          { timeout: 2000 },
+        );
+        await page.keyboard.press("Tab");
+        await page.keyboard.press("Tab");
+        await page.keyboard.press("Tab");
+        await page.keyboard.press("ArrowRight");
+        await page.waitForTimeout(200);
+        assert.strictEqual(
+          await page.evaluate(() =>
+            document.activeElement?.getAttribute("aria-label"),
+          ),
+          "Wednesday, June 11, 2025, in range",
+        );
+        await page.keyboard.press("Escape");
+        await dialog.waitFor({ state: "hidden" });
+      }
     } finally {
       await browser.close();
       await server.close();

@@ -115,6 +115,34 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
+**Page away, then reopen.** Returns `["Saturday, December 5, 2026","Saturday, December 5, 2026"]`: after paging to January by PageDown and by the button, the next opening focuses December 4, and ArrowRight moves on from it.
+
+```sh
+$B --raw run-code 'async (page) => {
+  await page.reload();
+  const toggle = page.getByRole("button", { name: "Open calendar", exact: true }).first();
+  const dialog = page.getByRole("dialog", { name: "Choose date", exact: true });
+  const focused = (label) => page.waitForFunction((l) => document.activeElement?.getAttribute("aria-label") === l, label, { timeout: 3000 });
+  const out = [];
+  for (const next of [() => page.keyboard.press("PageDown"), () => dialog.getByRole("button", { name: "Next month", exact: true }).click()]) {
+    await toggle.click();
+    await focused("Friday, December 4, 2026, selected");
+    await next();
+    await dialog.getByRole("grid", { name: "January 2027", exact: true }).waitFor();
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    await toggle.click();
+    await focused("Friday, December 4, 2026, selected");
+    await page.keyboard.press("ArrowRight");
+    await focused("Saturday, December 5, 2026");
+    out.push(await page.evaluate(() => document.activeElement.getAttribute("aria-label")));
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+  }
+  return out;
+}'
+```
+
 **Minimum date and the error.** Returns `["11/25/2026","true","Enter a date on or after 11/26/2026","Leaves 2026-12-04",true,true,"",true,"true","Choose a departure date","12/01/2026",null,0]`:
 
 - a typed `11/25/2026` stays in the field on Enter, with `aria-invalid` and an alert, and changes no value,
@@ -192,7 +220,7 @@ $B --raw run-code 'async (page) => {
 - **Read a typed date.** `UpdatedInput` and `PressedEnter` (or `BlurredInput`) on `DateField[]`, then `CommittedDateField` on `DatePicker[]` and `PickedDateInput` on `AstryxDateInput[]`. A refused date also logs `CommittedDateEntry` on `AstryxDateEntry[]` and `RefusedDateInput` on `AstryxDateInput[]`, which keeps its text in `refused` and emits nothing. Text that isn't a date stops at `PressedEnter`.
 - **End state.** After the keyboard recipe, `get_state` on `AstryxDateInput[]` returns `{"open": false, "isOpening": false, "month": "2027-01-01T00:00:00.000Z", "refused": null}`, and on `DateInputTrip[]` it returns `{"date": "2027-01-12T00:00:00.000Z"}`.
 - **Proof.** `$B screenshot --filename .verify/$RUN/date-input.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
-- **Regression.** `vp test run test/date-input.test.ts test/calendar.test.ts`: 8 tests. Add the bug's journey as a new case before the fix.
+- **Regression.** `vp test run test/date-input.test.ts test/calendar.test.ts`: 9 tests. Add the bug's journey as a new case before the fix.
 - **Look.** `vp run parity --only DateInput`: 30 cases. `date-input-value`, `date-input-clear`, `date-input-clear-hover` and `date-input-clear-focus-visible` differ as expected, because the kit shows the numeric date where Astryx shows `June 18, 2025`.
 
 ## Gotchas
@@ -201,6 +229,7 @@ $B --raw run-code 'async (page) => {
 - The error for a refused date shows on Enter or blur, and any edit removes it. Text that isn't a date still reverts on blur with no error.
 - Every closed field has a button named `Open calendar`, and an open one is named `Close calendar`. Use `.first()` for Departure and `.nth(1)` for Meeting only while both are closed.
 - With two months, the days beside a month repeat in both grids, and the copies are disabled. Scope a day to its grid, such as `grid "December 2026"`.
+- While the popup is closed, the port gives the kit the month the next opening shows, not the Model's `month`. A month that changes as the popup opens logs `FocusedDay`, `BlurredDay`, then `SyncedMonth`, and leaves focus on the page's body, where arrows and Escape do nothing.
 - Until a day takes focus, the port places the calendar's tab stop itself (`openingDay` in `src/Calendar.ts`), because the kit's `Calendar` keeps the day last focused within a month. The Model's `isOpening` is `true` for that time.
 - A click or ArrowDown in the input doesn't open the popover. The port leaves that out on purpose.
 - The behavior comes from the kit's `DatePicker`, `DateField` and `Calendar` (`node_modules/effect/src/ui/kit/`, whose JSDoc documents it). The port is `src/DateInput.ts`, and `src/Calendar.ts` turns `dateConstraints` into `unavailable`. Don't edit `node_modules`.

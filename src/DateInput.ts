@@ -395,7 +395,12 @@ const HeldDateInput = Html.component({
     const anchor = p.id("anchor");
     const { dateConstraints, ...props } = p.props;
     const refused = refusedEntry(p.props, model.refused);
-    const shown = { ...props, month: model.month };
+    // If the month changed as the popup opens, the kit's `Calendar` would lose
+    // the day it focused.
+    const shown = {
+      ...props,
+      month: model.open ? model.month : monthOf(props),
+    };
     return p.child(KitDatePicker.DatePicker, {
       props: {
         collisionPadding: LAYER_GUTTER,

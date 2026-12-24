@@ -345,7 +345,7 @@ const HeldDateTimeInput = Html.component({
       max: props.max === undefined ? undefined : dayOf(props.max),
       firstDayOfWeek: props.firstDayOfWeek ?? 0,
       months: props.months,
-      month: model.month,
+      month: model.open ? model.month : pickerMonth(props),
     };
     return p.child(KitDatePicker.DatePicker, {
       props: {

@@ -437,4 +437,99 @@ describe("DateTimeInput", () => {
       await server.close();
     }
   }, 60_000);
+
+  it("reopens on the value after its calendar showed another month", async () => {
+    const server = await createServer({
+      configFile: false,
+      root: path.join(import.meta.dirname, "date-time-input-client"),
+      cacheDir: path.join(
+        import.meta.dirname,
+        "../node_modules/.vite/date-time-input",
+      ),
+      server: { port: 0, host: "127.0.0.1" },
+      logLevel: "silent",
+      plugins: [stylex.vite({ dev: true, classNamePrefix: "app" })],
+    });
+    const browser = await chromium.launch();
+    try {
+      await server.listen();
+      const page = await browser.newPage();
+      await page.goto(`${server.resolvedUrls?.local[0] ?? ""}?unbounded`);
+      await page.locator("output").waitFor();
+      const input = page.getByRole("textbox", { name: "Starts", exact: true });
+      const toggle = page.getByRole("button", { name: "Open calendar" });
+      const dialog = page.getByRole("dialog", { name: "Choose date" });
+      const nextMonth = dialog.getByRole("button", { name: "Next month" });
+      const july = dialog.getByRole("grid", { name: "July 2025" });
+      const settledFocus = async () => {
+        await dialog.waitFor();
+        await page.waitForTimeout(200);
+        return page.evaluate(
+          () =>
+            document.activeElement?.getAttribute("aria-label") ??
+            document.activeElement?.tagName,
+        );
+      };
+      const pageByKey = () => page.keyboard.press("PageDown");
+      const pageByButton = () => nextMonth.click();
+      const escape = () => page.keyboard.press("Escape");
+      const pressOutside = () => page.mouse.click(700, 500);
+
+      await input.fill("6/18/2025");
+      await input.press("Enter");
+
+      for (const [showNextMonth, dismiss] of [
+        [pageByKey, escape],
+        [pageByButton, escape],
+        [pageByKey, pressOutside],
+        [pageByButton, pressOutside],
+      ] as const) {
+        await toggle.click();
+        assert.strictEqual(
+          await settledFocus(),
+          "Wednesday, June 18, 2025, selected",
+        );
+        await showNextMonth();
+        await july.waitFor();
+        await dismiss();
+        await dialog.waitFor({ state: "hidden" });
+
+        await toggle.click();
+        assert.strictEqual(
+          await settledFocus(),
+          "Wednesday, June 18, 2025, selected",
+        );
+        await page.keyboard.press("ArrowRight");
+        assert.strictEqual(await settledFocus(), "Thursday, June 19, 2025");
+        await page.keyboard.press("Escape");
+        await dialog.waitFor({ state: "hidden" });
+      }
+
+      await toggle.click();
+      await pageByButton();
+      await july
+        .getByRole("button", { name: "Wednesday, July 9, 2025", exact: true })
+        .click();
+      await dialog.waitFor({ state: "hidden" });
+      await toggle.click();
+      assert.strictEqual(
+        await settledFocus(),
+        "Wednesday, July 9, 2025, selected",
+      );
+      await page.keyboard.press("Escape");
+
+      await page.getByRole("button", { name: "Clear Starts" }).click();
+      await toggle.click();
+      assert.strictEqual(await settledFocus(), "Friday, June 20, 2025");
+      await pageByKey();
+      await july.waitFor();
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "hidden" });
+      await toggle.click();
+      assert.strictEqual(await settledFocus(), "Friday, June 20, 2025");
+    } finally {
+      await browser.close();
+      await server.close();
+    }
+  }, 60_000);
 });
