@@ -74,12 +74,11 @@ describe("FileInput", () => {
         1,
       );
 
-      // The clear button empties the field, focus moves to the field's button
-      // and the picker stays shut.
       await page.getByRole("button", { name: "Clear Documents" }).click();
       await zone.getByText("Choose files").waitFor();
       await page.waitForFunction(
-        () => document.activeElement?.closest(".astryx-file-input") !== null,
+        () =>
+          document.activeElement?.matches(".astryx-file-input button") === true,
         undefined,
         { timeout: 2000 },
       );

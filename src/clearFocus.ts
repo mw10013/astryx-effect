@@ -7,11 +7,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 const Target = Renderer.ref("AstryxClearFocus.target");
 
-/**
- * A field whose clear button goes away with the value: a press on `clear`
- * moves focus to `target`. Each field takes its own `name`, since siblings of
- * one name need keys.
- */
+/** Each field takes its own `name`, since siblings of one name need keys. */
 export const makeClearFocus = (name: string) =>
   Html.component({
     name,
