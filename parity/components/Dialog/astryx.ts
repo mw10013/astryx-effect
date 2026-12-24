@@ -27,8 +27,17 @@ const dialog = (
   props: DialogProps,
   isOpen = true,
   onOpenChange: (isOpen: boolean) => void = () => undefined,
-): ReactNode =>
-  createElement(
+): ReactNode => {
+  const header =
+    props.header === undefined
+      ? undefined
+      : createElement(loose(DialogHeader), {
+          ...withoutHasClose(props.header),
+          startContent: ghost(props.header.startContent),
+          endContent: ghost(props.header.endContent),
+          onOpenChange: props.header.hasClose ? onOpenChange : undefined,
+        });
+  return createElement(
     loose(Dialog),
     {
       ...props.dialog,
@@ -36,36 +45,31 @@ const dialog = (
       isOpen,
       onOpenChange,
     },
-    createElement(loose(Layout), {
-      header:
-        props.header === undefined
-          ? undefined
-          : createElement(loose(DialogHeader), {
-              ...withoutHasClose(props.header),
-              startContent: ghost(props.header.startContent),
-              endContent: ghost(props.header.endContent),
-              onOpenChange: props.header.hasClose ? onOpenChange : undefined,
-            }),
-      content: createElement(loose(LayoutContent), null, props.body),
-      footer:
-        props.footer === undefined
-          ? undefined
-          : createElement(
-              loose(LayoutFooter),
-              { hasDivider: props.footer.hasDivider },
-              createElement(
-                loose(HStack),
-                { gap: 2, hAlign: "end" },
-                ...props.footer.buttons.map((button) =>
-                  createElement(loose(Button), {
-                    ...toAstryxButtonProps(button),
-                    key: button.label,
-                  }),
+    props.isBare === true
+      ? createElement("div", null, header, props.body)
+      : createElement(loose(Layout), {
+          header,
+          content: createElement(loose(LayoutContent), null, props.body),
+          footer:
+            props.footer === undefined
+              ? undefined
+              : createElement(
+                  loose(LayoutFooter),
+                  { hasDivider: props.footer.hasDivider },
+                  createElement(
+                    loose(HStack),
+                    { gap: 2, hAlign: "end" },
+                    ...props.footer.buttons.map((button) =>
+                      createElement(loose(Button), {
+                        ...toAstryxButtonProps(button),
+                        key: button.label,
+                      }),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-    }),
+        }),
   );
+};
 
 export const renderers: Renderers = {
   Dialog: (node) => dialog(node.props),

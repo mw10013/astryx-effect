@@ -133,18 +133,15 @@ const styles = stylex.create({
     opacity: 1,
     animationName: {
       default: enterDirectional,
-      "@media (prefers-reduced-motion: reduce) and (pointer: coarse)":
-        enterFullscreen,
-      "@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))":
-        "none",
+      "@media (prefers-reduced-motion: reduce)": enterFullscreen,
     },
     animationDuration: {
       default: `calc(${durationVars["--duration-medium-max"]} * ${reducedMotionTransform.factor})`,
-      "@media (prefers-reduced-motion: reduce) and (pointer: coarse)": "200ms",
+      "@media (prefers-reduced-motion: reduce)": "200ms",
     },
     animationTimingFunction: {
       default: easeVars["--ease-standard"],
-      "@media (prefers-reduced-motion: reduce) and (pointer: coarse)":
+      "@media (prefers-reduced-motion: reduce)":
         "cubic-bezier(0.42, 0, 0.58, 1)",
     },
     animationFillMode: "backwards",
@@ -166,11 +163,7 @@ const styles = stylex.create({
     inset: 0,
   },
   fullscreenOpen: {
-    animationName: {
-      default: enterFullscreen,
-      "@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))":
-        "none",
-    },
+    animationName: enterFullscreen,
   },
   fullscreenSafeArea: {
     paddingBlockStart: SAFE_BLOCK_START,
@@ -216,6 +209,7 @@ export const layerStructureReset = stylex.create({
   reset: {
     "--step-connector-gap": "initial",
     "--_astryx-text-overflow-wrap": "initial",
+    "--_hit-row-block": "initial",
   },
 });
 

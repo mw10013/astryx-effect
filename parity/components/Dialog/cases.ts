@@ -34,6 +34,8 @@ export interface DialogProps {
         readonly endContent?: string | undefined;
       })
     | undefined;
+  /** Draws the header and the body in the dialog with no `Layout`. */
+  readonly isBare?: boolean | undefined;
   readonly body: string;
   readonly footer?:
     | {
@@ -152,6 +154,11 @@ export const cases: readonly Case[] = [
     node: dialog({
       header: { ...HEADER, startContent: "Back", endContent: "Help" },
     }),
+  },
+  {
+    id: "dialog-header-bare",
+    width: 400,
+    node: dialog({ isBare: true, header: { ...HEADER, hasDivider: true } }),
   },
   ...(["inline", "block", "all"] as const).map((compensation) => ({
     id: `dialog-header-end-content-compensation-${compensation}`,
