@@ -1,13 +1,12 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `SelectableCard`: a `Card` that is a `<label>` around the kit's
- * `Checkbox`, with the look of Astryx 0.7.23
- * `SelectableCard/SelectableCard.tsx`.
+ * Astryx's `SelectableCard`: a `Card` that selects, with the look of Astryx
+ * 0.7.23 `SelectableCard/SelectableCard.tsx`.
  *
  * The behavior is the kit's, as `effect/ui/kit/Checkbox` documents it. The
- * browser clicks the checkbox for a click on the label, and leaves a click on
- * a button or link inside the card to that control.
+ * checkbox is stretched over the card behind the content, as `ClickableCard`'s
+ * control is, so the card's text cannot be selected.
  *
  * Left out: the touch press that Astryx's press controller paints; the radio
  * a `SelectableCardGroup` makes of the checkbox.
@@ -27,15 +26,17 @@ import * as Checkbox from "effect/ui/kit/Checkbox";
 import type * as View from "effect/ui/View";
 
 import { Card, type CardElevation, type CardVariant } from "./Card.ts";
-import { FOCUS_OWNER, focusOwnerStyles } from "./focusOwner.ts";
+import {
+  FOCUS_OWNER,
+  focusOwnerStyles,
+  stretchedStyles,
+} from "./focusOwner.ts";
 import { elementOf, type OmittedProps, withStyleX } from "./internal.ts";
 
 const ENABLED = ':where(:not(:disabled,[aria-disabled="true"]))';
 const HOVER = ':hover:where(:not(:disabled,[aria-disabled="true"]))';
-// The browser makes a label's control `:active` along with the label, so the
-// card's own checkbox is left out.
 const PRESSED =
-  ":active:not(:has(:is(a, button, input, select, textarea, summary, [tabindex]):not([data-astryx-focus-owner]):active))";
+  ':active:has(> [data-astryx-focus-owner]:active, > [style*="contents"] > [data-astryx-focus-owner]:active)';
 const FORCED_COLORS = "@media (forced-colors: active)";
 const REDUCED_COARSE =
   "@media (prefers-reduced-motion: reduce) and (pointer: coarse)";
@@ -49,8 +50,6 @@ const ring = (color: string) => `inset 0 0 0 2px ${color}`;
 const styles = stylex.create({
   interactive: {
     "--selectable-card-ring-color": colorVars["--color-accent"],
-    display: "block",
-    position: "relative",
     cursor: {
       default: "pointer",
       ':is(:disabled,[aria-disabled="true"])': "default",
@@ -126,17 +125,6 @@ const styles = stylex.create({
   disabled: {
     cursor: "default",
     opacity: 0.5,
-  },
-  srOnly: {
-    position: "absolute",
-    width: "1px",
-    height: "1px",
-    padding: 0,
-    margin: "-1px",
-    overflow: "hidden",
-    clip: "rect(0, 0, 0, 0)",
-    whiteSpace: "nowrap",
-    borderWidth: 0,
   },
   selectedUnknown: {
     "--_card-ring": "inset 0 0 0 2px var(--selectable-card-ring-color)",
@@ -256,7 +244,7 @@ export const SelectableCard = <M, R = never>(
       const variant = props.variant ?? "default";
       const isSelected = checkbox.checked;
       const isDisabled = checkbox.disabled;
-      return Card({ div: h.label } as unknown as Html.H<M>, {
+      return Card(h, {
         width: props.width,
         height: props.height,
         maxWidth: props.maxWidth,
@@ -266,6 +254,7 @@ export const SelectableCard = <M, R = never>(
         // Astryx's literal-valued styles fall outside `StyleXStyles`.
         xstyle: [
           focusOwnerStyles.focusWithinOwner,
+          stretchedStyles.card,
           styles.interactive,
           isSelected && (selectedStyles[variant] ?? styles.selectedUnknown),
           !isDisabled && styles.overlay,
@@ -282,7 +271,7 @@ export const SelectableCard = <M, R = never>(
         })
         .children(
           checkbox.root(
-            withStyleX(elementOf(h, "button"), styles.srOnly)
+            withStyleX(elementOf(h, "button"), stretchedStyles.control)
               .attr("aria-label", props.label)
               .attr(FOCUS_OWNER, ""),
           ),

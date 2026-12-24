@@ -30,7 +30,11 @@ import * as KitButton from "effect/ui/kit/Button";
 import type * as View from "effect/ui/View";
 
 import { Card, type CardElevation, type CardVariant } from "./Card.ts";
-import { FOCUS_OWNER, focusOwnerStyles } from "./focusOwner.ts";
+import {
+  FOCUS_OWNER,
+  focusOwnerStyles,
+  stretchedStyles,
+} from "./focusOwner.ts";
 import { elementOf, type OmittedProps, withStyleX } from "./internal.ts";
 
 const ENABLED = ':where(:not(:disabled,[aria-disabled="true"]))';
@@ -45,12 +49,6 @@ const REDUCED_FINE =
 // press controller's `data-astryx-press` arms.
 const styles = stylex.create({
   interactive: {
-    position: "relative",
-    isolation: "isolate",
-    pointerEvents: "none",
-    // `:not([stylex-hack])` always matches, as in `AspectRatio.ts`.
-    ":not([stylex-hack]) :is(a, button, input, select, textarea, summary, label, [tabindex], dialog, [popover])":
-      { pointerEvents: "auto" },
     cursor: {
       default: "pointer",
       ':is(:disabled,[aria-disabled="true"])': "default",
@@ -129,16 +127,6 @@ const styles = stylex.create({
     cursor: "default",
     opacity: 0.5,
   },
-  control: {
-    position: "absolute",
-    inset: 0,
-    zIndex: -1,
-    padding: 0,
-    borderWidth: 0,
-    backgroundColor: "transparent",
-    outline: "none",
-    cursor: "inherit",
-  },
 });
 
 /** The props that draw the card, with Astryx's names and values. */
@@ -196,7 +184,7 @@ export const ClickableCard = <M, R = never>(
   const control =
     props.href === undefined
       ? KitButton.Button(h, {
-          element: withStyleX(elementOf(h, "button"), styles.control)
+          element: withStyleX(elementOf(h, "button"), stretchedStyles.control)
             .attr("aria-label", props.label)
             .attr(FOCUS_OWNER, ""),
           props: isDisabled
@@ -204,7 +192,7 @@ export const ClickableCard = <M, R = never>(
             : undefined,
           onPress: props.onPress,
         })
-      : withStyleX(elementOf(h, "a"), styles.control)
+      : withStyleX(elementOf(h, "a"), stretchedStyles.control)
           .attr("href", isDisabled ? undefined : props.href)
           .attr("target", isDisabled ? undefined : props.target)
           .attr("role", isDisabled ? "link" : undefined)
@@ -222,6 +210,7 @@ export const ClickableCard = <M, R = never>(
     // Astryx's literal-valued styles fall outside `StyleXStyles`.
     xstyle: [
       focusOwnerStyles.focusWithinOwner,
+      stretchedStyles.card,
       styles.interactive,
       hasBorder ? styles.bordered : styles.borderless,
       !isDisabled && styles.overlay,
