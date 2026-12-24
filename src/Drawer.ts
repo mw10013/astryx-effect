@@ -16,8 +16,9 @@
  * close on a press outside or on focus leaving, so the page stays usable as
  * beside Astryx's popover. The kit's focus rules stand: focus moves to the
  * first field or button, not to the content area, and returns where it came
- * from on close. A swipe toward the drawer's edge asks to close, as the kit's
- * drawer does.
+ * from on close. A touch swipe toward the drawer's edge asks to close, as the
+ * kit's drawer does. The content area is the kit's `content` part and fills the
+ * drawer, so a mouse or pen drag selects text, as in Astryx, and never swipes.
  *
  * Left out: the side latched while the drawer slides out, so a caller that
  * flips `side` as it closes sees the panel jump; the swipe's mirroring under
@@ -268,11 +269,15 @@ export const Drawer = <M>(
               ).attr("aria-label", props.label),
             )
             .children(
-              withStyleX(elementOf(h, "div"), [
-                styles.content,
-                ...overlayContainer("drawer", props.padding),
-                styles.contentSafeArea,
-              ]).children(view(drawer)),
+              drawer
+                .content(
+                  withStyleX(elementOf(h, "div"), [
+                    styles.content,
+                    ...overlayContainer("drawer", props.padding),
+                    styles.contentSafeArea,
+                  ]),
+                )
+                .children(view(drawer)),
             ),
         ),
       ),
