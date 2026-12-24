@@ -28,7 +28,7 @@ declare module "astryx-charts-source" {
   export const follow: (series: unknown) => unknown;
   export const ChartLegend: Loose;
   export const ChartSwatch: Loose;
-  export const currency: (symbol?: string) => ValueFormat;
+  export const currency: (symbol?: string, options?: object) => ValueFormat;
   export const percent: ValueFormat;
   export const compactNumber: ValueFormat;
   export const shortDate: ValueFormat;

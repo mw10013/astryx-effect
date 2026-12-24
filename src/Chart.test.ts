@@ -141,7 +141,7 @@ describe("Chart on the server, before a width is measured", () => {
       const html = yield* serverHtml(PROPS);
       const plot = layout(PROPS, null);
       for (const tick of axisTicks(plot, { position: "bottom" })) {
-        assert.include(html, `>${tick.label}</text>`);
+        assert.include(html, `>${tick.lines.join("")}</text>`);
         assert.include(
           html,
           `transform:translateX(${String(tick.offset * 100)}%)`,
@@ -328,6 +328,19 @@ describe("Chart hover", () => {
     }),
   );
 
+  const expectSizeMounts = (s: HtmlScene.Steps<typeof Chart>) =>
+    s
+      .expectMount(
+        Locator.and(Locator.tag("rect"), Locator.not(Locator.attr("fill"))),
+        HtmlMount.Size(),
+      )
+      .expectMount(
+        Locator.make("the chart's root", (root) =>
+          Locator.elements(root).slice(0, 1),
+        ),
+        HtmlMount.Size(),
+      );
+
   /** Acknowledges the card's mount, placed against the hovered point. */
   const placed = (s: HtmlScene.Steps<typeof Chart>) => {
     const anchor = s.get(
@@ -343,7 +356,7 @@ describe("Chart hover", () => {
     () =>
       Effect.gen(function* () {
         const s = yield* HtmlScene.make(Chart, TOOLTIP);
-        s.expectMount(HtmlMount.Size())
+        expectSizeMounts(s)
           .expect(card)
           .toBeAbsent()
           .fire(column(TOOLTIP, 1), "pointerenter")
@@ -372,7 +385,7 @@ describe("Chart hover", () => {
           series: [line("revenue")],
         };
         const s = yield* HtmlScene.make(Chart, props);
-        s.expectMount(HtmlMount.Size())
+        expectSizeMounts(s)
           .fire(column(props, 2), "pointerenter")
           .expect(card)
           .toHaveText(/^Mar\s*No data$/u);
@@ -440,7 +453,7 @@ describe("Chart's legend, title and data table", () => {
         const described = attr(svg ?? "", "aria-describedby") ?? "";
         assert.match(
           html,
-          new RegExp(`id="${described}"[^>]*>First half<`, "u"),
+          new RegExp(`id="${described}"[^>]*><span[^>]*>First half<`, "u"),
         );
         assert.isBelow(html.indexOf("Monthly revenue<"), html.indexOf("<svg"));
       }),
@@ -615,17 +628,63 @@ describe("ChartAxis ticks", () => {
     series: [line("value")],
   };
 
-  it("thins labels to the measured width, keeping the first and last", () => {
-    const labels = axisTicks(layout(DAYS, 377), { position: "bottom" }).map(
-      (tick) => tick.label,
+  it("thins number labels to the measured width", () => {
+    const plot = layout(
+      { data: [{ x: 0 }, { x: 1_000_000 }], xKey: "x", series: [] },
+      260,
     );
-    assert.deepStrictEqual(labels, [
-      "Day 1",
-      "Day 7",
-      "Day 13",
-      "Day 19",
-      "Day 30",
-    ]);
+    const labels = axisTicks(plot, { position: "bottom", tickCount: 10 });
+    assert.deepStrictEqual(
+      labels.map((tick) => tick.lines),
+      [["0"], ["1000000"]],
+    );
+  });
+
+  const plotted = (names: readonly string[], width: number) =>
+    layout(
+      {
+        data: names.map((name) => ({ name })),
+        xKey: "name",
+        series: [],
+        axes: [BOTTOM],
+      },
+      width,
+    );
+  const BOTTOM: ChartAxisProps = { position: "bottom" };
+
+  it("wraps crowded category labels, and takes the room from the plot", () => {
+    const plot = plotted(["North America", "Western Europe"], 220);
+    assert.deepStrictEqual(
+      axisTicks(plot, BOTTOM).map((tick) => tick.lines),
+      [
+        ["North", "America"],
+        ["Western", "Europe"],
+      ],
+    );
+    assert.strictEqual(plot.margin.bottom, 44);
+    assert.strictEqual(plot.plotHeight, 232);
+  });
+
+  it("turns labels that would keep too little text, and thins them last", () => {
+    const days = Array.from({ length: 30 }, (_, i) => `Day ${String(i + 1)}`);
+    const wide = plotted(days, 800);
+    assert.lengthOf(axisTicks(wide, BOTTOM), 30);
+    const narrow = plotted(days, 377);
+    assert.strictEqual(narrow.labelPlans.get(BOTTOM)?.angleDegrees, 90);
+    assert.deepStrictEqual(
+      axisTicks(narrow, BOTTOM).map((tick) => tick.lines[0]),
+      [...days.filter((_, i) => i % 2 === 0 && i < 28), "Day 30"],
+    );
+  });
+
+  it("starts the left labels at the title, unless the caller sets the inset", () => {
+    const aligned = (margin?: ChartProps["margin"]) =>
+      layout({ ...PROPS, margin, alignsLabelsWithHeading: true }, 600, {
+        metrics: { fontSize: 12, lineHeight: 20 },
+        leftAxisWidth: 15.5,
+      }).margin.left;
+    assert.strictEqual(aligned(), 23.5);
+    assert.strictEqual(aligned({ left: 60 }), 60);
   });
 
   it("keeps every label before the width is measured", () => {
@@ -637,7 +696,7 @@ describe("ChartAxis ticks", () => {
       position: "bottom",
       maxTicks: 4,
       truncate: 4,
-    }).map((tick) => tick.label);
+    }).map((tick) => tick.lines.join(""));
     assert.deepStrictEqual(labels, ["Day …", "Day …", "Day …", "Day …"]);
   });
 
@@ -650,7 +709,7 @@ describe("ChartAxis ticks", () => {
         position: "left",
         formatTick,
         truncate,
-      }).map((tick) => tick.label);
+      }).map((tick) => tick.lines.join(""));
     assert.deepStrictEqual(labels(currency()), [
       "$5",
       "$10",

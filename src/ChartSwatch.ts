@@ -35,7 +35,7 @@ const styles = stylex.create({
   square: {
     width: 8,
     height: 8,
-    borderRadius: 2,
+    borderRadius: "var(--radius-data-key, 2px)",
     marginInline: 1,
   },
   line: {

@@ -79,13 +79,13 @@ export const ChartTooltipOmittedProps = {
 // Copied from Astryx's charts 0.7.35-canary.gdc97b22 `ChartTooltip.tsx`.
 const styles = stylex.create({
   card: {
-    backgroundColor: colorVars["--color-background-popover"],
+    backgroundColor: colorVars["--color-background-surface"],
     borderWidth: "1px",
     borderStyle: "solid",
     borderColor: colorVars["--color-border"],
     borderRadius: radiusVars["--radius-container"],
-    paddingBlockStart: spacingVars["--spacing-2"],
-    paddingBlockEnd: spacingVars["--spacing-2"],
+    paddingBlockStart: spacingVars["--spacing-3"],
+    paddingBlockEnd: spacingVars["--spacing-3"],
     paddingInlineStart: spacingVars["--spacing-3"],
     paddingInlineEnd: spacingVars["--spacing-3"],
     boxShadow: shadowVars["--shadow-med"],
@@ -426,11 +426,11 @@ export const ChartTooltipCard = <M>(
       elementOf(h, "div")
         .attr("role", "tooltip")
         .children(
-          VStack(h, { gap: 1 }).children(
+          VStack(h, { gap: 2 }).children(
             Text(h, { type: "body", weight: "semibold" }).children(heading),
             only !== undefined && rows.length === 1 && !isLabelled
               ? Text(h, { type: "supporting" }).children(only.text)
-              : VStack(h, { gap: 1 }).children(
+              : VStack(h, { gap: 2 }).children(
                   ...rows.map((line) =>
                     HStack(h, { gap: 2, vAlign: "center" }).children(
                       ChartSwatch(h, {
