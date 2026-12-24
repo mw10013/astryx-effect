@@ -79,12 +79,19 @@ const styles = stylex.create({
     lineHeight: typeScaleDefaults["--text-body-leading"],
     transform:
       "translateY(var(--_toast-swipe-y, 0px)) scale(var(--_toast-swipe-scale, 1))",
-    transitionProperty: "opacity, transform",
+    transitionProperty: {
+      default: "opacity, transform",
+      "@media (prefers-reduced-motion: reduce)": "opacity",
+    },
     transitionDuration: {
       default: `calc(${durationVars["--duration-fast"]} * ${reducedMotionTransform.factor} + ${reducedMotionTransform.settle})`,
-      "@media (prefers-reduced-motion: reduce)": "0.01ms",
+      "@media (prefers-reduced-motion: reduce)": "200ms",
     },
-    transitionTimingFunction: easeVars["--ease-standard"],
+    transitionTimingFunction: {
+      default: easeVars["--ease-standard"],
+      "@media (prefers-reduced-motion: reduce)":
+        "cubic-bezier(0.42, 0, 0.58, 1)",
+    },
   },
   entering: {
     "@starting-style": {
@@ -113,7 +120,11 @@ const styles = stylex.create({
   },
   exiting: {
     opacity: 0,
-    transform: `translateY(var(--_toast-swipe-exit-y, var(--_toast-swipe-y, var(--_toast-slide-y, ${TOAST_EDGE_DRIFT})))) scale(var(--_toast-swipe-scale, 1))`,
+    transform: {
+      default: `translateY(var(--_toast-swipe-exit-y, var(--_toast-swipe-y, var(--_toast-slide-y, ${TOAST_EDGE_DRIFT})))) scale(var(--_toast-swipe-scale, 1))`,
+      "@media (prefers-reduced-motion: reduce)":
+        "translateY(var(--_toast-swipe-y, 0px)) scale(var(--_toast-swipe-scale, 1))",
+    },
   },
   close: {
     color: "inherit",
@@ -145,6 +156,7 @@ const layerStructureReset = stylex.create({
   reset: {
     "--step-connector-gap": "initial",
     "--_astryx-text-overflow-wrap": "initial",
+    "--_hit-row-block": "initial",
   },
 });
 
@@ -246,6 +258,10 @@ const viewportStyles = stylex.create({
   toastWrapperExiting: {
     gridTemplateRows: "0fr",
     paddingBlockEnd: 0,
+    transitionDelay: {
+      default: null,
+      "@media (prefers-reduced-motion: reduce)": "200ms",
+    },
   },
   toastWrapperInner: {
     width: "100%",

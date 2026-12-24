@@ -34,6 +34,7 @@ export interface DialogProps {
         readonly endContent?: string | undefined;
       })
     | undefined;
+  readonly isWithoutLayout?: boolean | undefined;
   readonly body: string;
   readonly footer?:
     | {
@@ -151,6 +152,14 @@ export const cases: readonly Case[] = [
     width: 400,
     node: dialog({
       header: { ...HEADER, startContent: "Back", endContent: "Help" },
+    }),
+  },
+  {
+    id: "dialog-header-without-layout",
+    width: 400,
+    node: dialog({
+      isWithoutLayout: true,
+      header: { ...HEADER, hasDivider: true },
     }),
   },
   ...(["inline", "block", "all"] as const).map((compensation) => ({

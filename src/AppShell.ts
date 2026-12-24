@@ -416,7 +416,12 @@ export interface AppShellProps<M, R = never> {
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
 
-export const AppShellOmittedProps = {} satisfies OmittedProps;
+export const AppShellOmittedProps = {
+  hiddenRegions: {
+    rule: "out-of-scope",
+    reason: "A focus mode, a feature of its own.",
+  },
+} satisfies OmittedProps;
 
 export type { TopNavRenderMode } from "./TopNav.ts";
 

@@ -206,6 +206,8 @@ const listStyles = stylex.create({
   },
 });
 
+const INDICATOR_FADE_REDUCED = `min(${durationVars["--duration-fast"]}, 200ms)`;
+
 // Copied from Astryx 0.7.35 `TabList/Tab.tsx`.
 const tabStyles = stylex.create({
   base: {
@@ -235,7 +237,10 @@ const tabStyles = stylex.create({
     textDecoration: "none",
     whiteSpace: "nowrap",
     transitionProperty: "color",
-    transitionDuration: durationVars["--duration-fast"],
+    transitionDuration: {
+      default: durationVars["--duration-fast"],
+      "@media (prefers-reduced-motion: reduce)": "0s",
+    },
     transitionTimingFunction: easeVars["--ease-standard"],
   },
   hoverBg: {
@@ -258,7 +263,10 @@ const tabStyles = stylex.create({
       },
     },
     transitionProperty: "background-color",
-    transitionDuration: durationVars["--duration-fast"],
+    transitionDuration: {
+      default: durationVars["--duration-fast"],
+      "@media (prefers-reduced-motion: reduce)": "0s",
+    },
     transitionTimingFunction: easeVars["--ease-standard"],
   },
   selected: {
@@ -274,7 +282,10 @@ const tabStyles = stylex.create({
     borderRadius: radiusVars["--radius-full"],
     pointerEvents: "none",
     transitionProperty: "opacity, background-color",
-    transitionDuration: durationVars["--duration-fast"],
+    transitionDuration: {
+      default: durationVars["--duration-fast"],
+      "@media (prefers-reduced-motion: reduce)": INDICATOR_FADE_REDUCED,
+    },
     transitionTimingFunction: easeVars["--ease-standard"],
   },
   indicatorSelected: {
@@ -409,7 +420,10 @@ export const makeTabList = <V extends string>(options: {
                   return withThemeProps(
                     kit.tab({ element: button, value: tab.value }),
                     "tab",
-                    { selected: isSelected ? "selected" : undefined },
+                    {
+                      selected: isSelected ? "selected" : undefined,
+                      disabled: isDisabled ? "disabled" : undefined,
+                    },
                   ).children(
                     withStyleX(elementOf(h, "span"), [
                       tabStyles.hoverBg,

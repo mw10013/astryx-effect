@@ -38,16 +38,19 @@ const dialog = <M>(
         Settled: () => undefined,
       },
     },
-    (parts) =>
-      Layout(h, {
-        header:
-          props.header === undefined
-            ? undefined
-            : DialogHeader(h, parts, {
-                ...props.header,
-                startContent: ghost(h, props.header.startContent),
-                endContent: ghost(h, props.header.endContent),
-              }),
+    (parts) => {
+      const header =
+        props.header === undefined
+          ? undefined
+          : DialogHeader(h, parts, {
+              ...props.header,
+              startContent: ghost(h, props.header.startContent),
+              endContent: ghost(h, props.header.endContent),
+            });
+      if (props.isWithoutLayout === true)
+        return h.div.children(header, props.body);
+      return Layout(h, {
+        header,
         content: LayoutContent(h).children(props.body),
         footer:
           props.footer === undefined
@@ -59,7 +62,8 @@ const dialog = <M>(
                   props.footer.buttons.map((button) => Button(h, button)),
                 ),
               ),
-      }),
+      });
+    },
   );
 
 export const renderers: Renderers = {

@@ -89,6 +89,8 @@ export interface TabMenuProps<M, V extends string = string>
 
 export const TabMenuOmittedProps = {} satisfies OmittedProps;
 
+const INDICATOR_FADE_REDUCED = `min(${durationVars["--duration-fast"]}, 200ms)`;
+
 // Copied from Astryx 0.7.35 `TabList/TabMenu.tsx`.
 const styles = stylex.create({
   trigger: {
@@ -118,7 +120,10 @@ const styles = stylex.create({
     },
     textDecoration: "none",
     transitionProperty: "color",
-    transitionDuration: durationVars["--duration-fast"],
+    transitionDuration: {
+      default: durationVars["--duration-fast"],
+      "@media (prefers-reduced-motion: reduce)": "0s",
+    },
     transitionTimingFunction: easeVars["--ease-standard"],
   },
   triggerSelected: {
@@ -148,13 +153,17 @@ const styles = stylex.create({
     borderRadius: radiusVars["--radius-full"],
     pointerEvents: "none",
     transitionProperty: "opacity, background-color",
-    transitionDuration: durationVars["--duration-fast"],
+    transitionDuration: {
+      default: durationVars["--duration-fast"],
+      "@media (prefers-reduced-motion: reduce)": INDICATOR_FADE_REDUCED,
+    },
     transitionTimingFunction: easeVars["--ease-standard"],
   },
   indicatorSelected: {
     backgroundColor: colorVars["--color-icon-primary"],
     opacity: 1,
   },
+  indicatorUnselected: { backgroundColor: "transparent", opacity: 0 },
   hoverBg: {
     position: "absolute",
     zIndex: -1,
@@ -170,7 +179,10 @@ const styles = stylex.create({
       },
     },
     transitionProperty: "background-color",
-    transitionDuration: durationVars["--duration-fast"],
+    transitionDuration: {
+      default: durationVars["--duration-fast"],
+      "@media (prefers-reduced-motion: reduce)": "0s",
+    },
     transitionTimingFunction: easeVars["--ease-standard"],
   },
   chevron: {
@@ -213,7 +225,10 @@ const styles = stylex.create({
       ':is(:disabled,[aria-disabled="true"])': "default",
     },
     transitionProperty: "background-color",
-    transitionDuration: durationVars["--duration-fast"],
+    transitionDuration: {
+      default: durationVars["--duration-fast"],
+      "@media (prefers-reduced-motion: reduce)": "0s",
+    },
     transitionTimingFunction: easeVars["--ease-standard"],
     backgroundColor: {
       default: "transparent",
@@ -400,14 +415,17 @@ export const TabMenu = <M, V extends string>(
                   size: "sm",
                 }),
               ),
-            isSelected
-              ? withStyleX(
-                  withThemeProps(elementOf(h, "span"), "tab-indicator", {
-                    selected: "selected",
-                  }),
-                  [styles.indicator, styles.indicatorSelected],
-                )
-              : null,
+            withStyleX(
+              withThemeProps(elementOf(h, "span"), "tab-indicator", {
+                selected: isSelected ? "selected" : undefined,
+              }),
+              [
+                styles.indicator,
+                isSelected
+                  ? styles.indicatorSelected
+                  : styles.indicatorUnselected,
+              ],
+            ),
           ),
         menu
           .positioner(
