@@ -2,6 +2,7 @@ import { HStack } from "astryx-effect/HStack.ts";
 import { MultiSelector } from "astryx-effect/MultiSelector.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
+import * as Combobox from "effect/ui/kit/Combobox";
 import * as UiSchema from "effect/ui/UiSchema";
 
 const Variant = Schema.Literals(["input", "secondary", "ghost"]);
@@ -9,12 +10,12 @@ const Variant = Schema.Literals(["input", "secondary", "ghost"]);
 const SIZES = ["XS", "S", "M", "L", "XL"];
 
 const MultiSelectorVariantsMessage = UiSchema.TaggedEnum({
-  PickedSizes: { value: Schema.Array(Schema.String) },
+  PickedSizes: { value: Combobox.ComboboxValue },
 });
 
 export const MultiSelectorVariants = Html.component({
   name: "MultiSelectorVariants",
-  model: Schema.Struct({ sizes: Schema.Array(Schema.String) }),
+  model: Schema.Struct({ sizes: Combobox.ComboboxValue }),
   message: MultiSelectorVariantsMessage,
 }).make({
   init: () => ({ sizes: ["M"] }),
@@ -33,15 +34,24 @@ export const MultiSelectorVariants = Html.component({
           onEmit: {
             Picked: ({ value }) =>
               MultiSelectorVariantsMessage.PickedSizes({ value }),
-            Created: () => undefined,
+            RequestedInputValue: () => undefined,
           },
         }),
       ),
+      MultiSelector(h, {
+        key: "read-only",
+        label: "Sizes, read-only",
+        size: "sm",
+        options: SIZES,
+        hasClear: true,
+        props: { value: model.sizes, readOnly: true },
+      }),
       MultiSelector(h, {
         key: "disabled",
         label: "Sizes, disabled",
         size: "sm",
         options: SIZES,
+        hasClear: true,
         props: { value: model.sizes, disabled: true },
       }),
     ),

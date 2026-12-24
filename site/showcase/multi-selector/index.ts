@@ -4,6 +4,8 @@ import { MultiSelectorDisplays } from "./examples/MultiSelectorDisplays.ts";
 import multiSelectorDisplaysCode from "./examples/MultiSelectorDisplays.ts?raw";
 import { MultiSelectorSections } from "./examples/MultiSelectorSections.ts";
 import multiSelectorSectionsCode from "./examples/MultiSelectorSections.ts?raw";
+import { MultiSelectorSelectAll } from "./examples/MultiSelectorSelectAll.ts";
+import multiSelectorSelectAllCode from "./examples/MultiSelectorSelectAll.ts?raw";
 import { MultiSelectorTags } from "./examples/MultiSelectorTags.ts";
 import multiSelectorTagsCode from "./examples/MultiSelectorTags.ts?raw";
 import { MultiSelectorVariants } from "./examples/MultiSelectorVariants.ts";
@@ -19,9 +21,16 @@ export const showcase: Showcase = {
       id: "tags",
       title: "Categories",
       description:
-        "Badges in the box, a search that filters the list and creates a category it doesn't find, select-all over what it shows, and a clear button.",
+        "Badges in the box, a search that filters the list, a clear button, and an app that offers to create a category the search doesn't find.",
       code: multiSelectorTagsCode,
       render: (h) => MultiSelectorTags(h, {}),
+    },
+    {
+      id: "select-all",
+      title: "Select all",
+      description: "The app's own button selects every option in its update.",
+      code: multiSelectorSelectAllCode,
+      render: (h) => MultiSelectorSelectAll(h, {}),
     },
     {
       id: "displays",
@@ -43,7 +52,7 @@ export const showcase: Showcase = {
       id: "variants",
       title: "Variants",
       description:
-        "The bordered input, the secondary and ghost boxes for toolbars, and a disabled selector.",
+        "The bordered input, the secondary and ghost boxes for toolbars, a read-only selector, which opens but can't be changed, and a disabled one.",
       code: multiSelectorVariantsCode,
       render: (h) => MultiSelectorVariants(h, {}),
     },

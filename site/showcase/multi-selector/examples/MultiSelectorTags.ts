@@ -1,6 +1,7 @@
 import { MultiSelector } from "astryx-effect/MultiSelector.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
+import * as Combobox from "effect/ui/kit/Combobox";
 import * as UiSchema from "effect/ui/UiSchema";
 
 const CATEGORIES = [
@@ -13,47 +14,62 @@ const CATEGORIES = [
   { value: "archive", label: "Archive", disabled: true },
 ];
 
+const { contains } = Combobox.makeComboboxFilter("en");
+
 const MultiSelectorTagsMessage = UiSchema.TaggedEnum({
-  PickedCategories: { value: Schema.Array(Schema.String) },
-  CreatedCategory: { value: Schema.Array(Schema.String), query: Schema.String },
+  PickedCategories: { value: Combobox.ComboboxValue },
+  ChangedText: { text: Schema.String },
 });
 
 export const MultiSelectorTags = Html.component({
   name: "MultiSelectorTags",
   model: Schema.Struct({
-    categories: Schema.Array(Schema.String),
-    created: Schema.Array(Schema.String),
+    categories: Schema.Array(Combobox.ComboboxItem),
+    picked: Schema.Array(Schema.String),
+    text: Schema.String,
   }),
   message: MultiSelectorTagsMessage,
 }).make({
-  init: () => ({ categories: ["knitwear", "denim"], created: [] }),
+  init: () => ({
+    categories: CATEGORIES,
+    picked: ["knitwear", "denim"],
+    text: "",
+  }),
   update: {
-    PickedCategories: ($, { value }) => $.evolve({ categories: () => value }),
-    // The new category's value is its name, as the selection holds it.
-    CreatedCategory: ($, { value, query }) =>
-      $.evolve({
-        categories: () => value,
-        created: (created) => [...created, query],
-      }),
+    PickedCategories: ($, { value }) => {
+      const picked = [value ?? []].flat();
+      const created = picked.filter(
+        (category) =>
+          !$.model.categories.some((known) => known.value === category),
+      );
+      return $.evolve({
+        picked: () => picked,
+        categories: (categories) => [
+          ...categories,
+          ...created.map((category) => ({ value: category, label: category })),
+        ],
+      });
+    },
+    ChangedText: ($, { text }) => $.evolve({ text: text.trim() }),
   },
-  view: (h, model) =>
+  view: (h, { categories, picked, text }) =>
     MultiSelector(h, {
       label: "Categories",
       description:
         "Where the item is listed in the shop. Search for a new one to create it.",
-      options: [...CATEGORIES, ...model.created],
+      options: categories.some(({ label }) => contains(label, text))
+        ? categories
+        : [...categories, { value: text, label: `Create "${text}"` }],
       triggerDisplay: "badges",
       hasSearch: true,
-      hasCreate: true,
-      hasSelectAll: true,
       hasClear: true,
       width: 360,
-      props: { value: model.categories },
+      props: { value: picked, autoHighlight: true },
       onEmit: {
         Picked: ({ value }) =>
           MultiSelectorTagsMessage.PickedCategories({ value }),
-        Created: ({ value, query }) =>
-          MultiSelectorTagsMessage.CreatedCategory({ value, query }),
+        RequestedInputValue: ({ inputValue }) =>
+          MultiSelectorTagsMessage.ChangedText({ text: inputValue }),
       },
     }),
 });
