@@ -24,14 +24,16 @@
  * shows the field as invalid with Astryx's message, in place of `status` and
  * `error`, as Astryx's `entryErrorBehavior: 'blur-or-enter'` does. Any edit
  * takes the error away, where Astryx's waits for one that makes a date or
- * empties the text.
+ * empties the text. When the app's limits come to allow refused text, it stays
+ * without its error, and the next Enter in the box, or leaving it, commits it.
  *
  * In a form, Enter commits a typed date and the next Enter submits, as
  * Astryx's. Enter on text it can't read never submits, where Astryx's second
  * Enter does. While the field shows a refused date, the browser submits no
  * form with it, where Astryx's posts the refused text from a submit button. A
  * form with `novalidate`, such as the kit's `Form`, does as Astryx's: a submit
- * button still submits, and the app holds the last value the field took.
+ * button still submits, and the app holds the last value the field took. An
+ * app holds that submit while `onEntryErrorChange` last gave an error.
  *
  * While `disabled` or `readOnly`, the field shows its value, which it posts only
  * while `readOnly`. Refused text comes back after, unless the value changed.
@@ -59,6 +61,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
 import * as Command from "effect/ui/Command";
+import type * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as KitDateField from "effect/ui/kit/DateField";
@@ -104,6 +107,7 @@ import {
   popoverPositionerStyles,
   popoverStyles,
 } from "./Popover.ts";
+import { hasSameLimits, reportEntryError } from "./reportEntryError.ts";
 import { Spinner } from "./Spinner.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 import { inputRowSizeStyles, textInputStyles } from "./TextInput.ts";
@@ -176,6 +180,32 @@ export const RefusedDate = Schema.Struct({
   date: Schema.NullOr(Schema.DateTimeUtc),
 });
 
+/**
+ * Text a date box shows that isn't the app's value, and the day it names, if
+ * any. `kind` says why:
+ *
+ * - `unreadable`: it names no day
+ * - `outOfRange`: a day before `min` or after `max`
+ * - `unavailable`: a day `dateConstraints` refuses
+ * - `uncommitted`: a day the limits refused until the app changed them. It
+ *   shows no error, and the next Enter in the box, or leaving it, commits it
+ */
+export const DateEntryError = Schema.Struct({
+  kind: Schema.Literals([
+    "unreadable",
+    "outOfRange",
+    "unavailable",
+    "uncommitted",
+  ]),
+  ...RefusedDate.fields,
+});
+export type DateEntryError = typeof DateEntryError.Type;
+
+const HeldDateInputEvents = UiSchema.TaggedEnum({
+  Picked: { date: Schema.NullOr(Schema.DateTimeUtc) },
+  ChangedEntryError: { error: Schema.NullOr(DateEntryError) },
+});
+
 const DateInputMessage = UiSchema.TaggedEnum({
   PickedDateInput: { date: Schema.NullOr(Schema.DateTimeUtc) },
   RequestedOpenDateInput: {},
@@ -184,6 +214,9 @@ const DateInputMessage = UiSchema.TaggedEnum({
   FocusedDayDateInput: {},
   EditedDateInput: {},
   RefusedDateInput: RefusedDate.fields,
+  RetriedDateInput: {},
+  ChangedLimitsDateInput: {},
+  DrewPropsDateInput: {},
   ReplacedValueDateInput: {},
   RequestedMonthDateInput: { month: Schema.DateTimeUtc },
   PressedClearDateInput: {},
@@ -254,19 +287,32 @@ export const isLocked = (
   props: Pick<DateInputProps, "disabled" | "readOnly">,
 ) => props.disabled === true || props.readOnly === true;
 
+export interface Refusal<E> {
+  readonly error: E;
+  readonly message: string;
+}
+
 export const refusedEntry = (
   props: DateLimits & Pick<DateInputProps, "disabled" | "readOnly">,
   refused: typeof RefusedDate.Type | null,
-): { readonly text: string; readonly message: string } | undefined => {
+): Refusal<DateEntryError> | undefined => {
   if (refused === null || isLocked(props)) return undefined;
+  const refusal = (kind: DateEntryError["kind"], message: string) => ({
+    error: { kind, ...refused },
+    message,
+  });
   if (refused.date === null) {
-    return { text: refused.text, message: "Invalid date" };
+    return refusal("unreadable", "Invalid date");
   }
-  const refusal = refusalOf(props, props, refused.date);
-  if (refusal === undefined) return undefined;
+  const reason = refusalOf(props, props, refused.date);
+  if (reason === undefined) {
+    return refusal("uncommitted", "Press Enter to set this date");
+  }
+  if (reason === "unavailable") {
+    return refusal("unavailable", "Enter an available date");
+  }
   const message = () => {
     const { min, max } = props;
-    if (refusal === "unavailable") return "Enter an available date";
     if (min === undefined) {
       return max === undefined
         ? "Enter an available date"
@@ -276,8 +322,12 @@ export const refusedEntry = (
       ? `Enter a date on or after ${numericDate(min)}`
       : `Enter a date from ${numericDate(min)} to ${numericDate(max)}`;
   };
-  return { text: refused.text, message: message() };
+  return refusal("outOfRange", message());
 };
+
+export const shownMessage = (
+  refused: Refusal<{ readonly kind: string }> | undefined,
+) => (refused?.error.kind === "uncommitted" ? undefined : refused?.message);
 
 export const TypedText = Schema.Struct({
   text: Schema.String,
@@ -321,6 +371,7 @@ const DateEntryMessage = UiSchema.TaggedEnum({
 const DateEntryEvents = UiSchema.TaggedEnum({
   Edited: {},
   Refused: RefusedDate.fields,
+  Retried: {},
 });
 
 /**
@@ -377,7 +428,9 @@ export const DateEntry = Html.component({
     },
     HeldEnterDateEntry: ($, { isPlain }) => {
       const text = $.model.typed?.text;
-      if (!isPlain || text === undefined) return $.model;
+      if (!isPlain) return $.model;
+      if ($.props.isRefused) return $.emit(DateEntryEvents.Retried());
+      if (text === undefined) return $.model;
       const settled = $.evolve({ typed: null, dropped: text });
       return text.trim() === ""
         ? settled
@@ -386,6 +439,7 @@ export const DateEntry = Html.component({
     BlurredDateEntry: ($, { isPending }) => {
       const text = $.model.typed?.text ?? "";
       const settled = $.evolve({ typed: null, dropped: null });
+      if ($.props.isRefused) return settled.emit(DateEntryEvents.Retried());
       return isPending && !isLocked($.props) && text.trim() !== ""
         ? settled.emit(DateEntryEvents.Refused({ text, date: null }))
         : settled;
@@ -428,7 +482,9 @@ export const DateEntry = Html.component({
                   box !== "locked" &&
                   (isPending || isRefused || p.props.isLoading === true)
                     ? DateEntryMessage.HeldEnterDateEntry({
-                        isPlain: isPending && !(shift || ctrl || alt || meta),
+                        isPlain:
+                          (isPending || isRefused) &&
+                          !(shift || ctrl || alt || meta),
                       })
                     : undefined,
                 { preventDefault: true },
@@ -442,7 +498,7 @@ export const DateEntry = Html.component({
     }),
 });
 
-type RefusedEntry = NonNullable<ReturnType<typeof refusedEntry>>;
+type RefusedText = Refusal<{ readonly text: string }>;
 
 export const dateText = (
   picker: {
@@ -450,13 +506,13 @@ export const dateText = (
     readonly inputValue: string;
   },
   dropped: string | null,
-  refused: RefusedEntry | undefined,
+  refused: RefusedText | undefined,
   { readOnly }: Pick<DateInputProps, "readOnly">,
 ) => {
   const stored = storedText(picker.value);
   if (readOnly === true) return stored;
   return picker.inputValue === stored || picker.inputValue === dropped
-    ? (refused?.text ?? stored)
+    ? (refused?.error.text ?? stored)
     : picker.inputValue;
 };
 
@@ -466,7 +522,7 @@ export const dateText = (
  * Where a form skips the browser's checks, the text posts as `name`, as
  * Astryx's.
  */
-export const refusedAttrs = (refused: RefusedEntry, name?: string) => ({
+export const refusedAttrs = (refused: RefusedText, name?: string) => ({
   name,
   pattern: "(?!)",
   title: refused.message,
@@ -505,6 +561,45 @@ export const isSameValue = (
 
 const DateBox = Html.ref("AstryxDateInput", "input");
 
+const HeldProps = Schema.Struct({
+  ...pickerFields,
+  dateConstraints: Schema.optional(DateConstraints),
+  isLoading: Schema.optional(Schema.Boolean),
+});
+const HeldModel = Schema.Struct({
+  open: Schema.Boolean,
+  isOpening: Schema.Boolean,
+  month: Schema.DateTimeUtc,
+  refused: Schema.NullOr(RefusedDate),
+  reportedError: Schema.NullOr(DateEntryError),
+});
+
+const reportError = reportEntryError<
+  typeof HeldModel.Type,
+  typeof DateInputMessage.Type,
+  typeof HeldDateInputEvents.Type,
+  typeof HeldProps.Type,
+  DateEntryError
+>({
+  errorOf: ({ refused }, props) => refusedEntry(props, refused)?.error ?? null,
+  changed: (error) => HeldDateInputEvents.ChangedEntryError({ error }),
+  drew: DateInputMessage.DrewPropsDateInput(),
+});
+
+const pickDate = (
+  $: Component.Update<
+    typeof HeldModel.Type,
+    typeof DateInputMessage.Type,
+    typeof HeldDateInputEvents.Type,
+    typeof HeldProps.Type
+  >,
+  date: DateTime.Utc | null,
+) =>
+  reportError.now(
+    $.evolve({ refused: null }).emit(HeldDateInputEvents.Picked({ date })),
+    $.props,
+  );
+
 /**
  * The kit's `DatePicker` with `open` and its month in its Model. It grants
  * each request and passes `Picked` on. Its parts are the kit's, `anchor`,
@@ -514,19 +609,10 @@ const DateBox = Html.ref("AstryxDateInput", "input");
  */
 const HeldDateInput = Html.component({
   name: "AstryxDateInput",
-  props: Schema.Struct({
-    ...pickerFields,
-    dateConstraints: Schema.optional(DateConstraints),
-    isLoading: Schema.optional(Schema.Boolean),
-  }),
-  model: Schema.Struct({
-    open: Schema.Boolean,
-    isOpening: Schema.Boolean,
-    month: Schema.DateTimeUtc,
-    refused: Schema.NullOr(RefusedDate),
-  }),
+  props: HeldProps,
+  model: HeldModel,
   message: DateInputMessage,
-  events: DateInputEvents,
+  events: HeldDateInputEvents,
   restore: false,
 }).make({
   init: ({ props }) => ({
@@ -534,17 +620,27 @@ const HeldDateInput = Html.component({
     isOpening: false,
     month: monthOf(props),
     refused: null,
+    reportedError: null,
   }),
   update: {
     PickedDateInput: ($, { date }) =>
       date !== null && refusalOf($.props, $.props, date) !== undefined
         ? $.model
-        : $.evolve({ refused: null }).emit(DateInputEvents.Picked({ date })),
+        : pickDate($, date),
     EditedDateInput: ($) =>
-      $.model.refused === null ? $.model : $.evolve({ refused: null }),
+      reportError.now($.evolve({ refused: null }), $.props),
     RefusedDateInput: ($, { text, date }) =>
-      $.evolve({ refused: () => ({ text, date }) }),
-    ReplacedValueDateInput: ($) => $.evolve({ refused: null }),
+      reportError.now($.evolve({ refused: () => ({ text, date }) }), $.props),
+    RetriedDateInput: ($) => {
+      const refused = refusedEntry($.props, $.model.refused);
+      return refused?.error.kind === "uncommitted"
+        ? pickDate($, refused.error.date)
+        : $.model;
+    },
+    ChangedLimitsDateInput: ($) => reportError.afterDraw($, $.props),
+    DrewPropsDateInput: ($) => reportError.now($, $.props),
+    ReplacedValueDateInput: ($) =>
+      reportError.afterDraw($.evolve({ refused: null }), $.props),
     RequestedOpenDateInput: ($) =>
       $.run(
         SettleMonth.make().pipe(
@@ -564,14 +660,13 @@ const HeldDateInput = Html.component({
       $.run(
         SettleText.make().pipe(Command.as(DateInputMessage.ClearedDateInput())),
       ),
-    ClearedDateInput: ($) =>
-      $.evolve({ refused: null })
-        .emit(DateInputEvents.Picked({ date: null }))
-        .run(focusOnClear(DateBox)),
+    ClearedDateInput: ($) => pickDate($, null).run(focusOnClear(DateBox)),
   },
   onPropsChange: (props, previous) =>
     isSameValue(props.value, previous.value)
-      ? undefined
+      ? hasSameLimits(props, previous)
+        ? undefined
+        : DateInputMessage.ChangedLimitsDateInput()
       : DateInputMessage.ReplacedValueDateInput(),
   parts: (p, model) => {
     const anchor = p.id("anchor");
@@ -594,6 +689,7 @@ const HeldDateInput = Html.component({
         Edited: () => DateInputMessage.EditedDateInput(),
         Refused: ({ text, date }) =>
           DateInputMessage.RefusedDateInput({ text, date }),
+        Retried: () => DateInputMessage.RetriedDateInput(),
       },
       parts: (entry) =>
         p.child(KitDatePicker.DatePicker, {
@@ -656,10 +752,8 @@ const HeldDateInput = Html.component({
   },
 });
 
-type HeldOptions<M> = Parameters<typeof HeldDateInput<M>>[1];
-
-/** The props that draw the field, with Astryx's names and values. */
-export interface DateInputLookProps
+/** Astryx's props that the field takes, with its names and values. */
+export interface DateInputLookProps<M = never>
   extends
     FieldLookProps,
     Omit<
@@ -674,15 +768,30 @@ export interface DateInputLookProps
   readonly hasClear?: boolean | undefined;
   /** A spinner in the field, which keeps focus and takes no edits. */
   readonly isLoading?: boolean | undefined;
+  /**
+   * The message for each change of the refused text the field shows, with null
+   * once there is none. While it isn't null, the app's value isn't what the
+   * user sees, so an app that submits from a form with `novalidate`, such as
+   * the kit's `Form`, keeps it and holds the submit. An edit sends it at once,
+   * and a change of `min`, `max`, `dateConstraints`, `readOnly` or `disabled` once
+   * the field has drawn it. A field that leaves the page sends nothing.
+   */
+  readonly onEntryErrorChange?:
+    | ((error: DateEntryError | null) => M | undefined)
+    | undefined;
 }
 
-export interface DateInputOptions<M> extends DateInputLookProps {
+export interface DateInputOptions<M> extends DateInputLookProps<M> {
   /** Names the instance under its parent; two fields there each need one. */
   readonly key?: string | undefined;
   /** The kit's props, `open`, `month` and `locale` aside, and `Field`'s `invalid`. */
   readonly props: DateInputProps & { readonly invalid?: boolean | undefined };
   /** The kit's `Picked`. */
-  readonly onEmit?: HeldOptions<M>["onEmit"];
+  readonly onEmit?: View.Child.Options<
+    DateInputProps,
+    typeof DateInputEvents.Type,
+    M
+  >["onEmit"];
   /** The kit's error part while `props.invalid`; "Invalid value", hidden, when left out. */
   readonly error?: string | undefined;
   /**
@@ -716,10 +825,6 @@ export const DateInputOmittedProps = {
   format: {
     rule: "kit-owns-it",
     reason: "The kit's `DateField` shows the locale's numeric date.",
-  },
-  onEntryErrorChange: {
-    rule: "kit-owns-it",
-    reason: "The field words refused text itself.",
   },
   entryErrorBehavior: {
     rule: "kit-owns-it",
@@ -912,16 +1017,23 @@ export const DateInput = <M>(h: Html.H<M>, options: DateInputOptions<M>) => {
       required: props.required ?? isRequired,
       dateConstraints: options.dateConstraints,
     },
-    onEmit: options.onEmit,
-    view: (picker) =>
-      TextField(h, {
+    onEmit: {
+      Picked: (event) =>
+        typeof options.onEmit === "function"
+          ? options.onEmit(event)
+          : options.onEmit?.Picked(event),
+      ChangedEntryError: ({ error }) => options.onEntryErrorChange?.(error),
+    },
+    view: (picker) => {
+      const refusal = shownMessage(picker.refused);
+      return TextField(h, {
         id: "date-input",
         look: options,
         props: {
           disabled: props.disabled,
-          invalid: picker.refused === undefined ? invalid : true,
+          invalid: refusal === undefined ? invalid : true,
         },
-        error: picker.refused?.message ?? options.error,
+        error: refusal ?? options.error,
         inputGroup: group,
         control: ({
           control,
@@ -933,9 +1045,9 @@ export const DateInput = <M>(h: Html.H<M>, options: DateInputOptions<M>) => {
           boxXstyle,
         }) => {
           const isOff = isDisabled || isLoading;
-          const { entry, refused } = picker;
+          const { entry } = picker;
           const input = picker.input(entry.reader(control(h.input)));
-          const refusedInGroup = group !== undefined && refused !== undefined;
+          const refusedInGroup = group !== undefined && refusal !== undefined;
           return [
             dateSegment(h, {
               picker,
@@ -1009,9 +1121,10 @@ export const DateInput = <M>(h: Html.H<M>, options: DateInputOptions<M>) => {
                 visuallyHiddenStyles.visuallyHidden,
               )
                 .attr("role", "alert")
-                .children(refused.message),
+                .children(refusal),
           ];
         },
-      }),
+      });
+    },
   });
 };

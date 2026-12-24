@@ -35,6 +35,7 @@
         StartedCase: { setup: Setup },
         ChangedProps: { props: Schema.Any },
         PickedValue: { value: Schema.NullOr(Schema.String) },
+        ReportedError: { error: Schema.Any },
         SubmittedForm: { posts: Schema.UndefinedOr(Schema.String) },
       });
 
@@ -45,6 +46,17 @@
       const time = (iso) => TimeOfDay.make(iso.slice(11));
       const picked = (value) =>
         TextEntryMessage.PickedValue({ value: isoOf(value) });
+
+      const reported = (error) =>
+        TextEntryMessage.ReportedError({
+          error: error && {
+            kind: error.kind,
+            text: error.text,
+            names:
+              error.time ??
+              (error.date ? DateTime.formatIsoDateUtc(error.date) : null),
+          },
+        });
 
       const dateTime = (h, key, setup) =>
         DateTimeInput(h, {
@@ -59,6 +71,7 @@
             readOnly: setup.readOnly,
             disabled: setup.disabled,
           },
+          onEntryErrorChange: reported,
           onEmit: { Picked: ({ value }) => picked(value) },
         });
       const draw = {
@@ -75,6 +88,7 @@
               readOnly: setup.readOnly,
               disabled: setup.disabled,
             },
+            onEntryErrorChange: reported,
             onEmit: {
               Committed: ({ time }) =>
                 TextEntryMessage.PickedValue({
@@ -96,6 +110,7 @@
               readOnly: setup.readOnly,
               disabled: setup.disabled,
             },
+            onEntryErrorChange: reported,
             onEmit: { Picked: ({ date }) => picked(date) },
           }),
         "date-time's date": dateTime,
@@ -110,17 +125,20 @@
           run: Schema.Number,
           setup: Schema.NullOr(Setup),
           submits: Schema.Array(Schema.Any),
+          reports: Schema.Array(Schema.Any),
         }),
         message: TextEntryMessage,
       }).make({
-        init: () => ({ run: 0, setup: null, submits: [] }),
+        init: () => ({ run: 0, setup: null, submits: [], reports: [] }),
         update: {
           StartedCase: ($, { setup }) =>
-            $.set({ run: $.model.run + 1, setup, submits: [] }),
+            $.set({ run: $.model.run + 1, setup, submits: [], reports: [] }),
           ChangedProps: ($, { props }) =>
             $.evolve({ setup: (setup) => ({ ...setup, ...props }) }),
           PickedValue: ($, { value }) =>
             $.evolve({ setup: (setup) => ({ ...setup, value }) }),
+          ReportedError: ($, { error }) =>
+            $.evolve({ reports: (reports) => [...reports, error] }),
           SubmittedForm: ($, { posts }) =>
             $.evolve({
               submits: (submits) => [
@@ -191,9 +209,22 @@
             .map((alert) => alert.textContent)
             .join("; "),
           takesKeys: !input.readOnly && !input.disabled,
+          isHeld: !input.form.checkValidity(),
+          posts: new FormData(input.form).get("start"),
+          reports: state.reports,
         };
       };
 
+      const submitWithoutBrowserChecks = (form) => {
+        form.noValidate = true;
+        form.requestSubmit();
+        form.noValidate = false;
+      };
+      let knownAtPress;
+      // Long enough for a draw, and too short for a Command to end.
+      const aDraw = async () => {
+        for (let i = 0; i < 5; i++) await Promise.resolve();
+      };
       const steps = {
         type: async (box, text) => {
           const input = boxOf(box);
@@ -220,8 +251,16 @@
           );
           // For a real key, the browser renders the field before it submits.
           await turn();
-          if (isFree) input.form.requestSubmit();
+          if (isFree) submitWithoutBrowserChecks(input.form);
           await settle();
+        },
+        pick: async (box, text) => {
+          const input = document.querySelector("form input:not([type=hidden])");
+          input.focus();
+          input.select();
+          document.execCommand("insertText", false, text);
+          await turn();
+          await steps.Enter("date-time's date");
         },
         Tab: async () => {
           find("Note").focus();
@@ -230,8 +269,28 @@
         Send: async () => {
           const send = document.querySelector("button[type=submit]");
           send.focus();
+          await aDraw();
+          knownAtPress = state.reports.at(-1) ?? null;
           await turn();
           send.click();
+          await settle();
+        },
+        ArrowUp: async (box) => {
+          const input = boxOf(box);
+          if (input.disabled) return;
+          input.focus();
+          await turn();
+          input.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }),
+          );
+          await settle();
+        },
+        blink: async (box, [made, undone]) => {
+          for (const props of [made, undone]) {
+            dispatch = TextEntryMessage.ChangedProps({ props });
+            document.querySelector("#app").dispatchEvent(new Event("input"));
+            await aDraw();
+          }
           await settle();
         },
         change: (box, props) => tell(TextEntryMessage.ChangedProps({ props })),
@@ -251,6 +310,7 @@
               ...see(setup.box),
               value: state.setup.value,
               submits: state.submits.slice(submitted),
+              ...(name === "Send" && { knownAtPress }),
             });
           }
           seen.push([middle, ...ends]);

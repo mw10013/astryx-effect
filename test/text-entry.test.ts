@@ -15,7 +15,15 @@ const PAGES = 4;
 const BOXES = ["time", "date", "date-time's date", "date-time's time"] as const;
 type Box = (typeof BOXES)[number];
 type Step = readonly [
-  name: "type" | "Enter" | "Tab" | "Send" | "change",
+  name:
+    | "type"
+    | "Enter"
+    | "ArrowUp"
+    | "Tab"
+    | "Send"
+    | "change"
+    | "blink"
+    | "pick",
   arg?: unknown,
 ];
 
@@ -68,6 +76,10 @@ const DATES: Texts = {
 };
 const isTime = (box: Box) => box === "time" || box === "date-time's time";
 const textsOf = (box: Box) => (isTime(box) ? TIMES : DATES);
+const startOf = (box: Box): App => ({
+  ...textsOf(box).start,
+  ...(box === "date-time's time" && { min: "2025-06-16T20:00" }),
+});
 
 const pad = (n: number | string) => String(n).padStart(2, "0");
 const shownDate = (iso: string) =>
@@ -79,13 +91,13 @@ const show = (box: Box, value: string | null) => {
   const twelve = String(hour % 12 === 0 ? 12 : hour % 12);
   return `${twelve}:${value.slice(14, 16)} ${hour < 12 ? "AM" : "PM"}`;
 };
-const read = (box: Box, text: string) => {
+const read = (box: Box, text: string, on = "2025-06-18") => {
   if (isTime(box)) {
     const { h, m, half } =
-      /^(?<h>\d+):(?<m>\d\d) (?<half>am|pm)$/u.exec(text)?.groups ?? {};
+      /^(?<h>\d+):(?<m>\d\d) (?<half>am|pm)$/iu.exec(text)?.groups ?? {};
     return h === undefined
       ? undefined
-      : `2025-06-18T${pad((Number(h) % 12) + (half === "pm" ? 12 : 0))}:${m}`;
+      : `${on}T${pad((Number(h) % 12) + (half?.toLowerCase() === "pm" ? 12 : 0))}:${m}`;
   }
   const { month, day, year } =
     /^(?<month>\d+)\/(?<day>\d+)\/(?<year>\d+)$/u.exec(text)?.groups ?? {};
@@ -94,27 +106,48 @@ const read = (box: Box, text: string) => {
     : `${year}-${pad(month)}-${pad(day ?? "")}T00:00`;
 };
 
+type Kind =
+  | "unreadable"
+  | "empty"
+  | "missingDay"
+  | "outOfRange"
+  | "uncommitted";
+interface Report {
+  readonly kind: Kind;
+  readonly text: string;
+  readonly names: string | null;
+}
 interface Rules {
   readonly app: App;
   readonly typing: string | undefined;
   readonly refused: string | undefined;
+  readonly isInBox: boolean;
+  readonly asksForDay: boolean;
   readonly beganWhileLoading: boolean;
   readonly submits: number;
+  readonly reports: readonly (Report | null)[];
 }
 
 const isLocked = ({ readOnly, disabled }: App) => readOnly || disabled;
 const isAllowed = ({ min, max }: App, value: string) =>
   value >= min && value <= max;
+const readIn = (box: Box, { value }: App, text: string) =>
+  read(box, text, value?.slice(0, 10));
 
-/** Refused text that wider bounds allow again hides until they narrow (#294). */
-const shownRefusal = (box: Box, { app, refused }: Rules) => {
+const kindOf = (box: Box, { app, refused }: Rules): Kind | undefined => {
   if (refused === undefined || isLocked(app)) return undefined;
-  const value = read(box, refused);
-  return value !== undefined && isAllowed(app, value) ? undefined : refused;
+  if (refused === "") return "empty";
+  const value = readIn(box, app, refused);
+  if (value === undefined) return "unreadable";
+  if (box === "date-time's time" && app.value === null) return "missingDay";
+  return isAllowed(app, value) ? "uncommitted" : "outOfRange";
 };
-const messageFor = (box: Box, app: App, text: string) => {
-  if (isTime(box)) return text === "" ? "Enter a time" : "Invalid time";
-  return read(box, text) === undefined
+const messageFor = (box: Box, app: App, kind: Kind | undefined) => {
+  if (kind === undefined || kind === "uncommitted") return "";
+  if (kind === "empty") return "Enter a time";
+  if (kind === "missingDay") return "Enter a date";
+  if (isTime(box)) return "Invalid time";
+  return kind === "unreadable"
     ? "Invalid date"
     : `Enter a date from ${shownDate(app.min)} to ${shownDate(app.max)}`;
 };
@@ -123,7 +156,7 @@ const takesKeys = (box: Box, state: Rules) =>
   (!state.app.isLoading ||
     box === "time" ||
     state.beganWhileLoading ||
-    shownRefusal(box, state) !== undefined);
+    kindOf(box, state) !== undefined);
 
 const isSameEntry = (box: Box, a: string | null, b: string | null) =>
   isTime(box) ? a === b : a?.slice(0, 10) === b?.slice(0, 10);
@@ -133,26 +166,37 @@ const joined = (box: Box, value: string | null, held: string | null) =>
     ? value
     : value.slice(0, 11) + held.slice(11);
 
+const take = (box: Box, state: Rules, value: string | null): Rules => ({
+  ...state,
+  refused: undefined,
+  app: { ...state.app, value: joined(box, value, state.app.value) },
+});
 const commit = (box: Box, state: Rules): Rules => {
+  const { app, refused } = state;
   const text = state.typing;
   const settled = { ...state, typing: undefined, beganWhileLoading: false };
-  if (text === undefined || isLocked(state.app)) return settled;
-  const value = text === "" ? null : read(box, text);
-  const isRefused =
-    value === undefined ||
-    (value === null
-      ? box === "date-time's time"
-      : !isAllowed(state.app, value));
-  return isRefused
+  if (text === undefined) {
+    return kindOf(box, state) === "uncommitted" && refused !== undefined
+      ? take(box, settled, readIn(box, app, refused) ?? null)
+      : settled;
+  }
+  if (isLocked(app)) return settled;
+  const isDateTimeTime = box === "date-time's time";
+  if (text === "") {
+    return isDateTimeTime && app.value !== null
+      ? { ...settled, refused: text }
+      : take(box, settled, null);
+  }
+  const value = readIn(box, app, text);
+  if (isDateTimeTime && app.value === null && value !== undefined) {
+    return { ...settled, refused: show(box, value) };
+  }
+  return value === undefined || !isAllowed(app, value)
     ? { ...settled, refused: text }
-    : {
-        ...settled,
-        refused: undefined,
-        app: { ...state.app, value: joined(box, value, state.app.value) },
-      };
+    : take(box, settled, value);
 };
 const submit = (box: Box, state: Rules): Rules =>
-  shownRefusal(box, state) === undefined
+  kindOf(box, state) === undefined
     ? { ...state, submits: state.submits + 1 }
     : state;
 
@@ -167,64 +211,158 @@ const change = (box: Box, state: Rules, props: Partial<App>): Rules => {
     ...(app.disabled && { typing: undefined, beganWhileLoading: false }),
   };
 };
+const pick = (state: Rules, text: string): Rules => {
+  const day = read("date", text)?.slice(0, 10) ?? "";
+  const { app, refused } = state;
+  const typed =
+    refused === undefined ? undefined : read("date-time's time", refused, day);
+  if (typed !== undefined && isAllowed(app, typed)) {
+    return { ...state, refused: undefined, app: { ...app, value: typed } };
+  }
+  const kept = `${day}T${app.value?.slice(11) ?? "00:00"}`;
+  const value = kept < app.min ? app.min : kept > app.max ? app.max : kept;
+  return { ...state, app: { ...app, value } };
+};
+const minuteAfter = (iso: string) => {
+  const at = new Date(`${iso}:00Z`);
+  at.setUTCMinutes(at.getUTCMinutes() + 1);
+  return at.toISOString().slice(0, 16);
+};
+const step = (box: Box, state: Rules): Rules => {
+  const { app, typing, refused } = state;
+  const needsDay = box === "date-time's time" && app.value === null;
+  const allows = (iso: string) => needsDay || isAllowed(app, iso);
+  const shown = readIn(box, app, typing ?? refused ?? "");
+  const from =
+    shown !== undefined && allows(shown)
+      ? shown
+      : (app.value ?? (needsDay ? "2025-06-18T00:00" : app.min));
+  const to = minuteAfter(from);
+  if (!allows(to)) return state;
+  const settled = { ...state, typing: undefined, beganWhileLoading: false };
+  return needsDay
+    ? { ...settled, refused: show(box, to) }
+    : take(box, settled, to);
+};
 
-const act = (box: Box, state: Rules, [name, arg]: Step): Rules => {
+const next = (box: Box, state: Rules, [name, arg]: Step): Rules => {
+  if (name === "blink") return state;
   if (name === "change") return change(box, state, arg as Partial<App>);
+  if (name === "pick") return pick(state, String(arg));
   if (name === "type") {
+    const isEdit = arg !== "" || see(box, state).text !== "";
+    if (!isEdit) return { ...state, isInBox: true };
     return takesKeys(box, state)
       ? {
           ...state,
           typing: String(arg),
           refused: undefined,
+          isInBox: true,
+          asksForDay: false,
           beganWhileLoading: state.app.isLoading || state.beganWhileLoading,
         }
       : state;
   }
-  if (name === "Tab") return commit(box, state);
-  if (name === "Send") return submit(box, commit(box, state));
+  if (name === "Tab" || name === "Send") {
+    const left = {
+      ...(state.isInBox ? commit(box, state) : state),
+      isInBox: false,
+      asksForDay: true,
+    };
+    if (name === "Tab") return left;
+    // The browser moves focus to the first box it refuses: the date box, or the
+    // time box while loading makes the date box read-only.
+    return kindOf(box, left) === "missingDay"
+      ? { ...left, asksForDay: state.app.isLoading }
+      : submit(box, left);
+  }
   if (state.app.disabled) return state;
-  if (state.app.readOnly) return submit(box, state);
-  const committed = commit(box, state);
+  if (name === "ArrowUp") {
+    const inBox = { ...state, isInBox: true };
+    return takesKeys(box, state)
+      ? step(box, { ...inBox, asksForDay: false })
+      : inBox;
+  }
+  const entered = { ...state, isInBox: true, asksForDay: true };
+  if (state.app.readOnly) return submit(box, entered);
+  const committed = commit(box, entered);
   const isHeld =
     (state.app.isLoading && box !== "time") ||
-    (!isTime(box) && state.typing !== undefined);
+    (!isTime(box) &&
+      (state.typing !== undefined || kindOf(box, state) === "uncommitted"));
   return isHeld ? committed : submit(box, committed);
 };
 
-const see = (box: Box, state: Rules) => {
-  const { app, typing } = state;
-  const refused = shownRefusal(box, state);
-  const text = isLocked(app) ? undefined : (typing ?? refused);
+const reportOf = (box: Box, state: Rules): Report | null => {
+  const kind = kindOf(box, state);
+  const { app, refused } = state;
+  if (kind === undefined || refused === undefined) return null;
+  const value = readIn(box, app, refused);
   return {
-    text: text ?? show(box, app.value),
-    isInvalid: refused !== undefined,
-    alert: refused === undefined ? "" : messageFor(box, app, refused),
-    takesKeys: takesKeys(box, state),
+    kind,
+    text: refused,
+    names: value === undefined ? null : namesOf(box, value),
   };
 };
-const seeEnd = (box: Box, state: Rules) => {
-  const { value, disabled } = state.app;
-  const posts =
-    disabled || isDateTime(box)
-      ? undefined
-      : value === null
+const namesOf = (box: Box, value: string) =>
+  isTime(box) ? value.slice(11) : value.slice(0, 10);
+const act = (box: Box, state: Rules, step: Step): Rules => {
+  const after = next(box, state, step);
+  const report = reportOf(box, after);
+  const last = after.reports.at(-1) ?? null;
+  return JSON.stringify(report) === JSON.stringify(last)
+    ? after
+    : { ...after, reports: [...after.reports, report] };
+};
+
+const see = (box: Box, state: Rules) => {
+  const { app, typing, refused, reports } = state;
+  const kind = kindOf(box, state);
+  const text = isLocked(app)
+    ? undefined
+    : (typing ?? (kind === undefined ? undefined : refused));
+  return {
+    text: text ?? show(box, app.value),
+    isInvalid:
+      kind !== undefined && kind !== "uncommitted" && kind !== "missingDay",
+    alert:
+      kind === "missingDay" && !state.asksForDay
         ? ""
-        : box === "time"
-          ? value.slice(11)
-          : value.slice(0, 10);
+        : messageFor(box, app, kind),
+    takesKeys: takesKeys(box, state),
+    isHeld: kind !== undefined,
+    posts:
+      kind === undefined || isDateTime(box)
+        ? (postsOf(box, app) ?? null)
+        : refused,
+    reports,
+  };
+};
+const postsOf = (box: Box, { value, disabled }: App) =>
+  disabled || isDateTime(box)
+    ? undefined
+    : value === null
+      ? ""
+      : namesOf(box, value);
+const seeEnd = (box: Box, state: Rules) => {
+  const { value } = state.app;
   return {
     ...see(box, state),
     value,
     submits: Array.from({ length: state.submits }, () => ({
-      posts,
+      posts: postsOf(box, state.app),
       holds: value,
     })),
   };
 };
 const isDateTime = (box: Box) => box.startsWith("date-time");
 
-const casesFor = (box: Box) => {
-  const { good, next, out, start, other, wide, narrow } = textsOf(box);
+const casesFor = (box: Box) =>
+  [startOf(box), { ...startOf(box), value: null }].flatMap((start) =>
+    casesFrom(box, start),
+  );
+const casesFrom = (box: Box, start: App) => {
+  const { good, next, out, other, wide, narrow } = textsOf(box);
   const holds: Readonly<Record<string, string | undefined>> = {
     stored: undefined,
     good,
@@ -244,6 +382,10 @@ const casesFor = (box: Box) => {
       "another time": [{ value: "2025-06-18T11:00" }, { value: start.value }],
     }),
     "wider bounds": [{ max: wide }, { max: start.max }],
+    "wider bounds while read-only": [
+      { max: wide, readOnly: true },
+      { readOnly: false },
+    ],
     "narrower bounds": [{ max: narrow }, { max: start.max }],
     "loading and read-only": [
       { isLoading: true, readOnly: true },
@@ -257,8 +399,35 @@ const casesFor = (box: Box) => {
   const nexts: Readonly<Record<string, readonly Step[]>> = {
     "type, Tab": [["type", next], ["Tab"]],
     "Enter, Enter": [["Enter"], ["Enter"]],
+    ...(isTime(box) && { "ArrowUp, Tab": [["ArrowUp"], ["Tab"]] }),
     Send: [["Send"]],
   };
+  const days: Readonly<Record<string, string>> =
+    box === "date-time's time"
+      ? {
+          "a day with any time": "6/17/2025",
+          "the first day, from 8 PM": "6/16/2025",
+          "the last day, to 5 PM": "6/18/2025",
+        }
+      : {};
+  const picks = ["Enter", "Tab"].flatMap((leave) =>
+    Object.entries(holds).flatMap(([hold, text]) =>
+      Object.entries(days).flatMap(([name, day]) =>
+        Object.entries(nexts).map(([ending, after]) => ({
+          name: `${start.value ?? "no value"}, ${hold}, ${leave}, picks ${name}, ${ending}`,
+          setup: { ...start, box },
+          before: [
+            ...(text === undefined
+              ? []
+              : ([["type", text], [leave]] as readonly Step[])),
+            ["Tab"],
+            ["pick", day],
+          ] as readonly Step[],
+          after,
+        })),
+      ),
+    ),
+  );
   const acrossLoading: readonly Step[] = [
     ["change", { isLoading: true }],
     ["type", good],
@@ -268,13 +437,17 @@ const casesFor = (box: Box) => {
     ["type", next],
     ["Tab"],
   ];
-  return Object.entries(holds).flatMap(([hold, text]) =>
+  const changed = Object.entries(holds).flatMap(([hold, text]) =>
     ["still in it", "Enter", "Tab"].flatMap((leave) =>
       Object.entries(changes).flatMap(([name, [made, undone]]) =>
         (name === "nothing" ? [false] : [false, true]).flatMap((isUndone) =>
           Object.entries({
             ...nexts,
             ...(name === "nothing" && {
+              "wider and narrower bounds, each for a moment": [
+                ["blink", [{ max: wide }, { max: start.max }]],
+                ["blink", [{ max: narrow }, { max: start.max }]],
+              ] as readonly Step[],
               "type while loading goes on, off and on": acrossLoading,
             }),
           }).map(([ending, after]) => {
@@ -290,7 +463,7 @@ const casesFor = (box: Box) => {
                 (i !== 3 || isUndone),
             );
             return {
-              name: `${hold}, ${leave}, ${name}${isUndone ? " and back" : ""}, ${ending}`,
+              name: `${start.value ?? "no value"}, ${hold}, ${leave}, ${name}${isUndone ? " and back" : ""}, ${ending}`,
               setup: { ...start, box },
               before,
               after,
@@ -300,6 +473,7 @@ const casesFor = (box: Box) => {
       ),
     ),
   );
+  return [...changed, ...picks];
 };
 
 const expected = (
@@ -311,15 +485,21 @@ const expected = (
     app,
     typing: undefined,
     refused: undefined,
+    isInBox: false,
+    asksForDay: false,
     beganWhileLoading: false,
     submits: 0,
+    reports: [],
   };
   for (const step of before) state = act(box, state, step);
   state = { ...state, submits: 0 };
   const seen: unknown[] = [see(box, state)];
   for (const step of after) {
     state = act(box, state, step);
-    seen.push(seeEnd(box, state));
+    seen.push({
+      ...seeEnd(box, state),
+      ...(step[0] === "Send" && { knownAtPress: state.reports.at(-1) ?? null }),
+    });
   }
   return seen;
 };
