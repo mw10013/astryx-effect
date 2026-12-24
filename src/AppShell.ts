@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `AppShell`: the look of Astryx 0.7.23 `AppShell/AppShell.tsx` on
+ * Astryx's `AppShell`: the look of Astryx 0.7.35 `AppShell/AppShell.tsx` on
  * this folder's `Layout`, `LayoutHeader` and `LayoutContent`, and on the kit's
  * `Drawer` for the phone navigation.
  *
@@ -109,7 +109,7 @@ const PublishHeaderHeight = Mount.makeStream(
     ),
 );
 
-// Copied from Astryx 0.7.23 `AppShell/AppShell.tsx`.
+// Copied from Astryx 0.7.35 `AppShell/AppShell.tsx`.
 const styles = stylex.create({
   root: {
     display: "flex",
@@ -229,7 +229,7 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `TopNav/TopNav.tsx`, which draws the menu button in
+// Copied from Astryx 0.7.35 `TopNav/TopNav.tsx`, which draws the menu button in
 // its phone bar's end region, a `--spacing-1` gap after the end content and
 // inside the bar's `--spacing-2` padding. The shell draws it after the bar,
 // over the bar's padding.
@@ -251,14 +251,14 @@ const mobileBarStyles = stylex.create({
       "@media (width < 768px)": "none",
     },
   },
-  // Copied from Astryx 0.7.23 `TopNav/TopNav.tsx`: the line between the top
+  // Copied from Astryx 0.7.35 `TopNav/TopNav.tsx`: the line between the top
   // nav's items and the side nav's in the drawer.
   drawerDivider: {
     marginBlock: spacingVars["--spacing-2"],
   },
 });
 
-// Copied from Astryx 0.7.23 `MobileNav/MobileNav.tsx`, for the end side, with
+// Copied from Astryx 0.7.35 `MobileNav/MobileNav.tsx`, for the end side, with
 // the kit's backdrop part for `::backdrop` and its starting and ending styles
 // for `@starting-style` and the close.
 const drawerStyles = stylex.create({
@@ -331,7 +331,7 @@ const drawerStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Layout/layoutReset.ts`, which Astryx keeps
+// Copied from Astryx 0.7.35 `Layout/layoutReset.ts`, which Astryx keeps
 // private: what `overlayPaddingReset` leaves of the layout variables.
 const resetBeyondOverlays = stylex.create({
   root: {
@@ -416,7 +416,12 @@ export interface AppShellProps<M, R = never> {
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
 
-export const AppShellOmittedProps = {} satisfies OmittedProps;
+export const AppShellOmittedProps = {
+  hiddenRegions: {
+    rule: "out-of-scope",
+    reason: "A focus mode, a feature of its own.",
+  },
+} satisfies OmittedProps;
 
 export type { TopNavRenderMode } from "./TopNav.ts";
 

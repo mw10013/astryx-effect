@@ -5,7 +5,11 @@ import { ringRoom, text, vstack, W } from "#parity/shared/cases.ts";
 // Without `xstyle`, which each host compiles on its own; Astryx's
 // `isSelected` and `isDisabled`, which the port takes as the kit's props.
 // `isRequired` is the kit's `required` alone: Astryx's card has none.
-type SelectableCardProps = Omit<SelectableCardLookProps, "xstyle"> & {
+type SelectableCardProps = Omit<
+  SelectableCardLookProps<never>,
+  "xstyle" | "renderIndicator"
+> & {
+  readonly indicator?: "radio" | "none" | undefined;
   readonly isSelected: boolean;
   readonly isDisabled?: boolean | undefined;
   readonly isRequired?: boolean | undefined;
@@ -99,6 +103,16 @@ export const cases: readonly Case[] = [
     id: "selectable-card-selected-disabled",
     width: W,
     node: selectableCard({ isSelected: true, isDisabled: true }),
+  },
+  ...([false, true] as const).map((isSelected) => ({
+    id: `selectable-card-indicator-radio${isSelected ? "-selected" : ""}`,
+    width: W,
+    node: selectableCard({ indicator: "radio", isSelected }),
+  })),
+  {
+    id: "selectable-card-indicator-none",
+    width: W,
+    node: selectableCard({ indicator: "none", isSelected: true }),
   },
   {
     id: "selectable-card-hover",

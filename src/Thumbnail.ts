@@ -1,13 +1,12 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Thumbnail`, ported from Astryx 0.7.23 `Thumbnail/Thumbnail.tsx`:
+ * Astryx's `Thumbnail`, ported from Astryx 0.7.35 `Thumbnail/Thumbnail.tsx`:
  * a 64px square picture in an inset border, Astryx's image placeholder
  * without `src` or once the picture fails to load, and a pulsing skeleton
- * while `isLoading` has no `src`. The styles, the placeholder glyph, the
- * skeleton's look (`Skeleton/Skeleton.tsx`) and the hover reveal
- * (`hooks/containerReveal.stylex.ts`) are copied, since Astryx keeps them
- * private.
+ * while `isLoading` has no `src`. The styles, the placeholder glyph and the
+ * hover reveal (`hooks/containerReveal.stylex.ts`) are copied, since Astryx
+ * keeps them private.
  *
  * The thumbnail is a group named by `label` and `alt`, as Astryx names it.
  * Without `alt` the picture is decorative and hidden.
@@ -32,8 +31,7 @@
  * Left out: the tooltip without `onPress`, since the kit's tooltip triggers
  * only on a button or a link; the touch press that Astryx's press controller
  * paints; the announcement that the upload started, which the kit asks the
- * caller to make in a `role="status"` element; the skeleton's staggered
- * start, which Astryx's `Thumbnail` never sets.
+ * caller to make in a `role="status"` element; the remove button's tooltip.
  */
 
 import {
@@ -64,15 +62,21 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { Skeleton } from "./Skeleton.ts";
 import { Spinner } from "./Spinner.ts";
 import { Tooltip } from "./Tooltip.ts";
 
-// Copied from Astryx 0.7.23 `Thumbnail/Thumbnail.tsx`, without the press
-// controller's arms. The remove button's `opacity` is the port's: Astryx's
-// `Button` dims only for its own `isDisabled`, not for the `aria-disabled`
-// the thumbnail gives it, so it keeps its scrim inside the dimmed thumbnail.
-// `contents` is the port's: the picture's box, which draws nothing and
-// passes the corner radius on to the layers inside it.
+// Copied from Astryx 0.7.35 `Thumbnail/Thumbnail.tsx`: the WCAG 2.2 2.5.8
+// minimum target.
+const REMOVE_TARGET_SIZE = "24px";
+
+// Copied from Astryx 0.7.35 `Thumbnail/Thumbnail.tsx`, without the press
+// controller's arms. The `:has()` is the port's: Astryx marks a press on the
+// remove button from an event. The remove button's `opacity` is the port's:
+// Astryx's `Button` dims only for its own `isDisabled`, not for the
+// `aria-disabled` the thumbnail gives it, so it keeps its scrim inside the
+// dimmed thumbnail. `contents` is the port's: the picture's box, which draws nothing
+// and passes the corner radius on to the layers inside it.
 const styles = stylex.create({
   root: {
     position: "relative",
@@ -118,19 +122,34 @@ const styles = stylex.create({
     },
   },
   overlay: {
+    "--_nested-press-paint": {
+      default: "initial",
+      ":has([data-thumbnail-remove]:active)": "var(--_nested-press-rest)",
+    },
+    "--_nested-press-rest": {
+      default: "transparent",
+      ':where(:not(:disabled,[aria-disabled="true"]))': {
+        default: null,
+        "@media (hover: hover)": {
+          default: null,
+          ':hover:where(:not(:disabled,[aria-disabled="true"]))':
+            colorVars["--color-overlay-hover"],
+        },
+      },
+    },
     "--_press-overlay": {
       default: "transparent",
       ':where(:not(:disabled,[aria-disabled="true"]))': {
         default: null,
         ":active": {
-          default: colorVars["--color-overlay-pressed"],
+          default: `var(--_nested-press-paint, ${colorVars["--color-overlay-pressed"]})`,
           "@media (pointer: coarse)": "transparent",
         },
         "@media (hover: hover)": {
           default: null,
           ':hover:where(:not(:disabled,[aria-disabled="true"]))':
             colorVars["--color-overlay-hover"],
-          ":active": colorVars["--color-overlay-pressed"],
+          ":active": `var(--_nested-press-paint, ${colorVars["--color-overlay-pressed"]})`,
         },
       },
     },
@@ -142,19 +161,15 @@ const styles = stylex.create({
       pointerEvents: "none",
       transitionProperty: {
         default: "background-color",
-        "@media (prefers-reduced-motion: reduce) and (pointer: coarse)":
-          "opacity",
+        "@media (prefers-reduced-motion: reduce)": "opacity",
       },
       transitionDuration: {
         default: durationVars["--duration-fast"],
-        "@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))":
-          "0s",
-        "@media (prefers-reduced-motion: reduce) and (pointer: coarse)": `min(${durationVars["--duration-exit"]}, 200ms)`,
+        "@media (prefers-reduced-motion: reduce)": `min(${durationVars["--duration-exit"]}, 200ms)`,
       },
       transitionTimingFunction: {
         default: easeVars["--ease-standard"],
-        "@media (prefers-reduced-motion: reduce) and (pointer: coarse)":
-          easeVars["--ease-exit"],
+        "@media (prefers-reduced-motion: reduce)": easeVars["--ease-exit"],
       },
       backgroundColor: "var(--_press-overlay)",
     },
@@ -185,14 +200,15 @@ const styles = stylex.create({
     opacity: 1,
     backgroundColor: colorVars["--color-overlay"],
     color: colorVars["--color-on-dark"],
-    "--_thumbnail-hit-inset": {
-      default: "0px",
-      "@media (pointer: coarse)": "-2px",
-    },
     "::after": {
       content: '""',
       position: "absolute",
-      inset: "var(--_thumbnail-hit-inset)",
+      insetBlockStart: "50%",
+      insetInlineStart: "50%",
+      width: REMOVE_TARGET_SIZE,
+      height: REMOVE_TARGET_SIZE,
+      marginBlockStart: `calc(${REMOVE_TARGET_SIZE} / -2)`,
+      marginInlineStart: `calc(${REMOVE_TARGET_SIZE} / -2)`,
     },
   },
   disabled: {
@@ -216,60 +232,7 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Skeleton/Skeleton.tsx`: a skeleton filling its
-// box at `radius={2}` and index 0. `display` is the port's, whose skeleton is
-// a `<span>` where Astryx draws a `<div>`.
-const skeletonFade = stylex.keyframes({
-  "0%": { opacity: 0.25 },
-  "9.99%": { opacity: 0.25 },
-  "10%": { opacity: 0.325 },
-  "19.99%": { opacity: 0.325 },
-  "20%": { opacity: 0.4 },
-  "29.99%": { opacity: 0.4 },
-  "30%": { opacity: 0.475 },
-  "39.99%": { opacity: 0.475 },
-  "40%": { opacity: 0.55 },
-  "49.99%": { opacity: 0.55 },
-  "50%": { opacity: 0.625 },
-  "59.99%": { opacity: 0.625 },
-  "60%": { opacity: 0.7 },
-  "69.99%": { opacity: 0.7 },
-  "70%": { opacity: 0.775 },
-  "79.99%": { opacity: 0.775 },
-  "80%": { opacity: 0.85 },
-  "89.99%": { opacity: 0.85 },
-  "90%": { opacity: 0.925 },
-  "100%": { opacity: 0.925 },
-});
-
-const skeletonStyles = stylex.create({
-  root: {
-    backgroundColor: {
-      default: colorVars["--color-skeleton"],
-      "@media (prefers-contrast: more)": `color-mix(in srgb, ${colorVars["--color-skeleton"]}, ${colorVars["--color-text-primary"]} 30%)`,
-      "@media (forced-colors: active)": "GrayText",
-    },
-    opacity: {
-      default: 0.25,
-      "@media (forced-colors: active)": 1,
-    },
-    animationDirection: "alternate",
-    animationDuration: `var(--_astryx-pre-tempo-duration-medium-max, ${durationVars["--duration-medium-max"]})`,
-    animationIterationCount: "infinite",
-    animationName: {
-      default: skeletonFade,
-      "@media (prefers-reduced-motion: reduce)": "none",
-    },
-    animationTimingFunction: "linear",
-    borderRadius: radiusVars["--radius-element"],
-    display: "block",
-    width: "100%",
-    height: "100%",
-    animationDelay: "1000ms",
-  },
-});
-
-// Copied from Astryx 0.7.23 `hooks/containerReveal.stylex.ts`: the container
+// Copied from Astryx 0.7.35 `hooks/containerReveal.stylex.ts`: the container
 // properties the layout-preserved reveal reads, and that reveal.
 const revealStyles = stylex.create({
   container: {
@@ -303,7 +266,7 @@ const revealStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Thumbnail/Thumbnail.tsx`'s `ImagePlaceholder`.
+// Copied from Astryx 0.7.35 `Thumbnail/Thumbnail.tsx`'s `ImagePlaceholder`.
 const PLACEHOLDER_PATH =
   "M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2M8.5 13.5l2.5 3 3.5-4.5 4.5 6H5l3.5-5.5z";
 
@@ -315,6 +278,8 @@ export interface ThumbnailLookProps {
   readonly alt?: string | undefined;
   /** The thumbnail's name, such as a file name; the open button's tooltip. */
   readonly label?: string | undefined;
+  /** `lazy` loads the picture once it nears the viewport. */
+  readonly htmlLoading?: "eager" | "lazy" | undefined;
   /** A skeleton without `src`; with it, a spinner over the picture. */
   readonly isLoading?: boolean | undefined;
   /** Dims the thumbnail and makes its buttons inert. */
@@ -401,7 +366,11 @@ const PictureMessage = UiSchema.TaggedEnum({
  */
 const Picture = Html.component({
   name: "AstryxThumbnailPicture",
-  props: Schema.Struct({ src: Schema.String, alt: Schema.String }),
+  props: Schema.Struct({
+    src: Schema.String,
+    alt: Schema.String,
+    loading: Schema.UndefinedOr(Schema.Literals(["eager", "lazy"])),
+  }),
   model: Schema.Struct({ failedSrc: Schema.NullOr(Schema.String) }),
   message: PictureMessage,
   restore: false,
@@ -411,11 +380,12 @@ const Picture = Html.component({
     FailedImage: ($, { src }) => $.evolve({ failedSrc: () => src }),
   },
   view: (h, model) => {
-    const { src, alt } = h.props;
+    const { src, alt, loading } = h.props;
     if (model.failedSrc === src) return placeholder(h);
     return withStyleX(elementOf(h, "span"), styles.contents).children(
       h.img
         .class(classOf(styles.image))
+        .attr("loading", loading)
         .attrs(
           alt === ""
             ? { src, alt, role: "presentation", "aria-hidden": "true" }
@@ -488,26 +458,29 @@ export const Thumbnail = <M>(h: Html.H<M>, props: ThumbnailProps<M> = {}) => {
           : undefined,
         onPress: onRemove,
         xstyle: styles.removeButtonOverrides,
-      }),
+      }).attr("data-thumbnail-remove", ""),
     );
 
   const imageContent = [
     hasSrc &&
       Picture(h, {
         key: instanceKey,
-        props: { src, alt: isDecorative ? "" : alt },
+        props: {
+          src,
+          alt: isDecorative ? "" : alt,
+          loading: props.htmlLoading,
+        },
       }),
-    isLoading &&
-      !hasSrc &&
-      span(skeletonStyles.root).attr("aria-hidden", "true"),
+    isLoading && !hasSrc && Skeleton(h, { radius: 2 }),
     !isLoading && !hasSrc && placeholder(h),
   ];
 
-  return withStyleX(withThemeProps(elementOf(h, "div"), "thumbnail", {}), [
-    styles.root,
-    isDisabled && styles.disabled,
-    props.xstyle,
-  ])
+  return withStyleX(
+    withThemeProps(elementOf(h, "div"), "thumbnail", {
+      disabled: isDisabled ? "disabled" : undefined,
+    }),
+    [styles.root, isDisabled && styles.disabled, props.xstyle],
+  )
     .attrs({ role: "group", "aria-label": name })
     .children(
       withStyleX(elementOf(h, "div"), [

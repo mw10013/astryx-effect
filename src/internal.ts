@@ -85,7 +85,7 @@ export const isRenderable = (input: unknown): boolean =>
   input !== "" &&
   !(Array.isArray(input) && input.length === 0);
 
-// Copied from Astryx 0.7.23 `Link/computeTargetAndRel.ts`: a new tab gets
+// Copied from Astryx 0.7.35 `Link/computeTargetAndRel.ts`: a new tab gets
 // these tokens.
 const BLANK_TARGET_REL_TOKENS = ["noopener", "noreferrer"] as const;
 

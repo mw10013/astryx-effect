@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Copied from Astryx 0.7.23 `Popover/surfaceEdge.stylex.ts`, which it keeps
+ * Copied from Astryx 0.7.35 `Popover/surfaceEdge.stylex.ts`, which it keeps
  * private: a floating surface's forced-colors edge, a 1px `CanvasText`
  * outline that the keyboard focus ring replaces.
  */

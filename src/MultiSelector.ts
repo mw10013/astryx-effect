@@ -3,7 +3,7 @@
 /**
  * Astryx's `MultiSelector`: the kit's `Select` with `multiple`, or with
  * `hasSearch` the kit's `Combobox` with `multiple` and `inputInPopup`, inside
- * `field.ts`'s field, with the look of Astryx 0.7.23
+ * `field.ts`'s field, with the look of Astryx 0.7.35
  * `MultiSelector/MultiSelector.tsx`, `Field/PanelSearchInput.tsx`,
  * `Field/inputStyles.stylex.ts` and `Popover/usePopover.tsx`. Each row draws
  * `CheckboxInput`'s box, inert, and a badge is a `Badge`.
@@ -119,12 +119,11 @@ export const MultiSelectorOption = Schema.Union([
 ]);
 export type MultiSelectorOption = typeof MultiSelectorOption.Type;
 
-const LAYER_OPEN = ':has([aria-expanded="true"])';
 const COARSE = "@media (pointer: coarse)";
 const FORCED_COLORS = "@media (forced-colors: active)";
 const IOS = "@supports (-webkit-touch-callout: none)";
 
-// Copied from Astryx 0.7.23 `MultiSelector/MultiSelector.tsx`. `trigger`
+// Copied from Astryx 0.7.35 `MultiSelector/MultiSelector.tsx`. `trigger`
 // adds the `::after` that carries a press on the box to the button.
 const styles = stylex.create({
   box: {
@@ -178,7 +177,7 @@ const styles = stylex.create({
   placeholder: {
     color: colorVars["--color-text-secondary"],
   },
-  // Copied from Astryx 0.7.23 `MultiSelector/MultiSelector.tsx`'s
+  // Copied from Astryx 0.7.35 `MultiSelector/MultiSelector.tsx`'s
   // `triggerInGroup`: in a group the row is the height.
   inGroup: {
     paddingBlock: 0,
@@ -242,20 +241,7 @@ const styles = stylex.create({
       ":focus-within": "none",
     },
     fontWeight: fontWeightVars["--font-weight-medium"],
-    transitionProperty: {
-      default: "background-image, background-color, color, opacity, transform",
-      [LAYER_OPEN]: "background-image, background-color, color, opacity",
-    },
-    "--_astryx-press-scale": "initial",
-    transform: {
-      default: "scale(1)",
-      [`:active:not(${LAYER_OPEN})`]: {
-        default: "scale(var(--_astryx-press-scale, 0.98))",
-        [COARSE]: "scale(1)",
-      },
-      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]:
-        "scale(var(--_astryx-press-scale, 0.98))",
-    },
+    transitionProperty: "background-image, background-color, color, opacity",
   },
   secondary: {
     borderWidth: 0,
@@ -269,28 +255,10 @@ const styles = stylex.create({
       ":focus-within": "none",
     },
     fontWeight: fontWeightVars["--font-weight-medium"],
-    transitionProperty: {
-      default: "background-image, background-color, color, opacity, transform",
-      [LAYER_OPEN]: "background-image, background-color, color, opacity",
-    },
-    "--_astryx-press-scale": "initial",
-    transform: {
-      default: "scale(1)",
-      [`:active:not(${LAYER_OPEN})`]: {
-        default: "scale(var(--_astryx-press-scale, 0.98))",
-        [COARSE]: "scale(1)",
-      },
-      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]:
-        "scale(var(--_astryx-press-scale, 0.98))",
-    },
+    transitionProperty: "background-image, background-color, color, opacity",
   },
   ghostDisabled: {
     backgroundImage: "none",
-    transform: {
-      default: "none",
-      ":active": "none",
-      '[data-astryx-press="on"]': "none",
-    },
   },
   readOnly: {
     cursor: "default",
@@ -393,7 +361,7 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `MultiSelector/MultiSelector.tsx`.
+// Copied from Astryx 0.7.35 `MultiSelector/MultiSelector.tsx`.
 const itemSizeStyles = stylex.create({
   sm: {
     padding: spacingVars["--spacing-1"],
@@ -416,7 +384,7 @@ const row = (size: string) => ({
   paddingBlock: `calc((${size} - ${lineBox(size)} - ${BORDERS}) / 2)`,
 });
 
-// Copied from Astryx 0.7.23 `Field/inputStyles.stylex.ts`: its
+// Copied from Astryx 0.7.35 `Field/inputStyles.stylex.ts`: its
 // `selectorTriggerRowStyles` and `selectorTriggerLineBoxStyles`.
 const rowStyles = stylex.create({
   sm: row(sizeVars["--size-element-sm"]),
@@ -428,7 +396,7 @@ const rowStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Field/PanelSearchInput.tsx`.
+// Copied from Astryx 0.7.35 `Field/PanelSearchInput.tsx`.
 const searchStyles = stylex.create({
   wrapper: {
     paddingBlock: spacingVars["--spacing-1"],
@@ -484,7 +452,7 @@ const searchStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Popover/usePopover.tsx`: the popover's surface.
+// Copied from Astryx 0.7.35 `Popover/usePopover.tsx`: the popover's surface.
 // Its `minWidth` is the box's width, as Astryx's `anchor-size(width)`.
 const surfaceStyles = stylex.create({
   surface: {

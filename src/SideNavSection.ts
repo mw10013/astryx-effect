@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `SideNavSection`, ported from Astryx 0.7.23
+ * Astryx's `SideNavSection`, ported from Astryx 0.7.35
  * `SideNav/SideNavSection.tsx` to an Effect UI view function: a `group` of
  * `SideNav` rows named by its title, with an optional subtitle and end
  * content in the header. A hidden header stays in the page for assistive
@@ -31,7 +31,7 @@ import {
 import { sideNavMarker } from "./sideNavMarker.stylex.ts";
 import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
-// Copied from Astryx 0.7.23 `SideNav/SideNavSection.tsx`. On the rail the
+// Copied from Astryx 0.7.35 `SideNav/SideNavSection.tsx`. On the rail the
 // header is visually hidden, as Astryx hides it while collapsed.
 const styles = stylex.create({
   root: {

@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Section`, ported from Astryx 0.7.23 `Section/Section.tsx`. The
+ * Astryx's `Section`, ported from Astryx 0.7.35 `Section/Section.tsx`. The
  * padding is Astryx's own `container()` and padding styles; the section's
  * styles are copied from Astryx's file, which keeps them private. The sizes
  * are inline styles, as `Stack`'s are, where Astryx sets them through a
@@ -52,7 +52,7 @@ export type { SectionVariant } from "@astryxdesign/core/Section";
 
 export type SectionDivider = "top" | "bottom" | "start" | "end";
 
-// Copied from Astryx 0.7.23 `Section/Section.tsx`.
+// Copied from Astryx 0.7.35 `Section/Section.tsx`.
 const variantStyles = stylex.create({
   section: {
     backgroundColor: colorVars["--color-background-surface"],
@@ -65,7 +65,7 @@ const variantStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Section/Section.tsx`.
+// Copied from Astryx 0.7.35 `Section/Section.tsx`.
 const nestedStyles = stylex.create({
   outer: {
     marginInlineStart: "calc(-1 * var(--container-padding-inline-start, 0px))",
@@ -88,7 +88,7 @@ const nestedStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Section/Section.tsx`.
+// Copied from Astryx 0.7.35 `Section/Section.tsx`.
 const minHeightFillStyles = stylex.create({
   outer: {
     display: "flex",
@@ -100,7 +100,7 @@ const minHeightFillStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Section/Section.tsx`.
+// Copied from Astryx 0.7.35 `Section/Section.tsx`.
 const dividerStyles = stylex.create({
   top: {
     borderTopWidth: 1,

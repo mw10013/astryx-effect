@@ -1,0 +1,46 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Scroll edge fade</title>
+    <style>
+      :root {
+        --spacing-8: 32px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Effect from "effect/Effect";
+      import * as Layer from "effect/Layer";
+      import * as Schema from "effect/Schema";
+      import * as BrowserHost from "effect/ui/html/BrowserHost";
+      import * as Html from "effect/ui/html/Html";
+
+      import { CodeBlock } from "../../src/CodeBlock.ts";
+
+      const Blocks = Html.component({
+        name: "Blocks",
+        model: Schema.Struct({}),
+        message: Schema.Never,
+      }).make({
+        init: () => ({}),
+        update: ($) => $.model,
+        view: (h) =>
+          h.div
+            .style({ width: "300px" })
+            .children(
+              CodeBlock(h, { code: "short" }),
+              CodeBlock(h, { code: "x".repeat(100) }),
+              CodeBlock(h, { code: "x".repeat(100_000) }),
+            ),
+      });
+      BrowserHost.mount(Blocks, {}, document.querySelector("#mounted"), {
+        head: false,
+        key: "blocks",
+      }).pipe(Layer.launch, Effect.runFork);
+    </script>
+  </body>
+</html>

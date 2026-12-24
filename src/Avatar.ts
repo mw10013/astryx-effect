@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Avatar`, its look ported from Astryx 0.7.23 `Avatar/Avatar.tsx`
+ * Astryx's `Avatar`, its look ported from Astryx 0.7.35 `Avatar/Avatar.tsx`
  * and drawn on the kit's `Avatar`, which loads the image and shows the
  * fallback until it has loaded or when it fails. The styles and the
  * initials are copied, since Astryx keeps them private.
@@ -44,7 +44,7 @@ import { LOCALE } from "./locale.ts";
 
 export type { AvatarShape, AvatarSize } from "@astryxdesign/core/Avatar";
 
-// Copied from Astryx 0.7.23 `Avatar/Avatar.tsx`.
+// Copied from Astryx 0.7.35 `Avatar/Avatar.tsx`.
 const CIRCLE_EDGE_OFFSET_RATIO = (1 - 1 / Math.SQRT2) / 2;
 const INITIALS_FONT_SIZE_RATIO = 0.4;
 const NAMED_SIZES = { xsm: 20, sm: 24, md: 36, lg: 48, xl: 128 } as const;
@@ -52,14 +52,14 @@ const NAMED_SIZES = { xsm: 20, sm: 24, md: 36, lg: 48, xl: 128 } as const;
 const resolveSize = (size: AvatarSize): number =>
   typeof size === "number" ? size : NAMED_SIZES[size];
 
-// Copied from Astryx 0.7.23 `Avatar/Avatar.tsx`.
+// Copied from Astryx 0.7.35 `Avatar/Avatar.tsx`.
 const shapeStyles = stylex.create({
   circle: { "--_avatar-radius": radiusVars["--radius-full"] },
   rounded: { "--_avatar-radius": radiusVars["--radius-element"] },
   square: { "--_avatar-radius": radiusVars["--radius-none"] },
 });
 
-// Copied from Astryx 0.7.23 `Avatar/Avatar.tsx`. `contents` is the port's:
+// Copied from Astryx 0.7.35 `Avatar/Avatar.tsx`. `contents` is the port's:
 // the box around `fallbackSrc`'s kit avatar, which draws nothing.
 const styles = stylex.create({
   wrapper: {
@@ -109,7 +109,7 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Avatar/Avatar.tsx`.
+// Copied from Astryx 0.7.35 `Avatar/Avatar.tsx`.
 const dynamicStyles = stylex.create({
   initials: (quoted: string) => ({
     "::before": {
@@ -144,7 +144,7 @@ const dynamicStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Avatar/Avatar.tsx`.
+// Copied from Astryx 0.7.35 `Avatar/Avatar.tsx`.
 const INITIAL_CHARACTER =
   /[\p{L}\p{N}\p{Extended_Pictographic}\p{Regional_Indicator}]/u;
 const SEGMENTER = new Intl.Segmenter(LOCALE, { granularity: "grapheme" });

@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `AspectRatio`, ported from Astryx 0.7.23
+ * Astryx's `AspectRatio`, ported from Astryx 0.7.35
  * `AspectRatio/AspectRatio.tsx`. Its styles are copied, since Astryx keeps
  * them private. The ratio is a dynamic StyleX style, as Astryx's is, so an
  * `xstyle` `aspectRatio` can still override it.
@@ -26,7 +26,7 @@ export type AspectRatioShape = "rectangle" | "ellipse";
 
 export type AspectRatioFit = "cover" | "contain" | "center";
 
-// Copied from Astryx 0.7.23 `AspectRatio/AspectRatio.tsx`.
+// Copied from Astryx 0.7.35 `AspectRatio/AspectRatio.tsx`.
 const styles = stylex.create({
   container: {
     position: "relative",

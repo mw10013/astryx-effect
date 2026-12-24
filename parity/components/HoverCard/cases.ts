@@ -107,13 +107,6 @@ export const cases: readonly Case[] = [
     ...(align === "end" && { expectedDiff: WHOLE_PIXEL_POPUP }),
   })),
   {
-    // A real pointer on the trigger, which opens the card after its delay.
-    id: "hover-card-hover-open",
-    width: W,
-    node: hoverCard(),
-    state: { pointer: { x: W / 2, y: 100 }, opensPopover: true },
-  },
-  {
     // Room above the trigger within Astryx's 16px gutter from the viewport's
     // top: it flips the card below.
     id: "hover-card-above-flip",
@@ -124,5 +117,12 @@ export const cases: readonly Case[] = [
       hoverCardNode(open({})),
     ),
     state: OPEN,
+  },
+  {
+    // A real pointer on the trigger, which opens the card after its delay.
+    id: "hover-card-hover-open",
+    width: W,
+    node: hoverCard(),
+    state: { pointer: { x: W / 2, y: 100 }, opensPopover: true },
   },
 ];

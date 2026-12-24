@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Table`, ported from Astryx 0.7.23 `Table/Table.tsx`, the
+ * Astryx's `Table`, ported from Astryx 0.7.35 `Table/Table.tsx`, the
  * data-driven mode of `Table/BaseTable.tsx`, and the cells and rows it draws
  * (`TableHeaderCell.tsx`, `TableCell.tsx`, `TableRow.tsx`,
  * `table.stylex.ts`), to an Effect UI view function: a scroll region holding
@@ -56,15 +56,14 @@
  * a field of a PowerSearch config, with an operator other than the field's
  * default (a column's `filter` is the operator value itself); the
  * `enum_list`, `date_absolute`, `time`, `string_list` and `entity_list`
- * filters, whose controls (`MultiSelector`, `DateInput`, `TimeInput`,
- * `Tokenizer`) have no port; `TableSelectionToolbar`; row and column
+ * filters; `TableSelectionToolbar`; row and column
  * virtualization (`virtualization`), column resizing
  * (`useTableColumnResize`), and every other plugin (`plugins`:
  * pagination, column settings, sticky columns, grouped rows, tree data, row
  * expansion, row status, row index, infinite scroll); children mode
  * (`TableHeader`, `TableBody`, `TableFooter`, `TableRow`, `TableCell`,
  * `TableHeaderCell`); cell and header context menus; the scroll region's
- * edge fade and its measured tab stop (a browser that makes scrollers
+ * measured tab stop (a browser that makes scrollers
  * focusable still reaches it, with Astryx's ring) and its `clip` overflow
  * while nothing overflows (here it is always `auto`); a cut heading's
  * keyboard-focus tooltip and a cut cell's hover tooltip; the divider a row
@@ -114,6 +113,7 @@ import {
 import { LOCALE } from "./locale.ts";
 import { NumberInput } from "./NumberInput.ts";
 import { Popover } from "./Popover.ts";
+import { scrollEdgeFade } from "./scrollEdgeFade.ts";
 import { Selector } from "./Selector.ts";
 import { tableRowMarker } from "./tableRowMarker.stylex.ts";
 import { Text } from "./Text.ts";
@@ -331,6 +331,10 @@ export const TableOmittedProps = {
     reason:
       "Children mode, a table composed from `TableHeader`, `TableBody` and `TableRow`.",
   },
+  accessibility: {
+    rule: "out-of-scope",
+    reason: "A keyboard grid, a feature of its own.",
+  },
   scrollWrapper: {
     rule: "react-runtime",
     reason:
@@ -338,7 +342,7 @@ export const TableOmittedProps = {
   },
 } satisfies OmittedProps;
 
-// Copied from Astryx 0.7.23 `Table/Table.tsx`.
+// Copied from Astryx 0.7.35 `Table/Table.tsx`.
 const scrollWrapperStyles = stylex.create({
   base: {
     overflowX: "auto",
@@ -382,7 +386,7 @@ const scrollWrapperStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Table/BaseTable.tsx` and `Table/Table.tsx`.
+// Copied from Astryx 0.7.35 `Table/BaseTable.tsx` and `Table/Table.tsx`.
 const tableStyles = stylex.create({
   table: {
     width: "100%",
@@ -398,7 +402,7 @@ const tableStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Table/table.stylex.ts`.
+// Copied from Astryx 0.7.35 `Table/table.stylex.ts`.
 const overflowStyles = stylex.create({
   cell: {
     overflow: "hidden",
@@ -480,7 +484,7 @@ const containerEdgeStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Table/TableHeaderCell.tsx`.
+// Copied from Astryx 0.7.35 `Table/TableHeaderCell.tsx`.
 const headerDensityStyles = stylex.create({
   compact: {
     paddingBlock: spacingVars["--spacing-1"],
@@ -528,7 +532,7 @@ const headerStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Table/TableCell.tsx`.
+// Copied from Astryx 0.7.35 `Table/TableCell.tsx`.
 const cellDensityStyles = stylex.create({
   compact: {
     paddingBlock: spacingVars["--spacing-1"],
@@ -585,7 +589,7 @@ const dividerColumnStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Table/plugins/sortable/useTableSortable.tsx`.
+// Copied from Astryx 0.7.35 `Table/plugins/sortable/useTableSortable.tsx`.
 const sortStyles = stylex.create({
   cell: {
     overflow: "visible",
@@ -621,7 +625,7 @@ const sortStyles = stylex.create({
   buttonUnsorted: {
     opacity: {
       default: 0.35,
-      ":is(th:hover *)": 1,
+      ":is(th:hover *)": { default: null, "@media (hover: hover)": 1 },
       ":focus-visible": 1,
     },
   },
@@ -633,7 +637,7 @@ const sortStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Table/tableHeaderControl.stylex.ts`: the box of
+// Copied from Astryx 0.7.35 `Table/tableHeaderControl.stylex.ts`: the box of
 // the Sort button and the filter trigger beside a heading's label.
 const headerControlStyles = stylex.create({
   tiny: {
@@ -649,7 +653,7 @@ const headerEndStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Table/BaseTable.tsx`: the row that holds a
+// Copied from Astryx 0.7.35 `Table/BaseTable.tsx`: the row that holds a
 // heading's label and the controls after it.
 const labelRowStyles = stylex.create({
   row: {
@@ -667,7 +671,7 @@ const labelRowStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `ContextMenu/ContextMenu.tsx` and
+// Copied from Astryx 0.7.35 `ContextMenu/ContextMenu.tsx` and
 // `Table/TableHeaderCell.tsx`: the block a sortable heading's sort menu opens
 // from, unpositioned inside a table. The port leaves the menu out and keeps
 // its block, which holds the heading's row off the cell's own ellipsis.
@@ -680,7 +684,7 @@ const menuTriggerStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Table/plugins/filtering/useTableFiltering.tsx`.
+// Copied from Astryx 0.7.35 `Table/plugins/filtering/useTableFiltering.tsx`.
 const filterStyles = stylex.create({
   afterPopover: {
     display: "flex",
@@ -695,7 +699,7 @@ const filterStyles = stylex.create({
   triggerInactive: {
     opacity: {
       default: 0.35,
-      ":is(th:hover *)": 1,
+      ":is(th:hover *)": { default: null, "@media (hover: hover)": 1 },
       ":focus-visible": 1,
     },
   },
@@ -712,7 +716,7 @@ const filterStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Table/plugins/selection/useTableSelection.tsx`.
+// Copied from Astryx 0.7.35 `Table/plugins/selection/useTableSelection.tsx`.
 const selectionStyles = stylex.create({
   center: {
     display: "flex",
@@ -723,7 +727,7 @@ const selectionStyles = stylex.create({
 
 const SELECTION_COLUMN_KEY = "__xds_selection";
 
-// Copied from Astryx 0.7.23 `Table/rowPaint.ts`: the wash on a selected row.
+// Copied from Astryx 0.7.35 `Table/rowPaint.ts`: the wash on a selected row.
 const SELECTED_WASH = colorVars["--color-accent-muted"];
 
 const verticalAlignStyles = stylex.create({
@@ -732,7 +736,7 @@ const verticalAlignStyles = stylex.create({
   bottom: { verticalAlign: "bottom" },
 });
 
-// Copied from Astryx 0.7.23 `Table/TableRow.tsx`.
+// Copied from Astryx 0.7.35 `Table/TableRow.tsx`.
 const NOT_PANEL_ROW = ":nth-child(even of :not([data-expansion-panel]))";
 const ROW_HOVER = ':hover:where(:not(:disabled,[aria-disabled="true"]))';
 
@@ -764,7 +768,10 @@ const rowStyles = stylex.create({
       },
     },
     transitionProperty: "background-color",
-    transitionDuration: durationVars["--duration-fast"],
+    transitionDuration: {
+      default: durationVars["--duration-fast"],
+      "@media (prefers-reduced-motion: reduce)": "0s",
+    },
     transitionTimingFunction: easeVars["--ease-standard"],
   },
   stripedHover: {
@@ -783,7 +790,10 @@ const rowStyles = stylex.create({
       },
     },
     transitionProperty: "background-color",
-    transitionDuration: durationVars["--duration-fast"],
+    transitionDuration: {
+      default: durationVars["--duration-fast"],
+      "@media (prefers-reduced-motion: reduce)": "0s",
+    },
     transitionTimingFunction: easeVars["--ease-standard"],
   },
 });
@@ -857,7 +867,7 @@ const inPadding = (cell: HTMLElement, x: number, y: number) => {
   );
 };
 
-// Copied from Astryx 0.7.23 `hooks/useClickableContainer.ts`.
+// Copied from Astryx 0.7.35 `hooks/useClickableContainer.ts`.
 const INTERACTIVE_SELECTORS = [
   "button",
   "a",
@@ -908,7 +918,7 @@ const hasTextSelection = (container: Element) => {
 };
 
 /**
- * Ported from Astryx 0.7.23 `Table/plugins/sortable/useTableSortable.tsx`'s
+ * Ported from Astryx 0.7.35 `Table/plugins/sortable/useTableSortable.tsx`'s
  * cell press, through `hooks/useClickableContainer.ts`'s proxy: a click on a
  * sortable header cell outside its controls clicks the cell's Sort button,
  * Shift kept, so it sorts as the button does. A click in the cell's padding
@@ -980,7 +990,7 @@ const nextSort = (
     : sort.with(index, { sortKey, direction });
 };
 
-// Copied from Astryx 0.7.23 `Table/plugins/sortable/useTableSortableState.tsx`.
+// Copied from Astryx 0.7.35 `Table/plugins/sortable/useTableSortableState.tsx`.
 const isMissingSortValue = (value: unknown): boolean =>
   value === null ||
   value === undefined ||
@@ -1650,6 +1660,7 @@ export const Table = <M, T extends object, R = never>(
       scrollWrapperStyles.containerBleed,
       focusOutlineStyles.focusVisible,
       scrollWrapperStyles.focusRingInset,
+      scrollEdgeFade,
     ],
     { overscrollBehaviorX: "auto" },
   )

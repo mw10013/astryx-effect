@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Stack`, ported from Astryx 0.7.23 `Stack/Stack.tsx` to an Effect
+ * Astryx's `Stack`, ported from Astryx 0.7.35 `Stack/Stack.tsx` to an Effect
  * UI view function. The styles are Astryx's own `stack()` and padding styles;
  * only the private overflow style is copied.
  */
@@ -33,11 +33,19 @@ import {
   withThemeProps,
 } from "./internal.ts";
 
-// Copied from Astryx 0.7.23 `Stack/Stack.tsx`, which keeps it private.
+// Copied from Astryx 0.7.35 `Stack/Stack.tsx`, which keeps it private.
 const overflowStyles = stylex.create({
   scrollable: {
     overflow: "auto",
   },
+});
+
+// Copied from Astryx 0.7.35 `Layout/paddedEdgeReset.stylex.ts`.
+export const paddedEdgeReset = stylex.create({
+  inlineStart: { "--container-padding-inline-start": "initial" },
+  inlineEnd: { "--container-padding-inline-end": "initial" },
+  blockStart: { "--container-padding-block-start": "initial" },
+  blockEnd: { "--container-padding-block-end": "initial" },
 });
 
 /** Every main-axis and cross-axis value; which apply depends on `direction`. */
@@ -161,6 +169,10 @@ export const Stack = <M, T extends StackElement = "div">(
       inlineEnd !== undefined && paddingInlineEndStyles[inlineEnd],
       blockStart !== undefined && paddingBlockStartStyles[blockStart],
       blockEnd !== undefined && paddingBlockEndStyles[blockEnd],
+      (inlineStart ?? 0) !== 0 && paddedEdgeReset.inlineStart,
+      (inlineEnd ?? 0) !== 0 && paddedEdgeReset.inlineEnd,
+      (blockStart ?? 0) !== 0 && paddedEdgeReset.blockStart,
+      (blockEnd ?? 0) !== 0 && paddedEdgeReset.blockEnd,
       props.isScrollable === true && overflowStyles.scrollable,
       props.xstyle,
     ],

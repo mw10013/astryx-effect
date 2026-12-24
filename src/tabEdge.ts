@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Copied from Astryx 0.7.23 `Layout/edgeCompensation.internal.stylex.ts` and
+ * Copied from Astryx 0.7.35 `Layout/edgeCompensation.internal.stylex.ts` and
  * `TabList/tabFocusRing.stylex.ts`, which it keeps private: where a
  * `TabList`'s `edge` puts its first and last tab, and the focus ring that a
  * tab draws inside itself.
@@ -28,7 +28,7 @@ const EDGE_STOP_END =
 const IN_TOOLBAR =
   ':is([role="toolbar"] *, .astryx-banner *):not(:is([role="toolbar"], .astryx-banner) :is(dialog, [popover]) *)';
 
-// Copied from Astryx 0.7.23 `Layout/edgeCompensation.internal.stylex.ts`.
+// Copied from Astryx 0.7.35 `Layout/edgeCompensation.internal.stylex.ts`.
 export const tabListEdge = stylex.create({
   root: {
     "--_tab-host-inset-start": "0px",
@@ -73,7 +73,7 @@ export const tabListEdge = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Layout/edgeCompensation.internal.stylex.ts`.
+// Copied from Astryx 0.7.35 `Layout/edgeCompensation.internal.stylex.ts`.
 export const tabEdgeStop = stylex.create({
   stop: {
     marginInlineStart: { default: null, ":first-child": EDGE_STOP_START },
@@ -84,7 +84,7 @@ export const tabEdgeStop = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `TabList/tabFocusRing.stylex.ts`.
+// Copied from Astryx 0.7.35 `TabList/tabFocusRing.stylex.ts`.
 export const tabFocusRing = stylex.create({
   inside: {
     outlineOffset: {

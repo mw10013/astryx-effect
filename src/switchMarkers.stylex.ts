@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Copied from Astryx 0.7.23 `Switch/switch.markers.stylex.ts`, which it keeps
+ * Copied from Astryx 0.7.35 `Switch/switch.markers.stylex.ts`, which it keeps
  * private: the row whose hover and press the track and the thumb read.
  */
 

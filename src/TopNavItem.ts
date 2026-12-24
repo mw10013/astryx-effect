@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `TopNavItem` as it draws in a top bar, ported from Astryx 0.7.23
+ * Astryx's `TopNavItem` as it draws in a top bar, ported from Astryx 0.7.35
  * `TopNav/TopNavItem.tsx` to an Effect UI view function: an `<a>` in the
  * secondary text color, the overlay on hover, and the selected page filled in
  * neutral. Its styles are copied, since Astryx keeps them private; the focus
@@ -51,7 +51,7 @@ import {
 } from "./internal.ts";
 import type { TopNavRenderMode } from "./TopNav.ts";
 
-// Copied from Astryx 0.7.23 `TopNav/TopNavItem.tsx`.
+// Copied from Astryx 0.7.35 `TopNav/TopNavItem.tsx`.
 const styles = stylex.create({
   base: {
     display: "inline-flex",
@@ -62,7 +62,7 @@ const styles = stylex.create({
     borderRadius: radiusVars["--radius-element"],
     fontSize: typeScaleVars["--text-label-size"],
     lineHeight: typeScaleVars["--text-label-leading"],
-    fontWeight: fontWeightVars["--font-weight-medium"],
+    fontWeight: fontWeightVars["--font-weight-normal"],
     color: colorVars["--color-text-secondary"],
     textDecoration: "none",
     cursor: {
@@ -94,7 +94,7 @@ const styles = stylex.create({
   iconOnly: {
     paddingInline: spacingVars["--spacing-2"],
   },
-  // Copied from Astryx 0.7.23 `NavItem/navItemStyles.stylex.ts`.
+  // Copied from Astryx 0.7.35 `NavItem/navItemStyles.stylex.ts`.
   disabled: {
     color: colorVars["--color-text-disabled"],
     cursor: "default",

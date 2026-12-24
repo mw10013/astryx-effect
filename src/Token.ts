@@ -2,12 +2,13 @@
 
 /**
  * Astryx's `Token`: a label whose press and remove button are each the kit's
- * `Button`, with the look of Astryx 0.7.23 `Token/Token.tsx`.
+ * `Button`, with the look of Astryx 0.7.35 `Token/Token.tsx`.
  *
  * The behavior is the kit's, as `effect/ui/kit/Button` documents it.
  *
- * Left out: the link token (`href`); the touch press feedback; the focus
- * handoff between a link token's structures; the Tokenizer's naming context.
+ * Left out: the link token (`href`); the touch and held-Space press feedback;
+ * the focus handoff between a link token's structures; the Tokenizer's naming
+ * context.
  */
 
 import {
@@ -29,6 +30,7 @@ import type * as Html from "effect/ui/html/Html";
 import * as KitButton from "effect/ui/kit/Button";
 import type * as View from "effect/ui/View";
 
+import { FOCUS_OWNER, focusOwnerStyles } from "./focusOwner.ts";
 import { Icon } from "./Icon.ts";
 import {
   elementOf,
@@ -41,7 +43,7 @@ import { cutTextDirection, truncatedTextStyles } from "./textDirection.ts";
 
 export type { TokenColor, TokenSize } from "@astryxdesign/core/Token";
 
-// Copied from Astryx 0.7.23 `Token/Token.tsx`. `actionHost`, `stretched`
+// Copied from Astryx 0.7.35 `Token/Token.tsx`. `actionHost`, `stretched`
 // and `aboveAction` are the port's: the inner button's `::after` covers the
 // token, and the end content sits above it.
 const styles = stylex.create({
@@ -152,31 +154,6 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `privateAttributes/focusOwner.stylex.ts`.
-const FOCUS_OWNER = "data-astryx-focus-owner";
-const OWNER_FOCUSED =
-  ':has(> [data-astryx-focus-owner]:focus-visible, > [data-astryx-focus-owner="group"] > [data-astryx-focus-owner]:focus-visible)';
-const focusOwnerStyles = stylex.create({
-  focusWithinOwner: {
-    outlineWidth: {
-      default: "0",
-      [OWNER_FOCUSED]: focusVars["--focus-outline-width"],
-    },
-    outlineStyle: {
-      default: "none",
-      [OWNER_FOCUSED]: focusVars["--focus-outline-style"],
-    },
-    outlineColor: {
-      default: null,
-      [OWNER_FOCUSED]: focusVars["--focus-outline-color"],
-    },
-    outlineOffset: {
-      default: "0",
-      [OWNER_FOCUSED]: focusVars["--focus-outline-offset"],
-    },
-  },
-});
-
 // The remove glyph's box at Astryx's `xsm`, from `Icon/IconSize.stylex.ts`.
 const removeIconStyles = stylex.create({
   xsm: {
@@ -186,7 +163,7 @@ const removeIconStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Token/Token.tsx`.
+// Copied from Astryx 0.7.35 `Token/Token.tsx`.
 const sizeStyles = stylex.create({
   sm: {
     height: `calc(${sizeVars["--size-element-sm"]} - 8px)`,
@@ -204,7 +181,7 @@ const sizeStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Token/Token.tsx`.
+// Copied from Astryx 0.7.35 `Token/Token.tsx`.
 const colorStyles = stylex.create({
   default: {
     backgroundColor: colorVars["--color-neutral"],

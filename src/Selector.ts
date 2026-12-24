@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Selector`, its look ported from Astryx 0.7.23
+ * Astryx's `Selector`, its look ported from Astryx 0.7.35
  * `Selector/Selector.tsx`, `Item/Item.tsx` and `Popover/usePopover.tsx`, and
  * drawn on the kit's `Select`. The chevron and the check are
  * `Icon`'s names. The field around it, its label, description
@@ -85,7 +85,7 @@ export type SelectorStatusVariant = FieldStatusVariant;
 const COARSE = "@media (pointer: coarse)";
 const IOS = "@supports (-webkit-touch-callout: none)";
 
-// Copied from Astryx 0.7.23 `Selector/Selector.tsx`. `box` is its
+// Copied from Astryx 0.7.35 `Selector/Selector.tsx`. `box` is its
 // `triggerContainer` with its `trigger`'s resets, since the box here is the
 // kit's `<button>`.
 const styles = stylex.create({
@@ -116,7 +116,7 @@ const styles = stylex.create({
   placeholder: {
     color: colorVars["--color-text-secondary"],
   },
-  // Copied from Astryx 0.7.23 `Selector/Selector.tsx`'s `triggerInGroup` and
+  // Copied from Astryx 0.7.35 `Selector/Selector.tsx`'s `triggerInGroup` and
   // `Field/inputStyles.stylex.ts`'s `selectorTriggerUncappedLineBoxStyles`:
   // in a group the row is the height, so the box drops its floor and padding.
   inGroup: {
@@ -229,7 +229,7 @@ const styles = stylex.create({
 const lineBox = (size: string) =>
   `max(min(${spacingVars["--spacing-5"]}, max(${size} - 2 * ${borderVars["--border-width"]}, 1.5em)), 20px, 1rem)`;
 
-// Copied from Astryx 0.7.23 `Selector/Selector.tsx` and
+// Copied from Astryx 0.7.35 `Selector/Selector.tsx` and
 // `Field/inputStyles.stylex.ts`: its `sizeStyles` and
 // `selectorTriggerLineBoxStyles`.
 const sizeStyles = stylex.create({
@@ -250,7 +250,7 @@ const sizeStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Selector/Selector.tsx`.
+// Copied from Astryx 0.7.35 `Selector/Selector.tsx`.
 const itemSizeStyles = stylex.create({
   sm: {
     paddingBlock: spacingVars["--spacing-1"],
@@ -262,7 +262,7 @@ const itemSizeStyles = stylex.create({
   lg: {},
 });
 
-// Copied from Astryx 0.7.23 `Item/Item.tsx` and `Selector/SelectorOption.tsx`:
+// Copied from Astryx 0.7.35 `Item/Item.tsx` and `Selector/SelectorOption.tsx`:
 // the option's row inside the item, at no padding, and its label.
 const optionStyles = stylex.create({
   root: {
@@ -302,7 +302,7 @@ const optionStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Popover/usePopover.tsx`: the popover's surface.
+// Copied from Astryx 0.7.35 `Popover/usePopover.tsx`: the popover's surface.
 // Its `minWidth` is the trigger's width, as Astryx's `anchor-size(width)`.
 const surfaceStyles = stylex.create({
   surface: {
@@ -477,6 +477,10 @@ export const SelectorOmittedProps = {
   renderValue: {
     rule: "react-runtime",
     reason: "A React render function; the kit's `value` part draws the label.",
+  },
+  renderTrigger: {
+    rule: "out-of-scope",
+    reason: "A trigger of the caller's own, which no caller draws.",
   },
   indicatorPosition: {
     rule: "out-of-scope",

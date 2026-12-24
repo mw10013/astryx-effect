@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Divider`, ported from Astryx 0.7.23 `Divider/Divider.tsx` and
+ * Astryx's `Divider`, ported from Astryx 0.7.35 `Divider/Divider.tsx` and
  * built on the kit's `Separator`, which writes `role="separator"`,
  * `aria-orientation` and `data-orientation`. The styles are copied from
  * Astryx's file, which keeps them private.
@@ -39,7 +39,7 @@ export type { DividerVariant } from "@astryxdesign/core/Divider";
 
 export type DividerOrientation = "horizontal" | "vertical";
 
-// Copied from Astryx 0.7.23 `Divider/Divider.tsx`.
+// Copied from Astryx 0.7.35 `Divider/Divider.tsx`.
 const baseStyles = stylex.create({
   horizontal: {
     display: "flex",
@@ -54,7 +54,7 @@ const baseStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Divider/Divider.tsx`.
+// Copied from Astryx 0.7.35 `Divider/Divider.tsx`.
 const lineStyles = stylex.create({
   horizontalLine: {
     height: borderVars["--border-width"],
@@ -72,11 +72,18 @@ const lineStyles = stylex.create({
   strong: {
     backgroundColor: colorVars["--color-border-emphasized"],
   },
+  // A variant a theme adds draws the subtle line until the theme paints the
+  // root. That paint makes the `calc()` invalid, so the line is transparent.
+  themeAdded: {
+    backgroundColor: `color-mix(in srgb, ${colorVars["--color-border"]} calc(100% * var(--_divider-root-paint, 1)), transparent)`,
+  },
 });
 
-// Copied from Astryx 0.7.23 `Divider/Divider.tsx`.
+// Copied from Astryx 0.7.35 `Divider/Divider.tsx`.
 const labelStyles = stylex.create({
   label: {
+    // Keeps the root's paint from a divider in the label.
+    "--_divider-root-paint": "initial",
     flexShrink: 0,
     paddingInline: spacingVars["--spacing-3"],
     fontSize: typeScaleVars["--text-supporting-size"],
@@ -89,7 +96,7 @@ const labelStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Divider/Divider.tsx`.
+// Copied from Astryx 0.7.35 `Divider/Divider.tsx`.
 const fullBleedStyles = stylex.create({
   horizontal: {
     marginInlineStart: "calc(-1 * var(--container-padding-inline-start, 0px))",
@@ -136,6 +143,7 @@ export const Divider = <M>(
   const line = () =>
     withStyleX(elementOf(h, "div"), [
       isHorizontal ? lineStyles.horizontalLine : lineStyles.verticalLine,
+      lineStyles.themeAdded,
       lineStyles[variant],
     ]);
   const root = withStyleX(

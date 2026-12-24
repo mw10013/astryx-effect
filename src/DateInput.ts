@@ -2,7 +2,7 @@
 
 /**
  * Astryx's `DateInput`, its typed field for a fine pointer: the kit's
- * `DatePicker` inside `field.ts`'s field, with the look of Astryx 0.7.23
+ * `DatePicker` inside `field.ts`'s field, with the look of Astryx 0.7.35
  * `DateInput/DateInput.tsx`. `Calendar.ts` draws the popover's calendar.
  *
  * The behavior is the kit's, as `effect/ui/kit/DatePicker` documents it. The
@@ -74,7 +74,7 @@ export type DateInputStatusType = FieldStatusType;
 export type DateInputLookStatusType = FieldLookStatusType;
 export type DateInputStatusVariant = FieldStatusVariant;
 
-// Copied from Astryx 0.7.23 `DateInput/DateInput.tsx`.
+// Copied from Astryx 0.7.35 `DateInput/DateInput.tsx`.
 const styles = stylex.create({
   iconButton: {
     display: "flex",
@@ -102,12 +102,18 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Field/InputClearButton.tsx`, without its
+// Copied from Astryx 0.7.35 `Field/InputClearButton.tsx`, without its
 // pointer-only hit area.
 const clearStyles = stylex.create({
   button: {
     height: "20px",
     flexShrink: 0,
+  },
+  // Gives the glyph back the pointer events that Button's icon box drops, for
+  // a theme's hover on it.
+  glyphPointer: {
+    display: "contents",
+    pointerEvents: "auto",
   },
 });
 
@@ -338,10 +344,12 @@ export const clearButton = <M>(
     variant: "ghost",
     size: "sm",
     isIconOnly: true,
-    icon: withThemeProps(
-      Icon(h, { icon: "close", color: "secondary", size: "sm" }),
-      "input-clear-icon",
-      {},
+    icon: withStyleX(elementOf(h, "span"), clearStyles.glyphPointer).children(
+      withThemeProps(
+        Icon(h, { icon: "close", color: "secondary", size: "sm" }),
+        "input-clear-icon",
+        {},
+      ),
     ),
     element: withThemeProps(element, "input-clear-button", {}),
     xstyle: clearStyles.button,

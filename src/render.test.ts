@@ -84,6 +84,20 @@ describe("Text", () => {
 });
 
 describe("Button", () => {
+  it.effect("tells the theme the caller's `aria-pressed`", () =>
+    Effect.gen(function* () {
+      const html = yield* renderView((h) =>
+        h.div.children(
+          Button(h, { label: "Bold" }).attr("aria-pressed", "mixed"),
+          Button(h, { label: "Save" }),
+        ),
+      );
+      assert.deepStrictEqual(html.match(/data-is-pressed="[^"]*"/gu), [
+        'data-is-pressed="mixed"',
+      ]);
+    }),
+  );
+
   it.effect("carries Astryx's theme class and data attributes", () =>
     Effect.gen(function* () {
       const { elementAttrs, tag } = Button(h, {
@@ -703,6 +717,9 @@ describe("Spinner", () => {
     const labelled = Spinner(h, { label: "Loading images" });
     assert.strictEqual(labelled.tag, "div");
     assert.include(labelled.elementAttrs.class.split(" "), "astryx-spinner");
+    assert.strictEqual(labelled.elementAttrs.role, "progressbar");
+    assert.strictEqual(labelled.elementAttrs["aria-label"], "Loading images");
+    assert.strictEqual(Spinner(h, { label: " " }).tag, "span");
   });
 
   it.effect(
@@ -712,7 +729,12 @@ describe("Spinner", () => {
         const nameOf = (props: SpinnerProps) =>
           Effect.map(
             renderView((h) => Spinner(h, props)),
-            (html) => attrOf(html, "span", "aria-label"),
+            (html) =>
+              attrOf(
+                html,
+                props.label === undefined ? "span" : "div",
+                "aria-label",
+              ),
           );
         assert.strictEqual(
           yield* nameOf({ "aria-label": "Loading data" }),

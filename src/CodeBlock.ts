@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `CodeBlock`, ported from Astryx 0.7.23 `CodeBlock/CodeBlock.tsx`
+ * Astryx's `CodeBlock`, ported from Astryx 0.7.35 `CodeBlock/CodeBlock.tsx`
  * to an Effect UI view function: a `<pre>` with an optional header (title and
  * language), the code in a scrolling viewport, and Copy. Highlighting is
  * Astryx's own: `tokenize` from `@astryxdesign/core/CodeBlock` with its
@@ -19,8 +19,8 @@
  * Left out: `highlightMode`'s CSS Custom Highlight ranges (always spans); the
  * asynchronous tokenizing of long code (always synchronous); the
  * `content-visibility` chunks of a code over 100 lines; collapsing; the
- * viewport's scroll edge fade and its measured tab stop (a browser that makes
- * scrollers focusable still reaches it, with Astryx's ring); Copy's "Copy
+ * viewport's measured tab stop (a browser that makes scrollers focusable
+ * still reaches it, with Astryx's ring); Copy's "Copy
  * code" tooltip and its screen reader announcement; the syntax fallback
  * colors Astryx injects when a theme sets none.
  */
@@ -56,10 +56,11 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { scrollEdgeFade } from "./scrollEdgeFade.ts";
 
 export type { CodeLanguage } from "@astryxdesign/core/CodeBlock";
 
-// Copied from Astryx 0.7.23 `CodeBlock/CodeBlock.tsx`.
+// Copied from Astryx 0.7.35 `CodeBlock/CodeBlock.tsx`.
 const containerStyles = stylex.create({
   card: {
     borderRadius: radiusVars["--radius-element"],
@@ -76,7 +77,7 @@ const containerStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `CodeBlock/CodeBlock.tsx`.
+// Copied from Astryx 0.7.35 `CodeBlock/CodeBlock.tsx`.
 const dynamicStyles = stylex.create({
   width: (value: string) => ({
     width: value,
@@ -88,7 +89,7 @@ const dynamicStyles = stylex.create({
   }),
 });
 
-// Copied from Astryx 0.7.23 `CodeBlock/CodeBlock.tsx`, without the collapse
+// Copied from Astryx 0.7.35 `CodeBlock/CodeBlock.tsx`, without the collapse
 // styles.
 const styles = stylex.create({
   root: {
@@ -304,7 +305,7 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `CodeBlock/highlightStyles.ts`: the span colors,
+// Copied from Astryx 0.7.35 `CodeBlock/highlightStyles.ts`: the span colors,
 // which Astryx injects into the page at runtime as `.astryx-token-<type>`
 // rules.
 const tokenStyles = stylex.create({
@@ -406,7 +407,7 @@ export const CodeBlockOmittedProps = {
   },
 } satisfies OmittedProps;
 
-// Copied from Astryx 0.7.23 `hooks/useClipboard.ts`: `DEFAULT_RESET_AFTER_MS`.
+// Copied from Astryx 0.7.35 `hooks/useClipboard.ts`: `DEFAULT_RESET_AFTER_MS`.
 const COPY_STATUS_DURATION = Duration.seconds(2);
 
 /**
@@ -435,7 +436,7 @@ export const CopyCode = Command.make(
     ),
 );
 
-// Copied from Astryx 0.7.23 `CodeBlock/tokenizer.ts`: `splitDiffLines`,
+// Copied from Astryx 0.7.35 `CodeBlock/tokenizer.ts`: `splitDiffLines`,
 // `diffLineKind` and `fileHeaderLines`, which `@astryxdesign/core/CodeBlock`
 // does not export.
 type DiffLineKind = "added" | "removed" | "header" | "context";
@@ -677,6 +678,7 @@ export const CodeBlock = <M>(
       styles.viewport,
       focusOutlineStyles.focusVisible,
       styles.viewportFocusRingInset,
+      scrollEdgeFade,
     ],
     { overflow: "auto", ...(maxHeight === undefined ? {} : { maxHeight }) },
   )

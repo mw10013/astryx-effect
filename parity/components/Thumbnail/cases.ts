@@ -85,13 +85,6 @@ export const cases: readonly Case[] = [
     width: W,
     node: thumbnail({ ...NAMED, isOpenable: true }),
     state: { pseudo, target: `Open ${NAME}` },
-    expectedDiff:
-      pseudo === "focus-visible"
-        ? {
-            reason:
-              "The kit's tooltip opens on keyboard-visible focus, and its top edge shows below the thumbnail; Astryx's opens only for focus the user moved",
-          }
-        : undefined,
   })),
   {
     id: "thumbnail-remove-always",
@@ -108,6 +101,13 @@ export const cases: readonly Case[] = [
     width: W,
     node: thumbnail({ ...NAMED, isRemovable: true }),
     state: { pseudo, target: `Remove ${NAME}` },
+    expectedDiff:
+      pseudo === "focus-visible"
+        ? {
+            reason:
+              "The port draws the label's tooltip on the open button alone. Astryx's also opens on the remove button's focus, and its top edge shows",
+          }
+        : undefined,
   })),
   {
     id: "thumbnail-open-remove",

@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Center`, ported from Astryx 0.7.23 `Center/Center.tsx`. The
+ * Astryx's `Center`, ported from Astryx 0.7.35 `Center/Center.tsx`. The
  * padding styles are Astryx's own; the flex styles are copied from Astryx's
  * file, which keeps them private. The sizes are inline styles, as `Stack`'s
  * are, where Astryx sets them through a dynamic StyleX style.
@@ -26,10 +26,11 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { paddedEdgeReset } from "./Stack.ts";
 
 export type CenterAxis = "both" | "horizontal" | "vertical";
 
-// Copied from Astryx 0.7.23 `Center/Center.tsx`.
+// Copied from Astryx 0.7.35 `Center/Center.tsx`.
 const styles = stylex.create({
   base: {
     display: "flex",
@@ -107,6 +108,10 @@ export const Center = <M>(
       inlineEnd !== undefined && paddingInlineEndStyles[inlineEnd],
       blockStart !== undefined && paddingBlockStartStyles[blockStart],
       blockEnd !== undefined && paddingBlockEndStyles[blockEnd],
+      (inlineStart ?? 0) !== 0 && paddedEdgeReset.inlineStart,
+      (inlineEnd ?? 0) !== 0 && paddedEdgeReset.inlineEnd,
+      (blockStart ?? 0) !== 0 && paddedEdgeReset.blockStart,
+      (blockEnd ?? 0) !== 0 && paddedEdgeReset.blockEnd,
       props.xstyle,
     ],
     {

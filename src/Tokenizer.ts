@@ -2,7 +2,7 @@
 
 /**
  * Astryx's `Tokenizer`: the kit's `Combobox` with `multiple` and its chips,
- * inside `field.ts`'s field, with the look of Astryx 0.7.23
+ * inside `field.ts`'s field, with the look of Astryx 0.7.35
  * `Tokenizer/Tokenizer.tsx`. Each pick is a `Token`, and the input and the
  * list are `Typeahead`'s.
  *
@@ -65,7 +65,7 @@ const INPUT_CARET_ROOM = "2px";
 // doesn't draw.
 const SPINNER_WIDTH = "14px";
 
-// Copied from Astryx 0.7.23 `Tokenizer/Tokenizer.tsx`. `spinnerRoom` and
+// Copied from Astryx 0.7.35 `Tokenizer/Tokenizer.tsx`. `spinnerRoom` and
 // `chips` are the port's.
 const styles = stylex.create({
   wrapper: {
@@ -185,14 +185,14 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Tokenizer/Tokenizer.tsx`.
+// Copied from Astryx 0.7.35 `Tokenizer/Tokenizer.tsx`.
 const sizeStyles = stylex.create({
   sm: { minHeight: sizeVars["--size-element-sm"] },
   md: { minHeight: sizeVars["--size-element-md"] },
   lg: { minHeight: sizeVars["--size-element-lg"] },
 });
 
-// Copied from Astryx 0.7.23 `Tokenizer/Tokenizer.tsx`.
+// Copied from Astryx 0.7.35 `Tokenizer/Tokenizer.tsx`.
 const endSectionSizeStyles = stylex.create({
   sm: {
     top: `calc(${sizeVars["--size-element-sm"]} / 2 - 1px)`,

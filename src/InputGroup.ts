@@ -2,7 +2,7 @@
 
 /**
  * Astryx's `InputGroup` and `InputGroupText`: the kit's `Field` as a group,
- * with the look of Astryx 0.7.23 `InputGroup/InputGroup.tsx` and
+ * with the look of Astryx 0.7.35 `InputGroup/InputGroup.tsx` and
  * `InputGroup/InputGroupText.tsx`.
  *
  * The behavior is the kit's, as `effect/ui/kit/Field` documents it.
@@ -40,7 +40,7 @@ import { inputRowSizeStyles } from "./TextInput.ts";
 
 export type { InputGroupMember, InputGroupSize } from "./inputGroupMember.ts";
 
-// Copied from Astryx 0.7.23 `InputGroup/InputGroup.tsx`.
+// Copied from Astryx 0.7.35 `InputGroup/InputGroup.tsx`.
 const groupStyles = stylex.create({
   group: {
     display: "inline-flex",
@@ -53,7 +53,7 @@ const groupStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `InputGroup/InputGroupText.tsx`.
+// Copied from Astryx 0.7.35 `InputGroup/InputGroupText.tsx`.
 const textStyles = stylex.create({
   text: {
     display: "flex",

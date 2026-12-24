@@ -1,14 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Spinner`, ported from Astryx 0.7.23 `Spinner/Spinner.tsx` to an
+ * Astryx's `Spinner`, ported from Astryx 0.7.35 `Spinner/Spinner.tsx` to an
  * Effect UI view function: a track ring and a turning arc, both SVG circles,
  * sized and colored by the four public vars a theme can override. The styles
  * and the rotor's turn (`Spinner/spinnerRotor.ts`) are copied, since Astryx
  * keeps them private.
- *
- * A string `label` is drawn below the ring and names it through `aria-label`,
- * with the drawn text hidden, where Astryx points `aria-labelledby` at it.
  *
  * Left out: the `<length>` registration of the private geometry vars, which
  * only matters to a theme that writes a bare `0`; the rotor's phase sync,
@@ -34,7 +31,7 @@ import {
 } from "./internal.ts";
 import { Text } from "./Text.ts";
 
-// Copied from Astryx 0.7.23 `Spinner/Spinner.tsx`.
+// Copied from Astryx 0.7.35 `Spinner/Spinner.tsx`.
 const ARC_FRACTION = 0.375;
 const SIZES = {
   sm: { diameter: 10, border: 2 },
@@ -50,13 +47,13 @@ export type SpinnerSize = keyof typeof SIZES;
 
 export type SpinnerShade = "default" | "onMedia" | "subtle" | "inherit";
 
-// Copied from Astryx 0.7.23 `Spinner/spinnerRotor.ts`.
+// Copied from Astryx 0.7.35 `Spinner/spinnerRotor.ts`.
 const rotation = stylex.keyframes({
   "0%": { transform: "rotate(0deg)" },
   "100%": { transform: "rotate(36000deg)" },
 });
 
-// Copied from Astryx 0.7.23 `Spinner/spinnerRotor.ts`.
+// Copied from Astryx 0.7.35 `Spinner/spinnerRotor.ts`.
 const rotorStyles = stylex.create({
   turn: {
     willChange: "transform",
@@ -70,7 +67,7 @@ const rotorStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Spinner/Spinner.tsx`.
+// Copied from Astryx 0.7.35 `Spinner/Spinner.tsx`.
 const styles = stylex.create({
   wrapper: {
     display: "inline-flex",
@@ -117,7 +114,7 @@ const styles = stylex.create({
   track: { stroke: "var(--spinner-track-color)" },
 });
 
-// Copied from Astryx 0.7.23 `Spinner/Spinner.tsx`.
+// Copied from Astryx 0.7.35 `Spinner/Spinner.tsx`.
 const sizeStyles = stylex.create({
   sm: {
     "--spinner-diameter": "10px",
@@ -141,7 +138,7 @@ const sizeStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Spinner/Spinner.tsx`.
+// Copied from Astryx 0.7.35 `Spinner/Spinner.tsx`.
 const shadeStyles = stylex.create({
   default: {
     "--spinner-color": colorVars["--color-accent"],
@@ -161,7 +158,7 @@ const shadeStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Spinner/Spinner.tsx`.
+// Copied from Astryx 0.7.35 `Spinner/Spinner.tsx`.
 const trackOpacityStyles = stylex.create({
   default: { strokeOpacity: 1 },
   subtle: { strokeOpacity: 1 },
@@ -200,7 +197,7 @@ export const Spinner = <M>(
   const frame = diameter + border * 2;
   const circumference = Math.PI * diameter;
   const arc = circumference * ARC_FRACTION;
-  const hasLabel = props.label !== undefined;
+  const hasLabel = props.label !== undefined && props.label.trim() !== "";
   const circle = (
     styled: stylex.StyleXArray<unknown>,
     attributes: Readonly<Record<string, string>> = {},
@@ -212,6 +209,13 @@ export const Spinner = <M>(
       "stroke-width": String(border),
       ...attributes,
     });
+  const progressbar = {
+    role: "progressbar" as const,
+    "aria-label":
+      [props["aria-label"], props.label].find(
+        (name) => name !== undefined && name.trim() !== "",
+      ) ?? "Loading",
+  };
   // The theme's vars sit on whichever element carries `astryx-spinner`.
   const ring = withStyleX(
     hasLabel
@@ -227,40 +231,34 @@ export const Spinner = <M>(
       width: `var(${BOX_SIZE}, ${String(frame)}px)`,
       height: `var(${BOX_SIZE}, ${String(frame)}px)`,
     },
-  )
-    .attr("role", "progressbar")
-    .attr(
-      "aria-label",
-      [props["aria-label"], props.label].find(
-        (name) => name !== undefined && name.trim() !== "",
-      ) ?? "Loading",
-    )
-    .children(
-      h.svg
-        .class(classOf(styles.ring))
-        .attrs({ width: "0", height: "0", "aria-hidden": "true" })
-        .children(circle([styles.track, trackOpacityStyles[shade]])),
-      withStyleX(elementOf(h, "span"), [styles.rotor, rotorStyles.turn])
-        .attr("aria-hidden", "true")
-        .children(
-          h.svg
-            .class(classOf(styles.ring))
-            .attrs({ width: String(frame), height: String(frame) })
-            .children(
-              circle(styles.arc, {
-                "stroke-dasharray": `${String(arc)} ${String(circumference - arc)}`,
-              }),
-            ),
-        ),
-    );
-  if (props.label === undefined) return ring;
+  ).children(
+    h.svg
+      .class(classOf(styles.ring))
+      .attrs({ width: "0", height: "0", "aria-hidden": "true" })
+      .children(circle([styles.track, trackOpacityStyles[shade]])),
+    withStyleX(elementOf(h, "span"), [styles.rotor, rotorStyles.turn])
+      .attr("aria-hidden", "true")
+      .children(
+        h.svg
+          .class(classOf(styles.ring))
+          .attrs({ width: String(frame), height: String(frame) })
+          .children(
+            circle(styles.arc, {
+              "stroke-dasharray": `${String(arc)} ${String(circumference - arc)}`,
+            }),
+          ),
+      ),
+  );
+  if (!hasLabel) return ring.attrs(progressbar);
   return withStyleX(
     withThemeProps(elementOf(h, "div"), "spinner", { size, shade }),
     [styles.wrapper, sizeStyles[size], shadeStyles[shade], props.xstyle],
-  ).children(
-    ring,
-    Text(h, { type: "body", weight: "bold" })
-      .attr("aria-hidden", "true")
-      .children(props.label),
-  );
+  )
+    .attrs(progressbar)
+    .children(
+      ring,
+      Text(h, { type: "body", weight: "bold" })
+        .attr("aria-hidden", "true")
+        .children(props.label),
+    );
 };

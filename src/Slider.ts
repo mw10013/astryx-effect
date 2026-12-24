@@ -2,7 +2,7 @@
 
 /**
  * Astryx's `Slider`: the kit's `Slider` inside its `Field`, with the look of
- * Astryx 0.7.23 `Slider/Slider.tsx`.
+ * Astryx 0.7.35 `Slider/Slider.tsx`.
  *
  * The behavior is the kit's, as `effect/ui/kit/Slider` and
  * `effect/ui/kit/Field` document it. The kit measures the pointer inside the
@@ -13,6 +13,7 @@
  */
 
 import {
+  borderVars,
   colorVars,
   durationVars,
   easeVars,
@@ -64,11 +65,13 @@ const TOUCH_TRACK_MIN_BLOCK = 24;
 const COARSE = "@media (pointer: coarse)";
 const NOT_DISABLED_HOVER = ":hover:where(:not(:has(input:disabled)))";
 
+// iOS WebKit alone implements `-webkit-touch-callout`.
+const IOS = "@supports (-webkit-touch-callout: none)";
 const THUMB = "--slider-thumb-position";
 const FILL_START = "--slider-indicator-start";
 const FILL_SIZE = "--slider-indicator-size";
 
-// Copied from Astryx 0.7.23 `Slider/Slider.tsx`. The control's padding and
+// Copied from Astryx 0.7.35 `Slider/Slider.tsx`. The control's padding and
 // the travel box inset the thumbs' travel by half a thumb, where Astryx
 // computes it in container units; the thumbs and the fill sit at the kit's
 // percentages of that box.
@@ -95,6 +98,34 @@ const styles = stylex.create({
     WebkitUserSelect: "none",
     userSelect: "none",
     isolation: "isolate",
+  },
+  rowSizer: {
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr)",
+    flexGrow: 1,
+    minWidth: 0,
+    height: 0,
+    marginInline: `calc(-1 * ${INSET})`,
+    overflow: "hidden",
+    visibility: "hidden",
+    pointerEvents: "none",
+  },
+  rowSizerBox: {
+    boxSizing: "content-box",
+    minWidth: 0,
+    height: 0,
+    margin: 0,
+    paddingBlock: 0,
+    paddingInline: spacingVars["--spacing-2"],
+    borderBlockWidth: 0,
+    borderInlineWidth: borderVars["--border-width"],
+    borderStyle: "solid",
+    fontFamily: typographyVars["--font-family-body"],
+    fontSize: {
+      default: typeScaleVars["--text-body-size"],
+      [COARSE]: { [IOS]: `max(1rem, ${typeScaleVars["--text-body-size"]})` },
+    },
+    lineHeight: typeScaleVars["--text-body-leading"],
   },
   controlHorizontal: {
     height: THUMB_SIZE,
@@ -294,7 +325,7 @@ const styles = stylex.create({
   },
 });
 
-// The value tooltip's surface, copied from Astryx 0.7.23
+// The value tooltip's surface, copied from Astryx 0.7.35
 // `Tooltip/useTooltip.tsx`, placed as Astryx's `above` and `start`
 // placements place it, a spacing step from the thumb. A zero-size flex box
 // at the thumb's edge centers the surface by layout, as anchor positioning
@@ -569,6 +600,14 @@ export const Slider = <M>(h: Html.H<M>, props: SliderProps<M>) => {
                 ),
               )
               .children(
+                isHorizontal &&
+                  withStyleX(elementOf(h, "div"), styles.rowSizer)
+                    .attr("aria-hidden", "true")
+                    .children(
+                      withStyleX(h.input, styles.rowSizerBox)
+                        .attr("size", "20")
+                        .attr("disabled", ""),
+                    ),
                 slider.track(
                   withStyleX(
                     withThemeProps(elementOf(h, "div"), "slider-track", {

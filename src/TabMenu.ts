@@ -2,7 +2,7 @@
 
 /**
  * Astryx's `TabMenu`: a tab-shaped trigger that opens a menu of more tabs, on
- * the kit's `Menu`, with the look of Astryx 0.7.23 `TabList/TabMenu.tsx` and
+ * the kit's `Menu`, with the look of Astryx 0.7.35 `TabList/TabMenu.tsx` and
  * `Popover/usePopover.tsx`.
  *
  * The behavior is the kit's, as `effect/ui/kit/Menu` documents it. The menu
@@ -89,7 +89,9 @@ export interface TabMenuProps<M, V extends string = string>
 
 export const TabMenuOmittedProps = {} satisfies OmittedProps;
 
-// Copied from Astryx 0.7.23 `TabList/TabMenu.tsx`.
+const INDICATOR_FADE_REDUCED = `min(${durationVars["--duration-fast"]}, 200ms)`;
+
+// Copied from Astryx 0.7.35 `TabList/TabMenu.tsx`.
 const styles = stylex.create({
   trigger: {
     position: "relative",
@@ -118,7 +120,10 @@ const styles = stylex.create({
     },
     textDecoration: "none",
     transitionProperty: "color",
-    transitionDuration: durationVars["--duration-fast"],
+    transitionDuration: {
+      default: durationVars["--duration-fast"],
+      "@media (prefers-reduced-motion: reduce)": "0s",
+    },
     transitionTimingFunction: easeVars["--ease-standard"],
   },
   triggerSelected: {
@@ -148,13 +153,17 @@ const styles = stylex.create({
     borderRadius: radiusVars["--radius-full"],
     pointerEvents: "none",
     transitionProperty: "opacity, background-color",
-    transitionDuration: durationVars["--duration-fast"],
+    transitionDuration: {
+      default: durationVars["--duration-fast"],
+      "@media (prefers-reduced-motion: reduce)": INDICATOR_FADE_REDUCED,
+    },
     transitionTimingFunction: easeVars["--ease-standard"],
   },
   indicatorSelected: {
     backgroundColor: colorVars["--color-icon-primary"],
     opacity: 1,
   },
+  indicatorUnselected: { backgroundColor: "transparent", opacity: 0 },
   hoverBg: {
     position: "absolute",
     zIndex: -1,
@@ -170,7 +179,10 @@ const styles = stylex.create({
       },
     },
     transitionProperty: "background-color",
-    transitionDuration: durationVars["--duration-fast"],
+    transitionDuration: {
+      default: durationVars["--duration-fast"],
+      "@media (prefers-reduced-motion: reduce)": "0s",
+    },
     transitionTimingFunction: easeVars["--ease-standard"],
   },
   chevron: {
@@ -213,7 +225,10 @@ const styles = stylex.create({
       ':is(:disabled,[aria-disabled="true"])': "default",
     },
     transitionProperty: "background-color",
-    transitionDuration: durationVars["--duration-fast"],
+    transitionDuration: {
+      default: durationVars["--duration-fast"],
+      "@media (prefers-reduced-motion: reduce)": "0s",
+    },
     transitionTimingFunction: easeVars["--ease-standard"],
     backgroundColor: {
       default: "transparent",
@@ -245,7 +260,7 @@ const sizeStyles = stylex.create({
   lg: { minHeight: sizeVars["--size-element-lg"] },
 });
 
-// Copied from Astryx 0.7.23 `Popover/usePopover.tsx`: the popover's surface.
+// Copied from Astryx 0.7.35 `Popover/usePopover.tsx`: the popover's surface.
 const surfaceStyles = stylex.create({
   surface: {
     position: "relative",
@@ -400,14 +415,17 @@ export const TabMenu = <M, V extends string>(
                   size: "sm",
                 }),
               ),
-            isSelected
-              ? withStyleX(
-                  withThemeProps(elementOf(h, "span"), "tab-indicator", {
-                    selected: "selected",
-                  }),
-                  [styles.indicator, styles.indicatorSelected],
-                )
-              : null,
+            withStyleX(
+              withThemeProps(elementOf(h, "span"), "tab-indicator", {
+                selected: isSelected ? "selected" : undefined,
+              }),
+              [
+                styles.indicator,
+                isSelected
+                  ? styles.indicatorSelected
+                  : styles.indicatorUnselected,
+              ],
+            ),
           ),
         menu
           .positioner(

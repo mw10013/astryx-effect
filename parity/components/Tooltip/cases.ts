@@ -12,6 +12,7 @@ interface TooltipProps {
   readonly side?: "top" | "bottom" | "inline-start" | "inline-end" | undefined;
   readonly align?: "start" | "center" | "end" | undefined;
   readonly disabled?: boolean | undefined;
+  readonly maxWidth?: number | string | undefined;
   readonly button: NodeOf<"Button">["props"];
 }
 
@@ -73,6 +74,13 @@ const focusCases: readonly Case[] = (
     ],
     // Too tall for the room above: it flips below, wrapped at 300px.
     ["tooltip-long", tooltip({ content: LONG_TOOLTIP, align: "center" })],
+    ...([160, "24rem"] as const).map(
+      (maxWidth) =>
+        [
+          `tooltip-max-width-${String(maxWidth)}`,
+          tooltip({ content: LONG_TOOLTIP, align: "center", maxWidth }),
+        ] as const,
+    ),
     // Beside the button, where Astryx lands half a pixel off the grid.
     [
       "tooltip-side-start",

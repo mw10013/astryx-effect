@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Lightbox`: the kit's `Dialog` with the look of Astryx 0.7.23
+ * Astryx's `Lightbox`: the kit's `Dialog` with the look of Astryx 0.7.35
  * `Lightbox/Lightbox.tsx`.
  *
  * The behavior is the kit's, as `effect/ui/kit/Dialog` documents it, and the
@@ -19,6 +19,7 @@ import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
 import { overlayPaddingReset } from "@astryxdesign/core/Layout/padding.stylex";
 import {
   colorVars,
+  radiusVars,
   spacingVars,
   typeScaleVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
@@ -56,10 +57,10 @@ export interface LightboxMedia {
   readonly type?: LightboxMediaType | undefined;
 }
 
-// Copied from Astryx 0.7.23 `Lightbox/Lightbox.tsx`.
+// Copied from Astryx 0.7.35 `Lightbox/Lightbox.tsx`.
 const CAPTION_BACKING = `color-mix(in srgb, ${colorVars["--color-on-light"]} 90%, transparent)`;
 
-// Copied from Astryx 0.7.23 `Lightbox/Lightbox.tsx`, with `pointerEvents:
+// Copied from Astryx 0.7.35 `Lightbox/Lightbox.tsx`, with `pointerEvents:
 // none` on the dialog and its stage, and `auto` on the media and the caption,
 // so a press beside the media reaches the kit's backdrop. `backdrop` is
 // Astryx's `::backdrop`.
@@ -237,9 +238,22 @@ const styles = stylex.create({
     zIndex: 2,
     pointerEvents: "none",
   },
+  controlBacking: {
+    display: "inline-flex",
+    backgroundColor: `color-mix(in srgb, ${colorVars["--color-on-light"]} 75%, transparent)`,
+    borderRadius: radiusVars["--radius-full"],
+  },
+  counterBacking: {
+    backgroundColor: `color-mix(in srgb, ${colorVars["--color-on-light"]} 75%, transparent)`,
+    borderRadius: radiusVars["--radius-full"],
+    paddingInline: spacingVars["--spacing-2"],
+  },
+  onDark: {
+    color: colorVars["--color-on-dark"],
+  },
 });
 
-// Copied from Astryx 0.7.23 `theme/MediaTheme.tsx`: the box that puts the
+// Copied from Astryx 0.7.35 `theme/MediaThemeSurface.tsx`: the box that puts the
 // controls and the caption on the dark media surface, which draws nothing.
 const mediaStyles = stylex.create({
   root: {
@@ -248,7 +262,7 @@ const mediaStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `utils/rtlStyles.ts`.
+// Copied from Astryx 0.7.35 `utils/rtlStyles.ts`.
 const rtlStyles = stylex.create({
   mirror: {
     transform: { default: null, ':is([dir="rtl"] *)': "scaleX(-1)" },
@@ -346,18 +360,20 @@ export const Lightbox = <M>(h: Html.H<M>, props: LightboxProps<M>) => {
     icon: "close" | "chevronLeft" | "chevronRight",
     behavior: ButtonBehaviorProps<M>,
   ) =>
-    IconButton(h, {
-      ...behavior,
-      label,
-      variant: "ghost",
-      icon: Icon(h, {
-        icon,
-        size: "sm",
-        color: "inherit",
-        xstyle: icon === "close" ? undefined : rtlStyles.mirror,
+    withStyleX(elementOf(h, "span"), [place, styles.controlBacking]).children(
+      IconButton(h, {
+        ...behavior,
+        label,
+        variant: "ghost",
+        icon: Icon(h, {
+          icon,
+          size: "sm",
+          color: "inherit",
+          xstyle: [icon !== "close" && rtlStyles.mirror, styles.onDark],
+        }),
+        xstyle: styles.controlButton,
       }),
-      xstyle: [place, styles.controlButton],
-    });
+    );
 
   const media = (one: LightboxMedia) =>
     one.type === "video"
@@ -499,7 +515,12 @@ export const Lightbox = <M>(h: Html.H<M>, props: LightboxProps<M>) => {
                       Text(h, {
                         as: "div",
                         type: "body",
-                        xstyle: styles.counter,
+                        color: "inherit",
+                        xstyle: [
+                          styles.counter,
+                          styles.counterBacking,
+                          styles.onDark,
+                        ],
                       }).children(
                         `${String(index + 1)} / ${String(items.length)}`,
                       ),

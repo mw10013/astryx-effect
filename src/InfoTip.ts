@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `InfoTip`, its look ported from Astryx 0.7.23
+ * Astryx's `InfoTip`, its look ported from Astryx 0.7.35
  * `InfoTip/InfoTip.tsx` and drawn on the kit's `Tooltip`: a small round "i"
  * button whose help previews on hover and keyboard focus and pins open on a
  * press, the toggletip pattern. The trigger's style is copied from Astryx's
@@ -47,7 +47,7 @@ import {
 } from "./internal.ts";
 import { TOOLTIP_GAP, tooltipLayer } from "./Tooltip.ts";
 
-// Copied from Astryx 0.7.23 `InfoTip/InfoTip.tsx`. `wrapper` draws nothing,
+// Copied from Astryx 0.7.35 `InfoTip/InfoTip.tsx`. `wrapper` draws nothing,
 // so the button lays out as the caller's child.
 const styles = stylex.create({
   wrapper: {

@@ -115,6 +115,24 @@ export const cases: readonly Case[] = [
     node: stack({ as: "section", gap: 2 }, ...tall()),
   },
   {
+    id: "stack-padding-in-card",
+    width: W,
+    node: {
+      component: "Card",
+      props: { padding: 6 },
+      children: [
+        stack(
+          { padding: 2 },
+          {
+            component: "Divider",
+            props: { isFullBleed: true, variant: "strong" },
+            children: [],
+          },
+        ),
+      ],
+    },
+  },
+  {
     id: "stack-padding-block",
     width: W,
     node: stack({ paddingBlock: 6 }, text("Block 6")),

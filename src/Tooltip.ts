@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Tooltip`: the kit's `Tooltip` with the look of Astryx 0.7.23
+ * Astryx's `Tooltip`: the kit's `Tooltip` with the look of Astryx 0.7.35
  * `Tooltip/useTooltip.tsx`.
  *
  * The behavior is the kit's, as `effect/ui/kit/Tooltip` documents it. The
@@ -40,7 +40,7 @@ import { wholePixelPositioner } from "./wholePixelPositioner.ts";
 
 export { TooltipProvider } from "effect/ui/kit/Tooltip";
 
-// Copied from Astryx 0.7.23 `Tooltip/useTooltip.tsx`: `container` is the
+// Copied from Astryx 0.7.35 `Tooltip/useTooltip.tsx`: `container` is the
 // layer's surface, `content` its inner box. `wrapperContents` is from
 // `Tooltip/Tooltip.tsx`, the box around the trigger that draws nothing.
 const styles = stylex.create({
@@ -63,6 +63,7 @@ const styles = stylex.create({
     maxWidth: 300,
     wordBreak: "break-word",
   },
+  contentMaxWidth: (maxWidth: string) => ({ maxWidth }),
 });
 
 // Resets the browser's popover box.
@@ -142,6 +143,8 @@ export interface TooltipParts {
 export interface TooltipLookProps {
   /** The text, short and on one subject. */
   readonly content: string;
+  /** The width at which the text wraps, padding included; 300 pixels by default. */
+  readonly maxWidth?: number | string | undefined;
 }
 
 export interface TooltipOptions<M, R = never> extends TooltipLookProps {
@@ -171,7 +174,7 @@ export const Tooltip = <M, R = never>(
     view: (tooltip) =>
       withStyleX(elementOf(h, "div"), styles.wrapperContents).children(
         options.view(tooltip),
-        tooltipLayer(h, tooltip, options.content),
+        tooltipLayer(h, tooltip, options.content, options.maxWidth),
       ),
   });
 
@@ -183,6 +186,7 @@ export const tooltipLayer = <M>(
   h: Html.H<M>,
   tooltip: KitParts,
   content: string,
+  maxWidth?: TooltipLookProps["maxWidth"],
 ) =>
   tooltip
     .positioner(
@@ -199,6 +203,12 @@ export const tooltipLayer = <M>(
           withStyleX(withThemeProps(elementOf(h, "div"), "tooltip", {}), [
             styles.container,
             styles.content,
+            maxWidth !== undefined &&
+              styles.contentMaxWidth(
+                typeof maxWidth === "number"
+                  ? `${String(maxWidth)}px`
+                  : maxWidth,
+              ),
             ENTRANCE[tooltip.side],
           ]),
         )

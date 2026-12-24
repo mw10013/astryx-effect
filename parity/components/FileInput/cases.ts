@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 
-import type { FileInputMode } from "#astryx-effect/FileInput.ts";
+import type { FileInputMode, FileInputSize } from "#astryx-effect/FileInput.ts";
 import type { Case, CaseState, Node } from "#parity/cases.ts";
 import { ringRoom, W } from "#parity/shared/cases.ts";
 
@@ -12,6 +12,7 @@ import { ringRoom, W } from "#parity/shared/cases.ts";
 export const FileInputCaseProps = Schema.Struct({
   label: Schema.String,
   mode: Schema.optional(Schema.Literals(["input", "dropzone"])),
+  size: Schema.optional(Schema.Literals(["sm", "md", "lg"])),
   placeholder: Schema.optional(Schema.String),
   description: Schema.optional(Schema.String),
   isLoading: Schema.optional(Schema.Boolean),
@@ -52,6 +53,8 @@ const TWO = ["resume.pdf", "cover-letter.pdf"];
 const LONG = ["a-very-long-file-name-for-the-quarterly-planning-review.pdf"];
 
 const MODES = ["input", "dropzone"] as const satisfies readonly FileInputMode[];
+
+const SIZES = ["sm", "md", "lg"] as const satisfies readonly FileInputSize[];
 
 const STATUSES = [
   { type: "warning", message: "The file is large" },
@@ -138,6 +141,11 @@ export const cases: readonly Case[] = [
       state: FOCUS,
     },
   ]),
+  ...SIZES.map((size) => ({
+    id: `file-input-size-${size}`,
+    width: W,
+    node: fileInput({ size, fileNames: ONE, status: STATUSES[0] }),
+  })),
   {
     id: "file-input-label-hidden",
     width: W,

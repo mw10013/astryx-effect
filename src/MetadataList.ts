@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `MetadataList`, ported from Astryx 0.7.23
+ * Astryx's `MetadataList`, ported from Astryx 0.7.35
  * `MetadataList/MetadataList.tsx` to an Effect UI view function: an optional
  * title over a `<dl>` of labels and values, in one or more columns, with the
  * labels beside or above the values, or in a wrapping row. The styles are
@@ -43,7 +43,7 @@ export type {
   MetadataListOrientation,
 } from "./MetadataListItem.ts";
 
-// Copied from Astryx 0.7.23 `MetadataList/MetadataList.tsx`.
+// Copied from Astryx 0.7.35 `MetadataList/MetadataList.tsx`.
 const styles = stylex.create({
   root: {
     display: "flex",

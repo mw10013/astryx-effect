@@ -2,7 +2,7 @@
 
 /**
  * Astryx's `CheckboxList` and `CheckboxListItem`: the kit's `CheckboxGroup`
- * inside its `Field`, with the look of Astryx 0.7.23
+ * inside its `Field`, with the look of Astryx 0.7.35
  * `CheckboxList/CheckboxList.tsx` and `CheckboxList/CheckboxListItem.tsx`.
  * `List/List.tsx`'s and `List/ListItem.tsx`'s styles are copied here.
  *
@@ -55,7 +55,7 @@ import {
 export type CheckboxListDensity = ItemDensity;
 export type CheckboxListItemAlign = ItemAlign;
 
-// Copied from Astryx 0.7.23 `List/List.tsx`.
+// Copied from Astryx 0.7.35 `List/List.tsx`.
 const listStyles = stylex.create({
   list: {
     margin: 0,
@@ -72,7 +72,7 @@ const listStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `List/ListItem.tsx` and `CheckboxList/CheckboxListItem.tsx`.
+// Copied from Astryx 0.7.35 `List/ListItem.tsx` and `CheckboxList/CheckboxListItem.tsx`.
 const rowStyles = stylex.create({
   withDivider: {
     borderBlockEndWidth: borderVars["--border-width"],
@@ -234,13 +234,20 @@ const listItem = <M>(
       const descriptionId = h.id("checkbox-list-description", item.value);
       return withStyleX(
         withThemeProps(
-          withThemeProps(elementOf(h, "li"), "item", {
-            density,
-            align,
+          withThemeProps(
+            withThemeProps(elementOf(h, "li"), "item", {
+              density,
+              align,
+              disabled: checkbox.disabled ? "disabled" : undefined,
+            }),
+            "list-item",
+            {},
+          ),
+          "checkbox-list-item",
+          {
+            selected: isSelected ? "selected" : undefined,
             disabled: checkbox.disabled ? "disabled" : undefined,
-          }),
-          "list-item",
-          { selected: isSelected ? "selected" : undefined },
+          },
         ),
         [
           focusOutlineStyles.focusWithin,

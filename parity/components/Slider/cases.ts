@@ -45,6 +45,11 @@ const MARKS = [
 
 export const cases: readonly Case[] = [
   { id: "slider", width: W, node: slider() },
+  {
+    id: "slider-content-sized",
+    width: W,
+    node: vstack({ hAlign: "start" }, slider()),
+  },
   ...[0, 100].map((value) => ({
     id: `slider-value-${String(value)}`,
     width: W,

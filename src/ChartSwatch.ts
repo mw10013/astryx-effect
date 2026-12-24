@@ -2,7 +2,7 @@
 
 /**
  * Astryx's `ChartSwatch`, ported from `@astryxdesign/charts`
- * 0.7.24-canary.ge73b067 `ChartSwatch.tsx`: a series' color as a square chip,
+ * 0.7.35-canary.gdc97b22 `ChartSwatch.tsx`: a series' color as a square chip,
  * for a bar, or a short stroke, for any other mark. The tooltip and the legend
  * draw it beside each series' label, and it works alone anywhere a series needs
  * a marker.
@@ -27,7 +27,7 @@ export type ChartSwatchProps = typeof ChartSwatchProps.Type;
 
 export const ChartSwatchOmittedProps = {} as const satisfies OmittedProps;
 
-// Copied from Astryx's charts 0.7.24-canary.ge73b067 `ChartSwatch.tsx`.
+// Copied from Astryx's charts 0.7.35-canary.gdc97b22 `ChartSwatch.tsx`.
 const styles = stylex.create({
   base: {
     flexShrink: 0,
@@ -35,7 +35,7 @@ const styles = stylex.create({
   square: {
     width: 8,
     height: 8,
-    borderRadius: 2,
+    borderRadius: "var(--radius-data-key, 2px)",
     marginInline: 1,
   },
   line: {

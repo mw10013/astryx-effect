@@ -1,0 +1,77 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Field status</title>
+    <style>
+      :root {
+        --color-accent-muted: blue;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Effect from "effect/Effect";
+      import * as Layer from "effect/Layer";
+      import * as Schema from "effect/Schema";
+      import * as BrowserHost from "effect/ui/html/BrowserHost";
+      import * as Html from "effect/ui/html/Html";
+
+      import { MultiSelector } from "../../src/MultiSelector.ts";
+      import { NumberInput } from "../../src/NumberInput.ts";
+      import { Selector } from "../../src/Selector.ts";
+      import { TextArea } from "../../src/TextArea.ts";
+      import { TextInput } from "../../src/TextInput.ts";
+      import { Tokenizer } from "../../src/Tokenizer.ts";
+      import { Typeahead } from "../../src/Typeahead.ts";
+
+      const items = [{ value: "par", label: "Paris" }];
+      const field = (label) => ({
+        key: label,
+        label,
+        status: { type: "warning" },
+      });
+
+      const Page = Html.component({
+        name: "Page",
+        model: Schema.Null,
+      }).make({
+        init: () => null,
+        view: (h) =>
+          h.div.children(
+            TextInput(h, { ...field("TextInput"), props: { value: "" } }),
+            TextArea(h, { ...field("TextArea"), props: { value: "" } }),
+            NumberInput(h, {
+              ...field("NumberInput"),
+              hasNumberSteppers: true,
+              props: { value: 1 },
+            }),
+            Selector(h, {
+              ...field("Selector"),
+              props: { items, value: "par" },
+            }),
+            MultiSelector(h, {
+              ...field("MultiSelector"),
+              hasClear: true,
+              options: items,
+              props: { value: ["par"] },
+            }),
+            Typeahead(h, {
+              ...field("Typeahead"),
+              props: { items, value: "par" },
+            }),
+            Tokenizer(h, {
+              ...field("Tokenizer"),
+              hasClear: true,
+              props: { items, value: ["par"] },
+            }),
+          ),
+      });
+      BrowserHost.mount(Page, {}, document.querySelector("#mounted"), {
+        head: false,
+        key: "page",
+      }).pipe(Layer.launch, Effect.runFork);
+    </script>
+  </body>
+</html>

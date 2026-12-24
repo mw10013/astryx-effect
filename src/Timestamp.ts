@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Timestamp`, ported from Astryx 0.7.23 `Timestamp/Timestamp.tsx`,
+ * Astryx's `Timestamp`, ported from Astryx 0.7.35 `Timestamp/Timestamp.tsx`,
  * `Timestamp/formatInstant.ts`, `Timestamp/formatRelativeTime.ts` and
  * `Timestamp/tooltipEntries.ts`: an instant written as text in a `Text`, a
  * `<time>` with an ISO `datetime`, inside a link when `href` is set. The
@@ -86,7 +86,7 @@ import {
 import { Tooltip } from "./Tooltip.ts";
 import { VisuallyHidden, visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
-// Copied from Astryx 0.7.23 `Timestamp/Timestamp.tsx`.
+// Copied from Astryx 0.7.35 `Timestamp/Timestamp.tsx`.
 const styles = stylex.create({
   time: {
     display: "inline",
@@ -113,7 +113,7 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Timestamp/TimestampHoverCard.tsx`: the card's
+// Copied from Astryx 0.7.35 `Timestamp/TimestampHoverCard.tsx`: the card's
 // `<dl>` grid, one column each for the labels, the values and the copy
 // buttons that some row has.
 const cardStyles = stylex.create({
@@ -201,7 +201,7 @@ const isRelative = (format: TimestampFormat): format is RelativeFormat =>
 const countsFromNow = (format: TimestampFormat) =>
   format === "auto" || isRelative(format);
 
-// Copied from Astryx 0.7.23 `Timestamp/formatInstant.ts` and the date
+// Copied from Astryx 0.7.35 `Timestamp/formatInstant.ts` and the date
 // formats of `utils/plainDate.ts`.
 const TIME_OPTIONS: Intl.DateTimeFormatOptions = {
   hour: "numeric",
@@ -294,13 +294,11 @@ const formatInstant = (
   }).format(DateTime.toDate(instant));
 };
 
-// Copied from Astryx 0.7.23 `Timestamp/formatRelativeTime.ts`: the tiers in
+// Copied from Astryx 0.7.35 `Timestamp/formatRelativeTime.ts`: the tiers in
 // seconds, and the skew under which a future instant still reads as now.
 const MINUTE = 60;
 const HOUR = 3600;
 const DAY = 86_400;
-const MONTH = 30 * DAY;
-const YEAR = 365 * DAY;
 const FUTURE_SKEW_TOLERANCE = 30;
 
 /** Astryx's `autoThreshold` default: seven days, in seconds. */
@@ -312,42 +310,55 @@ const secondsBefore = (instant: DateTime.Utc, now: DateTime.Utc) =>
     (DateTime.toEpochMillis(now) - DateTime.toEpochMillis(instant)) / 1000,
   );
 
-const RELATIVE_TIERS: readonly (readonly [
-  number,
-  number,
-  Intl.RelativeTimeFormatUnit,
-])[] = [
-  [MINUTE, 1, "second"],
-  [HOUR, MINUTE, "minute"],
-  [DAY, HOUR, "hour"],
-  [MONTH, DAY, "day"],
-  [YEAR, MONTH, "month"],
-  [Infinity, YEAR, "year"],
-];
+const localDate = (instant: DateTime.Utc) =>
+  DateTime.removeTime(DateTime.setZone(instant, DateTime.zoneMakeLocal()));
+
+const monthsBetween = (a: DateTime.Utc, b: DateTime.Utc) => {
+  const from = DateTime.min(a, b);
+  const to = DateTime.max(a, b);
+  const [start, end] = [DateTime.toPartsUtc(from), DateTime.toPartsUtc(to)];
+  const months = (end.year - start.year) * 12 + end.month - start.month;
+  return DateTime.isGreaterThan(DateTime.add(from, { months }), to)
+    ? months - 1
+    : months;
+};
 
 /** Astryx's `formatRelativeTime`: "2 hours ago" (`long`) or "2h ago" (`narrow`). */
 const formatRelative = (
-  diffSeconds: number,
+  instant: DateTime.Utc,
+  now: DateTime.Utc,
   style: "long" | "narrow",
 ): string => {
-  const abs = Math.abs(diffSeconds);
-  if (abs < 10 || (diffSeconds < 0 && abs <= FUTURE_SKEW_TOLERANCE)) {
-    return new Intl.RelativeTimeFormat(LOCALE, {
-      numeric: "auto",
-      style,
-    }).format(0, "second");
+  const diff = secondsBefore(instant, now);
+  const abs = Math.abs(diff);
+  const say = (
+    count: number,
+    unit: Intl.RelativeTimeFormatUnit,
+    numeric: "always" | "auto" = "always",
+  ) =>
+    new Intl.RelativeTimeFormat(LOCALE, { numeric, style }).format(
+      diff < 0 ? count : -count,
+      unit,
+    );
+  if (abs < 10 || (diff < 0 && abs <= FUTURE_SKEW_TOLERANCE)) {
+    return say(0, "second", "auto");
   }
-  const [, size, unit] =
-    RELATIVE_TIERS.find(([below]) => abs < below) ?? RELATIVE_TIERS[5];
-  const count = Math.floor(abs / size);
-  const value = diffSeconds < 0 ? count : -count;
+  if (abs < MINUTE) return say(abs, "second");
+  if (abs < HOUR) return say(Math.floor(abs / MINUTE), "minute");
+  const date = localDate(instant);
+  const today = localDate(now);
+  // Past days are calendar days, so none have passed late on a 25-hour day.
+  const days =
+    diff < 0
+      ? Math.floor(abs / DAY)
+      : Duration.toDays(DateTime.distance(date, today));
+  if (abs < DAY || days === 0) return say(Math.floor(abs / HOUR), "hour");
+  const months = monthsBetween(date, today);
+  if (months >= 12) return say(Math.floor(months / 12), "year");
+  if (months >= 1) return say(months, "month");
   // The long form keeps "yesterday"; the short form stays numeric, "1d ago".
-  const numeric =
-    style === "long" && unit === "day" && value === -1 ? "auto" : "always";
-  return new Intl.RelativeTimeFormat(LOCALE, { numeric, style }).format(
-    value,
-    unit,
-  );
+  const isYesterday = style === "long" && diff > 0 && days === 1;
+  return say(days, "day", isYesterday ? "auto" : "always");
 };
 
 /** The interval a live relative time reads the clock at, as Astryx's `getLiveInterval`. */
@@ -498,7 +509,8 @@ const write = (
     };
   }
   const text = formatRelative(
-    Option.getOrElse(diff, () => 0),
+    instant,
+    Option.getOrElse(now, () => instant),
     format === "relative" ? "long" : "narrow",
   );
   // The spoken name spells the zone out, in the reader's own zone.
@@ -653,7 +665,8 @@ type HeldParts<M> = Parameters<
   Parameters<typeof HeldTimestamp<M>>[1]["view"]
 >[0];
 
-// Copied from Astryx 0.7.23's English catalog, `@astryx.timestamp.*`.
+// Copied from Astryx 0.7.35 `Timestamp/TimestampHoverCard.tsx`: the English of
+// its `@astryx.timestamp.*` messages.
 const COPY_TOOLTIPS = {
   idle: "Copy",
   copied: "Copied",
@@ -718,6 +731,7 @@ const cardContent = <M>(
         : cardStyles.valueOnly,
   ]).children(
     ...lines.map((line, row) => {
+      const value = h.span(line.value).attr("dir", "ltr");
       const hiddenName = VisuallyHidden(h).children(line.zoneName);
       return withStyleX(elementOf(h, "div"), cardStyles.row).children(
         hasLabels
@@ -736,14 +750,14 @@ const cardContent = <M>(
         ]).children(
           ...(hasActions
             ? [
-                h.span(line.value),
+                h.span(value),
                 withStyleX(elementOf(h, "span"), cardStyles.action).children(
                   ...(line.isCopyable
                     ? [copyButton(h, held, row, line.value)]
                     : []),
                 ),
               ]
-            : [line.value]),
+            : [value]),
         ),
       );
     }),
@@ -779,6 +793,7 @@ const draw = <M>(
   const time = withStyleX(elementOf(h, "time"), styles.time)
     .attr("datetime", DateTime.formatIso(instant))
     .attr("aria-label", written.label)
+    .attr("dir", "ltr")
     .children(written.text);
   const link =
     props.href === undefined

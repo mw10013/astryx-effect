@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `TabList` and `Tab`, their look ported from Astryx 0.7.23
+ * Astryx's `TabList` and `Tab`, their look ported from Astryx 0.7.35
  * `TabList/TabList.tsx` and `TabList/Tab.tsx`, and drawn on the kit's
  * `Tabs`. The styles are copied from those files, which keep them private;
  * the focus ring and the press overlay are Astryx's exported ones.
@@ -17,8 +17,8 @@
  * Left out: the edge fades and the scroll buttons of a strip wider than its
  * tabs, and its scrolling the focused tab into view, which Astryx measures
  * in React; a strip that overflows still scrolls. The navigation pattern,
- * a `<nav>` of `aria-current` tabs and link tabs; `TabMenu`; the arrow-key
- * hint; the touch press.
+ * a `<nav>` of `aria-current` tabs and link tabs; the arrow-key hint; the
+ * touch press.
  */
 
 import { EDGE_COMP_ATTR } from "@astryxdesign/core/Layout/edgeCompensation.stylex";
@@ -157,7 +157,7 @@ const INDICATOR_BLEED = "calc(-1 * var(--_tab-indicator-bottom, -1px))";
 const BLOCK_END_BLEED = `max(${BLEED}, ${INDICATOR_BLEED})`;
 const SCROLL_EDGE_INSET = `calc(${BLEED} + ${spacingVars["--spacing-8"]})`;
 
-// Copied from Astryx 0.7.23 `TabList/TabList.tsx`.
+// Copied from Astryx 0.7.35 `TabList/TabList.tsx`.
 const listStyles = stylex.create({
   nav: {
     display: "flex",
@@ -206,7 +206,9 @@ const listStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `TabList/Tab.tsx`.
+const INDICATOR_FADE_REDUCED = `min(${durationVars["--duration-fast"]}, 200ms)`;
+
+// Copied from Astryx 0.7.35 `TabList/Tab.tsx`.
 const tabStyles = stylex.create({
   base: {
     position: "relative",
@@ -235,7 +237,10 @@ const tabStyles = stylex.create({
     textDecoration: "none",
     whiteSpace: "nowrap",
     transitionProperty: "color",
-    transitionDuration: durationVars["--duration-fast"],
+    transitionDuration: {
+      default: durationVars["--duration-fast"],
+      "@media (prefers-reduced-motion: reduce)": "0s",
+    },
     transitionTimingFunction: easeVars["--ease-standard"],
   },
   hoverBg: {
@@ -258,7 +263,10 @@ const tabStyles = stylex.create({
       },
     },
     transitionProperty: "background-color",
-    transitionDuration: durationVars["--duration-fast"],
+    transitionDuration: {
+      default: durationVars["--duration-fast"],
+      "@media (prefers-reduced-motion: reduce)": "0s",
+    },
     transitionTimingFunction: easeVars["--ease-standard"],
   },
   selected: {
@@ -274,7 +282,10 @@ const tabStyles = stylex.create({
     borderRadius: radiusVars["--radius-full"],
     pointerEvents: "none",
     transitionProperty: "opacity, background-color",
-    transitionDuration: durationVars["--duration-fast"],
+    transitionDuration: {
+      default: durationVars["--duration-fast"],
+      "@media (prefers-reduced-motion: reduce)": INDICATOR_FADE_REDUCED,
+    },
     transitionTimingFunction: easeVars["--ease-standard"],
   },
   indicatorSelected: {
@@ -409,7 +420,10 @@ export const makeTabList = <V extends string>(options: {
                   return withThemeProps(
                     kit.tab({ element: button, value: tab.value }),
                     "tab",
-                    { selected: isSelected ? "selected" : undefined },
+                    {
+                      selected: isSelected ? "selected" : undefined,
+                      disabled: isDisabled ? "disabled" : undefined,
+                    },
                   ).children(
                     withStyleX(elementOf(h, "span"), [
                       tabStyles.hoverBg,

@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-/** Astryx's `HStack`, ported from Astryx 0.7.23 `HStack/HStack.tsx`. */
+/** Astryx's `HStack`, ported from Astryx 0.7.35 `HStack/HStack.tsx`. */
 
 import type {
   StackCrossAlignment,

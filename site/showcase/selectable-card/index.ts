@@ -9,7 +9,7 @@ export const showcase: Showcase = {
   slug: "selectable-card",
   name: "SelectableCard",
   description:
-    "A card that is one checkbox, with an accent ring while selected.",
+    "A card that is one checkbox, with a box at its start and an accent ring while selected.",
   examples: [
     {
       id: "multi-select",

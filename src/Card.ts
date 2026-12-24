@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Card`, ported from Astryx 0.7.23 `Card/Card.tsx` to an Effect UI
+ * Astryx's `Card`, ported from Astryx 0.7.35 `Card/Card.tsx` to an Effect UI
  * view function. The padding is Astryx's own `container()`; the card's styles
  * and `Layout/containerCorners.stylex.ts`, which Astryx keeps private, are
  * copied.
@@ -38,7 +38,7 @@ import {
 
 export type { CardVariant } from "@astryxdesign/core/Card";
 
-// Copied from Astryx 0.7.23 `Card/Card.tsx`.
+// Copied from Astryx 0.7.35 `Card/Card.tsx`.
 const styles = stylex.create({
   card: {
     "--_card-radius": radiusVars["--radius-container"],
@@ -65,7 +65,7 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.23 `Card/Card.tsx`. Partial, so a variant a theme
+// Copied from Astryx 0.7.35 `Card/Card.tsx`. Partial, so a variant a theme
 // adds draws the base styles for the theme's rule to paint over.
 const variantStyles: Partial<Record<CardVariant, stylex.StyleXStyles>> =
   stylex.create({
@@ -84,7 +84,7 @@ const variantStyles: Partial<Record<CardVariant, stylex.StyleXStyles>> =
     yellow: { backgroundColor: colorVars["--color-background-yellow"] },
   });
 
-// Copied from Astryx 0.7.23 `Card/Card.tsx`.
+// Copied from Astryx 0.7.35 `Card/Card.tsx`.
 const elevationStyles = stylex.create({
   none: { "--_card-elevation": "0 0 transparent" },
   low: { "--_card-elevation": shadowVars["--shadow-low"] },
@@ -92,7 +92,7 @@ const elevationStyles = stylex.create({
   high: { "--_card-elevation": shadowVars["--shadow-high"] },
 });
 
-// Copied from Astryx 0.7.23 `Layout/containerCorners.stylex.ts`.
+// Copied from Astryx 0.7.35 `Layout/containerCorners.stylex.ts`.
 const containerCornerStyles = stylex.create({
   ownRadius: {
     "--_container-radius-top-left": "initial",

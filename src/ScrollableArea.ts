@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `ScrollableArea`, its look ported from Astryx 0.7.23
+ * Astryx's `ScrollableArea`, its look ported from Astryx 0.7.35
  * `ScrollableArea/ScrollableArea.tsx`, drawn on the kit's `ScrollArea`.
  *
  * The behavior is the kit's, as `effect/ui/kit/ScrollArea` documents it: it
@@ -57,7 +57,7 @@ export type ScrollableAreaOverscroll = "allow" | "contain";
 /** The scrollbar's thickness: a 7px thumb inset 2px, as an overlay bar. */
 const SCROLLBAR = 11;
 
-// Copied from Astryx 0.7.23 `ScrollableArea/ScrollableArea.tsx`, the
+// Copied from Astryx 0.7.35 `ScrollableArea/ScrollableArea.tsx`, the
 // viewport's split between the kit's root and its viewport.
 const styles = stylex.create({
   root: {
@@ -98,7 +98,7 @@ const styles = stylex.create({
   contentWithInlineOverflow: {
     inlineSize: "max-content",
   },
-  // Copied from Astryx 0.7.23 `Layout/containerBlockBleed.stylex.ts`, which
+  // Copied from Astryx 0.7.35 `Layout/containerBlockBleed.stylex.ts`, which
   // the package keeps private; `Table` reads it.
   publishBleed: {
     "--_container-bleed-block-start": {

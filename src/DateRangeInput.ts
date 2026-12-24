@@ -3,7 +3,7 @@
 /**
  * Astryx's `DateRangeInput`, its field for a fine pointer: the kit's
  * `Popover` around its `RangeCalendar` inside `field.ts`'s field, with the
- * look of Astryx 0.7.23 `DateRangeInput/DateRangeInput.tsx`. `Calendar.ts`
+ * look of Astryx 0.7.35 `DateRangeInput/DateRangeInput.tsx`. `Calendar.ts`
  * draws the popover's calendar.
  *
  * The behavior is the kit's, as `effect/ui/kit/Popover` and
@@ -87,7 +87,7 @@ export type DateRangeInputStatusVariant = FieldStatusVariant;
 const COARSE = "@media (pointer: coarse)";
 const IOS = "@supports (-webkit-touch-callout: none)";
 
-// Copied from Astryx 0.7.23 `DateRangeInput/DateRangeInput.tsx`, and the
+// Copied from Astryx 0.7.35 `DateRangeInput/DateRangeInput.tsx`, and the
 // presets from `DateRangeInput/DateRangePresetList.tsx`. The trigger is a row
 // with the glyph, `iconButton`'s box, before the text.
 const styles = stylex.create({
