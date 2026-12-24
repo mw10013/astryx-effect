@@ -114,9 +114,20 @@ describe("DateRangeInput", () => {
       );
       await dialog.waitFor({ state: "hidden" });
 
-      // The clear button empties the field.
-      await page.getByRole("button", { name: "Clear Trip dates" }).click();
+      // The clear button empties the field and hands its focus to the
+      // field's button, pressed by keyboard or by pointer.
+      const clear = page.getByRole("button", { name: "Clear Trip dates" });
+      const hasFocus = () =>
+        trigger.evaluate((element) => element === document.activeElement);
+      await clear.press("Enter");
       assert.strictEqual(await output.textContent(), "range=none below=2");
+      assert.isTrue(await hasFocus());
+      await trigger.click();
+      await dialog.getByRole("button", { name: "Last 7 days" }).click();
+      await dialog.waitFor({ state: "hidden" });
+      await clear.click();
+      assert.strictEqual(await output.textContent(), "range=none below=2");
+      assert.isTrue(await hasFocus());
     } finally {
       await browser.close();
       await server.close();

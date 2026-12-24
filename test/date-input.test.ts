@@ -86,10 +86,20 @@ describe("DateInput", () => {
       await dialog.waitFor({ state: "hidden" });
       assert.strictEqual(await output.textContent(), "date=2025-07-01 below=2");
 
-      // The clear button empties the field.
-      await page.getByRole("button", { name: "Clear Start date" }).click();
+      // The clear button empties the field and hands its focus to the input,
+      // pressed by keyboard or by pointer.
+      const clear = page.getByRole("button", { name: "Clear Start date" });
+      const hasFocus = () =>
+        input.evaluate((element) => element === document.activeElement);
+      await clear.press("Enter");
       assert.strictEqual(await output.textContent(), "date=none below=2");
       assert.strictEqual(await input.inputValue(), "");
+      assert.isTrue(await hasFocus());
+      await input.fill("6/20/2025");
+      await input.press("Enter");
+      await clear.click();
+      assert.strictEqual(await output.textContent(), "date=none below=2");
+      assert.isTrue(await hasFocus());
     } finally {
       await browser.close();
       await server.close();

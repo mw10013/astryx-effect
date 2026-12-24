@@ -110,11 +110,79 @@ describe("DateTimeInput", () => {
         "value=2025-06-30T16:50 below=2",
       );
 
-      // The clear button empties both boxes.
-      await page.getByRole("button", { name: "Clear Starts" }).click();
+      // The clear button empties both boxes and hands its focus to the date,
+      // pressed by keyboard or by pointer.
+      const clear = page.getByRole("button", { name: "Clear Starts" });
+      const hasFocus = () =>
+        date.evaluate((element) => element === document.activeElement);
+      await clear.press("Enter");
       assert.strictEqual(await output.textContent(), "value=none below=2");
       assert.strictEqual(await date.inputValue(), "");
       assert.strictEqual(await time.inputValue(), "");
+      assert.isTrue(await hasFocus());
+      await date.fill("6/20/2025");
+      await date.press("Enter");
+      await clear.click();
+      assert.strictEqual(await output.textContent(), "value=none below=2");
+      assert.isTrue(await hasFocus());
+    } finally {
+      await browser.close();
+      await server.close();
+    }
+  }, 60_000);
+
+  it("drops a typed time on an arrow step, with a day and before one", async () => {
+    const server = await createServer({
+      configFile: false,
+      root: path.join(import.meta.dirname, "date-time-input-client"),
+      cacheDir: path.join(
+        import.meta.dirname,
+        "../node_modules/.vite/date-time-input",
+      ),
+      server: { port: 0, host: "127.0.0.1" },
+      logLevel: "silent",
+      plugins: [stylex.vite({ dev: true, classNamePrefix: "app" })],
+    });
+    const browser = await chromium.launch();
+    try {
+      await server.listen();
+      const page = await browser.newPage();
+      await page.goto(server.resolvedUrls?.local[0] ?? "");
+      const output = page.locator("output");
+      await output.waitFor();
+      const date = page.getByRole("textbox", { name: "Starts", exact: true });
+      const time = page.getByRole("textbox", { name: "Starts time" });
+
+      // With no day, the step leaves from `now` and waits for one.
+      await time.fill("2:00 pm");
+      await time.press("ArrowUp");
+      assert.strictEqual(await time.inputValue(), "12:15 PM");
+      await time.press("Tab");
+      assert.strictEqual(await time.inputValue(), "12:15 PM");
+      await date.fill("6/20/2025");
+      await date.press("Enter");
+      assert.strictEqual(
+        await output.textContent(),
+        "value=2025-06-20T12:15 below=0",
+      );
+
+      // With a day, it steps the value. Leaving the box doesn't commit the
+      // dropped text, and text typed after the step does commit.
+      await time.fill("2:00 pm");
+      await time.press("ArrowDown");
+      assert.strictEqual(await time.inputValue(), "12:00 PM");
+      await time.press("Tab");
+      assert.strictEqual(
+        await output.textContent(),
+        "value=2025-06-20T12:00 below=0",
+      );
+      await time.press("ArrowUp");
+      await time.fill("3:00 pm");
+      await time.press("Tab");
+      assert.strictEqual(
+        await output.textContent(),
+        "value=2025-06-20T15:00 below=0",
+      );
     } finally {
       await browser.close();
       await server.close();
