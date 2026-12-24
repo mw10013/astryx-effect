@@ -1,4 +1,5 @@
 import * as DateTime from "effect/DateTime";
+import * as TimeField from "effect/ui/kit/TimeField";
 
 import { DateTimeInput } from "#astryx-effect/DateTimeInput.ts";
 import type { Renderers } from "#parity/effect.ts";
@@ -37,19 +38,27 @@ const toPortDateTimeInput = ({
   error,
   dateConstraints: constraintsOf(dateConstraints),
   props: {
-    firstDayOfWeek: weekStartsOn,
-    months: numberOfMonths,
-    value: optional(value) ?? null,
-    today: at(`${TODAY}T00:00`),
-    min: optional(min),
-    max: optional(max),
-    hourCycle:
-      hourFormat === undefined
-        ? undefined
-        : hourFormat === "12h"
-          ? ("h12" as const)
-          : ("h23" as const),
-    seconds: hasSeconds,
+    date: {
+      firstDayOfWeek: weekStartsOn,
+      months: numberOfMonths,
+      value: optional(value) ?? null,
+      today: at(`${TODAY}T00:00`),
+      min: optional(min),
+      max: optional(max),
+    },
+    time: {
+      value:
+        value === undefined
+          ? null
+          : TimeField.TimeOfDay.make(value.slice("yyyy-mm-ddT".length)),
+      hourCycle:
+        hourFormat === undefined
+          ? undefined
+          : hourFormat === "12h"
+            ? ("h12" as const)
+            : ("h23" as const),
+      seconds: hasSeconds,
+    },
     disabled: isDisabled,
     invalid: error !== undefined,
   },

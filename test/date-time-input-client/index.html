@@ -19,65 +19,64 @@
 
       import { DateTimeInput } from "../../src/DateTimeInput.ts";
 
-      const at = (iso) => DateTime.makeUnsafe(`${iso}Z`);
-
-      const isWeekday = (date) =>
-        ![0, 6].includes(DateTime.getPartUtc(date, "weekDay"));
-      const weekdaysOnly = new URLSearchParams(location.search).has("weekdays");
+      const isReadOnly = new URLSearchParams(location.search).has("readonly");
 
       const DateTimeInputsMessage = UiSchema.TaggedEnum({
-        Picked: { value: Schema.NullOr(Schema.DateTimeUtc) },
-        PressedBelow: {},
+        PickedDate: { date: Schema.NullOr(Schema.DateTimeUtc) },
+        CommittedTime: { time: Schema.NullOr(TimeField.TimeOfDay) },
+        ClearedBoth: {},
       });
 
-      // The value and the presses below are shown as text, so the test
-      // reads what the user sees.
       const DateTimeInputs = Html.component({
         name: "DateTimeInputs",
         model: Schema.Struct({
-          value: Schema.NullOr(Schema.DateTimeUtc),
-          below: Schema.Number,
+          date: Schema.NullOr(Schema.DateTimeUtc),
+          time: Schema.NullOr(TimeField.TimeOfDay),
         }),
         message: DateTimeInputsMessage,
       }).make({
-        init: () => ({ value: null, below: 0 }),
+        init: () => ({
+          date: null,
+          time: isReadOnly ? TimeField.TimeOfDay.make("09:00") : null,
+        }),
         update: {
-          Picked: ($, { value }) => $.evolve({ value: () => value }),
-          PressedBelow: ($) => $.evolve({ below: (n) => n + 1 }),
+          PickedDate: ($, { date }) => $.evolve({ date: () => date }),
+          CommittedTime: ($, { time }) => $.evolve({ time: () => time }),
+          ClearedBoth: () => ({ date: null, time: null }),
         },
         view: (h, model) =>
           h.div.children(
             DateTimeInput(h, {
               label: "Starts",
               hasClear: true,
-              timeIncrement: 15,
               width: 480,
-              ...(weekdaysOnly && { dateConstraints: [isWeekday] }),
               props: {
-                value: model.value,
-                today: at(
-                  weekdaysOnly ? "2025-05-20T00:00" : "2025-06-20T00:00",
-                ),
-                min: at("2025-06-01T09:00"),
-                max: at("2025-06-30T17:00"),
-                now: TimeField.TimeOfDay.make("12:00"),
+                date: {
+                  value: model.date,
+                  today: DateTime.makeUnsafe("2025-06-20T00:00:00Z"),
+                },
+                time: { value: model.time },
+                readOnly: isReadOnly,
               },
               onEmit: {
-                Picked: ({ value }) => DateTimeInputsMessage.Picked({ value }),
+                Picked: ({ date }) =>
+                  DateTimeInputsMessage.PickedDate({ date }),
+                Committed: ({ time }) =>
+                  DateTimeInputsMessage.CommittedTime({ time }),
+                Cleared: () => DateTimeInputsMessage.ClearedBoth(),
               },
             }),
             // Where the closed popover would draw.
             h.button
               .attr("type", "button")
               .style({ marginTop: "40px", width: "300px", height: "120px" })
-              .on("click", DateTimeInputsMessage.PressedBelow())
               .children("Below"),
             h.output.children(
-              `value=${
-                model.value === null
+              `date=${
+                model.date === null
                   ? "none"
-                  : DateTime.formatIso(model.value).slice(0, 16)
-              } below=${model.below}`,
+                  : DateTime.formatIsoDateUtc(model.date)
+              } time=${model.time ?? "none"}`,
             ),
           ),
       });

@@ -29,6 +29,6 @@ Each file describes one user journey on the docs site, how to drive it, and what
 - [Date input](./date-input.md): typed dates, calendar keys, dismissal, `min` and invalid input, and weekdays only.
 - [Date range input](./date-range-input.md): start and end picks, calendar keys, dismissal, presets, and weekdays only.
 - [Time input](./time-input.md): typed times, unreadable text, the app's opening hours, clear, and 24-hour format.
-- [Date and time input](./date-time-input.md): the date and time halves together, calendar dismissal, bounds, and empty fields.
+- [Date and time input](./date-time-input.md): typed days and times, the calendar's picks and dismissal, the app's join and time rule, clear, touched and read-only.
 - [Table](./table.md): sort by press and key, multi-sort, row selection, the text filter and column filters.
 - [Chart](./chart.md): hover rows and dots, step by keyboard, and press a point by pointer or Enter.

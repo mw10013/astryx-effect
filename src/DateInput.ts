@@ -149,7 +149,7 @@ export const monthOf = ({
   return DateTime.startOf(value === null ? clamped : day(value), "month");
 };
 
-const HeldDateInput = Html.component({
+export const HeldDateInput = Html.component({
   name: "AstryxDateInput",
   props: Schema.Struct({
     ...pickerFields,

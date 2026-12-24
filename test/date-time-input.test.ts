@@ -1,13 +1,16 @@
 import path from "node:path";
 
-import { assert, describe, it } from "@effect/vitest";
+import { afterAll, assert, beforeAll, describe, it } from "@effect/vitest";
 import stylex from "@stylexjs/unplugin";
-import { chromium } from "playwright";
-import { createServer } from "vite";
+import { type Browser, chromium } from "playwright";
+import { createServer, type ViteDevServer } from "vite";
 
 describe("DateTimeInput", () => {
-  it("joins a picked day and a typed time, keeps both inside min and max, and its closed popover takes no clicks", async () => {
-    const server = await createServer({
+  let server: ViteDevServer;
+  let browser: Browser;
+
+  beforeAll(async () => {
+    server = await createServer({
       configFile: false,
       root: path.join(import.meta.dirname, "date-time-input-client"),
       cacheDir: path.join(
@@ -18,167 +21,86 @@ describe("DateTimeInput", () => {
       logLevel: "silent",
       plugins: [stylex.vite({ dev: true, classNamePrefix: "app" })],
     });
-    const browser = await chromium.launch();
-    try {
-      await server.listen();
-      const page = await browser.newPage();
-      await page.goto(server.resolvedUrls?.local[0] ?? "");
-      const output = page.locator("output");
-      await output.waitFor();
-      const date = page.getByRole("textbox", { name: "Starts", exact: true });
-      const time = page.getByRole("textbox", { name: "Starts time" });
-      const toggle = page.getByRole("button", { name: "Open calendar" });
-      const dialog = page.getByRole("dialog", { name: "Choose date" });
-      const below = page.getByRole("button", { name: "Below" });
-      // Waits for focus to reach the control the label names.
-      const focusOn = (label: string) =>
-        page.waitForFunction(
-          (name) => document.activeElement?.getAttribute("aria-label") === name,
-          label,
-          { timeout: 2000 },
-        );
-
-      // The closed popover takes no clicks: the button under it gets them.
-      await below.click({ timeout: 2000 });
-      assert.strictEqual(await output.textContent(), "value=none below=1");
-
-      // A time typed before a day waits for one; a day picked in the
-      // calendar takes it.
-      await time.fill("2:30 pm");
-      await time.press("Enter");
-      assert.strictEqual(await output.textContent(), "value=none below=1");
-      assert.strictEqual(await time.inputValue(), "2:30 PM");
-      await toggle.click();
-      await dialog.waitFor();
-      await dialog
-        .getByRole("button", { name: "Monday, June 23, 2025", exact: true })
-        .click();
-      assert.strictEqual(
-        await output.textContent(),
-        "value=2025-06-23T14:30 below=1",
-      );
-      await dialog.waitFor({ state: "hidden" });
-      await below.click({ timeout: 2000 });
-      assert.strictEqual(
-        await output.textContent(),
-        "value=2025-06-23T14:30 below=2",
-      );
-
-      // The arrows step the time by 15 minutes.
-      await time.focus();
-      await time.press("ArrowUp");
-      assert.strictEqual(
-        await output.textContent(),
-        "value=2025-06-23T14:45 below=2",
-      );
-
-      // From the keyboard: Enter opens the calendar on the day, the arrows
-      // move, Enter picks, the time stays, and focus comes back.
-      await toggle.focus();
-      await page.keyboard.press("Enter");
-      await dialog.waitFor();
-      await focusOn("Monday, June 23, 2025");
-      await page.keyboard.press("ArrowRight");
-      await page.keyboard.press("Enter");
-      assert.strictEqual(
-        await output.textContent(),
-        "value=2025-06-24T14:45 below=2",
-      );
-      await dialog.waitFor({ state: "hidden" });
-      await focusOn("Open calendar");
-
-      // On max's day, a typed time past max's reverts and a step past it is
-      // refused.
-      await date.fill("6/30/2025");
-      await date.press("Enter");
-      assert.strictEqual(
-        await output.textContent(),
-        "value=2025-06-30T14:45 below=2",
-      );
-      await time.fill("6:00 pm");
-      await time.press("Tab");
-      assert.strictEqual(
-        await output.textContent(),
-        "value=2025-06-30T14:45 below=2",
-      );
-      assert.strictEqual(await time.inputValue(), "2:45 PM");
-      await time.fill("4:50 pm");
-      await time.press("Enter");
-      await time.press("ArrowUp");
-      assert.strictEqual(
-        await output.textContent(),
-        "value=2025-06-30T16:50 below=2",
-      );
-
-      // The clear button empties both boxes.
-      await page.getByRole("button", { name: "Clear Starts" }).click();
-      assert.strictEqual(await output.textContent(), "value=none below=2");
-      assert.strictEqual(await date.inputValue(), "");
-      assert.strictEqual(await time.inputValue(), "");
-    } finally {
-      await browser.close();
-      await server.close();
-    }
+    await server.listen();
+    browser = await chromium.launch();
   }, 60_000);
 
-  it("opens on the first day `dateConstraints` allows, and picks no day it refuses", async () => {
-    const server = await createServer({
-      configFile: false,
-      root: path.join(import.meta.dirname, "date-time-input-client"),
-      cacheDir: path.join(
-        import.meta.dirname,
-        "../node_modules/.vite/date-time-input",
-      ),
-      server: { port: 0, host: "127.0.0.1" },
-      logLevel: "silent",
-      plugins: [stylex.vite({ dev: true, classNamePrefix: "app" })],
-    });
-    const browser = await chromium.launch();
-    try {
-      await server.listen();
-      const page = await browser.newPage();
-      await page.goto(`${server.resolvedUrls?.local[0] ?? ""}?weekdays`);
-      const output = page.locator("output");
-      await output.waitFor();
-      const dialog = page.getByRole("dialog");
-      const focusOn = (label: string) =>
+  afterAll(async () => {
+    await browser.close();
+    await server.close();
+  });
+
+  const open = async (query = "") => {
+    const page = await browser.newPage();
+    await page.goto(`${server.resolvedUrls?.local[0] ?? ""}${query}`);
+    const output = page.locator("output");
+    await output.waitFor();
+    return {
+      page,
+      output,
+      dialog: page.getByRole("dialog", { name: "Choose date" }),
+      date: page.getByRole("textbox", { name: "Starts", exact: true }),
+      time: page.getByRole("textbox", { name: "Starts time", exact: true }),
+      toggle: page.getByRole("button", { name: "Open calendar" }),
+      clear: page.getByRole("button", { name: "Clear Starts" }),
+      focusOn: (label: string) =>
         page.waitForFunction(
           (name) => document.activeElement?.getAttribute("aria-label") === name,
           label,
           { timeout: 2000 },
-        );
+        ),
+    };
+  };
 
-      await page.getByRole("button", { name: "Open calendar" }).focus();
-      await page.keyboard.press("Enter");
-      await dialog.waitFor();
-      await focusOn("Monday, June 2, 2025");
+  it("hands over a typed time, a typed day and a day from the calendar, clears both, and lets clicks through its closed popover", async () => {
+    const { page, output, dialog, date, time, toggle, clear } = await open();
+    await time.fill("2:30 pm");
+    await time.press("Enter");
+    assert.strictEqual(await output.textContent(), "date=none time=14:30");
 
-      await page.keyboard.press("ArrowLeft");
-      await focusOn("Sunday, June 1, 2025");
-      assert.strictEqual(
-        await dialog
-          .getByRole("button", { name: "Sunday, June 1, 2025", exact: true })
-          .getAttribute("aria-disabled"),
-        "true",
-      );
-      await page.keyboard.press("Enter");
-      assert.strictEqual(await output.textContent(), "value=none below=0");
-      assert.isTrue(await dialog.isVisible());
+    await date.fill("6/20/2025");
+    await date.press("Enter");
+    assert.strictEqual(
+      await output.textContent(),
+      "date=2025-06-20 time=14:30",
+    );
 
-      await dialog
-        .getByRole("button", { name: "Saturday, June 7, 2025", exact: true })
-        .click({ force: true });
-      assert.strictEqual(await output.textContent(), "value=none below=0");
-      await dialog
-        .getByRole("button", { name: "Monday, June 9, 2025", exact: true })
-        .click();
-      assert.strictEqual(
-        await output.textContent(),
-        "value=2025-06-09T12:00 below=0",
-      );
-    } finally {
-      await browser.close();
-      await server.close();
-    }
+    await toggle.click();
+    await dialog
+      .getByRole("button", { name: "Monday, June 23, 2025", exact: true })
+      .click();
+    await dialog.waitFor({ state: "hidden" });
+    assert.strictEqual(
+      await output.textContent(),
+      "date=2025-06-23 time=14:30",
+    );
+
+    await page.getByRole("button", { name: "Below" }).click({ timeout: 2000 });
+
+    await clear.click();
+    assert.strictEqual(await output.textContent(), "date=none time=none");
+    assert.strictEqual(await date.inputValue(), "");
+    assert.strictEqual(await time.inputValue(), "");
+    assert.strictEqual(await clear.count(), 0);
+  }, 60_000);
+
+  it("is touched when focus leaves the field, not when it moves between the boxes or into the calendar", async () => {
+    const { page, date, time, toggle, focusOn } = await open();
+    const touched = page.locator("input[data-touched]");
+    await date.focus();
+    await time.focus();
+    await toggle.click();
+    await focusOn("Friday, June 20, 2025");
+    await page.keyboard.press("Escape");
+    await focusOn("Open calendar");
+    assert.strictEqual(await touched.count(), 0);
+    await page.keyboard.press("Shift+Tab");
+    await touched.first().waitFor({ timeout: 2000 });
+  }, 60_000);
+
+  it("draws no clear button while read-only", async () => {
+    const { time, clear } = await open("?readonly");
+    assert.strictEqual(await time.inputValue(), "9:00 AM");
+    assert.strictEqual(await clear.count(), 0);
   }, 60_000);
 });
