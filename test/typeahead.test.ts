@@ -5,7 +5,11 @@ import stylex from "@stylexjs/unplugin";
 import { chromium, type Locator, type Page } from "playwright";
 import { createServer } from "vite";
 
-const withPage = async (journey: (page: Page) => Promise<void>, place = "") => {
+const withPage = async (
+  journey: (page: Page) => Promise<void>,
+  place = "",
+  formProp = "",
+) => {
   const server = await createServer({
     configFile: false,
     root: path.join(import.meta.dirname, "typeahead-client"),
@@ -18,7 +22,9 @@ const withPage = async (journey: (page: Page) => Promise<void>, place = "") => {
   try {
     await server.listen();
     const page = await browser.newPage();
-    await page.goto(`${server.resolvedUrls?.local[0] ?? ""}?place=${place}`);
+    await page.goto(
+      `${server.resolvedUrls?.local[0] ?? ""}?place=${place}&formProp=${formProp}`,
+    );
     await page.locator("output").waitFor();
     await journey(page);
   } finally {
@@ -195,6 +201,79 @@ describe("Typeahead keyboard", () => {
         assert.isTrue(isOpen);
         assert.strictEqual(await field.inputValue(), "Paris");
       }, "form"),
+    60_000,
+  );
+
+  it.each([
+    { pick: "Enter", place: "form", formProp: "name" },
+    { pick: "mouse", place: "form", formProp: "name" },
+    { pick: "Enter", place: "dialog", formProp: "name" },
+    { pick: "mouse", place: "dialog", formProp: "name" },
+    { pick: "Enter", place: "form", formProp: "required" },
+  ])(
+    "in a $place with `$formProp`, keeps focus on a pick by $pick, an edit and Escape",
+    ({ pick, place, formProp }) =>
+      withPage(
+        async (page) => {
+          const output = page.locator("output");
+          const field = page.getByRole("combobox", {
+            name: "Browsed city",
+            exact: true,
+          });
+          const isFocusedAfterDraw = async () => {
+            await isOpenAfterDraw(field);
+            return field.evaluate((input) => input === document.activeElement);
+          };
+          const london = page.getByRole("option", {
+            name: "London",
+            exact: true,
+          });
+          const pickLondon = async () => {
+            await page.keyboard.type("lon");
+            await page
+              .getByRole("option", { name: "Paris", exact: true })
+              .waitFor({ state: "detached" });
+            await (pick === "Enter"
+              ? page.keyboard.press("Enter")
+              : london.click());
+            await london.waitFor({ state: "hidden" });
+          };
+
+          await field.click();
+          await pickLondon();
+          assert.strictEqual(await output.textContent(), "picked=lon");
+          assert.isTrue(await isFocusedAfterDraw(), "after the pick");
+
+          await field.click();
+          assert.isTrue(await isFocusedAfterDraw(), "after a press");
+          await page.keyboard.press("End");
+          await page.keyboard.press("Backspace");
+          assert.strictEqual(await field.inputValue(), "Londo");
+          await page.keyboard.press("Enter");
+          await london.waitFor({ state: "hidden" });
+
+          await page.keyboard.press("End");
+          await page.keyboard.type("x");
+          assert.isTrue(await isFocusedAfterDraw(), "after typing");
+          assert.strictEqual(await field.inputValue(), "Londonx");
+
+          await page.keyboard.press("Escape");
+          assert.isTrue(await isFocusedAfterDraw(), "after Escape");
+          assert.strictEqual(
+            await field.getAttribute("aria-expanded"),
+            "false",
+          );
+
+          // In a dialog, Escape on a closed list is the dialog's (#271).
+          if (place === "form") {
+            await page.keyboard.press("Escape");
+            assert.isTrue(await isFocusedAfterDraw(), "after clearing");
+            assert.strictEqual(await output.textContent(), "picked=none");
+          }
+        },
+        place,
+        formProp,
+      ),
     60_000,
   );
 
