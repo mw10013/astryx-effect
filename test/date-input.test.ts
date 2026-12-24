@@ -90,6 +90,17 @@ describe("DateInput", () => {
     await touched.waitFor({ timeout: 2000 });
   }, 60_000);
 
+  it("opens with focus on a day after Clear changes the month, and closes on Escape", async () => {
+    const { page, dialog, input, toggle, clear, focusOn } = await open();
+    await input.fill("8/5/2025");
+    await input.press("Enter");
+    await clear.click();
+    await toggle.click();
+    await focusOn("Friday, June 20, 2025");
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden", timeout: 2000 });
+  }, 60_000);
+
   it("opens on a month with a day in range, and picks no day `dateConstraints` refuses", async () => {
     const { page, output, toggle, day, focusOn } = await open("?weekdays");
     await toggle.click();

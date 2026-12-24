@@ -289,7 +289,7 @@ export const DateTimeInput = <M>(
               ).children(
                 dateSegment(h, {
                   picker,
-                  anchor: picker.anchor,
+                  anchor: picker.anchorId,
                   isOff,
                   theme: {
                     segment: "date-time-input-date-segment",
