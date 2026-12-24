@@ -274,28 +274,8 @@ These are `SelectableCard`, `ClickableCard` and `clickableContainer.ts`.
 | Closes the rail's flyout on any click inside it | `SideNavItem.ts:398-407`, `449-455`, `803` | `closeOnClick` on each `NavigationMenu` link. Probe first, since the rows are separate views. `kit/NavigationMenu.ts:644-647` | thin    |
 | CSS padding for the flyout's gap                | `SideNavItem.ts:280`                       | `sideOffset: 4`. `kit/Popover.ts:54-57`                                                                                       | thin    |
 
-### Slider
-
-| What the port does                           | Where                         | Effect's way                                                                 | Verdict |
-| -------------------------------------------- | ----------------------------- | ---------------------------------------------------------------------------- | ------- |
-| A range names its root with its own label id | `Slider.ts:468`, `478`, `577` | `slider.root(field.group(h.div))` with `field.legend`. `kit/Slider.ts:48-54` | thin    |
-
-### Token
-
-| What the port does                      | Where              | Effect's way                                    | Verdict |
-| --------------------------------------- | ------------------ | ----------------------------------------------- | ------- |
-| Keeps disabled buttons in the tab order | `Token.ts:338-340` | They leave it by default. `kit/Button.ts:22-24` | delete  |
-
 ### Table
 
 | What the port does                                  | Where           | Effect's way                          | Verdict |
 | --------------------------------------------------- | --------------- | ------------------------------------- | ------- |
 | Sets `aria-haspopup="dialog"` on the filter trigger | `Table.ts:1178` | The kit sets it. `kit/Popover.ts:839` | delete  |
-
-### Chart and ChartTooltip
-
-| What the port does                                        | Where                     | Effect's way                                                                 | Verdict |
-| --------------------------------------------------------- | ------------------------- | ---------------------------------------------------------------------------- | ------- |
-| Works out the next point for the arrow keys, Home and End | `Chart.ts:275-298`        | `ListNavigation.target` with `loop: "none"`. `kit/ListNavigation.ts:204-221` | thin    |
-| Wraps `trackPosition` in a mount of its own               | `ChartTooltip.ts:342-347` | `TrackPosition`. `kit/Positioning.ts:1898-1900`                              | thin    |
-| Copies `positionerStyle`                                  | `ChartTooltip.ts:452-460` | The kit exports it. `kit/Positioning.ts:1272-1273`                           | thin    |

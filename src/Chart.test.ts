@@ -1,11 +1,13 @@
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as HtmlMount from "effect/ui/html/HtmlMount";
 import * as HtmlServer from "effect/ui/html/HtmlServer";
 import * as HtmlLocator from "effect/ui/html/testing/HtmlLocator";
 import * as HtmlScene from "effect/ui/html/testing/HtmlScene";
+import * as Positioning from "effect/ui/kit/Positioning";
 import * as Locator from "effect/ui/testing/Locator";
 
-import { Chart, type ChartProps, MeasureChartWidth } from "./Chart.ts";
+import { Chart, type ChartProps } from "./Chart.ts";
 import { axisTicks, type ChartAxisProps } from "./ChartAxis.ts";
 import { compactNumber, currency, shortDate } from "./chartFormat.ts";
 import { hoverColumns, layout } from "./chartLayout.ts";
@@ -18,7 +20,7 @@ import {
   line,
   referenceLine,
 } from "./chartMarks.ts";
-import { PlaceTooltip, placeTooltipArgs } from "./ChartTooltip.ts";
+import { placeTooltipArgs } from "./ChartTooltip.ts";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"];
 const PROPS: ChartProps = {
@@ -332,7 +334,7 @@ describe("Chart hover", () => {
       Locator.and(Locator.tag("rect"), Locator.attr("fill", "none")),
     );
     return s.expectMount(
-      PlaceTooltip(placeTooltipArgs(anchor.attrs?.id ?? "")),
+      Positioning.TrackPosition(placeTooltipArgs(anchor.attrs?.id ?? "")),
     );
   };
 
@@ -341,7 +343,7 @@ describe("Chart hover", () => {
     () =>
       Effect.gen(function* () {
         const s = yield* HtmlScene.make(Chart, TOOLTIP);
-        s.expectMount(MeasureChartWidth())
+        s.expectMount(HtmlMount.Size())
           .expect(card)
           .toBeAbsent()
           .fire(column(TOOLTIP, 1), "pointerenter")
@@ -370,7 +372,7 @@ describe("Chart hover", () => {
           series: [line("revenue")],
         };
         const s = yield* HtmlScene.make(Chart, props);
-        s.expectMount(MeasureChartWidth())
+        s.expectMount(HtmlMount.Size())
           .fire(column(props, 2), "pointerenter")
           .expect(card)
           .toHaveText(/^Mar\s*No data$/u);
@@ -515,7 +517,7 @@ describe("Chart's legend, title and data table", () => {
         };
         const [, second] = hoverColumns(layout(props, null));
         const s = yield* HtmlScene.make(Chart, props);
-        s.expectMount(MeasureChartWidth())
+        s.expectMount(HtmlMount.Size())
           .fire(
             Locator.and(
               Locator.attr("fill", "transparent"),
@@ -528,7 +530,9 @@ describe("Chart's legend, title and data table", () => {
         const anchor = s.get(
           Locator.and(Locator.tag("rect"), Locator.attr("fill", "none")),
         );
-        s.expectMount(PlaceTooltip(placeTooltipArgs(anchor.attrs?.id ?? "")));
+        s.expectMount(
+          Positioning.TrackPosition(placeTooltipArgs(anchor.attrs?.id ?? "")),
+        );
       }),
   );
 });
@@ -581,7 +585,7 @@ describe("Chart's utility marks", () => {
         const [first] = hoverColumns(layout(props, null));
         assert.strictEqual(first?.series, 0);
         const s = yield* HtmlScene.make(Chart, props);
-        s.expectMount(MeasureChartWidth())
+        s.expectMount(HtmlMount.Size())
           .fire(
             Locator.and(
               Locator.attr("fill", "transparent"),
@@ -594,7 +598,9 @@ describe("Chart's utility marks", () => {
         const anchor = s.get(
           Locator.and(Locator.tag("rect"), Locator.attr("fill", "none")),
         );
-        s.expectMount(PlaceTooltip(placeTooltipArgs(anchor.attrs?.id ?? "")));
+        s.expectMount(
+          Positioning.TrackPosition(placeTooltipArgs(anchor.attrs?.id ?? "")),
+        );
       }),
   );
 });

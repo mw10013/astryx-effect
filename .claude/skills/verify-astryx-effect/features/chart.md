@@ -196,9 +196,9 @@ $B --raw run-code 'async (page) => {
 
 ## Gotchas
 
-- Wait for the hit areas (`rect[fill=transparent]`) or the dots' `circle` elements before you read a box. The chart draws before it measures its width, and point mode starts only once measured (`src/Chart.ts`, module JSDoc).
+- Wait for the hit areas (`rect[fill=transparent]`) or the dots' `circle` elements before you read a box. The chart draws before it measures its width, and point mode starts only once measured (`isPointMode` in `src/chartLayout.ts`).
 - The showcase has no pressable dot chart, so pressing a dot, dragging between dots, and pen and touch are covered only by `test/chart-active-point.test.ts`.
 - A hover is not announced: the live region is only for keys. Read `getByRole("tooltip")` for hover, and the `aria-live` element for keys.
 - Enter with no active point logs no message. That is `onKey` in `src/Chart.ts` dropping it, not a lost key. Escape does the same unless a key chose the point, so it does not dismiss a hovered card.
 - `Model.announcement` keeps its last text after Escape or blur, while the live region is empty. Read `active` to tell whether a point is active.
-- There is no kit component behind this. The behavior is in `src/Chart.ts`, the picking in `pickPoint` and `chartTargets` in `src/chartLayout.ts`, and the card in `src/ChartTooltip.ts`, placed by the kit's `Positioning`.
+- There is no kit component behind this. The behavior is in `src/Chart.ts`, whose keys step through the kit's `ListNavigation`, the picking in `pickPoint` and `chartTargets` in `src/chartLayout.ts`, and the card in `src/ChartTooltip.ts`, placed by the kit's `Positioning`.
