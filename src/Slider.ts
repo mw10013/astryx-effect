@@ -13,6 +13,7 @@
  */
 
 import {
+  borderVars,
   colorVars,
   durationVars,
   easeVars,
@@ -64,6 +65,8 @@ const TOUCH_TRACK_MIN_BLOCK = 24;
 const COARSE = "@media (pointer: coarse)";
 const NOT_DISABLED_HOVER = ":hover:where(:not(:has(input:disabled)))";
 
+// iOS WebKit alone implements `-webkit-touch-callout`.
+const IOS = "@supports (-webkit-touch-callout: none)";
 const THUMB = "--slider-thumb-position";
 const FILL_START = "--slider-indicator-start";
 const FILL_SIZE = "--slider-indicator-size";
@@ -95,6 +98,34 @@ const styles = stylex.create({
     WebkitUserSelect: "none",
     userSelect: "none",
     isolation: "isolate",
+  },
+  rowSizer: {
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr)",
+    flexGrow: 1,
+    minWidth: 0,
+    height: 0,
+    marginInline: `calc(-1 * ${INSET})`,
+    overflow: "hidden",
+    visibility: "hidden",
+    pointerEvents: "none",
+  },
+  rowSizerBox: {
+    boxSizing: "content-box",
+    minWidth: 0,
+    height: 0,
+    margin: 0,
+    paddingBlock: 0,
+    paddingInline: spacingVars["--spacing-2"],
+    borderBlockWidth: 0,
+    borderInlineWidth: borderVars["--border-width"],
+    borderStyle: "solid",
+    fontFamily: typographyVars["--font-family-body"],
+    fontSize: {
+      default: typeScaleVars["--text-body-size"],
+      [COARSE]: { [IOS]: `max(1rem, ${typeScaleVars["--text-body-size"]})` },
+    },
+    lineHeight: typeScaleVars["--text-body-leading"],
   },
   controlHorizontal: {
     height: THUMB_SIZE,
@@ -569,6 +600,14 @@ export const Slider = <M>(h: Html.H<M>, props: SliderProps<M>) => {
                 ),
               )
               .children(
+                isHorizontal &&
+                  withStyleX(elementOf(h, "div"), styles.rowSizer)
+                    .attr("aria-hidden", "true")
+                    .children(
+                      withStyleX(h.input, styles.rowSizerBox)
+                        .attr("size", "20")
+                        .attr("disabled", ""),
+                    ),
                 slider.track(
                   withStyleX(
                     withThemeProps(elementOf(h, "div"), "slider-track", {

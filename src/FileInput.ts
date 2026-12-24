@@ -51,6 +51,7 @@ import {
 import { Spinner } from "./Spinner.ts";
 
 export type FileInputMode = "input" | "dropzone";
+export type FileInputSize = "sm" | "md" | "lg";
 export type FileInputStatusType = FieldStatusType;
 export type FileInputStatusVariant = FieldStatusVariant;
 
@@ -122,12 +123,6 @@ const styles = stylex.create({
     display: "flex",
     alignItems: "center",
     gap: spacingVars["--spacing-2"],
-    paddingBlock: {
-      default: `max(0px, calc((${sizeVars["--size-element-md"]} - ${typeScaleVars["--text-body-size"]} * ${typeScaleVars["--text-body-leading"]} - 2 * ${borderVars["--border-width"]}) / 2))`,
-      [COARSE]: {
-        [IOS]: `max(0px, calc((${sizeVars["--size-element-md"]} - max(1rem, ${typeScaleVars["--text-body-size"]}) * ${typeScaleVars["--text-body-leading"]} - 2 * ${borderVars["--border-width"]}) / 2))`,
-      },
-    },
     paddingInline: spacingVars["--spacing-2"],
     borderWidth: borderVars["--border-width"],
     borderStyle: "solid",
@@ -152,7 +147,6 @@ const styles = stylex.create({
       default: "pointer",
       ':is(:disabled,[aria-disabled="true"])': "default",
     },
-    minHeight: sizeVars["--size-element-md"],
     outline: "none",
   },
   compactDisabled: {
@@ -220,6 +214,32 @@ const styles = stylex.create({
     height: "20px",
     flexShrink: 0,
   },
+  glyphPointer: {
+    display: "contents",
+    pointerEvents: "auto",
+  },
+});
+
+const rowPadding = (size: string, fontSize: string) =>
+  `max(0px, calc((${size} - ${fontSize} * ${typeScaleVars["--text-body-leading"]} - 2 * ${borderVars["--border-width"]}) / 2))`;
+const compactSize = (size: string) => ({
+  minHeight: size,
+  paddingBlock: {
+    default: rowPadding(size, typeScaleVars["--text-body-size"]),
+    [COARSE]: {
+      [IOS]: rowPadding(
+        size,
+        `max(1rem, ${typeScaleVars["--text-body-size"]})`,
+      ),
+    },
+  },
+});
+
+// Copied from Astryx 0.7.35 `FileInput/FileInput.tsx`.
+const compactSizeStyles = stylex.create({
+  sm: compactSize(sizeVars["--size-element-sm"]),
+  md: compactSize(sizeVars["--size-element-md"]),
+  lg: compactSize(sizeVars["--size-element-lg"]),
 });
 
 // Copied from Astryx 0.7.35 `FileInput/FileInput.tsx`.
@@ -233,6 +253,8 @@ const statusBorderStyles = stylex.create({
 export interface FileInputLookProps extends FieldLookProps {
   /** `input`, a row like a text field, by default; `dropzone`, a tall box. */
   readonly mode?: FileInputMode | undefined;
+  /** The row's height in `input` mode, as the other fields'; `md` by default. */
+  readonly size?: FileInputSize | undefined;
   /** Shown while no file is chosen; "Choose file" or "Choose files". */
   readonly placeholder?: string | undefined;
   /** Draws a spinner and turns picking off, as an upload runs. */
@@ -323,6 +345,7 @@ const FileInputFocus = makeClearFocus("AstryxFileInput");
 export const FileInput = <M>(h: Html.H<M>, props: FileInputProps<M>) => {
   const mode = props.mode ?? "input";
   const isDropzone = mode === "dropzone";
+  const size = props.size ?? "md";
   const isLoading = props.isLoading === true;
   const names = props.fileNames ?? [];
   const hasFiles = names.length > 0;
@@ -412,10 +435,19 @@ export const FileInput = <M>(h: Html.H<M>, props: FileInputProps<M>) => {
                   variant: "ghost",
                   size: "sm",
                   isIconOnly: true,
-                  icon: withThemeProps(
-                    Icon(h, { icon: "close", color: "secondary", size: "sm" }),
-                    "input-clear-icon",
-                    {},
+                  icon: withStyleX(
+                    elementOf(h, "span"),
+                    styles.glyphPointer,
+                  ).children(
+                    withThemeProps(
+                      Icon(h, {
+                        icon: "close",
+                        color: "secondary",
+                        size: "sm",
+                      }),
+                      "input-clear-icon",
+                      {},
+                    ),
                   ),
                   element: withThemeProps(
                     focus.clear(elementOf(h, "button")),
@@ -427,10 +459,12 @@ export const FileInput = <M>(h: Html.H<M>, props: FileInputProps<M>) => {
               return withStyleX(
                 withThemeProps(elementOf(h, "div"), "file-input", {
                   mode,
+                  size,
                   status,
                 }),
                 [
                   isDropzone ? styles.dropzone : styles.compact,
+                  !isDropzone && compactSizeStyles[size],
                   isDropzone && !fileDrop.disabled && styles.dropzoneHover,
                   isDropzone && fileDrop.dragOver && styles.dropzoneActive,
                   isDropzone && isDisabled && styles.dropzoneDisabled,
