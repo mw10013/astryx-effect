@@ -34,6 +34,7 @@
         PickedTime: { time: Schema.NullOr(TimeOfDay) },
         PickedValue: { value: Schema.NullOr(Schema.DateTimeUtc) },
         ToggledLoading: {},
+        SetValue: {},
         SubmittedForm: { start: Schema.UndefinedOr(Schema.String) },
       });
 
@@ -60,8 +61,10 @@
             props: {
               value: model.value,
               today: at("00:00"),
-              min: at("09:00"),
-              max: at("17:00"),
+              ...(search.get("days") !== "any" && {
+                min: at("09:00"),
+                max: at("17:00"),
+              }),
             },
             onEmit: {
               Picked: ({ value }) => TimeFieldsMessage.PickedValue({ value }),
@@ -97,6 +100,10 @@
           PickedValue: ($, { value }) => $.evolve({ value: () => value }),
           ToggledLoading: ($) =>
             $.evolve({ isLoading: (isLoading) => !isLoading }),
+          SetValue: ($) =>
+            $.evolve({
+              value: () => DateTime.makeUnsafe("2025-06-23T10:30:00Z"),
+            }),
           SubmittedForm: ($, { start }) =>
             $.evolve({
               submits: (submits) => [
@@ -148,6 +155,11 @@
               .attr("hidden", "")
               .attr("id", "loading")
               .on("input", () => TimeFieldsMessage.ToggledLoading()),
+            h.input
+              .attr("type", "checkbox")
+              .attr("hidden", "")
+              .attr("id", "set")
+              .on("input", () => TimeFieldsMessage.SetValue()),
             h.output.children(
               `value=${held(model)} submits=[${model.submits.join("; ")}]`,
             ),

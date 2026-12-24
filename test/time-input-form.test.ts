@@ -53,9 +53,10 @@ afterAll(async () => {
 const open = async (
   field: Field,
   place: "form" | "novalidate" | "dialog" | "group",
+  options: { readonly days?: "any" } = {},
 ) => {
   const page = await context.newPage();
-  const query = new URLSearchParams({ field, place });
+  const query = new URLSearchParams({ field, place, ...options });
   await page.goto(`${server.resolvedUrls?.local[0] ?? ""}?${query}`);
   await page.locator("output").waitFor({ state: "attached" });
   return page;
@@ -325,22 +326,148 @@ describe("time fields in a form", () => {
     });
   }, 60_000);
 
-  it("date-time: brings the time back when its box is emptied, and submits on the next Enter", async () => {
-    const page = await open("date-time", "form");
-    await timeBox(page).selectText();
-    await page.keyboard.press("Backspace");
-    await page.keyboard.press("Enter");
-    const back = {
-      ...accepted,
+  describe("date-time: an emptied time box", () => {
+    const emptied = {
       output: "value=10:30 submits=[]",
-      text: "10:30 AM",
+      text: "",
+      ariaInvalid: "true",
+      alerts: ["Enter a time"],
     };
-    assert.deepStrictEqual(await seen(page), back);
-    await page.keyboard.press("Enter");
-    assert.strictEqual(
-      (await seen(page)).output,
-      "value=10:30 submits=[holds=10:30]",
+    const dateBox = (page: Page) =>
+      page.getByRole("textbox", { name: "Start", exact: true });
+    const empty = async (page: Page) => {
+      await timeBox(page).selectText();
+      await page.keyboard.press("Backspace");
+    };
+    const leave = {
+      Enter: (page: Page) => page.keyboard.press("Enter"),
+      Tab: (page: Page) => page.keyboard.press("Tab"),
+      "a press on the submit button": (page: Page) => send(page).click(),
+    };
+
+    it.each(["Enter", "Tab", "a press on the submit button"] as const)(
+      "stays empty and invalid after %s, and holds the form until a time is typed",
+      async (way) => {
+        const page = await open("date-time", "form");
+        await empty(page);
+        await leave[way](page);
+        assert.deepStrictEqual(await seen(page), emptied);
+        await send(page).click();
+        await send(page).press("Enter");
+        await page.getByRole("textbox", { name: "Note" }).press("Enter");
+        await timeBox(page).press("Enter");
+        assert.deepStrictEqual(await seen(page), emptied);
+
+        await page.keyboard.type("10:30 am");
+        await page.keyboard.press("Enter");
+        assert.deepStrictEqual(await seen(page), {
+          ...accepted,
+          output: "value=10:30 submits=[holds=10:30]",
+          text: "10:30 AM",
+        });
+      },
+      60_000,
     );
+
+    it("stays invalid where a form skips the browser's checks, and only the submit button submits", async () => {
+      for (const way of ["Enter", "Tab"] as const) {
+        const page = await open("date-time", "novalidate");
+        await empty(page);
+        await leave[way](page);
+        await timeBox(page).press("Enter");
+        assert.deepStrictEqual(await seen(page), emptied, way);
+        await page.close();
+      }
+      const page = await open("date-time", "novalidate");
+      await empty(page);
+      await page.keyboard.press("Tab");
+      await send(page).click();
+      assert.deepStrictEqual(await seen(page), {
+        ...emptied,
+        output: "value=10:30 submits=[holds=10:30]",
+      });
+    }, 60_000);
+
+    it("submits as empty once the date is emptied or the field cleared", async () => {
+      for (const place of ["form", "novalidate"] as const) {
+        for (const way of ["date", "clear"] as const) {
+          const page = await open("date-time", place);
+          await empty(page);
+          await page.keyboard.press("Tab");
+          if (way === "clear") {
+            await page.getByRole("button", { name: /^Clear/u }).click();
+          } else {
+            await dateBox(page).selectText();
+            await page.keyboard.press("Backspace");
+            await page.keyboard.press("Tab");
+          }
+          await send(page).click();
+          assert.deepStrictEqual(await seen(page), {
+            ...accepted,
+            output: "value=none submits=[holds=none]",
+            text: "",
+          });
+          assert.strictEqual(await dateBox(page).inputValue(), "");
+          await page.close();
+        }
+      }
+    }, 60_000);
+
+    it("stays empty and invalid as another day is picked, and not once the app sets a value", async () => {
+      const page = await open("date-time", "form", { days: "any" });
+      await empty(page);
+      await dateBox(page).fill("6/19/2025");
+      await page.keyboard.press("Enter");
+      assert.deepStrictEqual(await seen(page), emptied);
+      assert.strictEqual(await dateBox(page).inputValue(), "06/19/2025");
+      await page.getByRole("button", { name: "Open calendar" }).click();
+      await page.getByRole("button", { name: /June 20, 2025/u }).click();
+      assert.strictEqual(await dateBox(page).inputValue(), "06/20/2025");
+      await send(page).click();
+      assert.deepStrictEqual(await seen(page), emptied);
+
+      await page.locator("#set").dispatchEvent("input");
+      assert.deepStrictEqual(await seen(page), {
+        ...accepted,
+        output: "value=10:30 submits=[]",
+        text: "10:30 AM",
+      });
+      assert.strictEqual(await dateBox(page).inputValue(), "06/23/2025");
+    }, 60_000);
+
+    it("empties a time typed before a day", async () => {
+      const page = await open("date-time", "form");
+      await page.getByRole("button", { name: /^Clear/u }).click();
+      await timeBox(page).fill("2:00 pm");
+      await page.keyboard.press("Tab");
+      await empty(page);
+      await page.keyboard.press("Enter");
+      assert.deepStrictEqual(await seen(page), {
+        ...accepted,
+        output: "value=none submits=[holds=none]",
+        text: "",
+      });
+    }, 60_000);
+  });
+
+  it("date-time: an emptied date box empties the value, by key and by a press on the submit button", async () => {
+    for (const place of ["form", "novalidate"] as const) {
+      for (const way of ["Enter", "press"] as const) {
+        const page = await open("date-time", place);
+        await page
+          .getByRole("textbox", { name: "Start", exact: true })
+          .selectText();
+        await page.keyboard.press("Backspace");
+        if (way === "Enter") await page.keyboard.press("Enter");
+        await send(page).click();
+        assert.deepStrictEqual(await seen(page), {
+          ...accepted,
+          output: "value=none submits=[holds=none]",
+          text: "",
+        });
+        await page.close();
+      }
+    }
   }, 60_000);
 
   it.each(FIELDS)(

@@ -24,6 +24,9 @@
  * `TimeInput`'s. The day's message comes first. In a form with `novalidate` a
  * submit button submits, and with no `name` here, no refused text posts.
  *
+ * An emptied time box is refused too while there is a value, where Astryx's
+ * brings the old time back. An emptied date box clears the whole value.
+ *
  * While `isLoading`, both boxes take no edits, as `DateInput`'s.
  *
  * Left out: the preset-time list; the bottom sheet and the native pickers
@@ -268,6 +271,7 @@ const HeldDateTimeInput = Html.component({
     refused: Schema.NullOr(RefusedDate),
     typedTime: Schema.NullOr(Schema.String),
     refusedTime: Schema.NullOr(RefusedTime),
+    valueFromPickedDay: Schema.NullOr(Schema.DateTimeUtc),
   }),
   message: DateTimeInputMessage,
   events: DateTimeInputEvents,
@@ -283,6 +287,7 @@ const HeldDateTimeInput = Html.component({
     refused: null,
     typedTime: null,
     refusedTime: null,
+    valueFromPickedDay: null,
   }),
   update: {
     PickedDateDateTimeInput: ($, { date }) => {
@@ -297,25 +302,37 @@ const HeldDateTimeInput = Html.component({
         $.model.pendingTime ??
         $.props.now ??
         TimeOfDay.make("00:00");
-      return $.evolve({ pendingTime: null, refused: null }).emit(
-        DateTimeInputEvents.Picked({
-          value: combine(date, timeForDay(date, time, $.props)),
-        }),
-      );
+      const value = combine(date, timeForDay(date, time, $.props));
+      return $.evolve({
+        pendingTime: null,
+        refused: null,
+        valueFromPickedDay: () => value,
+      }).emit(DateTimeInputEvents.Picked({ value }));
     },
     EditedDateDateTimeInput: ($) =>
       $.model.refused === null ? $.model : $.evolve({ refused: null }),
     RefusedDateDateTimeInput: ($, { text, date }) =>
       $.evolve({ refused: () => ({ text, date }) }),
-    ReplacedValueDateTimeInput: ($, { isNewDay }) =>
-      isNewDay
-        ? $.evolve({ refused: null, refusedTime: null })
-        : $.evolve({ refusedTime: null }),
+    ReplacedValueDateTimeInput: ($, { isNewDay }) => {
+      const { valueFromPickedDay, refusedTime } = $.model;
+      const isOwnDayPick =
+        valueFromPickedDay !== null &&
+        Equal.equals($.props.value, valueFromPickedDay);
+      const isTimeUnreadable = refusedTime?.time === null;
+      return $.evolve({
+        valueFromPickedDay: null,
+        ...(isNewDay && { refused: null }),
+        ...(!(isOwnDayPick && isTimeUnreadable) && { refusedTime: null }),
+      });
+    },
     CommittedTimeDateTimeInput: ($, { time }) => {
       const text = $.model.typedTime ?? "";
       const settled = $.evolve({ dropped: null, typedTime: null });
-      if (time === null || $.model.dropped !== null) return settled;
-      const next = committedTime($.props, time);
+      if ($.model.dropped !== null) return settled;
+      if (time === null && $.props.value === null) {
+        return $.evolve({ typedTime: null, pendingTime: null });
+      }
+      const next = time === null ? undefined : committedTime($.props, time);
       return next === undefined
         ? $.evolve({
             typedTime: null,
@@ -546,7 +563,12 @@ const HeldDateTimeInput = Html.component({
                           .attrs(
                             refusedTime === undefined
                               ? loadingAttrs(isLoading)
-                              : refusedAttrs(refusedTime),
+                              : {
+                                  ...refusedAttrs(refusedTime),
+                                  // The browser checks no `pattern` on an
+                                  // empty input.
+                                  required: "",
+                                },
                           )
                           .on("input", ({ value }) =>
                             DateTimeInputMessage.TypedTimeDateTimeInput({
@@ -576,7 +598,7 @@ const HeldDateTimeInput = Html.component({
                                 isRefused:
                                   refusedTime !== undefined ||
                                   isLoading === true,
-                                emptyClearsValue: false,
+                                emptyClearsValue: props.value === null,
                               })
                                 ? DateTimeInputMessage.HeldEnterDateTimeInput()
                                 : undefined;

@@ -229,7 +229,10 @@ export const refusedTimeEntry = (
   disabled === true ||
   (refused.time !== null && isTimeInRange(refused.time, bounds))
     ? undefined
-    : { text: refused.text, message: "Invalid time" };
+    : {
+        text: refused.text,
+        message: refused.text.trim() === "" ? "Enter a time" : "Invalid time",
+      };
 
 type TimeFormat = Pick<TimeInputProps, "hourCycle" | "seconds">;
 interface TimeFieldText {
