@@ -91,23 +91,10 @@ export const TimeInputEvents = UiSchema.TaggedEnum({
   Committed: { time: Schema.NullOr(TimeOfDay) },
 });
 
-/**
- * The typed text an arrow step dropped, and the edit replacing it, held until
- * the kit has that edit. The kit's `TimeField` keeps typed text until Enter or
- * blur and takes no request to drop it, so the port hides it, and ignores its
- * commit, until an edit replaces it.
- */
-export const DroppedText = Schema.Struct({
-  text: Schema.String,
-  edit: Schema.NullOr(Schema.String),
-});
-type DroppedText = typeof DroppedText.Type;
-
 const TimeInputMessage = UiSchema.TaggedEnum({
   CommittedTimeInput: { time: Schema.NullOr(TimeOfDay) },
   SteppedTimeInput: { up: Schema.Boolean, text: Schema.String },
-  AppliedEditTimeInput: {},
-  EditedTimeInput: { value: Schema.String },
+  EditedTimeInput: {},
   ClearedTimeInput: {},
   FocusedTimeInput: {},
   BlurredTimeInput: {},
@@ -175,10 +162,10 @@ export const timeHint = (pattern: string) =>
   pattern.includes("a") ? "e.g., 2:30 PM" : "e.g., 14:30";
 
 const TimeEditsMessage = UiSchema.TaggedEnum({
-  EditedText: { value: Schema.String },
+  EditedText: {},
 });
 const TimeEditsEvents = UiSchema.TaggedEnum({
-  Edited: { value: Schema.String },
+  Edited: {},
 });
 
 /**
@@ -195,29 +182,27 @@ export const TimeEdits = Html.component({
 }).make({
   init: () => ({}),
   update: {
-    EditedText: ($, { value }) => $.emit(TimeEditsEvents.Edited({ value })),
+    EditedText: ($) => $.emit(TimeEditsEvents.Edited()),
   },
   parts: (p) => ({
     edits: p.part("input", (b) =>
-      b.on("input", ({ value }) => TimeEditsMessage.EditedText({ value })),
+      b.on("input", () => TimeEditsMessage.EditedText()),
     ),
   }),
 });
 
 /**
  * The text the time input shows: what was typed, or the time in place of text
- * a step dropped. Showing anything but an edit just made rewrites the input
- * and can move the caret.
+ * a step dropped.
  */
 export const timeText = (
   field: { readonly value: TimeOfDay | null; readonly inputValue: string },
-  dropped: DroppedText | null,
+  dropped: string | null,
   props: Pick<TimeInputProps, "hourCycle" | "seconds">,
 ) => {
-  if (dropped === null || field.inputValue !== dropped.text) {
+  if (dropped === null || field.inputValue !== dropped) {
     return field.inputValue;
   }
-  if (dropped.edit !== null) return dropped.edit;
   if (field.value === null) return "";
   return KitTimeField.formatTimeOfDay(field.value, {
     locale: LOCALE,
@@ -240,7 +225,10 @@ const HeldTimeInput = Html.component({
   props: HeldProps,
   model: Schema.Struct({
     focused: Schema.Boolean,
-    dropped: Schema.NullOr(DroppedText),
+    // The kit's `TimeField` keeps typed text until Enter or blur and takes no
+    // request to drop it, so the port hides the text a step dropped, and
+    // ignores its commit, until the next edit.
+    dropped: Schema.NullOr(Schema.String),
   }),
   message: TimeInputMessage,
   events: TimeInputEvents,
@@ -250,7 +238,7 @@ const HeldTimeInput = Html.component({
   update: {
     CommittedTimeInput: ($, { time }) => {
       const next = $.evolve({ dropped: null });
-      return $.model.dropped?.edit === null ||
+      return $.model.dropped !== null ||
         (time !== null && !isTimeInRange(time, $.props))
         ? next
         : next.emit(TimeInputEvents.Committed({ time }));
@@ -262,16 +250,12 @@ const HeldTimeInput = Html.component({
         $.props,
       );
       if (time === undefined) return $.model;
-      const next = $.evolve({ dropped: { text, edit: null } });
+      const next = $.evolve({ dropped: text });
       return time === $.props.value
         ? next
         : next.emit(TimeInputEvents.Committed({ time }));
     },
-    EditedTimeInput: ($, { value }) =>
-      $.model.dropped === null
-        ? $.model
-        : $.evolve({ dropped: { text: $.model.dropped.text, edit: value } }),
-    AppliedEditTimeInput: ($) =>
+    EditedTimeInput: ($) =>
       $.model.dropped === null ? $.model : $.evolve({ dropped: null }),
     ClearedTimeInput: ($) =>
       $.emit(TimeInputEvents.Committed({ time: null })).run(
@@ -301,7 +285,7 @@ const HeldTimeInput = Html.component({
         const inputValue = timeText(field, model.dropped, p.props);
         return p.child(TimeEdits, {
           onEmit: {
-            Edited: ({ value }) => TimeInputMessage.EditedTimeInput({ value }),
+            Edited: () => TimeInputMessage.EditedTimeInput(),
           },
           parts: ({ edits }) => ({
             ...field,
@@ -312,7 +296,6 @@ const HeldTimeInput = Html.component({
               b
                 .ref(TimeBox)
                 .value(inputValue)
-                .on("input", () => TimeInputMessage.AppliedEditTimeInput())
                 .on("focus", () => TimeInputMessage.FocusedTimeInput())
                 .on("blur", () => TimeInputMessage.BlurredTimeInput())
                 .on(

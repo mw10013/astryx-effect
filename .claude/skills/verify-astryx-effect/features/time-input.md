@@ -173,9 +173,9 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
-- **Read the messages.** `list_entries` with `"filter":"messages"` and `"limit":100` shows, on the instance whose path ends `TimeInputMeeting[]/AstryxTimeInput[]/TimeField[]`, one `UpdatedInput` per typed character (after an `EditedText` on `AstryxTimeEdits[]` and an `EditedTimeInput` on the port's instance, and before that instance's `AppliedEditTimeInput`), then `PressedEnter` or `BlurredInput`. The port's instance (path ending `AstryxTimeInput[]`) shows `CommittedTimeInput`, and `TimeInputMeeting[]` shows `CommittedTime`. An arrow logs `SteppedTimeInput` on the port's instance, then `CommittedTime`.
+- **Read the messages.** `list_entries` with `"filter":"messages"` and `"limit":100` shows, on the instance whose path ends `TimeInputMeeting[]/AstryxTimeInput[]/TimeField[]`, one `UpdatedInput` per typed character (after an `EditedText` on `AstryxTimeEdits[]` and an `EditedTimeInput` on the port's instance), then `PressedEnter` or `BlurredInput`. The port's instance (path ending `AstryxTimeInput[]`) shows `CommittedTimeInput`, and `TimeInputMeeting[]` shows `CommittedTime`. An arrow logs `SteppedTimeInput` on the port's instance, then `CommittedTime`.
 - **Read the key.** `get_entry` on `SteppedTimeInput` shows `"up": true`, the source `keydown`, the props `min`, `max` and `increment`, and the event `{"_tag": "Committed", "time": "09:45"}`. A refused step, and a `CommittedTimeInput` out of range, show `"events": []`. `PressedEnter` on text that isn't a time shows the Model `{"draft": "3pm"}` and `"events": []`.
-- **End state.** After ArrowUp from 9:15 AM, `get_state` returns `{"time": "09:30"}` on `TimeInputMeeting[]`, `{"focused": true, "dropped": {"text": "9:15 AM", "edit": null}}` on `AstryxTimeInput[]` and `{"draft": null}` on `TimeField[]`.
+- **End state.** After ArrowUp from 9:15 AM, `get_state` returns `{"time": "09:30"}` on `TimeInputMeeting[]`, `{"focused": true, "dropped": "9:15 AM"}` on `AstryxTimeInput[]` and `{"draft": null}` on `TimeField[]`.
 - **Proof.** `$B screenshot --filename .verify/$RUN/time-input.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
 - **Regression.** `vp test run test/time-input.test.ts`. Add the bug's journey as a new case before the fix.
 - **Look.** `vp run parity --only TimeInput`: 28 cases, and none differ.

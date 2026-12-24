@@ -67,7 +67,6 @@ import {
 import { LOCALE } from "./locale.ts";
 import { inputRowSizeStyles, textInputStyles } from "./TextInput.ts";
 import {
-  DroppedText,
   isTimeInRange,
   stepKey,
   stepTime,
@@ -125,8 +124,7 @@ const DateTimeInputMessage = UiSchema.TaggedEnum({
   PickedDateDateTimeInput: { date: Schema.NullOr(Schema.DateTimeUtc) },
   CommittedTimeDateTimeInput: { time: Schema.NullOr(TimeOfDay) },
   SteppedTimeDateTimeInput: { up: Schema.Boolean, text: Schema.String },
-  EditedTimeDateTimeInput: { value: Schema.String },
-  AppliedTimeEditDateTimeInput: {},
+  EditedTimeDateTimeInput: {},
   RequestedOpenDateTimeInput: {},
   RequestedCloseDateTimeInput: {},
   RequestedMonthDateTimeInput: { month: Schema.DateTimeUtc },
@@ -229,7 +227,7 @@ const HeldDateTimeInput = Html.component({
     month: Schema.DateTimeUtc,
     pendingTime: Schema.NullOr(TimeOfDay),
     timeFocused: Schema.Boolean,
-    dropped: Schema.NullOr(DroppedText),
+    dropped: Schema.NullOr(Schema.String),
   }),
   message: DateTimeInputMessage,
   events: DateTimeInputEvents,
@@ -262,7 +260,7 @@ const HeldDateTimeInput = Html.component({
     },
     CommittedTimeDateTimeInput: ($, { time }) => {
       const settled = $.evolve({ dropped: null });
-      if (time === null || $.model.dropped?.edit === null) return settled;
+      if (time === null || $.model.dropped !== null) return settled;
       const next = committedTime($.props, time);
       return next === undefined
         ? settled
@@ -270,11 +268,7 @@ const HeldDateTimeInput = Html.component({
           ? settled.emit(DateTimeInputEvents.Picked({ value: next }))
           : $.evolve({ ...next, dropped: null });
     },
-    EditedTimeDateTimeInput: ($, { value }) =>
-      $.model.dropped === null
-        ? $.model
-        : $.evolve({ dropped: { text: $.model.dropped.text, edit: value } }),
-    AppliedTimeEditDateTimeInput: ($) =>
+    EditedTimeDateTimeInput: ($) =>
       $.model.dropped === null ? $.model : $.evolve({ dropped: null }),
     SteppedTimeDateTimeInput: ($, { up, text }) => {
       const day = $.props.value === null ? null : dayOf($.props.value);
@@ -290,14 +284,13 @@ const HeldDateTimeInput = Html.component({
       );
       if (time === undefined) return $.model;
       const next = committedTime($.props, time);
-      const dropped = { text, edit: null };
       return next === undefined
         ? $.model
         : DateTime.isDateTime(next)
-          ? $.evolve({ dropped }).emit(
+          ? $.evolve({ dropped: text }).emit(
               DateTimeInputEvents.Picked({ value: next }),
             )
-          : $.evolve({ ...next, dropped });
+          : $.evolve({ ...next, dropped: text });
     },
     RequestedOpenDateTimeInput: ($) =>
       $.evolve({ open: true, month: pickerMonth($.props) }),
@@ -367,8 +360,7 @@ const HeldDateTimeInput = Html.component({
             const inputValue = timeText(time, model.dropped, props);
             return p.child(TimeEdits, {
               onEmit: {
-                Edited: ({ value }) =>
-                  DateTimeInputMessage.EditedTimeDateTimeInput({ value }),
+                Edited: () => DateTimeInputMessage.EditedTimeDateTimeInput(),
               },
               parts: ({ edits }) => ({
                 ...picker,
@@ -382,9 +374,6 @@ const HeldDateTimeInput = Html.component({
                   input: p.part(time.input, (b) =>
                     b
                       .value(inputValue)
-                      .on("input", () =>
-                        DateTimeInputMessage.AppliedTimeEditDateTimeInput(),
-                      )
                       .on("focus", () =>
                         DateTimeInputMessage.FocusedTimeDateTimeInput(),
                       )
