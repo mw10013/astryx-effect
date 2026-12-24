@@ -38,7 +38,9 @@ import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex
 import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
 import * as stylex from "@stylexjs/stylex";
 import * as Schema from "effect/Schema";
+import * as Command from "effect/ui/Command";
 import * as Html from "effect/ui/html/Html";
+import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as Checkbox from "effect/ui/kit/Checkbox";
 import * as KitCombobox from "effect/ui/kit/Combobox";
 import * as KitSelect from "effect/ui/kit/Select";
@@ -585,7 +587,10 @@ const MultiSelectorMessage = UiSchema.TaggedEnum({
     inputValue: Schema.String,
     reason: KitCombobox.ComboboxChangeReason,
   },
+  PressedClearMultiSelector: {},
 });
+
+const Trigger = Html.ref("AstryxMultiSelector.trigger", "button");
 
 const itemsOf = (
   options: readonly MultiSelectorOption[],
@@ -628,6 +633,10 @@ const HeldMultiSelector = Html.component({
       $.evolve({ inputValue }).emit(
         MultiSelectorEvents.RequestedInputValue({ inputValue, reason }),
       ),
+    PressedClearMultiSelector: ($) =>
+      $.emit(MultiSelectorEvents.Picked({ value: [], reason: "none" })).run(
+        HtmlCommand.Focus.make({ ref: Trigger }).pipe(Command.asNoop),
+      ),
   },
   parts: (p, model) => {
     const { hasSearch, autoHighlight, filter, ...props } = p.props;
@@ -667,7 +676,7 @@ const HeldMultiSelector = Html.component({
               }),
             Highlighted: () => undefined,
           },
-          parts: (combobox) => ({ ...combobox, box }),
+          parts: (combobox) => ({ ...combobox, box, clearSelect: undefined }),
         })
       : p.child(KitSelect.Select, {
           props: { ...shared, alignItemWithTrigger: false },
@@ -677,7 +686,13 @@ const HeldMultiSelector = Html.component({
             box,
             items: p.props.items,
             input: undefined,
+            trigger: p.part(select.trigger, (b) => b.ref(Trigger)),
             clear: undefined,
+            clearSelect: p.part("button", (b) =>
+              b
+                .attr("type", "button")
+                .on("click", MultiSelectorMessage.PressedClearMultiSelector()),
+            ),
             empty: undefined,
           }),
         });
@@ -1087,14 +1102,7 @@ export const MultiSelector = <M>(
             selected.length > 0 &&
             !isDisabled &&
             !isReadOnly
-              ? (parts.clear?.({ element }) ??
-                element
-                  .attr("type", "button")
-                  .on("click", () =>
-                    options.onEmit?.Picked(
-                      MultiSelectorEvents.Picked({ value: [], reason: "none" }),
-                    ),
-                  ))
+              ? (parts.clear?.({ element }) ?? parts.clearSelect?.(element))
               : undefined;
           const keepsFocusLook = isInput && !hasSearch && parts.open;
           const indicator =

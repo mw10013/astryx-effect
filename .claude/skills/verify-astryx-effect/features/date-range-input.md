@@ -223,7 +223,6 @@ $B --raw run-code 'async (page) => {
 ## Gotchas
 
 - Pressing the start day a second time picks that one day, as the kit documents. The app's rule then shows its error.
-- Observed gap: Clear pressed by keyboard drops focus to `body`, because the button unmounts. Astryx's `handleClear` moves focus to the field's button.
 - Match the field with `/^Stay: /`, since its name holds the range. The name uses an en dash, not a hyphen.
 - While a range is started, `data-range-start` and `data-range-end` mark the preview, from the start to the day last hovered or focused. `aria-selected` stays on the committed range.
 - With two months, the days beside a month repeat in both grids, and the copies are disabled. Scope a day to its grid, such as `grid "December 2026"`.

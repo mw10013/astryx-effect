@@ -161,7 +161,7 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
-**Clear (`ms-clear`).** Returns `["Select…","combobox","Select…","BODY"]`. With search the press leaves focus on the trigger. Without it, focus goes to the page, as Gotchas says.
+**Clear (`ms-clear`).** Returns `["Select…","combobox","Select…","combobox"]`. With search the press leaves focus on the trigger. Without it, focus moves to the trigger.
 
 ```sh
 $B --raw run-code 'async (page) => {
@@ -251,7 +251,6 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
-- **Observed bug: clearing without search drops focus to `body`.** The port's clear button unmounts once the selection is empty, and focus goes with it, by keyboard or by mouse. With search the button is the kit's `clear` part, which never takes focus, so focus stays where it was.
 - The badges are not removable on their own. Backspace and Delete on the trigger, and Backspace in an empty search field, remove nothing. The kit's Backspace needs drawn chips, and the port draws badges. To remove one pick by keyboard, toggle its row.
 - Escape on a closed trigger does nothing. It doesn't clear the picks, unlike Typeahead.
 - With search, focus stays in `combobox "Search options"` and the highlight is `aria-activedescendant`. Without search, focus is on the option itself. Opening highlights or focuses the first selected row, or without search and with no picks, the first row.

@@ -76,6 +76,20 @@ describe("DateInput", () => {
     assert.strictEqual(await clear.count(), 0);
   }, 60_000);
 
+  it("clears text still being typed, and puts focus in the field", async () => {
+    const { page, output, input, clear } = await open();
+    await input.fill("8/5/2025");
+    await clear.click();
+    await page.waitForFunction(
+      () => document.activeElement?.tagName === "INPUT",
+      undefined,
+      { timeout: 2000 },
+    );
+    await page.keyboard.press("Tab");
+    assert.strictEqual(await output.textContent(), "date=none");
+    assert.strictEqual(await input.inputValue(), "");
+  }, 60_000);
+
   it("is touched when focus leaves the field, not when it moves into the calendar", async () => {
     const { page, input, toggle, focusOn } = await open();
     const touched = page.locator("input[data-touched]");

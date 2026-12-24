@@ -206,7 +206,6 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
-- **Observed bug: clearing loses focus.** After Clear Meeting, `document.activeElement` is `body`. Astryx's `handleClear` moves focus to the date input.
 - Emptying either box sends null for that half and leaves the other.
 - The empty time box shows the kit's pattern, `hh:mm am`, while focus is anywhere in the field, since the group's field can't tell which box has it.
 - A day out of range reverts on Enter, with no error.

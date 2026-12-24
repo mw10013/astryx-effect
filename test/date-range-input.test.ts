@@ -83,6 +83,12 @@ describe("DateRangeInput", () => {
     await dialog.waitFor({ state: "hidden", timeout: 2000 });
   }, 60_000);
 
+  it("moves focus to the field's button when the keyboard clears it", async () => {
+    const { clear, focusOn } = await open();
+    await clear.press("Enter");
+    await focusOn("Trip dates: Select date range");
+  }, 60_000);
+
   it("is touched when focus leaves the field, not when it moves into the popover", async () => {
     const { page, field, focusOn } = await open();
     const touched = page.locator("button[data-touched]");
