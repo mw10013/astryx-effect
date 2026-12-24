@@ -175,11 +175,10 @@ The four audits found these rows, before the rulings that shaped this list. `Inf
 | Controls          | 7      | 18   | 30   | 55   |
 | Total             | 76     | 57   | 80   | 213  |
 
-**Order of work:** CheckboxInput, the click-forwarding cards, FileInput, the menus, Dialog, the rest.
+**Order of work:** the click-forwarding cards, FileInput, the menus, Dialog, the rest.
 
-Two changes reach outside their own component:
+One change reaches outside its own component:
 
-- `CheckboxList` passes a field member to `CheckboxInput`. Split the box out of `CheckboxInput` first, or a second `Field` writes over it.
 - `Table` and `FileInput` import `clickableContainer.ts`. The cards' change moves `belongsToControl` and `hasTextSelection` into `Table.ts`, and `FileInput`'s change deletes the file.
 
 **The audits found nothing to change in:** Selector, Button, IconButton, ToggleButtonGroup, SegmentedControl, Collapsible, TabList, Toolbar, List, ListItem, Link, Avatar, Banner, EmptyState, Spinner, ProgressBar, Kbd, CodeBlock, ScrollableArea, FormLayout, MoreMenu, SideNav, SideNavSection, SideNavHeading, TopNav, TopNavItem, Breadcrumbs, BreadcrumbItem, ChartAxis, ChartGrid, ChartLegend and ChartSwatch.
@@ -188,16 +187,6 @@ Two changes reach outside their own component:
 
 - `NavHeadingMenu`'s 300ms hover pause stays (`NavHeadingMenu.ts:274-317`). Without it, WebKit reopens the menu under a still pointer after Escape.
 - `NavHeadingMenu` and `menuRows.ts` still remove `href` from a disabled link. The kit cancels only its click (`kit/Menu.ts:3585-3589`), and in Chromium a middle click opens the page.
-
-### CheckboxInput and CheckboxList
-
-| What the port does                                                      | Where                                                          | Effect's way                                                                                 | Verdict |
-| ----------------------------------------------------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------- |
-| `CheckboxInput` writes its own ids, `for`, `aria-describedby` and alert | `CheckboxInput.ts:333-340`, `364-370`, `438`, `484`, `502-503` | `checkbox.root(field.control(h.button))`. `kit/Checkbox.ts:41-45`                            | thin    |
-| `CheckboxInput` shows its error while disabled                          | `CheckboxInput.ts:259-261`, `371-373`, `489-503`               | `invalid`, and `Field` hides it while disabled. `kit/Field.ts:50-53`, `kit/Field.ts:195-200` | delete  |
-| `CheckboxInput` writes `aria-invalid="false"` when required             | `CheckboxInput.ts:374-376`                                     | The kit writes `"true"` or nothing. `kit/Field.ts:459`                                       | delete  |
-| `CheckboxList`'s parent row works out whether all are ticked            | `CheckboxList.ts:267-273`                                      | The checkbox part returns `checked`. `kit/Checkbox.ts:322-324`                               | thin    |
-| `CheckboxList` draws two labels a row and joins the description ids     | `CheckboxList.ts:278-283`, `320-365`                           | One label, and `field.member` adds the ids. `kit/Checkbox.ts:39-41`, `kit/Field.ts:335-337`  | thin    |
 
 ### Click-forwarding cards
 

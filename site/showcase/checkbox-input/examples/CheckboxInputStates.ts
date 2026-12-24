@@ -23,8 +23,9 @@ export const CheckboxInputStates = Html.component({
         isOptional: true,
         status: model.backups
           ? { type: "success", message: "Backups run at 2:00" }
-          : { type: "error", message: "Turn on backups to keep your data" },
-        props: { checked: model.backups },
+          : undefined,
+        props: { checked: model.backups, invalid: !model.backups },
+        error: "Turn on backups to keep your data",
         onEmit: {
           Toggled: ({ checked }) =>
             CheckboxInputStatesMessage.ToggledBackups({ checked }),

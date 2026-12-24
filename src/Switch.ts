@@ -27,15 +27,11 @@ import * as Field from "effect/ui/kit/Field";
 import * as KitSwitch from "effect/ui/kit/Switch";
 
 import {
+  fieldLabel,
   type FieldLookStatusType,
-  type FieldStatusType,
+  fieldStatus,
   type FormLayoutDefaults,
-  labelStyles,
-  resolveOptionality,
-  statusColorStyles,
-  statusStyles,
 } from "./field.ts";
-import { Icon } from "./Icon.ts";
 import {
   elementOf,
   type OmittedProps,
@@ -46,7 +42,6 @@ import {
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { Spinner } from "./Spinner.ts";
 import { switchScope } from "./switchMarkers.stylex";
-import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
 export type SwitchSize = "sm" | "md";
 export type SwitchLabelPosition = "start" | "end";
@@ -358,22 +353,23 @@ export const Switch = <M>(h: Html.H<M>, props: SwitchProps<M>) => {
   const isLoading = props.isLoading === true;
   const isRequired = props.isRequired === true && props.isOptional !== true;
   const isOn = props.props.checked;
-  const { description } = props;
   const statusId = h.id("switch-status", props.label);
   return Field.Field(h, {
     key: props.key,
     props: {
       disabled: props.props.disabled,
       invalid: props.props.invalid,
-      described: description !== undefined,
+      described: props.description !== undefined,
     },
     view: (field) => {
       const isDisabled = field.disabled;
-      const isError = field.invalid && !isDisabled;
-      const status: FieldStatusType | undefined = isError
-        ? "error"
-        : props.status?.type;
-      const message = (isError ? props.error : props.status?.message) ?? "";
+      const { describedBy, box } = fieldStatus(h, field, {
+        id: statusId,
+        error: props.error,
+        status: props.status,
+        variant: "detached",
+        xstyle: styles.statusGap,
+      });
       const track = KitSwitch.Switch(h, {
         props: {
           ...props.props,
@@ -395,10 +391,7 @@ export const Switch = <M>(h: Html.H<M>, props: SwitchProps<M>) => {
             ],
           )
             .attr("aria-busy", isLoading ? "true" : undefined)
-            .attr(
-              "aria-describedby",
-              message !== "" && !isError ? statusId : undefined,
-            )
+            .attr("aria-describedby", describedBy)
             .children(
               withStyleX(
                 withThemeProps(parts.thumb(h.span), "switch-thumb", { size }),
@@ -414,93 +407,16 @@ export const Switch = <M>(h: Html.H<M>, props: SwitchProps<M>) => {
         elementOf(h, "div"),
         styles.switchWrapper,
       ).children(track);
-      const { marker } = resolveOptionality(props);
-      const label = withStyleX(
-        withThemeProps(
-          withThemeProps(field.label(h.label), "switch-label", {}),
-          "field-label",
-          {},
-        ),
-        [
-          labelStyles.label,
-          isDisabled && labelStyles.labelDisabled,
-          isLabelHidden && labelStyles.srOnly,
-        ],
-      ).children(
-        props.label,
-        marker !== null &&
-          withStyleX(
-            elementOf(h, "span"),
-            labelStyles.optionalRequired,
-          ).children(
-            h.span.attr("aria-hidden", "true").children(" ∙ "),
-            marker,
-          ),
-      );
       const labelElement = withStyleX(elementOf(h, "div"), [
         styles.labelWrapper,
         labelWrapperSizeStyles[size],
       ]).children(
-        description === undefined
-          ? label
-          : withStyleX(elementOf(h, "div"), [
-              labelStyles.labelGroup,
-              isLabelHidden && labelStyles.labelGroupHidden,
-            ]).children(
-              label,
-              withStyleX(field.description(h.span), [
-                labelStyles.description,
-                isLabelHidden && labelStyles.srOnly,
-              ]).children(description),
-            ),
+        fieldLabel(h, field, {
+          element: withThemeProps(field.label(h.label), "switch-label", {}),
+          look: props,
+          isDisabled,
+        }),
       );
-      const statusBox =
-        status === undefined || message === ""
-          ? null
-          : withStyleX(
-              withThemeProps(
-                field.error(h.div) ??
-                  h.div.attr("id", statusId).attr("role", "status"),
-                "field-status",
-                { type: status, variant: "detached" },
-              ),
-              [
-                statusStyles.base,
-                statusStyles.detached,
-                statusColorStyles[status],
-                styles.statusGap,
-              ],
-            ).children(
-              withStyleX(
-                elementOf(h, "span"),
-                statusStyles.detachedContent,
-              ).children(
-                withStyleX(
-                  elementOf(h, "span"),
-                  statusStyles.detachedIcon,
-                ).children(
-                  withThemeProps(
-                    Icon(h, { icon: status, size: "sm" }),
-                    "field-status-icon",
-                    { type: status },
-                  ),
-                ),
-                h.span.children(message),
-              ),
-            );
-      // The kit points the switch at its error while invalid, so an error
-      // without a message still draws one, hidden, as `TextInput`'s does.
-      const fallback =
-        message === "" &&
-        field
-          .error(
-            withStyleX(
-              elementOf(h, "span"),
-              visuallyHiddenStyles.visuallyHidden,
-            ),
-          )
-          ?.attr("role", undefined)
-          .children("Invalid value");
       return withStyleX(
         withThemeProps(field.root(h.div), "switch-field", {
           labelPosition: labelPosition === "end" ? undefined : labelPosition,
@@ -523,8 +439,7 @@ export const Switch = <M>(h: Html.H<M>, props: SwitchProps<M>) => {
           labelPosition === "start" ? labelElement : control,
           labelPosition === "start" ? control : labelElement,
         ),
-        fallback,
-        statusBox,
+        box,
       );
     },
   });
