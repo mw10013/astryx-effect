@@ -2,70 +2,89 @@ import path from "node:path";
 
 import { assert, describe, it } from "@effect/vitest";
 import stylex from "@stylexjs/unplugin";
-import { chromium } from "playwright";
+import { chromium, type Page } from "playwright";
 import { createServer } from "vite";
 
+const onPage = async (run: (page: Page) => Promise<void>) => {
+  const server = await createServer({
+    configFile: false,
+    root: path.join(import.meta.dirname, "drawer-client"),
+    cacheDir: path.join(import.meta.dirname, "../node_modules/.vite/drawer"),
+    server: { port: 0, host: "127.0.0.1" },
+    logLevel: "silent",
+    plugins: [stylex.vite({ dev: true, classNamePrefix: "app" })],
+  });
+  const browser = await chromium.launch();
+  try {
+    await server.listen();
+    const page = await browser.newPage();
+    page.setDefaultTimeout(10_000);
+    await page.goto(server.resolvedUrls?.local[0] ?? "");
+    await run(page);
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+};
+
 describe("Drawer", () => {
-  it("opens, closes on Escape and gives focus back to what opened it", async () => {
-    const server = await createServer({
-      configFile: false,
-      root: path.join(import.meta.dirname, "drawer-client"),
-      cacheDir: path.join(import.meta.dirname, "../node_modules/.vite/drawer"),
-      server: { port: 0, host: "127.0.0.1" },
-      logLevel: "silent",
-      plugins: [stylex.vite({ dev: true, classNamePrefix: "app" })],
-    });
-    const browser = await chromium.launch();
-    try {
-      await server.listen();
-      const page = await browser.newPage();
-      await page.goto(server.resolvedUrls?.local[0] ?? "");
-      const trigger = page.getByRole("button", {
-        name: "Show details",
-        exact: true,
-      });
-      await trigger.click();
+  it(
+    "opens named by its header's title, keeps a mouse drag for the text, and closes",
+    () =>
+      onPage(async (page) => {
+        const trigger = page.getByRole("button", { name: "Show details" });
+        await trigger.click();
+        const drawer = page.getByRole("dialog", {
+          name: "Ada Lovelace",
+          exact: true,
+        });
+        await drawer.waitFor();
+        await page.waitForFunction(() => {
+          const popup = document.querySelector("[role=dialog]");
+          return (
+            popup !== null &&
+            popup.getAnimations().length === 0 &&
+            popup.getBoundingClientRect().right === innerWidth
+          );
+        });
 
-      const drawer = page.getByRole("dialog", { name: "Details" });
-      await drawer.waitFor();
-      await page.waitForFunction(() =>
-        document
-          .querySelector('[role="dialog"]')
-          ?.contains(document.activeElement),
-      );
-      // The slide in: the starting style's frame, then the transition.
-      await drawer.evaluate(
-        (el) =>
-          new Promise<void>((resolve) => {
-            const settled = () => {
-              if (
-                Object.hasOwn(el.dataset, "startingStyle") ||
-                el.getAnimations().length > 0
-              )
-                requestAnimationFrame(settled);
-              else resolve();
-            };
-            settled();
-          }),
-      );
-      const box = await drawer.boundingBox();
-      // The drawer rests against the viewport's end edge, 400px wide.
-      assert.deepStrictEqual(
-        { x: box?.x, width: box?.width },
-        { x: (page.viewportSize()?.width ?? 0) - 400, width: 400 },
-      );
+        const text = drawer.getByText("Joined the analytical engine");
+        const box = await text.boundingBox();
+        const x = (box?.x ?? 0) + 1;
+        const y = (box?.y ?? 0) + (box?.height ?? 0) / 2;
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x + 300, y, { steps: 10 });
+        await page.mouse.up();
+        assert.include(
+          await page.evaluate(() => String(getSelection())),
+          "analytical",
+        );
+        await page.waitForTimeout(300);
+        assert.isTrue(await drawer.isVisible(), "the drag closed the drawer");
 
-      await page.keyboard.press("Escape");
-      await page.waitForFunction(
-        () => document.querySelector("output")?.textContent === "open=false",
-      );
-      await drawer.waitFor({ state: "detached" });
-      assert.isTrue(
-        await trigger.evaluate((el) => el === document.activeElement),
-      );
-    } finally {
-      await browser.close();
-      await server.close();
-    }
-  }, 60_000);
+        await drawer.getByRole("button", { name: "Close" }).click();
+        await drawer.waitFor({ state: "detached" });
+        assert.isTrue(
+          await trigger.evaluate((el) => el === document.activeElement),
+        );
+      }),
+    60_000,
+  );
+
+  it(
+    "leaves the page usable with modal: false",
+    () =>
+      onPage(async (page) => {
+        await page.getByRole("button", { name: "Show help" }).click();
+        const drawer = page.getByRole("dialog", { name: "Help", exact: true });
+        await drawer.waitFor();
+        await page.getByRole("button", { name: "Count" }).click();
+        await page.getByText("count=1").waitFor();
+        assert.isTrue(await drawer.isVisible());
+        await page.keyboard.press("Escape");
+        await drawer.waitFor({ state: "detached" });
+      }),
+    60_000,
+  );
 });

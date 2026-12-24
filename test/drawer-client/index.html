@@ -19,46 +19,77 @@
       import { Drawer, DrawerHeader } from "../../src/Drawer.ts";
 
       const Message = UiSchema.TaggedEnum({
-        RequestedOpen: {},
-        RequestedClose: {},
+        OpenedDetails: {},
+        ClosedDetails: {},
+        OpenedHelp: {},
+        ClosedHelp: {},
+        Counted: {},
       });
 
       const Page = Html.component({
         name: "Page",
-        model: Schema.Struct({ open: Schema.Boolean }),
+        model: Schema.Struct({
+          details: Schema.Boolean,
+          help: Schema.Boolean,
+          count: Schema.Number,
+        }),
         message: Message,
       }).make({
-        init: () => ({ open: false }),
+        init: () => ({ details: false, help: false, count: 0 }),
         update: {
-          RequestedOpen: ($) => $.evolve({ open: () => true }),
-          RequestedClose: ($) => $.evolve({ open: () => false }),
+          OpenedDetails: ($) => $.evolve({ details: true }),
+          ClosedDetails: ($) => $.evolve({ details: false }),
+          OpenedHelp: ($) => $.evolve({ help: true }),
+          ClosedHelp: ($) => $.evolve({ help: false }),
+          Counted: ($) => $.evolve({ count: (n) => n + 1 }),
         },
-        view: (h, model) =>
-          h.div.children(
-            h.output.children(`open=${model.open}`),
+        view: (h, model) => {
+          const onEmit = (closed) => ({
+            RequestedOpen: () => undefined,
+            RequestedClose: () => closed,
+            Settled: () => undefined,
+            Snapped: () => undefined,
+          });
+          return h.div.children(
+            h.output.children(`count=${model.count}`),
             Button(h, {
               label: "Show details",
-              onPress: Message.RequestedOpen(),
+              onPress: Message.OpenedDetails(),
             }),
+            Button(h, { label: "Show help", onPress: Message.OpenedHelp() }),
+            Button(h, { label: "Count", onPress: Message.Counted() }),
             Drawer(
               h,
               {
-                label: "Details",
-                props: { open: model.open },
-                onEmit: {
-                  RequestedOpen: () => Message.RequestedOpen(),
-                  RequestedClose: () => Message.RequestedClose(),
-                  Settled: () => undefined,
-                  Snapped: () => undefined,
-                },
+                key: "details",
+                props: { open: model.details },
+                onEmit: onEmit(Message.ClosedDetails()),
               },
-              (drawer) =>
+              (drawer) => [
                 DrawerHeader(h, drawer, {
                   title: "Ada Lovelace",
+                  subtitle: "Owner",
                   hasClose: true,
                 }),
+                h.p.children("Joined the analytical engine in 1843."),
+              ],
             ),
-          ),
+            Drawer(
+              h,
+              {
+                key: "help",
+                label: "Help",
+                props: {
+                  open: model.help,
+                  modal: false,
+                  disablePointerDismissal: true,
+                },
+                onEmit: onEmit(Message.ClosedHelp()),
+              },
+              () => "Press Count to count.",
+            ),
+          );
+        },
       });
       BrowserHost.mount(Page, {}, document.querySelector("#mounted"), {
         head: false,

@@ -75,7 +75,6 @@ export const DrawerRowDetails = Html.component({
       Drawer(
         h,
         {
-          label: `Details: ${member.name}`,
           width: 360,
           props: { open: model.open },
           onEmit: {

@@ -1,30 +1,16 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Drawer` and `DrawerHeader`, ported from Astryx 0.7.23
- * `Drawer/Drawer.tsx` and `Drawer/DrawerHeader.tsx` to Effect UI view
- * functions over the kit's `Drawer`. The panel's and the content area's
- * styles are copied; the padding and the header are `Dialog`'s, which Astryx
- * mirrors.
+ * Astryx's `Drawer` and `DrawerHeader`: the kit's `Drawer` with the look of
+ * Astryx 0.7.23 `Drawer/Drawer.tsx` and `Drawer/DrawerHeader.tsx`. `Dialog.ts`
+ * draws the padding and the header.
  *
- * The behavior props, `key`, `props` and `onEmit`, and the parts the content
- * draws with are the kit's, as `effect/ui/kit/Drawer` documents them. The look
- * props keep Astryx's names. Astryx's `<dialog>` is the kit's popup, in the
- * top layer, with the kit's backdrop for `::backdrop`; the kit's starting and
- * ending styles stand for `@starting-style` and the slide out. `hasScrim`
- * picks the kit's mode: modal with a backdrop, or `modal: false` with no
- * close on a press outside or on focus leaving, so the page stays usable as
- * beside Astryx's popover. The kit's focus rules stand: focus moves to the
- * first field or button, not to the content area, and returns where it came
- * from on close. A swipe toward the drawer's edge asks to close, as the kit's
- * drawer does.
+ * The behavior is the kit's, as `effect/ui/kit/Drawer` documents it.
  *
  * Left out: the side latched while the drawer slides out, so a caller that
  * flips `side` as it closes sees the panel jump; the swipe's mirroring under
  * right-to-left; the settled open of a drawer present on page load; the
  * touch entrance hold, `ModalAnnounceProvider` and the toast outlet.
- * `Drawer` takes no `purpose: 'required'`: the kit's drawer has no
- * `role="alertdialog"`, and its caller refuses the `escape-key` close.
  */
 
 import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
@@ -59,12 +45,6 @@ import {
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 
 export type DrawerSide = "start" | "end";
-
-/**
- * Astryx's `DrawerPurpose` without `required`: `info` closes on Escape and a
- * press on the scrim, `form` on Escape only.
- */
-export type DrawerPurpose = "form" | "info";
 
 /** The kit drawer's parts, which a drawer's content draws with. */
 export type DrawerParts = Component.Headless.Parts<typeof KitDrawer.Drawer>;
@@ -172,8 +152,8 @@ const styles = stylex.create({
 
 /** The props that draw the drawer, with Astryx's names and values. */
 export interface DrawerLookProps {
-  /** Names the drawer for assistive technology. */
-  readonly label: string;
+  /** Names a drawer without a `DrawerHeader`, whose title wins over it. */
+  readonly label?: string | undefined;
   /** The edge the drawer slides from, `end` by default. */
   readonly side?: DrawerSide | undefined;
   /**
@@ -181,16 +161,6 @@ export interface DrawerLookProps {
    * leaves 56px of the page in sight.
    */
   readonly width?: number | string | undefined;
-  /**
-   * `true` by default: a modal drawer over a scrim. `false` leaves the page
-   * usable and closes only on Escape or the caller's close.
-   */
-  readonly hasScrim?: boolean | undefined;
-  /**
-   * How the drawer dismisses, `info` by default: `info` closes on Escape and
-   * a press on the scrim, `form` on Escape only.
-   */
-  readonly purpose?: DrawerPurpose | undefined;
   /** The padding inside the drawer, on the spacing scale; the theme's when left out. */
   readonly padding?: SpacingStep | undefined;
   /** StyleX styles merged after the drawer's own. */
@@ -214,6 +184,15 @@ export const DrawerOmittedProps = {
     rule: "kit-owns-it",
     reason: "The kit's `RequestedOpen` and `RequestedClose` events.",
   },
+  hasScrim: {
+    rule: "kit-owns-it",
+    reason: "The scrim follows the kit's `props.modal`; `false` draws none.",
+  },
+  purpose: {
+    rule: "kit-owns-it",
+    reason:
+      "The kit's `props.disablePointerDismissal`; the caller refuses an `escape-key` close.",
+  },
   experimental: {
     rule: "out-of-scope",
     reason:
@@ -231,22 +210,18 @@ export const Drawer = <M>(
   view: (drawer: DrawerParts) => View.Content<M>,
 ) => {
   const side = props.side ?? "end";
-  const hasScrim = props.hasScrim ?? true;
   const width = props.width ?? 400;
   return KitDrawer.Drawer(h, {
     key: props.key,
     props: {
       ...props.props,
       swipeDirection: side === "end" ? "right" : "left",
-      ...(hasScrim
-        ? props.purpose === "form" && { disablePointerDismissal: true }
-        : { modal: false, disablePointerDismissal: true }),
     },
     onEmit: props.onEmit,
     view: (drawer) =>
       h.div(
         drawer.portal(h.div)?.children(
-          hasScrim &&
+          props.props.modal !== false &&
             drawer.backdrop(withStyleX(elementOf(h, "div"), styles.scrim)),
           drawer
             .popup(
@@ -268,11 +243,15 @@ export const Drawer = <M>(
               ).attr("aria-label", props.label),
             )
             .children(
-              withStyleX(elementOf(h, "div"), [
-                styles.content,
-                ...overlayContainer("drawer", props.padding),
-                styles.contentSafeArea,
-              ]).children(view(drawer)),
+              drawer
+                .content(
+                  withStyleX(elementOf(h, "div"), [
+                    styles.content,
+                    ...overlayContainer("drawer", props.padding),
+                    styles.contentSafeArea,
+                  ]),
+                )
+                .children(view(drawer)),
             ),
         ),
       ),
@@ -292,8 +271,8 @@ export const DrawerHeaderOmittedProps = {
 
 /**
  * A drawer's header, in a `LayoutHeader`: the title, its subtitle, and a close
- * button, the kit's `close` part. The title doesn't name the drawer;
- * `Drawer`'s `label` does. Returns the header's root builder.
+ * button. The title names the drawer and the subtitle describes it. Returns the
+ * header's root builder.
  */
 export const DrawerHeader = <M>(
   h: Html.H<M>,
@@ -304,8 +283,8 @@ export const DrawerHeader = <M>(
     h,
     {
       kind: "drawer",
-      title: (title) => title,
-      subtitle: (subtitle) => subtitle,
+      title: (title) => drawer.title(title),
+      subtitle: (subtitle) => drawer.description(subtitle),
       close: drawer.close(h.button),
     },
     props,

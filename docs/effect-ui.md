@@ -144,7 +144,7 @@ These come from the 52 issues of the overnight run and its undone pull requests.
 | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ----------------------------------------------------------------- |
 | MultiSelector with search                      | Presses Enter on the empty, closed selector. The list does not stay open.                                                  | #224                   | Kit                                                               |
 | MultiSelector, date and time inputs, FileInput | Presses the clear button, or empties a TimeInput and presses Tab. Focus goes to the page.                                  | #225, #232, #269, #290 | Port. FileInput not run                                           |
-| Drawer, AppShell                               | Drags the mouse over text to select it. The drawer swipes closed.                                                          | #228, #245             | Port. Not run                                                     |
+| AppShell                                       | Drags the mouse over text to select it. The drawer swipes closed.                                                          | #245                   | Port. Not run                                                     |
 | Tokenizer, MultiSelector                       | Creates an entry whose text is an existing item's value. The two collide, and removing the token makes a Tokenizer vanish. | #229, #246             | Port. Only the offer to create the duplicate in Tokenizer was run |
 | DateRangeInput                                 | Picks one day, or a range shorter than the app wants. The field accepts it.                                                | #231                   | The app's rule, shown with `props.invalid` and `error`            |
 | DateInput                                      | Types a date that the calendar shows as unavailable. The field accepts it.                                                 | #235                   | Kit, documented                                                   |
@@ -177,7 +177,7 @@ The four audits found these rows, before the rulings that shaped this list. `Inf
 | Controls          | 7      | 18   | 30   | 55   |
 | Total             | 76     | 57   | 80   | 213  |
 
-**Order of work:** Drawer, Toast, Typeahead, Tokenizer, MultiSelector, Switch and ToggleButton, CheckboxInput and the disabled look in a `Fieldset`, the click-forwarding cards, NumberInput and the text fields, FileInput, the menus, Dialog, the rest.
+**Order of work:** Toast, Typeahead, Tokenizer, MultiSelector, Switch and ToggleButton, CheckboxInput and the disabled look in a `Fieldset`, the click-forwarding cards, NumberInput and the text fields, FileInput, the menus, Dialog, the rest.
 
 Two changes reach outside their own component:
 
@@ -190,15 +190,6 @@ Two changes reach outside their own component:
 
 - `NavHeadingMenu`'s 300ms hover pause stays (`NavHeadingMenu.ts:274-317`). Without it, WebKit reopens the menu under a still pointer after Escape.
 - `NavHeadingMenu` and `menuRows.ts` still remove `href` from a disabled link. The kit cancels only its click (`kit/Menu.ts:3585-3589`), and in Chromium a middle click opens the page.
-
-### Drawer
-
-| What the port does                                                                    | Where                          | Effect's way                                                                    | Verdict |
-| ------------------------------------------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------- | ------- |
-| The content area is a plain `div`, so a mouse drag over text swipes the drawer closed | `Drawer.ts:270-275`            | The `content` part. `kit/Drawer.ts:22`, `kit/Drawer.ts:40-41`                   | thin    |
-| `purpose: "form"` forces `disablePointerDismissal`                                    | `Drawer.ts:189-193`, `242`     | The caller passes the prop. `kit/Dialog.ts:363-364`                             | delete  |
-| `hasScrim: false` forces `modal: false` and `disablePointerDismissal`                 | `Drawer.ts:184-188`, `241-243` | Read the scrim from `props.modal`. `kit/Dialog.ts:361-364`                      | thin    |
-| `DrawerHeader` skips the `title` and `description` parts                              | `Drawer.ts:307-308`            | They name and describe the popup. `kit/Drawer.ts:25`, `kit/Dialog.ts:1414-1416` | thin    |
 
 ### Toast
 
@@ -350,7 +341,7 @@ These are `SelectableCard`, `ClickableCard` and `clickableContainer.ts`.
 | ----------------------------------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------- | ------- |
 | Reads clicks in the drawer by tag and class name, to close it on a pick | `AppShell.ts:467-500`, `544-550`, `748-751` | The app knows when it navigates, so it decides `open`. `kit/Drawer.ts:7-10` | thin    |
 | Focuses main from a click listener on the skip link                     | `AppShell.ts:107-121`, `780`                | None. Chromium does it. Check in Firefox and Safari first.                  | delete  |
-| The drawer skips the `content` part                                     | `AppShell.ts:748-752`                       | As in Drawer. `kit/Drawer.ts:22`, `kit/Drawer.ts:40-41`                     | thin    |
+| The drawer skips the `content` part                                     | `AppShell.ts:748-752`                       | As in `Drawer.ts`. `kit/Drawer.ts:22`, `kit/Drawer.ts:40-41`                | thin    |
 
 ### SideNavItem
 

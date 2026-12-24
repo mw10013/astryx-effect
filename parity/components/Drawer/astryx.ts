@@ -16,7 +16,13 @@ const drawer = (
 ): ReactNode =>
   createElement(
     loose(Drawer),
-    { ...props.drawer, label: "Details", isOpen, onOpenChange },
+    {
+      ...props.drawer,
+      hasScrim: props.hasScrim,
+      label: "Details",
+      isOpen,
+      onOpenChange,
+    },
     createElement(loose(Layout), {
       header:
         props.header === undefined
