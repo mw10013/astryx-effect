@@ -80,7 +80,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { HoldListLayer, keepInputKeys } from "./listField.ts";
+import { HoldPopupLayer, keepInputKeys } from "./listField.ts";
 import { LOCALE } from "./locale.ts";
 import { Spinner } from "./Spinner.ts";
 import { Token } from "./Token.ts";
@@ -473,7 +473,7 @@ const HeldTokenizer = Html.component({
             b.on("focusin", () => TokenizerMessage.FocusedTokenizer()),
           ),
           positioner: p.part(combobox.positioner, (b) =>
-            open ? b.onMount(HoldListLayer()) : b,
+            open ? b.onMount(HoldPopupLayer()) : b,
           ),
           // The kit leaves an Enter with no row highlighted to the browser,
           // which would submit the form around the field.

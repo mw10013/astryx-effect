@@ -45,6 +45,7 @@
         ToggledLoading: {},
         ToggledReadOnly: {},
         ToggledDisabled: {},
+        ClosedDialog: {},
         SubmittedForm: { start: Schema.UndefinedOr(Schema.String) },
       });
 
@@ -123,6 +124,7 @@
           isLoading: Schema.Boolean,
           readOnly: Schema.Boolean,
           disabled: Schema.Boolean,
+          isDialogOpen: Schema.Boolean,
           submits: Schema.Array(Schema.String),
         }),
         message: DateFieldsMessage,
@@ -134,6 +136,7 @@
           isLoading: false,
           readOnly,
           disabled: false,
+          isDialogOpen: true,
           submits: [],
         }),
         update: {
@@ -146,6 +149,7 @@
             $.evolve({ readOnly: (readOnly) => !readOnly }),
           ToggledDisabled: ($) =>
             $.evolve({ disabled: (disabled) => !disabled }),
+          ClosedDialog: ($) => $.evolve({ isDialogOpen: () => false }),
           SubmittedForm: ($, { start }) =>
             $.evolve({
               submits: (submits) => [
@@ -176,10 +180,10 @@
               Dialog(
                 h,
                 {
-                  props: { open: true },
+                  props: { open: model.isDialogOpen },
                   onEmit: {
                     RequestedOpen: () => undefined,
-                    RequestedClose: () => undefined,
+                    RequestedClose: () => DateFieldsMessage.ClosedDialog(),
                     Settled: () => undefined,
                   },
                 },

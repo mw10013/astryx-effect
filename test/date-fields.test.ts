@@ -469,4 +469,24 @@ describe("date fields", () => {
     },
     60_000,
   );
+
+  it.each(["date", "date-time"] as const)(
+    "%s: a press outside its calendar leaves the dialog around it open",
+    async (field) => {
+      const page = await open(field, "dialog");
+      const calendar = page.getByRole("dialog", { name: "Choose date" });
+      const dialog = page.getByRole("dialog", { name: "Booking" });
+      await page.getByRole("button", { name: "Open calendar" }).click();
+      await calendar.waitFor();
+      await focusOnceSettled(page);
+      const pressBackdrop = () => page.mouse.click(5, 5);
+      await pressBackdrop();
+      await calendar.waitFor({ state: "hidden" });
+      await page.waitForTimeout(300);
+      assert.isTrue(await dialog.isVisible());
+      await pressBackdrop();
+      await dialog.waitFor({ state: "hidden" });
+    },
+    60_000,
+  );
 });

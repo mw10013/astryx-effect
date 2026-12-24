@@ -89,7 +89,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { HoldListLayer, keepInputKeys } from "./listField.ts";
+import { HoldPopupLayer, keepInputKeys } from "./listField.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 import { Token } from "./Token.ts";
 
@@ -493,7 +493,7 @@ const HeldTypeahead = Html.component({
           ...combobox,
           showToken,
           positioner: p.part(combobox.positioner, (b) =>
-            open ? b.onMount(HoldListLayer()) : b,
+            open ? b.onMount(HoldPopupLayer()) : b,
           ),
           inputGroup: p.part(combobox.inputGroup, (b) =>
             b

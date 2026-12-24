@@ -1,7 +1,8 @@
 /**
- * What a field that opens a list needs beyond the kit: `Typeahead`,
- * `Tokenizer` and `MultiSelector` draw on kit lists that don't join the kit's
- * stack of layers, and its combobox takes two keys these fields leave alone.
+ * What a field that opens a list or a calendar needs beyond the kit: the
+ * popups of `Typeahead`, `Tokenizer`, `MultiSelector`, `DateInput` and
+ * `DateTimeInput` don't join the kit's stack of layers, and its combobox takes
+ * two keys the list fields leave alone.
  */
 
 import * as Stream from "effect/Stream";
@@ -11,11 +12,11 @@ import * as Mount from "effect/ui/Mount";
 import * as View from "effect/ui/View";
 
 /**
- * On the positioner while the list is open: a press outside is the list's, so
- * a dialog around the field stays open. The kit's list closes itself.
+ * On the positioner while the popup is open: a press outside is the popup's,
+ * so a dialog around the field stays open. The kit's popup closes itself.
  */
-export const HoldListLayer = Mount.makeStream(
-  "HoldListLayer",
+export const HoldPopupLayer = Mount.makeStream(
+  "HoldPopupLayer",
   {},
   (positioner: HTMLElement) =>
     Dismissal.trackDismissal(positioner, { reasons: ["outside-press"] }).pipe(

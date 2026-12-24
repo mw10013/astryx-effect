@@ -101,6 +101,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { HoldPopupLayer } from "./listField.ts";
 import { LOCALE } from "./locale.ts";
 import {
   POPOVER_ENTRANCE,
@@ -952,16 +953,15 @@ export const datePopover = <M>(
   state: CalendarState,
   look: Pick<CalendarLookProps, "dateConstraints">,
   opening: CalendarOpening<M>,
-) =>
-  picker
-    .positioner(
-      withStyleX(elementOf(h, "div"), [
-        layerTextReset.reset,
-        overlayPaddingReset.reset,
-        // Astryx's date popover sits on the field, with no gap.
-        popoverPositionerStyles.base,
-      ]),
-    )
+) => {
+  const positioner = withStyleX(elementOf(h, "div"), [
+    layerTextReset.reset,
+    overlayPaddingReset.reset,
+    // Astryx's date popover sits on the field, with no gap.
+    popoverPositionerStyles.base,
+  ]);
+  return picker
+    .positioner(picker.open ? positioner.onMount(HoldPopupLayer()) : positioner)
     .children(
       withStyleX(
         withThemeProps(picker.popup(elementOf(h, "div")), "popover", {}),
@@ -975,6 +975,7 @@ export const datePopover = <M>(
         .attr("aria-label", "Choose date")
         .children(drawCalendar(h, picker, state, look, opening)),
     );
+};
 
 /** The spinner and the attached status icon at the end of a field's box. */
 export const fieldEnd = <M>(
