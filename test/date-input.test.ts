@@ -167,6 +167,101 @@ describe("DateInput", () => {
     }
   }, 60_000);
 
+  it("keeps a typed date `dateConstraints` or `min` refuses, and shows it as invalid", async () => {
+    const server = await createServer({
+      configFile: false,
+      root: path.join(import.meta.dirname, "date-input-client"),
+      cacheDir: path.join(
+        import.meta.dirname,
+        "../node_modules/.vite/date-input",
+      ),
+      server: { port: 0, host: "127.0.0.1" },
+      logLevel: "silent",
+      plugins: [stylex.vite({ dev: true, classNamePrefix: "app" })],
+    });
+    const browser = await chromium.launch();
+    try {
+      await server.listen();
+      const page = await browser.newPage();
+      await page.goto(`${server.resolvedUrls?.local[0] ?? ""}?weekdays`);
+      const output = page.locator("output");
+      await output.waitFor();
+      const input = page.getByRole("textbox", {
+        name: "Start date",
+        exact: true,
+      });
+      const alert = page.getByRole("alert");
+      const seen = async () => ({
+        output: await output.textContent(),
+        text: await input.inputValue(),
+        ariaInvalid: await input.getAttribute("aria-invalid"),
+        alerts: await alert.allTextContents(),
+      });
+
+      await input.fill("6/7/2025");
+      await input.press("Enter");
+      const saturday = {
+        output: "date=none below=0",
+        text: "6/7/2025",
+        ariaInvalid: "true",
+        alerts: ["Enter an available date"],
+      };
+      assert.deepStrictEqual(await seen(), saturday);
+      await input.press("Tab");
+      assert.deepStrictEqual(await seen(), saturday);
+
+      await input.press("ControlOrMeta+a");
+      await page.keyboard.type("6/9/2025");
+      assert.deepStrictEqual(await seen(), {
+        output: "date=none below=0",
+        text: "6/9/2025",
+        ariaInvalid: null,
+        alerts: [],
+      });
+      await input.press("Enter");
+      assert.deepStrictEqual(await seen(), {
+        output: "date=2025-06-09 below=0",
+        text: "06/09/2025",
+        ariaInvalid: null,
+        alerts: [],
+      });
+
+      await input.fill("5/30/2025");
+      await input.press("Tab");
+      assert.deepStrictEqual(await seen(), {
+        output: "date=2025-06-09 below=0",
+        text: "5/30/2025",
+        ariaInvalid: "true",
+        alerts: ["Enter a date on or after 06/01/2025"],
+      });
+
+      await page.getByRole("button", { name: "Open calendar" }).click();
+      await page
+        .getByRole("button", { name: "Monday, June 9, 2025, selected" })
+        .click();
+      assert.deepStrictEqual(await seen(), {
+        output: "date=2025-06-09 below=0",
+        text: "06/09/2025",
+        ariaInvalid: null,
+        alerts: [],
+      });
+
+      await input.fill("6/8/2025");
+      await input.press("Enter");
+      await input.fill("");
+      await input.press("Enter");
+      assert.deepStrictEqual(await seen(), {
+        output: "date=none below=0",
+        text: "",
+        ariaInvalid: null,
+        alerts: [],
+      });
+    } finally {
+      await browser.close();
+      await server.close();
+    }
+  }, 60_000);
+
   it("reopens its calendar on the value", async () => {
     const server = await createServer({
       configFile: false,
@@ -192,8 +287,7 @@ describe("DateInput", () => {
       });
       const toggle = page.getByRole("button", { name: "Open calendar" });
       const dialog = page.getByRole("dialog", { name: "Choose date" });
-      // The day that has focus once the calendar takes it.
-      const focusedDay = async () => {
+      const waitForFocusedDay = async () => {
         await page.waitForFunction(
           () => document.activeElement?.closest("[role=grid]") !== null,
           undefined,
@@ -206,11 +300,11 @@ describe("DateInput", () => {
 
       await toggle.click();
       assert.strictEqual(
-        await focusedDay(),
+        await waitForFocusedDay(),
         "Wednesday, June 18, 2025, selected",
       );
       await page.keyboard.press("ArrowRight");
-      assert.strictEqual(await focusedDay(), "Thursday, June 19, 2025");
+      assert.strictEqual(await waitForFocusedDay(), "Thursday, June 19, 2025");
       await page.keyboard.press("Escape");
       await dialog.waitFor({ state: "hidden" });
       await input.fill("6/25/2025");
@@ -219,7 +313,7 @@ describe("DateInput", () => {
 
       await toggle.click();
       assert.strictEqual(
-        await focusedDay(),
+        await waitForFocusedDay(),
         "Wednesday, June 25, 2025, selected",
       );
       await page.keyboard.press("ArrowRight");
@@ -230,9 +324,50 @@ describe("DateInput", () => {
       );
       await page.keyboard.press("Enter");
       assert.strictEqual(
-        await focusedDay(),
+        await waitForFocusedDay(),
         "Wednesday, June 25, 2025, selected",
       );
+
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: "Clear Start date" }).click();
+      await toggle.click();
+      assert.strictEqual(await waitForFocusedDay(), "Friday, June 20, 2025");
+    } finally {
+      await browser.close();
+      await server.close();
+    }
+  }, 60_000);
+
+  it("announces a refused date in an `InputGroup`", async () => {
+    const server = await createServer({
+      configFile: false,
+      root: path.join(import.meta.dirname, "date-input-client"),
+      cacheDir: path.join(
+        import.meta.dirname,
+        "../node_modules/.vite/date-input",
+      ),
+      server: { port: 0, host: "127.0.0.1" },
+      logLevel: "silent",
+      plugins: [stylex.vite({ dev: true, classNamePrefix: "app" })],
+    });
+    const browser = await chromium.launch();
+    try {
+      await server.listen();
+      const page = await browser.newPage();
+      await page.goto(`${server.resolvedUrls?.local[0] ?? ""}?weekdays&group`);
+      const output = page.locator("output");
+      await output.waitFor();
+      const input = page.getByRole("textbox", { name: "Trip Start date" });
+
+      await input.fill("6/7/2025");
+      await input.press("Enter");
+      assert.strictEqual(await output.textContent(), "date=none below=0");
+      assert.strictEqual(await input.inputValue(), "6/7/2025");
+      assert.strictEqual(await input.getAttribute("aria-invalid"), "true");
+      assert.deepStrictEqual(await page.getByRole("alert").allTextContents(), [
+        "Enter an available date",
+      ]);
     } finally {
       await browser.close();
       await server.close();

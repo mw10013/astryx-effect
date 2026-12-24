@@ -136,7 +136,6 @@ describe("Calendar", () => {
         "date=2025-06-18 range=none",
       );
 
-      // The next press starts again.
       await day("Monday, June 16, 2025").click();
       await day("Wednesday, June 18, 2025").click();
       assert.strictEqual(

@@ -29,7 +29,8 @@
  * clears the start when `minRangeSpan` refuses one.
  *
  * Tab lands on the value, or a range's start, else today, else the first day
- * in `min` and `max`, until a day has had focus, then on that day.
+ * in `min` and `max`. Once a day has had focus it lands on that day, until
+ * the month changes.
  * When that day is refused, the kit keeps a value, and from any other day
  * takes the next allowed one shown, else the last before it. Astryx goes
  * from a refused value to today, then to the month's first allowed day, and
@@ -321,8 +322,7 @@ const sameDay = (a: Day, b: Day) =>
 const sameMonth = (a: Day, b: Day) =>
   DateTime.getPartUtc(a, "year") === DateTime.getPartUtc(b, "year") &&
   DateTime.getPartUtc(a, "month") === DateTime.getPartUtc(b, "month");
-const toDay = (date: DateTime.DateTime): Day =>
-  DateTime.removeTime(DateTime.toUtc(date));
+const toDay = (date: DateTime.DateTime): Day => DateTime.removeTime(date);
 const addDays = (date: Day, days: number): Day => DateTime.add(date, { days });
 const daysBetween = (a: Day, b: Day) =>
   Math.round(
@@ -546,7 +546,10 @@ const isOutOfBounds = (state: Pick<CalendarState, "min" | "max">, date: Day) =>
 
 /** Astryx's `isDateDisabled`, with a day of another month disabled too. */
 const isUnavailable = (
-  state: CalendarState,
+  state: Pick<
+    CalendarState,
+    "min" | "max" | "anchor" | "minRangeSpan" | "maxRangeSpan"
+  >,
   look: CalendarLookProps,
   date: Day,
 ): boolean => {
@@ -563,6 +566,20 @@ const isUnavailable = (
       return true;
   }
   return (look.dateConstraints ?? []).some((allows) => !allows(date));
+};
+
+/** Why a day can't be picked on its own: out of `min` and `max`, or refused. */
+export const refusalOf = (
+  bounds: Pick<CalendarKitProps, "min" | "max">,
+  look: Pick<CalendarLookProps, "dateConstraints">,
+  date: Day,
+): "out-of-bounds" | "unavailable" | undefined => {
+  const state = { min: nullable(bounds.min), max: nullable(bounds.max) };
+  return isOutOfBounds(state, date)
+    ? "out-of-bounds"
+    : isUnavailable({ ...state, anchor: null }, look, date)
+      ? "unavailable"
+      : undefined;
 };
 
 const inRange = (state: CalendarState, date: Day) =>
@@ -702,11 +719,6 @@ export interface CalendarOpening<M> {
   readonly grid: CalendarGridParts<M>["months"][number]["grid"];
 }
 
-/**
- * The day an opened calendar focuses, as Astryx's does: the value, or a
- * range's start, else today, else the first day allowed. A refused value keeps
- * its place, as the kit's does.
- */
 const openingDay = (
   months: readonly Pick<
     CalendarGridParts<never>["months"][number],

@@ -4,11 +4,11 @@ A date field you can type in, with a button that opens a calendar popover. Typin
 
 ## Sub-features
 
-- `di-type`: Enter or blur commits a typed date. Text that isn't a date stays on Enter and reverts on blur.
+- `di-type`: Enter or blur commits a typed date. One `min`, `max` or `dateConstraints` refuses stays in the field, invalid. Text that isn't a date stays on Enter and reverts on blur.
 - `di-keys`: Enter on the calendar button opens the grid on the selected day. The arrows, Home, End and PageDown move, Enter picks, and focus returns to the button.
 - `di-dismiss`: Escape, the calendar button and an outside press each close the popover without picking.
-- `di-min-invalid`: a date before `min` is refused, typed or in the grid. Clearing the field shows the error, and a new date removes it.
-- `di-weekdays`: the calendar refuses the days `dateConstraints` refuses, but keeps them focusable.
+- `di-min-invalid`: a date before `min` is refused, typed or in the grid. A typed one shows why until the next edit. Clearing the field shows the error, and a new date removes it.
+- `di-weekdays`: the field refuses the days `dateConstraints` refuses, typed or in the grid. The grid keeps them focusable.
 
 ## How to get to it (user POV)
 
@@ -17,7 +17,7 @@ A date field you can type in, with a button that opens a calendar popover. Typin
   - "Sizes, months, status, loading and disabled" (`DateInputStates.ts`): `textbox "Meeting"` (empty, two months, weekdays only), `Saving` (loading) and `Locked` (disabled).
 - The popover is `dialog "Choose date"`. Day buttons are named in full, such as `Friday, December 4, 2026`, with `, selected` after the picked one.
 - The field shows the numeric date of `LOCALE` (`en`, `src/locale.ts`), as `MM/DD/YYYY` with zeros: `12/04/2026`. It also reads `12/1/2026` and ISO `2026-12-20`. It is one plain text input, with no segments to step through.
-- Browser test: `test/date-input.test.ts`, page `test/date-input-client/index.html` (`?weekdays` for `dateConstraints`). It writes `date=<iso|none> below=<n>` to an `<output>`. The calendar itself is in `test/calendar.test.ts`.
+- Browser test: `test/date-input.test.ts`, page `test/date-input-client/index.html` (`?weekdays` for `dateConstraints`, `?group` for an `InputGroup`). It writes `date=<iso|none> below=<n>` to an `<output>`. The calendar itself is in `test/calendar.test.ts`.
 
 ## Driving it with Playwright CLI and inspect
 
@@ -82,7 +82,7 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
-**Dismiss three ways.** Returns `["Escape: focus on Open calendar","button: focus on Open calendar","outside click: closed","Leaves 2026-12-04"]`. The last value shows that nothing was picked.
+**Dismiss three ways.** Returns `["Escape: focus on Open calendar","button: focus on Open calendar","outside click: closed","Leaves 2026-12-04"]`. The last value shows that nothing was picked. Each opening focuses the selected day, not the December 5 that last had focus.
 
 ```sh
 $B --raw run-code 'async (page) => {
@@ -100,13 +100,13 @@ $B --raw run-code 'async (page) => {
   await focused("Open calendar");
   out.push("Escape: focus on Open calendar");
   await toggle.click();
-  await focused("Saturday, December 5, 2026");
+  await focused("Friday, December 4, 2026, selected");
   await page.getByRole("button", { name: "Close calendar", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
   await focused("Open calendar");
   out.push("button: focus on Open calendar");
   await toggle.click();
-  await focused("Saturday, December 5, 2026");
+  await focused("Friday, December 4, 2026, selected");
   await page.getByRole("heading", { name: "DateInput", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
   out.push("outside click: closed");
@@ -115,9 +115,9 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
-**Minimum date and the error.** Returns `["Leaves 2026-12-04",true,true,"",true,"true","Choose a departure date","12/01/2026",null,0]`:
+**Minimum date and the error.** Returns `["11/25/2026","true","Enter a date on or after 11/26/2026","Leaves 2026-12-04",true,true,"",true,"true","Choose a departure date","12/01/2026",null,0]`:
 
-- a typed `11/25/2026` changes nothing, and the field goes back to `12/04/2026` on Enter,
+- a typed `11/25/2026` stays in the field on Enter, with `aria-invalid` and an alert, and changes no value,
 - in the grid, November 25 and Previous month are disabled,
 - after Clear, the field is empty and has focus, `aria-invalid` is `true` and the alert shows,
 - after a new date, the field shows it, and `aria-invalid` and the alert are gone.
@@ -131,7 +131,8 @@ $B --raw run-code 'async (page) => {
   const out = [];
   await field.fill("11/25/2026");
   await page.keyboard.press("Enter");
-  await page.waitForFunction((el) => el.value === "12/04/2026", await field.elementHandle());
+  await page.getByRole("alert").waitFor();
+  out.push(await field.inputValue(), await field.getAttribute("aria-invalid"), await page.getByRole("alert").textContent());
   out.push(await page.getByText(/^Leaves /).textContent());
   await field.fill("11/27/2026");
   await page.keyboard.press("Enter");
@@ -155,7 +156,7 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
-**Weekdays only, two months.** Returns `["Thursday, November 26, 2026",2,"true","",true,"12/08/2026","12/12/2026"]`: the day that gets focus, the grids shown, `aria-disabled` on Saturday, the field and popover after Enter on Saturday (nothing picked, still open), the field after a press on Tuesday, December 8, and the field after typing a Saturday. The last value is a known gap: see Gotchas.
+**Weekdays only, two months.** Returns `["Thursday, November 26, 2026",2,"true","",true,"12/08/2026","12/12/2026","true","Enter an available date"]`: the day that gets focus, the grids shown, `aria-disabled` on Saturday, the field and popover after Enter on Saturday (nothing picked, still open), the field after a press on Tuesday, December 8, then the field, its `aria-invalid` and the alert after typing a Saturday, on Enter and Tab. The value stays December 8.
 
 ```sh
 $B --raw run-code 'async (page) => {
@@ -181,24 +182,25 @@ $B --raw run-code 'async (page) => {
   await field.fill("12/12/2026");
   await page.keyboard.press("Enter");
   await page.keyboard.press("Tab");
-  out.push(await field.inputValue());
+  out.push(await field.inputValue(), await field.getAttribute("aria-invalid"), await page.getByRole("alert").textContent());
   return out;
 }'
 ```
 
 - **Read the messages.** After the keyboard recipe, `list_entries` with `"filter":"messages"` and `"limit":100` shows `ClickedTrigger` on the instance whose path ends `DateInputTrip[]/AstryxDateInput[]/DatePicker[]`, then `RequestedOpenDateInput` on `AstryxDateInput[]`. Each move is a `PressedKey` on `DatePicker[]/DateField[]/Calendar[]`. PageDown also causes `RequestedMonthDateInput`. The pick is `ClickedDay` there, which causes `PickedCalendar`, `PickedDateInput`, `PickedDate` on `DateInputTrip[]` and `RequestedCloseDateInput`.
 - **Read the key.** `get_entry` on the first `PressedKey` shows `{"_tag": "PressedKey", "move": "nextDay"}`, the source `keydown`, and the props `min` and `unavailable`. The message holds the move, not the key's name.
-- **Read a typed date.** `UpdatedInput` and `PressedEnter` (or `BlurredInput`) on `DateField[]`, then `CommittedDateField` on `DatePicker[]` and `PickedDateInput` on `AstryxDateInput[]`. A date before `min` stops at `CommittedDateField`. Text that isn't a date stops at `PressedEnter`.
-- **End state.** After the keyboard recipe, `get_state` on `AstryxDateInput[]` returns `{"open": false, "month": "2027-01-01T00:00:00.000Z"}`, and on `DateInputTrip[]` it returns `{"date": "2027-01-12T00:00:00.000Z"}`.
+- **Read a typed date.** `UpdatedInput` and `PressedEnter` (or `BlurredInput`) on `DateField[]`, then `CommittedDateField` on `DatePicker[]` and `PickedDateInput` on `AstryxDateInput[]`. A refused date also logs `CommittedDateEntry` on `AstryxDateEntry[]` and `RefusedDateInput` on `AstryxDateInput[]`, which keeps its text in `refused` and emits nothing. Text that isn't a date stops at `PressedEnter`.
+- **End state.** After the keyboard recipe, `get_state` on `AstryxDateInput[]` returns `{"open": false, "isOpening": false, "month": "2027-01-01T00:00:00.000Z", "refused": null}`, and on `DateInputTrip[]` it returns `{"date": "2027-01-12T00:00:00.000Z"}`.
 - **Proof.** `$B screenshot --filename .verify/$RUN/date-input.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
-- **Regression.** `vp test run test/date-input.test.ts test/calendar.test.ts`: 3 tests. Add the bug's journey as a new case before the fix.
+- **Regression.** `vp test run test/date-input.test.ts test/calendar.test.ts`: 8 tests. Add the bug's journey as a new case before the fix.
 - **Look.** `vp run parity --only DateInput`: 30 cases. `date-input-value`, `date-input-clear`, `date-input-clear-hover` and `date-input-clear-focus-visible` differ as expected, because the kit shows the numeric date where Astryx shows `June 18, 2025`.
 
 ## Gotchas
 
-- Observed gap: `dateConstraints` doesn't apply to typed dates. "Meeting" accepts `12/12/2026`, a Saturday, and shows no error. The kit documents that `unavailable` applies only to the calendar grid (`DatePicker.ts`), and Astryx's `DateInput` passes its constraint check to the typed field too.
+- The kit's `DatePicker` drops a typed date out of `min` and `max` without an event, and never checks `unavailable` for one. The port reads the input with a second `DateField`, in `DateEntry`, so a typed date logs `UpdatedInput` and `PressedEnter` twice.
+- The error for a refused date shows on Enter or blur, and any edit removes it. Text that isn't a date still reverts on blur with no error.
 - Every closed field has a button named `Open calendar`, and an open one is named `Close calendar`. Use `.first()` for Departure and `.nth(1)` for Meeting only while both are closed.
 - With two months, the days beside a month repeat in both grids, and the copies are disabled. Scope a day to its grid, such as `grid "December 2026"`.
-- After a dismiss, the calendar reopens on the day that last had focus, not on the selected day.
+- Until a day takes focus, the port places the calendar's tab stop itself (`openingDay` in `src/Calendar.ts`), because the kit's `Calendar` keeps the day last focused within a month. The Model's `isOpening` is `true` for that time.
 - A click or ArrowDown in the input doesn't open the popover. The port leaves that out on purpose.
 - The behavior comes from the kit's `DatePicker`, `DateField` and `Calendar` (`node_modules/effect/src/ui/kit/`, whose JSDoc documents it). The port is `src/DateInput.ts`, and `src/Calendar.ts` turns `dateConstraints` into `unavailable`. Don't edit `node_modules`.

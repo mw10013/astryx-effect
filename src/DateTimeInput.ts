@@ -19,7 +19,8 @@
  *
  * The date input is the kit's `DateField`, showing the locale's numeric
  * date, and text either field can't read, or a time out of range, reverts,
- * as `DateInput` and `TimeInput` describe.
+ * as `DateInput` and `TimeInput` describe. A typed day `min`, `max` or
+ * `dateConstraints` refuses stays in the date box, invalid, as `DateInput`'s.
  *
  * Left out: the preset-time list; the bottom sheet and the native pickers
  * under a finger; calendar systems other than Gregorian.
@@ -29,6 +30,7 @@ import { spacingVars } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
+import * as Struct from "effect/Struct";
 import * as Html from "effect/ui/html/Html";
 import * as KitDatePicker from "effect/ui/kit/DatePicker";
 import * as KitTimeField from "effect/ui/kit/TimeField";
@@ -37,16 +39,21 @@ import * as UiSchema from "effect/ui/UiSchema";
 import {
   type CalendarLookProps,
   DateConstraints,
+  refusalOf,
   singleState,
   unavailableDays,
 } from "./Calendar.ts";
 import {
   clearButton,
+  DateEntry,
   datePopover,
   dateSegment,
   fieldEnd,
   focusOnClear,
+  isSameValue,
   monthOf,
+  RefusedDate,
+  refusedEntry,
 } from "./DateInput.ts";
 import {
   type FieldLookProps,
@@ -128,6 +135,9 @@ const DateTimeInputMessage = UiSchema.TaggedEnum({
   RequestedOpenDateTimeInput: {},
   RequestedCloseDateTimeInput: {},
   FocusedDayDateTimeInput: {},
+  EditedDateDateTimeInput: {},
+  RefusedDateDateTimeInput: RefusedDate.fields,
+  ReplacedDayDateTimeInput: {},
   RequestedMonthDateTimeInput: { month: Schema.DateTimeUtc },
   FocusedTimeDateTimeInput: {},
   BlurredTimeDateTimeInput: {},
@@ -215,7 +225,8 @@ const DateBox = Html.ref("AstryxDateTimeInput", "input");
  * dropped, as `TimeInput`'s does, in its Model. It grants each request and
  * passes the day and time on as `Picked`. Its parts are the picker's, `time`,
  * the time field's with its `input`'s arrows and focus and `edits` from
- * `TimeEdits`, `anchor`, the id the popover lines up with, and `clear`.
+ * `TimeEdits`, `anchor`, the id the popover lines up with, `clear`, and
+ * `entry`, `refused` and `opening`, as `DateInput`'s.
  */
 const HeldDateTimeInput = Html.component({
   name: "AstryxDateTimeInput",
@@ -230,6 +241,7 @@ const HeldDateTimeInput = Html.component({
     pendingTime: Schema.NullOr(TimeOfDay),
     timeFocused: Schema.Boolean,
     dropped: Schema.NullOr(Schema.String),
+    refused: Schema.NullOr(RefusedDate),
   }),
   message: DateTimeInputMessage,
   events: DateTimeInputEvents,
@@ -242,6 +254,7 @@ const HeldDateTimeInput = Html.component({
     pendingTime: null,
     timeFocused: false,
     dropped: null,
+    refused: null,
   }),
   update: {
     PickedDateDateTimeInput: ($, { date }) => {
@@ -250,17 +263,23 @@ const HeldDateTimeInput = Html.component({
           DateTimeInputEvents.Picked({ value: null }),
         );
       }
+      if (refusalOf($.props, $.props, date) !== undefined) return $.model;
       const time =
         ($.props.value === null ? null : timeOf($.props.value)) ??
         $.model.pendingTime ??
         $.props.now ??
         TimeOfDay.make("00:00");
-      return $.evolve({ pendingTime: null }).emit(
+      return $.evolve({ pendingTime: null, refused: null }).emit(
         DateTimeInputEvents.Picked({
           value: combine(date, timeForDay(date, time, $.props)),
         }),
       );
     },
+    EditedDateDateTimeInput: ($) =>
+      $.model.refused === null ? $.model : $.evolve({ refused: null }),
+    RefusedDateDateTimeInput: ($, { text, date }) =>
+      $.evolve({ refused: () => ({ text, date }) }),
+    ReplacedDayDateTimeInput: ($) => $.evolve({ refused: null }),
     CommittedTimeDateTimeInput: ($, { time }) => {
       const settled = $.evolve({ dropped: null });
       if (time === null || $.model.dropped !== null) return settled;
@@ -309,8 +328,13 @@ const HeldDateTimeInput = Html.component({
         .emit(DateTimeInputEvents.Picked({ value: null }))
         .run(focusOnClear(DateBox)),
   },
+  onPropsChange: (props, previous) =>
+    isSameValue(props.value, previous.value)
+      ? undefined
+      : DateTimeInputMessage.ReplacedDayDateTimeInput(),
   parts: (p, model) => {
     const props = p.props;
+    const refused = refusedEntry(props, model.refused);
     const anchor = p.id("anchor");
     const day = props.value === null ? null : dayOf(props.value);
     const locked = props.disabled === true || props.readOnly === true;
@@ -347,77 +371,106 @@ const HeldDateTimeInput = Html.component({
           DateTimeInputMessage.RequestedMonthDateTimeInput({ month }),
       },
       parts: (picker) =>
-        p.child(KitTimeField.TimeField, {
+        p.child(DateEntry, {
           props: {
-            value:
-              props.value === null ? model.pendingTime : timeOf(props.value),
-            hourCycle: props.hourCycle,
-            seconds: props.seconds,
-            disabled: props.disabled,
-            readOnly: props.readOnly,
-            locale: LOCALE,
+            ...Struct.pick(props, [
+              "min",
+              "max",
+              "disabled",
+              "readOnly",
+              "dateConstraints",
+            ]),
+            value: day,
           },
           onEmit: {
-            Committed: ({ time }) =>
-              DateTimeInputMessage.CommittedTimeDateTimeInput({ time }),
+            Edited: () => DateTimeInputMessage.EditedDateDateTimeInput(),
+            Refused: ({ text, date }) =>
+              DateTimeInputMessage.RefusedDateDateTimeInput({ text, date }),
           },
-          parts: (time) => {
-            const inputValue = timeText(time, model.dropped, props);
-            return p.child(TimeEdits, {
-              onEmit: {
-                Edited: () => DateTimeInputMessage.EditedTimeDateTimeInput(),
+          parts: (entry) =>
+            p.child(KitTimeField.TimeField, {
+              props: {
+                value:
+                  props.value === null
+                    ? model.pendingTime
+                    : timeOf(props.value),
+                hourCycle: props.hourCycle,
+                seconds: props.seconds,
+                disabled: props.disabled,
+                readOnly: props.readOnly,
+                locale: LOCALE,
               },
-              parts: ({ edits }) => ({
-                ...picker,
-                input: p.part(picker.input, (b) => b.ref(DateBox)),
-                timeFocused: model.timeFocused,
-                anchor,
-                opening: {
-                  isOpening: model.isOpening,
-                  grid: p.part("table", (b) =>
-                    b.on("focusin", () =>
-                      DateTimeInputMessage.FocusedDayDateTimeInput(),
+              onEmit: {
+                Committed: ({ time }) =>
+                  DateTimeInputMessage.CommittedTimeDateTimeInput({ time }),
+              },
+              parts: (time) => {
+                const inputValue = timeText(time, model.dropped, props);
+                return p.child(TimeEdits, {
+                  onEmit: {
+                    Edited: () =>
+                      DateTimeInputMessage.EditedTimeDateTimeInput(),
+                  },
+                  parts: ({ edits }) => ({
+                    ...picker,
+                    input: p.part(picker.input, (b) =>
+                      refused === undefined
+                        ? b.ref(DateBox)
+                        : b.ref(DateBox).value(refused.text),
                     ),
-                  ),
-                },
-                time: {
-                  ...time,
-                  inputValue,
-                  edits,
-                  input: p.part(time.input, (b) =>
-                    b
-                      .value(inputValue)
-                      .on("focus", () =>
-                        DateTimeInputMessage.FocusedTimeDateTimeInput(),
-                      )
-                      .on("blur", () =>
-                        DateTimeInputMessage.BlurredTimeDateTimeInput(),
-                      )
-                      .on(
-                        "keydown",
-                        (key) => {
-                          const up = locked ? undefined : stepKey(key);
-                          return up === undefined
-                            ? undefined
-                            : DateTimeInputMessage.SteppedTimeDateTimeInput({
-                                up,
-                                text: time.inputValue,
-                              });
-                        },
-                        { preventDefault: true },
+                    entry,
+                    refused,
+                    timeFocused: model.timeFocused,
+                    anchor,
+                    opening: {
+                      isOpening: model.isOpening,
+                      grid: p.part("table", (b) =>
+                        b.on("focusin", () =>
+                          DateTimeInputMessage.FocusedDayDateTimeInput(),
+                        ),
                       ),
-                  ),
-                },
-                clear: p.part("button", (b) =>
-                  b
-                    .attr("type", "button")
-                    .on("click", () =>
-                      DateTimeInputMessage.ClearedDateTimeInput(),
+                    },
+                    time: {
+                      ...time,
+                      inputValue,
+                      edits,
+                      input: p.part(time.input, (b) =>
+                        b
+                          .value(inputValue)
+                          .on("focus", () =>
+                            DateTimeInputMessage.FocusedTimeDateTimeInput(),
+                          )
+                          .on("blur", () =>
+                            DateTimeInputMessage.BlurredTimeDateTimeInput(),
+                          )
+                          .on(
+                            "keydown",
+                            (key) => {
+                              const up = locked ? undefined : stepKey(key);
+                              return up === undefined
+                                ? undefined
+                                : DateTimeInputMessage.SteppedTimeDateTimeInput(
+                                    {
+                                      up,
+                                      text: time.inputValue,
+                                    },
+                                  );
+                            },
+                            { preventDefault: true },
+                          ),
+                      ),
+                    },
+                    clear: p.part("button", (b) =>
+                      b
+                        .attr("type", "button")
+                        .on("click", () =>
+                          DateTimeInputMessage.ClearedDateTimeInput(),
+                        ),
                     ),
-                ),
-              }),
-            });
-          },
+                  }),
+                });
+              },
+            }),
         }),
     });
   },
@@ -487,11 +540,11 @@ export const DateTimeInputOmittedProps = {
   onEntryErrorChange: {
     rule: "kit-owns-it",
     reason:
-      "Text the kit's fields can't read, or a time out of range, reverts, so no entry error arises.",
+      "The field words a refused day itself, and text the kit's fields can't read, or a time out of range, reverts.",
   },
   entryErrorBehavior: {
     rule: "kit-owns-it",
-    reason: "No entry error arises; see `onEntryErrorChange`.",
+    reason: "The kit's fields commit on Enter or blur, so an error shows then.",
   },
   timeOptionInterval: {
     rule: "out-of-scope",
@@ -583,8 +636,11 @@ export const DateTimeInput = <M>(
       TextField(h, {
         id: "date-time-input",
         look: { ...options, statusVariant: "detached" },
-        props: { disabled: props.disabled, invalid },
-        error: options.error,
+        props: {
+          disabled: props.disabled,
+          invalid: field.refused === undefined ? invalid : true,
+        },
+        error: field.refused?.message ?? options.error,
         control: ({ control, status, isDisabled, describedBy }) => {
           const isOff = isDisabled || isLoading;
           const { time } = field;
@@ -607,10 +663,15 @@ export const DateTimeInput = <M>(
                   props: { size, status },
                 },
                 xstyle: segmentStyles(size, status, isOff),
-                input: withStyleX(field.input(control(h.input)), [
-                  textInputStyles.input,
-                  isOff && textInputStyles.inputDisabled,
-                ])
+                input: withStyleX(
+                  field.input(
+                    field.entry.reader(field.entry.edits(control(h.input))),
+                  ),
+                  [
+                    textInputStyles.input,
+                    isOff && textInputStyles.inputDisabled,
+                  ],
+                )
                   .attr("type", "text")
                   .attr("placeholder", options.placeholder ?? "Select a date")
                   .attr("autocomplete", "off")

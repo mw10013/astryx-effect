@@ -278,8 +278,8 @@ const RangeButton = Html.ref("AstryxDateRangeInput", "button");
  * in its Model. It grants each request and passes the range on as
  * `Picked`, closing the popover. Its parts are the popover's, `calendar`,
  * the calendar's, `anchor`, the id the popover lines up with, `button`,
- * the field's button before `trigger`, `clear`, and `preset`, a button that
- * picks a range.
+ * the field's button before `trigger`, `clear`, `preset`, a button that
+ * picks a range, and `opening`, for `drawCalendar`.
  */
 const HeldDateRangeInput = Html.component({
   name: "AstryxDateRangeInput",
