@@ -1,0 +1,27 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Table column filters</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Effect from "effect/Effect";
+      import * as Layer from "effect/Layer";
+      import * as BrowserHost from "effect/ui/html/BrowserHost";
+
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { TableColumnFilters } from "../../site/showcase/table/examples/TableColumnFilters.ts";
+
+      BrowserHost.mount(
+        TableColumnFilters,
+        {},
+        document.querySelector("#mounted"),
+        { head: false, key: "column-filters" },
+      ).pipe(Layer.launch, Effect.runFork);
+    </script>
+  </body>
+</html>
