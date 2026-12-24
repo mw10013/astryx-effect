@@ -1,32 +1,15 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Slider`, ported from Astryx 0.7.23 `Slider/Slider.tsx` to an
- * Effect UI view function over the kit's `Slider` and `Field`. The field
- * around it, its label, description and message box, is `field.ts`'s, with
- * the message box detached, as Astryx's slider draws it.
+ * Astryx's `Slider`: the kit's `Slider` inside its `Field`, with the look of
+ * Astryx 0.7.23 `Slider/Slider.tsx`.
  *
- * The behavior props, `key`, `props`, `onEmit` and `error`, are the kit's,
- * as `effect/ui/kit/Slider` and `effect/ui/kit/Field` document them: the
- * value, `min`, `max`, `step`, `orientation`, `minStepsBetweenValues`,
- * `disabled` and `invalid`. A number draws one thumb; a pair draws a range
- * with two, named "Minimum value" and "Maximum value" under the label. The
- * slider emits the kit's `Moved` for each value and `Committed` once a drag
- * or a key press ends.
+ * The behavior is the kit's, as `effect/ui/kit/Slider` and
+ * `effect/ui/kit/Field` document it. The kit measures the pointer inside the
+ * control's padding, which insets the thumb's travel by half a thumb.
  *
- * Each thumb holds the kit's visually hidden range input, which takes focus,
- * the keys and the form value. The thumb's travel is inset by half a thumb
- * at each end, as Astryx's is: the control's inline padding, which the kit
- * measures the pointer inside, and the box the thumbs and the fill sit in.
- *
- * The value tooltip is drawn on the thumb itself, shown while the pointer is
- * over the thumb or its input has focus, which a drag gives it; it is hidden
- * from assistive technology, which hears `aria-valuetext`.
- *
- * Left out: a disabled thumb is natively `disabled`, as the kit makes it, so
- * it leaves the tab order, where Astryx keeps it focusable; UISlider's touch
- * tracking, its larger touch targets, coast and tap-to-set; the tooltip's
- * entrance animation.
+ * Left out: UISlider's touch tracking, its larger touch targets, coast and
+ * tap-to-set; the tooltip's entrance animation.
  */
 
 import {
@@ -46,6 +29,7 @@ import * as KitSlider from "effect/ui/kit/Slider";
 import type * as View from "effect/ui/View";
 
 import {
+  type FieldControl,
   type FieldLookProps,
   type FieldLookStatusType,
   type FieldStatusType,
@@ -53,6 +37,7 @@ import {
 } from "./field.ts";
 import {
   elementOf,
+  type ElementOf,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -454,9 +439,8 @@ const longestText = (
  * and the focused one, so a view that draws several gives each a `key`.
  */
 export const Slider = <M>(h: Html.H<M>, props: SliderProps<M>) => {
-  const { value, invalid: _invalid, ...kitProps } = props.props;
-  const isRange = typeof value !== "number";
-  const values: readonly number[] = isRange ? value : [value];
+  const { invalid: _invalid, ...kitProps } = props.props;
+  const isRange = typeof kitProps.value !== "number";
   const min = kitProps.min ?? 0;
   const max = kitProps.max ?? 100;
   const step = kitProps.step ?? 1;
@@ -465,201 +449,200 @@ export const Slider = <M>(h: Html.H<M>, props: SliderProps<M>) => {
   const valueDisplay = props.valueDisplay ?? "tooltip";
   const format = props.formatValue ?? String;
   const marks = props.marks ?? [];
-  const labelId = h.id("slider-label", props.label);
-  return TextField(h, {
+  const field = {
     id: "slider",
     key: props.key,
     look: { ...props, statusVariant: "detached" },
     props: props.props,
     error: props.error,
     describesRequired: true,
-    // A range is a group of two thumbs that the label names; a single
-    // thumb's input is the field's control, which the label points at.
-    label: isRange ? elementOf(h, "div").attr("id", labelId) : undefined,
-    control: ({ control, member, isDisabled, describedBy }) =>
-      KitSlider.Slider(h, {
-        props: {
-          ...kitProps,
-          value: isRange ? [...value] : value,
-          disabled: isDisabled,
-        },
-        onEmit: props.onEmit,
-        view: (slider) => {
-          const shownMarks = marks.map((mark) => {
-            const at = `${String(Number(percentOf(mark.value, min, max).toFixed(3)))}%`;
-            const position = isHorizontal
-              ? { insetInlineStart: at }
-              : { bottom: at };
-            const isFilled = isRange
-              ? mark.value >= slider.values[0] && mark.value <= slider.values[1]
-              : mark.value <= slider.values[0];
-            return elementOf(h, "div").children(
+  } as const;
+  const draw = (
+    { control, member, isDisabled, describedBy }: FieldControl,
+    root: ElementOf<M, "div">,
+  ) =>
+    KitSlider.Slider(h, {
+      props: { ...kitProps, disabled: isDisabled },
+      onEmit: props.onEmit,
+      view: (slider) => {
+        const shownMarks = marks.map((mark) => {
+          const at = `${String(Number(percentOf(mark.value, min, max).toFixed(3)))}%`;
+          const position = isHorizontal
+            ? { insetInlineStart: at }
+            : { bottom: at };
+          const isFilled = isRange
+            ? mark.value >= slider.values[0] && mark.value <= slider.values[1]
+            : mark.value <= slider.values[0];
+          return elementOf(h, "div").children(
+            withStyleX(
+              elementOf(h, "div"),
+              [
+                styles.mark,
+                isHorizontal ? styles.markHorizontal : styles.markVertical,
+                isFilled && styles.markFilled,
+              ],
+              position,
+            ).attr("data-mark-value", String(mark.value)),
+            mark.label !== undefined &&
+              mark.label !== "" &&
               withStyleX(
-                elementOf(h, "div"),
+                elementOf(h, "span"),
                 [
-                  styles.mark,
-                  isHorizontal ? styles.markHorizontal : styles.markVertical,
-                  isFilled && styles.markFilled,
+                  styles.markLabel,
+                  isHorizontal
+                    ? styles.markLabelHorizontal
+                    : styles.markLabelVertical,
                 ],
                 position,
-              ).attr("data-mark-value", String(mark.value)),
-              mark.label !== undefined &&
-                mark.label !== "" &&
-                withStyleX(
-                  elementOf(h, "span"),
-                  [
-                    styles.markLabel,
-                    isHorizontal
-                      ? styles.markLabelHorizontal
-                      : styles.markLabelVertical,
-                  ],
-                  position,
-                ).children(mark.label),
-            );
-          });
-          const thumbs = values.map((_, index) => {
-            const isActive = slider.activeThumbIndex === index;
-            const shown = slider.values[index] ?? 0;
-            const input = (isRange ? member(h.input) : control(h.input))
-              .attr("aria-label", isRange ? THUMB_NAMES[index] : undefined)
-              .attr("aria-valuetext", props.formatValue?.(shown))
-              .attr("aria-describedby", describedBy)
-              .attr("name", props.htmlName);
-            const element = withStyleX(
-              withThemeProps(elementOf(h, "div"), "slider-thumb", {
+              ).children(mark.label),
+          );
+        });
+        const thumbs = slider.values.map((shown, index) => {
+          const isActive = slider.activeThumbIndex === index;
+          const input = (isRange ? member(h.input) : control(h.input))
+            .attr("aria-label", isRange ? THUMB_NAMES[index] : undefined)
+            .attr("aria-valuetext", props.formatValue?.(shown))
+            .attr("aria-describedby", describedBy)
+            .attr("name", props.htmlName);
+          const element = withStyleX(
+            withThemeProps(elementOf(h, "div"), "slider-thumb", {
+              orientation,
+              disabled: isDisabled ? "disabled" : undefined,
+            }),
+            [
+              styles.thumb,
+              isHorizontal ? styles.thumbHorizontal : styles.thumbVertical,
+              !isDisabled && styles.thumbHover,
+              !isDisabled && slider.dragging && isActive && styles.thumbPressed,
+              focusOutlineStyles.focusWithin,
+              isDisabled && styles.thumbDisabled,
+            ],
+          );
+          return slider.thumb({ element, input, index }).children(
+            valueDisplay === "tooltip" &&
+              withStyleX(elementOf(h, "span"), [
+                tooltipStyles.anchor,
+                isHorizontal ? tooltipStyles.above : tooltipStyles.start,
+                isActive && tooltipStyles.shown,
+              ])
+                .attr("aria-hidden", "true")
+                .children(
+                  withStyleX(
+                    elementOf(h, "span"),
+                    tooltipStyles.bubble,
+                  ).children(format(shown)),
+                ),
+          );
+        });
+        const reserve = "0".repeat(longestText(format, min, max, step));
+        return slider
+          .root(
+            withStyleX(
+              withThemeProps(root, "slider", {
                 orientation,
                 disabled: isDisabled ? "disabled" : undefined,
               }),
               [
-                styles.thumb,
-                isHorizontal ? styles.thumbHorizontal : styles.thumbVertical,
-                !isDisabled && styles.thumbHover,
-                !isDisabled &&
-                  slider.dragging &&
-                  isActive &&
-                  styles.thumbPressed,
-                focusOutlineStyles.focusWithin,
-                isDisabled && styles.thumbDisabled,
+                styles.sliderRow,
+                isHorizontal &&
+                  marks.some((mark) => (mark.label ?? "") !== "") &&
+                  styles.sliderRowMarkLabels,
               ],
-            );
-            return slider
-              .thumb({ element, input, index: isRange ? index : undefined })
+            ),
+          )
+          .children(
+            slider
+              .control(
+                withStyleX(
+                  withThemeProps(elementOf(h, "div"), "slider-control", {
+                    orientation,
+                    disabled: isDisabled ? "disabled" : undefined,
+                  }),
+                  [
+                    styles.control,
+                    isHorizontal
+                      ? styles.controlHorizontal
+                      : styles.controlVertical,
+                    isDisabled && styles.controlDisabled,
+                    props.controlXstyle,
+                  ],
+                ),
+              )
               .children(
-                valueDisplay === "tooltip" &&
-                  withStyleX(elementOf(h, "span"), [
-                    tooltipStyles.anchor,
-                    isHorizontal ? tooltipStyles.above : tooltipStyles.start,
-                    isActive && tooltipStyles.shown,
-                  ])
-                    .attr("aria-hidden", "true")
-                    .children(
-                      withStyleX(
-                        elementOf(h, "span"),
-                        tooltipStyles.bubble,
-                      ).children(format(shown)),
-                    ),
-              );
-          });
-          const reserve = "0".repeat(longestText(format, min, max, step));
-          return slider
-            .root(
-              withStyleX(
-                withThemeProps(elementOf(h, "div"), "slider", {
-                  orientation,
-                  disabled: isDisabled ? "disabled" : undefined,
-                }),
-                [
-                  styles.sliderRow,
-                  isHorizontal &&
-                    marks.some((mark) => (mark.label ?? "") !== "") &&
-                    styles.sliderRowMarkLabels,
-                ],
-              ).attr("aria-labelledby", isRange ? labelId : undefined),
-            )
-            .children(
-              slider
-                .control(
+                slider.track(
                   withStyleX(
-                    withThemeProps(elementOf(h, "div"), "slider-control", {
+                    withThemeProps(elementOf(h, "div"), "slider-track", {
                       orientation,
-                      disabled: isDisabled ? "disabled" : undefined,
                     }),
                     [
-                      styles.control,
+                      styles.track,
                       isHorizontal
-                        ? styles.controlHorizontal
-                        : styles.controlVertical,
-                      isDisabled && styles.controlDisabled,
-                      props.controlXstyle,
+                        ? styles.trackHorizontal
+                        : styles.trackVertical,
                     ],
+                  ).attr("aria-hidden", "true"),
+                ),
+                marks.length > 0 &&
+                  withStyleX(elementOf(h, "div"), [
+                    styles.marks,
+                    isHorizontal
+                      ? styles.marksHorizontal
+                      : styles.marksVertical,
+                  ])
+                    .attr("aria-hidden", "true")
+                    .children(...shownMarks),
+                withStyleX(elementOf(h, "div"), [
+                  styles.travel,
+                  isHorizontal
+                    ? styles.travelHorizontal
+                    : styles.travelVertical,
+                ]).children(
+                  slider.indicator(
+                    withStyleX(elementOf(h, "div"), [
+                      styles.fill,
+                      isHorizontal
+                        ? [
+                            styles.fillHorizontal,
+                            !isRange && styles.fillSingleHorizontal,
+                          ]
+                        : [
+                            styles.fillVertical,
+                            !isRange && styles.fillSingleVertical,
+                          ],
+                    ]).attr("aria-hidden", "true"),
                   ),
+                  ...thumbs,
+                ),
+              ),
+            valueDisplay === "text" &&
+              slider
+                .value(
+                  withStyleX(elementOf(h, "output"), [
+                    styles.textValue,
+                    styles.textValueReserve(
+                      `${String(
+                        (isRange ? `${reserve} – ${reserve}` : reserve).length +
+                          1,
+                      )}ch`,
+                    ),
+                  ]),
                 )
                 .children(
-                  slider.track(
-                    withStyleX(
-                      withThemeProps(elementOf(h, "div"), "slider-track", {
-                        orientation,
-                      }),
-                      [
-                        styles.track,
-                        isHorizontal
-                          ? styles.trackHorizontal
-                          : styles.trackVertical,
-                      ],
-                    ).attr("aria-hidden", "true"),
-                  ),
-                  marks.length > 0 &&
-                    withStyleX(elementOf(h, "div"), [
-                      styles.marks,
-                      isHorizontal
-                        ? styles.marksHorizontal
-                        : styles.marksVertical,
-                    ])
-                      .attr("aria-hidden", "true")
-                      .children(...shownMarks),
-                  withStyleX(elementOf(h, "div"), [
-                    styles.travel,
-                    isHorizontal
-                      ? styles.travelHorizontal
-                      : styles.travelVertical,
-                  ]).children(
-                    slider.indicator(
-                      withStyleX(elementOf(h, "div"), [
-                        styles.fill,
-                        isHorizontal
-                          ? [
-                              styles.fillHorizontal,
-                              !isRange && styles.fillSingleHorizontal,
-                            ]
-                          : [
-                              styles.fillVertical,
-                              !isRange && styles.fillSingleVertical,
-                            ],
-                      ]).attr("aria-hidden", "true"),
-                    ),
-                    ...thumbs,
-                  ),
+                  isRange
+                    ? `${format(slider.values[0])} – ${format(slider.values[1])}`
+                    : format(slider.values[0]),
                 ),
-              valueDisplay === "text" &&
-                slider
-                  .value(
-                    withStyleX(elementOf(h, "output"), [
-                      styles.textValue,
-                      styles.textValueReserve(
-                        `${String(
-                          (isRange ? `${reserve} – ${reserve}` : reserve)
-                            .length + 1,
-                        )}ch`,
-                      ),
-                    ]),
-                  )
-                  .children(
-                    isRange
-                      ? `${format(slider.values[0])} – ${format(slider.values[1])}`
-                      : format(slider.values[0]),
-                  ),
-            );
-        },
-      }),
-  });
+          );
+      },
+    });
+  return isRange
+    ? TextField(h, {
+        ...field,
+        isGroup: true,
+        control: (range) => draw(range, range.group(elementOf(h, "div"))),
+      })
+    : TextField(h, {
+        ...field,
+        control: (single) => draw(single, elementOf(h, "div")),
+      });
 };

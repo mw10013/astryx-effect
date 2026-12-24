@@ -1,21 +1,10 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Token`, its look ported from Astryx 0.7.23 `Token/Token.tsx` and
- * its two actions drawn on the kit's `Button`: the token's own press, and
- * the remove button. The styles are copied, since Astryx keeps them private,
- * and so is the focus-owner ring of `privateAttributes/focusOwner.stylex.ts`,
- * which rings the token when its inner button has keyboard focus.
+ * Astryx's `Token`: a label whose press and remove button are each the kit's
+ * `Button`, with the look of Astryx 0.7.23 `Token/Token.tsx`.
  *
- * With `onPress`, the token is a `<span>` holding an invisible `<button>`
- * around the label, as Astryx's is with `onClick`. Astryx's container passes
- * a click anywhere on the token to that button; Effect UI's click payload
- * has no target to tell a click on Remove apart, so here the button's
- * `::after` stretches over the token instead, under the remove button and
- * the end content.
- *
- * A disabled token's buttons stay focusable, with `aria-disabled`, as
- * Astryx's do.
+ * The behavior is the kit's, as `effect/ui/kit/Button` documents it.
  *
  * Left out: the link token (`href`); the touch press feedback; the focus
  * handoff between a link token's structures; the Tokenizer's naming context.
@@ -273,7 +262,7 @@ export interface TokenLookProps<M> {
   readonly color?: TokenColor | undefined;
   /** Drawn before the label. */
   readonly icon?: View.Input<M>;
-  /** Dims the token; its buttons stay focusable and send nothing. */
+  /** Dims the token and disables its buttons. */
   readonly isDisabled?: boolean | undefined;
   /** The token's `aria-description`. */
   readonly description?: string | undefined;
@@ -335,9 +324,7 @@ export const Token = <M>(
   const isDisabled = props.isDisabled === true;
   const isLabelHidden = props.isLabelHidden === true;
   const isButton = props.onPress !== undefined;
-  const disabledProps = isDisabled
-    ? { disabled: true, focusableWhenDisabled: true }
-    : undefined;
+  const buttonProps = { disabled: isDisabled };
   const dir = cutTextDirection(props.label);
   const label = withStyleX(elementOf(h, "span"), [
     styles.label,
@@ -368,7 +355,7 @@ export const Token = <M>(
       ? props.onRemove !== undefined &&
         KitButton.Button(h, {
           element: remove(elementOf(h, "button")),
-          props: disabledProps,
+          props: buttonProps,
           onPress: props.onRemove,
         })
       : remove(props.removeElement);
@@ -402,7 +389,7 @@ export const Token = <M>(
       ])
         .attr(FOCUS_OWNER, "")
         .children(label),
-      props: disabledProps,
+      props: buttonProps,
       onPress: props.onPress,
     }),
     endSlot,
