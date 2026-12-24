@@ -478,6 +478,10 @@ export const SelectorOmittedProps = {
     rule: "react-runtime",
     reason: "A React render function; the kit's `value` part draws the label.",
   },
+  renderTrigger: {
+    rule: "out-of-scope",
+    reason: "A trigger of the caller's own, which no caller draws.",
+  },
   indicatorPosition: {
     rule: "out-of-scope",
     reason: "The check at the option's start, which no caller draws.",

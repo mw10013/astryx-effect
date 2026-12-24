@@ -119,7 +119,6 @@ export const MultiSelectorOption = Schema.Union([
 ]);
 export type MultiSelectorOption = typeof MultiSelectorOption.Type;
 
-const LAYER_OPEN = ':has([aria-expanded="true"])';
 const COARSE = "@media (pointer: coarse)";
 const FORCED_COLORS = "@media (forced-colors: active)";
 const IOS = "@supports (-webkit-touch-callout: none)";
@@ -242,20 +241,7 @@ const styles = stylex.create({
       ":focus-within": "none",
     },
     fontWeight: fontWeightVars["--font-weight-medium"],
-    transitionProperty: {
-      default: "background-image, background-color, color, opacity, transform",
-      [LAYER_OPEN]: "background-image, background-color, color, opacity",
-    },
-    "--_astryx-press-scale": "initial",
-    transform: {
-      default: "scale(1)",
-      [`:active:not(${LAYER_OPEN})`]: {
-        default: "scale(var(--_astryx-press-scale, 0.98))",
-        [COARSE]: "scale(1)",
-      },
-      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]:
-        "scale(var(--_astryx-press-scale, 0.98))",
-    },
+    transitionProperty: "background-image, background-color, color, opacity",
   },
   secondary: {
     borderWidth: 0,
@@ -269,28 +255,10 @@ const styles = stylex.create({
       ":focus-within": "none",
     },
     fontWeight: fontWeightVars["--font-weight-medium"],
-    transitionProperty: {
-      default: "background-image, background-color, color, opacity, transform",
-      [LAYER_OPEN]: "background-image, background-color, color, opacity",
-    },
-    "--_astryx-press-scale": "initial",
-    transform: {
-      default: "scale(1)",
-      [`:active:not(${LAYER_OPEN})`]: {
-        default: "scale(var(--_astryx-press-scale, 0.98))",
-        [COARSE]: "scale(1)",
-      },
-      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]:
-        "scale(var(--_astryx-press-scale, 0.98))",
-    },
+    transitionProperty: "background-image, background-color, color, opacity",
   },
   ghostDisabled: {
     backgroundImage: "none",
-    transform: {
-      default: "none",
-      ":active": "none",
-      '[data-astryx-press="on"]': "none",
-    },
   },
   readOnly: {
     cursor: "default",

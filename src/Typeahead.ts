@@ -264,6 +264,10 @@ const clearStyles = stylex.create({
     height: "20px",
     flexShrink: 0,
   },
+  glyphPointer: {
+    display: "contents",
+    pointerEvents: "auto",
+  },
 });
 
 // Copied from Astryx 0.7.35 `Popover/usePopover.tsx`: the popover's surface.
@@ -712,14 +716,19 @@ export const Typeahead = <M>(h: Html.H<M>, options: TypeaheadOptions<M>) => {
                     variant: "ghost",
                     size: "sm",
                     isIconOnly: true,
-                    icon: withThemeProps(
-                      Icon(h, {
-                        icon: "close",
-                        color: "secondary",
-                        size: "sm",
-                      }),
-                      "input-clear-icon",
-                      {},
+                    icon: withStyleX(
+                      elementOf(h, "span"),
+                      clearStyles.glyphPointer,
+                    ).children(
+                      withThemeProps(
+                        Icon(h, {
+                          icon: "close",
+                          color: "secondary",
+                          size: "sm",
+                        }),
+                        "input-clear-icon",
+                        {},
+                      ),
                     ),
                     element: withThemeProps(clear, "input-clear-button", {}),
                     xstyle: clearStyles.button,
