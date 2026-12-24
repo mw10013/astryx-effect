@@ -1,1 +1,1 @@
-export { draw } from "../AppShell/effect.ts";
+export { draw } from "#behavior/subjects/AppShell/effect.ts";
