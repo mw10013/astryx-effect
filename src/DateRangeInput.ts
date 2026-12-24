@@ -51,7 +51,7 @@ import {
   rangeCalendarFields,
   rangeState,
 } from "./Calendar.ts";
-import { clearButton } from "./DateInput.ts";
+import { clearButton, focusOnClear } from "./DateInput.ts";
 import {
   type FieldLookProps,
   type FieldLookStatusType,
@@ -235,7 +235,8 @@ export const DateRangeInputEvents = UiSchema.TaggedEnum({
 });
 
 const DateRangeInputMessage = UiSchema.TaggedEnum({
-  PickedDateRangeInput: { range: Schema.NullOr(Range) },
+  PickedDateRangeInput: { range: Range },
+  ClearedDateRangeInput: {},
   RequestedOpenDateRangeInput: {},
   RequestedCloseDateRangeInput: {},
   RequestedMonthDateRangeInput: { month: Schema.DateTimeUtc },
@@ -269,12 +270,15 @@ const monthOf = (props: DateRangeInputProps) => {
     : clamped;
 };
 
+const RangeButton = Html.ref("AstryxDateRangeInput", "button");
+
 /**
  * The kit's `Popover` around its `RangeCalendar`, with `open` and the month
  * in its Model. It grants each request and passes the range on as
  * `Picked`, closing the popover. Its parts are the popover's, `calendar`,
- * the calendar's, `anchor`, the id the popover lines up with, `clear`, and
- * `preset`, a button that picks a range.
+ * the calendar's, `anchor`, the id the popover lines up with, `button`,
+ * the field's button before `trigger`, `clear`, and `preset`, a button that
+ * picks a range.
  */
 const HeldDateRangeInput = Html.component({
   name: "AstryxDateRangeInput",
@@ -288,6 +292,10 @@ const HeldDateRangeInput = Html.component({
   update: {
     PickedDateRangeInput: ($, { range }) =>
       $.evolve({ open: false }).emit(DateRangeInputEvents.Picked({ range })),
+    ClearedDateRangeInput: ($) =>
+      $.evolve({ open: false })
+        .emit(DateRangeInputEvents.Picked({ range: null }))
+        .run(focusOnClear(RangeButton)),
     RequestedOpenDateRangeInput: ($) =>
       $.props.disabled === true
         ? $.model
@@ -327,11 +335,12 @@ const HeldDateRangeInput = Html.component({
             ...popover,
             calendar,
             anchor,
+            button: p.part("button", (b) => b.ref(RangeButton)),
             clear: p.part("button", (b) =>
               b
                 .attr("type", "button")
                 .on("click", () =>
-                  DateRangeInputMessage.PickedDateRangeInput({ range: null }),
+                  DateRangeInputMessage.ClearedDateRangeInput(),
                 ),
             ),
             preset: p.part(
@@ -555,7 +564,7 @@ export const DateRangeInput = <M>(
               withStyleX(
                 control(
                   field.trigger({
-                    element: elementOf(h, "button"),
+                    element: field.button(elementOf(h, "button")),
                     disabled: isOff,
                   }),
                 ),

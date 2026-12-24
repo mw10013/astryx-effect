@@ -35,8 +35,11 @@ import * as stylex from "@stylexjs/stylex";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
+import * as Command from "effect/ui/Command";
 import * as Html from "effect/ui/html/Html";
+import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as KitDatePicker from "effect/ui/kit/DatePicker";
+import type * as Renderer from "effect/ui/Renderer";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
@@ -167,6 +170,19 @@ export const monthOf = (
 };
 
 /**
+ * Moves focus to `target` as the clear button is pressed, as Astryx's
+ * `handleClear` does: the button leaves with the value, and its focus would
+ * fall to the page.
+ */
+export const focusOnClear = <N extends HTMLElement>(target: Renderer.Ref<N>) =>
+  HtmlCommand.Focus.make({
+    ref: target,
+    options: { preventScroll: true },
+  }).pipe(Command.asNoop);
+
+const DateBox = Html.ref("AstryxDateInput", "input");
+
+/**
  * The kit's `DatePicker` with `open` and its month in its Model. It grants
  * each request and passes `Picked` on. Its parts are the kit's, `anchor`,
  * the id the popover lines up with, and `clear`, the clear button.
@@ -189,7 +205,8 @@ const HeldDateInput = Html.component({
       $.evolve({ open: true, month: monthOf($.props) }),
     RequestedCloseDateInput: ($) => $.evolve({ open: false }),
     RequestedMonthDateInput: ($, { month }) => $.evolve({ month }),
-    ClearedDateInput: ($) => $.emit(DateInputEvents.Picked({ date: null })),
+    ClearedDateInput: ($) =>
+      $.emit(DateInputEvents.Picked({ date: null })).run(focusOnClear(DateBox)),
   },
   parts: (p, model) => {
     const anchor = p.id("anchor");
@@ -216,6 +233,7 @@ const HeldDateInput = Html.component({
       },
       parts: (picker) => ({
         ...picker,
+        input: p.part(picker.input, (b) => b.ref(DateBox)),
         anchor,
         clear: p.part("button", (b) =>
           b
