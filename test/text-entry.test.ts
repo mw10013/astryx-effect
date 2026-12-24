@@ -125,6 +125,14 @@ const takesKeys = (box: Box, state: Rules) =>
     state.beganWhileLoading ||
     shownRefusal(box, state) !== undefined);
 
+const isSameEntry = (box: Box, a: string | null, b: string | null) =>
+  isTime(box) ? a === b : a?.slice(0, 10) === b?.slice(0, 10);
+/** A typed day keeps the time the value had. */
+const joined = (box: Box, value: string | null, held: string | null) =>
+  isTime(box) || value === null || held === null
+    ? value
+    : value.slice(0, 11) + held.slice(11);
+
 const commit = (box: Box, state: Rules): Rules => {
   const text = state.typing;
   const settled = { ...state, typing: undefined, beganWhileLoading: false };
@@ -137,25 +145,31 @@ const commit = (box: Box, state: Rules): Rules => {
       : !isAllowed(state.app, value));
   return isRefused
     ? { ...settled, refused: text }
-    : { ...settled, refused: undefined, app: { ...state.app, value } };
+    : {
+        ...settled,
+        refused: undefined,
+        app: { ...state.app, value: joined(box, value, state.app.value) },
+      };
 };
 const submit = (box: Box, state: Rules): Rules =>
   shownRefusal(box, state) === undefined
     ? { ...state, submits: state.submits + 1 }
     : state;
 
-const change = (state: Rules, props: Partial<App>): Rules => {
+const change = (box: Box, state: Rules, props: Partial<App>): Rules => {
   const app = { ...state.app, ...props };
   return {
     ...state,
     app,
-    ...(app.value !== state.app.value && { refused: undefined }),
+    ...(!isSameEntry(box, app.value, state.app.value) && {
+      refused: undefined,
+    }),
     ...(app.disabled && { typing: undefined, beganWhileLoading: false }),
   };
 };
 
 const act = (box: Box, state: Rules, [name, arg]: Step): Rules => {
-  if (name === "change") return change(state, arg as Partial<App>);
+  if (name === "change") return change(box, state, arg as Partial<App>);
   if (name === "type") {
     return takesKeys(box, state)
       ? {
@@ -226,6 +240,9 @@ const casesFor = (box: Box) => {
     disabled: [{ disabled: true }, { disabled: false }],
     loading: [{ isLoading: true }, { isLoading: false }],
     "a new value": [{ value: other }, { value: start.value }],
+    ...(box === "date-time's date" && {
+      "another time": [{ value: "2025-06-18T11:00" }, { value: start.value }],
+    }),
     "wider bounds": [{ max: wide }, { max: start.max }],
     "narrower bounds": [{ max: narrow }, { max: start.max }],
     "loading and read-only": [
@@ -242,11 +259,25 @@ const casesFor = (box: Box) => {
     "Enter, Enter": [["Enter"], ["Enter"]],
     Send: [["Send"]],
   };
+  const acrossLoading: readonly Step[] = [
+    ["change", { isLoading: true }],
+    ["type", good],
+    ["change", { isLoading: false }],
+    ["type", out],
+    ["change", { isLoading: true }],
+    ["type", next],
+    ["Tab"],
+  ];
   return Object.entries(holds).flatMap(([hold, text]) =>
     ["still in it", "Enter", "Tab"].flatMap((leave) =>
       Object.entries(changes).flatMap(([name, [made, undone]]) =>
         (name === "nothing" ? [false] : [false, true]).flatMap((isUndone) =>
-          Object.entries(nexts).map(([ending, after]) => {
+          Object.entries({
+            ...nexts,
+            ...(name === "nothing" && {
+              "type while loading goes on, off and on": acrossLoading,
+            }),
+          }).map(([ending, after]) => {
             const before: readonly Step[] = [
               ["type", text ?? ""] as const,
               [leave === "Enter" ? "Enter" : "Tab"] as const,
