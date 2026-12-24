@@ -19,21 +19,16 @@
  * Astryx's `searchSource` is `props.items`. The tokenizer lists the items
  * the kit's matcher finds for the query, without the picked ones, up to
  * `maxMenuItems`, and with `hasCreate` a `Create "<query>"` row after them
- * while no item's label is the query. Unlike Astryx's, when the query is an
- * unpicked item's value, that row is the item instead of the create row: a
- * created item's value is its text, so creating it would give two items one
- * value. Values are compared by case, labels are not. It emits `Queried` as
- * the query changes, so an app that searches a server-side list replaces
- * `items` with the results, and sets `props.filter` to `none` when the server
- * matches otherwise. The picks are items, value and label, so a token keeps
- * its label once the results no longer hold it.
+ * while no item's label is the query. It emits `Queried` as the query
+ * changes, so an app that searches a server-side list replaces `items` with
+ * the results, and sets `props.filter` to `none` when the server matches
+ * otherwise. The picks are items, value and label, so a token keeps its
+ * label once the results no longer hold it.
  *
- * The tokenizer holds whether its list is open and the query, and refuses to
- * close on an Enter with no row highlighted, as `Typeahead` does. Enter
- * submits a form only while the list is closed, as in Astryx. With
- * `hasEntriesOnFocus`, focus opens the list; without it the list opens from
- * `minQueryLength` characters. At `maxEntries` the input hides and the list
- * stays shut.
+ * The tokenizer holds whether its list is open and the query, and grants
+ * every request, as `Typeahead` does. With `hasEntriesOnFocus`, focus opens
+ * the list; without it the list opens from `minQueryLength` characters. At
+ * `maxEntries` the input hides and the list stays shut.
  *
  * Each token sits in the kit's chip, a `<div>` that takes focus with the
  * arrow keys, where Astryx's token is the row's item. Unlike Astryx's, a
@@ -80,7 +75,6 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { HoldListLayer, keepInputKeys } from "./listField.ts";
 import { LOCALE } from "./locale.ts";
 import { Spinner } from "./Spinner.ts";
 import { Token } from "./Token.ts";
@@ -306,9 +300,11 @@ const TokenizerMessage = UiSchema.TaggedEnum({
   RequestedOpenTokenizer: {},
   RequestedCloseTokenizer: {},
   RequestedTokenizerQuery: { query: Schema.String },
-  PickedTokenizer: { value: KitCombobox.ComboboxValue },
+  PickedTokenizer: {
+    value: KitCombobox.ComboboxValue,
+    reason: KitCombobox.ComboboxChangeReason,
+  },
   FocusedTokenizer: {},
-  PressedTokenizerEnter: {},
 });
 
 const filter = KitCombobox.makeComboboxFilter(LOCALE);
@@ -318,8 +314,7 @@ const isAtMaxOf = (props: HeldProps) =>
 
 /**
  * The rows the list draws for a query: the matching items not picked, up to
- * `maxMenuItems`, then, while no label is the query, the create row, or the
- * item that already has the query as its value.
+ * `maxMenuItems`, then the create row while no label is the query.
  */
 const rowsOf = (props: HeldProps, query: string): readonly TokenizerItem[] => {
   if (isAtMaxOf(props)) return [];
@@ -338,12 +333,12 @@ const rowsOf = (props: HeldProps, query: string): readonly TokenizerItem[] => {
     [...props.value, ...results].some(
       ({ label }) => label.toLowerCase() === lower,
     );
-  if (!props.hasCreate || trimmed === "" || isTaken) return results;
-  const itemOrCreate = props.items.find(({ value }) => value === trimmed) ?? {
-    value: `${CREATE}${trimmed}`,
-    label: `Create "${trimmed}"`,
-  };
-  return results.includes(itemOrCreate) ? results : [...results, itemOrCreate];
+  return props.hasCreate && trimmed !== "" && !isTaken
+    ? [
+        ...results,
+        { value: `${CREATE}${trimmed}`, label: `Create "${trimmed}"` },
+      ]
+    : results;
 };
 
 const valuesOf = (value: KitCombobox.ComboboxValue): readonly string[] =>
@@ -351,8 +346,9 @@ const valuesOf = (value: KitCombobox.ComboboxValue): readonly string[] =>
 
 /**
  * The kit's `Combobox` with `multiple`, holding `open` and the query in its
- * Model. It turns each kit pick into the picked items. Its parts are the
- * kit's, its `inputGroup` the bordered box, and `isAtMax`.
+ * Model. It grants each request, and turns each kit pick into the picked
+ * items. Its parts are the kit's, its `inputGroup` the bordered box, and
+ * `isAtMax`.
  */
 const HeldTokenizer = Html.component({
   name: "AstryxTokenizer",
@@ -365,17 +361,15 @@ const HeldTokenizer = Html.component({
   init: () => ({ open: false, query: "" }),
   update: {
     RequestedOpenTokenizer: ($) => $.evolve({ open: true }),
-    RequestedCloseTokenizer: ($) => {
-      const closed = $.evolve({ open: false, query: "" });
-      return $.model.query === ""
-        ? closed
-        : closed.emit(TokenizerEvents.Queried({ query: "" }));
-    },
+    RequestedCloseTokenizer: ($) => $.evolve({ open: false }),
     RequestedTokenizerQuery: ($, { query }) =>
       query === $.model.query
         ? $.model
         : $.evolve({ query }).emit(TokenizerEvents.Queried({ query })),
-    PickedTokenizer: ($, { value }) => {
+    // Escape on a closed kit combobox clears its value; Astryx's Escape
+    // keeps the tokens.
+    PickedTokenizer: ($, { value, reason }) => {
+      if (reason === "escape-key") return $.model;
       const values = valuesOf(value);
       const created = values
         .find((next) => next.startsWith(CREATE))
@@ -401,7 +395,6 @@ const HeldTokenizer = Html.component({
       $.props.hasEntriesOnFocus && !isAtMaxOf($.props)
         ? $.evolve({ open: true })
         : $.model,
-    PressedTokenizerEnter: ($) => $.model,
   },
   parts: (p, model) => {
     const {
@@ -419,11 +412,10 @@ const HeldTokenizer = Html.component({
     const picked = new Set(value.map((item) => item.value));
     const isQueryShort =
       !hasEntriesOnFocus && model.query.length < minQueryLength;
-    const open = model.open && !isQueryShort && !isAtMax;
     return p.child(KitCombobox.Combobox, {
       props: {
         ...props,
-        open,
+        open: model.open && !isQueryShort && !isAtMax,
         inputValue: model.query,
         items: [...value, ...items.filter((item) => !picked.has(item.value))],
         filteredItems: rowsOf(p.props, model.query),
@@ -439,56 +431,21 @@ const HeldTokenizer = Html.component({
       },
       onEmit: {
         RequestedOpen: () => TokenizerMessage.RequestedOpenTokenizer(),
-        // "none" is an Enter keyup with no row highlighted, where Astryx's
-        // Enter leaves the list open and the query as typed.
-        RequestedClose: ({ reason }) =>
-          reason === "none"
-            ? undefined
-            : TokenizerMessage.RequestedCloseTokenizer(),
-        Picked: ({ value: next }) =>
-          TokenizerMessage.PickedTokenizer({ value: next }),
-        // While open, the kit's "input-clear" only comes with a close request,
-        // whose reason it lacks: the granted close clears the query.
-        RequestedInputValue: ({ inputValue, reason }) =>
-          open && reason === "input-clear"
-            ? undefined
-            : TokenizerMessage.RequestedTokenizerQuery({ query: inputValue }),
+        RequestedClose: () => TokenizerMessage.RequestedCloseTokenizer(),
+        Picked: ({ value: next, reason }) =>
+          TokenizerMessage.PickedTokenizer({ value: next, reason }),
+        RequestedInputValue: ({ inputValue }) =>
+          TokenizerMessage.RequestedTokenizerQuery({ query: inputValue }),
         Highlighted: () => undefined,
         Settled: () => undefined,
       },
-      parts: (combobox) => {
-        // Apart from the Enter handler below, which cancels its key: a dialog
-        // around the field takes this Escape too.
-        const escapable = p.part(keepInputKeys(combobox.input, { open }), (b) =>
-          b.on("keydown", ({ composing, key }) =>
-            key === "Escape" && !open && !composing
-              ? TokenizerMessage.RequestedCloseTokenizer()
-              : undefined,
-          ),
-        );
-        return {
-          ...combobox,
-          isAtMax,
-          inputGroup: p.part(combobox.inputGroup, (b) =>
-            b.on("focusin", () => TokenizerMessage.FocusedTokenizer()),
-          ),
-          positioner: p.part(combobox.positioner, (b) =>
-            open ? b.onMount(HoldListLayer()) : b,
-          ),
-          // The kit leaves an Enter with no row highlighted to the browser,
-          // which would submit the form around the field.
-          input: p.part(escapable, (b) =>
-            b.on(
-              "keydown",
-              ({ composing, key }) =>
-                open && key === "Enter" && !composing
-                  ? TokenizerMessage.PressedTokenizerEnter()
-                  : undefined,
-              { preventDefault: true },
-            ),
-          ),
-        };
-      },
+      parts: (combobox) => ({
+        ...combobox,
+        isAtMax,
+        inputGroup: p.part(combobox.inputGroup, (b) =>
+          b.on("focusin", () => TokenizerMessage.FocusedTokenizer()),
+        ),
+      }),
     });
   },
 });
@@ -507,7 +464,7 @@ export interface TokenizerLookProps extends FieldLookProps {
   readonly maxEntries?: number | undefined;
   /** A button that removes every token. */
   readonly hasClear?: boolean | undefined;
-  /** A `Create "<query>"` row after the matches while no label or value is it. */
+  /** A `Create "<query>"` row after the matches while no label is the query. */
   readonly hasCreate?: boolean | undefined;
   /** Opens the list on focus, before anything is typed. */
   readonly hasEntriesOnFocus?: boolean | undefined;
@@ -757,7 +714,6 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
                 }),
               ),
             withStyleX(combobox.chips(elementOf(h, "div")), styles.chips)
-              .key("chips")
               .attr("aria-label", options.label)
               .children(...tokens, input),
           ];

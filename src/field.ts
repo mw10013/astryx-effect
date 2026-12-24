@@ -630,8 +630,6 @@ export const TextField = <M>(
     readonly error?: string | undefined;
     /** The control's own label part, in place of the field's `<label>`. */
     readonly label?: ElementOf<M, "div"> | undefined;
-    /** The control's own root, in place of the field's `<div>`. */
-    readonly root?: ElementOf<M, "div"> | undefined;
     /**
      * A required control that can't carry `aria-required`, as a button or a
      * slider's thumb, is described by a visually hidden "Required" instead.
@@ -807,9 +805,7 @@ export const TextField = <M>(
       return withStyleX(
         withThemeProps(
           field.root(
-            options.label === undefined
-              ? (options.root ?? h.div)
-              : field.focusWithin(h.div),
+            options.label === undefined ? h.div : field.focusWithin(h.div),
           ),
           "field",
           {},

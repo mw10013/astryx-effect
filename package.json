@@ -12,7 +12,6 @@
   "type": "module",
   "imports": {
     "#astryx-effect/*": "./src/*",
-    "#behavior/*": "./behavior/*",
     "#parity/*": "./parity/*",
     "#scripts/*": "./scripts/*",
     "#site/*": "./site/*"
@@ -37,7 +36,6 @@
     "site:build": "vp build --config site/vite.config.ts",
     "parity": "vpx scripts/parity.ts",
     "parity:gallery": "vpx scripts/parity-gallery.ts",
-    "behavior": "vpx scripts/behavior.ts",
     "icons": "vpx scripts/icons.ts",
     "astryx": "node node_modules/@astryxdesign/cli/clients/cli/bin/astryx.mjs",
     "astryx:style-diff": "vpx scripts/astryx-style-diff.ts",

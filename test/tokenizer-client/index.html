@@ -13,14 +13,9 @@
       import * as Schema from "effect/Schema";
       import * as BrowserHost from "effect/ui/html/BrowserHost";
       import * as Html from "effect/ui/html/Html";
-      import * as HtmlSubscription from "effect/ui/html/HtmlSubscription";
       import * as UiSchema from "effect/ui/UiSchema";
 
-      import { Dialog } from "../../src/Dialog.ts";
-      import { Popover } from "../../src/Popover.ts";
       import { Tokenizer, TokenizerItem } from "../../src/Tokenizer.ts";
-
-      const place = new URLSearchParams(location.search).get("place");
 
       const TAGS = [
         { value: "sale", label: "Sale" },
@@ -28,87 +23,29 @@
         { value: "gift", label: "Gift idea" },
         { value: "staff", label: "Staff pick" },
       ];
-      const OFFERED = [...TAGS, { value: "promo", label: "Discounted" }];
       const Items = Schema.Array(TokenizerItem);
 
       const Message = UiSchema.TaggedEnum({
         PickedTags: { value: Items },
         PickedCapped: { value: Items },
-        PickedMade: { value: Items },
-        CreatedMade: { value: Items },
         Queried: { query: Schema.String },
-        Submitted: {},
-        PressedShortcut: {},
-        ClosedPopover: {},
-        AskedToClose: {},
       });
-
-      // A handled submit is cancelled, so it never leaves the page.
-      const browsed = (h, model, look) =>
-        h.form
-          .on("submit", () => Message.Submitted())
-          .children(
-            Tokenizer(h, {
-              key: "browsed",
-              label: "Browsed tags",
-              hasEntriesOnFocus: true,
-              ...look,
-              props: { items: TAGS, value: model.tags },
-              onEmit: {
-                Picked: ({ value }) => Message.PickedTags({ value }),
-                Created: () => undefined,
-                Queried: ({ query }) => Message.Queried({ query }),
-              },
-            }),
-          );
 
       const Page = Html.component({
         name: "Page",
         model: Schema.Struct({
           tags: Items,
           capped: Items,
-          made: Items,
-          offered: Items,
           query: Schema.String,
-          submits: Schema.Number,
-          shortcuts: Schema.Number,
-          isPopoverOpen: Schema.Boolean,
-          closes: Schema.Number,
         }),
         message: Message,
       }).make({
-        init: () => ({
-          tags: [],
-          capped: [],
-          made: [],
-          offered: OFFERED,
-          query: "",
-          submits: 0,
-          shortcuts: 0,
-          isPopoverOpen: true,
-          closes: 0,
-        }),
+        init: () => ({ tags: [], capped: [], query: "" }),
         update: {
           PickedTags: ($, { value }) => $.evolve({ tags: () => value }),
           PickedCapped: ($, { value }) => $.evolve({ capped: () => value }),
-          PickedMade: ($, { value }) => $.evolve({ made: () => value }),
-          CreatedMade: ($, { value }) =>
-            $.evolve({
-              made: () => value,
-              offered: (offered) => [...offered, ...value.slice(-1)],
-            }),
           Queried: ($, { query }) => $.evolve({ query: () => query }),
-          Submitted: ($) => $.evolve({ submits: (submits) => submits + 1 }),
-          PressedShortcut: ($) =>
-            $.evolve({ shortcuts: (shortcuts) => shortcuts + 1 }),
-          ClosedPopover: ($) => $.evolve({ isPopoverOpen: () => false }),
-          AskedToClose: ($) => $.evolve({ closes: (closes) => closes + 1 }),
         },
-        subscriptions: () => [
-          HtmlSubscription.shortcuts([
-            { key: "Escape", message: Message.PressedShortcut() },
-          ]),
-        ],
         view: (h, model) =>
           h.div.children(
             Tokenizer(h, {
@@ -133,50 +70,6 @@
                 Queried: () => undefined,
               },
             }),
-            Tokenizer(h, {
-              key: "made",
-              label: "Own tags",
-              hasCreate: true,
-              props: { items: model.offered, value: model.made },
-              onEmit: {
-                Picked: ({ value }) => Message.PickedMade({ value }),
-                Created: ({ value }) => Message.CreatedMade({ value }),
-                Queried: () => undefined,
-              },
-            }),
-            place === "form" && browsed(h, model),
-            place === "popover" &&
-              Popover(h, {
-                label: "Edit",
-                content: browsed(h, model, { hasEntriesOnFocus: false }),
-                props: { open: model.isPopoverOpen },
-                onEmit: {
-                  RequestedOpen: () => undefined,
-                  RequestedClose: () => Message.ClosedPopover(),
-                  Settled: () => undefined,
-                },
-                view: (popover) =>
-                  popover.trigger({ element: h.button }).children("Edit"),
-              }),
-            place === "dialog" &&
-              Dialog(
-                h,
-                {
-                  props: { open: true },
-                  onEmit: {
-                    RequestedOpen: () => undefined,
-                    RequestedClose: () => Message.AskedToClose(),
-                    Settled: () => undefined,
-                  },
-                },
-                (dialog) => [
-                  dialog.title(h.h2).children("Edit"),
-                  browsed(h, model),
-                ],
-              ),
-            h.output
-              .attr("id", "made")
-              .children(`made=${model.made.map((tag) => tag.value).join(",")}`),
             h.output
               .attr("id", "tags")
               .children(`tags=${model.tags.map((tag) => tag.value).join(",")}`),
@@ -186,11 +79,6 @@
                 `capped=${model.capped.map((tag) => tag.value).join(",")}`,
               ),
             h.output.attr("id", "query").children(`query=${model.query}`),
-            h.output.attr("id", "submits").children(`submits=${model.submits}`),
-            h.output.attr("id", "closes").children(`closes=${model.closes}`),
-            h.p
-              .attr("id", "shortcuts")
-              .children(`shortcuts=${model.shortcuts}`),
           ),
       });
       BrowserHost.mount(Page, {}, document.querySelector("#mounted"), {

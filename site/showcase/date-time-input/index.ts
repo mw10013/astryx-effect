@@ -1,7 +1,5 @@
 import type { Showcase } from "#site/showcase.ts";
 
-import { DateTimeInputForm } from "./examples/DateTimeInputForm.ts";
-import dateTimeInputFormCode from "./examples/DateTimeInputForm.ts?raw";
 import { DateTimeInputMeeting } from "./examples/DateTimeInputMeeting.ts";
 import dateTimeInputMeetingCode from "./examples/DateTimeInputMeeting.ts?raw";
 import { DateTimeInputStates } from "./examples/DateTimeInputStates.ts";
@@ -20,14 +18,6 @@ export const showcase: Showcase = {
         "Days from today to the end of next month; on the last day, times end at 5 PM. ArrowUp and ArrowDown move the time by 15 minutes.",
       code: dateTimeInputMeetingCode,
       render: (h) => DateTimeInputMeeting(h, {}),
-    },
-    {
-      id: "form",
-      title: "A form that holds its submit",
-      description:
-        "Type text the field refuses, such as soon, or empty the day and type a time. The field still shows it, but your model doesn't have it, so `onEntryErrorChange` tells the form, which saves nothing until it is fixed.",
-      code: dateTimeInputFormCode,
-      render: (h) => DateTimeInputForm(h, {}),
     },
     {
       id: "states",

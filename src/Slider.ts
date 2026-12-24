@@ -617,7 +617,7 @@ export const Slider = <M>(h: Html.H<M>, props: SliderProps<M>) => {
                     ])
                       .attr("aria-hidden", "true")
                       .children(...shownMarks),
-                  withStyleX(elementOf(h, "div").key("travel"), [
+                  withStyleX(elementOf(h, "div"), [
                     styles.travel,
                     isHorizontal
                       ? styles.travelHorizontal

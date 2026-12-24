@@ -404,7 +404,7 @@ export const Token = <M>(
         .children(label),
       props: disabledProps,
       onPress: props.onPress,
-    }).key("token-press"),
+    }),
     endSlot,
     removeButton,
   );

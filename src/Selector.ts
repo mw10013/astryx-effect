@@ -15,8 +15,7 @@
  *
  * The kit's select is controlled. No caller in this app decides when a
  * select opens, so this one holds `open` in its own Model and grants every
- * `RequestedOpen` and `RequestedClose`, as `Tooltip` does, but opens no list
- * while read-only.
+ * `RequestedOpen` and `RequestedClose`, as `Tooltip` does.
  *
  * The kit's trigger is Astryx's bordered box, which in Astryx is a `<div>`
  * that opens the list around a borderless `<button>`. Unlike Astryx's, a
@@ -359,7 +358,8 @@ const SelectorMessage = UiSchema.TaggedEnum({
 });
 
 /**
- * The kit's `Select` with `open` in its Model. Its parts are the kit's.
+ * The kit's `Select` with `open` in its Model, which grants each request
+ * and passes `Picked` on. Its parts are the kit's.
  */
 const HeldSelect = Html.component({
   name: "AstryxSelector",
@@ -371,8 +371,7 @@ const HeldSelect = Html.component({
 }).make({
   init: () => ({ open: false }),
   update: {
-    RequestedOpenSelector: ($) =>
-      $.props.readOnly === true ? $.model : $.evolve({ open: true }),
+    RequestedOpenSelector: ($) => $.evolve({ open: true }),
     RequestedCloseSelector: ($) => $.evolve({ open: false }),
     PickedSelector: ($, { value, reason }) =>
       $.emit(SelectorEvents.Picked({ value, reason })),
@@ -384,7 +383,7 @@ const HeldSelect = Html.component({
         sideOffset: 4,
         collisionPadding: LAYER_GUTTER,
         ...p.props,
-        open: model.open && p.props.readOnly !== true,
+        open: model.open,
       },
       onEmit: {
         RequestedOpen: () => SelectorMessage.RequestedOpenSelector(),

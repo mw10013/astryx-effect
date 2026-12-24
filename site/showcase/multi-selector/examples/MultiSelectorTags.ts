@@ -9,7 +9,7 @@ const CATEGORIES = [
   { value: "denim", label: "Denim" },
   { value: "shirts", label: "Shirts" },
   { value: "accessories", label: "Accessories" },
-  { value: "shoes", label: "Footwear" },
+  { value: "footwear", label: "Footwear" },
   { value: "archive", label: "Archive", disabled: true },
 ];
 

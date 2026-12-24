@@ -13,13 +13,13 @@ A top nav item that opens a menu of rich rows. Hovering, pressing or keying the 
 ## How to get to it (user POV)
 
 - `${URL}components/top-nav-menu`, example "Products menu" (`button "Products"`, beside a `Home` link). Source: `site/showcase/top-nav-menu/examples/TopNavMenuProducts.ts`. Rows: Analytics (`#analytics`), Messaging (`#messaging`), Security audit (an action, whose second line goes from `Runs an action` to `Ran Security audit`).
-- Browser test: `test/top-nav-menu.test.ts`, page `test/top-nav-menu-client/index.html`. It writes `picked=<title> under=<count>` to an `<output>`, where `under` counts clicks on a button below the closed menu. A second test opens the menu by key with the pointer resting on a row, and checks that the keyboard keeps the highlight.
+- Browser test: `test/top-nav-menu.test.ts`, page `test/top-nav-menu-client/index.html`. It writes `picked=<title> under=<count>` to an `<output>`, where `under` counts clicks on a button below the closed menu.
 
 ## Driving it with Playwright CLI and inspect
 
 Preconditions:
 
-- `$B open "${URL}components/top-nav-menu"`. Each recipe reloads the page itself and moves the pointer to a corner, because a pointer left over the trigger can open the menu by hover.
+- `$B open "${URL}components/top-nav-menu"`. Each recipe reloads the page itself and moves the pointer to a corner, because a pointer left over the menu changes a keyboard open (see Gotchas).
 
 **Open by key, close by Escape.** Returns `["Enter: Analytics","Space: Analytics","ArrowDown: Analytics","ArrowUp: Security audit"]`.
 
@@ -191,11 +191,12 @@ $B --raw run-code 'async (page) => {
   - Picking a link, by Enter or by click, or clicking any row: `ClickedItem` on `Menu[]`, with the same three rows after it. A followed link also logs `ChangedRoute` on `/App`.
 - **End state.** After the pick recipe, `get_state` returns the Model `{"open": false}` on the port's instance and `{"picked": "Messaging"}` on the example's. The port emits `Picked` for link rows too. On `Menu[]`, `active` is the highlighted row's title while the menu is open, and `closeReason` is `"item-press"` after a pick.
 - **Proof.** `$B screenshot --filename .verify/$RUN/top-nav-menu.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
-- **Regression.** `vp test run test/top-nav-menu.test.ts`: 2 tests. Add the bug's journey as a new case before the fix.
+- **Regression.** `vp test run test/top-nav-menu.test.ts`: 1 test. Add the bug's journey as a new case before the fix.
 - **Look.** `vp run parity --only TopNavMenu`: 7 cases, all matching, with no expected differences.
 
 ## Gotchas
 
+- **Observed, looks like a bug: a still pointer takes the highlight from a keyboard open.** Close the menu, leave the pointer where a row will appear, and open with Enter. Focus lands on Analytics, then moves to the row under the pointer within a few frames, though the pointer never moved. With the pointer over Security audit, focus rests on Security audit, and ArrowDown then wraps to Analytics. `list_entries` shows `LeftItem` (source `pointerleave`), which sets `active` to `null`, then `EnteredItem` (source `pointerenter`) with the row under the pointer. An Enter between the two is dropped: its `PressedKey` has `"action": null` and `changed` is `false`, and the menu stays open. A mouse pick leaves the pointer in exactly that place, so a recipe that picks a row by mouse and then opens by key is unstable. Run `page.mouse.move(5, 5)` first, or do the keyboard steps first, as the pick recipe does.
 - Arrow keys do nothing while the menu is open by hover and focus is on the trigger. `PressedTriggerKey` logs with `changed` `false`, because the kit's handler returns the Model unchanged while `open` (`node_modules/effect/src/ui/kit/Menu.ts`, `PressedTriggerKey` in `update`). Enter there closes the menu.
 - Unlike Typeahead, the highlight is real focus on the `menuitem`. After a mouse open, focus is on the `menu`, and the first ArrowDown goes to Analytics.
 - Hovering a row focuses it. A hover close gives focus to the trigger, even when focus was on `body` and the pointer never reached a row.

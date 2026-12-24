@@ -22,8 +22,6 @@
       const iso = (date) =>
         date === null ? "none" : DateTime.formatIsoDateUtc(date);
 
-      const hasMinSpan = new URLSearchParams(location.search).has("minspan");
-
       const Range = Schema.Struct({
         start: Schema.DateTimeUtc,
         end: Schema.DateTimeUtc,
@@ -80,7 +78,6 @@
               Calendar(h, {
                 mode: "range",
                 maxRangeSpan: 7,
-                ...(hasMinSpan && { minRangeSpan: 3 }),
                 props: {
                   value: model.range,
                   month: model.rangeMonth,

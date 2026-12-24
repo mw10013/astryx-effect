@@ -18,8 +18,6 @@
       import { Button } from "../../src/Button.ts";
       import { Drawer, DrawerHeader } from "../../src/Drawer.ts";
 
-      const side = new URLSearchParams(location.search).get("side") ?? "end";
-
       const Message = UiSchema.TaggedEnum({
         RequestedOpen: {},
         RequestedClose: {},
@@ -46,7 +44,6 @@
               h,
               {
                 label: "Details",
-                side,
                 props: { open: model.open },
                 onEmit: {
                   RequestedOpen: () => Message.RequestedOpen(),
@@ -55,13 +52,11 @@
                   Snapped: () => undefined,
                 },
               },
-              (drawer) => [
+              (drawer) =>
                 DrawerHeader(h, drawer, {
                   title: "Ada Lovelace",
                   hasClose: true,
                 }),
-                h.span.children("Wrote the first published program, in 1843"),
-              ],
             ),
           ),
       });

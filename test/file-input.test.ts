@@ -79,11 +79,6 @@ describe("FileInput", () => {
       await page.getByRole("button", { name: "Clear Documents" }).click();
       await zone.getByText("Choose files").waitFor();
       assert.strictEqual(await page.locator("output").textContent(), "");
-      assert.isTrue(
-        await page
-          .getByRole("button", { name: "Documents" })
-          .evaluate((button) => button === document.activeElement),
-      );
 
       // A drag over the zone shows the drop hint; a drop picks.
       await drag(page, ["c.pdf"], false);

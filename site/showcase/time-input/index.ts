@@ -9,7 +9,7 @@ export const showcase: Showcase = {
   slug: "time-input",
   name: "TimeInput",
   description:
-    "A labelled time field whose value lives in your model: type a time, or step it with the arrow keys. A form without the browser's checks holds its submit with `onEntryErrorChange`, as DateTimeInput's form example does.",
+    "A labelled time field whose value lives in your model: type a time, or step it with the arrow keys.",
   examples: [
     {
       id: "meeting",

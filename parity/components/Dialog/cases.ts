@@ -2,7 +2,7 @@ import type {
   DialogHeaderProps as PortDialogHeaderProps,
   DialogProps as PortDialogProps,
 } from "#astryx-effect/Dialog.ts";
-import type { Case, Node, NodeOf } from "#parity/cases.ts";
+import type { Case, ExpectedDiff, Node, NodeOf } from "#parity/cases.ts";
 import { LONG } from "#parity/shared/cases.ts";
 
 /**
@@ -71,6 +71,15 @@ const dialog = (props: Partial<DialogProps> = {}): Node => ({
   children: [],
 });
 const DIALOG_WIDTHS = [320, 560, 720] as const;
+/**
+ * A modal dialog with nothing to type in focuses its first control, the
+ * close button, and the page has had no pointer yet, so the focus is
+ * `:focus-visible` and the kit's tooltip opens on it.
+ */
+const CLOSE_TOOLTIP = {
+  reason:
+    "The kit's dialog focuses the close button on open, and the kit's tooltip opens on keyboard-visible focus; Astryx's opens only for focus the user moved",
+} as const satisfies ExpectedDiff;
 
 export const cases: readonly Case[] = [
   ...DIALOG_WIDTHS.map((width) => ({
@@ -180,6 +189,7 @@ export const cases: readonly Case[] = [
   },
   {
     id: "dialog-modal-width-560",
+    expectedDiff: CLOSE_TOOLTIP,
     width: 560,
     node: dialog({
       isModal: true,
@@ -189,6 +199,7 @@ export const cases: readonly Case[] = [
   },
   {
     id: "dialog-modal-max-height",
+    expectedDiff: CLOSE_TOOLTIP,
     width: 400,
     node: dialog({
       isModal: true,
@@ -198,6 +209,7 @@ export const cases: readonly Case[] = [
   },
   {
     id: "dialog-modal-position",
+    expectedDiff: CLOSE_TOOLTIP,
     width: 400,
     node: dialog({
       isModal: true,
@@ -206,6 +218,7 @@ export const cases: readonly Case[] = [
   },
   {
     id: "dialog-modal-fullscreen",
+    expectedDiff: CLOSE_TOOLTIP,
     width: 400,
     node: dialog({ isModal: true, dialog: { variant: "fullscreen" } }),
   },

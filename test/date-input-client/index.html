@@ -17,36 +17,17 @@
       import * as UiSchema from "effect/ui/UiSchema";
 
       import { DateInput } from "../../src/DateInput.ts";
-      import { InputGroup } from "../../src/InputGroup.ts";
 
       const day = (iso) => DateTime.makeUnsafe(`${iso}T00:00:00Z`);
 
       const isWeekday = (date) =>
         ![0, 6].includes(DateTime.getPartUtc(date, "weekDay"));
-      const search = new URLSearchParams(location.search);
-      const weekdaysOnly = search.has("weekdays");
+      const weekdaysOnly = new URLSearchParams(location.search).has("weekdays");
 
       const DateInputsMessage = UiSchema.TaggedEnum({
         PickedDate: { date: Schema.NullOr(Schema.DateTimeUtc) },
         PressedBelow: {},
       });
-
-      const dateInput = (h, model, inputGroup) =>
-        DateInput(h, {
-          label: "Start date",
-          inputGroup,
-          hasClear: true,
-          width: 280,
-          ...(weekdaysOnly && { dateConstraints: [isWeekday] }),
-          props: {
-            value: model.date,
-            today: day(weekdaysOnly ? "2025-05-20" : "2025-06-20"),
-            ...(weekdaysOnly && { min: day("2025-06-01") }),
-          },
-          onEmit: {
-            Picked: ({ date }) => DateInputsMessage.PickedDate({ date }),
-          },
-        });
 
       // The value and the presses below are shown as text, so the test
       // reads what the user sees.
@@ -68,11 +49,20 @@
         },
         view: (h, model) =>
           h.div.children(
-            search.has("group")
-              ? InputGroup(h, { label: "Trip", props: {} }, (group) => [
-                  dateInput(h, model, group),
-                ])
-              : dateInput(h, model),
+            DateInput(h, {
+              label: "Start date",
+              hasClear: true,
+              width: 280,
+              ...(weekdaysOnly && { dateConstraints: [isWeekday] }),
+              props: {
+                value: model.date,
+                today: day(weekdaysOnly ? "2025-05-20" : "2025-06-20"),
+                ...(weekdaysOnly && { min: day("2025-06-01") }),
+              },
+              onEmit: {
+                Picked: ({ date }) => DateInputsMessage.PickedDate({ date }),
+              },
+            }),
             // Where the closed popover would draw.
             h.button
               .attr("type", "button")

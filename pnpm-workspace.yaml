@@ -8,7 +8,7 @@ allowBuilds:
   esbuild: false
   workerd: true
 catalog:
-  "@mw10013/rigging": 0.26.0
+  "@mw10013/rigging": 0.20.0
   "@types/node": ^24.19.2
   typescript: 7.0.2
   vite: npm:@voidzero-dev/vite-plus-core@8.4.2000

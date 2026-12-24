@@ -30,10 +30,8 @@
  * Below Astryx's default `md` point, 768px, the side nav and the top nav's
  * items leave the layout for a drawer, the kit's `Drawer`, as
  * `effect/ui/kit/Drawer` documents it: modal, with focus held inside, closed
- * by Escape, a press on the backdrop, its close button or a touch swipe toward
- * its edge, and focus back on the toggle. The kit's `content` part holds all
- * that the drawer draws, so a mouse or pen drag selects text, as in Astryx, and
- * never swipes. A menu button at the inline end opens
+ * by Escape, a press on the backdrop, its close button or a swipe toward its
+ * edge, and focus back on the toggle. A menu button at the inline end opens
  * it, after the top nav's phone bar, as Astryx's `TopNav` draws the button in
  * its bar, or, with no top nav, in a bar of its own above main beside the
  * side nav's header and footer icons. It shows only while the drawer has
@@ -351,7 +349,6 @@ const drawerStyles = stylex.create({
     },
     transitionTimingFunction: easeVars["--ease-standard"],
   },
-  kitContent: { display: "contents" },
   header: {
     display: "flex",
     alignItems: "center",
@@ -641,7 +638,7 @@ const drawShell = <M, R>(
                 hasTopNav
                   ? typeof props.topNav === "function"
                     ? withStyleX(
-                        elementOf(h, "div").key("app-shell-bar"),
+                        elementOf(h, "div"),
                         mobileBarStyles.bar,
                       ).children(
                         withStyleX(
@@ -736,37 +733,29 @@ const drawShell = <M, R>(
             )
             .attr("aria-label", "Navigation")
             .children(
+              withStyleX(elementOf(h, "div"), drawerStyles.header).children(
+                typeof props.topNav === "function"
+                  ? props.topNav("drawer-header")
+                  : sideNav?.("drawer-header"),
+                IconButton(h, {
+                  label: "Close navigation",
+                  variant: "ghost",
+                  icon: Icon(h, { icon: "close", size: "sm" }),
+                  element: nav.close(elementOf(h, "button")),
+                  xstyle: styles.drawerClose,
+                }),
+              ),
               nav
-                .content(
-                  withStyleX(elementOf(h, "div"), drawerStyles.kitContent),
+                .pickCloses(
+                  withStyleX(elementOf(h, "nav"), drawerStyles.content),
                 )
+                .attr("aria-label", "Navigation")
                 .children(
-                  withStyleX(elementOf(h, "div"), drawerStyles.header).children(
-                    typeof props.topNav === "function"
-                      ? props.topNav("drawer-header")
-                      : sideNav?.("drawer-header"),
-                    IconButton(h, {
-                      label: "Close navigation",
-                      variant: "ghost",
-                      icon: Icon(h, { icon: "close", size: "sm" }),
-                      element: nav.close(
-                        elementOf(h, "button").key("app-shell-drawer-close"),
-                      ),
-                      xstyle: styles.drawerClose,
-                    }),
-                  ),
-                  nav
-                    .pickCloses(
-                      withStyleX(elementOf(h, "nav"), drawerStyles.content),
-                    )
-                    .attr("aria-label", "Navigation")
-                    .children(
-                      topNavItems,
-                      hasTopNavItems && hasSideNav
-                        ? Divider(h, { xstyle: mobileBarStyles.drawerDivider })
-                        : null,
-                      sideNav?.("drawer-content"),
-                    ),
+                  topNavItems,
+                  hasTopNavItems && hasSideNav
+                    ? Divider(h, { xstyle: mobileBarStyles.drawerDivider })
+                    : null,
+                  sideNav?.("drawer-content"),
                 ),
             ),
         )

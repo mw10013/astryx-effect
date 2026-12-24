@@ -40,12 +40,9 @@ import {
   typographyVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
-import * as Effect from "effect/Effect";
-import * as Stream from "effect/Stream";
 import type * as Html from "effect/ui/html/Html";
 import type * as Field from "effect/ui/kit/Field";
 import * as KitFileDrop from "effect/ui/kit/FileDrop";
-import * as Mount from "effect/ui/Mount";
 import type * as View from "effect/ui/View";
 
 import { Button } from "./Button.ts";
@@ -230,34 +227,6 @@ const statusBorderStyles = stylex.create({
   error: { borderColor: colorVars["--color-border-error"] },
   success: { borderColor: colorVars["--color-border-success"] },
 });
-
-/**
- * Gives focus to the trigger after a click on the clear button, whose focus
- * would fall to the page. It listens on the box, since the button has left by
- * the time the click reaches it.
- */
-const FocusOnClear = Mount.makeStream(
-  "FileInput.FocusOnClear",
-  {},
-  (trigger: HTMLElement) => {
-    const box = trigger.parentElement;
-    return box === null
-      ? Stream.empty
-      : Stream.fromEventListener<MouseEvent>(box, "click").pipe(
-          Stream.filter(({ target }) => {
-            const button =
-              target instanceof Element ? target.closest("button") : null;
-            return button !== null && button !== trigger;
-          }),
-          Stream.tap(() =>
-            Effect.sync(() => {
-              trigger.focus({ preventScroll: true });
-            }),
-          ),
-          Stream.drain,
-        );
-  },
-);
 
 /** The props that draw the file input, with Astryx's names and values. */
 export interface FileInputLookProps extends FieldLookProps {
@@ -484,14 +453,6 @@ export const FileInput = <M>(h: Html.H<M>, props: FileInputProps<M>) => {
                     ),
                   ),
                 )
-                // The kit disables the native button, which would drop focus as
-                // loading starts. It still ignores the click.
-                .disabled(isDisabled)
-                .attr(
-                  "aria-disabled",
-                  isLoading && !isDisabled ? "true" : undefined,
-                )
-                .onMount(FocusOnClear())
                 .attr(FOCUS_OWNER, "")
                 .attr(
                   "aria-label",

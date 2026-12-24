@@ -51,11 +51,7 @@ import {
   rangeCalendarFields,
   rangeState,
 } from "./Calendar.ts";
-import {
-  clearButton,
-  constraintsWhileLoading,
-  focusOnClear,
-} from "./DateInput.ts";
+import { clearButton } from "./DateInput.ts";
 import {
   type FieldLookProps,
   type FieldLookStatusType,
@@ -239,11 +235,9 @@ export const DateRangeInputEvents = UiSchema.TaggedEnum({
 });
 
 const DateRangeInputMessage = UiSchema.TaggedEnum({
-  PickedDateRangeInput: { range: Range },
-  ClearedDateRangeInput: {},
+  PickedDateRangeInput: { range: Schema.NullOr(Range) },
   RequestedOpenDateRangeInput: {},
   RequestedCloseDateRangeInput: {},
-  FocusedDayDateRangeInput: {},
   RequestedMonthDateRangeInput: { month: Schema.DateTimeUtc },
 });
 
@@ -275,55 +269,34 @@ const monthOf = (props: DateRangeInputProps) => {
     : clamped;
 };
 
-const RangeButton = Html.ref("AstryxDateRangeInput", "button");
-
 /**
  * The kit's `Popover` around its `RangeCalendar`, with `open` and the month
  * in its Model. It grants each request and passes the range on as
  * `Picked`, closing the popover. Its parts are the popover's, `calendar`,
- * the calendar's, `anchor`, the id the popover lines up with, `button`,
- * the field's button before `trigger`, `clear`, `preset`, a button that
- * picks a range, and `opening`, for `drawCalendar`.
+ * the calendar's, `anchor`, the id the popover lines up with, `clear`, and
+ * `preset`, a button that picks a range.
  */
 const HeldDateRangeInput = Html.component({
   name: "AstryxDateRangeInput",
-  props: Schema.Struct({
-    ...heldFields,
-    isLoading: Schema.optional(Schema.Boolean),
-  }),
-  model: Schema.Struct({
-    open: Schema.Boolean,
-    isOpening: Schema.Boolean,
-    month: Schema.DateTimeUtc,
-  }),
+  props: Schema.Struct(heldFields),
+  model: Schema.Struct({ open: Schema.Boolean, month: Schema.DateTimeUtc }),
   message: DateRangeInputMessage,
   events: DateRangeInputEvents,
   restore: false,
 }).make({
-  init: ({ props }) => ({
-    open: false,
-    isOpening: false,
-    month: monthOf(props),
-  }),
+  init: ({ props }) => ({ open: false, month: monthOf(props) }),
   update: {
     PickedDateRangeInput: ($, { range }) =>
       $.evolve({ open: false }).emit(DateRangeInputEvents.Picked({ range })),
-    ClearedDateRangeInput: ($) =>
-      $.evolve({ open: false })
-        .emit(DateRangeInputEvents.Picked({ range: null }))
-        .run(focusOnClear(RangeButton)),
     RequestedOpenDateRangeInput: ($) =>
-      $.props.disabled === true || $.props.isLoading === true
+      $.props.disabled === true
         ? $.model
-        : $.evolve({ open: true, isOpening: true, month: monthOf($.props) }),
+        : $.evolve({ open: true, month: monthOf($.props) }),
     RequestedCloseDateRangeInput: ($) => $.evolve({ open: false }),
-    FocusedDayDateRangeInput: ($) =>
-      $.model.isOpening ? $.evolve({ isOpening: false }) : $.model,
     RequestedMonthDateRangeInput: ($, { month }) => $.evolve({ month }),
   },
   parts: (p, model) => {
     const anchor = p.id("anchor");
-    const { isLoading: _isLoading, ...props } = p.props;
     return p.child(KitPopover.Popover, {
       props: {
         open: model.open,
@@ -341,7 +314,7 @@ const HeldDateRangeInput = Html.component({
       },
       parts: (popover) =>
         p.child(HeldRangeCalendar, {
-          props: { ...props, month: model.month },
+          props: { ...p.props, month: model.month },
           onEmit: {
             Picked: ({ start, end }) =>
               DateRangeInputMessage.PickedDateRangeInput({
@@ -354,20 +327,11 @@ const HeldDateRangeInput = Html.component({
             ...popover,
             calendar,
             anchor,
-            opening: {
-              isOpening: model.isOpening,
-              grid: p.part("table", (b) =>
-                b.on("focusin", () =>
-                  DateRangeInputMessage.FocusedDayDateRangeInput(),
-                ),
-              ),
-            },
-            button: p.part("button", (b) => b.ref(RangeButton)),
             clear: p.part("button", (b) =>
               b
                 .attr("type", "button")
                 .on("click", () =>
-                  DateRangeInputMessage.ClearedDateRangeInput(),
+                  DateRangeInputMessage.PickedDateRangeInput({ range: null }),
                 ),
             ),
             preset: p.part(
@@ -405,7 +369,7 @@ export interface DateRangeInputLookProps
   readonly placeholder?: string | undefined;
   /** The button that clears a range; `true` by default. */
   readonly hasClear?: boolean | undefined;
-  /** A spinner in the field, which keeps focus and takes no edits. */
+  /** A spinner in the field, which disables it. */
   readonly isLoading?: boolean | undefined;
   /** Ranges offered beside the calendar. */
   readonly presets?: readonly DateRangePreset[] | undefined;
@@ -537,10 +501,6 @@ export const DateRangeInput = <M>(
   const placeholder = options.placeholder ?? "Select date range";
   const text =
     props.value === null ? "" : formatRange(props.value, props.today);
-  const dateConstraints = constraintsWhileLoading(
-    isLoading,
-    options.dateConstraints,
-  );
   const spans = {
     maxRangeSpan: options.maxRangeSpan,
     minRangeSpan: options.minRangeSpan,
@@ -550,9 +510,9 @@ export const DateRangeInput = <M>(
     props: {
       ...props,
       ...spans,
-      dateConstraints,
+      dateConstraints: options.dateConstraints,
       months: props.months ?? 2,
-      isLoading,
+      disabled: isOff,
     },
     onEmit: options.onEmit,
     view: (field) => {
@@ -561,6 +521,7 @@ export const DateRangeInput = <M>(
           ...props,
           month: field.calendar.months[0].month,
           months: props.months ?? 2,
+          disabled: isOff,
         },
         field.calendar.anchor,
         spans,
@@ -593,26 +554,16 @@ export const DateRangeInput = <M>(
             .children(
               withStyleX(
                 control(
-                  field
-                    .trigger({
-                      element: field.button(elementOf(h, "button")),
-                      disabled: isDisabled,
-                    })
-                    // The field is disabled while loading, for its grey label,
-                    // and would disable the button, which must keep focus. Of
-                    // two `forward`s the first set runs last, so this one wins.
-                    .forward((node) =>
-                      isLoading && !isDisabled
-                        ? node.disabled(false).attr("aria-disabled", "true")
-                        : node,
-                    ),
+                  field.trigger({
+                    element: elementOf(h, "button"),
+                    disabled: isOff,
+                  }),
                 ),
                 [styles.trigger, isOff && styles.triggerDisabled],
               )
                 .attr("aria-label", `${options.label}: ${text || placeholder}`)
                 .attr("aria-invalid", invalid === true ? "true" : undefined)
                 .attr("aria-describedby", describedBy)
-                .attr("aria-busy", isLoading ? "true" : undefined)
                 .children(
                   withStyleX(elementOf(h, "span"), styles.iconButton).children(
                     withThemeProps(
@@ -632,7 +583,6 @@ export const DateRangeInput = <M>(
                 ),
               options.hasClear !== false &&
                 props.value !== null &&
-                props.readOnly !== true &&
                 !isOff &&
                 clearButton(
                   h,
@@ -771,16 +721,10 @@ export const DateRangeInput = <M>(
                                 ).children(preset.label);
                               }),
                             ),
-                        drawCalendar(
-                          h,
-                          field.calendar,
-                          state,
-                          {
-                            dateConstraints,
-                            xstyle: presets.length > 0 && styles.calendarPane,
-                          },
-                          field.opening,
-                        ).key("calendar"),
+                        drawCalendar(h, field.calendar, state, {
+                          dateConstraints: options.dateConstraints,
+                          xstyle: presets.length > 0 && styles.calendarPane,
+                        }),
                       ),
                     ),
                   ),

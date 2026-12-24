@@ -366,7 +366,7 @@ export const ListItem = <M>(
         itemStyles.startContent,
         isFirstLine && itemStyles.firstLineSlot,
       ]).children(props.startContent),
-    main.key("main"),
+    main,
     isRenderable(props.endContent) &&
       span([
         itemStyles.endContent,
