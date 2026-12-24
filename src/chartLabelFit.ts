@@ -25,32 +25,25 @@ export const DEFAULT_LABEL_METRICS: LabelMetrics = {
   lineHeight: 20,
 };
 
-/** The room between the plot's edge and its labels, in pixels. */
 export const AXIS_LABEL_GAP = 8;
 
 export interface CategoryLabelPlan {
-  /** Each label drawn: its index in the input and its lines, if any fit. */
   readonly labels: readonly {
     readonly index: number;
     readonly lines: readonly string[];
   }[];
-  /** How far the labels turn, in degrees; 0 for horizontal ones. */
-  readonly angle: number;
-  /** The inset the labels need across their edge. */
+  readonly angleDegrees: number;
   readonly room: number;
 }
 
 export interface CategoryLabelOptions {
-  /** Each category's text, and its tick's offset along the edge. */
   readonly labels: readonly {
     readonly text: string;
     readonly offset: number;
   }[];
-  /** The plot's extent along the edge, and the insets on either side of it. */
   readonly length: number;
   readonly insetStart: number;
   readonly insetEnd: number;
-  /** The most inset the labels may take across their edge. */
   readonly roomCap: number;
   readonly maxLines: number;
   readonly maxTicks: number | undefined;
@@ -99,7 +92,6 @@ const textWidth = (text: string, fontSize: number) =>
   segments(graphemes, text).reduce((em, unit) => em + characterEm(unit), 0) *
   fontSize;
 
-/** The leading characters of `text` that fit `length` with an ellipsis, if any. */
 const shorten = (text: string, length: number, fontSize: number) => {
   if (textWidth(text, fontSize) <= length) return text;
   let kept = "";
@@ -116,10 +108,6 @@ const shorten = (text: string, length: number, fontSize: number) => {
 const UNSPACED =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}\u3000-\u303F\uFF00-\uFFEF]/u;
 
-/**
- * The pieces of `text` a wrapped line may end after: its words between spaces,
- * and in a script written without spaces, such as Japanese, each word.
- */
 const breakUnits = (text: string) =>
   text
     .split(/\s+/u)
@@ -143,10 +131,6 @@ interface FittedLines {
   readonly isShortened: boolean;
 }
 
-/**
- * Wraps `text` into at most `maxLines` lines of at most `width`. A word wider
- * than a line, or text past the last line, ends the last line in an ellipsis.
- */
 const fitLines = (
   text: string,
   width: number,
@@ -184,11 +168,6 @@ const fitLines = (
 /** The font's ascent and descent, which can take more than one em. */
 const lineBoxOf = (fontSize: number) => fontSize * (4 / 3);
 
-/**
- * Keeps at most `cap` ticks: every `step`-th from the first, then the last,
- * which replaces the kept tick before it when that one sits closer than a
- * step.
- */
 export const thinTicks = <T>(
   ticks: readonly T[],
   cap: number,
@@ -211,7 +190,6 @@ const spacingOf = (kept: readonly Indexed[]) =>
     ...kept.slice(1).map(({ offset }, i) => offset - (kept[i]?.offset ?? 0)),
   );
 
-/** The labels thinned until they sit `spacing` apart, or the first alone. */
 const thinToSpacing = (labels: readonly Indexed[], spacing: number) => {
   const step = spacingOf(labels);
   for (let cap = labels.length - 1; cap >= 2; cap -= 1)
@@ -220,7 +198,6 @@ const thinToSpacing = (labels: readonly Indexed[], spacing: number) => {
   return labels.slice(0, 1);
 };
 
-/** Horizontal labels; `undefined` when one keeps too little of its text. */
 const planFlat = (
   kept: readonly Indexed[],
   options: CategoryLabelOptions,
@@ -255,22 +232,21 @@ const planFlat = (
   });
   if (!isReadable) return undefined;
   const most = Math.max(1, ...labels.map(({ lines }) => lines.length));
-  return { labels, angle: 0, room: oneLine + (most - 1) * lineHeight };
+  return { labels, angleDegrees: 0, room: oneLine + (most - 1) * lineHeight };
 };
 
-/** Labels turned by `angle`, each on one line cut to the room it has. */
 const planRotated = (
   kept: readonly Indexed[],
   options: CategoryLabelOptions,
-  angle: number,
+  angleDegrees: number,
 ): CategoryLabelPlan => {
   const { fontSize } = options.metrics;
-  const sin = Math.sin((angle * Math.PI) / 180);
-  const cos = angle === 90 ? 0 : Math.cos((angle * Math.PI) / 180);
+  const sin = Math.sin((angleDegrees * Math.PI) / 180);
+  const cos =
+    angleDegrees === 90 ? 0 : Math.cos((angleDegrees * Math.PI) / 180);
   const halfLine = lineBoxOf(fontSize) / 2;
   const across = AXIS_LABEL_GAP + halfLine * cos + EDGE_GAP * 2;
   const labels = kept.map(({ index, text, offset }) => {
-    // A turned label ends at its tick and reaches toward the axis' start.
     const reach = offset + options.insetStart - EDGE_GAP - halfLine * sin;
     const line = shorten(
       text,
@@ -288,16 +264,18 @@ const planRotated = (
       lines.map((line) => textWidth(line, fontSize)),
     ),
   );
-  return { labels, angle, room: widest === 0 ? 0 : across + widest * sin };
+  return {
+    labels,
+    angleDegrees,
+    room: widest === 0 ? 0 : across + widest * sin,
+  };
 };
 
-/** The angle at which labels `spacing` apart keep a line between them. */
 const rotationFor = (spacing: number, lineBox: number) =>
   spacing < lineBox
     ? 90
     : Math.max(FIRST_ANGLE, (Math.asin(lineBox / spacing) * 180) / Math.PI);
 
-/** Which labels a top or bottom category axis draws, how, and in what room. */
 export const planCategoryLabels = (
   options: CategoryLabelOptions,
 ): CategoryLabelPlan => {

@@ -188,9 +188,7 @@ const ChartKey = Schema.Literals([
 
 const ChartMessage = UiSchema.TaggedEnum({
   MeasuredWidth: { width: Schema.Number },
-  /** The label type's size and line height in the current theme. */
   MeasuredLabelType: { fontSize: Schema.Number, lineHeight: Schema.Number },
-  /** The width of the left axis that aligns with the title. */
   MeasuredLeftAxis: { width: Schema.Number },
   /** The pointer moved onto the column or the dot's reach where `target` is active. */
   Hovered: { target: ChartTarget },
@@ -208,7 +206,6 @@ const ChartMessage = UiSchema.TaggedEnum({
   },
 });
 
-/** What the browser has reported of the chart's size and its labels' type. */
 const Measured = {
   width: Schema.NullOr(Schema.Number),
   metrics: Schema.Struct({
@@ -221,7 +218,6 @@ const Measured = {
 const isShown = (text: string | undefined): text is string =>
   text !== undefined && text !== "";
 
-/** Lays the chart out, its labels under the title unless the legend is there. */
 const plotOf = (
   props: ChartProps,
   measured: Schema.Struct.Type<typeof Measured>,
@@ -230,7 +226,10 @@ const plotOf = (
   const isLegendAtStart =
     typeof legend === "object" && legend.position === "start";
   return layout(
-    { ...props, alignsLabels: isShown(props.title) && !isLegendAtStart },
+    {
+      ...props,
+      alignsLabelsWithHeading: isShown(props.title) && !isLegendAtStart,
+    },
     measured.width,
     measured,
   );
@@ -1082,7 +1081,7 @@ export const Chart = Html.component({
     const measureLeftAxis = HtmlMount.Size().pipe(
       Mount.map(({ width }) => ChartMessage.MeasuredLeftAxis({ width })),
     );
-    // The browser paints an `<svg>` from a whole pixel, so the fraction of an
+    // Chrome paints an `<svg>` from a whole pixel, so the fraction of an
     // inset measured from text goes on the plot inside it.
     const start = Math.floor(plot.margin.left);
     const image = h.svg

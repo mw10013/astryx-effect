@@ -123,14 +123,12 @@ export interface ChartTick {
   readonly key: string;
   /** Along the axis: plot units for x (`W` wide), pixels for y. */
   readonly offset: number;
-  /** Its text, one entry a line; none when no text fits. */
   readonly lines: readonly string[];
 }
 
 const isHorizontal = (position: ChartAxisPosition) =>
   position === "top" || position === "bottom";
 
-/** The axis' ticks, fitted as Astryx's `ChartAxis` fits them. */
 export const axisTicks = (
   layout: Layout,
   props: ChartAxisProps,
@@ -226,7 +224,6 @@ export const ChartAxisLine = <M>(
 const cssX = (layout: Layout, x: number) =>
   layout.width === null ? `${String(x * 100)}%` : `${String(x)}px`;
 
-/** A hidden box one em wide and a line high in the labels' type, to measure. */
 export const ChartLabelProbe = <M>(h: Html.H<M>) =>
   h.rect.class(
     classOf([styles.metricProbe, styles.labelType, styles.probeBox]),
@@ -249,7 +246,7 @@ export const ChartAxis = <M>(
     props.showTicks === true
       ? h.line.class(classOf(styles.tickMark)).attrs(attrs)
       : undefined;
-  const angle = layout.labelPlans.get(props)?.angle ?? 0;
+  const angle = layout.labelPlans.get(props)?.angleDegrees ?? 0;
   const { lineHeight } = layout.labelMetrics;
   const ticks = axisTicks(layout, props).map(({ key, offset, lines }) => {
     const isVisible =

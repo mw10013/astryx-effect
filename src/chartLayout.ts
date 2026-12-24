@@ -124,14 +124,11 @@ export interface LayoutInput {
   readonly yDomain?: readonly [number, number] | undefined;
   readonly xDomain?: readonly [number, number] | undefined;
   readonly axes?: readonly ChartAxisProps[] | undefined;
-  /** Whether a heading above the chart shares its left edge with the labels. */
-  readonly alignsLabels?: boolean | undefined;
+  readonly alignsLabelsWithHeading?: boolean | undefined;
 }
 
-/** What the browser reports of the axes' text. */
 export interface TextMeasure {
   readonly metrics: LabelMetrics;
-  /** The width of the left axis' drawing, once it is drawn to align. */
   readonly leftAxisWidth: number | null;
 }
 
@@ -299,9 +296,7 @@ export interface Layout {
   readonly y: LinearScale;
   readonly series: readonly SeriesLayout[];
   readonly labelMetrics: LabelMetrics;
-  /** Each category axis' labels, once measured. */
   readonly labelPlans: ReadonlyMap<ChartAxisProps, CategoryLabelPlan>;
-  /** The left axis whose labels start at the chart's left edge. */
   readonly alignedAxis: ChartAxisProps | undefined;
 }
 
@@ -319,10 +314,8 @@ export const DEFAULT_MARGIN: ChartMargin = {
  */
 const CONTINUOUS_HEADROOM = 0.08;
 const BAND_PADDING = 0.2;
-/** The share of the chart a category axis' labels, or aligned ones, may take. */
 const HORIZONTAL_EDGE_SHARE = 0.25;
 const VERTICAL_EDGE_SHARE = 0.3;
-/** A side axis' labels sit at least this far apart, in pixels. */
 export const SIDE_LABEL_STEP = 18;
 const DEFAULT_MAX_LABEL_LINES = 2;
 const NICE_COUNT = 10;
@@ -850,13 +843,11 @@ const referenceGeometry = (
   };
 };
 
-/** What a layout takes of its text until the browser reports it. */
 export const UNMEASURED_TEXT: TextMeasure = {
   metrics: DEFAULT_LABEL_METRICS,
   leftAxisWidth: null,
 };
 
-/** A tick's text in its axis' format, cut to `truncate` characters. */
 export const tickText = (value: number | string, axis: ChartAxisProps) => {
   const text = formatValueText(value, axis.formatTick);
   if (axis.truncate === undefined || axis.truncate === 0) return text;
@@ -864,24 +855,22 @@ export const tickText = (value: number | string, axis: ChartAxisProps) => {
   return cut === text ? text : `${cut}…`;
 };
 
-/**
- * The left axis to align with the heading. Its ticks have to fit the shortest
- * plot the category labels can leave, so aligning never changes which it draws.
- */
 const alignedAxisOf = (
   input: LayoutInput,
   [lo, hi]: readonly [number, number],
   shortestPlot: number,
 ) => {
   const left = input.axes?.find(({ position }) => position === "left");
-  return left !== undefined &&
-    input.alignsLabels === true &&
-    input.margin?.left === undefined &&
-    (left.maxTicks !== undefined ||
-      ticks(lo, hi, safeTickCount(left.tickCount)).length * SIDE_LABEL_STEP <=
-        shortestPlot)
-    ? left
-    : undefined;
+  if (
+    left === undefined ||
+    input.alignsLabelsWithHeading !== true ||
+    input.margin?.left !== undefined
+  )
+    return undefined;
+  const tickCount = ticks(lo, hi, safeTickCount(left.tickCount)).length;
+  const alwaysDrawsSameTicks =
+    left.maxTicks !== undefined || tickCount * SIDE_LABEL_STEP <= shortestPlot;
+  return alwaysDrawsSameTicks ? left : undefined;
 };
 
 /**
@@ -929,12 +918,13 @@ export const layout = (
     domain,
     height - roomCap("top") - roomCap("bottom"),
   );
-  if (alignedAxis !== undefined && leftAxisWidth !== null && width !== null)
+  if (alignedAxis !== undefined && leftAxisWidth !== null && width !== null) {
+    const unmeasuredGap = alignedAxis.showTicks === true ? 0 : AXIS_LABEL_GAP;
     margin.left = Math.min(
-      // Tick marks reach the plot; labels alone stop a gap short of it.
-      leftAxisWidth + (alignedAxis.showTicks === true ? 0 : AXIS_LABEL_GAP),
+      leftAxisWidth + unmeasuredGap,
       Math.max(margin.left, width * VERTICAL_EDGE_SHARE),
     );
+  }
   const plotWidth =
     width === null
       ? 1

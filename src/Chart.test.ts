@@ -328,7 +328,6 @@ describe("Chart hover", () => {
     }),
   );
 
-  /** Acknowledges the mounts that measure the label type and the chart. */
   const expectSizeMounts = (s: HtmlScene.Steps<typeof Chart>) =>
     s
       .expectMount(
@@ -671,7 +670,7 @@ describe("ChartAxis ticks", () => {
     const wide = plotted(days, 800);
     assert.lengthOf(axisTicks(wide, BOTTOM), 30);
     const narrow = plotted(days, 377);
-    assert.strictEqual(narrow.labelPlans.get(BOTTOM)?.angle, 90);
+    assert.strictEqual(narrow.labelPlans.get(BOTTOM)?.angleDegrees, 90);
     assert.deepStrictEqual(
       axisTicks(narrow, BOTTOM).map((tick) => tick.lines[0]),
       [...days.filter((_, i) => i % 2 === 0 && i < 28), "Day 30"],
@@ -680,7 +679,7 @@ describe("ChartAxis ticks", () => {
 
   it("starts the left labels at the title, unless the caller sets the inset", () => {
     const aligned = (margin?: ChartProps["margin"]) =>
-      layout({ ...PROPS, margin, alignsLabels: true }, 600, {
+      layout({ ...PROPS, margin, alignsLabelsWithHeading: true }, 600, {
         metrics: { fontSize: 12, lineHeight: 20 },
         leftAxisWidth: 15.5,
       }).margin.left;

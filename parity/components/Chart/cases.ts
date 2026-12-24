@@ -62,8 +62,10 @@ const DAYS: readonly ChartRow[] = Array.from({ length: 30 }, (_, i) => ({
   value: 20 + ((i * 7) % 13),
 }));
 
-/** `count` categories named by cycling `names`, each made its own by a number. */
-const named = (names: readonly string[], count: number): readonly ChartRow[] =>
+const rowsNamed = (
+  names: readonly string[],
+  count: number,
+): readonly ChartRow[] =>
   Array.from({ length: count }, (_, i) => ({
     name: `${names[i % names.length] ?? ""}${i < names.length ? "" : ` ${String(i)}`}`,
     value: 20 + ((i * 7) % 13),
@@ -282,17 +284,16 @@ export const cases: readonly Case[] = [
       axes: AXES,
     }),
   })),
-  // Each form a crowded category label takes, in the order Astryx tries them.
   ...(
     [
-      ["wrapped", 700, named(REGIONS, 6), {}],
-      ["shortened", 480, named(REGIONS, 6), {}],
-      ["one-line", 480, named(REGIONS, 6), { maxLabelLines: 1 }],
-      ["three-lines", 400, named(REGIONS, 6), { maxLabelLines: 3 }],
-      ["rotated", 600, named(REGIONS, 16), {}],
-      ["vertical", 420, named(REGIONS, 20), {}],
-      ["max-ticks-rotated", 600, named(REGIONS, 40), { maxTicks: 14 }],
-      ["japanese", 480, named(["東京都の売上高", "大阪府の売上高"], 6), {}],
+      ["wrapped", 700, rowsNamed(REGIONS, 6), {}],
+      ["shortened", 480, rowsNamed(REGIONS, 6), {}],
+      ["one-line", 480, rowsNamed(REGIONS, 6), { maxLabelLines: 1 }],
+      ["three-lines", 400, rowsNamed(REGIONS, 6), { maxLabelLines: 3 }],
+      ["rotated", 600, rowsNamed(REGIONS, 16), {}],
+      ["vertical", 420, rowsNamed(REGIONS, 20), {}],
+      ["max-ticks-rotated", 600, rowsNamed(REGIONS, 40), { maxTicks: 14 }],
+      ["japanese", 480, rowsNamed(["東京都の売上高", "大阪府の売上高"], 6), {}],
     ] as const
   ).flatMap(([form, width, data, options]) =>
     (["bottom", "top"] as const).map((position) => ({
