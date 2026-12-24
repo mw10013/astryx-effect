@@ -14,7 +14,7 @@ A search field. Typing filters the list, the arrow keys move the highlight, Ente
 
 - `${URL}components/typeahead`, example "Pick" (`combobox "City"`, with the text `Picked: …` under it). Source: `site/showcase/typeahead/examples/TypeaheadPick.ts`. Items: New York, London, Paris, Tokyo, Sydney, San Francisco.
 - The same page has `combobox "Search"` (entries on focus), the `Fruit (sm|md|lg)` sizes and `Reviewer` (states).
-- Browser test: `test/typeahead.test.ts`, page `test/typeahead-client/index.html`. Items: New York, London, Paris, San Francisco. It writes `picked=<value>` to an `<output>`.
+- Browser test: `test/typeahead.test.ts`, page `test/typeahead-client/index.html`. Items: New York, London, Paris, San Francisco. It writes `picked=<value>` to an `<output>`, with the item's value (`sfo`), not its label. Its entries-on-focus Enter case is `it.fails`, so a clean run reports `2 passed | 1 expected fail`.
 
 ## Driving it with Playwright CLI and inspect
 
@@ -23,12 +23,12 @@ Preconditions:
 - `$B open "${URL}components/typeahead"` or `$B reload`. "Picked: nothing" shows.
 
 - **Filter, then pick by keyboard.** Run the `run-code` from SKILL.md's "Drive the live site". It returns `["San Francisco","Picked: San Francisco"]`, since "a" leaves Paris and San Francisco, with Paris highlighted first.
-- **Read the keys.** `list_entries` with `"filter":"messages"` shows, on the instance whose path ends `TypeaheadPick[]/AstryxTypeahead[]/Combobox[]`, `ChangedInput`, then `ShowedPopup`, then one `PressedInputKey` per key. On the port's instance (path ending `AstryxTypeahead[]`) it shows `RequestedInputValueTypeahead`, `RequestedOpenTypeahead` and, after Enter, `PickedTypeahead`, followed by `PickedCity` on `TypeaheadPick[]`. `get_entry` on a `PressedInputKey` shows `"key": "ArrowDown"` and the source `keydown`.
+- **Read the keys.** `list_entries` with `"filter":"messages"` shows, on the instance whose path ends `TypeaheadPick[]/AstryxTypeahead[]/Combobox[]`, `ChangedInput`, then `ShowedPopup`, then one `PressedInputKey` each for ArrowDown and Enter. Typed characters log only `ChangedInput`, and a key the kit doesn't handle logs no `PressedInputKey`. On the port's instance (path ending `AstryxTypeahead[]`) it shows `RequestedInputValueTypeahead`, `RequestedOpenTypeahead` and, after Enter, `PickedTypeahead`, followed by `PickedCity` on `TypeaheadPick[]`. `get_entry` on a `PressedInputKey` shows `"key": "ArrowDown"` and the source `keydown`.
 - **End state.** `get_state` on the `AstryxTypeahead[]` instance returns `{"open": false, "inputValue": "San Francisco", "isEditing": false}`. `find_instances` with `[role=combobox]` maps the field to its instance.
-- **Escape.** Reload, then click the field, type `lo` and press Escape. The `listbox` hides, "Picked: nothing" stays, and a `PressedInputKey` with `"key": "Escape"` appears.
+- **Escape.** Reload, then click the field, type `lo` and press Escape. The `listbox` hides, the typed `lo` clears from the input, "Picked: nothing" stays, and a `PressedInputKey` with `"key": "Escape"` appears.
 - **Proof.** `$B screenshot --filename .verify/$RUN/typeahead.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
 - **Regression.** `vp test run test/typeahead.test.ts`. Add the bug's journey as a new case before the fix.
-- **Look.** `vp run parity --only typeahead`: 27 cases. `typeahead-entries-on-focus` and `typeahead-long` differ as expected.
+- **Look.** `vp run parity --only typeahead`: 32 cases. `typeahead-entries-on-focus` and `typeahead-long` differ as expected.
 
 ## Gotchas
 
