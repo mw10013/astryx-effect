@@ -1,18 +1,13 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `ContextMenu`, its look ported from Astryx 0.7.23
- * `ContextMenu/ContextMenu.tsx` and drawn on the kit's `ContextMenu`. The
- * rows are `menuRows.ts`'s, shared with `DropdownMenu`.
+ * Astryx's `ContextMenu`: the kit's `ContextMenu` with the look of Astryx
+ * 0.7.23 `ContextMenu/ContextMenu.tsx`. The rows are `menuRows.ts`'s, shared
+ * with `DropdownMenu`.
  *
- * The behavior props, `key`, `props` and `onEmit`, are the kit's, as
- * `effect/ui/kit/ContextMenu` documents them: the caller owns `open`, the
- * kit's `items` are the rows' labels, disabled and checked states, and the
- * kit opens the menu at the pointer on a right click or a long press, and
- * with the Menu key or Shift+F10. The look props keep Astryx's names:
- * `children` is the area that opens the menu, drawn in the kit's `trigger`
- * part, and `items` lays the rows out, each naming a kit item by its
- * `value`.
+ * The behavior is the kit's, as `effect/ui/kit/ContextMenu` documents it, and
+ * so are `key`, `props` and `onEmit`. `children` is the area that opens the
+ * menu, and `items` lays the rows out, each naming a kit item by its `value`.
  *
  * Left out: the bottom sheet; submenus; the compound `menuContent`; the
  * `span` trigger; the press model where a held finger drives the highlight.
@@ -33,7 +28,6 @@ import type * as Html from "effect/ui/html/Html";
 import * as KitContextMenu from "effect/ui/kit/ContextMenu";
 import type * as View from "effect/ui/View";
 
-import { HoldFittingMenu } from "./holdFittingMenu.ts";
 import {
   type ElementOf,
   elementOf,
@@ -214,7 +208,6 @@ export const ContextMenu = <M>(h: Html.H<M>, props: ContextMenuProps<M>) =>
                 ),
               )
               .attr("aria-label", props.label ?? "Context menu")
-              .onMount(HoldFittingMenu())
               .children(
                 menuRows(
                   h,

@@ -1,17 +1,13 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `DropdownMenu`, its look ported from Astryx 0.7.23
- * `DropdownMenu/DropdownMenu.tsx` and `Popover/usePopover.tsx`, and drawn on
- * the kit's `Menu`. The rows are `menuRows.ts`'s, shared with `ContextMenu`.
+ * Astryx's `DropdownMenu`: the kit's `Menu` with the look of Astryx 0.7.23
+ * `DropdownMenu/DropdownMenu.tsx` and `Popover/usePopover.tsx`. The rows are
+ * `menuRows.ts`'s, shared with `ContextMenu`.
  *
- * The behavior props, `key`, `props` and `onEmit`, are the kit's, as
- * `effect/ui/kit/Menu` documents them: the caller owns `open`, the kit's
- * `items` are the rows' labels, disabled and checked states, and the kit
- * owns the keyboard, the typeahead, the pointer and the placement. The look
- * props keep Astryx's names. `renderTrigger` draws the control the menu hangs
- * off with the kit's `trigger` part; Astryx's `items` lays the rows out, each
- * naming a kit item by its `value`.
+ * The behavior is the kit's, as `effect/ui/kit/Menu` documents it, and so are
+ * `key`, `props` and `onEmit`. `renderTrigger` draws the trigger, and `items`
+ * lays the rows out, each naming a kit item by its `value`.
  *
  * Left out: the built-in `button` trigger and its chevron; the bottom sheet;
  * the header and footer regions; submenus; the press model where a held
@@ -33,7 +29,6 @@ import type * as Html from "effect/ui/html/Html";
 import * as KitMenu from "effect/ui/kit/Menu";
 import type * as View from "effect/ui/View";
 
-import { HoldFittingMenu } from "./holdFittingMenu.ts";
 import {
   type ElementOf,
   elementOf,
@@ -121,9 +116,7 @@ const surfaceStyles = stylex.create({
 });
 
 // The positioner is the kit's popover, which the browser gives a border, a
-// fill and padding. Astryx's offset, `--spacing-1`, is padding on the side
-// facing the trigger, so the pointer can cross it to the menu. The menu's
-// width goes on the surface inside it, so that padding never narrows it.
+// fill and padding.
 const positionerStyles = stylex.create({
   base: {
     borderWidth: 0,
@@ -132,12 +125,6 @@ const positionerStyles = stylex.create({
     backgroundColor: "transparent",
     overflow: "visible",
   },
-  top: { paddingBlockEnd: spacingVars["--spacing-1"] },
-  bottom: { paddingBlockStart: spacingVars["--spacing-1"] },
-  left: { paddingInlineEnd: spacingVars["--spacing-1"] },
-  right: { paddingInlineStart: spacingVars["--spacing-1"] },
-  "inline-start": { paddingInlineEnd: spacingVars["--spacing-1"] },
-  "inline-end": { paddingInlineStart: spacingVars["--spacing-1"] },
 });
 
 const ENTRANCE = {
@@ -178,7 +165,7 @@ export interface DropdownMenuLookProps<M> {
    * should fit its rows. The viewport still bounds it.
    */
   readonly menuMaxHeight?: number | undefined;
-  /** The caller's `h.div` for the menu, to set its attributes, such as `aria-label`. */
+  /** The caller's `h.div` for the menu, to set its attributes. */
   readonly element?: ElementOf<M, "div"> | undefined;
 }
 
@@ -250,7 +237,13 @@ export const dropdownMenuOfSize = <M>(
 ) =>
   KitMenu.Menu(h, {
     key: props.key,
-    props: { align: "start", collisionPadding: LAYER_GUTTER, ...props.props },
+    props: {
+      align: "start",
+      // Astryx's `offset`, `--spacing-1`.
+      sideOffset: 4,
+      collisionPadding: LAYER_GUTTER,
+      ...props.props,
+    },
     onEmit: props.onEmit,
     view: (menu) =>
       withStyleX(elementOf(h, "div"), styles.wrapperContents).children(
@@ -260,7 +253,6 @@ export const dropdownMenuOfSize = <M>(
             withStyleX(elementOf(h, "div"), [
               layerTextReset.reset,
               positionerStyles.base,
-              positionerStyles[menu.side],
             ]),
           )
           .children(
@@ -289,7 +281,6 @@ export const dropdownMenuOfSize = <M>(
                     ],
                   ),
                 )
-                .onMount(HoldFittingMenu())
                 .children(
                   menuRows(h, menu, props.props.items, props.items, size),
                 ),
