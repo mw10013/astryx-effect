@@ -26,7 +26,7 @@ const rightPress = (part: Part): readonly Step[] => [
 const hover = (part: Part): readonly Step[] => [{ do: "hover", part }];
 
 const LEAVE: readonly Step[] = [{ do: "leave" }];
-const WAIT: readonly Step[] = [{ do: "wait" }];
+const wait = (seconds: number): readonly Step[] => [{ do: "wait", seconds }];
 const DRAG: readonly Step[] = [{ do: "drag" }];
 const SELECT_ALL = key("ControlOrMeta+A");
 
@@ -71,22 +71,50 @@ const openers = ({
       ];
 
 const ownPartsOf = ({ parts }: Subject) =>
-  Object.entries(parts.own ?? {}).map(([name, { isInPopup = false }]) => ({
-    part: `own:${name}` as const,
-    isInPopup,
-  }));
+  Object.entries(parts.own ?? {}).map(
+    ([name, { isInPopup = false, reachedBy, runsOut = false }]) => {
+      const part = `own:${name}` as const;
+      return {
+        part,
+        isInPopup,
+        runsOut,
+        reach:
+          reachedBy === undefined
+            ? tabTo(part)
+            : [...tabTo("field"), ...key(...reachedBy)],
+      };
+    },
+  );
 
 const acting = (subject: Subject): readonly (readonly Step[])[] => {
   const parts = ownPartsOf(subject);
-  const [open = []] = openers(subject);
+  const isCard = subject.hover !== undefined && subject.hover !== "popup";
+  const [open = []] = isCard ? [hover("field")] : openers(subject);
+  const openBeforeTab = isCard ? [] : open;
   const tabs = parts.filter(({ isInPopup }) => isInPopup).length + 1;
   return [
-    ...parts.flatMap(({ part, isInPopup }) =>
-      [
-        press(part),
-        [...tabTo(part), ...key("Enter")],
-        [...tabTo(part), ...key("Space")],
-      ].map((reach) => [...(isInPopup ? open : []), ...reach]),
+    ...parts.flatMap(({ part, isInPopup, reach }) => [
+      [...(isInPopup ? open : []), ...press(part)],
+      ...["Enter", "Space"].map((name) => [
+        ...(isInPopup ? openBeforeTab : []),
+        ...reach,
+        ...key(name),
+      ]),
+    ]),
+    ...[
+      {
+        part: "field" as const,
+        isInPopup: false,
+        runsOut: subject.parts.field[0]?.runsOut ?? false,
+      },
+      ...parts,
+    ].flatMap(({ part, isInPopup, runsOut }) =>
+      runsOut
+        ? (["press", "Enter"] as const).map((by): readonly Step[] => [
+            ...(isInPopup ? open : []),
+            { do: "use-up", part, by },
+          ])
+        : [],
     ),
     ...(subject.popup === undefined || tabs === 1
       ? []
@@ -123,19 +151,36 @@ const hovering = ({ popup }: Subject): readonly (readonly Step[])[] => [
     : []),
 ];
 
-const noticing = (subject: Subject): readonly (readonly Step[])[] =>
-  [
-    WAIT,
+const noticing = (
+  subject: Subject,
+  { seconds }: NonNullable<Subject["notice"]>,
+): readonly (readonly Step[])[] => {
+  const over = wait(seconds * 2);
+  return [
+    [...wait(seconds * 0.6), ...over],
     key("Escape"),
-    [...hover("layer"), ...WAIT, ...LEAVE, ...WAIT],
+    [...hover("layer"), ...over, ...LEAVE, ...over],
     press("send"),
-    [...press("field"), ...WAIT],
-    ...ownPartsOf(subject).map(({ part }) => [...tabTo(part), ...WAIT]),
+    [...press("field"), ...over],
+    ...ownPartsOf(subject).map(({ part }) => [...tabTo(part), ...over]),
   ].map((next) => [...press("field"), ...next]);
+};
+
+const keying = (
+  subject: Subject,
+  keys: readonly string[],
+): readonly (readonly Step[])[] => {
+  const start =
+    subject.popup === undefined ? tabTo("field") : openers(subject)[0];
+  return keys.flatMap((name) => [
+    [...(start ?? []), ...key(name)],
+    [...(start ?? []), ...key(name, name)],
+  ]);
+};
 
 const roving = (
   subject: Subject,
-  { next, previous }: Roving,
+  { names, next, previous }: Roving,
 ): readonly (readonly Step[])[] => {
   const start =
     subject.popup === undefined
@@ -144,10 +189,10 @@ const roving = (
         ? [...tabTo("field"), ...key("Shift+F10")]
         : [...tabTo("field"), ...key("Enter")];
   return [
-    key(next),
+    key(next, previous),
     key(previous),
     key("End", next, previous, "Home", previous),
-    key(next, next, "Tab"),
+    [...key(...names.slice(1).map(() => next)), ...key("Tab")],
   ].map((keys) => [...start, ...keys]);
 };
 
@@ -166,10 +211,14 @@ const choosing = ({
 }: NonNullable<Subject["files"]>): readonly (readonly Step[])[] => {
   const choose = (...files: readonly string[]): Step => ({
     do: "choose",
+    by: "press",
     files,
   });
   return [
     [choose(...good)],
+    ...(["Enter", "Space"] as const).map((by): readonly Step[] => [
+      { do: "choose", by, files: good },
+    ]),
     ...(refused === undefined
       ? []
       : [[choose(refused)], [choose(...good), choose(refused)]]),
@@ -321,7 +370,10 @@ const decorating = ({
     ];
   });
 
-const locking = (subject: Subject): readonly (readonly Step[])[] => {
+const locking = (
+  subject: Subject,
+  place: Place,
+): readonly (readonly Step[])[] => {
   const { text, popup, states } = subject;
   const readOnly: readonly Step[] = [{ do: "lock", to: "read-only" }];
   const disabled: readonly Step[] = [{ do: "lock", to: "disabled" }];
@@ -341,6 +393,14 @@ const locking = (subject: Subject): readonly (readonly Step[])[] => {
                 ],
               ],
         );
+  const own = ownPartsOf(subject).flatMap(({ isInPopup, reach }) =>
+    isInPopup ? [] : [reach],
+  );
+  if (place === "dialog") {
+    return popup === undefined || !states.includes("disabled")
+      ? []
+      : [[...open, ...disabled]];
+  }
   return [
     ...(states.includes("read-only")
       ? [
@@ -352,7 +412,14 @@ const locking = (subject: Subject): readonly (readonly Step[])[] => {
         ]
       : []),
     ...(states.includes("disabled")
-      ? [open, ...typed].map((start) => [...start, ...disabled])
+      ? [
+          ...[open, ...typed].map((start) => [...start, ...disabled]),
+          ...[open, ...own].map((start) => [
+            ...start,
+            ...disabled,
+            ...key("Enter"),
+          ]),
+        ]
       : []),
   ];
 };
@@ -390,8 +457,18 @@ const operating: readonly (readonly Step[])[] = [
   ]),
 ]);
 
-const locked = (subject: Subject): readonly (readonly Step[])[] =>
-  [press("field"), tabTo("field")].flatMap((start) => [
+const locked = (
+  subject: Subject,
+  place: Place,
+): readonly (readonly Step[])[] => [
+  ...ownPartsOf(subject)
+    .filter(({ isInPopup }) => !isInPopup)
+    .map(({ part }) => press(part)),
+  ...(subject.files === undefined
+    ? []
+    : choosing({ good: subject.files.good }).slice(0, 1)),
+  ...(place === "form" ? (subject.extra ?? []) : []),
+  ...[press("field"), tabTo("field")].flatMap((start) => [
     ...["Enter", "Space", "ArrowDown", "ArrowUp", "Backspace", "Escape"].map(
       (name) => [...start, ...key(name)],
     ),
@@ -400,7 +477,8 @@ const locked = (subject: Subject): readonly (readonly Step[])[] =>
       ? []
       : [[...start, ...type(subject.text.good), ...key("Enter")]]),
     [...start, ...press("clear")],
-  ]);
+  ]),
+];
 
 const stepsFor = (
   subject: Subject,
@@ -408,7 +486,7 @@ const stepsFor = (
   place: Place,
   state: State,
 ): readonly (readonly Step[])[] => {
-  if (!isEditable(state)) return locked(subject);
+  if (!isEditable(state)) return locked(subject, place);
   const { text, popup, extra = [] } = subject;
   return [
     ...(popup === undefined
@@ -430,15 +508,18 @@ const stepsFor = (
       : []),
     ...acting(subject),
     ...(subject.hover === undefined ? [] : hovering(subject)),
-    ...(subject.notice === undefined ? [] : noticing(subject)),
+    ...(subject.notice === undefined ? [] : noticing(subject, subject.notice)),
     ...(subject.roves === undefined ? [] : roving(subject, subject.roves)),
     ...(subject.pullsClosed === undefined
       ? []
       : pulling(subject, subject.pullsClosed)),
     ...(subject.files === undefined ? [] : choosing(subject.files)),
     ...decorating(subject),
-    ...(variant === subject.variants[0] && place === "form" && state === "value"
-      ? locking(subject)
+    ...(subject.value.keys === undefined
+      ? []
+      : keying(subject, subject.value.keys)),
+    ...(state === (subject.states.includes("value") ? "value" : "empty")
+      ? locking(subject, place)
       : []),
     ...extra,
   ];

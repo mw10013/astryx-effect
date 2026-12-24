@@ -19,7 +19,7 @@ export const subject: Subject = {
     names: ITEMS.map(({ title }) => title),
     next: "ArrowDown",
     previous: "ArrowUp",
-    loops: true,
+    loops: "loop",
   },
   decorations: [],
   sides: ["effect"],

@@ -1,5 +1,7 @@
+import { claimsOf } from "./claims.ts";
 import { journeysOf } from "./journeys.ts";
 import type { Judged } from "./known.ts";
+import { judgedIn } from "./rules.ts";
 import {
   describeJourney,
   describeStep,
@@ -8,12 +10,15 @@ import {
   type State,
   type Step,
   type Subject,
+  type Trace,
 } from "./trace.ts";
 
 const greedyCover = <A>(
   items: readonly (readonly [A, readonly string[]])[],
+  covered: readonly string[] = [],
 ): readonly A[] => {
   const left = new Set(items.flatMap(([, marks]) => marks));
+  for (const mark of covered) left.delete(mark);
   const picked: A[] = [];
   while (left.size > 0) {
     let best: (typeof items)[number] | undefined;
@@ -38,17 +43,21 @@ const lockOf = (state: State) =>
 const coverageKeyOf = (step: Step, { variant, state }: Journey) =>
   "part" in step ? `${variant}/${state}` : lockOf(state);
 
-export const spreadOf = (subject: Subject): readonly Journey[] =>
+const marksOf = (journey: Journey) => [
+  `${journey.variant}/${journey.place}/${journey.state}`,
+  ...journey.steps.map(
+    (step) => `${coverageKeyOf(step, journey)} ${describeStep(step)}`,
+  ),
+];
+
+/** The fewest journeys that, with the given ones, visit each setting and take each step. */
+export const spreadOf = (
+  subject: Subject,
+  given: readonly Journey[] = [],
+): readonly Journey[] =>
   greedyCover(
-    journeysOf(subject).map((journey) => [
-      journey,
-      [
-        `${journey.variant}/${journey.place}/${journey.state}`,
-        ...journey.steps.map(
-          (step) => `${coverageKeyOf(step, journey)} ${describeStep(step)}`,
-        ),
-      ],
-    ]),
+    journeysOf(subject).map((journey) => [journey, marksOf(journey)]),
+    given.flatMap(marksOf),
   );
 
 export interface FixedSet {
@@ -66,12 +75,9 @@ export const fixedSetOf = (
       journey,
     ]),
   );
-  const names = new Set([
-    ...spreadOf(subject).map((journey) => describeJourney(subject, journey)),
-    ...witnesses,
-  ]);
+  const given = witnesses.flatMap((name) => all.get(name) ?? []);
   return {
-    journeys: [...names].flatMap((name) => all.get(name) ?? []),
+    journeys: [...new Set(given), ...spreadOf(subject, given)],
     lostWitnesses: witnesses.filter((name) => !all.has(name)),
   };
 };
@@ -79,21 +85,42 @@ export const fixedSetOf = (
 const kindOf = ({ violation, known }: Judged) =>
   `${violation.rule}: ${violation.message.replaceAll(/"[^"]*"|null|\[[^\]]*\]/gu, "_")} ${known === undefined ? "" : `#${String(known.issue)} ${known.message.source}`}`;
 
+/** The journeys to add, so that the fixed set shows each kind of violation and judges each claim the full run does. */
 export const missingWitnesses = (
   subject: Subject,
+  traces: readonly Trace[],
   judged: readonly Judged[],
   witnesses: readonly string[],
 ): readonly string[] => {
-  const kinds = new Map<string, readonly string[]>();
+  const claims = new Set(claimsOf(subject));
+  const kinds = new Map<string, readonly string[]>(
+    traces.map((trace) => [
+      describeJourney(subject, trace.journey),
+      judgedIn(trace).filter((claim) => claims.has(claim)),
+    ]),
+  );
   for (const one of judged) {
     const name = describeJourney(subject, one.trace.journey);
     kinds.set(name, [...(kinds.get(name) ?? []), kindOf(one)]);
   }
-  const shown = new Set(witnesses.flatMap((name) => kinds.get(name) ?? []));
-  return greedyCover(
+  const shown = new Set(
+    fixedSetOf(subject, witnesses).journeys.flatMap(
+      (journey) => kinds.get(describeJourney(subject, journey)) ?? [],
+    ),
+  );
+  const missing = greedyCover(
     [...kinds].map(([name, all]) => [
       name,
       all.filter((kind) => !shown.has(kind)),
     ]),
   );
+  return missing.length === 0
+    ? []
+    : [
+        ...missing,
+        ...missingWitnesses(subject, traces, judged, [
+          ...witnesses,
+          ...missing,
+        ]),
+      ];
 };

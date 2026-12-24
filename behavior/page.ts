@@ -75,6 +75,7 @@ export interface Probe {
   readonly focusIsOn: (part: Part) => boolean;
   readonly isPopupOpen: () => boolean;
   readonly middleOf: (part: Part) => Spot;
+  readonly isDisabledOrGone: (part: Part) => boolean;
 }
 
 /** Chromium's own computed role and name, behind the flag the driver sets. */
@@ -183,7 +184,7 @@ export const installProbe = (subject: Subject, held: () => Held) => {
       ? null
       : {
           name: (element as Named).computedName,
-          isDisabled: element.getAttribute("aria-disabled") === "true",
+          isDisabled: isDisabled(element),
         };
   const highlightedRow = () => {
     const active = document.activeElement;
@@ -224,6 +225,8 @@ export const installProbe = (subject: Subject, held: () => Held) => {
       (element) => isShown(element) && is(element, part),
     );
   };
+  const isDisabled = (element: Element) =>
+    element.matches(':disabled,[aria-disabled="true"]');
   const listBox = () => {
     const list = popup();
     return list?.closest('[role="dialog"],[popover]') ?? list;
@@ -334,15 +337,18 @@ export const installProbe = (subject: Subject, held: () => Held) => {
           animation.effect?.getComputedTiming().endTime !== Infinity,
       );
 
-  const PARTS: readonly Part[] = [
+  const OWN_PARTS: readonly Part[] = [
     "field",
+    ...Object.keys(own).map((name) => `own:${name}` as const),
+  ];
+  const PARTS: readonly Part[] = [
+    ...OWN_PARTS,
     "text",
     "clear",
     "before",
     "note",
     "send",
     "opener",
-    ...Object.keys(own).map((name) => `own:${name}` as const),
   ];
   const nameOf = (element: Element) => (element as Named).computedName;
   const focusOn = (element: Element): string => {
@@ -383,6 +389,15 @@ export const installProbe = (subject: Subject, held: () => Held) => {
     return x === undefined ? "covered" : { x, y, width: 0 };
   };
 
+  const disabledParts = () => {
+    const controls = [
+      ...document.querySelectorAll(':disabled,[aria-disabled="true"]'),
+    ].filter(isShown);
+    return OWN_PARTS.filter((part) =>
+      controls.some((control) => is(control, part)),
+    );
+  };
+
   const probe: Probe = {
     frames: async (count) => {
       for (let index = 0; index < count; index += 1) {
@@ -418,6 +433,10 @@ export const installProbe = (subject: Subject, held: () => Held) => {
     focusIsOn: (part) =>
       document.activeElement !== null && is(document.activeElement, part),
     isPopupOpen: () => popup() !== undefined,
+    isDisabledOrGone: (part) => {
+      const element = find(part);
+      return element === undefined || isDisabled(element);
+    },
     middleOf: (part) => {
       if (part === "blank") return uncoveredCorner();
       const boxes = namesOf(part).flatMap(({ pressedOn = [] }) => pressedOn);
@@ -469,6 +488,7 @@ export const installProbe = (subject: Subject, held: () => Held) => {
           subject.value.halfPickedBy !== undefined &&
           document.querySelector(subject.value.halfPickedBy) !== null,
         hasNotice: holding(subject.notice) !== undefined,
+        disabled: disabledParts(),
         did: [...did, ...followed],
         option: rowOf(secondOrOnlyRow()),
         active: rowOf(highlightedRow()),

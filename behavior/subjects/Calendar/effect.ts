@@ -4,6 +4,7 @@ import { Calendar } from "#astryx-effect/Calendar.ts";
 import type { DrawField } from "#behavior/effect.ts";
 
 const at = (date: string) => DateTime.makeUnsafe(`${date}T00:00:00Z`);
+const MONTH = at("2026-11-01");
 
 export const draw: DrawField = (h, field) => {
   const day = typeof field.value === "string" ? field.value : undefined;
@@ -12,12 +13,17 @@ export const draw: DrawField = (h, field) => {
     Calendar(h, {
       props: {
         value: day === undefined ? null : at(day),
-        month: at("2026-12-01"),
-        today: at("2026-12-01"),
+        month: MONTH,
+        today: at("2026-11-15"),
+        disabled: field.isDisabled,
+        readOnly: field.isReadOnly,
       },
       onEmit: {
         Picked: ({ date }) => field.changed(DateTime.formatIsoDateUtc(date)),
-        RequestedMonth: () => undefined,
+        RequestedMonth: ({ month }) =>
+          field.did(
+            DateTime.isGreaterThan(month, MONTH) ? "own:next" : "own:previous",
+          ),
       },
     }),
   );

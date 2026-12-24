@@ -24,6 +24,7 @@ export const subject: Subject = {
       }[action];
       return by === undefined ? undefined : clamp(Number(from) + by);
     },
+    keys: ["ArrowUp", "ArrowRight", "ArrowDown", "ArrowLeft", "Home", "End"],
   },
   extra: [
     [{ do: "pull", part: "field", to: "right" }],

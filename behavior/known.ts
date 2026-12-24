@@ -1,10 +1,5 @@
-import {
-  judge,
-  LOAD,
-  movesOf,
-  type RuleName,
-  type Violation,
-} from "./rules.ts";
+import { LOAD, movesOf } from "./moves.ts";
+import { judge, type RuleName, type Violation } from "./rules.ts";
 import { type Cause, describeJourney, type Trace } from "./trace.ts";
 
 export interface Known {

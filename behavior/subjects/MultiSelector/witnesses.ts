@@ -1,7 +1,9 @@
 export const witnesses: readonly string[] = [
   'MultiSelector/create/form/empty: tab to field, ArrowDown, type "gift", Enter, ControlOrMeta+A, Backspace, press option, press send',
   "MultiSelector/plain/dialog/read-only: press opener, press field, ArrowDown, Escape, Escape",
+  "MultiSelector/plain/dialog/value: press opener, tab to field, Enter, app turns it disabled, Escape, Escape",
   "MultiSelector/plain/form/read-only: tab to field, Backspace, press send",
+  "MultiSelector/plain/form/value: tab to field, Enter, app turns it read-only, ArrowDown, Enter, press send",
   "MultiSelector/search/dialog/empty: press opener, press field, Shift+Tab, Escape, Escape",
   "MultiSelector/search/dialog/empty: press opener, press field, press blank, Escape, Escape",
   "MultiSelector/search/dialog/empty: press opener, tab to field, app toggles icon, app toggles icon, Escape, Escape",

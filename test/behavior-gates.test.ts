@@ -29,6 +29,7 @@ const PAGE: Snapshot = {
   layers: [],
   hasNotice: false,
   isHalfPicked: false,
+  disabled: [],
   did: [],
   option: null,
   active: null,
@@ -228,9 +229,15 @@ describe("the fixed set", () => {
   });
 
   it("asks for a witness of a kind of violation that has none", () => {
-    const { judged } = judgeAll([traceOf("Tab", LOST)], []);
-    const witness = named(traceOf("Tab", LOST).journey);
-    assert.deepStrictEqual(missingWitnesses(subject, judged, []), [witness]);
-    assert.deepStrictEqual(missingWitnesses(subject, judged, [witness]), []);
+    const spread = new Set(spreadOf(subject).map(named));
+    const first = journeysOf(subject).find((one) => !spread.has(named(one)));
+    const journey = first ?? traceOf("Tab", LOST).journey;
+    const traces = [{ ...traceOf("Tab", LOST), journey }];
+    const { judged } = judgeAll(traces, []);
+    const missing = (...witnesses: readonly string[]) =>
+      missingWitnesses(subject, traces, judged, witnesses);
+    const witness = named(journey);
+    assert.deepStrictEqual(missing(), [witness]);
+    assert.deepStrictEqual(missing(witness), []);
   });
 });

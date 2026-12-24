@@ -1,12 +1,16 @@
 import { assert, describe, it } from "@effect/vitest";
 
+import { claimsOf, silencesIn } from "#behavior/claims.ts";
 import { journeysOf } from "#behavior/journeys.ts";
-import { judge, LOAD, type RuleName, RULES } from "#behavior/rules.ts";
+import { LOAD } from "#behavior/moves.ts";
+import { judge, type RuleName, RULES } from "#behavior/rules.ts";
 import { subject as calendarRange } from "#behavior/subjects/Calendar.range/subject.ts";
 import { subject as contextMenu } from "#behavior/subjects/ContextMenu/subject.ts";
 import { subject as alertOrDialog } from "#behavior/subjects/Dialog/subject.ts";
 import { subject as fileInput } from "#behavior/subjects/FileInput/subject.ts";
 import { subject as hoverCard } from "#behavior/subjects/HoverCard/subject.ts";
+import { subject as infoTip } from "#behavior/subjects/InfoTip/subject.ts";
+import { subject as lightbox } from "#behavior/subjects/Lightbox/subject.ts";
 import { subject as multiSelector } from "#behavior/subjects/MultiSelector/subject.ts";
 import { subject as slider } from "#behavior/subjects/Slider/subject.ts";
 import { subject as timeInput } from "#behavior/subjects/TimeInput/subject.ts";
@@ -40,6 +44,7 @@ const PAGE: Snapshot = {
   layers: [],
   hasNotice: false,
   isHalfPicked: false,
+  disabled: [],
   did: [],
   option: null,
   active: null,
@@ -109,7 +114,7 @@ const press = (part: "field" | "clear" | "send" | "option"): Step => ({
 const HOVER: Step = { do: "hover", part: "field" };
 const LEAVE: Step = { do: "leave" };
 const RIGHT_PRESS: Step = { do: "right-press", part: "field" };
-const WAIT: Step = { do: "wait" };
+const WAIT: Step = { do: "wait", seconds: 10 };
 const LOCK: Step = { do: "lock", to: "read-only" };
 
 const row = (name: string) => ({ name, isDisabled: false });
@@ -758,6 +763,195 @@ describe("a range half picked", () => {
   });
 });
 
+describe("a layer closed by its own control, or by a pick", () => {
+  const close = (one: Subject, open: Changes, left: Changes) =>
+    ["press", "Enter", "Space"].flatMap((by) =>
+      rulesOf(
+        trace(one, { ...open, focus: "own:close" }, [
+          [by === "press" ? { do: "press", part: "own:close" } : key(by), left],
+        ]),
+      ),
+    );
+  const POPUP = { layers: ["popup"], hasField: false } as const;
+
+  it("rejects a dead Close, by mouse and by key", () => {
+    assert.deepStrictEqual(
+      [
+        ...close(alertOrDialog, POPUP, {}),
+        ...close(toast, { hasNotice: true }, {}),
+      ],
+      Array.from({ length: 6 }, () => "takes-effect"),
+    );
+  });
+
+  it("accepts a Close that closes", () => {
+    const closed = { layers: [], hasField: true, focus: "field" };
+    assert.deepStrictEqual(
+      [
+        ...close(alertOrDialog, POPUP, closed),
+        ...close(toast, { hasNotice: true }, { hasNotice: false, ...closed }),
+      ],
+      [],
+    );
+  });
+
+  const pick = (layers: Snapshot["layers"]) =>
+    rulesOf(
+      trace(contextMenu, { layers: ["popup"], option: row("Rename") }, [
+        [press("option"), { layers, did: ["Rename"] }],
+      ]),
+    );
+
+  it("rejects a menu that stays open after a pick", () => {
+    assert.deepStrictEqual([...pick(["popup"]), ...pick([])], ["takes-effect"]);
+  });
+});
+
+describe("a tip a press pins", () => {
+  const OPEN = { layers: ["tooltip"] } as const;
+  const pinned = (...after: readonly Changes[]) =>
+    rulesOf(
+      trace(infoTip, {}, [
+        [HOVER, OPEN],
+        [press("field"), after[0] ?? {}],
+        [LEAVE, after[1] ?? {}],
+        [press("field"), after[2] ?? {}],
+      ]),
+    );
+
+  it("rejects a press that closes it, a pin that ends, and one that stays", () => {
+    assert.deepStrictEqual(
+      [
+        ...pinned({ layers: [] }, {}, OPEN),
+        ...pinned({}, { layers: [] }, {}),
+        ...pinned({}, {}, {}),
+      ],
+      [
+        "hover-opens",
+        "hover-opens",
+        "hover-opens",
+        "hover-opens",
+        "hover-opens",
+      ],
+    );
+  });
+
+  it("accepts one that stays until the next press", () => {
+    assert.deepStrictEqual(pinned({}, {}, { layers: [] }), []);
+  });
+});
+
+describe("a notice's time", () => {
+  const early = (hasNotice: boolean) =>
+    rulesOf(
+      trace(toast, {}, [
+        [press("field"), { hasNotice: true }],
+        [{ do: "wait", seconds: 3 }, { hasNotice }],
+      ]),
+    );
+
+  it("rejects a notice that leaves too early", () => {
+    assert.deepStrictEqual(
+      [...early(false), ...early(true)],
+      ["notice-leaves"],
+    );
+  });
+});
+
+describe("a part that turns off", () => {
+  const PHOTO = {
+    layers: ["popup"],
+    hasField: false,
+    stored: "1",
+    shown: "1",
+    focus: "own:next",
+  } as const;
+  const useUp = (left: Changes) =>
+    rulesOf(
+      trace(lightbox, PHOTO, [
+        [
+          { do: "use-up", part: "own:next", by: "press" },
+          { stored: "2", shown: "2", ...left },
+        ],
+      ]),
+    );
+
+  it("rejects one that drops focus as it turns off", () => {
+    assert.deepStrictEqual(
+      [...useUp({ focus: "body" }), ...useUp({ focus: "own:previous" })],
+      ["focus-kept"],
+    );
+  });
+
+  it("rejects one that is off, and that the subject says nothing about", () => {
+    const off = (one: Subject) =>
+      rulesOf(
+        trace(one, { ...PHOTO, disabled: ["own:next"] }, [[key("End"), {}]]),
+      );
+    const { next, ...own } = lightbox.parts.own ?? {};
+    const silent: Subject = {
+      ...lightbox,
+      parts: {
+        ...lightbox.parts,
+        own: { ...own, next: { role: "button", name: next?.name ?? "" } },
+      },
+    };
+    assert.deepStrictEqual([...off(silent), ...off(lightbox)], ["reached"]);
+  });
+});
+
+describe("what a subject names", () => {
+  const silent = (subject: Subject, ...traces: readonly Trace[]) =>
+    silencesIn(subject, traces).map((line) => line.split('"')[1]);
+  const moves = trace(toolbar, { focusName: "Copy" }, [
+    [key("ArrowRight"), { focusName: "Move", focus: "own:Move" }],
+  ]);
+
+  it("fails while no rule has judged it", () => {
+    assert.strictEqual(silent(toolbar).length, claimsOf(toolbar).length);
+    assert.isTrue(silent(toolbar).includes("ArrowRight moves focus"));
+    assert.isFalse(silent(toolbar, moves).includes("ArrowRight moves focus"));
+  });
+
+  it("fails on names the page doesn't have", () => {
+    const misspelt: Subject = {
+      ...toolbar,
+      roves: {
+        names: ["copy", "move"],
+        next: "ArrowRight",
+        previous: "ArrowLeft",
+        loops: "loop",
+      },
+    };
+    assert.isTrue(
+      silent(misspelt, { ...moves, subject: misspelt }).includes(
+        "ArrowRight moves focus",
+      ),
+    );
+  });
+
+  it("fails on a control that no trait says anything about", () => {
+    const unsaid: Subject = { ...alertOrDialog, acts: [] };
+    const pressed = trace(unsaid, { layers: ["popup"], focus: "own:save" }, [
+      [key("Enter"), {}],
+    ]);
+    assert.isTrue(silent(unsaid, pressed).includes("Enter on own:save"));
+  });
+});
+
+describe("a field locked with its list open", () => {
+  const lock = (layers: Snapshot["layers"]) =>
+    rulesOf(
+      trace(multiSelector, { stored: [], layers: ["popup"] }, [
+        [{ do: "lock", to: "disabled" }, { layers }],
+      ]),
+    );
+
+  it("rejects a list that stays open", () => {
+    assert.deepStrictEqual([...lock(["popup"]), ...lock([])], ["read-only"]);
+  });
+});
+
 describe("a right press", () => {
   const opening = (left: Changes) =>
     rulesOf(trace(contextMenu, {}, [[RIGHT_PRESS, left]]));
@@ -862,7 +1056,7 @@ describe("a value set by the mouse, or by files", () => {
     rulesOf(
       trace(fileInput, { shown: "dusk.png", stored: ["dusk.png"] }, [
         [
-          { do: "choose", files },
+          { do: "choose", by: "press", files },
           { shown: left.join(", "), stored: left },
         ],
       ]),

@@ -32,6 +32,7 @@ export const subject: Subject = {
       const to = Math.min(max, Math.max(min, moved));
       return (on === LOW ? [to, high] : [low, to]).map(String);
     },
+    keys: ["ArrowUp", "ArrowRight", "ArrowDown", "ArrowLeft", "Home", "End"],
   },
   extra: ["ArrowRight", "ArrowLeft", "Home", "End"].map((key) => [
     { do: "tab-to", part: HIGH },

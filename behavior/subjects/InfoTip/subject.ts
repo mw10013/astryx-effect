@@ -8,7 +8,7 @@ export const subject: Subject = {
   variants: ["plain"],
   states: ["empty"],
   value: NO_VALUE,
-  hover: { text: HELP },
+  hover: { text: HELP, pins: true },
   decorations: [],
   sides: ["effect"],
 };

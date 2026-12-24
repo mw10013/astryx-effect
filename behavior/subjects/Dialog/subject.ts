@@ -5,7 +5,7 @@ export const subject: Subject = {
   parts: {
     field: [{ role: "button", name: "Rename" }],
     own: {
-      close: { role: "button", name: "Close", isInPopup: true },
+      close: { role: "button", name: "Close", isInPopup: true, closes: true },
       name: { role: "textbox", name: "New name", isInPopup: true },
       save: { role: "button", name: "Save", isInPopup: true },
     },

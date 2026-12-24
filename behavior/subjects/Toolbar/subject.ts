@@ -7,8 +7,8 @@ export const subject: Subject = {
   parts: {
     field: [{ role: "button", name: "Copy" }],
     own: {
-      Move: { role: "button", name: "Move" },
-      Trash: { role: "button", name: "Trash" },
+      Move: { role: "button", name: "Move", reachedBy: ["ArrowRight"] },
+      Trash: { role: "button", name: "Trash", reachedBy: ["End"] },
     },
   },
   variants: ["plain"],
@@ -19,14 +19,8 @@ export const subject: Subject = {
     names: ACTIONS,
     next: "ArrowRight",
     previous: "ArrowLeft",
-    loops: true,
+    loops: "loop",
   },
-  misses: [
-    {
-      why: "a toolbar is one Tab stop, and arrow keys reach the rest",
-      when: ({ step }) => step.do === "tab-to" && step.part !== "field",
-    },
-  ],
   decorations: [],
   sides: ["effect"],
 };

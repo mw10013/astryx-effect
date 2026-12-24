@@ -11,8 +11,14 @@ export const subject: Subject = {
   parts: {
     field: [{ role: "button", name: "View photos" }],
     own: {
-      close: { role: "button", name: "Close", isInPopup: true },
-      next: { role: "button", name: "Next", isInPopup: true },
+      close: { role: "button", name: "Close", isInPopup: true, closes: true },
+      previous: {
+        role: "button",
+        name: "Previous",
+        isInPopup: true,
+        runsOut: true,
+      },
+      next: { role: "button", name: "Next", isInPopup: true, runsOut: true },
       photo: { role: "image", name: "", isInPopup: true },
     },
   },
@@ -23,15 +29,19 @@ export const subject: Subject = {
     none: "0",
     shownBy: "[data-behavior-index]",
     reads: (shown) => accepted(shown),
-    steps: (from, action, { step }) => {
-      const by =
-        step.do === "press" && step.part === "own:next"
-          ? 1
-          : { "pull left": 1, "pull right": -1 }[action];
+    steps: (from, action, { step, before }) => {
+      const on = "part" in step ? step.part : before.focus.on;
+      const isUse = ["press", "Enter", "Space"].includes(action);
+      const by = isUse
+        ? { "own:next": 1, "own:previous": -1 }[on]
+        : { ArrowRight: 1, ArrowLeft: -1, "pull left": 1, "pull right": -1 }[
+            action
+          ];
       return by === undefined
         ? undefined
         : String(Math.min(2, Math.max(0, Number(from) + by)));
     },
+    keys: ["ArrowRight", "ArrowLeft"],
     isUnposted: true,
   },
   popup: "dialog",

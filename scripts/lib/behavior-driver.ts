@@ -114,7 +114,11 @@ const behaviorPage = (browser: Browser, hasFakeClock: boolean) =>
     Effect.flatMap((context) =>
       attempt("page", async () => {
         if (hasFakeClock) await context.clock.install();
-        return context.newPage();
+        const page = await context.newPage();
+        // Playwright takes over the file picker a moment after the first
+        // listener, too late for one that a key opens at once.
+        page.on("filechooser", () => undefined);
+        return page;
       }),
     ),
   );
@@ -125,7 +129,7 @@ const PRESS_FRAMES = 2;
 const MAX_TABS = 8;
 /** Longer than any hover delay, and shorter than a notice stays. */
 const REST_MILLIS = 1000;
-const NOTICE_MILLIS = 10_000;
+const MAX_USES = 20;
 const PULL_MOVES = 8;
 const PICKER_MILLIS = 2000;
 
@@ -169,7 +173,11 @@ const pressKey = async (page: Page, name: string) => {
   for (const modifier of held) await page.keyboard.up(modifier);
 };
 
-const act = async (page: Page, step: Step): Promise<Snapshot["missed"]> => {
+const act = async (
+  page: Page,
+  step: Step,
+  subject: Subject,
+): Promise<Snapshot["missed"]> => {
   switch (step.do) {
     case "press":
     case "right-press": {
@@ -206,12 +214,23 @@ const act = async (page: Page, step: Step): Promise<Snapshot["missed"]> => {
       return undefined;
     }
     case "choose": {
-      const at = await middleOf(page, "field");
-      if (typeof at === "string") return at;
+      if (step.by === "press") {
+        const at = await middleOf(page, "field");
+        if (typeof at === "string") return at;
+      } else {
+        const missed = await act(
+          page,
+          { do: "tab-to", part: "field" },
+          subject,
+        );
+        if (missed !== undefined) return missed;
+      }
       const chooser = page
         .waitForEvent("filechooser", { timeout: PICKER_MILLIS })
         .catch(() => undefined);
-      await pressMouse(page, at);
+      await (step.by === "press"
+        ? act(page, { do: "press", part: "field" }, subject)
+        : pressKey(page, step.by));
       await (
         await chooser
       )?.setFiles(
@@ -224,8 +243,30 @@ const act = async (page: Page, step: Step): Promise<Snapshot["missed"]> => {
       return undefined;
     }
     case "wait": {
-      await page.clock.runFor(NOTICE_MILLIS);
+      await page.clock.runFor(step.seconds * 1000);
       return undefined;
+    }
+    case "use-up": {
+      const { part, by } = step;
+      if (by === "Enter") {
+        const missed = await act(page, { do: "tab-to", part }, subject);
+        if (missed !== undefined) return missed;
+      }
+      for (let uses = 0; uses < MAX_USES; uses += 1) {
+        if (
+          await page.evaluate((one) => behavior.isDisabledOrGone(one), part)
+        ) {
+          return uses === 0 ? "absent" : undefined;
+        }
+        if (by === "Enter") {
+          await pressKey(page, "Enter");
+        } else {
+          const missed = await act(page, { do: "press", part }, subject);
+          if (missed !== undefined) return missed;
+        }
+        await page.evaluate(() => behavior.settle());
+      }
+      return "absent";
     }
     case "tab-to": {
       const isThere = () =>
@@ -240,9 +281,12 @@ const act = async (page: Page, step: Step): Promise<Snapshot["missed"]> => {
       } else if (await page.evaluate(() => behavior.isPopupOpen())) {
         if (await isThere()) return undefined;
       } else {
-        await act(page, { do: "tab-to", part: "field" });
+        await act(page, { do: "tab-to", part: "field" }, subject);
+        if (await isThere()) return undefined;
       }
       for (let tabs = 0; tabs < MAX_TABS; tabs += 1) {
+        // A card that focus opens is in the Tab order once its delay is over.
+        if (subject.hover !== undefined) await page.clock.runFor(REST_MILLIS);
         await pressKey(page, "Tab");
         await page.evaluate(() => behavior.settle());
         if (await isThere()) return undefined;
@@ -338,7 +382,7 @@ const runJourney = async (
     };
     const snapshots = [await look()];
     for (const step of journey.steps) {
-      const missed = await act(page, step);
+      const missed = await act(page, step, subject);
       if (subject.hover !== undefined) await page.clock.runFor(REST_MILLIS);
       snapshots.push(await look(missed));
     }
