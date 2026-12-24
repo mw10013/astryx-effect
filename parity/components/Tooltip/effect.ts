@@ -8,6 +8,7 @@ export const renderers: Renderers = {
     return Tooltip(h, {
       content,
       props: {
+        describesTrigger: true,
         ...(side !== undefined && { side }),
         ...(align !== undefined && { align }),
         ...(disabled !== undefined && { disabled }),

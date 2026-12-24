@@ -672,7 +672,6 @@ const copyButton = <M>(
   return Tooltip(h, {
     key: `copy-${String(row)}`,
     content: COPY_TOOLTIPS[status],
-    props: { describesTrigger: false },
     view: (tooltip) =>
       withThemeProps(
         IconButton(h, {

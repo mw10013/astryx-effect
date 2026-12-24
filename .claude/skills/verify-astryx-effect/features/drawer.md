@@ -95,7 +95,7 @@ Preconditions:
   }'
   ```
 
-- **Switch during the slide out.** Returns `[1,true]`: one dialog shows, now Grace's, and Escape returns focus to Grace's button.
+- **Switch during the slide out.** Returns `[1,true]`: one dialog shows, now Grace's, and a second Escape, after one for the Close button's tooltip, returns focus to Grace's button.
 
   ```sh
   $B --raw run-code 'async (page) => {
@@ -116,6 +116,11 @@ Preconditions:
     await drawer.waitFor();
     await page.waitForFunction(() => document.activeElement?.closest("[role=dialog]"));
     const open = await page.getByRole("dialog").count();
+    // Opened by keyboard, so the first Escape closes the Close button's tooltip.
+    const tip = page.locator(".astryx-tooltip:visible");
+    await tip.waitFor();
+    await page.keyboard.press("Escape");
+    await tip.waitFor({ state: "hidden" });
     await page.keyboard.press("Escape");
     await drawer.waitFor({ state: "detached" });
     return [open, await row(/Grace Hopper/).evaluate((el) => el === document.activeElement)];
@@ -192,6 +197,6 @@ Preconditions:
 - The page behind is `inert`, but `getByRole` still finds its three Details buttons. A match doesn't mean that the user can reach the button.
 - Focus moves in shortly after the dialog appears, and goes back to the row shortly after the close starts, while the drawer still slides out. Wait for focus with `waitForFunction`. Wait for `detached` to know that the slide out is over.
 - Before a drag, wait until the drawer is at rest, as the swipe recipe does. Pause before the release, because the kit closes on a fast release at a short distance too (its JSDoc: faster than 0.5 px per ms).
-- Opened with Enter, the Close button's tooltip shows. One Escape still closes the drawer.
+- Opened with Enter, the Close button's tooltip shows. The first Escape closes the tooltip, and the next one closes the drawer.
 - `picked` keeps the last member after a close, so that the panel doesn't go blank as it slides out. It is the example's design, not stale state.
 - The behavior comes from the kit's `Drawer` over its `Dialog` (`node_modules/effect/src/ui/kit/Drawer.ts` and `Dialog.ts`, whose JSDoc documents it). The port is `src/Drawer.ts`. It sets `swipeDirection` from `side`, and `modal` and `disablePointerDismissal` from `hasScrim` and `purpose`. The page has no example with `hasScrim: false`, `purpose: "form"` or `side: "start"`, so those paths need a test page.

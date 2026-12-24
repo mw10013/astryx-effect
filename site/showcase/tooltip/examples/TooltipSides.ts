@@ -19,7 +19,7 @@ export const TooltipSides = Html.component({
         Tooltip(h, {
           key: side,
           content: `Shown on the ${side}`,
-          props: { side },
+          props: { side, describesTrigger: true },
           view: (tooltip) =>
             Button(h, {
               label: side,

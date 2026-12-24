@@ -8,6 +8,7 @@ export const renderers: Renderers = {
   ButtonTooltip: (h, { props: { tooltip, button } }) =>
     Tooltip(h, {
       content: tooltip,
+      props: { describesTrigger: true },
       view: ({ trigger }) => Button(h, { ...button, tooltip: trigger }),
     }),
 };
