@@ -16,10 +16,10 @@
  *
  * The kit's combobox is controlled. No caller decides when the list opens or
  * what the input holds, so this one keeps `open` and the input's text in its
- * own Model and grants every request, as `Selector` does, except to close on
- * an Enter with no row highlighted: Astryx's list stays open there. Enter
- * submits a form only while the list is closed and no token shows, as in
- * Astryx, or the closed field is read-only.
+ * own Model and grants every request, as `Selector` does, except to open while
+ * read-only, and to close on an Enter with no row highlighted: Astryx's list
+ * stays open there. Enter submits a form only while the list is closed and no
+ * token shows, as in Astryx, or while the field is read-only.
  *
  * A selected value shows as Astryx's token over the input. Pressing the field,
  * typing or opening the list edits the value: the token goes and the input
@@ -363,6 +363,21 @@ const labelOf = (props: TypeaheadProps): string => {
     : "";
 };
 
+const TypeaheadModel = Schema.Struct({
+  open: Schema.Boolean,
+  inputValue: Schema.String,
+  isEditing: Schema.Boolean,
+});
+
+const isListOpen = (
+  props: TypeaheadProps,
+  model: typeof TypeaheadModel.Type,
+): boolean =>
+  model.open &&
+  props.readOnly !== true &&
+  (props.hasEntriesOnFocus === true ||
+    model.inputValue.length >= (props.minQueryLength ?? 1));
+
 /**
  * The kit's `Combobox` with `open`, the input's text, and whether the value
  * is being edited in its Model. It passes `Picked` on. Its parts are the
@@ -371,11 +386,7 @@ const labelOf = (props: TypeaheadProps): string => {
 const HeldTypeahead = Html.component({
   name: "AstryxTypeahead",
   props: TypeaheadProps,
-  model: Schema.Struct({
-    open: Schema.Boolean,
-    inputValue: Schema.String,
-    isEditing: Schema.Boolean,
-  }),
+  model: TypeaheadModel,
   message: TypeaheadMessage,
   events: TypeaheadEvents,
   restore: false,
@@ -386,7 +397,10 @@ const HeldTypeahead = Html.component({
     isEditing: false,
   }),
   update: {
-    RequestedOpenTypeahead: ($) => $.evolve({ open: true, isEditing: true }),
+    RequestedOpenTypeahead: ($) =>
+      $.props.readOnly === true
+        ? $.model
+        : $.evolve({ open: true, isEditing: true }),
     RequestedCloseTypeahead: ($) => $.evolve({ open: false }),
     PickedTypeahead: ($, { value, reason }) =>
       $.evolve({ isEditing: false }).emit(
@@ -398,7 +412,9 @@ const HeldTypeahead = Html.component({
         isEditing: reason === "input-change" || $.model.isEditing,
       }),
     FocusedTypeahead: ($) =>
-      $.props.hasEntriesOnFocus === true && labelOf($.props) === ""
+      $.props.hasEntriesOnFocus === true &&
+      $.props.readOnly !== true &&
+      labelOf($.props) === ""
         ? $.evolve({ open: true, isEditing: true })
         : $.model,
     PressedTypeahead: ($) => $.evolve({ isEditing: true }),
@@ -406,12 +422,13 @@ const HeldTypeahead = Html.component({
     PressedTypeaheadEnter: ($) => $.model,
   },
   parts: (p, model) => {
-    const { hasEntriesOnFocus, minQueryLength, ...props } = p.props;
+    const {
+      hasEntriesOnFocus,
+      minQueryLength: _minQueryLength,
+      ...props
+    } = p.props;
     const showToken = labelOf(p.props) !== "" && !model.isEditing;
-    const isQueryShort =
-      hasEntriesOnFocus !== true &&
-      model.inputValue.length < (minQueryLength ?? 1);
-    const open = model.open && !isQueryShort;
+    const open = isListOpen(p.props, model);
     return p.child(KitCombobox.Combobox, {
       props: {
         ...props,

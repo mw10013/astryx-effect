@@ -4,18 +4,6 @@ import { isKey, isPress, type Step } from "#behavior/trace.ts";
 const isSpaceFirst = (step: Step) =>
   isKey(step, "Space") || (step.do === "type" && step.text.startsWith(" "));
 
-const hasOpenedUnseen = (done: readonly Step[]) => {
-  let isOpen = false;
-  for (const step of done) {
-    if (isKey(step, "ArrowDown", "ArrowUp")) isOpen = true;
-    if (isKey(step, "Escape")) isOpen = false;
-    if (isPress(step, "field") || isKey(step, "Enter", "Space")) {
-      isOpen = !isOpen;
-    }
-  }
-  return isOpen;
-};
-
 export const known: readonly Known[] = [
   {
     issue: 258,
@@ -57,17 +45,5 @@ export const known: readonly Known[] = [
     message: /^a press outside with dialog > popup open left nothing open$/u,
     when: ({ step, before }) =>
       isPress(step, "blank") && before.layers.join(" > ") === "dialog > popup",
-  },
-  {
-    issue: 284,
-    rule: "one-layer",
-    message: /^Escape with dialog open left dialog open$/u,
-    when: ({ step, before, done, journey }) =>
-      isKey(step, "Escape") &&
-      journey.variant === "plain" &&
-      journey.state.startsWith("read-only") &&
-      before.layers.join(" > ") === "dialog" &&
-      before.focus.on === "field" &&
-      hasOpenedUnseen(done),
   },
 ];

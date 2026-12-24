@@ -54,36 +54,6 @@ export const known: readonly Known[] = [
       before.text === "",
   },
   {
-    issue: 266,
-    rule: "read-only",
-    message: /^a read-only(?:-empty)? field opened its list$/u,
-    when: ({ step, before, journey }) =>
-      journey.variant === "entries-on-focus" &&
-      journey.state.startsWith("read-only") &&
-      before.focus.on !== "field" &&
-      (isPress(step, "field") ||
-        (step.do === "tab-to" && journey.state === "read-only-empty")),
-  },
-  {
-    issue: 266,
-    rule: "read-only",
-    message: /^a read-only field opened its list$/u,
-    when: ({ step, before, journey }) =>
-      journey.state === "read-only" &&
-      isKey(step, "ArrowDown", "ArrowUp") &&
-      before.focus.on === "field" &&
-      !isListOpen(before),
-  },
-  {
-    issue: 266,
-    rule: "read-only",
-    message: /^a read-only(?:-empty)? field submitted 0 times$/u,
-    when: ({ step, before, journey }) =>
-      journey.state.startsWith("read-only") &&
-      isKey(step, "Enter") &&
-      isListOpen(before),
-  },
-  {
     issue: 271,
     rule: "one-layer",
     message:
