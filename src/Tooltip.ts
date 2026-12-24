@@ -127,35 +127,45 @@ export type TooltipProps = typeof TooltipProps.Type;
 const TooltipMessage = UiSchema.TaggedEnum({
   RequestedOpenTooltip: {},
   RequestedCloseTooltip: {},
+  PressedEscapeTooltip: {},
 });
 
 /**
- * The kit's `Tooltip` with `open` in its Model, which grants each request.
- * Its parts are the kit's.
+ * The kit's `Tooltip` with `open` in its Model, which grants each request,
+ * and whether an Escape went down while it was open. Its parts are the kit's.
  */
 const HeldTooltip = Html.component({
   name: "AstryxTooltip",
   props: TooltipProps,
-  model: Schema.Struct({ open: Schema.Boolean }),
+  model: Schema.Struct({ open: Schema.Boolean, escaping: Schema.Boolean }),
   message: TooltipMessage,
   restore: false,
 }).make({
-  init: () => ({ open: false }),
+  init: () => ({ open: false, escaping: false }),
   update: {
     RequestedOpenTooltip: ($) => $.evolve({ open: true }),
-    RequestedCloseTooltip: ($) => $.evolve({ open: false }),
+    RequestedCloseTooltip: ($) => $.evolve({ open: false, escaping: false }),
+    PressedEscapeTooltip: ($) => $.evolve({ escaping: true }),
   },
-  // The kit closes on an Escape nothing cancelled, and a pane's shortcuts
-  // cancel it on the way up, so the open tooltip takes it on the way down.
+  // The kit closes on an Escape nothing cancelled, and keeps it from a dialog
+  // around the tooltip. A pane's shortcuts cancel it first, so a cancelled
+  // one closes the tooltip here, unless it opened during the key, as when a
+  // menu's Escape moves focus to the trigger.
   subscriptions: ({ model }) => [
     model.open &&
       HtmlSubscription.onDocument(
         "keydown",
         ({ key, composing }) =>
           key === "Escape" && !composing
-            ? TooltipMessage.RequestedCloseTooltip()
+            ? TooltipMessage.PressedEscapeTooltip()
             : undefined,
         { capture: true },
+      ),
+    model.open &&
+      HtmlSubscription.onDocument("keydown", ({ key, defaultPrevented }) =>
+        key === "Escape" && defaultPrevented && model.escaping
+          ? TooltipMessage.RequestedCloseTooltip()
+          : undefined,
       ),
   ],
   parts: (p, model) =>

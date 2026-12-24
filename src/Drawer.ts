@@ -14,11 +14,12 @@
  * ending styles stand for `@starting-style` and the slide out. `hasScrim`
  * picks the kit's mode: modal with a backdrop, or `modal: false` with no
  * close on a press outside or on focus leaving, so the page stays usable as
- * beside Astryx's popover. The kit's focus rules stand: focus moves to the
- * first field or button, not to the content area, and returns where it came
- * from on close. A touch swipe toward the drawer's edge asks to close, as the
- * kit's drawer does. The content area is the kit's `content` part and fills the
- * drawer, so a mouse or pen drag selects text, as in Astryx, and never swipes.
+ * beside Astryx's popover. The kit's focus rules stand: focus moves as in
+ * `Dialog`, whose header title stands for the content area Astryx focuses, and
+ * returns where it came from on close. A touch swipe toward the drawer's edge
+ * asks to close, as the kit's drawer does. The content area is the kit's
+ * `content` part and fills the drawer, so a mouse or pen drag selects text, as
+ * in Astryx, and never swipes.
  *
  * Left out: the side latched while the drawer slides out, so a caller that
  * flips `side` as it closes sees the panel jump; the swipe's mirroring under
@@ -309,6 +310,7 @@ export const DrawerHeader = <M>(
     h,
     {
       kind: "drawer",
+      open: drawer.open,
       title: (title) => title,
       subtitle: (subtitle) => subtitle,
       close: drawer.close(h.button),

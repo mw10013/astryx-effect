@@ -4,7 +4,7 @@ A side panel that slides in over the page. In the example, each table row's Deta
 
 ## Sub-features
 
-- `dr-open`: a row's Details button opens the drawer on that row, by click or Enter, and focus lands on its Close button.
+- `dr-open`: a row's Details button opens the drawer on that row, by click or Enter, and focus lands on its title.
 - `dr-trap`: Tab and Shift+Tab stay in the drawer, and the page behind is `aria-hidden`.
 - `dr-dismiss`: Escape, the Close button and a press on the scrim each close it, and focus returns to the row's button.
 - `dr-switch`: another row's details open after a dismiss, or while the first drawer still slides out.
@@ -24,7 +24,7 @@ Preconditions:
 - `$B open "${URL}components/drawer"`. Each recipe reloads the page itself. No `dialog` shows.
 - The viewport is the CLI's default, 1280x720.
 
-- **Open, then close by keyboard.** Returns `["Close",true,"Close",true]`: focus on Close after a click, focus back on the row after Escape, then the same after Enter opens it and Enter on Close closes it.
+- **Open, then close by keyboard.** Returns `["Grace Hopper",true,"Grace Hopper","Close",true]`: focus on the title after a click, focus back on the row after Escape, focus on the title after Enter opens it, on Close after a Tab, and back on the row after Enter on Close.
 
   ```sh
   $B --raw run-code 'async (page) => {
@@ -45,9 +45,11 @@ Preconditions:
     await drawer.waitFor();
     await focusInside();
     const byKeyboard = await active();
+    await page.keyboard.press("Tab");
+    const tabbed = await active();
     await page.keyboard.press("Enter");
     await drawer.waitFor({ state: "detached" });
-    return [opened, back, byKeyboard, await row.evaluate((el) => el === document.activeElement)];
+    return [opened, back, byKeyboard, tabbed, await row.evaluate((el) => el === document.activeElement)];
   }'
   ```
 
@@ -191,8 +193,8 @@ Preconditions:
 - **Read the dismiss.** Escape logs `PressedEscape` on `DrawerRowDetails[]/Drawer[]/Dialog[]`, then `RequestedCloseDialog` on `DrawerRowDetails[]/Drawer[]` and `RequestedClose` on `DrawerRowDetails[]`, both with `causedBy` set to the seq of `PressedEscape`. `get_entry` on `PressedEscape` shows the event `{"_tag": "RequestedClose", "reason": "escape-key"}` and the source mount `TrackDialog`, not a `keydown`. A scrim press logs `PressedOutside` in its place. A swipe logs `StartedSwipe` and `ReleasedSwipe` on `DrawerRowDetails[]/Drawer[]`, and `RequestedClose` follows only the release that closes.
 - **End state.** `get_state` on `DrawerRowDetails[]` returns `{"open": true, "picked": "grace"}` while open and `{"open": false, "picked": "grace"}` after Escape. The port has no instance of its own: `Drawer[]` and `Dialog[]` are the kit's. On `Drawer[]`, `get_state` shows the props that the port passed, `{"open": true, "swipeDirection": "right"}`.
 - **Proof.** `$B screenshot --filename .verify/$RUN/drawer.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
-- **Regression.** `vp test run test/drawer.test.ts`. Add the bug's journey as a new case before the fix.
-- **Look.** `vp run parity --only Drawer`: 12 cases. `drawer-header-close` differs as expected, because the kit focuses the close button and its tooltip opens.
+- **Regression.** `vp test run test/drawer.test.ts test/dialog-opening.test.ts`. Add the bug's journey as a new case before the fix.
+- **Look.** `vp run parity --only Drawer`: 12 cases, all matching.
 
 ## Gotchas
 
@@ -202,6 +204,6 @@ Preconditions:
 - Focus moves in shortly after the dialog appears, and goes back to the row shortly after the close starts, while the drawer still slides out. Wait for focus with `waitForFunction`. Wait for `detached` to know that the slide out is over.
 - Only touch swipes this drawer. The port draws its content area as the kit's `content` part, which fills the drawer, and the kit starts no mouse or pen swipe there (`node_modules/effect/src/ui/kit/Drawer.ts`, "Swipes").
 - Before a swipe, wait until the drawer is at rest, as the swipe recipe does. Pause before the release, because the kit closes on a fast release at a short distance too (its JSDoc: faster than 0.5 px per ms).
-- Opened with Enter, the Close button's tooltip shows. One Escape still closes the drawer.
+- One Escape closes the drawer, however it was opened, because focus opens on the title and not on Close (`FocusTitle` in `src/Dialog.ts`). Once a Tab or a hover shows Close's tooltip, the first Escape closes only the tooltip.
 - `picked` keeps the last member after a close, so that the panel doesn't go blank as it slides out. It is the example's design, not stale state.
 - The behavior comes from the kit's `Drawer` over its `Dialog` (`node_modules/effect/src/ui/kit/Drawer.ts` and `Dialog.ts`, whose JSDoc documents it). The port is `src/Drawer.ts`. It sets `swipeDirection` from `side`, and `modal` and `disablePointerDismissal` from `hasScrim` and `purpose`. The page has no example with `hasScrim: false`, `purpose: "form"` or `side: "start"`, so those paths need a test page.

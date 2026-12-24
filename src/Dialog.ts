@@ -14,19 +14,22 @@
  * names. Astryx's `<dialog>` is the kit's popup, in the top layer, over a
  * backdrop that stands for `::backdrop`; the popup keeps the native modal
  * dialog's box, fixed to the viewport and centered by `margin: auto`. The
- * kit's focus and dismissal rules stand: focus moves to the kit's
- * `initialFocus` part or the first field, not to the header's title, and
- * returns where it came from on close; a dialog closes when the caller
- * changes `open` after `RequestedClose`. A dialog with `topLayer: false`
- * draws in place, in Astryx's inline wrapper, with no backdrop.
+ * kit's focus and dismissal rules stand: focus moves to the element marked
+ * for it, by the kit's `initialFocus` part or a field's `hasAutoFocus`, or
+ * else to the first control, and returns where it came from on close; a
+ * dialog closes when the caller changes `open` after `RequestedClose`. When
+ * the header has a close button and nothing is marked, focus moves to the
+ * title, as in Astryx. A dialog with `topLayer: false` draws in place, in
+ * Astryx's inline wrapper, with no backdrop; Astryx's leaves focus where it
+ * is, which is the kit's `initialFocus: false`.
  *
  * Left out: the entrance's direction from the trigger (it rises from below,
  * Astryx's direction when nothing opened it) and the settled open of a dialog
  * present on page load; the touch entrance hold, `ModalAnnounceProvider` and
  * the focus repair Astryx runs on removal; the corner variables a full-bleed
- * child reads; the title's `tabIndex` and autofocus. `Dialog` takes no
- * `purpose: 'required'`: draw `AlertDialog`, a `role="alertdialog"` whose
- * caller refuses the Escape close.
+ * child reads; the title's `tabIndex` and autofocus with no close button.
+ * `Dialog` takes no `purpose: 'required'`: draw `AlertDialog`, a
+ * `role="alertdialog"` whose caller refuses the Escape close.
  */
 
 import type { ButtonVariant } from "@astryxdesign/core/Button";
@@ -61,9 +64,12 @@ import {
 } from "@astryxdesign/core/theme/tokens.stylex";
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import * as stylex from "@stylexjs/stylex";
+import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
 import type * as Html from "effect/ui/html/Html";
 import * as KitAlertDialog from "effect/ui/kit/AlertDialog";
 import * as KitDialog from "effect/ui/kit/Dialog";
+import * as Mount from "effect/ui/Mount";
 import type * as View from "effect/ui/View";
 
 import { Button } from "./Button.ts";
@@ -530,9 +536,34 @@ const isDrawn = (content: unknown) =>
   content !== false &&
   content !== "";
 
+const DIALOG = '[role="dialog"], [role="alertdialog"]';
+
+// The kit focuses the first `[autofocus]` in the dialog, a frame after mounts
+// run.
+const FocusTitle = Mount.makeStream(
+  "DialogHeader.FocusTitle",
+  {},
+  (title: HTMLElement) =>
+    Stream.callback<never>(() =>
+      Effect.acquireRelease(
+        Effect.sync(() => {
+          const dialog = title.closest(DIALOG);
+          const marks = dialog?.querySelectorAll("[autofocus]") ?? [];
+          if (![...marks].some((mark) => mark.closest(DIALOG) === dialog))
+            title.setAttribute("autofocus", "");
+        }),
+        () =>
+          Effect.sync(() => {
+            title.removeAttribute("autofocus");
+          }),
+      ),
+    ),
+);
+
 /** What a header names and closes its dialog or drawer with. */
 export interface OverlayHeaderParts<M> {
   readonly kind: "dialog" | "drawer";
+  readonly open: boolean;
   readonly title: (title: ElementOf<M, "h2">) => ElementOf<M, "h2">;
   readonly subtitle: (subtitle: ElementOf<M, "p">) => ElementOf<M, "p">;
   readonly close: ElementOf<M, "button">;
@@ -559,6 +590,23 @@ export const overlayHeader = <M>(
     compensation === undefined
       ? hasClose
       : compensation === "inline" || compensation === "all";
+  const title = parts
+    .title(
+      withStyleX(
+        withThemeProps(elementOf(h, "h2"), "heading", {
+          level: 2,
+          color: "primary",
+        }),
+        [
+          colorStyles.primary,
+          sizeByLevelStyles[2],
+          displayStyles.block,
+          headerStyles.titleFocusable,
+        ],
+      ),
+    )
+    .attr("tabindex", hasClose ? "-1" : undefined)
+    .children(props.title);
   return LayoutHeader(
     h,
     { hasDivider: props.hasDivider },
@@ -579,22 +627,7 @@ export const overlayHeader = <M>(
         withThemeProps(elementOf(h, "div"), `${kind}-header-title-block`, {}),
         headerStyles.titleWrapper,
       ).children(
-        parts
-          .title(
-            withStyleX(
-              withThemeProps(elementOf(h, "h2"), "heading", {
-                level: 2,
-                color: "primary",
-              }),
-              [
-                colorStyles.primary,
-                sizeByLevelStyles[2],
-                displayStyles.block,
-                headerStyles.titleFocusable,
-              ],
-            ),
-          )
-          .children(props.title),
+        hasClose && parts.open ? title.onMount(FocusTitle()) : title,
         isDrawn(props.subtitle) &&
           parts
             .subtitle(
@@ -652,6 +685,7 @@ export const DialogHeader = <M>(
     h,
     {
       kind: "dialog",
+      open: dialog.open,
       title: (title) => dialog.title(title),
       subtitle: (subtitle) => dialog.description(subtitle),
       close: dialog.close(h.button),

@@ -4,7 +4,7 @@ A modal overlay opened from a button. Focus moves into it, Tab stays inside, and
 
 ## Sub-features
 
-- `dlg-focus`: the trigger opens the dialog by press or Enter, focus lands on the first tabbable element, and Tab and Shift+Tab wrap inside.
+- `dlg-focus`: the trigger opens the dialog by press or Enter, focus lands on the first field or part marked for it (`initialFocus`, `hasAutoFocus`), or on the title when the header has Close, or else on the first control. Tab and Shift+Tab wrap inside.
 - `dlg-dismiss`: Escape, a backdrop press, Cancel and the header's Close each close the dialog, change nothing else, and return focus to the trigger.
 - `dlg-confirm`: the confirm button closes the dialog and applies its action.
 - `dlg-form`: with `purpose: "form"`, a backdrop press keeps the dialog and its draft. Save commits the draft, and Escape discards it.
@@ -16,7 +16,7 @@ A modal overlay opened from a button. Focus moves into it, Tab stays inside, and
   - "Confirm" (`DialogConfirm.ts`): `button "Trash folder"` opens `dialog "Trash folder?"`, with Close, Cancel and Move to Trash. Confirming shows the text `Moved to Trash` beside the trigger.
   - "Form" (`DialogForm.ts`): `button "Rename"` opens `dialog "Rename folder"`, with `textbox "Name"`, Cancel and Save. The saved name, first `model-001`, shows beside the trigger.
   - "Alert dialog" (`AlertDialogConfirm.ts`): `button "Discard changes"` opens `alertdialog "Discard unsaved changes?"`, with Keep editing and Discard.
-- Browser test: `test/dialog.test.ts`, page `test/dialog-client/index.html?purpose=info|form`. It writes `open=<bool>` to an `<output>`. It covers only the backdrop press for both purposes and Escape for `form`. It has no case for focus, Tab or `AlertDialog`.
+- Browser test: `test/dialog.test.ts`, page `test/dialog-client/index.html?purpose=info|form`. It writes `open=<bool>` to an `<output>`. It covers only the backdrop press for both purposes and Escape for `form`. `test/dialog-opening.test.ts`, page `test/dialog-client/opening.html?kind=dialog|alertdialog|drawer`, covers the opening focus, marked fields, `keepMounted`, an inline dialog, and Escape with Close's tooltip. Neither covers the Tab loop.
 
 ## Driving it with Playwright CLI and inspect
 
@@ -24,7 +24,7 @@ Preconditions:
 
 - `$B open "${URL}components/dialog"`. Each recipe reloads the page itself.
 
-**Open by keyboard, first focus and the Tab loop.** Returns `["Close","Cancel","Move to Trash","Close","Move to Trash"]`: the first focus, three Tabs that wrap, then one Shift+Tab that wraps back.
+**Open by keyboard, first focus and the Tab loop.** Returns `["Trash folder?","Close","Cancel","Move to Trash","Close","Move to Trash"]`: the title first, four Tabs that wrap, then one Shift+Tab that wraps back.
 
 ```sh
 $B --raw run-code 'async (page) => {
@@ -35,8 +35,8 @@ $B --raw run-code 'async (page) => {
   await trigger.focus();
   await page.keyboard.press("Enter");
   await dialog.waitFor();
-  const seen = [await focused("Close")];
-  for (const [key, label] of [["Tab", "Cancel"], ["Tab", "Move to Trash"], ["Tab", "Close"], ["Shift+Tab", "Move to Trash"]]) {
+  const seen = [await focused("Trash folder?")];
+  for (const [key, label] of [["Tab", "Close"], ["Tab", "Cancel"], ["Tab", "Move to Trash"], ["Tab", "Close"], ["Shift+Tab", "Move to Trash"]]) {
     await page.keyboard.press(key);
     seen.push(await focused(label));
   }
@@ -163,15 +163,15 @@ $B --raw run-code 'async (page) => {
 - **Read the key.** `get_entry` on `PressedEscape` shows the emitted event `{"_tag": "RequestedClose", "reason": "escape-key"}` and the Model's `"closeMethod": "keyboard"`. A backdrop press on Confirm shows `PressedOutside` with `"reason": "outside-press"`.
 - **End state.** After Confirm, `get_state` on `DialogConfirm[]` returns `{"open": false, "trashed": true}`, and on its `Dialog[]` it returns `"mounted": false`. After the form recipe, `DialogForm[]` returns `{"open": true, "name": "model-002", "draft": "model-002"}`.
 - **Proof.** `$B screenshot --filename .verify/$RUN/dialog.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
-- **Regression.** `vp test run test/dialog.test.ts`. Add the bug's journey as a new case before the fix.
-- **Look.** `vp run parity --only Dialog`: 23 cases. `dialog-modal-fullscreen`, `dialog-modal-max-height`, `dialog-modal-position` and `dialog-modal-width-560` differ as expected, because the kit focuses the close button on open and its tooltip shows.
+- **Regression.** `vp test run test/dialog.test.ts test/dialog-opening.test.ts`. Add the bug's journey as a new case before the fix.
+- **Look.** `vp run parity --only Dialog`: 23 cases, all matching.
 
 ## Gotchas
 
 - A backdrop press on the form or alert dialog logs no row at all. The kit's listener checks `dismissible` before it sends `PressedOutside`. To confirm why, read `"disablePointerDismissal": true` in the `Dialog[]` instance's `props`.
 - Enter in the form's Name field does nothing: the dialog stays open and the name isn't saved. The example draws no `<form>` and only the Save button sends `Saved`.
 - Discard in the alert example only closes the dialog, as Keep editing does. Both are the kit's `close` part, so the page shows no outcome text to assert.
-- Opened by keyboard, the Confirm dialog also shows the Close button's tooltip, because focus lands on that button. One Escape closes both.
+- One Escape closes the Confirm dialog, however it was opened, because focus opens on the title and not on Close (`src/Dialog.ts`, `FocusTitle`). Once a Tab or a hover shows Close's tooltip, the first Escape closes only the tooltip.
 - While a dialog is closing it is still visible. Wait for `state: "hidden"` before you assert that it closed.
 - Every path on this site contains `Drawer[]/Dialog[]`, the app shell's own drawer, which also logs `ChangedNested` when an example's dialog opens or closes. Match on the end of the path.
 - A dialog closes only when the caller changes `open` after `RequestedClose`. If `RequestedClose` is logged and the dialog stays, the caller refused it.

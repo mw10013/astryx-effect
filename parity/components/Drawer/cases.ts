@@ -1,5 +1,5 @@
 import type { DrawerProps as PortDrawerProps } from "#astryx-effect/Drawer.ts";
-import type { Case, ExpectedDiff, Node } from "#parity/cases.ts";
+import type { Case, Node } from "#parity/cases.ts";
 
 /**
  * An open drawer, in the top layer, which the script screenshots across the
@@ -46,15 +46,6 @@ const drawer = (props: Partial<DrawerProps> = {}): Node => ({
   children: [],
 });
 
-/**
- * The kit focuses the close button on open, with no pointer on the page yet,
- * so the focus is `:focus-visible` and the kit's tooltip opens on it.
- */
-const CLOSE_TOOLTIP = {
-  reason:
-    "The kit's drawer focuses the close button on open, and the kit's tooltip opens on keyboard-visible focus; Astryx focuses the content area",
-} as const satisfies ExpectedDiff;
-
 // Each case is an open drawer, drawn alone on its page.
 export const cases: readonly Case[] = [
   { id: "drawer-default", width: 400, node: drawer() },
@@ -85,7 +76,6 @@ export const cases: readonly Case[] = [
   },
   {
     id: "drawer-header-close",
-    expectedDiff: CLOSE_TOOLTIP,
     width: 400,
     node: drawer({
       header: { title: "Grace Hopper", subtitle: "Admin", hasClose: true },
