@@ -7,7 +7,7 @@ A labelled text field for a time of day. The user types a time and commits it wi
 - `ti-commit`: Enter or blur commits a typed time, in 12-hour or 24-hour spelling, and the field shows it reformatted.
 - `ti-hours`: the field commits any valid time. The example's own check marks one outside opening hours invalid and shows its error.
 - `ti-unreadable`: text that isn't a time stays on Enter and reverts on blur.
-- `ti-clear`: the clear button empties the field. The empty field shows the kit's format on focus.
+- `ti-clear`: the clear button empties the field and moves focus to it. The empty field shows the kit's format while it has focus.
 - `ti-24h`: a 24-hour field with seconds.
 
 ## How to get to it (user POV)
@@ -84,7 +84,7 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
-**Clear.** Returns `["","true",0,"Select a time","hh:mm am"]`: the empty value, `aria-invalid`, the count of clear buttons left, then the placeholder before and after focus.
+**Clear.** Returns `["","true",0,"hh:mm am","Select a time"]`: the empty value, `aria-invalid`, the count of clear buttons left, then the placeholder with focus, where the press leaves it, and after Tab.
 
 ```sh
 $B --raw run-code 'async (page) => {
@@ -93,9 +93,10 @@ $B --raw run-code 'async (page) => {
   const clear = page.getByRole("button", { name: "Clear Starts at", exact: true });
   await clear.click();
   await page.getByText("Choose a start time", { exact: true }).waitFor();
-  const seen = [await field.inputValue(), await field.getAttribute("aria-invalid"), await clear.count(), await field.getAttribute("placeholder")];
-  await field.focus();
   await page.waitForFunction(() => document.activeElement?.placeholder === "hh:mm am");
+  const seen = [await field.inputValue(), await field.getAttribute("aria-invalid"), await clear.count(), await field.getAttribute("placeholder")];
+  await page.keyboard.press("Tab");
+  await page.waitForFunction(() => document.activeElement?.placeholder !== "hh:mm am");
   seen.push(await field.getAttribute("placeholder"));
   return seen;
 }'
@@ -117,13 +118,13 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
-- **Read the messages.** `list_entries` with `"filter":"messages"` and `"limit":100` shows, on the instance whose path ends `TimeInputMeeting[]/TimeField[]`, one `UpdatedInput` per typed character, then `PressedEnter` or `BlurredInput`. `TimeInputMeeting[]` then shows `CommittedTime`, as it does alone for the clear button. The port has no instance of its own.
+- **Read the messages.** `list_entries` with `"filter":"messages"` and `"limit":100` shows, on the instance whose path ends `TimeInputMeeting[]/AstryxTimeInput[]/TimeField[]`, one `UpdatedInput` per typed character, then `PressedEnter` or `BlurredInput`. `TimeInputMeeting[]` then shows `CommittedTime`. A press on the clear button logs `PressedClear` on the port's own `AstryxTimeInput[]`, then `CommittedTime`, and the focus move as `HtmlCommand.focus`.
 - **Proof.** `$B screenshot --filename .verify/$RUN/time-input.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
 - **Regression.** `vp test run test/time-input.test.ts`. Add the bug's journey as a new case before the fix.
 - **Look.** `vp run parity --only TimeInput`: 27 cases, and none differ.
 
 ## Gotchas
 
-- **Observed bug: clearing loses focus.** After a press on the clear button, `document.activeElement` is `body`, because the button unmounts. The button is out of the tab order, so the keyboard clears by emptying the text. Focus the field yourself before you press a key.
+- The clear button is out of the tab order, so the keyboard clears by emptying the text.
 - `3pm` isn't a time here: the kit's parser needs minutes. Seconds are refused unless the field has `seconds`.
 - Typing, committing and formatting come from the kit's `TimeField` (`node_modules/effect/src/ui/kit/TimeField.ts`, whose JSDoc documents them). Don't edit `node_modules`.

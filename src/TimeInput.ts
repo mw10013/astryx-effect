@@ -20,6 +20,7 @@ import type * as Html from "effect/ui/html/Html";
 import * as KitTimeField from "effect/ui/kit/TimeField";
 import type * as View from "effect/ui/View";
 
+import { makeClearFocus } from "./clearFocus.ts";
 import { clearButton, fieldEnd } from "./DateInput.ts";
 import {
   type FieldLookProps,
@@ -209,6 +210,8 @@ export const timeSegment = <M>(
   );
 };
 
+const TimeInputFocus = makeClearFocus("AstryxTimeInput");
+
 /**
  * A labelled time field with Astryx's look, over the kit's `TimeField`: the
  * label, the description when there is one, the bordered box with the clock
@@ -222,84 +225,92 @@ export const TimeInput = <M>(h: Html.H<M>, options: TimeInputOptions<M>) => {
   const isLoading = options.isLoading === true;
   const { isRequired } = resolveOptionality(options);
   const placeholder = options.placeholder ?? "Select a time";
-  return KitTimeField.TimeField(h, {
+  return TimeInputFocus(h, {
     key: options.key,
-    props: {
-      ...props,
-      disabled:
-        props.disabled === true || group?.isDisabled === true || isLoading,
-      required: props.required ?? isRequired,
-      locale: LOCALE,
-    },
-    onEmit: options.onEmit,
-    view: (time) =>
-      TextField(h, {
-        id: "time-input",
-        look: options,
-        props: { disabled: props.disabled, invalid },
-        error: options.error,
-        inputGroup: group,
-        control: ({
-          control,
-          status,
-          isAttached,
-          isDisabled,
-          isFocused,
-          describedBy,
-          name,
-          boxXstyle,
-        }) => {
-          const isOff = isDisabled || isLoading;
-          return timeSegment(h, {
-            theme: {
-              segment: "time-input",
-              props: {
-                size,
-                status,
-                disabled: isDisabled ? "disabled" : undefined,
-              },
-            },
-            xstyle: [
-              wrapperStyles.base,
-              wrapperStyles.textField,
-              styles.minWidth,
-              inputRowSizeStyles[size],
-              isDisabled && wrapperStyles.disabled,
-              status !== undefined && statusBorderStyles[status],
-              status !== undefined && !isOff && statusHoverShadowStyles[status],
-              boxXstyle,
-              options.controlXstyle,
-            ],
-            input: withStyleX(time.input(control(h.input)), [
-              textInputStyles.input,
-              isOff && textInputStyles.inputDisabled,
-            ])
-              .attr("placeholder", isFocused ? time.pattern : placeholder)
-              .attr("aria-label", name)
-              .attr("aria-describedby", describedBy),
-            trailing: [
-              isLoading &&
-                Spinner(h, { size: "sm" }).attr("aria-hidden", "true"),
-              options.hasClear === true &&
-                props.value !== null &&
-                !isOff &&
-                !time.readOnly &&
-                clearButton(
-                  h,
-                  `Clear ${options.label}`,
-                  h.button
-                    .attr("type", "button")
-                    .attr("tabindex", "-1")
-                    .on("click", () =>
-                      options.onEmit?.Committed(
-                        KitTimeField.TimeFieldEvents.Committed({ time: null }),
-                      ),
-                    ),
-                ),
-              ...fieldEnd(h, { isLoading: false, status, isAttached }),
-            ],
-          });
+    view: (focus) =>
+      KitTimeField.TimeField(h, {
+        props: {
+          ...props,
+          disabled:
+            props.disabled === true || group?.isDisabled === true || isLoading,
+          required: props.required ?? isRequired,
+          locale: LOCALE,
         },
+        onEmit: options.onEmit,
+        view: (time) =>
+          TextField(h, {
+            id: "time-input",
+            look: options,
+            props: { disabled: props.disabled, invalid },
+            error: options.error,
+            inputGroup: group,
+            control: ({
+              control,
+              status,
+              isAttached,
+              isDisabled,
+              isFocused,
+              describedBy,
+              name,
+              boxXstyle,
+            }) => {
+              const isOff = isDisabled || isLoading;
+              return timeSegment(h, {
+                theme: {
+                  segment: "time-input",
+                  props: {
+                    size,
+                    status,
+                    disabled: isDisabled ? "disabled" : undefined,
+                  },
+                },
+                xstyle: [
+                  wrapperStyles.base,
+                  wrapperStyles.textField,
+                  styles.minWidth,
+                  inputRowSizeStyles[size],
+                  isDisabled && wrapperStyles.disabled,
+                  status !== undefined && statusBorderStyles[status],
+                  status !== undefined &&
+                    !isOff &&
+                    statusHoverShadowStyles[status],
+                  boxXstyle,
+                  options.controlXstyle,
+                ],
+                input: withStyleX(focus.target(time.input(control(h.input))), [
+                  textInputStyles.input,
+                  isOff && textInputStyles.inputDisabled,
+                ])
+                  .attr("placeholder", isFocused ? time.pattern : placeholder)
+                  .attr("aria-label", name)
+                  .attr("aria-describedby", describedBy),
+                trailing: [
+                  isLoading &&
+                    Spinner(h, { size: "sm" }).attr("aria-hidden", "true"),
+                  options.hasClear === true &&
+                    props.value !== null &&
+                    !isOff &&
+                    !time.readOnly &&
+                    clearButton(
+                      h,
+                      `Clear ${options.label}`,
+                      focus
+                        .clear(h.button)
+                        .attr("type", "button")
+                        .attr("tabindex", "-1")
+                        .on("click", () =>
+                          options.onEmit?.Committed(
+                            KitTimeField.TimeFieldEvents.Committed({
+                              time: null,
+                            }),
+                          ),
+                        ),
+                    ),
+                  ...fieldEnd(h, { isLoading: false, status, isAttached }),
+                ],
+              });
+            },
+          }),
       }),
   });
 };
