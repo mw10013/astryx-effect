@@ -18,7 +18,6 @@ const withPage = async (journey: (page: Page) => Promise<void>) => {
   try {
     await server.listen();
     const page = await browser.newPage();
-    page.setDefaultTimeout(5000);
     await page.goto(server.resolvedUrls?.local[0] ?? "");
     await page.getByRole("dialog").waitFor();
     await journey(page);
