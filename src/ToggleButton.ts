@@ -1,18 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `ToggleButton`, ported from Astryx 0.7.23
- * `ToggleButton/ToggleButton.tsx` to an Effect UI view function over the
- * kit's `Toggle`. A toggle button is Astryx's ghost `Button`, so it is this
- * folder's `Button` with the kit's toggle as its `element`; the button's
- * pressed fill follows the toggle's `aria-pressed`. The label styles are
- * copied from that file, which keeps them private. `ToggleButtonGroup` draws
- * its items with `toggleButtonOn`.
+ * Astryx's `ToggleButton`: this folder's ghost `Button` with the kit's
+ * `Toggle` as its `element`, and the look of Astryx 0.7.23
+ * `ToggleButton/ToggleButton.tsx`.
  *
- * The behavior props, `props` and `onToggle`, are the kit's, as
- * `effect/ui/kit/Toggle` documents them; `element` and `tooltip` are
- * `Button`'s. The look props keep Astryx's names. A loading toggle sends no
- * `onToggle`.
+ * The behavior is the kit's, as `effect/ui/kit/Toggle` documents it.
  *
  * Left out: the touch press, and its wider touch target; the tooltip an
  * icon-only button draws from its label.
@@ -73,7 +66,7 @@ export interface ToggleButtonLookProps<M> {
   readonly size?: ButtonSize | undefined;
   /** The resting shadow, `none` by default. */
   readonly elevation?: ButtonElevation | undefined;
-  /** A spinner over the hidden content, and `aria-busy`; a click sends nothing. */
+  /** A spinner over the hidden content, and `aria-busy`; the button still toggles. */
   readonly isLoading?: boolean | undefined;
   /** Drawn before the label. */
   readonly icon?: View.Content<M> | string | undefined;
@@ -187,7 +180,7 @@ export const ToggleButton = <M>(
     element: Toggle.Toggle(h, {
       element: props.element,
       props: props.props,
-      onToggle: props.isLoading === true ? undefined : props.onToggle,
+      onToggle: props.onToggle,
     }),
     isPressed: props.props.pressed,
     isGrouped: false,

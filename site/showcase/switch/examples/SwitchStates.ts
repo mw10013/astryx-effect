@@ -6,6 +6,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 const SwitchStatesMessage = UiSchema.TaggedEnum({
   ToggledTerms: { checked: Schema.Boolean },
+  ToggledWhileSyncing: {},
 });
 
 export const SwitchStates = Html.component({
@@ -14,7 +15,10 @@ export const SwitchStates = Html.component({
   message: SwitchStatesMessage,
 }).make({
   init: () => ({ terms: false }),
-  update: ($, { checked }) => $.evolve({ terms: () => checked }),
+  update: {
+    ToggledTerms: ($, { checked }) => $.evolve({ terms: () => checked }),
+    ToggledWhileSyncing: ($) => $.model,
+  },
   view: (h, model) =>
     VStack(h, { gap: 4, width: 320 }).children(
       Switch(h, {
@@ -32,6 +36,7 @@ export const SwitchStates = Html.component({
         label: "Syncing",
         isLoading: true,
         props: { checked: true },
+        onToggle: () => SwitchStatesMessage.ToggledWhileSyncing(),
       }),
       Switch(h, {
         key: "locked-on",

@@ -1,24 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Switch`, ported from Astryx 0.7.23 `Switch/Switch.tsx` to an
- * Effect UI view function over the kit's `Field` and `Switch`. The styles are
- * copied from that file, which keeps them private; the label, description
- * and message box are `field.ts`'s.
+ * Astryx's `Switch`: the kit's `Switch` inside its `Field`, with the look of
+ * Astryx 0.7.23 `Switch/Switch.tsx`.
  *
- * The behavior props, `key`, `props`, `onToggle` and `error`, are the kit's,
- * as `effect/ui/kit/Field` and `effect/ui/kit/Switch` document them. The
- * look props keep Astryx's names. The track is the kit's `<button
- * role="switch">` and the thumb its `thumb` part, where Astryx draws an
- * invisible checkbox over a track; `isRequired` is the kit's `required`.
- *
- * Unlike Astryx's, a disabled switch is natively `disabled`, as the kit makes
- * it, so it leaves the tab order; Astryx keeps it focusable with
- * `aria-disabled`. The track's and thumb's `data-checked` and `data-disabled`
- * are the kit's, empty-valued, where Astryx writes `checked` and `disabled`.
- * A loading switch sends no `onToggle`, where Astryx ignores the change.
- * An invalid field with no `error` names its error "Invalid value", hidden, as
- * `TextInput` does, where Astryx draws nothing.
+ * The behavior is the kit's, as `effect/ui/kit/Switch` and
+ * `effect/ui/kit/Field` document it.
  *
  * Left out: the touch presentation (the lifted thumb that a finger drags, the
  * cross-fade, the 44 px hit area); the announcement when loading starts; a
@@ -225,10 +212,6 @@ const styles = stylex.create({
   trackDisabledOff: {
     backgroundColor: colorVars["--color-background-gray"],
   },
-  // Astryx's busy checkbox takes no pointer; here the track is the control.
-  trackBusy: {
-    pointerEvents: "none",
-  },
   thumb: {
     display: "flex",
     alignItems: "center",
@@ -284,7 +267,7 @@ export interface SwitchLookProps {
    * never makes the switch required: unchecked is an answer.
    */
   readonly formLayout?: FormLayoutDefaults | undefined;
-  /** A spinner in the thumb and `aria-busy`; a click sends nothing. */
+  /** A spinner in the thumb and `aria-busy`; the switch still toggles. */
   readonly isLoading?: boolean | undefined;
   /** `md` by default: a 40 × 24 track, or 32 × 20 for `sm`. */
   readonly size?: SwitchSize | undefined;
@@ -373,27 +356,31 @@ export const Switch = <M>(h: Html.H<M>, props: SwitchProps<M>) => {
   const labelSpacing = props.labelSpacing ?? "hug";
   const isLabelHidden = props.isLabelHidden === true;
   const isLoading = props.isLoading === true;
-  const isDisabled = props.props.disabled === true;
   const isRequired = props.isRequired === true && props.isOptional !== true;
-  const isError = props.props.invalid === true;
   const isOn = props.props.checked;
-  const status: FieldStatusType | undefined = isError
-    ? "error"
-    : props.status?.type;
-  const message = (isError ? props.error : props.status?.message) ?? "";
   const { description } = props;
   const statusId = h.id("switch-status", props.label);
   return Field.Field(h, {
     key: props.key,
     props: {
-      disabled: isDisabled,
+      disabled: props.props.disabled,
       invalid: props.props.invalid,
       described: description !== undefined,
     },
     view: (field) => {
+      const isDisabled = field.disabled;
+      const isError = field.invalid && !isDisabled;
+      const status: FieldStatusType | undefined = isError
+        ? "error"
+        : props.status?.type;
+      const message = (isError ? props.error : props.status?.message) ?? "";
       const track = KitSwitch.Switch(h, {
-        props: { ...props.props, required: isRequired },
-        onToggle: isLoading ? undefined : props.onToggle,
+        props: {
+          ...props.props,
+          disabled: isDisabled,
+          required: isRequired,
+        },
+        onToggle: props.onToggle,
         view: (parts) =>
           withStyleX(
             withThemeProps(parts.root(field.control(h.button)), "switch", {
@@ -405,15 +392,12 @@ export const Switch = <M>(h: Html.H<M>, props: SwitchProps<M>) => {
               isOn ? styles.trackOn : styles.trackOff,
               isDisabled && styles.trackDisabled,
               isDisabled && !isOn && styles.trackDisabledOff,
-              isLoading && styles.trackBusy,
             ],
           )
             .attr("aria-busy", isLoading ? "true" : undefined)
             .attr(
               "aria-describedby",
-              message !== "" && !(isError && !isDisabled)
-                ? statusId
-                : undefined,
+              message !== "" && !isError ? statusId : undefined,
             )
             .children(
               withStyleX(
@@ -475,7 +459,7 @@ export const Switch = <M>(h: Html.H<M>, props: SwitchProps<M>) => {
           ? null
           : withStyleX(
               withThemeProps(
-                (isError ? field.error(h.div) : undefined) ??
+                field.error(h.div) ??
                   h.div.attr("id", statusId).attr("role", "status"),
                 "field-status",
                 { type: status, variant: "detached" },
@@ -507,7 +491,6 @@ export const Switch = <M>(h: Html.H<M>, props: SwitchProps<M>) => {
       // The kit points the switch at its error while invalid, so an error
       // without a message still draws one, hidden, as `TextInput`'s does.
       const fallback =
-        isError &&
         message === "" &&
         field
           .error(

@@ -32,6 +32,8 @@ export const showcase: Showcase = {
     {
       id: "states",
       title: "Loading and disabled",
+      description:
+        "`isLoading` is only a look, so the app ignores the toggle while it saves.",
       code: toggleButtonStatesCode,
       render: (h) => ToggleButtonStates(h, {}),
     },
