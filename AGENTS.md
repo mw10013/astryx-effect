@@ -6,6 +6,7 @@ Write everything in Effect.
 
 - Read `README.md` for how a port takes Astryx's props and the kit's behavior. A kit component's behavior is in the JSDoc of `node_modules/effect/src/ui/kit/<Name>.ts`.
 - Each port gets its parity folder, `parity/components/<Name>/` (`parity/cases.ts` says how), and touches no shared parity file. A parity case covers what the port's own styles draw: a look prop's values and states. A prop the port passes through to the kit gets no parity case; when it needs proof, use a DOM or geometry test under `test/`. Then run `vp test run` and `vp run parity`.
+- When a PR touches a port a user can act on, run `vp run behavior --only <Name>`. `behavior/README.md` says how a port is registered and what a failure means.
 - The docs site deploys to Cloudflare as rigging's deployed stages (the coder skill's `deployed-stages.md`); `README.md` "Deploy" has what is this repo's own.
 
 ## Inspect the running site
@@ -28,5 +29,6 @@ A rule a check enforces needs no prose above; the check's message names the fix.
 | An element that holds a control has a `.key` when a sibling can come or go           | `test/focus-siblings.test.ts`; add a new port's siblings to its page                                                |
 | Each script is an `effect/cli` Command run by `NodeRuntime`                          | `test/repo-layout.test.ts`                                                                                          |
 | A port takes each Astryx prop or lists it in `<Name>OmittedProps`                    | `src/props.test.ts`                                                                                                 |
+| A port a user can act on is a behavior subject, exempt or pending                    | `test/behavior.test.ts`                                                                                             |
 | An `expectedDiff` names only a difference a user sees on every machine               | Nothing: `vp run parity` notes a declared case that matches. Drop the declaration once it matches on every platform |
 | Use `vp run inspect` before changing code for an Effect UI behavior bug              | Nothing: a judgment call; say in the report whether you used it                                                     |

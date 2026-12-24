@@ -22,6 +22,7 @@
     "src",
     "site",
     "parity",
+    "behavior",
     "scripts",
     "stacks",
     "test",
