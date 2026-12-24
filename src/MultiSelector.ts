@@ -103,7 +103,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { HoldListLayer, KeepInputKeys } from "./listField.ts";
+import { HoldListLayer, keepInputKeys } from "./listField.ts";
 import { LOCALE } from "./locale.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { Spinner } from "./Spinner.ts";
@@ -975,8 +975,8 @@ const HeldMultiSelector = Html.component({
             // highlighted would submit the form around the selector, and
             // Shift+Tab would move focus in the box with the list still open.
             // Closing returns focus to the trigger, as the kit's select does.
-            input: p.part(combobox.input, (b) =>
-              b.onMount(KeepInputKeys()).on(
+            input: p.part(keepInputKeys(combobox.input, { open }), (b) =>
+              b.on(
                 "keydown",
                 ({ alt, composing, ctrl, key, meta, shift }) => {
                   if (composing) return undefined;

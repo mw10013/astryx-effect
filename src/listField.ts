@@ -4,10 +4,11 @@
  * stack of layers, and its combobox takes two keys these fields leave alone.
  */
 
-import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
+import type * as Html from "effect/ui/html/Html";
 import * as Dismissal from "effect/ui/kit/Dismissal";
 import * as Mount from "effect/ui/Mount";
+import * as View from "effect/ui/View";
 
 /**
  * On the positioner while the list is open: a press outside is the list's, so
@@ -22,54 +23,46 @@ export const HoldListLayer = Mount.makeStream(
     ),
 );
 
+const isKeyHandler = (
+  handler: unknown,
+): handler is (event: Html.KeyPayload) => unknown =>
+  typeof handler === "function";
+
 /**
- * On the kit combobox's input, keeps two plain keys from the kit, which
- * handles them before any handler of a port:
+ * The kit combobox's `input` part without the kit's handling of two keys,
+ * which go on to the browser and the page as they came:
  *
- * - Space in an empty input with its list open picks the highlighted row. The
+ * - Space, which picks the highlighted row while the input is empty. The
  *   browser types it instead.
- * - Escape with the list closed clears the value, and cancels the key, so a
- *   dialog around the field stays open. The input's parent gets it instead.
- *
- * The host listens at its root's capture phase, so this listens at the document's.
+ * - Escape with the list closed, which clears the value and cancels the key,
+ *   so a dialog around the field stays open.
  */
-export const KeepInputKeys = Mount.makeStream(
-  "KeepInputKeys",
-  {},
-  (input: HTMLInputElement) =>
-    Stream.callback<never>(() =>
-      Effect.acquireRelease(
-        Effect.sync(() => {
-          const document = input.ownerDocument;
-          const onKeyDown = (event: KeyboardEvent) => {
-            if (
-              event.composedPath()[0] !== input ||
-              event.isComposing ||
-              event.altKey ||
-              event.ctrlKey ||
-              event.metaKey ||
-              event.shiftKey
-            )
-              return;
-            const isOpen = input.getAttribute("aria-expanded") === "true";
-            if (event.key === " " && isOpen && input.value === "") {
-              event.stopPropagation();
-            } else if (event.key === "Escape" && !isOpen) {
-              event.stopPropagation();
-              const passed = new KeyboardEvent(event.type, event);
-              if (input.parentElement?.dispatchEvent(passed) === false)
-                event.preventDefault();
-            }
-          };
-          document.addEventListener("keydown", onKeyDown, { capture: true });
-          return { document, onKeyDown };
-        }),
-        ({ document, onKeyDown }) =>
-          Effect.sync(() => {
-            document.removeEventListener("keydown", onKeyDown, {
-              capture: true,
-            });
-          }),
-      ),
-    ),
-);
+export const keepInputKeys = <R>(
+  input: View.Part<"input", [], R>,
+  { open }: { readonly open: boolean },
+) => {
+  const withoutKeys = (kit: View.Owned): View.Owned => {
+    const keydown: unknown = kit.handlers.keydown;
+    if (!isKeyHandler(keydown)) return kit;
+    const kept = (event: Html.KeyPayload) =>
+      event.key === " " || (event.key === "Escape" && !open)
+        ? undefined
+        : keydown(event);
+    return { ...kit, handlers: { ...kit.handlers, keydown: kept } };
+  };
+  return View.wrapPart(
+    input,
+    <B extends View.PartTarget<"input">>(target: B): ReturnType<B["attr"]> => {
+      const drawn = input(target);
+      const builder: unknown = drawn;
+      if (!View.isElementBuilder(builder)) return drawn;
+      // A part adds its layer after those already there.
+      const last = builder.owned.length - 1;
+      return View.withFields(drawn, {
+        owned: builder.owned.map((layer, index) =>
+          index === last ? withoutKeys(layer) : layer,
+        ),
+      });
+    },
+  );
+};

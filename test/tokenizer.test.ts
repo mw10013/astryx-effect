@@ -383,4 +383,65 @@ describe("Tokenizer", () => {
       }, "form"),
     60_000,
   );
+
+  it(
+    "in a popover, Escape closes the popover, not the page's Escape shortcut",
+    () =>
+      withPage(async (page) => {
+        const field = page.getByRole("combobox", {
+          name: "Browsed tags",
+          exact: true,
+        });
+        const shortcuts = page.locator("#shortcuts");
+
+        await field.click();
+        await page.keyboard.press("Escape");
+        await field
+          .waitFor({ state: "hidden", timeout: 2000 })
+          .catch(() => undefined);
+        assert.strictEqual(await shortcuts.textContent(), "shortcuts=0");
+        assert.isFalse(await field.isVisible());
+
+        await page.keyboard.press("Escape");
+        await page.waitForFunction(
+          () =>
+            document.querySelector("#shortcuts")?.textContent === "shortcuts=1",
+        );
+      }, "popover"),
+    60_000,
+  );
+
+  it(
+    "the page hears one press of Escape once",
+    () =>
+      withPage(async (page) => {
+        const field = page.getByRole("combobox", {
+          name: "Browsed tags",
+          exact: true,
+        });
+        await field.click();
+        await page.getByRole("listbox").waitFor();
+        await page.keyboard.press("Escape");
+        await page.getByRole("listbox").waitFor({ state: "hidden" });
+
+        const heard = await page.evaluateHandle(() => {
+          const events: string[] = [];
+          document.addEventListener(
+            "keydown",
+            ({ key, isTrusted, target }) => {
+              events.push(
+                `${key} trusted=${String(isTrusted)} on ${target instanceof Element ? target.tagName : "none"}`,
+              );
+            },
+            { capture: true },
+          );
+          return events;
+        });
+        await page.keyboard.press("Escape");
+        assert.deepStrictEqual(await heard.jsonValue(), [
+          "Escape trusted=true on INPUT",
+        ]);
+      }, "form"),
+    60_000,
+  );
 });

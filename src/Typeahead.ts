@@ -89,7 +89,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { HoldListLayer, KeepInputKeys } from "./listField.ts";
+import { HoldListLayer, keepInputKeys } from "./listField.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 import { Token } from "./Token.ts";
 
@@ -479,35 +479,37 @@ const HeldTypeahead = Html.component({
         Highlighted: () => undefined,
         Settled: () => undefined,
       },
-      parts: (combobox) => ({
-        ...combobox,
-        showToken,
-        positioner: p.part(combobox.positioner, (b) =>
-          open ? b.onMount(HoldListLayer()) : b,
-        ),
-        inputGroup: p.part(combobox.inputGroup, (b) =>
-          b
-            .on("focusin", () => TypeaheadMessage.FocusedTypeahead())
-            .on("focusout", ({ within }) =>
-              within ? undefined : TypeaheadMessage.EndedTypeaheadEdit(),
-            )
-            .on("keydown", ({ composing, key }) =>
-              key === "Escape" && !composing
-                ? TypeaheadMessage.EndedTypeaheadEdit()
-                : undefined,
-            )
-            .on("click", () =>
-              showToken ? TypeaheadMessage.PressedTypeahead() : undefined,
-            ),
-        ),
-        // The kit leaves an Enter with no row highlighted to the browser,
-        // which would submit the form around the field. So would an Enter on a
-        // query too short to open the list, with the value it doesn't show.
-        input: p.part(combobox.input, (b) =>
-          b
-            .ref(Input)
-            .onMount(KeepInputKeys())
-            .on(
+      parts: (combobox) => {
+        // Apart from the Enter handler below, which cancels its key: a dialog
+        // around the field takes this Escape too.
+        const escapable = p.part(keepInputKeys(combobox.input, { open }), (b) =>
+          b.on("keydown", ({ composing, key }) =>
+            key === "Escape" && !open && !composing
+              ? TypeaheadMessage.EndedTypeaheadEdit()
+              : undefined,
+          ),
+        );
+        return {
+          ...combobox,
+          showToken,
+          positioner: p.part(combobox.positioner, (b) =>
+            open ? b.onMount(HoldListLayer()) : b,
+          ),
+          inputGroup: p.part(combobox.inputGroup, (b) =>
+            b
+              .on("focusin", () => TypeaheadMessage.FocusedTypeahead())
+              .on("focusout", ({ within }) =>
+                within ? undefined : TypeaheadMessage.EndedTypeaheadEdit(),
+              )
+              .on("click", () =>
+                showToken ? TypeaheadMessage.PressedTypeahead() : undefined,
+              ),
+          ),
+          // The kit leaves an Enter with no row highlighted to the browser,
+          // which would submit the form around the field. So would an Enter on a
+          // query too short to open the list, with the value it doesn't show.
+          input: p.part(escapable, (b) =>
+            b.ref(Input).on(
               "keydown",
               ({ composing, key }) => {
                 if (key !== "Enter" || composing) return undefined;
@@ -524,8 +526,9 @@ const HeldTypeahead = Html.component({
               },
               { preventDefault: true },
             ),
-        ),
-      }),
+          ),
+        };
+      },
     });
   },
 });

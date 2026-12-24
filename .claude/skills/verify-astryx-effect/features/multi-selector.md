@@ -58,7 +58,7 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
-**Space in the search (`ms-toggle`).** Returns `[" ",["Knitwear","Denim"]]`: the search's text after Space, and the badges, unchanged. Before `KeepInputKeys` in `src/listField.ts`, the Space removed Knitwear.
+**Space in the search (`ms-toggle`).** Returns `[" ",["Knitwear","Denim"]]`: the search's text after Space, and the badges, unchanged. Before `keepInputKeys` in `src/listField.ts`, the Space removed Knitwear.
 
 ```sh
 $B --raw run-code 'async (page) => {
