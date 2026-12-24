@@ -120,6 +120,7 @@ const PORTS = [
     name: "SelectableCard",
     file: "SelectableCard.ts",
     lookProps: "SelectableCardLookProps",
+    args: "unknown",
   },
   {
     name: "SegmentedControlItem",

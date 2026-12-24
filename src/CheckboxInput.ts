@@ -307,6 +307,74 @@ export const CheckboxInputOmittedProps = {
   ref: sharedOmissions.ref,
 } satisfies OmittedProps;
 
+/** What `CheckboxIndicator` draws, with Astryx's names and values. */
+export interface CheckboxIndicatorProps {
+  readonly state: "checked" | "unchecked" | "indeterminate";
+  readonly isDisabled?: boolean | undefined;
+  /** `md` by default. */
+  readonly size?: CheckboxInputSize | undefined;
+}
+
+/** Astryx's box and marks on `element`. */
+const drawBox = <M, T extends "button" | "span">(
+  h: Html.H<M>,
+  element: ElementOf<M, T>,
+  { state, isDisabled = false, size = "md" }: CheckboxIndicatorProps,
+) => {
+  const isMarked = state !== "unchecked";
+  return withStyleX(
+    withThemeProps(element, "checkbox-indicator", {
+      size,
+      checked: isMarked ? state : undefined,
+      disabled: isDisabled ? "disabled" : undefined,
+    }),
+    [
+      boxStyles.box,
+      boxSizeStyles[size],
+      isMarked ? boxStyles.checked : boxStyles.unchecked,
+      isDisabled && boxStyles.disabled,
+      isDisabled && !isMarked && boxStyles.disabledUnchecked,
+    ],
+  ).children(
+    withThemeProps(
+      h.svg.class(
+        classOf([
+          boxStyles.checkmark,
+          checkmarkSizeStyles[size],
+          state === "checked" && boxStyles.checkmarkVisible,
+        ]),
+      ),
+      "checkbox-indicator-check",
+      { size },
+    )
+      .attrs({ viewBox: "0 0 10 10", "aria-hidden": "true" })
+      .children(
+        h.path.attrs({
+          d: "M8.5 2.5L4 7.5L1.5 5",
+          stroke: "currentColor",
+          "stroke-width": "1.5",
+          fill: "none",
+          "stroke-linecap": "round",
+          "stroke-linejoin": "round",
+        }),
+      ),
+    withStyleX(
+      withThemeProps(elementOf(h, "span"), "checkbox-indicator-dash", { size }),
+      [
+        boxStyles.indeterminateMark,
+        indeterminateSizeStyles[size],
+        state === "indeterminate" && boxStyles.indeterminateMarkVisible,
+      ],
+    ),
+  );
+};
+
+/** Astryx's `CheckboxIndicator`: the box alone, for a control drawn elsewhere. */
+export const CheckboxIndicator = <M>(
+  h: Html.H<M>,
+  props: CheckboxIndicatorProps,
+) => drawBox(h, elementOf(h, "span"), props).attr("aria-hidden", "true");
+
 type CheckboxParts = Parameters<
   Parameters<typeof Checkbox.Checkbox>[1]["view"]
 >[0];
@@ -321,60 +389,25 @@ export const checkboxBox = <M>(
   checkbox: CheckboxParts,
   button: ElementOf<M, "button">,
   size: CheckboxInputSize,
-) => {
-  const isMarked = checkbox.checked || checkbox.indeterminate;
-  return withStyleX(elementOf(h, "div"), [
+) =>
+  withStyleX(elementOf(h, "div"), [
     styles.checkboxWrapper,
     !checkbox.disabled && styles.indicatorPressOverlay,
   ]).children(
-    withStyleX(
-      withThemeProps(checkbox.root(button), "checkbox-indicator", { size }),
-      [
-        focusOutlineStyles.focusVisible,
-        boxStyles.box,
-        boxSizeStyles[size],
-        isMarked ? boxStyles.checked : boxStyles.unchecked,
-        checkbox.disabled && boxStyles.disabled,
-        checkbox.disabled && !isMarked && boxStyles.disabledUnchecked,
-      ],
-    ).children(
-      withThemeProps(
-        h.svg.class(
-          classOf([
-            boxStyles.checkmark,
-            checkmarkSizeStyles[size],
-            checkbox.checked &&
-              !checkbox.indeterminate &&
-              boxStyles.checkmarkVisible,
-          ]),
-        ),
-        "checkbox-indicator-check",
-        { size },
-      )
-        .attrs({ viewBox: "0 0 10 10", "aria-hidden": "true" })
-        .children(
-          h.path.attrs({
-            d: "M8.5 2.5L4 7.5L1.5 5",
-            stroke: "currentColor",
-            "stroke-width": "1.5",
-            fill: "none",
-            "stroke-linecap": "round",
-            "stroke-linejoin": "round",
-          }),
-        ),
-      withStyleX(
-        withThemeProps(elementOf(h, "span"), "checkbox-indicator-dash", {
-          size,
-        }),
-        [
-          boxStyles.indeterminateMark,
-          indeterminateSizeStyles[size],
-          checkbox.indeterminate && boxStyles.indeterminateMarkVisible,
-        ],
-      ),
+    drawBox(
+      h,
+      withStyleX(checkbox.root(button), focusOutlineStyles.focusVisible),
+      {
+        state: checkbox.indeterminate
+          ? "indeterminate"
+          : checkbox.checked
+            ? "checked"
+            : "unchecked",
+        isDisabled: checkbox.disabled,
+        size,
+      },
     ),
   );
-};
 
 /**
  * A labelled checkbox with Astryx's look. Draws the box, the label beside it
