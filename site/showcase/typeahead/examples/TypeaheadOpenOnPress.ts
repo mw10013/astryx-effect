@@ -16,14 +16,14 @@ const SETTINGS = [
   { value: "two-factor", label: "Two-Factor Authentication" },
 ];
 
-const TypeaheadEntriesOnFocusMessage = UiSchema.TaggedEnum({
+const TypeaheadOpenOnPressMessage = UiSchema.TaggedEnum({
   PickedSetting: { value: Combobox.ComboboxValue },
 });
 
-export const TypeaheadEntriesOnFocus = Html.component({
-  name: "TypeaheadEntriesOnFocus",
+export const TypeaheadOpenOnPress = Html.component({
+  name: "TypeaheadOpenOnPress",
   model: Schema.Struct({ setting: Combobox.ComboboxValue }),
-  message: TypeaheadEntriesOnFocusMessage,
+  message: TypeaheadOpenOnPressMessage,
 }).make({
   init: () => ({ setting: null }),
   update: ($, { value }) => $.evolve({ setting: () => value }),
@@ -31,7 +31,6 @@ export const TypeaheadEntriesOnFocus = Html.component({
     Typeahead(h, {
       label: "Search",
       isLabelHidden: true,
-      hasEntriesOnFocus: true,
       startIcon: Search,
       width: 280,
       props: {
@@ -41,7 +40,7 @@ export const TypeaheadEntriesOnFocus = Html.component({
       },
       onEmit: {
         Picked: ({ value }) =>
-          TypeaheadEntriesOnFocusMessage.PickedSetting({ value }),
+          TypeaheadOpenOnPressMessage.PickedSetting({ value }),
       },
     }),
 });

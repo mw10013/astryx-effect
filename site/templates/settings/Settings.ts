@@ -218,7 +218,6 @@ export const Settings = Html.component({
       key: "search",
       label: "Search",
       isLabelHidden: true,
-      hasEntriesOnFocus: true,
       startIcon: Search,
       props: {
         items: SETTINGS_ITEMS,

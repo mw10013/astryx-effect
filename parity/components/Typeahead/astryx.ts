@@ -19,6 +19,7 @@ const toAstryxTypeaheadProps = ({
     searchSource: createStaticSource(items),
     value: items.find((item) => item.id === props.value) ?? null,
     placeholder: props.placeholder,
+    maxMenuItems: props.limit,
     isDisabled: props.disabled,
     debounceMs: 0,
     status: props.invalid === true ? { type: "error", message: error } : status,

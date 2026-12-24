@@ -154,7 +154,6 @@ These come from the 52 issues of the overnight run and its undone pull requests.
 | MultiSelector, Tokenizer, Typeahead            | Types over the text in the field. The first letter can be lost, so "Lon" becomes "on".                                     | #258                   | Kit. Fixed in Effect-TS/effect#12307, which 4.2.2 does not have   |
 | MultiSelector with search                      | Types a space first in the empty search. The highlighted row is picked or removed.                                         | #262                   | Kit, documented                                                   |
 | Tokenizer, Typeahead                           | Presses a key in a read-only field. The list opens, though nothing can be picked.                                          | #266                   | Kit, documented                                                   |
-| Typeahead with a form name                     | Picks an item. Focus goes to the page.                                                                                     | #267                   | Port                                                              |
 | Typeahead                                      | Presses Escape in a dialog with the list closed. The picked value is erased and the dialog stays open.                     | #271                   | Kit, documented                                                   |
 | MultiSelector, Typeahead, DateInput            | Presses outside an open list or calendar in a dialog. Both the popup and the dialog close.                                 | #273, PR #302          | Kit. The port also passes `modal: false` in MultiSelector         |
 | NumberInput                                    | Types 90 where the limit is 50 and presses Enter. The field shows 90, and 50 is stored and sent.                           | #282                   | Kit, documented                                                   |
@@ -177,7 +176,7 @@ The four audits found these rows, before the rulings that shaped this list. `Inf
 | Controls          | 7      | 18   | 30   | 55   |
 | Total             | 76     | 57   | 80   | 213  |
 
-**Order of work:** Typeahead, Tokenizer, MultiSelector, Switch and ToggleButton, CheckboxInput and the disabled look in a `Fieldset`, the click-forwarding cards, NumberInput and the text fields, FileInput, the menus, Dialog, the rest.
+**Order of work:** Tokenizer, MultiSelector, Switch and ToggleButton, CheckboxInput and the disabled look in a `Fieldset`, the click-forwarding cards, NumberInput and the text fields, FileInput, the menus, Dialog, the rest.
 
 Two changes reach outside their own component:
 
@@ -191,31 +190,19 @@ Two changes reach outside their own component:
 - `NavHeadingMenu`'s 300ms hover pause stays (`NavHeadingMenu.ts:274-317`). Without it, WebKit reopens the menu under a still pointer after Escape.
 - `NavHeadingMenu` and `menuRows.ts` still remove `href` from a disabled link. The kit cancels only its click (`kit/Menu.ts:3585-3589`), and in Chromium a middle click opens the page.
 
-### Typeahead
-
-| What the port does                                                                          | Where                                           | Effect's way                                                                                                             | Verdict |
-| ------------------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------- |
-| Reports the list closed under `minQueryLength`, so ArrowDown does nothing in an empty field | `Typeahead.ts:406-412`                          | The arrows open the list. `kit/Combobox.ts:123-125`                                                                      | delete  |
-| Opens the list on focus (`hasEntriesOnFocus`)                                               | `Typeahead.ts:396-399`, `435`                   | It opens on a press, an arrow or typing. `kit/Combobox.ts:123-130`, `kit/Combobox.ts:487-488`                            | delete  |
-| Closes the list from its own `focusout` handler                                             | `Typeahead.ts:401`, `436-438`                   | The kit asks to close. `kit/internal/combobox.ts:1475`                                                                   | delete  |
-| Tracks `isEditing` to show the picked value as a token                                      | `Typeahead.ts:373`, `385-401`, `405`, `439-441` | Style from the field's `data-focused`. The token then stays hidden after a pick until focus leaves. `kit/Field.ts:65-66` | thin    |
-| `maxMenuItems`, 10 by default                                                               | `Typeahead.ts:694`                              | `limit`. `kit/Combobox.ts:480`                                                                                           | thin    |
-| Sets `autocomplete` and `autocorrect`                                                       | `Typeahead.ts:775`, `777`                       | The kit sets both. `kit/internal/combobox.ts:1681-1684`                                                                  | delete  |
-| Writes `data-autofocus` beside `autofocus`                                                  | `Typeahead.ts:779`                              | Effect reads only `[autofocus]`. `kit/Dialog.ts:711`                                                                     | delete  |
-
 ### Tokenizer
 
 | What the port does                                      | Where                                                  | Effect's way                                                                                                 | Verdict |
 | ------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ | ------- |
 | Drops the `Picked` that Escape sends on a closed field  | `Tokenizer.ts:369-372`                                 | Escape clears the value, and the app may refuse it. `kit/Combobox.ts:129-130`                                | delete  |
-| Reports the list closed under `minQueryLength`          | `Tokenizer.ts:413-418`                                 | As in Typeahead. `kit/Combobox.ts:123-125`                                                                   | delete  |
-| Opens the list on focus (`hasEntriesOnFocus`)           | `Tokenizer.ts:394-397`, `446`                          | As in Typeahead. `kit/Combobox.ts:123-130`, `kit/Combobox.ts:487-488`                                        | delete  |
+| Reports the list closed under `minQueryLength`          | `Tokenizer.ts:413-418`                                 | The arrows open the list. `kit/Combobox.ts:123-125`                                                          | delete  |
+| Opens the list on focus (`hasEntriesOnFocus`)           | `Tokenizer.ts:394-397`, `446`                          | It opens on a press, an arrow or typing. `kit/Combobox.ts:123-130`, `kit/Combobox.ts:487-488`                | delete  |
 | Filters, limits and hides picked items itself           | `Tokenizer.ts:319-343`, `421`                          | `filter`, `locale` and `limit`. `kit/Combobox.ts:475-480`                                                    | thin    |
 | Takes and emits values as `{ value, label }`            | `Tokenizer.ts:256-265`, `385-392`, `420-422`           | Values are strings, and `selectedItems` has the labels. `kit/Combobox.ts:470-471`, `kit/Combobox.ts:759-760` | delete  |
 | Create row, as a fake item with its own `Created` event | `Tokenizer.ts:253`, `329-341`, `374-384`               | The app adds the item and reads it from `Picked`. `kit/Combobox.ts:158-162`                                  | delete  |
 | `maxEntries` closes the list and hides the input        | `Tokenizer.ts:312-313`, `320`, `395`, `418`, `688-689` | The app's rule, shown by its `Field`. `kit/Combobox.ts:566-567`                                              | delete  |
 | Drops repeated queries and renames the event `Queried`  | `Tokenizer.ts:365-368`                                 | Pass `RequestedInputValue` on. `kit/Combobox.ts:568-571`                                                     | thin    |
-| Writes `data-autofocus` beside `autofocus`              | `Tokenizer.ts:701`                                     | As in Typeahead. `kit/Dialog.ts:711`                                                                         | delete  |
+| Writes `data-autofocus` beside `autofocus`              | `Tokenizer.ts:701`                                     | Effect reads only `[autofocus]`. `kit/Dialog.ts:711`                                                         | delete  |
 
 ### MultiSelector
 
@@ -264,7 +251,7 @@ These are `SelectableCard`, `ClickableCard` and `clickableContainer.ts`.
 | What the port does                                                                  | Where                                                       | Effect's way                                                                                     | Verdict |
 | ----------------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ------- |
 | `NumberInput` writes `aria-required`                                                | `NumberInput.ts:452`                                        | The kit writes `required`. `kit/NumberField.ts:1648`                                             | delete  |
-| `NumberInput`, `TextInput` and `TextArea` write `data-autofocus` beside `autofocus` | `NumberInput.ts:451`, `TextInput.ts:284`, `TextArea.ts:332` | As in Typeahead. `kit/Dialog.ts:711`                                                             | delete  |
+| `NumberInput`, `TextInput` and `TextArea` write `data-autofocus` beside `autofocus` | `NumberInput.ts:451`, `TextInput.ts:284`, `TextArea.ts:332` | Effect reads only `[autofocus]`. `kit/Dialog.ts:711`                                             | delete  |
 | `TextInput` and `TextArea` remove `name` while disabled                             | `TextInput.ts:273`, `TextArea.ts:319`                       | A disabled control submits nothing. `kit/Input.ts:34-35`, `kit/Field.ts:345-349`                 | delete  |
 | `TextArea` copies the inside of the kit's `Input`                                   | `TextArea.ts:254-274`, `300`, `336-338`                     | `field.control` takes a `<textarea>` and disables it. `kit/Field.ts:345-347`, `kit/Field.ts:451` | thin    |
 | `field.ts` shows the error of a disabled field                                      | `field.ts:748`, `759-766`                                   | The kit hides it. `kit/Field.ts:50-51`, `kit/Field.ts:195-196`                                   | delete  |
