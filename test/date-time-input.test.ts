@@ -178,6 +178,21 @@ describe("DateTimeInput", () => {
         await output.textContent(),
         "value=2025-06-20T15:00 below=0",
       );
+
+      await time.press("ArrowUp");
+      await time.press("ControlOrMeta+a");
+      await page.keyboard.type("4:00 pm");
+      assert.strictEqual(await time.inputValue(), "4:00 pm");
+      await time.press("Enter");
+      assert.strictEqual(
+        await output.textContent(),
+        "value=2025-06-20T16:00 below=0",
+      );
+      await time.fill("2:00 pm");
+      await time.press("ArrowUp");
+      await time.press("ControlOrMeta+a");
+      await page.keyboard.type("5:00 pm");
+      assert.strictEqual(await time.inputValue(), "5:00 pm");
     } finally {
       await browser.close();
       await server.close();

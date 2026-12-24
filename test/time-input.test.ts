@@ -116,6 +116,23 @@ describe("TimeInput", () => {
       await input.press("Enter");
       assert.strictEqual(await output.textContent(), "time=10:30");
 
+      await input.press("ArrowUp");
+      await input.press("ControlOrMeta+a");
+      await page.keyboard.type("4:00 pm");
+      assert.strictEqual(await input.inputValue(), "4:00 pm");
+      await input.press("Enter");
+      assert.strictEqual(await output.textContent(), "time=16:00");
+
+      await input.fill("2:00 pm");
+      await input.press("ArrowUp");
+      await input.press("ControlOrMeta+a");
+      await page.keyboard.type("4:00 pm");
+      assert.strictEqual(await input.inputValue(), "4:00 pm");
+      await input.press("ArrowUp");
+      await input.press("Home");
+      await page.keyboard.type("10");
+      assert.strictEqual(await input.inputValue(), "104:30 PM");
+
       await input.fill("6:00 pm");
       await input.press("Enter");
       await input.fill("2:00 pm");
