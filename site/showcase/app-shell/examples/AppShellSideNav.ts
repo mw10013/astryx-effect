@@ -15,17 +15,23 @@ const Page = Schema.Literals(PAGES);
 
 const AppShellSideNavMessage = UiSchema.TaggedEnum({
   Picked: { page: Page },
+  RequestedOpenNav: {},
+  RequestedCloseNav: {},
 });
 
 const styles = stylex.create({ frame: { height: 360 } });
 
 export const AppShellSideNav = Html.component({
   name: "AppShellSideNav",
-  model: Schema.Struct({ page: Page }),
+  model: Schema.Struct({ page: Page, isNavOpen: Schema.Boolean }),
   message: AppShellSideNavMessage,
 }).make({
-  init: () => ({ page: "Inbox" as const }),
-  update: ($, { page }) => $.evolve({ page: () => page }),
+  init: () => ({ page: "Inbox" as const, isNavOpen: false }),
+  update: {
+    Picked: ($, { page }) => $.evolve({ page: () => page, isNavOpen: false }),
+    RequestedOpenNav: ($) => $.evolve({ isNavOpen: true }),
+    RequestedCloseNav: ($) => $.evolve({ isNavOpen: false }),
+  },
   view: (h, model) =>
     Card(h, { padding: 0, width: 720 }).children(
       AppShell(h, {
@@ -50,6 +56,13 @@ export const AppShellSideNav = Html.component({
               }),
             ),
           }),
+        mobileNav: {
+          props: { open: model.isNavOpen },
+          onEmit: {
+            RequestedOpen: () => AppShellSideNavMessage.RequestedOpenNav(),
+            RequestedClose: () => AppShellSideNavMessage.RequestedCloseNav(),
+          },
+        },
         children: Text(h, { color: "secondary" }).children(
           `${model.page}: the side nav sits beside the content, which the elevated variant raises with a rounded corner.`,
         ),

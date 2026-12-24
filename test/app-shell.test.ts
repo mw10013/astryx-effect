@@ -54,7 +54,7 @@ describe("AppShell at a phone's width", () => {
 
   // Astryx's TopNav keeps its heading and end content in the phone bar and
   // moves its items into the drawer, with no side nav needed.
-  it("moves a TopNav's items into a drawer that a pick closes, with no side nav", async () => {
+  it("moves a TopNav's items into a drawer that the app closes on a pick, with no side nav", async () => {
     const server = await createServer({
       configFile: false,
       root: path.join(import.meta.dirname, "app-shell-client"),
@@ -91,6 +91,17 @@ describe("AppShell at a phone's width", () => {
       await toggle.click();
       const drawer = page.getByRole("dialog", { name: "Navigation" });
       await drawer.waitFor();
+      const heading = await drawer.getByText("Acme").boundingBox();
+      assert.isNotNull(heading);
+      await page.mouse.move(heading.x + 1, heading.y + 8);
+      await page.mouse.down();
+      await page.mouse.move(heading.x + 250, heading.y + 8, { steps: 10 });
+      assert.include(
+        await page.evaluate(() => getSelection()?.toString()),
+        "Acme",
+      );
+      await page.mouse.up();
+
       await drawer.getByRole("link", { name: "Organizations" }).click();
       await drawer.waitFor({ state: "detached" });
       await page.waitForURL(/#organizations$/u);

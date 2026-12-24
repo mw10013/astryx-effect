@@ -1,4 +1,6 @@
-import type * as Html from "effect/ui/html/Html";
+import * as Schema from "effect/Schema";
+import * as Html from "effect/ui/html/Html";
+import * as UiSchema from "effect/ui/UiSchema";
 
 import { AppShell } from "#astryx-effect/AppShell.ts";
 import { TopNav, type TopNavRenderMode } from "#astryx-effect/TopNav.ts";
@@ -35,8 +37,25 @@ const drawTopNav = <M>(
   });
 };
 
-export const renderers: Renderers = {
-  AppShell: (h, node, render) => {
+const ShellMessage = UiSchema.TaggedEnum({
+  RequestedOpenNav: {},
+  RequestedCloseNav: {},
+});
+
+const Shell = Html.component({
+  name: "Shell",
+  props: Schema.Struct({ node: Schema.Unknown, render: Schema.Unknown }),
+  model: Schema.Struct({ isNavOpen: Schema.Boolean }),
+  message: ShellMessage,
+}).make({
+  init: () => ({ isNavOpen: false }),
+  update: {
+    RequestedOpenNav: ($) => $.evolve({ isNavOpen: true }),
+    RequestedCloseNav: ($) => $.evolve({ isNavOpen: false }),
+  },
+  view: (h, model) => {
+    const node = h.props.node as NodeOf<"AppShell">;
+    const render = h.props.render as Render<typeof ShellMessage.Type>;
     const { topNav, banner, sideNav, ...props } = node.props;
     return AppShell(h, {
       ...props,
@@ -53,8 +72,19 @@ export const renderers: Renderers = {
           ? undefined
           : (renderMode) =>
               render({ ...sideNav, props: { ...sideNav.props, renderMode } }),
+      mobileNav: {
+        props: { open: model.isNavOpen },
+        onEmit: {
+          RequestedOpen: () => ShellMessage.RequestedOpenNav(),
+          RequestedClose: () => ShellMessage.RequestedCloseNav(),
+        },
+      },
       xstyle: shellFrame.frame,
       children: node.children.map(render),
     });
   },
+});
+
+export const renderers: Renderers = {
+  AppShell: (h, node, render) => Shell(h, { props: { node, render } }),
 };
