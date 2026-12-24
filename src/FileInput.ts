@@ -1,31 +1,19 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `FileInput`, its look ported from Astryx 0.7.23
- * `FileInput/FileInput.tsx` and `Field/InputClearButton.tsx`, drawn on the
- * kit's `FileDrop` inside the kit's `Field`.
+ * Astryx's `FileInput`: the kit's `FileDrop` inside its `Field`, with the look
+ * of Astryx 0.7.23 `FileInput/FileInput.tsx`.
  *
- * The behavior is the kit's, as `effect/ui/kit/FileDrop` documents it: the
- * picker, the drop target, the drag-over state, and the `accept`,
- * `multiple` and `maxSize` checks, which emit `Picked` and `Rejected`. The
- * caller keeps the files: it passes their names back as `fileNames`, which
- * the field draws joined by commas, as Astryx draws its `value`, and sets
- * `props.invalid` and `error` from a `Rejected`. `onClear` draws the clear
- * button.
+ * The behavior is the kit's, as `effect/ui/kit/FileDrop` and
+ * `effect/ui/kit/Field` document it. The drop target and the trigger are one
+ * button, stretched over the box, with the clear button beside it. The caller
+ * keeps the files, and passes their names back as `fileNames`.
  *
- * The trigger is the kit's button, visually hidden as Astryx's is; a click
- * anywhere on the box clicks it (`clickableContainer.ts`), and the label
- * names it.
- *
- * Left out: a disabled trigger keeps no tab stop, since the kit disables the
- * native button; the hidden native `<input type="file">`, since the kit
- * picks through `HtmlFiles.pick` and a form submits no files; the
- * announcements Astryx makes on a pick and while busy; the "Clear" tooltip
- * on the clear button; `statusVariant: 'tooltip'`, which hides the status
- * message behind hover and focus; use `attached` or `detached` (#146).
- * Several files dropped on a single-file field are the kit's `too-many-files`
- * rejection, where Astryx keeps the first; Astryx's own rejection messages
- * are the caller's to word.
+ * Left out: a form submits no files, since the kit draws no file input; the
+ * announcements Astryx makes on a pick and while busy; the "Clear" tooltip on
+ * the clear button; `statusVariant: 'tooltip'`, which hides the status message
+ * behind hover and focus (#146); Astryx's own rejection messages, which are
+ * the caller's to word.
  */
 
 import {
@@ -46,14 +34,12 @@ import * as KitFileDrop from "effect/ui/kit/FileDrop";
 import type * as View from "effect/ui/View";
 
 import { Button } from "./Button.ts";
-import { ClickableContainer } from "./clickableContainer.ts";
 import {
   type FieldLookProps,
   type FieldStatusType,
   type FieldStatusVariant,
   TextField,
 } from "./field.ts";
-import { FOCUS_OWNER } from "./focusOwner.ts";
 import { Icon } from "./Icon.ts";
 import {
   elementOf,
@@ -62,7 +48,6 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { Spinner } from "./Spinner.ts";
-import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
 export type FileInputMode = "input" | "dropzone";
 export type FileInputStatusType = FieldStatusType;
@@ -176,6 +161,21 @@ const styles = stylex.create({
       default: colorVars["--color-border-control"],
       ":focus-within": colorVars["--color-accent"],
     },
+  },
+  trigger: {
+    display: "flex",
+    flexDirection: "inherit",
+    alignItems: "inherit",
+    gap: "inherit",
+    flexGrow: 1,
+    minWidth: 0,
+    padding: 0,
+    borderWidth: 0,
+    backgroundColor: "transparent",
+    textAlign: "start",
+    cursor: "inherit",
+    outline: "none",
+    "::after": { content: '""', position: "absolute", inset: 0 },
   },
   busy: {
     cursor: "default",
@@ -343,7 +343,6 @@ export const FileInput = <M>(h: Html.H<M>, props: FileInputProps<M>) => {
         props: { ...props.props, disabled: isDisabled || isLoading },
         onEmit: props.onEmit,
         view: (fileDrop) => {
-          const isSelectionDisabled = fileDrop.disabled;
           const statusIcon =
             status !== undefined &&
             isAttached &&
@@ -366,7 +365,7 @@ export const FileInput = <M>(h: Html.H<M>, props: FileInputProps<M>) => {
               ? [Spinner(h, { size: "md" }).attr("aria-hidden", "true")]
               : hasFiles
                 ? [
-                    withStyleX(elementOf(h, "div"), [
+                    withStyleX(elementOf(h, "span"), [
                       styles.fileNameText,
                       styles.fileNameDropzone,
                     ]).children(fileNames),
@@ -420,49 +419,37 @@ export const FileInput = <M>(h: Html.H<M>, props: FileInputProps<M>) => {
               ).on("click", props.onClear),
               xstyle: styles.clearButton,
             });
-          const box = fileDrop.root(
-            withStyleX(
-              withThemeProps(elementOf(h, "div"), "file-input", {
-                mode,
-                status,
-              }),
-              [
-                isDropzone ? styles.dropzone : styles.compact,
-                isDropzone && !isSelectionDisabled && styles.dropzoneHover,
-                isDropzone &&
-                  !isSelectionDisabled &&
-                  fileDrop.dragOver &&
-                  styles.dropzoneActive,
-                isDropzone && isDisabled && styles.dropzoneDisabled,
-                !isDropzone && isDisabled && styles.compactDisabled,
-                isLoading && styles.busy,
-                status !== undefined && statusBorderStyles[status],
-                props.controlXstyle,
-              ],
-            ),
+          return withStyleX(
+            withThemeProps(elementOf(h, "div"), "file-input", {
+              mode,
+              status,
+            }),
+            [
+              isDropzone ? styles.dropzone : styles.compact,
+              isDropzone && !fileDrop.disabled && styles.dropzoneHover,
+              isDropzone && fileDrop.dragOver && styles.dropzoneActive,
+              isDropzone && isDisabled && styles.dropzoneDisabled,
+              !isDropzone && isDisabled && styles.compactDisabled,
+              isLoading && styles.busy,
+              status !== undefined && statusBorderStyles[status],
+              props.controlXstyle,
+            ],
+          ).children(
+            fileDrop
+              .root(
+                fileDrop.trigger(
+                  control(withStyleX(elementOf(h, "button"), styles.trigger)),
+                ),
+              )
+              .attr(
+                "aria-label",
+                hasFiles ? `${props.label}, ${fileNames}` : undefined,
+              )
+              .attr("aria-busy", isLoading ? "true" : undefined)
+              .attr("aria-describedby", describedBy)
+              .children(...content),
+            clear,
           );
-          return (isSelectionDisabled ? box : box.onMount(ClickableContainer()))
-            .attr("aria-busy", isLoading ? "true" : undefined)
-            .children(
-              fileDrop
-                .trigger(
-                  control(
-                    withStyleX(
-                      elementOf(h, "button"),
-                      visuallyHiddenStyles.visuallyHidden,
-                    ),
-                  ),
-                )
-                .attr(FOCUS_OWNER, "")
-                .attr(
-                  "aria-label",
-                  hasFiles ? `${props.label}, ${fileNames}` : undefined,
-                )
-                .attr("aria-busy", isLoading ? "true" : undefined)
-                .attr("aria-describedby", describedBy),
-              ...content,
-              clear,
-            );
         },
       }),
   });
