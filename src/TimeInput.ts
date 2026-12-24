@@ -15,9 +15,16 @@
  *
  * ArrowUp and ArrowDown step the value by `increment` minutes, wrapping at
  * midnight, drop typed text, and refuse a step past `min` or `max`, as
- * Astryx's do. A typed time outside them commits nothing and reverts, as text
- * the kit can't read does on blur, where Astryx keeps it and reports an entry
- * error.
+ * Astryx's do. A typed time outside them changes no value: Enter or blur keeps
+ * its text and shows the field as invalid with Astryx's message, in place of
+ * `status` and `error`, until the next edit. Text the kit can't read reverts on
+ * blur, where Astryx keeps it and reports an entry error.
+ *
+ * In a form, Enter commits a typed time and submits it, as Astryx's. Enter on a
+ * time out of range or on text the kit can't read never submits, where
+ * Astryx's does. While the field shows a refused time, the browser submits no
+ * form with it, and a form with `novalidate`, such as the kit's `Form`, posts
+ * the refused text from a submit button, as `DateInput`'s.
  *
  * Left out: the bottom sheet and the native picker under a finger;
  * `statusVariant: 'tooltip'`, which hides the status message behind hover and
@@ -31,7 +38,12 @@ import * as KitTimeField from "effect/ui/kit/TimeField";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
-import { clearButton, fieldEnd, focusOnClear } from "./DateInput.ts";
+import {
+  clearButton,
+  fieldEnd,
+  focusOnClear,
+  refusedAttrs,
+} from "./DateInput.ts";
 import {
   type FieldLookProps,
   type FieldLookStatusType,
@@ -54,6 +66,7 @@ import {
 import { LOCALE } from "./locale.ts";
 import { Spinner } from "./Spinner.ts";
 import { inputRowSizeStyles, textInputStyles } from "./TextInput.ts";
+import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
 export type TimeInputSize = "sm" | "md" | "lg";
 export type TimeInputStatusType = FieldStatusType;
@@ -95,6 +108,9 @@ const TimeInputMessage = UiSchema.TaggedEnum({
   CommittedTimeInput: { time: Schema.NullOr(TimeOfDay) },
   SteppedTimeInput: { up: Schema.Boolean, text: Schema.String },
   EditedTimeInput: {},
+  TypedTimeInput: { text: Schema.String },
+  HeldEnterTimeInput: {},
+  ReplacedValueTimeInput: {},
   ClearedTimeInput: {},
   FocusedTimeInput: {},
   BlurredTimeInput: {},
@@ -191,34 +207,119 @@ export const TimeEdits = Html.component({
   }),
 });
 
+/** A typed time out of range, and its text, which the field keeps. */
+export const RefusedTime = Schema.Struct({
+  text: Schema.String,
+  time: TimeOfDay,
+});
+
 /**
- * The text the time input shows: what was typed, or the time in place of text
- * a step dropped.
+ * The refused text the time input shows and Astryx's message for it, while
+ * the field is enabled and the time is still out of range.
+ */
+export const refusedTimeEntry = (
+  refused: typeof RefusedTime.Type | null,
+  bounds: TimeBounds,
+  disabled: boolean | undefined,
+) =>
+  refused === null || disabled === true || isTimeInRange(refused.time, bounds)
+    ? undefined
+    : { text: refused.text, message: "Invalid time" };
+
+type TimeFormat = Pick<TimeInputProps, "hourCycle" | "seconds">;
+interface TimeFieldText {
+  readonly value: TimeOfDay | null;
+  readonly inputValue: string;
+}
+
+const formattedTime = (value: TimeOfDay | null, format: TimeFormat) =>
+  value === null
+    ? ""
+    : KitTimeField.formatTimeOfDay(value, {
+        locale: LOCALE,
+        hourCycle: format.hourCycle,
+        seconds: format.seconds,
+      });
+
+/**
+ * The text the time input shows: what was typed, a refused time's text once
+ * the kit dropped it, or the time in place of text a step dropped.
  */
 export const timeText = (
-  field: { readonly value: TimeOfDay | null; readonly inputValue: string },
+  field: TimeFieldText,
   dropped: string | null,
-  props: Pick<TimeInputProps, "hourCycle" | "seconds">,
+  refused: { readonly text: string } | undefined,
+  format: TimeFormat,
 ) => {
-  if (dropped === null || field.inputValue !== dropped) {
-    return field.inputValue;
+  const formatted = formattedTime(field.value, format);
+  if (refused !== undefined && field.inputValue === formatted) {
+    return refused.text;
   }
-  if (field.value === null) return "";
-  return KitTimeField.formatTimeOfDay(field.value, {
-    locale: LOCALE,
-    hourCycle: props.hourCycle,
-    seconds: props.seconds,
-  });
+  return field.inputValue === dropped ? formatted : field.inputValue;
+};
+
+const TYPED_TIME =
+  /^(?<h>\d{1,2}):(?<m>\d{2})(?::(?<s>\d{2}))?\s*(?<period>am|pm)?$/iu;
+
+/**
+ * The time the kit's `TimeField` reads from typed text, whose parser it
+ * doesn't export. Text only the kit reads costs a second Enter.
+ */
+const readTime = (text: string, format: TimeFormat): TimeOfDay | undefined => {
+  const { h, m, s, period } = TYPED_TIME.exec(text.trim())?.groups ?? {};
+  const hasSeconds = format.seconds === true;
+  if (h === undefined || (s !== undefined && !hasSeconds)) return undefined;
+  if (period !== undefined) {
+    const isTwelveHour = Number(h) >= 1 && Number(h) <= 12;
+    if (
+      format.hourCycle === "h23" ||
+      !isTwelveHour ||
+      hasSeconds !== (s !== undefined)
+    ) {
+      return undefined;
+    }
+  }
+  const hour =
+    period === undefined
+      ? Number(h)
+      : (Number(h) % 12) + (period.toLowerCase() === "am" ? 0 : 12);
+  const time = `${pad(hour)}:${m}${s === undefined || s === "00" ? "" : `:${s}`}`;
+  return Schema.is(TimeOfDay)(time) ? time : undefined;
+};
+
+/**
+ * Whether Enter must not submit a form: the time input shows a refused time,
+ * or typed text that Enter won't commit. The kit commits on the same key, so
+ * its answer comes too late to hold the form back.
+ */
+export const holdsEnter = (
+  { key, composing }: Html.KeyPayload,
+  field: TimeFieldText,
+  text: string,
+  options: TimeBounds &
+    TimeFormat & {
+      readonly isRefused: boolean;
+      /** Whether empty text clears the value. */
+      readonly takesEmpty: boolean;
+    },
+) => {
+  if (key !== "Enter" || composing) return false;
+  if (options.isRefused) return true;
+  if (text === formattedTime(field.value, options)) return false;
+  if (text.trim() === "") return !options.takesEmpty;
+  const time = readTime(text, options);
+  return time === undefined || !isTimeInRange(time, options);
 };
 
 const TimeBox = Html.ref("AstryxTimeInput", "input");
 
 /**
  * The kit's `TimeField`, with whether its input has focus, for Astryx's hint,
- * and the text a step dropped in its Model. It passes `Committed` on when the
- * time is in range and its text was not dropped, and steps the value with the
- * arrows. Its parts are the kit's, its `input` with the arrows and focus,
- * `edits` from `TimeEdits`, and `clear`.
+ * the text typed, a refused time and the text a step dropped in its Model. It
+ * passes `Committed` on when the time is in range and its text was not
+ * dropped, and steps the value with the arrows. Its parts are the kit's, its
+ * `input` with the arrows and focus, `edits` from `TimeEdits`, `refused`, the
+ * refused text and its message, and `clear`.
  */
 const HeldTimeInput = Html.component({
   name: "AstryxTimeInput",
@@ -229,19 +330,20 @@ const HeldTimeInput = Html.component({
     // request to drop it, so the port hides the text a step dropped, and
     // ignores its commit, until the next edit.
     dropped: Schema.NullOr(Schema.String),
+    text: Schema.String,
+    refused: Schema.NullOr(RefusedTime),
   }),
   message: TimeInputMessage,
   events: TimeInputEvents,
   restore: false,
 }).make({
-  init: () => ({ focused: false, dropped: null }),
+  init: () => ({ focused: false, dropped: null, text: "", refused: null }),
   update: {
     CommittedTimeInput: ($, { time }) => {
-      const next = $.evolve({ dropped: null });
-      return $.model.dropped !== null ||
-        (time !== null && !isTimeInRange(time, $.props))
-        ? next
-        : next.emit(TimeInputEvents.Committed({ time }));
+      if ($.model.dropped !== null) return $.evolve({ dropped: null });
+      return time !== null && !isTimeInRange(time, $.props)
+        ? $.evolve({ refused: () => ({ text: $.model.text, time }) })
+        : $.evolve({ refused: null }).emit(TimeInputEvents.Committed({ time }));
     },
     SteppedTimeInput: ($, { up, text }) => {
       const time = stepTime(
@@ -250,13 +352,17 @@ const HeldTimeInput = Html.component({
         $.props,
       );
       if (time === undefined) return $.model;
-      const next = $.evolve({ dropped: text });
+      const next = $.evolve({ dropped: text, refused: null });
       return time === $.props.value
         ? next
         : next.emit(TimeInputEvents.Committed({ time }));
     },
     EditedTimeInput: ($) =>
       $.model.dropped === null ? $.model : $.evolve({ dropped: null }),
+    TypedTimeInput: ($, { text }) =>
+      $.evolve({ text: () => text, refused: null }),
+    HeldEnterTimeInput: ($) => $.model,
+    ReplacedValueTimeInput: ($) => $.evolve({ refused: null }),
     ClearedTimeInput: ($) =>
       $.emit(TimeInputEvents.Committed({ time: null })).run(
         focusOnClear(TimeBox),
@@ -264,14 +370,19 @@ const HeldTimeInput = Html.component({
     FocusedTimeInput: ($) => $.evolve({ focused: true }),
     BlurredTimeInput: ($) => $.evolve({ focused: false, dropped: null }),
   },
+  onPropsChange: (props, previous) =>
+    props.value === previous.value
+      ? undefined
+      : TimeInputMessage.ReplacedValueTimeInput(),
   parts: (p, model) => {
+    const refused = refusedTimeEntry(model.refused, p.props, p.props.disabled);
     const locked = p.props.disabled === true || p.props.readOnly === true;
     return p.child(KitTimeField.TimeField, {
       props: {
         value: p.props.value,
         hourCycle: p.props.hourCycle,
         seconds: p.props.seconds,
-        name: p.props.name,
+        name: refused === undefined ? p.props.name : undefined,
         form: p.props.form,
         disabled: p.props.disabled,
         readOnly: p.props.readOnly,
@@ -282,7 +393,7 @@ const HeldTimeInput = Html.component({
         Committed: ({ time }) => TimeInputMessage.CommittedTimeInput({ time }),
       },
       parts: (field) => {
-        const inputValue = timeText(field, model.dropped, p.props);
+        const inputValue = timeText(field, model.dropped, refused, p.props);
         return p.child(TimeEdits, {
           onEmit: {
             Edited: () => TimeInputMessage.EditedTimeInput(),
@@ -291,23 +402,40 @@ const HeldTimeInput = Html.component({
             ...field,
             inputValue,
             focused: model.focused,
+            refused,
             edits,
             input: p.part(field.input, (b) =>
               b
                 .ref(TimeBox)
                 .value(inputValue)
+                .attrs(
+                  refused === undefined
+                    ? {}
+                    : refusedAttrs(refused, p.props.name),
+                )
+                .on("input", ({ value }) =>
+                  TimeInputMessage.TypedTimeInput({ text: value }),
+                )
                 .on("focus", () => TimeInputMessage.FocusedTimeInput())
                 .on("blur", () => TimeInputMessage.BlurredTimeInput())
                 .on(
                   "keydown",
                   (key) => {
-                    const up = locked ? undefined : stepKey(key);
-                    return up === undefined
-                      ? undefined
-                      : TimeInputMessage.SteppedTimeInput({
-                          up,
-                          text: field.inputValue,
-                        });
+                    if (locked) return undefined;
+                    const up = stepKey(key);
+                    if (up !== undefined) {
+                      return TimeInputMessage.SteppedTimeInput({
+                        up,
+                        text: field.inputValue,
+                      });
+                    }
+                    return holdsEnter(key, field, inputValue, {
+                      ...p.props,
+                      isRefused: refused !== undefined,
+                      takesEmpty: true,
+                    })
+                      ? TimeInputMessage.HeldEnterTimeInput()
+                      : undefined;
                   },
                   { preventDefault: true },
                 ),
@@ -381,11 +509,12 @@ export const TimeInputOmittedProps = {
   onEntryErrorChange: {
     rule: "kit-owns-it",
     reason:
-      "Text the kit's `TimeField` can't read, or a time out of range, reverts, so no entry error arises.",
+      "The field words a refused time itself, and text the kit's `TimeField` can't read reverts on blur.",
   },
   entryErrorBehavior: {
     rule: "kit-owns-it",
-    reason: "No entry error arises; see `onEntryErrorChange`.",
+    reason:
+      "The kit's `TimeField` commits on Enter or blur, so an error shows then.",
   },
   presentation: {
     rule: "out-of-scope",
@@ -493,8 +622,11 @@ export const TimeInput = <M>(h: Html.H<M>, options: TimeInputOptions<M>) => {
       return TextField(h, {
         id: "time-input",
         look: options,
-        props: { disabled: props.disabled, invalid },
-        error: options.error,
+        props: {
+          disabled: props.disabled,
+          invalid: time.refused === undefined ? invalid : true,
+        },
+        error: time.refused?.message ?? options.error,
         inputGroup: group,
         control: ({
           control,
@@ -506,48 +638,62 @@ export const TimeInput = <M>(h: Html.H<M>, options: TimeInputOptions<M>) => {
           boxXstyle,
         }) => {
           const isOff = isDisabled || isLoading;
-          return timeSegment(h, {
-            theme: {
-              segment: "time-input",
-              props: {
-                size,
-                status,
-                disabled: isDisabled ? "disabled" : undefined,
+          const { refused } = time;
+          const input = time.input(time.edits(control(h.input)));
+          const refusedInGroup = group !== undefined && refused !== undefined;
+          return [
+            timeSegment(h, {
+              theme: {
+                segment: "time-input",
+                props: {
+                  size,
+                  status,
+                  disabled: isDisabled ? "disabled" : undefined,
+                },
               },
-            },
-            xstyle: [
-              wrapperStyles.base,
-              wrapperStyles.textField,
-              styles.minWidth,
-              inputRowSizeStyles[size],
-              isDisabled && wrapperStyles.disabled,
-              status !== undefined && statusBorderStyles[status],
-              status !== undefined && !isOff && statusHoverShadowStyles[status],
-              boxXstyle,
-              options.controlXstyle,
-            ],
-            input: withStyleX(time.input(time.edits(control(h.input))), [
-              textInputStyles.input,
-              isOff && textInputStyles.inputDisabled,
-            ])
-              .attr("placeholder", hint)
-              .attr("autocomplete", "off")
-              .attr("aria-label", name)
-              .attr("aria-describedby", describedBy),
-            trailing: [
-              isLoading &&
-                Spinner(h, { size: "sm" }).attr("aria-hidden", "true"),
-              options.hasClear === true &&
-                props.value !== null &&
-                !isOff &&
-                clearButton(
-                  h,
-                  `Clear ${options.label}`,
-                  time.clear(elementOf(h, "button")),
-                ),
-              ...fieldEnd(h, { isLoading: false, status, isAttached }),
-            ],
-          });
+              xstyle: [
+                wrapperStyles.base,
+                wrapperStyles.textField,
+                styles.minWidth,
+                inputRowSizeStyles[size],
+                isDisabled && wrapperStyles.disabled,
+                status !== undefined && statusBorderStyles[status],
+                status !== undefined &&
+                  !isOff &&
+                  statusHoverShadowStyles[status],
+                boxXstyle,
+                options.controlXstyle,
+              ],
+              input: withStyleX(
+                refusedInGroup ? input.attr("aria-invalid", "true") : input,
+                [textInputStyles.input, isOff && textInputStyles.inputDisabled],
+              )
+                .attr("placeholder", hint)
+                .attr("autocomplete", "off")
+                .attr("aria-label", name)
+                .attr("aria-describedby", describedBy),
+              trailing: [
+                isLoading &&
+                  Spinner(h, { size: "sm" }).attr("aria-hidden", "true"),
+                options.hasClear === true &&
+                  props.value !== null &&
+                  !isOff &&
+                  clearButton(
+                    h,
+                    `Clear ${options.label}`,
+                    time.clear(elementOf(h, "button")),
+                  ),
+                ...fieldEnd(h, { isLoading: false, status, isAttached }),
+              ],
+            }),
+            refusedInGroup &&
+              withStyleX(
+                elementOf(h, "span"),
+                visuallyHiddenStyles.visuallyHidden,
+              )
+                .attr("role", "alert")
+                .children(refused.message),
+          ];
         },
       });
     },
