@@ -340,7 +340,7 @@ $B --raw run-code 'async (page) => {
 - **Read the token keys.** ArrowLeft in the input is a `PressedInputKey` with the command `HtmlCommand.focus` on `ComboboxChip[handmade]`. Arrow moves from one token to another log no key message. Enter on an open list also logs `PressedTokenizerEnter` on `AstryxTokenizer[]`, with `"changed": false`: it only keeps the browser from submitting a form. Delete on a token, and a press on its remove button, log `RequestedChipRemoval` with the token's `value`, then `PickedTokenizer` and `PickedTags`.
 - **End state.** `get_state` on `AstryxTokenizer[]` returns the Model `{"open": …, "query": …}`. The tokens are not in it: they are its `value` prop, and `tags` in the Model of `TokenizerTags[]`, beside `created`.
 - **Proof.** `$B screenshot --filename .verify/$RUN/tokenizer.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
-- **Regression.** `vp test run test/tokenizer.test.ts`: 13 tests. Add the bug's journey as a new case before the fix.
+- **Regression.** `vp test run test/tokenizer.test.ts`: 15 tests. Add the bug's journey as a new case before the fix.
 - **Look.** `vp run parity --only Tokenizer`: 28 cases, all matching, with no expected differences.
 
 ## Gotchas
