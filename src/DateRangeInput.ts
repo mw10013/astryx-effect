@@ -659,7 +659,7 @@ export const DateRangeInput = <M>(
                                 ).children(preset.label);
                               }),
                             ),
-                        drawCalendar(h, field.calendar, props.value, {
+                        drawCalendar(h, field.calendar, {
                           xstyle: presets.length > 0 && styles.calendarPane,
                         }),
                       ),

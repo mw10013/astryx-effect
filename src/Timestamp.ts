@@ -310,11 +310,9 @@ const secondsBefore = (instant: DateTime.Utc, now: DateTime.Utc) =>
     (DateTime.toEpochMillis(now) - DateTime.toEpochMillis(instant)) / 1000,
   );
 
-/** The host's date at an instant, at midnight UTC. */
 const localDate = (instant: DateTime.Utc) =>
   DateTime.removeTime(DateTime.setZone(instant, DateTime.zoneMakeLocal()));
 
-/** Whole calendar months between two dates, in either order. */
 const monthsBetween = (a: DateTime.Utc, b: DateTime.Utc) => {
   const from = DateTime.min(a, b);
   const to = DateTime.max(a, b);
@@ -794,7 +792,6 @@ const draw = <M>(
   const time = withStyleX(elementOf(h, "time"), styles.time)
     .attr("datetime", DateTime.formatIso(instant))
     .attr("aria-label", written.label)
-    // Every format is English or digits, on a page of either direction.
     .attr("dir", "ltr")
     .children(written.text);
   const link =

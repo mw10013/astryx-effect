@@ -36,7 +36,6 @@ import { Button } from "./Button.ts";
 import {
   type CalendarLookProps,
   DateConstraints,
-  dayRange,
   drawCalendar,
   unavailableDays,
 } from "./Calendar.ts";
@@ -411,11 +410,7 @@ export const dateSegment = <M>(
  * mounted while closed, so a day that has focus as the popover closes hands
  * it back to the button.
  */
-export const datePopover = <M>(
-  h: Html.H<M>,
-  picker: DatePickerParts<M>,
-  value: DateInputProps["value"],
-) =>
+export const datePopover = <M>(h: Html.H<M>, picker: DatePickerParts<M>) =>
   picker
     .positioner(
       withStyleX(elementOf(h, "div"), [
@@ -436,7 +431,7 @@ export const datePopover = <M>(
         ],
       )
         .attr("aria-label", "Choose date")
-        .children(drawCalendar(h, picker, dayRange(value))),
+        .children(drawCalendar(h, picker)),
     );
 
 /** The spinner and the attached status icon at the end of a field's box. */
@@ -553,7 +548,7 @@ export const DateInput = <M>(h: Html.H<M>, options: DateInputOptions<M>) => {
                 ...fieldEnd(h, { isLoading, status, isAttached }),
               ],
             }),
-            datePopover(h, picker, props.value),
+            datePopover(h, picker),
           ];
         },
       }),

@@ -445,10 +445,6 @@ export const unavailableDays = (
   ).filter((date) => dateConstraints.some((allows) => !allows(date)));
 };
 
-/** One picked day as `drawCalendar`'s `value`. */
-export const dayRange = (day: DateTime.DateTime | null) =>
-  day && { start: day, end: day };
-
 /**
  * Draws the kit's calendar parts with Astryx's look: the header with its
  * month buttons and title, and each month's grid. `DateInput` draws its
@@ -457,14 +453,10 @@ export const dayRange = (day: DateTime.DateTime | null) =>
 export const drawCalendar = <M>(
   h: Html.H<M>,
   calendar: CalendarGridParts<M>,
-  value: RangeCalendarKitProps["value"],
   look: Omit<CalendarLookProps, "dateConstraints"> = {},
 ) => {
   const { anchor } = calendar;
   const isPreviewing = anchor !== undefined && anchor !== null;
-  const range = isPreviewing ? dayRange(anchor) : value;
-  const start = range && DateTime.removeTime(range.start);
-  const end = range && DateTime.removeTime(range.end);
   const hasOutsideDays = look.hasOutsideDays !== false;
   const hasWeekNumbers = look.hasWeekNumbers === true;
   const navButton = (
@@ -505,14 +497,26 @@ export const drawCalendar = <M>(
         parts.month,
       );
       if (isOutside && !hasOutsideDays) return cell;
-      const isEnd = [start, end].some(
-        (day) => day !== null && DateTime.Equivalence(date, day),
-      );
-      const isInRange =
-        anchor !== undefined &&
-        start !== null &&
-        end !== null &&
-        DateTime.between(date, { minimum: start, maximum: end });
+      const isPicked = !isPreviewing || DateTime.Equivalence(date, anchor);
+      const day = parts.day({
+        element: withStyleX(
+          withThemeProps(elementOf(h, "button"), "calendar-day", {}),
+          [
+            focusOutlineStyles.focusVisible,
+            dayCellStyles.day,
+            interactionOverlayStyles.backgroundImage,
+            isPicked && dayCellStyles.dayPicked,
+          ],
+        ),
+        date,
+      });
+      const has = (name: string) => day.elementAttrs[name] !== undefined;
+      const isInRange = isPicked && has("data-in-range");
+      const isEnd =
+        isPicked &&
+        (has("data-range-start") ||
+          has("data-range-end") ||
+          (has("data-selected") && !isInRange));
       return cell.children(
         anchor !== undefined &&
           withStyleX(
@@ -523,20 +527,7 @@ export const drawCalendar = <M>(
             ),
             [dayCellStyles.band, isPreviewing && dayCellStyles.bandPreview],
           ),
-        parts
-          .day({
-            element: withStyleX(
-              withThemeProps(elementOf(h, "button"), "calendar-day", {}),
-              [
-                focusOutlineStyles.focusVisible,
-                dayCellStyles.day,
-                interactionOverlayStyles.backgroundImage,
-                (!isPreviewing || DateTime.Equivalence(date, anchor)) &&
-                  dayCellStyles.dayPicked,
-              ],
-            ),
-            date,
-          })
+        day
           // The theme matches these values, where the kit's are empty.
           .attrs({
             ...(isEnd && { "data-selected": "selected" }),
@@ -645,14 +636,12 @@ export const Calendar = <M>(h: Html.H<M>, options: CalendarProps<M>) => {
         key: options.key,
         props: { ...options.props, ...grid },
         onEmit: options.onEmit,
-        view: (calendar) =>
-          drawCalendar(h, calendar, options.props.value, options),
+        view: (calendar) => drawCalendar(h, calendar, options),
       })
     : KitCalendar.Calendar(h, {
         key: options.key,
         props: { ...options.props, ...grid },
         onEmit: options.onEmit,
-        view: (calendar) =>
-          drawCalendar(h, calendar, dayRange(options.props.value), options),
+        view: (calendar) => drawCalendar(h, calendar, options),
       });
 };

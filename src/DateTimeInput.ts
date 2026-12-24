@@ -340,7 +340,7 @@ export const DateTimeInput = <M>(
                     .attr("aria-describedby", describedBy),
                   trailing: [],
                 }),
-                datePopover(h, picker, date.value),
+                datePopover(h, picker),
               );
             },
           }),
