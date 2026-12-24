@@ -1076,6 +1076,7 @@ export const MultiSelector = <M>(
           status,
           isAttached,
           isDisabled,
+          describedBy,
           name,
           boxXstyle,
         }) => {
@@ -1214,7 +1215,13 @@ export const MultiSelector = <M>(
                   color: "secondary",
                 }),
               withStyleX(
-                parts.trigger(member(h.button.attr("aria-label", name))),
+                parts.trigger(
+                  member(
+                    h.button
+                      .attr("aria-label", name)
+                      .attr("aria-describedby", describedBy),
+                  ),
+                ),
                 [styles.trigger, isReadOnly && styles.readOnly],
               ).children(
                 withStyleX(elementOf(h, "span"), styles.content).children(

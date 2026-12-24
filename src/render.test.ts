@@ -741,8 +741,8 @@ const renderTextInput = (props: TextInputProps<never>) =>
   renderView((h) => TextInput(h, props));
 
 const attrOf = (html: string, tag: string, name: string) =>
-  new RegExp(`<${tag} [^>]*\\s${name}="(?<value>[^"]*)"`, "u").exec(html)
-    ?.groups?.value;
+  new RegExp(`<${tag}[^>]*\\s${name}="(?<value>[^"]*)"`, "u").exec(html)?.groups
+    ?.value;
 
 describe("TextInput", () => {
   it.effect("names the input by its label and describes it", () =>
