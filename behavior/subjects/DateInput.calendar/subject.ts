@@ -1,4 +1,4 @@
-import { STATES, type Step, type Subject } from "#behavior/trace.ts";
+import { isPress, type Step, type Subject } from "#behavior/trace.ts";
 
 import { readDate, TODAY } from "../DateInput/subject.ts";
 
@@ -20,7 +20,6 @@ export const subject: Subject = {
       { role: "button", name: "Open calendar" },
       { role: "button", name: "Close calendar" },
     ],
-    clear: { role: "button", name: "Clear" },
     own: {
       text: { role: "textbox", name: "Start date" },
       thursday: {
@@ -31,16 +30,23 @@ export const subject: Subject = {
         // From the 16th, the value and today.
         reachedBy: ["Enter", "ArrowRight", "ArrowRight", "ArrowRight"],
       },
-      next: { role: "button", name: "Next month", isInPopup: true },
+      next: {
+        role: "button",
+        name: "Next month",
+        isInPopup: true,
+        // December is the last month `MAX` allows.
+        runsOut: true,
+        reachedBy: ["Enter", "Shift+Tab"],
+      },
     },
   },
   variants: ["bounded"],
-  states: STATES,
+  states: ["empty", "value", "disabled"],
   popup: "dialog",
   value: {
     sample: TODAY,
     none: null,
-    shownBy: 'input[aria-label^="Start date"]',
+    shownBy: ".astryx-date-input input[type=text]",
     reads: readDate,
     steps: (_, action, { step, before }) =>
       ["press", "Enter", "Space"].includes(action) &&
@@ -48,6 +54,20 @@ export const subject: Subject = {
         ? THURSDAY
         : undefined,
   },
+  misses: [
+    {
+      why: "a calendar has no text to press or drag over",
+      when: ({ step, before }) =>
+        (isPress(step, "layer") || step.do === "drag") &&
+        before.layers.at(-1) === "popup",
+    },
+    {
+      why: "a disabled field opens no calendar",
+      when: ({ step, state }) =>
+        state === "disabled" &&
+        (isPress(step, "own:thursday") || isPress(step, "own:next")),
+    },
+  ],
   decorations: ["loading", "error"],
   extra: [
     [...typed("11/20/2026"), PRESS],

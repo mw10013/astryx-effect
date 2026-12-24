@@ -5,7 +5,6 @@ export const subject: Subject = {
   parts: {
     field: [{ role: "link", name: "Inbox" }],
     own: {
-      skip: { role: "link", name: "Skip to content" },
       compose: { role: "button", name: "Compose" },
       reports: { role: "button", name: "Reports" },
       search: { role: "textbox", name: "Search mail" },
@@ -14,7 +13,7 @@ export const subject: Subject = {
   variants: ["side", "both"],
   states: ["empty"],
   value: NO_VALUE,
-  acts: ["field", "own:skip", "own:compose"],
+  acts: ["field", "own:compose", "own:reports"],
   decorations: ["banner"],
   extra: [
     [

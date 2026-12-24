@@ -8,7 +8,9 @@ import { TopNav } from "#astryx-effect/TopNav.ts";
 import { TopNavItem } from "#astryx-effect/TopNavItem.ts";
 import type { DrawField } from "#behavior/effect.ts";
 
-const styles = stylex.create({ frame: { height: 480, width: "100%" } });
+const styles = stylex.create({
+  frame: { height: 480, width: "100%", gridColumn: "1 / -1" },
+});
 
 export const draw: DrawField = (h, field) => {
   const isInTopNav = field.variant === "both";
@@ -45,9 +47,9 @@ export const draw: DrawField = (h, field) => {
             label: "Reports",
             collapsible: {
               key: "reports",
-              props: { open: field.isOpen },
+              props: { open: false },
               onEmit: {
-                Toggled: ({ open }) => field.toggled(open),
+                Toggled: () => field.did("own:reports"),
                 Settled: () => undefined,
               },
             },

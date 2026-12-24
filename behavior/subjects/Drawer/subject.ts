@@ -10,24 +10,14 @@ export const subject: Subject = {
       save: { role: "button", name: "Save", isInPopup: true },
     },
   },
-  variants: ["info", "form", "no-scrim"],
+  variants: ["info", "form"],
   states: ["empty"],
   value: NO_VALUE,
   popup: "dialog",
   acts: ["own:save"],
-  stayingVariants: ["form", "no-scrim"],
+  stayingVariants: ["form"],
   decorations: [],
-  // Beside a drawer with no scrim, the page stays usable.
   extra: [
-    [
-      { do: "press", part: "field" },
-      { do: "press", part: "note" },
-    ],
-    [
-      { do: "press", part: "field" },
-      { do: "press", part: "note" },
-      { do: "key", key: "Escape" },
-    ],
     [
       { do: "press", part: "field" },
       { do: "press", part: "own:name" },

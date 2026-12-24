@@ -36,7 +36,7 @@ export const subject: Subject = {
     none: [],
     shownBy: ".astryx-token",
     reads: (shown) =>
-      accepted(shown === "" ? [] : shown.split(", ").map(valueOf)),
+      accepted(shown.trim() === "" ? [] : shown.split(", ").map(valueOf)),
     picks: (row) =>
       accepted([
         /^Create "(?<text>.*)"$/u.exec(row)?.groups?.text ?? valueOf(row),
@@ -53,6 +53,13 @@ export const subject: Subject = {
     },
   },
   misses: [
+    {
+      why: "Escape closed the page's dialog, as no list was open",
+      when: ({ step, before, journey }) =>
+        journey.place === "dialog" &&
+        (isPress(step, "clear") || isPress(step, "field")) &&
+        !before.layers.includes("dialog"),
+    },
     {
       why: "the clear and remove buttons are for the mouse. Backspace removes by key",
       when: ({ step }) =>

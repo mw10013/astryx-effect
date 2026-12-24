@@ -11,7 +11,7 @@ export const subject: Subject = {
         isInPopup: true,
         closes: true,
       },
-      inbox: { role: "link", name: "Inbox", isInPopup: true, closes: true },
+      inbox: { role: "link", name: "Inbox", isInPopup: true },
       compose: {
         role: "button",
         name: "Compose",
@@ -28,7 +28,7 @@ export const subject: Subject = {
   states: ["empty"],
   value: NO_VALUE,
   popup: "dialog",
-  acts: ["own:inbox", "own:compose"],
+  acts: ["own:inbox", "own:compose", "own:reports"],
   phoneVariants: ["side", "both"],
   // The app announces something above the navs.
   decorations: ["banner"],

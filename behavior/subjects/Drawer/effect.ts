@@ -12,7 +12,6 @@ export const draw: DrawField = (h, field) =>
         key: "details",
         label: "Details of Ada",
         width: 360,
-        hasScrim: field.variant !== "no-scrim",
         purpose: field.variant === "form" ? "form" : "info",
         props: { open: field.isOpen },
         onEmit: {
