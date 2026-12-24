@@ -5,16 +5,16 @@ A button that opens a list of checkbox rows. Each pick toggles its row and leave
 ## Sub-features
 
 - `ms-toggle`: Enter or Space toggles the highlighted row, picks or removes it, and leaves the list open.
-- `ms-search`: typing filters the list. A query that no label equals adds a `Create "…"` row first, highlighted, and Enter creates it.
+- `ms-search`: typing filters the list. A query that no label equals adds a `Create "…"` row first, highlighted, and Enter creates it. With create, a query that is an option's `value`, letter case included, lists that option, whatever its label, and no create row.
 - `ms-sections`: without search, the arrow keys, Home, End and typed letters move focus between options, across sections and onto disabled rows.
 - `ms-display`: the button shows a count, or up to three labels or badges and then `+N`.
-- `ms-open`: Enter, Space, ArrowDown and a click open the list. With search, Enter with no row highlighted leaves it open.
+- `ms-open`: Enter, Space, ArrowDown and a click open the list. With search, Enter with no row highlighted leaves it open, and never submits a form around it.
 - `ms-clear`: the clear button, one Tab after the trigger, empties the selection and moves focus to the trigger. Without search, Delete and Backspace on the closed trigger empty it too.
-- `ms-close`: Escape closes the list and returns focus to the trigger. A press outside closes it too. Both keep the picks.
+- `ms-close`: Escape closes the list and returns focus to the trigger, and so does Shift+Tab, even when the clear button is between the two. A press outside closes it too. All keep the picks.
 
 ## How to get to it (user POV)
 
-- `${URL}components/multi-selector`, example "Categories" (`combobox "Categories"`, starts with the badges Knitwear and Denim). It has search, create, select-all and clear. Source: `site/showcase/multi-selector/examples/MultiSelectorTags.ts`. Options: Outerwear, Knitwear, Denim, Shirts, Accessories, Footwear, and Archive, which is disabled.
+- `${URL}components/multi-selector`, example "Categories" (`combobox "Categories"`, starts with the badges Knitwear and Denim). It has search, create, select-all and clear. Source: `site/showcase/multi-selector/examples/MultiSelectorTags.ts`. Options: Outerwear, Knitwear, Denim, Shirts, Accessories, Footwear (whose value is `shoes`), and Archive, which is disabled.
 - Example "Sections" (`combobox "Fabrics"`, no search, with clear, starts empty with the text `Any fabric`). Source: `MultiSelectorSections.ts`. Natural holds Wool, Cotton and Linen. Synthetic holds Nylon and Polyester, which is disabled.
 - Example "Count, labels and badges" (`combobox "Colors as count"`, `"Colors as labels"` and `"Colors as badges"`, which share one selection). Source: `MultiSelectorDisplays.ts`.
 - Example "Variants" (`combobox "Sizes, input"`, `"Sizes, secondary"`, `"Sizes, ghost"` and `"Sizes, disabled"`). Source: `MultiSelectorVariants.ts`.
@@ -83,6 +83,23 @@ $B --raw run-code 'async (page) => {
   await page.keyboard.press("Enter");
   await page.getByRole("option", { name: "Linen", exact: true, selected: true }).waitFor();
   return [filtered, picked, await trigger.innerText(), await search.inputValue()];
+}'
+```
+
+**Type an option's value (`ms-search`).** Returns `[["Select all","Footwear"],["Knitwear","Denim","Footwear"]]`: the rows for "shoes", the value of Footwear, and the badges after picking it. A field that is gone after the pick means that two rows share a value.
+
+```sh
+$B --raw run-code 'async (page) => {
+  await page.reload();
+  const trigger = page.getByRole("combobox", { name: "Categories", exact: true });
+  await trigger.click();
+  await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Search options");
+  await page.keyboard.type("shoes");
+  await page.getByRole("option", { name: "Outerwear", exact: true }).waitFor({ state: "hidden" });
+  const rows = await page.getByRole("option").allTextContents();
+  await page.getByRole("option").last().click();
+  await page.waitForFunction(() => document.activeElement?.value === "");
+  return [rows, await trigger.locator(".astryx-badge").allTextContents()];
 }'
 ```
 
@@ -202,6 +219,25 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
+**Shift+Tab from the search (`ms-close`).** Returns `[["false",true],["false",true]]`: the list closed and focus on the trigger, first with picks and a clear button, then with neither.
+
+```sh
+$B --raw run-code 'async (page) => {
+  await page.reload();
+  const trigger = page.getByRole("combobox", { name: "Categories", exact: true });
+  const shiftTab = async () => {
+    await trigger.click();
+    await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Search options");
+    await page.keyboard.press("Shift+Tab");
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    return [await trigger.getAttribute("aria-expanded"), await trigger.evaluate((el) => el === document.activeElement)];
+  };
+  const picked = await shiftTab();
+  await page.getByRole("button", { name: "Clear all Categories", exact: true }).click();
+  return [picked, await shiftTab()];
+}'
+```
+
 **Press outside (`ms-close`).** Returns `["false","Cotton"]`. The popup covers what is under it, so the press lands to the right of the list.
 
 ```sh
@@ -223,7 +259,7 @@ $B --raw run-code 'async (page) => {
 - **Without search** the kit's instance ends `AstryxMultiSelector[]/Select[]`, and its keys are `PressedPopupKey`. Enter picks on that row. Space picks on the `ReleasedSpace` row after it, at keyup.
 - **End state.** After the toggle recipe, `get_state` on `AstryxMultiSelector[]` returns the Model `{"open": false, "query": "", "first": ["knitwear", "denim"], "isKeyHighlight": false}`. `first` is what was selected when the list opened. The selection is the app's: `MultiSelectorTags[]` holds `{"categories": ["knitwear", "outerwear"], "created": []}`.
 - **Proof.** `$B screenshot --filename .verify/$RUN/multi-selector.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
-- **Regression.** `vp test run test/multi-selector.test.ts` (6 tests: badges with select-all and clear, select-all over a search, create, Enter on an empty selector with search, focus after a clear, and Delete and Backspace).
+- **Regression.** `vp test run test/multi-selector.test.ts` (9 tests: badges with select-all and clear, select-all over a search, create, a query that is an option's value, Enter on an empty selector with search, Enter in a form, Shift+Tab, focus after a clear, and Delete and Backspace). Its page has the selectors in a form, and `combobox "Dialog tags"` in a form in a dialog.
 - **Look.** `vp run parity --only MultiSelector`: 48 cases. `multiselector-open-search`, `multiselector-open-select-all` and `multiselector-open-select-all-checked` differ as expected, because the kit highlights the first selected option on opening.
 
 ## Gotchas
@@ -234,5 +270,5 @@ $B --raw run-code 'async (page) => {
 - With search, focus stays in `combobox "Search options"` and the highlight is `aria-activedescendant`. Without search, focus is on the option itself. Opening highlights or focuses the first selected row, or without search and with no picks, the first row.
 - Escape drops the query, so the list reopens unfiltered.
 - The list puts the values selected at opening first, within each section, and doesn't reorder while it is open. Don't count ArrowDowns from the option order in the source.
-- Shift+Tab from the search field goes to the clear button when there is one, not to the trigger. The list closes.
+- Each Enter in the search field logs `PressedMultiSelectorEnter` with `"changed": false` on the port's instance. It only keeps the browser from submitting a form. The pick, if any, is the kit's `PressedInputKey`.
 - The behavior comes from the kit's `Combobox` with search and `Select` without (`node_modules/effect/src/ui/kit/Combobox.ts` and `Select.ts`, whose JSDoc documents it). The port is `src/MultiSelector.ts`. A bug in one kit part doesn't show in the other, so check both "Categories" and "Fabrics".

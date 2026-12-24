@@ -49,6 +49,12 @@ const twoFrames = (page: Page) =>
       }),
   );
 
+const searchFocused = (page: Page) =>
+  page.waitForFunction(
+    () =>
+      document.activeElement?.getAttribute("aria-label") === "Search options",
+  );
+
 const hasFocus = (locator: Locator) =>
   locator.evaluate((element) => element === document.activeElement);
 
@@ -172,12 +178,6 @@ describe("MultiSelector", () => {
           exact: true,
         });
         const search = page.getByRole("combobox", { name: "Search options" });
-        const searchFocused = () =>
-          page.waitForFunction(
-            () =>
-              document.activeElement?.getAttribute("aria-label") ===
-              "Search options",
-          );
         const expanded = async () => {
           await twoFrames(page);
           return trigger.getAttribute("aria-expanded");
@@ -185,7 +185,7 @@ describe("MultiSelector", () => {
 
         await trigger.focus();
         await page.keyboard.down("Enter");
-        await searchFocused();
+        await searchFocused(page);
         await page.keyboard.up("Enter");
         assert.strictEqual(await expanded(), "true");
 
@@ -275,6 +275,145 @@ describe("MultiSelector", () => {
           assert.strictEqual(await output.textContent(), "tags=", key);
           assert.isTrue(await hasFocus(tags));
         }
+      }),
+    60_000,
+  );
+
+  it(
+    "with create, a query that is an option's value offers that option",
+    () =>
+      withPage(async (page) => {
+        const trigger = page.getByRole("combobox", {
+          name: "New tags",
+          exact: true,
+        });
+        const options = page.getByRole("option");
+        const promo = page.getByRole("option", {
+          name: "Discounted",
+          exact: true,
+        });
+        await trigger.click();
+        await searchFocused(page);
+
+        await page.keyboard.type("promo");
+        await page
+          .getByRole("option", { name: "Sale", exact: true })
+          .waitFor({ state: "hidden" });
+        assert.deepStrictEqual(await options.allTextContents(), ["Discounted"]);
+        await page.keyboard.press("Enter");
+        await outputIs(page, "tags=promo");
+        await promo.click();
+        await outputIs(page, "tags=");
+
+        await page.keyboard.type("promo");
+        await promo.click();
+        await outputIs(page, "tags=promo");
+        await page.keyboard.type("promo");
+        await page
+          .getByRole("option", { name: "Sale", exact: true })
+          .waitFor({ state: "hidden" });
+        assert.deepStrictEqual(await options.allTextContents(), ["Discounted"]);
+        assert.strictEqual(await promo.getAttribute("aria-selected"), "true");
+
+        await page.keyboard.press("ControlOrMeta+a");
+        await page.keyboard.type("PROMO");
+        await page
+          .getByRole("option", { name: 'Create "PROMO"', exact: true })
+          .click();
+        await outputIs(page, "tags=promo,PROMO");
+        await page.getByRole("option", { name: "PROMO", exact: true }).click();
+        await outputIs(page, "tags=promo");
+        assert.isTrue(await promo.isVisible());
+      }),
+    60_000,
+  );
+
+  it(
+    "Enter in the search never submits the form around it",
+    () =>
+      withPage(async (page) => {
+        await page.evaluate(() => {
+          document.addEventListener("submit", (event) => {
+            event.preventDefault();
+            document.body.dataset.submits = String(
+              Number(document.body.dataset.submits ?? 0) + 1,
+            );
+          });
+        });
+        const submits = () =>
+          page.evaluate(() => Number(document.body.dataset.submits ?? 0));
+
+        await page.getByRole("textbox", { name: "Before" }).press("Enter");
+        assert.strictEqual(await submits(), 1);
+
+        const pressEnter = async (name: string) => {
+          const trigger = page.getByRole("combobox", { name, exact: true });
+          await trigger.click();
+          await searchFocused(page);
+          for (const query of ["", "zzz"]) {
+            await page.keyboard.type(query);
+            for (const key of ["Enter", "Shift+Enter"]) {
+              await page.keyboard.press(key);
+              await twoFrames(page);
+              assert.strictEqual(
+                await submits(),
+                1,
+                `${name}, "${query}", ${key}`,
+              );
+              assert.strictEqual(
+                await trigger.getAttribute("aria-expanded"),
+                "true",
+              );
+            }
+          }
+          await page.keyboard.press("Escape");
+        };
+        await pressEnter("Searched tags");
+        await page.getByRole("button", { name: "Open dialog" }).click();
+        await pressEnter("Dialog tags");
+      }),
+    60_000,
+  );
+
+  it(
+    "Shift+Tab in the search closes the list and returns to the trigger",
+    () =>
+      withPage(async (page) => {
+        const shiftTab = async (name: string, how: "mouse" | "Enter") => {
+          const trigger = page.getByRole("combobox", { name, exact: true });
+          await (how === "mouse" ? trigger.click() : trigger.press("Enter"));
+          await searchFocused(page);
+          await page.keyboard.press("Shift+Tab");
+          await twoFrames(page);
+          const told = `${name}, ${how}, ${String(await page.locator("output").textContent())}`;
+          assert.strictEqual(
+            await trigger.getAttribute("aria-expanded"),
+            "false",
+            told,
+          );
+          assert.isTrue(await hasFocus(trigger), told);
+        };
+        const journey = async (name: string) => {
+          await shiftTab(name, "mouse");
+          await shiftTab(name, "Enter");
+          await page.getByRole("combobox", { name, exact: true }).click();
+          await page.getByRole("option", { name: "Sale", exact: true }).click();
+          await outputIs(page, "tags=sale");
+          await page.keyboard.press("Escape");
+          await page
+            .getByRole("button", { name: `Clear all ${name}`, exact: true })
+            .waitFor();
+          await shiftTab(name, "mouse");
+          await shiftTab(name, "Enter");
+          await page
+            .getByRole("button", { name: `Clear all ${name}`, exact: true })
+            .click();
+          await outputIs(page, "tags=");
+        };
+        await journey("Searched tags");
+        await page.getByRole("button", { name: "Open dialog" }).click();
+        await journey("Dialog tags");
+        assert.isTrue(await page.getByRole("dialog").first().isVisible());
       }),
     60_000,
   );
