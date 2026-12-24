@@ -18,7 +18,7 @@ Rows of data in columns. A sortable heading sorts the rows, a funnel in a headin
   - "Row selection" (`TableSelection.ts`): `table "Invoices"`, starts with INV-1041 selected. The paid INV-1040 has a disabled checkbox and the void INV-1038 has none.
   - "Truncation and an empty state" (`TableFilter.ts`): `textbox "Filter lines"` over `table "Invoice lines"`, 4 rows.
   - "Custom cells in a card" (`TableTopPages.ts`) has no sort, filter or selection to drive.
-- Browser test: `test/table-sort.test.ts`, page `test/table-sort-client/`. It writes the sort, such as `name:descending,age:ascending`, to an `<output>`. It covers pointer sorting only. It has no case for keys, selection or filters.
+- Browser test: `test/table-sort.test.ts`, page `test/table-sort-client/`. It writes the sort, such as `name:descending,age:ascending`, to an `<output>`. It covers pointer sorting only. It has no case for keys, selection or filters. `test/table-column-filters.test.ts` mounts the "Column filters" example and checks where focus lands after Clear filters, by Enter, Space and mouse.
 
 ## Driving it with Playwright CLI and inspect
 
@@ -416,19 +416,7 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
-- **Read the messages.** `list_entries` with `"filter":"messages"` and `"limit":60` shows:
-  - Sort: one `ChangedSort` per press on the path ending `Example[table/sort]/TableSort[]`. The table and its Sort button have no instance of their own. A key press shows the source `click`, because the browser turns Enter and Space on a button into one.
-  - Selection: `ClickedRoot` on `TableSelection[]/Checkbox[__xds_selection-INV-1039]` (select-all is `Checkbox[__xds_selection]`), which causes `ChangedSelection` on `TableSelection[]`. `get_entry` on `ClickedRoot` shows the event `{"_tag": "Toggled", "checked": false}`. Enter logs `PressedEnter` with no event.
-  - Text filter: one `ChangedQuery` per input on `TableFilter[]`.
-  - Column filter: on `TableColumnFilters[]/AstryxTableFilter[summary]`, `RequestedOpenFilter`, one `DraftedFilter` per letter, then `AppliedFilter`, which causes `ChangedFilter` on `TableColumnFilters[]`. The kit's rows are on the same path plus `/Popover[]` and `/Popover[]/Dialog[]`.
-- **End state.** `get_state` returns `{"sort": []}` on `TableSort[]` after the keyboard sort, `{"selectedKeys": ["INV-1042", "INV-1041"]}` on `TableSelection[]` after the keyboard selection, and `{"filters": {}}` on `TableColumnFilters[]` after Clear filters. With `zzz` applied, `filters` was `{"status": "scheduled", "summary": "zzz"}`.
-- **Proof.** `$B screenshot --filename .verify/$RUN/table.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
-- **Regression.** `vp test run test/table-sort.test.ts` (1 test).
-- **Look.** `vp run parity --only Table`: 50 cases, none differs.
-
-## Gotchas
-
-- **Observed: Clear filters by keyboard drops focus to `body`.** The button is inside the empty state, so it unmounts when the rows return. The recipe returns `[true,2,["No matching jobs\nChange or clear the filters.\nClear filters"],5,"BODY"]`. Its first two values show that Enter in the popover's text field does nothing: the popover stays open with 2 rows. Astryx's popover applies only from its Apply button too.
+**Clear filters by keyboard.** Returns `[true,2,["No matching jobs\nChange or clear the filters.\nClear filters"],5,["group","Service jobs"]]`. The first two values show that Enter in the popover's text field does nothing: the popover stays open with 2 rows. Astryx's popover applies only from its Apply button too. The last is the focused element: the button unmounts with the empty state, so the example's `ClearedFilters` focuses the table's scroll region, which logs `HtmlCommand.focus started` on `TableColumnFilters[]` when `list_entries` has no filter.
 
 ```sh
 $B --raw run-code 'async (page) => {
@@ -449,13 +437,25 @@ $B --raw run-code 'async (page) => {
   await table.getByRole("button", { name: "Clear filters", exact: true }).focus();
   await page.keyboard.press("Enter");
   await table.getByText("Boiler pilot fails to stay lit", { exact: true }).waitFor();
-  await page.waitForTimeout(300);
-  out.push(await table.locator("tbody tr").count(), await page.evaluate(() => document.activeElement.tagName));
+  await page.waitForFunction(() => document.activeElement !== document.body, null, { timeout: 1000 }).catch(() => {});
+  out.push(await table.locator("tbody tr").count(), await page.evaluate(() => [document.activeElement.role, document.activeElement.ariaLabel]));
   return out;
 }'
 ```
 
-- After Apply, wait for focus to return to the funnel before you focus or press anything else. Without that wait, the recipe above gave a different last value from run to run.
+- **Read the messages.** `list_entries` with `"filter":"messages"` and `"limit":60` shows:
+  - Sort: one `ChangedSort` per press on the path ending `Example[table/sort]/TableSort[]`. The table and its Sort button have no instance of their own. A key press shows the source `click`, because the browser turns Enter and Space on a button into one.
+  - Selection: `ClickedRoot` on `TableSelection[]/Checkbox[__xds_selection-INV-1039]` (select-all is `Checkbox[__xds_selection]`), which causes `ChangedSelection` on `TableSelection[]`. `get_entry` on `ClickedRoot` shows the event `{"_tag": "Toggled", "checked": false}`. Enter logs `PressedEnter` with no event.
+  - Text filter: one `ChangedQuery` per input on `TableFilter[]`.
+  - Column filter: on `TableColumnFilters[]/AstryxTableFilter[summary]`, `RequestedOpenFilter`, one `DraftedFilter` per letter, then `AppliedFilter`, which causes `ChangedFilter` on `TableColumnFilters[]`. The kit's rows are on the same path plus `/Popover[]` and `/Popover[]/Dialog[]`.
+- **End state.** `get_state` returns `{"sort": []}` on `TableSort[]` after the keyboard sort, `{"selectedKeys": ["INV-1042", "INV-1041"]}` on `TableSelection[]` after the keyboard selection, and `{"filters": {}}` on `TableColumnFilters[]` after Clear filters. With `zzz` applied, `filters` was `{"status": "scheduled", "summary": "zzz"}`.
+- **Proof.** `$B screenshot --filename .verify/$RUN/table.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
+- **Regression.** `vp test run test/table-sort.test.ts test/table-column-filters.test.ts` (2 tests).
+- **Look.** `vp run parity --only Table`: 50 cases, none differs.
+
+## Gotchas
+
+- After Apply, wait for focus to return to the funnel before you focus or press anything else. Without that wait, the Clear filters by keyboard recipe gave a different last value from run to run.
 - A mouse press in a heading's padding doesn't sort, on purpose (`SortCell` in `src/Table.ts`). Press the label or the button.
 - An unsorted heading has no `aria-sort` attribute, rather than `none`. Unsorted rows go back to the order of the data.
 - The Sort button's name is the column's name and never changes. What the next press does is in its `aria-describedby`.
