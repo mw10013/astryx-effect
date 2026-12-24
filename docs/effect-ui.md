@@ -175,7 +175,7 @@ The four audits found these rows, before the rulings that shaped this list. `Inf
 | Controls          | 7      | 18   | 30   | 55   |
 | Total             | 76     | 57   | 80   | 213  |
 
-**Order of work:** the click-forwarding cards, NumberInput and the text fields, FileInput, the menus, Dialog, the rest.
+**Order of work:** the click-forwarding cards, FileInput, the menus, Dialog, the rest.
 
 One change reaches outside its own component:
 
@@ -198,16 +198,6 @@ These are `SelectableCard`, `ClickableCard` and `clickableContainer.ts`.
 | Opens new tabs with `window.open`                     | `clickableContainer.ts:94-104`, `110-118`, `123-128`                                                              | None. The browser does it for a real link.                                                                                                                                                       | delete  |
 | Ignores a click that ends a text selection            | `clickableContainer.ts:74-82`, `92`                                                                               | None. The browser does it for a `<label>`.                                                                                                                                                       | delete  |
 | Turns off the card's press paint with an inline style | `clickableContainer.ts:55`, `130-150`                                                                             | A CSS `:has()` rule, since state is styled in CSS. `guide/11_kit/20_styled-wrappers.ts:90-91`                                                                                                    | thin    |
-
-### NumberInput and the text fields
-
-| What the port does                                                                  | Where                                                       | Effect's way                                                                                     | Verdict |
-| ----------------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ------- |
-| `NumberInput` writes `aria-required`                                                | `NumberInput.ts:452`                                        | The kit writes `required`. `kit/NumberField.ts:1648`                                             | delete  |
-| `NumberInput`, `TextInput` and `TextArea` write `data-autofocus` beside `autofocus` | `NumberInput.ts:451`, `TextInput.ts:284`, `TextArea.ts:332` | Effect reads only `[autofocus]`. `kit/Dialog.ts:711`                                             | delete  |
-| `TextInput` and `TextArea` remove `name` while disabled                             | `TextInput.ts:273`, `TextArea.ts:319`                       | A disabled control submits nothing. `kit/Input.ts:34-35`, `kit/Field.ts:345-349`                 | delete  |
-| `TextArea` copies the inside of the kit's `Input`                                   | `TextArea.ts:254-274`, `300`, `336-338`                     | `field.control` takes a `<textarea>` and disables it. `kit/Field.ts:345-347`, `kit/Field.ts:451` | thin    |
-| `InputGroup` writes `aria-disabled` on the group                                    | `InputGroup.ts:201`                                         | The kit marks the group and disables each member. `kit/Field.ts:59-61`, `kit/Field.ts:345-346`   | delete  |
 
 ### FileInput
 

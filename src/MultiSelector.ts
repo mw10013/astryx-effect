@@ -6,7 +6,7 @@
  * `field.ts`'s field, with the look of Astryx 0.7.23
  * `MultiSelector/MultiSelector.tsx`, `Field/PanelSearchInput.tsx`,
  * `Field/inputStyles.stylex.ts` and `Popover/usePopover.tsx`. Each row draws
- * an inert `CheckboxInput`, and a badge is a `Badge`.
+ * `CheckboxInput`'s box, inert, and a badge is a `Badge`.
  *
  * The behavior is the kit's, as `effect/ui/kit/Select` and
  * `effect/ui/kit/Combobox` document it. The port holds only whether the list
@@ -39,13 +39,14 @@ import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOv
 import * as stylex from "@stylexjs/stylex";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
+import * as Checkbox from "effect/ui/kit/Checkbox";
 import * as KitCombobox from "effect/ui/kit/Combobox";
 import * as KitSelect from "effect/ui/kit/Select";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
 import { Badge } from "./Badge.ts";
-import { CheckboxInput } from "./CheckboxInput.ts";
+import { checkboxBox } from "./CheckboxInput.ts";
 import { clearButton } from "./DateInput.ts";
 import { Divider } from "./Divider.ts";
 import {
@@ -924,12 +925,11 @@ const rows = <M>(
     ])
       .attr("inert", "")
       .children(
-        CheckboxInput(h, {
+        Checkbox.Checkbox(h, {
           key: `${idKey}-${item.value}`,
-          label: "",
-          isLabelHidden: true,
-          size: size === "lg" ? "md" : size,
           props: { checked: isSelected, disabled: isDisabled },
+          view: (box) =>
+            checkboxBox(h, box, h.button, size === "lg" ? "md" : size),
         }),
       );
     return withStyleX(
@@ -1076,6 +1076,7 @@ export const MultiSelector = <M>(
           status,
           isAttached,
           isDisabled,
+          describedBy,
           name,
           boxXstyle,
         }) => {
@@ -1214,7 +1215,13 @@ export const MultiSelector = <M>(
                   color: "secondary",
                 }),
               withStyleX(
-                parts.trigger(member(h.button.attr("aria-label", name))),
+                parts.trigger(
+                  member(
+                    h.button
+                      .attr("aria-label", name)
+                      .attr("aria-describedby", describedBy),
+                  ),
+                ),
                 [styles.trigger, isReadOnly && styles.readOnly],
               ).children(
                 withStyleX(elementOf(h, "span"), styles.content).children(

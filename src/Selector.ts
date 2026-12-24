@@ -565,6 +565,7 @@ export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
           status,
           isAttached,
           isDisabled,
+          describedBy,
           name,
           boxXstyle,
         }) => {
@@ -600,7 +601,13 @@ export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
           return [
             withStyleX(
               withThemeProps(
-                select.trigger(member(h.button.attr("aria-label", name))),
+                select.trigger(
+                  member(
+                    h.button
+                      .attr("aria-label", name)
+                      .attr("aria-describedby", describedBy),
+                  ),
+                ),
                 "selector",
                 {
                   variant: "input",
