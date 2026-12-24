@@ -780,37 +780,34 @@ export const Typeahead = <M>(h: Html.H<M>, options: TypeaheadOptions<M>) => {
                   size: "sm",
                   color: "secondary",
                 }),
-              withStyleX(elementOf(h, "div"), styles.contentLane).children(
-                // Keyed: with a `name` or `required` the kit draws the input
-                // in a span, which an unkeyed token's span would take over,
-                // and the redrawn input would lose focus.
-                showToken &&
-                  Token(h, {
-                    label: selectedLabel,
-                    size,
-                    isDisabled,
-                    xstyle: styles.tokenOverlay,
-                  })
-                    .key("token")
-                    .attr("aria-hidden", "true"),
-                withStyleX(combobox.input(control(h.input)), [
-                  typeaheadInputStyles.input,
-                  isDisabled && typeaheadInputStyles.disabled,
-                  showToken && styles.inputHidden,
-                ])
-                  .attr("type", "text")
-                  .attr(
-                    "placeholder",
-                    showToken ? undefined : props.placeholder,
-                  )
-                  .attr("autocomplete", "off")
-                  .attr("enterkeyhint", "search")
-                  .attr("autocorrect", "off")
-                  .attr("autofocus", flag(options.hasAutoFocus === true))
-                  .attr("data-autofocus", flag(options.hasAutoFocus === true))
-                  .attr("aria-label", name)
-                  .attr("aria-describedby", describedBy),
-              ),
+              withStyleX(elementOf(h, "div"), styles.contentLane)
+                .key("content")
+                .children(
+                  showToken &&
+                    Token(h, {
+                      label: selectedLabel,
+                      size,
+                      isDisabled,
+                      xstyle: styles.tokenOverlay,
+                    }).attr("aria-hidden", "true"),
+                  withStyleX(combobox.input(control(h.input)).key("input"), [
+                    typeaheadInputStyles.input,
+                    isDisabled && typeaheadInputStyles.disabled,
+                    showToken && styles.inputHidden,
+                  ])
+                    .attr("type", "text")
+                    .attr(
+                      "placeholder",
+                      showToken ? undefined : props.placeholder,
+                    )
+                    .attr("autocomplete", "off")
+                    .attr("enterkeyhint", "search")
+                    .attr("autocorrect", "off")
+                    .attr("autofocus", flag(options.hasAutoFocus === true))
+                    .attr("data-autofocus", flag(options.hasAutoFocus === true))
+                    .attr("aria-label", name)
+                    .attr("aria-describedby", describedBy),
+                ),
               (clear !== undefined || statusIcon !== false) &&
                 withStyleX(elementOf(h, "div"), styles.endLane).children(
                   clear !== undefined &&

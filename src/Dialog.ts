@@ -626,23 +626,29 @@ export const overlayHeader = <M>(
       withStyleX(
         withThemeProps(elementOf(h, "div"), `${kind}-header-title-block`, {}),
         headerStyles.titleWrapper,
-      ).children(
-        hasClose && parts.open ? title.onMount(FocusTitle()) : title,
-        isDrawn(props.subtitle) &&
-          parts
-            .subtitle(
-              Text(h, {
-                type: "body",
-                size: "sm",
-                color: "secondary",
-                as: "p",
-              }),
-            )
-            .children(props.subtitle),
-      ),
+      )
+        .key("title")
+        .children(
+          hasClose && parts.open ? title.onMount(FocusTitle()) : title,
+          isDrawn(props.subtitle) &&
+            parts
+              .subtitle(
+                Text(h, {
+                  type: "body",
+                  size: "sm",
+                  color: "secondary",
+                  as: "p",
+                }),
+              )
+              .children(props.subtitle),
+        ),
       hasEnd &&
         withStyleX(
-          withThemeProps(elementOf(h, "div"), `${kind}-header-end-content`, {}),
+          withThemeProps(
+            elementOf(h, "div").key("end"),
+            `${kind}-header-end-content`,
+            {},
+          ),
           [
             headerStyles.actions,
             headerStyles.endSlot,

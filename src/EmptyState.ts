@@ -161,8 +161,8 @@ export const EmptyState = <M>(
         ).children(props.description),
     ),
     isRenderable(props.actions) &&
-      div([styles.actions, isCompact && styles.actionsCompact]).children(
-        props.actions,
-      ),
+      div([styles.actions, isCompact && styles.actionsCompact])
+        .key("actions")
+        .children(props.actions),
   );
 };

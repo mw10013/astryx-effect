@@ -249,20 +249,20 @@ export function TopNav<M, R = never>(
           ? region(styles.heading).children(props.heading)
           : null,
         hasStart
-          ? region([styles.startContent, styles.shellRegion]).children(
-              props.startContent,
-            )
+          ? region([styles.startContent, styles.shellRegion])
+              .key("start")
+              .children(props.startContent)
           : null,
       ),
       hasCenter
-        ? region([styles.centerContent, styles.shellRegion]).children(
-            props.centerContent,
-          )
+        ? region([styles.centerContent, styles.shellRegion])
+            .key("center")
+            .children(props.centerContent)
         : null,
       hasCenter
-        ? region(styles.rightSection).children(props.endContent)
+        ? region(styles.rightSection).key("end").children(props.endContent)
         : isDrawn(props.endContent)
-          ? region(styles.endContent).children(props.endContent)
+          ? region(styles.endContent).key("end").children(props.endContent)
           : null,
     );
 }

@@ -1415,6 +1415,7 @@ export const Table = <M, T extends object, R = never>(
           ),
         ),
       })
+        .key("sort")
         .attr(SORT_BUTTON, "")
         .attr("aria-labelledby", labelId)
         .attr(
@@ -1427,6 +1428,12 @@ export const Table = <M, T extends object, R = never>(
           .children(String(rank)),
     );
   };
+
+  // Only the selection column's cells are keyed: a caller's keys may repeat.
+  const cellOf = <Tag extends "th" | "td">(tag: Tag, columnKey: string) =>
+    columnKey === SELECTION_COLUMN_KEY
+      ? elementOf(h, tag).key(columnKey)
+      : elementOf(h, tag);
 
   const headerCell = (column: TableColumn<T, M, R>) => {
     const heading = column.header ?? column.key;
@@ -1475,7 +1482,9 @@ export const Table = <M, T extends object, R = never>(
             after,
           );
     const cell = withStyleX(
-      withThemeProps(elementOf(h, "th"), "table-header-cell", { density }),
+      withThemeProps(cellOf("th", column.key), "table-header-cell", {
+        density,
+      }),
       [
         headerStyles.cell,
         headerDensityStyles[density],
@@ -1519,7 +1528,7 @@ export const Table = <M, T extends object, R = never>(
         ? defaultCell(fieldOf(item, column.key))
         : column.renderCell(item);
     return withStyleX(
-      withThemeProps(elementOf(h, "td"), "table-cell", { density }),
+      withThemeProps(cellOf("td", column.key), "table-cell", { density }),
       [
         cellDensityStyles[density],
         truncates ? overflowStyles.cell : wrapStyles.cell,

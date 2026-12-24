@@ -252,17 +252,19 @@ export const Toolbar = <M>(h: Html.H<M>, props: ToolbarProps<M>) => {
       const hasStart = start !== undefined;
       const hasEnd = end !== undefined;
       const slot = (
+        key: "start" | "center" | "end",
         content: View.Input<M>,
         slotStyles: stylex.StyleXArray<unknown>,
       ) =>
-        withStyleX(elementOf(h, "div"), [slotStyles, styles.gap(gap)]).children(
-          content,
-        );
+        withStyleX(elementOf(h, "div").key(key), [
+          slotStyles,
+          styles.gap(gap),
+        ]).children(content);
       const lanes =
         center === undefined
           ? [
               hasStart
-                ? slot(start, [
+                ? slot("start", start, [
                     styles.startSlot,
                     !hasEnd && styles.startOnly,
                     hasEnd && !isVertical && styles.twoLane,
@@ -270,7 +272,7 @@ export const Toolbar = <M>(h: Html.H<M>, props: ToolbarProps<M>) => {
                   ])
                 : null,
               hasEnd
-                ? slot(end, [
+                ? slot("end", end, [
                     styles.endSlot,
                     hasStart &&
                       !isVertical && [styles.twoLane, styles.twoLaneEnd],
@@ -280,14 +282,14 @@ export const Toolbar = <M>(h: Html.H<M>, props: ToolbarProps<M>) => {
                 : null,
             ]
           : [
-              slot(start ?? null, [
+              slot("start", start ?? null, [
                 styles.startSlot,
                 styles.sideLane,
                 styles.sideLaneBasis(EDGE_COMP_INSET),
                 edgeCompSlot.inset(EDGE_COMP_INSET),
               ]),
-              slot(center, styles.centerSlot),
-              slot(end ?? null, [
+              slot("center", center, styles.centerSlot),
+              slot("end", end ?? null, [
                 styles.endSlot,
                 styles.sideLane,
                 styles.sideLaneBasis(EDGE_COMP_INSET),

@@ -749,7 +749,9 @@ const drawShell = <M, R>(
                       label: "Close navigation",
                       variant: "ghost",
                       icon: Icon(h, { icon: "close", size: "sm" }),
-                      element: nav.close(elementOf(h, "button")),
+                      element: nav.close(
+                        elementOf(h, "button").key("app-shell-drawer-close"),
+                      ),
                       xstyle: styles.drawerClose,
                     }),
                   ),
