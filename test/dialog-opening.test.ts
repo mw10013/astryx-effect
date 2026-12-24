@@ -5,37 +5,17 @@ import stylex from "@stylexjs/unplugin";
 import { type Browser, chromium } from "playwright";
 import { createServer, type ViteDevServer } from "vite";
 
-const PAGES = {
-  dialog: {
-    url: "dialog-client/opening.html",
-    trigger: "Rename",
-    role: "dialog",
-  },
-  alertdialog: {
-    url: "dialog-client/opening.html?kind=alertdialog",
-    trigger: "Rename",
-    role: "alertdialog",
-  },
-  field: {
-    url: "dialog-client/opening.html?kind=field",
-    trigger: "Rename",
-    role: "dialog",
-  },
-  drawer: {
-    url: "drawer-client/index.html",
-    trigger: "Show details",
-    role: "dialog",
-  },
-} as const;
+const KINDS = ["dialog", "alertdialog", "drawer"] as const;
+type Kind = (typeof KINDS)[number];
 
-describe("Opening a dialog or drawer whose header has Close", () => {
+describe.concurrent("Opening a dialog or drawer whose header has Close", () => {
   let server: ViteDevServer;
   let browser: Browser;
 
   beforeAll(async () => {
     server = await createServer({
       configFile: false,
-      root: import.meta.dirname,
+      root: path.join(import.meta.dirname, "dialog-client"),
       cacheDir: path.join(
         import.meta.dirname,
         "../node_modules/.vite/dialog-opening",
@@ -46,6 +26,12 @@ describe("Opening a dialog or drawer whose header has Close", () => {
     });
     await server.listen();
     browser = await chromium.launch();
+    const page = await browser.newPage();
+    await page.goto(
+      `${server.resolvedUrls?.local[0] ?? ""}opening.html?kind=dialog`,
+    );
+    await page.getByRole("button", { name: "Rename", exact: true }).waitFor();
+    await page.close();
   }, 60_000);
 
   afterAll(async () => {
@@ -53,58 +39,73 @@ describe("Opening a dialog or drawer whose header has Close", () => {
     await server?.close();
   });
 
-  const openByEnter = async (kind: keyof typeof PAGES) => {
-    const { url, trigger, role } = PAGES[kind];
+  const openPage = async (kind: Kind, query = "") => {
     const page = await browser.newPage();
-    await page.goto(`${server.resolvedUrls?.local[0] ?? ""}${url}`);
-    await page.getByRole("button", { name: trigger, exact: true }).focus();
-    await page.keyboard.press("Enter");
-    const dialog = page.getByRole(role);
-    await dialog.waitFor();
-    await page.waitForTimeout(800);
+    page.setDefaultTimeout(10_000);
+    await page.goto(
+      `${server.resolvedUrls?.local[0] ?? ""}opening.html?kind=${kind}${query}`,
+    );
+    const dialog = page.getByRole(kind === "drawer" ? "dialog" : kind);
+    const openByEnter = async () => {
+      await page.getByRole("button", { name: "Rename", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await dialog.waitFor();
+      await page.waitForTimeout(400);
+    };
     const tooltip = page
       .locator(".astryx-tooltip:visible")
       .filter({ hasText: "Close" });
     const pressEscape = async () => {
       await page.keyboard.press("Escape");
-      await page.waitForTimeout(500);
+      await page.waitForTimeout(300);
       return {
         tooltip: await tooltip.isVisible(),
-        dialog: await dialog.isVisible(),
+        dialog: await dialog.and(page.locator("[data-open]")).isVisible(),
       };
     };
-    const close = dialog.getByRole("button", { name: "Close", exact: true });
-    return { page, dialog, tooltip, close, pressEscape };
+    const focused = () =>
+      page.evaluate(() => {
+        const el = document.activeElement;
+        return el?.tagName === "INPUT" ? "Name" : el?.textContent;
+      });
+    return { page, dialog, tooltip, openByEnter, pressEscape, focused };
   };
 
-  const kinds = ["dialog", "alertdialog", "drawer"] as const;
-
-  it.each(kinds)(
-    "shows no tooltip in a %s opened by Enter, so one Escape closes it",
+  it.each(KINDS)(
+    "focuses a %s's title with no ring or tooltip, and one Escape closes it",
     async (kind) => {
-      const { tooltip, pressEscape } = await openByEnter(kind);
-      const opened = await tooltip.isVisible();
+      const { page, tooltip, openByEnter, pressEscape } = await openPage(kind);
+      await openByEnter();
+      const title = page.getByRole("heading", { name: "Rename folder" });
       assert.deepStrictEqual(
-        { opened, escaped: await pressEscape() },
-        { opened: false, escaped: { tooltip: false, dialog: false } },
+        {
+          ...(await title.evaluate((el) => ({
+            focused: el === document.activeElement,
+            outline: getComputedStyle(el).outlineStyle,
+          }))),
+          tooltip: await tooltip.isVisible(),
+        },
+        { focused: true, outline: "none", tooltip: false },
       );
+      assert.deepStrictEqual(await pressEscape(), {
+        tooltip: false,
+        dialog: false,
+      });
     },
     60_000,
   );
 
   it.each(
-    kinds.flatMap((kind) => [[kind, "Tab"] as const, [kind, "hover"] as const]),
+    KINDS.flatMap((kind) => [[kind, "Tab"] as const, [kind, "hover"] as const]),
   )(
     "gives the first Escape in a %s to Close's tooltip from %s",
     async (kind, how) => {
-      const { page, close, tooltip, pressEscape } = await openByEnter(kind);
-      if (how === "hover") await close.hover();
-      else {
-        await page.keyboard.press("Tab");
-        if (!(await close.evaluate((el) => el === document.activeElement)))
-          await page.keyboard.press("Shift+Tab");
-      }
-      await tooltip.waitFor({ timeout: 5000 });
+      const { page, dialog, tooltip, openByEnter, pressEscape } =
+        await openPage(kind);
+      await openByEnter();
+      const close = dialog.getByRole("button", { name: "Close", exact: true });
+      await (how === "Tab" ? page.keyboard.press("Tab") : close.hover());
+      await tooltip.waitFor();
       assert.deepStrictEqual(
         [await pressEscape(), await pressEscape()],
         [
@@ -116,23 +117,61 @@ describe("Opening a dialog or drawer whose header has Close", () => {
     60_000,
   );
 
-  it.each([
-    ["dialog", "dialog", "Rename folder"],
-    ["alertdialog", "alertdialog", "Rename folder"],
-    ["drawer", "dialog", "Details"],
-    ["field", "textbox", "Name"],
-  ] as const)(
-    "focuses in a %s the %s named %s, and no ring on a popup",
-    async (kind, role, name) => {
-      const { page } = await openByEnter(kind);
-      const target = page.getByRole(role, { name, exact: true });
-      const { focused, outline } = await target.evaluate((el) => ({
-        focused: el === document.activeElement,
-        outline: getComputedStyle(el).outlineStyle,
-      }));
-      assert.isTrue(focused);
-      if (kind !== "field") assert.strictEqual(outline, "none");
+  it.each(
+    KINDS.flatMap((kind) =>
+      (["initialFocus", "hasAutoFocus", "child"] as const).map(
+        (mark) => [kind, mark] as const,
+      ),
+    ),
+  )(
+    "leaves the opening focus in a %s to a field marked by %s",
+    async (kind, mark) => {
+      const { openByEnter, focused } = await openPage(kind, `&mark=${mark}`);
+      await openByEnter();
+      assert.strictEqual(await focused(), "Name");
     },
     60_000,
   );
+
+  it.each(
+    KINDS.flatMap(
+      (kind) =>
+        [
+          [kind, ""],
+          [kind, "&keepMounted"],
+        ] as const,
+    ),
+  )(
+    "follows a mark that comes and goes between openings of a %s%s",
+    async (kind, query) => {
+      const { page, dialog, openByEnter, pressEscape, focused } =
+        await openPage(kind, query);
+      const seen = [];
+      for (const _ of [1, 2, 3]) {
+        await openByEnter();
+        seen.push(await focused());
+        assert.isFalse((await pressEscape()).dialog);
+        await dialog.waitFor({ state: "hidden" });
+        await page
+          .getByRole("button", { name: "Toggle mark", exact: true })
+          .click();
+      }
+      assert.deepStrictEqual(seen, ["Rename folder", "Name", "Rename folder"]);
+    },
+    60_000,
+  );
+
+  it("draws no ring on an inline dialog, and one Escape closes it", async () => {
+    const { dialog, tooltip, openByEnter, pressEscape } = await openPage(
+      "dialog",
+      "&inline",
+    );
+    await openByEnter();
+    assert.strictEqual(
+      await dialog.evaluate((el) => getComputedStyle(el).outlineStyle),
+      "none",
+    );
+    assert.isFalse(await tooltip.isVisible());
+    assert.isFalse((await pressEscape()).dialog);
+  }, 60_000);
 });

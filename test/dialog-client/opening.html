@@ -15,53 +15,102 @@
       import * as Html from "effect/ui/html/Html";
       import * as UiSchema from "effect/ui/UiSchema";
 
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
       import { Button } from "../../src/Button.ts";
       import { AlertDialog, Dialog, DialogHeader } from "../../src/Dialog.ts";
+      import { Drawer, DrawerHeader } from "../../src/Drawer.ts";
+      import { TextInput } from "../../src/TextInput.ts";
 
       const params = new URLSearchParams(location.search);
       const kind = params.get("kind");
+      const mark = params.get("mark");
 
       const Message = UiSchema.TaggedEnum({
         RequestedOpen: {},
         RequestedClose: {},
+        ToggledMark: {},
+        ChangedName: { value: Schema.String },
       });
+
+      const ChildField = Html.component({
+        name: "ChildField",
+        model: Schema.Struct({}),
+        message: UiSchema.TaggedEnum({ Ignored: {} }),
+      }).make({
+        init: () => ({}),
+        update: { Ignored: ($) => $.model },
+        view: (h) => h.input.attrs({ "aria-label": "Name", autofocus: "" }),
+      });
+
+      const field = (h, dialog, model) => {
+        if (mark === "child") return ChildField(h, {});
+        if (mark === "initialFocus")
+          return dialog.initialFocus(h.input).attr("aria-label", "Name");
+        return TextInput(h, {
+          label: "Name",
+          props: { value: model.name },
+          onUpdate: ({ value }) => Message.ChangedName({ value }),
+          hasAutoFocus: model.isMarked,
+        });
+      };
 
       const Page = Html.component({
         name: "Page",
-        model: Schema.Struct({ open: Schema.Boolean }),
+        model: Schema.Struct({
+          open: Schema.Boolean,
+          isMarked: Schema.Boolean,
+          name: Schema.String,
+        }),
         message: Message,
       }).make({
-        init: () => ({ open: false }),
+        init: () => ({
+          open: false,
+          isMarked: mark === "hasAutoFocus",
+          name: "",
+        }),
         update: {
-          RequestedOpen: ($) => $.evolve({ open: () => true }),
-          RequestedClose: ($) => $.evolve({ open: () => false }),
+          RequestedOpen: ($) => $.evolve({ open: true }),
+          RequestedClose: ($) => $.evolve({ open: false }),
+          ToggledMark: ($) => $.evolve({ isMarked: (is) => !is }),
+          ChangedName: ($, { value }) => $.evolve({ name: value }),
         },
-        view: (h, model) =>
-          h.div.children(
-            h.output.children(`open=${model.open}`),
+        view: (h, model) => {
+          const Overlay = {
+            dialog: Dialog,
+            alertdialog: AlertDialog,
+            drawer: Drawer,
+          }[kind];
+          const Header = kind === "drawer" ? DrawerHeader : DialogHeader;
+          return h.div.children(
             Button(h, { label: "Rename", onPress: Message.RequestedOpen() }),
-            (kind === "alertdialog" ? AlertDialog : Dialog)(
+            Button(h, { label: "Toggle mark", onPress: Message.ToggledMark() }),
+            Overlay(
               h,
               {
-                props: { open: model.open },
+                ...(kind === "drawer" && { label: "Details" }),
+                props: {
+                  open: model.open,
+                  ...(params.has("keepMounted") && { keepMounted: true }),
+                  ...(params.has("inline") && {
+                    topLayer: false,
+                    modal: false,
+                  }),
+                },
                 onEmit: {
                   RequestedOpen: () => Message.RequestedOpen(),
                   RequestedClose: () => Message.RequestedClose(),
                   Settled: () => undefined,
+                  ...(kind === "drawer" && { Snapped: () => undefined }),
                 },
               },
               (dialog) => [
-                DialogHeader(h, dialog, {
-                  title: "Rename folder",
-                  hasClose: true,
-                }),
-                (kind === "field"
-                  ? dialog.initialFocus(h.input)
-                  : h.input
-                ).attr("aria-label", "Name"),
+                Header(h, dialog, { title: "Rename folder", hasClose: true }),
+                field(h, dialog, model),
               ],
             ),
-          ),
+          );
+        },
       });
       BrowserHost.mount(Page, {}, document.querySelector("#mounted"), {
         head: false,
