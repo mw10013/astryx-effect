@@ -37,13 +37,17 @@
 
 import * as stylex from "@stylexjs/stylex";
 import * as Schema from "effect/Schema";
+import * as Struct from "effect/Struct";
 import * as Command from "effect/ui/Command";
+import type * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as KitTimeField from "effect/ui/kit/TimeField";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
 import {
+  boxAttrs,
+  boxState,
   clearButton,
   fieldEnd,
   focusOnClear,
@@ -51,6 +55,8 @@ import {
   refusedAttrs,
   SettleText,
   tabbableWithText,
+  TypedText,
+  typedText,
 } from "./DateInput.ts";
 import {
   type FieldLookProps,
@@ -112,20 +118,6 @@ export const TimeInputEvents = UiSchema.TaggedEnum({
   Committed: { time: Schema.NullOr(TimeOfDay) },
 });
 
-const TimeInputMessage = UiSchema.TaggedEnum({
-  CommittedTimeInput: { time: Schema.NullOr(TimeOfDay) },
-  SteppedTimeInput: { up: Schema.Boolean, text: Schema.String },
-  EditedTimeInput: {},
-  TypedTimeInput: { text: Schema.String },
-  HeldEnterTimeInput: {},
-  ReplacedValueTimeInput: {},
-  PressedClearTimeInput: {},
-  ClickedClearTimeInput: {},
-  ClearedTimeInput: {},
-  FocusedTimeInput: {},
-  BlurredTimeInput: { isPending: Schema.Boolean },
-});
-
 const HeldProps = Schema.Struct({
   ...TimeInputProps.fields,
   min: Schema.optional(TimeOfDay),
@@ -133,6 +125,11 @@ const HeldProps = Schema.Struct({
   increment: Schema.optional(Schema.Number),
 });
 type HeldProps = typeof HeldProps.Type;
+
+export interface TimeEntryProps extends HeldProps {
+  readonly isLoading?: boolean | undefined;
+  readonly refusesEmpty?: boolean | undefined;
+}
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -143,7 +140,7 @@ export interface TimeBounds {
 }
 
 /** Astryx's `isTimeInRange`; equal-length spellings compare as times. */
-export const isTimeInRange = (time: TimeOfDay, bounds: TimeBounds) =>
+const isTimeInRange = (time: TimeOfDay, bounds: TimeBounds) =>
   (bounds.min === undefined || time >= bounds.min) &&
   (bounds.max === undefined || time <= bounds.max);
 
@@ -151,7 +148,7 @@ export const isTimeInRange = (time: TimeOfDay, bounds: TimeBounds) =>
  * Astryx's arrow step, its `adjustTime`: `increment` whole minutes, wrapping
  * at midnight, refused past `min` or `max`.
  */
-export const stepTime = (
+const stepTime = (
   from: TimeOfDay,
   up: boolean,
   options: TimeBounds & {
@@ -174,7 +171,7 @@ export const stepTime = (
 };
 
 /** Whether a key steps the time up, down, or not at all. */
-export const stepKey = (key: Html.KeyPayload): boolean | undefined =>
+const stepKey = (key: Html.KeyPayload): boolean | undefined =>
   key.composing || key.alt || key.ctrl || key.meta
     ? undefined
     : key.key === "ArrowUp"
@@ -199,7 +196,7 @@ const TimeEditsEvents = UiSchema.TaggedEnum({
  * it: an element's handlers run from the deepest component out, so it goes
  * inside the `TimeField`. Its part is `edits`, for the input.
  */
-export const TimeEdits = Html.component({
+const TimeEdits = Html.component({
   name: "AstryxTimeEdits",
   model: Schema.Struct({}),
   message: TimeEditsMessage,
@@ -217,23 +214,84 @@ export const TimeEdits = Html.component({
   }),
 });
 
-export const RefusedTime = Schema.Struct({
-  text: Schema.String,
-  time: Schema.NullOr(TimeOfDay),
+/**
+ * The kit's `TimeField` keeps typed text until blur, or an Enter it can read,
+ * and takes no request to drop it. So it may still hold the text of `Dropped`,
+ * after a step, and of a `Refused` that reads as no time: the port hides that
+ * text and ignores its commit, until the next edit or blur.
+ */
+const TimeText = UiSchema.TaggedEnum({
+  Stored: {},
+  Typed: TypedText.fields,
+  Dropped: { text: Schema.String },
+  Refused: {
+    text: Schema.String,
+    time: Schema.NullOr(TimeOfDay),
+  },
+});
+type TimeText = typeof TimeText.Type;
+
+export const TimeEntry = Schema.Struct({
+  isFocused: Schema.Boolean,
+  text: TimeText,
+});
+type TimeEntry = typeof TimeEntry.Type;
+
+export const emptyTimeEntry: TimeEntry = {
+  isFocused: false,
+  text: TimeText.Stored(),
+};
+
+export const timeEntryMessages = {
+  FocusedTimeEntry: {},
+  EditedTimeEntry: {},
+  TypedTimeEntry: TypedText.fields,
+  SteppedTimeEntry: { up: Schema.Boolean, text: Schema.String },
+  HeldEnterTimeEntry: {},
+  CommittedTimeEntry: { time: Schema.NullOr(TimeOfDay) },
+  BlurredTimeEntry: { isPending: Schema.Boolean },
+};
+const TimeEntryMessage = UiSchema.TaggedEnum(timeEntryMessages);
+export type TimeEntryMessage = typeof TimeEntryMessage.Type;
+
+/** One handler for each of `timeEntryMessages`, for a component's `update`. */
+export const timeEntryUpdate = <H>(handler: H) => ({
+  FocusedTimeEntry: handler,
+  EditedTimeEntry: handler,
+  TypedTimeEntry: handler,
+  SteppedTimeEntry: handler,
+  HeldEnterTimeEntry: handler,
+  CommittedTimeEntry: handler,
+  BlurredTimeEntry: handler,
 });
 
-export const refusedTimeEntry = (
-  refused: typeof RefusedTime.Type | null,
-  bounds: TimeBounds,
-  props: Pick<TimeInputProps, "disabled" | "readOnly">,
-) =>
-  refused === null ||
+const hiddenText = (text: TimeText) =>
+  text._tag === "Dropped" || (text._tag === "Refused" && text.time === null)
+    ? text.text
+    : undefined;
+
+const unhidden = (text: TimeText): TimeText =>
+  text._tag === "Dropped" ? TimeText.Stored() : text;
+
+export const withoutRefusal = (entry: TimeEntry): TimeEntry =>
+  entry.text._tag === "Refused"
+    ? {
+        ...entry,
+        text:
+          entry.text.time === null
+            ? TimeText.Dropped({ text: entry.text.text })
+            : TimeText.Stored(),
+      }
+    : entry;
+
+const refusedEntry = ({ text }: TimeEntry, props: TimeEntryProps) =>
+  text._tag !== "Refused" ||
   isLocked(props) ||
-  (refused.time !== null && isTimeInRange(refused.time, bounds))
+  (text.time !== null && isTimeInRange(text.time, props))
     ? undefined
     : {
-        text: refused.text,
-        message: refused.text.trim() === "" ? "Enter a time" : "Invalid time",
+        text: text.text,
+        message: text.text.trim() === "" ? "Enter a time" : "Invalid time",
       };
 
 type TimeFormat = Pick<TimeInputProps, "hourCycle" | "seconds">;
@@ -251,15 +309,16 @@ const formattedTime = (value: TimeOfDay | null, format: TimeFormat) =>
         seconds: format.seconds,
       });
 
-export const timeText = (
+const shownText = (
   field: TimeFieldText,
-  dropped: string | null,
+  entry: TimeEntry,
   refused: { readonly text: string } | undefined,
-  format: TimeFormat & Pick<TimeInputProps, "readOnly">,
+  props: TimeEntryProps,
 ) => {
-  const formatted = formattedTime(field.value, format);
-  if (format.readOnly === true) return formatted;
-  return field.inputValue === formatted || field.inputValue === dropped
+  const formatted = formattedTime(field.value, props);
+  if (props.readOnly === true) return formatted;
+  return field.inputValue === formatted ||
+    field.inputValue === hiddenText(entry.text)
     ? (refused?.text ?? formatted)
     : field.inputValue;
 };
@@ -298,233 +357,277 @@ const readTime = (text: string, format: TimeFormat): TimeOfDay | undefined => {
   return Schema.is(TimeOfDay)(time) ? time : undefined;
 };
 
-export const unreadableTime = (
-  typed: string | null,
-  format: TimeFormat,
-): typeof RefusedTime.Type | undefined =>
-  typed === null || typed.trim() === "" || readTime(typed, format) !== undefined
+const unreadable = (text: TimeText, format: TimeFormat): TimeText | undefined =>
+  text._tag !== "Typed" ||
+  text.text.trim() === "" ||
+  readTime(text.text, format) !== undefined
     ? undefined
-    : { text: typed, time: null };
+    : TimeText.Refused({ text: text.text, time: null });
 
-export const unstoredTimeInRange = (
+const unstoredTimeInRange = (
   text: string,
-  value: TimeOfDay | null,
-  options: TimeBounds & TimeFormat,
+  props: TimeEntryProps,
 ): TimeOfDay | undefined => {
-  if (text === formattedTime(value, options)) return undefined;
-  const time = readTime(text, options);
-  return time !== undefined && isTimeInRange(time, options) ? time : undefined;
+  if (text === formattedTime(props.value, props)) return undefined;
+  const time = readTime(text, props);
+  return time !== undefined && isTimeInRange(time, props) ? time : undefined;
+};
+
+export const nextTimeEntry = (
+  entry: TimeEntry,
+  message: TimeEntryMessage,
+  props: TimeEntryProps,
+): {
+  readonly entry: TimeEntry;
+  readonly committed?: { readonly time: TimeOfDay | null };
+} => {
+  const holding = (text: TimeText) => ({ entry: { ...entry, text } });
+  const { text } = entry;
+  return TimeEntryMessage.match(message, {
+    FocusedTimeEntry: () => ({ entry: { ...entry, isFocused: true } }),
+    EditedTimeEntry: () => holding(unhidden(text)),
+    TypedTimeEntry: ({ text: typed, beganWhileLoading }) =>
+      holding(TimeText.Typed({ text: typed, beganWhileLoading })),
+    SteppedTimeEntry: ({ up, text: inKit }) => {
+      const typed =
+        inKit === hiddenText(text)
+          ? undefined
+          : unstoredTimeInRange(inKit, props);
+      const time = stepTime(
+        typed ??
+          props.value ??
+          props.now ??
+          props.min ??
+          TimeOfDay.make("00:00"),
+        up,
+        props,
+      );
+      return time === undefined
+        ? { entry }
+        : {
+            ...holding(TimeText.Dropped({ text: inKit })),
+            committed: { time },
+          };
+    },
+    HeldEnterTimeEntry: () => holding(unreadable(text, props) ?? text),
+    CommittedTimeEntry: ({ time }) => {
+      if (hiddenText(text) !== undefined) return holding(unhidden(text));
+      const isRefused =
+        time === null
+          ? props.refusesEmpty === true
+          : !isTimeInRange(time, props);
+      return isRefused
+        ? holding(
+            TimeText.Refused({
+              text: text._tag === "Typed" ? text.text : "",
+              time,
+            }),
+          )
+        : { ...holding(TimeText.Stored()), committed: { time } };
+    },
+    BlurredTimeEntry: ({ isPending }) => {
+      const refused =
+        isPending && !isLocked(props) ? unreadable(text, props) : undefined;
+      const left = text._tag === "Typed" ? TimeText.Stored() : unhidden(text);
+      return { entry: { isFocused: false, text: refused ?? left } };
+    },
+  });
 };
 
 /**
- * Whether Enter must not submit a form: the time input shows a refused time,
- * or typed text that Enter won't commit, as with a modifier key held. The kit
- * commits on the same key, so its answer comes too late to hold the form back.
+ * Whether Enter must not submit a form: the field is loading, or the time input
+ * shows a refused time, or typed text that Enter won't commit, as with a
+ * modifier key held. The kit commits on the same key, so its answer comes too
+ * late to hold the form back.
  */
-export const holdsEnter = (
+const holdsEnter = (
   { key, composing, shift, ctrl, alt, meta }: Html.KeyPayload,
-  field: TimeFieldText,
   text: string,
-  options: TimeBounds &
-    TimeFormat & {
-      readonly isRefused: boolean;
-      readonly emptyClearsValue: boolean;
-    },
+  isRefused: boolean,
+  props: TimeEntryProps,
 ) => {
   if (key !== "Enter" || composing) return false;
-  if (options.isRefused) return true;
-  if (text === formattedTime(field.value, options)) return false;
+  if (isRefused || props.isLoading === true) return true;
+  if (text === formattedTime(props.value, props)) return false;
   if (shift || ctrl || alt || meta) return true;
-  if (text.trim() === "") return !options.emptyClearsValue;
-  const time = readTime(text, options);
-  return time === undefined || !isTimeInRange(time, options);
+  if (text.trim() === "") return props.refusesEmpty === true;
+  const time = readTime(text, props);
+  return time === undefined || !isTimeInRange(time, props);
 };
+
+type KitTimeFieldParts = Parameters<
+  NonNullable<Parameters<typeof KitTimeField.TimeField<never>>[1]["view"]>
+>[0];
+
+interface TimeEntryParts extends KitTimeFieldParts {
+  readonly isFocused: boolean;
+  readonly refused: ReturnType<typeof refusedEntry>;
+  readonly edits: View.Part<"input", []>;
+}
+
+export const timeEntryParts = <M, P, R>(
+  p: Component.PartsHelper<M | TimeEntryMessage, P, Html.Elements>,
+  {
+    entry,
+    props,
+    parts,
+  }: {
+    readonly entry: TimeEntry;
+    readonly props: TimeEntryProps;
+    readonly parts: (time: TimeEntryParts) => R;
+  },
+) => {
+  const refused = refusedEntry(entry, props);
+  return p.child(KitTimeField.TimeField, {
+    props: {
+      ...Struct.pick(props, [
+        "value",
+        "hourCycle",
+        "seconds",
+        "form",
+        "disabled",
+        "readOnly",
+        "required",
+      ]),
+      name: refused === undefined ? props.name : undefined,
+      locale: LOCALE,
+    },
+    onEmit: {
+      Committed: ({ time }) => TimeEntryMessage.CommittedTimeEntry({ time }),
+    },
+    parts: (field) => {
+      const inputValue = shownText(field, entry, refused, props);
+      const typed =
+        entry.text._tag === "Typed" && entry.text.text === field.inputValue
+          ? entry.text
+          : null;
+      const box = boxState(props, { isRefused: refused !== undefined, typed });
+      return p.child(TimeEdits, {
+        onEmit: { Edited: () => TimeEntryMessage.EditedTimeEntry() },
+        parts: ({ edits }) =>
+          parts({
+            ...field,
+            inputValue,
+            isFocused: entry.isFocused,
+            refused,
+            edits,
+            input: p.part(field.input, (b) =>
+              b
+                .value(inputValue)
+                .attrs(
+                  refused === undefined
+                    ? boxAttrs(box)
+                    : refusedAttrs(refused, props.name),
+                )
+                .on("input", ({ value }) =>
+                  TimeEntryMessage.TypedTimeEntry(
+                    typedText(value, typed, props.isLoading),
+                  ),
+                )
+                .on("focus", () => TimeEntryMessage.FocusedTimeEntry())
+                .on("blur", () =>
+                  TimeEntryMessage.BlurredTimeEntry({
+                    isPending: typed !== null,
+                  }),
+                )
+                .on(
+                  "keydown",
+                  (key) => {
+                    if (box === "locked") return undefined;
+                    const up = stepKey(key);
+                    if (up !== undefined && box === "editable") {
+                      return TimeEntryMessage.SteppedTimeEntry({
+                        up,
+                        text: field.inputValue,
+                      });
+                    }
+                    return holdsEnter(
+                      key,
+                      inputValue,
+                      refused !== undefined,
+                      props,
+                    )
+                      ? TimeEntryMessage.HeldEnterTimeEntry()
+                      : undefined;
+                  },
+                  { preventDefault: true },
+                ),
+            ),
+          }),
+      });
+    },
+  });
+};
+
+const TimeInputMessage = UiSchema.TaggedEnum({
+  ...timeEntryMessages,
+  ReplacedValueTimeInput: {},
+  PressedClearTimeInput: {},
+  ClickedClearTimeInput: {},
+  ClearedTimeInput: {},
+});
 
 const TimeBox = Html.ref("AstryxTimeInput", "input");
 
-/**
- * The kit's `TimeField`, with whether its input has focus, for Astryx's hint,
- * the text typed and not yet stored, a refused time and the text a step dropped
- * in its Model. It passes `Committed` on when the time is in range and its text
- * was not dropped, and steps the value with the arrows. Its parts are the
- * kit's, its `input` with the arrows and focus, `edits` from `TimeEdits`,
- * `refused`, the refused text and its message, and `clear`.
- */
+const updateTime = (
+  $: Component.Update<
+    { readonly entry: TimeEntry },
+    typeof TimeInputMessage.Type,
+    typeof TimeInputEvents.Type,
+    HeldProps
+  >,
+  message: TimeEntryMessage,
+) => {
+  const { entry, committed } = nextTimeEntry($.model.entry, message, $.props);
+  const next = $.evolve({ entry: () => entry });
+  return committed === undefined || committed.time === $.props.value
+    ? next
+    : next.emit(TimeInputEvents.Committed(committed));
+};
+
 const HeldTimeInput = Html.component({
   name: "AstryxTimeInput",
   props: HeldProps,
-  model: Schema.Struct({
-    focused: Schema.Boolean,
-    // The kit's `TimeField` keeps typed text until blur, or an Enter it can
-    // read, and takes no request to drop it. So the port hides text a step
-    // dropped or Enter refused, and ignores its commit, until the next edit.
-    dropped: Schema.NullOr(Schema.String),
-    typed: Schema.NullOr(Schema.String),
-    refused: Schema.NullOr(RefusedTime),
-  }),
+  model: Schema.Struct({ entry: TimeEntry }),
   message: TimeInputMessage,
   events: TimeInputEvents,
   restore: false,
 }).make({
-  init: () => ({ focused: false, dropped: null, typed: null, refused: null }),
+  init: () => ({ entry: emptyTimeEntry }),
   update: {
-    CommittedTimeInput: ($, { time }) => {
-      const text = $.model.typed ?? "";
-      const settled = { dropped: null, typed: null };
-      if ($.model.dropped !== null) return $.evolve(settled);
-      return time !== null && !isTimeInRange(time, $.props)
-        ? $.evolve({ ...settled, refused: () => ({ text, time }) })
-        : $.evolve({ ...settled, refused: null }).emit(
-            TimeInputEvents.Committed({ time }),
-          );
-    },
-    SteppedTimeInput: ($, { up, text }) => {
-      const typed =
-        text === $.model.dropped
-          ? undefined
-          : unstoredTimeInRange(text, $.props.value, $.props);
-      const time = stepTime(
-        typed ??
-          $.props.value ??
-          $.props.now ??
-          $.props.min ??
-          TimeOfDay.make("00:00"),
-        up,
-        $.props,
-      );
-      if (time === undefined) return $.model;
-      const next = $.evolve({ dropped: text, typed: null, refused: null });
-      return time === $.props.value
-        ? next
-        : next.emit(TimeInputEvents.Committed({ time }));
-    },
-    EditedTimeInput: ($) =>
-      $.model.dropped === null ? $.model : $.evolve({ dropped: null }),
-    TypedTimeInput: ($, { text }) =>
-      $.evolve({ typed: () => text, refused: null }),
-    HeldEnterTimeInput: ($) => {
-      const refused = unreadableTime($.model.typed, $.props);
-      return refused === undefined
-        ? $.model
-        : $.evolve({
-            refused: () => refused,
-            dropped: refused.text,
-            typed: null,
-          });
-    },
-    ReplacedValueTimeInput: ($) => $.evolve({ refused: null }),
+    ...timeEntryUpdate(updateTime),
+    ReplacedValueTimeInput: ($) => $.evolve({ entry: withoutRefusal }),
     PressedClearTimeInput: ($) => $.model,
     ClickedClearTimeInput: ($) =>
       $.run(
         SettleText.make().pipe(Command.as(TimeInputMessage.ClearedTimeInput())),
       ),
     ClearedTimeInput: ($) =>
-      $.evolve({ refused: null })
+      $.evolve({ entry: withoutRefusal })
         .emit(TimeInputEvents.Committed({ time: null }))
         .run(focusOnClear(TimeBox)),
-    FocusedTimeInput: ($) => $.evolve({ focused: true }),
-    BlurredTimeInput: ($, { isPending }) => {
-      const refused =
-        isPending && !isLocked($.props)
-          ? unreadableTime($.model.typed, $.props)
-          : undefined;
-      return $.evolve({
-        focused: false,
-        dropped: null,
-        typed: null,
-        ...(refused !== undefined && { refused: () => refused }),
-      });
-    },
   },
   onPropsChange: (props, previous) =>
     props.value === previous.value
       ? undefined
       : TimeInputMessage.ReplacedValueTimeInput(),
-  parts: (p, model) => {
-    const refused = refusedTimeEntry(model.refused, p.props, p.props);
-    const locked = isLocked(p.props);
-    return p.child(KitTimeField.TimeField, {
-      props: {
-        value: p.props.value,
-        hourCycle: p.props.hourCycle,
-        seconds: p.props.seconds,
-        name: refused === undefined ? p.props.name : undefined,
-        form: p.props.form,
-        disabled: p.props.disabled,
-        readOnly: p.props.readOnly,
-        required: p.props.required,
-        locale: LOCALE,
-      },
-      onEmit: {
-        Committed: ({ time }) => TimeInputMessage.CommittedTimeInput({ time }),
-      },
-      parts: (field) => {
-        const inputValue = timeText(field, model.dropped, refused, p.props);
-        return p.child(TimeEdits, {
-          onEmit: {
-            Edited: () => TimeInputMessage.EditedTimeInput(),
-          },
-          parts: ({ edits }) => ({
-            ...field,
-            inputValue,
-            focused: model.focused,
-            refused,
-            edits,
-            input: p.part(field.input, (b) =>
-              b
-                .ref(TimeBox)
-                .value(inputValue)
-                .attrs(
-                  refused === undefined
-                    ? {}
-                    : refusedAttrs(refused, p.props.name),
-                )
-                .on("input", ({ value }) =>
-                  TimeInputMessage.TypedTimeInput({ text: value }),
-                )
-                .on("focus", () => TimeInputMessage.FocusedTimeInput())
-                .on("blur", () =>
-                  TimeInputMessage.BlurredTimeInput({
-                    isPending: field.inputValue === model.typed,
-                  }),
-                )
-                .on(
-                  "keydown",
-                  (key) => {
-                    if (locked) return undefined;
-                    const up = stepKey(key);
-                    if (up !== undefined) {
-                      return TimeInputMessage.SteppedTimeInput({
-                        up,
-                        text: field.inputValue,
-                      });
-                    }
-                    return holdsEnter(key, field, inputValue, {
-                      ...p.props,
-                      isRefused: refused !== undefined,
-                      emptyClearsValue: true,
-                    })
-                      ? TimeInputMessage.HeldEnterTimeInput()
-                      : undefined;
-                  },
-                  { preventDefault: true },
-                ),
-            ),
-            clear: p.part("button", (b) =>
-              b
-                .attrs(tabbableWithText(inputValue))
-                .on(
-                  "mousedown",
-                  () => TimeInputMessage.PressedClearTimeInput(),
-                  { preventDefault: true },
-                )
-                .on("click", () => TimeInputMessage.ClickedClearTimeInput()),
-            ),
-          }),
-        });
-      },
-    });
-  },
+  parts: (p, model) =>
+    timeEntryParts(p, {
+      entry: model.entry,
+      props: p.props,
+      parts: (time) => ({
+        ...time,
+        input: p.part(time.input, (b) => b.ref(TimeBox)),
+        clear: p.part("button", (b) =>
+          b
+            .attrs(tabbableWithText(time.inputValue))
+            .on("mousedown", () => TimeInputMessage.PressedClearTimeInput(), {
+              preventDefault: true,
+            })
+            .on("click", () => TimeInputMessage.ClickedClearTimeInput()),
+        ),
+      }),
+    }),
 });
 
 type HeldOptions<M> = Parameters<typeof HeldTimeInput<M>>[1];
@@ -689,7 +792,7 @@ export const TimeInput = <M>(h: Html.H<M>, options: TimeInputOptions<M>) => {
     onEmit: options.onEmit,
     view: (time) => {
       const hint =
-        time.focused && time.inputValue === "" && !time.disabled
+        time.isFocused && time.inputValue === "" && !time.disabled
           ? timeHint(time.pattern)
           : placeholder;
       return TextField(h, {
