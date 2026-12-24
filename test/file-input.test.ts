@@ -29,7 +29,7 @@ const drag = (page: Page, names: readonly string[], drop: boolean) =>
   );
 
 describe("FileInput", () => {
-  it("picks on a click on its box, takes dropped files, shows them and clears them", async () => {
+  it("picks on a click on its box, takes dropped files, shows them and clears them with focus back on the box", async () => {
     const server = await createServer({
       configFile: false,
       root: path.join(import.meta.dirname, "file-input-client"),
@@ -74,9 +74,14 @@ describe("FileInput", () => {
         1,
       );
 
-      // The clear button empties the field and the picker stays shut.
       await page.getByRole("button", { name: "Clear Documents" }).click();
       await zone.getByText("Choose files").waitFor();
+      await page.waitForFunction(
+        () =>
+          document.activeElement?.matches(".astryx-file-input button") === true,
+        undefined,
+        { timeout: 2000 },
+      );
       assert.strictEqual(await page.locator("output").textContent(), "");
 
       // A drag over the zone shows the drop hint; a drop picks.

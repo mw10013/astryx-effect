@@ -34,6 +34,7 @@ import * as KitFileDrop from "effect/ui/kit/FileDrop";
 import type * as View from "effect/ui/View";
 
 import { Button } from "./Button.ts";
+import { makeClearFocus } from "./clearFocus.ts";
 import {
   type FieldLookProps,
   type FieldStatusType,
@@ -313,6 +314,8 @@ export const FileInputOmittedProps = {
   },
 } satisfies OmittedProps;
 
+const FileInputFocus = makeClearFocus("AstryxFileInput");
+
 /**
  * A labelled file picker with Astryx's look: a row, or a dashed drop zone
  * with `mode: "dropzone"`, over the kit's `FileDrop`.
@@ -327,130 +330,137 @@ export const FileInput = <M>(h: Html.H<M>, props: FileInputProps<M>) => {
   const placeholder =
     props.placeholder ??
     (props.props.multiple === true ? "Choose files" : "Choose file");
-  return TextField(h, {
-    id: "file-input",
+  return FileInputFocus(h, {
     key: props.key,
-    look: {
-      ...props,
-      statusVariant:
-        props.statusVariant ?? (isDropzone ? "detached" : "attached"),
-    },
-    props: props.props,
-    error: props.error,
-    describesRequired: true,
-    control: ({ control, status, isAttached, isDisabled, describedBy }) =>
-      KitFileDrop.FileDrop(h, {
-        props: { ...props.props, disabled: isDisabled || isLoading },
-        onEmit: props.onEmit,
-        view: (fileDrop) => {
-          const statusIcon =
-            status !== undefined &&
-            isAttached &&
-            withThemeProps(
-              Icon(h, { icon: status, size: "md", color: status }),
-              "input-status-icon",
-              { size: "md", status },
-            );
-          const uploadIcon = withThemeProps(
-            Icon(h, {
-              icon: "upload",
-              size: isDropzone ? "md" : "sm",
-              color: "secondary",
-            }),
-            "file-input-icon",
-            { mode },
-          );
-          const content = isDropzone
-            ? isLoading
-              ? [Spinner(h, { size: "md" }).attr("aria-hidden", "true")]
-              : hasFiles
-                ? [
-                    withStyleX(elementOf(h, "span"), [
-                      styles.fileNameText,
-                      styles.fileNameDropzone,
-                    ]).children(fileNames),
-                  ]
-                : [
-                    uploadIcon,
-                    withStyleX(
-                      elementOf(h, "span"),
-                      styles.placeholderText,
-                    ).children(
-                      fileDrop.dragOver ? "Drop files here" : placeholder,
-                    ),
-                  ]
-            : isLoading
-              ? [
-                  withStyleX(
-                    elementOf(h, "span"),
-                    styles.fileNameText,
-                  ).children(hasFiles ? fileNames : placeholder),
-                  Spinner(h, { size: "sm" }).attr("aria-hidden", "true"),
-                ]
-              : [
-                  uploadIcon,
-                  withStyleX(elementOf(h, "span"), [
-                    hasFiles ? styles.fileNameText : styles.placeholderText,
-                    hasFiles
-                      ? styles.fileNameCompact
-                      : styles.placeholderCompact,
-                  ]).children(hasFiles ? fileNames : placeholder),
-                  statusIcon,
-                ];
-          const clear =
-            hasFiles &&
-            !isDisabled &&
-            !isLoading &&
-            props.onClear !== undefined &&
-            Button(h, {
-              label: `Clear ${props.label}`,
-              variant: "ghost",
-              size: "sm",
-              isIconOnly: true,
-              icon: withThemeProps(
-                Icon(h, { icon: "close", color: "secondary", size: "sm" }),
-                "input-clear-icon",
-                {},
-              ),
-              element: withThemeProps(
-                elementOf(h, "button"),
-                "input-clear-button",
-                {},
-              ).on("click", props.onClear),
-              xstyle: styles.clearButton,
-            });
-          return withStyleX(
-            withThemeProps(elementOf(h, "div"), "file-input", {
-              mode,
-              status,
-            }),
-            [
-              isDropzone ? styles.dropzone : styles.compact,
-              isDropzone && !fileDrop.disabled && styles.dropzoneHover,
-              isDropzone && fileDrop.dragOver && styles.dropzoneActive,
-              isDropzone && isDisabled && styles.dropzoneDisabled,
-              !isDropzone && isDisabled && styles.compactDisabled,
-              isLoading && styles.busy,
-              status !== undefined && statusBorderStyles[status],
-              props.controlXstyle,
-            ],
-          ).children(
-            fileDrop
-              .root(
-                fileDrop.trigger(
-                  control(withStyleX(elementOf(h, "button"), styles.trigger)),
-                ),
-              )
-              .attr(
-                "aria-label",
-                hasFiles ? `${props.label}, ${fileNames}` : undefined,
-              )
-              .attr("aria-busy", isLoading ? "true" : undefined)
-              .attr("aria-describedby", describedBy)
-              .children(...content),
-            clear,
-          );
+    view: (focus) =>
+      TextField(h, {
+        id: "file-input",
+        look: {
+          ...props,
+          statusVariant:
+            props.statusVariant ?? (isDropzone ? "detached" : "attached"),
         },
+        props: props.props,
+        error: props.error,
+        describesRequired: true,
+        control: ({ control, status, isAttached, isDisabled, describedBy }) =>
+          KitFileDrop.FileDrop(h, {
+            props: { ...props.props, disabled: isDisabled || isLoading },
+            onEmit: props.onEmit,
+            view: (fileDrop) => {
+              const statusIcon =
+                status !== undefined &&
+                isAttached &&
+                withThemeProps(
+                  Icon(h, { icon: status, size: "md", color: status }),
+                  "input-status-icon",
+                  { size: "md", status },
+                );
+              const uploadIcon = withThemeProps(
+                Icon(h, {
+                  icon: "upload",
+                  size: isDropzone ? "md" : "sm",
+                  color: "secondary",
+                }),
+                "file-input-icon",
+                { mode },
+              );
+              const content = isDropzone
+                ? isLoading
+                  ? [Spinner(h, { size: "md" }).attr("aria-hidden", "true")]
+                  : hasFiles
+                    ? [
+                        withStyleX(elementOf(h, "span"), [
+                          styles.fileNameText,
+                          styles.fileNameDropzone,
+                        ]).children(fileNames),
+                      ]
+                    : [
+                        uploadIcon,
+                        withStyleX(
+                          elementOf(h, "span"),
+                          styles.placeholderText,
+                        ).children(
+                          fileDrop.dragOver ? "Drop files here" : placeholder,
+                        ),
+                      ]
+                : isLoading
+                  ? [
+                      withStyleX(
+                        elementOf(h, "span"),
+                        styles.fileNameText,
+                      ).children(hasFiles ? fileNames : placeholder),
+                      Spinner(h, { size: "sm" }).attr("aria-hidden", "true"),
+                    ]
+                  : [
+                      uploadIcon,
+                      withStyleX(elementOf(h, "span"), [
+                        hasFiles ? styles.fileNameText : styles.placeholderText,
+                        hasFiles
+                          ? styles.fileNameCompact
+                          : styles.placeholderCompact,
+                      ]).children(hasFiles ? fileNames : placeholder),
+                      statusIcon,
+                    ];
+              const clear =
+                hasFiles &&
+                !isDisabled &&
+                !isLoading &&
+                props.onClear !== undefined &&
+                Button(h, {
+                  label: `Clear ${props.label}`,
+                  variant: "ghost",
+                  size: "sm",
+                  isIconOnly: true,
+                  icon: withThemeProps(
+                    Icon(h, { icon: "close", color: "secondary", size: "sm" }),
+                    "input-clear-icon",
+                    {},
+                  ),
+                  element: withThemeProps(
+                    focus.clear(elementOf(h, "button")),
+                    "input-clear-button",
+                    {},
+                  ).on("click", props.onClear),
+                  xstyle: styles.clearButton,
+                });
+              return withStyleX(
+                withThemeProps(elementOf(h, "div"), "file-input", {
+                  mode,
+                  status,
+                }),
+                [
+                  isDropzone ? styles.dropzone : styles.compact,
+                  isDropzone && !fileDrop.disabled && styles.dropzoneHover,
+                  isDropzone && fileDrop.dragOver && styles.dropzoneActive,
+                  isDropzone && isDisabled && styles.dropzoneDisabled,
+                  !isDropzone && isDisabled && styles.compactDisabled,
+                  isLoading && styles.busy,
+                  status !== undefined && statusBorderStyles[status],
+                  props.controlXstyle,
+                ],
+              ).children(
+                fileDrop
+                  .root(
+                    fileDrop.trigger(
+                      focus.target(
+                        control(
+                          withStyleX(elementOf(h, "button"), styles.trigger),
+                        ),
+                      ),
+                    ),
+                  )
+                  .attr(
+                    "aria-label",
+                    hasFiles ? `${props.label}, ${fileNames}` : undefined,
+                  )
+                  .attr("aria-busy", isLoading ? "true" : undefined)
+                  .attr("aria-describedby", describedBy)
+                  .children(...content),
+                clear,
+              );
+            },
+          }),
       }),
   });
 };
