@@ -1,0 +1,59 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Toast</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Effect from "effect/Effect";
+      import * as Layer from "effect/Layer";
+      import * as Schema from "effect/Schema";
+      import * as BrowserHost from "effect/ui/html/BrowserHost";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import {
+        showToast,
+        ToastProvider,
+        ToastViewport,
+      } from "../../src/Toast.ts";
+
+      const EditorMessage = UiSchema.TaggedEnum({ PressedSave: {} });
+
+      const Editor = Html.component({
+        name: "Editor",
+        model: Schema.Null,
+        message: EditorMessage,
+      }).make({
+        init: () => null,
+        update: ($) =>
+          $.send(ToastProvider, showToast({ body: "Saved", uniqueID: "save" })),
+        view: (h) =>
+          h.button
+            .attr("type", "button")
+            .style({ position: "fixed", bottom: "0", right: "0" })
+            .on("click", EditorMessage.PressedSave())
+            .children("Save"),
+      });
+
+      const App = Html.component({
+        name: "App",
+        model: Schema.Null,
+        message: Schema.Never,
+      }).make({
+        init: () => null,
+        update: ($) => $.model,
+        view: (h) => ToastViewport(h, { view: () => Editor(h, {}) }),
+      });
+      BrowserHost.mount(App, {}, document.querySelector("#mounted"), {
+        head: false,
+        key: "toast",
+      }).pipe(Layer.launch, Effect.runFork);
+    </script>
+  </body>
+</html>

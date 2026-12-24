@@ -177,7 +177,7 @@ The four audits found these rows, before the rulings that shaped this list. `Inf
 | Controls          | 7      | 18   | 30   | 55   |
 | Total             | 76     | 57   | 80   | 213  |
 
-**Order of work:** Toast, Typeahead, Tokenizer, MultiSelector, Switch and ToggleButton, CheckboxInput and the disabled look in a `Fieldset`, the click-forwarding cards, NumberInput and the text fields, FileInput, the menus, Dialog, the rest.
+**Order of work:** Typeahead, Tokenizer, MultiSelector, Switch and ToggleButton, CheckboxInput and the disabled look in a `Fieldset`, the click-forwarding cards, NumberInput and the text fields, FileInput, the menus, Dialog, the rest.
 
 Two changes reach outside their own component:
 
@@ -190,12 +190,6 @@ Two changes reach outside their own component:
 
 - `NavHeadingMenu`'s 300ms hover pause stays (`NavHeadingMenu.ts:274-317`). Without it, WebKit reopens the menu under a still pointer after Escape.
 - `NavHeadingMenu` and `menuRows.ts` still remove `href` from a disabled link. The kit cancels only its click (`kit/Menu.ts:3585-3589`), and in Chromium a middle click opens the page.
-
-### Toast
-
-| What the port does                                                  | Where                     | Effect's way                                                                                  | Verdict |
-| ------------------------------------------------------------------- | ------------------------- | --------------------------------------------------------------------------------------------- | ------- |
-| `display: none` on the empty viewport, which hides the live regions | `Toast.ts:207-209`, `491` | They must be in the page before the first toast. `kit/Toast.ts:206`, `kit/Toast.ts:1120-1121` | delete  |
 
 ### Typeahead
 

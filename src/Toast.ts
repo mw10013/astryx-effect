@@ -1,43 +1,28 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Toast` and `ToastViewport`, ported from Astryx 0.7.23
- * `Toast/Toast.tsx` and `Toast/ToastViewport.tsx` to Effect UI view functions
- * over the kit's `ToastProvider`. The card's, the row's and the viewport's
- * styles are copied from Astryx's files, which keep them private; the
- * `close` glyph is `Icon`'s name.
+ * Astryx's `Toast` and `ToastViewport`: the kit's `ToastProvider` with the
+ * look of Astryx 0.7.23 `Toast/Toast.tsx` and `Toast/ToastViewport.tsx`.
  *
- * Showing a toast. Astryx's `useToast()` returns a function that shows one.
- * The kit has no hook: its `ToastProvider` keeps the list in its own Model,
- * and any `update` below it posts to it. Render one `ToastViewport` near the
- * root, with the app's body in its `view`; then, in any component inside
- * that `view`:
+ * Render one `ToastViewport` near the root, with the app's body in its
+ * `view`. Any component inside that `view` shows a toast from its `update`:
  *
  *   ClickedSave: ($) =>
  *     $.send(ToastProvider, showToast({ body: "Saved", uniqueID: "save" }))
  *
- * `showToast` turns Astryx's toast options into the kit's `RequestedAdd`.
- * Astryx's returned dismiss function is
- * `$.send(ToastProvider, { _tag: "RequestedClose", id })`. Code outside the
- * component tree posts with the kit's `Toaster` service and a `ToasterRelay`
- * in the viewport's `view`.
+ * `$.send(ToastProvider, { _tag: "RequestedClose", id })` closes it. Code
+ * outside the component tree posts with the kit's `Toaster` service and a
+ * `ToasterRelay` in the `view`.
  *
- * The behavior is the kit's, as `effect/ui/kit/Toast` documents it: the
- * timers, which all pause while the stack is hovered or holds keyboard
- * focus, or the window is blurred; F6 into the viewport, Tab and Escape;
- * the swipe that dismisses toward the stack's edge, the mouse's included;
- * the live regions, an error toast in the assertive one. Each card is the
- * kit's `root`, focusable, so it takes Astryx's focus ring.
+ * The behavior is the kit's, as `effect/ui/kit/Toast` documents it.
  *
- * Left out: the text side measured from the painted card (the card takes
- * the theme's dark side, and an info card the light one on a dark page, the
- * sides the neutral theme's fills read best on); per-toast timer pauses, and
- * the remaining time a pause keeps; the hosting into an open modal's outlet
- * (the kit's viewport stays above a `Dialog` on its own); the fallback
- * viewport `useToast` mounts without a provider; `collisionBehavior:
- * "ignore"`, `onHide` per toast (the viewport's `onEmit` hears `Dismissed`),
- * and a node as `body`, since the kit's toast holds text; `LayerProvider`'s
- * inset and the viewport's `inset`.
+ * Left out: the text side measured from the painted card, so the card takes
+ * the theme's dark side, and an info card the light one on a dark page;
+ * per-toast timer pauses, and the remaining time a pause keeps; the hosting
+ * into an open modal's outlet; the fallback viewport `useToast` mounts
+ * without a provider; `collisionBehavior: "ignore"`; `onHide` per toast; a
+ * node as `body`, since the kit's toast holds text; `LayerProvider`'s inset
+ * and the viewport's `inset`.
  */
 
 import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
@@ -203,9 +188,6 @@ const viewportStyles = stylex.create({
     backgroundColor: "transparent",
     color: "inherit",
     overflow: "visible",
-  },
-  viewportEmpty: {
-    display: "none",
   },
   viewportInlineSpan: {
     insetInlineStart: "var(--astryx-layer-inset-inline-start, 0px)",
@@ -488,7 +470,6 @@ export const ToastViewport = <M, R = never>(
               viewportStyles.viewport,
               viewportStyles.viewportInlineSpan,
               POSITIONS[position],
-              toastProvider.toasts.length === 0 && viewportStyles.viewportEmpty,
             ]),
           )
           .children(
