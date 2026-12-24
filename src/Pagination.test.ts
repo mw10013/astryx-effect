@@ -50,7 +50,7 @@ describe("Pagination", () => {
       s.expect(HtmlLocator.role("navigation", { name: "Users pages" }))
         .toExist()
         .expect(button("Go to previous page"))
-        .toBeDisabled()
+        .toHaveAttribute("aria-disabled", "true")
         .click(button("Go to next page"))
         .expect(shown)
         .toHaveText("Showing page 2")
@@ -67,9 +67,9 @@ describe("Pagination", () => {
         {},
       );
       s.expect(button("Go to next page"))
-        .toBeDisabled()
+        .toHaveAttribute("aria-disabled", "true")
         .expect(button("Go to previous page"))
-        .toBeDisabled(false);
+        .toHaveAttribute("aria-disabled", false);
     }),
   );
 
@@ -105,7 +105,7 @@ describe("Pagination", () => {
         .expect(shown)
         .toHaveText("Showing page 20")
         .expect(button("Go forward 5 pages"))
-        .toBeDisabled();
+        .toHaveAttribute("aria-disabled", "true");
     }),
   );
 
@@ -133,7 +133,7 @@ describe("Pagination", () => {
       s.expect(HtmlLocator.role("navigation", { name: "Pagination" }))
         .toHaveText("1,001–1,250 of 1,250")
         .expect(button("Go to next page"))
-        .toBeDisabled();
+        .toHaveAttribute("aria-disabled", "true");
     }),
   );
 
