@@ -2,7 +2,7 @@ import path from "node:path";
 
 import { assert, describe, it } from "@effect/vitest";
 import stylex from "@stylexjs/unplugin";
-import { chromium, type Page } from "playwright";
+import { chromium, type Locator, type Page } from "playwright";
 import { createServer } from "vite";
 
 const withPage = async (journey: (page: Page) => Promise<void>) => {
@@ -36,6 +36,21 @@ const outputIs = (page: Page, text: string) =>
     text,
     { timeout: 2000 },
   );
+
+const twoFrames = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            resolve();
+          });
+        });
+      }),
+  );
+
+const hasFocus = (locator: Locator) =>
+  locator.evaluate((element) => element === document.activeElement);
 
 describe("MultiSelector", () => {
   it(
@@ -144,6 +159,122 @@ describe("MultiSelector", () => {
         await search.pressSequentially("sale");
         await page.getByRole("option", { name: "Sale", exact: true }).waitFor();
         assert.deepStrictEqual(await options.allTextContents(), ["Sale"]);
+      }),
+    60_000,
+  );
+
+  it(
+    "with search, Enter opens an empty selector, and leaves the list open while no row is highlighted",
+    () =>
+      withPage(async (page) => {
+        const trigger = page.getByRole("combobox", {
+          name: "Searched tags",
+          exact: true,
+        });
+        const search = page.getByRole("combobox", { name: "Search options" });
+        const searchFocused = () =>
+          page.waitForFunction(
+            () =>
+              document.activeElement?.getAttribute("aria-label") ===
+              "Search options",
+          );
+        const expanded = async () => {
+          await twoFrames(page);
+          return trigger.getAttribute("aria-expanded");
+        };
+
+        await trigger.focus();
+        await page.keyboard.down("Enter");
+        await searchFocused();
+        await page.keyboard.up("Enter");
+        assert.strictEqual(await expanded(), "true");
+
+        await search.pressSequentially("gi");
+        await page.getByRole("option", { name: "Sale" }).waitFor({
+          state: "hidden",
+        });
+        await page.keyboard.press("Enter");
+        assert.strictEqual(await expanded(), "true");
+        assert.strictEqual(await search.inputValue(), "gi");
+
+        await page.keyboard.press("Escape");
+        assert.strictEqual(await expanded(), "false");
+      }),
+    60_000,
+  );
+
+  it(
+    "clearing with the list closed moves focus to the trigger",
+    () =>
+      withPage(async (page) => {
+        for (const name of ["Tags", "Searched tags"]) {
+          const trigger = page.getByRole("combobox", { name, exact: true });
+          const clear = page.getByRole("button", {
+            name: `Clear all ${name}`,
+            exact: true,
+          });
+          for (const how of ["Enter", "Space", "mouse"]) {
+            await trigger.click();
+            await page
+              .getByRole("option", { name: "Sale", exact: true })
+              .click();
+            await outputIs(page, "tags=sale");
+            await page.keyboard.press("Escape");
+            await page.getByRole("listbox").waitFor({ state: "hidden" });
+            if (how === "mouse") {
+              await clear.click();
+            } else {
+              await clear.focus();
+              await page.keyboard.press(how);
+            }
+            await outputIs(page, "tags=");
+            await twoFrames(page);
+            assert.isTrue(await hasFocus(trigger), `${name}, ${how}`);
+            assert.strictEqual(
+              await trigger.getAttribute("aria-expanded"),
+              "false",
+            );
+          }
+        }
+      }),
+    60_000,
+  );
+
+  it(
+    "Delete and Backspace on the closed trigger clear a selector with a clear button and no search",
+    () =>
+      withPage(async (page) => {
+        const tags = page.getByRole("combobox", { name: "Tags", exact: true });
+        const output = page.locator("output");
+        const pickSale = async () => {
+          await tags.click();
+          await page.getByRole("option", { name: "Sale", exact: true }).click();
+          await outputIs(page, "tags=sale");
+        };
+        const closeList = async () => {
+          await page.keyboard.press("Escape");
+          await page.getByRole("listbox").waitFor({ state: "hidden" });
+        };
+        for (const key of ["Delete", "Backspace"]) {
+          await pickSale();
+          await page.keyboard.press(key);
+          await twoFrames(page);
+          assert.strictEqual(await output.textContent(), "tags=sale");
+          await closeList();
+
+          for (const name of ["Searched tags", "New tags"]) {
+            await page.getByRole("combobox", { name, exact: true }).focus();
+            await page.keyboard.press(key);
+            await twoFrames(page);
+            assert.strictEqual(await output.textContent(), "tags=sale", name);
+          }
+
+          await tags.focus();
+          await page.keyboard.press(key);
+          await twoFrames(page);
+          assert.strictEqual(await output.textContent(), "tags=", key);
+          assert.isTrue(await hasFocus(tags));
+        }
       }),
     60_000,
   );
