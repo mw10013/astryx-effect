@@ -1,6 +1,6 @@
 # DateTimeInput
 
-A date box with a calendar popover and a time box, side by side under one label. Both edit one value: a new day keeps the time, and a new time keeps the day. A time typed while the field is empty stays, with the error `Enter a date`, until a day joins it.
+A date box with a calendar popover and a time box, side by side under one label. Both edit one value: a new day keeps the time, and a new time keeps the day. A time typed while the field is empty stays until a day joins it, with the error `Enter a date` once the user presses Enter in the time box or leaves the field.
 
 ## Sub-features
 
@@ -9,7 +9,7 @@ A date box with a calendar popover and a time box, side by side under one label.
 - `dti-type`: a typed day or time, or an arrow in the time box, updates its half of the value. An arrow steps the typed time, or else the value's.
 - `dti-bounds`: `min` and `max` limit the days, typed or picked, and limit the times on their own days. A picked day takes a refused time that it allows. Any other refused time stays refused.
 - `dti-form`: in a form, Enter commits a typed day and the next Enter submits. A refused day submits no form that uses the browser's checks. In a `novalidate` one, such as the kit's `Form`, Enter is held but a submit button submits, while the app still holds the old value. A refused time does the same, but a valid typed time submits on the first Enter. `onEntryErrorChange` tells the app what a box shows and the value lacks, so the app can hold that submit. `test/date-fields.test.ts` and `test/time-input-form.test.ts` prove the forms, and `test/text-entry.test.ts` the event.
-- `dti-empty`: clearing empties both boxes and moves focus to the date box. An emptied time box alone is refused. A time typed first stays, refused for its missing day, and holds the form until a day joins it or the box is emptied. A day alone takes `now`.
+- `dti-empty`: clearing empties both boxes and moves focus to the date box. An emptied time box alone is refused. A time typed first stays, refused for its missing day, and holds the form until a day joins it or the box is emptied. Its error shows after Enter in the time box or once focus leaves the whole field, and not while focus is in the date box or the calendar. A day alone takes `now`.
 
 ## How to get to it (user POV)
 

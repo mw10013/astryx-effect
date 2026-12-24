@@ -570,6 +570,66 @@ describe("time fields in a form", () => {
     60_000,
   );
 
+  describe("date-time: a time typed before its day", () => {
+    const dateBox = (page: Page) =>
+      page.getByRole("textbox", { name: "Start", exact: true });
+    const openWithTime = async () => {
+      const page = await open("date-time", "form", { days: "any" });
+      await page.getByRole("button", { name: /^Clear/u }).click();
+      await timeBox(page).click();
+      await page.keyboard.type("2:15 pm");
+      return page;
+    };
+    const waiting = {
+      output: "value=none submits=[]",
+      text: "2:15 PM",
+      ariaInvalid: null,
+    };
+
+    it("asks for no day while the user goes on to the date box, so the first press on the submit button submits", async () => {
+      const page = await openWithTime();
+      await dateBox(page).click();
+      assert.deepStrictEqual(await seen(page), { ...waiting, alerts: [] });
+      await page.keyboard.type("12/15/2026");
+      const button = await send(page).boundingBox();
+      assert.isNotNull(button);
+      await page.mouse.move(
+        button.x + button.width / 2,
+        button.y + button.height / 2,
+      );
+      await page.mouse.down();
+      await page.mouse.up();
+      assert.deepStrictEqual(await seen(page), {
+        ...accepted,
+        output: "value=14:15 submits=[holds=14:15]",
+        text: "2:15 PM",
+      });
+    }, 60_000);
+
+    it("asks for the day once focus leaves the whole field, and not in the date box or its calendar", async () => {
+      const page = await openWithTime();
+      const asking = { ...waiting, alerts: ["Enter a date"] };
+      const quiet = { ...waiting, alerts: [] };
+      const note = page.getByRole("textbox", { name: "Note" });
+      await note.click();
+      assert.deepStrictEqual(await seen(page), asking);
+      assert.strictEqual(
+        await dateBox(page).getAttribute("aria-invalid"),
+        "true",
+      );
+      await dateBox(page).click();
+      assert.deepStrictEqual(await seen(page), quiet);
+
+      await note.click();
+      assert.deepStrictEqual(await seen(page), asking);
+      await page.getByRole("button", { name: "Open calendar" }).click();
+      await page.locator("td button:focus").waitFor();
+      assert.deepStrictEqual(await seen(page), quiet);
+      await note.click();
+      assert.deepStrictEqual(await seen(page), asking);
+    }, 60_000);
+  });
+
   it("date-time: marks only the box it refused", async () => {
     const page = await open("date-time", "form");
     const dateBox = page.getByRole("textbox", { name: "Start", exact: true });

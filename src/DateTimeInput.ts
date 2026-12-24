@@ -28,6 +28,8 @@
  * `readOnly`, both boxes show the value, as `DateInput`'s.
  *
  * A time with no day is refused until a day joins it, where Astryx's drops it.
+ * Its message waits for Enter in the time box or for focus to leave the whole
+ * field, and goes once focus is in the date box or the calendar.
  * An emptied time box is refused too while there is a value, where Astryx's
  * brings the old time back. An emptied date box clears the whole value.
  *
@@ -181,6 +183,8 @@ const DateTimeInputMessage = UiSchema.TaggedEnum({
   SettledMonthDateTimeInput: {},
   RequestedCloseDateTimeInput: {},
   FocusedDayDateTimeInput: {},
+  FocusedDateDateTimeInput: {},
+  LeftDateTimeInput: {},
   EditedDateDateTimeInput: {},
   RefusedDateDateTimeInput: RefusedDate.fields,
   RetriedDateDateTimeInput: {},
@@ -283,6 +287,7 @@ const HeldModel = Schema.Struct({
   month: Schema.DateTimeUtc,
   timeEntry: TimeEntry,
   refused: Schema.NullOr(RefusedDate),
+  asksForDay: Schema.Boolean,
   valueFromPickedDay: Schema.NullOr(Schema.DateTimeUtc),
   reportedError: Schema.NullOr(DateTimeEntryError),
 });
@@ -332,7 +337,13 @@ const updateTime = ($: HeldUpdate, message: TimeEntryMessage) => {
     message,
     timeEntryProps($.props),
   );
-  const next = $.evolve({ timeEntry: () => entry });
+  const isEdit =
+    message._tag === "TypedTimeEntry" || message._tag === "SteppedTimeEntry";
+  const next = $.evolve({
+    timeEntry: () => entry,
+    asksForDay: (asks) =>
+      message._tag === "HeldEnterTimeEntry" || (asks && !isEdit),
+  });
   const time = committed?.time ?? null;
   return reportError.now(
     value === null || time === null
@@ -383,6 +394,7 @@ const HeldDateTimeInput = Html.component({
     month: pickerMonth(props),
     timeEntry: emptyTimeEntry,
     refused: null,
+    asksForDay: false,
     valueFromPickedDay: null,
     reportedError: null,
   }),
@@ -439,7 +451,11 @@ const HeldDateTimeInput = Html.component({
           }),
     RequestedCloseDateTimeInput: ($) => $.evolve({ open: false }),
     FocusedDayDateTimeInput: ($) =>
-      $.model.isOpening ? $.evolve({ isOpening: false }) : $.model,
+      $.model.isOpening || $.model.asksForDay
+        ? $.evolve({ isOpening: false, asksForDay: false })
+        : $.model,
+    FocusedDateDateTimeInput: ($) => $.evolve({ asksForDay: false }),
+    LeftDateTimeInput: ($) => $.evolve({ asksForDay: true }),
     RequestedMonthDateTimeInput: ($, { month }) => $.evolve({ month }),
     PressedClearDateTimeInput: ($) => $.model,
     ClickedClearDateTimeInput: ($) =>
@@ -531,7 +547,11 @@ const HeldDateTimeInput = Html.component({
               entry: model.timeEntry,
               props: timeEntryProps(props),
               parts: (time) => {
-                const { message } = refusalsOf(refused, time.refused);
+                const isDayMissing = time.refused?.error.kind === "missingDay";
+                const { message } = refusalsOf(
+                  refused,
+                  isDayMissing && !model.asksForDay ? undefined : time.refused,
+                );
                 return {
                   ...picker,
                   input: p.part(picker.input, (b) =>
@@ -542,16 +562,24 @@ const HeldDateTimeInput = Html.component({
                         ...(refused === undefined
                           ? boxAttrs(entry.box)
                           : refusedAttrs(refused)),
-                        ...(time.refused?.error.kind === "missingDay" && {
-                          required: "",
-                        }),
-                      }),
+                        ...(isDayMissing && { required: "" }),
+                      })
+                      .on("focus", () =>
+                        DateTimeInputMessage.FocusedDateDateTimeInput(),
+                      ),
                   ),
                   entry,
                   isDateRefused:
                     shownMessage(refused) !== undefined ||
-                    time.refused?.error.kind === "missingDay",
+                    (isDayMissing && model.asksForDay),
                   message,
+                  wrapper: p.part("div", (b) =>
+                    b.on("focusout", ({ within }) =>
+                      within
+                        ? undefined
+                        : DateTimeInputMessage.LeftDateTimeInput(),
+                    ),
+                  ),
                   time,
                   anchor,
                   opening: {
@@ -762,6 +790,7 @@ export const DateTimeInput = <M>(
           invalid: field.message === undefined ? invalid : true,
         },
         error: field.message ?? options.error,
+        root: field.wrapper(elementOf(h, "div")),
         control: ({ control, status, isDisabled, describedBy }) => {
           const isOff = isDisabled || isLoading;
           const { time } = field;

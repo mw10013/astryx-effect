@@ -122,6 +122,7 @@ interface Rules {
   readonly typing: string | undefined;
   readonly refused: string | undefined;
   readonly isInBox: boolean;
+  readonly asksForDay: boolean;
   readonly beganWhileLoading: boolean;
   readonly submits: number;
   readonly reports: readonly (Report | null)[];
@@ -257,6 +258,7 @@ const next = (box: Box, state: Rules, [name, arg]: Step): Rules => {
           typing: String(arg),
           refused: undefined,
           isInBox: true,
+          asksForDay: false,
           beganWhileLoading: state.app.isLoading || state.beganWhileLoading,
         }
       : state;
@@ -265,15 +267,23 @@ const next = (box: Box, state: Rules, [name, arg]: Step): Rules => {
     const left = {
       ...(state.isInBox ? commit(box, state) : state),
       isInBox: false,
+      asksForDay: true,
     };
-    return name === "Tab" ? left : submit(box, left);
+    if (name === "Tab") return left;
+    // The browser moves focus to the first box it refuses: the date box, or the
+    // time box while loading makes the date box read-only.
+    return kindOf(box, left) === "missingDay"
+      ? { ...left, asksForDay: state.app.isLoading }
+      : submit(box, left);
   }
   if (state.app.disabled) return state;
   if (name === "ArrowUp") {
     const inBox = { ...state, isInBox: true };
-    return takesKeys(box, state) ? step(box, inBox) : inBox;
+    return takesKeys(box, state)
+      ? step(box, { ...inBox, asksForDay: false })
+      : inBox;
   }
-  const entered = { ...state, isInBox: true };
+  const entered = { ...state, isInBox: true, asksForDay: true };
   if (state.app.readOnly) return submit(box, entered);
   const committed = commit(box, entered);
   const isHeld =
@@ -315,7 +325,10 @@ const see = (box: Box, state: Rules) => {
     text: text ?? show(box, app.value),
     isInvalid:
       kind !== undefined && kind !== "uncommitted" && kind !== "missingDay",
-    alert: messageFor(box, app, kind),
+    alert:
+      kind === "missingDay" && !state.asksForDay
+        ? ""
+        : messageFor(box, app, kind),
     takesKeys: takesKeys(box, state),
     isHeld: kind !== undefined,
     posts:
@@ -473,6 +486,7 @@ const expected = (
     typing: undefined,
     refused: undefined,
     isInBox: false,
+    asksForDay: false,
     beganWhileLoading: false,
     submits: 0,
     reports: [],
