@@ -66,8 +66,6 @@ export const itemStyles = stylex.create({
   disabledContent: {
     opacity: 0.5,
   },
-  // For the button or link of an `align: "center"` row, which the app's CSS
-  // can make taller than its text.
   centeredAction: {
     justifyContent: "center",
   },
