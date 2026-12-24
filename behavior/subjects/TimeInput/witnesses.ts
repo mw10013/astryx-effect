@@ -1,0 +1,17 @@
+export const witnesses: readonly string[] = [
+  "TimeInput/bounded/dialog/value: press opener, press clear, Escape, Escape",
+  "TimeInput/bounded/dialog/value: press opener, tab to clear, Enter, Escape, Escape",
+  'TimeInput/bounded/dialog/value: press opener, tab to field, ControlOrMeta+A, type "2:00 pm", press clear, Escape, Escape',
+  'TimeInput/bounded/form/empty: tab to field, ControlOrMeta+A, type "2:00 pm", ArrowDown, Enter, press send',
+  'TimeInput/bounded/form/empty: tab to field, ControlOrMeta+A, type "2:00 pm", ArrowUp, Tab, press send',
+  'TimeInput/bounded/form/empty: tab to field, ControlOrMeta+A, type "2:00 pm", Shift+Enter, press send',
+  'TimeInput/bounded/form/empty: tab to field, ControlOrMeta+A, type "2:00 pm", app toggles loading, type "x", app toggles loading, press send',
+  'TimeInput/bounded/form/empty: tab to field, ControlOrMeta+A, type "soon", Enter, press send',
+  "TimeInput/bounded/form/read-only: press field, press clear, press send",
+  "TimeInput/bounded/form/value: press clear, press send",
+  "TimeInput/bounded/form/value: tab to clear, Enter, press send",
+  "TimeInput/bounded/form/value: tab to field, ControlOrMeta+A, Backspace, press clear, press send",
+  'TimeInput/bounded/form/value: tab to field, ControlOrMeta+A, type "7:00 pm", press clear, press send',
+  'TimeInput/bounded/form/value: tab to field, ControlOrMeta+A, type "2:00 pm", Enter, ArrowDown, ArrowDown, press send',
+  'TimeInput/bounded/form/value: tab to field, ControlOrMeta+A, type "2:00 pm", Enter, ArrowUp, ArrowUp, press send',
+];

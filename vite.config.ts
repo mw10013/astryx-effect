@@ -66,6 +66,8 @@ const siteImports = {
   ],
 };
 
+const BEHAVIOR_TEST = "test/behavior.test.ts";
+
 export default defineConfig({
   fmt: { printWidth: 80, sortImports: true },
   lint: {
@@ -74,7 +76,13 @@ export default defineConfig({
       ...lint.jsPlugins,
       { name: "astryx", specifier: "./scripts/lint/astryx.ts" },
     ],
-    ignorePatterns: ["node_modules/", ".parity/", ".cache/", "site/dist/"],
+    ignorePatterns: [
+      "node_modules/",
+      ".behavior/",
+      ".parity/",
+      ".cache/",
+      "site/dist/",
+    ],
     overrides: [
       ...lint.overrides,
       {
@@ -106,8 +114,27 @@ export default defineConfig({
   plugins: [stylex.vite({ dev: true, classNamePrefix: "app" }) as PluginOption],
   test: {
     clearMocks: false,
-    include: ["src/**/*.test.ts", "test/**/*.test.ts"],
     environment: "node",
     testTimeout: 15_000,
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "suite",
+          include: ["src/**/*.test.ts", "test/**/*.test.ts"],
+          exclude: [BEHAVIOR_TEST],
+          sequence: { groupOrder: 0 },
+        },
+      },
+      {
+        // It fills every CPU with browser pages, so it waits for the others.
+        extends: true,
+        test: {
+          name: "behavior",
+          include: [BEHAVIOR_TEST],
+          sequence: { groupOrder: 1 },
+        },
+      },
+    ],
   },
 });
