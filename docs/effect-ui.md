@@ -143,7 +143,7 @@ These come from the 52 issues of the overnight run and its undone pull requests.
 | Component                                                     | What a user does and sees                                                                                                                                       | Issue                  | Origin                                                          |
 | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | --------------------------------------------------------------- |
 | MultiSelector with search                                     | Presses Enter on the empty, closed selector. The list does not stay open.                                                                                       | #224                   | Kit                                                             |
-| MultiSelector without search, date and time inputs, FileInput | Presses the clear button, or empties a TimeInput and presses Tab. Focus goes to the page.                                                                       | #225, #232, #269, #290 | Port. FileInput not run                                         |
+| MultiSelector without search, date and time inputs, FileInput | Presses the clear button, or empties a TimeInput and presses Tab. Focus goes to the page.                                                                       | #225, #232, #269, #290 | Port                                                            |
 | DateRangeInput                                                | Picks one day, or a range shorter than the app wants. The field accepts it.                                                                                     | #231                   | The app's rule, shown with `props.invalid` and `error`          |
 | DateInput                                                     | Types a date that the calendar shows as unavailable. The field accepts it.                                                                                      | #235                   | Kit, documented                                                 |
 | MultiSelector, Tokenizer, Typeahead                           | Types text and presses Enter with no row highlighted. The list closes and the form around it submits.                                                           | #243, #249, #256       | Kit, documented                                                 |
@@ -174,11 +174,7 @@ The four audits found these rows, before the rulings that shaped this list. `Inf
 | Controls          | 7      | 18   | 30   | 55   |
 | Total             | 76     | 57   | 80   | 213  |
 
-**Order of work:** the click-forwarding cards, FileInput, Dialog, the rest.
-
-One change reaches outside its own component:
-
-- `Table` and `FileInput` import `clickableContainer.ts`. The cards' change moves `belongsToControl` and `hasTextSelection` into `Table.ts`, and `FileInput`'s change deletes the file.
+**Order of work:** Dialog, the rest.
 
 **The audits found nothing to change in:** Selector, Button, IconButton, ToggleButtonGroup, SegmentedControl, Collapsible, TabList, Toolbar, List, ListItem, Link, Avatar, Banner, EmptyState, Spinner, ProgressBar, Kbd, CodeBlock, ScrollableArea, FormLayout, MoreMenu, SideNav, SideNavSection, SideNavHeading, TopNav, TopNavItem, Breadcrumbs, BreadcrumbItem, ChartAxis, ChartGrid, ChartLegend and ChartSwatch.
 
@@ -186,23 +182,6 @@ One change reaches outside its own component:
 
 - `NavHeadingMenu`'s 300ms hover pause stays (`NavHeadingMenu.ts:272-318`). Without it, WebKit and Chromium reopen the menu under a still pointer after Escape.
 - `NavHeadingMenu` and `menuRows.ts` still remove `href` from a disabled link. The kit cancels only its click (`kit/Menu.ts:3585-3589`), and in Chromium a middle click opens the page.
-
-### Click-forwarding cards
-
-These are `SelectableCard`, `ClickableCard` and `clickableContainer.ts`.
-
-| What the port does                                    | Where                                                                                                             | Effect's way                                                                                                                                                                                     | Verdict |
-| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
-| Finds the card's control and clicks it from code      | `clickableContainer.ts:29-72`, `84-92`, `106-121`, `SelectableCard.ts:307-314`, `ClickableCard.ts:210-228`, `249` | A `<label>` around a button. For a link, the browser's own click on an `<a>` stretched over the card, though its text can then not be selected. `kit/Checkbox.ts:39-41`, `kit/Checkbox.ts:63-64` | thin    |
-| Opens new tabs with `window.open`                     | `clickableContainer.ts:94-104`, `110-118`, `123-128`                                                              | None. The browser does it for a real link.                                                                                                                                                       | delete  |
-| Ignores a click that ends a text selection            | `clickableContainer.ts:74-82`, `92`                                                                               | None. The browser does it for a `<label>`.                                                                                                                                                       | delete  |
-| Turns off the card's press paint with an inline style | `clickableContainer.ts:55`, `130-150`                                                                             | A CSS `:has()` rule, since state is styled in CSS. `guide/11_kit/20_styled-wrappers.ts:90-91`                                                                                                    | thin    |
-
-### FileInput
-
-| What the port does                                        | Where                     | Effect's way                                                                                           | Verdict |
-| --------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------ | ------- |
-| Hides the trigger and clicks it from listeners on the box | `FileInput.ts:444`, `456` | Stack `root` and `trigger` on one `<button>`, with the clear button beside it. `kit/FileDrop.ts:14-16` | thin    |
 
 ### Dialog
 
@@ -229,9 +208,3 @@ These are `SelectableCard`, `ClickableCard` and `clickableContainer.ts`.
 | -------------------------------------------------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------- | ------- |
 | A plain Close button that calls the caller's `onEmit`                            | `Lightbox.ts:361-372`, `458-460`              | The `close` part. `kit/Dialog.ts:1727-1735`                             | delete  |
 | Next and Previous turn off natively at the end, so focus goes to the page (#289) | `Lightbox.ts:397`, `Pagination.ts:224`, `239` | `focusableWhenDisabled` keeps the button focused. `kit/Button.ts:26-28` | thin    |
-
-### Table
-
-| What the port does                                  | Where           | Effect's way                          | Verdict |
-| --------------------------------------------------- | --------------- | ------------------------------------- | ------- |
-| Sets `aria-haspopup="dialog"` on the filter trigger | `Table.ts:1178` | The kit sets it. `kit/Popover.ts:839` | delete  |
