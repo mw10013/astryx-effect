@@ -4,6 +4,7 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 
+import { silencesIn } from "#behavior/claims.ts";
 import { coverageProblems } from "#behavior/coverage.ts";
 import { fixedSetOf } from "#behavior/fixed.ts";
 import { judgeAll, problemsOf } from "#behavior/known.ts";
@@ -41,20 +42,19 @@ describe("behavior contract", () => {
           PAGES,
           DEFAULT_WORKERS,
         );
-        const problems = subjects.flatMap(({ subject, known, fixed }) => [
-          ...fixed.lostWitnesses.map(
-            (journey) =>
-              `${subject.name}'s witness is no longer a journey: ${journey}`,
-          ),
-          ...problemsOf(
-            judgeAll(
-              traces.filter((trace) => trace.subject === subject),
-              known,
+        const problems = subjects.flatMap(({ subject, known, fixed }) => {
+          const mine = traces.filter((trace) => trace.subject === subject);
+          return [
+            ...fixed.lostWitnesses.map(
+              (journey) =>
+                `${subject.name}'s witness is no longer a journey: ${journey}`,
             ),
-          ),
-        ]);
+            ...problemsOf(judgeAll(mine, known)),
+            ...silencesIn(subject, mine),
+          ];
+        });
         assert.deepStrictEqual(problems, []);
       }).pipe(Effect.provide(NodeFileSystem.layer)),
-    180_000,
+    600_000,
   );
 });

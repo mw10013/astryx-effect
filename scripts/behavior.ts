@@ -2,8 +2,8 @@
 /**
  * Runs every journey of the behavior subjects (`behavior/`) and judges each
  * trace by the contract's rules. It exits 1 on a violation no `known.ts`
- * declares, on a declared one that passes, and on a kind of violation that has
- * no witness for `vp test run` to drive.
+ * declares, on a declared one that passes, on anything `subject.ts` names that
+ * no rule judged, and on what `vp test run` needs a witness to show.
  *
  *   vp run behavior --only TimeInput
  *   vp run behavior
@@ -25,7 +25,9 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 
+import { silencesIn } from "#behavior/claims.ts";
 import { firstDifference } from "#behavior/compare.ts";
+import { portOf } from "#behavior/coverage.ts";
 import { missingWitnesses } from "#behavior/fixed.ts";
 import { journeysOf } from "#behavior/journeys.ts";
 import { judgeAll, problemsOf } from "#behavior/known.ts";
@@ -54,7 +56,9 @@ const chooseSubjects = Effect.fn("Behavior.chooseSubjects")(function* (
 ) {
   const all = yield* loadSubjects();
   if (Option.isNone(only)) return all;
-  const chosen = all.filter(({ subject }) => subject.name === only.value);
+  const chosen = all.filter(
+    ({ subject }) => portOf(subject.name) === only.value,
+  );
   if (chosen.length > 0) return chosen;
   const { pending } = yield* loadCoverage();
   return yield* new BehaviorError({
@@ -150,6 +154,7 @@ const run = Effect.fn("Behavior.run")(function* (
   const verdicts = subjects.map(({ subject, known, witnesses }) => {
     const mine = ours.filter((trace) => trace.subject === subject);
     const verdict = judgeAll(mine, known);
+    const lacking = missingWitnesses(subject, mine, verdict.judged, witnesses);
     return {
       line: `${subject.name}: ${String(mine.length)} journeys, ${String(verdict.judged.length)} violations, ${String(verdict.judged.filter((one) => one.known !== undefined).length)} of them known`,
       problems:
@@ -157,10 +162,12 @@ const run = Effect.fn("Behavior.run")(function* (
           ? []
           : [
               ...problemsOf(verdict),
-              ...missingWitnesses(subject, verdict.judged, witnesses).map(
-                (journey) =>
-                  `${subject.name}: vp test run shows no violation of this kind. Add to behavior/subjects/${subject.name}/witnesses.ts:\n    ${JSON.stringify(journey)},`,
-              ),
+              ...silencesIn(subject, mine),
+              ...(lacking.length === 0
+                ? []
+                : [
+                    `${subject.name}: vp test run doesn't show what these journeys do. Add to behavior/subjects/${subject.name}/witnesses.ts:${lacking.map((journey) => `\n    ${JSON.stringify(journey)},`).join("")}`,
+                  ]),
             ],
     };
   });
@@ -191,7 +198,7 @@ Command.make(
   "behavior",
   {
     only: Flag.String("only").pipe(
-      Flag.withDescription("Run one subject, by its name"),
+      Flag.withDescription("Run the subjects of one port, by its name"),
       Flag.optional,
     ),
     side: Flag.Literals("side", ["effect", "astryx", "both"]).pipe(

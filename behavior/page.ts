@@ -42,6 +42,9 @@ export const readSetting = (): Setting => {
   return Object.fromEntries(query) as unknown as Setting;
 };
 
+export const LOCKS = ["read-only", "disabled"] as const;
+export type Lock = (typeof LOCKS)[number];
+
 export const fieldSetting = (
   { variant, state }: Setting,
   held: Pick<FieldSetting, "value" | "isOpen" | "decorations" | "created">,
@@ -67,9 +70,12 @@ export interface Probe {
   readonly frames: (count: number) => Promise<void>;
   readonly settle: () => Promise<boolean>;
   readonly snapshot: () => PageSnapshot;
-  readonly decorate: (decoration: string) => boolean;
+  /** The app toggles a decoration, or locks the field. */
+  readonly appChanges: (change: string) => boolean;
   readonly focusIsOn: (part: Part) => boolean;
-  readonly middleOf: (part: Part | "dialog-text") => Spot;
+  readonly isPopupOpen: () => boolean;
+  readonly middleOf: (part: Part) => Spot;
+  readonly isDisabledOrGone: (part: Part) => boolean;
 }
 
 /** Chromium's own computed role and name, behind the flag the driver sets. */
@@ -97,7 +103,7 @@ const NAMED_AND_UNNAMED_TOOLTIPS = '[role="tooltip"],.astryx-tooltip';
 const PAGE_DIALOG_TEXT = '[data-behavior-text="frame"]';
 
 const CONTROLS =
-  'input:not([type="hidden"]),textarea,button,a[href],[role],[tabindex]';
+  'input:not([type="hidden"]),textarea,button,a[href],img,[role],[tabindex]';
 
 /**
  * The kit moves focus a few frames after a layer opens, changing nothing in
@@ -119,7 +125,12 @@ const stateOf = (element: Element | undefined): string => {
   );
 };
 
-export const installProbe = (subject: Subject, stored: () => Value) => {
+export interface Held {
+  readonly value: Value;
+  readonly did: readonly string[];
+}
+
+export const installProbe = (subject: Subject, held: () => Held) => {
   const isShown = (element: Element) =>
     element.checkVisibility({ visibilityProperty: true });
   const { field, clear, own = {} } = subject.parts;
@@ -136,6 +147,7 @@ export const installProbe = (subject: Subject, stored: () => Value) => {
         return clear === undefined ? [] : [clear];
       }
       case "option":
+      case "layer":
       case "blank": {
         return [];
       }
@@ -172,7 +184,7 @@ export const installProbe = (subject: Subject, stored: () => Value) => {
       ? null
       : {
           name: (element as Named).computedName,
-          isDisabled: element.getAttribute("aria-disabled") === "true",
+          isDisabled: isDisabled(element),
         };
   const highlightedRow = () => {
     const active = document.activeElement;
@@ -184,12 +196,37 @@ export const installProbe = (subject: Subject, stored: () => Value) => {
       ? active
       : null;
   };
+  const isLargerThanHiddenText = (element: Element) => {
+    const { width, height } = element.getBoundingClientRect();
+    return isShown(element) && width > 1 && height > 1;
+  };
+  const holding = (layer: Subject["hover"]) =>
+    layer === undefined || layer === "popup" ? undefined : withText(layer.text);
+  const withText = (text: string) =>
+    [...document.querySelectorAll<HTMLElement>("body *")].findLast(
+      (element) =>
+        element.textContent.includes(text) &&
+        ![...element.children].some((child) =>
+          child.textContent.includes(text),
+        ) &&
+        isLargerThanHiddenText(element),
+    );
+  const topLayerText = () =>
+    holding(subject.notice) ??
+    holding(subject.hover) ??
+    (subject.hover === "popup" ? popup() : undefined) ??
+    popup()?.querySelector<HTMLElement>("[data-behavior-text]") ??
+    document.querySelector<HTMLElement>(PAGE_DIALOG_TEXT) ??
+    undefined;
   const find = (part: Part): HTMLElement | undefined => {
     if (part === "option") return secondOrOnlyRow();
+    if (part === "layer") return topLayerText();
     return [...document.querySelectorAll<HTMLElement>(CONTROLS)].find(
       (element) => isShown(element) && is(element, part),
     );
   };
+  const isDisabled = (element: Element) =>
+    element.matches(':disabled,[aria-disabled="true"]');
   const listBox = () => {
     const list = popup();
     return list?.closest('[role="dialog"],[popover]') ?? list;
@@ -203,9 +240,10 @@ export const installProbe = (subject: Subject, stored: () => Value) => {
     );
   };
   /** A modal popup takes the roles off all it covers, so no part there is found by name. */
-  const isBehindModal = (part: Part | "dialog-text") =>
+  const isBehindModal = (part: Part) =>
     popup() !== undefined &&
     part !== "option" &&
+    part !== "layer" &&
     !part.startsWith("own:") &&
     find("before") === undefined;
   const pageDialog = () =>
@@ -217,7 +255,7 @@ export const installProbe = (subject: Subject, stored: () => Value) => {
     subject.popup === undefined
       ? undefined
       : [
-          ...document.querySelectorAll(
+          ...document.querySelectorAll<HTMLElement>(
             subject.popup === "dialog" ? DIALOGS : `[role="${subject.popup}"]`,
           ),
         ].find(
@@ -263,6 +301,27 @@ export const installProbe = (subject: Subject, stored: () => Value) => {
     { capture: true },
   );
 
+  const followed: string[] = [];
+  const linkOf = ({ target }: Event) =>
+    target instanceof Element ? target.closest<HTMLElement>("a[href]") : null;
+  let pressedLink = "";
+  // Read before the click closes the menu: a removed link has no computed name.
+  window.addEventListener(
+    "click",
+    (event) => {
+      const link = linkOf(event);
+      if (link === null) return;
+      const on = focusOn(link);
+      pressedLink = PARTS.some((part) => part === on) ? on : nameOf(link);
+    },
+    { capture: true },
+  );
+  window.addEventListener("click", (event) => {
+    if (linkOf(event) === null || event.defaultPrevented) return;
+    event.preventDefault();
+    followed.push(pressedLink);
+  });
+
   const frame = () =>
     new Promise<void>((resolve) => {
       requestAnimationFrame(() => {
@@ -278,17 +337,23 @@ export const installProbe = (subject: Subject, stored: () => Value) => {
           animation.effect?.getComputedTiming().endTime !== Infinity,
       );
 
+  const OWN_PARTS: readonly Part[] = [
+    "field",
+    ...Object.keys(own).map((name) => `own:${name}` as const),
+  ];
+  const PARTS: readonly Part[] = [
+    ...OWN_PARTS,
+    "text",
+    "clear",
+    "before",
+    "note",
+    "send",
+    "opener",
+  ];
+  const nameOf = (element: Element) => (element as Named).computedName;
   const focusOn = (element: Element): string => {
     if (element === document.body) return "body";
-    for (const part of [
-      "field",
-      "text",
-      "clear",
-      "before",
-      "note",
-      "send",
-      "opener",
-    ] as const) {
+    for (const part of PARTS) {
       if (is(element, part)) return part;
     }
     const { computedRole, computedName } = element as Named;
@@ -303,7 +368,9 @@ export const installProbe = (subject: Subject, stored: () => Value) => {
     if (shownBy !== undefined) {
       const elements = [...document.querySelectorAll(shownBy)].filter(isShown);
       if (elements.length > 0) {
-        return elements.map((one) => one.textContent.trim()).join(", ");
+        return elements
+          .map((one) => one.textContent.trim() || stateOf(one))
+          .join(", ");
       }
     }
     if (subject.text === undefined) return stateOf(element);
@@ -312,10 +379,23 @@ export const installProbe = (subject: Subject, stored: () => Value) => {
 
   const uncoveredCorner = (): Spot => {
     const y = innerHeight - 5;
-    const x = [innerWidth - 5, 5].find(
-      (at) => popup()?.contains(document.elementFromPoint(at, y)) !== true,
-    );
+    const x = [innerWidth - 5, 5].find((at) => {
+      const there = document.elementFromPoint(at, y);
+      return (
+        popup()?.contains(there) !== true &&
+        (there === null || holding(subject.notice)?.contains(there) !== true)
+      );
+    });
     return x === undefined ? "covered" : { x, y, width: 0 };
+  };
+
+  const disabledParts = () => {
+    const controls = [
+      ...document.querySelectorAll(':disabled,[aria-disabled="true"]'),
+    ].filter(isShown);
+    return OWN_PARTS.filter((part) =>
+      controls.some((control) => is(control, part)),
+    );
   };
 
   const probe: Probe = {
@@ -343,23 +423,26 @@ export const installProbe = (subject: Subject, stored: () => Value) => {
       }
       return false;
     },
-    decorate: (decoration) => {
+    appChanges: (change) => {
       const button = document.querySelector<HTMLElement>(
-        `[data-behavior-decoration="${decoration}"]`,
+        `[data-behavior-change="${change}"]`,
       );
       button?.click();
       return button !== null;
     },
     focusIsOn: (part) =>
       document.activeElement !== null && is(document.activeElement, part),
+    isPopupOpen: () => popup() !== undefined,
+    isDisabledOrGone: (part) => {
+      const element = find(part);
+      return element === undefined || isDisabled(element);
+    },
     middleOf: (part) => {
       if (part === "blank") return uncoveredCorner();
+      const boxes = namesOf(part).flatMap(({ pressedOn = [] }) => pressedOn);
       const element =
-        part === "dialog-text"
-          ? (popup()?.querySelector("[data-behavior-text]") ??
-            document.querySelector(PAGE_DIALOG_TEXT))
-          : find(part);
-      if (element === null || element === undefined) {
+        boxes.map(withText).find((box) => box !== undefined) ?? find(part);
+      if (element === undefined) {
         return isBehindModal(part) ? "covered" : "absent";
       }
       element.scrollIntoView({ block: "nearest" });
@@ -376,6 +459,8 @@ export const installProbe = (subject: Subject, stored: () => Value) => {
       const fieldElement = find("field");
       const active = document.activeElement ?? document.body;
       const list = popup();
+      const card = holding(subject.hover);
+      const { value, did } = held();
       const taken = flips;
       flips = 0;
       return {
@@ -387,25 +472,37 @@ export const installProbe = (subject: Subject, stored: () => Value) => {
             ? null
             : [text.selectionStart, text.selectionEnd],
         shown: shownIn(fieldElement, text),
-        stored: stored(),
+        stored: value,
         hasField: fieldElement !== undefined,
         layers: [
           ...(pageDialog() === undefined ? [] : (["dialog"] as const)),
           ...(list === undefined ? [] : (["popup"] as const)),
-          ...([...document.querySelectorAll(NAMED_AND_UNNAMED_TOOLTIPS)].some(
+          ...(card !== undefined ||
+          [...document.querySelectorAll(NAMED_AND_UNNAMED_TOOLTIPS)].some(
             isShown,
           )
             ? (["tooltip"] as const)
             : []),
         ],
+        isHalfPicked:
+          subject.value.halfPickedBy !== undefined &&
+          document.querySelector(subject.value.halfPickedBy) !== null,
+        hasNotice: holding(subject.notice) !== undefined,
+        disabled: disabledParts(),
+        did: [...did, ...followed],
         option: rowOf(secondOrOnlyRow()),
         active: rowOf(highlightedRow()),
         flips: taken,
         focus: {
           on: focusOn(active),
-          isBox: active.matches(DIALOGS),
+          name: nameOf(active),
+          isBox:
+            active.matches(DIALOGS) &&
+            !active.contains(holding(subject.notice) ?? null),
           isVisible: active === document.body || isShown(active),
-          inPopup: listBox()?.contains(active) ?? false,
+          inPopup:
+            (listBox() ?? card?.closest("[popover]"))?.contains(active) ??
+            false,
         },
         submits: [...submits],
         selected: getSelection()?.toString() ?? "",

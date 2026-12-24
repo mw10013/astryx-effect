@@ -14,10 +14,12 @@ import {
 } from "playwright";
 import { build, preview } from "vite";
 
-import type { Probe } from "#behavior/page.ts";
+import type { Probe, Spot } from "#behavior/page.ts";
 import {
   describeJourney,
+  type Direction,
   type Journey,
+  type Part,
   type Side,
   type Snapshot,
   type Step,
@@ -66,7 +68,11 @@ const behaviorPages = (outDir: string) =>
         configFile: CONFIG,
         logLevel: "error",
         build: { outDir },
-        preview: { port: 0, host: "127.0.0.1" },
+        preview: {
+          port: 0,
+          host: "127.0.0.1",
+          headers: { "Cache-Control": "max-age=3600" },
+        },
       });
     }),
     (server) => Effect.promise(() => server.close()),
@@ -88,31 +94,75 @@ const behaviorBrowser = Effect.acquireRelease(
   (browser) => Effect.promise(() => browser.close()),
 );
 
-const behaviorPage = (browser: Browser) =>
+const DESKTOP = { width: 1000, height: 700 };
+const PHONE = { width: 390, height: 700 };
+
+/** Whether the page needs a clock the driver can skip ahead, so a delay passes at once. */
+const hasDelay = ({ hover, notice }: Subject) =>
+  hover !== undefined || notice !== undefined;
+
+const behaviorPage = (browser: Browser, hasFakeClock: boolean) =>
   Effect.acquireRelease(
     attempt("context", () =>
       browser.newContext({
-        viewport: { width: 1000, height: 700 },
+        viewport: DESKTOP,
         reducedMotion: "reduce",
       }),
     ),
     (context) => Effect.promise(() => context.close()),
-  ).pipe(Effect.flatMap((context) => attempt("page", () => context.newPage())));
+  ).pipe(
+    Effect.flatMap((context) =>
+      attempt("page", async () => {
+        if (hasFakeClock) await context.clock.install();
+        const page = await context.newPage();
+        // Playwright takes over the file picker a moment after the first
+        // listener, too late for one that a key opens at once.
+        page.on("filechooser", () => undefined);
+        return page;
+      }),
+    ),
+  );
 
 declare const behavior: Probe;
 
 const PRESS_FRAMES = 2;
 const MAX_TABS = 8;
+/** Longer than any hover delay, and shorter than a notice stays. */
+const REST_MILLIS = 1000;
+const MAX_USES = 20;
+const PULL_MOVES = 8;
+const PICKER_MILLIS = 2000;
+
+type At = Exclude<Spot, string>;
+
+const middleOf = (page: Page, part: Part) =>
+  page.evaluate((wanted) => behavior.middleOf(wanted), part);
 
 const frames = (page: Page, count: number) =>
   page.evaluate((wanted) => behavior.frames(wanted), count);
 
-const pressMouse = async (page: Page, x: number, y: number) => {
+const pressMouse = async (
+  page: Page,
+  { x, y }: At,
+  button: "left" | "right" = "left",
+) => {
   await page.mouse.move(x, y);
-  await page.mouse.down();
+  await page.mouse.down({ button });
   await frames(page, PRESS_FRAMES);
-  await page.mouse.up();
+  await page.mouse.up({ button });
 };
+
+const edgeFrom = (
+  { x, y }: At,
+  to: Direction,
+  { width, height }: typeof DESKTOP,
+) =>
+  ({
+    left: { x: 1, y },
+    right: { x: width - 1, y },
+    up: { x, y: 1 },
+    down: { x, y: height - 1 },
+  })[to];
 
 const pressKey = async (page: Page, name: string) => {
   const [last = name, ...held] = name.split("+").toReversed();
@@ -123,28 +173,120 @@ const pressKey = async (page: Page, name: string) => {
   for (const modifier of held) await page.keyboard.up(modifier);
 };
 
-const act = async (page: Page, step: Step): Promise<Snapshot["missed"]> => {
+const act = async (
+  page: Page,
+  step: Step,
+  subject: Subject,
+): Promise<Snapshot["missed"]> => {
   switch (step.do) {
-    case "press": {
-      const at = await page.evaluate(
-        (part) => behavior.middleOf(part),
-        step.part,
+    case "press":
+    case "right-press": {
+      const at = await middleOf(page, step.part);
+      if (typeof at === "string") return at;
+      await pressMouse(page, at, step.do === "press" ? "left" : "right");
+      return undefined;
+    }
+    case "hover":
+    case "leave": {
+      const at = await middleOf(
+        page,
+        step.do === "hover" ? step.part : "blank",
       );
       if (typeof at === "string") return at;
-      await pressMouse(page, at.x, at.y);
+      await page.mouse.move(at.x, at.y, { steps: PULL_MOVES });
       return undefined;
+    }
+    case "pull": {
+      const at = await middleOf(page, step.part);
+      if (typeof at === "string") return at;
+      const end = edgeFrom(at, step.to, page.viewportSize() ?? DESKTOP);
+      await page.mouse.move(at.x, at.y);
+      await page.mouse.down();
+      for (let move = 1; move <= PULL_MOVES; move += 1) {
+        const done = move / PULL_MOVES;
+        await page.mouse.move(
+          at.x + (end.x - at.x) * done,
+          at.y + (end.y - at.y) * done,
+        );
+        await frames(page, 1);
+      }
+      await page.mouse.up();
+      return undefined;
+    }
+    case "choose": {
+      if (step.by === "press") {
+        const at = await middleOf(page, "field");
+        if (typeof at === "string") return at;
+      } else {
+        const missed = await act(
+          page,
+          { do: "tab-to", part: "field" },
+          subject,
+        );
+        if (missed !== undefined) return missed;
+      }
+      const chooser = page
+        .waitForEvent("filechooser", { timeout: PICKER_MILLIS })
+        .catch(() => undefined);
+      await (step.by === "press"
+        ? act(page, { do: "press", part: "field" }, subject)
+        : pressKey(page, step.by));
+      await (
+        await chooser
+      )?.setFiles(
+        step.files.map((name) => ({
+          name,
+          mimeType: name.endsWith(".png") ? "image/png" : "text/plain",
+          buffer: Buffer.from(name),
+        })),
+      );
+      return undefined;
+    }
+    case "wait": {
+      await page.clock.runFor(step.seconds * 1000);
+      return undefined;
+    }
+    case "use-up": {
+      const { part, by } = step;
+      if (by === "Enter") {
+        const missed = await act(page, { do: "tab-to", part }, subject);
+        if (missed !== undefined) return missed;
+      }
+      for (let uses = 0; uses < MAX_USES; uses += 1) {
+        if (
+          await page.evaluate((one) => behavior.isDisabledOrGone(one), part)
+        ) {
+          return uses === 0 ? "absent" : undefined;
+        }
+        if (by === "Enter") {
+          await pressKey(page, "Enter");
+        } else {
+          const missed = await act(page, { do: "press", part }, subject);
+          if (missed !== undefined) return missed;
+        }
+        await page.evaluate(() => behavior.settle());
+      }
+      return "absent";
     }
     case "tab-to": {
       const isThere = () =>
         page.evaluate((part) => behavior.focusIsOn(part), step.part);
       if (step.part === "field") {
-        const at = await page.evaluate(() => behavior.middleOf("before"));
+        const at = await middleOf(page, "before");
         if (typeof at === "string") return at;
-        await pressMouse(page, at.x, at.y);
+        await pressMouse(page, at);
+        // Tab may scroll the field under a mouse left in the dialog.
+        const away = await middleOf(page, "blank");
+        if (typeof away !== "string") await page.mouse.move(away.x, away.y);
+      } else if (await page.evaluate(() => behavior.isPopupOpen())) {
+        if (await isThere()) return undefined;
       } else {
-        await act(page, { do: "tab-to", part: "field" });
+        await act(page, { do: "tab-to", part: "field" }, subject);
+        if (await isThere()) return undefined;
       }
       for (let tabs = 0; tabs < MAX_TABS; tabs += 1) {
+        // A card that focus opens is in the Tab order once its delay is over.
+        if (subject.hover !== undefined) await page.clock.runFor(REST_MILLIS);
         await pressKey(page, "Tab");
         await page.evaluate(() => behavior.settle());
         if (await isThere()) return undefined;
@@ -162,15 +304,16 @@ const act = async (page: Page, step: Step): Promise<Snapshot["missed"]> => {
       }
       return undefined;
     }
-    case "decorate": {
+    case "decorate":
+    case "lock": {
       const isDone = await page.evaluate(
-        (decoration) => behavior.decorate(decoration),
-        step.decoration,
+        (change) => behavior.appChanges(change),
+        step.do === "lock" ? step.to : step.decoration,
       );
       return isDone ? undefined : "absent";
     }
     case "drag": {
-      const at = await page.evaluate(() => behavior.middleOf("dialog-text"));
+      const at = await middleOf(page, "layer");
       if (typeof at === "string") return at;
       await page.mouse.move(at.x - at.width / 2 + 4, at.y);
       await page.mouse.down();
@@ -203,6 +346,11 @@ const runJourney = async (
   page.on("pageerror", onError);
   page.on("console", onConsole);
   try {
+    await page.setViewportSize(
+      subject.phoneVariants?.includes(journey.variant) === true
+        ? PHONE
+        : DESKTOP,
+    );
     const query = new URLSearchParams({
       subject: subject.name,
       variant: journey.variant,
@@ -234,7 +382,9 @@ const runJourney = async (
     };
     const snapshots = [await look()];
     for (const step of journey.steps) {
-      snapshots.push(await look(await act(page, step)));
+      const missed = await act(page, step, subject);
+      if (subject.hover !== undefined) await page.clock.runFor(REST_MILLIS);
+      snapshots.push(await look(missed));
     }
     return snapshots;
   } finally {
@@ -308,11 +458,16 @@ export const runJobs = Effect.fn("BehaviorDriver.runJobs")(function* (
     Array.from({ length: Math.min(workers, jobs.length) }),
     () =>
       Effect.gen(function* () {
-        const page = yield* behaviorPage(browser);
+        const pages = new Map<boolean, Page>();
         while (true) {
           const next = yield* Queue.poll(queue);
           if (Option.isNone(next)) return;
           const { side, subject, journey } = next.value;
+          const hasFakeClock = hasDelay(subject);
+          const page =
+            pages.get(hasFakeClock) ??
+            (yield* behaviorPage(browser, hasFakeClock));
+          pages.set(hasFakeClock, page);
           const snapshots = yield* attempt(idOf(next.value), () =>
             runJourney(page, base, side, subject, journey),
           );

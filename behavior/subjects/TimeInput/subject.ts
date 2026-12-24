@@ -53,6 +53,7 @@ export const subject: Subject = {
       if (by === undefined) return undefined;
       return timeAt((typeof from === "string" ? minutes(from) : NOON) + by);
     },
+    keys: ["ArrowUp", "ArrowDown"],
   },
   decorations: ["loading", "error", "required", "description", "no-clear"],
   sides: ["effect", "astryx"],

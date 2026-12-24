@@ -11,6 +11,7 @@ export const witnesses: readonly string[] = [
   "Typeahead/plain/dialog/value: press opener, press field, press field, Escape, Escape",
   "Typeahead/plain/dialog/value: press opener, tab to field, Enter, press field, Escape, Escape",
   'Typeahead/plain/dialog/value: press opener, tab to field, type "Lon", ArrowDown, ArrowLeft, type "xyz", Escape, Escape',
+  'Typeahead/plain/form/empty: press field, type "Lon", Enter, press send',
   'Typeahead/plain/form/empty: press field, type "zzz", Enter, press send',
   'Typeahead/plain/form/empty: tab to field, type "Lon", ArrowDown, ArrowLeft, type "xyz", press send',
   "Typeahead/plain/form/read-only: press field, ArrowDown, Enter, press send",

@@ -6,7 +6,10 @@ import {
   DIALOG_TEXT,
   fieldSetting,
   type FieldSetting,
+  type Held,
   installProbe,
+  type Lock,
+  LOCKS,
   readSetting,
   startValue,
 } from "./page.ts";
@@ -17,43 +20,44 @@ import "@astryxdesign/theme-neutral";
 export interface Field extends FieldSetting {
   readonly changed: (value: Value) => void;
   readonly toggled: (isOpen: boolean) => void;
+  readonly did: (what: string) => void;
 }
 export type DrawField = (field: Field) => ReactNode;
 
 const setting = readSetting();
-const { subject } = Object.values(
-  import.meta.glob<{ readonly subject: Subject }>("./subjects/*/subject.ts", {
-    eager: true,
-  }),
-).find((module) => module.subject.name === setting.subject) ?? {
-  subject: undefined,
-};
-const draw = import.meta.glob<{ readonly draw: DrawField }>(
+const subjects = import.meta.glob<{ readonly subject: Subject }>(
+  "./subjects/*/subject.ts",
+);
+const draws = import.meta.glob<{ readonly draw: DrawField }>(
   "./subjects/*/astryx.ts",
-  { eager: true },
-)[`./subjects/${setting.subject}/astryx.ts`]?.draw;
+);
+const folder = `./subjects/${setting.subject}`;
+const subject = (await subjects[`${folder}/subject.ts`]?.())?.subject;
+const draw = (await draws[`${folder}/astryx.ts`]?.())?.draw;
 if (subject === undefined || draw === undefined) {
   throw new Error(`no subject ${setting.subject}`);
 }
 
-let stored = startValue(subject, setting);
+let held: Held = { value: startValue(subject, setting), did: [] };
 
 const input = (label: string) =>
   createElement("input", { type: "text", "aria-label": label });
 
 const Page = () => {
-  const [value, setValue] = useState(stored);
+  const [value, setValue] = useState(held.value);
+  const [did, setDid] = useState(held.did);
   const [isOpen, setIsOpen] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [decorations, setDecorations] = useState<readonly string[]>([]);
-  stored = value;
+  const [lock, setLock] = useState<Lock>();
+  held = { value, did };
   const decorators = createElement(
     "div",
     { hidden: true },
     ...subject.decorations.map((decoration) =>
       createElement("button", {
         type: "button",
-        "data-behavior-decoration": decoration,
+        "data-behavior-change": decoration,
         onClick: () => {
           setDecorations((all) =>
             all.includes(decoration)
@@ -63,13 +67,28 @@ const Page = () => {
         },
       }),
     ),
+    ...LOCKS.map((to) =>
+      createElement("button", {
+        type: "button",
+        "data-behavior-change": to,
+        onClick: () => {
+          setLock(to);
+        },
+      }),
+    ),
   );
   const field = [
     input("Before"),
     draw({
-      ...fieldSetting(setting, { value, isOpen, decorations, created: [] }),
+      ...fieldSetting(
+        { ...setting, state: lock ?? setting.state },
+        { value, isOpen, decorations, created: [] },
+      ),
       changed: setValue,
       toggled: setIsOpen,
+      did: (what) => {
+        setDid((all) => [...all, what]);
+      },
     }),
     input("Note"),
   ] as const;
@@ -117,7 +136,7 @@ const Page = () => {
   }
 };
 
-installProbe(subject, () => stored);
+installProbe(subject, () => held);
 const box = document.querySelector("#mounted");
 if (box === null) throw new Error("the page has no #mounted");
 createRoot(box).render(createElement(Page));
