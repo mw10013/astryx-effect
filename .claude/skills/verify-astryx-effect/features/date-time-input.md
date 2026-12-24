@@ -8,7 +8,7 @@ A date box with a calendar popover and a time box, side by side under one label.
 - `dti-dismiss`: Escape, the calendar button and an outside press each close the calendar and change nothing.
 - `dti-type`: a typed day or time, or an arrow in the time box, updates its half of the value. An arrow drops typed time text.
 - `dti-bounds`: `min` and `max` limit the days, typed or picked, and limit the times on their own days.
-- `dti-form`: in a form, Enter commits a typed day and the next Enter submits. A refused day submits no form. No example on the site has a form, so `test/date-fields.test.ts` proves it.
+- `dti-form`: in a form, Enter commits a typed day and the next Enter submits. A refused day submits no form that uses the browser's checks. In a `novalidate` one, such as the kit's `Form`, Enter is held but a submit button submits, while the app still holds the old value. No example on the site has a form, so `test/date-fields.test.ts` proves it.
 - `dti-empty`: clearing empties both boxes and moves focus to the date box. A time typed first is held until a day joins it. A day alone takes `now`.
 
 ## How to get to it (user POV)

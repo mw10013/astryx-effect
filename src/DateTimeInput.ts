@@ -21,7 +21,9 @@
  * date, and text either field can't read, or a time out of range, reverts,
  * as `DateInput` and `TimeInput` describe. A typed day `min`, `max` or
  * `dateConstraints` refuses stays in the date box, invalid, and holds back a
- * form, as `DateInput`'s.
+ * form that uses the browser's checks, as `DateInput`'s. In a form with
+ * `novalidate` a submit button submits, and with no `name` here, no refused
+ * text posts.
  *
  * Left out: the preset-time list; the bottom sheet and the native pickers
  * under a finger; calendar systems other than Gregorian.
