@@ -8,6 +8,7 @@ A date box with a calendar popover and a time box, side by side under one label.
 - `dti-dismiss`: Escape, the calendar button and an outside press each close the calendar and change nothing.
 - `dti-type`: a typed day or time, or an arrow in the time box, updates its half of the value. An arrow drops typed time text.
 - `dti-bounds`: `min` and `max` limit the days, typed or picked, and limit the times on their own days.
+- `dti-form`: in a form, Enter commits a typed day and the next Enter submits. A refused day submits no form that uses the browser's checks. In a `novalidate` one, such as the kit's `Form`, Enter is held but a submit button submits, while the app still holds the old value. No example on the site has a form, so `test/date-fields.test.ts` proves it.
 - `dti-empty`: clearing empties both boxes and moves focus to the date box. A time typed first is held until a day joins it. A day alone takes `now`.
 
 ## How to get to it (user POV)
@@ -17,7 +18,7 @@ A date box with a calendar popover and a time box, side by side under one label.
   - "Sizes, 24-hour, status, loading and disabled" (`DateTimeInputStates.ts`): `Launch` shows `11/27/2026` and `21:15`. `Saving` (loading) and `Locked` are disabled and show `9:15 PM`.
 - `button "Open calendar"` opens `dialog "Choose date"`, and is named `Close calendar` while it is open. The page has four, so use `.first()` for Meeting's.
 - Format: `LOCALE` in `src/locale.ts` is `en`, so dates show as `12/03/2026`, days are named `Friday, December 4, 2026`, and times show as `10:30 AM`. The value is stored in UTC. The dates are fixed in the example, so they don't drift with the clock.
-- Browser test: `test/date-time-input.test.ts`, page `test/date-time-input-client/index.html`, with `?weekdays` for `dateConstraints` and `?unbounded` for no `min` or `max`. It writes `value=<YYYY-MM-DDTHH:mm|none> below=<count>` to an `<output>`.
+- Browser test: `test/date-time-input.test.ts`, page `test/date-time-input-client/index.html`, with `?weekdays` for `dateConstraints` and `?unbounded` for no `min` or `max`. It writes `value=<YYYY-MM-DDTHH:mm|none> below=<count>` to an `<output>`. `test/date-fields.test.ts`, page `test/date-fields-client/index.html` (`?field=date|date-time|date-range|calendar`, `&place=form|novalidate|dialog`), covers the date fields in a form and a dialog. It writes `value=<date> submits=[posts=<start> holds=<date>; …]` to an `<output>`.
 
 ## Driving it with Playwright CLI and inspect
 
@@ -131,6 +132,42 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
+**Page to the last month allowed.** Returns `["Previous month","true","closed"]`: the focused control once the button reaches the month that holds `min`, its `aria-disabled`, and the popover after Escape.
+
+```sh
+$B --raw run-code 'async (page) => {
+  await page.reload();
+  const dialog = page.getByRole("dialog", { name: "Choose date", exact: true });
+  const previous = dialog.getByRole("button", { name: "Previous month", exact: true });
+  await page.getByRole("button", { name: "Open calendar", exact: true }).first().click();
+  await page.waitForFunction(() => document.activeElement?.closest("[role=dialog]"));
+  await previous.click();
+  await dialog.getByRole("grid", { name: "November 2026", exact: true }).waitFor();
+  await page.waitForTimeout(300);
+  const out = await page.evaluate(() => [document.activeElement.getAttribute("aria-label") ?? document.activeElement.tagName, document.activeElement.getAttribute("aria-disabled")]);
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  return [...out, "closed"];
+}'
+```
+
+**Type a date, then press at once.** Returns `["Friday, November 27, 2026, selected","closed"]`: the focused day after a date in another month is typed and the calendar button gets a 0 ms press, then the popover after Escape.
+
+```sh
+$B --raw run-code 'async (page) => {
+  await page.reload();
+  const dialog = page.getByRole("dialog", { name: "Choose date", exact: true });
+  await page.getByRole("textbox", { name: "Meeting", exact: true }).fill("11/27/2026");
+  await page.getByRole("button", { name: "Open calendar", exact: true }).first().click();
+  await dialog.waitFor();
+  await page.waitForTimeout(400);
+  const focus = await page.evaluate(() => document.activeElement.getAttribute("aria-label") ?? document.activeElement.tagName);
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  return [focus, "closed"];
+}'
+```
+
 **Type and step each half.** Returns `[["12/03/2026","2:30 PM"],["12/07/2026","2:45 PM"],["12/07/2026","6:00 PM"],["12/07/2026","6:15 PM"]]`. The second pair follows ArrowUp in the time box, then a typed day. The third shows that 6 PM is allowed on a day before the last. The fourth follows a typed `2:00 pm`, ArrowUp and Tab: the step drops the text.
 
 ```sh
@@ -233,20 +270,20 @@ $B --raw run-code 'async (page) => {
 ```
 
 - **Read the messages.** `list_entries` with `"filter":"messages"` and `"limit":100` shows these rows. The paths nest, so match on the end of each path.
-  - `DateTimeInputMeeting[]/AstryxDateTimeInput[]/DatePicker[]`: `ClickedTrigger` on open, `PickedCalendar` on a pick, and `Dismissed` on Escape.
-  - `AstryxDateTimeInput[]/DatePicker[]/DateField[]/Calendar[]`: `FocusedDay`, one `PressedKey` per arrow, and `ClickedDay` for Enter.
+  - `DateTimeInputMeeting[]/AstryxDateTimeInput[]/AstryxDateEntry[]/DateField[]/DatePicker[]`: `ClickedTrigger` on open, `PickedCalendar` on a pick, and `Dismissed` on Escape.
+  - `AstryxDateTimeInput[]/AstryxDateEntry[]/DateField[]/DatePicker[]/DateField[]/Calendar[]`: `FocusedDay`, one `PressedKey` per arrow, and `ClickedDay` for Enter.
   - The same path plus `/TimeField[]`: `UpdatedInput` and `PressedEnter` for the time box.
-  - `AstryxDateTimeInput[]` (the port): `RequestedOpenDateTimeInput`, `PickedDateDateTimeInput`, `RequestedCloseDateTimeInput`, `CommittedTimeDateTimeInput` and `SteppedTimeDateTimeInput`. Each change then logs `Picked` on `DateTimeInputMeeting[]`.
+  - `AstryxDateTimeInput[]` (the port): `RequestedOpenDateTimeInput`, `SettledMonthDateTimeInput`, `PickedDateDateTimeInput`, `RequestedCloseDateTimeInput`, `CommittedTimeDateTimeInput` and `SteppedTimeDateTimeInput`. Each change then logs `Picked` on `DateTimeInputMeeting[]`.
 - **Read the key.** `get_entry` on `PressedKey` shows `"move": "nextDay"` for ArrowRight and `"nextWeek"` for ArrowDown. On `PickedDateDateTimeInput` it shows the picked `date` at midnight and the event `{"_tag": "Picked", "value": "2026-12-11T10:30:00.000Z"}`, which is where the day and the time join.
 - **End state.** After the keyboard pick, `get_state` on `DateTimeInputMeeting[]` returns `{"value": "2026-12-11T10:30:00.000Z"}`, and on `AstryxDateTimeInput[]` it returns `{"open": false, "isOpening": false, "month": "2026-12-01T00:00:00.000Z", "pendingTime": null, "timeFocused": false, "dropped": null, "refused": null}`. `pendingTime` is the time held for a day.
 - **Proof.** `$B screenshot --filename .verify/$RUN/date-time-input.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
-- **Regression.** `vp test run test/date-time-input.test.ts`, 6 cases. Add the bug's journey as a new case before the fix.
+- **Regression.** `vp test run test/date-time-input.test.ts test/date-fields.test.ts`: 19 tests. Add the bug's journey as a new case before the fix.
 - **Look.** `vp run parity --only DateTimeInput`: 30 cases. `date-time-input-clear`, `-disabled-value`, `-time-increment`, `-value`, `-value-12h` and `-value-24h-seconds` differ as expected, because the kit shows a numeric date where Astryx shows a long one.
 
 ## Gotchas
 
 - Emptying the date box clears the whole value, the time included. Emptying the time box does nothing: the time comes back on Enter.
-- While the popup is closed, the port gives the kit the month the next opening shows, not the Model's `month`. A month that changes as the popup opens logs `FocusedDay`, `BlurredDay`, then `SyncedMonth`, and leaves focus on the page's body, where arrows and Escape do nothing.
+- While the popup is closed, the port gives the kit the month the next opening shows, not the Model's `month`. The kit takes that month from a Subscription, so the popup opens on `SettledMonthDateTimeInput`, which `RequestedOpenDateTimeInput` causes once `SyncedMonth` had its turn. A log with `FocusedDay`, `BlurredDay`, then `SyncedMonth` means that focus fell to the page's body, where arrows and Escape do nothing.
 - A typed day `min`, `max` or `dateConstraints` refuses stays, with an error, until the next edit. A time out of range reverts on Enter, with no error. Text that isn't a date or a time stays on Enter and reverts on blur.
 - The calendar moves focus on an animation frame. Wait for the focused day before you press an arrow.
 - The behavior comes from the kit's `DatePicker` and `TimeField` (`node_modules/effect/src/ui/kit/DatePicker.ts` and `TimeField.ts`, whose JSDoc documents it). Joining the halves, the bounds, stepping and the held time are the port's, in `src/DateTimeInput.ts`. Don't edit `node_modules`.
