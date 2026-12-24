@@ -40,17 +40,19 @@ const greedyCover = <A>(
 const lockOf = (state: State) =>
   isEditable(state) ? "editable" : state.replace("-empty", "");
 
-const coverageKeyOf = (step: Step, { variant, state }: Journey) =>
-  "part" in step ? `${variant}/${state}` : lockOf(state);
+const stepMarksOf = (step: Step, { variant, state }: Journey) => {
+  if ("part" in step) {
+    return [`${variant}/${lockOf(state)} ${describeStep(step)}`];
+  }
+  return isEditable(state) ? [describeStep(step)] : [];
+};
 
 const marksOf = (journey: Journey) => [
   `${journey.variant}/${journey.place}/${journey.state}`,
-  ...journey.steps.map(
-    (step) => `${coverageKeyOf(step, journey)} ${describeStep(step)}`,
-  ),
+  ...journey.steps.flatMap((step) => stepMarksOf(step, journey)),
 ];
 
-/** The fewest journeys that, with the given ones, visit each setting and take each step. */
+/** The fewest journeys that, with the given ones, visit each setting, take each step while the field can be edited, and use each part in each kind of state. */
 export const spreadOf = (
   subject: Subject,
   given: readonly Journey[] = [],

@@ -60,7 +60,7 @@ One bug hides others, so rerun the port after each fix. `.behavior/latest/traces
 
 ## What runs when
 
-- `vp test run` checks that each port is a subject, exempt or pending, and drives the fixed set: for each subject, the fewest journeys that visit each setting and take each step where the field can be edited, is read-only and is disabled, and its witnesses.
+- `vp test run` checks that each port is a subject, exempt or pending, and drives the fixed set: for each subject, the fewest journeys that visit each setting, take each step where the field can be edited, and press, hover, drag or Tab to each part where it can be edited, is read-only and is disabled, and its witnesses. It leaves out most keys pressed in a read-only or disabled field, which the next command drives.
 - `vp run behavior --only <Name>` drives every journey of one port. Run it for each port a PR touches.
 - `vp run behavior` drives everything. Run it before a release and after an Effect or Astryx upgrade.
 
