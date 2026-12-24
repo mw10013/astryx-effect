@@ -1,26 +1,17 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `CheckboxInput`, ported from Astryx 0.7.23
- * `CheckboxInput/CheckboxInput.tsx` and `Indicator/CheckboxIndicator.tsx` to
- * an Effect UI view function over the kit's `Checkbox`. The label, the
- * description and the status box take `field.ts`'s copies of Astryx's
- * `FieldLabel` and `FieldStatus` looks.
+ * Astryx's `CheckboxInput`: the kit's `Checkbox` inside its `Field`, with the
+ * look of Astryx 0.7.23 `CheckboxInput/CheckboxInput.tsx` and
+ * `Indicator/CheckboxIndicator.tsx`.
  *
- * The behavior props, `key`, `props`, `onEmit` and `element`, are the kit's,
- * as `effect/ui/kit/Checkbox` documents them. The look props keep Astryx's
- * names.
+ * The behavior is the kit's, as `effect/ui/kit/Checkbox` and
+ * `effect/ui/kit/Field` document it.
  *
- * The kit's checkbox is a `<button role="checkbox">`, so the button is the
- * box Astryx draws as its indicator, where Astryx draws the box beside a
- * hidden native `<input>`; the focus ring is the button's own, on the same
- * box. Unlike Astryx's, a disabled checkbox is natively `disabled`, as the
- * kit makes it, so it leaves the tab order.
- *
- * Left out: the loading spinner and `aria-busy`; the touch hit band, the
- * press controller's paint and the long-press hold (the `:active` fill
- * stays); a click on the description toggling the box; the disabled
- * message's tooltip, which is a `title` on the row instead.
+ * Left out: the loading spinner and `aria-busy`; the touch presentation (the
+ * hit band, the press paint, the long-press hold); a click on the description
+ * toggling the box; the disabled message's tooltip, which is a `title` on the
+ * row instead.
  */
 
 import {
@@ -36,17 +27,15 @@ import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex
 import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
 import * as Checkbox from "effect/ui/kit/Checkbox";
+import * as Field from "effect/ui/kit/Field";
 import type * as View from "effect/ui/View";
 
 import {
-  type FieldStatusType,
+  fieldLabel,
+  type FieldLookStatusType,
+  fieldStatus,
   type FormLayoutDefaults,
-  labelStyles,
-  resolveOptionality,
-  statusColorStyles,
-  statusStyles,
 } from "./field.ts";
-import { Icon } from "./Icon.ts";
 import { indicatorScope } from "./indicatorMarkers.stylex";
 import {
   classOf,
@@ -240,7 +229,7 @@ export interface CheckboxInputLookProps<M> {
   readonly description?: string | undefined;
   /** Shows "Optional" after the label; wins over `isRequired`. */
   readonly isOptional?: boolean | undefined;
-  /** Shows "Required" after the label, and is the kit's `required`. */
+  /** Shows "Required" after the label; the kit's `required`. */
   readonly isRequired?: boolean | undefined;
   /**
    * The `FormLayout` the checkbox sits in, which its fields callback hands
@@ -252,12 +241,12 @@ export interface CheckboxInputLookProps<M> {
   readonly size?: CheckboxInputSize | undefined;
   /** Drawn before the label text, such as an `Icon` of size `sm`. */
   readonly labelIcon?: View.Input<M> | undefined;
-  /**
-   * Draws a message box below the checkbox, which describes it; an `error`
-   * marks it invalid.
-   */
+  /** A warning's or a success's message, drawn below the checkbox. */
   readonly status?:
-    | { readonly type: FieldStatusType; readonly message?: string | undefined }
+    | {
+        readonly type: FieldLookStatusType;
+        readonly message?: string | undefined;
+      }
     | undefined;
   /** Why the checkbox is disabled, shown as the row's `title` while it is. */
   readonly disabledMessage?: string | undefined;
@@ -267,18 +256,20 @@ export interface CheckboxInputLookProps<M> {
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
 
-/** The kit's `Checkbox` options, and the caller's button. */
+/** The kit's `Checkbox` and `Field` options, and the text of `Field`'s error. */
 export interface CheckboxInputBehaviorProps<M> extends Pick<
   View.Child.Options<never, Checkbox.CheckboxEvents, M>,
   "key" | "onEmit"
 > {
-  /** The kit's props; `required` is `isRequired`. */
-  readonly props: Omit<Checkbox.CheckboxProps, "required">;
   /**
-   * The caller's `h.button`, to set a ref, a handler or stack a kit part on
-   * it. `h.button` when left out.
+   * `Checkbox`'s props and `Field`'s `invalid`. `isRequired` is the kit's
+   * `required`. A `CheckboxGroup`'s `parent` names the `id`s that its members
+   * set here.
    */
-  readonly element?: ElementOf<M, "button"> | undefined;
+  readonly props: Omit<Checkbox.CheckboxProps, "required"> &
+    Pick<Field.FieldProps, "invalid">;
+  /** The kit's error part while `props.invalid`; "Invalid value", hidden, when left out. */
+  readonly error?: string | undefined;
 }
 
 export type CheckboxInputProps<M> = CheckboxInputLookProps<M> &
@@ -290,7 +281,10 @@ export const CheckboxInputOmittedProps = {
     reason: "The kit's `props.checked` and `props.indeterminate`.",
   },
   onChange: { rule: "kit-owns-it", reason: "The kit's `Toggled` event." },
-  isDisabled: { rule: "kit-owns-it", reason: "The kit's `props.disabled`." },
+  isDisabled: {
+    rule: "kit-owns-it",
+    reason: "`Checkbox`'s and `Field`'s `props.disabled`.",
+  },
   isReadOnly: { rule: "kit-owns-it", reason: "The kit's `props.readOnly`." },
   htmlName: { rule: "kit-owns-it", reason: "The kit's `props.name`." },
   changeAction: {
@@ -304,222 +298,166 @@ export const CheckboxInputOmittedProps = {
   },
   onFocus: {
     rule: "kit-owns-it",
-    reason: "A focus handler goes on the caller's `element`.",
+    reason: "The kit's `Field` handles the checkbox's focus.",
   },
   onBlur: {
     rule: "kit-owns-it",
-    reason: "A blur handler goes on the caller's `element`.",
+    reason: "The kit's `Field` handles the checkbox's blur.",
   },
   ref: sharedOmissions.ref,
 } satisfies OmittedProps;
 
-const size = (value: SizeValue | undefined) =>
-  typeof value === "number" ? `${String(value)}px` : value;
+type CheckboxParts = Parameters<
+  Parameters<typeof Checkbox.Checkbox>[1]["view"]
+>[0];
 
 /**
- * A labelled checkbox with Astryx's look. A click on the box or the label,
- * or Space on the focused box, emits the kit's `Toggled` with the value to
- * store; Enter does nothing.
+ * The kit checkbox's `root` as Astryx's box and marks, without a label, for a
+ * port that draws its own. It is drawn on `button`, which carries the field's
+ * part, and takes its hover and press from the `indicatorScope` around it.
+ */
+export const checkboxBox = <M>(
+  h: Html.H<M>,
+  checkbox: CheckboxParts,
+  button: ElementOf<M, "button">,
+  size: CheckboxInputSize,
+) => {
+  const isMarked = checkbox.checked || checkbox.indeterminate;
+  return withStyleX(elementOf(h, "div"), [
+    styles.checkboxWrapper,
+    !checkbox.disabled && styles.indicatorPressOverlay,
+  ]).children(
+    withStyleX(
+      withThemeProps(checkbox.root(button), "checkbox-indicator", { size }),
+      [
+        focusOutlineStyles.focusVisible,
+        boxStyles.box,
+        boxSizeStyles[size],
+        isMarked ? boxStyles.checked : boxStyles.unchecked,
+        checkbox.disabled && boxStyles.disabled,
+        checkbox.disabled && !isMarked && boxStyles.disabledUnchecked,
+      ],
+    ).children(
+      withThemeProps(
+        h.svg.class(
+          classOf([
+            boxStyles.checkmark,
+            checkmarkSizeStyles[size],
+            checkbox.checked &&
+              !checkbox.indeterminate &&
+              boxStyles.checkmarkVisible,
+          ]),
+        ),
+        "checkbox-indicator-check",
+        { size },
+      )
+        .attrs({ viewBox: "0 0 10 10", "aria-hidden": "true" })
+        .children(
+          h.path.attrs({
+            d: "M8.5 2.5L4 7.5L1.5 5",
+            stroke: "currentColor",
+            "stroke-width": "1.5",
+            fill: "none",
+            "stroke-linecap": "round",
+            "stroke-linejoin": "round",
+          }),
+        ),
+      withStyleX(
+        withThemeProps(elementOf(h, "span"), "checkbox-indicator-dash", {
+          size,
+        }),
+        [
+          boxStyles.indeterminateMark,
+          indeterminateSizeStyles[size],
+          checkbox.indeterminate && boxStyles.indeterminateMarkVisible,
+        ],
+      ),
+    ),
+  );
+};
+
+/**
+ * A labelled checkbox with Astryx's look. Draws the box, the label beside it
+ * with the description below it, and the message box below the row; the kit's
+ * `Field` keeps whether the checkbox has focus, so a view that draws several
+ * gives each its own `key`.
  */
 export const CheckboxInput = <M>(
   h: Html.H<M>,
   props: CheckboxInputProps<M>,
 ) => {
-  const boxSize = props.size ?? "md";
-  const isLabelHidden = props.isLabelHidden === true;
-  const isRequired = props.isRequired === true;
-  const { description, status } = props;
-  const message = status?.message ?? "";
-  const idKey = props.key ?? props.label;
-  const id = props.props.id ?? h.id("checkbox-input", idKey);
-  const descriptionId = h.id("checkbox-input-description", idKey);
-  const statusId = h.id("checkbox-input-status", idKey);
-  const describedBy = [
-    description === undefined ? undefined : descriptionId,
-    message === "" ? undefined : statusId,
-  ].filter((part) => part !== undefined);
-  return Checkbox.Checkbox(h, {
+  const size = props.size ?? "md";
+  const statusId = h.id("checkbox-input-status", props.key ?? props.label);
+  return Field.Field(h, {
     key: props.key,
-    props: { ...props.props, id, required: isRequired },
-    onEmit: props.onEmit,
-    view: (checkbox) => {
-      // The kit's, so a disabled `CheckboxGroup` around it disables it too.
-      const isDisabled = checkbox.disabled;
-      const isChecked = checkbox.checked && !checkbox.indeterminate;
-      const isMarked = checkbox.checked || checkbox.indeterminate;
-      // After the part, so Astryx's `data-checked="checked"` replaces the
-      // kit's empty flag.
-      const box = withThemeProps(
-        checkbox.root(
-          withStyleX(props.element ?? h.button, [
-            focusOutlineStyles.focusVisible,
-            boxStyles.box,
-            boxSizeStyles[boxSize],
-            isMarked ? boxStyles.checked : boxStyles.unchecked,
-            isDisabled && boxStyles.disabled,
-            isDisabled && !isMarked && boxStyles.disabledUnchecked,
-          ])
-            // Only what is set: an unset one would clear a kit part's on
-            // the caller's `element`, such as a field `member`'s.
-            .attrs(
-              Object.fromEntries(
-                Object.entries({
-                  "aria-describedby":
-                    describedBy.length === 0
-                      ? undefined
-                      : describedBy.join(" "),
-                  "aria-invalid":
-                    status?.type === "error"
-                      ? "true"
-                      : isRequired
-                        ? "false"
-                        : undefined,
-                }).filter(([, value]) => value !== undefined),
-              ),
-            ),
-        ),
-        "checkbox-indicator",
-        {
-          size: boxSize,
-          checked: checkbox.indeterminate
-            ? "indeterminate"
-            : checkbox.checked
-              ? "checked"
-              : undefined,
-          disabled: isDisabled ? "disabled" : undefined,
-        },
-      ).children(
-        withThemeProps(
-          h.svg.class(
-            classOf([
-              boxStyles.checkmark,
-              checkmarkSizeStyles[boxSize],
-              isChecked && boxStyles.checkmarkVisible,
-            ]),
-          ),
-          "checkbox-indicator-check",
-          { size: boxSize },
-        )
-          .attrs({ viewBox: "0 0 10 10", "aria-hidden": "true" })
-          .children(
-            h.path.attrs({
-              d: "M8.5 2.5L4 7.5L1.5 5",
-              stroke: "currentColor",
-              "stroke-width": "1.5",
-              fill: "none",
-              "stroke-linecap": "round",
-              "stroke-linejoin": "round",
-            }),
-          ),
-        withStyleX(
-          withThemeProps(elementOf(h, "span"), "checkbox-indicator-dash", {
-            size: boxSize,
-          }),
-          [
-            boxStyles.indeterminateMark,
-            indeterminateSizeStyles[boxSize],
-            checkbox.indeterminate && boxStyles.indeterminateMarkVisible,
-          ],
-        ),
-      );
-      const { marker } = resolveOptionality(props);
-      const label = withStyleX(
-        withThemeProps(
-          withThemeProps(elementOf(h, "label"), "checkbox-label", {}),
-          "field-label",
-          {},
-        ),
-        [
-          labelStyles.label,
-          isDisabled && labelStyles.labelDisabled,
-          isLabelHidden && labelStyles.srOnly,
-        ],
-      )
-        .attr("for", id)
-        .children(
-          props.labelIcon !== undefined &&
-            withStyleX(elementOf(h, "span"), styles.labelIcon).children(
-              props.labelIcon,
-            ),
-          props.label,
-          marker !== null &&
-            withStyleX(
-              elementOf(h, "span"),
-              labelStyles.optionalRequired,
-            ).children(
-              h.span.attr("aria-hidden", "true").children(" ∙ "),
-              marker,
-            ),
-        );
-      return withStyleX(
-        withThemeProps(elementOf(h, "div"), "checkbox-input", {
-          size: boxSize,
-        }),
-        [props.xstyle],
-        { width: size(props.width) },
-      ).children(
-        withStyleX(elementOf(h, "div"), [
-          styles.container,
-          isLabelHidden && styles.containerLabelHidden,
-          !isDisabled && indicatorScope,
-        ])
-          .attr("title", isDisabled ? props.disabledMessage : undefined)
-          .children(
-            withStyleX(elementOf(h, "div"), [
-              styles.checkboxWrapper,
-              !isDisabled && styles.indicatorPressOverlay,
-            ]).children(box),
-            withStyleX(elementOf(h, "div"), styles.labelWrapper).children(
-              description === undefined
-                ? label
-                : withStyleX(elementOf(h, "div"), [
-                    labelStyles.labelGroup,
-                    isLabelHidden && labelStyles.labelGroupHidden,
-                  ]).children(
-                    label,
-                    withStyleX(elementOf(h, "span"), [
-                      labelStyles.description,
-                      isLabelHidden && labelStyles.srOnly,
-                    ])
-                      .attr("id", descriptionId)
-                      .children(description),
-                  ),
-            ),
-          ),
-        status !== undefined &&
-          message !== "" &&
-          withStyleX(
-            withThemeProps(elementOf(h, "div"), "field-status", {
-              type: status.type,
-              variant: "detached",
-            }),
-            [
-              statusStyles.base,
-              statusStyles.detached,
-              statusColorStyles[status.type],
-            ],
-          )
-            .attr("id", statusId)
-            .attr("role", status.type === "error" ? "alert" : "status")
-            .children(
-              withStyleX(
-                elementOf(h, "span"),
-                statusStyles.detachedContent,
-              ).children(
-                withStyleX(
-                  elementOf(h, "span"),
-                  statusStyles.detachedIcon,
-                ).children(
-                  withThemeProps(
-                    Icon(h, { icon: status.type, size: "sm" }),
-                    "field-status-icon",
-                    { type: status.type },
-                  ),
-                ),
-                h.span.children(message),
-              ),
-            ),
-      );
+    props: {
+      id: props.props.id,
+      disabled: props.props.disabled,
+      invalid: props.props.invalid,
+      described: props.description !== undefined,
     },
+    view: (field) =>
+      Checkbox.Checkbox(h, {
+        props: {
+          ...props.props,
+          disabled: field.disabled,
+          required: props.isRequired === true && props.isOptional !== true,
+        },
+        onEmit: props.onEmit,
+        view: (checkbox) => {
+          // The checkbox's, so a disabled `CheckboxGroup` around it counts too.
+          const isDisabled = checkbox.disabled;
+          const { describedBy, box } = fieldStatus(h, field, {
+            id: statusId,
+            error: props.error,
+            status: props.status,
+            variant: "detached",
+          });
+          return withStyleX(
+            withThemeProps(field.root(h.div), "checkbox-input", { size }),
+            [props.xstyle],
+            {
+              width:
+                typeof props.width === "number"
+                  ? `${String(props.width)}px`
+                  : props.width,
+            },
+          ).children(
+            withStyleX(elementOf(h, "div"), [
+              styles.container,
+              props.isLabelHidden === true && styles.containerLabelHidden,
+              !isDisabled && indicatorScope,
+            ])
+              .attr("title", isDisabled ? props.disabledMessage : undefined)
+              .children(
+                checkboxBox(
+                  h,
+                  checkbox,
+                  field.control(h.button).attr("aria-describedby", describedBy),
+                  size,
+                ),
+                withStyleX(elementOf(h, "div"), styles.labelWrapper).children(
+                  fieldLabel(h, field, {
+                    element: withThemeProps(
+                      field.label(h.label),
+                      "checkbox-label",
+                      {},
+                    ),
+                    look: props,
+                    isDisabled,
+                    icon:
+                      props.labelIcon === undefined
+                        ? undefined
+                        : withStyleX(
+                            elementOf(h, "span"),
+                            styles.labelIcon,
+                          ).children(props.labelIcon),
+                  }),
+                ),
+              ),
+            box,
+          );
+        },
+      }),
   });
 };

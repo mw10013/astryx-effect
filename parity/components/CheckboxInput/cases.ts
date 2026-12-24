@@ -5,11 +5,11 @@ import type {
 import type { Case, Node } from "#parity/cases.ts";
 import { ringRoom, STAR, STATES, W } from "#parity/shared/cases.ts";
 
-// Without `onEmit`, which each host wires on its own, the caller's element,
-// the StyleX styles and the key; a text label icon.
+// Without `onEmit`, which each host wires on its own, the StyleX styles and
+// the key; a text label icon.
 type CheckboxInputProps = Omit<
   PortCheckboxInputProps<never>,
-  "onEmit" | "element" | "xstyle" | "key" | "labelIcon"
+  "onEmit" | "xstyle" | "key" | "labelIcon"
 > & { readonly labelIcon?: string | undefined };
 
 declare module "#parity/cases.ts" {
@@ -38,7 +38,6 @@ const CHECKED = {
   checked: { checked: true },
   indeterminate: { indeterminate: true },
 } as const;
-const STATUSES = ["error", "warning", "success"] as const;
 
 export const cases: readonly Case[] = [
   ...CHECKBOX_SIZES.flatMap((size) =>
@@ -105,7 +104,15 @@ export const cases: readonly Case[] = [
     width: W,
     node: checkboxInput({ width: 160, label: "A long label that wraps" }),
   },
-  ...STATUSES.map((type) => ({
+  {
+    id: "checkbox-input-status-error",
+    width: W,
+    node: checkboxInput({
+      props: { invalid: true },
+      error: "The error message",
+    }),
+  },
+  ...(["warning", "success"] as const).map((type) => ({
     id: `checkbox-input-status-${type}`,
     width: W,
     node: checkboxInput({ status: { type, message: `The ${type} message` } }),

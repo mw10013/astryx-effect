@@ -12,6 +12,7 @@ import * as Locator from "effect/ui/testing/Locator";
 import * as TestHost from "effect/ui/testing/TestHost";
 import type * as View from "effect/ui/View";
 
+import { CheckboxInput } from "#astryx-effect/CheckboxInput.ts";
 import { CheckboxList } from "#astryx-effect/CheckboxList.ts";
 import { DateInput } from "#astryx-effect/DateInput.ts";
 import { DateRangeInput } from "#astryx-effect/DateRangeInput.ts";
@@ -45,6 +46,8 @@ type Draw = (
 ) => View.Input<never>;
 
 const FIELDS: Readonly<Record<string, Draw>> = {
+  CheckboxInput: (h, state) =>
+    CheckboxInput(h, { ...look, props: { ...state, checked: false } }),
   CheckboxList: (h, state) =>
     CheckboxList(h, { ...look, props: { ...state, value: ["ada"] } }, items),
   DateInput: (h, state) =>

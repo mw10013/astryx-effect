@@ -31,9 +31,9 @@ export const showcase: Showcase = {
     },
     {
       id: "states",
-      title: "Status, read-only and disabled",
+      title: "Error, read-only and disabled",
       description:
-        "A status message that follows the value, a read-only checkbox that keeps focus, and a disabled one with its reason as a title.",
+        "An error while the checkbox is off and a success message once on, a read-only checkbox that keeps focus, and a disabled one with its reason as a title.",
       code: checkboxInputStatesCode,
       render: (h) => CheckboxInputStates(h, {}),
     },
