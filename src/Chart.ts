@@ -1,76 +1,12 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Chart`, ported from `@astryxdesign/charts` 0.7.24-canary.ge73b067
- * `Chart.tsx`, to an Effect UI component: marks against one x and one y scale,
- * a grid below them and axes above, in Astryx's SVG.
+ * Astryx's `Chart`: marks against one x and one y scale, with the look of
+ * `@astryxdesign/charts` 0.7.24-canary.ge73b067 `Chart.tsx`. The props are data
+ * where Astryx takes elements.
  *
- * Astryx measures its root and draws nothing until it has a width. This
- * chart draws at once: `chartLayout.ts` lays x out in fractions of the plot
- * until a mount on the root reports the width (`MeasuredWidth`), so the
- * server's HTML and the first paint are already the chart. The grid, the
- * marks and the axis lines each sit in a nested `<svg>` whose `viewBox` is
- * the plot in those units, stretched over the plot's width; once measured,
- * the units are pixels, the `viewBox` maps them one to one, and the numbers
- * are Astryx's. Before that, strokes keep their width with
- * `vector-effect="non-scaling-stroke"`, dots are round-capped zero-length
- * paths, which stay round under the stretch, and bars draw square corners,
- * since their radius clamps to a fraction of a pixel. An error bar's caps turn
- * upright: a stroke as tall as the bar's stroke is wide, drawn `capWidth`
- * wide. A reference line's label is text, which must not stretch: it sits
- * after the marks in the frame the axis labels use, its x a CSS `clamp()` of
- * the plot's width. On a numeric x, the measured scale insets its ends by the
- * dots' radius, so the label, like the marks, moves by up to that once measured.
- *
- * The props are data: marks come from `line()`, `area()`, `bar()`, `dot()`,
- * `referenceLine()`, `errorBar()` and `band()` in `chartMarks.ts`, and the
- * grid and the axes are `ChartGrid`'s and `ChartAxis`'s props, where Astryx
- * takes their elements. As in Astryx, the utility marks, a reference line, an
- * error bar and a band, are left out of the image's name and the data table.
- *
- * With `tooltip`, the chart owns the active point: a transparent column per
- * point, the stretch of x where that point is the nearest, sends `Hovered`
- * as the pointer enters it, and the plot sends `Left` as the pointer leaves,
- * so the message log shows each change of the active point and a caller
- * wires nothing. `ChartTooltip.ts` draws what the active point shows. Once
- * measured, a chart whose primary series are all dots is in Astryx's point
- * mode: one transparent rect over the plot takes the pointer in place of the
- * columns, and its `TrackPointer` mount picks as Astryx does, from the
- * pointer's native type, buttons and pressure. A hovering mouse or pen makes
- * the nearest dot within its radius plus 8px active, and none beyond every
- * reach; a touch or a pen in contact makes the row of the column under it
- * active.
- *
- * With `tooltip`, the chart's image also takes focus, with Astryx's focus
- * ring, and the keyboard moves the same active point, which Astryx's
- * pointer-only tooltip has no way to do: ArrowRight and ArrowLeft step to the
- * next and previous point, the first ArrowRight picking the first, and Home
- * and End to the first and last. A row chart steps through its columns' points,
- * a point-mode chart through its dots by x. Escape, or focus leaving, clears a
- * point the keyboard picked, and a polite live region reads out the card's
- * text each time a key moves it.
- *
- * With `isPointPressable`, the same columns take a pointer cursor, and a
- * click on one emits `ChartEvents.PressedPoint` with the row's index in
- * `data` and its x value as it is, where Astryx takes `interactions`
- * children. A parent maps it with `onEmit`, say to open a page filtered to
- * the pressed category. The columns are drawn without `tooltip` too. Above
- * them, each bar's box, cut where it crosses a column's edge, takes a click
- * on that bar and adds its series' key, so a grouped or stacked bar tells
- * which one was pressed; each piece hovers its own column's point. In point
- * mode a click presses what the pointer picks there: a dot, with its series'
- * key, or else the row of the column under it. Enter presses the active
- * point.
- *
- * Around the plot, as in Astryx: a title and subtitle above it, a
- * `ChartLegend` on any side, where one beside it takes the width from the
- * plot and so moves the width mount onto the plot's own box, and a visually
- * hidden table of the data, up to 100 values. The formats are
- * `chartFormat.ts`'s, as data.
- *
- * Effect UI has no SVG `<title>` or `<desc>`, so the chart's image takes its
- * name from `aria-label` alone and its description from the visible
- * subtitle, through `aria-describedby`.
+ * Effect UI has no SVG `<title>` or `<desc>`, so the image takes its name from
+ * `aria-label` and its description from the visible subtitle.
  */
 
 import { spacingVars } from "@astryxdesign/core/theme/tokens.stylex";
@@ -83,6 +19,8 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
+import * as HtmlMount from "effect/ui/html/HtmlMount";
+import * as ListNavigation from "effect/ui/kit/ListNavigation";
 import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 
@@ -224,9 +162,14 @@ const ChartActive = Schema.Struct({
 });
 type ChartActive = typeof ChartActive.Type;
 
-const StepKey = Schema.Literals(["ArrowRight", "ArrowLeft", "Home", "End"]);
-type StepKey = typeof StepKey.Type;
-const ChartKey = Schema.Union([StepKey, Schema.Literals(["Escape", "Enter"])]);
+const ChartKey = Schema.Literals([
+  "ArrowRight",
+  "ArrowLeft",
+  "Home",
+  "End",
+  "Escape",
+  "Enter",
+]);
 
 const ChartMessage = UiSchema.TaggedEnum({
   MeasuredWidth: { width: Schema.Number },
@@ -266,59 +209,6 @@ const currentActive = (plot: Layout, active: ChartActive | null) =>
   )
     ? active
     : null;
-
-/**
- * The point a step key moves to among `targets`: the next or previous, the
- * first or last. With none active, ArrowRight picks the first and ArrowLeft
- * the last.
- */
-const steppedTarget = (
-  targets: readonly ChartTarget[],
-  active: ChartActive | null,
-  key: StepKey,
-) => {
-  const last = targets.length - 1;
-  const at =
-    active === null
-      ? -1
-      : targets.findIndex(
-          (target) =>
-            target.index === active.index &&
-            target.series === active.series &&
-            target.mode === active.mode,
-        );
-  const position = Match.value(key).pipe(
-    Match.when("Home", () => 0),
-    Match.when("End", () => last),
-    Match.when("ArrowRight", () => (at < 0 ? 0 : Math.min(at + 1, last))),
-    Match.when("ArrowLeft", () => (at < 0 ? last : Math.max(at - 1, 0))),
-    Match.exhaustive,
-  );
-  return targets[position];
-};
-
-/** Reports the chart root's content width on each resize. */
-export const MeasureChartWidth = Mount.makeStream(
-  "Chart.MeasureWidth",
-  {},
-  (root: HTMLElement) =>
-    Stream.callback<number>((queue) =>
-      Effect.acquireRelease(
-        Effect.sync(() => {
-          const observer = new ResizeObserver(([entry]) => {
-            if (entry !== undefined)
-              Queue.offerUnsafe(queue, entry.contentRect.width);
-          });
-          observer.observe(root);
-          return observer;
-        }),
-        (observer) =>
-          Effect.sync(() => {
-            observer.disconnect();
-          }),
-      ),
-    ).pipe(Stream.changes),
-);
 
 /** What `TrackPointer` picks from, in plot pixels. */
 const PointerArgs = Schema.Struct({
@@ -934,7 +824,14 @@ export const Chart = Html.component({
           ),
         );
       }
-      const target = steppedTarget(chartTargets(plot), active, key);
+      const targets = chartTargets(plot);
+      const position = ListNavigation.target(key, {
+        at: targets.findIndex((target) => isSameTarget(target, active)),
+        last: targets.length - 1,
+        orientation: "horizontal",
+        loop: "none",
+      });
+      const target = position === undefined ? undefined : targets[position];
       return target === undefined
         ? $.model
         : $.evolve({
@@ -1120,8 +1017,8 @@ export const Chart = Html.component({
       if (key === "Enter" && (!pressable || active === null)) return undefined;
       return ChartMessage.PressedKey({ key });
     };
-    const measure = MeasureChartWidth().pipe(
-      Mount.map((width) => ChartMessage.MeasuredWidth({ width })),
+    const measure = HtmlMount.Size().pipe(
+      Mount.map(({ width }) => ChartMessage.MeasuredWidth({ width })),
     );
     const image = h.svg
       .attrs({

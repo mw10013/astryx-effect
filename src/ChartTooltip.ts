@@ -1,30 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `ChartTooltip`, ported from `@astryxdesign/charts`
- * 0.7.24-canary.ge73b067 `ChartTooltip.tsx` and `tooltip.ts`: at the hovered
- * row, a crosshair through it, or a soft column over a bar chart's band, a ring
- * on each series' point but a bar's, and a card with the row's x and each
- * series' value. A utility mark gets no ring and no line in the card, though
- * its points count toward the nearest row, as in Astryx. Astryx's tooltip is
- * `Chart`'s `tooltip` prop or a child it reads the chart's context from; here
- * it is `Chart`'s `tooltip` prop, this config, and `Chart` holds the active
- * point and draws it.
- *
- * Astryx places the card in its fixed layer by measuring it: right of the
- * point, flipped left when it would leave the viewport, kept 8px inside.
- * Here the card is a manual popover the kit's `trackPosition` places the
- * same way, against an anchor at the active point.
- *
- * Point mode, as Astryx's `pointPick.ts`: on a measured chart whose primary
- * series are all dots, the active point is one dot, which a hovering mouse
- * or pen picks within its radius plus 8px, `Chart` reading the pointer's
- * native buttons and pressure as Astryx does. The card shows that series
- * alone, centered beside the dot, with a ring on it and no crosshair. A touch
- * or a pen in contact keeps the row's tooltip.
- *
- * `Chart` also moves the active point by keyboard, which Astryx's tooltip,
- * pointer-only, lacks; the card follows it as it follows the pointer.
+ * Astryx's `ChartTooltip`: what `Chart` draws at its active point, a card the
+ * kit's `Positioning` places, with the look of `@astryxdesign/charts`
+ * 0.7.24-canary.ge73b067 `ChartTooltip.tsx` and `tooltip.ts`.
  *
  * Left out: `render`, a function, and `series`, which `Chart` passes.
  */
@@ -39,7 +18,7 @@ import {
 } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
 import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
+import * as Component from "effect/ui/Component";
 import type * as Html from "effect/ui/html/Html";
 import * as Positioning from "effect/ui/kit/Positioning";
 import * as Mount from "effect/ui/Mount";
@@ -338,14 +317,6 @@ export const ChartTooltipMarks = <M>(
   return [indicator, ...dots, anchor];
 };
 
-/** Places the card against its anchor and reports nothing back. */
-export const PlaceTooltip = Mount.makeStream(
-  "Chart.PlaceTooltip",
-  { args: Positioning.TrackPositionArgs },
-  (node: HTMLElement, args, changes) =>
-    Positioning.trackPosition(node, args, changes).pipe(Stream.drain),
-);
-
 const PLACEMENTS = {
   auto: { side: "right", align: "start", avoid: "flip" },
   right: { side: "right", align: "start", avoid: "shift" },
@@ -353,11 +324,6 @@ const PLACEMENTS = {
   top: { side: "top", align: "center", avoid: "shift" },
 } as const;
 
-/**
- * Where `PlaceTooltip` puts the card against the anchor with id `anchorId`:
- * Astryx's placement, 8px from the point and from the viewport's edges, and
- * centered on a picked dot.
- */
 export const placeTooltipArgs = (
   anchorId: string,
   placement: ChartTooltipPlacement = "auto",
@@ -446,21 +412,16 @@ export const ChartTooltipCard = <M>(
     target.mode,
   );
   const [only] = rows;
-  return withStyleX(
-    elementOf(h, "div"),
-    [layerTextReset.reset, overlayPaddingReset.reset, styles.card],
-    // `Positioning.positionerStyle`'s declarations, which `trackPosition`
-    // writes `left` and `top` beside.
-    {
-      position: args.positionMethod,
-      inset: "auto",
-      margin: "0",
-      "--available-width": "100vw",
-      "--available-height": "100vh",
-    },
-  )
+  return withStyleX(elementOf(h, "div"), [
+    layerTextReset.reset,
+    overlayPaddingReset.reset,
+    styles.card,
+  ])
+    .attr("style", Positioning.positionerStyle(args.positionMethod))
     .popover("manual", true)
-    .onMount(PlaceTooltip(args))
+    .onMount(
+      Positioning.TrackPosition(args).pipe(Mount.map(() => Component.noop)),
+    )
     .children(
       elementOf(h, "div")
         .attr("role", "tooltip")

@@ -29,12 +29,14 @@ import { Selector } from "./Selector.ts";
 import { SideNav, type SideNavRenderMode } from "./SideNav.ts";
 import { SideNavHeading } from "./SideNavHeading.ts";
 import { SideNavItem } from "./SideNavItem.ts";
+import { Slider } from "./Slider.ts";
 import { Spinner, type SpinnerProps } from "./Spinner.ts";
 import { Stack } from "./Stack.ts";
 import { sortTableData, Table, type TableSortState } from "./Table.ts";
 import { Text } from "./Text.ts";
 import { TextInput, type TextInputProps } from "./TextInput.ts";
 import { Thumbnail } from "./Thumbnail.ts";
+import { Token } from "./Token.ts";
 import { TopNav } from "./TopNav.ts";
 import { TopNavHeading } from "./TopNavHeading.ts";
 import { TopNavItem } from "./TopNavItem.ts";
@@ -810,6 +812,41 @@ it.effect("InputGroup draws two keyed NumberInputs", () =>
     );
     assert.include(html, 'aria-label="Range From"');
     assert.include(html, 'aria-label="Range To"');
+  }),
+);
+
+it.effect("Slider names a range by its label, and each thumb by its end", () =>
+  Effect.gen(function* () {
+    const html = yield* renderView((h) =>
+      Slider(h, { label: "Price", props: { value: [20, 80] } }),
+    );
+    const legend = attrOf(html, "div", "aria-labelledby");
+    assert.match(html, new RegExp(`id="${legend ?? ""}"[^>]*>Price<`, "u"));
+    assert.include(html, 'aria-label="Minimum value"');
+    assert.include(html, 'aria-label="Maximum value"');
+  }),
+);
+
+it.effect("Token disables its press and remove buttons with it", () =>
+  Effect.gen(function* () {
+    const TagMessage = UiSchema.TaggedEnum({ Pressed: {}, Removed: {} });
+    const Tag = Html.component({
+      name: "Tag",
+      model: Schema.Struct({}),
+      message: TagMessage,
+    }).make({
+      init: () => ({}),
+      update: ($) => $.model,
+      view: (h) =>
+        Token(h, {
+          label: "Design",
+          isDisabled: true,
+          onPress: TagMessage.Pressed(),
+          onRemove: TagMessage.Removed(),
+        }),
+    });
+    const { html } = yield* HtmlServer.renderToHtml(Tag, {});
+    assert.lengthOf(html.match(/<button [^>]*\sdisabled[\s=>]/gu) ?? [], 2);
   }),
 );
 

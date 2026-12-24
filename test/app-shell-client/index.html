@@ -13,6 +13,7 @@
       import * as Schema from "effect/Schema";
       import * as BrowserHost from "effect/ui/html/BrowserHost";
       import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
 
       import { AppShell } from "../../src/AppShell.ts";
       import { SideNav } from "../../src/SideNav.ts";
@@ -25,14 +26,23 @@
       const search = new URLSearchParams(location.search);
       const form = search.get("topNav");
       const hasSideNav = search.get("sideNav") !== "none";
+      const ShellMessage = UiSchema.TaggedEnum({
+        RequestedOpenNav: {},
+        RequestedCloseNav: {},
+        PickedPage: {},
+      });
       const Shell = Html.component({
         name: "Shell",
-        model: Schema.Struct({}),
-        message: Schema.Never,
+        model: Schema.Struct({ isNavOpen: Schema.Boolean }),
+        message: ShellMessage,
       }).make({
-        init: () => ({}),
-        update: ($) => $.model,
-        view: (h) => {
+        init: () => ({ isNavOpen: false }),
+        update: {
+          RequestedOpenNav: ($) => $.evolve({ isNavOpen: true }),
+          RequestedCloseNav: ($) => $.evolve({ isNavOpen: false }),
+          PickedPage: ($) => $.evolve({ isNavOpen: false }),
+        },
+        view: (h, model) => {
           // The bar puts nothing in the drawer.
           const bar = (renderMode) =>
             renderMode?.startsWith("drawer")
@@ -53,7 +63,7 @@
                             renderMode,
                             label: "Organizations",
                             href: "#organizations",
-                          }),
+                          }).on("click", ShellMessage.PickedPage()),
                           endContent: "ada@example.com",
                         })
                     : undefined,
@@ -67,6 +77,13 @@
                     }),
                   })
               : undefined,
+            mobileNav: {
+              props: { open: model.isNavOpen },
+              onEmit: {
+                RequestedOpen: () => ShellMessage.RequestedOpenNav(),
+                RequestedClose: () => ShellMessage.RequestedCloseNav(),
+              },
+            },
             children: "Main",
           });
         },

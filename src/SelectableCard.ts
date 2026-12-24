@@ -1,27 +1,15 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `SelectableCard`, ported from Astryx 0.7.23
- * `SelectableCard/SelectableCard.tsx` and built on the kit's `Checkbox`: a
- * `Card` that a visually hidden checkbox inside it selects, drawn with an
- * inset accent ring while selected. The styles are copied from Astryx's
- * file, which keeps them private; the ring is `focusOwner.ts`'s, drawn on
- * the card while the checkbox has keyboard focus.
+ * Astryx's `SelectableCard`: a `Card` that selects, with the look of Astryx
+ * 0.7.23 `SelectableCard/SelectableCard.tsx`.
  *
- * The behavior props, `key`, `props` and `onEmit`, are the kit's, as
- * `effect/ui/kit/Checkbox` documents them: `props.checked` is Astryx's
- * `isSelected`, `Toggled` its `onChange` and `props.disabled` its
- * `isDisabled`. The look props keep Astryx's names. A click on the card's
- * surface clicks the checkbox (`clickableContainer.ts`); a click on a button
- * or link inside the card stays with it.
+ * The behavior is the kit's, as `effect/ui/kit/Checkbox` documents it. The
+ * checkbox is stretched over the card behind the content, as `ClickableCard`'s
+ * control is, so the card's text cannot be selected.
  *
- * The kit's checkbox is a `<button role="checkbox">`, where Astryx's is a
- * native `<input>`. As the kit's, it toggles on Space and not on Enter, and a
- * disabled card's checkbox is natively disabled, so it leaves the tab order.
- *
- * Left out: the touch press that Astryx's press controller paints; the
- * radio a `SelectableCardGroup` makes of the checkbox; a click inside an open
- * layer in the card reaching the caller's click handler.
+ * Left out: the touch press that Astryx's press controller paints; the radio
+ * a `SelectableCardGroup` makes of the checkbox.
  */
 
 import { stableClassName } from "@astryxdesign/core/naming";
@@ -39,14 +27,16 @@ import type * as View from "effect/ui/View";
 
 import { Card, type CardElevation, type CardVariant } from "./Card.ts";
 import {
-  ClickableContainer,
-  PRESSABLE_CONTAINER,
-} from "./clickableContainer.ts";
-import { FOCUS_OWNER, focusOwnerStyles } from "./focusOwner.ts";
+  FOCUS_OWNER,
+  focusOwnerStyles,
+  stretchedStyles,
+} from "./focusOwner.ts";
 import { elementOf, type OmittedProps, withStyleX } from "./internal.ts";
 
 const ENABLED = ':where(:not(:disabled,[aria-disabled="true"]))';
 const HOVER = ':hover:where(:not(:disabled,[aria-disabled="true"]))';
+const PRESSED =
+  ':active:has(> [data-astryx-focus-owner]:active, > [style*="contents"] > [data-astryx-focus-owner]:active)';
 const FORCED_COLORS = "@media (forced-colors: active)";
 const REDUCED_COARSE =
   "@media (prefers-reduced-motion: reduce) and (pointer: coarse)";
@@ -60,7 +50,6 @@ const ring = (color: string) => `inset 0 0 0 2px ${color}`;
 const styles = stylex.create({
   interactive: {
     "--selectable-card-ring-color": colorVars["--color-accent"],
-    position: "relative",
     cursor: {
       default: "pointer",
       ':is(:disabled,[aria-disabled="true"])': "default",
@@ -80,29 +69,18 @@ const styles = stylex.create({
     },
   },
   overlay: {
-    "--_nested-press-paint": "initial",
-    "--_nested-press-rest": {
-      default: "transparent",
-      [ENABLED]: {
-        default: null,
-        "@media (hover: hover)": {
-          default: null,
-          [HOVER]: colorVars["--color-overlay-hover"],
-        },
-      },
-    },
     "--_press-overlay": {
       default: "transparent",
       [ENABLED]: {
         default: null,
-        ":active": {
-          default: `var(--_nested-press-paint, ${colorVars["--color-overlay-pressed"]})`,
+        [PRESSED]: {
+          default: colorVars["--color-overlay-pressed"],
           "@media (pointer: coarse)": "transparent",
         },
         "@media (hover: hover)": {
           default: null,
           [HOVER]: colorVars["--color-overlay-hover"],
-          ":active": `var(--_nested-press-paint, ${colorVars["--color-overlay-pressed"]})`,
+          [PRESSED]: colorVars["--color-overlay-pressed"],
         },
       },
     },
@@ -147,17 +125,6 @@ const styles = stylex.create({
   disabled: {
     cursor: "default",
     opacity: 0.5,
-  },
-  srOnly: {
-    position: "absolute",
-    width: "1px",
-    height: "1px",
-    padding: 0,
-    margin: "-1px",
-    overflow: "hidden",
-    clip: "rect(0, 0, 0, 0)",
-    whiteSpace: "nowrap",
-    borderWidth: 0,
   },
   selectedUnknown: {
     "--_card-ring": "inset 0 0 0 2px var(--selectable-card-ring-color)",
@@ -263,10 +230,7 @@ export const SelectableCardOmittedProps = {
   },
 } satisfies OmittedProps;
 
-/**
- * A card that toggles between selected and not. Returns the card's `div`
- * builder with its content drawn, inside the kit's `Checkbox`.
- */
+/** A card that toggles between selected and not, inside the kit's `Checkbox`. */
 export const SelectableCard = <M, R = never>(
   h: Html.H<M>,
   props: SelectableCardProps<M>,
@@ -280,7 +244,7 @@ export const SelectableCard = <M, R = never>(
       const variant = props.variant ?? "default";
       const isSelected = checkbox.checked;
       const isDisabled = checkbox.disabled;
-      const card = Card(h, {
+      return Card(h, {
         width: props.width,
         height: props.height,
         maxWidth: props.maxWidth,
@@ -290,6 +254,7 @@ export const SelectableCard = <M, R = never>(
         // Astryx's literal-valued styles fall outside `StyleXStyles`.
         xstyle: [
           focusOwnerStyles.focusWithinOwner,
+          stretchedStyles.card,
           styles.interactive,
           isSelected && (selectedStyles[variant] ?? styles.selectedUnknown),
           !isDisabled && styles.overlay,
@@ -304,14 +269,13 @@ export const SelectableCard = <M, R = never>(
           "data-selected": isSelected ? "true" : "false",
           ...(isDisabled ? { "data-disabled": "disabled" } : {}),
         })
-        .attr(PRESSABLE_CONTAINER, "");
-      return (isDisabled ? card : card.onMount(ClickableContainer())).children(
-        checkbox.root(
-          withStyleX(elementOf(h, "button"), styles.srOnly)
-            .attr("aria-label", props.label)
-            .attr(FOCUS_OWNER, ""),
-        ),
-        children,
-      );
+        .children(
+          checkbox.root(
+            withStyleX(elementOf(h, "button"), stretchedStyles.control)
+              .attr("aria-label", props.label)
+              .attr(FOCUS_OWNER, ""),
+          ),
+          children,
+        );
     },
   });

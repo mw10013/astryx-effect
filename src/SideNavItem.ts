@@ -1,61 +1,24 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `SideNavItem`, ported from Astryx 0.7.23
- * `SideNav/SideNavItem.tsx` to an Effect UI view function: a row in a
- * `SideNav`, a link with an optional icon, the label and passive end
- * content. The look is Astryx's exported `NavItem/navItemStyles.stylex.ts`,
- * with its focus ring and overlay; the row and label styles are copied, since
- * Astryx keeps them private.
+ * Astryx's `SideNavItem`, a row in a `SideNav`: the look of Astryx 0.7.23
+ * `SideNav/SideNavItem.tsx` on the kit's `Button`, `Collapsible`, `Popover`
+ * and `Tooltip`, whose behavior is the kit's.
  *
- * With `href`, the row is a link, and the selected one carries
- * `aria-current="page"`, as Astryx's does. Without `href`, or disabled, it is
- * a button; a disabled one keeps its tab stop with `aria-disabled`, and its
- * clicks stop at the button, as Astryx's disabled handlers stop them. A click
- * handler goes on the returned row, which a click on the link bubbles to.
+ * With `href` the row is a link; without one, or disabled, a button. The
+ * links are plain, not the kit's `NavigationLinks`, whose `ul` of `li`s can't
+ * hold rows that sit anywhere among a `SideNav`'s sections and headings.
  *
- * Plain links, not the kit's `NavigationLinks`: its parts are a `ul` of `li`s
- * the consumer draws inside one `view` closure, where Astryx's rows are `div`s
- * that sit anywhere among a `SideNav`'s sections and headings, and Astryx's
- * nav moves focus with Tab alone, not the arrow keys `NavigationLinks` adds.
+ * `children` always show, or with `collapsible` show and hide in the kit's
+ * `Collapsible`, whose `open` the app holds. On a collapsed `SideNav`'s rail,
+ * drawn in CSS from the nav's `data-collapsed`, a row shows its icon alone.
+ * The app passes `isNavCollapsed` to each top-level row, which then shows its
+ * label in a `Tooltip`, or its children in a flyout, the kit's `Popover`. The
+ * flyout holds its own `open` and closes on a click inside.
  *
- * Nested items, `children`, sit in a `group` under the row, indented one
- * step per level. Without `collapsible` they always show, as Astryx's do with
- * `collapsible={false}`: Astryx's own default holds the open state in React,
- * which a view function has nowhere to keep. With `collapsible`, the kit's
- * `Collapsible` shows and hides them: the caller owns `props.open` and stores
- * what `Toggled` reports. A row without `href` is then the trigger itself,
- * with a chevron at its end; a link row keeps its link and gets a separate
- * toggle button. Disabled, the trigger and the toggle still expand: only the
- * row's own link or action is disabled. `actions` sit at the row's end, after
- * the toggle, and the row draws the focus ring while the link inside it has
- * focus.
- *
- * On a collapsed `SideNav`'s rail, which the nav's `data-collapsed` drives in
- * CSS, the row draws its icon alone in a square, its label visually hidden so
- * it still names the row; a row without an icon, its end content, actions,
- * toggle and nested rows are not drawn. Astryx's rows read the collapsed state
- * from React context, which a view function has none of, so the caller passes
- * it to each top-level row as `isNavCollapsed`. There the link or button is
- * the trigger of a `Tooltip` holding the label, on its end side, which
- * hovering it or focusing it by keyboard shows.
- *
- * A rail row with children is instead a button that opens a flyout, the
- * kit's `Popover` on its end side, which holds `open` itself as the
- * `Tooltip` port does: a hover opens it after 150ms and leaving the row and
- * the flyout for 200ms closes it, as Astryx's hover intent does; a press
- * opens it with focus on its first row; Escape, a press outside, Tab out and
- * a click inside close it. It shows the label above the children, drawn
- * expanded: the rail look keys on the nav and stops at the flyout's
- * `data-side-nav-flyout`. Its label tooltip shows on keyboard focus alone.
- *
- * Left out: hovering a disabled rail row, which takes no pointer, shows no
- * tooltip, since the kit's trigger is the button and Astryx's row is not one;
- * a press within 500ms of a hover that opened the flyout keeps it open, the
- * kit's rule, where Astryx's closes it; closing the phone drawer on a click;
+ * Left out: a tooltip on hovering a disabled rail row, which takes no pointer;
  * the touch press; the small size Astryx hands the controls in `actions`,
- * which the caller sets on each; the nested group's height motion, which here
- * is the kit panel's.
+ * which the caller sets on each; the nested group's own height motion.
  */
 
 import { layerAnimations } from "@astryxdesign/core/Layer/layerAnimations.stylex";
@@ -76,10 +39,10 @@ import {
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
 import * as stylex from "@stylexjs/stylex";
-import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Html from "effect/ui/html/Html";
+import * as KitButton from "effect/ui/kit/Button";
 import * as KitCollapsible from "effect/ui/kit/Collapsible";
 import * as KitPopover from "effect/ui/kit/Popover";
 import * as Mount from "effect/ui/Mount";
@@ -268,19 +231,7 @@ const styles = stylex.create({
 });
 
 // Copied from Astryx 0.7.23 `Popover/usePopover.tsx`: the flyout's surface.
-// Astryx's gap from the rail, `--spacing-1`, is padding on the positioner's
-// side facing the row, as the kit's `sideOffset` would be, so the pointer
-// crosses it without leaving the flyout. The positioner is the kit's
-// popover, which the browser gives a border, a fill and padding.
 const flyoutStyles = stylex.create({
-  positioner: {
-    borderWidth: 0,
-    paddingBlock: 0,
-    paddingInline: 0,
-    paddingInlineStart: spacingVars["--spacing-1"],
-    backgroundColor: "transparent",
-    overflow: "visible",
-  },
   surface: {
     position: "relative",
     backgroundColor: colorVars["--color-background-popover"],
@@ -379,22 +330,6 @@ const panelStyles = stylex.create({
   },
 });
 
-/** Stops a disabled row's clicks, Enter's and Space's included, at the button. */
-const StopDisabledClicks = Mount.makeStream(
-  "SideNavItem.StopDisabledClicks",
-  {},
-  (button: HTMLButtonElement) =>
-    Stream.fromEventListener<MouseEvent>(button, "click").pipe(
-      Stream.tap((event) =>
-        Effect.sync(() => {
-          event.preventDefault();
-          event.stopPropagation();
-        }),
-      ),
-      Stream.drain,
-    ),
-);
-
 /**
  * Each click inside the flyout's content. A listener of its own, since the
  * host gives a click only to the innermost handler, such as a row's.
@@ -437,6 +372,7 @@ const Flyout = Html.component({
         open: model.open,
         side: "inline-end",
         align: "start",
+        sideOffset: 4,
         collisionPadding: LAYER_GUTTER,
       },
       onEmit: {
@@ -642,17 +578,19 @@ const drawItem = <M>(
       "aria-current",
       isSelected ? "page" : undefined,
     );
-  const button = () => primary("button").attr("type", "button");
+  const button = () =>
+    KitButton.Button(h, {
+      element: primary("button"),
+      props: { disabled: isRowActionDisabled, focusableWhenDisabled: true },
+    });
   // A rail row's flyout trigger is a button, its link or not, as Astryx's is.
   const control =
     flyout === null
       ? props.href !== undefined && !isDisabled
         ? primary("a").attr("href", props.href)
-        : isRowActionDisabled
-          ? button().attr("aria-disabled", "true").onMount(StopDisabledClicks())
-          : collapsible !== null && isRowTrigger
-            ? collapsible.trigger(button())
-            : button()
+        : isRowTrigger && !isRowActionDisabled
+          ? collapsible.trigger(button())
+          : button()
       : flyout.trigger(button());
   const labelled =
     props.isNavCollapsed === true && icon !== undefined
@@ -781,7 +719,6 @@ export function SideNavItem<M>(
                       withStyleX(elementOf(h, "div"), [
                         layerTextReset.reset,
                         overlayPaddingReset.reset,
-                        flyoutStyles.positioner,
                       ]),
                     )
                     .children(

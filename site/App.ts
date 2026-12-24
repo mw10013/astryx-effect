@@ -20,7 +20,11 @@ import { AppRoute, componentHref, homeHref, templateHref } from "./routes.ts";
 import { findShowcase, SHOWCASES } from "./showcase.ts";
 import { findTemplate, TEMPLATES } from "./templates.ts";
 
-const AppMessage = UiSchema.TaggedEnum({ ChangedRoute: { route: AppRoute } });
+const AppMessage = UiSchema.TaggedEnum({
+  ChangedRoute: { route: AppRoute },
+  RequestedOpenNav: {},
+  RequestedCloseNav: {},
+});
 
 const styles = stylex.create({
   // A definite height, so the template's own `minHeight: 100%` fills the
@@ -119,17 +123,22 @@ const page = <M>(h: Html.H<M>, route: AppRoute) => {
 export const App = Html.component({
   name: "App",
   props: Schema.Struct({ route: AppRoute }),
-  model: Schema.Struct({ route: AppRoute }),
+  model: Schema.Struct({ route: AppRoute, isNavOpen: Schema.Boolean }),
   message: AppMessage,
 }).make({
-  init: ($) => ({ route: $.props.route }),
-  update: ($, { route }) => $.evolve({ route: () => route }),
+  init: ($) => ({ route: $.props.route, isNavOpen: false }),
+  update: {
+    ChangedRoute: ($, { route }) =>
+      $.evolve({ route: () => route, isNavOpen: false }),
+    RequestedOpenNav: ($) => $.evolve({ isNavOpen: true }),
+    RequestedCloseNav: ($) => $.evolve({ isNavOpen: false }),
+  },
   subscriptions: ({ model }) => [
     Router.subscription(AppRoute, model.route, (route) =>
       AppMessage.ChangedRoute({ route }),
     ),
   ],
-  view: (h, { route }) => {
+  view: (h, { route, isNavOpen }) => {
     if (route._tag === "TemplateFull") {
       const template = findTemplate(route.params.slug);
       if (template !== undefined) {
@@ -161,6 +170,13 @@ export const App = Html.component({
               SectionNav(h, route),
             ),
       sideNav: (renderMode) => PagesNav(h, route, renderMode),
+      mobileNav: {
+        props: { open: isNavOpen },
+        onEmit: {
+          RequestedOpen: () => AppMessage.RequestedOpenNav(),
+          RequestedClose: () => AppMessage.RequestedCloseNav(),
+        },
+      },
       contentPadding: 8,
       children: page(h, route),
     });

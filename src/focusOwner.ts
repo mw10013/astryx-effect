@@ -7,6 +7,8 @@
  * child of the wrapper, or `"group"` on a cell that holds it one level down.
  * The kit draws a required checkbox or switch inside a `display: contents`
  * span, which draws no box, so a control in one counts as a direct child.
+ *
+ * `stretchedStyles`, which Astryx lacks, make a whole card its control's.
  */
 
 import { focusVars } from "@astryxdesign/core/theme/tokens.stylex";
@@ -18,7 +20,7 @@ export const FOCUS_OWNER = "data-astryx-focus-owner";
  * The kit's `display: contents` span. Its `style` reads `display:contents` in
  * server HTML and `display: contents;` where the browser drew it.
  */
-export const KIT_SPAN = '[style*="contents"]';
+const KIT_SPAN = '[style*="contents"]';
 
 const OWNER_FOCUSED = `:has(> [data-astryx-focus-owner]:focus-visible, > ${KIT_SPAN} > [data-astryx-focus-owner]:focus-visible, > [data-astryx-focus-owner="group"] > [data-astryx-focus-owner]:focus-visible)`;
 
@@ -40,5 +42,30 @@ export const focusOwnerStyles = stylex.create({
       default: "0",
       [OWNER_FOCUSED]: focusVars["--focus-outline-offset"],
     },
+  },
+});
+
+/**
+ * The control lies over the whole card, behind the content, which lets the
+ * pointer through to it, except for the controls in the content.
+ */
+export const stretchedStyles = stylex.create({
+  card: {
+    position: "relative",
+    isolation: "isolate",
+    pointerEvents: "none",
+    // `:not([stylex-hack])` always matches, as in `AspectRatio.ts`.
+    ":not([stylex-hack]) :is(a, button, input, select, textarea, summary, label, [tabindex], dialog, [popover])":
+      { pointerEvents: "auto" },
+  },
+  control: {
+    position: "absolute",
+    inset: 0,
+    zIndex: -1,
+    padding: 0,
+    borderWidth: 0,
+    backgroundColor: "transparent",
+    outline: "none",
+    cursor: "inherit",
   },
 });

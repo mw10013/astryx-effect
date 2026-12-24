@@ -102,7 +102,6 @@ import type * as View from "effect/ui/View";
 
 import { Button } from "./Button.ts";
 import { CheckboxInput } from "./CheckboxInput.ts";
-import { belongsToControl, hasTextSelection } from "./clickableContainer.ts";
 import { EmptyState } from "./EmptyState.ts";
 import { Icon } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
@@ -858,6 +857,56 @@ const inPadding = (cell: HTMLElement, x: number, y: number) => {
   );
 };
 
+// Copied from Astryx 0.7.23 `hooks/useClickableContainer.ts`.
+const INTERACTIVE_SELECTORS = [
+  "button",
+  "a",
+  "input",
+  "select",
+  "textarea",
+  "summary",
+  '[contenteditable]:not([contenteditable="false"])',
+  '[role="button"]',
+  '[role="link"]',
+  '[role="checkbox"]',
+  '[role="radio"]',
+  '[role="switch"]',
+  '[role="tab"]',
+  '[role="menuitem"]',
+  '[role="menuitemcheckbox"]',
+  '[role="menuitemradio"]',
+  '[role="option"]',
+  '[role="combobox"]',
+  '[role="listbox"]',
+  '[role="slider"]',
+  '[role="spinbutton"]',
+].join(",");
+
+const belongsToControl = (target: Element, container: Element) => {
+  for (
+    let current: Element | null = target;
+    current !== null && current !== container;
+    current = current.parentElement
+  ) {
+    if (
+      (current.matches(INTERACTIVE_SELECTORS) &&
+        !current.matches('[aria-readonly="true"]')) ||
+      (current instanceof HTMLLabelElement && current.control !== null)
+    )
+      return true;
+  }
+  return false;
+};
+
+const hasTextSelection = (container: Element) => {
+  const selection = container.ownerDocument.getSelection();
+  return (
+    selection !== null &&
+    !selection.isCollapsed &&
+    container.contains(selection.anchorNode)
+  );
+};
+
 /**
  * Ported from Astryx 0.7.23 `Table/plugins/sortable/useTableSortable.tsx`'s
  * cell press, through `hooks/useClickableContainer.ts`'s proxy: a click on a
@@ -1175,7 +1224,7 @@ const FilterPopover = Html.component({
               value === undefined && filterStyles.triggerInactive,
             ],
             element: popover.trigger({ element: elementOf(h, "button") }),
-          }).attr("aria-haspopup", "dialog"),
+          }),
       }),
     );
   },

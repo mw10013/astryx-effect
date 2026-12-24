@@ -143,8 +143,7 @@ These come from the 52 issues of the overnight run and its undone pull requests.
 | Component                                                     | What a user does and sees                                                                                                                                       | Issue                  | Origin                                                          |
 | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | --------------------------------------------------------------- |
 | MultiSelector with search                                     | Presses Enter on the empty, closed selector. The list does not stay open.                                                                                       | #224                   | Kit                                                             |
-| MultiSelector without search, date and time inputs, FileInput | Presses the clear button, or empties a TimeInput and presses Tab. Focus goes to the page.                                                                       | #225, #232, #269, #290 | Port. FileInput not run                                         |
-| AppShell                                                      | Drags the mouse over text to select it. The drawer swipes closed.                                                                                               | #245                   | Port. Not run                                                   |
+| MultiSelector without search, date and time inputs, FileInput | Presses the clear button, or empties a TimeInput and presses Tab. Focus goes to the page.                                                                       | #225, #232, #269, #290 | Port                                                            |
 | DateRangeInput                                                | Picks one day, or a range shorter than the app wants. The field accepts it.                                                                                     | #231                   | The app's rule, shown with `props.invalid` and `error`          |
 | DateInput                                                     | Types a date that the calendar shows as unavailable. The field accepts it.                                                                                      | #235                   | Kit, documented                                                 |
 | MultiSelector, Tokenizer, Typeahead                           | Types text and presses Enter with no row highlighted. The list closes and the form around it submits.                                                           | #243, #249, #256       | Kit, documented                                                 |
@@ -161,88 +160,9 @@ The other 22 issues are dropped. They are rare sequences, sub-second timing, a p
 
 ## Audit
 
-This is a work list. The change that fixes a component deletes its table here, until only Patterns is left. Port files are in `src/` at `d213c1d8`. In the citations, `kit/` is `packages/effect/src/ui/kit/`, `kit-test/` is `packages/effect/test/ui/kit/`, and `guide/` is `ai-docs/src/90_ui/`.
-
-"Delete" means that the kit or the browser already does it, or that it changes the kit's behavior or is the app's rule. "Thin" means that the need is real and a kit prop, part or event meets it with less code.
-
-The four audits found these rows, before the rulings that shaped this list. `InfoTip` is in two of them.
-
-| Audit             | Delete | Thin | Keep | Rows |
-| ----------------- | ------ | ---- | ---- | ---- |
-| Fields            | 28     | 17   | 22   | 67   |
-| Pickers and menus | 33     | 9    | 11   | 53   |
-| Overlays and nav  | 8      | 13   | 17   | 38   |
-| Controls          | 7      | 18   | 30   | 55   |
-| Total             | 76     | 57   | 80   | 213  |
-
-**Order of work:** the click-forwarding cards, FileInput, the rest.
-
-One change reaches outside its own component:
-
-- `Table` and `FileInput` import `clickableContainer.ts`. The cards' change moves `belongsToControl` and `hasTextSelection` into `Table.ts`, and `FileInput`'s change deletes the file.
-
 **The audits found nothing to change in:** Selector, Button, IconButton, ToggleButtonGroup, SegmentedControl, Collapsible, TabList, Toolbar, List, ListItem, Link, Avatar, Banner, EmptyState, Spinner, ProgressBar, Kbd, CodeBlock, ScrollableArea, FormLayout, MoreMenu, SideNav, SideNavSection, SideNavHeading, TopNav, TopNavItem, Breadcrumbs, BreadcrumbItem, ChartAxis, ChartGrid, ChartLegend and ChartSwatch.
 
 **Waiting on the kit:**
 
-- `NavHeadingMenu`'s 300ms hover pause stays (`NavHeadingMenu.ts:272-318`). Without it, WebKit and Chromium reopen the menu under a still pointer after Escape.
-- `NavHeadingMenu` and `menuRows.ts` still remove `href` from a disabled link. The kit cancels only its click (`kit/Menu.ts:3585-3589`), and in Chromium a middle click opens the page.
-
-### Click-forwarding cards
-
-These are `SelectableCard`, `ClickableCard` and `clickableContainer.ts`.
-
-| What the port does                                    | Where                                                                                                             | Effect's way                                                                                                                                                                                     | Verdict |
-| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
-| Finds the card's control and clicks it from code      | `clickableContainer.ts:29-72`, `84-92`, `106-121`, `SelectableCard.ts:307-314`, `ClickableCard.ts:210-228`, `249` | A `<label>` around a button. For a link, the browser's own click on an `<a>` stretched over the card, though its text can then not be selected. `kit/Checkbox.ts:39-41`, `kit/Checkbox.ts:63-64` | thin    |
-| Opens new tabs with `window.open`                     | `clickableContainer.ts:94-104`, `110-118`, `123-128`                                                              | None. The browser does it for a real link.                                                                                                                                                       | delete  |
-| Ignores a click that ends a text selection            | `clickableContainer.ts:74-82`, `92`                                                                               | None. The browser does it for a `<label>`.                                                                                                                                                       | delete  |
-| Turns off the card's press paint with an inline style | `clickableContainer.ts:55`, `130-150`                                                                             | A CSS `:has()` rule, since state is styled in CSS. `guide/11_kit/20_styled-wrappers.ts:90-91`                                                                                                    | thin    |
-
-### FileInput
-
-| What the port does                                        | Where                     | Effect's way                                                                                           | Verdict |
-| --------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------ | ------- |
-| Hides the trigger and clicks it from listeners on the box | `FileInput.ts:444`, `456` | Stack `root` and `trigger` on one `<button>`, with the clear button beside it. `kit/FileDrop.ts:14-16` | thin    |
-
-### AppShell
-
-| What the port does                                                      | Where                                       | Effect's way                                                                | Verdict |
-| ----------------------------------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------- | ------- |
-| Reads clicks in the drawer by tag and class name, to close it on a pick | `AppShell.ts:467-500`, `544-550`, `748-751` | The app knows when it navigates, so it decides `open`. `kit/Drawer.ts:7-10` | thin    |
-| Focuses main from a click listener on the skip link                     | `AppShell.ts:107-121`, `780`                | None. Chromium does it. Check in Firefox and Safari first.                  | delete  |
-| The drawer skips the `content` part                                     | `AppShell.ts:748-752`                       | As in `Drawer.ts`. `kit/Drawer.ts:22`, `kit/Drawer.ts:40-41`                | thin    |
-
-### SideNavItem
-
-| What the port does                              | Where                                      | Effect's way                                                                                                                  | Verdict |
-| ----------------------------------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | ------- |
-| Stops a disabled row's clicks with a mount      | `SideNavItem.ts:382-396`, `652`            | `Button` with `disabled` and `focusableWhenDisabled`. `kit/Button.ts:26-28`                                                   | thin    |
-| Closes the rail's flyout on any click inside it | `SideNavItem.ts:398-407`, `449-455`, `803` | `closeOnClick` on each `NavigationMenu` link. Probe first, since the rows are separate views. `kit/NavigationMenu.ts:644-647` | thin    |
-| CSS padding for the flyout's gap                | `SideNavItem.ts:280`                       | `sideOffset: 4`. `kit/Popover.ts:54-57`                                                                                       | thin    |
-
-### Slider
-
-| What the port does                           | Where                         | Effect's way                                                                 | Verdict |
-| -------------------------------------------- | ----------------------------- | ---------------------------------------------------------------------------- | ------- |
-| A range names its root with its own label id | `Slider.ts:468`, `478`, `577` | `slider.root(field.group(h.div))` with `field.legend`. `kit/Slider.ts:48-54` | thin    |
-
-### Token
-
-| What the port does                      | Where              | Effect's way                                    | Verdict |
-| --------------------------------------- | ------------------ | ----------------------------------------------- | ------- |
-| Keeps disabled buttons in the tab order | `Token.ts:338-340` | They leave it by default. `kit/Button.ts:22-24` | delete  |
-
-### Table
-
-| What the port does                                  | Where           | Effect's way                          | Verdict |
-| --------------------------------------------------- | --------------- | ------------------------------------- | ------- |
-| Sets `aria-haspopup="dialog"` on the filter trigger | `Table.ts:1178` | The kit sets it. `kit/Popover.ts:839` | delete  |
-
-### Chart and ChartTooltip
-
-| What the port does                                        | Where                     | Effect's way                                                                 | Verdict |
-| --------------------------------------------------------- | ------------------------- | ---------------------------------------------------------------------------- | ------- |
-| Works out the next point for the arrow keys, Home and End | `Chart.ts:275-298`        | `ListNavigation.target` with `loop: "none"`. `kit/ListNavigation.ts:204-221` | thin    |
-| Wraps `trackPosition` in a mount of its own               | `ChartTooltip.ts:342-347` | `TrackPosition`. `kit/Positioning.ts:1898-1900`                              | thin    |
-| Copies `positionerStyle`                                  | `ChartTooltip.ts:452-460` | The kit exports it. `kit/Positioning.ts:1272-1273`                           | thin    |
+- `NavHeadingMenu`'s 300ms hover pause stays (`src/NavHeadingMenu.ts:272-318`). Without it, WebKit and Chromium reopen the menu under a still pointer after Escape.
+- `NavHeadingMenu` and `menuRows.ts` still remove `href` from a disabled link. The kit cancels only its click (`packages/effect/src/ui/kit/Menu.ts:3585-3589`), and in Chromium a middle click opens the page.
