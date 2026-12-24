@@ -19,7 +19,7 @@
  * own Model and grants every request, as `Selector` does, except to close on
  * an Enter with no row highlighted: Astryx's list stays open there. Enter
  * submits a form only while the list is closed and no token shows, as in
- * Astryx.
+ * Astryx, or the closed field is read-only.
  *
  * A selected value shows as Astryx's token over the input. Pressing the field,
  * typing or opening the list edits the value: the token goes and the input
