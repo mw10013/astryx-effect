@@ -6,12 +6,6 @@
  * `InputGroup/InputGroupText.tsx`.
  *
  * The behavior is the kit's, as `effect/ui/kit/Field` documents it.
- *
- * Astryx's members read the group from React context. Here the members are
- * the third argument, a function of the group, and each input or `Button`
- * takes the group as its `inputGroup`. An input then draws only its box and
- * its popup, in a `display: contents` `<div>`, since a view returns one
- * element.
  */
 
 import {
