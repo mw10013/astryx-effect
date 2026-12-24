@@ -31,7 +31,6 @@ const PHONE = { width: 390, height: 640 };
 const HEADING = "Acme Workspace";
 const FOOTER = "Signed in as ada@example.com";
 
-/** Opens the drawer over the long side nav, and waits for its slide in. */
 const openNav = async (page: Page, url: string) => {
   await page.goto(`${url}?sideNav=long`);
   await page.getByRole("button", { name: "Open navigation" }).click();
@@ -49,9 +48,16 @@ const openNav = async (page: Page, url: string) => {
   return { drawer, nav: drawer.getByRole("navigation") };
 };
 
+const twoFramesDrawn = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      }),
+  );
+
 type Nav = Awaited<ReturnType<typeof openNav>>;
 
-/** The ends of a drag across one of the drawer's parts. */
 const SPOTS = {
   heading: ({ drawer }: Nav) => drawer.getByText(HEADING, { exact: true }),
   footer: ({ drawer }: Nav) => drawer.getByText(FOOTER, { exact: true }),
@@ -155,13 +161,7 @@ describe("AppShell at a phone's width", () => {
         );
         const selected = await page.evaluate(() => String(getSelection()));
         await page.mouse.up();
-        // A release that closes the drawer shows on the next frames.
-        await page.evaluate(
-          () =>
-            new Promise((resolve) => {
-              requestAnimationFrame(() => requestAnimationFrame(resolve));
-            }),
-        );
+        await twoFramesDrawn(page);
         return {
           spot,
           direction,
