@@ -25,7 +25,8 @@
       const formProps = {
         name: { name: "city" },
         required: { required: true },
-      }[search.get("formProp")];
+      }[search.get("fieldProp")];
+      const isIconInEmpty = search.get("fieldProp") === "startIcon";
 
       const CITIES = [
         { value: "nyc", label: "New York" },
@@ -48,6 +49,8 @@
               key: "browsed",
               label: "Browsed city",
               hasEntriesOnFocus: true,
+              startIcon:
+                isIconInEmpty && model.city === null ? "search" : undefined,
               props: {
                 items: CITIES,
                 value: model.city,

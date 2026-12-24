@@ -8,7 +8,7 @@ import { createServer } from "vite";
 const withPage = async (
   journey: (page: Page) => Promise<void>,
   place = "",
-  formProp = "",
+  fieldProp = "",
 ) => {
   const server = await createServer({
     configFile: false,
@@ -23,7 +23,7 @@ const withPage = async (
     await server.listen();
     const page = await browser.newPage();
     await page.goto(
-      `${server.resolvedUrls?.local[0] ?? ""}?place=${place}&formProp=${formProp}`,
+      `${server.resolvedUrls?.local[0] ?? ""}?place=${place}&fieldProp=${fieldProp}`,
     );
     await page.locator("output").waitFor();
     await journey(page);
@@ -205,14 +205,16 @@ describe("Typeahead keyboard", () => {
   );
 
   it.each([
-    { pick: "Enter", place: "form", formProp: "name" },
-    { pick: "mouse", place: "form", formProp: "name" },
-    { pick: "Enter", place: "dialog", formProp: "name" },
-    { pick: "mouse", place: "dialog", formProp: "name" },
-    { pick: "Enter", place: "form", formProp: "required" },
+    { pick: "Enter", place: "form", fieldProp: "name" },
+    { pick: "mouse", place: "form", fieldProp: "name" },
+    { pick: "Enter", place: "dialog", fieldProp: "name" },
+    { pick: "mouse", place: "dialog", fieldProp: "name" },
+    { pick: "Enter", place: "form", fieldProp: "required" },
+    // Shown only while the field is empty.
+    { pick: "Enter", place: "form", fieldProp: "startIcon" },
   ])(
-    "in a $place with `$formProp`, keeps focus on a pick by $pick, an edit and Escape",
-    ({ pick, place, formProp }) =>
+    "in a $place with `$fieldProp`, keeps focus on a pick by $pick, an edit and Escape",
+    ({ pick, place, fieldProp }) =>
       withPage(
         async (page) => {
           const output = page.locator("output");
@@ -272,7 +274,7 @@ describe("Typeahead keyboard", () => {
           }
         },
         place,
-        formProp,
+        fieldProp,
       ),
     60_000,
   );
