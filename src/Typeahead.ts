@@ -1,42 +1,20 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Typeahead`, its look ported from Astryx 0.7.23
- * `Typeahead/Typeahead.tsx`, `Typeahead/BaseTypeahead.tsx`,
- * `Typeahead/TypeaheadItem.tsx`, `Field/InputClearButton.tsx` and
- * `Popover/usePopover.tsx`, and drawn on the kit's `Combobox`. The field
- * around it, its label, description and message box, is `field.ts`'s.
+ * Astryx's `Typeahead`: the kit's `Combobox` inside `field.ts`'s field, with
+ * the look of Astryx 0.7.23 `Typeahead/Typeahead.tsx`,
+ * `Typeahead/BaseTypeahead.tsx`, `Typeahead/TypeaheadItem.tsx`,
+ * `Field/InputClearButton.tsx` and `Popover/usePopover.tsx`.
  *
- * The behavior is the kit's, as `effect/ui/kit/Combobox` documents it: the
- * filtering, the keyboard, the popup, the clear button and the form inputs.
- * Astryx's `searchSource` is the kit's `props.items`, filtered by the kit's
- * `contains` matcher as Astryx's `createStaticSource` filters, and its one
- * event is the kit's `Picked`. The kit's `Typeahead` is the type-to-jump
- * buffer of a list, not a search field, so the port is not drawn on it.
+ * The behavior is the kit's, as `effect/ui/kit/Combobox` documents it. The
+ * port holds only whether the list shows and the input's text. The picked
+ * value shows as Astryx's token over the input until the input has focus.
  *
- * The kit's combobox is controlled. No caller decides when the list opens or
- * what the input holds, so this one keeps `open` and the input's text in its
- * own Model and grants every request, as `Selector` does.
- *
- * A selected value shows as Astryx's token over the input. Pressing the
- * field, typing or opening the list edits the value: the token goes and the
- * input shows the text. Picking an item or leaving the field shows the token
- * again. Each new list highlights its first item, so Enter picks it, as
- * Astryx's does. With `hasEntriesOnFocus`, an empty field opens its list on
- * focus, and a press opens it at any length; without it the list opens from
- * `minQueryLength` characters.
- *
- * Unlike Astryx's, a disabled field is natively `disabled`, as the kit makes
- * it, so it leaves the tab order. The token is not its own tab stop: focus
- * stays on the input under it, so Backspace on the token edits the text
- * rather than clearing the value. Escape on a closed field clears it, the
- * kit's behavior, where Astryx restores the token.
- *
- * Left out: async and debounced search (`debounceMs`, the busy spinner);
- * `renderItem` and item icons or descriptions; group headings; the `menu` slot;
- * selecting the text when editing starts; `disabledMessage` and `labelTooltip`;
- * `statusVariant: 'tooltip'`, which hides the status message behind hover and
- * focus; use `attached` or `detached` (#146).
+ * Left out: async and debounced search; item icons, descriptions and group
+ * headings; the `menu` slot; selecting the text when editing starts;
+ * `disabledMessage` and `labelTooltip`; `statusVariant: 'tooltip'`, which
+ * hides the status message behind hover and focus; use `attached` or
+ * `detached` (#146).
  */
 
 import { layerAnimations } from "@astryxdesign/core/Layer/layerAnimations.stylex";
@@ -117,10 +95,8 @@ const styles = stylex.create({
     flex: 1,
     minWidth: 0,
   },
-  // Astryx's input takes no pointer here; this one does, since a press
-  // through the token on it is what starts editing.
-  inputHidden: {
-    opacity: 0,
+  inputUnderToken: {
+    opacity: { default: 0, ":focus": 1 },
   },
   tokenOverlay: {
     position: "absolute",
@@ -132,6 +108,11 @@ const styles = stylex.create({
     marginInlineStart: 0,
     marginInlineEnd: "auto",
     pointerEvents: "none",
+    // The kit wraps the input in a span when it has a form input.
+    visibility: {
+      default: null,
+      ":is(:focus ~ *, :has(> :focus) ~ *)": "hidden",
+    },
   },
 });
 
@@ -320,11 +301,7 @@ const {
 } = KitCombobox.ComboboxProps.fields;
 
 /** The kit's `ComboboxProps` without `open` and `inputValue`, which the field holds. */
-export const TypeaheadProps = Schema.Struct({
-  ...propsFields,
-  hasEntriesOnFocus: Schema.optional(Schema.Boolean),
-  minQueryLength: Schema.optional(Schema.Number),
-});
+export const TypeaheadProps = Schema.Struct(propsFields);
 export type TypeaheadProps = typeof TypeaheadProps.Type;
 
 /** What the field emits: the kit's `Picked`. */
@@ -342,13 +319,7 @@ const TypeaheadMessage = UiSchema.TaggedEnum({
     value: KitCombobox.ComboboxValue,
     reason: KitCombobox.ComboboxChangeReason,
   },
-  RequestedInputValueTypeahead: {
-    inputValue: Schema.String,
-    reason: KitCombobox.ComboboxChangeReason,
-  },
-  FocusedTypeahead: {},
-  PressedTypeahead: {},
-  LeftTypeahead: {},
+  RequestedInputValueTypeahead: { inputValue: Schema.String },
 });
 
 const labelOf = (props: TypeaheadProps): string => {
@@ -358,91 +329,38 @@ const labelOf = (props: TypeaheadProps): string => {
     : "";
 };
 
-/**
- * The kit's `Combobox` with `open`, the input's text, and whether the value
- * is being edited in its Model. It grants each request and passes `Picked`
- * on. Its parts are the kit's, its `inputGroup` the bordered box, and
- * `showToken`.
- */
 const HeldTypeahead = Html.component({
   name: "AstryxTypeahead",
   props: TypeaheadProps,
-  model: Schema.Struct({
-    open: Schema.Boolean,
-    inputValue: Schema.String,
-    isEditing: Schema.Boolean,
-  }),
+  model: Schema.Struct({ open: Schema.Boolean, inputValue: Schema.String }),
   message: TypeaheadMessage,
   events: TypeaheadEvents,
   restore: false,
 }).make({
-  init: ({ props }) => ({
-    open: false,
-    inputValue: labelOf(props),
-    isEditing: false,
-  }),
+  init: ({ props }) => ({ open: false, inputValue: labelOf(props) }),
   update: {
-    RequestedOpenTypeahead: ($) => $.evolve({ open: true, isEditing: true }),
+    RequestedOpenTypeahead: ($) => $.evolve({ open: true }),
     RequestedCloseTypeahead: ($) => $.evolve({ open: false }),
     PickedTypeahead: ($, { value, reason }) =>
-      $.evolve({ isEditing: false }).emit(
-        TypeaheadEvents.Picked({ value, reason }),
-      ),
-    RequestedInputValueTypeahead: ($, { inputValue, reason }) =>
-      $.evolve({
-        inputValue,
-        isEditing: reason === "input-change" || $.model.isEditing,
-      }),
-    FocusedTypeahead: ($) =>
-      $.props.hasEntriesOnFocus === true && labelOf($.props) === ""
-        ? $.evolve({ open: true, isEditing: true })
-        : $.model,
-    PressedTypeahead: ($) => $.evolve({ isEditing: true }),
-    LeftTypeahead: ($) => $.evolve({ open: false, isEditing: false }),
+      $.emit(TypeaheadEvents.Picked({ value, reason })),
+    RequestedInputValueTypeahead: ($, { inputValue }) =>
+      $.evolve({ inputValue }),
   },
-  parts: (p, model) => {
-    const { hasEntriesOnFocus, minQueryLength, ...props } = p.props;
-    const showToken = labelOf(p.props) !== "" && !model.isEditing;
-    const isQueryShort =
-      hasEntriesOnFocus !== true &&
-      model.inputValue.length < (minQueryLength ?? 1);
-    return p.child(KitCombobox.Combobox, {
-      props: {
-        ...props,
-        open: model.open && !isQueryShort,
-        inputValue: model.inputValue,
-        openOnInputClick: hasEntriesOnFocus === true,
-        side: props.side ?? "bottom",
-        align: props.align ?? "start",
-        sideOffset: props.sideOffset ?? 4,
-        collisionPadding: props.collisionPadding ?? LAYER_GUTTER,
-      },
+  parts: (p, model) =>
+    p.child(KitCombobox.Combobox, {
+      props: { ...p.props, open: model.open, inputValue: model.inputValue },
       onEmit: {
         RequestedOpen: () => TypeaheadMessage.RequestedOpenTypeahead(),
         RequestedClose: () => TypeaheadMessage.RequestedCloseTypeahead(),
         Picked: ({ value, reason }) =>
           TypeaheadMessage.PickedTypeahead({ value, reason }),
-        RequestedInputValue: ({ inputValue, reason }) =>
-          TypeaheadMessage.RequestedInputValueTypeahead({ inputValue, reason }),
+        RequestedInputValue: ({ inputValue }) =>
+          TypeaheadMessage.RequestedInputValueTypeahead({ inputValue }),
         Highlighted: () => undefined,
         Settled: () => undefined,
       },
-      parts: (combobox) => ({
-        ...combobox,
-        showToken,
-        inputGroup: p.part(combobox.inputGroup, (b) =>
-          b
-            .on("focusin", () => TypeaheadMessage.FocusedTypeahead())
-            .on("focusout", ({ within }) =>
-              within ? undefined : TypeaheadMessage.LeftTypeahead(),
-            )
-            .on("click", () =>
-              showToken ? TypeaheadMessage.PressedTypeahead() : undefined,
-            ),
-        ),
-      }),
-    });
-  },
+      parts: (combobox) => combobox,
+    }),
 });
 
 type HeldOptions<M> = Parameters<typeof HeldTypeahead<M>>[1];
@@ -457,12 +375,6 @@ export interface TypeaheadLookProps extends FieldLookProps {
   readonly hasClear?: boolean | undefined;
   /** The list's text when nothing matches; "No results found" by default. */
   readonly emptySearchText?: string | undefined;
-  /** Opens the list on focus, before anything is typed. */
-  readonly hasEntriesOnFocus?: boolean | undefined;
-  /** The text's length before the list opens; 1 by default. */
-  readonly minQueryLength?: number | undefined;
-  /** The most items the list draws; 10 by default. */
-  readonly maxMenuItems?: number | undefined;
   /** Focuses the input once it is drawn. */
   readonly hasAutoFocus?: boolean | undefined;
 }
@@ -470,11 +382,11 @@ export interface TypeaheadLookProps extends FieldLookProps {
 export interface TypeaheadOptions<M> extends TypeaheadLookProps {
   /** Names the instance under its parent; two fields there each need one. */
   readonly key?: string | undefined;
-  /** The kit's props, `open` and `inputValue` aside, and `Field`'s `invalid`. */
-  readonly props: Omit<
-    TypeaheadProps,
-    "hasEntriesOnFocus" | "minQueryLength"
-  > & { readonly invalid?: boolean | undefined };
+  /**
+   * The kit's props, `open` and `inputValue` aside, and `Field`'s `invalid`.
+   * `limit` is 10 and `autoHighlight` true by default.
+   */
+  readonly props: TypeaheadProps & { readonly invalid?: boolean | undefined };
   /** The kit's `Picked`. */
   readonly onEmit?: HeldOptions<M>["onEmit"];
   /** The kit's error part while `props.invalid`; "Invalid value", hidden, when left out. */
@@ -499,6 +411,16 @@ export const TypeaheadOmittedProps = {
     rule: "kit-owns-it",
     reason: "The kit's `props.placeholder`.",
   },
+  hasEntriesOnFocus: {
+    rule: "kit-owns-it",
+    reason:
+      "The kit opens the list on a press, an arrow key or typing; `props.openOnInputClick` turns the press off.",
+  },
+  minQueryLength: {
+    rule: "kit-owns-it",
+    reason: "The kit opens the list at any length of text.",
+  },
+  maxMenuItems: { rule: "kit-owns-it", reason: "The kit's `props.limit`." },
   isDisabled: {
     rule: "kit-owns-it",
     reason: "The kit's and `Field`'s `props.disabled`.",
@@ -671,14 +593,11 @@ export const typeaheadPopup = <M>(
     );
 };
 
-const flag = (on: boolean) => (on ? "" : undefined);
-
 /**
  * A labelled search field with Astryx's look: the label, the description
  * when there is one, the bordered box with the input, the selected value's
  * token and the clear button, the message box, and the popup of matches.
- * The field keeps whether its list is open and its text, so a view that
- * draws several gives each a `key`.
+ * A view that draws several gives each a `key`.
  */
 export const Typeahead = <M>(h: Html.H<M>, options: TypeaheadOptions<M>) => {
   const group = options.inputGroup;
@@ -689,13 +608,14 @@ export const Typeahead = <M>(h: Html.H<M>, options: TypeaheadOptions<M>) => {
   return HeldTypeahead(h, {
     key: options.key,
     props: {
+      align: "start",
+      sideOffset: 4,
+      collisionPadding: LAYER_GUTTER,
+      limit: 10,
+      autoHighlight: true,
       ...props,
       disabled: props.disabled === true || group?.isDisabled === true,
-      limit: props.limit ?? options.maxMenuItems ?? 10,
       required: props.required ?? isRequired,
-      autoHighlight: props.autoHighlight ?? true,
-      hasEntriesOnFocus: options.hasEntriesOnFocus,
-      minQueryLength: options.minQueryLength,
     },
     onEmit: options.onEmit,
     view: (combobox) =>
@@ -714,9 +634,8 @@ export const Typeahead = <M>(h: Html.H<M>, options: TypeaheadOptions<M>) => {
           name,
           boxXstyle,
         }) => {
-          const { showToken } = combobox;
           const clear =
-            options.hasClear !== false && !isDisabled
+            options.hasClear !== false && !isDisabled && !combobox.readOnly
               ? combobox.clear({ element: elementOf(h, "button") })
               : undefined;
           const statusIcon =
@@ -755,30 +674,28 @@ export const Typeahead = <M>(h: Html.H<M>, options: TypeaheadOptions<M>) => {
                   color: "secondary",
                 }),
               withStyleX(elementOf(h, "div"), styles.contentLane).children(
-                showToken &&
+                withStyleX(combobox.input(control(h.input)), [
+                  typeaheadInputStyles.input,
+                  isDisabled && typeaheadInputStyles.disabled,
+                  selectedLabel !== "" && styles.inputUnderToken,
+                ])
+                  .attr("placeholder", props.placeholder)
+                  .attr("enterkeyhint", "search")
+                  .attr(
+                    "autofocus",
+                    options.hasAutoFocus === true ? "" : undefined,
+                  )
+                  .attr("aria-label", name)
+                  .attr("aria-describedby", describedBy),
+                // After the input: drawn before it, a token that comes or
+                // goes makes the renderer rebuild the kit's input wrapper.
+                selectedLabel !== "" &&
                   Token(h, {
                     label: selectedLabel,
                     size,
                     isDisabled,
                     xstyle: styles.tokenOverlay,
                   }).attr("aria-hidden", "true"),
-                withStyleX(combobox.input(control(h.input)), [
-                  typeaheadInputStyles.input,
-                  isDisabled && typeaheadInputStyles.disabled,
-                  showToken && styles.inputHidden,
-                ])
-                  .attr("type", "text")
-                  .attr(
-                    "placeholder",
-                    showToken ? undefined : props.placeholder,
-                  )
-                  .attr("autocomplete", "off")
-                  .attr("enterkeyhint", "search")
-                  .attr("autocorrect", "off")
-                  .attr("autofocus", flag(options.hasAutoFocus === true))
-                  .attr("data-autofocus", flag(options.hasAutoFocus === true))
-                  .attr("aria-label", name)
-                  .attr("aria-describedby", describedBy),
               ),
               (clear !== undefined || statusIcon !== false) &&
                 withStyleX(elementOf(h, "div"), styles.endLane).children(

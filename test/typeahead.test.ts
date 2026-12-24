@@ -27,88 +27,78 @@ const withPage = async (journey: (page: Page) => Promise<void>) => {
   }
 };
 
-describe("Typeahead keyboard", () => {
+describe("Typeahead", () => {
   it(
-    "closes on Escape, and picks the highlighted item with the arrow keys and Enter",
+    "picks with Enter, shows the token once focus leaves and the text on focus, and clears",
     () =>
       withPage(async (page) => {
         const output = page.locator("output");
         const field = page.getByRole("combobox", { name: "City", exact: true });
-        const list = page.getByRole("listbox");
+        const box = page.getByRole("group").filter({ has: field });
+        const token = box.locator(".astryx-token");
+        const textOpacity = () =>
+          field.evaluate((input) => getComputedStyle(input).opacity);
 
-        // Escape closes the list the typing opened, and picks nothing.
         await field.click();
-        await field.pressSequentially("lo");
-        await list.waitFor();
-        await page.keyboard.press("Escape");
-        await list.waitFor({ state: "hidden" });
-        assert.strictEqual(await output.textContent(), "picked=none");
-
-        // "a" leaves Paris and San Francisco; the first is highlighted, so
-        // ArrowDown moves to the second and Enter picks it.
-        await field.fill("");
-        await field.pressSequentially("a");
-        await list.waitFor();
-        await page.keyboard.press("ArrowDown");
+        await page.getByRole("option", { name: "New York" }).waitFor();
+        await page.keyboard.type("par");
         await page.keyboard.press("Enter");
-        await page.waitForFunction(
-          () => document.querySelector("output")?.textContent === "picked=sfo",
-        );
-        assert.strictEqual(await field.inputValue(), "San Francisco");
-        await list.waitFor({ state: "hidden" });
+        await page.getByRole("listbox").waitFor({ state: "hidden" });
+        assert.strictEqual(await output.textContent(), "picked=par");
+        assert.strictEqual(await field.inputValue(), "Paris");
+        assert.isFalse(await token.isVisible());
+        assert.strictEqual(await textOpacity(), "1");
+
+        await field.blur();
+        await token.waitFor();
+        assert.strictEqual(await token.textContent(), "Paris");
+        assert.strictEqual(await textOpacity(), "0");
+
+        await field.focus();
+        await token.waitFor({ state: "hidden" });
+        assert.strictEqual(await textOpacity(), "1");
+
+        await box.getByRole("button", { name: "Clear selection" }).click();
+        assert.strictEqual(await output.textContent(), "picked=none");
+        assert.strictEqual(await field.inputValue(), "");
       }),
     60_000,
   );
 
   it(
-    "picks the first match with Enter right after typing",
+    "draws no clear button while disabled or read-only",
     () =>
       withPage(async (page) => {
-        const field = page.getByRole("combobox", { name: "City", exact: true });
-        const list = page.getByRole("listbox");
-
-        await field.click();
-        await field.pressSequentially("par");
-        await list.waitFor();
-        await page.keyboard.press("Enter");
-        await list
-          .waitFor({ state: "hidden", timeout: 2000 })
-          .catch(() => undefined);
-        assert.strictEqual(
-          await page.locator("output").textContent(),
-          "picked=par",
-        );
-        assert.strictEqual(await field.inputValue(), "Paris");
+        for (const name of ["Disabled city", "Read-only city"]) {
+          const box = page.getByRole("group").filter({
+            has: page.getByRole("combobox", { name, exact: true }),
+          });
+          assert.strictEqual(await box.locator(".astryx-token").count(), 1);
+          assert.strictEqual(await box.getByRole("button").count(), 0);
+        }
       }),
     60_000,
   );
 
-  // Fails until the kit's Combobox takes `autoHighlight: "always"`
-  // (Effect-TS/effect#11558): a list opened by focus starts with nothing
-  // highlighted, so Enter closes it without a pick. Once this passes, pass
-  // `"always"` from src/Typeahead.ts when `hasEntriesOnFocus` is set, make this
-  // a plain `it`, and drop the `typeahead-entries-on-focus` expectedDiff.
-  it.fails(
-    "with hasEntriesOnFocus, picks the first entry with Enter right after focus",
+  it(
+    "keeps focus in the field after a pick in a form with a name",
     () =>
       withPage(async (page) => {
         const field = page.getByRole("combobox", {
-          name: "Nearby city",
+          name: "Named city",
           exact: true,
         });
-        const list = page.getByRole("listbox");
-
-        await field.focus();
-        await list.waitFor();
+        await field.click();
+        await page.keyboard.type("lon");
         await page.keyboard.press("Enter");
-        await list
-          .waitFor({ state: "hidden", timeout: 2000 })
-          .catch(() => undefined);
+        await page.getByRole("listbox").waitFor({ state: "hidden" });
         assert.strictEqual(
           await page.locator("output").textContent(),
-          "picked=nyc",
+          "picked=lon",
         );
-        assert.strictEqual(await field.inputValue(), "New York");
+        assert.isTrue(
+          await field.evaluate((input) => input === document.activeElement),
+        );
       }),
     60_000,
   );

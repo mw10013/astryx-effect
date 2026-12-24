@@ -147,24 +147,6 @@ export const cases: readonly Case[] = [
     },
   })),
   {
-    // Focus opens every entry under the field.
-    id: "typeahead-entries-on-focus",
-    width: W,
-    node: vstack(
-      { padding: 10, hAlign: "start" },
-      typeahead({ hasEntriesOnFocus: true }),
-    ),
-    state: {
-      pseudo: "focus-visible" as const,
-      target: "Setting",
-      opensPopover: true,
-    },
-    expectedDiff: {
-      reason:
-        "Astryx highlights the first entry of the list focus opens; the kit's combobox highlights on typing, and a list it opens without typing starts with none",
-    },
-  },
-  {
     id: "typeahead-optional",
     width: W,
     node: typeahead({ isOptional: true }),
@@ -174,7 +156,7 @@ export const cases: readonly Case[] = [
       // A query that matches nothing shows the empty text.
       ["typeahead-empty-search-text", { emptySearchText: "No setting" }, "q"],
       // Every entry matches "s"; the menu shows two.
-      ["typeahead-max-menu-items", { maxMenuItems: 2 }, "s"],
+      ["typeahead-limit", { props: { limit: 2 } }, "s"],
     ] as const
   ).map(([id, look, key]) => ({
     id,
@@ -187,16 +169,6 @@ export const cases: readonly Case[] = [
       key,
     },
   })),
-  {
-    // One character is short of the two the menu waits for: nothing opens.
-    id: "typeahead-min-query-length",
-    width: W,
-    node: vstack(
-      { padding: 10, hAlign: "start" },
-      typeahead({ minQueryLength: 2 }),
-    ),
-    state: { pseudo: "focus-visible" as const, target: "Setting", key: "s" },
-  },
   ...STATES.map((pseudo) => ({
     id: `typeahead-${pseudo}`,
     width: W,

@@ -30,6 +30,11 @@ export const TypeaheadStates = Html.component({
         props: { items: PEOPLE, value: null, placeholder: "Type a name..." },
       }),
       Typeahead(h, {
+        key: "read-only",
+        label: "Author",
+        props: { items: PEOPLE, value: "ada", readOnly: true },
+      }),
+      Typeahead(h, {
         key: "disabled",
         label: "Approver",
         description: "Only an admin can change it",

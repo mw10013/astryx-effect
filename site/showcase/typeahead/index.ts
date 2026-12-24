@@ -1,7 +1,7 @@
 import type { Showcase } from "#site/showcase.ts";
 
-import { TypeaheadEntriesOnFocus } from "./examples/TypeaheadEntriesOnFocus.ts";
-import typeaheadEntriesOnFocusCode from "./examples/TypeaheadEntriesOnFocus.ts?raw";
+import { TypeaheadOpenOnPress } from "./examples/TypeaheadOpenOnPress.ts";
+import typeaheadOpenOnPressCode from "./examples/TypeaheadOpenOnPress.ts?raw";
 import { TypeaheadPick } from "./examples/TypeaheadPick.ts";
 import typeaheadPickCode from "./examples/TypeaheadPick.ts?raw";
 import { TypeaheadSizes } from "./examples/TypeaheadSizes.ts";
@@ -24,12 +24,12 @@ export const showcase: Showcase = {
       render: (h) => TypeaheadPick(h, {}),
     },
     {
-      id: "entries-on-focus",
-      title: "Entries on focus",
+      id: "open-on-press",
+      title: "Open on press",
       description:
-        "With `hasEntriesOnFocus` the list opens on focus, before anything is typed. `startIcon` draws an icon before the input.",
-      code: typeaheadEntriesOnFocusCode,
-      render: (h) => TypeaheadEntriesOnFocus(h, {}),
+        "A press on the field opens every item before anything is typed. Set `props.openOnInputClick` to false to wait for an arrow key or typing. `startIcon` draws an icon before the input.",
+      code: typeaheadOpenOnPressCode,
+      render: (h) => TypeaheadOpenOnPress(h, {}),
     },
     {
       id: "sizes",
@@ -40,7 +40,7 @@ export const showcase: Showcase = {
     },
     {
       id: "states",
-      title: "Status, no results and disabled",
+      title: "Status, no results, read-only and disabled",
       code: typeaheadStatesCode,
       render: (h) => TypeaheadStates(h, {}),
     },

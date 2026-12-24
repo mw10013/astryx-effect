@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
-    <title>Typeahead keyboard</title>
+    <title>Typeahead</title>
   </head>
   <body>
     <div id="mounted"></div>
@@ -44,12 +44,23 @@
               props: { items: CITIES, value: model.city },
               onEmit: { Picked: ({ value }) => Message.Picked({ value }) },
             }),
+            h.form.children(
+              Typeahead(h, {
+                key: "named",
+                label: "Named city",
+                props: { items: CITIES, value: model.city, name: "city" },
+                onEmit: { Picked: ({ value }) => Message.Picked({ value }) },
+              }),
+            ),
             Typeahead(h, {
-              key: "nearby",
-              label: "Nearby city",
-              hasEntriesOnFocus: true,
-              props: { items: CITIES, value: model.city },
-              onEmit: { Picked: ({ value }) => Message.Picked({ value }) },
+              key: "disabled",
+              label: "Disabled city",
+              props: { items: CITIES, value: "par", disabled: true },
+            }),
+            Typeahead(h, {
+              key: "read-only",
+              label: "Read-only city",
+              props: { items: CITIES, value: "par", readOnly: true },
             }),
             h.output.children(`picked=${model.city ?? "none"}`),
           ),
