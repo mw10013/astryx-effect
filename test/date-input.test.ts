@@ -92,10 +92,6 @@ describe("DateInput", () => {
 
   it("draws a status field's focus ring for its input, not for its buttons", async () => {
     const { page, input, toggle, clear } = await open("?warning");
-    // The page loads no theme, which gives the ring its color.
-    await page.addStyleTag({
-      content: ":root { --color-accent-muted: rgb(0, 0, 255); }",
-    });
     const box = page.locator(".astryx-date-input");
     const shadow = () =>
       box.evaluate((element) => {

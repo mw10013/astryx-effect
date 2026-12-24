@@ -84,8 +84,13 @@ const DateTimeFormatOptions = {
 };
 
 export const ValueFormat = Schema.Union([
-  /** `$1.5K`: the symbol after the sign, compact from 1000. */
-  Schema.TaggedStruct("currency", { symbol: Schema.optional(Schema.String) }),
+  /** `$1.5K`: the symbol after the sign, compact from 1000 unless told not to. */
+  Schema.TaggedStruct("currency", {
+    symbol: Schema.optional(Schema.String),
+    compact: Schema.optional(Schema.Boolean),
+    minimumFractionDigits: Schema.optional(Schema.Number),
+    maximumFractionDigits: Schema.optional(Schema.Number),
+  }),
   /** `45%` from `0.45`, with at most one decimal. */
   Schema.TaggedStruct("percent", {}),
   /** `1.2K`, `1.5M`, `1T`, with at most one decimal. */
@@ -106,11 +111,21 @@ export type ValueFormat = typeof ValueFormat.Type;
 type NumberFormat = Extract<ValueFormat, { readonly _tag: "number" }>;
 type DateTimeFormat = Extract<ValueFormat, { readonly _tag: "dateTime" }>;
 
-/** Astryx's `currency(symbol)`: `$1.5K`, `-$1.5K`, `€980`. Default `$`. */
-export const currency = (symbol?: string): ValueFormat => ({
-  _tag: "currency",
-  symbol,
-});
+interface FractionDigits {
+  readonly minimumFractionDigits?: number;
+  readonly maximumFractionDigits?: number;
+}
+
+/**
+ * Astryx's `currency(symbol)`: `$1.5K`, `-$1.5K`, `€980`. Default `$`. With
+ * `{ compact: false }` every amount is in full, `$1,234,567`.
+ */
+export const currency = (
+  symbol?: string,
+  options:
+    | { readonly compact?: true }
+    | (FractionDigits & { compact: false }) = {},
+): ValueFormat => ({ _tag: "currency", symbol, ...options });
 export const percent: ValueFormat = { _tag: "percent" };
 export const compactNumber: ValueFormat = { _tag: "compactNumber" };
 export const shortDate: ValueFormat = { _tag: "shortDate" };
@@ -123,6 +138,10 @@ export const monthYear: ValueFormat = { _tag: "monthYear" };
 export const numberFormat = (
   options: Omit<NumberFormat, "_tag">,
 ): ValueFormat => ({ _tag: "number", ...options });
+
+/** Astryx's `fullNumber()`: `1,234,567`, never compact. */
+export const fullNumber = (options: FractionDigits = {}): ValueFormat =>
+  numberFormat(options);
 
 /**
  * A date in `Intl.DateTimeFormat`'s `options`: a time of day is
@@ -150,7 +169,9 @@ const cached = <O extends object, F>(make: (options: O) => F) => {
   };
 };
 const numberFormatter = cached(
-  (options: Intl.NumberFormatOptions) => new Intl.NumberFormat(LOCALE, options),
+  // `negative` drops the minus sign of an amount that rounds to zero.
+  (options: Intl.NumberFormatOptions) =>
+    new Intl.NumberFormat(LOCALE, { signDisplay: "negative", ...options }),
 );
 const dateTimeFormatter = cached(
   (options: Intl.DateTimeFormatOptions) =>
@@ -190,6 +211,7 @@ export const NO_DATA = "No data";
 
 /** `value` as a number, or its own text when it is not a finite one. */
 const numeric = (value: Value, format: (n: number) => string) => {
+  if (typeof value === "string" && value.trim() === "") return NO_DATA;
   const n = Number(value);
   return Number.isFinite(n) ? format(n) : String(value);
 };
@@ -267,11 +289,13 @@ const formatPresent = (
   calendar: string,
 ): string =>
   Match.valueTags(format, {
-    currency: ({ symbol = "$" }) =>
+    currency: ({ _tag, symbol = "$", compact = true, ...digits }) =>
       numeric(value, (n) => {
         const abs = Math.abs(n);
-        const body = numberText(value, abs, abs >= 1000 ? COMPACT : {});
-        return `${n < 0 ? "-" : ""}${symbol}${body}`;
+        const options = compact ? (abs >= 1000 ? COMPACT : {}) : digits;
+        const body = numberText(value, abs, options);
+        const isNegative = n < 0 && body !== numberText(value, 0, options);
+        return `${isNegative ? "-" : ""}${symbol}${body}`;
       }),
     percent: () =>
       numeric(value, (n) =>
