@@ -1,29 +1,25 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `DateRangeInput`, its pointer field ported from Astryx 0.7.23
- * `DateRangeInput/DateRangeInput.tsx` and drawn on the kit's `Popover` and
- * `RangeCalendar`: a button showing the range, the presets and the
- * calendar in a popover below the field, drawn by `Calendar.ts`. The field
- * around it, its label, description and message box, is `field.ts`'s.
+ * Astryx's `DateRangeInput`, its field for a fine pointer: the kit's
+ * `Popover` around its `RangeCalendar` inside `field.ts`'s field, with the
+ * look of Astryx 0.7.23 `DateRangeInput/DateRangeInput.tsx`. `Calendar.ts`
+ * draws the popover's calendar.
  *
- * The behavior props, `key`, `props`, `onEmit` and `error`, are the kit's
- * `RangeCalendar` props, as `effect/ui/kit/RangeCalendar` documents them,
- * and `Field`'s `invalid`: the range, `today`, `min`, `max`, the first day
- * of the week, `months` and `disabled`. The caller holds the range and
- * handles `Picked`, for a range picked in the calendar, a preset and the
- * clear button. The field holds whether the popover shows and its month,
- * which opens on the range's first month, or today's.
+ * The behavior is the kit's, as `effect/ui/kit/Popover` and
+ * `effect/ui/kit/RangeCalendar` document it. The port holds only whether the
+ * popover shows and its month. `min`, `max` and `dateConstraints` apply to
+ * the calendar alone, so a preset outside them, or a range too short or too
+ * long, is the app's to check, with `props.invalid` and `error`. A preset
+ * sends the same `Picked`, and so does the clear button, with null.
  *
- * The calendar glyph is drawn inside the button, where Astryx draws it as a
- * second button out of the tab order: the kit's popover has one trigger, and
- * a press on a second one would close the popover as a press outside before
- * it opened it again.
+ * The calendar glyph is drawn inside the button, where Astryx draws a second
+ * button out of the tab order.
  *
  * Left out: the popover's hidden close button; calendar systems other than
- * Gregorian; the announcement as the popover opens; `statusVariant: 'tooltip'`,
- * which hides the status message behind hover and focus; use `attached` or
- * `detached` (#146).
+ * Gregorian; the announcement as the popover opens; `statusVariant:
+ * 'tooltip'`, which hides the status message behind hover and focus; use
+ * `attached` or `detached` (#146).
  */
 
 import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
@@ -51,7 +47,7 @@ import {
   drawCalendar,
   unavailableDays,
 } from "./Calendar.ts";
-import { clearButton } from "./DateInput.ts";
+import { clearButton, monthOf } from "./DateInput.ts";
 import {
   type FieldLookProps,
   type FieldLookStatusType,
@@ -235,47 +231,15 @@ export const DateRangeInputEvents = UiSchema.TaggedEnum({
 });
 
 const DateRangeInputMessage = UiSchema.TaggedEnum({
-  PickedDateRangeInput: { range: Schema.NullOr(Range) },
+  PickedDateRangeInput: { range: Range },
   RequestedOpenDateRangeInput: {},
   RequestedCloseDateRangeInput: {},
   RequestedMonthDateRangeInput: { month: Schema.DateTimeUtc },
 });
 
-/**
- * The month the popover opens on: the range's first, else today's clamped
- * into `min` and `max`, as Astryx's calendar opens, with the last month shown
- * no later than `max`'s and the first no earlier than `min`'s.
- */
-const monthOf = (props: DateRangeInputProps) => {
-  if (props.value !== null) {
-    return DateTime.startOf(DateTime.toUtc(props.value.start), "month");
-  }
-  const months = props.months ?? 2;
-  const today = DateTime.startOf(DateTime.toUtc(props.today), "month");
-  const last =
-    props.max === undefined
-      ? today
-      : DateTime.subtract(
-          DateTime.startOf(DateTime.toUtc(props.max), "month"),
-          { months: months - 1 },
-        );
-  const first =
-    props.min === undefined
-      ? undefined
-      : DateTime.startOf(DateTime.toUtc(props.min), "month");
-  const clamped = DateTime.isGreaterThan(today, last) ? last : today;
-  return first !== undefined && DateTime.isLessThan(clamped, first)
-    ? first
-    : clamped;
-};
+const openingMonth = (props: DateRangeInputProps) =>
+  monthOf({ ...props, value: props.value?.start ?? null });
 
-/**
- * The kit's `Popover` around its `RangeCalendar`, with `open` and the month
- * in its Model. It grants each request and passes the range on as
- * `Picked`, closing the popover. Its parts are the popover's, `calendar`,
- * the calendar's, `anchor`, the id the popover lines up with, `clear`, and
- * `preset`, a button that picks a range.
- */
 const HeldDateRangeInput = Html.component({
   name: "AstryxDateRangeInput",
   props: Schema.Struct({
@@ -287,19 +251,17 @@ const HeldDateRangeInput = Html.component({
   events: DateRangeInputEvents,
   restore: false,
 }).make({
-  init: ({ props }) => ({ open: false, month: monthOf(props) }),
+  init: ({ props }) => ({ open: false, month: openingMonth(props) }),
   update: {
     PickedDateRangeInput: ($, { range }) =>
       $.evolve({ open: false }).emit(DateRangeInputEvents.Picked({ range })),
     RequestedOpenDateRangeInput: ($) =>
-      $.props.disabled === true
-        ? $.model
-        : $.evolve({ open: true, month: monthOf($.props) }),
+      $.evolve({ open: true, month: openingMonth($.props) }),
     RequestedCloseDateRangeInput: ($) => $.evolve({ open: false }),
     RequestedMonthDateRangeInput: ($, { month }) => $.evolve({ month }),
   },
   parts: (p, model) => {
-    const anchor = p.id("anchor");
+    const anchorId = p.id("anchor");
     const { dateConstraints, ...props } = p.props;
     const shown = { ...props, month: model.month };
     return p.child(KitPopover.Popover, {
@@ -308,7 +270,7 @@ const HeldDateRangeInput = Html.component({
         side: "bottom",
         align: "start",
         collisionPadding: LAYER_GUTTER,
-        anchor,
+        anchor: anchorId,
       },
       onEmit: {
         RequestedOpen: () =>
@@ -336,30 +298,13 @@ const HeldDateRangeInput = Html.component({
           parts: (calendar) => ({
             ...popover,
             calendar,
-            anchor,
-            clear: p.part("button", (b) =>
-              b
-                .attr("type", "button")
-                .on("click", () =>
-                  DateRangeInputMessage.PickedDateRangeInput({ range: null }),
-                ),
-            ),
-            preset: p.part(
-              "button",
-              (b, start: DateTime.Utc, end: DateTime.Utc) =>
-                b.attr("type", "button").on("click", () =>
-                  DateRangeInputMessage.PickedDateRangeInput({
-                    range: { start, end },
-                  }),
-                ),
-            ),
+            anchorId,
+            buttonId: p.id("button"),
           }),
         }),
     });
   },
 });
-
-type HeldOptions<M> = Parameters<typeof HeldDateRangeInput<M>>[1];
 
 /** A range the popover offers beside the calendar. */
 export interface DateRangePreset {
@@ -393,7 +338,13 @@ export interface DateRangeInputOptions<M> extends DateRangeInputLookProps {
     readonly invalid?: boolean | undefined;
   };
   /** `Picked`: the range, or null when cleared. */
-  readonly onEmit?: HeldOptions<M>["onEmit"];
+  readonly onEmit?:
+    | {
+        readonly Picked: (
+          event: typeof DateRangeInputEvents.Type,
+        ) => M | undefined;
+      }
+    | undefined;
   /** The kit's error part while `props.invalid`; "Invalid value", hidden, when left out. */
   readonly error?: string | undefined;
 }
@@ -481,20 +432,17 @@ const formatRange = (
   range: { readonly start: DateTime.DateTime; readonly end: DateTime.DateTime },
   today: DateTime.DateTime,
 ) => {
-  const year = (date: DateTime.DateTime) =>
-    DateTime.getPartUtc(DateTime.toUtc(date), "year");
-  const format =
-    year(range.start) === year(range.end) && year(range.start) === year(today)
-      ? SHORT
-      : SHORT_WITH_YEAR;
-  const at = (date: DateTime.DateTime) =>
-    format.format(DateTime.toDate(DateTime.toUtc(date)));
-  return `${at(range.start)} – ${at(range.end)}`;
+  const start = DateTime.removeTime(range.start);
+  const end = DateTime.removeTime(range.end);
+  const years = [start, end, today].map((date) =>
+    DateTime.getPart(date, "year"),
+  );
+  const format = new Set(years).size === 1 ? SHORT : SHORT_WITH_YEAR;
+  return `${DateTime.formatIntl(start, format)} – ${DateTime.formatIntl(end, format)}`;
 };
 
 const sameDay = (a: DateTime.DateTime, b: DateTime.DateTime) =>
-  DateTime.formatIsoDateUtc(DateTime.toUtc(a)) ===
-  DateTime.formatIsoDateUtc(DateTime.toUtc(b));
+  DateTime.Equivalence(DateTime.removeTime(a), DateTime.removeTime(b));
 
 /**
  * A labelled date range field with Astryx's look, over the kit's `Popover`
@@ -515,6 +463,8 @@ export const DateRangeInput = <M>(
   const placeholder = options.placeholder ?? "Select date range";
   const text =
     props.value === null ? "" : formatRange(props.value, props.today);
+  const picked = (range: typeof Range.Type | null) =>
+    options.onEmit?.Picked(DateRangeInputEvents.Picked({ range }));
   return HeldDateRangeInput(h, {
     key: options.key,
     props: {
@@ -531,7 +481,8 @@ export const DateRangeInput = <M>(
         look: options,
         props: { disabled: isOff, invalid },
         error: options.error,
-        control: ({ control, status, isAttached, describedBy }) => [
+        label: elementOf(h, "label").attr("for", field.buttonId),
+        control: ({ member, status, isAttached, describedBy }) => [
           withStyleX(
             withThemeProps(elementOf(h, "div"), "date-range-input", {
               size,
@@ -549,19 +500,18 @@ export const DateRangeInput = <M>(
               options.controlXstyle,
             ],
           )
-            .attr("id", field.anchor)
+            .attr("id", field.anchorId)
             .children(
               withStyleX(
-                control(
+                member(
                   field.trigger({
-                    element: elementOf(h, "button"),
+                    element: elementOf(h, "button").attr("id", field.buttonId),
                     disabled: isOff,
                   }),
                 ),
                 [styles.trigger, isOff && styles.triggerDisabled],
               )
                 .attr("aria-label", `${options.label}: ${text || placeholder}`)
-                .attr("aria-invalid", invalid === true ? "true" : undefined)
                 .attr("aria-describedby", describedBy)
                 .children(
                   withStyleX(elementOf(h, "span"), styles.iconButton).children(
@@ -583,10 +533,13 @@ export const DateRangeInput = <M>(
               options.hasClear !== false &&
                 props.value !== null &&
                 !isOff &&
+                props.readOnly !== true &&
                 clearButton(
                   h,
                   `Clear ${options.label}`,
-                  field.clear(elementOf(h, "button")),
+                  h.button
+                    .attr("type", "button")
+                    .on("click", () => picked(null)),
                 ),
               isLoading &&
                 Spinner(h, { size: "sm" }).attr("aria-hidden", "true"),
@@ -647,63 +600,38 @@ export const DateRangeInput = <M>(
                             .children(
                               ...presets.map((preset) => {
                                 const range = preset.getRange();
-                                const start = DateTime.toUtc(range.start);
-                                const end = DateTime.toUtc(range.end);
+                                const start = DateTime.removeTime(range.start);
+                                const end = DateTime.removeTime(range.end);
                                 const isActive =
                                   props.value !== null &&
                                   sameDay(props.value.start, start) &&
                                   sameDay(props.value.end, end);
-                                const isOut = (date: DateTime.Utc) =>
-                                  (props.min !== undefined &&
-                                    DateTime.isLessThan(
-                                      date,
-                                      DateTime.removeTime(
-                                        DateTime.toUtc(props.min),
-                                      ),
-                                    )) ||
-                                  (props.max !== undefined &&
-                                    DateTime.isGreaterThan(
-                                      date,
-                                      DateTime.removeTime(
-                                        DateTime.toUtc(props.max),
-                                      ),
-                                    )) ||
-                                  (options.dateConstraints ?? []).some(
-                                    (allows) => !allows(date),
-                                  );
-                                const isPresetDisabled =
-                                  isOff || isOut(start) || isOut(end);
-                                const button = elementOf(h, "button")
-                                  .key(preset.label)
-                                  .attr(
-                                    "aria-current",
-                                    isActive ? "true" : undefined,
-                                  )
-                                  .attr(
-                                    "aria-disabled",
-                                    isPresetDisabled ? "true" : undefined,
-                                  );
                                 return withStyleX(
                                   withThemeProps(
-                                    isPresetDisabled
-                                      ? button.attr("type", "button")
-                                      : field.preset(button, start, end),
+                                    field
+                                      .close(elementOf(h, "button"))
+                                      .key(preset.label)
+                                      .disabled(isOff)
+                                      .attr(
+                                        "aria-current",
+                                        isActive ? "true" : undefined,
+                                      )
+                                      .on("click", () =>
+                                        picked({ start, end }),
+                                      ),
                                     "date-range-input-preset",
                                     {
                                       selected: isActive
                                         ? "selected"
                                         : undefined,
-                                      disabled: isPresetDisabled
-                                        ? "disabled"
-                                        : undefined,
+                                      disabled: isOff ? "disabled" : undefined,
                                     },
                                   ),
                                   [
                                     focusOutlineStyles.focusVisible,
                                     styles.presetButton,
                                     isActive && styles.presetButtonActive,
-                                    isPresetDisabled &&
-                                      styles.presetButtonDisabled,
+                                    isOff && styles.presetButtonDisabled,
                                   ],
                                 ).children(preset.label);
                               }),

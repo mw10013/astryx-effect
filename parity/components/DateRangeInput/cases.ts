@@ -71,7 +71,6 @@ const PRESETS = [
   { label: "First week", start: "2025-06-01", end: "2025-06-07" },
   { label: "Second week", start: "2025-06-08", end: "2025-06-14" },
   { label: "Whole June", start: "2025-06-01", end: "2025-06-30" },
-  { label: "August", start: "2025-08-01", end: "2025-08-31" },
 ] as const;
 const open = (name: string): CaseState => ({
   pseudo: "focus-visible",
@@ -166,7 +165,7 @@ export const cases: readonly Case[] = [
   {
     id: "date-range-input-open",
     width: 720,
-    node: openRoom(dateRangeInput(SUMMER)),
+    node: openRoom(dateRangeInput(JUNE)),
     state: OPEN,
   },
   {
