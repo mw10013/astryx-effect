@@ -27,7 +27,7 @@ import {
 import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
 import * as KitPopover from "effect/ui/kit/Popover";
-import * as View from "effect/ui/View";
+import type * as View from "effect/ui/View";
 
 import {
   elementOf,
@@ -166,11 +166,6 @@ export interface PopoverLookProps<M, R = never> {
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
 
-const isContentView = <M, R>(
-  content: PopoverLookProps<M, R>["content"],
-): content is (parts: PopoverContentParts) => View.Input<M, R> =>
-  typeof content === "function" && !View.isElementBuilder(content);
-
 type KitPopoverOptions<M> = Parameters<typeof KitPopover.Popover<M>>[1];
 
 /** The kit's `props`, `onEmit` and `key`. */
@@ -238,7 +233,7 @@ export const Popover = <M, R = never>(
               )
                 .attr("aria-label", options.label)
                 .children(
-                  isContentView(options.content)
+                  typeof options.content === "function"
                     ? options.content(popover)
                     : options.content,
                 ),
