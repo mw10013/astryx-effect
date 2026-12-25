@@ -27,7 +27,7 @@ import {
 import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
 import * as KitPopover from "effect/ui/kit/Popover";
-import type * as View from "effect/ui/View";
+import * as View from "effect/ui/View";
 
 import {
   elementOf,
@@ -147,12 +147,12 @@ export type PopoverContentParts = Pick<
 >;
 
 /** The props that draw the popover, with Astryx's names and values. */
-export interface PopoverLookProps<M> {
+export interface PopoverLookProps<M, R = never> {
   /** What the popover shows, or a function that draws it from the kit's parts. */
   readonly content:
-    | View.Content<M>
+    | View.Content<M, R>
     | string
-    | ((popover: PopoverContentParts) => View.Input<M>);
+    | ((popover: PopoverContentParts) => View.Input<M, R>);
   /** Names a popover without a `title`, which wins over it. */
   readonly label?: string | undefined;
   /**
@@ -166,6 +166,11 @@ export interface PopoverLookProps<M> {
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
 
+const isContentView = <M, R>(
+  content: PopoverLookProps<M, R>["content"],
+): content is (parts: PopoverContentParts) => View.Input<M, R> =>
+  typeof content === "function" && !View.isElementBuilder(content);
+
 type KitPopoverOptions<M> = Parameters<typeof KitPopover.Popover<M>>[1];
 
 /** The kit's `props`, `onEmit` and `key`. */
@@ -174,10 +179,10 @@ export type PopoverBehaviorProps<M> = Pick<
   "key" | "props" | "onEmit"
 >;
 
-export interface PopoverOptions<M>
-  extends PopoverLookProps<M>, PopoverBehaviorProps<M> {
+export interface PopoverOptions<M, R = never>
+  extends PopoverLookProps<M, R>, PopoverBehaviorProps<M> {
   /** Draws the trigger with `popover.trigger`. */
-  readonly view: (popover: PopoverParts) => View.Input<M>;
+  readonly view: (popover: PopoverParts) => View.Input<M, R>;
 }
 
 /**
@@ -185,7 +190,10 @@ export interface PopoverOptions<M>
  * trigger in Astryx's `inline-flex` box, and the popup follows it in the top
  * layer while it shows.
  */
-export const Popover = <M>(h: Html.H<M>, options: PopoverOptions<M>) =>
+export const Popover = <M, R = never>(
+  h: Html.H<M>,
+  options: PopoverOptions<M, R>,
+) =>
   KitPopover.Popover(h, {
     key: options.key,
     props: {
@@ -230,7 +238,7 @@ export const Popover = <M>(h: Html.H<M>, options: PopoverOptions<M>) =>
               )
                 .attr("aria-label", options.label)
                 .children(
-                  typeof options.content === "function"
+                  isContentView(options.content)
                     ? options.content(popover)
                     : options.content,
                 ),

@@ -1204,6 +1204,9 @@ describe("Popover", () => {
           {},
         );
       const named = (name: string) => HtmlLocator.role("dialog", { name });
+      (yield* drawn({ label: "Hint", content: h.span }))
+        .expect(named("Hint"))
+        .toExist();
       (yield* drawn({ label: "Hint", content: "Saved prompts" }))
         .expect(named("Hint"))
         .toExist();
