@@ -114,6 +114,7 @@ const styles = stylex.create({
 });
 
 export interface ListProps<M> {
+  readonly key?: string | undefined;
   /** The rows' spacing; `balanced` by default. */
   readonly density?: ListDensity | undefined;
   /** Draws a divider between rows. */
@@ -173,7 +174,7 @@ export const List = <M>(
   const hasHeader = props.header !== undefined && props.header !== null;
   const headerId = h.id(
     "list-header",
-    typeof props.header === "string" ? props.header : undefined,
+    props.key ?? (typeof props.header === "string" ? props.header : undefined),
   );
   const isBleed = edge === "bleed";
   const listElement = withStyleX(

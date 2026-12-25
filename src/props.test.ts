@@ -51,7 +51,7 @@ const PORTS = [
   { name: "StatusDot", file: "StatusDot.ts", args: "unknown" },
   { name: "Kbd", file: "Kbd.ts", lookProps: "KbdLookProps" },
   { name: "EmptyState", file: "EmptyState.ts", args: "unknown" },
-  { name: "List", file: "List.ts", args: "unknown" },
+  { name: "List", file: "List.ts", args: "unknown", unlisted: ["key"] },
   {
     name: "Table",
     file: "Table.ts",
