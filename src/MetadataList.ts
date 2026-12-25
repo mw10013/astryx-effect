@@ -85,7 +85,7 @@ const styles = stylex.create({
   },
 });
 
-export interface MetadataListProps<M> {
+export interface MetadataListProps<M, R = never> {
   /** `single` by default, `multi` fills the width, a number fixes the count. */
   readonly columns?: MetadataListColumns | undefined;
   /**
@@ -96,7 +96,7 @@ export interface MetadataListProps<M> {
   /** `vertical` by default; `horizontal` is a wrapping row, labels on top. */
   readonly orientation?: MetadataListOrientation | undefined;
   /** Drawn above the list. */
-  readonly title?: View.Input<M> | undefined;
+  readonly title?: View.Input<M, R> | undefined;
   /** StyleX styles merged after the root's own. */
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
@@ -125,10 +125,10 @@ const isRenderable = (input: unknown): boolean =>
  * Labels and values with Astryx's look. Returns the root's builder, its
  * title and list already drawn.
  */
-export const MetadataList = <M>(
+export const MetadataList = <M, R = never>(
   h: Html.H<M>,
-  props: MetadataListProps<M>,
-  items: readonly MetadataListItemProps<M>[],
+  props: MetadataListProps<M, R>,
+  items: readonly MetadataListItemProps<M, R>[],
 ) => {
   const columns = props.columns ?? "single";
   const orientation = props.orientation ?? "vertical";
