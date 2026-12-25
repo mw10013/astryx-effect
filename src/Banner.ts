@@ -33,6 +33,7 @@ import { Icon } from "./Icon.ts";
 import {
   elementOf,
   type ElementOf,
+  isRenderable,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -196,18 +197,18 @@ const elevationStyles = stylex.create({
 
 export type BannerElevation = keyof typeof elevationStyles;
 
-export interface BannerProps<M> {
+export interface BannerProps<M, R = never> {
   /** The icon and the header's colors. */
   readonly status: BannerStatus;
-  readonly title: View.Content<M> | string;
+  readonly title: View.Content<M, R> | string;
   /** A supporting line below the title. */
-  readonly description?: View.Content<M> | string | undefined;
+  readonly description?: View.Content<M, R> | string | undefined;
   /** Drawn in place of the status icon. */
-  readonly icon?: View.Content<M> | undefined;
+  readonly icon?: View.Content<M, R> | undefined;
   /** Actions at the header's end, such as a `Button` or several. */
-  readonly endContent?: View.Content<M> | View.Children<M, never> | undefined;
+  readonly endContent?: View.Input<M, R>;
   /** Drawn below the header, in a card-background area. */
-  readonly children?: View.Content<M> | View.Children<M, never> | undefined;
+  readonly children?: View.Input<M, R>;
   /** `card` by default, with rounded corners; `section` is square. */
   readonly container?: BannerContainer | undefined;
   /** The resting shadow, `none` by default. */
@@ -241,30 +242,19 @@ export const BannerOmittedProps = {
   },
 } satisfies OmittedProps;
 
-const isChildren = <M>(
-  content: View.Content<M> | View.Children<M, never>,
-): content is View.Children<M, never> => Array.isArray(content);
-
-const childrenOf = <M>(
-  content: View.Content<M> | View.Children<M, never> | undefined,
-): View.Children<M, never> =>
-  content === undefined ? [] : isChildren(content) ? content : [content];
-
 /** A status message with Astryx's look. Returns the frame's builder. */
-export const Banner = <M>(
+export const Banner = <M, R = never>(
   h: Html.H<M>,
-  props: BannerProps<M>,
-): ElementOf<M, "div"> => {
+  props: BannerProps<M, R>,
+): ElementOf<M, "div", R> => {
   const { status } = props;
   const container = props.container ?? "card";
   const elevation = props.elevation ?? "none";
   const isCard = container === "card";
   const isAlert = props.role === "alert";
   const hasDescription = props.description !== undefined;
-  const end = childrenOf(props.endContent);
-  const hasEnd = end.length > 0;
-  const content = childrenOf(props.children);
-  const hasContent = content.length > 0;
+  const hasEnd = isRenderable(props.endContent);
+  const hasContent = isRenderable(props.children);
   const div = (styled: stylex.StyleXArray<unknown>) =>
     withStyleX(elementOf(h, "div"), styled);
   return withStyleX(
@@ -326,13 +316,14 @@ export const Banner = <M>(
                 {},
               ).children(props.description),
           ),
-        hasEnd && div([styles.endArea, styles.endAreaInset]).children(...end),
+        hasEnd &&
+          div([styles.endArea, styles.endAreaInset]).children(props.endContent),
       ),
       hasContent &&
         withThemeProps(
           div([styles.contentArea, isCard && styles.contentAreaCard]),
           "banner-content",
           { container, status },
-        ).children(...content),
+        ).children(props.children),
     );
 };
