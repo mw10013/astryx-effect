@@ -113,7 +113,7 @@ const styles = stylex.create({
   },
 });
 
-export interface ListProps<M> {
+export interface ListProps<M, R = never> {
   readonly key?: string | undefined;
   /** The rows' spacing; `balanced` by default. */
   readonly density?: ListDensity | undefined;
@@ -125,7 +125,7 @@ export interface ListProps<M> {
    */
   readonly edge?: ListEdge | undefined;
   /** Drawn above the list, which it names. */
-  readonly header?: View.Input<M> | undefined;
+  readonly header?: View.Input<M, R> | undefined;
   /** The row marker; `decimal` makes the list an `<ol>`. `none` by default. */
   readonly listStyle?: ListStyle | undefined;
   /** The first number of a `decimal` list; 1 by default. */
@@ -157,10 +157,10 @@ export const ListOmittedProps = {
  * A list of rows with Astryx's look. Returns the list's builder, or, with a
  * `header`, the box holding the header and the list.
  */
-export const List = <M>(
+export const List = <M, R = never>(
   h: Html.H<M>,
-  props: ListProps<M>,
-  items: readonly ListItemProps<M>[],
+  props: ListProps<M, R>,
+  items: readonly ListItemProps<M, R>[],
 ) => {
   const list: ListSettings = {
     density: props.density ?? "balanced",
