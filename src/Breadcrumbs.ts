@@ -48,9 +48,9 @@ const styles = stylex.create({
   },
 });
 
-export interface BreadcrumbsProps<M> {
+export interface BreadcrumbsProps<M, R = never> {
   /** Drawn between items, hidden from assistive technology; `/` by default. */
-  readonly separator?: View.Input<M> | undefined;
+  readonly separator?: View.Input<M, R> | undefined;
   /** `supporting` is smaller, in secondary text; `default` by default. */
   readonly variant?: BreadcrumbsVariant | undefined;
   /** The landmark's `aria-label`; `Breadcrumb` by default. */
@@ -67,10 +67,10 @@ export const BreadcrumbsOmittedProps = {
 } satisfies OmittedProps;
 
 /** A trail of links from the root to the current page. Returns the `<nav>`'s builder. */
-export const Breadcrumbs = <M>(
+export const Breadcrumbs = <M, R = never>(
   h: Html.H<M>,
-  props: BreadcrumbsProps<M>,
-  items: readonly BreadcrumbItemProps<M>[],
+  props: BreadcrumbsProps<M, R>,
+  items: readonly BreadcrumbItemProps<M, R>[],
 ) => {
   const variant = props.variant ?? "default";
   const separator = props.separator ?? "/";

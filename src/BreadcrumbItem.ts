@@ -146,9 +146,9 @@ const itemStyles = stylex.create({
 const MENU_MIN_WIDTH = 160;
 
 /** What an item reads from its `Breadcrumbs`, which Astryx passes in a context. */
-export interface BreadcrumbTrail<M> {
+export interface BreadcrumbTrail<M, R = never> {
   readonly variant: BreadcrumbsVariant;
-  readonly separator: View.Input<M>;
+  readonly separator: View.Input<M, R>;
   /** The last item, when no item is current, is the current page. */
   readonly isAutoCurrent: boolean;
 }
@@ -159,15 +159,15 @@ export type BreadcrumbItemMenu<M> = Omit<
   "renderTrigger" | "menuWidth" | "element"
 >;
 
-export interface BreadcrumbItemProps<M> {
+export interface BreadcrumbItemProps<M, R = never> {
   /** The item's label. */
-  readonly children: View.Input<M>;
+  readonly children: View.Input<M, R>;
   /** Makes the item a link to this address. */
   readonly href?: string | undefined;
   /** Marks the current page: drawn bold, with `aria-current="page"`. */
   readonly isCurrent?: boolean | undefined;
   /** Drawn before the label, such as an `Icon` of size `sm`. */
-  readonly startIcon?: View.Input<M> | undefined;
+  readonly startIcon?: View.Input<M, R> | undefined;
   /** Makes the item a trigger of this menu, with a chevron. */
   readonly menu?: BreadcrumbItemMenu<M> | undefined;
   /** The menu rows' size; `sm` in a `supporting` trail, else `md`. */
@@ -190,10 +190,10 @@ export const BreadcrumbItemOmittedProps = {
  * One item of a `Breadcrumbs` trail, which draws it with its trail as the
  * third argument. Returns the `<li>`'s builder.
  */
-export const BreadcrumbItem = <M>(
+export const BreadcrumbItem = <M, R = never>(
   h: Html.H<M>,
-  props: BreadcrumbItemProps<M>,
-  trail: BreadcrumbTrail<M>,
+  props: BreadcrumbItemProps<M, R>,
+  trail: BreadcrumbTrail<M, R>,
 ) => {
   const isSupporting = trail.variant === "supporting";
   const isCurrent = props.isCurrent === true;
