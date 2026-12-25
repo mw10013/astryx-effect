@@ -27,4 +27,4 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec rigging stage deploy ${{ github.ref_name == 'production' && 'production' || 'staging' }}
         env:
-          RIGGING_STAGE_ENV: ${{ github.ref_name == 'production' && secrets.RIGGING_PRODUCTION || secrets.RIGGING_STAGING }}
+          RIGGING_STAGE_ENV: ${{ github.ref_name == 'production' && secrets.RIGGING_PRODUCTION || github.ref_name == 'main' && secrets.RIGGING_STAGING || '' }}
