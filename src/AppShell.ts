@@ -43,7 +43,7 @@ import * as HtmlSubscription from "effect/ui/html/HtmlSubscription";
 import * as KitDrawer from "effect/ui/kit/Drawer";
 import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
-import * as View from "effect/ui/View";
+import type * as View from "effect/ui/View";
 
 import { layerStructureReset } from "./Dialog.ts";
 import { Divider } from "./Divider.ts";
@@ -477,11 +477,6 @@ export const AppShell = <M, R = never>(
       });
 };
 
-const isTopNavView = <M, R>(
-  topNav: AppShellProps<M, R>["topNav"],
-): topNav is (mode: TopNavRenderMode) => View.Input<M, R> =>
-  typeof topNav === "function" && !View.isElementBuilder(topNav);
-
 const drawShell = <M, R>(
   h: Html.H<M>,
   props: AppShellProps<M, R>,
@@ -492,10 +487,15 @@ const drawShell = <M, R>(
   const height = props.height ?? "fill";
   const isAuto = height === "auto";
   const hasTopNav = isDrawn(props.topNav);
-  const topNav = props.topNav;
-  const topNavTakesBar = isTopNavView(topNav);
+  const topNav =
+    typeof props.topNav === "function"
+      ? props.topNav(isMobile ? "mobile-bar" : "default")
+      : props.topNav;
+  const topNavTakesBar = typeof props.topNav === "function";
   const topNavItems =
-    topNavTakesBar && isMobile ? topNav("drawer-content") : undefined;
+    typeof props.topNav === "function" && isMobile
+      ? props.topNav("drawer-content")
+      : undefined;
   const hasTopNavItems = isDrawn(topNavItems);
   const hasBanner = isDrawn(props.banner);
   const sideNav = props.sideNav;
@@ -545,7 +545,7 @@ const drawShell = <M, R>(
                     ]).children(props.banner)
                   : null,
                 hasTopNav
-                  ? topNavTakesBar
+                  ? typeof props.topNav === "function"
                     ? withStyleX(
                         elementOf(h, "div").key("bar"),
                         mobileBarStyles.bar,
@@ -553,7 +553,7 @@ const drawShell = <M, R>(
                         withStyleX(
                           elementOf(h, "div"),
                           mobileBarStyles.start,
-                        ).children(topNav(isMobile ? "mobile-bar" : "default")),
+                        ).children(topNav),
                         toggle === undefined
                           ? null
                           : withStyleX(
@@ -561,7 +561,7 @@ const drawShell = <M, R>(
                               mobileBarStyles.end,
                             ).children(toggle),
                       )
-                    : topNav
+                    : props.topNav
                   : null,
               ],
             ),
@@ -646,8 +646,8 @@ const drawShell = <M, R>(
                 .content(withStyleX(elementOf(h, "div"), drawerStyles.content))
                 .children(
                   withStyleX(elementOf(h, "div"), drawerStyles.header).children(
-                    topNavTakesBar
-                      ? topNav("drawer-header")
+                    typeof props.topNav === "function"
+                      ? props.topNav("drawer-header")
                       : sideNav?.("drawer-header"),
                     IconButton(h, {
                       label: "Close navigation",
