@@ -42,6 +42,7 @@ import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex
 import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
 import * as stylex from "@stylexjs/stylex";
 import * as Schema from "effect/Schema";
+import type * as Types from "effect/Types";
 import type * as Html from "effect/ui/html/Html";
 import type * as Field from "effect/ui/kit/Field";
 import * as RadioGroup from "effect/ui/kit/RadioGroup";
@@ -413,7 +414,7 @@ export const makeRadioList = <V extends string>(options: {
       },
       onEmit: props.onEmit,
       view: (radioGroup) =>
-        TextField(h, {
+        TextField<M, Types.NoInfer<R>>(h, {
           id: "radio-list",
           key: props.key,
           look: { ...props, statusVariant: "detached" },

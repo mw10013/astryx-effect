@@ -25,6 +25,7 @@ import {
 } from "./BreadcrumbItem.ts";
 import {
   elementOf,
+  type ElementOf,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -71,7 +72,7 @@ export const Breadcrumbs = <M, R = never>(
   h: Html.H<M>,
   props: BreadcrumbsProps<M, R>,
   items: readonly BreadcrumbItemProps<M, R>[],
-) => {
+): ElementOf<M, "nav", R> => {
   const variant = props.variant ?? "default";
   const separator = props.separator ?? "/";
   const hasCurrent = items.some((item) => item.isCurrent === true);

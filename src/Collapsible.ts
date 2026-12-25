@@ -30,6 +30,7 @@ import {
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
 import * as stylex from "@stylexjs/stylex";
+import type * as Types from "effect/Types";
 import type * as Html from "effect/ui/html/Html";
 import * as KitCollapsible from "effect/ui/kit/Collapsible";
 import type * as View from "effect/ui/View";
@@ -173,7 +174,7 @@ export const CollapsibleOmittedProps = {
 export const Collapsible = <M, R = never>(
   h: Html.H<M>,
   props: CollapsibleProps<M, R>,
-) => {
+): View.Child<M, Types.NoInfer<R>> => {
   const position = props.chevronPosition ?? "end";
   const isStart = position === "start";
   return KitCollapsible.Collapsible(h, {

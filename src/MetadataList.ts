@@ -24,6 +24,7 @@ import type * as View from "effect/ui/View";
 
 import {
   elementOf,
+  type ElementOf,
   type OmittedProps,
   sharedOmissions,
   withStyleX,
@@ -129,7 +130,7 @@ export const MetadataList = <M, R = never>(
   h: Html.H<M>,
   props: MetadataListProps<M, R>,
   items: readonly MetadataListItemProps<M, R>[],
-) => {
+): ElementOf<M, "div", R> => {
   const columns = props.columns ?? "single";
   const orientation = props.orientation ?? "vertical";
   const isHorizontal = orientation === "horizontal";

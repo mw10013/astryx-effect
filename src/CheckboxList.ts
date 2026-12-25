@@ -26,6 +26,7 @@ import {
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
 import * as stylex from "@stylexjs/stylex";
+import type * as Types from "effect/Types";
 import type * as Html from "effect/ui/html/Html";
 import * as Checkbox from "effect/ui/kit/Checkbox";
 import * as CheckboxGroup from "effect/ui/kit/CheckboxGroup";
@@ -332,7 +333,7 @@ export const CheckboxList = <M, R = never>(
 ) => {
   const density = props.density ?? "balanced";
   const hasDividers = props.hasDividers === true;
-  return TextField(h, {
+  return TextField<M, Types.NoInfer<R>>(h, {
     id: "checkbox-list",
     key: props.key,
     look: { ...props, statusVariant: "detached" },

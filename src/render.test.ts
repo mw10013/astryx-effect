@@ -14,7 +14,10 @@ import { expectTypeOf, vi } from "vite-plus/test";
 import { Banner } from "./Banner.ts";
 import { Breadcrumbs } from "./Breadcrumbs.ts";
 import { Button } from "./Button.ts";
+import { CheckboxList } from "./CheckboxList.ts";
 import { CodeBlock } from "./CodeBlock.ts";
+import { Collapsible } from "./Collapsible.ts";
+import { ContextMenu } from "./ContextMenu.ts";
 import { Dialog } from "./Dialog.ts";
 import { FileInput } from "./FileInput.ts";
 import { FormLayout } from "./FormLayout.ts";
@@ -25,6 +28,7 @@ import { IconButton } from "./IconButton.ts";
 import type { NamespacedIconName } from "./icons.ts";
 import { InputGroup } from "./InputGroup.ts";
 import { List } from "./List.ts";
+import { MetadataList } from "./MetadataList.ts";
 import { MultiSelector } from "./MultiSelector.ts";
 import { NumberInput } from "./NumberInput.ts";
 import { Popover, type PopoverLookProps } from "./Popover.ts";
@@ -40,7 +44,9 @@ import { sortTableData, Table, type TableSortState } from "./Table.ts";
 import { Text } from "./Text.ts";
 import { TextInput, type TextInputProps } from "./TextInput.ts";
 import { Thumbnail } from "./Thumbnail.ts";
+import { Toast } from "./Toast.ts";
 import { Token } from "./Token.ts";
+import { Toolbar } from "./Toolbar.ts";
 import { TopNav } from "./TopNav.ts";
 import { TopNavHeading } from "./TopNavHeading.ts";
 import { TopNavItem } from "./TopNavItem.ts";
@@ -1168,15 +1174,69 @@ describe("Table", () => {
       >().toEqualTypeOf<SaveCount>();
     });
 
-    it("keeps the different services of two fields in a form layout", () => {
-      const form = (h: Html.H<never>) =>
+    it("asks a form layout for only its fields' services", () => {
+      const none = (h: Html.H<never>) => FormLayout(h);
+      const passive = (h: Html.H<never>) =>
         FormLayout(h, {}, () => [
+          TextInput(h, { label: "Name", props: { value: "" } }),
+          RadioList(h, { label: "Plan", props: { value: "pro" } }, [
+            { value: "pro", label: "Pro" },
+          ]),
+          CheckboxList(h, { label: "Extras", props: { value: [] } }, []),
+          Banner(h, { status: "info", title: "Saved" }),
+          "Text",
+        ]);
+      const one = (h: Html.H<never>) =>
+        FormLayout(h, {}, () => [
+          Banner(h, { status: "info", title: "Saved" }),
+          CountCell(h, { props: { id: "a" } }),
+        ]);
+      const two = (h: Html.H<never>) =>
+        FormLayout<never, SaveCount | ClearCounts>(h, {}, () => [
           CountCell(h, { props: { id: "a" } }),
           ClearHeader(h, { key: "clear" }),
         ]);
-      expectTypeOf<View.Requirements<ReturnType<typeof form>>>().toEqualTypeOf<
+      expectTypeOf<
+        View.Requirements<ReturnType<typeof none>>
+      >().toEqualTypeOf<never>();
+      expectTypeOf<
+        View.Requirements<ReturnType<typeof passive>>
+      >().toEqualTypeOf<never>();
+      expectTypeOf<
+        View.Requirements<ReturnType<typeof one>>
+      >().toEqualTypeOf<SaveCount>();
+      expectTypeOf<View.Requirements<ReturnType<typeof two>>>().toEqualTypeOf<
         SaveCount | ClearCounts
       >();
+    });
+
+    it("adds no service for ports without one in an array of children", () => {
+      const page = (h: Html.H<never>) =>
+        h.main.children([
+          Banner(h, { status: "info", title: "Saved" }),
+          Breadcrumbs(h, {}, [{ children: "Home" }]),
+          CheckboxList(h, { label: "Extras", props: { value: [] } }, []),
+          Collapsible(h, {
+            trigger: "More",
+            children: "Text",
+            props: { open: true },
+          }),
+          ContextMenu(h, {
+            children: "Row",
+            props: { open: false, items: [] },
+          }),
+          List(h, {}, [{ label: "One" }]),
+          MetadataList(h, {}, [{ label: "Name", children: "Ada" }]),
+          RadioList(h, { label: "Plan", props: { value: "pro" } }, [
+            { value: "pro", label: "Pro" },
+          ]),
+          Toast(h, { body: "Saved" }),
+          Toolbar(h, { label: "Tools", props: { items: [] } }),
+          CountCell(h, { props: { id: "a" } }),
+        ]);
+      expectTypeOf<
+        View.Requirements<ReturnType<typeof page>>
+      >().toEqualTypeOf<SaveCount>();
     });
 
     it("carries services of different views when given as R", () => {

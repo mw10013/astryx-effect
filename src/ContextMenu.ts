@@ -24,6 +24,7 @@ import {
   spacingVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
+import type * as Types from "effect/Types";
 import type * as Html from "effect/ui/html/Html";
 import * as KitContextMenu from "effect/ui/kit/ContextMenu";
 import type * as View from "effect/ui/View";
@@ -172,7 +173,7 @@ const cssSize = (value: number | string) =>
 export const ContextMenu = <M, R = never>(
   h: Html.H<M>,
   props: ContextMenuProps<M, R>,
-) =>
+): View.Child<M, Types.NoInfer<R>> =>
   KitContextMenu.ContextMenu(h, {
     key: props.key,
     props: { collisionPadding: LAYER_GUTTER, ...props.props },

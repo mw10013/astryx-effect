@@ -21,6 +21,7 @@ import type * as View from "effect/ui/View";
 
 import {
   elementOf,
+  type ElementOf,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -165,7 +166,7 @@ export const List = <M, R = never>(
   h: Html.H<M>,
   props: ListProps<M, R>,
   items: readonly ListItemProps<M, R>[],
-) => {
+): ElementOf<M, "ol" | "ul", R> | ElementOf<M, "div", R> => {
   const list: ListSettings = {
     density: props.density ?? "balanced",
     hasDividers: props.hasDividers === true,

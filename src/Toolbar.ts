@@ -30,6 +30,7 @@ import {
   spacingVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
+import type * as Types from "effect/Types";
 import type * as Html from "effect/ui/html/Html";
 import * as KitToolbar from "effect/ui/kit/Toolbar";
 import type * as View from "effect/ui/View";
@@ -239,7 +240,7 @@ export const ToolbarOmittedProps = {
 export const Toolbar = <M, R = never>(
   h: Html.H<M>,
   props: ToolbarProps<M, R>,
-) => {
+): View.Child<M, Types.NoInfer<R>> => {
   const size = props.size ?? "md";
   const gap = spacingVars[SPACING_TOKEN[props.gap ?? 1]];
   const variant = props.variant ?? "transparent";

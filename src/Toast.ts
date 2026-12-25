@@ -362,7 +362,10 @@ const drawCard = <M, R>(
  * docs. It has no timer and announces nothing; a `ToastViewport` draws the
  * toasts the app shows.
  */
-export const Toast = <M, R = never>(h: Html.H<M>, props: ToastProps<M, R>) => {
+export const Toast = <M, R = never>(
+  h: Html.H<M>,
+  props: ToastProps<M, R>,
+): ElementOf<M, "div", R> => {
   const close = elementOf(h, "button").attr("type", "button");
   return drawCard(h, props, {
     root: elementOf(h, "div"),

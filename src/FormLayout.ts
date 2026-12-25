@@ -112,13 +112,14 @@ export const FormLayoutOmittedProps = {
  * Arranges the form fields. `fields` draws them, each given the layout as
  * its `formLayout`; without it, the caller chains `.children(...)` on the
  * returned `div` builder. It is not a `<form>`: wrap it in one for
- * submission.
+ * submission. When fields need different services, the caller writes them all
+ * as `R`: `FormLayout<Msg, A | B>(...)`.
  */
-export const FormLayout = <M, C extends View.Children<M> = []>(
+export const FormLayout = <M, R = never>(
   h: Html.H<M>,
   props: FormLayoutProps = {},
-  fields?: (layout: FormLayoutDefaults) => C,
-): ElementOf<M, "div", View.Requirements<C>> => {
+  fields?: (layout: FormLayoutDefaults) => View.Children<M, R>,
+): ElementOf<M, "div", R> => {
   const direction = props.direction ?? "vertical";
   const root = withStyleX(
     withThemeProps(elementOf(h, "div"), "form-layout", { direction }),
