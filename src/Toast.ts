@@ -282,13 +282,13 @@ const viewportStyles = stylex.create({
 const DISMISS_LABEL = "Dismiss notification";
 
 /** The props that draw one toast's card, with Astryx's names and values. */
-export interface ToastProps<M> {
+export interface ToastProps<M, R = never> {
   /** The message. */
-  readonly body: View.Input<M>;
+  readonly body: View.Input<M, R>;
   /** `info` by default; `error` takes the error fill. */
   readonly type?: ToastType | undefined;
   /** Drawn before the close button, such as an Undo button. */
-  readonly endContent?: View.Input<M>;
+  readonly endContent?: View.Input<M, R>;
   /** Plays the exit: the card fades and drifts toward its edge. */
   readonly isExiting?: boolean | undefined;
   /** The message the close button sends; it sends none when left out. */
@@ -319,9 +319,9 @@ interface CardBuilders<M> {
   readonly close: ElementOf<M, "button">;
 }
 
-const drawCard = <M>(
+const drawCard = <M, R>(
   h: Html.H<M>,
-  props: ToastProps<M>,
+  props: ToastProps<M, R>,
   builders: CardBuilders<M>,
   rootStyles: stylex.StyleXArray<unknown> = [],
 ) => {
@@ -362,7 +362,7 @@ const drawCard = <M>(
  * docs. It has no timer and announces nothing; a `ToastViewport` draws the
  * toasts the app shows.
  */
-export const Toast = <M>(h: Html.H<M>, props: ToastProps<M>) => {
+export const Toast = <M, R = never>(h: Html.H<M>, props: ToastProps<M, R>) => {
   const close = elementOf(h, "button").attr("type", "button");
   return drawCard(h, props, {
     root: elementOf(h, "div"),
@@ -445,7 +445,7 @@ export interface ToastViewportProps<M, R = never> {
     | ((
         toast: KitToast.ToastItem,
         close: ElementOf<M, "button">,
-      ) => View.Input<M>)
+      ) => View.Input<M, R>)
     | undefined;
   /** The kit `ToastProvider`'s `Dismissed`: the user or the timer closed one. */
   readonly onEmit?:
