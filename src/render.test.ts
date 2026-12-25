@@ -25,6 +25,7 @@ import { InputGroup } from "./InputGroup.ts";
 import { MultiSelector } from "./MultiSelector.ts";
 import { NumberInput } from "./NumberInput.ts";
 import { Popover, type PopoverLookProps } from "./Popover.ts";
+import { RadioList } from "./RadioList.ts";
 import { Selector } from "./Selector.ts";
 import { SideNav, type SideNavRenderMode } from "./SideNav.ts";
 import { SideNavHeading } from "./SideNavHeading.ts";
@@ -869,6 +870,23 @@ it.effect("Token disables its press and remove buttons with it", () =>
     });
     const { html } = yield* HtmlServer.renderToHtml(Tag, {});
     assert.lengthOf(html.match(/<button [^>]*\sdisabled[\s=>]/gu) ?? [], 2);
+  }),
+);
+
+it.effect("keeps radio labels and descriptions local to each keyed list", () =>
+  Effect.gen(function* () {
+    const html = yield* renderView((h) =>
+      h.div.children(
+        ["first", "second"].map((key) =>
+          RadioList(h, { key, label: "Plan", props: { value: "pro" } }, [
+            { value: "pro", label: "Pro", description: key },
+          ]),
+        ),
+      ),
+    );
+    const ids = html.match(/ id="[^"]+"/gu) ?? [];
+    assert.lengthOf(html.match(/role="radio"/gu) ?? [], 2);
+    assert.strictEqual(new Set(ids).size, ids.length);
   }),
 );
 

@@ -441,12 +441,9 @@ export const makeRadioList = <V extends string>(options: {
                   const isChecked = props.props.value === item.value;
                   const align = item.align ?? "center";
                   const isFirstLine = align === "first-line";
-                  const id = h.id("radio-list-item", item.value);
-                  const labelId = h.id("radio-list-label", item.value);
-                  const descriptionId = h.id(
-                    "radio-list-description",
-                    item.value,
-                  );
+                  const id = h.id(`radio-list-${props.key ?? ""}`, item.value);
+                  const labelId = `${id}-label`;
+                  const descriptionId = `${id}-description`;
                   const hasDescription = item.description !== undefined;
                   const radio = withStyleX(
                     member(h.button),
