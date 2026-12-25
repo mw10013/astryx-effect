@@ -902,9 +902,8 @@ it.effect("names two lists with the same string header without an ID", () =>
         ),
       ),
     );
-    const ids = html.match(/ id="[^"]+"/gu) ?? [];
     assert.lengthOf(html.match(/<ul[^>]* aria-label="Recent"/gu) ?? [], 2);
-    assert.strictEqual(new Set(ids).size, ids.length);
+    assert.notInclude(html, ' id="');
   }),
 );
 
