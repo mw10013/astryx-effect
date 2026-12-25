@@ -147,7 +147,7 @@ export interface DropdownMenuTriggerParts {
 }
 
 /** The props that draw the menu, with Astryx's names. */
-export interface DropdownMenuLookProps<M> {
+export interface DropdownMenuLookProps<M, R = never> {
   /**
    * Draws the control the menu hangs off, with the kit's `trigger` part.
    * Draw it here, not inside a child component such as `Tooltip`: the kit
@@ -155,7 +155,7 @@ export interface DropdownMenuLookProps<M> {
    * late, so the menu opens at the page's corner. Put a `Tooltip` around
    * the `DropdownMenu` instead.
    */
-  readonly renderTrigger: (menu: DropdownMenuTriggerParts) => View.Input<M>;
+  readonly renderTrigger: (menu: DropdownMenuTriggerParts) => View.Input<M, R>;
   /** The rows in order, with dividers; every kit item in order when left out. */
   readonly items?: readonly DropdownMenuOption<M>[] | undefined;
   /** The menu's least width; the trigger's when left out. Numbers are pixels. */
@@ -170,7 +170,7 @@ export interface DropdownMenuLookProps<M> {
 }
 
 /** The kit `Menu`'s `key`, `props` and `onEmit`. */
-export type DropdownMenuProps<M> = DropdownMenuLookProps<M> &
+export type DropdownMenuProps<M, R = never> = DropdownMenuLookProps<M, R> &
   Pick<
     View.Child.Options<KitMenu.MenuProps, KitMenu.MenuEvents, M>,
     "key" | "props" | "onEmit"
@@ -223,16 +223,18 @@ const cssSize = (value: number | string) =>
  * on the popover's surface, both in a `display: contents` wrapper, so the
  * trigger lays out as the wrapper's parent's child.
  */
-export const DropdownMenu = <M>(h: Html.H<M>, props: DropdownMenuProps<M>) =>
-  dropdownMenuOfSize(h, props, "md");
+export const DropdownMenu = <M, R = never>(
+  h: Html.H<M>,
+  props: DropdownMenuProps<M, R>,
+) => dropdownMenuOfSize(h, props, "md");
 
 /**
  * `DropdownMenu` with its rows at `size`, for a port whose menu takes a size,
  * such as `BreadcrumbItem`'s `menuSize`.
  */
-export const dropdownMenuOfSize = <M>(
+export const dropdownMenuOfSize = <M, R = never>(
   h: Html.H<M>,
-  props: DropdownMenuProps<M>,
+  props: DropdownMenuProps<M, R>,
   size: MenuSize,
 ) =>
   KitMenu.Menu(h, {
