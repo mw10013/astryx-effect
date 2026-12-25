@@ -3,9 +3,9 @@ import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
 
 /** The builder `h[tag].class(...)` returns, as `h.div.class(...)` does. */
-export type ElementOf<M, T extends Html.ContainerTag> = Html.Element<
+export type ElementOf<M, T extends Html.ContainerTag, R = never> = Html.Element<
   M,
-  never,
+  R,
   Html.EventsOf<T>,
   HTMLElementTagNameMap[T],
   T

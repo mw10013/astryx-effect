@@ -1121,6 +1121,14 @@ describe("Table", () => {
       >().toEqualTypeOf<SaveCount>();
     });
 
+    it("keeps a button's service when nested in a navigation slot", () => {
+      const nav = (h: Html.H<never>) =>
+        TopNav(h, { endContent: CountCell(h, { props: { id: "a" } }) });
+      expectTypeOf<
+        View.Requirements<ReturnType<typeof nav>>
+      >().toEqualTypeOf<SaveCount>();
+    });
+
     it("carries services of different views when given as R", () => {
       class ClearCounts extends Command.Service<ClearCounts>()(
         "app/ClearCounts",
