@@ -342,15 +342,15 @@ export const RadioListOmittedProps = {
 } satisfies OmittedProps;
 
 /** The props that draw a row, with Astryx's names and values. */
-export interface RadioListItemLookProps<M> {
+export interface RadioListItemLookProps<M, R = never> {
   /** The row's text, which names its radio. */
   readonly label: string;
   /** Drawn below the label, and describes the radio. */
-  readonly description?: View.Input<M> | undefined;
+  readonly description?: View.Input<M, R> | undefined;
   /** Drawn after the radio, before the label. */
-  readonly startContent?: View.Input<M> | undefined;
+  readonly startContent?: View.Input<M, R> | undefined;
   /** Drawn after the label. */
-  readonly endContent?: View.Input<M> | undefined;
+  readonly endContent?: View.Input<M, R> | undefined;
   /** How the radio and `endContent` sit against the label; `center` by default. */
   readonly align?: ItemAlign | undefined;
 }
@@ -359,7 +359,8 @@ export interface RadioListItemLookProps<M> {
 export type RadioListItemProps<
   M,
   V extends string = string,
-> = RadioGroup.RadioGroupItem<V> & RadioListItemLookProps<M>;
+  R = never,
+> = RadioGroup.RadioGroupItem<V> & RadioListItemLookProps<M, R>;
 
 export const RadioListItemOmittedProps = {
   value: { rule: "kit-owns-it", reason: "The kit's `RadioGroupItem` value." },
@@ -389,10 +390,10 @@ export const makeRadioList = <V extends string>(options: {
   readonly value: Schema.Codec<V, string>;
 }) => {
   const Group = RadioGroup.makeRadioGroup(options);
-  const view = <M>(
+  const view = <M, R = never>(
     h: Html.H<M>,
     props: RadioListProps<M, V>,
-    items: readonly RadioListItemProps<M, V>[],
+    items: readonly RadioListItemProps<M, V, R>[],
   ) => {
     const size = props.size ?? "md";
     const orientation = props.orientation ?? "vertical";
@@ -414,6 +415,7 @@ export const makeRadioList = <V extends string>(options: {
       view: (radioGroup) =>
         TextField(h, {
           id: "radio-list",
+          key: props.key,
           look: { ...props, statusVariant: "detached" },
           props: props.props,
           error: props.error,
@@ -440,12 +442,9 @@ export const makeRadioList = <V extends string>(options: {
                   const isChecked = props.props.value === item.value;
                   const align = item.align ?? "center";
                   const isFirstLine = align === "first-line";
-                  const id = h.id("radio-list-item", item.value);
-                  const labelId = h.id("radio-list-label", item.value);
-                  const descriptionId = h.id(
-                    "radio-list-description",
-                    item.value,
-                  );
+                  const id = h.id(`radio-list-${props.key ?? ""}`, item.value);
+                  const labelId = `${id}-label`;
+                  const descriptionId = `${id}-description`;
                   const hasDescription = item.description !== undefined;
                   const radio = withStyleX(
                     member(h.button),

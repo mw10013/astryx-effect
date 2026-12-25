@@ -495,6 +495,7 @@ export const DateRangeInput = <M>(
       const presets = options.presets ?? [];
       return TextField(h, {
         id: "date-range-input",
+        key: options.key,
         look: options,
         props: { disabled, invalid },
         error: options.error,

@@ -112,13 +112,13 @@ const styles = stylex.create({
   },
 });
 
-export interface MetadataListItemProps<M> {
+export interface MetadataListItemProps<M, R = never> {
   /** The label text. */
   readonly label: string;
   /** The value. */
-  readonly children: View.Input<M>;
+  readonly children: View.Input<M, R>;
   /** Drawn before the label. */
-  readonly icon?: View.Input<M> | undefined;
+  readonly icon?: View.Input<M, R> | undefined;
   /** StyleX styles for the label `<dt>` side by side, or the stacked wrapper. */
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
@@ -141,11 +141,11 @@ const isRenderable = (input: unknown): boolean =>
  * which `MetadataList` passes. Returns the `<dt>` and `<dd>` side by side, or
  * the stacked wrapper, for the list's `<dl>`.
  */
-export const MetadataListItem = <M>(
+export const MetadataListItem = <M, R = never>(
   h: Html.H<M>,
-  props: MetadataListItemProps<M>,
+  props: MetadataListItemProps<M, R>,
   list: MetadataListSettings = NO_LIST,
-): View.Children<M, never> => {
+): View.Children<M, R> => {
   const isStacked =
     list.labelPosition === "top" || list.orientation === "horizontal";
   const labelContent = [

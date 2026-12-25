@@ -230,15 +230,15 @@ type KitButtonOptions<M> = NonNullable<
 >;
 
 /** The props that draw a row, with Astryx's names and values. */
-export interface ListItemLookProps<M> {
+export interface ListItemLookProps<M, R = never> {
   /** The primary content; a string stays on one line. */
-  readonly label: View.Input<M>;
+  readonly label: View.Input<M, R>;
   /** Below the label; a string stays on one line. */
-  readonly description?: View.Input<M> | undefined;
+  readonly description?: View.Input<M, R> | undefined;
   /** Before the label, such as an icon or an avatar. */
-  readonly startContent?: View.Input<M> | undefined;
+  readonly startContent?: View.Input<M, R> | undefined;
   /** After the label, such as a badge or a chevron. */
-  readonly endContent?: View.Input<M> | undefined;
+  readonly endContent?: View.Input<M, R> | undefined;
   /** Makes the label and description a link. */
   readonly href?: string | undefined;
   /** The link's `target`. */
@@ -255,7 +255,7 @@ export interface ListItemLookProps<M> {
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
 
-export interface ListItemProps<M> extends ListItemLookProps<M> {
+export interface ListItemProps<M, R = never> extends ListItemLookProps<M, R> {
   /** Sent when the row is pressed; makes it a button. */
   readonly onPress?: KitButtonOptions<M>["onPress"];
 }
@@ -289,11 +289,11 @@ export const ListItemOmittedProps = {
  * which `List` passes; without it, the row draws as Astryx's does outside a
  * list. Returns the `<li>` builder, its content already drawn.
  */
-export const ListItem = <M>(
+export const ListItem = <M, R = never>(
   h: Html.H<M>,
-  props: ListItemProps<M>,
+  props: ListItemProps<M, R>,
   list: ListSettings = NO_LIST,
-): ElementOf<M, "li"> => {
+): ElementOf<M, "li", R> => {
   const { density, hasDividers, edge, listStyle } = list;
   const align = props.align ?? "center";
   const isDisabled = props.isDisabled === true;

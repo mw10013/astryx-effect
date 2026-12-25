@@ -542,8 +542,6 @@ export const MultiSelectorEvents = UiSchema.TaggedEnum({
   },
 });
 
-type MultiSelectorEvents = typeof MultiSelectorEvents.Type;
-
 const MultiSelectorMessage = UiSchema.TaggedEnum({
   RequestedOpenMultiSelector: {},
   RequestedCloseMultiSelector: {},
@@ -719,13 +717,7 @@ export interface MultiSelectorOptions<M> extends MultiSelectorLookProps {
     readonly invalid?: boolean | undefined;
   };
   /** The kit's `Picked`, and with `hasSearch` its `RequestedInputValue`. */
-  readonly onEmit?:
-    | {
-        readonly [Tag in MultiSelectorEvents["_tag"]]: (
-          event: Extract<MultiSelectorEvents, { readonly _tag: Tag }>,
-        ) => M | undefined;
-      }
-    | undefined;
+  readonly onEmit?: HeldOptions<M>["onEmit"];
   /** The kit's error part while `props.invalid`; "Invalid value", hidden, when left out. */
   readonly error?: string | undefined;
   /**
@@ -1043,6 +1035,7 @@ export const MultiSelector = <M>(
     view: (parts) =>
       TextField(h, {
         id: "multi-selector",
+        key: options.key,
         // A borderless box keeps its message apart, as Astryx's does.
         look: {
           ...options,

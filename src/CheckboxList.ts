@@ -165,13 +165,13 @@ export const CheckboxListOmittedProps = {
 } satisfies OmittedProps;
 
 /** The props that draw a row, with Astryx's names and values. */
-export interface CheckboxListItemLookProps<M> {
+export interface CheckboxListItemLookProps<M, R = never> {
   /** The row's text, which names its checkbox. */
   readonly label: string;
   /** Drawn below the label, and describes the checkbox; text stays on one line. */
-  readonly description?: View.Input<M> | undefined;
+  readonly description?: View.Input<M, R> | undefined;
   /** Drawn at the row's end. */
-  readonly endContent?: View.Input<M> | undefined;
+  readonly endContent?: View.Input<M, R> | undefined;
   /** How the checkbox and `endContent` sit against the label; `center` by default. */
   readonly align?: CheckboxListItemAlign | undefined;
 }
@@ -180,7 +180,10 @@ export interface CheckboxListItemLookProps<M> {
  * One row: the kit checkbox's `value`, `disabled` and `parent`, and its
  * look. A `parent` row's `value` only keys it.
  */
-export interface CheckboxListItemProps<M> extends CheckboxListItemLookProps<M> {
+export interface CheckboxListItemProps<
+  M,
+  R = never,
+> extends CheckboxListItemLookProps<M, R> {
   readonly value: string;
   readonly disabled?: boolean | undefined;
   readonly parent?: boolean | undefined;
@@ -208,10 +211,10 @@ export const CheckboxListItemOmittedProps = {
   },
 } satisfies OmittedProps;
 
-const listItem = <M>(
+const listItem = <M, R>(
   h: Html.H<M>,
   list: CheckboxListProps<M>,
-  item: CheckboxListItemProps<M>,
+  item: CheckboxListItemProps<M, R>,
   member: GroupFieldControl["member"],
 ) => {
   const density = list.density ?? "balanced";
@@ -230,8 +233,9 @@ const listItem = <M>(
         checkbox.checked && !checkbox.disabled && isInteractive;
       const align = item.align ?? "center";
       const isFirstLine = align === "first-line";
-      const labelId = h.id("checkbox-list-label", item.value);
-      const descriptionId = h.id("checkbox-list-description", item.value);
+      const id = h.id(`checkbox-list-${list.key ?? ""}`, item.value);
+      const labelId = `${id}-label`;
+      const descriptionId = `${id}-description`;
       return withStyleX(
         withThemeProps(
           withThemeProps(
@@ -321,10 +325,10 @@ const listItem = <M>(
  * with the values to store. The items are the third argument, where Astryx
  * takes `CheckboxListItem` children.
  */
-export const CheckboxList = <M>(
+export const CheckboxList = <M, R = never>(
   h: Html.H<M>,
   props: CheckboxListProps<M>,
-  items: readonly CheckboxListItemProps<M>[],
+  items: readonly CheckboxListItemProps<M, R>[],
 ) => {
   const density = props.density ?? "balanced";
   const hasDividers = props.hasDividers === true;

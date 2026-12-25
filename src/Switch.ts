@@ -353,7 +353,7 @@ export const Switch = <M>(h: Html.H<M>, props: SwitchProps<M>) => {
   const isLoading = props.isLoading === true;
   const isRequired = props.isRequired === true && props.isOptional !== true;
   const isOn = props.props.checked;
-  const statusId = h.id("switch-status", props.label);
+  const statusId = h.id("switch-status", props.key ?? props.label);
   return Field.Field(h, {
     key: props.key,
     props: {

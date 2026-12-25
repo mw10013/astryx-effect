@@ -30,6 +30,7 @@ import {
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
 import * as stylex from "@stylexjs/stylex";
+import type * as Types from "effect/Types";
 import type * as Html from "effect/ui/html/Html";
 import * as KitCollapsible from "effect/ui/kit/Collapsible";
 import type * as View from "effect/ui/View";
@@ -126,11 +127,11 @@ const styles = stylex.create({
 });
 
 /** The props that draw the collapsible, with Astryx's names and values. */
-export interface CollapsibleLookProps<M> {
+export interface CollapsibleLookProps<M, R = never> {
   /** The trigger's content, always shown. */
-  readonly trigger: View.Input<M>;
+  readonly trigger: View.Input<M, R>;
   /** The panel's content, shown while open. */
-  readonly children?: View.Input<M>;
+  readonly children?: View.Input<M, R>;
   /** Where the chevron sits, `end` by default. */
   readonly chevronPosition?: CollapsibleChevronPosition | undefined;
   /** StyleX styles merged after the root's own. */
@@ -138,7 +139,7 @@ export interface CollapsibleLookProps<M> {
 }
 
 /** The kit `Collapsible`'s `key`, `props` and `onEmit`. */
-export type CollapsibleProps<M> = CollapsibleLookProps<M> &
+export type CollapsibleProps<M, R = never> = CollapsibleLookProps<M, R> &
   Pick<
     View.Child.Options<
       KitCollapsible.CollapsibleProps,
@@ -170,7 +171,10 @@ export const CollapsibleOmittedProps = {
 } satisfies OmittedProps;
 
 /** The kit's `Collapsible` with Astryx's look: the trigger row, then the panel. */
-export const Collapsible = <M>(h: Html.H<M>, props: CollapsibleProps<M>) => {
+export const Collapsible = <M, R = never>(
+  h: Html.H<M>,
+  props: CollapsibleProps<M, R>,
+): View.Child<M, Types.NoInfer<R>> => {
   const position = props.chevronPosition ?? "end";
   const isStart = position === "start";
   return KitCollapsible.Collapsible(h, {

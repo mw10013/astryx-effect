@@ -24,6 +24,7 @@ import type * as View from "effect/ui/View";
 import {
   elementOf,
   type ElementOf,
+  isRenderable,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -99,15 +100,15 @@ const HEADING_TAG = {
 
 export type EmptyStateHeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
 
-export interface EmptyStateProps<M> {
+export interface EmptyStateProps<M, R = never> {
   /** The primary message, drawn as a heading. */
   readonly title: string;
   /** Secondary text below the title. */
   readonly description?: string | undefined;
   /** An icon or illustration above the title, hidden from assistive tech. */
-  readonly icon?: View.Input<M> | undefined;
+  readonly icon?: View.Input<M, R> | undefined;
   /** Buttons below the description: a row, or a column when compact. */
-  readonly actions?: View.Input<M> | undefined;
+  readonly actions?: View.Input<M, R> | undefined;
   /** The title's element, `h1` to `h6`; 3 by default. Its size stays the same. */
   readonly headingLevel?: EmptyStateHeadingLevel | undefined;
   /** Less spacing and smaller text, for constrained spaces. */
@@ -118,22 +119,14 @@ export interface EmptyStateProps<M> {
 
 export const EmptyStateOmittedProps = {} satisfies OmittedProps;
 
-/** Astryx's `isRenderable`: nothing, a boolean and `""` draw nothing. */
-const isRenderable = <M>(input: View.Input<M> | undefined): boolean =>
-  input !== undefined &&
-  input !== null &&
-  input !== false &&
-  input !== "" &&
-  !(Array.isArray(input) && input.length === 0);
-
 /**
  * A placeholder for a content area with no data. Returns the container's
  * builder, its content already drawn.
  */
-export const EmptyState = <M>(
+export const EmptyState = <M, R = never>(
   h: Html.H<M>,
-  props: EmptyStateProps<M>,
-): ElementOf<M, "div"> => {
+  props: EmptyStateProps<M, R>,
+): ElementOf<M, "div", R> => {
   const isCompact = props.isCompact === true;
   const variant = isCompact ? "compact" : undefined;
   const div = (styled: stylex.StyleXArray<unknown>) =>

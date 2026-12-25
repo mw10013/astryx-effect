@@ -51,6 +51,7 @@ import {
 } from "@astryxdesign/core/theme/tokens.stylex";
 import type { SizeValue } from "@astryxdesign/core/utils";
 import * as stylex from "@stylexjs/stylex";
+import type * as Types from "effect/Types";
 import type * as Html from "effect/ui/html/Html";
 import * as Field from "effect/ui/kit/Field";
 import * as View from "effect/ui/View";
@@ -786,7 +787,7 @@ export const fieldStatus = <M>(
  * is the `focusWithin` wrapper, and `control` draws its trigger with
  * `member`.
  */
-export const TextField = <M>(
+export const TextField = <M, R = never>(
   h: Html.H<M>,
   options: {
     readonly id: string;
@@ -812,7 +813,7 @@ export const TextField = <M>(
          * group label.
          */
         readonly isGroup: true;
-        readonly control: (field: GroupFieldControl) => View.Input<M>;
+        readonly control: (field: GroupFieldControl) => View.Input<M, R>;
       }
     | {
         readonly isGroup?: false | undefined;
@@ -824,10 +825,10 @@ export const TextField = <M>(
          * status icon, as Astryx's draws none.
          */
         readonly inputGroup?: InputGroupMember | undefined;
-        readonly control: (field: FieldControl) => View.Input<M>;
+        readonly control: (field: FieldControl) => View.Input<M, R>;
       }
   ),
-) => {
+): View.Child<M, Types.NoInfer<R>> | ElementOf<M, "div", R> => {
   const { look } = options;
   // The control's place in the row holds its box, and its popup when it has
   // one, so it is one member whatever it draws.
@@ -862,8 +863,8 @@ export const TextField = <M>(
   const isAttached = look.statusVariant !== "detached";
   const { description } = look;
   const showsDescription = description !== undefined && !isLabelHidden;
-  const statusId = h.id(`${options.id}-status`, look.label);
-  const requiredId = h.id(`${options.id}-required`, look.label);
+  const statusId = h.id(`${options.id}-status`, options.key ?? look.label);
+  const requiredId = h.id(`${options.id}-required`, options.key ?? look.label);
   const describesRequired = options.describesRequired === true && isRequired;
   return Field.Field(h, {
     key: options.key,

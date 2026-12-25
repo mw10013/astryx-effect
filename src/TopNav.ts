@@ -197,7 +197,7 @@ export function TopNav<M, R = never>(
   props: TopNavProps<M, R> & {
     readonly renderMode?: "default" | "mobile-bar" | undefined;
   },
-): ElementOf<M, "nav">;
+): ElementOf<M, "nav", R>;
 export function TopNav<M, R = never>(
   h: Html.H<M>,
   props: TopNavProps<M, R>,

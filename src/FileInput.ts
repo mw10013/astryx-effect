@@ -358,6 +358,7 @@ export const FileInput = <M>(h: Html.H<M>, props: FileInputProps<M>) => {
     view: (focus) =>
       TextField(h, {
         id: "file-input",
+        key: props.key,
         look: {
           ...props,
           statusVariant:

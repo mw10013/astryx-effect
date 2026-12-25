@@ -14,17 +14,26 @@ import { expectTypeOf, vi } from "vite-plus/test";
 import { Banner } from "./Banner.ts";
 import { Breadcrumbs } from "./Breadcrumbs.ts";
 import { Button } from "./Button.ts";
+import { CheckboxList } from "./CheckboxList.ts";
 import { CodeBlock } from "./CodeBlock.ts";
+import { Collapsible } from "./Collapsible.ts";
+import { ContextMenu } from "./ContextMenu.ts";
+import { Dialog } from "./Dialog.ts";
 import { FileInput } from "./FileInput.ts";
+import { FormLayout } from "./FormLayout.ts";
 import { type Glyph, svg } from "./glyph.ts";
 import { HStack } from "./HStack.ts";
 import { type BuiltInIconName, Icon, type IconProps } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
 import type { NamespacedIconName } from "./icons.ts";
 import { InputGroup } from "./InputGroup.ts";
+import { Layout } from "./Layout.ts";
+import { List } from "./List.ts";
+import { MetadataList } from "./MetadataList.ts";
 import { MultiSelector } from "./MultiSelector.ts";
 import { NumberInput } from "./NumberInput.ts";
 import { Popover, type PopoverLookProps } from "./Popover.ts";
+import { RadioList } from "./RadioList.ts";
 import { Selector } from "./Selector.ts";
 import { SideNav, type SideNavRenderMode } from "./SideNav.ts";
 import { SideNavHeading } from "./SideNavHeading.ts";
@@ -36,7 +45,9 @@ import { sortTableData, Table, type TableSortState } from "./Table.ts";
 import { Text } from "./Text.ts";
 import { TextInput, type TextInputProps } from "./TextInput.ts";
 import { Thumbnail } from "./Thumbnail.ts";
+import { Toast } from "./Toast.ts";
 import { Token } from "./Token.ts";
+import { Toolbar } from "./Toolbar.ts";
 import { TopNav } from "./TopNav.ts";
 import { TopNavHeading } from "./TopNavHeading.ts";
 import { TopNavItem } from "./TopNavItem.ts";
@@ -872,7 +883,62 @@ it.effect("Token disables its press and remove buttons with it", () =>
   }),
 );
 
+it.effect("keeps radio labels and descriptions local to each keyed list", () =>
+  Effect.gen(function* () {
+    const html = yield* renderView((h) =>
+      h.div.children(
+        ["first", "second"].map((key) =>
+          RadioList(h, { key, label: "Plan", props: { value: "pro" } }, [
+            { value: "pro", label: "Pro", description: key },
+          ]),
+        ),
+      ),
+    );
+    const ids = html.match(/ id="[^"]+"/gu) ?? [];
+    assert.lengthOf(html.match(/role="radio"/gu) ?? [], 2);
+    assert.strictEqual(new Set(ids).size, ids.length);
+  }),
+);
+
+it.effect("names two lists with the same string header without an ID", () =>
+  Effect.gen(function* () {
+    const html = yield* renderView((h) =>
+      h.div.children(
+        ["first", "second"].map((label) =>
+          List(h, { header: "Recent" }, [{ label }]),
+        ),
+      ),
+    );
+    assert.lengthOf(html.match(/<ul[^>]* aria-label="Recent"/gu) ?? [], 2);
+    assert.notInclude(html, ' id="');
+  }),
+);
+
 describe("FileInput", () => {
+  it.effect(
+    "keeps the status and required hints distinct for fields with the same label",
+    () =>
+      Effect.gen(function* () {
+        const html = yield* renderView((h) =>
+          h.div.children(
+            ["first", "second"].map((key) =>
+              FileInput(h, {
+                key,
+                label: "Resume",
+                isRequired: true,
+                status: { type: "warning", message: key },
+                props: {},
+              }),
+            ),
+          ),
+        );
+        const ids = [
+          ...html.matchAll(/aria-describedby="(?<ids>[^"]+)"/gu),
+        ].flatMap(([, value]) => value.split(" "));
+        assert.strictEqual(new Set(ids).size, 4);
+      }),
+  );
+
   const describedByOf = (html: string) =>
     (attrOf(html, "button", "aria-describedby") ?? "").split(" ");
 
@@ -1062,6 +1128,20 @@ describe("Table", () => {
           .on("click", CountMessage.ClickedSave())
           .children(`Save ${h.props.id}`),
     });
+    class ClearCounts extends Command.Service<ClearCounts>()(
+      "app/ClearCounts",
+      { args: {} },
+    ) {}
+    const ClearHeader = Html.component({
+      name: "ClearHeader",
+      model: Schema.Struct({}),
+      message: CountMessage,
+    }).make({
+      init: () => ({}),
+      update: ($) => $.run(ClearCounts.make({})),
+      view: (h) =>
+        h.button.on("click", CountMessage.ClickedSave()).children("Clear"),
+    });
     const counted = (h: Html.H<never>) =>
       Table(h, {
         data: [{ id: "a" }],
@@ -1079,21 +1159,97 @@ describe("Table", () => {
       >().toEqualTypeOf<SaveCount>();
     });
 
+    it("keeps a button's service when nested in a navigation slot", () => {
+      const nav = (h: Html.H<never>) =>
+        TopNav(h, { endContent: CountCell(h, { props: { id: "a" } }) });
+      expectTypeOf<
+        View.Requirements<ReturnType<typeof nav>>
+      >().toEqualTypeOf<SaveCount>();
+    });
+
+    it("keeps the table's service when a dialog draws it", () => {
+      const dialog = (h: Html.H<never>) =>
+        Dialog(h, { props: { open: true } }, () => counted(h));
+      expectTypeOf<
+        View.Requirements<ReturnType<typeof dialog>>
+      >().toEqualTypeOf<SaveCount>();
+    });
+
+    it("asks a form layout for only its fields' services", () => {
+      const none = (h: Html.H<never>) => FormLayout(h);
+      const passive = (h: Html.H<never>) =>
+        FormLayout(h, {}, () => [
+          TextInput(h, { label: "Name", props: { value: "" } }),
+          RadioList(h, { label: "Plan", props: { value: "pro" } }, [
+            { value: "pro", label: "Pro" },
+          ]),
+          CheckboxList(h, { label: "Extras", props: { value: [] } }, []),
+          Banner(h, { status: "info", title: "Saved" }),
+          "Text",
+        ]);
+      const one = (h: Html.H<never>) =>
+        FormLayout(h, {}, () => [
+          Banner(h, { status: "info", title: "Saved" }),
+          CountCell(h, { props: { id: "a" } }),
+        ]);
+      const two = (h: Html.H<never>) =>
+        FormLayout<never, SaveCount | ClearCounts>(h, {}, () => [
+          CountCell(h, { props: { id: "a" } }),
+          ClearHeader(h, { key: "clear" }),
+        ]);
+      expectTypeOf<
+        View.Requirements<ReturnType<typeof none>>
+      >().toEqualTypeOf<never>();
+      expectTypeOf<
+        View.Requirements<ReturnType<typeof passive>>
+      >().toEqualTypeOf<never>();
+      expectTypeOf<
+        View.Requirements<ReturnType<typeof one>>
+      >().toEqualTypeOf<SaveCount>();
+      expectTypeOf<View.Requirements<ReturnType<typeof two>>>().toEqualTypeOf<
+        SaveCount | ClearCounts
+      >();
+    });
+
+    it("adds no service for ports without one in an array of children", () => {
+      const page = (h: Html.H<never>) =>
+        h.main.children([
+          Banner(h, { status: "info", title: "Saved" }),
+          Breadcrumbs(h, {}, [{ children: "Home" }]),
+          CheckboxList(h, { label: "Extras", props: { value: [] } }, []),
+          Collapsible(h, {
+            trigger: "More",
+            children: "Text",
+            props: { open: true },
+          }),
+          ContextMenu(h, {
+            children: "Row",
+            props: { open: false, items: [] },
+          }),
+          Dialog(h, { props: { open: true } }, () =>
+            Layout(h, { content: "Text" }),
+          ),
+          InputGroup(h, { label: "Price", props: {} }, () => ["USD"]),
+          List(h, {}, [{ label: "One" }]),
+          MetadataList(h, {}, [{ label: "Name", children: "Ada" }]),
+          RadioList(h, { label: "Plan", props: { value: "pro" } }, [
+            { value: "pro", label: "Pro" },
+          ]),
+          SideNavItem(h, {
+            label: "Settings",
+            children: "Account",
+            collapsible: { props: { open: true }, onEmit: undefined },
+          }),
+          Toast(h, { body: "Saved" }),
+          Toolbar(h, { label: "Tools", props: { items: [] } }),
+          CountCell(h, { props: { id: "a" } }),
+        ]);
+      expectTypeOf<
+        View.Requirements<ReturnType<typeof page>>
+      >().toEqualTypeOf<SaveCount>();
+    });
+
     it("carries services of different views when given as R", () => {
-      class ClearCounts extends Command.Service<ClearCounts>()(
-        "app/ClearCounts",
-        { args: {} },
-      ) {}
-      const ClearHeader = Html.component({
-        name: "ClearHeader",
-        model: Schema.Struct({}),
-        message: CountMessage,
-      }).make({
-        init: () => ({}),
-        update: ($) => $.run(ClearCounts.make({})),
-        view: (h) =>
-          h.button.on("click", CountMessage.ClickedSave()).children("Clear"),
-      });
       const mixed = (h: Html.H<never>) =>
         Table<never, { readonly id: string }, SaveCount | ClearCounts>(h, {
           data: [{ id: "a" }],

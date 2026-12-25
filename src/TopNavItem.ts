@@ -102,7 +102,7 @@ const styles = stylex.create({
   },
 });
 
-export interface TopNavItemProps<M> {
+export interface TopNavItemProps<M, R = never> {
   /** The visible text, or the `aria-label` when `isIconOnly`. */
   readonly label: string;
   readonly href?: string | undefined;
@@ -113,9 +113,9 @@ export interface TopNavItemProps<M> {
   /** Draws only `icon`, named by `label`. */
   readonly isIconOnly?: boolean | undefined;
   /** Drawn before the label. */
-  readonly icon?: View.Content<M> | undefined;
+  readonly icon?: View.Content<M, R> | undefined;
   /** Drawn in the label's place; `label` still names an icon-only item. */
-  readonly children?: View.Input<M> | undefined;
+  readonly children?: View.Input<M, R> | undefined;
   /** The drawer row's height and padding, `md` by default; a top bar ignores it. */
   readonly size?: NavItemSize | undefined;
   /** Its `TopNav`'s render mode; a drawer row in `drawer-content`. */
@@ -151,10 +151,10 @@ export const TopNavItemOmittedProps = {
 } satisfies OmittedProps;
 
 /** A top bar's link with Astryx's look. Returns the `<a>`'s builder. */
-export const TopNavItem = <M>(
+export const TopNavItem = <M, R = never>(
   h: Html.H<M>,
-  props: TopNavItemProps<M>,
-): ElementOf<M, "a"> => {
+  props: TopNavItemProps<M, R>,
+): ElementOf<M, "a", R> => {
   const isSelected = props.isSelected === true;
   const isDisabled = props.isDisabled === true;
   const isIconOnly = props.isIconOnly === true;

@@ -479,6 +479,7 @@ export const DateInput = <M>(h: Html.H<M>, options: DateInputOptions<M>) => {
     view: (picker) =>
       TextField(h, {
         id: "date-input",
+        key: options.key,
         look: options,
         props: { disabled: props.disabled, invalid },
         error: options.error,

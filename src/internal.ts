@@ -1,11 +1,16 @@
 import { stableClassName } from "@astryxdesign/core/naming";
 import * as stylex from "@stylexjs/stylex";
+import type * as Types from "effect/Types";
 import type * as Html from "effect/ui/html/Html";
 
-/** The builder `h[tag].class(...)` returns, as `h.div.class(...)` does. */
-export type ElementOf<M, T extends Html.ContainerTag> = Html.Element<
+/**
+ * The builder `h[tag].class(...)` returns, as `h.div.class(...)` does. `R` is
+ * not inferred from where a port is used, which would give `unknown` in an
+ * array of children. TypeScript's own `NoInfer` would seal a union of services.
+ */
+export type ElementOf<M, T extends Html.ContainerTag, R = never> = Html.Element<
   M,
-  never,
+  Types.NoInfer<R>,
   Html.EventsOf<T>,
   HTMLElementTagNameMap[T],
   T

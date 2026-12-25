@@ -262,6 +262,7 @@ export const DateTimeInput = <M>(
         view: (timeField) =>
           TextField(h, {
             id: "date-time-input",
+            key: options.key,
             look: { ...options, statusVariant: "detached" },
             props: { disabled: props.disabled, invalid },
             error: options.error,

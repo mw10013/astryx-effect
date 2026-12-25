@@ -21,6 +21,7 @@ import type * as View from "effect/ui/View";
 
 import {
   elementOf,
+  type ElementOf,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -113,7 +114,12 @@ const styles = stylex.create({
   },
 });
 
-export interface ListProps<M> {
+export interface ListProps<M, R = never> {
+  /**
+   * Only for a `header` that is not a string, which names its list by an ID
+   * made from `key`. Give each such list in one view its own.
+   */
+  readonly key?: string | undefined;
   /** The rows' spacing; `balanced` by default. */
   readonly density?: ListDensity | undefined;
   /** Draws a divider between rows. */
@@ -124,7 +130,7 @@ export interface ListProps<M> {
    */
   readonly edge?: ListEdge | undefined;
   /** Drawn above the list, which it names. */
-  readonly header?: View.Input<M> | undefined;
+  readonly header?: View.Input<M, R> | undefined;
   /** The row marker; `decimal` makes the list an `<ol>`. `none` by default. */
   readonly listStyle?: ListStyle | undefined;
   /** The first number of a `decimal` list; 1 by default. */
@@ -156,11 +162,11 @@ export const ListOmittedProps = {
  * A list of rows with Astryx's look. Returns the list's builder, or, with a
  * `header`, the box holding the header and the list.
  */
-export const List = <M>(
+export const List = <M, R = never>(
   h: Html.H<M>,
-  props: ListProps<M>,
-  items: readonly ListItemProps<M>[],
-) => {
+  props: ListProps<M, R>,
+  items: readonly ListItemProps<M, R>[],
+): ElementOf<M, "ol" | "ul", R> | ElementOf<M, "div", R> => {
   const list: ListSettings = {
     density: props.density ?? "balanced",
     hasDividers: props.hasDividers === true,
@@ -171,10 +177,11 @@ export const List = <M>(
   const isOrdered = listStyle === "decimal";
   const start = props.start ?? 1;
   const hasHeader = props.header !== undefined && props.header !== null;
-  const headerId = h.id(
-    "list-header",
-    typeof props.header === "string" ? props.header : undefined,
-  );
+  const label = typeof props.header === "string" ? props.header : undefined;
+  const headerId =
+    hasHeader && label === undefined
+      ? h.id("list-header", props.key)
+      : undefined;
   const isBleed = edge === "bleed";
   const listElement = withStyleX(
     withThemeProps(elementOf(h, isOrdered ? "ol" : "ul"), "list", {
@@ -194,7 +201,8 @@ export const List = <M>(
       ? { counterReset: `astryx-list ${String(start - 1)}` }
       : {},
   )
-    .attr("aria-labelledby", hasHeader ? headerId : undefined)
+    .attr("aria-label", label)
+    .attr("aria-labelledby", headerId)
     .attr("start", isOrdered && start !== 1 ? String(start) : undefined)
     .attr("role", "list")
     .attr("data-container-corner", isBleed && !hasHeader ? "" : undefined)
