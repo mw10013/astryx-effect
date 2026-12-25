@@ -118,9 +118,9 @@ export interface HoverCardParts<M> {
 }
 
 /** The props that draw the hover card, with Astryx's names and values. */
-export interface HoverCardLookProps<M> {
+export interface HoverCardLookProps<M, R = never> {
   /** What the card shows. */
-  readonly content: View.Content<M> | string;
+  readonly content: View.Content<M, R> | string;
   /**
    * The dashed underline under the trigger, which is always text here:
    * `auto` and `true` draw it, `false` leaves it out.
@@ -140,10 +140,10 @@ export type HoverCardBehaviorProps<M> = Pick<
   "key" | "props" | "onEmit"
 >;
 
-export interface HoverCardOptions<M>
-  extends HoverCardLookProps<M>, HoverCardBehaviorProps<M> {
+export interface HoverCardOptions<M, R = never>
+  extends HoverCardLookProps<M, R>, HoverCardBehaviorProps<M> {
   /** Draws the trigger with `hoverCard.trigger`. */
-  readonly view: (hoverCard: HoverCardParts<M>) => View.Input<M>;
+  readonly view: (hoverCard: HoverCardParts<M>) => View.Input<M, R>;
 }
 
 /** The kit's `PreviewCard` parts, as its `view` gets them. */
@@ -156,10 +156,10 @@ export type PreviewCardParts<M> = Parameters<
  * look, for a `PreviewCard` whose trigger the caller draws. Undefined while
  * the card is closed.
  */
-export const hoverCardSurface = <M>(
+export const hoverCardSurface = <M, R = never>(
   h: Html.H<M>,
   previewCard: PreviewCardParts<M>,
-  content: View.Content<M> | string,
+  content: View.Content<M, R> | string,
   xstyle?: stylex.StyleXStyles,
 ) =>
   previewCard
@@ -198,7 +198,10 @@ export const hoverCardSurface = <M>(
  * shows, both in Astryx's `display: contents` wrapper, so the trigger lays
  * out as the wrapper's parent's child and Tab from it reaches the card.
  */
-export const HoverCard = <M>(h: Html.H<M>, options: HoverCardOptions<M>) =>
+export const HoverCard = <M, R = never>(
+  h: Html.H<M>,
+  options: HoverCardOptions<M, R>,
+) =>
   PreviewCard.PreviewCard(h, {
     key: options.key,
     props: {
