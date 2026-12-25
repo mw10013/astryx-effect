@@ -114,11 +114,11 @@ export const FormLayoutOmittedProps = {
  * returned `div` builder. It is not a `<form>`: wrap it in one for
  * submission.
  */
-export const FormLayout = <M, R = never>(
+export const FormLayout = <M, C extends View.Children<M> = []>(
   h: Html.H<M>,
   props: FormLayoutProps = {},
-  fields?: (layout: FormLayoutDefaults) => View.Children<M, R>,
-): ElementOf<M, "div", R> => {
+  fields?: (layout: FormLayoutDefaults) => C,
+): ElementOf<M, "div", View.Requirements<C>> => {
   const direction = props.direction ?? "vertical";
   const root = withStyleX(
     withThemeProps(elementOf(h, "div"), "form-layout", { direction }),

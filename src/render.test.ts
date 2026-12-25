@@ -17,6 +17,7 @@ import { Button } from "./Button.ts";
 import { CodeBlock } from "./CodeBlock.ts";
 import { Dialog } from "./Dialog.ts";
 import { FileInput } from "./FileInput.ts";
+import { FormLayout } from "./FormLayout.ts";
 import { type Glyph, svg } from "./glyph.ts";
 import { HStack } from "./HStack.ts";
 import { type BuiltInIconName, Icon, type IconProps } from "./Icon.ts";
@@ -1105,6 +1106,20 @@ describe("Table", () => {
           .on("click", CountMessage.ClickedSave())
           .children(`Save ${h.props.id}`),
     });
+    class ClearCounts extends Command.Service<ClearCounts>()(
+      "app/ClearCounts",
+      { args: {} },
+    ) {}
+    const ClearHeader = Html.component({
+      name: "ClearHeader",
+      model: Schema.Struct({}),
+      message: CountMessage,
+    }).make({
+      init: () => ({}),
+      update: ($) => $.run(ClearCounts.make({})),
+      view: (h) =>
+        h.button.on("click", CountMessage.ClickedSave()).children("Clear"),
+    });
     const counted = (h: Html.H<never>) =>
       Table(h, {
         data: [{ id: "a" }],
@@ -1138,21 +1153,18 @@ describe("Table", () => {
       >().toEqualTypeOf<SaveCount>();
     });
 
+    it("keeps the different services of two fields in a form layout", () => {
+      const form = (h: Html.H<never>) =>
+        FormLayout(h, {}, () => [
+          CountCell(h, { props: { id: "a" } }),
+          ClearHeader(h, { key: "clear" }),
+        ]);
+      expectTypeOf<View.Requirements<ReturnType<typeof form>>>().toEqualTypeOf<
+        SaveCount | ClearCounts
+      >();
+    });
+
     it("carries services of different views when given as R", () => {
-      class ClearCounts extends Command.Service<ClearCounts>()(
-        "app/ClearCounts",
-        { args: {} },
-      ) {}
-      const ClearHeader = Html.component({
-        name: "ClearHeader",
-        model: Schema.Struct({}),
-        message: CountMessage,
-      }).make({
-        init: () => ({}),
-        update: ($) => $.run(ClearCounts.make({})),
-        view: (h) =>
-          h.button.on("click", CountMessage.ClickedSave()).children("Clear"),
-      });
       const mixed = (h: Html.H<never>) =>
         Table<never, { readonly id: string }, SaveCount | ClearCounts>(h, {
           data: [{ id: "a" }],
