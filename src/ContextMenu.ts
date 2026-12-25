@@ -108,9 +108,9 @@ const positionerStyles = stylex.create({
 });
 
 /** The props that draw the menu, with Astryx's names and values. */
-export interface ContextMenuLookProps<M> {
+export interface ContextMenuLookProps<M, R = never> {
   /** The area a right click or a long press opens the menu over. */
-  readonly children: View.Input<M>;
+  readonly children: View.Input<M, R>;
   /** The rows in order, with dividers; every kit item in order when left out. */
   readonly items?: readonly DropdownMenuOption<M>[] | undefined;
   /** The menu's least width, `160px` by default. Numbers are pixels. */
@@ -132,7 +132,7 @@ export interface ContextMenuLookProps<M> {
 }
 
 /** The kit `ContextMenu`'s `key`, `props` and `onEmit`. */
-export type ContextMenuProps<M> = ContextMenuLookProps<M> &
+export type ContextMenuProps<M, R = never> = ContextMenuLookProps<M, R> &
   Pick<
     View.Child.Options<
       KitContextMenu.ContextMenuProps,
@@ -169,7 +169,10 @@ const cssSize = (value: number | string) =>
  * The kit's `ContextMenu` with Astryx's look: the area, then the menu at
  * the pointer, both in a `display: contents` wrapper.
  */
-export const ContextMenu = <M>(h: Html.H<M>, props: ContextMenuProps<M>) =>
+export const ContextMenu = <M, R = never>(
+  h: Html.H<M>,
+  props: ContextMenuProps<M, R>,
+) =>
   KitContextMenu.ContextMenu(h, {
     key: props.key,
     props: { collisionPadding: LAYER_GUTTER, ...props.props },
