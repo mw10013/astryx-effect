@@ -230,8 +230,9 @@ const listItem = <M>(
         checkbox.checked && !checkbox.disabled && isInteractive;
       const align = item.align ?? "center";
       const isFirstLine = align === "first-line";
-      const labelId = h.id("checkbox-list-label", item.value);
-      const descriptionId = h.id("checkbox-list-description", item.value);
+      const id = h.id(`checkbox-list-${list.key ?? ""}`, item.value);
+      const labelId = `${id}-label`;
+      const descriptionId = `${id}-description`;
       return withStyleX(
         withThemeProps(
           withThemeProps(
