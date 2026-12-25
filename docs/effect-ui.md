@@ -2,7 +2,7 @@
 
 A port puts Astryx's look on a headless component from Effect UI's kit. The kit owns behavior. This page is the reference that every port is written and judged against.
 
-Citations are paths from the root of the Effect checkout at commit `41ae3ce37fa43400c9ec758dfaaaa07ee7708e82` (Effect 4.2.2). To find the checkout, run `vp dlx --config.minimum-release-age-exclude=@mw10013/rigging -s --package @mw10013/rigging@latest rigging refs path effect`. It prints `packages/effect`, two folders below the root.
+Citations are paths from the root of the Effect checkout at commit `41ae3ce37fa43400c9ec758dfaaaa07ee7708e82` (Effect 4.2.2). To find the checkout, run `vp dlx --config.minimum-release-age-exclude=@mw10013/rigging -s --package @mw10013/rigging@latest rigging refs path effect`. It prints `packages/effect`, two folders below the root. Paths that start with `src/` are in this repo.
 
 ## Patterns
 
@@ -16,12 +16,18 @@ Citations are paths from the root of the Effect checkout at commit `41ae3ce37fa4
 - A text field keeps the draft while the user types, and the app keeps the value. `TimeField` sends `Committed` on blur or Enter. `packages/effect/src/ui/kit/TimeField.ts:2-5`, `packages/effect/src/ui/kit/TimeField.ts:61-65`
 - `NumberField` sends `Updated` while the user types and `Committed` when they finish. An app that refuses a change does not store it. The typed text stays until blur, and then the field shows the stored value. `packages/effect/src/ui/kit/NumberField.ts:116-126`
 - A port may choose the value or default of one of the kit's own props, such as `closeOnClick`, if the caller can set it. That is not an override. `packages/effect/src/ui/kit/Menu.ts:46-47`
+- Set `restore: false` on a component whose Model holds focus, hover or a measurement. Otherwise Back brings back a state that the page no longer has. `packages/effect/src/ui/Component.ts:3929-3931`
 - A parent can only pass props to a child. Do not pass a counter prop that means "do it again". `ai-docs/src/90_ui/05_state/10_who-owns-the-state.ts:95-100`
 
 ### View function or component
 
-- A kit module that keeps no state is a view function. It takes no `key`, and its event is an option that returns the caller's message. Wrap it in a plain function. `ai-docs/src/90_ui/11_kit/20_styled-wrappers.ts:14-16`
-- A kit module that keeps state is a headless component. Two calls under one parent each need a stable `key`, so a wrapper function takes one. `ai-docs/src/90_ui/11_kit/20_styled-wrappers.ts:35-37`
+- Some kit modules, such as `Switch`, are view functions. They take no `key`, and their event is an option that returns the caller's message. `ai-docs/src/90_ui/11_kit/20_styled-wrappers.ts:14-16`
+- The others are headless components, because they need an instance. State is one reason, but an empty Model can still need one: `Progress` makes an id with it, and `Checkbox` reads its group and reports to it. `packages/effect/src/ui/kit/Progress.ts:192-206`, `packages/effect/src/ui/kit/Checkbox.ts:7-9`
+- Wrap either kind in a plain function of `h` when the port adds only markup, styles and fixed props. Around a headless component, the function takes `View.Child.Options` and passes on `key`, `props` and `onEmit`. Passing on `onFailure` and `fallback` is optional, and no port does it. Two calls under one parent each need a stable `key`. `packages/effect/src/ui/kit/AlertDialog.ts:190-218`, `ai-docs/src/90_ui/11_kit/20_styled-wrappers.ts:35-37`
+- Write a component when the port needs a Model or a command of its own. A view function cannot hold either. `ai-docs/src/90_ui/01_basics/60_view-functions.ts:74-77`
+- `onEmit` is a callback or a record with a handler for every tag. A handler returns `undefined` to ignore an event. A port that adds to the caller's `onEmit` handles both forms. `packages/effect/src/ui/View.ts:390-396`
+- A `make…` factory creates a new component at each call. Call it once, at module level. `packages/effect/src/ui/kit/Select.ts:1356-1358`
+- A view function returns its decorated root builder, so the caller can chain attributes and children onto it. `ai-docs/src/90_ui/01_basics/60_view-functions.ts:16-20`
 - To keep the kit's call shape, write a headless component that returns `p.child(Kit, …)`, and decorate the parts with `p.part(base, decorate)`. It has a `null` Model and emits the kit's events unchanged. `ai-docs/src/90_ui/11_kit/20_styled-wrappers.ts:60-88`
 
   ```ts
@@ -39,6 +45,23 @@ Citations are paths from the root of the Effect checkout at commit `41ae3ce37fa4
 - `p.part` keeps the base part's signature. If the base part returns `undefined`, as a closed popup's does, the new part does too. `packages/effect/src/ui/Component.ts:1938-1947`
 - A wrapper only adds restrictions. `disabled(false)` in a decorated part undoes the caller's `disabled(true)`. `ai-docs/src/90_ui/03_headless/20_composing-headless-components.ts:63-66`
 - A part returns a builder, so one kit part can be the element of another kit call, and both apply to one element. `ai-docs/src/90_ui/11_kit/10_dialog-form.ts:84-90`, `packages/effect/src/ui/kit/Field.ts:30-34`
+
+### Children and the services they need
+
+- Pass content straight to `.children`. It drops `false`, `null`, `undefined` and empty text, and flattens arrays. Do not spread a builder. `packages/effect/src/ui/View.ts:15-18`, `packages/effect/src/ui/View.ts:487-490`
+- Type a slot as `View.Input<M, R>`, with `R = never` on the port, and carry `R` in the result, as in `ElementOf<M, "div", R>`. `View.Input<M>` rejects content that needs a service. `packages/effect/src/ui/View.ts:434-439`
+- One `R` that several slots share does not infer two different services. The caller writes the type arguments, as in `Table<never, Row, SaveCount | ClearCounts>(h, …)`. `src/render.test.ts`
+- For an array of children that goes straight to `.children`, use `C extends View.Children<M> = []`. It infers the services of every child, and `[]` keeps left-out children from adding `any`. An option annotated as plain `View.Children<M>` loses them. `ai-docs/src/90_ui/01_basics/60_view-functions.ts:23-32`, `src/FormLayout.ts`
+- Do not use that form in `InputGroup`, which hands its members on through `TextField`. There the requirement becomes `any` and its callers stop compiling. `src/InputGroup.ts`
+- Let an optional part decide when it draws, as in `dialog.portal(h.div)?.children(…)`. Do not test `open`: a dialog that is closing, or kept mounted, still draws. `packages/effect/src/ui/kit/Dialog.ts:30-34`, `packages/effect/src/ui/kit/Dialog.ts:1529`
+- Draw the rows that the kit hands back, such as `combobox.items`, and look up richer content by id. `packages/effect/src/ui/kit/Combobox.ts:17-18`, `packages/effect/src/ui/Component.ts:1691-1693`
+
+### Ids and keys
+
+- For an id that the kit does not make, use `h.id(name, key)`. The same instance, name and key always give the same id, on the server and in the browser. `packages/effect/src/ui/View.ts:1342-1348`
+- Give each repeated target its own stable key: the caller's `key`, then the row's value. Two fields can have the same label, so a label is only the fallback. `packages/effect/src/ui/kit/Tabs.ts:945-946`, `src/field.ts`
+- If the name is a string, set `aria-label`. It needs no id. `src/List.ts`, `src/SideNavSection.ts`
+- Two children of one component with the same key under one parent fail that parent's render. Wrapping each in its own element does not help. `packages/effect/test/ui/DuplicatePaths.test.ts:76-96`
 
 ### What a part writes
 
@@ -70,6 +93,7 @@ Citations are paths from the root of the Effect checkout at commit `41ae3ce37fa4
 
 ### Styling
 
+- `.class` adds to the classes, and `.style` replaces the whole inline style. Merge the declarations first, as `withStyleX` does, and call `.style` once. `packages/effect/src/ui/html/Html.ts:1162-1166`, `packages/effect/src/ui/html/Html.ts:1211-1212`
 - Style state from the data attributes that the parts write. Do not change classes with the Model. `ai-docs/src/90_ui/11_kit/20_styled-wrappers.ts:90-98`
 - Most state attributes are present with an empty value or absent. A few, such as `data-side`, hold a value. Each module lists its own. `packages/effect/src/ui/kit/Select.ts:71-91`
 - Write enter and exit transitions on the popup with `data-starting-style` and `data-ending-style`. The kit waits for the popup's own transitions before it closes, and `holdExit` covers an exit that it cannot see. `packages/effect/src/ui/kit/Dialog.ts:62-70`
