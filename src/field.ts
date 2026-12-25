@@ -786,7 +786,7 @@ export const fieldStatus = <M>(
  * is the `focusWithin` wrapper, and `control` draws its trigger with
  * `member`.
  */
-export const TextField = <M>(
+export const TextField = <M, R = never>(
   h: Html.H<M>,
   options: {
     readonly id: string;
@@ -812,7 +812,7 @@ export const TextField = <M>(
          * group label.
          */
         readonly isGroup: true;
-        readonly control: (field: GroupFieldControl) => View.Input<M>;
+        readonly control: (field: GroupFieldControl) => View.Input<M, R>;
       }
     | {
         readonly isGroup?: false | undefined;
@@ -824,7 +824,7 @@ export const TextField = <M>(
          * status icon, as Astryx's draws none.
          */
         readonly inputGroup?: InputGroupMember | undefined;
-        readonly control: (field: FieldControl) => View.Input<M>;
+        readonly control: (field: FieldControl) => View.Input<M, R>;
       }
   ),
 ) => {

@@ -151,10 +151,10 @@ export const InputGroupOmittedProps = {
  * any `Button` take it as `inputGroup`, and `InputGroupText` draws a text or
  * icon addon.
  */
-export const InputGroup = <M>(
+export const InputGroup = <M, R = never>(
   h: Html.H<M>,
   props: InputGroupProps,
-  members: (group: InputGroupMember) => View.Children<M, never>,
+  members: (group: InputGroupMember) => View.Children<M, R>,
 ) => {
   const size = props.size ?? "md";
   return TextField(h, {
@@ -189,9 +189,9 @@ export const InputGroup = <M>(
 };
 
 /** The props that draw a text addon, with Astryx's names. */
-export interface InputGroupTextProps<M> {
+export interface InputGroupTextProps<M, R = never> {
   /** The text or icon the cell draws. */
-  readonly children: View.Content<M> | string;
+  readonly children: View.Content<M, R> | string;
   /** StyleX styles merged after the cell's own. */
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
@@ -208,10 +208,10 @@ export const InputGroupTextOmittedProps = {
  * any page, in a span of its own, so the cell's corners still follow the
  * page.
  */
-export const InputGroupText = <M>(
+export const InputGroupText = <M, R = never>(
   h: Html.H<M>,
-  props: InputGroupTextProps<M>,
-): ElementOf<M, "div"> => {
+  props: InputGroupTextProps<M, R>,
+): ElementOf<M, "div", R> => {
   const dir =
     props.children === "" ? undefined : cutTextDirection(props.children);
   return withStyleX(
