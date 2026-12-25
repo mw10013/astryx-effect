@@ -402,7 +402,7 @@ export type SideNavItemCollapsible<M> = Pick<
   "key" | "props" | "onEmit"
 >;
 
-export interface SideNavItemProps<M> {
+export interface SideNavItemProps<M, R = never> {
   readonly label: string;
   readonly href?: string | undefined;
   /** The current page, filled in neutral and marked `aria-current="page"`. */
@@ -414,13 +414,13 @@ export interface SideNavItemProps<M> {
   /** The glyph in place of `icon` while the item is selected. */
   readonly selectedIcon?: Glyph | undefined;
   /** Passive content after the label, such as a count. */
-  readonly endContent?: View.Input<M>;
+  readonly endContent?: View.Input<M, R>;
   /** `md` by default. */
   readonly size?: SideNavItemSize | undefined;
   /** Controls at the row's end, such as an options menu. */
-  readonly actions?: View.Input<M>;
+  readonly actions?: View.Input<M, R>;
   /** Nested rows, in a group under this one. */
-  readonly children?: View.Input<M>;
+  readonly children?: View.Input<M, R>;
   /**
    * Shows and hides `children` with the kit's `Collapsible`: its `key`,
    * `props` and `onEmit`.
@@ -454,7 +454,7 @@ export const SideNavItemOmittedProps = {
   },
 } satisfies OmittedProps;
 
-const instanceKey = <M>(props: SideNavItemProps<M>) =>
+const instanceKey = <M, R>(props: SideNavItemProps<M, R>) =>
   props.key ?? `${props.label}-${props.href ?? ""}`;
 
 const isDrawn = (content: unknown) =>
@@ -468,7 +468,7 @@ const isDrawn = (content: unknown) =>
  * collapsible row's trigger and panel, or a rail row's flyout trigger and
  * the flyout that holds them.
  */
-type Disclosure<M> =
+type Disclosure<M, R> =
   | {
       readonly _tag: "Collapsible";
       readonly isOpen: boolean;
@@ -484,14 +484,14 @@ type Disclosure<M> =
       readonly trigger: (
         button: ElementOf<M, "button">,
       ) => ElementOf<M, "button">;
-      readonly flyout: (rows: View.Input<M>) => View.Input<M>;
+      readonly flyout: (rows: View.Input<M, R>) => View.Input<M, R>;
     };
 
-const drawItem = <M>(
+const drawItem = <M, R>(
   h: Html.H<M>,
-  props: SideNavItemProps<M>,
-  disclosure: Disclosure<M> | undefined,
-): ElementOf<M, "div"> => {
+  props: SideNavItemProps<M, R>,
+  disclosure: Disclosure<M, R> | undefined,
+): ElementOf<M, "div", R> => {
   const size = props.size ?? "md";
   const isSelected = props.isSelected === true;
   const isDisabled = props.isDisabled === true;
@@ -666,18 +666,18 @@ const drawItem = <M>(
  * and handlers on it, not children. With `collapsible`, it returns the kit
  * `Collapsible` that draws the row.
  */
-export function SideNavItem<M>(
+export function SideNavItem<M, R = never>(
   h: Html.H<M>,
-  props: SideNavItemProps<M> & { readonly collapsible?: undefined },
-): ElementOf<M, "div">;
-export function SideNavItem<M>(
+  props: SideNavItemProps<M, R> & { readonly collapsible?: undefined },
+): ElementOf<M, "div", R>;
+export function SideNavItem<M, R = never>(
   h: Html.H<M>,
-  props: SideNavItemProps<M>,
-): View.Content<M>;
-export function SideNavItem<M>(
+  props: SideNavItemProps<M, R>,
+): View.Content<M, R>;
+export function SideNavItem<M, R = never>(
   h: Html.H<M>,
-  props: SideNavItemProps<M>,
-): View.Content<M> {
+  props: SideNavItemProps<M, R>,
+): View.Content<M, R> {
   const { collapsible } = props;
   if (
     props.isNavCollapsed === true &&
