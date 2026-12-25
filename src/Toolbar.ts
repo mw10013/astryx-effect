@@ -197,18 +197,18 @@ export type ToolbarParts = Parameters<
   NonNullable<Parameters<typeof KitToolbar.Toolbar>[1]["view"]>
 >[0];
 
-type Slot<M> = (toolbar: ToolbarParts) => View.Input<M>;
+type Slot<M, R> = (toolbar: ToolbarParts) => View.Input<M, R>;
 
 /** The props that draw the toolbar, with Astryx's names and values. */
-export interface ToolbarLookProps<M> {
+export interface ToolbarLookProps<M, R = never> {
   /** The toolbar's accessible name. */
   readonly label: string;
   /** Controls at the start. */
-  readonly startContent?: Slot<M> | undefined;
+  readonly startContent?: Slot<M, R> | undefined;
   /** Controls in the center. */
-  readonly centerContent?: Slot<M> | undefined;
+  readonly centerContent?: Slot<M, R> | undefined;
   /** Controls at the end. */
-  readonly endContent?: Slot<M> | undefined;
+  readonly endContent?: Slot<M, R> | undefined;
   /** `md` by default. */
   readonly size?: ToolbarSize | undefined;
   /** The gap between controls in a slot, `1` by default. */
@@ -222,7 +222,7 @@ export interface ToolbarLookProps<M> {
 }
 
 /** The kit `Toolbar`'s `key` and `props`. */
-export type ToolbarProps<M> = ToolbarLookProps<M> &
+export type ToolbarProps<M, R = never> = ToolbarLookProps<M, R> &
   Pick<View.Child.Options<KitToolbar.ToolbarProps, never, M>, "key" | "props">;
 
 export const ToolbarOmittedProps = {
@@ -236,7 +236,10 @@ export const ToolbarOmittedProps = {
  * The kit's `Toolbar` with Astryx's look: a section around the toolbar row,
  * whose start, center and end slots the caller draws from the kit's parts.
  */
-export const Toolbar = <M>(h: Html.H<M>, props: ToolbarProps<M>) => {
+export const Toolbar = <M, R = never>(
+  h: Html.H<M>,
+  props: ToolbarProps<M, R>,
+) => {
   const size = props.size ?? "md";
   const gap = spacingVars[SPACING_TOKEN[props.gap ?? 1]];
   const variant = props.variant ?? "transparent";
@@ -252,7 +255,7 @@ export const Toolbar = <M>(h: Html.H<M>, props: ToolbarProps<M>) => {
       const hasStart = start !== undefined;
       const hasEnd = end !== undefined;
       const slot = (
-        content: View.Input<M>,
+        content: View.Input<M, R>,
         slotStyles: stylex.StyleXArray<unknown>,
       ) =>
         withStyleX(elementOf(h, "div"), [slotStyles, styles.gap(gap)]).children(
