@@ -1043,6 +1043,7 @@ export const MultiSelector = <M>(
     view: (parts) =>
       TextField(h, {
         id: "multi-selector",
+        key: options.key,
         // A borderless box keeps its message apart, as Astryx's does.
         look: {
           ...options,

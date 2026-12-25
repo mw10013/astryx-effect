@@ -414,6 +414,7 @@ export const makeRadioList = <V extends string>(options: {
       view: (radioGroup) =>
         TextField(h, {
           id: "radio-list",
+          key: props.key,
           look: { ...props, statusVariant: "detached" },
           props: props.props,
           error: props.error,

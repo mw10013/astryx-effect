@@ -873,6 +873,30 @@ it.effect("Token disables its press and remove buttons with it", () =>
 );
 
 describe("FileInput", () => {
+  it.effect(
+    "keeps the status and required hints distinct for fields with the same label",
+    () =>
+      Effect.gen(function* () {
+        const html = yield* renderView((h) =>
+          h.div.children(
+            ["first", "second"].map((key) =>
+              FileInput(h, {
+                key,
+                label: "Resume",
+                isRequired: true,
+                status: { type: "warning", message: key },
+                props: {},
+              }),
+            ),
+          ),
+        );
+        const ids = [
+          ...html.matchAll(/aria-describedby="(?<ids>[^"]+)"/gu),
+        ].flatMap(([, value]) => value.split(" "));
+        assert.strictEqual(new Set(ids).size, 4);
+      }),
+  );
+
   const describedByOf = (html: string) =>
     (attrOf(html, "button", "aria-describedby") ?? "").split(" ");
 

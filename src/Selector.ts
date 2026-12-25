@@ -558,6 +558,7 @@ export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
     view: (select) =>
       TextField(h, {
         id: "selector",
+        key: options.key,
         look: options,
         props: { disabled: props.disabled, invalid },
         error: options.error,

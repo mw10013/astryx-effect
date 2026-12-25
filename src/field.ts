@@ -862,8 +862,8 @@ export const TextField = <M>(
   const isAttached = look.statusVariant !== "detached";
   const { description } = look;
   const showsDescription = description !== undefined && !isLabelHidden;
-  const statusId = h.id(`${options.id}-status`, look.label);
-  const requiredId = h.id(`${options.id}-required`, look.label);
+  const statusId = h.id(`${options.id}-status`, options.key ?? look.label);
+  const requiredId = h.id(`${options.id}-required`, options.key ?? look.label);
   const describesRequired = options.describesRequired === true && isRequired;
   return Field.Field(h, {
     key: options.key,

@@ -240,6 +240,7 @@ export const TimeInput = <M>(h: Html.H<M>, options: TimeInputOptions<M>) => {
         view: (time) =>
           TextField(h, {
             id: "time-input",
+            key: options.key,
             look: options,
             props: { disabled: props.disabled, invalid },
             error: options.error,
