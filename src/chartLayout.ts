@@ -51,7 +51,6 @@ import { DEFAULT_SERIES_COLOR, seriesColors } from "./chartColors.ts";
 import { formatValueText } from "./chartFormat.ts";
 import { safeTickCount } from "./ChartGrid.ts";
 import {
-  AXIS_LABEL_GAP,
   type CategoryLabelPlan,
   DEFAULT_LABEL_METRICS,
   type LabelMetrics,
@@ -919,9 +918,8 @@ export const layout = (
     height - roomCap("top") - roomCap("bottom"),
   );
   if (alignedAxis !== undefined && leftAxisWidth !== null && width !== null) {
-    const unmeasuredGap = alignedAxis.showTicks === true ? 0 : AXIS_LABEL_GAP;
     margin.left = Math.min(
-      leftAxisWidth + unmeasuredGap,
+      leftAxisWidth,
       Math.max(margin.left, width * VERTICAL_EDGE_SHARE),
     );
   }

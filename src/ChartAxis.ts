@@ -344,5 +344,9 @@ export const ChartAxis = <M>(
             })
           : group.attr("transform", `translate(${String(layout.plotWidth)},0)`)
         : group;
-  return placed.children(...ticks);
+  return placed.children(
+    // Its box carries the measured group to the axis line, past the labels' gap.
+    props === layout.alignedAxis ? h.line : undefined,
+    ...ticks,
+  );
 };

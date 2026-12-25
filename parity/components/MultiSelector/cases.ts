@@ -238,5 +238,10 @@ export const cases: readonly Case[] = [
     id: "multiselector-open-empty",
     width: W,
     ...open(multiSelector({ options: [], props: { value: [] } })),
+    expectedDiff: {
+      reason:
+        "The kit sets a popup's width to whole pixels; Astryx leaves its fraction, so with Linux's fonts the centered text sits 0.05px apart",
+      linuxMaxPixels: 8,
+    },
   },
 ];
