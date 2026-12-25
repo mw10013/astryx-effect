@@ -41,6 +41,7 @@ import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOv
 import * as stylex from "@stylexjs/stylex";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import type * as Types from "effect/Types";
 import * as Html from "effect/ui/html/Html";
 import * as KitButton from "effect/ui/kit/Button";
 import * as KitCollapsible from "effect/ui/kit/Collapsible";
@@ -673,11 +674,11 @@ export function SideNavItem<M, R = never>(
 export function SideNavItem<M, R = never>(
   h: Html.H<M>,
   props: SideNavItemProps<M, R>,
-): View.Content<M, R>;
+): View.Content<M, Types.NoInfer<R>>;
 export function SideNavItem<M, R = never>(
   h: Html.H<M>,
   props: SideNavItemProps<M, R>,
-): View.Content<M, R> {
+): View.Content<M, Types.NoInfer<R>> {
   const { collapsible } = props;
   if (
     props.isNavCollapsed === true &&

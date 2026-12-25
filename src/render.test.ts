@@ -27,6 +27,7 @@ import { type BuiltInIconName, Icon, type IconProps } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
 import type { NamespacedIconName } from "./icons.ts";
 import { InputGroup } from "./InputGroup.ts";
+import { Layout } from "./Layout.ts";
 import { List } from "./List.ts";
 import { MetadataList } from "./MetadataList.ts";
 import { MultiSelector } from "./MultiSelector.ts";
@@ -1225,11 +1226,20 @@ describe("Table", () => {
             children: "Row",
             props: { open: false, items: [] },
           }),
+          Dialog(h, { props: { open: true } }, () =>
+            Layout(h, { content: "Text" }),
+          ),
+          InputGroup(h, { label: "Price", props: {} }, () => ["USD"]),
           List(h, {}, [{ label: "One" }]),
           MetadataList(h, {}, [{ label: "Name", children: "Ada" }]),
           RadioList(h, { label: "Plan", props: { value: "pro" } }, [
             { value: "pro", label: "Pro" },
           ]),
+          SideNavItem(h, {
+            label: "Settings",
+            children: "Account",
+            collapsible: { props: { open: true }, onEmit: undefined },
+          }),
           Toast(h, { body: "Saved" }),
           Toolbar(h, { label: "Tools", props: { items: [] } }),
           CountCell(h, { props: { id: "a" } }),

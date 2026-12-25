@@ -24,6 +24,7 @@ import {
 } from "@astryxdesign/core/theme/tokens.stylex";
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import * as stylex from "@stylexjs/stylex";
+import type * as Types from "effect/Types";
 import type * as Html from "effect/ui/html/Html";
 import * as PreviewCard from "effect/ui/kit/PreviewCard";
 import type * as View from "effect/ui/View";
@@ -161,7 +162,7 @@ export const hoverCardSurface = <M, R = never>(
   previewCard: PreviewCardParts<M>,
   content: View.Content<M, R> | string,
   xstyle?: stylex.StyleXStyles,
-) =>
+): ElementOf<M, "div", R> | undefined =>
   previewCard
     .portal(elementOf(h, "div"))
     ?.children(
@@ -201,7 +202,7 @@ export const hoverCardSurface = <M, R = never>(
 export const HoverCard = <M, R = never>(
   h: Html.H<M>,
   options: HoverCardOptions<M, R>,
-) =>
+): View.Child<M, Types.NoInfer<R>> =>
   PreviewCard.PreviewCard(h, {
     key: options.key,
     props: {

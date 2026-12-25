@@ -24,6 +24,7 @@ import {
   shadowVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
+import type * as Types from "effect/Types";
 import type * as Component from "effect/ui/Component";
 import type * as Html from "effect/ui/html/Html";
 import * as KitDrawer from "effect/ui/kit/Drawer";
@@ -208,7 +209,7 @@ export const Drawer = <M, R = never>(
   h: Html.H<M>,
   props: DrawerProps<M>,
   view: (drawer: DrawerParts) => View.Content<M, R>,
-) => {
+): View.Child<M, Types.NoInfer<R>> => {
   const side = props.side ?? "end";
   const width = props.width ?? 400;
   return KitDrawer.Drawer(h, {

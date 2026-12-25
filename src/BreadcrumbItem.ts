@@ -194,7 +194,7 @@ export const BreadcrumbItem = <M, R = never>(
   h: Html.H<M>,
   props: BreadcrumbItemProps<M, R>,
   trail: BreadcrumbTrail<M, R>,
-) => {
+): ElementOf<M, "li", R> => {
   const isSupporting = trail.variant === "supporting";
   const isCurrent = props.isCurrent === true;
   const isAutoCurrent = props.isCurrent === undefined && trail.isAutoCurrent;

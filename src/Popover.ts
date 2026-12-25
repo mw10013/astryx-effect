@@ -25,6 +25,7 @@ import {
   shadowVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
+import type * as Types from "effect/Types";
 import type * as Html from "effect/ui/html/Html";
 import * as KitPopover from "effect/ui/kit/Popover";
 import type * as View from "effect/ui/View";
@@ -188,7 +189,7 @@ export interface PopoverOptions<M, R = never>
 export const Popover = <M, R = never>(
   h: Html.H<M>,
   options: PopoverOptions<M, R>,
-) =>
+): View.Child<M, Types.NoInfer<R>> =>
   KitPopover.Popover(h, {
     key: options.key,
     props: {

@@ -47,6 +47,7 @@ import {
 } from "@astryxdesign/core/theme/tokens.stylex";
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import * as stylex from "@stylexjs/stylex";
+import type * as Types from "effect/Types";
 import type * as Html from "effect/ui/html/Html";
 import * as KitAlertDialog from "effect/ui/kit/AlertDialog";
 import * as KitDialog from "effect/ui/kit/Dialog";
@@ -396,7 +397,7 @@ export const Dialog = <M, R = never>(
   h: Html.H<M>,
   props: DialogProps<M>,
   view: (dialog: DialogParts) => View.Content<M, R>,
-) =>
+): View.Child<M, Types.NoInfer<R>> =>
   KitDialog.Dialog(h, {
     key: props.key,
     props: props.props,
@@ -414,7 +415,7 @@ export const AlertDialog = <M, R = never>(
   h: Html.H<M>,
   props: AlertDialogProps<M>,
   view: (dialog: DialogParts) => View.Content<M, R>,
-) =>
+): View.Child<M, Types.NoInfer<R>> =>
   KitAlertDialog.AlertDialog(h, {
     key: props.key,
     props: props.props,

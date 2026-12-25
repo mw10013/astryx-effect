@@ -51,6 +51,7 @@ import {
 } from "@astryxdesign/core/theme/tokens.stylex";
 import type { SizeValue } from "@astryxdesign/core/utils";
 import * as stylex from "@stylexjs/stylex";
+import type * as Types from "effect/Types";
 import type * as Html from "effect/ui/html/Html";
 import * as Field from "effect/ui/kit/Field";
 import * as View from "effect/ui/View";
@@ -827,7 +828,7 @@ export const TextField = <M, R = never>(
         readonly control: (field: FieldControl) => View.Input<M, R>;
       }
   ),
-) => {
+): View.Child<M, Types.NoInfer<R>> | ElementOf<M, "div", R> => {
   const { look } = options;
   // The control's place in the row holds its box, and its popup when it has
   // one, so it is one member whatever it draws.

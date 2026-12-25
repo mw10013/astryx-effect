@@ -25,6 +25,7 @@ import {
   spacingVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
+import type * as Types from "effect/Types";
 import type * as Html from "effect/ui/html/Html";
 import * as KitMenu from "effect/ui/kit/Menu";
 import type * as View from "effect/ui/View";
@@ -226,7 +227,7 @@ const cssSize = (value: number | string) =>
 export const DropdownMenu = <M, R = never>(
   h: Html.H<M>,
   props: DropdownMenuProps<M, R>,
-) => dropdownMenuOfSize(h, props, "md");
+): View.Child<M, Types.NoInfer<R>> => dropdownMenuOfSize(h, props, "md");
 
 /**
  * `DropdownMenu` with its rows at `size`, for a port whose menu takes a size,
@@ -236,7 +237,7 @@ export const dropdownMenuOfSize = <M, R = never>(
   h: Html.H<M>,
   props: DropdownMenuProps<M, R>,
   size: MenuSize,
-) =>
+): View.Child<M, Types.NoInfer<R>> =>
   KitMenu.Menu(h, {
     key: props.key,
     props: {
