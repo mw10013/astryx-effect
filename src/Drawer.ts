@@ -204,10 +204,10 @@ export const DrawerOmittedProps = {
  * The kit's `Drawer` with Astryx's look. `view` draws its content, usually a
  * `Layout` with a `DrawerHeader`, from the kit's parts.
  */
-export const Drawer = <M>(
+export const Drawer = <M, R = never>(
   h: Html.H<M>,
   props: DrawerProps<M>,
-  view: (drawer: DrawerParts) => View.Content<M>,
+  view: (drawer: DrawerParts) => View.Content<M, R>,
 ) => {
   const side = props.side ?? "end";
   const width = props.width ?? 400;
@@ -259,7 +259,7 @@ export const Drawer = <M>(
 };
 
 /** A drawer's header: Astryx's `DrawerHeader`, which mirrors `DialogHeader`. */
-export type DrawerHeaderProps<M> = DialogHeaderProps<M>;
+export type DrawerHeaderProps<M, R = never> = DialogHeaderProps<M, R>;
 
 export const DrawerHeaderOmittedProps = {
   onOpenChange: {
@@ -274,11 +274,11 @@ export const DrawerHeaderOmittedProps = {
  * button. The title names the drawer and the subtitle describes it. Returns the
  * header's root builder.
  */
-export const DrawerHeader = <M>(
+export const DrawerHeader = <M, R = never>(
   h: Html.H<M>,
   drawer: DrawerParts,
-  props: DrawerHeaderProps<M>,
-): ElementOf<M, "div"> =>
+  props: DrawerHeaderProps<M, R>,
+): ElementOf<M, "div", R> =>
   overlayHeader(
     h,
     {
