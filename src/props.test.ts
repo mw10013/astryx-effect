@@ -59,6 +59,7 @@ const PORTS = [
     // `useTableSortable`'s, `useTableFiltering`'s and `useTableSelection`'s
     // configs, which Astryx passes through `plugins`.
     unlisted: [
+      "key",
       "aria-label",
       "aria-labelledby",
       "sort",
