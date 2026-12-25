@@ -1,33 +1,46 @@
 import path from "node:path";
 
-import { assert, describe, it } from "@effect/vitest";
+import { afterAll, assert, beforeAll, describe, it } from "@effect/vitest";
 import stylex from "@stylexjs/unplugin";
-import { chromium, type Page } from "playwright";
-import { createServer } from "vite";
-
-const withPage = async (journey: (page: Page) => Promise<void>) => {
-  const server = await createServer({
-    configFile: false,
-    root: path.join(import.meta.dirname, "typeahead-client"),
-    cacheDir: path.join(import.meta.dirname, "../node_modules/.vite/typeahead"),
-    server: { port: 0, host: "127.0.0.1" },
-    logLevel: "silent",
-    plugins: [stylex.vite({ dev: true, classNamePrefix: "app" })],
-  });
-  const browser = await chromium.launch();
-  try {
-    await server.listen();
-    const page = await browser.newPage();
-    await page.goto(server.resolvedUrls?.local[0] ?? "");
-    await page.locator("output").waitFor();
-    await journey(page);
-  } finally {
-    await browser.close();
-    await server.close();
-  }
-};
+import { type Browser, chromium, type Page } from "playwright";
+import { createServer, type ViteDevServer } from "vite";
 
 describe("Typeahead", () => {
+  let server: ViteDevServer;
+  let browser: Browser;
+
+  beforeAll(async () => {
+    server = await createServer({
+      configFile: false,
+      root: path.join(import.meta.dirname, "typeahead-client"),
+      cacheDir: path.join(
+        import.meta.dirname,
+        "../node_modules/.vite/typeahead",
+      ),
+      server: { port: 0, host: "127.0.0.1" },
+      logLevel: "silent",
+      plugins: [stylex.vite({ dev: true, classNamePrefix: "app" })],
+    });
+    await server.listen();
+    browser = await chromium.launch();
+  }, 60_000);
+
+  afterAll(async () => {
+    await browser.close();
+    await server.close();
+  });
+
+  const withPage = async (journey: (page: Page) => Promise<void>) => {
+    const page = await browser.newPage();
+    try {
+      await page.goto(server.resolvedUrls?.local[0] ?? "");
+      await page.locator("output").waitFor();
+      await journey(page);
+    } finally {
+      await page.close();
+    }
+  };
+
   it(
     "picks with Enter, shows the token once focus leaves and the text on focus, and clears",
     () =>
