@@ -1,33 +1,43 @@
 import path from "node:path";
 
-import { assert, describe, it } from "@effect/vitest";
+import { afterAll, assert, beforeAll, describe, it } from "@effect/vitest";
 import stylex from "@stylexjs/unplugin";
-import { chromium, type Page } from "playwright";
-import { createServer } from "vite";
-
-const onPage = async (run: (page: Page) => Promise<void>) => {
-  const server = await createServer({
-    configFile: false,
-    root: path.join(import.meta.dirname, "drawer-client"),
-    cacheDir: path.join(import.meta.dirname, "../node_modules/.vite/drawer"),
-    server: { port: 0, host: "127.0.0.1" },
-    logLevel: "silent",
-    plugins: [stylex.vite({ dev: true, classNamePrefix: "app" })],
-  });
-  const browser = await chromium.launch();
-  try {
-    await server.listen();
-    const page = await browser.newPage();
-    page.setDefaultTimeout(10_000);
-    await page.goto(server.resolvedUrls?.local[0] ?? "");
-    await run(page);
-  } finally {
-    await browser.close();
-    await server.close();
-  }
-};
+import { type Browser, chromium, type Page } from "playwright";
+import { createServer, type ViteDevServer } from "vite";
 
 describe("Drawer", () => {
+  let server: ViteDevServer;
+  let browser: Browser;
+
+  beforeAll(async () => {
+    server = await createServer({
+      configFile: false,
+      root: path.join(import.meta.dirname, "drawer-client"),
+      cacheDir: path.join(import.meta.dirname, "../node_modules/.vite/drawer"),
+      server: { port: 0, host: "127.0.0.1" },
+      logLevel: "silent",
+      plugins: [stylex.vite({ dev: true, classNamePrefix: "app" })],
+    });
+    await server.listen();
+    browser = await chromium.launch();
+  }, 60_000);
+
+  afterAll(async () => {
+    await browser.close();
+    await server.close();
+  });
+
+  const onPage = async (run: (page: Page) => Promise<void>) => {
+    const page = await browser.newPage();
+    try {
+      page.setDefaultTimeout(10_000);
+      await page.goto(server.resolvedUrls?.local[0] ?? "");
+      await run(page);
+    } finally {
+      await page.close();
+    }
+  };
+
   it(
     "opens named by its header's title, keeps a mouse drag for the text, and closes",
     () =>

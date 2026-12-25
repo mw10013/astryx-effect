@@ -154,24 +154,29 @@ class NoCaseMatchesError extends Data.TaggedError("NoCaseMatchesError")<{
 }
 
 /**
- * The cases `--only` draws: those whose id starts with it, or whose own
- * folder it names, ignoring case, so `Skeleton`, `skeleton` and `FormLayout`
- * all pick their component. Fails when it picks none, naming the components.
+ * The cases `--only` draws: those whose id starts with one of its
+ * comma-separated names, or whose own folder one names, ignoring case, so
+ * `Skeleton`, `skeleton` and `FormLayout` all pick their component. Fails on a
+ * name that picks none, naming it and the components.
  */
 export const selectOnly = <A extends OnlyCandidate>(
   only: string,
   cases: readonly A[],
 ): Effect.Effect<readonly A[], NoCaseMatchesError> => {
-  const query = only.toLowerCase();
-  const picked = cases.filter(
-    ({ id, folders: [own] }) =>
-      id.toLowerCase().startsWith(query) || own?.toLowerCase() === query,
+  const names = only.split(",");
+  const matches = (name: string, { id, folders: [own] }: A) =>
+    id.toLowerCase().startsWith(name.toLowerCase()) ||
+    own?.toLowerCase() === name.toLowerCase();
+  const unmatched = names.find(
+    (name) => !cases.some((item) => matches(name, item)),
   );
-  return picked.length > 0
-    ? Effect.succeed(picked)
+  return unmatched === undefined
+    ? Effect.succeed(
+        cases.filter((item) => names.some((name) => matches(name, item))),
+      )
     : Effect.fail(
         new NoCaseMatchesError({
-          only,
+          only: unmatched,
           components: [
             ...new Set(cases.flatMap(({ folders: [own] }) => own ?? [])),
           ].toSorted((a, b) => a.localeCompare(b)),

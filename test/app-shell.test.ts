@@ -1,15 +1,16 @@
 import path from "node:path";
 
-import { assert, describe, it } from "@effect/vitest";
+import { afterAll, assert, beforeAll, describe, it } from "@effect/vitest";
 import stylex from "@stylexjs/unplugin";
-import { chromium } from "playwright";
-import { createServer } from "vite";
+import { type Browser, chromium } from "playwright";
+import { createServer, type ViteDevServer } from "vite";
 
 describe("AppShell at a phone's width", () => {
-  // Astryx draws the menu button in its own bar without a top nav, and in a
-  // top nav only through its TopNav's phone bar.
-  it("puts the menu button in its own bar, or after a top nav given as a function", async () => {
-    const server = await createServer({
+  let server: ViteDevServer;
+  let browser: Browser;
+
+  beforeAll(async () => {
+    server = await createServer({
       configFile: false,
       root: path.join(import.meta.dirname, "app-shell-client"),
       cacheDir: path.join(
@@ -20,12 +21,22 @@ describe("AppShell at a phone's width", () => {
       logLevel: "silent",
       plugins: [stylex.vite({ dev: true, classNamePrefix: "app" })],
     });
-    const browser = await chromium.launch();
+    await server.listen();
+    browser = await chromium.launch();
+  }, 60_000);
+
+  afterAll(async () => {
+    await browser.close();
+    await server.close();
+  });
+
+  // Astryx draws the menu button in its own bar without a top nav, and in a
+  // top nav only through its TopNav's phone bar.
+  it("puts the menu button in its own bar, or after a top nav given as a function", async () => {
+    const page = await browser.newPage({
+      viewport: { width: 375, height: 640 },
+    });
     try {
-      await server.listen();
-      const page = await browser.newPage({
-        viewport: { width: 375, height: 640 },
-      });
       const menuButtons = async (query: string) => {
         await page.goto(`${server.resolvedUrls?.local[0] ?? ""}${query}`);
         await page.getByRole("main").waitFor();
@@ -47,31 +58,17 @@ describe("AppShell at a phone's width", () => {
         { none: 1, content: 0, function: 1 },
       );
     } finally {
-      await browser.close();
-      await server.close();
+      await page.close();
     }
   }, 60_000);
 
   // Astryx's TopNav keeps its heading and end content in the phone bar and
   // moves its items into the drawer, with no side nav needed.
   it("moves a TopNav's items into a drawer that the app closes on a pick, with no side nav", async () => {
-    const server = await createServer({
-      configFile: false,
-      root: path.join(import.meta.dirname, "app-shell-client"),
-      cacheDir: path.join(
-        import.meta.dirname,
-        "../node_modules/.vite/app-shell",
-      ),
-      server: { port: 0, host: "127.0.0.1" },
-      logLevel: "silent",
-      plugins: [stylex.vite({ dev: true, classNamePrefix: "app" })],
+    const page = await browser.newPage({
+      viewport: { width: 390, height: 640 },
     });
-    const browser = await chromium.launch();
     try {
-      await server.listen();
-      const page = await browser.newPage({
-        viewport: { width: 390, height: 640 },
-      });
       await page.goto(
         `${server.resolvedUrls?.local[0] ?? ""}?topNav=items&sideNav=none`,
       );
@@ -111,8 +108,7 @@ describe("AppShell at a phone's width", () => {
       await item.waitFor();
       assert.strictEqual(await toggle.count(), 0);
     } finally {
-      await browser.close();
-      await server.close();
+      await page.close();
     }
   }, 60_000);
 });

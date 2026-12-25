@@ -22,7 +22,6 @@ describe("A control's focus", () => {
     try {
       await server.listen();
       const page = await browser.newPage();
-      page.setDefaultTimeout(10_000);
       await page.goto(server.resolvedUrls?.local[0] ?? "");
       const keepsFocus = async (name: string, key: string, sibling: string) => {
         const button = page.getByRole("button", { name, exact: true });

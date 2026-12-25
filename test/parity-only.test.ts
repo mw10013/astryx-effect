@@ -42,6 +42,22 @@ describe("vp run parity --only", () => {
     }),
   );
 
+  it.effect("draws the cases of every name in a list, each once", () =>
+    Effect.gen(function* () {
+      assert.deepStrictEqual(
+        yield* ids("MultiSelector,skeleton,skeleton-sizes"),
+        ["skeleton-radius-none", "skeleton-sizes", "multiselector-badges"],
+      );
+    }),
+  );
+
+  it.effect("fails naming the name in a list that matches nothing", () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(ids("Skeleton,FormLayot"));
+      assert.include(error.message, "--only FormLayot matches no parity case");
+    }),
+  );
+
   it.effect("fails naming the components when nothing matches", () =>
     Effect.gen(function* () {
       const error = yield* Effect.flip(ids("Skeletn"));
