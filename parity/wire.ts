@@ -54,10 +54,13 @@ export type PointerState = typeof PointerState.Type;
  * and the port keeps, with its #51 rule: `scripts/parity.ts` reports the case
  * with its reason, and notes it when the two sides match, so a declaration
  * that outlives its difference shows. `isBug` marks one the port should fix.
+ * `linuxMaxPixels` is for one only Linux's fonts show: it expects up to that
+ * many differing pixels there, and nothing on any other platform.
  */
 export const ExpectedDiff = Schema.Struct({
   reason: Schema.String,
   isBug: Schema.optional(Schema.Boolean),
+  linuxMaxPixels: Schema.optional(Schema.Number),
 });
 export type ExpectedDiff = typeof ExpectedDiff.Type;
 

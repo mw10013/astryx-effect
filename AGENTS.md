@@ -27,5 +27,5 @@ A rule a check enforces needs no prose above; the check's message names the fix.
 | Each parity folder has `cases.ts`, `astryx.ts` and `effect.ts`                       | `test/repo-layout.test.ts`                                                                                          |
 | Each script is an `effect/cli` Command run by `NodeRuntime`                          | `test/repo-layout.test.ts`                                                                                          |
 | A port takes each Astryx prop or lists it in `<Name>OmittedProps`                    | `src/props.test.ts`                                                                                                 |
-| An `expectedDiff` names only a difference a user sees on every machine               | Nothing: `vp run parity` notes a declared case that matches. Drop the declaration once it matches on every platform |
+| An `expectedDiff` names a difference seen on every machine or sets `linuxMaxPixels`  | Nothing: `vp run parity` notes a declared case that matches. Drop the declaration once it matches on every platform |
 | Use `vp run inspect` before changing code for an Effect UI behavior bug              | Nothing: a judgment call; say in the report whether you used it                                                     |

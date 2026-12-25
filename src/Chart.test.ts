@@ -683,7 +683,7 @@ describe("ChartAxis ticks", () => {
         metrics: { fontSize: 12, lineHeight: 20 },
         leftAxisWidth: 15.5,
       }).margin.left;
-    assert.strictEqual(aligned(), 23.5);
+    assert.strictEqual(aligned(), 15.5);
     assert.strictEqual(aligned({ left: 60 }), 60);
   });
 

@@ -18,9 +18,9 @@
  * A pixel differs only when no pixel within one pixel of it on the other side
  * has its color (see `lib/compare-png.ts`), so anti-aliasing and a fraction
  * of a pixel's rounding match on any platform; a fill, a border or a glyph
- * that changed, went missing or moved two pixels differs. A case with an
- * `expectedDiff` that differs is reported with its reason. One that matches
- * is reported as a note, since a difference can show on one platform's
+ * that changed, went missing or moved two pixels differs. A case whose
+ * difference its `expectedDiff` covers is reported with its reason. One that
+ * matches is reported as a note, since a difference can show on one platform's
  * fonts and not another's: remove the declaration once it matches on each.
  *
  * By default it draws only the cases the branch's changes can reach: the
@@ -35,7 +35,7 @@
  *
  * Writes `.parity/<icons>/astryx/`, `.parity/<icons>/effect/` and
  * `.parity/summary.md`, prints the cases that differ, and exits 1 when any
- * case without an `expectedDiff` differs.
+ * case differs in a way no `expectedDiff` covers.
  *
  *   vp run parity
  *   vp run parity --all
@@ -668,7 +668,11 @@ const run = Effect.fn("Parity.run")(function* (
   if (cases.length === 0) return;
   const expected = new Map(
     cases.flatMap(({ id, expectedDiff }) =>
-      expectedDiff === null ? [] : [[id, expectedDiff] as const],
+      expectedDiff === null ||
+      (expectedDiff.linuxMaxPixels !== undefined &&
+        process.platform !== "linux")
+        ? []
+        : [[id, expectedDiff] as const],
     ),
   );
   // The cases at the default viewport spread over every worker. The few at a
@@ -725,11 +729,14 @@ const run = Effect.fn("Parity.run")(function* (
       { file: files.effect, png: shot.effect },
     );
     const name = shot.icons === "neutral" ? shot.id : `${shot.id} (marker)`;
-    const reason = expected.get(shot.id)?.reason;
+    const { reason, linuxMaxPixels } = expected.get(shot.id) ?? {};
+    const isWithinLimit =
+      linuxMaxPixels === undefined ||
+      (diff.kind === "pixels" && diff.differing <= linuxMaxPixels);
     if (reason !== undefined && !differs(diff)) {
       rows.push(`| ${name} | note: declared but matches here: ${reason} |`);
       notes += 1;
-    } else if (reason !== undefined) {
+    } else if (reason !== undefined && isWithinLimit) {
       rows.push(`| ${name} | differs, expected: ${reason} |`);
     } else if (differs(diff)) {
       rows.push(`| ${name} | FAIL: ${describeDiff(diff)} |`);
