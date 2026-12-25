@@ -62,7 +62,6 @@ import {
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 import { Tooltip } from "./Tooltip.ts";
-import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
 export type SideNavItemSize = "sm" | "md" | "lg";
 
@@ -636,23 +635,16 @@ const drawItem = <M>(
           : null,
       )
     : labelled;
-  const labelId = h.id("side-nav-item-label", props.label);
   const group = withStyleX(elementOf(h, "div"), [
     indentStyles.group,
     collapsible !== null && panelStyles.panel,
     railStyles.hidden,
   ])
     .attr("role", "group")
-    .attr("aria-labelledby", labelId);
+    .attr("aria-label", props.label);
   const groupBody = withStyleX(elementOf(h, "div"), [
     styles.childrenInner,
-  ]).children(
-    withStyleX(elementOf(h, "span"), [visuallyHiddenStyles.visuallyHidden])
-      .attr("id", labelId)
-      .attr("hidden", "")
-      .children(props.label),
-    props.children,
-  );
+  ]).children(props.children);
   const drawnGroup = hasChildren
     ? flyout === null
       ? collapsible === null
