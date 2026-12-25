@@ -24,6 +24,7 @@ import { type BuiltInIconName, Icon, type IconProps } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
 import type { NamespacedIconName } from "./icons.ts";
 import { InputGroup } from "./InputGroup.ts";
+import { List } from "./List.ts";
 import { MultiSelector } from "./MultiSelector.ts";
 import { NumberInput } from "./NumberInput.ts";
 import { Popover, type PopoverLookProps } from "./Popover.ts";
@@ -888,6 +889,21 @@ it.effect("keeps radio labels and descriptions local to each keyed list", () =>
     );
     const ids = html.match(/ id="[^"]+"/gu) ?? [];
     assert.lengthOf(html.match(/role="radio"/gu) ?? [], 2);
+    assert.strictEqual(new Set(ids).size, ids.length);
+  }),
+);
+
+it.effect("names two lists with the same string header without an ID", () =>
+  Effect.gen(function* () {
+    const html = yield* renderView((h) =>
+      h.div.children(
+        ["first", "second"].map((label) =>
+          List(h, { header: "Recent" }, [{ label }]),
+        ),
+      ),
+    );
+    const ids = html.match(/ id="[^"]+"/gu) ?? [];
+    assert.lengthOf(html.match(/<ul[^>]* aria-label="Recent"/gu) ?? [], 2);
     assert.strictEqual(new Set(ids).size, ids.length);
   }),
 );

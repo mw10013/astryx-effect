@@ -114,6 +114,10 @@ const styles = stylex.create({
 });
 
 export interface ListProps<M, R = never> {
+  /**
+   * Only for a `header` that is not a string, which names its list by an ID
+   * made from `key`. Give each such list in one view its own.
+   */
   readonly key?: string | undefined;
   /** The rows' spacing; `balanced` by default. */
   readonly density?: ListDensity | undefined;
@@ -172,10 +176,11 @@ export const List = <M, R = never>(
   const isOrdered = listStyle === "decimal";
   const start = props.start ?? 1;
   const hasHeader = props.header !== undefined && props.header !== null;
-  const headerId = h.id(
-    "list-header",
-    props.key ?? (typeof props.header === "string" ? props.header : undefined),
-  );
+  const label = typeof props.header === "string" ? props.header : undefined;
+  const headerId =
+    hasHeader && label === undefined
+      ? h.id("list-header", props.key)
+      : undefined;
   const isBleed = edge === "bleed";
   const listElement = withStyleX(
     withThemeProps(elementOf(h, isOrdered ? "ol" : "ul"), "list", {
@@ -195,7 +200,8 @@ export const List = <M, R = never>(
       ? { counterReset: `astryx-list ${String(start - 1)}` }
       : {},
   )
-    .attr("aria-labelledby", hasHeader ? headerId : undefined)
+    .attr("aria-label", label)
+    .attr("aria-labelledby", headerId)
     .attr("start", isOrdered && start !== 1 ? String(start) : undefined)
     .attr("role", "list")
     .attr("data-container-corner", isBleed && !hasHeader ? "" : undefined)
