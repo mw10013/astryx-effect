@@ -163,13 +163,10 @@ export const SideNavSection = <M, R = never>(
   h: Html.H<M>,
   props: SideNavSectionProps<M, R>,
 ) => {
-  const titleId = h.id("side-nav-section-title", props.title);
   const isHidden = props.isHeaderHidden === true;
   const header = [
     withStyleX(elementOf(h, "span"), [styles.titleContainer]).children(
-      withStyleX(elementOf(h, "span"), [styles.title])
-        .attr("id", titleId)
-        .children(props.title),
+      withStyleX(elementOf(h, "span"), [styles.title]).children(props.title),
       props.subtitle === undefined || props.subtitle === ""
         ? null
         : withStyleX(elementOf(h, "span"), [styles.subtitle]).children(
@@ -187,7 +184,7 @@ export const SideNavSection = <M, R = never>(
     [styles.root, props.xstyle],
   )
     .attr("role", "group")
-    .attr("aria-labelledby", titleId)
+    .attr("aria-label", props.title)
     .children(
       withStyleX(elementOf(h, "div"), [
         isHidden ? visuallyHiddenStyles.visuallyHidden : styles.header,
