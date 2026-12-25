@@ -41,6 +41,7 @@
  *   vp run parity --all
  *   vp run parity --only chart-   # the cases whose id starts with it, in any case
  *   vp run parity --only Chart    # or whose component it names; none fails
+ *   vp run parity --only Typeahead,Tokenizer   # the cases of each name
  *
  * It needs no dev server.
  */
@@ -655,7 +656,7 @@ const run = Effect.fn("Parity.run")(function* (
     Everything: ({ reason }) =>
       Option.isSome(only)
         ? [
-            `Drawing ${String(cases.length)} cases: their id starts with ${only.value}, or their component is it, in any case.`,
+            `Drawing ${String(cases.length)} cases: their id starts with a name in ${only.value}, or their component is one, in any case.`,
           ]
         : [`Drawing every case: ${reason}.`],
     Folders: ({ folders }) => [
@@ -761,7 +762,7 @@ Command.make(
   {
     only: Flag.String("only").pipe(
       Flag.withDescription(
-        "Draw only the cases whose id starts with this, or whose component it names, ignoring case, whatever the branch changes. Fails when it matches no case",
+        "Draw only the cases whose id starts with one of these comma-separated names, or whose component one names, ignoring case, whatever the branch changes. Fails when a name matches no case",
       ),
       Flag.optional,
     ),

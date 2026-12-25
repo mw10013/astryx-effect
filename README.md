@@ -116,7 +116,7 @@ vp check                                  # format, lint and types
 vp test run                               # props and render tests
 vp run parity                             # look parity against Astryx's React components, for the cases the branch's changes reach
 vp run parity --all                       # every case, for a dependency upgrade or a release
-vp run parity --only <name>               # one component (`FormLayout`) or a case id prefix (`chart-bar`), in any case; fails when it matches none
+vp run parity --only <name>[,<name>]      # each a component (`FormLayout`) or a case id prefix (`chart-bar`), in any case; fails when one matches none
 vp run parity:gallery                     # every parity case live, side by side
 vp run astryx:style-diff <from> <to>      # Astryx StyleX changes the ports copy
 vp run astryx component <Name>            # an Astryx component's props
