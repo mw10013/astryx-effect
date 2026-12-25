@@ -51,6 +51,7 @@ import { IconButton } from "./IconButton.ts";
 import {
   elementOf,
   type ElementOf,
+  isRenderable,
   type OmittedProps,
   sharedOmissions,
   withStyleX,
@@ -333,7 +334,7 @@ export type CodeBlockContainer = "card" | "section";
 /** What Copy shows: its copy glyph, the check after a copy, or the cross after a failed one. */
 export type CodeBlockCopyStatus = "idle" | "copied" | "failed";
 
-export interface CodeBlockProps<M> {
+export interface CodeBlockProps<M, R = never> {
   readonly code: string;
   /** A built-in identifier such as `typescript`, or a language value. `plaintext` by default. */
   readonly language?: string | CodeLanguage | undefined;
@@ -355,7 +356,7 @@ export interface CodeBlockProps<M> {
   /** What Copy shows, `idle` by default; the caller stores what `CopyCode` streams. */
   readonly copyStatus?: CodeBlockCopyStatus | undefined;
   /** The caller's controls, before Copy. */
-  readonly endContent?: View.Content<M> | View.Children<M, never> | undefined;
+  readonly endContent?: View.Input<M, R>;
   /** Wraps long lines instead of scrolling them. */
   readonly isWrapped?: boolean | undefined;
   /** The viewport's maximum height, past which it scrolls; a number is pixels. */
@@ -526,15 +527,6 @@ const tokenSpans = <M>(
   return parts;
 };
 
-const isChildren = <M>(
-  content: View.Content<M> | View.Children<M, never>,
-): content is View.Children<M, never> => Array.isArray(content);
-
-const childrenOf = <M>(
-  content: View.Content<M> | View.Children<M, never> | undefined,
-): View.Children<M, never> =>
-  content === undefined ? [] : isChildren(content) ? content : [content];
-
 const COPY_LABELS = {
   idle: "Copy code",
   copied: "Copied",
@@ -548,10 +540,10 @@ const COPY_GLYPHS = {
 } as const satisfies Record<CodeBlockCopyStatus, string>;
 
 /** Highlighted, read-only code with Astryx's look. Returns the `<pre>`'s builder. */
-export const CodeBlock = <M>(
+export const CodeBlock = <M, R = never>(
   h: Html.H<M>,
-  props: CodeBlockProps<M>,
-): ElementOf<M, "pre"> => {
+  props: CodeBlockProps<M, R>,
+): ElementOf<M, "pre", R> => {
   const language = props.language ?? "plaintext";
   const size = props.size ?? "md";
   const container = props.container ?? "card";
@@ -593,28 +585,22 @@ export const CodeBlock = <M>(
   const digits = String(start + lines.length - 1).length;
 
   const copyStatus = props.copyStatus ?? "idle";
-  const end = childrenOf(props.endContent);
   const hasCopyButton = props.hasCopyButton ?? props.onCopyPress !== undefined;
-  const controls: View.Children<M, never> = [
-    ...end,
-    ...(hasCopyButton
-      ? [
-          withThemeProps(
-            IconButton(h, {
-              label: COPY_LABELS[copyStatus],
-              icon: Icon(h, { icon: COPY_GLYPHS[copyStatus], size: "sm" }),
-              variant: "ghost",
-              size: "sm",
-              xstyle: styles.copyButton,
-              onPress: props.onCopyPress,
-            }),
-            "code-block-copy-button",
-            {},
-          ),
-        ]
-      : []),
-  ];
-  const hasControls = controls.length > 0;
+  const copy =
+    hasCopyButton &&
+    withThemeProps(
+      IconButton(h, {
+        label: COPY_LABELS[copyStatus],
+        icon: Icon(h, { icon: COPY_GLYPHS[copyStatus], size: "sm" }),
+        variant: "ghost",
+        size: "sm",
+        xstyle: styles.copyButton,
+        onPress: props.onCopyPress,
+      }),
+      "code-block-copy-button",
+      {},
+    );
+  const hasControls = hasCopyButton || isRenderable(props.endContent);
 
   const div = (styled: stylex.StyleXArray<unknown>) =>
     withStyleX(elementOf(h, "div"), styled);
@@ -716,7 +702,7 @@ export const CodeBlock = <M>(
         languageLabel,
       ),
     ),
-    hasControls && div(styles.headerControls).children(...controls),
+    hasControls && div(styles.headerControls).children(props.endContent, copy),
   );
 
   return withStyleX(
@@ -740,6 +726,6 @@ export const CodeBlock = <M>(
       div([
         styles.cornerCluster,
         size === "sm" ? styles.cornerClusterSm : styles.cornerClusterMd,
-      ]).children(...controls),
+      ]).children(props.endContent, copy),
   );
 };
