@@ -15,6 +15,7 @@ import { Banner } from "./Banner.ts";
 import { Breadcrumbs } from "./Breadcrumbs.ts";
 import { Button } from "./Button.ts";
 import { CodeBlock } from "./CodeBlock.ts";
+import { Dialog } from "./Dialog.ts";
 import { FileInput } from "./FileInput.ts";
 import { type Glyph, svg } from "./glyph.ts";
 import { HStack } from "./HStack.ts";
@@ -1126,6 +1127,14 @@ describe("Table", () => {
         TopNav(h, { endContent: CountCell(h, { props: { id: "a" } }) });
       expectTypeOf<
         View.Requirements<ReturnType<typeof nav>>
+      >().toEqualTypeOf<SaveCount>();
+    });
+
+    it("keeps the table's service when a dialog draws it", () => {
+      const dialog = (h: Html.H<never>) =>
+        Dialog(h, { props: { open: true } }, () => counted(h));
+      expectTypeOf<
+        View.Requirements<ReturnType<typeof dialog>>
       >().toEqualTypeOf<SaveCount>();
     });
 

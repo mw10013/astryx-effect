@@ -311,11 +311,11 @@ export const overlayContainer = (
   ];
 };
 
-const drawDialog = <M>(
+const drawDialog = <M, R>(
   h: Html.H<M>,
   look: DialogLookProps<M>,
   isInline: boolean,
-  view: (dialog: DialogParts) => View.Content<M>,
+  view: (dialog: DialogParts) => View.Content<M, R>,
 ) => {
   const variant = look.variant ?? "standard";
   const isFullscreen = variant === "fullscreen";
@@ -392,10 +392,10 @@ const drawDialog = <M>(
  * The kit's `Dialog` with Astryx's look. `view` draws its content, usually a
  * `Layout` with a `DialogHeader`, from the kit's parts.
  */
-export const Dialog = <M>(
+export const Dialog = <M, R = never>(
   h: Html.H<M>,
   props: DialogProps<M>,
-  view: (dialog: DialogParts) => View.Content<M>,
+  view: (dialog: DialogParts) => View.Content<M, R>,
 ) =>
   KitDialog.Dialog(h, {
     key: props.key,
@@ -410,10 +410,10 @@ export const Dialog = <M>(
  * Astryx's `AlertDialog`, whose title and buttons are fixed props; `view`
  * draws the content from the kit's parts, as for `Dialog`.
  */
-export const AlertDialog = <M>(
+export const AlertDialog = <M, R = never>(
   h: Html.H<M>,
   props: AlertDialogProps<M>,
-  view: (dialog: DialogParts) => View.Content<M>,
+  view: (dialog: DialogParts) => View.Content<M, R>,
 ) =>
   KitAlertDialog.AlertDialog(h, {
     key: props.key,
@@ -477,17 +477,17 @@ const headerStyles = stylex.create({
   },
 });
 
-export interface DialogHeaderProps<M> {
+export interface DialogHeaderProps<M, R = never> {
   /** The title, which names the dialog. */
-  readonly title: View.Content<M> | string;
+  readonly title: View.Content<M, R> | string;
   /** Drawn under the title in smaller secondary text; describes the dialog. */
-  readonly subtitle?: View.Content<M> | string | undefined;
+  readonly subtitle?: View.Content<M, R> | string | undefined;
   /** Draws a close button, the kit's `close` part. */
   readonly hasClose?: boolean | undefined;
   /** Drawn before the title, such as a back button. */
-  readonly startContent?: View.Content<M> | undefined;
+  readonly startContent?: View.Content<M, R> | undefined;
   /** Drawn after the title, before the close button. */
-  readonly endContent?: View.Content<M> | undefined;
+  readonly endContent?: View.Content<M, R> | undefined;
   /** The axes the end slot's edge compensation takes; set by the close button when left out. */
   readonly endContentEdgeCompensation?: "inline" | "block" | "all" | undefined;
   /** A border under the header. */
@@ -520,11 +520,11 @@ export interface OverlayHeaderParts<M> {
  * A dialog's or a drawer's header, in a `LayoutHeader`, with the theme's
  * `astryx-<kind>-header` targets. Returns the header's root builder.
  */
-export const overlayHeader = <M>(
+export const overlayHeader = <M, R = never>(
   h: Html.H<M>,
   parts: OverlayHeaderParts<M>,
-  props: DialogHeaderProps<M>,
-): ElementOf<M, "div"> => {
+  props: DialogHeaderProps<M, R>,
+): ElementOf<M, "div", R> => {
   const { kind } = parts;
   const hasClose = props.hasClose === true;
   const hasEnd = isDrawn(props.endContent) || hasClose;
@@ -619,11 +619,11 @@ export const overlayHeader = <M>(
  * names the dialog and the close button is its `close` part. Returns the
  * header's root builder.
  */
-export const DialogHeader = <M>(
+export const DialogHeader = <M, R = never>(
   h: Html.H<M>,
   dialog: DialogParts,
-  props: DialogHeaderProps<M>,
-): ElementOf<M, "div"> =>
+  props: DialogHeaderProps<M, R>,
+): ElementOf<M, "div", R> =>
   overlayHeader(
     h,
     {
