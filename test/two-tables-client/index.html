@@ -1,0 +1,82 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Two tables</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Effect from "effect/Effect";
+      import * as Layer from "effect/Layer";
+      import * as Schema from "effect/Schema";
+      import * as BrowserHost from "effect/ui/html/BrowserHost";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { Table } from "../../src/Table.ts";
+
+      const shows = new URLSearchParams(location.search).get("shows");
+
+      const TwoTablesMessage = UiSchema.TaggedEnum({
+        SentEvent: { event: Schema.String },
+      });
+
+      const TwoTables = Html.component({
+        name: "TwoTables",
+        model: Schema.Struct({ events: Schema.Array(Schema.String) }),
+        message: TwoTablesMessage,
+      }).make({
+        init: () => ({ events: [] }),
+        update: {
+          SentEvent: ($, { event }) =>
+            $.evolve({ events: (events) => [...events, event] }),
+        },
+        view: (h, model) => {
+          const table = (key, header) => {
+            const send = (value) =>
+              TwoTablesMessage.SentEvent({
+                event: `${key} ${JSON.stringify(value)}`,
+              });
+            return Table(h, {
+              key,
+              "aria-label": key,
+              data: [
+                { id: "1", name: "Ada" },
+                { id: "2", name: "Alan" },
+              ],
+              idKey: "id",
+              getRowLabel: ({ name }) => name,
+              columns: [
+                {
+                  key: "name",
+                  header,
+                  sortable: true,
+                  filter: { type: "string" },
+                },
+              ],
+              onSelectionChange: shows === "selection" ? send : undefined,
+              onFilterChange:
+                shows === "filters"
+                  ? (column, value) => send({ [column]: value })
+                  : undefined,
+              onSortChange: shows === "sort" ? send : undefined,
+            });
+          };
+          return h.div.children(
+            table("people", "Person"),
+            table("pets", "Pet"),
+            h.output.children(model.events.join("\n")),
+          );
+        },
+      });
+      BrowserHost.mount(TwoTables, {}, document.querySelector("#mounted"), {
+        head: false,
+        key: "two-tables",
+      }).pipe(Layer.launch, Effect.runFork);
+    </script>
+  </body>
+</html>

@@ -231,6 +231,8 @@ export interface TableColumn<T, M, R = never> {
 }
 
 export interface TableProps<M, T extends object, R = never> {
+  /** Names the table under its parent; two tables there each need one. */
+  readonly key?: string | undefined;
   /** The rows, one per item. */
   readonly data?: readonly T[] | undefined;
   /** The columns; without them, one per key of the first item. */
@@ -1250,6 +1252,8 @@ export const Table = <M, T extends object, R = never>(
   h: Html.H<M>,
   props: TableProps<M, T, R>,
 ) => {
+  const keyed = (name: string) =>
+    props.key === undefined ? name : `${props.key}-${name}`;
   const density = props.density ?? "balanced";
   const dividers = props.dividers ?? "rows";
   const isStriped = props.isStriped === true;
@@ -1292,7 +1296,7 @@ export const Table = <M, T extends object, R = never>(
     width: pixel(36),
     header: withStyleX(elementOf(h, "div"), selectionStyles.center).children(
       CheckboxInput(h, {
-        key: SELECTION_COLUMN_KEY,
+        key: keyed(SELECTION_COLUMN_KEY),
         label: "Select all rows",
         isLabelHidden: true,
         size: "sm",
@@ -1315,7 +1319,7 @@ export const Table = <M, T extends object, R = never>(
       const label = props.getRowLabel?.(item);
       return withStyleX(elementOf(h, "div"), selectionStyles.center).children(
         CheckboxInput(h, {
-          key: `${SELECTION_COLUMN_KEY}-${key}`,
+          key: keyed(`${SELECTION_COLUMN_KEY}-${key}`),
           label: label === undefined ? "Select row" : `Select ${label}`,
           isLabelHidden: true,
           size: "sm",
@@ -1384,7 +1388,7 @@ export const Table = <M, T extends object, R = never>(
     column.filter === undefined || onFilterChange === undefined
       ? undefined
       : FilterPopover(h, {
-          key: column.key,
+          key: keyed(column.key),
           props: {
             header:
               typeof column.header === "string" ? column.header : column.key,
@@ -1407,8 +1411,8 @@ export const Table = <M, T extends object, R = never>(
     const index = sort.findIndex((entry) => entry.sortKey === sortKey);
     const direction = sort[index]?.direction;
     const rank = showsRank && index !== -1 ? index + 1 : undefined;
-    const actionId = h.id("table-sort-action", sortKey);
-    const priorityId = h.id("table-sort-priority", sortKey);
+    const actionId = h.id("table-sort-action", keyed(sortKey));
+    const priorityId = h.id("table-sort-priority", keyed(sortKey));
     const next = nextDirection(direction, allowUnsortedState);
     return withStyleX(elementOf(h, "div"), [
       sortStyles.row,
@@ -1496,7 +1500,7 @@ export const Table = <M, T extends object, R = never>(
       sortKey === undefined
         ? undefined
         : sort.find((entry) => entry.sortKey === sortKey)?.direction;
-    const labelId = h.id("table-sort-label", column.key);
+    const labelId = h.id("table-sort-label", keyed(column.key));
     const content =
       sortKey === undefined || onSortChange === undefined
         ? column.headerEnd === undefined
