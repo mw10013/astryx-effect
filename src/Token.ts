@@ -35,6 +35,7 @@ import { Icon } from "./Icon.ts";
 import {
   elementOf,
   type ElementOf,
+  isRenderable,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -282,12 +283,6 @@ export const TokenOmittedProps = {
   },
 } satisfies OmittedProps;
 
-const hasContent = (content: unknown): boolean =>
-  content !== undefined &&
-  content !== null &&
-  content !== false &&
-  content !== "";
-
 /**
  * A compact label with Astryx's look: static, or a button with `onPress`,
  * with a remove button for `onRemove`. Returns the token's `<span>`.
@@ -311,7 +306,7 @@ export const Token = <M>(
     .attr("dir", dir)
     .children(props.label);
   const endSlot =
-    hasContent(props.endContent) &&
+    isRenderable(props.endContent) &&
     withStyleX(elementOf(h, "span"), [
       styles.endContent,
       isButton && styles.aboveAction,

@@ -24,19 +24,17 @@ import type * as Field from "effect/ui/kit/Field";
 import * as Input from "effect/ui/kit/Input";
 
 import {
+  attachedStatusIcon,
   type FieldControl,
   type FieldLookProps,
-  type FieldLookStatusType,
   type FieldStatusType,
   type FieldStatusVariant,
-  statusBorderStyles,
-  statusHoverShadowStyles,
+  statusBoxStyles,
   type TextEntryLookProps,
   TextField,
   withTextEntry,
   wrapperStyles,
 } from "./field.ts";
-import { Icon } from "./Icon.ts";
 import type { InputGroupMember } from "./inputGroupMember.ts";
 import {
   elementOf,
@@ -54,7 +52,6 @@ export type TextInputType =
   | "url";
 export type TextInputSize = "sm" | "md" | "lg";
 export type TextInputStatusType = FieldStatusType;
-export type TextInputLookStatusType = FieldLookStatusType;
 export type TextInputStatusVariant = FieldStatusVariant;
 
 const COARSE = "@media (pointer: coarse)";
@@ -287,21 +284,11 @@ export const TextInput = <M>(h: Html.H<M>, props: TextInputProps<M>) => {
         wrapperStyles.textField,
         inputRowSizeStyles[inputSize],
         isDisabled && wrapperStyles.disabled,
-        status !== undefined && statusBorderStyles[status],
-        status !== undefined && !isDisabled && statusHoverShadowStyles[status],
+        statusBoxStyles(status, isDisabled),
         boxXstyle,
         props.controlXstyle,
       ],
-    ).children(
-      input,
-      status !== undefined &&
-        isAttached &&
-        withThemeProps(
-          Icon(h, { icon: status, size: "md", color: status }),
-          "input-status-icon",
-          { size: "md", status },
-        ),
-    );
+    ).children(input, attachedStatusIcon(h, status, isAttached));
   };
   return TextField(h, {
     id: "text-input",

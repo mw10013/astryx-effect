@@ -36,6 +36,7 @@ import type * as View from "effect/ui/View";
 import {
   elementOf,
   type ElementOf,
+  isRenderable,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -264,11 +265,6 @@ export const Avatar = <M>(h: Html.H<M>, props: AvatarProps<M>) => {
   };
   const img = withStyleX(h.img, styles.image).attr("alt", "");
   const status = props.status;
-  const hasStatus =
-    status !== undefined &&
-    status !== null &&
-    status !== false &&
-    status !== "";
   return KitAvatar.Avatar(h, {
     key: props.key,
     props: props.props ?? {},
@@ -308,7 +304,7 @@ export const Avatar = <M>(h: Html.H<M>, props: AvatarProps<M>) => {
                 )
               : avatar.fallback(fallback(elementOf(h, "span"))),
           ),
-          hasStatus &&
+          isRenderable(status) &&
             span([
               styles.status,
               shape === "circle"

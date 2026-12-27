@@ -24,7 +24,6 @@ import {
   colorVars,
   focusVars,
   radiusVars,
-  shadowVars,
   spacingVars,
   typeScaleVars,
   typographyVars,
@@ -45,12 +44,14 @@ import type { Glyph } from "./glyph.ts";
 import { Icon } from "./Icon.ts";
 import type { IconName, NamespacedIconName } from "./icons.ts";
 import {
+  cssSize,
   elementOf,
   LAYER_GUTTER,
   type OmittedProps,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { popoverPositionerStyles, popoverStyles } from "./Popover.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 import { Text } from "./Text.ts";
 
@@ -130,18 +131,9 @@ const itemSizeStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.35 `Popover/usePopover.tsx`, the popover's surface,
-// and `SideNav/SideNavHeading.tsx`, its content's padding and the heading it
-// repeats above the rows.
+// Copied from Astryx 0.7.35 `SideNav/SideNavHeading.tsx`: its content's padding
+// and the heading it repeats above the rows.
 const panelStyles = stylex.create({
-  surface: {
-    position: "relative",
-    backgroundColor: colorVars["--color-background-popover"],
-    color: colorVars["--color-text-primary"],
-    "--_popover-radius": radiusVars["--radius-container"],
-    borderRadius: "var(--_popover-radius)",
-    boxShadow: shadowVars["--shadow-low"],
-  },
   content: {
     padding: spacingVars["--spacing-1"],
     overflow: "hidden",
@@ -182,18 +174,6 @@ const panelStyles = stylex.create({
   // show the focus.
   popup: { outline: "none" },
   wrapperContents: { display: "contents" },
-});
-
-// The positioner is the kit's popover, which the browser gives a border, a
-// fill and padding. The panel's own margins place it over the heading.
-const positionerStyles = stylex.create({
-  base: {
-    borderWidth: 0,
-    paddingBlock: 0,
-    paddingInline: 0,
-    backgroundColor: "transparent",
-    overflow: "visible",
-  },
 });
 
 /** One row: a link, with an optional icon and a line below its label. */
@@ -263,9 +243,6 @@ export const NavHeadingMenuItemOmittedProps = {
 const isDivider = (
   option: NavHeadingMenuOption,
 ): option is NavHeadingMenuDividerData => "type" in option;
-
-const cssSize = (value: number | string) =>
-  typeof value === "number" ? `${String(value)}px` : value;
 
 const { open: _open, ...menuPropsFields } = KitMenu.MenuProps.fields;
 
@@ -407,13 +384,14 @@ export const headingMenu = <M, R>(
           .positioner(
             withStyleX(elementOf(h, "div"), [
               layerTextReset.reset,
-              positionerStyles.base,
+              popoverPositionerStyles.base,
             ]),
           )
           .children(
             withStyleX(withThemeProps(elementOf(h, "div"), "popover", {}), [
               surfaceEdgeStyles.edgeWithFocusRing,
-              panelStyles.surface,
+              popoverStyles.contentWrapper,
+              popoverStyles.surface,
               held.side === "top"
                 ? [layerAnimations.above, panelStyles.above]
                 : [layerAnimations.below, panelStyles.below],

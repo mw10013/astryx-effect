@@ -44,6 +44,7 @@ import type * as View from "effect/ui/View";
 
 import {
   elementOf,
+  isRenderable,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -330,9 +331,6 @@ const iconSizeStyles = stylex.create({
   lg: { width: "18px", height: "18px" },
 });
 
-const isDrawn = (content: unknown) =>
-  content !== undefined && content !== null && content !== false;
-
 /**
  * Creates a tab strip over the values `options.value` decodes, as the kit's
  * `makeTabs`. Create it once at module level.
@@ -399,7 +397,7 @@ export const makeTabList = <V extends string>(options: {
                   const isDisabled = tab.disabled === true;
                   const isLabelHidden = tab.isLabelHidden === true;
                   const icon =
-                    isSelected && isDrawn(tab.selectedIcon)
+                    isSelected && isRenderable(tab.selectedIcon)
                       ? tab.selectedIcon
                       : tab.icon;
                   const button = withStyleX(elementOf(h, "button"), [
@@ -429,7 +427,7 @@ export const makeTabList = <V extends string>(options: {
                       tabStyles.hoverBg,
                       sizeStyles[size],
                     ]).attr("aria-hidden", "true"),
-                    isDrawn(icon)
+                    isRenderable(icon)
                       ? withStyleX(elementOf(h, "span"), [
                           tabStyles.icon,
                           iconSizeStyles[size],
@@ -449,7 +447,7 @@ export const makeTabList = <V extends string>(options: {
                             .children(tab.label),
                         )
                       : null,
-                    isDrawn(tab.endContent)
+                    isRenderable(tab.endContent)
                       ? withStyleX(
                           elementOf(h, "span"),
                           tabStyles.endContentWrapper,

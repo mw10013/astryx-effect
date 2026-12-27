@@ -1,4 +1,5 @@
 import { stableClassName } from "@astryxdesign/core/naming";
+import type { SizeValue } from "@astryxdesign/core/utils";
 import * as stylex from "@stylexjs/stylex";
 import type * as Types from "effect/Types";
 import type * as Html from "effect/ui/html/Html";
@@ -82,13 +83,30 @@ export const withThemeProps = <B extends Styled<B>>(
   return element.class(stableClassName(component)).attrs(data);
 };
 
-/** Astryx's `isRenderable`: nothing, a boolean and `""` draw nothing. */
+/** Astryx's `isRenderable`, but `[]`, which Astryx draws, draws nothing. */
 export const isRenderable = (input: unknown): boolean =>
   input !== undefined &&
   input !== null &&
   typeof input !== "boolean" &&
   input !== "" &&
   !(Array.isArray(input) && input.length === 0);
+
+export const cssSize = <T extends SizeValue | undefined>(value: T) =>
+  (typeof value === "number" ? `${String(value)}px` : value) as
+    | string
+    | Extract<T, undefined>;
+
+export const boxSize = (props: {
+  readonly width?: SizeValue | undefined;
+  readonly height?: SizeValue | undefined;
+  readonly maxWidth?: SizeValue | undefined;
+  readonly minHeight?: SizeValue | undefined;
+}) => ({
+  width: cssSize(props.width),
+  height: cssSize(props.height),
+  maxWidth: cssSize(props.maxWidth),
+  minHeight: cssSize(props.minHeight),
+});
 
 // Copied from Astryx 0.7.35 `Link/computeTargetAndRel.ts`: a new tab gets
 // these tokens.

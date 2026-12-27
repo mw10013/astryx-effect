@@ -14,6 +14,7 @@ import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
 
 import {
+  cssSize,
   elementOf,
   type ElementOf,
   type OmittedProps,
@@ -148,9 +149,6 @@ export const GridOmittedProps = {
   children: sharedOmissions.children,
 } satisfies OmittedProps;
 
-const size = (value: SizeValue | undefined) =>
-  typeof value === "number" ? `${String(value)}px` : value;
-
 /** Astryx's `grid-template-columns` for `columns`. */
 const templateColumns = (
   columns: GridColumns | undefined,
@@ -203,10 +201,10 @@ export const Grid = <M>(
         props.rowHeight === undefined
           ? undefined
           : `${String(props.rowHeight)}px`,
-      width: size(props.width),
-      height: size(props.height),
-      maxWidth: size(props.maxWidth),
-      minHeight: size(props.minHeight),
+      width: cssSize(props.width),
+      height: cssSize(props.height),
+      maxWidth: cssSize(props.maxWidth),
+      minHeight: cssSize(props.minHeight),
     },
   );
 };

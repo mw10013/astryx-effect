@@ -12,7 +12,6 @@
  * trigger; `focusTrigger`; `anchorRef`'s sibling mode.
  */
 
-import { layerAnimations } from "@astryxdesign/core/Layer/layerAnimations.stylex";
 import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
 import { overlayPaddingReset } from "@astryxdesign/core/Layout/padding.stylex";
 import {
@@ -30,12 +29,14 @@ import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
 import {
+  cssSize,
   elementOf,
   LAYER_GUTTER,
   type OmittedProps,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { POPOVER_ENTRANCE, popoverPositionerStyles } from "./Popover.ts";
 import { wholePixelPositioner } from "./wholePixelPositioner.ts";
 
 export { TooltipProvider } from "effect/ui/kit/Tooltip";
@@ -66,28 +67,8 @@ const styles = stylex.create({
   contentMaxWidth: (maxWidth: string) => ({ maxWidth }),
 });
 
-// Resets the browser's popover box.
-const positionerStyles = stylex.create({
-  base: {
-    borderWidth: 0,
-    paddingBlock: 0,
-    paddingInline: 0,
-    backgroundColor: "transparent",
-    overflow: "visible",
-  },
-});
-
 /** Astryx's `--spacing-1`, in pixels, as the kit's `sideOffset`. */
 export const TOOLTIP_GAP = 4;
-
-const ENTRANCE = {
-  top: layerAnimations.above,
-  bottom: layerAnimations.below,
-  left: layerAnimations.start,
-  right: layerAnimations.end,
-  "inline-start": layerAnimations.start,
-  "inline-end": layerAnimations.end,
-} as const satisfies Record<KitTooltip.TooltipSide, unknown>;
 
 const { open: _open, ...propsFields } = KitTooltip.TooltipProps.fields;
 
@@ -193,7 +174,7 @@ export const tooltipLayer = <M>(
       withStyleX(elementOf(h, "div"), [
         layerTextReset.reset,
         overlayPaddingReset.reset,
-        positionerStyles.base,
+        popoverPositionerStyles.base,
         wholePixelPositioner(tooltip.side, tooltip.align),
       ]),
     )
@@ -203,13 +184,8 @@ export const tooltipLayer = <M>(
           withStyleX(withThemeProps(elementOf(h, "div"), "tooltip", {}), [
             styles.container,
             styles.content,
-            maxWidth !== undefined &&
-              styles.contentMaxWidth(
-                typeof maxWidth === "number"
-                  ? `${String(maxWidth)}px`
-                  : maxWidth,
-              ),
-            ENTRANCE[tooltip.side],
+            maxWidth !== undefined && styles.contentMaxWidth(cssSize(maxWidth)),
+            POPOVER_ENTRANCE[tooltip.side],
           ]),
         )
         .children(content),

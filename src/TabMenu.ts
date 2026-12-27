@@ -16,7 +16,6 @@
  * rail.
  */
 
-import { layerAnimations } from "@astryxdesign/core/Layer/layerAnimations.stylex";
 import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
 import {
   colorVars,
@@ -24,7 +23,6 @@ import {
   easeVars,
   fontWeightVars,
   radiusVars,
-  shadowVars,
   sizeVars,
   spacingVars,
   typeScaleVars,
@@ -45,6 +43,11 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import {
+  POPOVER_ENTRANCE,
+  popoverPositionerStyles,
+  popoverStyles,
+} from "./Popover.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 import { tabEdgeStop, tabFocusRing } from "./tabEdge.ts";
@@ -260,39 +263,6 @@ const sizeStyles = stylex.create({
   lg: { minHeight: sizeVars["--size-element-lg"] },
 });
 
-// Copied from Astryx 0.7.35 `Popover/usePopover.tsx`: the popover's surface.
-const surfaceStyles = stylex.create({
-  surface: {
-    position: "relative",
-    backgroundColor: colorVars["--color-background-popover"],
-    color: colorVars["--color-text-primary"],
-    "--_popover-radius": radiusVars["--radius-container"],
-    borderRadius: "var(--_popover-radius)",
-    boxShadow: shadowVars["--shadow-low"],
-  },
-});
-
-// The positioner is the kit's popover, which the browser gives a border, a
-// fill and padding. Astryx's TabMenu opens its popover with no offset.
-const positionerStyles = stylex.create({
-  base: {
-    borderWidth: 0,
-    paddingBlock: 0,
-    paddingInline: 0,
-    backgroundColor: "transparent",
-    overflow: "visible",
-  },
-});
-
-const ENTRANCE = {
-  top: layerAnimations.above,
-  bottom: layerAnimations.below,
-  left: layerAnimations.start,
-  right: layerAnimations.end,
-  "inline-start": layerAnimations.start,
-  "inline-end": layerAnimations.end,
-} as const;
-
 const { open: _open, ...menuPropsFields } = KitMenu.MenuProps.fields;
 
 const TabMenuEvents = UiSchema.TaggedEnum({
@@ -431,14 +401,15 @@ export const TabMenu = <M, V extends string>(
           .positioner(
             withStyleX(elementOf(h, "div"), [
               layerTextReset.reset,
-              positionerStyles.base,
+              popoverPositionerStyles.base,
             ]),
           )
           .children(
             withStyleX(withThemeProps(elementOf(h, "div"), "popover", {}), [
               surfaceEdgeStyles.edgeWithFocusRing,
-              surfaceStyles.surface,
-              ENTRANCE[menu.side],
+              popoverStyles.contentWrapper,
+              popoverStyles.surface,
+              POPOVER_ENTRANCE[menu.side],
             ]).children(
               withStyleX(
                 withThemeProps(

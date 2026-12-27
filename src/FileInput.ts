@@ -33,12 +33,12 @@ import type * as Field from "effect/ui/kit/Field";
 import * as KitFileDrop from "effect/ui/kit/FileDrop";
 import type * as View from "effect/ui/View";
 
-import { Button } from "./Button.ts";
 import { makeClearFocus } from "./clearFocus.ts";
+import { clearButton } from "./DateInput.ts";
 import {
+  attachedStatusIcon,
   type FieldLookProps,
   type FieldStatusType,
-  type FieldStatusVariant,
   TextField,
 } from "./field.ts";
 import { Icon } from "./Icon.ts";
@@ -53,7 +53,6 @@ import { Spinner } from "./Spinner.ts";
 export type FileInputMode = "input" | "dropzone";
 export type FileInputSize = "sm" | "md" | "lg";
 export type FileInputStatusType = FieldStatusType;
-export type FileInputStatusVariant = FieldStatusVariant;
 
 const COARSE = "@media (pointer: coarse)";
 // iOS WebKit alone implements `-webkit-touch-callout`.
@@ -207,16 +206,6 @@ const styles = stylex.create({
     flex: 1,
     minWidth: 0,
     overflowWrap: "break-word",
-  },
-  // Copied from Astryx 0.7.35 `Field/InputClearButton.tsx`, without its
-  // pointer-only hit area.
-  clearButton: {
-    height: "20px",
-    flexShrink: 0,
-  },
-  glyphPointer: {
-    display: "contents",
-    pointerEvents: "auto",
   },
 });
 
@@ -372,14 +361,7 @@ export const FileInput = <M>(h: Html.H<M>, props: FileInputProps<M>) => {
             props: { ...props.props, disabled: isDisabled || isLoading },
             onEmit: props.onEmit,
             view: (fileDrop) => {
-              const statusIcon =
-                status !== undefined &&
-                isAttached &&
-                withThemeProps(
-                  Icon(h, { icon: status, size: "md", color: status }),
-                  "input-status-icon",
-                  { size: "md", status },
-                );
+              const statusIcon = attachedStatusIcon(h, status, isAttached);
               const uploadIcon = withThemeProps(
                 Icon(h, {
                   icon: "upload",
@@ -431,32 +413,13 @@ export const FileInput = <M>(h: Html.H<M>, props: FileInputProps<M>) => {
                 !isDisabled &&
                 !isLoading &&
                 props.onClear !== undefined &&
-                Button(h, {
-                  label: `Clear ${props.label}`,
-                  variant: "ghost",
-                  size: "sm",
-                  isIconOnly: true,
-                  icon: withStyleX(
-                    elementOf(h, "span"),
-                    styles.glyphPointer,
-                  ).children(
-                    withThemeProps(
-                      Icon(h, {
-                        icon: "close",
-                        color: "secondary",
-                        size: "sm",
-                      }),
-                      "input-clear-icon",
-                      {},
-                    ),
-                  ),
-                  element: withThemeProps(
-                    focus.clear(elementOf(h, "button")),
-                    "input-clear-button",
-                    {},
-                  ).on("click", props.onClear),
-                  xstyle: styles.clearButton,
-                });
+                clearButton(
+                  h,
+                  `Clear ${props.label}`,
+                  focus
+                    .clear(elementOf(h, "button"))
+                    .on("click", props.onClear),
+                );
               return withStyleX(
                 withThemeProps(elementOf(h, "div"), "file-input", {
                   mode,

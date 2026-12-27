@@ -364,29 +364,19 @@ export const ProgressBar = <M>(h: Html.H<M>, props: ProgressBarProps) =>
               ),
             )
             .children(
-              isIndeterminate
-                ? withStyleX(
-                    withThemeProps(elementOf(h, "div"), "progress-bar-fill", {
-                      variant: fillVariant,
-                    }),
-                    [
-                      styles.indeterminateFill,
-                      variantStyles[fillVariant],
-                      isDisabled && styles.fillDisabled,
-                    ],
-                    PULSE_STYLE,
-                  )
-                : withStyleX(
-                    withThemeProps(elementOf(h, "div"), "progress-bar-fill", {
-                      variant: fillVariant,
-                    }),
-                    [
-                      styles.fill,
-                      variantStyles[fillVariant],
-                      isDisabled && styles.fillDisabled,
-                    ],
-                    { "--_progress-bar-fill": `${String(percentage)}%` },
-                  ),
+              withStyleX(
+                withThemeProps(elementOf(h, "div"), "progress-bar-fill", {
+                  variant: fillVariant,
+                }),
+                [
+                  isIndeterminate ? styles.indeterminateFill : styles.fill,
+                  variantStyles[fillVariant],
+                  isDisabled && styles.fillDisabled,
+                ],
+                isIndeterminate
+                  ? PULSE_STYLE
+                  : { "--_progress-bar-fill": `${String(percentage)}%` },
+              ),
             ),
           ...marks.map((mark) =>
             withStyleX(

@@ -37,6 +37,7 @@ import {
   overlayHeader,
 } from "./Dialog.ts";
 import {
+  cssSize,
   elementOf,
   type ElementOf,
   type OmittedProps,
@@ -238,8 +239,7 @@ export const Drawer = <M, R = never>(
                   props.xstyle,
                 ],
                 {
-                  [WIDTH]:
-                    typeof width === "number" ? `${String(width)}px` : width,
+                  [WIDTH]: cssSize(width),
                 },
               ).attr("aria-label", props.label),
             )

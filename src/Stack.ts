@@ -25,6 +25,7 @@ import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
 
 import {
+  boxSize,
   elementOf,
   type ElementOf,
   type OmittedProps,
@@ -121,9 +122,6 @@ export const StackOmittedProps = {
   ref: sharedOmissions.ref,
 } satisfies OmittedProps;
 
-const size = (value: SizeValue | undefined) =>
-  typeof value === "number" ? `${String(value)}px` : value;
-
 /**
  * Arranges items in a row or a column. Returns the element's builder, so the
  * caller chains `.children(...)`.
@@ -176,11 +174,6 @@ export const Stack = <M, T extends StackElement = "div">(
       props.isScrollable === true && overflowStyles.scrollable,
       props.xstyle,
     ],
-    {
-      width: size(props.width),
-      height: size(props.height),
-      maxWidth: size(props.maxWidth),
-      minHeight: size(props.minHeight),
-    },
+    boxSize(props),
   );
 };

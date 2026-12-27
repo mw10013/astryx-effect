@@ -35,8 +35,7 @@ import {
   type FieldLookProps,
   type FieldStatusType,
   resolveOptionality,
-  statusBorderStyles,
-  statusHoverShadowStyles,
+  statusBoxStyles,
   TextField,
   wrapperStyles,
 } from "./field.ts";
@@ -227,8 +226,7 @@ const segmentStyles = (
   inputRowSizeStyles[size],
   styles.segment,
   isOff && wrapperStyles.disabled,
-  status !== undefined && statusBorderStyles[status],
-  status !== undefined && !isOff && statusHoverShadowStyles[status],
+  statusBoxStyles(status, isOff),
 ];
 
 /**

@@ -31,7 +31,6 @@ import {
   easeVars,
   fontWeightVars,
   radiusVars,
-  shadowVars,
   sizeVars,
   spacingVars,
   typeScaleVars,
@@ -55,11 +54,13 @@ import { Icon } from "./Icon.ts";
 import {
   elementOf,
   type ElementOf,
+  isRenderable,
   LAYER_GUTTER,
   type OmittedProps,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { popoverStyles } from "./Popover.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 import { Tooltip } from "./Tooltip.ts";
@@ -227,18 +228,6 @@ const styles = stylex.create({
     fontWeight: fontWeightVars["--font-weight-semibold"],
     color: colorVars["--color-text-secondary"],
     lineHeight: typeScaleVars["--text-supporting-leading"],
-  },
-});
-
-// Copied from Astryx 0.7.35 `Popover/usePopover.tsx`: the flyout's surface.
-const flyoutStyles = stylex.create({
-  surface: {
-    position: "relative",
-    backgroundColor: colorVars["--color-background-popover"],
-    color: colorVars["--color-text-primary"],
-    "--_popover-radius": radiusVars["--radius-container"],
-    borderRadius: "var(--_popover-radius)",
-    boxShadow: shadowVars["--shadow-low"],
   },
 });
 
@@ -458,12 +447,6 @@ export const SideNavItemOmittedProps = {
 const instanceKey = <M, R>(props: SideNavItemProps<M, R>) =>
   props.key ?? `${props.label}-${props.href ?? ""}`;
 
-const isDrawn = (content: unknown) =>
-  content !== undefined &&
-  content !== null &&
-  content !== false &&
-  content !== "";
-
 /**
  * How a row shows its nested rows when it does not draw them in place: a
  * collapsible row's trigger and panel, or a rail row's flyout trigger and
@@ -496,8 +479,8 @@ const drawItem = <M, R>(
   const size = props.size ?? "md";
   const isSelected = props.isSelected === true;
   const isDisabled = props.isDisabled === true;
-  const hasActions = isDrawn(props.actions);
-  const hasChildren = isDrawn(props.children);
+  const hasActions = isRenderable(props.actions);
+  const hasChildren = isRenderable(props.children);
   const collapsible = disclosure?._tag === "Collapsible" ? disclosure : null;
   const flyout = disclosure?._tag === "Flyout" ? disclosure : null;
   const isOpen = collapsible?.isOpen ?? true;
@@ -537,7 +520,7 @@ const drawItem = <M, R>(
               : "secondary",
         }),
     withStyleX(elementOf(h, "span"), [styles.label]).children(props.label),
-    isDrawn(props.endContent)
+    isRenderable(props.endContent)
       ? withStyleX(elementOf(h, "span"), [styles.endContent]).children(
           props.endContent,
         )
@@ -683,7 +666,7 @@ export function SideNavItem<M, R = never>(
   if (
     props.isNavCollapsed === true &&
     props.icon !== undefined &&
-    isDrawn(props.children)
+    isRenderable(props.children)
   ) {
     return withStyleX(elementOf(h, "div"), [
       styles.root,
@@ -723,7 +706,8 @@ export function SideNavItem<M, R = never>(
                         ),
                         [
                           surfaceEdgeStyles.edgeWithFocusRing,
-                          flyoutStyles.surface,
+                          popoverStyles.contentWrapper,
+                          popoverStyles.surface,
                           layerAnimations.end,
                         ],
                       )

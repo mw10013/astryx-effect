@@ -24,7 +24,6 @@ import {
   colorVars,
   fontWeightVars,
   radiusVars,
-  shadowVars,
   sizeVars,
   spacingVars,
   typeScaleVars,
@@ -36,14 +35,12 @@ import * as Html from "effect/ui/html/Html";
 import * as KitCombobox from "effect/ui/kit/Combobox";
 import * as UiSchema from "effect/ui/UiSchema";
 
-import { Button } from "./Button.ts";
+import { clearButton } from "./DateInput.ts";
 import {
+  attachedStatusIcon,
   type FieldLookProps,
-  type FieldLookStatusType,
   type FieldStatusType,
-  type FieldStatusVariant,
-  statusBorderStyles,
-  statusHoverShadowStyles,
+  statusBoxStyles,
   TextField,
   wrapperStyles,
 } from "./field.ts";
@@ -58,13 +55,12 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { popoverPositionerStyles, popoverStyles } from "./Popover.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 import { Token } from "./Token.ts";
 
 export type TypeaheadSize = "sm" | "md" | "lg";
 export type TypeaheadStatusType = FieldStatusType;
-export type TypeaheadLookStatusType = FieldLookStatusType;
-export type TypeaheadStatusVariant = FieldStatusVariant;
 
 const COARSE = "@media (pointer: coarse)";
 const IOS = "@supports (-webkit-touch-callout: none)";
@@ -257,44 +253,11 @@ const checkStyles = stylex.create({
   primary: { color: colorVars["--color-icon-primary"] },
 });
 
-// Copied from Astryx 0.7.35 `Field/InputClearButton.tsx`, without its
-// pointer-only hit area.
-const clearStyles = stylex.create({
-  button: {
-    height: "20px",
-    flexShrink: 0,
-  },
-  glyphPointer: {
-    display: "contents",
-    pointerEvents: "auto",
-  },
-});
-
-// Copied from Astryx 0.7.35 `Popover/usePopover.tsx`: the popover's surface.
-// Its `minWidth` is the field's width, as Astryx's `anchor-size(width)`.
 const surfaceStyles = stylex.create({
+  positioner: { cursor: "auto" },
   surface: {
     boxSizing: "border-box",
-    backgroundColor: colorVars["--color-background-popover"],
-    color: colorVars["--color-text-primary"],
-    "--_popover-radius": radiusVars["--radius-container"],
-    borderRadius: "var(--_popover-radius)",
-    boxShadow: shadowVars["--shadow-low"],
     minWidth: "var(--anchor-width)",
-  },
-});
-
-// The positioner is the kit's popover, which the browser gives a border, a
-// fill and padding. Its margins stay: the kit reads them as its gaps to the
-// viewport's edges.
-const positionerStyles = stylex.create({
-  base: {
-    borderWidth: 0,
-    paddingBlock: 0,
-    paddingInline: 0,
-    backgroundColor: "transparent",
-    overflow: "visible",
-    cursor: "auto",
   },
 });
 
@@ -515,7 +478,8 @@ export const typeaheadPopup = <M>(
     .positioner(
       withStyleX(elementOf(h, "div").key("popup"), [
         layerTextReset.reset,
-        positionerStyles.base,
+        popoverPositionerStyles.base,
+        surfaceStyles.positioner,
       ]),
     )
     .children(
@@ -527,6 +491,7 @@ export const typeaheadPopup = <M>(
         ),
         [
           surfaceEdgeStyles.edgeWithFocusRing,
+          popoverStyles.surface,
           surfaceStyles.surface,
           layerAnimations.below,
         ],
@@ -650,14 +615,7 @@ export const Typeahead = <M>(h: Html.H<M>, options: TypeaheadOptions<M>) => {
             options.hasClear !== false && !isDisabled && !combobox.readOnly
               ? combobox.clear({ element: elementOf(h, "button") })
               : undefined;
-          const statusIcon =
-            status !== undefined &&
-            isAttached &&
-            withThemeProps(
-              Icon(h, { icon: status, size: "md", color: status }),
-              "input-status-icon",
-              { size: "md", status },
-            );
+          const statusIcon = attachedStatusIcon(h, status, isAttached);
           return withStyleX(
             withThemeProps(
               combobox.inputGroup(elementOf(h, "div")),
@@ -669,10 +627,7 @@ export const Typeahead = <M>(h: Html.H<M>, options: TypeaheadOptions<M>) => {
               wrapperStyles.textField,
               styles.wrapper,
               wrapperSizeStyles[size],
-              status !== undefined && statusBorderStyles[status],
-              status !== undefined &&
-                !isDisabled &&
-                statusHoverShadowStyles[status],
+              statusBoxStyles(status, isDisabled),
               isDisabled && wrapperStyles.disabled,
               boxXstyle,
               options.controlXstyle,
@@ -710,29 +665,7 @@ export const Typeahead = <M>(h: Html.H<M>, options: TypeaheadOptions<M>) => {
             ),
             (clear !== undefined || statusIcon !== false) &&
               withStyleX(elementOf(h, "div"), styles.endLane).children(
-                clear !== undefined &&
-                  Button(h, {
-                    label: "Clear selection",
-                    variant: "ghost",
-                    size: "sm",
-                    isIconOnly: true,
-                    icon: withStyleX(
-                      elementOf(h, "span"),
-                      clearStyles.glyphPointer,
-                    ).children(
-                      withThemeProps(
-                        Icon(h, {
-                          icon: "close",
-                          color: "secondary",
-                          size: "sm",
-                        }),
-                        "input-clear-icon",
-                        {},
-                      ),
-                    ),
-                    element: withThemeProps(clear, "input-clear-button", {}),
-                    xstyle: clearStyles.button,
-                  }),
+                clear !== undefined && clearButton(h, "Clear selection", clear),
                 statusIcon,
               ),
             typeaheadPopup(h, combobox, {

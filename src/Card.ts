@@ -28,6 +28,7 @@ import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
 
 import {
+  boxSize,
   elementOf,
   type ElementOf,
   type OmittedProps,
@@ -187,9 +188,6 @@ export const CardOmittedProps = {
   children: sharedOmissions.children,
 } satisfies OmittedProps;
 
-const size = (value: SizeValue | undefined) =>
-  typeof value === "number" ? `${String(value)}px` : value;
-
 /**
  * A container for a self-contained item, with Astryx's background, border,
  * radius and padding. Returns the `div`'s builder, so the caller chains
@@ -231,11 +229,6 @@ export const Card = <M>(
       variant === "default" && styles.withBorder,
       props.xstyle,
     ],
-    {
-      width: size(props.width),
-      height: size(props.height),
-      maxWidth: size(props.maxWidth),
-      minHeight: size(props.minHeight),
-    },
+    boxSize(props),
   );
 };

@@ -5,8 +5,8 @@
  * Astryx 0.7.35 `DropdownMenu/DropdownMenuItem.tsx`,
  * `DropdownMenu/DropdownMenuRadioItem.tsx`,
  * `DropdownMenu/DropdownMenuDivider.tsx`,
- * `DropdownMenu/menuRowCorners.stylex.ts`, `Item/Item.tsx`,
- * `Divider/Divider.tsx` and `Indicator/RadioIndicator.tsx`, and drawn with the kit menu's `item`,
+ * `DropdownMenu/menuRowCorners.stylex.ts` and
+ * `Divider/Divider.tsx`, and drawn with the kit menu's `item`,
  * `radioGroup`, `radioItem` and `separator` parts. A row with an `href` is
  * the kit's `linkItem`, an anchor, so Enter follows it.
  *
@@ -17,10 +17,7 @@
 import {
   borderVars,
   colorVars,
-  durationVars,
-  easeVars,
   focusVars,
-  radiusVars,
   spacingVars,
   typeScaleVars,
   typographyVars,
@@ -44,6 +41,8 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { densityStyles, itemStyles } from "./item.ts";
+import { RadioIndicator } from "./RadioList.ts";
 
 export type MenuSize = "sm" | "md" | "lg";
 
@@ -108,72 +107,6 @@ export type MenuRowParts = Pick<
   "item" | "linkItem" | "separator" | "radioGroup" | "radioItem"
 >;
 
-// Copied from Astryx 0.7.35 `Item/Item.tsx`.
-const itemStyles = stylex.create({
-  root: {
-    display: "flex",
-    alignItems: "center",
-    gap: spacingVars["--spacing-2"],
-    "--_item-inset-inline": spacingVars["--spacing-2"],
-    paddingInline: "var(--_item-inset-inline)",
-    "--_item-marker-room": "0px",
-    position: "relative",
-    boxSizing: "border-box",
-    textAlign: "start",
-    borderRadius: radiusVars["--radius-element"],
-  },
-  balanced: {
-    paddingBlock: spacingVars["--spacing-2"],
-  },
-  interactive: {
-    cursor: {
-      default: "pointer",
-      ':is(:disabled,[aria-disabled="true"])': "default",
-    },
-    transitionProperty: "background-color",
-    transitionDuration: durationVars["--duration-fast-min"],
-    transitionTimingFunction: easeVars["--ease-standard"],
-  },
-  content: {
-    display: "flex",
-    flexDirection: "column",
-    flex: 1,
-    minWidth: 0,
-    textAlign: "start",
-  },
-  disabledContent: {
-    opacity: 0.5,
-  },
-  label: {
-    color: `var(--_item-label-color, ${colorVars["--color-text-primary"]})`,
-    fontSize: typeScaleVars["--text-body-size"],
-    lineHeight: typeScaleVars["--text-body-leading"],
-  },
-  description: {
-    color: `var(--_item-description-color, ${colorVars["--color-text-secondary"]})`,
-    fontSize: typeScaleVars["--text-supporting-size"],
-    lineHeight: typeScaleVars["--text-supporting-leading"],
-  },
-  singleTruncate: {
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-  },
-  startContent: {
-    flex: "0 0 auto",
-    display: "flex",
-  },
-  linkRoot: {
-    color: "inherit",
-    textDecoration: "none",
-  },
-  endContent: {
-    flex: "0 0 auto",
-    display: "flex",
-    marginInlineStart: "auto",
-  },
-});
-
 // Copied from Astryx 0.7.35 `DropdownMenu/DropdownMenuItem.tsx`; `radioRoot`
 // is `DropdownMenu/DropdownMenuRadioItem.tsx`'s `root`.
 const rowStyles = stylex.create({
@@ -223,6 +156,10 @@ const rowStyles = stylex.create({
     color: colorVars["--color-text-error"],
     "--_item-label-color": colorVars["--color-text-error"],
     "--_item-description-color": colorVars["--color-text-error"],
+  },
+  linkRoot: {
+    color: "inherit",
+    textDecoration: "none",
   },
   marker: {
     pointerEvents: "none",
@@ -289,81 +226,6 @@ const dividerStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.35 `Indicator/RadioIndicator.tsx`, without the
-// tint a hovered row gives it.
-const radioStyles = stylex.create({
-  circle: {
-    boxSizing: "border-box",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    flexShrink: 0,
-    borderWidth: borderVars["--border-width"],
-    borderStyle: "solid",
-    borderRadius: "50%",
-    transitionProperty: "background-color, border-color",
-    transitionDuration: {
-      default: durationVars["--duration-fast"],
-      "@media (prefers-reduced-motion: reduce)": "0s",
-    },
-    transitionTimingFunction: easeVars["--ease-standard"],
-  },
-  unchecked: {
-    borderColor: colorVars["--color-border-control"],
-    backgroundColor: colorVars["--color-background-surface"],
-  },
-  checked: {
-    borderColor: colorVars["--color-accent"],
-    backgroundColor: colorVars["--color-accent"],
-  },
-  disabled: {
-    opacity: 0.5,
-    borderColor: colorVars["--color-border"],
-  },
-  disabledUnchecked: {
-    backgroundColor: colorVars["--color-background-muted"],
-  },
-  dot: {
-    borderRadius: "50%",
-    backgroundColor: {
-      default: colorVars["--color-on-accent"],
-      "@media (forced-colors: active)": "CanvasText",
-    },
-  },
-});
-
-const share = (s: string) =>
-  `calc((100% + 2 * ${borderVars["--border-width"]}) * ${s})`;
-const ROUND = "@supports (width: round(1px, 1px))";
-
-const radioSizeStyles = stylex.create({
-  sm: { width: 20, height: 20 },
-  md: { width: 24, height: 24 },
-});
-
-const dotSizeStyles = stylex.create({
-  sm: {
-    width: {
-      default: share("8 / 20"),
-      [ROUND]: `round(${share("8 / 20")}, 1px)`,
-    },
-    height: {
-      default: share("8 / 20"),
-      [ROUND]: `round(${share("8 / 20")}, 1px)`,
-    },
-  },
-  md: {
-    width: {
-      default: share("10 / 24"),
-      [ROUND]: `round(${share("10 / 24")}, 1px)`,
-    },
-    height: {
-      default: share("10 / 24"),
-      [ROUND]: `round(${share("10 / 24")}, 1px)`,
-    },
-  },
-});
-
 const isDivider = <M>(
   option: DropdownMenuOption<M>,
 ): option is DropdownMenuDividerData =>
@@ -410,7 +272,7 @@ const rowContent = <M>(
 
 const ROW_BASE = [
   itemStyles.root,
-  itemStyles.balanced,
+  densityStyles.balanced,
   itemStyles.interactive,
   focusOutlineStyles.focusVisible,
 ];
@@ -445,10 +307,10 @@ const radioRow = <M>(
   return menu.radioItem({ element, value: item.value }).children(
     withStyleX(
       withThemeProps(
-        withThemeProps(elementOf(h, "span"), "radio-indicator", {
+        RadioIndicator(h, {
+          state: isChecked ? "checked" : "unchecked",
+          isDisabled,
           size: controlSize,
-          checked: isChecked ? "checked" : undefined,
-          disabled: isDisabled ? "disabled" : undefined,
         }),
         "dropdown-menu-radio",
         {
@@ -457,25 +319,8 @@ const radioRow = <M>(
           disabled: isDisabled ? "disabled" : undefined,
         },
       ),
-      [
-        radioStyles.circle,
-        radioSizeStyles[controlSize],
-        isChecked ? radioStyles.checked : radioStyles.unchecked,
-        isDisabled && radioStyles.disabled,
-        isDisabled && !isChecked && radioStyles.disabledUnchecked,
-        rowStyles.marker,
-        indicatorFit[controlSize],
-      ],
-    )
-      .attr("aria-hidden", "true")
-      .children(
-        isChecked
-          ? withStyleX(
-              withThemeProps(elementOf(h, "span"), "radio-indicator-dot", {}),
-              [radioStyles.dot, dotSizeStyles[controlSize]],
-            )
-          : null,
-      ),
+      [rowStyles.marker, indicatorFit[controlSize]],
+    ),
     ...rowContent(h, item, data),
   );
 };
@@ -501,7 +346,7 @@ const actionRow = <M>(
       ),
       [
         ...ROW_BASE,
-        data.href !== undefined && itemStyles.linkRoot,
+        data.href !== undefined && rowStyles.linkRoot,
         rowStyles.root,
         cornerStyles.root,
         rowSizeStyles[size],

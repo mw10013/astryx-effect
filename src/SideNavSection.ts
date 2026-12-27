@@ -24,6 +24,7 @@ import type * as View from "effect/ui/View";
 
 import {
   elementOf,
+  isRenderable,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -133,13 +134,6 @@ const styles = stylex.create({
   },
 });
 
-/** Astryx's `isRenderable`: no nullish, boolean or empty-string content. */
-const isDrawn = (content: unknown) =>
-  content !== undefined &&
-  content !== null &&
-  typeof content !== "boolean" &&
-  content !== "";
-
 export interface SideNavSectionProps<M, R = never> {
   /** Names the group, in the header. */
   readonly title: string;
@@ -173,7 +167,7 @@ export const SideNavSection = <M, R = never>(
             props.subtitle,
           ),
     ),
-    isDrawn(props.endContent)
+    isRenderable(props.endContent)
       ? withStyleX(elementOf(h, "span"), [styles.endContent])
           .attr("inert", isHidden ? "" : undefined)
           .children(props.endContent)

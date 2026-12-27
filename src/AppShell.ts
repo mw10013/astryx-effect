@@ -52,6 +52,7 @@ import { Icon } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
 import {
   elementOf,
+  isRenderable,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -366,9 +367,6 @@ const contentAreaStyles = {
   elevated: styles.contentBgSurface,
 } as const satisfies Record<AppShellVariant, stylex.StyleXStyles | undefined>;
 
-const isDrawn = (content: unknown) =>
-  content !== undefined && content !== null && content !== false;
-
 export interface AppShellMobileNav<M> {
   readonly props: Pick<KitDrawer.DrawerProps, "open">;
   readonly onEmit: Pick<
@@ -486,7 +484,7 @@ const drawShell = <M, R>(
   const variant = props.variant ?? "elevated";
   const height = props.height ?? "fill";
   const isAuto = height === "auto";
-  const hasTopNav = isDrawn(props.topNav);
+  const hasTopNav = isRenderable(props.topNav);
   const topNav =
     typeof props.topNav === "function"
       ? props.topNav(isMobile ? "mobile-bar" : "default")
@@ -496,8 +494,8 @@ const drawShell = <M, R>(
     typeof props.topNav === "function" && isMobile
       ? props.topNav("drawer-content")
       : undefined;
-  const hasTopNavItems = isDrawn(topNavItems);
-  const hasBanner = isDrawn(props.banner);
+  const hasTopNavItems = isRenderable(topNavItems);
+  const hasBanner = isRenderable(props.banner);
   const sideNav = props.sideNav;
   const hasSideNav = sideNav !== undefined;
   const isElevatedCorner =

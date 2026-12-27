@@ -30,6 +30,7 @@ import * as KitContextMenu from "effect/ui/kit/ContextMenu";
 import type * as View from "effect/ui/View";
 
 import {
+  cssSize,
   type ElementOf,
   elementOf,
   LAYER_GUTTER,
@@ -43,6 +44,7 @@ import {
   menuRows,
   type MenuSize,
 } from "./menuRows.ts";
+import { popoverPositionerStyles } from "./Popover.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 
 export type ContextMenuSize = MenuSize;
@@ -93,18 +95,6 @@ const styles = stylex.create({
   }),
   wrapperContents: {
     display: "contents",
-  },
-});
-
-// The positioner is the kit's popover, which the browser gives a border, a
-// fill and padding.
-const positionerStyles = stylex.create({
-  base: {
-    borderWidth: 0,
-    paddingBlock: 0,
-    paddingInline: 0,
-    backgroundColor: "transparent",
-    overflow: "visible",
   },
 });
 
@@ -163,9 +153,6 @@ export const ContextMenuOmittedProps = {
   },
 } satisfies OmittedProps;
 
-const cssSize = (value: number | string) =>
-  typeof value === "number" ? `${String(value)}px` : value;
-
 /**
  * The kit's `ContextMenu` with Astryx's look: the area, then the menu at
  * the pointer, both in a `display: contents` wrapper.
@@ -192,7 +179,7 @@ export const ContextMenu = <M, R = never>(
           .positioner(
             withStyleX(elementOf(h, "div"), [
               layerTextReset.reset,
-              positionerStyles.base,
+              popoverPositionerStyles.base,
               props.menuWidth === undefined
                 ? styles.popover
                 : styles.popoverCustomWidth(cssSize(props.menuWidth)),

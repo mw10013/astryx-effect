@@ -56,8 +56,10 @@ import type * as View from "effect/ui/View";
 import { Button } from "./Button.ts";
 import { Icon } from "./Icon.ts";
 import {
+  cssSize,
   elementOf,
   type ElementOf,
+  isRenderable,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -216,9 +218,6 @@ export const layerStructureReset = stylex.create({
 
 const GUTTER = spacingVars["--spacing-4"];
 const MAX_WIDTH = `min(100%, calc(100dvw - ${GUTTER} - ${GUTTER}))`;
-
-const cssSize = (value: number | string) =>
-  typeof value === "number" ? `${String(value)}px` : value;
 
 /** The props that draw the dialog, with Astryx's names and values. */
 export interface DialogLookProps<M> {
@@ -503,12 +502,6 @@ export const DialogHeaderOmittedProps = {
   },
 } satisfies OmittedProps;
 
-const isDrawn = (content: unknown) =>
-  content !== undefined &&
-  content !== null &&
-  content !== false &&
-  content !== "";
-
 /** What a header names and closes its dialog or drawer with. */
 export interface OverlayHeaderParts<M> {
   readonly kind: "dialog" | "drawer";
@@ -528,7 +521,7 @@ export const overlayHeader = <M, R = never>(
 ): ElementOf<M, "div", R> => {
   const { kind } = parts;
   const hasClose = props.hasClose === true;
-  const hasEnd = isDrawn(props.endContent) || hasClose;
+  const hasEnd = isRenderable(props.endContent) || hasClose;
   const compensation = props.endContentEdgeCompensation;
   const compensateBlock =
     compensation === undefined
@@ -548,7 +541,7 @@ export const overlayHeader = <M, R = never>(
       headerStyles.container,
       compensateBlock && hasEnd && headerStyles.endBlockEdgeCompensation,
     ]).children(
-      isDrawn(props.startContent) &&
+      isRenderable(props.startContent) &&
         withStyleX(
           withThemeProps(
             elementOf(h, "div"),
@@ -572,7 +565,7 @@ export const overlayHeader = <M, R = never>(
             ),
           )
           .children(props.title),
-        isDrawn(props.subtitle) &&
+        isRenderable(props.subtitle) &&
           parts
             .subtitle(
               Text(h, {

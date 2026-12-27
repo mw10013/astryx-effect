@@ -27,15 +27,14 @@ import type * as Html from "effect/ui/html/Html";
 import type * as Field from "effect/ui/kit/Field";
 
 import {
+  attachedStatusIcon,
   type FieldLookProps,
-  statusBorderStyles,
-  statusHoverShadowStyles,
+  statusBoxStyles,
   type TextEntryLookProps,
   TextField,
   withTextEntry,
   wrapperStyles,
 } from "./field.ts";
-import { Icon } from "./Icon.ts";
 import {
   elementOf,
   type OmittedProps,
@@ -308,10 +307,7 @@ export const TextArea = <M>(h: Html.H<M>, props: TextAreaProps<M>) => {
           styles.wrapper,
           styles.stretch,
           isDisabled && wrapperStyles.disabled,
-          status !== undefined && statusBorderStyles[status],
-          status !== undefined &&
-            !isDisabled &&
-            statusHoverShadowStyles[status],
+          statusBoxStyles(status, isDisabled),
           props.controlXstyle,
         ],
       ).children(
@@ -320,11 +316,7 @@ export const TextArea = <M>(h: Html.H<M>, props: TextAreaProps<M>) => {
           : textarea.on("input", props.onUpdate),
         hasIcon &&
           withStyleX(elementOf(h, "span"), styles.endSlot).children(
-            withThemeProps(
-              Icon(h, { icon: status, size: "md", color: status }),
-              "input-status-icon",
-              { size: "md", status },
-            ),
+            attachedStatusIcon(h, status, isAttached),
           ),
       );
     },

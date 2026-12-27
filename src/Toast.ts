@@ -46,6 +46,7 @@ import type * as KitToaster from "effect/ui/kit/Toaster";
 import type * as View from "effect/ui/View";
 
 import { Button } from "./Button.ts";
+import { layerStructureReset } from "./Dialog.ts";
 import { Icon } from "./Icon.ts";
 import {
   elementOf,
@@ -148,15 +149,6 @@ const mediaStyles = stylex.create({
   root: {
     display: "contents",
     color: colorVars["--color-text-primary"],
-  },
-});
-
-// Copied from Astryx 0.7.35 `Layer/layerStructureReset.stylex.ts`.
-const layerStructureReset = stylex.create({
-  reset: {
-    "--step-connector-gap": "initial",
-    "--_astryx-text-overflow-wrap": "initial",
-    "--_hit-row-block": "initial",
   },
 });
 

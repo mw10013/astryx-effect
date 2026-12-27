@@ -39,6 +39,7 @@ import {
 import { indicatorScope } from "./indicatorMarkers.stylex";
 import {
   classOf,
+  cssSize,
   elementOf,
   type ElementOf,
   type OmittedProps,
@@ -449,10 +450,7 @@ export const CheckboxInput = <M>(
             withThemeProps(field.root(h.div), "checkbox-input", { size }),
             [props.xstyle],
             {
-              width:
-                typeof props.width === "number"
-                  ? `${String(props.width)}px`
-                  : props.width,
+              width: cssSize(props.width),
             },
           ).children(
             withStyleX(elementOf(h, "div"), [

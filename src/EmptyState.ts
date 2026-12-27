@@ -21,6 +21,7 @@ import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
 
+import { type HeadingLevel, LEVEL_TO_TAG } from "./Heading.ts";
 import {
   elementOf,
   type ElementOf,
@@ -89,16 +90,7 @@ const styles = stylex.create({
   },
 });
 
-const HEADING_TAG = {
-  1: "h1",
-  2: "h2",
-  3: "h3",
-  4: "h4",
-  5: "h5",
-  6: "h6",
-} as const satisfies Record<EmptyStateHeadingLevel, Html.ContainerTag>;
-
-export type EmptyStateHeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
+export type EmptyStateHeadingLevel = HeadingLevel;
 
 export interface EmptyStateProps<M, R = never> {
   /** The primary message, drawn as a heading. */
@@ -139,7 +131,7 @@ export const EmptyState = <M, R = never>(
       h.div.attr("aria-hidden", "true").children(props.icon),
     div(styles.textGroup).children(
       withThemeProps(
-        withStyleX(elementOf(h, HEADING_TAG[props.headingLevel ?? 3]), [
+        withStyleX(elementOf(h, LEVEL_TO_TAG[props.headingLevel ?? 3]), [
           styles.title,
           isCompact && styles.titleCompact,
         ]),

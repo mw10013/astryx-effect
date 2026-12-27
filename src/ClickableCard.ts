@@ -37,9 +37,7 @@ import {
 } from "./focusOwner.ts";
 import { elementOf, type OmittedProps, withStyleX } from "./internal.ts";
 
-const ENABLED = ':where(:not(:disabled,[aria-disabled="true"]))';
 const HOVER = ':hover:where(:not(:disabled,[aria-disabled="true"]))';
-const PRESSED = ":active:has(> [data-astryx-focus-owner]:active)";
 const REDUCED = "@media (prefers-reduced-motion: reduce)";
 
 // Copied from Astryx 0.7.35 `ClickableCard/ClickableCard.tsx`, without the
@@ -52,42 +50,6 @@ const styles = stylex.create({
     },
     textDecoration: "none",
     color: "inherit",
-  },
-  overlay: {
-    "--_press-overlay": {
-      default: "transparent",
-      [ENABLED]: {
-        default: null,
-        [PRESSED]: {
-          default: colorVars["--color-overlay-pressed"],
-          "@media (pointer: coarse)": "transparent",
-        },
-        "@media (hover: hover)": {
-          default: null,
-          [HOVER]: colorVars["--color-overlay-hover"],
-          [PRESSED]: colorVars["--color-overlay-pressed"],
-        },
-      },
-    },
-    "::after": {
-      content: '""',
-      position: "absolute",
-      inset: 0,
-      pointerEvents: "none",
-      transitionProperty: {
-        default: "background-color",
-        [REDUCED]: "opacity",
-      },
-      transitionDuration: {
-        default: durationVars["--duration-fast"],
-        [REDUCED]: `min(${durationVars["--duration-exit"]}, 200ms)`,
-      },
-      transitionTimingFunction: {
-        default: easeVars["--ease-standard"],
-        [REDUCED]: easeVars["--ease-exit"],
-      },
-      backgroundColor: "var(--_press-overlay)",
-    },
   },
   borderless: {
     borderWidth: 0,
@@ -208,7 +170,7 @@ export const ClickableCard = <M, R = never>(
       stretchedStyles.card,
       styles.interactive,
       hasBorder ? styles.bordered : styles.borderless,
-      !isDisabled && styles.overlay,
+      !isDisabled && stretchedStyles.overlay,
       !isDisabled && hasBorder && styles.borderedHoverOnPointer,
       isDisabled && styles.disabled,
       props.xstyle,

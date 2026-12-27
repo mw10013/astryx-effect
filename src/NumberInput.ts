@@ -28,12 +28,10 @@ import * as NumberField from "effect/ui/kit/NumberField";
 import type * as View from "effect/ui/View";
 
 import {
+  attachedStatusIcon,
   type FieldLookProps,
-  type FieldLookStatusType,
   type FieldStatusType,
-  type FieldStatusVariant,
-  statusBorderStyles,
-  statusHoverShadowStyles,
+  statusBoxStyles,
   TextField,
   wrapperStyles,
 } from "./field.ts";
@@ -45,11 +43,10 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { inputRowSizeStyles, textInputStyles } from "./TextInput.ts";
 
 export type NumberInputSize = "sm" | "md" | "lg";
 export type NumberInputStatusType = FieldStatusType;
-export type NumberInputLookStatusType = FieldLookStatusType;
-export type NumberInputStatusVariant = FieldStatusVariant;
 
 const COARSE = "@media (pointer: coarse)";
 // iOS WebKit alone implements `-webkit-touch-callout`, so the 16px floor
@@ -64,7 +61,8 @@ const PAD_INLINE_END = `var(--astryx-number-input-padding-inline-end, ${PAD_INLI
 const PAD_BLOCK_START = `var(--astryx-number-input-padding-block-start, ${PAD_BLOCK})`;
 const PAD_BLOCK_END = `var(--astryx-number-input-padding-block-end, ${PAD_BLOCK})`;
 
-// Copied from Astryx 0.7.35 `NumberInput/NumberInput.tsx`.
+// Copied from Astryx 0.7.35 `NumberInput/NumberInput.tsx`; its `input` is
+// `TextInput.ts`'s.
 const styles = stylex.create({
   wrapper: {
     zIndex: 1,
@@ -78,31 +76,6 @@ const styles = stylex.create({
       default: 0,
       [COARSE]: PAD_INLINE_END,
     },
-  },
-  input: {
-    display: "block",
-    flex: 1,
-    minWidth: 0,
-    borderWidth: 0,
-    borderStyle: "none",
-    padding: 0,
-    fontFamily: typographyVars["--font-family-body"],
-    fontSize: {
-      default: typeScaleVars["--text-body-size"],
-      [COARSE]: {
-        [IOS]: `max(1rem, ${typeScaleVars["--text-body-size"]})`,
-      },
-    },
-    lineHeight: typeScaleVars["--text-body-leading"],
-    color: colorVars["--color-text-primary"],
-    backgroundColor: "transparent",
-    outline: "none",
-    "::placeholder": {
-      color: colorVars["--color-text-secondary"],
-    },
-  },
-  inputDisabled: {
-    cursor: "default",
   },
   units: {
     fontFamily: typographyVars["--font-family-body"],
@@ -171,28 +144,6 @@ const STEPPER_ROW = `calc(2 * 0.75rem + ${borderVars["--border-width"]} + ${BORD
 const SM = sizeVars["--size-element-sm"];
 const MD = sizeVars["--size-element-md"];
 const LG = sizeVars["--size-element-lg"];
-
-// Copied from Astryx 0.7.35 `Field/inputStyles.stylex.ts`.
-const sizeStyles = stylex.create({
-  sm: {
-    height: {
-      default: `max(${SM}, ${LINE_ROW})`,
-      [COARSE]: { [IOS]: `max(${SM}, ${IOS_LINE_ROW})` },
-    },
-  },
-  md: {
-    height: {
-      default: `max(${MD}, ${LINE_ROW})`,
-      [COARSE]: { [IOS]: `max(${MD}, ${IOS_LINE_ROW})` },
-    },
-  },
-  lg: {
-    height: {
-      default: `max(${LG}, ${LINE_ROW})`,
-      [COARSE]: { [IOS]: `max(${LG}, ${IOS_LINE_ROW})` },
-    },
-  },
-});
 
 // Copied from Astryx 0.7.35 `Field/inputStyles.stylex.ts`: the row is at
 // least the stepper column's height.
@@ -410,12 +361,9 @@ export const NumberInput = <M>(h: Html.H<M>, props: NumberInputProps<M>) => {
                   hasNumberSteppers && styles.wrapperWithNumberSteppers,
                   hasNumberSteppers
                     ? stepperSizeStyles[inputSize]
-                    : sizeStyles[inputSize],
+                    : inputRowSizeStyles[inputSize],
                   isDisabled && wrapperStyles.disabled,
-                  status !== undefined && statusBorderStyles[status],
-                  status !== undefined &&
-                    !isDisabled &&
-                    statusHoverShadowStyles[status],
+                  statusBoxStyles(status, isDisabled),
                   boxXstyle,
                   props.controlXstyle,
                 ],
@@ -425,8 +373,8 @@ export const NumberInput = <M>(h: Html.H<M>, props: NumberInputProps<M>) => {
               field.input(
                 control(
                   withStyleX(h.input, [
-                    styles.input,
-                    isDisabled && styles.inputDisabled,
+                    textInputStyles.input,
+                    isDisabled && textInputStyles.inputDisabled,
                   ])
                     .attr("placeholder", props.placeholder)
                     .attr("autocomplete", props.autoComplete)
@@ -442,13 +390,7 @@ export const NumberInput = <M>(h: Html.H<M>, props: NumberInputProps<M>) => {
                 withStyleX(elementOf(h, "span"), styles.units).children(
                   props.units,
                 ),
-              status !== undefined &&
-                isAttached &&
-                withThemeProps(
-                  Icon(h, { icon: status, size: "md", color: status }),
-                  "input-status-icon",
-                  { size: "md", status },
-                ),
+              attachedStatusIcon(h, status, isAttached),
               hasNumberSteppers &&
                 withStyleX(elementOf(h, "div"), styles.numberSteppers).children(
                   withThemeProps(

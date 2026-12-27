@@ -16,6 +16,7 @@ import type * as View from "effect/ui/View";
 import {
   elementOf,
   type ElementOf,
+  isRenderable,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -115,12 +116,6 @@ export const StatusDotOmittedProps = {
       "The kit's `Tooltip` triggers only on a button or a link, and the dot is an image; wrap the dot in one, or set a `title`.",
   },
 } satisfies OmittedProps;
-
-const isRenderable = (input: unknown): boolean =>
-  input !== undefined &&
-  input !== null &&
-  typeof input !== "boolean" &&
-  input !== "";
 
 /** A status dot with Astryx's look. Returns the dot's `<span>` builder. */
 export const StatusDot = <M>(

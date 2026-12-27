@@ -15,6 +15,7 @@ import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
 
 import {
+  cssSize,
   elementOf,
   type ElementOf,
   type OmittedProps,
@@ -107,9 +108,6 @@ export interface SkeletonProps {
 
 export const SkeletonOmittedProps = {} satisfies OmittedProps;
 
-const length = (value: number | string): string =>
-  typeof value === "number" ? `${String(value)}px` : value;
-
 /** A pulsing placeholder that previews the shape of content while it loads. */
 export const Skeleton = <M>(
   h: Html.H<M>,
@@ -124,8 +122,8 @@ export const Skeleton = <M>(
       props.xstyle,
     ],
     {
-      width: length(props.width ?? "100%"),
-      height: length(props.height ?? "100%"),
+      width: cssSize(props.width ?? "100%"),
+      height: cssSize(props.height ?? "100%"),
       animationDelay: `${String(DELAY_TIME + STAGGER_TIME * (props.index ?? 0))}ms`,
     },
   ).attr("aria-hidden", props["aria-hidden"] === false ? "false" : "true");

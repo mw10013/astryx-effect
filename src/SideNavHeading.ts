@@ -33,13 +33,7 @@
  * trigger is the whole heading; a rail menu that closes on a pick.
  */
 
-import {
-  colorVars,
-  fontWeightVars,
-  radiusVars,
-  spacingVars,
-  typeScaleVars,
-} from "@astryxdesign/core/theme/tokens.stylex";
+import { colorVars, spacingVars } from "@astryxdesign/core/theme/tokens.stylex";
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
 import * as stylex from "@stylexjs/stylex";
@@ -50,10 +44,12 @@ import { Icon } from "./Icon.ts";
 import {
   type ElementOf,
   elementOf,
+  isRenderable,
   type OmittedProps,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { navHeadingStyles, navHeadingText } from "./navHeading.ts";
 import { headingMenu, type NavHeadingMenuProps } from "./NavHeadingMenu.ts";
 import { sideNavMarker } from "./sideNavMarker.stylex.ts";
 import { Tooltip, type TooltipTrigger } from "./Tooltip.ts";
@@ -85,20 +81,6 @@ const styles = stylex.create({
     textDecoration: "none",
     color: "inherit",
     cursor: "default",
-  },
-  menuTrigger: {
-    cursor: {
-      default: "pointer",
-      ':is(:disabled,[aria-disabled="true"])': "default",
-    },
-    borderRadius: radiusVars["--radius-element"],
-    borderWidth: 0,
-    borderStyle: "none",
-    backgroundColor: "transparent",
-    fontFamily: "inherit",
-    fontSize: "inherit",
-    fontWeight: fontWeightVars["--font-weight-normal"],
-    textAlign: "start",
   },
   icon: {
     flexShrink: 0,
@@ -140,39 +122,6 @@ const styles = stylex.create({
       [stylex.when.ancestor("[data-collapsed]", sideNavMarker)]: "nowrap",
     },
   },
-  superheading: {
-    fontSize: typeScaleVars["--text-supporting-size"],
-    lineHeight: typeScaleVars["--text-supporting-leading"],
-    color: colorVars["--color-text-secondary"],
-    textDecoration: "none",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-  },
-  heading: {
-    fontSize: typeScaleVars["--text-large-size"],
-    fontWeight: fontWeightVars["--font-weight-semibold"],
-    lineHeight: typeScaleVars["--text-large-leading"],
-    color: colorVars["--color-text-primary"],
-    textDecoration: "none",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-  },
-  subheading: {
-    fontSize: typeScaleVars["--text-supporting-size"],
-    lineHeight: typeScaleVars["--text-supporting-leading"],
-    color: colorVars["--color-text-secondary"],
-    textDecoration: "none",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-  },
-  headingRow: {
-    display: "flex",
-    alignItems: "center",
-    gap: spacingVars["--spacing-1"],
-  },
   linkBesideEndContent: {
     display: "flex",
     alignItems: "center",
@@ -195,25 +144,6 @@ const styles = stylex.create({
     },
     alignItems: "center",
     marginInlineStart: "auto",
-  },
-  interactive: {
-    cursor: {
-      default: "pointer",
-      ':is(:disabled,[aria-disabled="true"])': "default",
-    },
-    borderRadius: radiusVars["--radius-element"],
-    borderWidth: 0,
-    borderStyle: "none",
-    backgroundColor: "transparent",
-    fontFamily: "inherit",
-    fontSize: "inherit",
-    fontWeight: fontWeightVars["--font-weight-normal"],
-    textAlign: "start",
-    ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
-      "@media (hover: hover)": {
-        backgroundColor: colorVars["--color-overlay-hover"],
-      },
-    },
   },
   chevron: {
     flexShrink: 0,
@@ -300,13 +230,6 @@ const railStyles = stylex.create({
   },
 });
 
-/** Astryx's `isRenderable`: no nullish, boolean or empty-string content. */
-const isDrawn = (content: unknown) =>
-  content !== undefined &&
-  content !== null &&
-  typeof content !== "boolean" &&
-  content !== "";
-
 interface SideNavHeadingCommonProps<M, R> {
   /**
    * The instance key of its menu and its rail tooltip; `heading` by default,
@@ -374,11 +297,11 @@ export const SideNavHeading = <M, R = never>(
   h: Html.H<M>,
   props: SideNavHeadingProps<M, R>,
 ) => {
-  const icon = isDrawn(props.icon)
+  const icon = isRenderable(props.icon)
     ? withStyleX(elementOf(h, "span"), [styles.icon]).children(props.icon)
     : null;
-  const text = headingText(h, props, styles.textContainer, null);
-  const endContent = isDrawn(props.headerEndContent)
+  const text = navHeadingText(h, props, styles.textContainer, null);
+  const endContent = isRenderable(props.headerEndContent)
     ? withStyleX(elementOf(h, "span"), [styles.headerEndContent]).children(
         props.headerEndContent,
       )
@@ -400,7 +323,7 @@ export const SideNavHeading = <M, R = never>(
     const link = root("a", [
       focusOutlineStyles.focusVisible,
       styles.root,
-      styles.menuTrigger,
+      navHeadingStyles.menuTrigger,
       railStyles.link,
       isOnRail(props) && interactionOverlayStyles.backgroundColor,
     ])
@@ -415,7 +338,7 @@ export const SideNavHeading = <M, R = never>(
   const link = withStyleX(elementOf(h, "a"), [
     focusOutlineStyles.focusVisible,
     styles.linkBesideEndContent,
-    styles.menuTrigger,
+    navHeadingStyles.menuTrigger,
     isOnRail(props) && interactionOverlayStyles.backgroundColor,
   ])
     .attr("href", props.headingHref)
@@ -431,7 +354,7 @@ const keyOf = <M, R>(props: SideNavHeadingCommonProps<M, R>) =>
 
 /** The rail draws the heading, its icon alone. */
 const isOnRail = <M, R>(props: SideNavHeadingCommonProps<M, R>) =>
-  props.isNavCollapsed === true && isDrawn(props.icon);
+  props.isNavCollapsed === true && isRenderable(props.icon);
 
 /** The heading's text in a tooltip on the end side of what `view` draws. */
 const railTooltip = <M, R>(
@@ -445,35 +368,6 @@ const railTooltip = <M, R>(
     props: { side: "inline-end" },
     view: ({ trigger }) => view(trigger),
   });
-
-/**
- * The heading's text, with `chevron` after the heading. `textStyle` is the
- * heading's, which the rail hides, or the panel's, which it keeps.
- */
-const headingText = <M, R>(
-  h: Html.H<M>,
-  props: SideNavHeadingCommonProps<M, R>,
-  textStyle: stylex.StyleXStyles,
-  chevron: View.Content<M, R> | null,
-) =>
-  withStyleX(elementOf(h, "span"), [textStyle]).children(
-    props.superheading === undefined || props.superheading === ""
-      ? null
-      : withStyleX(elementOf(h, "span"), [styles.superheading]).children(
-          props.superheading,
-        ),
-    withStyleX(elementOf(h, "span"), [styles.headingRow]).children(
-      withStyleX(elementOf(h, "span"), [styles.heading]).children(
-        props.heading,
-      ),
-      chevron,
-    ),
-    props.subheading === undefined || props.subheading === ""
-      ? null
-      : withStyleX(elementOf(h, "span"), [styles.subheading]).children(
-          props.subheading,
-        ),
-  );
 
 /**
  * The whole heading as the menu's trigger, with its end content beside it,
@@ -497,7 +391,7 @@ const menuHeading = <M, R>(
         withStyleX(trigger({ element }), [
           focusOutlineStyles.focusVisible,
           endContent === null ? styles.root : styles.linkBesideEndContent,
-          styles.menuTrigger,
+          navHeadingStyles.menuTrigger,
           endContent === null && railStyles.link,
           endContent === null && menuStyles.trigger,
           icon === null && railStyles.withoutIcon,
@@ -512,13 +406,13 @@ const menuHeading = <M, R>(
           )
           .children(
             icon,
-            headingText(
+            navHeadingText(
               h,
               props,
               styles.textContainer,
               withStyleX(elementOf(h, "span"), [
                 styles.chevron,
-                styles.interactive,
+                navHeadingStyles.interactive,
               ]).children(
                 Icon(h, {
                   icon: "chevronDown",
@@ -552,7 +446,7 @@ const menuHeading = <M, R>(
     },
     heading: [
       icon,
-      headingText(
+      navHeadingText(
         h,
         props,
         menuStyles.panelText,

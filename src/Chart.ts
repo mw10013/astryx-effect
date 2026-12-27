@@ -871,11 +871,7 @@ export const Chart = Html.component({
         const x = $.props.data[index]?.[$.props.xKey] ?? null;
         const series =
           active.mode === "point" ? dotKey(plot, active.series) : undefined;
-        return $.emit(
-          ChartEvents.PressedPoint(
-            series === undefined ? { index, x } : { index, x, series },
-          ),
-        );
+        return $.emit(ChartEvents.PressedPoint({ index, x, series }));
       }
       const targets = chartTargets(plot);
       const position = ListNavigation.target(key, {
@@ -897,11 +893,7 @@ export const Chart = Html.component({
         ? $.evolve({ active: () => null })
         : $.model,
     ClickedPoint: ($, { index, x, series }) =>
-      $.emit(
-        ChartEvents.PressedPoint(
-          series === undefined ? { index, x } : { index, x, series },
-        ),
-      ),
+      $.emit(ChartEvents.PressedPoint({ index, x, series })),
   },
   view: (h, model) => {
     const { props } = h;

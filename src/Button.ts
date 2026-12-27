@@ -72,6 +72,7 @@ import {
   inputGroupMemberStyles,
 } from "./inputGroupMember.ts";
 import {
+  cssSize,
   elementOf,
   type ElementOf,
   type OmittedProps,
@@ -399,9 +400,6 @@ export type ButtonAllLookProps<M> = ButtonLookProps<M> &
     readonly href?: string | undefined;
   };
 
-const size = (value: SizeValue | undefined) =>
-  typeof value === "number" ? `${String(value)}px` : value;
-
 /**
  * Draws the button's look on `base`, a `<button>` or a link mode `<a>`: its
  * classes, theme attributes, label, icon and end content.
@@ -443,7 +441,7 @@ const dress = <M, T extends "a" | "button">(
       isLink && styles.link,
       props.xstyle,
     ],
-    { width: size(props.width) },
+    { width: cssSize(props.width) },
   )
     .attr(
       "aria-label",

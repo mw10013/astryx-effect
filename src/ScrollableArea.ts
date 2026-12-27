@@ -42,6 +42,7 @@ import * as KitScrollArea from "effect/ui/kit/ScrollArea";
 import type * as View from "effect/ui/View";
 
 import {
+  boxSize,
   elementOf,
   type OmittedProps,
   withStyleX,
@@ -182,9 +183,6 @@ export const ScrollableAreaOmittedProps = {
   },
 } satisfies OmittedProps;
 
-const size = (value: SizeValue | undefined) =>
-  typeof value === "number" ? `${String(value)}px` : value;
-
 /**
  * A scroll viewport over `children`, on the kit's `ScrollArea`. Returns the
  * kit's component, so chain nothing on it.
@@ -227,12 +225,7 @@ export const ScrollableArea = <M, R = never>(
               props.isFullBleed === true && styles.fullBleed,
               props.xstyle,
             ],
-            {
-              width: size(props.width),
-              height: size(props.height),
-              maxWidth: size(props.maxWidth),
-              minHeight: size(props.minHeight),
-            },
+            boxSize(props),
           ),
         )
         .children(

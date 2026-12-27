@@ -24,12 +24,9 @@ import { makeClearFocus } from "./clearFocus.ts";
 import { clearButton, fieldEnd } from "./DateInput.ts";
 import {
   type FieldLookProps,
-  type FieldLookStatusType,
   type FieldStatusType,
-  type FieldStatusVariant,
   resolveOptionality,
-  statusBorderStyles,
-  statusHoverShadowStyles,
+  statusBoxStyles,
   TextField,
   wrapperStyles,
 } from "./field.ts";
@@ -47,8 +44,6 @@ import { inputRowSizeStyles, textInputStyles } from "./TextInput.ts";
 
 export type TimeInputSize = "sm" | "md" | "lg";
 export type TimeInputStatusType = FieldStatusType;
-export type TimeInputLookStatusType = FieldLookStatusType;
-export type TimeInputStatusVariant = FieldStatusVariant;
 
 // Copied from Astryx 0.7.35 `TimeInput/TimeInput.tsx`; its `input` is
 // `TextInput.ts`'s.
@@ -271,10 +266,7 @@ export const TimeInput = <M>(h: Html.H<M>, options: TimeInputOptions<M>) => {
                   styles.minWidth,
                   inputRowSizeStyles[size],
                   isDisabled && wrapperStyles.disabled,
-                  status !== undefined && statusBorderStyles[status],
-                  status !== undefined &&
-                    !isOff &&
-                    statusHoverShadowStyles[status],
+                  statusBoxStyles(status, isOff),
                   boxXstyle,
                   options.controlXstyle,
                 ],
