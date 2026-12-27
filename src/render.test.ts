@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
+import * as stylex from "@stylexjs/stylex";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
@@ -49,6 +50,7 @@ import { TextInput, type TextInputProps } from "./TextInput.ts";
 import { Thumbnail } from "./Thumbnail.ts";
 import { Toast } from "./Toast.ts";
 import { Token } from "./Token.ts";
+import { Tokenizer } from "./Tokenizer.ts";
 import { Toolbar } from "./Toolbar.ts";
 import { TopNav } from "./TopNav.ts";
 import { TopNavHeading } from "./TopNavHeading.ts";
@@ -223,7 +225,6 @@ describe("Breadcrumbs", () => {
 });
 
 describe("Icon", () => {
-  // Lucide's `chevron-down.svg`, as the library ships it.
   const ChevronDown = svg(`<svg
   class="lucide lucide-chevron-down"
   xmlns="http://www.w3.org/2000/svg"
@@ -871,12 +872,54 @@ describe("Selector and MultiSelector", () => {
   );
 });
 
+const dynamicStyles = stylex.create({
+  width: (width: string) => ({ width }),
+});
+
+describe("Tokenizer", () => {
+  it.effect("keeps a dynamic `controlXstyle` beside its own inline style", () =>
+    Effect.gen(function* () {
+      const html = yield* renderView((h) =>
+        Tokenizer(h, {
+          label: "Tags",
+          props: { items: [{ value: "a", label: "A" }], value: ["a"] },
+          controlXstyle: dynamicStyles.width("123px"),
+        }),
+      );
+      assert.match(
+        html,
+        /style="[^"]*123px[^"]*--_tokenizer-end-lane-reserve/u,
+      );
+    }),
+  );
+});
+
 describe("Table", () => {
   const rows = [
     { id: "a", name: "Grace", age: 85 },
     { id: "b", name: "ada", age: 36 },
     { id: "c", name: "Alan", age: undefined },
   ];
+
+  it.effect("draws each row of an object that `data` holds twice", () =>
+    Effect.gen(function* () {
+      const [grace] = rows;
+      const html = yield* renderView((h) =>
+        Table(h, {
+          data: [grace, ...rows].filter((row) => row !== undefined),
+          columns: [{ key: "name" }],
+          selectedKeys: ["1"],
+          onSelectionChange: () => undefined as never,
+        }),
+      );
+      assert.deepStrictEqual(
+        [
+          ...html.matchAll(/(?<=aria-selected=")\w+|(?<=<td[^>]*>)\w+/gu),
+        ].flat(),
+        ["Grace", "true", "Grace", "ada", "Alan"],
+      );
+    }),
+  );
 
   const renderSorted = (sort: TableSortState) => {
     const Message = Schema.Struct({ sort: Schema.Array(Schema.Any) });

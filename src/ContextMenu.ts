@@ -183,7 +183,6 @@ export const ContextMenu = <M, R = never>(
               props.menuWidth === undefined
                 ? styles.popover
                 : styles.popoverCustomWidth(cssSize(props.menuWidth)),
-              layerAnimations.below,
             ]),
           )
           .children(
@@ -193,6 +192,9 @@ export const ContextMenu = <M, R = never>(
                   withThemeProps(elementOf(h, "div"), "context-menu", {}),
                   [
                     styles.menu,
+                    // On the positioner, its transform would shrink the kit's
+                    // page-wide blocker inside it to the menu's box.
+                    layerAnimations.below,
                     props.menuMaxHeight !== undefined &&
                       styles.menuMaxHeight(cssSize(props.menuMaxHeight)),
                     surfaceEdgeStyles.edgeKeepingFocus,

@@ -225,7 +225,7 @@ $B --raw run-code 'async (page) => {
 - **End state.** After the toggle recipe, `get_state` on `AstryxMultiSelector[]` returns the Model `{"open": false, "inputValue": ""}`. The selection is the app's: `picked` in the Model of `MultiSelectorTags[]`.
 - **Proof.** `$B screenshot --filename .verify/$RUN/multi-selector.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
 - **Regression.** `vp test run test/multi-selector.test.ts` (3 tests: picks, focus and clear in a form; search; and read-only).
-- **Look.** `vp run parity --only MultiSelector`: 46 cases. `multiselector-open-search` differs as expected, because the kit highlights the first selected option on opening.
+- **Look.** `vp run parity --only MultiSelector`. `multiselector-open-search` differs as expected, because the kit highlights the first selected option on opening. On Linux, `multiselector-open-empty` can differ by a few pixels, because the kit rounds the popup's width.
 
 ## Gotchas
 

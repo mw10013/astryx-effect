@@ -241,7 +241,7 @@ Preconditions:
 - **End state.** `get_state` on `DrawerRowDetails[]` returns `{"open": true, "picked": "grace"}` while open and `{"open": false, "picked": "grace"}` after Escape. The port has no instance of its own: `Drawer[]` and `Dialog[]` are the kit's. On `Drawer[]`, `get_state` shows the props that the port passed, `{"open": true, "swipeDirection": "right"}`.
 - **Proof.** `$B screenshot --filename .verify/$RUN/drawer.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
 - **Regression.** `vp test run test/drawer.test.ts`. Add the bug's journey as a new case before the fix.
-- **Look.** `vp run parity --only Drawer`: 12 cases. `drawer-header-close` differs as expected, because the kit focuses the close button and its tooltip opens.
+- **Look.** `vp run parity --only Drawer`. `drawer-header-close` differs as expected, because the kit focuses the close button and its tooltip opens.
 
 ## Gotchas
 

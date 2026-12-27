@@ -1273,15 +1273,15 @@ export const Table = <M, T extends object, R = never>(
   const hasRowHighlight = props.hasRowHighlight !== false;
   const isSelectable = props.getIsItemSelectable ?? (() => true);
   const isEnabled = props.getIsItemEnabled ?? (() => true);
-  const keys = new Map(
-    (data ?? []).map((item, index) => [item, rowKey(item, index, props.idKey)]),
-  );
-  const keyOf = (item: T) => keys.get(item) ?? "";
+  const rows = (data ?? []).map((item, index) => ({
+    item,
+    key: rowKey(item, index, props.idKey),
+  }));
   // `useTableSelectionState`: select-all acts on the rows that are
   // selectable and enabled, and leaves every other key as it is.
-  const actionableKeys = (data ?? [])
-    .filter((item) => isSelectable(item) && isEnabled(item))
-    .map(keyOf);
+  const actionableKeys = rows
+    .filter(({ item }) => isSelectable(item) && isEnabled(item))
+    .map(({ key }) => key);
   const selectedActionable = actionableKeys.filter((key) =>
     selectedKeys.has(key),
   ).length;
@@ -1312,30 +1312,33 @@ export const Table = <M, T extends object, R = never>(
         },
       }),
     ),
-    renderCell: (item) => {
-      if (!isSelectable(item)) return null;
-      const key = keyOf(item);
-      const isSelected = selectedKeys.has(key);
-      const label = props.getRowLabel?.(item);
-      return withStyleX(elementOf(h, "div"), selectionStyles.center).children(
-        CheckboxInput(h, {
-          key: keyed(`${SELECTION_COLUMN_KEY}-${key}`),
-          label: label === undefined ? "Select row" : `Select ${label}`,
-          isLabelHidden: true,
-          size: "sm",
-          props: { checked: isSelected, disabled: !isEnabled(item) },
-          onEmit: {
-            Toggled: () =>
-              send(
-                isSelected
-                  ? [...selectedKeys].filter((selected) => selected !== key)
-                  : [...selectedKeys, key],
-              ),
-          },
-        }),
-      );
-    },
   });
+  const selectionCell = (
+    item: T,
+    key: string,
+    send: (selectedKeys: readonly string[]) => M,
+  ) => {
+    if (!isSelectable(item)) return null;
+    const isSelected = selectedKeys.has(key);
+    const label = props.getRowLabel?.(item);
+    return withStyleX(elementOf(h, "div"), selectionStyles.center).children(
+      CheckboxInput(h, {
+        key: keyed(`${SELECTION_COLUMN_KEY}-${key}`),
+        label: label === undefined ? "Select row" : `Select ${label}`,
+        isLabelHidden: true,
+        size: "sm",
+        props: { checked: isSelected, disabled: !isEnabled(item) },
+        onEmit: {
+          Toggled: () =>
+            send(
+              isSelected
+                ? [...selectedKeys].filter((selected) => selected !== key)
+                : [...selectedKeys, key],
+            ),
+        },
+      }),
+    );
+  };
   const columns: readonly TableColumn<T, M, R>[] =
     onSelectionChange === undefined
       ? dataColumns
@@ -1577,11 +1580,13 @@ export const Table = <M, T extends object, R = never>(
     return sortKey === undefined ? cell : cell.onMount(SortCell());
   };
 
-  const bodyCell = (item: T, column: TableColumn<T, M, R>) => {
+  const bodyCell = (item: T, key: string, column: TableColumn<T, M, R>) => {
     const raw =
-      column.renderCell === undefined
-        ? defaultCell(fieldOf(item, column.key))
-        : column.renderCell(item);
+      column.key === SELECTION_COLUMN_KEY && onSelectionChange !== undefined
+        ? selectionCell(item, key, onSelectionChange)
+        : column.renderCell === undefined
+          ? defaultCell(fieldOf(item, column.key))
+          : column.renderCell(item);
     return withStyleX(
       withThemeProps(elementOf(h, "td"), "table-cell", { density }),
       [
@@ -1606,20 +1611,20 @@ export const Table = <M, T extends object, R = never>(
   const empty =
     props.emptyState ?? EmptyState(h, { title: "No data", isCompact: true });
   const body =
-    data !== undefined && data.length > 0
-      ? data.map((item, index) =>
+    rows.length > 0
+      ? rows.map(({ item, key }, index) =>
           row(
             index % 2 === 0 ? "odd" : "even",
-            onSelectionChange !== undefined && selectedKeys.has(keyOf(item)),
+            onSelectionChange !== undefined && selectedKeys.has(key),
           )
-            .key(keyOf(item))
+            .key(key)
             .attr(
               "aria-rowindex",
               numbersRows ? String(firstRowIndex + index) : undefined,
             )
             .children(
               columns.map((column) => {
-                const cell = bodyCell(item, column);
+                const cell = bodyCell(item, key, column);
                 return column.key === SELECTION_COLUMN_KEY
                   ? cell.key(column.key)
                   : cell;

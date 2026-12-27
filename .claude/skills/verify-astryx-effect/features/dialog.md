@@ -164,7 +164,7 @@ $B --raw run-code 'async (page) => {
 - **End state.** After Confirm, `get_state` on `DialogConfirm[]` returns `{"open": false, "trashed": true}`, and on its `Dialog[]` it returns `"mounted": false`. After the form recipe, `DialogForm[]` returns `{"open": true, "name": "model-002", "draft": "model-002"}`.
 - **Proof.** `$B screenshot --filename .verify/$RUN/dialog.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
 - **Regression.** `vp test run test/dialog.test.ts`. Add the bug's journey as a new case before the fix.
-- **Look.** `vp run parity --only Dialog`: 22 cases. `dialog-modal-fullscreen`, `dialog-modal-max-height`, `dialog-modal-position` and `dialog-modal-width-560` differ as expected, because the kit focuses the close button on open and its tooltip shows.
+- **Look.** `vp run parity --only Dialog`: all matching.
 
 ## Gotchas
 

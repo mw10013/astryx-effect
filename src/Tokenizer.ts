@@ -575,13 +575,11 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
               boxXstyle,
               options.controlXstyle,
             ],
+            reserve === undefined || isInGroup
+              ? {}
+              : { [END_LANE_RESERVE_VAR]: reserve },
           )
             .attr("aria-label", options.label)
-            .style(
-              reserve === undefined || isInGroup
-                ? {}
-                : { [END_LANE_RESERVE_VAR]: reserve },
-            )
             .children(
               isInGroup
                 ? withStyleX(elementOf(h, "div"), styles.inGroupTrack).children(

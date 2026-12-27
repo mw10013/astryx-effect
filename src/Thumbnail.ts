@@ -14,11 +14,11 @@
  * The `<img>` is drawn from the first render, on the server too. As
  * Astryx does, the thumbnail holds the `src` that failed in its own Model,
  * so a changed `src` gets a fresh load. A mount reads each `src` with
- * `decode()`, which settles whether the picture failed before the page
- * hydrated or after, since Effect UI's `<img>` has no `error` event. A
- * thumbnail with a `src`, or with `onPress` and `label`, holds an instance,
- * keyed by its `key`, else its `src`, else its `label`, so two under one
- * parent that share all three need distinct `key`s.
+ * `decode()`, which also settles a picture that failed before the page
+ * hydrated, when nothing heard its `error` event. A thumbnail with a
+ * `src`, or with `onPress` and `label`, holds an instance, keyed by its
+ * `key`, else its `src`, else its `label`, so two under one parent that
+ * share all three need distinct `key`s.
  *
  * `onPress` makes the picture the kit's `Button`, named "Open …", with
  * Astryx's hover overlay; it stays focusable and inert while `isLoading` or

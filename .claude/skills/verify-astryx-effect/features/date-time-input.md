@@ -177,7 +177,7 @@ $B --raw run-code 'async (page) => {
 - **End state.** After the keyboard pick, `get_state` on `DateTimeInputMeeting[]` returns the `date` at midnight, the `time` `"10:30"` and the joined `start` `"2026-12-11T10:30:00.000Z"`, and on `AstryxDateInput[]` it returns `{"open": false, "month": "2026-12-01T00:00:00.000Z"}`.
 - **Proof.** `$B screenshot --filename .verify/$RUN/date-time-input.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
 - **Regression.** `vp test run test/date-time-input.test.ts`, 3 cases. Add the bug's journey as a new case before the fix.
-- **Look.** `vp run parity --only DateTimeInput`: 29 cases. `date-time-input-clear`, `-disabled-value`, `-value`, `-value-12h` and `-value-24h-seconds` differ as expected, because the kit shows a numeric date where Astryx shows a long one, and `-time-focus-visible` because the hint is the kit's pattern.
+- **Look.** `vp run parity --only DateTimeInput`. `date-time-input-clear`, `-disabled-value`, `-value`, `-value-12h` and `-value-24h-seconds` differ as expected, because the kit shows a numeric date where Astryx shows a long one, and `-time-focus-visible` because the hint is the kit's pattern.
 
 ## Gotchas
 

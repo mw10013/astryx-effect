@@ -194,7 +194,7 @@ $B --raw run-code 'async (page) => {
 - **End state.** After the pick recipe, `get_state` returns the Model `{"open": false}` on the port's instance and `{"picked": "Messaging"}` on the example's. The port emits `Picked` for link rows too. On `Menu[]`, `active` is the highlighted row's title while the menu is open, and `closeReason` is `"item-press"` after a pick.
 - **Proof.** `$B screenshot --filename .verify/$RUN/top-nav-menu.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
 - **Regression.** `vp test run test/top-nav-menu.test.ts`: 1 test. Add the bug's journey as a new case before the fix.
-- **Look.** `vp run parity --only TopNavMenu`: 7 cases, all matching, with no expected differences.
+- **Look.** `vp run parity --only TopNavMenu`: all matching, with no expected differences.
 
 ## Gotchas
 

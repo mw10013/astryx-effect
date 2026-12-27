@@ -102,4 +102,23 @@ describe("ContextMenu", () => {
       }),
     60_000,
   );
+
+  it("takes a press outside while it is still opening", async () => {
+    const page = await newPage();
+    await page.goto("/");
+    await page.getByText("Area").waitFor();
+    await page.addStyleTag({
+      content: "* { animation-duration: 2s !important }",
+    });
+    const button = await page.getByRole("button").boundingBox();
+    assert.isNotNull(button);
+    await page.mouse.click(300, 300, { button: "right" });
+    const menu = page.getByRole("menu", { name: "Actions" });
+    await menu.waitFor();
+    // The kit's blocker takes presses once the popup has started.
+    await page.locator("[role=menu]:not([data-starting-style])").waitFor();
+    if (button !== null) await page.mouse.click(button.x + 5, button.y + 5);
+    await menu.waitFor({ state: "hidden" });
+    await page.getByRole("button", { name: "Delete", exact: true }).waitFor();
+  }, 60_000);
 });

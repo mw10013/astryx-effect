@@ -162,7 +162,7 @@ Preconditions:
 - **End state.** `get_state` on `AstryxInfoTip[]` returns `{"shown": true, "pinned": true}` while pinned and `{"shown": false, "pinned": false}` after the second click. While pinned, the `Tooltip[]` child's props have `"closeDelay": 9007199254740991` and `"closeOnClick": false`.
 - **Proof.** `$B screenshot --filename .verify/$RUN/info-tip.png` while it is pinned, plus the `list_entries`, `get_entry` and `get_state` JSON.
 - **Regression.** `vp test run test/info-tip.test.ts`: 1 test.
-- **Look.** `vp run parity --only InfoTip`: 9 cases, all matching.
+- **Look.** `vp run parity --only InfoTip`: all matching.
 
 ## Gotchas
 
