@@ -222,7 +222,7 @@ $B --raw run-code 'async (page) => {
 - **End state.** After the keyboard recipe, `get_state` on `AstryxDateInput[]` returns `{"open": false, "month": "2027-01-01T00:00:00.000Z"}`, and on `DateInputTrip[]` it returns `{"date": "2027-01-12T00:00:00.000Z"}`.
 - **Proof.** `$B screenshot --filename .verify/$RUN/date-input.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
 - **Regression.** `vp test run test/date-input.test.ts src/Calendar.test.ts`. Add the bug's journey as a new case before the fix.
-- **Look.** `vp run parity --only DateInput`: 31 cases. `date-input-value`, `date-input-clear`, `date-input-clear-hover` and `date-input-clear-focus-visible` differ as expected, because the kit shows the numeric date where Astryx shows `June 18, 2025`.
+- **Look.** `vp run parity --only DateInput`. `date-input-clear-focus-visible` differs as expected, because Astryx shows a "Clear" tooltip on the focused button and the port does not.
 
 ## Gotchas
 

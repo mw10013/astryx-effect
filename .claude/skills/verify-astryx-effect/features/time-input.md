@@ -121,7 +121,7 @@ $B --raw run-code 'async (page) => {
 - **Read the messages.** `list_entries` with `"filter":"messages"` and `"limit":100` shows, on the instance whose path ends `TimeInputMeeting[]/AstryxTimeInput[]/TimeField[]`, one `UpdatedInput` per typed character, then `PressedEnter` or `BlurredInput`. `TimeInputMeeting[]` then shows `CommittedTime`. A press on the clear button logs `PressedClear` on the port's own `AstryxTimeInput[]`, then `CommittedTime`, and the focus move as `HtmlCommand.focus`.
 - **Proof.** `$B screenshot --filename .verify/$RUN/time-input.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
 - **Regression.** `vp test run test/time-input.test.ts`. Add the bug's journey as a new case before the fix.
-- **Look.** `vp run parity --only TimeInput`: 27 cases, and none differ.
+- **Look.** `vp run parity --only TimeInput`: none differ.
 
 ## Gotchas
 

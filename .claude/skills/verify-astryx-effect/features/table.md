@@ -424,7 +424,7 @@ $B --raw run-code 'async (page) => {
 - **End state.** `get_state` returns `{"sort": []}` on `TableSort[]` after the keyboard sort, `{"selectedKeys": ["INV-1042", "INV-1041"]}` on `TableSelection[]` after the keyboard selection, and `{"filters": {}}` on `TableColumnFilters[]` after Clear filters. With `zzz` applied, `filters` was `{"status": "scheduled", "summary": "zzz"}`.
 - **Proof.** `$B screenshot --filename .verify/$RUN/table.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
 - **Regression.** `vp test run test/table-sort.test.ts` (1 test).
-- **Look.** `vp run parity --only Table`: 50 cases, none differs.
+- **Look.** `vp run parity --only Table`: none differs.
 
 ## Gotchas
 

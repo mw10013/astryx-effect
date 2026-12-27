@@ -192,7 +192,7 @@ $B --raw run-code 'async (page) => {
 
 **Regression.** `vp test run test/chart-active-point.test.ts test/chart-press.test.ts test/chart-first-paint.test.ts`: 3 tests.
 
-**Look.** `vp run parity --only Chart`: 91 cases, which include `ChartLegend` and `ChartSwatch`. The 14 that draw a tooltip card differ as expected, by up to half a pixel in the card's position: `chart-format-number-tooltip`, `chart-format-size-tooltip`, `chart-format-tooltip` and the 11 `chart-tooltip-*` cases in the summary.
+**Look.** `vp run parity --only Chart` draws its cases with those of `ChartLegend` and `ChartSwatch`. The 14 that draw a tooltip card differ as expected, by up to half a pixel in the card's position: `chart-format-number-tooltip`, `chart-format-size-tooltip`, `chart-format-tooltip` and the 11 `chart-tooltip-*` cases in the summary.
 
 ## Gotchas
 

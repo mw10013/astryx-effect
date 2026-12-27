@@ -31,7 +31,7 @@ Preconditions:
 - **Escape.** Reload, then click the field, type `lo` and press Escape. The `listbox` hides, the typed `lo` clears from the input, "Picked: nothing" stays, and a `PressedInputKey` with `"key": "Escape"` appears.
 - **Proof.** `$B screenshot --filename .verify/$RUN/typeahead.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
 - **Regression.** `vp test run test/typeahead.test.ts`. Add the bug's journey as a new case before the fix.
-- **Look.** `vp run parity --only typeahead`: 30 cases. `typeahead-long` differs as expected.
+- **Look.** `vp run parity --only typeahead`. `typeahead-long` differs as expected.
 
 ## Gotchas
 

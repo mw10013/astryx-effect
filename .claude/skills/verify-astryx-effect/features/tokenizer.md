@@ -229,7 +229,7 @@ $B --raw run-code 'async (page) => {
 - **End state.** `get_state` on `AstryxTokenizer[]` returns the Model `{"open": …, "inputValue": …}`. The tokens are not in it: they are its `value` prop, and `picked` in the Model of `TokenizerTags[]`.
 - **Proof.** `$B screenshot --filename .verify/$RUN/tokenizer.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
 - **Regression.** `vp test run test/tokenizer.test.ts`: 2 tests. Add the bug's journey as a new case before the fix.
-- **Look.** `vp run parity --only Tokenizer`: 26 cases, all matching, with no expected differences.
+- **Look.** `vp run parity --only Tokenizer`: all matching, with no expected differences.
 
 ## Gotchas
 

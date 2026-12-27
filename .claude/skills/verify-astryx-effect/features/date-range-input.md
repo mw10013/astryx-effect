@@ -218,7 +218,7 @@ $B --raw run-code 'async (page) => {
 - **End state.** `get_state` on `DateRangeInputStay[]` returns `{"range": {"start": "2026-12-10T00:00:00.000Z", "end": "2026-12-16T00:00:00.000Z"}}`. The recipe leaves the popover open, so `AstryxDateRangeInput[]` returns `{"open": true, "month": "2026-12-01T00:00:00.000Z"}`. `RangeCalendar[]` returns `{"draft": null}`, and its draft holds the start day while a pick is under way.
 - **Proof.** `$B screenshot --filename .verify/$RUN/date-range-input.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
 - **Regression.** `vp test run test/date-range-input.test.ts src/Calendar.test.ts`. Add the bug's journey as a new case before the fix.
-- **Look.** `vp run parity --only DateRangeInput`: 28 cases, all matching.
+- **Look.** `vp run parity --only DateRangeInput`: all matching.
 
 ## Gotchas
 

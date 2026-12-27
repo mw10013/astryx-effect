@@ -5,6 +5,8 @@ import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
 
+const COMMENTS = 24;
+
 const LinkActionsMessage = UiSchema.TaggedEnum({
   ClickedShowMore: {},
 });
@@ -15,10 +17,12 @@ export const LinkActions = Html.component({
   message: LinkActionsMessage,
 }).make({
   init: () => ({ shown: 2 }),
-  update: ($) => $.evolve({ shown: (shown) => shown + 2 }),
+  update: ($) => $.evolve({ shown: (shown) => Math.min(shown + 2, COMMENTS) }),
   view: (h, model) =>
     VStack(h, { gap: 2 }).children(
-      Text(h).children(`Showing ${String(model.shown)} of 24 comments.`),
+      Text(h).children(
+        `Showing ${String(model.shown)} of ${String(COMMENTS)} comments.`,
+      ),
       Link(h, { href: "#comments" }, "Show more").on(
         "click",
         LinkActionsMessage.ClickedShowMore(),
