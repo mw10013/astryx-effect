@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "description": "Effect UI components with Astryx's look",
+  "homepage": "https://astryx-effect.mw10013.com",
   "files": [
     "src/*.ts",
     "src/vite.js",
