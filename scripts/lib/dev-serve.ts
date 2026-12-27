@@ -1,41 +1,16 @@
 import { NodeSocketServer } from "@effect/platform-node";
-import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-class DevtoolsPortError extends Data.TaggedError("DevtoolsPortError")<{
-  readonly message: string;
-}> {}
-
-/**
- * Where a checkout's DevTools port search starts: a port from 20000 to 29999 named by the
- * checkout's root, below macOS's ephemeral range, so two checkouts, or the OS, rarely share one.
- */
-const devtoolsPortFrom = (root: string) => {
-  let hash = 0;
-  for (const char of root)
-    hash = (hash * 31 + (char.codePointAt(0) ?? 0)) >>> 0;
-  return 20_000 + (hash % 10_000);
-};
-
-const isFree = (port: number) =>
-  NodeSocketServer.make({ port, host: "127.0.0.1" }).pipe(
-    Effect.scoped,
-    Effect.isSuccess,
-  );
-
-/** The first free port from the one `root` names, for this checkout's DevTools server. */
-export const devtoolsPort = Effect.fn("DevServe.devtoolsPort")(function* (
-  root: string,
-) {
-  const start = devtoolsPortFrom(root);
-  for (let port = start; port < start + 100; port++)
-    if (yield* isFree(port)) return port;
-  return yield* new DevtoolsPortError({
-    message: `no free DevTools port from ${String(start)}`,
-  });
-});
+/** A free port for this checkout's DevTools server, whose plugin needs it up front. */
+export const devtoolsPort = NodeSocketServer.make({
+  port: 0,
+  host: "127.0.0.1",
+}).pipe(
+  Effect.map(({ address }) => ("port" in address ? address.port : undefined)),
+  Effect.scoped,
+);
 
 const DevtoolsMeta = Schema.fromJsonString(
   Schema.Struct({ url: Schema.String }),

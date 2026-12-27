@@ -24,6 +24,9 @@ import type { MenuOption } from "./cases.ts";
 export const loose = (component: unknown) =>
   component as ComponentType<Record<string, unknown>>;
 
+export const isWeekday = (date: Date) =>
+  date.getDay() !== 0 && date.getDay() !== 6;
+
 /** An SVG attribute as React names it: `stroke-width` is `strokeWidth`. */
 const reactName = (name: string) =>
   /^(?:aria|data)-/u.test(name)

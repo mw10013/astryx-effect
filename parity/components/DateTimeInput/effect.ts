@@ -3,28 +3,18 @@ import * as TimeField from "effect/ui/kit/TimeField";
 
 import { DateTimeInput } from "#astryx-effect/DateTimeInput.ts";
 import type { Renderers } from "#parity/effect.ts";
+import { TODAY } from "#parity/shared/cases.ts";
+import { isWeekday } from "#parity/shared/effect.ts";
 
-import { type DateTimeInputSpec, TODAY } from "./cases.ts";
+import type { DateTimeInputSpec } from "./cases.ts";
 
 const at = (iso: string) => DateTime.makeUnsafe(`${iso}Z`);
 const optional = (iso: string | undefined) =>
   iso === undefined ? undefined : at(iso);
 
-/** The port's constraint for a case's named one. */
-const constraintsOf = (rule: "weekdays" | undefined) =>
-  rule === undefined
-    ? undefined
-    : [
-        (date: DateTime.Utc) => {
-          const weekDay = DateTime.getPartUtc(date, "weekDay");
-          return weekDay !== 0 && weekDay !== 6;
-        },
-      ];
-
 const toPortDateTimeInput = ({
   weekStartsOn,
   dateConstraints,
-  numberOfMonths,
   value,
   min,
   max,
@@ -36,11 +26,10 @@ const toPortDateTimeInput = ({
 }: DateTimeInputSpec) => ({
   ...look,
   error,
-  dateConstraints: constraintsOf(dateConstraints),
+  dateConstraints: dateConstraints && [isWeekday],
   props: {
     date: {
       firstDayOfWeek: weekStartsOn,
-      months: numberOfMonths,
       value: optional(value) ?? null,
       today: at(`${TODAY}T00:00`),
       min: optional(min),

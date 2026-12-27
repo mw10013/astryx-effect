@@ -8,15 +8,13 @@
   <body>
     <div id="mounted"></div>
     <script type="module">
-      import * as Effect from "effect/Effect";
-      import * as Layer from "effect/Layer";
       import * as Schema from "effect/Schema";
-      import * as BrowserHost from "effect/ui/html/BrowserHost";
       import * as Html from "effect/ui/html/Html";
       import * as TimeField from "effect/ui/kit/TimeField";
       import * as UiSchema from "effect/ui/UiSchema";
 
       import { TimeInput } from "../../src/TimeInput.ts";
+      import { mount } from "../mount.ts";
 
       const { TimeOfDay } = TimeField;
 
@@ -53,10 +51,7 @@
           );
         },
       });
-      BrowserHost.mount(TimeInputs, {}, document.querySelector("#mounted"), {
-        head: false,
-        key: "time-inputs",
-      }).pipe(Layer.launch, Effect.runFork);
+      mount(TimeInputs);
     </script>
   </body>
 </html>

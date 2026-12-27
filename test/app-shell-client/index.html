@@ -8,10 +8,7 @@
   <body>
     <div id="mounted"></div>
     <script type="module">
-      import * as Effect from "effect/Effect";
-      import * as Layer from "effect/Layer";
       import * as Schema from "effect/Schema";
-      import * as BrowserHost from "effect/ui/html/BrowserHost";
       import * as Html from "effect/ui/html/Html";
       import * as UiSchema from "effect/ui/UiSchema";
 
@@ -20,6 +17,7 @@
       import { SideNavItem } from "../../src/SideNavItem.ts";
       import { TopNav } from "../../src/TopNav.ts";
       import { TopNavItem } from "../../src/TopNavItem.ts";
+      import { mount } from "../mount.ts";
 
       // `?topNav=content`, `?topNav=function`, `?topNav=items` (a TopNav with
       // an item) or no top nav; `?sideNav=none` drops the side nav.
@@ -88,10 +86,7 @@
           });
         },
       });
-      BrowserHost.mount(Shell, {}, document.querySelector("#mounted"), {
-        head: false,
-        key: "shell",
-      }).pipe(Layer.launch, Effect.runFork);
+      mount(Shell);
     </script>
   </body>
 </html>

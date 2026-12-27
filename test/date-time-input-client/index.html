@@ -9,15 +9,13 @@
     <div id="mounted"></div>
     <script type="module">
       import * as DateTime from "effect/DateTime";
-      import * as Effect from "effect/Effect";
-      import * as Layer from "effect/Layer";
       import * as Schema from "effect/Schema";
-      import * as BrowserHost from "effect/ui/html/BrowserHost";
       import * as Html from "effect/ui/html/Html";
       import * as TimeField from "effect/ui/kit/TimeField";
       import * as UiSchema from "effect/ui/UiSchema";
 
       import { DateTimeInput } from "../../src/DateTimeInput.ts";
+      import { mount } from "../mount.ts";
 
       const isReadOnly = new URLSearchParams(location.search).has("readonly");
 
@@ -80,12 +78,7 @@
             ),
           ),
       });
-      BrowserHost.mount(
-        DateTimeInputs,
-        {},
-        document.querySelector("#mounted"),
-        { head: false, key: "date-time-inputs" },
-      ).pipe(Layer.launch, Effect.runFork);
+      mount(DateTimeInputs);
     </script>
   </body>
 </html>

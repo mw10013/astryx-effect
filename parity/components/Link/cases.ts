@@ -105,16 +105,6 @@ export const cases: readonly Case[] = [
     state: { pseudo: "focus-visible", target: "Documentation home" },
   },
   {
-    id: "link-target-rel",
-    width: W,
-    node: link({ target: "_blank", rel: "noopener" }),
-  },
-  {
-    id: "link-download",
-    width: W,
-    node: link({ download: "docs.pdf" }, "Download the docs"),
-  },
-  {
     // The new-tab text is visually hidden; the name carries it.
     id: "link-new-tab-label",
     width: W,

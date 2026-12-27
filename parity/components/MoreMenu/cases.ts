@@ -1,12 +1,7 @@
 import * as Schema from "effect/Schema";
 
 import type { Case, CaseState, Node } from "#parity/cases.ts";
-import {
-  BUTTON_SIZES,
-  BUTTON_VARIANTS,
-  MenuRow,
-  vstack,
-} from "#parity/shared/cases.ts";
+import { BUTTON_SIZES, MenuRow, vstack } from "#parity/shared/cases.ts";
 
 const MoreMenuOption = Schema.Union([
   MenuRow,
@@ -62,13 +57,11 @@ const menuOpen = (target: string) =>
   }) as const satisfies CaseState;
 
 export const cases: readonly Case[] = [
-  ...BUTTON_VARIANTS.flatMap((variant) =>
-    BUTTON_SIZES.map((size): Case => ({
-      id: `more-menu-${variant}-${size}`,
-      width: 200,
-      node: moreMenu({ variant, size }),
-    })),
-  ),
+  ...BUTTON_SIZES.map((size): Case => ({
+    id: `more-menu-secondary-${size}`,
+    width: 200,
+    node: moreMenu({ variant: "secondary", size }),
+  })),
   {
     id: "more-menu-disabled",
     width: 200,

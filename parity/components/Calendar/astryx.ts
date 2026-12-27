@@ -2,11 +2,9 @@ import { Calendar } from "@astryxdesign/core/Calendar";
 import { createElement } from "react";
 
 import type { Renderers } from "#parity/astryx.ts";
-import { loose } from "#parity/shared/astryx.ts";
+import { isWeekday, loose } from "#parity/shared/astryx.ts";
 
 import type { CalendarSpec } from "./cases.ts";
-
-const isWeekday = (date: Date) => date.getDay() !== 0 && date.getDay() !== 6;
 
 const toAstryxCalendarProps = ({
   month,

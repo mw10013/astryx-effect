@@ -14,7 +14,8 @@
     "#astryx-effect/*": "./src/*",
     "#parity/*": "./parity/*",
     "#scripts/*": "./scripts/*",
-    "#site/*": "./site/*"
+    "#site/*": "./site/*",
+    "#test/*": "./test/*"
   },
   "exports": {
     "./package.json": "./package.json",

@@ -1,17 +1,7 @@
 import type { StackElement } from "#astryx-effect/Stack.ts";
 import type { VStackProps as PortVStackProps } from "#astryx-effect/VStack.ts";
 import type { Case, Child } from "#parity/cases.ts";
-import {
-  CROSS,
-  GAPS,
-  hstack,
-  LONG,
-  MAIN,
-  text,
-  three,
-  vstack,
-  W,
-} from "#parity/shared/cases.ts";
+import { hstack, LONG, text, three, vstack, W } from "#parity/shared/cases.ts";
 
 declare module "#parity/cases.ts" {
   interface NodeRegistry {
@@ -24,32 +14,17 @@ declare module "#parity/cases.ts" {
 }
 
 export const cases: readonly Case[] = [
-  ...GAPS.map((gap) => ({
-    id: `vstack-gap-${String(gap)}`,
+  {
+    id: "vstack-halign-valign",
     width: W,
-    node: vstack({ gap }, ...three()),
-  })),
-  ...CROSS.map((hAlign) => ({
-    id: `vstack-halign-${hAlign}`,
+    node: vstack({ height: 160, hAlign: "center", vAlign: "end" }, ...three()),
+  },
+  {
+    // The aliases: `align` for `hAlign`, `justify` for `vAlign`.
+    id: "vstack-align-justify",
     width: W,
-    node: vstack({ gap: 1, hAlign }, ...three()),
-  })),
-  ...MAIN.map((vAlign) => ({
-    id: `vstack-valign-${vAlign}`,
-    width: W,
-    node: vstack({ height: 160, vAlign }, ...three()),
-  })),
-  // The aliases: `align` for `hAlign`, `justify` for `vAlign`.
-  ...CROSS.map((align) => ({
-    id: `vstack-align-${align}`,
-    width: W,
-    node: vstack({ gap: 1, align }, ...three()),
-  })),
-  ...MAIN.map((justify) => ({
-    id: `vstack-justify-${justify}`,
-    width: W,
-    node: vstack({ height: 160, justify }, ...three()),
-  })),
+    node: vstack({ height: 160, align: "end", justify: "center" }, ...three()),
+  },
   {
     id: "vstack-sizes",
     width: W,

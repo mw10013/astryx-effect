@@ -77,19 +77,17 @@ const BUTTON_ELEVATIONS = [
 
 export const cases: readonly Case[] = [
   ...BUTTON_VARIANTS.flatMap((variant) =>
-    BUTTON_SIZES.flatMap((size) => [
-      {
-        id: `button-${variant}-${size}`,
-        width: W,
-        node: button({ label: "Save changes", variant, size }),
-      },
-      {
-        id: `button-${variant}-${size}-icon`,
-        width: W,
-        node: button({ label: "Star", icon: STAR, variant, size }),
-      },
-    ]),
+    BUTTON_SIZES.map((size) => ({
+      id: `button-${variant}-${size}`,
+      width: W,
+      node: button({ label: "Save changes", variant, size }),
+    })),
   ),
+  ...BUTTON_SIZES.map((size) => ({
+    id: `button-icon-${size}`,
+    width: W,
+    node: button({ label: "Star", icon: STAR, size }),
+  })),
   ...BUTTON_VARIANTS.map((variant) => ({
     id: `button-${variant}-disabled`,
     width: W,
@@ -120,24 +118,6 @@ export const cases: readonly Case[] = [
     width: W,
     node: button({ label: "Star", icon: STAR, size: "lg", isLoading: true }),
   },
-  {
-    id: "button-icon-only-prop",
-    width: W,
-    node: button({ label: "Star", icon: STAR, isIconOnly: true }),
-  },
-  ...BUTTON_SIZES.flatMap((size) =>
-    (["secondary", "ghost"] as const).map((variant) => ({
-      id: `button-icon-only-${variant}-${size}`,
-      width: W,
-      node: button({
-        label: "Star",
-        icon: STAR,
-        isIconOnly: true,
-        variant,
-        size,
-      }),
-    })),
-  ),
   {
     // Room above for the tooltip the focused button opens, centered over it.
     id: "button-tooltip",

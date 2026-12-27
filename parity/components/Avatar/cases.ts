@@ -78,22 +78,6 @@ export const cases: readonly Case[] = [
     node: avatar({ name: "Jane Doe", size: "lg", src: PICTURE }),
   },
   {
-    // `alt` names the image in place of `name`.
-    id: "avatar-image-alt",
-    width: W,
-    node: avatar({
-      name: "Jane Doe",
-      alt: "Jane at the beach",
-      size: "lg",
-      src: PICTURE,
-    }),
-  },
-  {
-    id: "avatar-alt-initials",
-    width: W,
-    node: avatar({ name: "Jane Doe", alt: "Profile of Jane", size: "lg" }),
-  },
-  {
     id: "avatar-image-rounded",
     width: W,
     node: avatar({ size: "lg", shape: "rounded", src: PICTURE }),

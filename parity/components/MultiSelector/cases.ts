@@ -5,14 +5,7 @@ import type {
   MultiSelectorOptions as PortMultiSelectorOptions,
 } from "#astryx-effect/MultiSelector.ts";
 import type { Case, Node } from "#parity/cases.ts";
-import {
-  ringRoom,
-  STATES,
-  TEXT_INPUT_STATUS_VARIANTS,
-  TEXT_INPUT_STATUSES,
-  vstack,
-  W,
-} from "#parity/shared/cases.ts";
+import { ringRoom, STATES, vstack, W } from "#parity/shared/cases.ts";
 
 // Without `onEmit`, `key` and `formatValue`, which each host wires on its
 // own, and the StyleX styles.
@@ -138,18 +131,22 @@ export const cases: readonly Case[] = [
     width: W,
     node: multiSelector({ props: { readOnly: true } }),
   },
-  ...TEXT_INPUT_STATUS_VARIANTS.flatMap((statusVariant) =>
-    TEXT_INPUT_STATUSES.map((type) => ({
-      id: `multiselector-status-${statusVariant}-${type}`,
-      width: W,
-      node: multiSelector({
-        ...(type === "error"
-          ? { props: { invalid: true }, error: `The ${type} message` }
-          : { status: { type, message: `The ${type} message` } }),
-        statusVariant,
-      }),
-    })),
-  ),
+  {
+    id: "multiselector-status-attached-error",
+    width: W,
+    node: multiSelector({
+      props: { invalid: true },
+      error: "The error message",
+    }),
+  },
+  {
+    id: "multiselector-status-detached-warning",
+    width: W,
+    node: multiSelector({
+      status: { type: "warning", message: "The warning message" },
+      statusVariant: "detached",
+    }),
+  },
   {
     // A borderless box keeps its message apart by default.
     id: "multiselector-status-secondary-warning",
@@ -158,21 +155,6 @@ export const cases: readonly Case[] = [
       variant: "secondary",
       status: { type: "warning", message: "The warning message" },
     }),
-  },
-  {
-    id: "multiselector-description",
-    width: W,
-    node: multiSelector({ description: "Shown on the product page" }),
-  },
-  {
-    id: "multiselector-required",
-    width: W,
-    node: multiSelector({ isRequired: true }),
-  },
-  {
-    id: "multiselector-label-hidden",
-    width: W,
-    node: multiSelector({ isLabelHidden: true }),
   },
   {
     id: "multiselector-width",

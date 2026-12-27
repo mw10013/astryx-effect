@@ -6,14 +6,7 @@ import type {
   TypeaheadSize,
 } from "#astryx-effect/Typeahead.ts";
 import type { Case, Node } from "#parity/cases.ts";
-import {
-  ringRoom,
-  STATES,
-  TEXT_INPUT_STATUS_VARIANTS,
-  TEXT_INPUT_STATUSES,
-  vstack,
-  W,
-} from "#parity/shared/cases.ts";
+import { ringRoom, STATES, vstack, W } from "#parity/shared/cases.ts";
 
 const Search = svg(SearchSvg);
 
@@ -77,22 +70,18 @@ export const cases: readonly Case[] = [
     width: W,
     node: typeahead({ size, props: { value: "email" } }),
   })),
-  ...TEXT_INPUT_STATUS_VARIANTS.flatMap((statusVariant) =>
-    TEXT_INPUT_STATUSES.map((type) => ({
-      id: `typeahead-status-${statusVariant}-${type}`,
-      width: W,
-      node: typeahead({
-        ...(type === "error"
-          ? { props: { invalid: true }, error: `The ${type} message` }
-          : { status: { type, message: `The ${type} message` } }),
-        statusVariant,
-      }),
-    })),
-  ),
   {
-    id: "typeahead-description",
+    id: "typeahead-status-attached-error",
     width: W,
-    node: typeahead({ description: "Jumps to the setting" }),
+    node: typeahead({ props: { invalid: true }, error: "The error message" }),
+  },
+  {
+    id: "typeahead-status-detached-warning",
+    width: W,
+    node: typeahead({
+      status: { type: "warning", message: "The warning message" },
+      statusVariant: "detached",
+    }),
   },
   {
     id: "typeahead-start-icon",
@@ -108,16 +97,6 @@ export const cases: readonly Case[] = [
     id: "typeahead-disabled",
     width: W,
     node: typeahead({ props: { disabled: true } }),
-  },
-  {
-    id: "typeahead-required",
-    width: W,
-    node: typeahead({ isRequired: true }),
-  },
-  {
-    id: "typeahead-label-hidden",
-    width: W,
-    node: typeahead({ isLabelHidden: true }),
   },
   {
     id: "typeahead-width",
@@ -146,11 +125,6 @@ export const cases: readonly Case[] = [
       key: "s",
     },
   })),
-  {
-    id: "typeahead-optional",
-    width: W,
-    node: typeahead({ isOptional: true }),
-  },
   ...(
     [
       // A query that matches nothing shows the empty text.

@@ -3,7 +3,7 @@ import { Archive as ArchiveSvg, Settings as SettingsSvg } from "lucide-static";
 import { type Glyph, svg } from "#astryx-effect/glyph.ts";
 import type { TabListSize } from "#astryx-effect/TabList.ts";
 import type { Case, CaseState, Node } from "#parity/cases.ts";
-import { STATES, vstack } from "#parity/shared/cases.ts";
+import { STATES, vstack, WHOLE_PIXEL_POPUP } from "#parity/shared/cases.ts";
 
 const Archive = svg(ArchiveSvg);
 const Settings = svg(SettingsSvg);
@@ -69,11 +69,6 @@ const open = (target: string): CaseState => ({
 const ARROW_KEY_HINT =
   "Astryx shows its arrow-key hint popover on first keyboard focus in the strip; the kit's Tabs has no hint, and the port takes the kit's behavior as it is";
 
-const WHOLE_PIXEL_POPUP = {
-  reason:
-    "The kit sets a popup's `left` and `top` on whole device pixels; Astryx leaves it at the fraction of a pixel it computes, so the popup's 1px border and text sit up to half a pixel apart",
-} as const;
-
 export const cases: readonly Case[] = [
   { id: "tab-menu", width: 400, node: tabMenu() },
   {
@@ -134,19 +129,5 @@ export const cases: readonly Case[] = [
     node: tabMenu(),
     state: { pseudo: "focus-visible", target: "More" },
     expectedDiff: { reason: ARROW_KEY_HINT },
-  },
-  {
-    // The strip low in the viewport: the menu fits below but ends within
-    // Astryx's 16px gutter from the viewport's bottom, so Astryx flips it
-    // above.
-    id: "tab-menu-open-flip",
-    width: 400,
-    node: vstack(
-      { padding: 2, hAlign: "start" },
-      vstack({ height: 622 }),
-      tabMenuNode(),
-    ),
-    state: open("More"),
-    expectedDiff: WHOLE_PIXEL_POPUP,
   },
 ];

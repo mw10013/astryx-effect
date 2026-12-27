@@ -7,16 +7,14 @@
   <body>
     <div id="mounted"></div>
     <script type="module">
-      import * as Effect from "effect/Effect";
-      import * as Layer from "effect/Layer";
       import * as Schema from "effect/Schema";
-      import * as BrowserHost from "effect/ui/html/BrowserHost";
       import * as Html from "effect/ui/html/Html";
       import * as UiSchema from "effect/ui/UiSchema";
 
       import { Button } from "../../src/Button.ts";
       import { List } from "../../src/List.ts";
       import { Table } from "../../src/Table.ts";
+      import { mount } from "../mount.ts";
 
       const Message = UiSchema.TaggedEnum({
         PressedDone: {},
@@ -59,10 +57,7 @@
             }),
           ),
       });
-      BrowserHost.mount(App, {}, document.querySelector("#mounted"), {
-        head: false,
-        key: "app",
-      }).pipe(Layer.launch, Effect.runFork);
+      mount(App);
     </script>
   </body>
 </html>

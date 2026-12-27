@@ -44,6 +44,29 @@ const tags = (html: string, tag: string) =>
 const attr = (tag: string, name: string) =>
   new RegExp(`\\s${name}="([^"]*)"`, "u").exec(tag)?.[1];
 
+const card = HtmlLocator.role("tooltip");
+
+/** The transparent column where row `index` of series `series` is nearest. */
+const column = (props: ChartProps, index: number, series = 0) => {
+  const hit = hoverColumns(layout(props, null)).find(
+    (each) => each.index === index && each.series === series,
+  );
+  return Locator.and(
+    Locator.attr("fill", "transparent"),
+    Locator.attr("x", String(hit?.x0)),
+  );
+};
+
+/** Acknowledges the card's mount, placed against the hovered point. */
+const placed = (s: HtmlScene.Steps<typeof Chart>) => {
+  const anchor = s.get(
+    Locator.and(Locator.tag("rect"), Locator.attr("fill", "none")),
+  );
+  return s.expectMount(
+    Positioning.TrackPosition(placeTooltipArgs(anchor.attrs?.id ?? "")),
+  );
+};
+
 describe("Chart on the server, before a width is measured", () => {
   it.effect(
     "is a named image as wide as the plot, the margins outside it",
@@ -302,17 +325,6 @@ describe("Chart's area, bar and dot marks on the server", () => {
 
 describe("Chart hover", () => {
   const TOOLTIP: ChartProps = { ...PROPS, tooltip: true };
-  const card = HtmlLocator.role("tooltip");
-  /** The transparent column where row `index` of series `series` is nearest. */
-  const column = (props: ChartProps, index: number, series = 0) => {
-    const hit = hoverColumns(layout(props, null)).find(
-      (each) => each.index === index && each.series === series,
-    );
-    return Locator.and(
-      Locator.attr("fill", "transparent"),
-      Locator.attr("x", String(hit?.x0)),
-    );
-  };
 
   it.effect("draws a column per point to hover only with a tooltip", () =>
     Effect.gen(function* () {
@@ -340,16 +352,6 @@ describe("Chart hover", () => {
         ),
         HtmlMount.Size(),
       );
-
-  /** Acknowledges the card's mount, placed against the hovered point. */
-  const placed = (s: HtmlScene.Steps<typeof Chart>) => {
-    const anchor = s.get(
-      Locator.and(Locator.tag("rect"), Locator.attr("fill", "none")),
-    );
-    return s.expectMount(
-      Positioning.TrackPosition(placeTooltipArgs(anchor.attrs?.id ?? "")),
-    );
-  };
 
   it.effect(
     "shows the row the pointer enters, and hides it as the pointer leaves the plot",
@@ -528,24 +530,12 @@ describe("Chart's legend, title and data table", () => {
           formatXValue: shortDate,
           tooltip: true,
         };
-        const [, second] = hoverColumns(layout(props, null));
         const s = yield* HtmlScene.make(Chart, props);
         s.expectMount(HtmlMount.Size())
-          .fire(
-            Locator.and(
-              Locator.attr("fill", "transparent"),
-              Locator.attr("x", String(second?.x0)),
-            ),
-            "pointerenter",
-          )
-          .expect(HtmlLocator.role("tooltip"))
+          .fire(column(props, 1), "pointerenter")
+          .expect(card)
           .toHaveText(/^Mar 2\s*€2\.3K$/u);
-        const anchor = s.get(
-          Locator.and(Locator.tag("rect"), Locator.attr("fill", "none")),
-        );
-        s.expectMount(
-          Positioning.TrackPosition(placeTooltipArgs(anchor.attrs?.id ?? "")),
-        );
+        placed(s);
       }),
   );
 });
@@ -595,25 +585,12 @@ describe("Chart's utility marks", () => {
     () =>
       Effect.gen(function* () {
         const props: ChartProps = { ...RANGES, tooltip: true };
-        const [first] = hoverColumns(layout(props, null));
-        assert.strictEqual(first?.series, 0);
         const s = yield* HtmlScene.make(Chart, props);
         s.expectMount(HtmlMount.Size())
-          .fire(
-            Locator.and(
-              Locator.attr("fill", "transparent"),
-              Locator.attr("x", String(first?.x0)),
-            ),
-            "pointerenter",
-          )
-          .expect(HtmlLocator.role("tooltip"))
+          .fire(column(props, 0), "pointerenter")
+          .expect(card)
           .toHaveText(/^Mon\s*12$/u);
-        const anchor = s.get(
-          Locator.and(Locator.tag("rect"), Locator.attr("fill", "none")),
-        );
-        s.expectMount(
-          Positioning.TrackPosition(placeTooltipArgs(anchor.attrs?.id ?? "")),
-        );
+        placed(s);
       }),
   );
 });

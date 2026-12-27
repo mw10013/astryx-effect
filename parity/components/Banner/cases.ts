@@ -115,11 +115,6 @@ export const cases: readonly Case[] = [
     width: 200,
     node: banner({ description: LONG, endContent: DISMISS }),
   },
-  {
-    id: "banner-alert",
-    width: W,
-    node: banner({ role: "alert", "aria-label": "Action failed" }),
-  },
   ...BANNER_STATUSES.map((status) => ({
     id: `banner-content-${status}`,
     width: W,

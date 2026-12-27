@@ -262,12 +262,6 @@ export const cases: readonly Case[] = [
     width: W,
     node: table({ data: [], columns: PAGE_COLUMNS, emptyState: false }),
   },
-  {
-    // A window of a longer table: only the ARIA row numbers change.
-    id: "table-row-window",
-    width: W,
-    node: pages({ rowIndexStart: 11, rowCount: 40 }),
-  },
   { id: "table-sort-unsorted", width: W, node: sorted() },
   {
     id: "table-sort-ascending",

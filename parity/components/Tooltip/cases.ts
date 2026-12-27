@@ -1,5 +1,9 @@
 import type { Case, Node, NodeOf } from "#parity/cases.ts";
-import { LONG_TOOLTIP, vstack } from "#parity/shared/cases.ts";
+import {
+  LONG_TOOLTIP,
+  vstack,
+  WHOLE_PIXEL_POPUP,
+} from "#parity/shared/cases.ts";
 
 /**
  * A tooltip around a button, which the case opens with keyboard focus on the
@@ -51,11 +55,6 @@ const tooltipNode = (props: Partial<TooltipProps> = {}): Node => ({
   },
   children: [],
 });
-
-const WHOLE_PIXEL_POPUP = {
-  reason:
-    "The kit sets a popup's `left` and `top` on whole device pixels; Astryx leaves it at the fraction of a pixel it computes, so the popup's 1px border and text sit up to half a pixel apart",
-} as const;
 
 const focusCases: readonly Case[] = (
   [

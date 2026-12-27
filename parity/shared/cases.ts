@@ -2,9 +2,7 @@
  * The case builders and constants several components' cases share. A
  * component's own live in its folder, `components/<Name>/cases.ts`.
  */
-import { spacingStepToToken } from "@astryxdesign/core/Layout/padding.stylex";
 import type {
-  SpacingStep,
   StackCrossAlignment,
   StackMainAlignment,
 } from "@astryxdesign/core/Stack/stack.stylex";
@@ -15,7 +13,13 @@ import type {
   TextInputStatusType,
   TextInputStatusVariant,
 } from "#astryx-effect/TextInput.ts";
-import type { Child, Node, NodeOf, PseudoState } from "#parity/cases.ts";
+import type {
+  Child,
+  ExpectedDiff,
+  Node,
+  NodeOf,
+  PseudoState,
+} from "#parity/cases.ts";
 
 /** The width most cases draw in, in pixels. */
 export const W = 320;
@@ -58,10 +62,6 @@ export const vstack = (
 export const ringRoom = (child: Node): Node =>
   vstack({ padding: 2, hAlign: "start" }, child);
 
-// The stacks'. The record's keys are the steps as strings, "0.5" among them.
-export const GAPS = Object.keys(spacingStepToToken)
-  .map(Number)
-  .toSorted((a, b) => a - b) as SpacingStep[];
 export const CROSS = [
   "start",
   "center",
@@ -145,3 +145,12 @@ export const ACTIONS = [
   { type: "divider" },
   { value: "trash", label: "Move to Trash", variant: "destructive" },
 ] as const satisfies readonly MenuOption[];
+
+export const WHOLE_PIXEL_POPUP = {
+  reason:
+    "The kit sets a popup's `left` and `top` on whole device pixels; Astryx leaves it at the fraction of a pixel it computes, so the popup's 1px border and text sit up to half a pixel apart",
+} as const satisfies ExpectedDiff;
+
+export const TODAY = "2026-01-01";
+export const calendarRoom = (child: Node): Node =>
+  vstack({ padding: 2, hAlign: "start", minHeight: 420 }, child);

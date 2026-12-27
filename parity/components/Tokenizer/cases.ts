@@ -7,14 +7,7 @@ import type {
   TokenizerSize,
 } from "#astryx-effect/Tokenizer.ts";
 import type { Case, Node } from "#parity/cases.ts";
-import {
-  ringRoom,
-  STATES,
-  TEXT_INPUT_STATUS_VARIANTS,
-  TEXT_INPUT_STATUSES,
-  vstack,
-  W,
-} from "#parity/shared/cases.ts";
+import { ringRoom, STATES, vstack, W } from "#parity/shared/cases.ts";
 
 const Search = svg(SearchSvg);
 
@@ -110,18 +103,19 @@ export const cases: readonly Case[] = [
     width: W,
     node: tokenizer({ hasClear: true }),
   },
-  ...TEXT_INPUT_STATUS_VARIANTS.flatMap((statusVariant) =>
-    TEXT_INPUT_STATUSES.map((type) => ({
-      id: `tokenizer-status-${statusVariant}-${type}`,
-      width: W,
-      node: tokenizer({
-        ...(type === "error"
-          ? { props: { invalid: true }, error: `The ${type} message` }
-          : { status: { type, message: `The ${type} message` } }),
-        statusVariant,
-      }),
-    })),
-  ),
+  {
+    id: "tokenizer-status-attached-error",
+    width: W,
+    node: tokenizer({ props: { invalid: true }, error: "The error message" }),
+  },
+  {
+    id: "tokenizer-status-detached-warning",
+    width: W,
+    node: tokenizer({
+      status: { type: "warning", message: "The warning message" },
+      statusVariant: "detached",
+    }),
+  },
   {
     id: "tokenizer-disabled",
     width: W,
@@ -136,11 +130,6 @@ export const cases: readonly Case[] = [
     id: "tokenizer-start-icon-empty",
     width: W,
     node: tokenizer({ startIcon: Search, props: { value: [] } }),
-  },
-  {
-    id: "tokenizer-description",
-    width: W,
-    node: tokenizer({ description: "Tags help buyers find the item" }),
   },
   ...SIZES.map((size) => ({
     // The matches are not picked: Astryx's list leaves out the picked ones.

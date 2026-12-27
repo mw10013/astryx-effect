@@ -8,10 +8,7 @@
   <body>
     <div id="mounted"></div>
     <script type="module">
-      import * as Effect from "effect/Effect";
-      import * as Layer from "effect/Layer";
       import * as Schema from "effect/Schema";
-      import * as BrowserHost from "effect/ui/html/BrowserHost";
       import * as Html from "effect/ui/html/Html";
       import * as UiSchema from "effect/ui/UiSchema";
 
@@ -19,6 +16,7 @@
       import "@astryxdesign/core/astryx.css";
       import { InfoTip } from "../../src/InfoTip.ts";
       import { Table } from "../../src/Table.ts";
+      import { mount } from "../mount.ts";
 
       const SortEntry = Schema.Struct({
         sortKey: Schema.String,
@@ -69,10 +67,7 @@
             ),
           ),
       });
-      BrowserHost.mount(Sorted, {}, document.querySelector("#mounted"), {
-        head: false,
-        key: "sorted",
-      }).pipe(Layer.launch, Effect.runFork);
+      mount(Sorted);
     </script>
   </body>
 </html>

@@ -1,5 +1,5 @@
 import type { Case, CaseState, Node } from "#parity/cases.ts";
-import { vstack, W } from "#parity/shared/cases.ts";
+import { vstack, W, WHOLE_PIXEL_POPUP } from "#parity/shared/cases.ts";
 
 /**
  * A hover card around a text trigger. Astryx's text trigger is a `<span>`
@@ -47,11 +47,6 @@ const hoverCard = (props: Partial<HoverCardProps> = {}): Node =>
     { height: 200, vAlign: "center", hAlign: "center", padding: 2 },
     hoverCardNode(props),
   );
-
-const WHOLE_PIXEL_POPUP = {
-  reason:
-    "The kit sets a popup's `left` and `top` on whole device pixels; Astryx leaves it at the fraction of a pixel it computes, so the popup's 1px border and text sit up to half a pixel apart",
-} as const;
 
 const OPEN = {
   pseudo: "focus-visible",

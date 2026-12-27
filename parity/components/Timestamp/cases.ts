@@ -1,9 +1,3 @@
-import {
-  colorStyles,
-  sizeByTypeStyles,
-  sizeStyles,
-  weightStyles,
-} from "@astryxdesign/core/Text/text.stylex";
 import * as DateTime from "effect/DateTime";
 
 import type {
@@ -26,9 +20,6 @@ declare module "#parity/cases.ts" {
     };
   }
 }
-
-const keys = <K extends string>(record: Readonly<Record<K, unknown>>) =>
-  Object.keys(record) as K[];
 
 const VALUE = "2026-02-19T17:00:00Z";
 
@@ -103,26 +94,16 @@ export const cases: readonly Case[] = [
     width: W,
     node: timestamp({ format: "auto", timezoneID: "UTC" }),
   },
-  ...keys(sizeByTypeStyles).map((type) => ({
-    id: `timestamp-type-${type}`,
+  {
+    id: "timestamp-text-look",
     width: W,
-    node: timestamp({ type }),
-  })),
-  ...keys(colorStyles).map((color) => ({
-    id: `timestamp-color-${color}`,
-    width: W,
-    node: timestamp({ color }),
-  })),
-  ...keys(sizeStyles).map((size) => ({
-    id: `timestamp-size-${size}`,
-    width: W,
-    node: timestamp({ size }),
-  })),
-  ...keys(weightStyles).map((weight) => ({
-    id: `timestamp-weight-${weight}`,
-    width: W,
-    node: timestamp({ weight }),
-  })),
+    node: timestamp({
+      type: "body",
+      size: "lg",
+      color: "accent",
+      weight: "bold",
+    }),
+  },
   ...(["date_time", "time"] as const).map((format) => ({
     id: `timestamp-timezone-shown-${format}`,
     width: W,

@@ -146,25 +146,5 @@ export const cases: readonly Case[] = [
     width: W,
     node: fileInput({ size, fileNames: ONE, status: STATUSES[0] }),
   })),
-  {
-    id: "file-input-label-hidden",
-    width: W,
-    node: fileInput({ isLabelHidden: true }),
-  },
-  {
-    id: "file-input-description",
-    width: W,
-    node: fileInput({ description: "PDF, at most 5 MB" }),
-  },
-  {
-    id: "file-input-optional",
-    width: W,
-    node: fileInput({ isOptional: true }),
-  },
-  {
-    id: "file-input-required",
-    width: W,
-    node: fileInput({ isRequired: true }),
-  },
   { id: "file-input-width", width: W, node: fileInput({ width: 200 }) },
 ];

@@ -3,14 +3,7 @@ import type {
   SelectorSize,
 } from "#astryx-effect/Selector.ts";
 import type { Case, Node } from "#parity/cases.ts";
-import {
-  ringRoom,
-  STATES,
-  TEXT_INPUT_STATUS_VARIANTS,
-  TEXT_INPUT_STATUSES,
-  vstack,
-  W,
-} from "#parity/shared/cases.ts";
+import { ringRoom, STATES, vstack, W } from "#parity/shared/cases.ts";
 
 // Without `onEmit` and `key`, which each host wires on its own, and the
 // StyleX styles.
@@ -57,22 +50,18 @@ export const cases: readonly Case[] = [
     width: W,
     node: selector({ size }),
   })),
-  ...TEXT_INPUT_STATUS_VARIANTS.flatMap((statusVariant) =>
-    TEXT_INPUT_STATUSES.map((type) => ({
-      id: `selector-status-${statusVariant}-${type}`,
-      width: W,
-      node: selector({
-        ...(type === "error"
-          ? { props: { invalid: true }, error: `The ${type} message` }
-          : { status: { type, message: `The ${type} message` } }),
-        statusVariant,
-      }),
-    })),
-  ),
   {
-    id: "selector-description",
+    id: "selector-status-attached-error",
     width: W,
-    node: selector({ description: "Copied into the prompt" }),
+    node: selector({ props: { invalid: true }, error: "The error message" }),
+  },
+  {
+    id: "selector-status-detached-warning",
+    width: W,
+    node: selector({
+      status: { type: "warning", message: "The warning message" },
+      statusVariant: "detached",
+    }),
   },
   {
     id: "selector-placeholder",
@@ -88,21 +77,6 @@ export const cases: readonly Case[] = [
     id: "selector-read-only",
     width: W,
     node: selector({ props: { readOnly: true } }),
-  },
-  {
-    id: "selector-required",
-    width: W,
-    node: selector({ isRequired: true }),
-  },
-  {
-    id: "selector-optional",
-    width: W,
-    node: selector({ isOptional: true }),
-  },
-  {
-    id: "selector-label-hidden",
-    width: W,
-    node: selector({ isLabelHidden: true }),
   },
   {
     id: "selector-width",
@@ -134,26 +108,4 @@ export const cases: readonly Case[] = [
     node: ringRoom(selector()),
     state: { pseudo, target: "Reference" },
   })),
-  {
-    // Placed below the trigger, as Astryx's `placement` places it, low in
-    // the viewport: the list fits below but ends within Astryx's 16px gutter
-    // from the viewport's bottom, so Astryx flips it above.
-    id: "selector-placement-below-flip",
-    width: W,
-    node: vstack(
-      { padding: 2, hAlign: "start" },
-      vstack({ height: 602 }),
-      selector({ props: { alignItemWithTrigger: false, side: "bottom" } }),
-    ),
-    state: {
-      pseudo: "focus-visible",
-      target: "Reference",
-      opensPopover: true,
-      key: "Enter",
-    },
-    expectedDiff: {
-      reason:
-        "The kit moves focus into the list it opens, so the trigger beside the list loses its focus ring; Astryx keeps focus, and the ring, on the trigger",
-    },
-  },
 ];

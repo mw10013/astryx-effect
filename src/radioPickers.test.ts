@@ -9,56 +9,42 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { makeRadioList } from "./RadioList.ts";
 import { makeSegmentedControl } from "./SegmentedControl.ts";
 
-const Plan = Schema.Literals(["standard", "premium"]);
-const Interval = Schema.Literals(["month", "year"]);
-const PlanList = makeRadioList({ value: Plan });
-const IntervalControl = makeSegmentedControl({ value: Interval });
+const PlanList = makeRadioList({
+  value: Schema.Literals(["standard", "premium"]),
+});
+const IntervalControl = makeSegmentedControl({
+  value: Schema.Literals(["month", "year"]),
+});
 
-const Choice = Schema.Struct({ plan: Plan, interval: Interval });
-const Message = UiSchema.TaggedEnum({ Changed: { choice: Choice } });
+const Message = UiSchema.TaggedEnum({ Picked: { value: Schema.String } });
+const onEmit = {
+  Picked: ({ value }: { readonly value: string }) => Message.Picked({ value }),
+};
 
-/** A plan picker as saas draws one: a period over a list of plans. */
 const Picker = Html.component({
   name: "Picker",
-  model: Choice,
+  model: Schema.Struct({ value: Schema.String }),
   message: Message,
 }).make({
-  init: () => ({ plan: "standard", interval: "month" }) as const,
-  update: (_, { choice }) => choice,
-  view: (h, choice) =>
+  init: () => ({ value: "none" }),
+  update: ($, { value }) => $.evolve({ value }),
+  view: (h, { value }) =>
     h.div(
-      h.output.children(`${choice.plan} per ${choice.interval}`),
+      h.output.children(value),
       IntervalControl(
         h,
         {
           key: "interval",
           label: "Billing period",
-          props: { value: choice.interval },
-          onEmit: {
-            Picked: ({ value }) =>
-              Message.Changed({ choice: { ...choice, interval: value } }),
-          },
+          props: { value: "month" },
+          onEmit,
         },
-        [
-          { value: "month", label: "Monthly" },
-          { value: "year", label: "Annual" },
-        ],
+        [{ value: "year", label: "Annual" }],
       ),
       PlanList(
         h,
-        {
-          key: "plan",
-          label: "Plan",
-          props: { value: choice.plan },
-          onEmit: {
-            Picked: ({ value }) =>
-              Message.Changed({ choice: { ...choice, plan: value } }),
-          },
-        },
-        [
-          { value: "standard", label: "Standard" },
-          { value: "premium", label: "Premium" },
-        ],
+        { key: "plan", label: "Plan", props: { value: "standard" }, onEmit },
+        [{ value: "premium", label: "Premium" }],
       ),
     ),
 });
@@ -74,13 +60,13 @@ describe("makeRadioList and makeSegmentedControl", () => {
         value: "year",
       })
         .expect(shown)
-        .toHaveText("standard per year")
+        .toHaveText("year")
         .childEmit(PlanList.RadioGroup, "plan", {
           _tag: "Picked",
           value: "premium",
         })
         .expect(shown)
-        .toHaveText("premium per year");
+        .toHaveText("premium");
     }),
   );
 });

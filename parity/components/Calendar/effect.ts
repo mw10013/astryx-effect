@@ -1,26 +1,17 @@
-import * as DateTime from "effect/DateTime";
-
 import { Calendar } from "#astryx-effect/Calendar.ts";
 import type { Renderers } from "#parity/effect.ts";
+import { TODAY } from "#parity/shared/cases.ts";
+import { day, isWeekday, optionalDay } from "#parity/shared/effect.ts";
 
-import { type CalendarSpec, TODAY } from "./cases.ts";
-
-const day = (iso: string) => DateTime.makeUnsafe(`${iso}T00:00:00Z`);
-const optional = (iso: string | undefined) =>
-  iso === undefined ? undefined : day(iso);
-
-const isWeekday = (date: DateTime.Utc) => {
-  const weekday = DateTime.getPartUtc(date, "weekDay");
-  return weekday !== 0 && weekday !== 6;
-};
+import type { CalendarSpec } from "./cases.ts";
 
 const toPortCalendar = (spec: CalendarSpec) => {
   const grid = {
     month: day(spec.month),
     months: spec.numberOfMonths,
     today: day(TODAY),
-    min: optional(spec.min),
-    max: optional(spec.max),
+    min: optionalDay(spec.min),
+    max: optionalDay(spec.max),
     firstDayOfWeek: spec.weekStartsOn,
   };
   const look = {

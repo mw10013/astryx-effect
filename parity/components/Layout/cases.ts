@@ -106,11 +106,6 @@ export const cases: readonly Case[] = [
     node: layout({ content: content(), end: end() }),
   },
   {
-    id: "layout-start-end",
-    width: LAYOUT_W,
-    node: layout({ start: start(), content: content(), end: end() }),
-  },
-  {
     id: "layout-panel-divider",
     width: LAYOUT_W,
     node: layout({

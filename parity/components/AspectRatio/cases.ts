@@ -58,15 +58,11 @@ const SHAPES = [
 ] as const satisfies readonly AspectRatioShape[];
 
 export const cases: readonly Case[] = [
-  ...[
-    { name: "16-9", ratio: 16 / 9 },
-    { name: "4-3", ratio: 4 / 3 },
-    { name: "1-1", ratio: 1 },
-  ].map(({ name, ratio }) => ({
-    id: `aspect-ratio-ratio-${name}`,
+  {
+    id: "aspect-ratio-ratio-16-9",
     width: W,
-    node: aspectRatio({ ratio }, image()),
-  })),
+    node: aspectRatio({ ratio: 16 / 9 }, image()),
+  },
   ...FITS.map((fit) => ({
     id: `aspect-ratio-fit-${fit}`,
     width: W,

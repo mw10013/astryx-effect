@@ -1,3 +1,5 @@
+import { parseSync } from "vite";
+
 /**
  * One provenance comment in a port: the Astryx version it names and the
  * Astryx source paths, relative to `@astryxdesign/core/src`, that it says the
@@ -13,8 +15,6 @@ const COMMENT_LINE = /^\s*(?:\/\/|\/\*\*?|\*)/u;
 const COMMENT_PREFIX = /^\s*(?:\/\/|\/\*\*?|\*\/?)\s?/u;
 const MARKER = /(?:copied|ported) from\s+Astryx\s+(?<version>\d+\.\d+\.\d+)/giu;
 const ASTRYX_PATH = /`(?<path>[\w-]+(?:\/[\w.-]+)+\.tsx?)`/gu;
-const STYLEX_CALL =
-  /^(?:export )?const \w+[^=\n]* =\s+stylex\.\w+(?:<[^(\n]*>)?\(/gmu;
 
 /**
  * The provenance comments in one port file's source. Each runs from its
@@ -55,40 +55,28 @@ export function parseProvenance(source: string): readonly Provenance[] {
   return found;
 }
 
-/** The index just past the `)` that closes the `(` before `open`, skipping strings and comments. */
-const closingParen = (source: string, open: number) => {
-  let depth = 1;
-  let index = open;
-  while (index < source.length && depth > 0) {
-    const char = source[index];
-    if (char === "/" && source[index + 1] === "/")
-      index = source.indexOf("\n", index);
-    else if (char === "/" && source[index + 1] === "*") {
-      const close = source.indexOf("*/", index);
-      index = close === -1 ? -1 : close + 1;
-    } else if (char === '"' || char === "'" || char === "`") {
-      index++;
-      while (index < source.length && source[index] !== char)
-        index += source[index] === "\\" ? 2 : 1;
-    } else if (char === "(") depth++;
-    else if (char === ")") depth--;
-    if (index < 0) return source.length;
-    index++;
-  }
-  return index;
-};
-
 /**
  * The top-level StyleX declarations in an Astryx source file
  * (`const styles = stylex.create({...})`, `defineVars`, `defineMarker` and the
  * like), each whole and in source order: the parts a port copies.
  */
 export function stylexBlocks(source: string): readonly string[] {
-  return [...source.matchAll(STYLEX_CALL)].map((match) => {
-    const end = closingParen(source, match.index + match[0].length);
-    const lineEnd = source.indexOf("\n", end);
-    return source.slice(match.index, lineEnd === -1 ? undefined : lineEnd);
-  });
+  return parseSync("astryx.tsx", source)
+    .program.body.filter((node) => {
+      const statement =
+        node.type === "ExportNamedDeclaration" ? node.declaration : node;
+      return (
+        statement?.type === "VariableDeclaration" &&
+        statement.declarations.some(
+          ({ init }) =>
+            init?.type === "CallExpression" &&
+            init.callee.type === "MemberExpression" &&
+            init.callee.object.type === "Identifier" &&
+            init.callee.object.name === "stylex",
+        )
+      );
+    })
+    .map(({ start, end }) => source.slice(start, end));
 }
 
 /**
@@ -96,28 +84,11 @@ export function stylexBlocks(source: string): readonly string[] {
  * versions that differ only in their comments compare equal.
  */
 export function withoutComments(block: string): string {
-  let code = "";
-  let index = 0;
-  while (index < block.length) {
-    const char = block[index];
-    if (char === "/" && block[index + 1] === "/") {
-      const end = block.indexOf("\n", index);
-      index = end === -1 ? block.length : end;
-    } else if (char === "/" && block[index + 1] === "*") {
-      const close = block.indexOf("*/", index);
-      index = close === -1 ? block.length : close + 2;
-    } else if (char === '"' || char === "'" || char === "`") {
-      let end = index + 1;
-      while (end < block.length && block[end] !== char)
-        end += block[end] === "\\" ? 2 : 1;
-      code += block.slice(index, end + 1);
-      index = end + 1;
-    } else {
-      code += char;
-      index++;
-    }
-  }
-  return code
+  return parseSync("astryx.tsx", block)
+    .comments.reduceRight(
+      (code, { start, end }) => code.slice(0, start) + code.slice(end),
+      block,
+    )
     .split("\n")
     .map((line) => line.trimEnd())
     .filter((line) => line !== "")

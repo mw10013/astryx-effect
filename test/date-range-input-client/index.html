@@ -9,14 +9,12 @@
     <div id="mounted"></div>
     <script type="module">
       import * as DateTime from "effect/DateTime";
-      import * as Effect from "effect/Effect";
-      import * as Layer from "effect/Layer";
       import * as Schema from "effect/Schema";
-      import * as BrowserHost from "effect/ui/html/BrowserHost";
       import * as Html from "effect/ui/html/Html";
       import * as UiSchema from "effect/ui/UiSchema";
 
       import { DateRangeInput } from "../../src/DateRangeInput.ts";
+      import { mount } from "../mount.ts";
 
       const day = (iso) => DateTime.makeUnsafe(`${iso}T00:00:00Z`);
       const Range = Schema.Struct({
@@ -86,12 +84,7 @@
             ),
           ),
       });
-      BrowserHost.mount(
-        DateRangeInputs,
-        {},
-        document.querySelector("#mounted"),
-        { head: false, key: "date-range-inputs" },
-      ).pipe(Layer.launch, Effect.runFork);
+      mount(DateRangeInputs);
     </script>
   </body>
 </html>

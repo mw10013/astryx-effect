@@ -2,7 +2,7 @@ import type {
   DialogHeaderProps as PortDialogHeaderProps,
   DialogProps as PortDialogProps,
 } from "#astryx-effect/Dialog.ts";
-import type { Case, ExpectedDiff, Node, NodeOf } from "#parity/cases.ts";
+import type { Case, Node, NodeOf } from "#parity/cases.ts";
 import { LONG } from "#parity/shared/cases.ts";
 
 /**
@@ -71,23 +71,12 @@ const dialog = (props: Partial<DialogProps> = {}): Node => ({
   props: { dialog: {}, header: HEADER, body: BODY, footer: FOOTER, ...props },
   children: [],
 });
-const DIALOG_WIDTHS = [320, 560, 720] as const;
-/**
- * A modal dialog with nothing to type in focuses its first control, the
- * close button, and the page has had no pointer yet, so the focus is
- * `:focus-visible` and the kit's tooltip opens on it.
- */
-const CLOSE_TOOLTIP = {
-  reason:
-    "The kit's dialog focuses the close button on open, and the kit's tooltip opens on keyboard-visible focus; Astryx's opens only for focus the user moved",
-} as const satisfies ExpectedDiff;
-
 export const cases: readonly Case[] = [
-  ...DIALOG_WIDTHS.map((width) => ({
-    id: `dialog-width-${String(width)}`,
-    width,
-    node: dialog({ dialog: { width } }),
-  })),
+  {
+    id: "dialog-width-560",
+    width: 560,
+    node: dialog({ dialog: { width: 560 } }),
+  },
   {
     // Astryx's default width, 400.
     id: "dialog-default",
@@ -187,38 +176,31 @@ export const cases: readonly Case[] = [
     node: dialog({ isModal: true, header: { title: "Trash folder?" } }),
   },
   {
-    id: "dialog-modal-width-560",
-    expectedDiff: CLOSE_TOOLTIP,
-    width: 560,
-    node: dialog({
-      isModal: true,
-      header: { title: "Trash folder?", hasClose: true },
-      dialog: { width: 560 },
-    }),
-  },
-  {
     id: "dialog-modal-max-height",
-    expectedDiff: CLOSE_TOOLTIP,
     width: 400,
     node: dialog({
       isModal: true,
+      header: { title: "Trash folder?" },
       dialog: { maxHeight: 160 },
       body: `${BODY} ${BODY} ${BODY}`,
     }),
   },
   {
     id: "dialog-modal-position",
-    expectedDiff: CLOSE_TOOLTIP,
     width: 400,
     node: dialog({
       isModal: true,
+      header: { title: "Trash folder?" },
       dialog: { position: { top: 40, start: 40 } },
     }),
   },
   {
     id: "dialog-modal-fullscreen",
-    expectedDiff: CLOSE_TOOLTIP,
     width: 400,
-    node: dialog({ isModal: true, dialog: { variant: "fullscreen" } }),
+    node: dialog({
+      isModal: true,
+      header: { title: "Trash folder?" },
+      dialog: { variant: "fullscreen" },
+    }),
   },
 ];

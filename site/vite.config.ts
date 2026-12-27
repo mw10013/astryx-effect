@@ -40,7 +40,7 @@ export default defineConfig(async ({ command, isPreview }) => {
       ...(serving
         ? [
             DevToolsVite.plugin({
-              port: await Effect.runPromise(devtoolsPort(import.meta.dirname)),
+              port: await Effect.runPromise(devtoolsPort),
               dispatch: true,
             }) as PluginOption,
           ]

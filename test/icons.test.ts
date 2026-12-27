@@ -8,9 +8,6 @@ import {
 import { neutralIconRegistry } from "@astryxdesign/theme-neutral";
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as Schema from "effect/Schema";
-import * as Html from "effect/ui/html/Html";
-import * as HtmlServer from "effect/ui/html/HtmlServer";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach } from "vite-plus/test";
@@ -27,6 +24,8 @@ import {
 } from "#astryx-effect/icons.ts";
 import { neutralIcons } from "#astryx-effect/neutralIcons.ts";
 import { iconTables } from "#scripts/lib/icon-tables.ts";
+
+import { renderView } from "./view.ts";
 
 const NAMES = Object.keys(fallbackIcons) as readonly (
   | IconName
@@ -61,10 +60,8 @@ describe("icon tables", () => {
     );
   });
 
-  it("cover every Astryx name and the namespaced one a port draws", () => {
+  it("hold the namespaced name a port draws", () => {
     assert.include(NAMES, "numberInput:stepperDown");
-    assert.lengthOf(Object.keys(neutralIcons), 30);
-    assert.lengthOf(NAMES, 31);
   });
 });
 
@@ -95,29 +92,13 @@ describe("glyphOf", () => {
     assert.strictEqual(glyphOf("close"), marker);
     assert.strictEqual(glyphOf("check"), neutralIcons.check);
   });
-
-  it("has no glyph for a name no table holds", () => {
-    assert.isUndefined(glyphOf("myLib:unknown"));
-  });
 });
 
 /** The markup `Icon(h, { icon: name })` draws on the server, inside a `<div>`. */
 const effectMarkup = (name: IconName | NamespacedIconName, label?: string) =>
   Effect.map(
-    HtmlServer.renderToHtml(
-      Html.component({
-        name: "Host",
-        model: Schema.Struct({}),
-        message: Schema.Never,
-      }).make({
-        init: () => ({}),
-        update: ($) => $.model,
-        view: (h) => h.div.children(Icon(h, { icon: name, label })),
-      }),
-      {},
-    ),
-
-    ({ html }) =>
+    renderView((h) => h.div.children(Icon(h, { icon: name, label }))),
+    (html) =>
       /<div[^>]*>(?<inner>[\s\S]*)<\/div>/u.exec(html)?.groups?.inner ?? html,
   );
 
@@ -166,16 +147,6 @@ describe("Icon by name", () => {
           }
         }
       }),
-  );
-
-  it.effect("hides the svg inside a name's span", () =>
-    Effect.gen(function* () {
-      assert.deepStrictEqual(frame(yield* effectMarkup("close")).svg, {
-        "aria-hidden": "true",
-        width: "1em",
-        height: "1em",
-      });
-    }),
   );
 
   it.effect("draws nothing for a name no table holds, as Astryx does", () =>

@@ -8,10 +8,7 @@
   <body>
     <div id="mounted"></div>
     <script type="module">
-      import * as Effect from "effect/Effect";
-      import * as Layer from "effect/Layer";
       import * as Schema from "effect/Schema";
-      import * as BrowserHost from "effect/ui/html/BrowserHost";
       import * as Html from "effect/ui/html/Html";
       import * as UiSchema from "effect/ui/UiSchema";
 
@@ -22,6 +19,7 @@
         ToastProvider,
         ToastViewport,
       } from "../../src/Toast.ts";
+      import { mount } from "../mount.ts";
 
       const EditorMessage = UiSchema.TaggedEnum({ PressedSave: {} });
 
@@ -50,10 +48,7 @@
         update: ($) => $.model,
         view: (h) => ToastViewport(h, { view: () => Editor(h, {}) }),
       });
-      BrowserHost.mount(App, {}, document.querySelector("#mounted"), {
-        head: false,
-        key: "toast",
-      }).pipe(Layer.launch, Effect.runFork);
+      mount(App);
     </script>
   </body>
 </html>

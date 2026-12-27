@@ -8,15 +8,13 @@
   <body>
     <div id="mounted"></div>
     <script type="module">
-      import * as Effect from "effect/Effect";
-      import * as Layer from "effect/Layer";
       import * as Schema from "effect/Schema";
-      import * as BrowserHost from "effect/ui/html/BrowserHost";
       import * as Html from "effect/ui/html/Html";
       import * as Combobox from "effect/ui/kit/Combobox";
       import * as UiSchema from "effect/ui/UiSchema";
 
       import { MultiSelector } from "../../src/MultiSelector.ts";
+      import { mount } from "../mount.ts";
 
       const OPTIONS = [
         {
@@ -86,10 +84,7 @@
           );
         },
       });
-      BrowserHost.mount(Page, {}, document.querySelector("#mounted"), {
-        head: false,
-        key: "page",
-      }).pipe(Layer.launch, Effect.runFork);
+      mount(Page);
     </script>
   </body>
 </html>

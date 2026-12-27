@@ -1,8 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as Schema from "effect/Schema";
-import * as Html from "effect/ui/html/Html";
-import * as HtmlServer from "effect/ui/html/HtmlServer";
 import { chromium } from "playwright";
 
 import { FormLayout, type FormOptionality } from "#astryx-effect/FormLayout.ts";
@@ -10,58 +7,45 @@ import { Selector } from "#astryx-effect/Selector.ts";
 import { Switch } from "#astryx-effect/Switch.ts";
 import { TextInput } from "#astryx-effect/TextInput.ts";
 
+import { renderView } from "./view.ts";
+
 /** An inventory form, its fields handed the layout, as the server renders it. */
 const render = (defaultOptionality: FormOptionality) =>
-  HtmlServer.renderToHtml(
-    Html.component({
-      name: "Host",
-      model: Schema.Struct({}),
-      message: Schema.Never,
-    }).make({
-      init: () => ({}),
-      update: ($) => $.model,
-      view: (h) =>
-        FormLayout(h, { defaultOptionality }, (layout) => [
-          TextInput(h, {
-            key: "name",
-            label: "Name",
-            props: { value: "" },
-            formLayout: layout,
-          }),
-          TextInput(h, {
-            key: "sku",
-            label: "SKU",
-            isRequired: true,
-            props: { value: "" },
-            formLayout: layout,
-          }),
-          TextInput(h, {
-            key: "notes",
-            label: "Notes",
-            isOptional: true,
-            props: { value: "" },
-            formLayout: layout,
-          }),
-          Selector(h, {
-            key: "category",
-            label: "Category",
-            props: { items: [{ value: "tops", label: "Tops" }], value: null },
-            formLayout: layout,
-          }),
-          Switch(h, {
-            key: "stock",
-            label: "Track stock",
-            props: { checked: false },
-            formLayout: layout,
-          }),
-        ]),
-    }),
-    {},
-  ).pipe(
-    Effect.map(({ failures, html }) => {
-      assert.deepStrictEqual(failures, []);
-      return html;
-    }),
+  renderView((h) =>
+    FormLayout(h, { defaultOptionality }, (layout) => [
+      TextInput(h, {
+        key: "name",
+        label: "Name",
+        props: { value: "" },
+        formLayout: layout,
+      }),
+      TextInput(h, {
+        key: "sku",
+        label: "SKU",
+        isRequired: true,
+        props: { value: "" },
+        formLayout: layout,
+      }),
+      TextInput(h, {
+        key: "notes",
+        label: "Notes",
+        isOptional: true,
+        props: { value: "" },
+        formLayout: layout,
+      }),
+      Selector(h, {
+        key: "category",
+        label: "Category",
+        props: { items: [{ value: "tops", label: "Tops" }], value: null },
+        formLayout: layout,
+      }),
+      Switch(h, {
+        key: "stock",
+        label: "Track stock",
+        props: { checked: false },
+        formLayout: layout,
+      }),
+    ]),
   );
 
 /**

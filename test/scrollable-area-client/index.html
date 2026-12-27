@@ -8,13 +8,11 @@
   <body>
     <div id="mounted"></div>
     <script type="module">
-      import * as Effect from "effect/Effect";
-      import * as Layer from "effect/Layer";
       import * as Schema from "effect/Schema";
-      import * as BrowserHost from "effect/ui/html/BrowserHost";
       import * as Html from "effect/ui/html/Html";
 
       import { ScrollableArea } from "../../src/ScrollableArea.ts";
+      import { mount } from "../mount.ts";
 
       const lines = (h, count) =>
         Array.from({ length: count }, (_, index) =>
@@ -46,10 +44,7 @@
               h.button.children("After"),
             ),
       });
-      BrowserHost.mount(Areas, {}, document.querySelector("#mounted"), {
-        head: false,
-        key: "areas",
-      }).pipe(Layer.launch, Effect.runFork);
+      mount(Areas);
     </script>
   </body>
 </html>
