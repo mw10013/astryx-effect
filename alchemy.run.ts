@@ -5,10 +5,9 @@ import {
   stageProviders,
   stageState,
 } from "@mw10013/rigging/cloudflare/deployed-stack";
-import { environmentOf, workerNameOf } from "@mw10013/rigging/cloudflare/stage";
+import { workerNameOf } from "@mw10013/rigging/cloudflare/stage";
 import * as Alchemy from "alchemy";
 import * as Effect from "effect/Effect";
-import * as Match from "effect/Match";
 
 import StageEnv from "./stacks/stage-env.ts";
 
@@ -24,17 +23,13 @@ export class Website extends Cloudflare.Website.StaticSite<Website>()(
   Effect.gen(function* () {
     const stage = yield* Alchemy.Stage;
     const name = workerNameOf("astryx-effect", stage, "website");
-    // Under exactOptionalPropertyTypes `name` and `domain` take no `undefined`,
-    // so each is left out where it has none. Without a `name`, Alchemy names
-    // the Worker itself.
+    // Under exactOptionalPropertyTypes `name` takes no `undefined`, so it is
+    // left out where it has none, and Alchemy names the Worker itself.
     return {
       ...(name === undefined ? {} : { name }),
-      ...Match.value(yield* environmentOf(stage)).pipe(
-        Match.when("production", () => ({
-          domain: "astryx-effect.mw10013.com",
-        })),
-        Match.orElse(() => ({})),
-      ),
+      ...(stage === "staging"
+        ? { domain: "astryx-effect.mw10013.com", workersDev: false }
+        : {}),
       compatibility: { date: "2026-07-01" },
       command: "vp run site:build",
       outdir: "site/dist",

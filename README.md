@@ -2,6 +2,8 @@
 
 An unofficial port of [Astryx](https://github.com/meta/astryx) (MIT, Meta Platforms) to Effect UI view functions. Each function carries the Astryx component's name, props and look, and returns an Effect UI builder: `HStack(h, { gap: 2, vAlign: "center" }).children(...)`.
 
+The docs site, with a live example of each component, is <https://astryx-effect.mw10013.com>.
+
 The styles are Astryx's own: the functions call its exported StyleX modules, such as `stack()` and `Text/text.stylex`, and set the `astryx-<component>` class and `data-*` attributes the neutral theme targets. Code copied from Astryx keeps Meta's copyright header and names the Astryx file and version it came from. Astryx's license is in [LICENSE](LICENSE).
 
 Layout and presentational components (Stack, Text, Card, Banner, Spinner, Icon, CodeBlock) port Astryx's API, but for the props each lists in its `<Name>OmittedProps`. An interactive component is the Effect UI kit's component with Astryx's look: its behavior is the kit's, taken as it is, so its behavior props, events and parts come straight from the kit module (`effect/ui/kit/Button`'s `props` and `onPress`), and only its look props (`label`, `variant`, `size`, `isLoading`) keep Astryx's names and values. A disabled `Button` is natively disabled and leaves the tab order unless `props.focusableWhenDisabled` keeps it; `isLoading` is the kit's pending state, disabled and focusable. There is no behavior parity: the kit owns behavior. Before writing or changing a port, read [docs/effect-ui.md](docs/effect-ui.md), which says how to use the kit and what is left to fix.
@@ -130,16 +132,16 @@ The docs site in `site/` draws one page per component with this repo's component
 
 ## Deploy
 
-The docs site deploys to Cloudflare with Alchemy (`alchemy.run.ts`) as an assets-only Worker: `site/dist/` served by Cloudflare's asset layer, a missing page answered with `404.html`. A push to `main` deploys `staging`, through GitHub Actions. Production, `astryx-effect.mw10013.com`, deploys from the `production` branch, promoted by fast-forward: `git push origin <sha>:production`. The staging site's address is the `websiteUrl` the deploy prints.
+The docs site is <https://astryx-effect.mw10013.com>. It has one deployed stage, rigging's `staging`: a push to `main` deploys it to Cloudflare through GitHub Actions. Alchemy (`alchemy.run.ts`) deploys an assets-only Worker, `astryx-effect-website-staging`: Cloudflare's asset layer serves `site/dist/` and answers a missing page with `404.html`. The domain is the site's only address: `workersDev: false` turns off the Worker's `workers.dev` and preview URLs.
 
 ```sh
-vp run stage up <stage>     # write the stage's token and repository secret from .env.<stage>, then deploy
-vp run stage check <stage>  # read only: the plan, the CI stack, the last deploy run
-vp run stage wait <stage>   # wait for the deploy run of the stage's branch head
+vp run stage up staging     # write the stage's token and repository secret from .env.staging, then deploy
+vp run stage check staging  # read only: the plan, the CI stack, the last deploy run
+vp run stage wait staging   # wait for the deploy run of main's head
 ```
 
-These are rigging's deployed stages: `vp run stage --help`, and `src/cloudflare/deployed-stage.ts` in [rigging](https://github.com/mw10013/rigging). The site reads no issued values, so `stacks/stage-env.ts` declares no fields, but `up` and `check` still read `.env.<stage>`: keep an empty `.env.staging` and `.env.production` in the main checkout. They are gitignored.
+`vp run stage --help` lists the rest, and `src/cloudflare/deployed-stage.ts` in [rigging](https://github.com/mw10013/rigging) has the source. The site reads no issued values, so `stacks/stage-env.ts` declares no fields, but `up` and `check` still read `.env.staging`: keep an empty one in the main checkout. It is gitignored.
 
-Steps only the owner can take: set `CLOUDFLARE_API_TOKEN` with Account API Tokens Edit and `CLOUDFLARE_ACCOUNT_ID` on the laptop, and sign `gh` in with the `repo` scope, because `up` makes each stage's account-owned deploy token, `rigging astryx-effect <stage>`, and writes the repository secret `RIGGING_STAGING` or `RIGGING_PRODUCTION` with them. GitHub Actions deploys each stage with `.github/workflows/rigging-deploy.yml`, which `vp run stage workflow` writes: never edit it by hand. Run `vp run stage up staging` from a clean checkout of `main` at `origin/main`; it starts the deploy in Actions and follows it. Production has no branch yet: its first deploy is `git push origin <sha>:production` with a commit staging serves, then `vp run stage up production --confirm production` from a clean checkout of `production`. Anyone with write access to the repository can read the production token, since GitHub Free private repositories have no environment secrets.
+Steps only the owner can take: set `CLOUDFLARE_API_TOKEN` with Account API Tokens Edit and `CLOUDFLARE_ACCOUNT_ID` on the laptop, and sign `gh` in with the `repo` scope, because `up` makes the stage's account-owned deploy token, `rigging astryx-effect staging`, and writes the repository secret `RIGGING_STAGING` with them. Run `vp run stage up staging` from a clean checkout of `main` at `origin/main`; it starts the deploy in Actions and follows it. `vp run stage workflow` writes `.github/workflows/rigging-deploy.yml`: never edit it by hand. That file also names a `production` branch, which this repo does not have.
 
 The history before this repo's first commit comes from the `astryx-effect/` folder of xnotes, split out with `git subtree split`.
