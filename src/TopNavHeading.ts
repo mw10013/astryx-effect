@@ -20,13 +20,7 @@
  * whole heading; the drawer look inside a mobile `TopNav`.
  */
 
-import {
-  colorVars,
-  fontWeightVars,
-  radiusVars,
-  spacingVars,
-  typeScaleVars,
-} from "@astryxdesign/core/theme/tokens.stylex";
+import { colorVars, spacingVars } from "@astryxdesign/core/theme/tokens.stylex";
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
@@ -35,10 +29,12 @@ import type * as View from "effect/ui/View";
 import { Icon } from "./Icon.ts";
 import {
   elementOf,
+  isRenderable,
   type OmittedProps,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { navHeadingStyles, navHeadingText } from "./navHeading.ts";
 import { headingMenu, type NavHeadingMenuProps } from "./NavHeadingMenu.ts";
 
 // Copied from Astryx 0.7.35 `TopNav/TopNavHeading.tsx`.
@@ -74,39 +70,6 @@ const styles = stylex.create({
   columnsWithMenu: {
     gridTemplateColumns: `minmax(calc(${spacingVars["--spacing-7"]} + ${spacingVars["--spacing-1"]}), 1fr)`,
   },
-  interactive: {
-    cursor: {
-      default: "pointer",
-      ':is(:disabled,[aria-disabled="true"])': "default",
-    },
-    borderRadius: radiusVars["--radius-element"],
-    borderWidth: 0,
-    borderStyle: "none",
-    backgroundColor: "transparent",
-    fontFamily: "inherit",
-    fontSize: "inherit",
-    fontWeight: fontWeightVars["--font-weight-normal"],
-    textAlign: "start",
-    ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
-      "@media (hover: hover)": {
-        backgroundColor: colorVars["--color-overlay-hover"],
-      },
-    },
-  },
-  menuTrigger: {
-    cursor: {
-      default: "pointer",
-      ':is(:disabled,[aria-disabled="true"])': "default",
-    },
-    borderRadius: radiusVars["--radius-element"],
-    borderWidth: 0,
-    borderStyle: "none",
-    backgroundColor: "transparent",
-    fontFamily: "inherit",
-    fontSize: "inherit",
-    fontWeight: fontWeightVars["--font-weight-normal"],
-    textAlign: "start",
-  },
   logo: {
     flexShrink: 0,
     display: "flex",
@@ -117,39 +80,6 @@ const styles = stylex.create({
     display: "flex",
     flexDirection: "column",
     minWidth: 0,
-  },
-  superheading: {
-    fontSize: typeScaleVars["--text-supporting-size"],
-    lineHeight: typeScaleVars["--text-supporting-leading"],
-    color: colorVars["--color-text-secondary"],
-    textDecoration: "none",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-  },
-  heading: {
-    fontSize: typeScaleVars["--text-large-size"],
-    fontWeight: fontWeightVars["--font-weight-semibold"],
-    lineHeight: typeScaleVars["--text-large-leading"],
-    color: colorVars["--color-text-primary"],
-    textDecoration: "none",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-  },
-  subheading: {
-    fontSize: typeScaleVars["--text-supporting-size"],
-    lineHeight: typeScaleVars["--text-supporting-leading"],
-    color: colorVars["--color-text-secondary"],
-    textDecoration: "none",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-  },
-  headingRow: {
-    display: "flex",
-    alignItems: "center",
-    gap: spacingVars["--spacing-1"],
   },
   chevron: {
     flexShrink: 0,
@@ -183,13 +113,6 @@ const styles = stylex.create({
     marginInlineStart: "-8px",
   },
 });
-
-/** Astryx's `isRenderable`: no nullish, boolean or empty-string content. */
-const isDrawn = (content: unknown) =>
-  content !== undefined &&
-  content !== null &&
-  typeof content !== "boolean" &&
-  content !== "";
 
 interface TopNavHeadingCommonProps<M, R> {
   /** The product's or app's name. */
@@ -238,30 +161,6 @@ export const TopNavHeadingOmittedProps = {
   },
 } satisfies OmittedProps;
 
-const lines = <M, R>(
-  h: Html.H<M>,
-  props: TopNavHeadingCommonProps<M, R>,
-  chevron: View.Content<M, R> | null,
-) =>
-  withStyleX(elementOf(h, "span"), [styles.textContainer]).children(
-    props.superheading === undefined || props.superheading === ""
-      ? null
-      : withStyleX(elementOf(h, "span"), [styles.superheading]).children(
-          props.superheading,
-        ),
-    withStyleX(elementOf(h, "span"), [styles.headingRow]).children(
-      withStyleX(elementOf(h, "span"), [styles.heading]).children(
-        props.heading ?? "",
-      ),
-      chevron,
-    ),
-    props.subheading === undefined || props.subheading === ""
-      ? null
-      : withStyleX(elementOf(h, "span"), [styles.subheading]).children(
-          props.subheading,
-        ),
-  );
-
 /**
  * A top nav's heading. Returns its root's builder: a link with
  * `headingHref`, the menu's wrapper with `menu`, else a `<div>`.
@@ -270,12 +169,12 @@ export const TopNavHeading = <M, R = never>(
   h: Html.H<M>,
   props: TopNavHeadingProps<M, R>,
 ) => {
-  const hasLogo = isDrawn(props.logo);
+  const hasLogo = isRenderable(props.logo);
   const logo = hasLogo
     ? withStyleX(elementOf(h, "span"), [styles.logo]).children(props.logo)
     : null;
   const hasHeading = props.heading !== undefined && props.heading !== "";
-  const endContent = isDrawn(props.headerEndContent)
+  const endContent = isRenderable(props.headerEndContent)
     ? withStyleX(elementOf(h, "span"), [styles.headerEndContent]).children(
         props.headerEndContent,
       )
@@ -301,18 +200,19 @@ export const TopNavHeading = <M, R = never>(
       trigger: (trigger) =>
         root(trigger({ element: elementOf(h, "button") }), [
           hasLogo ? styles.columnsWithLogoAndMenu : styles.columnsWithMenu,
-          styles.menuTrigger,
+          navHeadingStyles.menuTrigger,
           focusOutlineStyles.focusVisible,
         ])
           .attr("aria-label", label)
           .children(
             logo,
-            lines(
+            navHeadingText(
               h,
               props,
+              styles.textContainer,
               withStyleX(elementOf(h, "span"), [
                 styles.chevron,
-                styles.interactive,
+                navHeadingStyles.interactive,
               ]).children(
                 Icon(h, {
                   icon: "chevronDown",
@@ -326,9 +226,10 @@ export const TopNavHeading = <M, R = never>(
           ),
       heading: [
         logo,
-        lines(
+        navHeadingText(
           h,
           props,
+          styles.textContainer,
           Icon(h, {
             icon: "chevronDown",
             size: "sm",
@@ -351,7 +252,7 @@ export const TopNavHeading = <M, R = never>(
   if (!hasHeading) {
     return props.headingHref === undefined
       ? root(elementOf(h, "div"), [columns]).children(logo)
-      : root(elementOf(h, "a"), [columns, styles.menuTrigger])
+      : root(elementOf(h, "a"), [columns, navHeadingStyles.menuTrigger])
           .attr("href", props.headingHref)
           .attr("aria-label", props.logoLabel)
           .children(logo);
@@ -359,10 +260,14 @@ export const TopNavHeading = <M, R = never>(
   return props.headingHref === undefined
     ? root(elementOf(h, "div"), [columns]).children(
         logo,
-        lines(h, props, null),
+        navHeadingText(h, props, styles.textContainer, null),
         endContent,
       )
-    : root(elementOf(h, "a"), [columns, styles.menuTrigger])
+    : root(elementOf(h, "a"), [columns, navHeadingStyles.menuTrigger])
         .attr("href", props.headingHref)
-        .children(logo, lines(h, props, null), endContent);
+        .children(
+          logo,
+          navHeadingText(h, props, styles.textContainer, null),
+          endContent,
+        );
 };

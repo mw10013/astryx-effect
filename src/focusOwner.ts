@@ -11,7 +11,12 @@
  * `stretchedStyles`, which Astryx lacks, make a whole card its control's.
  */
 
-import { focusVars } from "@astryxdesign/core/theme/tokens.stylex";
+import {
+  colorVars,
+  durationVars,
+  easeVars,
+  focusVars,
+} from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
 
 export const FOCUS_OWNER = "data-astryx-focus-owner";
@@ -23,6 +28,11 @@ export const FOCUS_OWNER = "data-astryx-focus-owner";
 const KIT_SPAN = '[style*="contents"]';
 
 const OWNER_FOCUSED = `:has(> [data-astryx-focus-owner]:focus-visible, > ${KIT_SPAN} > [data-astryx-focus-owner]:focus-visible, > [data-astryx-focus-owner="group"] > [data-astryx-focus-owner]:focus-visible)`;
+
+const ENABLED = ':where(:not(:disabled,[aria-disabled="true"]))';
+const HOVER = `:hover${ENABLED}`;
+const PRESSED = `:active:has(> [data-astryx-focus-owner]:active, > ${KIT_SPAN} > [data-astryx-focus-owner]:active)`;
+const REDUCED = "@media (prefers-reduced-motion: reduce)";
 
 export const focusOwnerStyles = stylex.create({
   focusWithinOwner: {
@@ -67,5 +77,44 @@ export const stretchedStyles = stylex.create({
     backgroundColor: "transparent",
     outline: "none",
     cursor: "inherit",
+  },
+  // Copied from Astryx 0.7.35 `ClickableCard/ClickableCard.tsx` and
+  // `SelectableCard/SelectableCard.tsx`, without the press controller's
+  // `data-astryx-press` arms.
+  overlay: {
+    "--_press-overlay": {
+      default: "transparent",
+      [ENABLED]: {
+        default: null,
+        [PRESSED]: {
+          default: colorVars["--color-overlay-pressed"],
+          "@media (pointer: coarse)": "transparent",
+        },
+        "@media (hover: hover)": {
+          default: null,
+          [HOVER]: colorVars["--color-overlay-hover"],
+          [PRESSED]: colorVars["--color-overlay-pressed"],
+        },
+      },
+    },
+    "::after": {
+      content: '""',
+      position: "absolute",
+      inset: 0,
+      pointerEvents: "none",
+      transitionProperty: {
+        default: "background-color",
+        [REDUCED]: "opacity",
+      },
+      transitionDuration: {
+        default: durationVars["--duration-fast"],
+        [REDUCED]: `min(${durationVars["--duration-exit"]}, 200ms)`,
+      },
+      transitionTimingFunction: {
+        default: easeVars["--ease-standard"],
+        [REDUCED]: easeVars["--ease-exit"],
+      },
+      backgroundColor: "var(--_press-overlay)",
+    },
   },
 });

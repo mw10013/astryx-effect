@@ -50,6 +50,7 @@ import { Icon } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
 import {
   elementOf,
+  isRenderable,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -324,13 +325,6 @@ const ResizeSideNav = Mount.makeStream(
   },
 );
 
-/** Astryx's `isRenderable`: no nullish, boolean or empty-string content. */
-const isDrawn = (content: unknown) =>
-  content !== undefined &&
-  content !== null &&
-  typeof content !== "boolean" &&
-  content !== "";
-
 /**
  * Where an `AppShell` draws the nav: `default`, the whole nav; `topbar`, the
  * phone bar's header and footer icons; `drawer-header`, the drawer's header;
@@ -409,10 +403,10 @@ export const SideNav = <M, R = never>(
   const isCollapsed = collapsible?.isCollapsed === true;
   const hasCollapseButton =
     collapsible !== undefined && collapsible.hasButton !== false;
-  const hasTopContent = isDrawn(props.topContent);
-  const hasFooterIcons = isDrawn(props.footerIcons);
-  const hasStickyTop = isDrawn(props.header) || hasTopContent;
-  const hasStickyBottom = isDrawn(props.footer) || hasFooterIcons;
+  const hasTopContent = isRenderable(props.topContent);
+  const hasFooterIcons = isRenderable(props.footerIcons);
+  const hasStickyTop = isRenderable(props.header) || hasTopContent;
+  const hasStickyBottom = isRenderable(props.footer) || hasFooterIcons;
   const piece = () => withStyleX(elementOf(h, "div"), [styles.piece]);
   switch (props.renderMode) {
     case "topbar": {

@@ -277,17 +277,7 @@ type Day = DateTime.Utc;
 
 const addDays = (date: Day, days: number): Day => DateTime.add(date, { days });
 
-const WEEK_FIELD = (() => {
-  try {
-    return (
-      new Intl.DisplayNames(LOCALE, { type: "dateTimeField" }).of(
-        "weekOfYear",
-      ) ?? "week"
-    );
-  } catch {
-    return "week";
-  }
-})();
+const WEEK_FIELD = "week";
 
 /** The ISO 8601 week of the row, numbered by its Thursday. */
 const isoWeek = (week: readonly Day[]): number => {

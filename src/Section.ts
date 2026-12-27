@@ -42,6 +42,7 @@ import type * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
 
 import {
+  boxSize,
   elementOf,
   type OmittedProps,
   withStyleX,
@@ -160,9 +161,6 @@ export const SectionOmittedProps = {
   },
 } satisfies OmittedProps;
 
-const size = (value: SizeValue | undefined) =>
-  typeof value === "number" ? `${String(value)}px` : value;
-
 /**
  * A full-bleed band of content with its own background and padding. Returns
  * the outer box's builder, with `children` drawn in the padded inner box.
@@ -191,12 +189,7 @@ export const Section = <M, R = never>(
       fillsMinHeight && minHeightFillStyles.outer,
       props.xstyle,
     ],
-    {
-      width: size(props.width),
-      height: size(props.height),
-      maxWidth: size(props.maxWidth),
-      minHeight: size(props.minHeight),
-    },
+    boxSize(props),
   ).children(
     withStyleX(withThemeProps(elementOf(h, "div"), "section", { variant }), [
       nestedStyles.inner,

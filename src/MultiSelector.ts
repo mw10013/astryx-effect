@@ -28,7 +28,6 @@ import {
   focusVars,
   fontWeightVars,
   radiusVars,
-  shadowVars,
   sizeVars,
   spacingVars,
   typeScaleVars,
@@ -53,12 +52,9 @@ import { clearButton } from "./DateInput.ts";
 import { Divider } from "./Divider.ts";
 import {
   type FieldLookProps,
-  type FieldLookStatusType,
   type FieldStatusType,
-  type FieldStatusVariant,
   resolveOptionality,
-  statusBorderStyles,
-  statusHoverShadowStyles,
+  statusBoxStyles,
   TextField,
   wrapperStyles,
 } from "./field.ts";
@@ -75,6 +71,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { LOCALE } from "./locale.ts";
+import { popoverPositionerStyles, popoverStyles } from "./Popover.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { Spinner } from "./Spinner.ts";
 import { cutTextDirection } from "./textDirection.ts";
@@ -84,8 +81,6 @@ export type MultiSelectorVariant = "input" | "secondary" | "ghost";
 export type MultiSelectorTriggerDisplay = "count" | "labels" | "badges";
 export type MultiSelectorIndicatorPosition = "start" | "end";
 export type MultiSelectorStatusType = FieldStatusType;
-export type MultiSelectorLookStatusType = FieldLookStatusType;
-export type MultiSelectorStatusVariant = FieldStatusVariant;
 
 /**
  * One option: the value it selects, the label drawn and searched (the value
@@ -452,16 +447,9 @@ const searchStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.35 `Popover/usePopover.tsx`: the popover's surface.
-// Its `minWidth` is the box's width, as Astryx's `anchor-size(width)`.
 const surfaceStyles = stylex.create({
   surface: {
     boxSizing: "border-box",
-    backgroundColor: colorVars["--color-background-popover"],
-    color: colorVars["--color-text-primary"],
-    "--_popover-radius": radiusVars["--radius-container"],
-    borderRadius: "var(--_popover-radius)",
-    boxShadow: shadowVars["--shadow-low"],
     minWidth: "var(--anchor-width)",
   },
   // `surfaceEdge.ts`'s forced-colors edge, with no focus ring: the kit
@@ -487,19 +475,6 @@ const openStyles = stylex.create({
   },
   ring: {
     boxShadow: `inset 0px 0px 0px 2px ${colorVars["--color-accent-muted"]}`,
-  },
-});
-
-// The positioner is the kit's popover, which the browser gives a border, a
-// fill and padding. Its margins stay: the kit reads them as its gaps to the
-// viewport's edges.
-const positionerStyles = stylex.create({
-  base: {
-    borderWidth: 0,
-    paddingBlock: 0,
-    paddingInline: 0,
-    backgroundColor: "transparent",
-    overflow: "visible",
   },
 });
 
@@ -1105,7 +1080,12 @@ export const MultiSelector = <M>(
               "multi-selector-popup",
               {},
             ),
-            [surfaceStyles.surface, surfaceStyles.edge, layerAnimations.below],
+            [
+              popoverStyles.surface,
+              surfaceStyles.surface,
+              surfaceStyles.edge,
+              layerAnimations.below,
+            ],
           ).children(
             parts.input === undefined
               ? list
@@ -1164,11 +1144,7 @@ export const MultiSelector = <M>(
               !isInput && isReadOnly && styles.ghostDisabled,
               selected.length === 0 && styles.placeholder,
               keepsFocusLook && openStyles.border,
-              isInput && status !== undefined && statusBorderStyles[status],
-              isInput &&
-                status !== undefined &&
-                !isDisabled &&
-                statusHoverShadowStyles[status],
+              isInput && statusBoxStyles(status, isDisabled),
               keepsFocusLook && openStyles.ring,
               group !== undefined && [styles.inGroup, rowStyles.uncapped],
               boxXstyle,
@@ -1206,7 +1182,7 @@ export const MultiSelector = <M>(
                 .positioner(
                   withStyleX(elementOf(h, "div"), [
                     layerTextReset.reset,
-                    positionerStyles.base,
+                    popoverPositionerStyles.base,
                   ]),
                 )
                 .children(popup),

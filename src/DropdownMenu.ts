@@ -14,14 +14,11 @@
  * finger drives the highlight.
  */
 
-import { layerAnimations } from "@astryxdesign/core/Layer/layerAnimations.stylex";
 import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
 import {
-  colorVars,
   durationVars,
   easeVars,
   radiusVars,
-  shadowVars,
   spacingVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
@@ -31,6 +28,7 @@ import * as KitMenu from "effect/ui/kit/Menu";
 import type * as View from "effect/ui/View";
 
 import {
+  cssSize,
   type ElementOf,
   elementOf,
   LAYER_GUTTER,
@@ -44,6 +42,11 @@ import {
   menuRows,
   type MenuSize,
 } from "./menuRows.ts";
+import {
+  POPOVER_ENTRANCE,
+  popoverPositionerStyles,
+  popoverStyles,
+} from "./Popover.ts";
 
 export type {
   DropdownMenuDividerData,
@@ -103,39 +106,6 @@ const styles = stylex.create({
     display: "contents",
   },
 });
-
-// Copied from Astryx 0.7.35 `Popover/usePopover.tsx`: the popover's surface.
-const surfaceStyles = stylex.create({
-  surface: {
-    position: "relative",
-    backgroundColor: colorVars["--color-background-popover"],
-    color: colorVars["--color-text-primary"],
-    "--_popover-radius": radiusVars["--radius-container"],
-    borderRadius: "var(--_popover-radius)",
-    boxShadow: shadowVars["--shadow-low"],
-  },
-});
-
-// The positioner is the kit's popover, which the browser gives a border, a
-// fill and padding.
-const positionerStyles = stylex.create({
-  base: {
-    borderWidth: 0,
-    paddingBlock: 0,
-    paddingInline: 0,
-    backgroundColor: "transparent",
-    overflow: "visible",
-  },
-});
-
-const ENTRANCE = {
-  top: layerAnimations.above,
-  bottom: layerAnimations.below,
-  left: layerAnimations.start,
-  right: layerAnimations.end,
-  "inline-start": layerAnimations.start,
-  "inline-end": layerAnimations.end,
-} as const;
 
 type KitParts = Parameters<
   NonNullable<Parameters<typeof KitMenu.Menu>[1]["view"]>
@@ -216,9 +186,6 @@ export const DropdownMenuOmittedProps = {
   },
 } satisfies OmittedProps;
 
-const cssSize = (value: number | string) =>
-  typeof value === "number" ? `${String(value)}px` : value;
-
 /**
  * The kit's `Menu` with Astryx's look: the caller's trigger, then the menu
  * on the popover's surface, both in a `display: contents` wrapper, so the
@@ -255,14 +222,15 @@ export const dropdownMenuOfSize = <M, R = never>(
           .positioner(
             withStyleX(elementOf(h, "div"), [
               layerTextReset.reset,
-              positionerStyles.base,
+              popoverPositionerStyles.base,
             ]),
           )
           .children(
             withStyleX(withThemeProps(elementOf(h, "div"), "popover", {}), [
               surfaceEdgeStyles.edgeWithFocusRing,
-              surfaceStyles.surface,
-              ENTRANCE[menu.side],
+              popoverStyles.contentWrapper,
+              popoverStyles.surface,
+              POPOVER_ENTRANCE[menu.side],
               props.menuWidth === undefined
                 ? styles.popoverMatchTrigger
                 : styles.popoverCustomWidth(cssSize(props.menuWidth)),

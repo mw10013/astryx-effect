@@ -48,7 +48,7 @@ import type {
 
 export type { HeadingLevel, HeadingType } from "@astryxdesign/core/Heading";
 
-const LEVEL_TO_TAG = {
+export const LEVEL_TO_TAG = {
   1: "h1",
   2: "h2",
   3: "h3",

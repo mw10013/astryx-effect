@@ -27,12 +27,10 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { clearButton } from "./DateInput.ts";
 import {
+  attachedStatusIcon,
   type FieldLookProps,
-  type FieldLookStatusType,
   type FieldStatusType,
-  type FieldStatusVariant,
-  statusBorderStyles,
-  statusHoverShadowStyles,
+  statusBoxStyles,
   TextField,
   wrapperStyles,
 } from "./field.ts";
@@ -53,8 +51,6 @@ import { typeaheadInputStyles, typeaheadPopup } from "./Typeahead.ts";
 
 export type TokenizerSize = "sm" | "md" | "lg";
 export type TokenizerStatusType = FieldStatusType;
-export type TokenizerLookStatusType = FieldLookStatusType;
-export type TokenizerStatusVariant = FieldStatusVariant;
 
 const END_LANE_INSET = spacingVars["--spacing-2"];
 const TOKEN_ROW_INSET = `calc(${spacingVars["--spacing-1"]} - 1px)`;
@@ -493,14 +489,7 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
             options.hasClear === true && !isLocked
               ? combobox.clear({ element: elementOf(h, "button") })
               : undefined;
-          const statusIcon =
-            status !== undefined &&
-            isAttached &&
-            withThemeProps(
-              Icon(h, { icon: status, size: "md", color: status }),
-              "input-status-icon",
-              { size: "md", status },
-            );
+          const statusIcon = attachedStatusIcon(h, status, isAttached);
           const hasSpinnerRoom = hasTokens && !isDisabled;
           const lane = [
             hasSpinnerRoom && SPINNER_WIDTH,
@@ -581,10 +570,7 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
               hasTokens && styles.wrapperWithTokens,
               sizeStyles[size],
               isDisabled && wrapperStyles.disabled,
-              status !== undefined && statusBorderStyles[status],
-              status !== undefined &&
-                !isDisabled &&
-                statusHoverShadowStyles[status],
+              statusBoxStyles(status, isDisabled),
               isInGroup && styles.inGroupWrapper,
               boxXstyle,
               options.controlXstyle,

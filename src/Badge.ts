@@ -25,6 +25,7 @@ import type * as View from "effect/ui/View";
 import {
   elementOf,
   type ElementOf,
+  isRenderable,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -166,12 +167,15 @@ export const Badge = <M>(
       : typeof label === "string" && label.length > 0
         ? label
         : undefined;
-  const hasLabel =
-    label !== undefined && label !== null && label !== false && label !== "";
   const dir = cutTextDirection(label);
   return withStyleX(
     withThemeProps(elementOf(h, "span"), "badge", { variant }),
-    [styles.base, hasLabel && styles.grows, variants[variant], props.xstyle],
+    [
+      styles.base,
+      isRenderable(label) && styles.grows,
+      variants[variant],
+      props.xstyle,
+    ],
   )
     .attr("title", title)
     .children(

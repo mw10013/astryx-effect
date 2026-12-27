@@ -2,8 +2,7 @@
 
 /**
  * Astryx's `Toolbar`, its look ported from Astryx 0.7.35
- * `Toolbar/Toolbar.tsx` and the `Section/Section.tsx` around it, and drawn
- * on the kit's `Toolbar`. The padding is Astryx's own `container()`.
+ * `Toolbar/Toolbar.tsx`, in a `Section`, and drawn on the kit's `Toolbar`.
  *
  * The behavior props, `key` and `props`, are the kit's, as
  * `effect/ui/kit/Toolbar` documents them: the one tab stop, the arrow keys
@@ -16,19 +15,9 @@
  * divider; Section's `width`, `height` and padding props.
  */
 
-import { container } from "@astryxdesign/core/Layout/container.stylex";
 import { edgeCompSlot } from "@astryxdesign/core/Layout/edgeCompensation.stylex";
-import {
-  containerPaddingBlockEndVarStyles,
-  containerPaddingBlockStartVarStyles,
-  paddingBlockStyles,
-} from "@astryxdesign/core/Layout/padding.stylex";
 import type { SpacingStep } from "@astryxdesign/core/Stack/stack.stylex";
-import {
-  colorVars,
-  sizeVars,
-  spacingVars,
-} from "@astryxdesign/core/theme/tokens.stylex";
+import { sizeVars, spacingVars } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
 import type * as Types from "effect/Types";
 import type * as Html from "effect/ui/html/Html";
@@ -41,67 +30,13 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { Section, type SectionVariant } from "./Section.ts";
+
+export type { SectionVariant } from "./Section.ts";
 
 export type ToolbarSize = "sm" | "md" | "lg";
 export type ToolbarGap = SpacingStep;
-export type SectionVariant = "section" | "transparent" | "muted";
 export type ToolbarDivider = "top" | "bottom" | "start" | "end";
-
-const BLOCK_PADDING = 2 as const;
-
-// Copied from Astryx 0.7.35 `Section/Section.tsx`.
-const sectionStyles = stylex.create({
-  outer: {
-    marginInlineStart: "calc(-1 * var(--container-padding-inline-start, 0px))",
-    marginInlineEnd: "calc(-1 * var(--container-padding-inline-end, 0px))",
-    marginTop: {
-      default: null,
-      ":first-child": "calc(-1 * var(--container-padding-block-start, 0px))",
-    },
-    marginBottom: {
-      default: null,
-      ":last-child": "calc(-1 * var(--container-padding-block-end, 0px))",
-    },
-  },
-  inner: {
-    "--container-padding-inline-start": "0px",
-    "--container-padding-inline-end": "0px",
-    "--container-padding-block-start": "0px",
-    "--container-padding-block-end": "0px",
-    height: "100%",
-  },
-});
-
-// Copied from Astryx 0.7.35 `Section/Section.tsx`.
-const variantStyles = stylex.create({
-  section: { backgroundColor: colorVars["--color-background-surface"] },
-  transparent: { backgroundColor: "transparent" },
-  muted: { backgroundColor: colorVars["--color-background-muted"] },
-});
-
-// Copied from Astryx 0.7.35 `Section/Section.tsx`.
-const dividerStyles = stylex.create({
-  top: {
-    borderTopWidth: 1,
-    borderTopStyle: "solid",
-    borderTopColor: colorVars["--color-border"],
-  },
-  bottom: {
-    borderBottomWidth: 1,
-    borderBottomStyle: "solid",
-    borderBottomColor: colorVars["--color-border"],
-  },
-  start: {
-    borderInlineStartWidth: 1,
-    borderInlineStartStyle: "solid",
-    borderInlineStartColor: colorVars["--color-border"],
-  },
-  end: {
-    borderInlineEndWidth: 1,
-    borderInlineEndStyle: "solid",
-    borderInlineEndColor: colorVars["--color-border"],
-  },
-});
 
 // Copied from Astryx 0.7.35 `Toolbar/Toolbar.tsx`, without the rules for a
 // lane that holds an `OverflowList`.
@@ -245,7 +180,6 @@ export const Toolbar = <M, R = never>(
   const gap = spacingVars[SPACING_TOKEN[props.gap ?? 1]];
   const variant = props.variant ?? "transparent";
   const isVertical = props.props.orientation === "vertical";
-  const dividers = props.dividers ?? [];
   return KitToolbar.Toolbar(h, {
     key: props.key,
     props: props.props,
@@ -298,43 +232,31 @@ export const Toolbar = <M, R = never>(
                 edgeCompSlot.inset(EDGE_COMP_INSET),
               ]),
             ];
-      return withStyleX(elementOf(h, "div"), [
-        sectionStyles.outer,
-        props.xstyle,
-      ]).children(
-        withStyleX(
-          withThemeProps(elementOf(h, "div"), "section", { variant }),
-          [
-            sectionStyles.inner,
-            ...container({ useThemeDefault: "section" }),
-            paddingBlockStyles[BLOCK_PADDING],
-            containerPaddingBlockStartVarStyles[BLOCK_PADDING],
-            containerPaddingBlockEndVarStyles[BLOCK_PADDING],
-            variantStyles[variant],
-            dividers.includes("top") && dividerStyles.top,
-            dividers.includes("bottom") && dividerStyles.bottom,
-            dividers.includes("start") && dividerStyles.start,
-            dividers.includes("end") && dividerStyles.end,
-          ],
-        ).children(
-          toolbar
-            .root(
-              withStyleX(
-                withThemeProps(elementOf(h, "div"), "toolbar", { size }),
-                [
-                  center === undefined ? styles.baseFlex : styles.baseThreeLane,
-                  isVertical &&
-                    (center === undefined
-                      ? styles.vertical
-                      : styles.verticalThreeLane),
-                  styles.minHeight,
-                  styles.gap(gap),
-                ],
-              ),
-            )
-            .attr("aria-label", props.label)
-            .children(lanes),
-        ),
+      return Section(
+        h,
+        {
+          variant,
+          dividers: props.dividers,
+          paddingBlock: 2,
+          xstyle: props.xstyle,
+        },
+        toolbar
+          .root(
+            withStyleX(
+              withThemeProps(elementOf(h, "div"), "toolbar", { size }),
+              [
+                center === undefined ? styles.baseFlex : styles.baseThreeLane,
+                isVertical &&
+                  (center === undefined
+                    ? styles.vertical
+                    : styles.verticalThreeLane),
+                styles.minHeight,
+                styles.gap(gap),
+              ],
+            ),
+          )
+          .attr("aria-label", props.label)
+          .children(lanes),
       );
     },
   });

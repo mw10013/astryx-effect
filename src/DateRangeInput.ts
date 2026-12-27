@@ -51,12 +51,10 @@ import {
 } from "./Calendar.ts";
 import { clearButton, monthOf } from "./DateInput.ts";
 import {
+  attachedStatusIcon,
   type FieldLookProps,
-  type FieldLookStatusType,
   type FieldStatusType,
-  type FieldStatusVariant,
-  statusBorderStyles,
-  statusHoverShadowStyles,
+  statusBoxStyles,
   TextField,
   wrapperStyles,
 } from "./field.ts";
@@ -81,8 +79,6 @@ import { inputRowSizeStyles } from "./TextInput.ts";
 
 export type DateRangeInputSize = "sm" | "md" | "lg";
 export type DateRangeInputStatusType = FieldStatusType;
-export type DateRangeInputLookStatusType = FieldLookStatusType;
-export type DateRangeInputStatusVariant = FieldStatusVariant;
 
 const COARSE = "@media (pointer: coarse)";
 const IOS = "@supports (-webkit-touch-callout: none)";
@@ -519,8 +515,7 @@ export const DateRangeInput = <M>(
               styles.minWidth,
               inputRowSizeStyles[size],
               isOff && wrapperStyles.disabled,
-              status !== undefined && statusBorderStyles[status],
-              status !== undefined && !isOff && statusHoverShadowStyles[status],
+              statusBoxStyles(status, isOff),
               options.controlXstyle,
             ],
           )
@@ -563,13 +558,7 @@ export const DateRangeInput = <M>(
                 clearButton(h, `Clear ${options.label}`, field.clear(h.button)),
               isLoading &&
                 Spinner(h, { size: "sm" }).attr("aria-hidden", "true"),
-              status !== undefined &&
-                isAttached &&
-                withThemeProps(
-                  Icon(h, { icon: status, size: "md", color: status }),
-                  "input-status-icon",
-                  { size: "md", status },
-                ),
+              attachedStatusIcon(h, status, isAttached),
             ),
           field.portal(elementOf(h, "div"))?.children(
             field

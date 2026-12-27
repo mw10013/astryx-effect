@@ -40,13 +40,11 @@ import {
   unavailableDays,
 } from "./Calendar.ts";
 import {
+  attachedStatusIcon,
   type FieldLookProps,
-  type FieldLookStatusType,
   type FieldStatusType,
-  type FieldStatusVariant,
   resolveOptionality,
-  statusBorderStyles,
-  statusHoverShadowStyles,
+  statusBoxStyles,
   TextField,
   wrapperStyles,
 } from "./field.ts";
@@ -71,8 +69,6 @@ import { inputRowSizeStyles, textInputStyles } from "./TextInput.ts";
 
 export type DateInputSize = "sm" | "md" | "lg";
 export type DateInputStatusType = FieldStatusType;
-export type DateInputLookStatusType = FieldLookStatusType;
-export type DateInputStatusVariant = FieldStatusVariant;
 
 // Copied from Astryx 0.7.35 `DateInput/DateInput.tsx`.
 const styles = stylex.create({
@@ -444,13 +440,7 @@ export const fieldEnd = <M>(
   },
 ) => [
   options.isLoading && Spinner(h, { size: "sm" }).attr("aria-hidden", "true"),
-  options.status !== undefined &&
-    options.isAttached &&
-    withThemeProps(
-      Icon(h, { icon: options.status, size: "md", color: options.status }),
-      "input-status-icon",
-      { size: "md", status: options.status },
-    ),
+  attachedStatusIcon(h, options.status, options.isAttached),
 ];
 
 /**
@@ -515,10 +505,7 @@ export const DateInput = <M>(h: Html.H<M>, options: DateInputOptions<M>) => {
                 styles.minWidth,
                 inputRowSizeStyles[size],
                 isDisabled && wrapperStyles.disabled,
-                status !== undefined && statusBorderStyles[status],
-                status !== undefined &&
-                  !isOff &&
-                  statusHoverShadowStyles[status],
+                statusBoxStyles(status, isOff),
                 boxXstyle,
                 options.controlXstyle,
               ],

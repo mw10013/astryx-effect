@@ -1,0 +1,111 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+import {
+  colorVars,
+  fontWeightVars,
+  radiusVars,
+  spacingVars,
+  typeScaleVars,
+} from "@astryxdesign/core/theme/tokens.stylex";
+import * as stylex from "@stylexjs/stylex";
+import type * as Html from "effect/ui/html/Html";
+import type * as View from "effect/ui/View";
+
+import { elementOf, withStyleX } from "./internal.ts";
+
+// Copied from Astryx 0.7.35 `SideNav/SideNavHeading.tsx` and
+// `TopNav/TopNavHeading.tsx`, which hold the same rules.
+export const navHeadingStyles = stylex.create({
+  menuTrigger: {
+    cursor: {
+      default: "pointer",
+      ':is(:disabled,[aria-disabled="true"])': "default",
+    },
+    borderRadius: radiusVars["--radius-element"],
+    borderWidth: 0,
+    borderStyle: "none",
+    backgroundColor: "transparent",
+    fontFamily: "inherit",
+    fontSize: "inherit",
+    fontWeight: fontWeightVars["--font-weight-normal"],
+    textAlign: "start",
+  },
+  superheading: {
+    fontSize: typeScaleVars["--text-supporting-size"],
+    lineHeight: typeScaleVars["--text-supporting-leading"],
+    color: colorVars["--color-text-secondary"],
+    textDecoration: "none",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+  },
+  heading: {
+    fontSize: typeScaleVars["--text-large-size"],
+    fontWeight: fontWeightVars["--font-weight-semibold"],
+    lineHeight: typeScaleVars["--text-large-leading"],
+    color: colorVars["--color-text-primary"],
+    textDecoration: "none",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+  },
+  subheading: {
+    fontSize: typeScaleVars["--text-supporting-size"],
+    lineHeight: typeScaleVars["--text-supporting-leading"],
+    color: colorVars["--color-text-secondary"],
+    textDecoration: "none",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+  },
+  headingRow: {
+    display: "flex",
+    alignItems: "center",
+    gap: spacingVars["--spacing-1"],
+  },
+  interactive: {
+    cursor: {
+      default: "pointer",
+      ':is(:disabled,[aria-disabled="true"])': "default",
+    },
+    borderRadius: radiusVars["--radius-element"],
+    borderWidth: 0,
+    borderStyle: "none",
+    backgroundColor: "transparent",
+    fontFamily: "inherit",
+    fontSize: "inherit",
+    fontWeight: fontWeightVars["--font-weight-normal"],
+    textAlign: "start",
+    ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
+      "@media (hover: hover)": {
+        backgroundColor: colorVars["--color-overlay-hover"],
+      },
+    },
+  },
+});
+
+export const navHeadingText = <M, R = never>(
+  h: Html.H<M>,
+  props: {
+    readonly heading?: string | undefined;
+    readonly superheading?: string | undefined;
+    readonly subheading?: string | undefined;
+  },
+  textStyle: stylex.StyleXStyles,
+  chevron: View.Content<M, R> | null,
+) => {
+  const line = (style: stylex.StyleXStyles, text: string | undefined) =>
+    text === undefined || text === ""
+      ? null
+      : withStyleX(elementOf(h, "span"), [style]).children(text);
+  return withStyleX(elementOf(h, "span"), [textStyle]).children(
+    line(navHeadingStyles.superheading, props.superheading),
+    withStyleX(elementOf(h, "span"), [navHeadingStyles.headingRow]).children(
+      withStyleX(elementOf(h, "span"), [navHeadingStyles.heading]).children(
+        props.heading ?? "",
+      ),
+      chevron,
+    ),
+    line(navHeadingStyles.subheading, props.subheading),
+  );
+};

@@ -23,6 +23,7 @@ import type * as View from "effect/ui/View";
 
 import {
   elementOf,
+  isRenderable,
   type OmittedProps,
   sharedOmissions,
   withStyleX,
@@ -128,13 +129,6 @@ export const MetadataListItemOmittedProps = {
   style: sharedOmissions.style,
   ref: sharedOmissions.ref,
 } satisfies OmittedProps;
-
-/** Astryx's `isRenderable`: nothing, a boolean and `""` draw nothing. */
-const isRenderable = (input: unknown): boolean =>
-  input !== undefined &&
-  input !== null &&
-  typeof input !== "boolean" &&
-  input !== "";
 
 /**
  * One label and value with Astryx's look. `list` is the list's settings,

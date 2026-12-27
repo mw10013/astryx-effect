@@ -34,6 +34,7 @@ import type * as View from "effect/ui/View";
 import {
   elementOf,
   type ElementOf,
+  isRenderable,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -156,13 +157,6 @@ const styles = stylex.create({
   },
 });
 
-/** Astryx's `isRenderable`: no nullish, boolean or empty-string content. */
-const isDrawn = (content: unknown) =>
-  content !== undefined &&
-  content !== null &&
-  typeof content !== "boolean" &&
-  content !== "";
-
 export interface TopNavProps<M, R = never> {
   /** At the bar's start, typically a `TopNavHeading`. */
   readonly heading?: View.Input<M, R>;
@@ -206,12 +200,12 @@ export function TopNav<M, R = never>(
   h: Html.H<M>,
   props: TopNavProps<M, R>,
 ): View.Input<M, R> | undefined {
-  const hasCenter = isDrawn(props.centerContent);
-  const hasStart = isDrawn(props.startContent);
+  const hasCenter = isRenderable(props.centerContent);
+  const hasStart = isRenderable(props.startContent);
   const region = (look: stylex.StyleXArray<unknown>) =>
     withStyleX(elementOf(h, "div"), look);
   if (props.renderMode === "drawer-header")
-    return isDrawn(props.heading) ? props.heading : undefined;
+    return isRenderable(props.heading) ? props.heading : undefined;
   if (props.renderMode === "drawer-content")
     return hasStart || hasCenter
       ? region(styles.drawerItems).children(
@@ -227,7 +221,7 @@ export function TopNav<M, R = never>(
       .attr("role", "navigation")
       .attr("aria-label", props.label ?? "Top navigation")
       .children(
-        isDrawn(props.heading)
+        isRenderable(props.heading)
           ? region(styles.mobileBarHeading).children(
               typeof props.heading === "string"
                 ? region(styles.mobileBarHeadingText).children(props.heading)
@@ -245,7 +239,7 @@ export function TopNav<M, R = never>(
     .attr("aria-label", props.label ?? "Top navigation")
     .children(
       region(styles.leftSection).children(
-        isDrawn(props.heading)
+        isRenderable(props.heading)
           ? region(styles.heading).children(props.heading)
           : null,
         hasStart
@@ -261,7 +255,7 @@ export function TopNav<M, R = never>(
         : null,
       hasCenter
         ? region(styles.rightSection).children(props.endContent)
-        : isDrawn(props.endContent)
+        : isRenderable(props.endContent)
           ? region(styles.endContent).children(props.endContent)
           : null,
     );

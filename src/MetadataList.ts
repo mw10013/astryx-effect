@@ -23,8 +23,10 @@ import type * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
 
 import {
+  cssSize,
   elementOf,
   type ElementOf,
+  isRenderable,
   type OmittedProps,
   sharedOmissions,
   withStyleX,
@@ -116,12 +118,6 @@ export const MetadataListOmittedProps = {
   style: sharedOmissions.style,
 } satisfies OmittedProps;
 
-const isRenderable = (input: unknown): boolean =>
-  input !== undefined &&
-  input !== null &&
-  typeof input !== "boolean" &&
-  input !== "";
-
 /**
  * Labels and values with Astryx's look. Returns the root's builder, its
  * title and list already drawn.
@@ -150,7 +146,7 @@ export const MetadataList = <M, R = never>(
         ? styles.gridSingle
         : styles.gridMulti;
   const width = props.label?.width;
-  const labelWidth = typeof width === "number" ? `${String(width)}px` : width;
+  const labelWidth = cssSize(width);
   const gridTemplateColumns = isHorizontal
     ? undefined
     : typeof columns === "number" && columns > 1

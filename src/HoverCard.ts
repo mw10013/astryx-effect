@@ -13,7 +13,6 @@
  * delays.
  */
 
-import { layerAnimations } from "@astryxdesign/core/Layer/layerAnimations.stylex";
 import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
 import { overlayPaddingReset } from "@astryxdesign/core/Layout/padding.stylex";
 import {
@@ -38,6 +37,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { layerViewportInset } from "./layerViewportInset.stylex.ts";
+import { POPOVER_ENTRANCE } from "./Popover.ts";
 import { wholePixelPositioner } from "./wholePixelPositioner.ts";
 
 // Copied from Astryx 0.7.35: `wrapperContents`, `wrapperInline` and
@@ -91,15 +91,6 @@ const styles = stylex.create({
     paddingInlineEnd: spacingVars["--spacing-3"],
   },
 });
-
-const ENTRANCE = {
-  top: layerAnimations.above,
-  bottom: layerAnimations.below,
-  left: layerAnimations.start,
-  right: layerAnimations.end,
-  "inline-start": layerAnimations.start,
-  "inline-end": layerAnimations.end,
-} as const satisfies Record<PreviewCard.PreviewCardSide, unknown>;
 
 /** The options of `hoverCard.trigger`, the kit's `trigger` part's. */
 export interface HoverCardTriggerOptions<M> {
@@ -184,7 +175,7 @@ export const hoverCardSurface = <M, R = never>(
             [
               styles.container,
               styles.viewportFit,
-              ENTRANCE[previewCard.side],
+              POPOVER_ENTRANCE[previewCard.side],
               xstyle,
             ],
           ).children(

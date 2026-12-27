@@ -40,8 +40,10 @@ import type * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
 
 import {
+  cssSize,
   elementOf,
   type ElementOf,
+  isRenderable,
   type OmittedProps,
   sharedOmissions,
   withStyleX,
@@ -370,12 +372,6 @@ const panelStyles = stylex.create({
   },
 });
 
-const size = (value: SizeValue | undefined) =>
-  typeof value === "number" ? `${String(value)}px` : value;
-
-const isDrawn = (content: unknown) =>
-  content !== undefined && content !== null && content !== false;
-
 /** The padding styles of a region's `padding` prop. */
 const regionPadding = (padding: SpacingStep | undefined) =>
   padding === undefined
@@ -434,11 +430,11 @@ export const Layout = <M, R = never>(
   const height = props.height ?? "fill";
   const isFill = height === "fill";
   const { padding } = props;
-  const hasStart = isDrawn(props.start);
-  const hasEnd = isDrawn(props.end);
+  const hasStart = isRenderable(props.start);
+  const hasEnd = isRenderable(props.end);
   const hasBothPanels = hasStart && hasEnd;
   const hasOnePanel = hasStart !== hasEnd;
-  const contentWidth = size(props.contentWidth);
+  const contentWidth = cssSize(props.contentWidth);
   const alignInside =
     props.contentWidth !== undefined && alignsInside(props.contentWidth);
   return withStyleX(withThemeProps(elementOf(h, "div"), "layout", { height }), [
@@ -470,8 +466,8 @@ export const Layout = <M, R = never>(
         alignInside && hasOnePanel && layoutStyles.singlePanelMiddle,
         alignInside && hasStart && !hasEnd && layoutStyles.singleStartPanel,
         alignInside && !hasStart && hasEnd && layoutStyles.singleEndPanel,
-        !isDrawn(props.header) && layoutStyles.noHeader,
-        !isDrawn(props.footer) && layoutStyles.noFooter,
+        !isRenderable(props.header) && layoutStyles.noHeader,
+        !isRenderable(props.footer) && layoutStyles.noFooter,
         !hasStart && layoutStyles.noStart,
         !hasEnd && layoutStyles.noEnd,
         !hasStart && !hasEnd && layoutStyles.alignNoPanels,
@@ -531,7 +527,7 @@ const edge = <M, R>(
         (isHeader ? edgeStyles.headerDivider : edgeStyles.footerDivider),
       props.xstyle,
     ],
-    { height: size(props.height) },
+    { height: cssSize(props.height) },
   )
     .attr("role", props.role)
     .attr("aria-label", props.label)
@@ -641,7 +637,7 @@ export const LayoutPanel = <M>(
       isZeroWidth && panelStyles.zeroWidth,
       props.xstyle,
     ],
-    { width: size(props.width) },
+    { width: cssSize(props.width) },
   )
     .attr("role", props.role)
     .attr("aria-label", props.label);

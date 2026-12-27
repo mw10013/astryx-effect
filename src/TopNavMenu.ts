@@ -21,7 +21,6 @@ import {
   easeVars,
   fontWeightVars,
   radiusVars,
-  shadowVars,
   spacingVars,
   typeScaleVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
@@ -42,6 +41,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { popoverPositionerStyles, popoverStyles } from "./Popover.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 
@@ -160,30 +160,6 @@ const styles = stylex.create({
   // The kit focuses its popup, which Astryx's menu never takes: the rows
   // show the focus.
   popup: { outline: "none" },
-});
-
-// Copied from Astryx 0.7.35 `Popover/usePopover.tsx`: the popover's surface.
-const surfaceStyles = stylex.create({
-  surface: {
-    position: "relative",
-    backgroundColor: colorVars["--color-background-popover"],
-    color: colorVars["--color-text-primary"],
-    "--_popover-radius": radiusVars["--radius-container"],
-    borderRadius: "var(--_popover-radius)",
-    boxShadow: shadowVars["--shadow-low"],
-  },
-});
-
-// The positioner is the kit's popover, which the browser gives a border, a
-// fill and padding.
-const positionerStyles = stylex.create({
-  base: {
-    borderWidth: 0,
-    paddingBlock: 0,
-    paddingInline: 0,
-    backgroundColor: "transparent",
-    overflow: "visible",
-  },
 });
 
 /** One row of the menu. */
@@ -327,13 +303,14 @@ export const TopNavMenu = <M>(h: Html.H<M>, props: TopNavMenuProps<M>) =>
           .positioner(
             withStyleX(elementOf(h, "div"), [
               layerTextReset.reset,
-              positionerStyles.base,
+              popoverPositionerStyles.base,
             ]),
           )
           .children(
             withStyleX(withThemeProps(elementOf(h, "div"), "popover", {}), [
               surfaceEdgeStyles.edgeWithFocusRing,
-              surfaceStyles.surface,
+              popoverStyles.contentWrapper,
+              popoverStyles.surface,
               layerAnimations.below,
             ]).children(
               withStyleX(menu.popup(elementOf(h, "div")), [

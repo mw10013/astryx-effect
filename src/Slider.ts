@@ -29,13 +29,7 @@ import type * as Field from "effect/ui/kit/Field";
 import * as KitSlider from "effect/ui/kit/Slider";
 import type * as View from "effect/ui/View";
 
-import {
-  type FieldControl,
-  type FieldLookProps,
-  type FieldLookStatusType,
-  type FieldStatusType,
-  TextField,
-} from "./field.ts";
+import { type FieldControl, type FieldLookProps, TextField } from "./field.ts";
 import {
   elementOf,
   type ElementOf,
@@ -44,10 +38,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 
-export type SliderOrientation = "horizontal" | "vertical";
 export type SliderValueDisplay = "tooltip" | "text" | "none";
-export type SliderStatusType = FieldStatusType;
-export type SliderLookStatusType = FieldLookStatusType;
 
 export interface SliderMark {
   readonly value: number;

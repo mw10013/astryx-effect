@@ -49,6 +49,7 @@ import type * as View from "effect/ui/View";
 import { Icon } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
 import {
+  cssSize,
   elementOf,
   type ElementOf,
   isRenderable,
@@ -654,10 +655,7 @@ export const CodeBlock = <M, R = never>(
     ),
   );
 
-  const maxHeight =
-    typeof props.maxHeight === "number"
-      ? `${String(props.maxHeight)}px`
-      : props.maxHeight;
+  const maxHeight = cssSize(props.maxHeight);
   const viewport = withStyleX(
     elementOf(h, "div"),
     [

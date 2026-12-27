@@ -31,6 +31,7 @@ import * as KitPopover from "effect/ui/kit/Popover";
 import type * as View from "effect/ui/View";
 
 import {
+  cssSize,
   elementOf,
   LAYER_GUTTER,
   type OmittedProps,
@@ -82,8 +83,9 @@ export const popoverStyles = stylex.create({
   customWidth: (width: string) => ({ width }),
 });
 
-// For the date fields: the kit's `DatePicker` puts `popover`, and with it the
-// browser's popover box, on the positioner.
+// The kit's positioner is the browser's popover, which has a border, a fill and
+// padding. Its margins stay: the kit reads them as its gaps to the viewport's
+// edges.
 export const popoverPositionerStyles = stylex.create({
   base: {
     borderWidth: 0,
@@ -127,7 +129,7 @@ const widthOf = (width: number | string): string => {
       return trimmed;
     }
   }
-  const length = typeof width === "number" ? `${String(width)}px` : width;
+  const length = cssSize(width);
   return `min(${length}, ${layerViewportInset.maxInlineSizeFallback})`;
 };
 

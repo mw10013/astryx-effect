@@ -41,7 +41,6 @@ import {
   focusVars,
   fontWeightVars,
   radiusVars,
-  shadowVars,
   sizeVars,
   spacingVars,
   typeScaleVars,
@@ -55,12 +54,9 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import {
   type FieldLookProps,
-  type FieldLookStatusType,
   type FieldStatusType,
-  type FieldStatusVariant,
   resolveOptionality,
-  statusBorderStyles,
-  statusHoverShadowStyles,
+  statusBoxStyles,
   TextField,
   wrapperStyles,
 } from "./field.ts";
@@ -74,13 +70,12 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { popoverPositionerStyles, popoverStyles } from "./Popover.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 
 export type SelectorSize = "sm" | "md" | "lg";
 export type SelectorStatusType = FieldStatusType;
-export type SelectorLookStatusType = FieldLookStatusType;
-export type SelectorStatusVariant = FieldStatusVariant;
 
 const COARSE = "@media (pointer: coarse)";
 const IOS = "@supports (-webkit-touch-callout: none)";
@@ -302,29 +297,9 @@ const optionStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.35 `Popover/usePopover.tsx`: the popover's surface.
-// Its `minWidth` is the trigger's width, as Astryx's `anchor-size(width)`.
 const surfaceStyles = stylex.create({
   surface: {
-    backgroundColor: colorVars["--color-background-popover"],
-    color: colorVars["--color-text-primary"],
-    "--_popover-radius": radiusVars["--radius-container"],
-    borderRadius: "var(--_popover-radius)",
-    boxShadow: shadowVars["--shadow-low"],
     minWidth: "var(--anchor-width)",
-  },
-});
-
-// The positioner is the kit's popover, which the browser gives a border, a
-// fill and padding. Its margins stay: the kit reads them as its gaps to the
-// viewport's edges.
-const positionerStyles = stylex.create({
-  base: {
-    borderWidth: 0,
-    paddingBlock: 0,
-    paddingInline: 0,
-    backgroundColor: "transparent",
-    overflow: "visible",
   },
 });
 
@@ -629,10 +604,7 @@ export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
                 isDisabled && wrapperStyles.disabled,
                 isReadOnly && styles.readOnly,
                 select.placeholder && styles.placeholder,
-                status !== undefined && statusBorderStyles[status],
-                status !== undefined &&
-                  !isDisabled &&
-                  statusHoverShadowStyles[status],
+                statusBoxStyles(status, isDisabled),
                 group !== undefined && styles.inGroup,
                 boxXstyle,
                 options.controlXstyle,
@@ -645,7 +617,7 @@ export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
               .positioner(
                 withStyleX(elementOf(h, "div"), [
                   layerTextReset.reset,
-                  positionerStyles.base,
+                  popoverPositionerStyles.base,
                 ]),
               )
               .children(
@@ -657,6 +629,7 @@ export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
                   ),
                   [
                     surfaceEdgeStyles.edgeWithFocusRing,
+                    popoverStyles.surface,
                     surfaceStyles.surface,
                     styles.dropdown,
                     layerAnimations.below,

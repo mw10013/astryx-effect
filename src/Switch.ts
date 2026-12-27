@@ -33,6 +33,7 @@ import {
   type FormLayoutDefaults,
 } from "./field.ts";
 import {
+  cssSize,
   elementOf,
   type OmittedProps,
   sharedOmissions,
@@ -424,10 +425,7 @@ export const Switch = <M>(h: Html.H<M>, props: SwitchProps<M>) => {
         }),
         props.xstyle ?? null,
         {
-          width:
-            typeof props.width === "number"
-              ? `${String(props.width)}px`
-              : props.width,
+          width: cssSize(props.width),
         },
       ).children(
         withStyleX(elementOf(h, "div"), [

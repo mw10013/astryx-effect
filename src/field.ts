@@ -15,11 +15,6 @@
  * the same box with `role="status"`, where Astryx speaks each through its
  * own live regions. A disabled field shows its `status` in place of its error.
  *
- * The description is a polite live region, where neither Astryx's nor the
- * kit's is, so a hint that follows the value, such as the name a value
- * saves as, is read as it changes; a description that never changes is
- * never read out.
- *
  * Inside a `horizontal-labels` `FormLayout` the field's parts become the
  * layout's grid cells, the label in the first column and the description,
  * control and message box in the second, as Astryx draws them from
@@ -64,6 +59,7 @@ import {
   inputGroupMemberStyles,
 } from "./inputGroupMember.ts";
 import {
+  cssSize,
   elementOf,
   type ElementOf,
   withStyleX,
@@ -169,7 +165,7 @@ export const wrapperStyles = stylex.create({
 });
 
 // Copied from Astryx 0.7.35 `privateAttributes/focusOwner.stylex.ts`.
-export const statusBorderStyles = stylex.create({
+const statusBorderStyles = stylex.create({
   warning: {
     borderColor: {
       default: colorVars["--color-border-warning"],
@@ -212,7 +208,7 @@ export const statusBorderStyles = stylex.create({
 });
 
 // Copied from Astryx 0.7.35 `privateAttributes/focusOwner.stylex.ts`.
-export const statusHoverShadowStyles = stylex.create({
+const statusHoverShadowStyles = stylex.create({
   warning: {
     boxShadow: {
       default: "none",
@@ -447,21 +443,6 @@ const labelStyles = stylex.create({
     color: colorVars["--color-text-disabled"],
     cursor: "default",
   },
-  srOnly: {
-    borderStyle: "none",
-    clip: "rect(0, 0, 0, 0)",
-    height: 1,
-    insetInlineStart: 0,
-    margin: -1,
-    overflow: "hidden",
-    padding: 0,
-    pointerEvents: "none",
-    position: "absolute",
-    top: 0,
-    userSelect: "none",
-    whiteSpace: "nowrap",
-    width: 1,
-  },
   optionalRequired: {
     fontWeight: fontWeightVars["--font-weight-normal"],
     fontSize: typeScaleVars["--text-supporting-size"],
@@ -631,8 +612,27 @@ const markAsEditor = (part: FieldParts["control"]): FieldParts["control"] =>
       part(element.attr(EDITOR, "") as B),
   );
 
-const size = (value: SizeValue | undefined) =>
-  typeof value === "number" ? `${String(value)}px` : value;
+export const statusBoxStyles = (
+  status: FieldStatusType | undefined,
+  isOff: boolean,
+) =>
+  status !== undefined && [
+    statusBorderStyles[status],
+    !isOff && statusHoverShadowStyles[status],
+  ];
+
+export const attachedStatusIcon = <M>(
+  h: Html.H<M>,
+  status: FieldStatusType | undefined,
+  isAttached: boolean,
+) =>
+  status !== undefined &&
+  isAttached &&
+  withThemeProps(
+    Icon(h, { icon: status, size: "md", color: status }),
+    "input-status-icon",
+    { size: "md", status },
+  );
 
 /** A field's label, with its description below it when it has one. */
 export const fieldLabel = <M>(
@@ -665,7 +665,7 @@ export const fieldLabel = <M>(
     labelStyles.label,
     options.labelXstyle,
     options.isDisabled && labelStyles.labelDisabled,
-    isLabelHidden && labelStyles.srOnly,
+    isLabelHidden && visuallyHiddenStyles.visuallyHidden,
   ]).children(
     options.icon,
     look.label,
@@ -689,7 +689,7 @@ export const fieldLabel = <M>(
               ? withStyleX(elementOf(h, "span"), [
                   labelStyles.description,
                   options.descriptionXstyle,
-                  labelStyles.srOnly,
+                  visuallyHiddenStyles.visuallyHidden,
                 ])
               : Text(h, {
                   type: "supporting",
@@ -915,7 +915,7 @@ export const TextField = <M, R = never>(
           !isLabelHidden && fieldStyles.containerGap,
           look.containerXstyle,
         ],
-        { width: size(look.width) },
+        { width: cssSize(look.width) },
       ).children(
         fieldLabel(h, field, {
           element:

@@ -41,10 +41,6 @@ import {
   withStyleX,
 } from "./internal.ts";
 
-const ENABLED = ':where(:not(:disabled,[aria-disabled="true"]))';
-const HOVER = ':hover:where(:not(:disabled,[aria-disabled="true"]))';
-const PRESSED =
-  ':active:has(> [data-astryx-focus-owner]:active, > [style*="contents"] > [data-astryx-focus-owner]:active)';
 const FORCED_COLORS = "@media (forced-colors: active)";
 const REDUCED = "@media (prefers-reduced-motion: reduce)";
 
@@ -88,43 +84,7 @@ const styles = stylex.create({
       default: easeVars["--ease-standard"],
       [REDUCED]: easeVars["--ease-exit"],
     },
-  },
-  overlay: {
-    "--_press-overlay": {
-      default: "transparent",
-      [ENABLED]: {
-        default: null,
-        [PRESSED]: {
-          default: colorVars["--color-overlay-pressed"],
-          "@media (pointer: coarse)": "transparent",
-        },
-        "@media (hover: hover)": {
-          default: null,
-          [HOVER]: colorVars["--color-overlay-hover"],
-          [PRESSED]: colorVars["--color-overlay-pressed"],
-        },
-      },
-    },
-    "::after": {
-      content: '""',
-      position: "absolute",
-      inset: 0,
-      borderRadius: "inherit",
-      pointerEvents: "none",
-      transitionProperty: {
-        default: "background-color",
-        [REDUCED]: "opacity",
-      },
-      transitionDuration: {
-        default: durationVars["--duration-fast"],
-        [REDUCED]: `min(${durationVars["--duration-exit"]}, 200ms)`,
-      },
-      transitionTimingFunction: {
-        default: easeVars["--ease-standard"],
-        [REDUCED]: easeVars["--ease-exit"],
-      },
-      backgroundColor: "var(--_press-overlay)",
-    },
+    "::after": { borderRadius: "inherit" },
   },
   selectedForcedColors: {
     "::after": {
@@ -299,7 +259,7 @@ export const SelectableCard = <M, R = never>(
           stretchedStyles.card,
           styles.interactive,
           isSelected && (selectedStyles[variant] ?? styles.selectedUnknown),
-          !isDisabled && styles.overlay,
+          !isDisabled && stretchedStyles.overlay,
           isSelected && styles.selectedForcedColors,
           isSelected && isDisabled && styles.selectedForcedColorsLayer,
           isDisabled && styles.disabled,
