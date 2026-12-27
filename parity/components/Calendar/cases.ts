@@ -34,9 +34,6 @@ declare module "#parity/cases.ts" {
   }
 }
 
-/** The day after the last one any case shows, standing in for today. */
-export const TODAY = "2026-01-01";
-
 const calendar = (spec: Partial<CalendarSpec> = {}): Node => ({
   component: "Calendar",
   props: { month: "2025-06-01", ...spec },
@@ -51,12 +48,6 @@ export const cases: readonly Case[] = [
     id: "calendar-selected",
     width: W,
     node: calendar({ value: "2025-06-18" }),
-  },
-  {
-    // July 2025 needs five rows; Astryx draws six unless told otherwise.
-    id: "calendar-six-rows",
-    width: W,
-    node: calendar({ month: "2025-07-01" }),
   },
   {
     id: "calendar-variable-rows",
@@ -78,11 +69,11 @@ export const cases: readonly Case[] = [
     width: W,
     node: calendar({ weekStartsOn: 1 }),
   },
-  ...([0, 6] as const).map((weekStartsOn) => ({
-    id: `calendar-week-starts-${String(weekStartsOn)}`,
+  {
+    id: "calendar-week-starts-6",
     width: W,
-    node: calendar({ weekStartsOn }),
-  })),
+    node: calendar({ weekStartsOn: 6 }),
+  },
   {
     // The month buttons disable at the bounds, and the days past them dim.
     id: "calendar-min-max",

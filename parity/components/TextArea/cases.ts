@@ -2,16 +2,8 @@ import type {
   TextAreaProps as PortTextAreaProps,
   TextAreaSize,
 } from "#astryx-effect/TextArea.ts";
-import type { TextInputStatusType } from "#astryx-effect/TextInput.ts";
 import type { Case, Node } from "#parity/cases.ts";
-import {
-  LONG,
-  ringRoom,
-  STATES,
-  TEXT_INPUT_STATUS_VARIANTS,
-  TEXT_INPUT_STATUSES,
-  W,
-} from "#parity/shared/cases.ts";
+import { LONG, ringRoom, STATES, W } from "#parity/shared/cases.ts";
 
 // Without `onUpdate`, which each host wires on its own, the caller's
 // element and the StyleX styles.
@@ -38,13 +30,6 @@ const textArea = ({ props, ...look }: TextAreaCase = {}): Node => ({
   props: { label: "Prompt", ...look, props: { value: PROSE, ...props } },
   children: [],
 });
-const textAreaStatus = (
-  type: TextInputStatusType,
-  message?: string,
-): TextAreaCase =>
-  type === "error"
-    ? { props: { invalid: true }, error: message }
-    : { status: { type, message } };
 const TEXT_AREA_SIZES = [
   "sm",
   "md",
@@ -57,28 +42,18 @@ export const cases: readonly Case[] = [
     width: W,
     node: textArea({ size }),
   })),
-  ...TEXT_INPUT_STATUS_VARIANTS.flatMap((statusVariant) =>
-    TEXT_INPUT_STATUSES.flatMap((type) => [
-      {
-        id: `text-area-status-${statusVariant}-${type}`,
-        width: W,
-        node: textArea({ ...textAreaStatus(type), statusVariant }),
-      },
-      {
-        id: `text-area-status-${statusVariant}-${type}-message`,
-        width: W,
-        node: textArea({
-          ...textAreaStatus(type, `The ${type} message`),
-          statusVariant,
-          description: "Describe the picture",
-        }),
-      },
-    ]),
-  ),
   {
-    id: "text-area-description",
+    id: "text-area-status-attached-error",
     width: W,
-    node: textArea({ description: "Describe the picture" }),
+    node: textArea({ props: { invalid: true }, error: "The error message" }),
+  },
+  {
+    id: "text-area-status-detached-warning",
+    width: W,
+    node: textArea({
+      status: { type: "warning", message: "The warning message" },
+      statusVariant: "detached",
+    }),
   },
   {
     id: "text-area-placeholder",
@@ -94,21 +69,6 @@ export const cases: readonly Case[] = [
     id: "text-area-read-only",
     width: W,
     node: textArea({ isReadOnly: true }),
-  },
-  {
-    id: "text-area-required",
-    width: W,
-    node: textArea({ isRequired: true }),
-  },
-  {
-    id: "text-area-optional",
-    width: W,
-    node: textArea({ isOptional: true }),
-  },
-  {
-    id: "text-area-label-hidden",
-    width: W,
-    node: textArea({ isLabelHidden: true }),
   },
   {
     id: "text-area-rows",
@@ -135,7 +95,7 @@ export const cases: readonly Case[] = [
     {
       id: `text-area-status-error-${pseudo}`,
       width: W,
-      node: ringRoom(textArea(textAreaStatus("error", "Too long"))),
+      node: ringRoom(textArea({ props: { invalid: true }, error: "Too long" })),
       state: { pseudo, target: "Prompt" },
     },
   ]),

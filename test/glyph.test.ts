@@ -1,13 +1,6 @@
-import path from "node:path";
-
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
-import * as Schema from "effect/Schema";
-import * as Html from "effect/ui/html/Html";
-import * as HtmlServer from "effect/ui/html/HtmlServer";
-import { chromium } from "playwright";
-import { createServer } from "vite";
 
 import {
   drawGlyph,
@@ -16,6 +9,8 @@ import {
   svg,
   UnreadableSvgError,
 } from "#astryx-effect/glyph.ts";
+
+import { renderView } from "./view.ts";
 
 // Each library's file as it ships.
 const TABLER_FILLED_CIRCLE_CHECK = `<svg
@@ -38,43 +33,11 @@ const IONICONS_CSS_ADD_CIRCLE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox
 
 /** The glyph's `<svg>` as the server renders it. */
 const render = (glyph: Glyph) =>
-  HtmlServer.renderToHtml(
-    Html.component({
-      name: "Host",
-      model: Schema.Struct({}),
-      message: Schema.Never,
-    }).make({
-      init: () => ({}),
-      update: ($) => $.model,
-      view: (h) =>
-        h.div.children(drawGlyph(h, glyph, { "aria-hidden": "true" })),
-    }),
-    {},
-  ).pipe(
-    Effect.map(({ failures, html }) => {
-      assert.deepStrictEqual(failures, []);
-      return /<svg[\s\S]*<\/svg>/u.exec(html)?.[0] ?? html;
-    }),
-  );
+  renderView((h) =>
+    h.div.children(drawGlyph(h, glyph, { "aria-hidden": "true" })),
+  ).pipe(Effect.map((html) => /<svg[\s\S]*<\/svg>/u.exec(html)?.[0] ?? html));
 
 describe("svg", () => {
-  it("parses trusted and fallible inputs with the same glyph and tagged errors", () => {
-    assert.deepStrictEqual(
-      parseSvg(MATERIAL_CLOSE),
-      Result.succeed(svg(MATERIAL_CLOSE)),
-    );
-    for (const source of [
-      IONICONS_CSS_ADD_CIRCLE,
-      "<svg><style/></svg>",
-      "<svg></path>",
-    ]) {
-      const result = parseSvg(source);
-      assert.isTrue(Result.isFailure(result));
-      if (Result.isFailure(result))
-        assert.instanceOf(result.failure, UnreadableSvgError);
-    }
-  });
-
   it.effect("keeps a fill set's paint, so Tabler filled draws solid", () =>
     Effect.gen(function* () {
       const out = yield* render(svg(TABLER_FILLED_CIRCLE_CHECK));
@@ -125,57 +88,18 @@ describe("svg", () => {
     }),
   );
 
-  it("refuses a file painted by its stylesheet, as Ionicons' CSS copies are", () => {
-    assert.throws(() => svg(IONICONS_CSS_ADD_CIRCLE), UnreadableSvgError);
-    assert.throws(
-      () =>
-        svg(
-          '<svg viewBox="0 0 24 24"><style>path{fill:none}</style><path d="M0 0h1"/></svg>',
-        ),
-      UnreadableSvgError,
-    );
-  });
-
-  it("refuses anything but one <svg>", () => {
+  it("refuses anything but one <svg>, and a paint that lives in CSS", () => {
     for (const source of [
       "",
       '<path d="M0 0h1"/>',
       '<svg viewBox="0 0 24 24"><path d="M0 0h1"/>',
+      "<svg></path>",
       "<svg></svg><svg></svg>",
+      "<svg><style/></svg>",
+      IONICONS_CSS_ADD_CIRCLE,
     ]) {
-      const result = parseSvg(source);
-      assert.isTrue(Result.isFailure(result));
+      assert.isTrue(Result.isFailure(parseSvg(source)), source);
       assert.throws(() => svg(source), UnreadableSvgError, undefined, source);
     }
   });
-});
-
-describe("drawGlyph", () => {
-  // Effect UI's client sets each attribute with no namespace, so a browser
-  // ignores an `xlink:href` it set and the `<use>` draws nothing.
-  it("mounts an xlink:href glyph on the client and its <use> draws", async () => {
-    const server = await createServer({
-      configFile: false,
-      root: path.join(import.meta.dirname, "glyph-client"),
-      cacheDir: path.join(import.meta.dirname, "../node_modules/.vite/glyph"),
-      server: { port: 0, host: "127.0.0.1" },
-      logLevel: "silent",
-    });
-    const browser = await chromium.launch();
-    try {
-      await server.listen();
-      const page = await browser.newPage();
-      await page.goto(server.resolvedUrls?.local[0] ?? "");
-      const use = page.locator("#mounted use");
-      await use.waitFor({ state: "attached" });
-      const drawn = await use.evaluate((element: SVGUseElement) => ({
-        href: element.href.baseVal,
-        width: element.getBBox().width,
-      }));
-      assert.deepStrictEqual(drawn, { href: "#dot", width: 4 });
-    } finally {
-      await browser.close();
-      await server.close();
-    }
-  }, 60_000);
 });

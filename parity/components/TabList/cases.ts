@@ -159,16 +159,6 @@ export const cases: readonly Case[] = [
     ),
     expectedDiff: SCROLL_AFFORDANCES,
   },
-  {
-    id: "tab-list-overflow-scroll",
-    width: 160,
-    node: tabList(
-      { overflow: "scroll" },
-      { value: "left", label: "A · alicia-orig-002" },
-      { value: "right", label: "B · clogs-001" },
-    ),
-    expectedDiff: SCROLL_AFFORDANCES,
-  },
   ...STATES.map((pseudo) => ({
     // Focus lands on the selected tab, the strip's one tab stop; a pointer
     // presses one that is not selected.

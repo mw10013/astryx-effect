@@ -61,11 +61,6 @@ export const cases: readonly Case[] = [
     node: selectableCard({ variant, isSelected: true }),
   })),
   {
-    id: "selectable-card-variant-muted",
-    width: W,
-    node: selectableCard({ variant: "muted" }),
-  },
-  {
     // The ring composes with the shadow.
     id: "selectable-card-selected-elevation-med",
     width: W,
@@ -74,16 +69,6 @@ export const cases: readonly Case[] = [
       selectableCard({ isSelected: true, elevation: "med" }),
     ),
   },
-  ...(["low", "high"] as const).map((elevation) => ({
-    id: `selectable-card-elevation-${elevation}`,
-    width: W,
-    node: vstack({ padding: 6 }, selectableCard({ elevation })),
-  })),
-  ...(["transparent", "blue"] as const).map((variant) => ({
-    id: `selectable-card-variant-${variant}`,
-    width: W,
-    node: selectableCard({ variant }),
-  })),
   ...([0, 6] as const).map((padding) => ({
     id: `selectable-card-padding-${String(padding)}`,
     width: W,

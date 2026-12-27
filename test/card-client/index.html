@@ -8,16 +8,14 @@
   <body>
     <div id="mounted"></div>
     <script type="module">
-      import * as Effect from "effect/Effect";
-      import * as Layer from "effect/Layer";
       import * as Schema from "effect/Schema";
-      import * as BrowserHost from "effect/ui/html/BrowserHost";
       import * as Html from "effect/ui/html/Html";
       import * as UiSchema from "effect/ui/UiSchema";
 
       import { Button } from "../../src/Button.ts";
       import { ClickableCard } from "../../src/ClickableCard.ts";
       import { SelectableCard } from "../../src/SelectableCard.ts";
+      import { mount } from "../mount.ts";
 
       const CardsMessage = UiSchema.TaggedEnum({
         PressedCard: {},
@@ -105,10 +103,7 @@
             ),
           ),
       });
-      BrowserHost.mount(Cards, {}, document.querySelector("#mounted"), {
-        head: false,
-        key: "cards",
-      }).pipe(Layer.launch, Effect.runFork);
+      mount(Cards);
     </script>
   </body>
 </html>

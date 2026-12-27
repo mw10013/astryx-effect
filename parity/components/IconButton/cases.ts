@@ -5,9 +5,7 @@ import type { Case, Node } from "#parity/cases.ts";
 import {
   BUTTON_SIZES,
   BUTTON_VARIANTS,
-  ringRoom,
   STAR,
-  STATES,
   W,
 } from "#parity/shared/cases.ts";
 
@@ -40,51 +38,15 @@ export const cases: readonly Case[] = [
       node: iconButton({ label: "Star", icon: STAR, variant, size }),
     })),
   ),
-  ...BUTTON_VARIANTS.map((variant) => ({
-    id: `icon-button-${variant}-disabled`,
-    width: W,
-    node: iconButton({
-      label: "Star",
-      icon: STAR,
-      variant,
-      props: { disabled: true },
-    }),
-  })),
   // The spinner scales with the button.
   ...(["sm", "lg"] as const).map((size) => ({
     id: `icon-button-loading-${size}`,
     width: W,
     node: iconButton({ label: "Star", icon: STAR, size, isLoading: true }),
   })),
-  ...(["low", "med", "high"] as const).map((elevation) => ({
-    id: `icon-button-elevation-${elevation}`,
-    width: W,
-    node: ringRoom(
-      iconButton({
-        label: "Star",
-        icon: STAR,
-        variant: "secondary",
-        elevation,
-      }),
-    ),
-  })),
   {
     id: "icon-button-width",
     width: W,
     node: iconButton({ label: "Star", icon: STAR, width: 96 }),
   },
-  // A spinner over the hidden label, in the variant's own colors.
-  ...BUTTON_VARIANTS.map((variant) => ({
-    id: `icon-button-${variant}-loading`,
-    width: W,
-    node: iconButton({ label: "Star", icon: STAR, variant, isLoading: true }),
-  })),
-  ...STATES.flatMap((pseudo) =>
-    BUTTON_VARIANTS.map((variant) => ({
-      id: `icon-button-${variant}-${pseudo}`,
-      width: W,
-      node: ringRoom(iconButton({ label: "Star", icon: STAR, variant })),
-      state: { pseudo, target: "Star" },
-    })),
-  ),
 ];

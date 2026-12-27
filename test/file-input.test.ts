@@ -1,9 +1,9 @@
-import path from "node:path";
-
 import { assert, describe, it } from "@effect/vitest";
-import stylex from "@stylexjs/unplugin";
-import { chromium, type Page } from "playwright";
-import { createServer } from "vite";
+import type { Page } from "playwright";
+
+import { clientPages } from "./browser.ts";
+
+const newPage = clientPages("file-input");
 
 /** Drags files named `names` over the zone, and drops them when `drop`. */
 const drag = (page: Page, names: readonly string[], drop: boolean) =>
@@ -30,89 +30,69 @@ const drag = (page: Page, names: readonly string[], drop: boolean) =>
 
 describe("FileInput", () => {
   it("picks on a click on its box, takes dropped files, shows them and clears them with focus back on the box", async () => {
-    const server = await createServer({
-      configFile: false,
-      root: path.join(import.meta.dirname, "file-input-client"),
-      cacheDir: path.join(
-        import.meta.dirname,
-        "../node_modules/.vite/file-input",
-      ),
-      server: { port: 0, host: "127.0.0.1" },
-      logLevel: "silent",
-      plugins: [stylex.vite({ dev: true, classNamePrefix: "app" })],
-    });
-    const browser = await chromium.launch();
-    try {
-      await server.listen();
-      const page = await browser.newPage();
-      await page.goto(server.resolvedUrls?.local[0] ?? "");
-      const zone = page.locator(".astryx-file-input").first();
-      await zone.getByText("Choose files").waitFor();
+    const page = await newPage();
+    await page.goto("/");
+    const zone = page.locator(".astryx-file-input").first();
+    await zone.getByText("Choose files").waitFor();
 
-      const [chooser] = await Promise.all([
-        page.waitForEvent("filechooser"),
-        zone.click({ position: { x: 4, y: 4 } }),
-      ]);
-      assert.isTrue(chooser.isMultiple());
-      await chooser.setFiles([
-        {
-          name: "a.pdf",
-          mimeType: "application/pdf",
-          buffer: Buffer.from("%PDF"),
-        },
-        {
-          name: "b.pdf",
-          mimeType: "application/pdf",
-          buffer: Buffer.from("%PDF"),
-        },
-      ]);
-      await zone.getByText("a.pdf, b.pdf").waitFor();
-      assert.strictEqual(
-        await page
-          .getByRole("button", { name: "Documents, a.pdf, b.pdf" })
-          .count(),
-        1,
-      );
-
-      await page.getByRole("button", { name: "Clear Documents" }).click();
-      await zone.getByText("Choose files").waitFor();
-      await page.waitForFunction(
-        () =>
-          document.activeElement?.matches(".astryx-file-input button") === true,
-        undefined,
-        { timeout: 2000 },
-      );
-      assert.strictEqual(await page.locator("output").textContent(), "");
-
-      // A drag over the zone shows the drop hint; a drop picks.
-      await drag(page, ["c.pdf"], false);
-      await zone.getByText("Drop files here").waitFor();
-      await drag(page, ["c.pdf"], true);
-      await zone.getByText("c.pdf").waitFor();
-
-      // A file `accept` refuses marks the field invalid with the message.
-      await drag(page, ["notes.txt"], true);
-      await page.getByText("notes.txt is not an accepted file type").waitFor();
-      assert.strictEqual(
-        await page
-          .getByRole("button", { name: "Documents, c.pdf" })
-          .getAttribute("aria-invalid"),
-        "true",
-      );
-
-      // A disabled field opens no picker on a click on its box.
-      let opened = false;
-      page.on("filechooser", () => {
-        opened = true;
-      });
+    const [chooser] = await Promise.all([
+      page.waitForEvent("filechooser"),
+      zone.click({ position: { x: 4, y: 4 } }),
+    ]);
+    assert.isTrue(chooser.isMultiple());
+    await chooser.setFiles([
+      {
+        name: "a.pdf",
+        mimeType: "application/pdf",
+        buffer: Buffer.from("%PDF"),
+      },
+      {
+        name: "b.pdf",
+        mimeType: "application/pdf",
+        buffer: Buffer.from("%PDF"),
+      },
+    ]);
+    await zone.getByText("a.pdf, b.pdf").waitFor();
+    assert.strictEqual(
       await page
-        .getByText("Choose file", { exact: true })
-        .click({ force: true });
-      await page.waitForTimeout(300);
-      assert.isFalse(opened);
-    } finally {
-      await browser.close();
-      await server.close();
-    }
+        .getByRole("button", { name: "Documents, a.pdf, b.pdf" })
+        .count(),
+      1,
+    );
+
+    await page.getByRole("button", { name: "Clear Documents" }).click();
+    await zone.getByText("Choose files").waitFor();
+    await page.waitForFunction(
+      () =>
+        document.activeElement?.matches(".astryx-file-input button") === true,
+      undefined,
+      { timeout: 2000 },
+    );
+    assert.strictEqual(await page.locator("output").textContent(), "");
+
+    // A drag over the zone shows the drop hint; a drop picks.
+    await drag(page, ["c.pdf"], false);
+    await zone.getByText("Drop files here").waitFor();
+    await drag(page, ["c.pdf"], true);
+    await zone.getByText("c.pdf").waitFor();
+
+    // A file `accept` refuses marks the field invalid with the message.
+    await drag(page, ["notes.txt"], true);
+    await page.getByText("notes.txt is not an accepted file type").waitFor();
+    assert.strictEqual(
+      await page
+        .getByRole("button", { name: "Documents, c.pdf" })
+        .getAttribute("aria-invalid"),
+      "true",
+    );
+
+    // A disabled field opens no picker on a click on its box.
+    let opened = false;
+    page.on("filechooser", () => {
+      opened = true;
+    });
+    await page.getByText("Choose file", { exact: true }).click({ force: true });
+    await page.waitForTimeout(300);
+    assert.isFalse(opened);
   }, 60_000);
 });

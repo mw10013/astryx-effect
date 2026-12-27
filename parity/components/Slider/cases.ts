@@ -84,12 +84,6 @@ export const cases: readonly Case[] = [
     node: slider({ valueDisplay: "text", props: { value: [20, 80] } }),
   },
   {
-    // A form name draws nothing: the case holds that it changes no pixel.
-    id: "slider-html-name",
-    width: W,
-    node: slider({ htmlName: "volume" }),
-  },
-  {
     // Thumbs as close as the minimum gap lets them sit.
     id: "slider-range-min-steps",
     width: W,

@@ -8,14 +8,12 @@
   <body>
     <div id="mounted"></div>
     <script type="module">
-      import * as Effect from "effect/Effect";
-      import * as Layer from "effect/Layer";
       import * as Schema from "effect/Schema";
-      import * as BrowserHost from "effect/ui/html/BrowserHost";
       import * as Html from "effect/ui/html/Html";
       import * as UiSchema from "effect/ui/UiSchema";
 
       import { TopNavMenu } from "../../src/TopNavMenu.ts";
+      import { mount } from "../mount.ts";
 
       const Message = UiSchema.TaggedEnum({
         Picked: { title: Schema.String },
@@ -52,10 +50,7 @@
             h.output.children(`picked=${model.picked} under=${model.under}`),
           ),
       });
-      BrowserHost.mount(Nav, {}, document.querySelector("#mounted"), {
-        head: false,
-        key: "nav",
-      }).pipe(Layer.launch, Effect.runFork);
+      mount(Nav);
     </script>
   </body>
 </html>

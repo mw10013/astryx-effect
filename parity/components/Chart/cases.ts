@@ -22,6 +22,7 @@ import {
   referenceLine,
 } from "#astryx-effect/chartMarks.ts";
 import type { Case, Node } from "#parity/cases.ts";
+import { WHOLE_PIXEL_POPUP } from "#parity/shared/cases.ts";
 
 declare module "#parity/cases.ts" {
   interface NodeRegistry {
@@ -186,11 +187,6 @@ const AXES = [
   { position: "bottom" },
   { position: "left" },
 ] as const satisfies ChartProps["axes"];
-
-const WHOLE_PIXEL_POPUP = {
-  reason:
-    "The kit sets a popup's `left` and `top` on whole device pixels; Astryx leaves it at the fraction of a pixel it computes, so the popup's 1px border and text sit up to half a pixel apart",
-} as const;
 
 export const cases: readonly Case[] = [
   ...[600, 577].map((width) => ({

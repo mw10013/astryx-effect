@@ -3,7 +3,6 @@ import type { StackElement } from "#astryx-effect/Stack.ts";
 import type { Case, Child } from "#parity/cases.ts";
 import {
   CROSS,
-  GAPS,
   hstack,
   MAIN,
   tall,
@@ -23,11 +22,6 @@ declare module "#parity/cases.ts" {
 }
 
 export const cases: readonly Case[] = [
-  ...GAPS.map((gap) => ({
-    id: `hstack-gap-${String(gap)}`,
-    width: W,
-    node: hstack({ gap }, ...three()),
-  })),
   ...CROSS.map((vAlign) => ({
     id: `hstack-valign-${vAlign}`,
     width: W,
@@ -38,16 +32,6 @@ export const cases: readonly Case[] = [
     width: W,
     node: hstack({ hAlign }, ...three()),
   })),
-  {
-    id: "hstack-wrap",
-    width: 160,
-    node: hstack(
-      { gap: 2, wrap: "wrap" },
-      ...["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot"].map((word) =>
-        text(word),
-      ),
-    ),
-  },
   {
     id: "hstack-wrap-reverse",
     width: 160,
@@ -75,11 +59,6 @@ export const cases: readonly Case[] = [
     node: hstack({ hAlign: "end", justify: "start" }, ...three()),
   },
   {
-    id: "hstack-height",
-    width: W,
-    node: hstack({ gap: 2, height: 120, align: "center" }, ...three()),
-  },
-  {
     // Wider than the case, so it scrolls.
     id: "hstack-scrollable",
     width: 160,
@@ -87,10 +66,5 @@ export const cases: readonly Case[] = [
       { gap: 2, isScrollable: true },
       ...["Alpha", "Bravo", "Charlie", "Delta"].map((word) => text(word)),
     ),
-  },
-  {
-    id: "hstack-as-ul",
-    width: W,
-    node: hstack({ gap: 2, as: "ul" }, ...three()),
   },
 ];

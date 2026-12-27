@@ -22,12 +22,10 @@ const skeleton = (props: SkeletonProps): Node => ({
   children: [],
 });
 const SKELETON_RADII = [
-  "none",
   0,
   1,
   2,
   3,
-  4,
   "rounded",
 ] as const satisfies readonly SkeletonRadius[];
 

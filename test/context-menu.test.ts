@@ -1,9 +1,8 @@
-import path from "node:path";
-
 import { assert, describe, it } from "@effect/vitest";
-import stylex from "@stylexjs/unplugin";
-import { chromium } from "playwright";
-import { createServer } from "vite";
+
+import { clientPages } from "./browser.ts";
+
+const newPage = clientPages("context-menu");
 
 const PHONE = { width: 390, height: 664 };
 
@@ -29,75 +28,56 @@ const withMenu = async (
     readonly scrollToEnd: () => Promise<void>;
   }) => Promise<void>,
 ) => {
-  const server = await createServer({
-    configFile: false,
-    root: path.join(import.meta.dirname, "context-menu-client"),
-    cacheDir: path.join(
-      import.meta.dirname,
-      "../node_modules/.vite/context-menu",
-    ),
-    server: { port: 0, host: "127.0.0.1" },
-    logLevel: "silent",
-    plugins: [stylex.vite({ dev: true, classNamePrefix: "app" })],
+  const page = await newPage({
+    viewport: PHONE,
+    hasTouch: true,
+    isMobile: true,
   });
-  const browser = await chromium.launch();
-  try {
-    await server.listen();
-    const context = await browser.newContext({
-      viewport: PHONE,
-      hasTouch: true,
-      isMobile: true,
-    });
-    const page = await context.newPage();
-    await page.goto(`${server.resolvedUrls?.local[0] ?? ""}${search}`);
-    await page.getByText("Area").waitFor();
-    await page.evaluate((top) => {
-      window.scrollTo(0, top);
-    }, PAGE);
+  await page.goto(`/${search}`);
+  await page.getByText("Area").waitFor();
+  await page.evaluate((top) => {
+    window.scrollTo(0, top);
+  }, PAGE);
 
-    const cdp = await context.newCDPSession(page);
-    const touch = (
-      type: "touchStart" | "touchMove" | "touchEnd",
-      ...touchPoints: { x: number; y: number }[]
-    ) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
-    const menu = page.getByRole("menu", { name: "Actions" });
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (
+    type: "touchStart" | "touchMove" | "touchEnd",
+    ...touchPoints: { x: number; y: number }[]
+  ) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+  const menu = page.getByRole("menu", { name: "Actions" });
 
-    await touch("touchStart", { x: 100, y: 300 });
-    await menu.waitFor();
-    // Past Chromium's own long press, or the release is a tap, whose focus
-    // on the page closes the menu.
-    await page.waitForTimeout(250);
-    await touch("touchEnd");
+  await touch("touchStart", { x: 100, y: 300 });
+  await menu.waitFor();
+  // Past Chromium's own long press, or the release is a tap, whose focus
+  // on the page closes the menu.
+  await page.waitForTimeout(250);
+  await touch("touchEnd");
 
-    const box = await menu.boundingBox();
-    if (box === null) throw new Error("the menu has no box");
-    const x = box.x + box.width / 2;
-    const y = box.y + box.height / 2;
-    await check({
-      height: box.height,
-      drag: async (distance) => {
-        await touch("touchStart", { x, y });
-        for (let step = 1; step <= 12; step += 1) {
-          await touch("touchMove", { x, y: y + (distance * step) / 12 });
-          await page.waitForTimeout(16);
-        }
-        await page.waitForTimeout(100);
-        await touch("touchEnd");
-        return menu.evaluate((el) => ({
-          menu: el.scrollTop,
-          end: el.scrollHeight - el.clientHeight,
-          page: window.scrollY,
-        }));
-      },
-      scrollToEnd: () =>
-        menu.evaluate((el) => {
-          el.scrollTop = el.scrollHeight;
-        }),
-    });
-  } finally {
-    await browser.close();
-    await server.close();
-  }
+  const box = await menu.boundingBox();
+  if (box === null) throw new Error("the menu has no box");
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await check({
+    height: box.height,
+    drag: async (distance) => {
+      await touch("touchStart", { x, y });
+      for (let step = 1; step <= 12; step += 1) {
+        await touch("touchMove", { x, y: y + (distance * step) / 12 });
+        await page.waitForTimeout(16);
+      }
+      await page.waitForTimeout(100);
+      await touch("touchEnd");
+      return menu.evaluate((el) => ({
+        menu: el.scrollTop,
+        end: el.scrollHeight - el.clientHeight,
+        page: window.scrollY,
+      }));
+    },
+    scrollToEnd: () =>
+      menu.evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
+      }),
+  });
 };
 
 describe("ContextMenu", () => {

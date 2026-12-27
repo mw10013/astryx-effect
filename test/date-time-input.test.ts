@@ -1,38 +1,13 @@
-import path from "node:path";
+import { assert, describe, it } from "@effect/vitest";
 
-import { afterAll, assert, beforeAll, describe, it } from "@effect/vitest";
-import stylex from "@stylexjs/unplugin";
-import { type Browser, chromium } from "playwright";
-import { createServer, type ViteDevServer } from "vite";
+import { clientPages } from "./browser.ts";
+
+const newPage = clientPages("date-time-input");
 
 describe("DateTimeInput", () => {
-  let server: ViteDevServer;
-  let browser: Browser;
-
-  beforeAll(async () => {
-    server = await createServer({
-      configFile: false,
-      root: path.join(import.meta.dirname, "date-time-input-client"),
-      cacheDir: path.join(
-        import.meta.dirname,
-        "../node_modules/.vite/date-time-input",
-      ),
-      server: { port: 0, host: "127.0.0.1" },
-      logLevel: "silent",
-      plugins: [stylex.vite({ dev: true, classNamePrefix: "app" })],
-    });
-    await server.listen();
-    browser = await chromium.launch();
-  }, 60_000);
-
-  afterAll(async () => {
-    await browser.close();
-    await server.close();
-  });
-
   const open = async (query = "") => {
-    const page = await browser.newPage();
-    await page.goto(`${server.resolvedUrls?.local[0] ?? ""}${query}`);
+    const page = await newPage();
+    await page.goto(`/${query}`);
     const output = page.locator("output");
     await output.waitFor();
     return {

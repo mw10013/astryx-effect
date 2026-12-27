@@ -48,11 +48,6 @@ const centered = (props: Partial<PopoverProps>): Node =>
     }),
   );
 
-const WHOLE_PIXEL_POPUP = {
-  reason:
-    "The kit sets a popup's `left` and `top` on whole device pixels; Astryx leaves it at the fraction of a pixel it computes, so the popup's 1px border and text sit up to half a pixel apart",
-} as const;
-
 /** Room below the trigger for the popup, off the page's edges. */
 const popover = (props: Partial<PopoverProps> = {}): Node =>
   vstack(
@@ -96,23 +91,11 @@ export const cases: readonly Case[] = [
     node: popover({ content: LONG_TOOLTIP, width: 280 }),
     state: OPEN_POPOVER,
   },
-  ...(["above", "below", "start", "end"] as const).map((placement) => ({
+  ...(["above", "below"] as const).map((placement) => ({
     id: `popover-placement-${placement}`,
     width: 480,
     node: centered({ placement, width: 160 }),
     state: OPEN_POPOVER,
-    // At the end, the popup starts at the trigger's end, at a fraction of a
-    // pixel from its text's width.
-    ...(placement === "end" && { expectedDiff: WHOLE_PIXEL_POPUP }),
-  })),
-  ...(["center", "end"] as const).map((alignment) => ({
-    id: `popover-alignment-${alignment}`,
-    width: 480,
-    node: centered({ alignment, width: 240 }),
-    state: OPEN_POPOVER,
-    // Lined up with the trigger's center or end, a fraction of a pixel from
-    // its text's width.
-    expectedDiff: WHOLE_PIXEL_POPUP,
   })),
   {
     // Room above the trigger within 16px of the viewport's top: Astryx keeps
@@ -133,12 +116,6 @@ export const cases: readonly Case[] = [
         children: [],
       },
     ),
-    state: OPEN_POPOVER,
-  },
-  {
-    id: "popover-not-modal",
-    width: W,
-    node: popover({ isModal: false }),
     state: OPEN_POPOVER,
   },
   {

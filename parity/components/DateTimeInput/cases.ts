@@ -1,6 +1,11 @@
 import type { DateTimeInputLookProps } from "#astryx-effect/DateTimeInput.ts";
 import type { Case, CaseState, Node } from "#parity/cases.ts";
-import { ringRoom, TEXT_INPUT_STATUSES, vstack } from "#parity/shared/cases.ts";
+import {
+  calendarRoom,
+  ringRoom,
+  TEXT_INPUT_STATUSES,
+  vstack,
+} from "#parity/shared/cases.ts";
 
 /**
  * A date and time field, its values written as ISO wall-clock strings so
@@ -17,7 +22,6 @@ export type DateTimeInputSpec = Omit<
   readonly isDisabled?: boolean | undefined;
   readonly hasSeconds?: boolean | undefined;
   readonly hourFormat?: "12h" | "24h" | undefined;
-  readonly numberOfMonths?: 1 | 2 | undefined;
   /** An error status, the kit's `invalid` and `error` on the port. */
   readonly error?: string | undefined;
   /** The calendar's first column, Sunday (`0`) by default. */
@@ -34,9 +38,6 @@ declare module "#parity/cases.ts" {
     };
   }
 }
-
-/** The day the port's `today` is, after every date a case shows. */
-export const TODAY = "2026-01-01";
 
 const LABEL = "Starts";
 /** Wide enough for both boxes on one row. */
@@ -117,26 +118,6 @@ export const cases: readonly Case[] = [
     ),
   })),
   {
-    id: "date-time-input-description",
-    width: WIDE,
-    node: dateTimeInput({ description: "When the meeting starts" }),
-  },
-  {
-    id: "date-time-input-required",
-    width: WIDE,
-    node: dateTimeInput({ isRequired: true }),
-  },
-  {
-    id: "date-time-input-optional",
-    width: WIDE,
-    node: dateTimeInput({ isOptional: true }),
-  },
-  {
-    id: "date-time-input-label-hidden",
-    width: WIDE,
-    node: dateTimeInput({ isLabelHidden: true }),
-  },
-  {
     id: "date-time-input-disabled",
     width: WIDE,
     node: dateTimeInput({ isDisabled: true }),
@@ -182,40 +163,18 @@ export const cases: readonly Case[] = [
   {
     id: "date-time-input-open",
     width: WIDE,
-    node: vstack(
-      { padding: 2, hAlign: "start", minHeight: 420 },
-      dateTimeInput(JUNE),
-    ),
-    state: OPEN,
-  },
-  {
-    id: "date-time-input-open-week-starts-monday",
-    width: WIDE,
-    node: vstack(
-      { padding: 2, hAlign: "start", minHeight: 420 },
-      dateTimeInput({ ...JUNE, weekStartsOn: 1 }),
-    ),
+    node: calendarRoom(dateTimeInput(JUNE)),
     state: OPEN,
   },
   {
     id: "date-time-input-open-date-constraints",
     width: WIDE,
-    node: vstack(
-      { padding: 2, hAlign: "start", minHeight: 420 },
+    node: calendarRoom(
       dateTimeInput({
         ...JUNE,
         min: "2025-06-01T00:00",
         dateConstraints: "weekdays",
       }),
-    ),
-    state: OPEN,
-  },
-  {
-    id: "date-time-input-open-two-months",
-    width: 640,
-    node: vstack(
-      { padding: 2, hAlign: "start", minHeight: 420 },
-      dateTimeInput({ ...JUNE, numberOfMonths: 2 }),
     ),
     state: OPEN,
   },

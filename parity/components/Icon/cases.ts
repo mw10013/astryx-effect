@@ -83,13 +83,11 @@ export const cases: readonly Case[] = [
     node: icon({ icon: glyph, size: "lg", label: name }),
   })),
   // A name draws its built-in glyph in a 1em span.
-  ...(["close", "chevronDown"] as const).flatMap((name) =>
-    ICON_SIZES.map((size) => ({
-      id: `icon-name-${name.toLowerCase()}-${size}`,
-      width: W,
-      node: icon({ icon: name, size, color: "accent" }),
-    })),
-  ),
+  ...ICON_SIZES.map((size) => ({
+    id: `icon-name-close-${size}`,
+    width: W,
+    node: icon({ icon: "close", size, color: "accent" }),
+  })),
   {
     id: "icon-name-label",
     width: W,

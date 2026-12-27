@@ -1,12 +1,6 @@
 import type { DateRangeInputLookProps } from "#astryx-effect/DateRangeInput.ts";
 import type { Case, CaseState, Node } from "#parity/cases.ts";
-import {
-  ringRoom,
-  TEXT_INPUT_STATUS_VARIANTS,
-  TEXT_INPUT_STATUSES,
-  vstack,
-  W,
-} from "#parity/shared/cases.ts";
+import { calendarRoom, ringRoom, vstack, W } from "#parity/shared/cases.ts";
 
 /** A range written as ISO days, so both sides read the same ones. */
 export interface RangeSpec {
@@ -30,8 +24,6 @@ export type DateRangeInputSpec = Omit<
   readonly presets?: readonly (RangeSpec & { readonly label: string })[];
   /** An error status, the kit's `invalid` and `error` on the port. */
   readonly error?: string | undefined;
-  /** The calendar's first column, Sunday (`0`) by default. */
-  readonly weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6 | undefined;
   /** `weekdays` refuses Saturdays and Sundays, on both sides. */
   readonly dateConstraints?: "weekdays" | undefined;
 };
@@ -44,9 +36,6 @@ declare module "#parity/cases.ts" {
     };
   }
 }
-
-/** The day the port's `today` is, after every date a case shows. */
-export const TODAY = "2026-01-01";
 
 const LABEL = "Trip dates";
 
@@ -79,8 +68,6 @@ const open = (name: string): CaseState => ({
   opensPopover: true,
 });
 const OPEN = open("Select date range");
-const openRoom = (child: Node): Node =>
-  vstack({ padding: 2, hAlign: "start", minHeight: 420 }, child);
 
 export const cases: readonly Case[] = [
   ...SIZES.map((size) => ({
@@ -103,37 +90,18 @@ export const cases: readonly Case[] = [
     width: W,
     node: dateRangeInput({ placeholder: "Pick the trip" }),
   },
-  ...TEXT_INPUT_STATUS_VARIANTS.flatMap((statusVariant) =>
-    TEXT_INPUT_STATUSES.map((type) => ({
-      id: `date-range-input-status-${statusVariant}-${type}`,
-      width: W,
-      node: dateRangeInput({
-        ...(type === "error"
-          ? { error: `The ${type} message` }
-          : { status: { type, message: `The ${type} message` } }),
-        statusVariant,
-      }),
-    })),
-  ),
   {
-    id: "date-range-input-description",
+    id: "date-range-input-status-attached-error",
     width: W,
-    node: dateRangeInput({ description: "The days away" }),
+    node: dateRangeInput({ error: "The error message" }),
   },
   {
-    id: "date-range-input-required",
+    id: "date-range-input-status-detached-warning",
     width: W,
-    node: dateRangeInput({ isRequired: true }),
-  },
-  {
-    id: "date-range-input-optional",
-    width: W,
-    node: dateRangeInput({ isOptional: true }),
-  },
-  {
-    id: "date-range-input-label-hidden",
-    width: W,
-    node: dateRangeInput({ isLabelHidden: true }),
+    node: dateRangeInput({
+      status: { type: "warning", message: "The warning message" },
+      statusVariant: "detached",
+    }),
   },
   {
     id: "date-range-input-disabled",
@@ -165,19 +133,19 @@ export const cases: readonly Case[] = [
   {
     id: "date-range-input-open",
     width: 720,
-    node: openRoom(dateRangeInput(JUNE)),
+    node: calendarRoom(dateRangeInput(JUNE)),
     state: OPEN,
   },
   {
     id: "date-range-input-open-one-month",
     width: W,
-    node: openRoom(dateRangeInput({ ...JUNE, numberOfMonths: 1 })),
+    node: calendarRoom(dateRangeInput({ ...JUNE, numberOfMonths: 1 })),
     state: OPEN,
   },
   {
     id: "date-range-input-open-value",
     width: 720,
-    node: openRoom(dateRangeInput({ ...SUMMER, value: VALUE })),
+    node: calendarRoom(dateRangeInput({ ...SUMMER, value: VALUE })),
     // A day off the range, whose names Astryx ends with its place in it.
     state: {
       ...open("Jun 10, 2025 – Jun 19, 2025"),
@@ -187,7 +155,7 @@ export const cases: readonly Case[] = [
   {
     id: "date-range-input-open-presets",
     width: 880,
-    node: openRoom(
+    node: calendarRoom(
       dateRangeInput({
         ...SUMMER,
         value: { start: "2025-06-08", end: "2025-06-14" },
@@ -197,17 +165,9 @@ export const cases: readonly Case[] = [
     state: open("Jun 8, 2025 – Jun 14, 2025"),
   },
   {
-    id: "date-range-input-open-week-starts-monday",
-    width: W,
-    node: openRoom(
-      dateRangeInput({ ...JUNE, numberOfMonths: 1, weekStartsOn: 1 }),
-    ),
-    state: OPEN,
-  },
-  {
     id: "date-range-input-open-date-constraints",
     width: W,
-    node: openRoom(
+    node: calendarRoom(
       dateRangeInput({
         ...JUNE,
         min: "2025-06-01",

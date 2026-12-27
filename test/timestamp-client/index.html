@@ -9,16 +9,14 @@
     <div id="mounted"></div>
     <script type="module">
       import * as DateTime from "effect/DateTime";
-      import * as Effect from "effect/Effect";
-      import * as Layer from "effect/Layer";
       import * as Schema from "effect/Schema";
-      import * as BrowserHost from "effect/ui/html/BrowserHost";
       import * as Html from "effect/ui/html/Html";
 
       import "@astryxdesign/core/reset.css";
       import "@astryxdesign/core/astryx.css";
       import { Button } from "../../src/Button.ts";
       import { Timestamp } from "../../src/Timestamp.ts";
+      import { mount } from "../mount.ts";
 
       const VALUE = "2026-02-19T17:00:00Z";
 
@@ -43,10 +41,7 @@
             ),
           ),
       });
-      BrowserHost.mount(Timestamps, {}, document.querySelector("#mounted"), {
-        head: false,
-        key: "timestamps",
-      }).pipe(Layer.launch, Effect.runFork);
+      mount(Timestamps);
     </script>
   </body>
 </html>

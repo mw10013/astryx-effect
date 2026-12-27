@@ -1,9 +1,5 @@
 #!/usr/bin/env vpx
-import { execFile } from "node:child_process";
-import path from "node:path";
-
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
-import { app } from "@mw10013/rigging/core/app";
 import * as McpClient from "effect/ai/McpClient";
 import * as McpProtocol from "effect/ai/McpProtocol";
 import * as Argument from "effect/cli/Argument";
@@ -15,8 +11,11 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Option from "effect/Option";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Schema from "effect/Schema";
 
+import { reportFailure } from "#scripts/lib/cli.ts";
 import { devtoolsUrlOf } from "#scripts/lib/dev-serve.ts";
 
 class InspectUnavailableError extends Data.TaggedError(
@@ -32,29 +31,18 @@ const Status = Schema.fromJsonString(
 );
 
 /** This checkout's dev server URL, from `rigging server status dev`, which exits 3 unless it runs. */
-const devServerUrl = Effect.callback<string, InspectUnavailableError>(
-  (resume) => {
-    execFile(
-      path.join(app().root, "node_modules/.bin/rigging"),
-      ["server", "status", "dev"],
-      (_error, stdout) => {
-        const status = Schema.decodeUnknownOption(Status)(stdout);
-        resume(
-          Option.isSome(status) &&
-            status.value.state === "running" &&
-            status.value.url !== null
-            ? Effect.succeed(status.value.url)
-            : Effect.fail(
-                new InspectUnavailableError({
-                  message:
-                    "This checkout's dev server is not running: start it with vp run dev.",
-                }),
-              ),
-        );
-      },
-    );
-  },
-);
+const devServerUrl = Effect.gen(function* () {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const stdout = yield* spawner.string(
+    ChildProcess.make("rigging", ["server", "status", "dev"]),
+  );
+  const { state, url } = yield* Schema.decodeUnknownEffect(Status)(stdout);
+  if (state === "running" && url !== null) return url;
+  return yield* new InspectUnavailableError({
+    message:
+      "This checkout's dev server is not running: start it with vp run dev.",
+  });
+});
 
 const pageDevtoolsUrl = Effect.fn("Inspect.pageDevtoolsUrl")(function* () {
   const page = yield* devServerUrl;
@@ -165,14 +153,7 @@ Command.make(
   Command.run({ version: "1.0.0" }),
   Effect.catchTag(
     ["InspectUnavailableError", "InspectUsageError", "McpClientError"],
-    (error) =>
-      Console.error(error.message).pipe(
-        Effect.andThen(
-          Effect.sync(() => {
-            process.exitCode = 1;
-          }),
-        ),
-      ),
+    reportFailure,
   ),
   Effect.provide([NodeServices.layer, FetchHttpClient.layer]),
   (effect) => {

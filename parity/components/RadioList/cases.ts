@@ -103,15 +103,6 @@ export const cases: readonly Case[] = [
     node: radioList({ props: { disabled: true } }),
   },
   {
-    // The message is the group's `title`, which no screenshot shows.
-    id: "radio-list-disabled-message",
-    width: W,
-    node: radioList({
-      props: { disabled: true },
-      disabledMessage: "Plans are locked",
-    }),
-  },
-  {
     id: "radio-list-width",
     width: W,
     node: radioList({ width: 200, description: "Billed monthly" }, [

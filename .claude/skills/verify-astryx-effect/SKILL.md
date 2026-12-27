@@ -92,7 +92,7 @@ vpx scripts/inspect.ts find_instances '{"session":"'$S'","selector":"[role=combo
 
 Run the test file once before you add a case, so you know which cases already fail.
 
-A keyboard or focus fix is proved by a browser test that fails before the fix. Copy the shape of `test/typeahead.test.ts` and its page `test/typeahead-client/index.html`. The page mounts the component with `BrowserHost.mount` and writes the observable result to an `<output>`. The test serves that page with Vite and StyleX, drives it with Playwright, and asserts on roles, the input's value and the `<output>`. Add a new case to the existing test file, or a new `test/<name>.test.ts` and `test/<name>-client/`. The cache directory under `node_modules/.vite/` must be unique to the file.
+A keyboard or focus fix is proved by a browser test that fails before the fix. Copy the shape of `test/typeahead.test.ts` and its page `test/typeahead-client/index.html`. The page mounts the component with `mount` from `test/mount.ts` and writes the observable result to an `<output>`. The test opens that page with `clientPages` from `test/browser.ts`, drives it with Playwright, and asserts on roles, the input's value and the `<output>`. Add a new case to the existing test file, or a new `test/<name>.test.ts` and `test/<name>-client/`.
 
 ```sh
 vp check                                                                                  # lint and types on the new test first, so the logged runs use its final text

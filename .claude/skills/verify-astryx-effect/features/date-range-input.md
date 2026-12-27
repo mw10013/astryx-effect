@@ -19,7 +19,7 @@ A button that shows a date range and opens a popover with presets and a calendar
   - "Sizes, one month, status, loading, read-only and disabled" (`DateRangeInputStates.ts`): `button "Sprint: Select date range"` (one month, weekdays only), `Saving` (loading), `Booked` (read-only) and `Locked` (disabled).
 - The popover is `dialog "Choose date range"`. Day buttons are named in full, such as `Thursday, December 10, 2026`. `aria-selected` on a day's cell says it is in the committed range, and `data-range-start` and `data-range-end` on the button mark the ends of the range shown.
 - The field shows `Dec 1 – Dec 5`, in `LOCALE` (`en`, `src/locale.ts`) and with an en dash. `formatRange` in `src/DateRangeInput.ts` adds the year unless both ends are in today's year. The button's name is the label, a colon and that text, so it changes with every pick.
-- Browser test: `test/date-range-input.test.ts`, page `test/date-range-input-client/index.html` (`?weekdays` for `dateConstraints`, `?readonly`, `?zoned`). It writes `range=<start>..<end>` or `range=none` to an `<output>`. The calendar itself is in `test/calendar.test.ts`.
+- Browser test: `test/date-range-input.test.ts`, page `test/date-range-input-client/index.html` (`?weekdays` for `dateConstraints`, `?readonly`, `?zoned`). It writes `range=<start>..<end>` or `range=none` to an `<output>`. The calendar itself is in `src/Calendar.test.ts`.
 
 ## Driving it with Playwright CLI and inspect
 
@@ -217,7 +217,7 @@ $B --raw run-code 'async (page) => {
 - **Read the messages.** After the pick recipe, `list_entries` with `"filter":"messages"` and `"limit":100` shows `RequestedOpenDateRangeInput` on the instance whose path ends `DateRangeInputStay[]/AstryxDateRangeInput[]`. The calendar is under it, at `Popover[]/Dialog[]/RangeCalendar[]/Calendar[]`. The start is `ClickedDay` there and `PickedDay` on `RangeCalendar[]`. The end adds `PickedDateRangeInput` and `PickedRange` on `DateRangeInputStay[]`.
 - **End state.** `get_state` on `DateRangeInputStay[]` returns `{"range": {"start": "2026-12-10T00:00:00.000Z", "end": "2026-12-16T00:00:00.000Z"}}`. The recipe leaves the popover open, so `AstryxDateRangeInput[]` returns `{"open": true, "month": "2026-12-01T00:00:00.000Z"}`. `RangeCalendar[]` returns `{"draft": null}`, and its draft holds the start day while a pick is under way.
 - **Proof.** `$B screenshot --filename .verify/$RUN/date-range-input.png`, plus the `list_entries`, `get_entry` and `get_state` JSON.
-- **Regression.** `vp test run test/date-range-input.test.ts test/calendar.test.ts`: 7 tests. Add the bug's journey as a new case before the fix.
+- **Regression.** `vp test run test/date-range-input.test.ts src/Calendar.test.ts`. Add the bug's journey as a new case before the fix.
 - **Look.** `vp run parity --only DateRangeInput`: 28 cases, all matching.
 
 ## Gotchas

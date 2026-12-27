@@ -1,8 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as Schema from "effect/Schema";
-import * as Html from "effect/ui/html/Html";
-import * as HtmlServer from "effect/ui/html/HtmlServer";
+import type * as Html from "effect/ui/html/Html";
 import * as CheckboxGroup from "effect/ui/kit/CheckboxGroup";
 import type * as View from "effect/ui/View";
 import { chromium, type Page } from "playwright";
@@ -10,22 +8,12 @@ import { chromium, type Page } from "playwright";
 import { CheckboxInput } from "#astryx-effect/CheckboxInput.ts";
 import { CheckboxList } from "#astryx-effect/CheckboxList.ts";
 
+import { renderView } from "./view.ts";
+
 const open = Effect.fn("CheckboxTest.open")(function* (
   view: (h: Html.H<never>) => View.Input<never>,
 ) {
-  const { failures, html } = yield* HtmlServer.renderToHtml(
-    Html.component({
-      name: "Host",
-      model: Schema.Struct({}),
-      message: Schema.Never,
-    }).make({
-      init: () => ({}),
-      update: ($) => $.model,
-      view: (h) => h.main.children(view(h)),
-    }),
-    {},
-  );
-  assert.deepStrictEqual(failures, []);
+  const html = yield* renderView((h) => h.main.children(view(h)));
   const browser = yield* Effect.acquireRelease(
     Effect.promise(() => chromium.launch()),
     (launched) => Effect.promise(() => launched.close()),

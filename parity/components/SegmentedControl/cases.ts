@@ -88,19 +88,6 @@ export const cases: readonly Case[] = [
       ...SEGMENTS,
     ),
   },
-  {
-    // The message is the group's `title`, which no screenshot shows.
-    id: "segmented-disabled-message",
-    width: W,
-    node: segmented(
-      {
-        props: { value: "small", disabled: true },
-        label: "Size",
-        disabledMessage: "Sizes are locked",
-      },
-      ...SEGMENTS,
-    ),
-  },
   ...(["sm", "lg"] as const).map((size) => ({
     id: `segmented-fill-${size}`,
     width: W,

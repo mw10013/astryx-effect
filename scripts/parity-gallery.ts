@@ -11,6 +11,7 @@ import * as Command from "effect/cli/Command";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 
+import { reportFailure } from "./lib/cli.ts";
 import { parityServer } from "./lib/parity-server.ts";
 
 const run = Effect.fn("ParityGallery.run")(function* () {
@@ -24,15 +25,7 @@ Command.make("parity-gallery", {}, () => run()).pipe(
     "Serve the parity gallery, every case live with Astryx and the port side by side",
   ),
   Command.run({ version: "1.0.0" }),
-  Effect.catchTag("ParityServerError", (error) =>
-    Console.error(error.message).pipe(
-      Effect.andThen(
-        Effect.sync(() => {
-          process.exitCode = 1;
-        }),
-      ),
-    ),
-  ),
+  Effect.catchTag("ParityServerError", reportFailure),
   Effect.provide(NodeServices.layer),
   (effect) => {
     NodeRuntime.runMain(effect);

@@ -62,10 +62,6 @@ const rootAttrs = (raw: string) => {
   return attrs;
 };
 
-/**
- * A child's attributes. Effect UI sets an attribute with no namespace, so
- * `xlink:href` becomes SVG 2's `href`.
- */
 const childAttrs = (raw: string) => {
   const attrs: Record<string, string> = {};
   for (const [name, value] of attrsOf(raw)) {
@@ -77,7 +73,7 @@ const childAttrs = (raw: string) => {
         }),
       );
     }
-    attrs[name === "xlink:href" ? "href" : name] = value;
+    attrs[name] = value;
   }
   return Result.succeed(attrs);
 };

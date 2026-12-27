@@ -8,10 +8,7 @@
   <body>
     <div id="mounted" style="width: 600px"></div>
     <script type="module">
-      import * as Effect from "effect/Effect";
-      import * as Layer from "effect/Layer";
       import * as Schema from "effect/Schema";
-      import * as BrowserHost from "effect/ui/html/BrowserHost";
       import * as Html from "effect/ui/html/Html";
       import * as UiSchema from "effect/ui/UiSchema";
 
@@ -20,6 +17,7 @@
       import { Chart } from "../../src/Chart.ts";
       import { ChartValue } from "../../src/chartLayout.ts";
       import { bar, line } from "../../src/chartMarks.ts";
+      import { mount } from "../mount.ts";
 
       const PressMessage = UiSchema.TaggedEnum({
         Pressed: {
@@ -167,10 +165,7 @@
             h.output.children(model.pressed),
           ),
       });
-      BrowserHost.mount(Pressed, {}, document.querySelector("#mounted"), {
-        head: false,
-        key: "pressed",
-      }).pipe(Layer.launch, Effect.runFork);
+      mount(Pressed);
     </script>
   </body>
 </html>

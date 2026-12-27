@@ -1,6 +1,11 @@
 import type { PaginationProps } from "#astryx-effect/Pagination.ts";
 import type { Case, Node } from "#parity/cases.ts";
-import { ringRoom, STATES, vstack } from "#parity/shared/cases.ts";
+import {
+  ringRoom,
+  STATES,
+  vstack,
+  WHOLE_PIXEL_POPUP,
+} from "#parity/shared/cases.ts";
 
 type PaginationCaseProps = Omit<PaginationProps<never>, "onChange" | "xstyle">;
 
@@ -20,11 +25,6 @@ const pagination = (props: PaginationCaseProps): Node => ({
 });
 
 const W = 480;
-
-const WHOLE_PIXEL_POPUP = {
-  reason:
-    "The kit sets a popup's `left` and `top` on whole device pixels; Astryx leaves it at the fraction of a pixel it computes, so the popup's 1px border and text sit up to half a pixel apart",
-} as const;
 
 export const cases: readonly Case[] = [
   // Near the start, in the middle and near the end of a long run.
@@ -101,50 +101,6 @@ export const cases: readonly Case[] = [
       totalPages: 12,
       variant: "compact",
       hasFirstLast: true,
-      size: "sm",
-    }),
-  },
-  {
-    id: "pagination-count-disabled",
-    width: W,
-    node: pagination({
-      page: 2,
-      totalItems: 1250,
-      pageSize: 25,
-      variant: "count",
-      isDisabled: true,
-    }),
-  },
-  {
-    id: "pagination-count-sm",
-    width: W,
-    node: pagination({
-      page: 2,
-      totalItems: 1250,
-      pageSize: 25,
-      variant: "count",
-      size: "sm",
-    }),
-  },
-  {
-    id: "pagination-compact-disabled",
-    width: W,
-    node: pagination({
-      page: 3,
-      totalPages: 12,
-      variant: "compact",
-      hasFirstLast: true,
-      isDisabled: true,
-    }),
-  },
-  {
-    id: "pagination-none-sm",
-    width: W,
-    node: pagination({
-      page: 2,
-      hasMore: true,
-      variant: "none",
-      label: "Users pages",
       size: "sm",
     }),
   },

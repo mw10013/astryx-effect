@@ -81,30 +81,21 @@ const element = <K extends keyof HTMLElementTagNameMap>(
 };
 
 const notes = (item: Case) => {
-  const rows: (readonly [string, string, boolean])[] = [];
+  const rows: (readonly [string, string])[] = [];
   if (item.state !== undefined) {
     rows.push([
       "state",
       "pointer" in item.state
         ? `pointer at ${String(item.state.pointer.x)}, ${String(item.state.pointer.y)}`
         : `${item.state.pseudo} on "${item.state.target}"`,
-      false,
     ]);
   }
   if (item.expectedDiff !== undefined) {
-    rows.push([
-      item.expectedDiff.isBug === true
-        ? "expected diff (bug)"
-        : "expected diff",
-      item.expectedDiff.reason,
-      item.expectedDiff.isBug === true,
-    ]);
+    rows.push(["expected diff", item.expectedDiff.reason]);
   }
   const list = element("dl");
-  for (const [term, detail, isBug] of rows) {
-    const description = element("dd", detail);
-    if (isBug) description.dataset.bug = "";
-    list.append(element("dt", term), description);
+  for (const [term, detail] of rows) {
+    list.append(element("dt", term), element("dd", detail));
   }
   return list;
 };

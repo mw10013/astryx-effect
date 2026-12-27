@@ -12,10 +12,7 @@
   <body>
     <div id="mounted"></div>
     <script type="module">
-      import * as Effect from "effect/Effect";
-      import * as Layer from "effect/Layer";
       import * as Schema from "effect/Schema";
-      import * as BrowserHost from "effect/ui/html/BrowserHost";
       import * as Html from "effect/ui/html/Html";
 
       import { MultiSelector } from "../../src/MultiSelector.ts";
@@ -25,6 +22,7 @@
       import { TextInput } from "../../src/TextInput.ts";
       import { Tokenizer } from "../../src/Tokenizer.ts";
       import { Typeahead } from "../../src/Typeahead.ts";
+      import { mount } from "../mount.ts";
 
       const items = [{ value: "par", label: "Paris" }];
       const field = (label) => ({
@@ -68,10 +66,7 @@
             }),
           ),
       });
-      BrowserHost.mount(Page, {}, document.querySelector("#mounted"), {
-        head: false,
-        key: "page",
-      }).pipe(Layer.launch, Effect.runFork);
+      mount(Page);
     </script>
   </body>
 </html>

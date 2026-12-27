@@ -1,8 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as Schema from "effect/Schema";
-import * as Html from "effect/ui/html/Html";
+import type * as Html from "effect/ui/html/Html";
 import * as HtmlServer from "effect/ui/html/HtmlServer";
 import * as HtmlLocator from "effect/ui/html/testing/HtmlLocator";
 import * as HtmlPlay from "effect/ui/html/testing/HtmlPlay";
@@ -30,6 +29,8 @@ import { TextInput } from "#astryx-effect/TextInput.ts";
 import { TimeInput } from "#astryx-effect/TimeInput.ts";
 import { Tokenizer } from "#astryx-effect/Tokenizer.ts";
 import { Typeahead } from "#astryx-effect/Typeahead.ts";
+
+import { viewHost } from "./view.ts";
 
 const today = DateTime.makeUnsafe("2026-11-26T00:00:00Z");
 const time = TimeField.TimeOfDay.make("09:30");
@@ -122,25 +123,18 @@ const FIELDS: Readonly<Record<string, Draw>> = {
 };
 
 const form = (draw: Draw, disabled: { fieldset: boolean; field: boolean }) =>
-  Html.component({
-    name: "Host",
-    model: Schema.Struct({}),
-    message: Schema.Never,
-  }).make({
-    init: () => ({}),
-    update: ($) => $.model,
-    view: (h) =>
-      Fieldset.Fieldset(h, {
-        props: { disabled: disabled.fieldset },
-        view: (fieldset) =>
-          fieldset
-            .root(h.fieldset)
-            .children(
-              fieldset.legend(h.div).children("Stock"),
-              draw(h, { invalid: true, disabled: disabled.field }),
-            ),
-      }),
-  });
+  viewHost((h) =>
+    Fieldset.Fieldset(h, {
+      props: { disabled: disabled.fieldset },
+      view: (fieldset) =>
+        fieldset
+          .root(h.fieldset)
+          .children(
+            fieldset.legend(h.div).children("Stock"),
+            draw(h, { invalid: true, disabled: disabled.field }),
+          ),
+    }),
+  );
 
 const render = (...options: Parameters<typeof form>) =>
   HtmlServer.renderToHtml(form(...options), {}).pipe(

@@ -1,31 +1,16 @@
-import * as DateTime from "effect/DateTime";
-
 import { DateRangeInput } from "#astryx-effect/DateRangeInput.ts";
 import type { Renderers } from "#parity/effect.ts";
+import { TODAY } from "#parity/shared/cases.ts";
+import { day, isWeekday, optionalDay } from "#parity/shared/effect.ts";
 
-import { type DateRangeInputSpec, type RangeSpec, TODAY } from "./cases.ts";
+import type { DateRangeInputSpec, RangeSpec } from "./cases.ts";
 
-const day = (iso: string) => DateTime.makeUnsafe(`${iso}T00:00:00Z`);
-const optional = (iso: string | undefined) =>
-  iso === undefined ? undefined : day(iso);
 const range = ({ start, end }: RangeSpec) => ({
   start: day(start),
   end: day(end),
 });
 
-/** The port's constraint for a case's named one. */
-const constraintsOf = (rule: "weekdays" | undefined) =>
-  rule === undefined
-    ? undefined
-    : [
-        (date: DateTime.Utc) => {
-          const weekDay = DateTime.getPartUtc(date, "weekDay");
-          return weekDay !== 0 && weekDay !== 6;
-        },
-      ];
-
 const toPortDateRangeInput = ({
-  weekStartsOn,
   dateConstraints,
   value,
   min,
@@ -38,7 +23,7 @@ const toPortDateRangeInput = ({
 }: DateRangeInputSpec) => ({
   ...look,
   error,
-  dateConstraints: constraintsOf(dateConstraints),
+  dateConstraints: dateConstraints && [isWeekday],
   presets: presets?.map((preset) => ({
     label: preset.label,
     getRange: () => range(preset),
@@ -46,9 +31,8 @@ const toPortDateRangeInput = ({
   props: {
     value: value === undefined ? null : range(value),
     today: day(TODAY),
-    firstDayOfWeek: weekStartsOn,
-    min: optional(min),
-    max: optional(max),
+    min: optionalDay(min),
+    max: optionalDay(max),
     months: numberOfMonths,
     disabled: isDisabled,
     invalid: error !== undefined,

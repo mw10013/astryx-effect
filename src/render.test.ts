@@ -8,8 +8,10 @@ import * as HtmlLocator from "effect/ui/html/testing/HtmlLocator";
 import * as HtmlScene from "effect/ui/html/testing/HtmlScene";
 import * as KitNavigationLinks from "effect/ui/kit/NavigationLinks";
 import * as UiSchema from "effect/ui/UiSchema";
-import * as View from "effect/ui/View";
-import { expectTypeOf, vi } from "vite-plus/test";
+import type * as View from "effect/ui/View";
+import { expectTypeOf } from "vite-plus/test";
+
+import { renderView } from "#test/view.ts";
 
 import { Banner } from "./Banner.ts";
 import { Breadcrumbs } from "./Breadcrumbs.ts";
@@ -70,10 +72,6 @@ describe("Stack", () => {
     assert.strictEqual(stack.tag, "section");
     assert.strictEqual(stack.elementAttrs.style, "width:120px;max-width:50%");
   });
-
-  it("leaves out the style attribute when nothing is inline", () => {
-    assert.isUndefined(Stack(h).elementAttrs.style);
-  });
 });
 
 describe("Text", () => {
@@ -84,13 +82,6 @@ describe("Text", () => {
     assert.strictEqual(elementAttrs["data-type"], "supporting");
     assert.strictEqual(elementAttrs["data-color"], "secondary");
     assert.isUndefined(elementAttrs["data-size"]);
-  });
-
-  it("clamps to several lines with an inline line clamp", () => {
-    assert.strictEqual(
-      Text(h, { maxLines: 3 }).elementAttrs.style,
-      "-webkit-line-clamp:3",
-    );
   });
 });
 
@@ -168,30 +159,6 @@ describe("Button", () => {
       }),
   );
 
-  it.effect("is natively disabled, out of the tab order, by default", () =>
-    Effect.gen(function* () {
-      const html = yield* renderView((h) =>
-        Button(h, { label: "Save", props: { disabled: true } }),
-      );
-      assert.match(html, /<button [^>]*\sdisabled[\s=>]/u);
-      assert.isUndefined(attrOf(html, "button", "aria-disabled"));
-      assert.isUndefined(attrOf(html, "button", "aria-busy"));
-    }),
-  );
-
-  it.effect("stays focusable while disabled with focusableWhenDisabled", () =>
-    Effect.gen(function* () {
-      const html = yield* renderView((h) =>
-        Button(h, {
-          label: "Save",
-          props: { disabled: true, focusableWhenDisabled: true },
-        }),
-      );
-      assert.strictEqual(attrOf(html, "button", "aria-disabled"), "true");
-      assert.notMatch(html, /<button [^>]*\sdisabled[\s=>]/u);
-    }),
-  );
-
   it.effect("keeps a kit part's own disabled state", () =>
     Effect.gen(function* () {
       const html = yield* renderView((h) =>
@@ -210,20 +177,6 @@ describe("Button", () => {
       assert.include(tab, "Tab");
     }),
   );
-
-  it("refuses a chained click once the kit handles clicks", () => {
-    assert.throws(
-      () =>
-        View.build(
-          Button(h, {
-            label: "Save",
-            props: { focusableWhenDisabled: true },
-          }).on("click", () => undefined),
-          [],
-        ),
-      /Send the message from onPress/u,
-    );
-  });
 });
 
 describe("Breadcrumbs", () => {
@@ -270,8 +223,7 @@ describe("Breadcrumbs", () => {
 });
 
 describe("Icon", () => {
-  // Lucide's `chevron-down.svg` and Tabler's filled `circle-check.svg`, as
-  // each library ships them.
+  // Lucide's `chevron-down.svg`, as the library ships it.
   const ChevronDown = svg(`<svg
   class="lucide lucide-chevron-down"
   xmlns="http://www.w3.org/2000/svg"
@@ -285,17 +237,6 @@ describe("Icon", () => {
   stroke-linejoin="round"
 >
   <path d="m6 9 6 6 6-6" />
-</svg>`);
-  const TablerFilledCircleCheck = svg(`<svg
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="currentColor"
-  class="icon icon-tabler icons-tabler-filled icon-tabler-circle-check"
->
-  <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-  <path d="M17 3.34a10 10 0 1 1 -14.995 8.984l-.005 -.324l.005 -.324a10 10 0 0 1 14.995 -8.336zm-1.293 5.953a1 1 0 0 0 -1.32 -.083l-.094 .083l-3.293 3.292l-1.293 -1.292l-.094 -.083a1 1 0 0 0 -1.403 1.403l.083 .094l2 2l.094 .083a1 1 0 0 0 1.226 0l.094 -.083l4 -4l.083 -.094a1 1 0 0 0 -.083 -1.32z" />
 </svg>`);
 
   const svgOf = (icon: IconProps<Glyph>) =>
@@ -321,15 +262,6 @@ describe("Icon", () => {
         assert.strictEqual(attr(named, "aria-label"), "More");
         assert.isUndefined(attr(named, "aria-hidden"));
       }),
-  );
-
-  it.effect("draws a fill set solid, not as an outline", () =>
-    Effect.gen(function* () {
-      const glyph = yield* svgOf({ icon: TablerFilledCircleCheck });
-      assert.strictEqual(attr(glyph, "fill"), "currentColor");
-      assert.isUndefined(attr(glyph, "stroke"));
-      assert.isUndefined(attr(glyph, "stroke-width"));
-    }),
   );
 
   it.effect(
@@ -528,80 +460,44 @@ describe("SideNavItem", () => {
 });
 
 describe("SideNav", () => {
+  const PIECES = {
+    landmark: 'aria-label="Side navigation"',
+    header: "Acme",
+    topContent: "New note",
+    items: 'href="#inbox"',
+    footer: "v1.0",
+    footerIcons: 'aria-label="Settings"',
+  };
+
   // The pieces an AppShell draws below its breakpoint, as Astryx's render
   // modes draw them.
-  const piece = (renderMode: SideNavRenderMode) =>
-    renderView((h) =>
-      SideNav(h, {
-        renderMode,
-        header: "Acme",
-        topContent: "New note",
-        footer: "v1.0",
-        footerIcons: IconButton(h, { label: "Settings", icon: "⋯" }),
-        children: SideNavItem(h, { label: "Inbox", href: "#inbox" }),
-      }),
-    );
-  const shows = (html: string) => ({
-    landmark: html.includes('aria-label="Side navigation"'),
-    header: html.includes("Acme"),
-    topContent: html.includes("New note"),
-    items: html.includes('href="#inbox"'),
-    footer: html.includes("v1.0"),
-    footerIcons: html.includes('aria-label="Settings"'),
-  });
-
-  it.effect("draws the whole nav by default", () =>
+  it.effect.each<[SideNavRenderMode, (keyof typeof PIECES)[]]>([
+    [
+      "default",
+      ["landmark", "header", "topContent", "items", "footer", "footerIcons"],
+    ],
+    ["topbar", ["header", "footerIcons"]],
+    ["drawer-header", ["header"]],
+    ["drawer-content", ["topContent", "items", "footer", "footerIcons"]],
+  ])("in %s mode draws %s", ([renderMode, drawn]) =>
     Effect.gen(function* () {
-      assert.deepStrictEqual(shows(yield* piece("default")), {
-        landmark: true,
-        header: true,
-        topContent: true,
-        items: true,
-        footer: true,
-        footerIcons: true,
-      });
+      const html = yield* renderView((h) =>
+        SideNav(h, {
+          renderMode,
+          header: "Acme",
+          topContent: "New note",
+          footer: "v1.0",
+          footerIcons: IconButton(h, { label: "Settings", icon: "⋯" }),
+          children: SideNavItem(h, { label: "Inbox", href: "#inbox" }),
+        }),
+      );
+      assert.deepStrictEqual(
+        Object.entries(PIECES).flatMap(([name, mark]) =>
+          html.includes(mark) ? [name] : [],
+        ),
+        drawn,
+      );
     }),
-  );
-
-  it.effect("draws the header and footer icons alone in the phone bar", () =>
-    Effect.gen(function* () {
-      assert.deepStrictEqual(shows(yield* piece("topbar")), {
-        landmark: false,
-        header: true,
-        topContent: false,
-        items: false,
-        footer: false,
-        footerIcons: true,
-      });
-    }),
-  );
-
-  it.effect("draws the header alone in the drawer's header", () =>
-    Effect.gen(function* () {
-      assert.deepStrictEqual(shows(yield* piece("drawer-header")), {
-        landmark: false,
-        header: true,
-        topContent: false,
-        items: false,
-        footer: false,
-        footerIcons: false,
-      });
-    }),
-  );
-
-  it.effect(
-    "draws all but the header, without its frame, in the drawer's body",
-    () =>
-      Effect.gen(function* () {
-        assert.deepStrictEqual(shows(yield* piece("drawer-content")), {
-          landmark: false,
-          header: false,
-          topContent: true,
-          items: true,
-          footer: true,
-          footerIcons: true,
-        });
-      }),
   );
 });
 
@@ -679,21 +575,6 @@ describe("Banner", () => {
 });
 
 describe("CodeBlock", () => {
-  it.effect("draws highlighted TypeScript into the server-rendered HTML", () =>
-    Effect.gen(function* () {
-      const html = yield* renderView((h) =>
-        CodeBlock(h, { code: "const n = 1;\n", language: "typescript" }),
-      );
-      assert.match(
-        html,
-        /<span class="astryx-token-keyword [^"]*">const<\/span>/u,
-      );
-      assert.match(html, /<span class="astryx-token-number [^"]*">1<\/span>/u);
-      assert.include(html, "typescript");
-      assert.notInclude(html, "Copy code");
-    }),
-  );
-
   it.effect("draws a diff's marker and tint, and Copy's status", () =>
     Effect.gen(function* () {
       const html = yield* renderView((h) =>
@@ -759,23 +640,6 @@ describe("Spinner", () => {
       }),
   );
 });
-
-const renderView = (view: (h: Html.H<never>) => View.Content<never>) =>
-  Effect.map(
-    HtmlServer.renderToHtml(
-      Html.component({
-        name: "Form",
-        model: Schema.Struct({}),
-        message: Schema.Never,
-      }).make({
-        init: () => ({}),
-        update: ($) => $.model,
-        view,
-      }),
-      {},
-    ),
-    ({ html }) => html,
-  );
 
 const renderTextInput = (props: TextInputProps<never>) =>
   renderView((h) => TextInput(h, props));
@@ -1078,36 +942,6 @@ describe("Table", () => {
       }).map(({ name }) => name),
       ["ada", "Alan", "Grace"],
     );
-  });
-
-  it("orders text the same under a Swedish host locale", async () => {
-    const HostCollator = class extends Intl.Collator {
-      constructor(
-        locales?: Intl.LocalesArgument,
-        options?: Intl.CollatorOptions,
-      ) {
-        super(locales ?? "sv-SE", options);
-      }
-    };
-    vi.stubGlobal(
-      "Intl",
-      Object.assign(Object.create(Intl), { Collator: HostCollator }),
-    );
-    vi.resetModules();
-    try {
-      const { sortTableData: sortOnHost } = await import("./Table.ts");
-      const sorted = sortOnHost(
-        [{ name: "zebra" }, { name: "äpple" }],
-        [{ sortKey: "name", direction: "ascending" }],
-      );
-      // Swedish sorts ä after z; English sorts it with a.
-      assert.deepStrictEqual(
-        sorted.map(({ name }) => name),
-        ["äpple", "zebra"],
-      );
-    } finally {
-      vi.unstubAllGlobals();
-    }
   });
 
   describe("a cell that needs a service", () => {

@@ -8,15 +8,13 @@
   <body>
     <div id="mounted"></div>
     <script type="module">
-      import * as Effect from "effect/Effect";
-      import * as Layer from "effect/Layer";
       import * as Schema from "effect/Schema";
-      import * as BrowserHost from "effect/ui/html/BrowserHost";
       import * as Html from "effect/ui/html/Html";
 
       import "@astryxdesign/core/reset.css";
       import "@astryxdesign/core/astryx.css";
       import { InfoTip } from "../../src/InfoTip.ts";
+      import { mount } from "../mount.ts";
 
       const InfoTips = Html.component({
         name: "InfoTips",
@@ -34,10 +32,7 @@
               h.p.children("Elsewhere"),
             ),
       });
-      BrowserHost.mount(InfoTips, {}, document.querySelector("#mounted"), {
-        head: false,
-        key: "info-tips",
-      }).pipe(Layer.launch, Effect.runFork);
+      mount(InfoTips);
     </script>
   </body>
 </html>
