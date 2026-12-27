@@ -1,7 +1,6 @@
 import { Chart } from "astryx-effect/Chart.ts";
 import { area } from "astryx-effect/chartMarks.ts";
-import * as Schema from "effect/Schema";
-import * as Html from "effect/ui/html/Html";
+import type * as Html from "effect/ui/html/Html";
 
 const TRAFFIC = [
   { day: 1, organic: 320, paid: 140, referral: 60 },
@@ -13,27 +12,19 @@ const TRAFFIC = [
   { day: 7, organic: 350, paid: 110, referral: 70 },
 ];
 
-export const ChartAreas = Html.component({
-  name: "ChartAreas",
-  model: Schema.Struct({}),
-  message: Schema.Never,
-}).make({
-  init: () => ({}),
-  update: ($) => $.model,
-  view: (h) =>
-    Chart(h, {
-      props: {
-        data: TRAFFIC,
-        xKey: "day",
-        series: [
-          area("organic", { stack: "visits", gradient: true }),
-          area("paid", { stack: "visits", gradient: true }),
-          area("referral", { stack: "visits", gradient: true }),
-        ],
-        height: 260,
-        grid: {},
-        axes: [{ position: "bottom" }, { position: "left" }],
-        tooltip: true,
-      },
-    }),
-});
+export const ChartAreas = <M>(h: Html.H<M>) =>
+  Chart(h, {
+    props: {
+      data: TRAFFIC,
+      xKey: "day",
+      series: [
+        area("organic", { stack: "visits", gradient: true }),
+        area("paid", { stack: "visits", gradient: true }),
+        area("referral", { stack: "visits", gradient: true }),
+      ],
+      height: 260,
+      grid: {},
+      axes: [{ position: "bottom" }, { position: "left" }],
+      tooltip: true,
+    },
+  });

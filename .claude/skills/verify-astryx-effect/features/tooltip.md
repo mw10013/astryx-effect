@@ -163,12 +163,12 @@ Preconditions:
   }'
   ```
 
-- **Read the messages.** `list_entries` with `"filter":"messages"` shows, for a hover on the instance whose path ends `TooltipDelay[]/AstryxTooltip[default]/Tooltip[]`: `EnteredTrigger`, `WaitBeforeOpening started`, `CompletedWaitBeforeOpening`, then `RequestedOpenTooltip` on the port's instance (path ending `AstryxTooltip[default]`), then `ShowedPositioner` and `ChangedPlacement`. Leaving shows `LeftTrigger`, `LeftHoverArea`, `CompletedWaitBeforeClosing`, `RequestedCloseTooltip` and `ChangedMovement`. Reaching the popup shows `ReturnedToHoverArea`.
+- **Read the messages.** `list_entries` with `"filter":"messages"` shows, for a hover on the instance whose path ends `Example[tooltip/delay]/AstryxTooltip[default]/Tooltip[]`: `EnteredTrigger`, `WaitBeforeOpening started`, `CompletedWaitBeforeOpening`, then `RequestedOpenTooltip` on the port's instance (path ending `AstryxTooltip[default]`), then `ShowedPositioner` and `ChangedPlacement`. Leaving shows `LeftTrigger`, `LeftHoverArea`, `CompletedWaitBeforeClosing`, `RequestedCloseTooltip` and `ChangedMovement`. Reaching the popup shows `ReturnedToHoverArea`.
 - **Read the Escape.** It logs the kit's `PressedEscape` on `Tooltip[]`, then `RequestedCloseTooltip` on `AstryxTooltip[instant]` with `causedBy` set to its seq.
 - **End state.** `get_state` on `AstryxTooltip[instant]` returns the Model `{"open": true}` or `{"open": false}`. On its `Tooltip[]` child, the Model has `onTrigger`, `inArea`, `focused`, `instant` and `placement`.
 - **Proof.** `$B screenshot --filename .verify/$RUN/tooltip.png` while it is open, plus the `list_entries`, `get_entry` and `get_state` JSON.
 - **Regression.** `vp test run test/tooltip.test.ts`: 1 test.
-- **Look.** `vp run parity --only Tooltip`: 12 cases. `tooltip-end-flip`, `tooltip-side-end` and `tooltip-side-start` differ as expected.
+- **Look.** `vp run parity --only Tooltip`. `tooltip-end-flip`, `tooltip-side-end` and `tooltip-side-start` differ as expected.
 
 ## Gotchas
 

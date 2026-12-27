@@ -1,3 +1,4 @@
+import { svg } from "astryx-effect/glyph.ts";
 import { Text } from "astryx-effect/Text.ts";
 import { Typeahead } from "astryx-effect/Typeahead.ts";
 import { VStack } from "astryx-effect/VStack.ts";
@@ -5,6 +6,9 @@ import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as Combobox from "effect/ui/kit/Combobox";
 import * as UiSchema from "effect/ui/UiSchema";
+import { Search as SearchSvg } from "lucide-static";
+
+const Search = svg(SearchSvg);
 
 const CITIES = [
   { value: "nyc", label: "New York" },
@@ -30,6 +34,7 @@ export const TypeaheadPick = Html.component({
     VStack(h, { gap: 2, width: 280 }).children(
       Typeahead(h, {
         label: "City",
+        startIcon: Search,
         props: {
           items: CITIES,
           value: model.city,

@@ -1,12 +1,6 @@
-import type { Showcase } from "#site/showcase.ts";
+import type { ShowcasePage } from "#site/showcase.ts";
 
-import { DateInputStates } from "./examples/DateInputStates.ts";
-import dateInputStatesCode from "./examples/DateInputStates.ts?raw";
-import { DateInputTrip } from "./examples/DateInputTrip.ts";
-import dateInputTripCode from "./examples/DateInputTrip.ts?raw";
-
-export const showcase: Showcase = {
-  slug: "date-input",
+export const showcase: ShowcasePage = {
   name: "DateInput",
   description:
     "A labelled date field whose value lives in your model: type a date, or pick one from the calendar in its popover.",
@@ -16,16 +10,14 @@ export const showcase: Showcase = {
       title: "Controlled",
       description:
         "Type a date and press Enter, or open the calendar; days before today can't be picked, and clearing the field shows the error.",
-      code: dateInputTripCode,
-      render: (h) => DateInputTrip(h, {}),
+      file: "DateInputTrip",
     },
     {
       id: "states",
       title: "Sizes, months, status, loading, read-only and disabled",
       description:
         "Two months in the popover, weekends refused, a spinner while saving, a read-only field, and a disabled one.",
-      code: dateInputStatesCode,
-      render: (h) => DateInputStates(h, {}),
+      file: "DateInputStates",
     },
   ],
 };

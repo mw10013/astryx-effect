@@ -1,5 +1,5 @@
 import { Button } from "astryx-effect/Button.ts";
-import { SegmentedControl } from "astryx-effect/SegmentedControl.ts";
+import { makeSegmentedControl } from "astryx-effect/SegmentedControl.ts";
 import {
   showToast,
   ToastProvider,
@@ -16,6 +16,7 @@ const Position = Schema.Literals([
   "bottomStart",
   "bottomEnd",
 ]);
+const PositionControl = makeSegmentedControl({ value: Position });
 
 const PingButtonMessage = UiSchema.TaggedEnum({ PressedPing: {} });
 
@@ -42,7 +43,7 @@ const PingButton = Html.component({
 });
 
 const ToastPositionMessage = UiSchema.TaggedEnum({
-  PickedPosition: { value: Schema.String },
+  PickedPosition: { value: Position },
 });
 
 export const ToastPosition = Html.component({
@@ -51,15 +52,14 @@ export const ToastPosition = Html.component({
   message: ToastPositionMessage,
 }).make({
   init: () => ({ position: "topEnd" as const }),
-  update: ($, { value }) =>
-    Schema.is(Position)(value) ? $.evolve({ position: () => value }) : $.model,
+  update: ($, { value }) => $.evolve({ position: () => value }),
   view: (h, model) =>
     ToastViewport(h, {
       position: model.position,
       maxVisible: 3,
       view: () =>
         VStack(h, { gap: 4, hAlign: "start" }).children(
-          SegmentedControl(
+          PositionControl(
             h,
             {
               key: "position",

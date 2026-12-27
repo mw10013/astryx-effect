@@ -1,31 +1,22 @@
 import { HStack } from "astryx-effect/HStack.ts";
 import { StatusDot } from "astryx-effect/StatusDot.ts";
 import { Text } from "astryx-effect/Text.ts";
-import * as Schema from "effect/Schema";
-import * as Html from "effect/ui/html/Html";
+import type * as Html from "effect/ui/html/Html";
 
 const VARIANTS = [
-  { variant: "success", label: "Online" },
-  { variant: "warning", label: "Degraded" },
-  { variant: "error", label: "Offline" },
-  { variant: "accent", label: "New" },
-  { variant: "neutral", label: "Idle" },
+  { variant: "success", label: "Online", isPulsing: false },
+  { variant: "warning", label: "Degraded", isPulsing: true },
+  { variant: "error", label: "Offline", isPulsing: false },
+  { variant: "accent", label: "Deploying", isPulsing: true },
+  { variant: "neutral", label: "Idle", isPulsing: false },
 ] as const;
 
-export const StatusDotVariants = Html.component({
-  name: "StatusDotVariants",
-  model: Schema.Struct({}),
-  message: Schema.Never,
-}).make({
-  init: () => ({}),
-  update: ($) => $.model,
-  view: (h) =>
-    HStack(h, { gap: 5, wrap: "wrap", hAlign: "center" }).children(
-      ...VARIANTS.map(({ variant, label }) =>
-        HStack(h, { gap: 2, vAlign: "center" }).children(
-          StatusDot(h, { variant, label }),
-          Text(h).attr("aria-hidden", "true").children(label),
-        ),
+export const StatusDotVariants = <M>(h: Html.H<M>) =>
+  HStack(h, { gap: 5, wrap: "wrap", hAlign: "center" }).children(
+    ...VARIANTS.map(({ variant, label, isPulsing }) =>
+      HStack(h, { gap: 2, vAlign: "center" }).children(
+        StatusDot(h, { variant, label, isPulsing }),
+        Text(h).attr("aria-hidden", "true").children(label),
       ),
     ),
-});
+  );

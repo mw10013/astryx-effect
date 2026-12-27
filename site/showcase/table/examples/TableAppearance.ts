@@ -1,13 +1,7 @@
 import { HStack } from "astryx-effect/HStack.ts";
-import { SegmentedControl } from "astryx-effect/SegmentedControl.ts";
+import { makeSegmentedControl } from "astryx-effect/SegmentedControl.ts";
 import { Switch } from "astryx-effect/Switch.ts";
-import {
-  pixel,
-  proportional,
-  Table,
-  type TableDensity,
-  type TableDividers,
-} from "astryx-effect/Table.ts";
+import { pixel, proportional, Table } from "astryx-effect/Table.ts";
 import { VStack } from "astryx-effect/VStack.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
@@ -27,15 +21,14 @@ const MEMBERS = [
 
 const Density = Schema.Literals(["compact", "balanced", "spacious"]);
 const Dividers = Schema.Literals(["rows", "columns", "grid", "none"]);
+const DensityControl = makeSegmentedControl({ value: Density });
+const DividersControl = makeSegmentedControl({ value: Dividers });
 
 const TableAppearanceMessage = UiSchema.TaggedEnum({
   PickedDensity: { density: Density },
   PickedDividers: { dividers: Dividers },
   ToggledStriped: { isStriped: Schema.Boolean },
 });
-
-const DENSITIES: readonly TableDensity[] = ["compact", "balanced", "spacious"];
-const DIVIDERS: readonly TableDividers[] = ["rows", "columns", "grid", "none"];
 
 export const TableAppearance = Html.component({
   name: "TableAppearance",
@@ -57,7 +50,7 @@ export const TableAppearance = Html.component({
   view: (h, model) =>
     VStack(h, { gap: 4, width: "100%" }).children(
       HStack(h, { gap: 4, vAlign: "center", wrap: "wrap" }).children(
-        SegmentedControl(
+        DensityControl(
           h,
           {
             key: "density",
@@ -66,13 +59,13 @@ export const TableAppearance = Html.component({
             onEmit: {
               Picked: ({ value }) =>
                 TableAppearanceMessage.PickedDensity({
-                  density: Schema.decodeUnknownSync(Density)(value),
+                  density: value,
                 }),
             },
           },
-          DENSITIES.map((value) => ({ value, label: value })),
+          Density.literals.map((value) => ({ value, label: value })),
         ),
-        SegmentedControl(
+        DividersControl(
           h,
           {
             key: "dividers",
@@ -81,11 +74,11 @@ export const TableAppearance = Html.component({
             onEmit: {
               Picked: ({ value }) =>
                 TableAppearanceMessage.PickedDividers({
-                  dividers: Schema.decodeUnknownSync(Dividers)(value),
+                  dividers: value,
                 }),
             },
           },
-          DIVIDERS.map((value) => ({ value, label: value })),
+          Dividers.literals.map((value) => ({ value, label: value })),
         ),
         Switch(h, {
           key: "striped",
