@@ -1,5 +1,5 @@
 import { Heading } from "astryx-effect/Heading.ts";
-import { SegmentedControl } from "astryx-effect/SegmentedControl.ts";
+import { makeSegmentedControl } from "astryx-effect/SegmentedControl.ts";
 import { Text } from "astryx-effect/Text.ts";
 import { VStack } from "astryx-effect/VStack.ts";
 import * as Schema from "effect/Schema";
@@ -7,9 +7,10 @@ import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
 
 const DisplayType = Schema.Literals(["display-1", "display-2", "display-3"]);
+const TypeControl = makeSegmentedControl({ value: DisplayType });
 
 const HeadingDisplayMessage = UiSchema.TaggedEnum({
-  PickedType: { value: Schema.String },
+  PickedType: { value: DisplayType },
 });
 
 export const HeadingDisplay = Html.component({
@@ -18,11 +19,10 @@ export const HeadingDisplay = Html.component({
   message: HeadingDisplayMessage,
 }).make({
   init: () => ({ type: "display-1" as const }),
-  update: ($, { value }) =>
-    Schema.is(DisplayType)(value) ? $.evolve({ type: () => value }) : $.model,
+  update: ($, { value }) => $.evolve({ type: () => value }),
   view: (h, model) =>
     VStack(h, { gap: 4 }).children(
-      SegmentedControl(
+      TypeControl(
         h,
         {
           label: "Display type",

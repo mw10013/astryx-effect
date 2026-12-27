@@ -16,7 +16,7 @@ A search field. A press, an arrow key or typing opens the list. Typing filters i
 ## How to get to it (user POV)
 
 - `${URL}components/typeahead`, example "Pick" (`combobox "City"`, with the text `Picked: …` under it). Source: `site/showcase/typeahead/examples/TypeaheadPick.ts`. Items: New York, London, Paris, Tokyo, Sydney, San Francisco.
-- The same page has `combobox "Search"` (open on press), the `Fruit (sm|md|lg)` sizes, and the states `Reviewer`, `Owner`, `Author` (read-only) and `Approver` (disabled).
+- The same page has the `Fruit (sm|md|lg)` sizes, and the states `Reviewer`, `Owner`, `Author` (read-only) and `Approver` (disabled).
 - Browser test: `test/typeahead.test.ts`, page `test/typeahead-client/index.html`. Items: New York, London, Paris, San Francisco. It writes `picked=<value>` to an `<output>`, with the item's value (`sfo`), not its label. Its `Named city` field sits in a form with a `name`.
 
 ## Driving it with Playwright CLI and inspect
@@ -40,4 +40,4 @@ Preconditions:
 - A list opened by a press starts with no highlight. Typing highlights the first match.
 - The token stays in the page while the field has focus, hidden with `visibility`.
 - The behavior comes from the kit's `Combobox` (`node_modules/effect/src/ui/kit/Combobox.ts`, whose JSDoc documents it). The port is `src/Typeahead.ts`. A key that dies in the `Combobox[]` instance can still be the port's bug: the port passes the kit props such as `autoHighlight`, `open` and `inputValue`, so read them in that instance's `get_entry` first. Fix the port. Don't edit `node_modules`.
-- The page holds several comboboxes. Use the accessible name with `exact: true`, because `Search` alone also matches other fields.
+- The page holds several comboboxes. Use the accessible name with `exact: true`.

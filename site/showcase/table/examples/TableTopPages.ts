@@ -6,8 +6,7 @@ import { ProgressBar } from "astryx-effect/ProgressBar.ts";
 import { pixel, proportional, Table } from "astryx-effect/Table.ts";
 import { Text } from "astryx-effect/Text.ts";
 import { VStack } from "astryx-effect/VStack.ts";
-import * as Schema from "effect/Schema";
-import * as Html from "effect/ui/html/Html";
+import type * as Html from "effect/ui/html/Html";
 
 const PAGES = [
   { id: "1", page: "/home", views: 8420, newUsers: "62.3%", avgTime: "3:42" },
@@ -30,51 +29,43 @@ const PAGES = [
 ];
 const MAX_VIEWS = Math.max(...PAGES.map(({ views }) => views));
 
-export const TableTopPages = Html.component({
-  name: "TableTopPages",
-  model: Schema.Struct({}),
-  message: Schema.Never,
-}).make({
-  init: () => ({}),
-  update: ($) => $.model,
-  view: (h) =>
-    Card(h, { width: "100%" }).children(
-      HStack(h, {
-        hAlign: "between",
-        vAlign: "center",
-        paddingBlockEnd: 6,
-      }).children(
-        Heading(h, { level: 4, accessibilityLevel: 3 }).children("Top pages"),
-        Link(h, { href: "#top-pages" }, "All pages"),
-      ),
-      Table(h, {
-        data: PAGES,
-        idKey: "id",
-        density: "compact",
-        dividers: "rows",
-        hasHover: true,
-        columns: [
-          { key: "page", header: "Page", width: pixel(160) },
-          {
-            key: "views",
-            header: "Views",
-            width: proportional(1),
-            renderCell: (item) =>
-              VStack(h, { gap: 1 }).children(
-                ProgressBar(h, {
-                  key: item.id,
-                  label: `${item.page} views`,
-                  isLabelHidden: true,
-                  props: { value: item.views, max: MAX_VIEWS },
-                }),
-                Text(h, { type: "supporting" }).children(
-                  `${item.views.toLocaleString("en-US")} views`,
-                ),
-              ),
-          },
-          { key: "newUsers", header: "New Users", width: pixel(120) },
-          { key: "avgTime", header: "Avg. Time", width: pixel(120) },
-        ],
-      }),
+export const TableTopPages = <M>(h: Html.H<M>) =>
+  Card(h, { width: "100%" }).children(
+    HStack(h, {
+      hAlign: "between",
+      vAlign: "center",
+      paddingBlockEnd: 6,
+    }).children(
+      Heading(h, { level: 4, accessibilityLevel: 3 }).children("Top pages"),
+      Link(h, { href: "#top-pages" }, "All pages"),
     ),
-});
+    Table(h, {
+      data: PAGES,
+      idKey: "id",
+      density: "compact",
+      dividers: "rows",
+      hasHover: true,
+      columns: [
+        { key: "page", header: "Page", width: pixel(160) },
+        {
+          key: "views",
+          header: "Views",
+          width: proportional(1),
+          renderCell: (item) =>
+            VStack(h, { gap: 1 }).children(
+              ProgressBar(h, {
+                key: item.id,
+                label: `${item.page} views`,
+                isLabelHidden: true,
+                props: { value: item.views, max: MAX_VIEWS },
+              }),
+              Text(h, { type: "supporting" }).children(
+                `${item.views.toLocaleString("en-US")} views`,
+              ),
+            ),
+        },
+        { key: "newUsers", header: "New Users", width: pixel(120) },
+        { key: "avgTime", header: "Avg. Time", width: pixel(120) },
+      ],
+    }),
+  );

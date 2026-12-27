@@ -182,7 +182,7 @@ $B --raw run-code 'async (page) => {
 }'
 ```
 
-**Read the messages.** `list_entries` with `"filter":"messages"` shows them on the chart's instance, whose path ends `Example[chart/lines]/ChartLines[]/AstryxChart[]` (or `[chart/dots]/ChartDots[]`, `[chart/press-point]/ChartPressPoint[]`).
+**Read the messages.** `list_entries` with `"filter":"messages"` shows them on the chart's instance, whose path ends `Example[chart/lines]/AstryxChart[]` (or `[chart/dots]/AstryxChart[]`, `[chart/press-point]/ChartPressPoint[]`).
 
 - Hover: one `Hovered` per change of the active point, then `Left`. `get_entry` shows the source `pointerenter` on a row chart, and the mount `Chart.TrackPointer` in point mode, with every dot's position in its args.
 - Keys: one `PressedKey` per key, with `"key": "ArrowRight"` and the source `keydown`, then `Blurred` after Tab. ArrowRight on the last row logs `changed: false`.

@@ -52,12 +52,5 @@ const SaveButtons = Html.component({
     ),
 });
 
-export const ToastTypes = Html.component({
-  name: "ToastTypes",
-  model: Schema.Null,
-  message: Schema.Never,
-}).make({
-  init: () => null,
-  update: ($) => $.model,
-  view: (h) => ToastViewport(h, { view: () => SaveButtons(h, {}) }),
-});
+export const ToastTypes = <M>(h: Html.H<M>) =>
+  ToastViewport(h, { view: () => SaveButtons(h, {}) });

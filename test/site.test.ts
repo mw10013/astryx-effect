@@ -1,7 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as Schema from "effect/Schema";
-import * as Html from "effect/ui/html/Html";
 import * as HtmlServer from "effect/ui/html/HtmlServer";
 import * as Router from "effect/ui/Router";
 
@@ -13,23 +11,10 @@ import {
   templateFullHref,
   templateHref,
 } from "#site/routes.ts";
-import { type ShowcaseExample, SHOWCASES } from "#site/showcase.ts";
+import { SHOWCASES } from "#site/showcase.ts";
 import { TEMPLATES } from "#site/templates.ts";
 
-/** Renders one example alone on the server. Run one page with `vp test run -t "<slug>/"`. */
-const renderExample = (example: Pick<ShowcaseExample, "render">) =>
-  HtmlServer.renderToHtml(
-    Html.component({
-      name: "Host",
-      model: Schema.Struct({}),
-      message: Schema.Never,
-    }).make({
-      init: () => ({}),
-      update: ($) => $.model,
-      view: (h) => h.div.children(example.render(h)),
-    }),
-    {},
-  );
+import { viewHost } from "./view.ts";
 
 const renderPage = (url: string) =>
   HtmlServer.renderToHtml(App, Router.props(AppRoute)).pipe(
@@ -62,24 +47,11 @@ describe("site", () => {
 
 for (const showcase of SHOWCASES) {
   describe(`${showcase.slug}/`, () => {
-    it("has examples with unique ids and their code", () => {
+    it("has examples with unique ids", () => {
       assert.isAbove(showcase.examples.length, 0);
       const ids = showcase.examples.map(({ id }) => id);
       assert.strictEqual(new Set(ids).size, ids.length);
-      for (const example of showcase.examples) {
-        assert.include(example.code, "Html.component(");
-      }
     });
-
-    for (const example of showcase.examples) {
-      it.effect(`renders ${example.id}`, () =>
-        Effect.gen(function* () {
-          const { failures, html } = yield* renderExample(example);
-          assert.deepStrictEqual(failures, []);
-          assert.isAbove(html.length, 20);
-        }),
-      );
-    }
 
     it.effect("renders its page with every example", () =>
       Effect.gen(function* () {
@@ -104,7 +76,10 @@ for (const template of TEMPLATES) {
 
     it.effect("renders alone", () =>
       Effect.gen(function* () {
-        const { failures, html, state } = yield* renderExample(template);
+        const { failures, html, state } = yield* HtmlServer.renderToHtml(
+          viewHost((h) => h.div.children(template.render(h))),
+          {},
+        );
         if (template.slug.startsWith("login")) {
           assert.include(html, 'role="main"');
           assert.isTrue(

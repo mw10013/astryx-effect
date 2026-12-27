@@ -1,6 +1,6 @@
 import { Card } from "astryx-effect/Card.ts";
 import { MetadataList } from "astryx-effect/MetadataList.ts";
-import { SegmentedControl } from "astryx-effect/SegmentedControl.ts";
+import { makeSegmentedControl } from "astryx-effect/SegmentedControl.ts";
 import { VStack } from "astryx-effect/VStack.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
@@ -16,9 +16,10 @@ const DETAILS = [
 ];
 
 const Layout = Schema.Literals(["beside", "above", "columns", "row"]);
+const LayoutControl = makeSegmentedControl({ value: Layout });
 
 const MetadataListLayoutsMessage = UiSchema.TaggedEnum({
-  PickedLayout: { value: Schema.String },
+  PickedLayout: { value: Layout },
 });
 
 export const MetadataListLayouts = Html.component({
@@ -27,11 +28,10 @@ export const MetadataListLayouts = Html.component({
   message: MetadataListLayoutsMessage,
 }).make({
   init: () => ({ layout: "beside" as const }),
-  update: ($, { value }) =>
-    Schema.is(Layout)(value) ? $.evolve({ layout: () => value }) : $.model,
+  update: ($, { value }) => $.evolve({ layout: () => value }),
   view: (h, model) =>
     VStack(h, { gap: 4, width: "100%", maxWidth: 640 }).children(
-      SegmentedControl(
+      LayoutControl(
         h,
         {
           key: "layout",

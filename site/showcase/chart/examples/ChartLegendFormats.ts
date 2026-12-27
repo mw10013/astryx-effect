@@ -6,8 +6,7 @@ import {
   shortDate,
 } from "astryx-effect/chartFormat.ts";
 import { bar, line } from "astryx-effect/chartMarks.ts";
-import * as Schema from "effect/Schema";
-import * as Html from "effect/ui/html/Html";
+import type * as Html from "effect/ui/html/Html";
 
 const SALES = [
   { date: "2024-01-31", online: 41_200, stores: 28_900, target: 64_000 },
@@ -18,34 +17,26 @@ const SALES = [
   { date: "2024-06-30", online: 58_400, stores: 39_200, target: 74_000 },
 ];
 
-export const ChartLegendFormats = Html.component({
-  name: "ChartLegendFormats",
-  model: Schema.Struct({}),
-  message: Schema.Never,
-}).make({
-  init: () => ({}),
-  update: ($) => $.model,
-  view: (h) =>
-    Chart(h, {
-      props: {
-        data: SALES,
-        xKey: "date",
-        series: [
-          bar("online", { stack: "sales", formatValue: currency() }),
-          bar("stores", { stack: "sales", formatValue: currency() }),
-          line("target", { label: "Target", formatValue: compactNumber }),
-        ],
-        height: 260,
-        grid: {},
-        axes: [
-          { position: "bottom", formatTick: monthYear },
-          { position: "left", formatTick: currency() },
-        ],
-        formatXValue: shortDate,
-        legend: { position: "top", alignment: "end" },
-        title: "Sales by channel",
-        subtitle: "Month-end totals against target, first half of 2024",
-        tooltip: true,
-      },
-    }),
-});
+export const ChartLegendFormats = <M>(h: Html.H<M>) =>
+  Chart(h, {
+    props: {
+      data: SALES,
+      xKey: "date",
+      series: [
+        bar("online", { stack: "sales", formatValue: currency() }),
+        bar("stores", { stack: "sales", formatValue: currency() }),
+        line("target", { label: "Target", formatValue: compactNumber }),
+      ],
+      height: 260,
+      grid: {},
+      axes: [
+        { position: "bottom", formatTick: monthYear },
+        { position: "left", formatTick: currency() },
+      ],
+      formatXValue: shortDate,
+      legend: { position: "top", alignment: "end" },
+      title: "Sales by channel",
+      subtitle: "Month-end totals against target, first half of 2024",
+      tooltip: true,
+    },
+  });

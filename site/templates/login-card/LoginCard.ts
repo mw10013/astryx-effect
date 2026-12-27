@@ -119,11 +119,9 @@ export const LoginCardForm = Html.component({
   update: ($, message) => {
     switch (message._tag) {
       case "ChangedEmail": {
-        if ($.model.status._tag === "Submitting") return $.model;
         return $.evolve({ email: () => message.value });
       }
       case "ChangedPassword": {
-        if ($.model.status._tag === "Submitting") return $.model;
         return $.evolve({
           password: () => message.value,
           status: Status.Idle(),
