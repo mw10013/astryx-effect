@@ -11,6 +11,7 @@
 
 import * as stylex from "@stylexjs/stylex";
 import * as Effect from "effect/Effect";
+import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Html from "effect/ui/html/Html";
@@ -45,6 +46,36 @@ const isCutOff = (element: HTMLElement) => {
   );
 };
 
+/** Reports whether a clamped element clips its text as the box or its contents change. */
+export const TrackTruncation = Mount.makeStream(
+  "Text.TrackTruncation",
+  {},
+  (element: HTMLElement) =>
+    Stream.callback<boolean>((queue) =>
+      Effect.acquireRelease(
+        Effect.sync(() => {
+          const measure = () => {
+            Queue.offerUnsafe(queue, isCutOff(element));
+          };
+          const size = new ResizeObserver(measure);
+          const content = new MutationObserver(measure);
+          size.observe(element);
+          content.observe(element, {
+            subtree: true,
+            childList: true,
+            characterData: true,
+          });
+          return { size, content };
+        }),
+        ({ size, content }) =>
+          Effect.sync(() => {
+            size.disconnect();
+            content.disconnect();
+          }),
+      ),
+    ).pipe(Stream.changes),
+);
+
 const WatchCutOffText = Mount.makeStream(
   "TruncateTooltip.WatchCutOffText",
   {},
@@ -70,8 +101,11 @@ const WatchCutOffText = Mount.makeStream(
     let wasOpenAtPress = false;
     // WebKit reports a tap's `click` as a mouse's, so the press before it says.
     let pressedWith = "";
-    const on = <K extends keyof HTMLElementEventMap>(type: K) =>
-      Stream.fromEventListener<HTMLElementEventMap[K]>(element, type);
+    const focusTarget = element.closest("button,a[href]") ?? element;
+    const on = <K extends keyof HTMLElementEventMap>(
+      type: K,
+      target: Element = element,
+    ) => Stream.fromEventListener<HTMLElementEventMap[K]>(target, type);
     return Stream.mergeAll(
       [
         on("pointerenter").pipe(
@@ -103,14 +137,14 @@ const WatchCutOffText = Mount.makeStream(
           ),
           Stream.map(() => show),
         ),
-        on("focusin").pipe(
+        on("focusin", focusTarget).pipe(
           Stream.filter(
             ({ target }) =>
               target instanceof Element && target.matches(":focus-visible"),
           ),
           Stream.map(() => show),
         ),
-        on("focusout").pipe(Stream.map(() => hide)),
+        on("focusout", focusTarget).pipe(Stream.map(() => hide)),
       ],
       { concurrency: "unbounded" },
     ).pipe(Stream.switchMap((next) => next));

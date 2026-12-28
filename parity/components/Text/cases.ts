@@ -32,6 +32,16 @@ const SIZES = keys(sizeStyles);
 const WEIGHTS = keys(weightStyles);
 
 export const cases: readonly Case[] = [
+  {
+    id: "text-capsize",
+    width: W,
+    node: text("The quick brown fox", { hasCapsize: true }),
+  },
+  {
+    id: "text-capsize-clamped",
+    width: 200,
+    node: text(LONG, { hasCapsize: true, maxLines: 2 }),
+  },
   ...TYPES.map((type) => ({
     id: `text-type-${type}`,
     width: W,

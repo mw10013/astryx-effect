@@ -17,10 +17,6 @@
  * `indicator`, whose inline width would override it.
  *
  * A mark sits at its value in the kit's `min` to `max` range.
- *
- * Left out: a mark's tooltip and
- * tab stop, since the kit's `Tooltip` takes a button or a link as its
- * trigger. A mark is still named by its label.
  */
 
 import type { ProgressBarVariant } from "@astryxdesign/core/ProgressBar";
@@ -33,6 +29,7 @@ import {
   spacingVars,
   typeScaleVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
+import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
 import * as KitProgress from "effect/ui/kit/Progress";
@@ -44,6 +41,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex.ts";
+import { TruncateTooltip } from "./truncateTooltip.ts";
 import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
 export type { ProgressBarVariant } from "@astryxdesign/core/ProgressBar";
@@ -309,6 +307,7 @@ export const drawBar = <M>(
   progress: Pick<ProgressParts<M>, "root" | "label" | "value" | "percentage">,
   range: Pick<KitProgress.ProgressProps, "min" | "max">,
   props: ProgressBarLookProps,
+  instance: string,
 ) => {
   const { min = 0, max = 100 } = range;
   const variant = props.variant ?? "accent";
@@ -382,13 +381,15 @@ export const drawBar = <M>(
               : { "--_progress-bar-fill": `${String(percentage)}%` },
           ),
         ),
-      ...marks.map((mark) =>
-        withStyleX(
+      ...marks.map((mark, index) => {
+        const key = `${instance}:mark:${String(index)}`;
+        return withStyleX(
           withThemeProps(elementOf(h, "span"), "progress-bar-mark", {
             variant: fillVariant,
             placement: mark.isOnFill ? "fill" : "track",
           }),
           [
+            focusOutlineStyles.focusVisible,
             styles.mark,
             mark.isOnFill
               ? markOnFillStyles[fillVariant]
@@ -397,8 +398,20 @@ export const drawBar = <M>(
                 : markOnTrackStyles.track,
           ],
           { insetInlineStart: `${String(mark.pct)}%` },
-        ).attrs({ role: "img", "aria-label": mark.label }),
-      ),
+        )
+          .attrs({
+            role: "img",
+            "aria-label": mark.label,
+            tabindex: "0",
+            id: h.id("mark", key),
+          })
+          .children(
+            TruncateTooltip(h, {
+              key,
+              props: { side: "top", text: mark.label },
+            }),
+          );
+      }),
     ),
   );
 };
@@ -408,5 +421,12 @@ export const ProgressBar = <M>(h: Html.H<M>, props: ProgressBarProps) =>
   KitProgress.Progress(h, {
     key: props.key,
     props: props.props,
-    view: (progress) => drawBar(h, progress, props.props, props),
+    view: (progress) =>
+      drawBar(
+        h,
+        progress,
+        props.props,
+        props,
+        `ProgressBar:${props.key ?? ""}`,
+      ),
   });

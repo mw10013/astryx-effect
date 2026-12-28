@@ -35,7 +35,7 @@
  * "Loading" (the kit asks the caller for a `role="status"` element
  * instead); the touch press that
  * Astryx's press controller writes as `data-astryx-press`, with its press
- * layer and wider touch target; the tooltip for a cut-off label.
+ * layer and wider touch target. Clipped labels opt into a tooltip.
  *
  * Astryx's `tooltip` string draws a tooltip from the button itself. Here a
  * `Tooltip` around the button draws it, and `tooltip` takes the kit's
@@ -87,6 +87,7 @@ import {
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { Spinner } from "./Spinner.ts";
 import type { TooltipTrigger } from "./Tooltip.ts";
+import { TruncateTooltip } from "./truncateTooltip.ts";
 
 export type { ButtonSize, ButtonVariant } from "@astryxdesign/core/Button";
 
@@ -318,6 +319,10 @@ const iconSizeByButtonSize = {
 export interface ButtonLookProps<M> {
   /** The visible text, or the `aria-label` when `isIconOnly`. */
   readonly label: string;
+  /** Show a clipped label in full on hover or keyboard focus. Repeated labels need distinct keys. */
+  readonly hasTruncateTooltip?: boolean | undefined;
+  readonly key?: string | undefined;
+  readonly children?: View.Content<M> | string | undefined;
   /** `secondary` by default. */
   readonly variant?: ButtonVariant | undefined;
   /** `md` by default. */
@@ -395,6 +400,7 @@ export type ButtonLinkProps<M> = Omit<
   "isLoading" | "name" | "value" | "form"
 > & {
   readonly href: string;
+  readonly buttonGroup?: ButtonGroupMember | undefined;
   /** The anchor's `target`, such as `_blank`. */
   readonly target?: string | undefined;
   /** The anchor's `rel`, such as `noopener noreferrer`. */
@@ -493,9 +499,21 @@ const dress = <M, T extends "a" | "button">(
               iconBoxSizeStyles[iconSize],
             ]).children(props.icon),
           !isIconOnly &&
-            withStyleX(elementOf(h, "span"), styles.labelText).children(
-              content ?? props.label,
-            ),
+            withStyleX(elementOf(h, "span"), styles.labelText)
+              .attr(
+                "id",
+                props.hasTruncateTooltip
+                  ? h.id("button-label", props.key ?? props.label)
+                  : undefined,
+              )
+              .children(
+                content ?? props.label,
+                props.hasTruncateTooltip &&
+                  TruncateTooltip(h, {
+                    key: `button:${props.key ?? props.label}`,
+                    props: { side: "top", hoverOnly: true },
+                  }),
+              ),
           !isIconOnly &&
             props.endContent !== undefined &&
             withStyleX(elementOf(h, "span"), styles.endContentWrapper).children(
@@ -524,12 +542,25 @@ export function Button<M>(
 export function Button<M>(
   h: Html.H<M>,
   props: ButtonProps<M> | ButtonLinkProps<M>,
-): ElementOf<M, "a"> | ElementOf<M, "button"> {
+): ElementOf<M, "a"> | ElementOf<M, "button">;
+export function Button<M>(
+  h: Html.H<M>,
+  props: ButtonProps<M> | ButtonLinkProps<M>,
+) {
   if (!("href" in props) || props.href === undefined)
-    return buttonWithContent(h, props, undefined);
-  const base = elementOf(h, "a");
-  return dress(h, props.tooltip?.(base) ?? base, props, undefined, true)
-    .attr("href", props.href)
+    return buttonWithContent(h, props, props.children);
+  const link = elementOf(h, "a");
+  const base = props.buttonGroup?.link(link) ?? link;
+  return dress(
+    h,
+    props.tooltip?.(base) ?? base,
+    { ...props, size: props.size ?? props.buttonGroup?.size },
+    props.children,
+    true,
+  )
+    .attr("href", props.buttonGroup?.isDisabled ? undefined : props.href)
+    .attr("role", props.buttonGroup?.isDisabled ? "link" : undefined)
+    .attr("aria-disabled", props.buttonGroup?.isDisabled ? "true" : undefined)
     .attr("target", props.target)
     .attr("rel", props.rel);
 }
@@ -605,10 +636,6 @@ export const buttonActionOmissions = {
 
 export const ButtonOmittedProps = {
   ...buttonActionOmissions,
-  children: {
-    rule: "out-of-scope",
-    reason:
-      "Custom content in place of the label; `label`, `icon` and `endContent` draw it.",
-  },
+
   ref: sharedOmissions.ref,
 } satisfies OmittedProps;

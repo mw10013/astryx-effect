@@ -1,0 +1,57 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Banner</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { Banner } from "astryx-effect/Banner.ts";
+      import { Layout } from "astryx-effect/Layout.ts";
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+
+      import { BannerDetails } from "#site/showcase/banner/examples/BannerDetails.ts";
+      import { BannerDismiss } from "#site/showcase/banner/examples/BannerDismiss.ts";
+      import { LayoutRegions } from "#site/showcase/layout/examples/LayoutRegions.ts";
+      import { MetadataListProfile } from "#site/showcase/metadata-list/examples/MetadataListProfile.ts";
+      import { TextMeasure } from "#site/showcase/text/examples/TextMeasure.ts";
+      import { TextTruncation } from "#site/showcase/text/examples/TextTruncation.ts";
+
+      import { mount } from "../mount.ts";
+      const Page = Html.component({
+        name: "Page",
+        model: Schema.Null,
+        message: Schema.Never,
+      }).make({
+        init: () => null,
+        update: ($) => $.model,
+        view: (h) =>
+          h.div.children(
+            h.form.children(BannerDismiss(h, {})),
+            BannerDetails(h),
+            Banner(h, {
+              key: "notice",
+              status: "success",
+              title: "Uploaded",
+              isDismissable: true,
+              dismissLabel: "Close notice",
+            }),
+            MetadataListProfile(h),
+            TextTruncation(h),
+            TextMeasure(h, {}),
+            LayoutRegions(h),
+            Layout(h, {
+              height: "auto",
+              content: "Preferred",
+              children: "Ignored",
+            }),
+          ),
+      });
+      mount(Page);
+    </script>
+  </body>
+</html>

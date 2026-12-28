@@ -60,6 +60,28 @@ const BANNER_ELEVATIONS = [
 const DISMISS = [{ label: "Dismiss" }] as const satisfies ButtonProps[];
 
 export const cases: readonly Case[] = [
+  {
+    id: "banner-dismissable",
+    width: W,
+    node: banner({ description: undefined, isDismissable: true }),
+  },
+  {
+    id: "banner-collapsed",
+    width: W,
+    node: banner({ collapsible: true }, text("One detail")),
+  },
+  {
+    id: "banner-expanded",
+    width: W,
+    node: banner(
+      {
+        status: "warning",
+        isDismissable: true,
+        collapsible: { defaultIsOpen: true },
+      },
+      text("One detail"),
+    ),
+  },
   ...BANNER_STATUSES.map((status) => ({
     id: `banner-status-${status}`,
     width: W,

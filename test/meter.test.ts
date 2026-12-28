@@ -16,7 +16,9 @@ describe("Meter", () => {
         all.map((section) => {
           const top = section.getBoundingClientRect().top;
           return Array.from(
-            section.querySelectorAll("[class*=astryx-progress-bar], span"),
+            section.querySelectorAll(
+              "[class*=astryx-progress-bar], span:not([data-tooltip-text])",
+            ),
             (element) => {
               const { x, y, width, height } = element.getBoundingClientRect();
               const { color, backgroundColor, font } =
@@ -50,3 +52,21 @@ describe("Meter", () => {
     );
   }, 60_000);
 });
+
+it("shows the mark on keyboard focus and gives each bar its own anchor", async () => {
+  const page = await newPage();
+  await page.goto("/");
+  const marks = page.getByRole("img", { name: "Free plan" });
+  await marks.first().waitFor();
+  assert.notEqual(
+    await marks.first().getAttribute("id"),
+    await marks.last().getAttribute("id"),
+  );
+  await page.keyboard.press("Tab");
+  await page
+    .locator(".astryx-tooltip")
+    .filter({ hasText: "Free plan" })
+    .waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator(".astryx-tooltip").waitFor({ state: "hidden" });
+}, 45_000);

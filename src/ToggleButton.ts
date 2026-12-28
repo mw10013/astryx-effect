@@ -7,8 +7,7 @@
  *
  * The behavior is the kit's, as `effect/ui/kit/Toggle` documents it.
  *
- * Left out: the touch press, and its wider touch target; the tooltip an
- * icon-only button draws from its label.
+ * Left out: the touch press and its wider touch target.
  */
 
 import type { ButtonSize } from "@astryxdesign/core/Button";
@@ -26,7 +25,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import type { TooltipTrigger } from "./Tooltip.ts";
+import { Tooltip, type TooltipTrigger } from "./Tooltip.ts";
 
 // Copied from Astryx 0.7.35 `ToggleButton/ToggleButton.tsx`. The width
 // reservation keeps a button as wide as its semibold pressed label.
@@ -62,6 +61,7 @@ const labelStyles = stylex.create({
 export interface ToggleButtonLookProps<M> {
   /** The visible text, or the `aria-label` when `isIconOnly`. */
   readonly label: string;
+  readonly children?: View.Content<M> | string | undefined;
   /** `md` by default. */
   readonly size?: ButtonSize | undefined;
   /** The resting shadow, `none` by default. */
@@ -82,6 +82,8 @@ export interface ToggleButtonLookProps<M> {
 export interface ToggleButtonBehaviorProps<M> {
   /** `Toggle`'s `pressed` and `disabled`. */
   readonly props: Toggle.ToggleProps;
+  /** Give each icon-only toggle under one parent a stable key. */
+  readonly key?: string | undefined;
   /** `Toggle`'s `onToggle`: the message a click sends, from the value asked for. */
   readonly onToggle?:
     | ((event: { readonly pressed: boolean }) => M | undefined)
@@ -113,10 +115,6 @@ export const ToggleButtonOmittedProps = {
     reason:
       "A `Tooltip` around the button draws it; `tooltip` takes the tooltip's `trigger` part.",
   },
-  children: {
-    rule: "out-of-scope",
-    reason: "Custom content in place of the label; `label` and `icon` draw it.",
-  },
 } satisfies OmittedProps;
 
 /**
@@ -138,8 +136,7 @@ export const toggleButtonOn = <M>(
   const { isPressed } = options;
   const isIconOnly = look.isIconOnly === true;
   const elevation = look.elevation ?? "none";
-  const text = (cut: stylex.StyleXArray<unknown>) =>
-    withStyleX(elementOf(h, "span"), cut).children(look.label);
+  const content = look.children ?? look.label;
   return buttonWithContent(
     h,
     {
@@ -161,8 +158,14 @@ export const toggleButtonOn = <M>(
     isIconOnly
       ? undefined
       : withStyleX(elementOf(h, "span"), labelStyles.wrapper).children(
-          text([labelStyles.visible, isPressed && labelStyles.pressed]),
-          text(labelStyles.widthReservation).attr("aria-hidden", "true"),
+          withStyleX(elementOf(h, "span"), [
+            labelStyles.visible,
+            isPressed && labelStyles.pressed,
+          ]).children(content),
+          typeof content === "string" &&
+            withStyleX(elementOf(h, "span"), labelStyles.widthReservation)
+              .attr("aria-hidden", "true")
+              .children(content),
         ),
   );
 };
@@ -172,16 +175,38 @@ export const toggleButtonOn = <M>(
  * caller owns the value: it passes `props.pressed` and stores what
  * `onToggle` reports.
  */
-export const ToggleButton = <M>(
+export function ToggleButton<M>(
+  h: Html.H<M>,
+  props: ToggleButtonProps<M> &
+    (
+      | { readonly isIconOnly?: false | undefined }
+      | { readonly tooltip: TooltipTrigger }
+    ),
+): ElementOf<M, "button">;
+export function ToggleButton<M>(
   h: Html.H<M>,
   props: ToggleButtonProps<M>,
-): ElementOf<M, "button"> =>
-  toggleButtonOn(h, props, {
-    element: Toggle.Toggle(h, {
-      element: props.element,
-      props: props.props,
-      onToggle: props.onToggle,
-    }),
-    isPressed: props.props.pressed,
-    isGrouped: false,
-  });
+): View.Content<M>;
+export function ToggleButton<M>(h: Html.H<M>, props: ToggleButtonProps<M>) {
+  const draw = (tooltip?: TooltipTrigger) =>
+    toggleButtonOn(
+      h,
+      { ...props, tooltip },
+      {
+        element: Toggle.Toggle(h, {
+          element: props.element,
+          props: props.props,
+          onToggle: props.onToggle,
+        }),
+        isPressed: props.props.pressed,
+        isGrouped: false,
+      },
+    );
+  return props.isIconOnly && props.tooltip === undefined
+    ? Tooltip(h, {
+        key: `toggle:${props.key ?? ""}`,
+        content: props.label,
+        view: ({ trigger }) => draw(trigger),
+      })
+    : draw(props.tooltip);
+}

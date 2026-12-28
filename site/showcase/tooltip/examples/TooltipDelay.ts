@@ -18,6 +18,7 @@ export const TooltipDelay = <M>(h: Html.H<M>) =>
     }),
     Tooltip(h, {
       key: "instant",
+      isDefaultOpen: true,
       content: "Opens at once",
       props: { delay: 0, describesTrigger: true },
       view: (tooltip) =>

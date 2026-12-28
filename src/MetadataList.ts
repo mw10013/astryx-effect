@@ -11,15 +11,21 @@
  * Astryx takes `MetadataListItem` children; the list draws each with its
  * label position and orientation, which Astryx passes in a context.
  *
- * Left out: `maxNumOfItems`, the show more and show less toggle with its own
- * state; pass the items to show. The `<dl>`'s `aria-label`,
+ * Left out: the `<dl>`'s `aria-label`,
  * `aria-labelledby` and `aria-describedby`.
  */
 
 import type { MetadataListColumns } from "@astryxdesign/core/MetadataList";
-import { spacingVars } from "@astryxdesign/core/theme/tokens.stylex";
+import {
+  colorVars,
+  fontWeightVars,
+  spacingVars,
+  typeScaleVars,
+} from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
-import type * as Html from "effect/ui/html/Html";
+import * as Schema from "effect/Schema";
+import * as Html from "effect/ui/html/Html";
+import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
 import {
@@ -48,6 +54,26 @@ export type {
 
 // Copied from Astryx 0.7.35 `MetadataList/MetadataList.tsx`.
 const styles = stylex.create({
+  contents: { display: "contents" },
+  toggleButton: {
+    appearance: "none",
+    backgroundColor: "transparent",
+    borderWidth: 0,
+    borderStyle: "none",
+    padding: `${spacingVars["--spacing-2"]} 0`,
+    cursor: {
+      default: "pointer",
+      ':is(:disabled,[aria-disabled="true"])': "default",
+    },
+    color: colorVars["--color-text-accent"],
+    fontSize: typeScaleVars["--text-body-size"],
+    lineHeight: typeScaleVars["--text-body-leading"],
+    fontWeight: fontWeightVars["--font-weight-medium"],
+    fontFamily: "inherit",
+    textAlign: "start",
+    alignSelf: "flex-start",
+  },
+
   root: {
     display: "flex",
     flexDirection: "column",
@@ -89,6 +115,8 @@ const styles = stylex.create({
 });
 
 export interface MetadataListProps<M, R = never> {
+  readonly maxNumOfItems?: number | undefined;
+  readonly key?: string | undefined;
   /** `single` by default, `multi` fills the width, a number fixes the count. */
   readonly columns?: MetadataListColumns | undefined;
   /**
@@ -109,14 +137,29 @@ export const MetadataListOmittedProps = {
     rule: "kit-owns-it",
     reason: "The third argument, each item's `MetadataListItem` props.",
   },
-  maxNumOfItems: {
-    rule: "out-of-scope",
-    reason:
-      "The show more and show less toggle with its own state; pass the items to show.",
-  },
   className: sharedOmissions.className,
   style: sharedOmissions.style,
 } satisfies OmittedProps;
+
+const ShowAll = Html.component({
+  name: "MetadataListShowAll",
+  model: Schema.Struct({ expanded: Schema.Boolean }),
+  message: UiSchema.TaggedEnum({ Toggled: {} }),
+}).make({
+  init: () => ({ expanded: false }),
+  update: ($) => $.evolve({ expanded: (value) => !value }),
+  parts: (p, { expanded }) => ({
+    expanded,
+    id: p.id("items"),
+    trigger: p.part("button", (b) =>
+      b
+        .attr("type", "button")
+        .attr("aria-expanded", expanded ? "true" : "false")
+        .attr("aria-controls", p.id("items"))
+        .on("click", { _tag: "Toggled" }),
+    ),
+  }),
+});
 
 /**
  * Labels and values with Astryx's look. Returns the root's builder, its
@@ -160,6 +203,13 @@ export const MetadataList = <M, R = never>(
     labelPosition: isHorizontal ? "top" : labelPosition,
     orientation,
   };
+  const drawItems = (visible: readonly MetadataListItemProps<M, R>[]) =>
+    withStyleX(
+      elementOf(h, "dl"),
+      [styles.dl, gridStyle],
+      gridTemplateColumns === undefined ? {} : { gridTemplateColumns },
+    ).children(...visible.flatMap((item) => MetadataListItem(h, item, list)));
+  const limit = isHorizontal ? undefined : props.maxNumOfItems;
   return withStyleX(
     withThemeProps(elementOf(h, "div"), "metadata-list", {
       columns: String(columns),
@@ -169,10 +219,20 @@ export const MetadataList = <M, R = never>(
   ).children(
     isRenderable(props.title) &&
       withStyleX(elementOf(h, "div"), [styles.title]).children(props.title),
-    withStyleX(
-      elementOf(h, "dl"),
-      [styles.dl, gridStyle],
-      gridTemplateColumns === undefined ? {} : { gridTemplateColumns },
-    ).children(...items.flatMap((item) => MetadataListItem(h, item, list))),
+    limit === undefined || items.length <= limit
+      ? drawItems(items)
+      : ShowAll(h, {
+          key: props.key,
+          view: ({ expanded, id, trigger }) =>
+            withStyleX(elementOf(h, "div"), styles.contents).children(
+              drawItems(expanded ? items : items.slice(0, limit)).attr(
+                "id",
+                id,
+              ),
+              trigger(
+                withStyleX(elementOf(h, "button"), styles.toggleButton),
+              ).children(expanded ? "Show less" : "Show more"),
+            ),
+        }),
   );
 };

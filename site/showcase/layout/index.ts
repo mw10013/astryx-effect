@@ -9,7 +9,7 @@ export const showcase: ShowcasePage = {
       id: "regions",
       title: "Header, content and footer",
       description:
-        "Grows with its content, with dividers on the header and footer.",
+        "The layout grows with its children. If you supply both content and children, content takes precedence.",
       file: "LayoutRegions",
     },
     {

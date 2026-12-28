@@ -65,6 +65,19 @@ const ITEMS: (readonly [MetadataListItemProps, Child])[] = [
 const WIDE = 640;
 
 export const cases: readonly Case[] = [
+  {
+    id: "metadata-list-limited",
+    width: W,
+    node: metadataList({ maxNumOfItems: 2 }, ...ITEMS),
+  },
+  {
+    id: "metadata-list-horizontal-limit",
+    width: WIDE,
+    node: metadataList(
+      { orientation: "horizontal", maxNumOfItems: 2 },
+      ...ITEMS,
+    ),
+  },
   { id: "metadata-list-default", width: W, node: metadataList({}, ...ITEMS) },
   {
     id: "metadata-list-label-width",

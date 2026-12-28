@@ -32,6 +32,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { type ToggleButtonLookProps, toggleButtonOn } from "./ToggleButton.ts";
+import { Tooltip, type TooltipTrigger } from "./Tooltip.ts";
 
 // Copied from Astryx 0.7.35 `ToggleButton/ToggleButtonGroup.tsx`.
 const groupStyles = stylex.create({
@@ -147,18 +148,28 @@ export const makeToggleButtonGroup = <V extends string>(options: {
       },
       onEmit: props.onEmit,
       view: (group) => {
-        const toggles = items.map((item) => ({
-          value: item.value,
-          content: toggleButtonOn(
-            h,
-            { ...item, size: props.size },
-            {
-              element: group.item({ element: h.button, value: item.value }),
-              isPressed: group.value.includes(item.value),
-              isGrouped: true,
-            },
-          ),
-        }));
+        const toggles = items.map((item) => {
+          const draw = (tooltip?: TooltipTrigger) =>
+            toggleButtonOn(
+              h,
+              { ...item, size: props.size, tooltip },
+              {
+                element: group.item({ element: h.button, value: item.value }),
+                isPressed: group.value.includes(item.value),
+                isGrouped: true,
+              },
+            );
+          return {
+            value: item.value,
+            content: item.isIconOnly
+              ? Tooltip(h, {
+                  key: `toggle-group:${item.value}`,
+                  content: item.label,
+                  view: ({ trigger }) => draw(trigger),
+                })
+              : draw(),
+          };
+        });
         return group
           .root(
             withStyleX(

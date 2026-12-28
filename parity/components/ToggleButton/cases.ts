@@ -51,6 +51,11 @@ const ELEVATIONS = [
 ] as const satisfies readonly ButtonElevation[];
 
 export const cases: readonly Case[] = [
+  {
+    id: "togglebutton-custom-content",
+    width: W,
+    node: toggleButton({ children: "B" }),
+  },
   ...BUTTON_SIZES.flatMap((size) =>
     PRESSED.map((pressed) => ({
       id: `toggle-button-${size}-${pressedName(pressed)}`,

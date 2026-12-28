@@ -10,6 +10,7 @@
  */
 
 import {
+  capsizeStyles,
   colorStyles,
   decorationStyles,
   defaultWeightByTypeStyles,
@@ -40,6 +41,9 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { TruncateTooltip } from "./truncateTooltip.ts";
+
+export { TrackTruncation } from "./truncateTooltip.ts";
 
 export type TextType = BuiltinTextType;
 export type TextColor = BuiltinTextColor;
@@ -67,6 +71,16 @@ export interface TextProps<T extends TextElement = "span"> {
   readonly justify?: TextJustify | undefined;
   /** Lines shown before an ellipsis cuts the text; 0, the default, shows all. */
   readonly maxLines?: number | undefined;
+  /** Distinguishes tooltip anchors in a view with several clipped texts. */
+  readonly key?: string | undefined;
+  readonly hasCapsize?: boolean | undefined;
+  readonly hasTruncateTooltip?:
+    | boolean
+    | "above"
+    | "below"
+    | "start"
+    | "end"
+    | undefined;
   /** How a cut text breaks, `break-word` by default. */
   readonly wordBreak?: TextWordBreak | undefined;
   readonly textWrap?: TextWrap | undefined;
@@ -85,17 +99,14 @@ export const TextOmittedProps = {
     rule: "kit-owns-it",
     reason: "An attribute on the returned builder.",
   },
-  hasTruncateTooltip: {
-    rule: "out-of-scope",
-    reason:
-      "No tooltip with the whole text of a cut line: the kit's `Tooltip` triggers only on a button or a link, so set a `title` where it matters.",
-  },
-  hasCapsize: {
-    rule: "out-of-scope",
-    reason: "Capsize's trim of the space above and below the line box.",
-  },
 } satisfies OmittedProps;
 
+const TOOLTIP_SIDE = {
+  above: "top",
+  below: "bottom",
+  start: "inline-start",
+  end: "inline-end",
+} as const;
 const DEFAULT_COLOR: Partial<Record<TextType, TextColor>> = {
   supporting: "secondary",
   inherit: "inherit",
@@ -114,7 +125,7 @@ export const Text = <M, T extends TextElement = "span">(
   const maxLines = props.maxLines ?? 0;
   const justify = props.justify ?? "start";
   const wordBreak = props.wordBreak ?? "break-word";
-  return withStyleX(
+  const text = withStyleX(
     withThemeProps(elementOf(h, props.as ?? ("span" as T)), "text", {
       type,
       size: props.size,
@@ -130,14 +141,25 @@ export const Text = <M, T extends TextElement = "span">(
         ? truncationStyles.singleLine
         : maxLines > 1
           ? truncationStyles.multiLine
-          : displayStyles[props.display ?? "inline"],
+          : displayStyles[
+              props.hasCapsize ? "block" : (props.display ?? "inline")
+            ],
       maxLines > 0 && wordBreakStyles[wordBreak],
       props.textWrap !== undefined && textWrapStyles[props.textWrap],
       justify !== "start" && justifyStyles[justify],
+      props.hasCapsize === true && capsizeStyles.enabled,
       props.hasStrikethrough === true && decorationStyles.strikethrough,
       props.hasTabularNumbers === true && tabularNumbersStyle.enabled,
       props.xstyle,
     ],
     { webkitLineClamp: maxLines > 1 && String(maxLines) },
+  );
+  const tooltip = props.hasTruncateTooltip ?? false;
+  if (tooltip === false || maxLines === 0) return text;
+  return text.attr("id", h.id("text", props.key)).children(
+    TruncateTooltip(h, {
+      key: `text:${props.key ?? ""}`,
+      props: { side: TOOLTIP_SIDE[tooltip === true ? "above" : tooltip] },
+    }),
   );
 };

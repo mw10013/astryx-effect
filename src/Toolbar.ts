@@ -10,9 +10,7 @@
  * slot is drawn from the kit's parts, so a control takes `toolbar.button`
  * as its element.
  *
- * Left out: the size the toolbar hands its controls, so each control takes
- * its own `size`; the arrow-key hint popover; the tab indicator on a bottom
- * divider; Section's `width`, `height` and padding props.
+ * Left out: the arrow-key hint and the tab indicator on a bottom divider.
  */
 
 import { edgeCompSlot } from "@astryxdesign/core/Layout/edgeCompensation.stylex";
@@ -30,7 +28,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { Section, type SectionVariant } from "./Section.ts";
+import { Section, type SectionProps, type SectionVariant } from "./Section.ts";
 
 export type { SectionVariant } from "./Section.ts";
 
@@ -131,12 +129,23 @@ const EDGE_COMP_INSET = `calc(var(--container-padding-inline-start, ${spacingVar
 /** The kit's parts, which a slot draws its controls with. */
 export type ToolbarParts = Parameters<
   NonNullable<Parameters<typeof KitToolbar.Toolbar>[1]["view"]>
->[0];
+>[0] & { readonly size: ToolbarSize };
 
 type Slot<M, R> = (toolbar: ToolbarParts) => View.Input<M, R>;
 
 /** The props that draw the toolbar, with Astryx's names and values. */
-export interface ToolbarLookProps<M, R = never> {
+export interface ToolbarLookProps<M, R = never> extends Pick<
+  SectionProps,
+  | "padding"
+  | "width"
+  | "height"
+  | "paddingBlock"
+  | "paddingInline"
+  | "paddingBlockStart"
+  | "paddingBlockEnd"
+  | "paddingInlineStart"
+  | "paddingInlineEnd"
+> {
   /** The toolbar's accessible name. */
   readonly label: string;
   /** Controls at the start. */
@@ -183,7 +192,8 @@ export const Toolbar = <M, R = never>(
   return KitToolbar.Toolbar(h, {
     key: props.key,
     props: props.props,
-    view: (toolbar) => {
+    view: (parts) => {
+      const toolbar = { ...parts, size };
       const start = props.startContent?.(toolbar);
       const center = props.centerContent?.(toolbar);
       const end = props.endContent?.(toolbar);
@@ -237,7 +247,16 @@ export const Toolbar = <M, R = never>(
         {
           variant,
           dividers: props.dividers,
-          paddingBlock: 2,
+          width: props.width,
+          height: props.height,
+          padding: props.padding,
+          paddingInline: props.paddingInline,
+          paddingInlineStart: props.paddingInlineStart,
+          paddingInlineEnd: props.paddingInlineEnd,
+          paddingBlockStart: props.paddingBlockStart,
+          paddingBlockEnd: props.paddingBlockEnd,
+          paddingBlock:
+            props.paddingBlock ?? (props.padding === undefined ? 2 : undefined),
           xstyle: props.xstyle,
         },
         toolbar

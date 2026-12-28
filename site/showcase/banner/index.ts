@@ -16,14 +16,14 @@ export const showcase: ShowcasePage = {
       id: "dismiss",
       title: "Actions and dismissal",
       description:
-        "Buttons in endContent; the model holds whether the banner was dismissed.",
+        "isDismissable adds a close button. The app uses onDismiss to offer a way to bring the banner back.",
       file: "BannerDismiss",
     },
     {
       id: "details",
       title: "Details and containers",
       description:
-        "children draw below the header, and a section container has square corners.",
+        "Set collapsible to hide details behind a button. Pass { defaultIsOpen: true } to start open. Without collapsible, children stay visible.",
       file: "BannerDetails",
     },
   ],
