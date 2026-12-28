@@ -114,6 +114,11 @@ export const ChartProps = Schema.Struct({
    */
   tooltip: Schema.optional(Schema.Union([Schema.Boolean, ChartTooltipProps])),
   /**
+   * The row to show as active while the user points at none in this chart,
+   * such as the one another chart's `ChangedActive` reports. Needs `tooltip`.
+   */
+  activeIndex: Schema.optional(Schema.NullOr(Schema.Int)),
+  /**
    * A click on a point's column, or Enter on the active point, emits
    * `PressedPoint`. Default `false`.
    */
@@ -156,7 +161,7 @@ export const ChartOmittedProps = {
   ref: sharedOmissions.ref,
 } as const satisfies OmittedProps;
 
-/** What the chart emits: the row of a point the user clicked. */
+/** What the chart emits: the point the user clicked, and the row they point at. */
 export const ChartEvents = UiSchema.TaggedEnum({
   /**
    * The row's index in `data`, its x value, and the `key` of the bar or the
@@ -168,6 +173,8 @@ export const ChartEvents = UiSchema.TaggedEnum({
     x: ChartValue,
     series: Schema.optional(Schema.String),
   },
+  /** The row the pointer or the arrow keys reached, `null` once they left. */
+  ChangedActive: { index: Schema.NullOr(Schema.Int) },
 });
 
 /** The point that is active, and whether a key or the pointer moved it there. */
@@ -255,6 +262,26 @@ const currentActive = (plot: Layout, active: ChartActive | null) =>
   )
     ? active
     : null;
+
+const sharedActive = (
+  plot: Layout,
+  index: number | null | undefined,
+): ChartTarget | null => {
+  const column = hoverColumns(plot).find((one) => one.index === index);
+  return column === undefined
+    ? null
+    : { index: column.index, series: column.series, mode: "row" };
+};
+
+const activeChange = (
+  before: ChartActive | null,
+  after: ChartTarget | null,
+) => {
+  const index = after?.index ?? null;
+  return index === (before?.index ?? null)
+    ? []
+    : [ChartEvents.ChangedActive({ index })];
+};
 
 /** What `TrackPointer` picks from, in plot pixels. */
 const PointerArgs = Schema.Struct({
@@ -856,14 +883,21 @@ export const Chart = Html.component({
     MeasuredLeftAxis: ($, { width }) =>
       $.evolve({ leftAxisWidth: () => width }),
     Hovered: ($, { target }) =>
-      $.evolve({ active: () => ({ ...target, by: "pointer" as const }) }),
-    Left: ($) => $.evolve({ active: () => null }),
+      $.evolve({
+        active: () => ({ ...target, by: "pointer" as const }),
+      }).emit(...activeChange($.model.active, target)),
+    Left: ($) =>
+      $.evolve({ active: () => null }).emit(
+        ...activeChange($.model.active, null),
+      ),
     PressedKey: ($, { key }) => {
       const plot = plotOf($.props, $.model);
       const active = currentActive(plot, $.model.active);
       if (key === "Escape")
         return $.model.active?.by === "keyboard"
-          ? $.evolve({ active: () => null })
+          ? $.evolve({ active: () => null }).emit(
+              ...activeChange($.model.active, null),
+            )
           : $.model;
       if (key === "Enter") {
         if (active === null) return $.model;
@@ -886,11 +920,13 @@ export const Chart = Html.component({
         : $.evolve({
             active: () => ({ ...target, by: "keyboard" as const }),
             announcement: () => tooltipText(plot, $.props, target),
-          });
+          }).emit(...activeChange($.model.active, target));
     },
     Blurred: ($) =>
       $.model.active?.by === "keyboard"
-        ? $.evolve({ active: () => null })
+        ? $.evolve({ active: () => null }).emit(
+            ...activeChange($.model.active, null),
+          )
         : $.model,
     ClickedPoint: ($, { index, x, series }) =>
       $.emit(ChartEvents.PressedPoint({ index, x, series })),
@@ -905,8 +941,12 @@ export const Chart = Html.component({
         : props.tooltip === false
           ? undefined
           : props.tooltip;
-    const active =
+    const ownActive =
       tooltip === undefined ? null : currentActive(plot, model.active);
+    const active =
+      tooltip === undefined
+        ? null
+        : (ownActive ?? sharedActive(plot, props.activeIndex));
     const pressable = props.isPointPressable === true;
     const axisLines = axes.flatMap((axis) => {
       const axisLine = ChartAxisLine(h, plot, axis);
@@ -1059,7 +1099,8 @@ export const Chart = Html.component({
     const onKey = ({ key, alt, ctrl, meta }: Html.KeyPayload) => {
       if (alt || ctrl || meta || !Schema.is(ChartKey)(key)) return undefined;
       if (key === "Escape" && model.active?.by !== "keyboard") return undefined;
-      if (key === "Enter" && (!pressable || active === null)) return undefined;
+      if (key === "Enter" && (!pressable || ownActive === null))
+        return undefined;
       return ChartMessage.PressedKey({ key });
     };
     const measure = HtmlMount.Size().pipe(
@@ -1184,7 +1225,7 @@ export const Chart = Html.component({
         : VisuallyHidden(h, { as: "div" })
             .attr("aria-live", "polite")
             .children(
-              active?.by === "keyboard" ? model.announcement : undefined,
+              ownActive?.by === "keyboard" ? model.announcement : undefined,
             ),
       tooltip === undefined || active === null
         ? undefined

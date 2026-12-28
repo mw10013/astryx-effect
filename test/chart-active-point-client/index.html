@@ -39,6 +39,7 @@
       ];
 
       const pressed = (chart) => ({
+        ChangedActive: () => undefined,
         PressedPoint: (point) => PressMessage.Pressed({ chart, ...point }),
       });
 
