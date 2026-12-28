@@ -26,6 +26,13 @@ const ExampleMessage = UiSchema.TaggedEnum({
 });
 
 const styles = stylex.create({
+  templateFrame: {
+    height: 720,
+    "--layout-padding-outer-x": "initial",
+    "--layout-padding-outer-y": "initial",
+    "--layout-padding-inner-x": "initial",
+    "--layout-padding-inner-y": "initial",
+  },
   // A stack's own `display` beats the `hidden` attribute.
   hidden: { display: "none" },
 });
@@ -115,12 +122,9 @@ export const Example = Html.component({
       ),
       Card(h, { padding: 0 }).children(
         (h.props.source._tag === "Template"
-          ? // Tall enough to read a template as a page; the template's own
-            // `minHeight: 100%` fills it.
-            VStack(h, {
-              height: 720,
+          ? VStack(h, {
               isScrollable: true,
-              xstyle: previewXstyle,
+              xstyle: [styles.templateFrame, previewXstyle],
             })
           : HStack(h, {
               hAlign: "center",

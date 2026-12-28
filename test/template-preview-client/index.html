@@ -1,0 +1,35 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Template preview</title>
+  </head>
+  <body style="margin: 0">
+    <div id="mounted" style="height: 100dvh"></div>
+    <script type="module">
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+
+      import { Example } from "#site/Example.ts";
+
+      import { mount } from "../mount.ts";
+
+      const Page = Html.component({
+        name: "Page",
+        model: Schema.Struct({}),
+        message: Schema.Never,
+      }).make({
+        init: () => ({}),
+        update: ($) => $.model,
+        view: (h) =>
+          Example(h, {
+            props: { source: { _tag: "Template", slug: "incident-console" } },
+          }),
+      });
+      mount(Page);
+    </script>
+  </body>
+</html>
