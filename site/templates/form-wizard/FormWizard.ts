@@ -459,6 +459,7 @@ const planStep: StepView = (h, model, error) => {
               VStack(h, { gap: 2 }).children(
                 HStack(h, {
                   gap: 2,
+                  wrap: "wrap",
                   vAlign: "center",
                   hAlign: "between",
                 }).children(
@@ -705,9 +706,11 @@ export const FormWizard = Html.component({
       }).run(focusHeading);
     },
     PressedSkip: ($) =>
-      $.evolve({ step: "plan" as const, invites: "", inviteNote: "" }).run(
-        focusHeading,
-      ),
+      $.evolve({
+        step: (step) => stepBeside(step, 1) ?? step,
+        invites: "",
+        inviteNote: "",
+      }).run(focusHeading),
     PressedCancel: ($) =>
       // Demo only: replace this toast with the call that performs the action.
       $.send(
