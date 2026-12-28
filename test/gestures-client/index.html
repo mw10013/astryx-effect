@@ -1,0 +1,185 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Gestures</title>
+    <style>
+      body {
+        margin: 0;
+        height: 3000px;
+      }
+      .box {
+        width: 300px;
+        height: 200px;
+        background: #ddd;
+      }
+      .inner {
+        width: 100px;
+        height: 60px;
+        background: #89c;
+      }
+      #log {
+        white-space: pre;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import * as stylex from "@stylexjs/stylex";
+      import { AnimateTo } from "astryx-effect/Animate.ts";
+      import { TrackLongPress } from "astryx-effect/LongPress.ts";
+      import { dragStyles, TrackPan } from "astryx-effect/Pan.ts";
+      import { TrackSnapPoints } from "astryx-effect/SnapPoints.ts";
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+      import * as Mount from "effect/ui/Mount";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import { mount } from "../mount.ts";
+
+      const query = new URLSearchParams(location.search);
+      const part = query.get("part");
+      const axis = query.get("axis") ?? undefined;
+      const release = query.get("release") ?? undefined;
+      const max = query.has("max")
+        ? { x: Number(query.get("max")) }
+        : undefined;
+      const moves = stylex.props(dragStyles.moves).className;
+
+      const Message = UiSchema.TaggedEnum({
+        Heard: { name: Schema.String, event: Schema.Any },
+        Pressed: { name: Schema.String },
+      });
+      const heard = (name) =>
+        Mount.map((event) => Message.Heard({ name, event }));
+
+      const Page = Html.component({
+        name: "Page",
+        model: Schema.Struct({
+          log: Schema.Array(Schema.String),
+          position: Schema.Struct({ x: Schema.Number, y: Schema.Number }),
+          index: Schema.Number,
+          tall: Schema.Boolean,
+          x: Schema.Number,
+        }),
+        message: Message,
+      }).make({
+        init: () => ({
+          log: [],
+          position: { x: 0, y: 0 },
+          index: 0,
+          tall: false,
+          x: 0,
+        }),
+        update: {
+          Heard: ($, { name, event }) =>
+            $.evolve({
+              log: (log) => [...log, `${name} ${JSON.stringify(event)}`],
+              position: (position) =>
+                name === "pan" && event._tag === "Released"
+                  ? event.rest
+                  : position,
+              index: (index) =>
+                name === "snap" && event._tag === "Released"
+                  ? event.index
+                  : index,
+            }),
+          Pressed: ($, { name }) => {
+            switch (name) {
+              case "Right":
+                return $.evolve({ position: ({ x, y }) => ({ x: x + 50, y }) });
+              case "Last":
+                return $.evolve({ index: () => 2 });
+              case "Taller":
+                return $.evolve({ tall: () => true });
+              case "Move":
+                return $.evolve({ x: () => 200 });
+              default:
+                return $.evolve({ log: (log) => [...log, `click ${name}`] });
+            }
+          },
+        },
+        view: (h, model) => {
+          const button = (name) =>
+            h.button.on("click", Message.Pressed({ name })).children(name);
+          const pan = (name, args) =>
+            TrackPan({ position: { x: 0, y: 0 }, ...args }).pipe(heard(name));
+          const parts = {
+            press: () =>
+              h.div
+                .class("box")
+                .attr("id", "press")
+                .onMount(TrackLongPress({}).pipe(heard("press")))
+                .children(button("Card")),
+            pan: () => [
+              button("Right"),
+              h.div
+                .class("box", moves)
+                .attr("id", "pan")
+                .onMount(
+                  pan("pan", {
+                    axis,
+                    release,
+                    max,
+                    position: model.position,
+                  }),
+                )
+                .children(button("Card"), h.input.attr("aria-label", "Name")),
+            ],
+            nested: () =>
+              h.div
+                .class("box", moves)
+                .attr("id", "outer")
+                .onMount(pan("outer", {}))
+                .children(
+                  h.div
+                    .class("inner", moves)
+                    .attr("id", "inner")
+                    .onMount(pan("inner", { axis: "x" })),
+                ),
+            snap: () => [
+              button("Last"),
+              button("Taller"),
+              h.div
+                .class("box", moves)
+                .attr("id", "snap")
+                .style({ "margin-top": "350px" })
+                .onMount(
+                  TrackSnapPoints({
+                    axis: "y",
+                    snapPoints: [0, -100, model.tall ? -320 : -300],
+                    index: model.index,
+                    flickVelocity: query.has("flick")
+                      ? Number(query.get("flick"))
+                      : undefined,
+                    maxSteps: query.has("one") ? 1 : undefined,
+                  }).pipe(heard("snap")),
+                ),
+            ],
+            animate: () => [
+              button("Move"),
+              h.div
+                .class("inner")
+                .attr("id", "animate")
+                .onMount(
+                  AnimateTo({
+                    x: model.x,
+                    from: { opacity: 0 },
+                  }).pipe(heard("animate")),
+                ),
+            ],
+          };
+          return h.div.children(
+            parts[part](),
+            h.div.attr("id", "log").children(model.log.join("\n")),
+          );
+        },
+      });
+      mount(Page);
+    </script>
+  </body>
+</html>

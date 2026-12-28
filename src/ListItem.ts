@@ -21,6 +21,7 @@ import {
   typeScaleVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
+import type * as Types from "effect/Types";
 import type * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
 
@@ -37,7 +38,9 @@ import {
   type ItemEdgeControl,
   type ItemProps,
   itemRow,
+  type Unswiped,
 } from "./Item.ts";
+import { swipedRow, type SwipeOptions } from "./itemSwipe.ts";
 
 export type { ItemAlign as ListItemAlign } from "@astryxdesign/core/Item";
 export type ListDensity = ItemDensity;
@@ -192,6 +195,8 @@ export interface ListItemLookProps<M, R = never> {
   readonly isDisabled?: boolean | undefined;
   /** Fills the row and marks it `aria-current="true"`. */
   readonly isSelected?: boolean | undefined;
+  /** Actions a finger's swipe shows beside the row. A disabled row has none. */
+  readonly swipe?: SwipeOptions<M, R> | undefined;
   /** StyleX styles merged after the row's own. */
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
@@ -209,16 +214,11 @@ export const ListItemOmittedProps = {
   },
 } satisfies OmittedProps;
 
-/**
- * One row of a `List` with Astryx's look. `list` is the list's settings,
- * which `List` passes; without it, the row draws as Astryx's does outside a
- * list. Returns the `<li>` builder, its content already drawn.
- */
-export const ListItem = <M, R = never>(
+const listRow = <M, R>(
   h: Html.H<M>,
-  props: ListItemProps<M, R>,
-  list: ListSettings = NO_LIST,
-  handle?: ItemEdgeControl<M, R>,
+  { swipe: _swipe, ...props }: ListItemProps<M, R>,
+  list: ListSettings,
+  handle: ItemEdgeControl<M, R> | undefined,
 ): ElementOf<M, "li", R> => {
   const { density, hasDividers, edge, listStyle } = list;
   const usesNumberColumns = listStyle === "decimal";
@@ -262,3 +262,32 @@ export const ListItem = <M, R = never>(
     {},
   );
 };
+
+/**
+ * One row of a `List` with Astryx's look. `list` is the list's settings,
+ * which `List` passes; without it, the row draws as Astryx's does outside a
+ * list. Returns the `<li>` builder, its content already drawn. With `swipe`
+ * the row is a component, `SwipeActions`, under the swipe's `key`.
+ */
+export function ListItem<M, R = never>(
+  h: Html.H<M>,
+  props: Unswiped<ListItemProps<M, R>>,
+  list?: ListSettings,
+  handle?: ItemEdgeControl<M, R>,
+): ElementOf<M, "li", R>;
+export function ListItem<M, R = never>(
+  h: Html.H<M>,
+  props: ListItemProps<M, R>,
+  list?: ListSettings,
+): ElementOf<M, "li", R> | View.Child<M, Types.NoInfer<R>>;
+export function ListItem<M, R = never>(
+  h: Html.H<M>,
+  props: ListItemProps<M, R>,
+  list: ListSettings = NO_LIST,
+  handle?: ItemEdgeControl<M, R>,
+): ElementOf<M, "li", R> | View.Child<M, Types.NoInfer<R>> {
+  const row = listRow(h, props, list, handle);
+  return props.swipe === undefined
+    ? row
+    : swipedRow(h, props.swipe, { isDisabled: props.isDisabled === true }, row);
+}

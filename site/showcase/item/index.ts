@@ -26,5 +26,12 @@ export const showcase: ShowcasePage = {
         "Text stays on one line until labelLines or descriptionLines allow more. layout inline puts both on one line.",
       file: "ItemText",
     },
+    {
+      id: "swipe",
+      title: "Swipe to act",
+      description:
+        "behavior commit never stays open: a finger slides the row all the way, or it springs back. A row outside a List needs a box that clips it.",
+      file: "ItemSwipe",
+    },
   ],
 };

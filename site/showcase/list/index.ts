@@ -26,5 +26,12 @@ export const showcase: ShowcasePage = {
         "listStyle draws bullets or numbers, start sets the first number, and header names the list.",
       file: "ListMarkers",
     },
+    {
+      id: "swipe",
+      title: "Swipe actions",
+      description:
+        "Slide a row sideways with a finger, or Tab to an action. A full swipe performs the outermost one. The menu gives a mouse the same actions.",
+      file: "ListSwipe",
+    },
   ],
 };

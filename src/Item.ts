@@ -39,6 +39,7 @@ import {
 } from "@astryxdesign/core/theme/tokens.stylex";
 import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
 import * as stylex from "@stylexjs/stylex";
+import type * as Types from "effect/Types";
 import type * as Html from "effect/ui/html/Html";
 import * as KitButton from "effect/ui/kit/Button";
 import type * as View from "effect/ui/View";
@@ -54,6 +55,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { swipedRow, type SwipeOptions } from "./itemSwipe.ts";
 
 export type { ItemAlign, ItemDensity } from "@astryxdesign/core/Item";
 
@@ -262,6 +264,11 @@ export interface ItemLookProps<M, T extends ItemElement = "div", R = never> {
   readonly isSelected?: boolean | undefined;
   /** Dims the row; its button or link keeps its tab stop and cannot act. */
   readonly isDisabled?: boolean | undefined;
+  /**
+   * Actions a finger's swipe shows beside the row. A disabled row has none.
+   * Outside a `List`, put the row in a box with `overflow: clip`.
+   */
+  readonly swipe?: SwipeOptions<M, R> | undefined;
   /** StyleX styles merged after the row's own. */
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
@@ -280,10 +287,6 @@ export const itemActionOmissions = {
   interactiveRef: {
     rule: "react-runtime",
     reason: "A React ref to a nested control that owns the row's action.",
-  },
-  swipe: {
-    rule: "out-of-scope",
-    reason: "The touch swipe actions and their panels.",
   },
   swipeActions: {
     rule: "out-of-scope",
@@ -327,7 +330,7 @@ export interface ItemEdgeControl<M, R = never> {
 
 export const itemRow = <M, T extends ItemElement = "div", R = never>(
   h: Html.H<M>,
-  props: Omit<ItemProps<M, T, R>, "target" | "xstyle"> & {
+  props: Omit<ItemProps<M, T, R>, "swipe" | "target" | "xstyle"> & {
     readonly target?: string | undefined;
     readonly xstyle?: stylex.StyleXArray<unknown>;
   },
@@ -465,11 +468,30 @@ export const itemRow = <M, T extends ItemElement = "div", R = never>(
     );
 };
 
+/** Any of a port's props, but without a swipe. */
+export type Unswiped<P> = Omit<P, "swipe"> & {
+  readonly swipe?: undefined;
+};
+
 /**
  * One row with Astryx's look: a label and description between a start and an
- * end slot. Returns the row's builder, its content already drawn.
+ * end slot. Returns the row's builder, its content already drawn. With `swipe`
+ * the row is a component, `SwipeActions`, under the swipe's `key`.
  */
-export const Item = <M, T extends ItemElement = "div", R = never>(
+export function Item<M, T extends ItemElement = "div", R = never>(
+  h: Html.H<M>,
+  props: Unswiped<ItemProps<M, T, R>>,
+): ElementOf<M, T, R>;
+export function Item<M, T extends ItemElement = "div", R = never>(
   h: Html.H<M>,
   props: ItemProps<M, T, R>,
-): ElementOf<M, T, R> => itemRow(h, props, { hasMarkerColumn: false });
+): ElementOf<M, T, R> | View.Child<M, Types.NoInfer<R>>;
+export function Item<M, T extends ItemElement = "div", R = never>(
+  h: Html.H<M>,
+  props: ItemProps<M, T, R>,
+): ElementOf<M, T, R> | View.Child<M, Types.NoInfer<R>> {
+  const row = itemRow(h, props, { hasMarkerColumn: false });
+  return props.swipe === undefined
+    ? row
+    : swipedRow(h, props.swipe, { isDisabled: props.isDisabled === true }, row);
+}

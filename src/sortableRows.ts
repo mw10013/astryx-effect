@@ -8,7 +8,8 @@
  *
  * Left out: the hint anchored to the handle, the handle that shows only on
  * hover (`revealBehavior: "adaptive"`), the glide of the rows after a drop,
- * and a finger's larger hit band.
+ * a finger's larger hit band, and a row's `swipe`, since the kit's row is an
+ * element, not a component.
  */
 
 import {
@@ -193,7 +194,10 @@ export type SortableHandlePlacement = "start" | "end";
  * One row: `ListItem`'s props, the `id` the kit reports, and the `name` its
  * handle and the announcements say. A `label` that is a string is the name.
  */
-export type SortableRow<M, R = never> = Omit<ListItemProps<M, R>, "label"> & {
+export type SortableRow<M, R = never> = Omit<
+  ListItemProps<M, R>,
+  "label" | "swipe"
+> & {
   /** Unique in the list, or in the whole group. */
   readonly id: string;
 } & (

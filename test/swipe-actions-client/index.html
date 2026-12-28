@@ -1,0 +1,124 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Swipe actions</title>
+    <style>
+      body {
+        margin: 0;
+        height: 3000px;
+      }
+      #log {
+        white-space: pre;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { Item } from "astryx-effect/Item.ts";
+      import { List } from "astryx-effect/List.ts";
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import { mount } from "../mount.ts";
+
+      const query = new URLSearchParams(location.search);
+      if (query.has("rtl")) document.documentElement.dir = "rtl";
+      const behavior = query.get("behavior") ?? undefined;
+      const isStatic = query.has("static");
+
+      const Message = UiSchema.TaggedEnum({
+        Acted: { act: Schema.String, id: Schema.String },
+        Changed: {},
+      });
+
+      const Page = Html.component({
+        name: "Page",
+        model: Schema.Struct({
+          log: Schema.Array(Schema.String),
+          rows: Schema.Array(Schema.String),
+          extra: Schema.Boolean,
+        }),
+        message: Message,
+      }).make({
+        init: () => ({ log: [], rows: ["One", "Two", "Three"], extra: false }),
+        update: {
+          Acted: ($, { act, id }) =>
+            $.evolve({
+              log: (log) => [...log, `${act} ${id}`],
+              rows: (rows) =>
+                act === "delete" ? rows.filter((row) => row !== id) : rows,
+            }),
+          Changed: ($) => $.evolve({ extra: () => true }),
+        },
+        view: (h, model) => {
+          const swipe = (id) => ({
+            key: id,
+            behavior,
+            leading: [
+              {
+                id: "read",
+                label: "Read",
+                onActivate: Message.Acted({ act: "read", id }),
+              },
+            ],
+            trailing: [
+              ...(model.extra
+                ? [
+                    {
+                      id: "more",
+                      label: "More",
+                      variant: "neutral",
+                      onActivate: Message.Acted({ act: "more", id }),
+                    },
+                  ]
+                : []),
+              {
+                id: "flag",
+                label: "Flag",
+                variant: "neutral",
+                isDisabled: id === "Three",
+                onActivate: Message.Acted({ act: "flag", id }),
+              },
+              {
+                id: "delete",
+                label: "Delete",
+                variant: "destructive",
+                hasRemoval: true,
+                onActivate: Message.Acted({ act: "delete", id }),
+              },
+            ],
+          });
+          return h.div.children(
+            List(
+              h,
+              { hasDividers: true },
+              model.rows.map((id) => ({
+                label: `Row ${id}`,
+                description: "Its description",
+                onPress: isStatic
+                  ? undefined
+                  : Message.Acted({ act: "open", id }),
+                swipe: swipe(id),
+              })),
+            ),
+            Item(h, {
+              label: "Row Off",
+              isDisabled: true,
+              onPress: Message.Acted({ act: "open", id: "Off" }),
+              swipe: swipe("Off"),
+            }),
+            h.button.on("click", Message.Changed()).children("Elsewhere"),
+            h.div.attr("id", "log").children(model.log.join("\n")),
+          );
+        },
+      });
+      mount(Page);
+    </script>
+  </body>
+</html>
