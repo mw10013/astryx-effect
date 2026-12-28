@@ -347,7 +347,13 @@ export const clearButton = <M>(
         {},
       ),
     ),
-    element: withThemeProps(element, "input-clear-button", {}),
+    // Without a type it would be the form's first submit button, which Enter
+    // in any of the form's fields presses.
+    element: withThemeProps(
+      element.attr("type", "button"),
+      "input-clear-button",
+      {},
+    ),
     xstyle: clearStyles.button,
   });
 
@@ -526,7 +532,7 @@ export const DateInput = <M>(h: Html.H<M>, options: DateInputOptions<M>) => {
                     h,
                     `Clear ${options.label}`,
                     picker
-                      .clear(h.button.attr("type", "button"))
+                      .clear(h.button)
                       .on("click", () =>
                         options.onEmit?.Picked(
                           DateInputEvents.Picked({ date: null }),

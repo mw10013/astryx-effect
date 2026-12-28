@@ -509,6 +509,7 @@ const coverField = (
           styles.focusTarget,
         ],
       })
+        .key("cover-column")
         .ref(CoverColumn)
         .attr("tabindex", "-1")
         .children(
@@ -1455,27 +1456,29 @@ export const FormWizardVertical = Html.component({
                 Center(h, {
                   axis: "horizontal",
                   xstyle: stackItem({ size: "fill" }),
-                }).children(
-                  HStack(h, {
-                    hAlign: "between",
-                    width: "100%",
-                    maxWidth: MEASURE,
-                  }).children(
-                    Button(h, {
-                      label: "Back",
-                      props: { disabled: index === 0 },
-                      onPress: Message.PressedStep({ step: index - 1 }),
-                    }),
-                    Button(h, {
-                      label:
-                        index === STEPS.length - 1
-                          ? "Submit for review"
-                          : "Continue",
-                      variant: "primary",
-                      props: { type: "submit" },
-                    }),
+                })
+                  .key("actions")
+                  .children(
+                    HStack(h, {
+                      hAlign: "between",
+                      width: "100%",
+                      maxWidth: MEASURE,
+                    }).children(
+                      Button(h, {
+                        label: "Back",
+                        props: { disabled: index === 0 },
+                        onPress: Message.PressedStep({ step: index - 1 }),
+                      }),
+                      Button(h, {
+                        label:
+                          index === STEPS.length - 1
+                            ? "Submit for review"
+                            : "Continue",
+                        variant: "primary",
+                        props: { type: "submit" },
+                      }),
+                    ),
                   ),
-                ),
               ),
             ),
           }),

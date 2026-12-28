@@ -159,7 +159,7 @@ describe("focus in a browser", () => {
     assert.strictEqual(await title.inputValue(), "Aldergate");
   });
 
-  it("stays by the cover when its Remove button goes", async () => {
+  it("stays by the cover when it goes and comes back, and Enter keeps the new file", async () => {
     const page = await newPage();
     await page.goto("/");
     await page.getByRole("button", { name: "Remove cover" }).click();
@@ -167,6 +167,20 @@ describe("focus in a browser", () => {
       .locator("[tabindex='-1']:focus")
       .getByRole("button", { name: "Crop image" })
       .waitFor();
+    const [chooser] = await Promise.all([
+      page.waitForEvent("filechooser"),
+      page.getByText("Drop a cover here").click(),
+    ]);
+    await chooser.setFiles({
+      name: "cover.png",
+      mimeType: "image/png",
+      buffer: Buffer.from("PNG"),
+    });
+    await page.locator("button:focus", { hasText: "cover.png" }).waitFor();
+    await page.getByRole("textbox", { name: "Book title" }).press("Enter");
+    await page.locator("h1:focus", { hasText: "Distribution" }).waitFor();
+    await page.getByRole("button", { name: "Back" }).click();
+    await page.getByText("cover.png").waitFor();
   });
 
   it("stays in the column while the checks hand over", async () => {
