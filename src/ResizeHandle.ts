@@ -66,7 +66,6 @@ const SP8 = spacingVars["--spacing-8"];
 const RESIZING = "[data-resizing]";
 const HIT_AREA = "var(--resize-handle-hit-area, 16px)";
 const DISABLED = ':is(:disabled,[aria-disabled="true"])';
-/** From a pill's inner edge to the far side of the line it stands beside. */
 const BRIDGE = `calc(-1 * ${SP1} - 1px)`;
 
 // Copied from Astryx 0.7.35 `Resizable/ResizeHandle.tsx`, with the handle's own
@@ -171,7 +170,6 @@ const styles = stylex.create({
   },
   pillHorizontal: { width: 3, height: SP8, cursor: "col-resize" },
   pillVertical: { width: SP8, height: 3, cursor: "row-resize" },
-  // A hidden pill paints nothing, so it takes no pointer either.
   pillOnInteraction: {
     opacity: {
       default: 0,
@@ -209,8 +207,7 @@ const styles = stylex.create({
     top: 0,
     transform: `translate(-50%, calc(1 * (100% + ${SP1})))`,
   },
-  // A pill shown on hover can sit outside the hit area. This keeps the hover
-  // while the pointer crosses the gap to it.
+  // Keeps the hover while the pointer crosses from the hit area to the pill.
   bridgeRight: {
     "::before": {
       content: '""',
@@ -288,7 +285,6 @@ export type ResizeHandleProps<M, R = never> = ResizeHandleLookProps<M, R> &
 
 export const ResizeHandleOmittedProps = {} satisfies OmittedProps;
 
-/** The physical side of a horizontal pill, or the block side of a vertical one. */
 const sideOf = (
   placement: PillPlacement,
   isReversed: boolean,

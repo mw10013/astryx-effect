@@ -27,7 +27,7 @@ const press = async (page: Page, key: string, width: number) => {
   await page.keyboard.press(key);
   await waitForWidth(page, width);
 };
-/** Presses the handle and moves the pointer by `delta`, resting at the end. */
+/** Rests before the caller's release, so it is no flick. */
 const dragBy = async (page: Page, delta: number) => {
   const box = await handleOf(page).boundingBox();
   const x = (box?.x ?? 0) + (box?.width ?? 0) / 2;
@@ -61,7 +61,6 @@ describe("Resizable in a LayoutPanel", () => {
     await press(page, "End", 500);
     assert.strictEqual(await handle.getAttribute("aria-valuenow"), "500");
     await press(page, "Home", 200);
-    // At its minimum the arrow asks for nothing.
     await page.keyboard.press("ArrowRight");
     assert.strictEqual(
       await log(page),
@@ -87,7 +86,6 @@ describe("Resizable in a LayoutPanel", () => {
         isCancelled({ key: "ArrowLeft", altKey: true }),
         isCancelled({ key: "Home", shiftKey: true }),
         isCancelled({ key: "Tab" }),
-        // The region isn't collapsible.
         isCancelled({ key: "Enter" }),
       ];
     });
@@ -153,14 +151,12 @@ describe("Resizable in a LayoutPanel", () => {
     await page.mouse.dblclick(box?.x ?? 0, 300);
     await waitForWidth(page, 0);
     await handle.focus();
-    // The arrow that grows it opens it a step above its minimum.
     await press(page, "ArrowLeft", 210);
   }, 60_000);
 
   it("collapses when let go below its threshold or flicked, and drags open", async () => {
     const page = await open("region=collapsible");
     await dragBy(page, 180);
-    // Under the minimum it stays there until the release decides.
     await waitForWidth(page, 200);
     await page.mouse.up();
     await page.waitForFunction(
@@ -185,7 +181,6 @@ describe("Resizable in a LayoutPanel", () => {
     await page.mouse.move(x + 60, 300, { steps: 3 });
     await page.mouse.up();
     await waitForWidth(page, 0);
-    // It goes back to the size before the flick, not the one it reached.
     await handleOf(page).focus();
     await press(page, "Enter", 260);
   }, 60_000);
@@ -240,7 +235,7 @@ describe("Resizable in a LayoutPanel", () => {
     await page.waitForFunction(
       () => document.querySelectorAll("[data-resizing]").length === 2,
     );
-    // A `touchEnd` lifts the points it lists: the first one touched.
+    // Chromium's `touchEnd` lifts the points it lists.
     await touch("touchEnd", points.slice(0, 1));
     await page.waitForFunction(
       () =>
@@ -319,7 +314,6 @@ describe("Resizable in a LayoutPanel", () => {
     );
   }, 60_000);
 
-  // The parity harness focuses no separator.
   it("shows a hidden pill and the focus ring on keyboard focus", async () => {
     const page = await open("region=end&hidden");
     const opacity = (expected: string) =>
@@ -329,7 +323,6 @@ describe("Resizable in a LayoutPanel", () => {
       }, expected);
     await opacity("0");
     await page.getByRole("button", { name: "Disable" }).focus();
-    // Through the iframe to the handle.
     for (let step = 0; step < 3; step += 1) {
       await page.keyboard.press("Tab");
       if (await handleOf(page).evaluate((el) => el === document.activeElement))

@@ -84,16 +84,13 @@ const toPixels = (size: ResizableSize, basis: number): number => {
   );
 };
 
-/** A region's sizes in pixels. */
 export interface RegionPixels {
-  /** The size while expanded, even when the region is collapsed. */
   readonly expanded: number;
   readonly min: number;
   readonly max: number;
   readonly collapsedSize: number;
 }
 
-/** The nearest size to `size` the region can rest at. */
 export const restingSize = (
   { snaps = [] }: ResizableRegion,
   { min, max }: Pick<RegionPixels, "min" | "max">,

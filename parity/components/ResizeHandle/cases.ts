@@ -1,7 +1,6 @@
 import type { ResizeHandleLookProps } from "#astryx-effect/ResizeHandle.ts";
 import type { Case, Node } from "#parity/cases.ts";
 
-/** The region's options, which both sides name alike but for the size. */
 export interface RegionProps {
   readonly size: number;
   readonly minSize?: number | undefined;
@@ -11,17 +10,13 @@ export interface RegionProps {
 }
 
 export interface ResizeHandleProps {
-  /**
-   * `boxes`, the default, draws the handle between two boxes; `start` and
-   * `end` beside a `LayoutPanel` in that slot of a `Layout`.
-   */
+  /** `start` and `end` are a `Layout`'s slots; `boxes` is the default. */
   readonly place?: "boxes" | "start" | "end" | undefined;
   readonly region: RegionProps;
   readonly handle: Omit<
     ResizeHandleLookProps<never>,
     "resizable" | "children" | "xstyle"
   >;
-  /** A custom grip in place of the pill. */
   readonly grip?: string | undefined;
 }
 
@@ -36,7 +31,6 @@ declare module "#parity/cases.ts" {
 
 const W = 480;
 const SIZE = 200;
-/** The pointer beside the line of a handle between two boxes. */
 const AT_HANDLE = { pointer: { x: SIZE + 3, y: 30 } } as const;
 
 const handle = (

@@ -1,4 +1,3 @@
-/** The boxes both hosts draw a parity case's handle between. */
 import { colorVars } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
 

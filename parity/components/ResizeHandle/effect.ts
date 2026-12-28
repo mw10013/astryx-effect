@@ -73,7 +73,6 @@ const LiveMessage = UiSchema.TaggedEnum({
   Toggled: { collapsed: Schema.Boolean },
 });
 
-/** The case with its size in a Model, as the gallery draws it. */
 const LiveResizeHandle = Html.component({
   name: "LiveResizeHandle",
   props: Schema.Struct({ node: Schema.Unknown }),

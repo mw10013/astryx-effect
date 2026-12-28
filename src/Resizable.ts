@@ -105,9 +105,8 @@ const isKey = Schema.is(Key);
 const ResizableMessage = UiSchema.TaggedEnum({
   MeasuredBasis: { basis: Schema.Number },
   PressedHandle: {},
-  /** `delta`: how far the drag has grown the region, in pixels. */
   DraggedHandle: { delta: Schema.Number },
-  /** `velocity`: how fast it grew the region at the end, in pixels a second. */
+  /** In pixels a second, positive as the region grows. */
   ReleasedHandle: { velocity: Schema.Number },
   CancelledDrag: {},
   PressedKey: { key: Key, shift: Schema.Boolean, rtl: Schema.Boolean },
@@ -120,9 +119,7 @@ const ResizableModel = Schema.Struct({
   drag: Schema.NullOr(
     Schema.Struct({
       from: Schema.Number,
-      /** Where the pointer is, past the region's bounds too. */
       at: Schema.Number,
-      /** The expanded size before the drag, which a collapse goes back to. */
       before: Schema.Number,
       moved: Schema.NullOr(Schema.Number),
     }),
@@ -133,7 +130,6 @@ const KEYBOARD_STEP = 10;
 const KEYBOARD_LARGE_STEP = 50;
 /** The seconds of its velocity a flick coasts, as iOS scrolling does. */
 const COAST = 0.499;
-/** A pointer that rests this many milliseconds before its release is no flick. */
 const STILLNESS = 40;
 
 const TrackHandleArgs = Schema.Struct({
@@ -143,7 +139,7 @@ const TrackHandleArgs = Schema.Struct({
   collapsible: Schema.Boolean,
   collapsed: Schema.Boolean,
   basis: Schema.Literals(["viewport", "container"]),
-  /** The `DirectionProvider`'s direction, or `null` to read the CSS one. */
+  /** `null` reads the CSS `direction`. */
   rtl: Schema.NullOr(Schema.Boolean),
 });
 type TrackHandleArgs = typeof TrackHandleArgs.Type;
@@ -161,16 +157,11 @@ const extentOf = (handle: HTMLElement, args: TrackHandleArgs) => {
       ).pipe(Stream.map(() => (vertical ? view.innerHeight : view.innerWidth)));
 };
 
-/** The styles each held body had, and how many drags hold it. */
 const heldPages = new WeakMap<
   HTMLElement,
   { readonly cursor: string; readonly userSelect: string; holds: number }
 >();
 
-/**
- * Holds the resize cursor and keeps text unselected over the whole page, until
- * the last of the drags that hold it ends.
- */
 const holdPage = (body: HTMLElement, vertical: boolean) => {
   const { cursor, userSelect } = body.style;
   const held = heldPages.get(body) ?? { cursor, userSelect, holds: 0 };
@@ -196,10 +187,7 @@ interface Drag {
   samples: readonly { readonly at: number; readonly time: number }[];
 }
 
-/**
- * The pointer and the keys on the handle, its listeners synchronous so they
- * can cancel the browser's default, and focus out of a region that collapses.
- */
+/** Listens synchronously, so it can cancel the browser's default. */
 const inputOf = (
   handle: HTMLElement,
   args: TrackHandleArgs,
@@ -311,8 +299,7 @@ const inputOf = (
       const onFocusIn = (event: FocusEvent) => {
         lastFocused = event.target as Element | null;
       };
-      // A focus the user gave up, not one the browser took from an element
-      // that turned inert or hidden.
+      // The browser also drops focus from an element that turns inert or hidden.
       const onFocusOut = (event: FocusEvent) => {
         if (
           event.relatedTarget === null &&
@@ -323,8 +310,7 @@ const inputOf = (
         }
       };
 
-      // By the time a collapse arrives here, the browser may have dropped
-      // focus from a region that turned inert to the body.
+      // The browser may already have dropped focus to the body.
       const takeFocus = () => {
         const region = latest.reversed
           ? handle.nextElementSibling
@@ -385,7 +371,6 @@ const TrackHandle = Mount.makeStream(
     ),
 );
 
-/** The snap `count` points from the region's size, or the last one that way. */
 const snapAhead = (
   region: ResizableRegion,
   pixels: RegionPixels,
@@ -404,7 +389,6 @@ const snapAhead = (
   return ahead[Math.min(count, ahead.length) - 1] ?? pixels.expanded;
 };
 
-/** Where a key puts the separator, or `undefined` where it does nothing. */
 const keyTarget = (
   props: ResizableProps,
   pixels: RegionPixels,
@@ -456,7 +440,6 @@ export const Resizable = Html.component({
       collapsible && props.disabled !== true
         ? $.emit(ResizableEvents.Toggled({ collapsed: !collapsed }))
         : model;
-    /** The events that take the region to `size`, out of its collapse. */
     const resize = (size: number) => [
       ...(collapsed ? [ResizableEvents.Toggled({ collapsed: false })] : []),
       ...(size === pixels.expanded ? [] : [ResizableEvents.Resized({ size })]),
