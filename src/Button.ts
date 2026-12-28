@@ -33,7 +33,7 @@
  * Left out: a busy link, which Astryx keeps as an `<a>` whose activation it
  * blocks; the custom link component `as`; the polite live region that says
  * "Loading" (the kit asks the caller for a `role="status"` element
- * instead); `ButtonGroup` styles; the touch press that
+ * instead); the touch press that
  * Astryx's press controller writes as `data-astryx-press`, with its press
  * layer and wider touch target; the tooltip for a cut-off label.
  *
@@ -66,6 +66,10 @@ import type * as Html from "effect/ui/html/Html";
 import * as KitButton from "effect/ui/kit/Button";
 import type * as View from "effect/ui/View";
 
+import {
+  type ButtonGroupMember,
+  buttonGroupMemberStyles,
+} from "./buttonGroupMember.ts";
 import {
   INPUT_GROUP_ITEM,
   type InputGroupMember,
@@ -368,6 +372,14 @@ export type ButtonBehaviorProps<M> = (
    * state, and joins its neighbours' corners.
    */
   readonly inputGroup?: InputGroupMember | undefined;
+  /**
+   * The button's place in the `ButtonGroup` it sits in, which the group's
+   * members callback hands over: the button takes the group's size and joins
+   * its neighbours. The group's item for it disables it, not its own
+   * `props`; disable the item of a busy button too. A popup on the button
+   * takes `buttonGroup.isDisabled` as its own `props.disabled`.
+   */
+  readonly buttonGroup?: ButtonGroupMember | undefined;
 };
 
 export type ButtonProps<M> = ButtonLookProps<M> &
@@ -407,14 +419,17 @@ export type ButtonAllLookProps<M> = ButtonLookProps<M> &
 const dress = <M, T extends "a" | "button">(
   h: Html.H<M>,
   base: ElementOf<M, T>,
-  props: Omit<ButtonLookProps<M>, "name" | "value" | "form">,
+  props: Omit<ButtonLookProps<M>, "name" | "value" | "form"> &
+    Pick<ButtonBehaviorProps<M>, "buttonGroup">,
   content: View.Content<M> | string | undefined,
   isLink = false,
   isGroupAddon = false,
 ): ElementOf<M, T> => {
   const variant = props.variant ?? "secondary";
   const buttonSize = props.size ?? "md";
-  const elevation = props.elevation ?? "none";
+  const { buttonGroup } = props;
+  // The group's shadow lifts its buttons as one surface.
+  const elevation = buttonGroup ? "none" : (props.elevation ?? "none");
   const isIconOnly = props.isIconOnly === true;
   const isSolid = variant !== "ghost";
   const isLoading = props.isLoading === true;
@@ -433,9 +448,13 @@ const dress = <M, T extends "a" | "button">(
       interactionOverlayStyles.backgroundImage,
       !isLink && styles.noHoldSelection,
       styles.disabled,
-      styles.pressable,
-      elevationStyles[elevation],
-      isSolid && forcedColorsEdge.standalone,
+      buttonGroup
+        ? buttonGroupMemberStyles(buttonGroup, variant)
+        : [
+            styles.pressable,
+            elevationStyles[elevation],
+            isSolid && forcedColorsEdge.standalone,
+          ],
       isGroupAddon && inputGroupMemberStyles.buttonAddon,
       variants[variant],
       isLink && styles.link,
@@ -526,11 +545,13 @@ export const buttonWithContent = <M>(
 ): ElementOf<M, "button"> => {
   const isLoading = props.isLoading === true;
   const group = props.inputGroup;
-  const base = props.element ?? elementOf(h, "button");
+  const { buttonGroup } = props;
+  const element = props.element ?? elementOf(h, "button");
+  const base = buttonGroup?.part(element) ?? element;
   const button = dress(
     h,
     props.tooltip?.(base) ?? base,
-    { ...props, size: props.size ?? group?.size },
+    { ...props, size: props.size ?? buttonGroup?.size ?? group?.size },
     content,
     false,
     group !== undefined,

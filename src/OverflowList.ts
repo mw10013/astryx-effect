@@ -1,0 +1,472 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * Astryx's `OverflowList`, ported from Astryx 0.7.35
+ * `OverflowList/OverflowList.tsx`: a row that hides the items that don't fit
+ * and draws an indicator for them. Its look is copied, since Astryx keeps it
+ * private, and the fit follows `hooks/computeOverflow.ts`.
+ *
+ * Astryx draws every item twice, in the row and in a hidden copy it measures.
+ * Here each item is drawn once, so a component in it keeps one instance and
+ * its state while it is hidden. Each item sits in a box that reports its
+ * width with Effect UI's `Size` mount. A hidden item stays in its box, out of
+ * flow, invisible and `inert`.
+ *
+ * The first paint draws every item, clipped to the list, since a width is known
+ * only once its box is mounted.
+ *
+ * Left out: `child` on a hidden item, which is named by its `value`; the
+ * height cap on a list whose `minVisibleItems` need more than `maxRows`.
+ */
+
+import { stack } from "@astryxdesign/core/Stack/stack.stylex";
+import * as stylex from "@stylexjs/stylex";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+import type * as Types from "effect/Types";
+import * as Html from "effect/ui/html/Html";
+import * as HtmlMount from "effect/ui/html/HtmlMount";
+import * as Mount from "effect/ui/Mount";
+import * as UiSchema from "effect/ui/UiSchema";
+import type * as View from "effect/ui/View";
+
+import {
+  cssSize,
+  elementOf,
+  type OmittedProps,
+  withStyleX,
+  withThemeProps,
+} from "./internal.ts";
+
+// Copied from Astryx 0.7.35 `OverflowList/OverflowList.tsx`, but the item
+// boxes, which Astryx draws only in its hidden copy.
+const styles = stylex.create({
+  container: {
+    position: "relative",
+    boxSizing: "border-box",
+    overflow: "hidden",
+    whiteSpace: "nowrap",
+    minWidth: 0,
+  },
+  // In a flex row the list is as wide as its unfolded items, so it grows back
+  // when room returns, and it gives up its width before its siblings do.
+  inRow: {
+    maxWidth: "100%",
+    flexShrink: 1_000_000,
+  },
+  width: (width: string) => ({ width }),
+  minWidth: (minWidth: string) => ({ minWidth }),
+  containerMultiRow: {
+    position: "relative",
+    alignContent: "flex-start",
+    overflow: "hidden",
+    minWidth: 0,
+  },
+  fillParent: {
+    width: "100%",
+  },
+  box: {
+    display: "flex",
+    alignItems: "center",
+    flexShrink: 0,
+  },
+  boxMultiRow: {
+    maxWidth: "100%",
+  },
+  hidden: {
+    position: "absolute",
+    visibility: "hidden",
+    width: "max-content",
+  },
+});
+
+const Options = Schema.Struct({
+  gap: Schema.Literals([0, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10]),
+  minVisibleItems: Schema.Number,
+  maxVisibleItems: Schema.optional(Schema.Number),
+  maxRows: Schema.Number,
+  collapseFrom: Schema.Literals(["start", "end"]),
+  behavior: Schema.Literals(["observeSelf", "observeParent"]),
+  values: Schema.Array(Schema.String),
+  hasIndicator: Schema.Boolean,
+});
+
+const Room = Schema.Struct({
+  available: Schema.Number,
+  inlineInsets: Schema.Number,
+  gap: Schema.Number,
+  isInRow: Schema.Boolean,
+});
+
+const Fold = Schema.Struct({
+  hidden: Schema.Array(Schema.String),
+  /** The width it can shrink to, and the width it takes with room to spare. */
+  folded: Schema.Number,
+  unfolded: Schema.Number,
+  isInRow: Schema.Boolean,
+});
+
+const OverflowListModel = Schema.Struct({
+  room: Schema.NullOr(Room),
+  widths: Schema.Record(Schema.String, Schema.Number),
+  /** The indicator's widest for one set of items, so its label can't fold and unfold the list forever. */
+  indicator: Schema.NullOr(
+    Schema.Struct({
+      widest: Schema.Number,
+      values: Schema.Array(Schema.String),
+    }),
+  ),
+  lastFold: Schema.NullOr(Fold),
+});
+
+const OverflowListMessage = UiSchema.TaggedEnum({
+  MeasuredRoom: { room: Room },
+  MeasuredItem: { value: Schema.String, width: Schema.Number },
+  MeasuredIndicator: { width: Schema.Number },
+});
+
+const OverflowListEvents = UiSchema.TaggedEnum({
+  /** The hidden items changed, in order; empty once every item fits again. */
+  ChangedOverflow: { hidden: Schema.Array(Schema.String) },
+});
+
+const MeasureRoom = Mount.makeStream(
+  "OverflowList.MeasureRoom",
+  { args: { options: Options } },
+  (list: HTMLElement, _args, changes) =>
+    changes.pipe(
+      Stream.switchMap(({ options }) => {
+        const parent = list.parentElement ?? list;
+        const isParent = options.behavior === "observeParent";
+        return HtmlMount.size(isParent ? parent : list).pipe(
+          Stream.map(({ width }) => {
+            const style = getComputedStyle(list);
+            const { display, flexDirection } = getComputedStyle(parent);
+            const px = (value: string) => Number(value.slice(0, -2)) || 0;
+            return {
+              available: width,
+              inlineInsets:
+                px(style.paddingLeft) +
+                px(style.paddingRight) +
+                px(style.borderLeftWidth) +
+                px(style.borderRightWidth),
+              gap: px(style.columnGap),
+              isInRow:
+                !isParent &&
+                display.endsWith("flex") &&
+                flexDirection.startsWith("row"),
+            };
+          }),
+        );
+      }),
+    ),
+);
+
+/** Reports the indicator's width, and again when the items change. */
+const MeasureIndicator = Mount.makeStream(
+  "OverflowList.MeasureIndicator",
+  { args: { values: Schema.Array(Schema.String) } },
+  (indicator: HTMLElement, _args, changes) =>
+    changes.pipe(Stream.switchMap(() => HtmlMount.size(indicator))),
+);
+
+const spanOf = (widths: readonly number[], gap: number) =>
+  Math.max(
+    0,
+    widths.reduce((sum, width) => sum + width + gap, -gap),
+  );
+
+/** Layout snaps a width to a fraction of a pixel. */
+const SNAP = 0.05;
+
+const fitCount = (
+  widths: readonly number[],
+  { available, gap }: typeof Room.Type,
+  rows: number,
+  reserve: number,
+) => {
+  const roomIn = (row: number) =>
+    available + SNAP - (row === rows ? reserve : 0);
+  let row = 1;
+  let used = 0;
+  for (const [index, width] of widths.entries()) {
+    if (used > 0 && used + gap + width > roomIn(row)) {
+      if (row === rows) return index;
+      row += 1;
+      used = 0;
+    }
+    if (used > 0) used += gap + width;
+    else if (
+      width > roomIn(row) &&
+      (rows === 1 || (row === rows && reserve > 0))
+    )
+      return index;
+    else used = width;
+  }
+  return widths.length;
+};
+
+const foldOf = (
+  options: typeof Options.Type,
+  model: typeof OverflowListModel.Type,
+): typeof Fold.Type | undefined => {
+  const { room } = model;
+  const widestIndicator = model.indicator?.widest ?? null;
+  if (room === null || (options.hasIndicator && widestIndicator === null))
+    return undefined;
+  const isFromStart = options.collapseFrom === "start";
+  const values = isFromStart ? options.values.toReversed() : options.values;
+  const widths: number[] = [];
+  for (const value of values) {
+    const width = model.widths[value];
+    if (width === undefined) return undefined;
+    widths.push(width);
+  }
+  const { length } = widths;
+  const least = Math.min(options.minVisibleItems, length);
+  const most = Math.max(
+    least,
+    Math.min(options.maxVisibleItems ?? length, length),
+  );
+  const reserve = widestIndicator === null ? 0 : widestIndicator + room.gap;
+  const fits = (reserved: number) =>
+    fitCount(widths, room, options.maxRows, reserved);
+  const count =
+    most === length && fits(0) === length
+      ? length
+      : Math.max(least, Math.min(fits(reserve), most));
+  const rowWidth = (shown: number) =>
+    spanOf(
+      [
+        ...widths.slice(0, shown),
+        ...(shown < length && widestIndicator !== null
+          ? [widestIndicator]
+          : []),
+      ],
+      room.gap,
+    );
+  const hidden = new Set(values.slice(count));
+  return {
+    hidden: options.values.filter((value) => hidden.has(value)),
+    folded:
+      Math.ceil(Math.min(rowWidth(least), rowWidth(most))) + room.inlineInsets,
+    unfolded: rowWidth(most) + room.inlineInsets,
+    isInRow: room.isInRow,
+  };
+};
+
+/** The last fold, for the frame between a new item and its first width. */
+const foldWhileMeasuring = (
+  { values }: typeof Options.Type,
+  { lastFold, widths }: typeof OverflowListModel.Type,
+): typeof Fold.Type | undefined => {
+  if (lastFold === null || lastFold.hidden.length === 0) return undefined;
+  const isHidden = (value: string) =>
+    lastFold.hidden.includes(value) || widths[value] === undefined;
+  return { ...lastFold, hidden: values.filter(isHidden) };
+};
+
+const isSame = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((value, index) => value === b[index]);
+
+const MeasuredList = Html.component({
+  name: "AstryxOverflowList",
+  props: Options,
+  model: OverflowListModel,
+  message: OverflowListMessage,
+  events: OverflowListEvents,
+  restore: false,
+}).make({
+  init: () => ({
+    room: null,
+    widths: {},
+    indicator: null,
+    lastFold: null,
+  }),
+  update: ($, message) => {
+    const { model } = $;
+    const { values } = $.props;
+    const next = OverflowListMessage.match(message, {
+      MeasuredRoom: ({ room }) => ({ ...model, room }),
+      MeasuredItem: ({ value, width }) => ({
+        ...model,
+        widths: { ...model.widths, [value]: width },
+      }),
+      MeasuredIndicator: ({ width }) => ({
+        ...model,
+        indicator: {
+          values,
+          widest:
+            model.indicator !== null && isSame(model.indicator.values, values)
+              ? Math.max(model.indicator.widest, width)
+              : width,
+        },
+      }),
+    });
+    const fold = foldOf($.props, next);
+    if (fold === undefined) return $.set(next);
+    const folded = $.set({ ...next, lastFold: fold });
+    const { hidden } = fold;
+    return isSame(hidden, model.lastFold?.hidden ?? [])
+      ? folded
+      : folded.emit(OverflowListEvents.ChangedOverflow({ hidden }));
+  },
+  parts: (p, model) => ({
+    fold: foldOf(p.props, model) ?? foldWhileMeasuring(p.props, model),
+    list: p.part("div", (b) =>
+      b.onMount(
+        MeasureRoom({ options: p.props }).pipe(
+          Mount.map((room) => OverflowListMessage.MeasuredRoom({ room })),
+        ),
+      ),
+    ),
+    item: p.part("div", (b, value: string) =>
+      b.onMount(
+        HtmlMount.Size().pipe(
+          Mount.map(({ width }) =>
+            OverflowListMessage.MeasuredItem({ value, width }),
+          ),
+        ),
+      ),
+    ),
+    indicator: p.part("div", (b) =>
+      b.onMount(
+        MeasureIndicator({ values: p.props.values }).pipe(
+          Mount.map(({ width }) =>
+            OverflowListMessage.MeasuredIndicator({ width }),
+          ),
+        ),
+      ),
+    ),
+  }),
+});
+
+/** One item: its content, under the `value` that names it. */
+export interface OverflowListItem<M, R = never> {
+  /** Names the item, once in a list, and keeps its state as the list changes. */
+  readonly value: string;
+  readonly content: View.Input<M, R>;
+}
+
+/** The props that draw the list, with Astryx's names and values. */
+export interface OverflowListLookProps<M, R = never> {
+  /** Between items, a step of the spacing scale; `2` by default. */
+  readonly gap?: (typeof Options.Type)["gap"] | undefined;
+  /** Shown even when they don't fit, `0` by default. */
+  readonly minVisibleItems?: number | undefined;
+  /** The most items to show, even when more fit; `minVisibleItems` wins. */
+  readonly maxVisibleItems?: number | undefined;
+  /** The rows items wrap over before the rest hide, `1` by default. */
+  readonly maxRows?: number | undefined;
+  /** The end that hides first, `end` by default. */
+  readonly collapseFrom?: "start" | "end" | undefined;
+  /**
+   * Whose width the items fit: the list's own by default, or its parent's,
+   * for a list as wide as its items.
+   */
+  readonly behavior?: "observeSelf" | "observeParent" | undefined;
+  /**
+   * Draws the indicator for the hidden items, given their values in order. It
+   * is measured before any item hides, invisible and given every value.
+   */
+  readonly overflowRenderer?:
+    | ((hidden: readonly string[]) => View.Input<M, R>)
+    | undefined;
+  /** StyleX styles merged after the list's own. */
+  readonly xstyle?: stylex.StyleXStyles | undefined;
+}
+
+/**
+ * With `onEmit`, `ChangedOverflow` names the hidden items whenever they
+ * change, for a menu the caller already draws. A list whose items fit from
+ * the start sends nothing.
+ */
+export type OverflowListProps<M, R = never> = OverflowListLookProps<M, R> &
+  Pick<
+    View.Child.Options<never, typeof OverflowListEvents.Type, M>,
+    "key" | "onEmit"
+  >;
+
+export const OverflowListOmittedProps = {
+  children: {
+    rule: "react-runtime",
+    reason: "React elements; the items are the third argument.",
+  },
+  onOverflowChange: {
+    rule: "kit-owns-it",
+    reason: "The `ChangedOverflow` event.",
+  },
+} satisfies OmittedProps;
+
+/** A row of `items` that hides the ones that don't fit behind an indicator. */
+export const OverflowList = <M, R = never>(
+  h: Html.H<M>,
+  props: OverflowListProps<M, R>,
+  items: readonly OverflowListItem<M, R>[],
+): View.Child<M, Types.NoInfer<R>> => {
+  const { gap = 2, maxRows = 1, behavior = "observeSelf" } = props;
+  const { collapseFrom = "end", overflowRenderer } = props;
+  const isMultiRow = maxRows > 1;
+  const values = items.map(({ value }) => value);
+  return MeasuredList(h, {
+    key: props.key,
+    props: {
+      gap,
+      minVisibleItems: props.minVisibleItems ?? 0,
+      maxVisibleItems: props.maxVisibleItems,
+      maxRows,
+      collapseFrom,
+      behavior,
+      values,
+      hasIndicator: overflowRenderer !== undefined,
+    },
+    onEmit: props.onEmit,
+    view: ({ fold, list, item, indicator }) => {
+      const hidden = fold?.hidden ?? [];
+      const isFolded = hidden.length > 0;
+      const sizes = isMultiRow ? undefined : fold;
+      const box = (key: string, content: View.Input<M, R>, isHidden: boolean) =>
+        withStyleX(elementOf(h, "div"), [
+          styles.box,
+          isMultiRow && styles.boxMultiRow,
+          isHidden && styles.hidden,
+        ])
+          .key(key)
+          .attr("inert", isHidden ? "" : undefined)
+          .children(content);
+      const indicatorBox =
+        overflowRenderer !== undefined &&
+        indicator(
+          box(
+            "indicator",
+            overflowRenderer(isFolded ? hidden : values),
+            !isFolded,
+          ),
+        );
+      return withStyleX(
+        withThemeProps(list(elementOf(h, "div")), "overflow-list", {}),
+        [
+          stack({
+            direction: "horizontal",
+            gap,
+            wrap: isMultiRow ? "wrap" : "nowrap",
+          }),
+          isMultiRow ? styles.containerMultiRow : styles.container,
+          sizes !== undefined && styles.minWidth(cssSize(sizes.folded)),
+          sizes?.isInRow === true && [
+            styles.inRow,
+            styles.width(cssSize(sizes.unfolded)),
+          ],
+          behavior === "observeParent" && isFolded && styles.fillParent,
+          props.xstyle,
+        ],
+      ).children(
+        collapseFrom === "start" && indicatorBox,
+        items.map(({ value, content }) =>
+          item(box(`item-${value}`, content, hidden.includes(value)), value),
+        ),
+        collapseFrom === "end" && indicatorBox,
+      );
+    },
+  });
+};

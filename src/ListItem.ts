@@ -1,31 +1,16 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `ListItem`, ported from Astryx 0.7.35 `List/ListItem.tsx` and the
- * `Item/Item.tsx` row it draws: an `<li>` with a start slot, the label and
- * description, and an end slot. The row is `item.ts`'s `Item` look; the
- * list-row, marker and Item styles `item.ts` lacks are copied, since Astryx
- * keeps them private, and the row rings with `focusOwner.ts` while its
- * inner button or link has keyboard focus.
+ * Astryx's `ListItem`, ported from Astryx 0.7.35 `List/ListItem.tsx`: an
+ * `<li>` drawn as `Item`'s row, with its list's marker, dividers and edge
+ * treatment. Those styles are copied, since Astryx keeps them private.
  *
  * Astryx's row reads its list's `density`, `hasDividers`, `edge` and
  * `listStyle` from a React context; here `List` passes them as the third
  * argument.
  *
- * With `onPress`, the label and description sit in an invisible `<button>`,
- * the kit's `Button`, as Astryx's do with `onClick`. Astryx's row passes a
- * click anywhere on it to that button; Effect UI's click payload has no
- * target to tell a click on a nested control apart, so here the button's
- * `::after` stretches over the row instead, the start and end slots
- * included. With `href`, they sit in an invisible `<a>`. A selected row's
- * `aria-current="true"` goes on that button or link, or on the row without
- * one. A disabled row's button or link keeps its tab stop, with
- * `aria-disabled`, as Astryx's does.
- *
- * Left out: the reorder handle and swipe actions; delegating the row to a
- * nested control (`interactiveRef`); the touch and held-Space press paint and
- * the hit band; a click on a link row's padding or end slot, which follows
- * only from its text here; the `LinkProvider` router link.
+ * Left out, beside what `Item` leaves out: the reorder handle; a click on a
+ * link row's padding or end slot, which follows only from its text here.
  */
 
 import type { ItemAlign } from "@astryxdesign/core/Item";
@@ -35,23 +20,23 @@ import {
   spacingVars,
   typeScaleVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
-import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
 import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
-import * as KitButton from "effect/ui/kit/Button";
 import type * as View from "effect/ui/View";
 
-import { FOCUS_OWNER, focusOwnerStyles } from "./focusOwner.ts";
 import {
   elementOf,
   type ElementOf,
-  isRenderable,
   type OmittedProps,
-  relFor,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { densityStyles, type ItemDensity, itemStyles } from "./item.ts";
+import {
+  itemActionOmissions,
+  type ItemDensity,
+  type ItemProps,
+  itemRow,
+} from "./Item.ts";
 
 export type { ItemAlign as ListItemAlign } from "@astryxdesign/core/Item";
 export type ListDensity = ItemDensity;
@@ -184,51 +169,6 @@ const markerStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.35 `Item/Item.tsx`; `item.ts` lacks them.
-// `stretched` is the port's: the button's `::after` covers the row.
-const rowStyles = stylex.create({
-  markerContent: {
-    display: "flex",
-    flex: 1,
-    minWidth: 0,
-    alignItems: "inherit",
-    alignSelf: "stretch",
-    gap: "inherit",
-    paddingInlineStart: "var(--_item-marker-room)",
-  },
-  markerContentFirstLine: {
-    alignSelf: "baseline",
-  },
-  selected: {
-    backgroundColor: colorVars["--color-accent-muted"],
-  },
-  invisibleAction: {
-    cursor: {
-      default: "inherit",
-      ':is(:disabled,[aria-disabled="true"])': "default",
-    },
-    color: "inherit",
-    display: "flex",
-    flexDirection: "column",
-    flex: 1,
-    minWidth: 0,
-    textAlign: "start",
-    textDecoration: "none",
-    outline: "none",
-  },
-  stretched: {
-    "::after": {
-      content: '""',
-      position: "absolute",
-      inset: 0,
-    },
-  },
-});
-
-type KitButtonOptions<M> = NonNullable<
-  Parameters<typeof KitButton.Button<M>>[1]
->;
-
 /** The props that draw a row, with Astryx's names and values. */
 export interface ListItemLookProps<M, R = never> {
   /** The primary content; a string stays on one line. */
@@ -257,30 +197,14 @@ export interface ListItemLookProps<M, R = never> {
 
 export interface ListItemProps<M, R = never> extends ListItemLookProps<M, R> {
   /** Sent when the row is pressed; makes it a button. */
-  readonly onPress?: KitButtonOptions<M>["onPress"];
+  readonly onPress?: ItemProps<M>["onPress"];
 }
 
 export const ListItemOmittedProps = {
-  onClick: { rule: "kit-owns-it", reason: "The kit `Button`'s `onPress`." },
-  interactiveRef: {
-    rule: "react-runtime",
-    reason: "A React ref to a nested control that owns the row's action.",
-  },
+  ...itemActionOmissions,
   itemKey: {
     rule: "out-of-scope",
     reason: "Keys a row for `List`'s reordering, which the port leaves out.",
-  },
-  swipe: {
-    rule: "out-of-scope",
-    reason: "The touch swipe actions and their panels.",
-  },
-  swipeActions: {
-    rule: "out-of-scope",
-    reason: "Deprecated form of `swipe`.",
-  },
-  swipeBehavior: {
-    rule: "out-of-scope",
-    reason: "Deprecated form of `swipe`'s options.",
   },
 } satisfies OmittedProps;
 
@@ -295,21 +219,12 @@ export const ListItem = <M, R = never>(
   list: ListSettings = NO_LIST,
 ): ElementOf<M, "li", R> => {
   const { density, hasDividers, edge, listStyle } = list;
-  const align = props.align ?? "center";
-  const isDisabled = props.isDisabled === true;
-  const isSelected = props.isSelected === true;
-  const isButton = props.onPress !== undefined;
-  const isLink = !isButton && props.href !== undefined;
-  const isInteractive = isButton || isLink;
-  const isFirstLine = align === "first-line";
   const usesNumberColumns = listStyle === "decimal";
-  const current = isSelected ? "true" : undefined;
   const span = (styled: stylex.StyleXArray<unknown>) =>
     withStyleX(elementOf(h, "span"), styled);
-
   const marker =
     listStyle === "none"
-      ? null
+      ? undefined
       : listStyle === "decimal"
         ? span([markerStyles.number, markerStyles.decimal])
         : span([markerStyles.container]).children(
@@ -317,111 +232,28 @@ export const ListItem = <M, R = never>(
               listStyle === "disc" ? markerStyles.dot : markerStyles.circle,
             ]),
           );
-  const labelAndDescription = [
-    span([
-      itemStyles.label,
-      typeof props.label === "string" && itemStyles.singleTruncate,
-    ]).children(props.label),
-    isRenderable(props.description) &&
-      span([
-        itemStyles.description,
-        typeof props.description === "string" && itemStyles.singleTruncate,
-      ]).children(props.description),
-  ];
-  const actionStyles = [
-    rowStyles.invisibleAction,
-    align === "center" && itemStyles.centeredAction,
-    isDisabled && itemStyles.disabledContent,
-  ];
-  const main = isButton
-    ? KitButton.Button(h, {
-        element: withStyleX(elementOf(h, "button"), [
-          ...actionStyles,
-          rowStyles.stretched,
-        ])
-          .attr("aria-current", current)
-          .attr(FOCUS_OWNER, "")
-          .children(...labelAndDescription),
-        props: isDisabled
-          ? { disabled: true, focusableWhenDisabled: true }
-          : undefined,
-        onPress: props.onPress,
-      })
-    : isLink
-      ? withStyleX(elementOf(h, "a"), actionStyles)
-          .attr("href", isDisabled ? undefined : props.href)
-          .attr("target", isDisabled ? undefined : props.target)
-          .attr("rel", isDisabled ? undefined : relFor(props.target, props.rel))
-          .attr("role", isDisabled ? "link" : undefined)
-          .attr("aria-disabled", isDisabled ? "true" : undefined)
-          .attr("tabindex", isDisabled ? "0" : undefined)
-          .attr("aria-current", current)
-          .attr(FOCUS_OWNER, "")
-          .children(...labelAndDescription)
-      : span([
-          itemStyles.content,
-          isDisabled && itemStyles.disabledContent,
-        ]).children(...labelAndDescription);
-  const content = [
-    isRenderable(props.startContent) &&
-      span([
-        itemStyles.startContent,
-        isFirstLine && itemStyles.firstLineSlot,
-      ]).children(props.startContent),
-    main.key("main"),
-    isRenderable(props.endContent) &&
-      span([
-        itemStyles.endContent,
-        isFirstLine && itemStyles.firstLineSlot,
-        isDisabled && itemStyles.disabledContent,
-      ]).children(props.endContent),
-  ];
-
-  return withStyleX(
-    withThemeProps(
-      withThemeProps(elementOf(h, "li"), "item", {
+  return withThemeProps(
+    itemRow(
+      h,
+      {
+        ...props,
+        as: "li",
+        marker,
         density,
-        align,
-        selected: isSelected ? "selected" : undefined,
-        disabled: isDisabled ? "disabled" : undefined,
-      }),
-      "list-item",
-      {},
+        xstyle: [
+          usesNumberColumns && styles.numberColumns,
+          listStyle !== "none" && styles.withCounter,
+          hasDividers && styles.withDivider,
+          hasDividers && styles.noRadius,
+          edge === "flush" && styles.edgeFlush,
+          edge === "outset" && styles.edgeOutset,
+          edge === "bleed" && styles.edgeBleed,
+          props.xstyle,
+        ],
+      },
+      { hasMarkerColumn: usesNumberColumns },
     ),
-    [
-      focusOwnerStyles.focusWithinOwner,
-      itemStyles.root,
-      densityStyles[density],
-      align === "start" && itemStyles.alignStart,
-      isFirstLine && itemStyles.alignFirstLine,
-      isInteractive && itemStyles.interactive,
-      isInteractive &&
-        (isSelected
-          ? interactionOverlayStyles.backgroundImage
-          : interactionOverlayStyles.backgroundColor),
-      isSelected && rowStyles.selected,
-      isDisabled && itemStyles.disabled,
-      usesNumberColumns && styles.numberColumns,
-      listStyle !== "none" && styles.withCounter,
-      hasDividers && styles.withDivider,
-      hasDividers && styles.noRadius,
-      edge === "flush" && styles.edgeFlush,
-      edge === "outset" && styles.edgeOutset,
-      edge === "bleed" && styles.edgeBleed,
-      props.xstyle,
-    ],
-  )
-    .attr("aria-current", isInteractive ? undefined : current)
-    .attr("aria-disabled", isDisabled ? "true" : undefined)
-    .children(
-      marker,
-      usesNumberColumns
-        ? span([
-            rowStyles.markerContent,
-            isFirstLine && rowStyles.markerContentFirstLine,
-          ])
-            .attr(FOCUS_OWNER, "group")
-            .children(...content)
-        : content,
-    );
+    "list-item",
+    {},
+  );
 };

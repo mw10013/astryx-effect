@@ -1,0 +1,98 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>OverflowList</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { HStack } from "../../src/HStack.ts";
+      import { OverflowList } from "../../src/OverflowList.ts";
+      import { mount } from "../mount.ts";
+
+      const NAMES = ["One", "Two", "Three", "Four", "Five"];
+
+      const RowMessage = UiSchema.TaggedEnum({
+        ChangedHidden: { hidden: Schema.Array(Schema.String) },
+        PressedCap: {},
+        PressedDrop: {},
+        PressedMany: {},
+        PressedAdd: {},
+      });
+
+      const Row = Html.component({
+        name: "Row",
+        model: Schema.Struct({
+          max: Schema.optional(Schema.Number),
+          names: Schema.Array(Schema.String),
+          log: Schema.Array(Schema.String),
+        }),
+        message: RowMessage,
+      }).make({
+        init: () => ({ names: NAMES, log: [] }),
+        update: {
+          ChangedHidden: ($, { hidden }) =>
+            $.evolve({ log: (log) => [...log, `[${hidden.join(" ")}]`] }),
+          PressedCap: ($) => $.evolve({ max: () => 1 }),
+          PressedDrop: ($) => $.evolve({ names: ["Four", "One"] }),
+          PressedMany: ($) =>
+            $.evolve({
+              names: Array.from({ length: 20 }, (_, index) => `N${index}`),
+            }),
+          PressedAdd: ($) => $.evolve({ names: (names) => [...names, "New"] }),
+        },
+        view: (h, model) =>
+          h.div.children(
+            h.div
+              .attr("id", "box")
+              .attr("style", "width: 400px")
+              .children(
+                HStack(h, { gap: 2 }).children(
+                  OverflowList(
+                    h,
+                    {
+                      maxVisibleItems: model.max,
+                      onEmit: {
+                        ChangedOverflow: ({ hidden }) =>
+                          RowMessage.ChangedHidden({ hidden }),
+                      },
+                      overflowRenderer: (hidden) =>
+                        h.span
+                          .attr("data-more", "")
+                          .attr(
+                            "style",
+                            `width: ${hidden.length > 9 ? 160 : 40}px`,
+                          )
+                          .children(`+${hidden.length}`),
+                    },
+                    model.names.map((name) => ({
+                      value: name,
+                      content: h.input
+                        .attr("aria-label", name)
+                        .attr("style", "width: 60px; box-sizing: border-box"),
+                    })),
+                  ),
+                  h.span
+                    .attr("style", "width: 50px; flex-shrink: 0")
+                    .children("End"),
+                ),
+              ),
+            h.button.on("click", RowMessage.PressedCap()).children("Cap"),
+            h.button.on("click", RowMessage.PressedDrop()).children("Drop"),
+            h.button.on("click", RowMessage.PressedMany()).children("Many"),
+            h.button.on("click", RowMessage.PressedAdd()).children("Add"),
+            h.output.children(model.log.join(" ")),
+          ),
+      });
+      mount(Row);
+    </script>
+  </body>
+</html>

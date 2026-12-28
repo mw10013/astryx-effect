@@ -1,0 +1,104 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>ButtonGroup</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { Button } from "../../src/Button.ts";
+      import { ButtonGroup } from "../../src/ButtonGroup.ts";
+      import { DropdownMenu } from "../../src/DropdownMenu.ts";
+      import { IconButton } from "../../src/IconButton.ts";
+      import { mount } from "../mount.ts";
+
+      const SaveMessage = UiSchema.TaggedEnum({
+        Pressed: { what: Schema.String },
+        RequestedOpen: {},
+        RequestedClose: {},
+        Disabled: {},
+      });
+
+      const Save = Html.component({
+        name: "Save",
+        model: Schema.Struct({
+          open: Schema.Boolean,
+          disabled: Schema.Boolean,
+          log: Schema.Array(Schema.String),
+        }),
+        message: SaveMessage,
+      }).make({
+        init: () => ({ open: false, disabled: false, log: [] }),
+        update: {
+          Pressed: ($, { what }) => $.evolve({ log: (log) => [...log, what] }),
+          RequestedOpen: ($) => $.evolve({ open: true }),
+          RequestedClose: ($) => $.evolve({ open: false }),
+          Disabled: ($) => $.evolve({ disabled: true }),
+        },
+        view: (h, model) =>
+          h.div.children(
+            ButtonGroup(
+              h,
+              {
+                label: "Save",
+                props: {
+                  disabled: model.disabled,
+                  items: [
+                    { value: "save" },
+                    { value: "undo", disabled: true },
+                    { value: "more" },
+                  ],
+                },
+              },
+              (member) => [
+                Button(h, {
+                  label: "Save",
+                  buttonGroup: member("save"),
+                  onPress: SaveMessage.Pressed({ what: "save" }),
+                }),
+                Button(h, {
+                  label: "Undo",
+                  buttonGroup: member("undo"),
+                  onPress: SaveMessage.Pressed({ what: "undo" }),
+                }),
+                DropdownMenu(h, {
+                  props: {
+                    open: model.open,
+                    disabled: member("more").isDisabled,
+                    items: [{ value: "copy", label: "Save a copy" }],
+                  },
+                  onEmit: {
+                    RequestedOpen: () => SaveMessage.RequestedOpen(),
+                    RequestedClose: () => SaveMessage.RequestedClose(),
+                    Picked: ({ value }) => SaveMessage.Pressed({ what: value }),
+                    Highlighted: () => undefined,
+                    RequestedQuery: () => undefined,
+                    Settled: () => undefined,
+                  },
+                  renderTrigger: ({ trigger }) =>
+                    IconButton(h, {
+                      label: "More",
+                      icon: "+",
+                      buttonGroup: member("more"),
+                      element: trigger({ element: h.button }),
+                    }),
+                }),
+              ],
+            ),
+            h.button.children("After"),
+            h.button.on("click", SaveMessage.Disabled()).children("Disable"),
+            h.output.children(model.log.join(", ")),
+          ),
+      });
+      mount(Save);
+    </script>
+  </body>
+</html>

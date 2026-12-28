@@ -173,7 +173,7 @@ const styles = stylex.create({
   mirror: { transform: { default: null, ':is([dir="rtl"] *)': "scaleX(-1)" } },
   // Pulls the rows' inset back so their content lines up with the heading,
   // as Astryx's template does.
-  itemsList: { marginInline: -8 },
+  itemsList: { marginInline: `calc(-1 * ${spacingVars["--spacing-2"]})` },
   // Astryx's `isFullBleed` lines the first tab's text up with the content;
   // here the strip shares its row with the menu tab, so only its start bleeds.
   tabStrip: { marginInlineStart: `calc(-1 * ${spacingVars["--spacing-3"]})` },
