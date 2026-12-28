@@ -3,8 +3,7 @@
 /**
  * A `Table`'s columns: what a caller writes for one, and the width and pinned
  * place each gets. The header, the table's minimum width and the pinned
- * offsets read the same widths, so a resized column moves the ones pinned
- * beside it.
+ * offsets read the same widths.
  */
 
 import {
@@ -94,7 +93,6 @@ export interface TableStickyColumns {
 
 export interface TableColumnPin {
   readonly side: "start" | "end";
-  /** How far from that edge it sticks. */
   readonly offset: string;
   /** Whether it is the pinned column next to the ones that scroll. */
   readonly isEdge: boolean;
@@ -113,7 +111,7 @@ export interface TableColumnPlace {
 export interface TableColumnLayout {
   readonly places: ReadonlyMap<string, TableColumnPlace>;
   readonly minWidth: string;
-  /** How many columns are pinned to the start edge, then to the end edge. */
+  /** How many columns each edge pins. */
   readonly pinned: readonly [start: number, end: number];
 }
 
@@ -169,10 +167,9 @@ const resizedColumns = (
 };
 
 /**
- * Lays out `columns` in order. `resized` holds the widths a user gave, in
- * pixels, and gives each column a variable that a drag can set live. With
- * `isWindowed`, some columns are not in the page, so each gets the width it
- * has while the table overflows.
+ * `resized` holds the widths a user gave, in pixels, and gives each column a
+ * variable that a drag can set live. With `isWindowed`, each column gets the
+ * width it has while the table overflows, as some are not in the page.
  */
 export const layOutColumns = (
   columns: readonly SizedColumn[],
@@ -270,9 +267,8 @@ export const layOutColumns = (
 const OVERSCAN = 2;
 
 /**
- * Which columns to mount for a scroll box of `width` at `scrolled`: the pinned
- * ones, the ones in view between them with two more on each side, and the
- * `focused` one. A box as wide as the table gets them all.
+ * Which columns to mount: the pinned ones, the `focused` one, and the ones in
+ * view with `OVERSCAN` more on each side.
  */
 export const mountedColumns = (
   columns: {

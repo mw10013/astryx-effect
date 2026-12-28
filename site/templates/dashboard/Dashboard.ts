@@ -524,6 +524,7 @@ const TableCard = <M, T extends { readonly id: string }>(
       Link(h, { href: props.linkHref }, props.linkLabel),
     ),
     Table(h, {
+      key: props.title,
       data: props.data,
       columns: props.columns,
       idKey: "id",

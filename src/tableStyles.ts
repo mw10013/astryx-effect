@@ -776,7 +776,7 @@ export const expansionStyles = stylex.create({
   },
 });
 
-/** A panel that grows and shrinks, with the cell's own padding inside it. */
+/** The padding is inside the panel, so that it closes to no height. */
 export const panelMotionStyles = stylex.create({
   cell: { paddingBlock: 0 },
   panel: {

@@ -20,7 +20,6 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { elementOf, withStyleX, withThemeProps } from "./internal.ts";
 import { TOOLTIP_GAP, tooltipSurface } from "./Tooltip.ts";
 
-/** Marks an element whose text one line may cut. */
 export const CUT_TEXT = "data-table-cut-text";
 
 const HOVER_DELAY = "600 millis";
@@ -99,7 +98,6 @@ const FindCutText = Mount.makeStream(
                 pointerType === "mouse" && target instanceof Element
                   ? target.closest("td")
                   : null;
-              // A table inside a cell shows its own.
               if (cell === null || cell.closest("table") !== table) leave();
               else show(cell, false);
             },

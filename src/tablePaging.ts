@@ -59,14 +59,12 @@ export const paginateTableData = <T>(
   return data.slice(start, start + size);
 };
 
-/** How many rows come before the page's first. */
 export const rowsBeforePage = ({
   page,
   pageSize,
 }: Pick<TablePagination<never>, "page" | "pageSize">) =>
   (Math.max(1, Math.floor(page)) - 1) * pageSizeOf(pageSize);
 
-/** Around the table and its page controls, which lay out as its siblings. */
 export const pagedStyles = stylex.create({
   contents: { display: "contents" },
 });
@@ -89,7 +87,6 @@ const styles = stylex.create({
   command: { position: "sticky", insetInlineStart: 0, insetInlineEnd: 0 },
 });
 
-/** The page controls for one side of the table, if they go there. */
 export const pageControls = <M>(
   h: Html.H<M>,
   pagination: TablePagination<M>,
@@ -126,7 +123,6 @@ export const pageControls = <M>(
   );
 };
 
-/** The end of the rows: what the scroll watches, then the button. */
 export const loadMoreSurface = <M>(
   h: Html.H<M>,
   scroll: TableInfiniteScroll<M>,

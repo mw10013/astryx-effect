@@ -38,7 +38,6 @@ const HeldRow = Schema.Struct({
   isExpanded: Schema.NullOr(Schema.Boolean),
 });
 
-/** The columns of a table that mounts only the ones in view. */
 export const ColumnWindow = Schema.Struct({
   keys: Schema.Array(Schema.String),
   /** Each column's width while the table overflows, in pixels. */
@@ -74,7 +73,7 @@ const ColumnView = Schema.Struct({
   width: Schema.Number,
 });
 
-/** The row its menu is for, and the box a menu opened by a key goes under. */
+/** `anchor` is the box a menu opened by a key goes under. */
 const MenuTarget = Schema.Struct({
   key: Schema.String,
   anchor: Schema.NullOr(Positioning.Rect),
@@ -90,9 +89,8 @@ const TableModel = Schema.Struct({
   edges: Schema.NullOr(Edges),
   /** The rows there were when their end was last in view, `null` out of it. */
   endSeenAt: Schema.NullOr(Schema.String),
-  /** The rows there were when the scroll last asked for more. */
+  /** The rows there were at the last load. */
   loadedAt: Schema.NullOr(Schema.String),
-  /** Where the scroll box is among the columns; `null` until measured. */
   columnView: Schema.NullOr(ColumnView),
   focusedColumn: Schema.NullOr(Schema.String),
   menuTarget: Schema.NullOr(MenuTarget),
@@ -125,9 +123,7 @@ const ROW = "data-table-row";
 const WINDOWED = "data-table-windowed";
 const VIEWPORT = "data-table-viewport";
 const COLUMN = "data-column-key";
-/** Marks a row that has a menu. */
 export const ROW_MENU = "data-table-row-menu";
-/** Marks the "Load more" button's box, whose focus the scroll region takes. */
 export const LOAD_MORE = "data-table-load-more";
 
 const FOCUSABLE =
@@ -315,9 +311,9 @@ const pressKey = (
 };
 
 /**
- * Aims the table's one row menu before the kit's `contextTrigger` around the
- * table opens it, and keeps from it what is not over a row that has a menu.
- * A press or a focus aims first, so the menu's items are there when it opens.
+ * Aims the table's one row menu before the kit's `contextTrigger` opens it, and
+ * stops events that are not over a row with a menu. A press or a focus aims
+ * first, so the menu has its items when it opens.
  *
  * Effect UI hears events on the document in the capture phase, so only a
  * listener on the window comes before the trigger's.
@@ -331,7 +327,6 @@ const aimMenus = (
     const row = ownRowOf(table, target);
     return row?.hasAttribute(ROW_MENU) === true ? row : null;
   };
-  /** Whether the event is on the table, outside the menus drawn inside it. */
   const isOwn = ({ target }: Event) =>
     target instanceof Element &&
     table.contains(target) &&
@@ -377,7 +372,7 @@ const aimMenus = (
       if (!isOwn(event)) return;
       const row = aimed(event.target);
       if (row === null) event.stopPropagation();
-      // A browser sends one after the menu key too, with no pointer.
+      // The menu key sends one too, with an empty `pointerType`.
       else if (event instanceof PointerEvent && event.pointerType !== "")
         aim(row);
     },
@@ -532,7 +527,7 @@ const edgesOf = (viewport: HTMLElement): typeof Edges.Type => {
   };
 };
 
-/** The column whose cell in `viewport`'s own table holds `node`. */
+/** The column of `viewport`'s own table that holds `node`. */
 const columnOf = (viewport: Element, node: EventTarget | null) => {
   const cells: string[] = [];
   let at = node instanceof Element ? node.closest(`[${COLUMN}]`) : null;
@@ -630,7 +625,7 @@ const FollowViewport = Mount.makeStream(
     ),
 );
 
-/** Tells one end of the rows from another: a load that adds none keeps it. */
+/** Names the end of the rows; a load that adds none keeps it. */
 const endOf = (rows: readonly (typeof HeldRow.Type)[]) =>
   `${String(rows.length)}:${rows.at(-1)?.key ?? ""}`;
 
@@ -714,7 +709,7 @@ export const HeldTable = Html.component({
       },
       FocusedRow: ({ key, index }) => {
         if (model.pending !== null && model.pending !== key) return model;
-        // Not the DOM's index, which counts the rows of closed panels.
+        // The DOM's index counts the rows of closed panels.
         const at = rows.findIndex((row) => row.key === key);
         if (at === -1) return { ...goTo(index), hasFocus: true };
         return {

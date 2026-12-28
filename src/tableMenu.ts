@@ -2,10 +2,9 @@
 
 /**
  * The menu a right click opens on a `Table`'s heading or row, from Astryx
- * 0.7.35 `Table/tableContextMenu.tsx`. The kit's `Menu` with its
- * `contextTrigger` does the rest; this holds whether it is open. That trigger
- * is a `<div>`, so the rows share one menu around the table, and
- * `tableBehavior.ts` says which row it is for.
+ * 0.7.35 `Table/tableContextMenu.tsx`. The kit's `contextTrigger` is a `<div>`,
+ * so the rows share one menu around the table, and `tableBehavior.ts` says
+ * which row it is for.
  */
 
 import * as Schema from "effect/Schema";

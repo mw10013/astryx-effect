@@ -7,7 +7,7 @@
  *
  * A drag writes each column's width variable on the `<table>`, which the
  * headings, the pinned offsets and the table's minimum width read, so the
- * table does not render until the drag ends. The caller holds the widths it ends with.
+ * table does not render until the drag ends.
  */
 
 import { colorVars } from "@astryxdesign/core/theme/tokens.stylex";
@@ -40,7 +40,6 @@ export interface TableColumnResize<M> {
   readonly maxWidth?: number | undefined;
 }
 
-/** One resizable column at the start of a drag. */
 export interface MeasuredColumn {
   readonly key: string;
   readonly width: number;
@@ -156,7 +155,6 @@ type ResizerMessage = typeof ResizerMessage.Type;
 
 const ResizerArgs = {
   columnKey: Schema.String,
-  /** The table's resizable columns, in order. */
   columns: Schema.Array(ResizeColumn),
   trades: Schema.Boolean,
   maximum: Schema.NullOr(Schema.Number),
@@ -406,8 +404,8 @@ export const ColumnResizer = Html.component({
 });
 
 /**
- * Keeps, on the header row, how far down each edge's line runs, and hides the
- * row's hint of its edges while a scroll moves them under a still pointer.
+ * Sets how far down each edge's line runs, and hides the row's hint of its
+ * edges while a scroll moves them under a still pointer.
  */
 export const TrackEdges = Mount.makeStream(
   "AstryxTable.TrackEdges",

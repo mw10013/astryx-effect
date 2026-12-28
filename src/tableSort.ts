@@ -252,7 +252,7 @@ export const sortTableTree = <T extends object>(
   );
 };
 
-/** What a sortable heading's context menu does, Astryx's sort actions. */
+/** Astryx's sort actions of a heading's context menu. */
 export const sortActions = <M>(
   { sort, onSortChange }: TableSortable<M>,
   sortKey: string,
