@@ -246,7 +246,6 @@ export const selectorOpenStyles = stylex.create({
   },
 });
 
-/** One option as either port lists it; `label` is the value when left out. */
 interface OptionData {
   readonly value: string;
   readonly label?: string | undefined;
@@ -280,7 +279,6 @@ const dataOf = <O extends OptionData>(
         : []
       : [entry];
 
-/** Every option of `listed`, in order, without the dividers and headings. */
 export const optionsOf = <O extends OptionData>(
   listed: readonly SelectorListed<O>[],
 ): readonly SelectorListedItem<O>[] =>
@@ -294,7 +292,6 @@ export const optionsOf = <O extends OptionData>(
     ),
   );
 
-/** The kit's items for `listed`, each grouped by its entry's place in it. */
 export const kitItemsOf = <O extends OptionData>(
   listed: readonly SelectorListed<O>[],
 ): readonly KitCombobox.ComboboxItem[] =>
@@ -316,7 +313,6 @@ const {
   ...sharedFields
 } = KitSelect.SelectProps.fields;
 
-/** The props the kit's `Select` and `Combobox` share, and the search's own. */
 export const selectorPropsFields = {
   ...sharedFields,
   autoHighlight: KitCombobox.ComboboxProps.fields.autoHighlight,
@@ -380,21 +376,6 @@ const SelectorMessage = UiSchema.TaggedEnum({
 const Trigger = Html.ref("AstryxSelector.trigger", "button");
 const SearchInput = Html.ref("AstryxSelector.search", "input");
 
-/**
- * A component that holds whether the list shows and the search's text, grants
- * the kit's requests for both, and passes `Picked` and the text on. Its parts
- * are the kit's, one shape over `Select` and `Combobox`, with these of its
- * own:
- *
- * - `box`: the id of the element the list hangs off, with `multiple`
- * - `clear`: a button that empties the value, while there is one to empty
- * - `clearSearch`: a button that empties the search, while it has text
- * - `query`: the search's text
- * - `isKeyHighlight`: a key, not the pointer, highlighted the search's option
- *
- * With `hasClear`, Delete and Backspace on the closed trigger empty a single
- * value too, unless there is a search.
- */
 export const makeHeldSelector = (name: string, multiple: boolean) =>
   Html.component({
     name,
@@ -410,7 +391,7 @@ export const makeHeldSelector = (name: string, multiple: boolean) =>
     model: Schema.Struct({
       open: Schema.Boolean,
       inputValue: Schema.String,
-      isKeyHighlight: Schema.Boolean,
+      isSearchKeyHighlight: Schema.Boolean,
     }),
     message: SelectorMessage,
     events: SelectorEvents,
@@ -419,7 +400,7 @@ export const makeHeldSelector = (name: string, multiple: boolean) =>
     init: ({ props: { isDefaultOpen, disabled, readOnly } }) => ({
       open: isDefaultOpen && disabled !== true && readOnly !== true,
       inputValue: "",
-      isKeyHighlight: false,
+      isSearchKeyHighlight: false,
     }),
     update: {
       RequestedOpenSelector: ($) => $.evolve({ open: true }),
@@ -431,7 +412,7 @@ export const makeHeldSelector = (name: string, multiple: boolean) =>
           SelectorEvents.RequestedInputValue({ inputValue, reason }),
         ),
       HighlightedSelector: ($, { reason }) =>
-        $.evolve({ isKeyHighlight: reason === "keyboard" }),
+        $.evolve({ isSearchKeyHighlight: reason === "keyboard" }),
       PressedClearSelector: ($) =>
         $.emit(
           SelectorEvents.Picked({
@@ -487,7 +468,7 @@ export const makeHeldSelector = (name: string, multiple: boolean) =>
       const own = {
         box,
         query: model.inputValue,
-        isKeyHighlight: hasSearch && model.isKeyHighlight,
+        isSearchKeyHighlight: hasSearch && model.isSearchKeyHighlight,
         clear: canClear
           ? p.part("button", (b) =>
               b
@@ -571,21 +552,18 @@ export type HeldSelectorParts = Parameters<
   NonNullable<Parameters<HeldSelector>[1]["view"]>
 >[0];
 
-/** The highlight on the option `value`: its fill, and its ring for a key. */
 export const selectorHighlight = (parts: HeldSelectorParts, value: string) => {
   const isHighlighted = parts.highlighted === value;
   return [
     isHighlighted && selectorListStyles.itemHighlighted,
     selectorListStyles.itemFocusVisible,
-    isHighlighted && parts.isKeyHighlight && ringStyles.item,
+    isHighlighted && parts.isSearchKeyHighlight && ringStyles.item,
   ];
 };
 
-/** The end of the box: the status's glyph, or the chevron that turns. */
 export const selectorIndicator = <M>(
   h: Html.H<M>,
   options: {
-    /** The theme target's prefix, such as `selector`. */
     readonly name: string;
     readonly status: FieldStatusType | undefined;
     readonly isReadOnly: boolean;
@@ -624,7 +602,6 @@ export const selectorIndicator = <M>(
 
 const COUNT = new Intl.NumberFormat(LOCALE);
 
-/** The search row over the list, and the live count of what it matches. */
 export const selectorSearchPanel = <M>(
   h: Html.H<M>,
   parts: HeldSelectorParts,
@@ -680,11 +657,6 @@ export const selectorSearchPanel = <M>(
   );
 };
 
-/**
- * The list's rows: each option that is shown, drawn by `row`, under its
- * section's heading, with a divider only between two of them, and the text of
- * an empty list.
- */
 export const selectorRows = <M, O extends OptionData>(
   h: Html.H<M>,
   parts: HeldSelectorParts,
@@ -692,7 +664,6 @@ export const selectorRows = <M, O extends OptionData>(
     readonly name: string;
     readonly listed: readonly SelectorListed<O>[];
     readonly row: (item: KitCombobox.ComboboxItem) => View.Content<M>;
-    /** An id for the empty list's text, which an empty popup points at. */
     readonly emptyId?: string | undefined;
     readonly emptyText: View.Input<M>;
     readonly emptySearchText: View.Input<M>;

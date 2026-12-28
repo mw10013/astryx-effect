@@ -67,7 +67,6 @@ const RICH = [
 ] as const;
 
 const open = (node: Node, key = "Enter"): Pick<Case, "node" | "state"> => ({
-  // Room around the box for the list.
   node: vstack({ padding: 10, hAlign: "start" }, node, vstack({ height: 240 })),
   state: {
     pseudo: "focus-visible",
@@ -220,7 +219,6 @@ export const cases: readonly Case[] = [
     })),
   ),
   {
-    // A borderless box keeps its message apart by default.
     id: "selector-variant-secondary-warning",
     width: W,
     node: selector({

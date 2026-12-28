@@ -178,13 +178,10 @@ const styles = stylex.create({
     outline: "none",
     padding: spacingVars["--spacing-1"],
   },
-  // The input trigger's border, which the borderless variants lack.
-  insetByBorder: {
+  inputListInset: {
     paddingInline: `calc(${spacingVars["--spacing-1"]} + ${borderVars["--border-width"]})`,
   },
-  // `fieldParts.ts`'s `keyboardFocus` rings a box around the focused button.
-  // This box is the button.
-  keyboardFocus: {
+  focusedBoxRing: {
     outlineWidth: {
       default: "0",
       ":focus-visible": focusVars["--focus-outline-width"],
@@ -623,7 +620,7 @@ const popupLayer = <M>(
   const isInput = (options.variant ?? "input") === "input";
   const isLoading = options.isLoading === true;
   const emptyId = h.id("selector-empty", options.key ?? options.label);
-  const listStyles = [styles.dropdown, isInput && styles.insetByBorder];
+  const listStyles = [styles.dropdown, isInput && styles.inputListInset];
   const rows = selectorRows<M, SelectorOptionData>(h, parts, {
     name: "selector",
     listed: options.props.items,
@@ -668,7 +665,7 @@ const popupLayer = <M>(
               name: "selector",
               placeholder: options.searchPlaceholder,
               isLoading,
-              rowXstyle: isInput && styles.insetByBorder,
+              rowXstyle: isInput && styles.inputListInset,
               list: withStyleX(
                 parts.list(elementOf(h, "div").attr("aria-label", name)),
                 listStyles,
@@ -678,8 +675,7 @@ const popupLayer = <M>(
     );
 };
 
-/** The kit's trigger, named by `label` whatever the caller's button says. */
-const ownTrigger = (
+const triggerNamedByLabel = (
   parts: HeldSelectorParts,
   state: {
     readonly label: string;
@@ -779,7 +775,7 @@ const box = <M>(
         hasClear ? clearStyles.boxWithoutBorder : styles.contentWidth,
         styles.uncappedLine,
         interactionOverlayStyles.backgroundImage,
-        styles.keyboardFocus,
+        styles.focusedBoxRing,
       ],
       isDisabled && wrapperStyles.disabled,
       isReadOnly && selectorBoxStyles.readOnly,
@@ -833,6 +829,8 @@ export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
   const byValue = new Map(optionsOf(items).map((item) => [item.value, item]));
   const picked =
     typeof props.value === "string" ? byValue.get(props.value) : undefined;
+  const canOverlayValue =
+    props.side === undefined && renderTrigger === undefined && byValue.size > 0;
   return HeldSelector(h, {
     key: options.key,
     props: {
@@ -841,11 +839,7 @@ export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
       // no option to lay over the value, opens against the trigger.
       sideOffset: byValue.size === 0 && options.hasSearch !== true ? 0 : 4,
       collisionPadding: LAYER_GUTTER,
-      // A caller's own trigger has no value to lay an option over.
-      alignItemWithTrigger:
-        props.side === undefined &&
-        renderTrigger === undefined &&
-        byValue.size > 0,
+      alignItemWithTrigger: canOverlayValue,
       ...props,
       placeholder: placeholderOf(options),
       items: kitItemsOf(items),
@@ -885,7 +879,7 @@ export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
             renderTrigger({
               open: parts.open,
               selected: picked,
-              trigger: ownTrigger(parts, {
+              trigger: triggerNamedByLabel(parts, {
                 label: options.label,
                 isLoading: options.isLoading === true,
                 isInvalid: invalid === true,
