@@ -372,4 +372,77 @@ describe("Table rows", () => {
     assert.deepStrictEqual(washed, ["Task 1", "Task 3", "Task 5", "Task 7"]);
     await page.close();
   }, 60_000);
+
+  it("keeps a tab stop on the rows once the first ones scroll away", async () => {
+    const page = await open("grid&windowed&selection&count=500");
+    assert.strictEqual(
+      await page.getByRole("grid").getAttribute("aria-multiselectable"),
+      "true",
+    );
+    await page.locator(".astryx-table-scroll-wrapper").evaluate((region) => {
+      region.scrollTo(0, 5000);
+    });
+    await page.getByText("Task 135", { exact: true }).waitFor();
+    await settles(
+      () => page.locator("tbody tr[tabindex='0']").count(),
+      1,
+      "the rows' tab stops",
+    );
+    await page.locator("tbody tr[tabindex='0']").focus();
+    assert.isTrue(await isFocusInView(page));
+    await page.close();
+  }, 60_000);
+
+  it("follows a focus moved without a key after a move that went nowhere", async () => {
+    const page = await open("grid");
+    await page.locator("tbody tr").last().focus();
+    await press(page, "ArrowDown", "item:t8");
+    await page.locator("tbody tr").nth(2).focus();
+    await press(page, "ArrowDown", "item:t3");
+    await page.close();
+  }, 60_000);
+
+  it("leaves radio buttons their arrows", async () => {
+    const page = await open("grid&radios");
+    await page.locator("tbody tr[tabindex='0']").focus();
+    await press(page, "ArrowRight", "INPUT s t0");
+    await press(page, "ArrowDown", "INPUT m t0");
+    assert.isTrue(await page.getByLabel("m t0").isChecked());
+    await press(page, "Escape", "item:t0");
+    await page.close();
+  }, 60_000);
+
+  it("keeps the focus in the table when its last row goes", async () => {
+    const page = await open("grid&controls&count=1");
+    await page.getByRole("button", { name: "Remove t0" }).click();
+    await page.getByText("No data").waitFor();
+    await settles(
+      () =>
+        page.evaluate(() =>
+          document.activeElement?.classList.contains(
+            "astryx-table-scroll-wrapper",
+          ),
+        ),
+      true,
+      "the scroll region has the focus",
+    );
+    await page.close();
+  }, 60_000);
+
+  it("pins columns that share the free space side by side", async () => {
+    const page = await open("sticky&shares");
+    const lefts = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll("tbody tr:first-child td")].map((cell) =>
+          Math.round(cell.getBoundingClientRect().left),
+        ),
+      );
+    const [name, owner] = await lefts();
+    await page.locator(".astryx-table-scroll-wrapper").evaluate((region) => {
+      region.scrollTo(1000, 0);
+    });
+    await page.waitForTimeout(100);
+    assert.deepStrictEqual((await lefts()).slice(0, 2), [name, owner]);
+    await page.close();
+  }, 60_000);
 });

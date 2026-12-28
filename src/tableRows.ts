@@ -81,13 +81,17 @@ const panelRowKey = (key: string) => `panel:${key}`;
 export const tableItems = <T>(
   data: readonly T[],
   getChildren?: (item: T) => readonly T[] | undefined,
+  ancestors: readonly T[] = [],
 ): readonly T[] =>
   getChildren === undefined
     ? data
-    : data.flatMap((item) => [
-        item,
-        ...tableItems(getChildren(item) ?? [], getChildren),
-      ]);
+    : data.flatMap((item) => {
+        const path = [...ancestors, item];
+        const children = (getChildren(item) ?? []).filter(
+          (child) => !path.includes(child),
+        );
+        return [item, ...tableItems(children, getChildren, path)];
+      });
 
 const groupItems = <T>(
   data: readonly T[],
@@ -109,6 +113,7 @@ export const tableRows = <T>(
   const open = new Set(panels?.expandedKeys);
   const collapsed = new Set(groups?.collapsedGroups);
   const rows: TableRow<T>[] = [];
+  const used = new Set<string>();
   let index = 0;
   let striped = 0;
   const parity = () => (striped++ % 2 === 0 ? "odd" : "even");
@@ -122,10 +127,17 @@ export const tableRows = <T>(
     for (const [position, item] of items.entries()) {
       const own = keyOf(item);
       const key = itemRowKey(own);
-      const children = tree?.getChildren(item) ?? [];
+      if (used.has(key))
+        throw new Error(
+          `Table: two rows have the key "${own}". Each item, a tree's nested ones too, needs its own idKey`,
+        );
+      used.add(key);
+      const path = new Set([...ancestors, own]);
+      const children = (tree?.getChildren(item) ?? []).filter(
+        (child) => !path.has(keyOf(child)),
+      );
       const isBranch =
         tree !== undefined &&
-        !ancestors.has(own) &&
         (children.length > 0 || tree.getIsItemExpandable?.(item) === true);
       const isExpanded = isBranch ? branches.has(own) : undefined;
       const hasPanel =
@@ -152,8 +164,7 @@ export const tableRows = <T>(
           level: level + 1,
           parentKey: key,
         });
-      if (isExpanded === true)
-        addItems(children, level + 1, key, new Set([...ancestors, own]));
+      if (isExpanded === true) addItems(children, level + 1, key, path);
     }
   };
 

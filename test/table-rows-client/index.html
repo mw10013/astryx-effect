@@ -16,7 +16,7 @@
       import "@astryxdesign/core/astryx.css";
       import { Button } from "../../src/Button.ts";
       import { Popover } from "../../src/Popover.ts";
-      import { pixel, Table } from "../../src/Table.ts";
+      import { pixel, proportional, Table } from "../../src/Table.ts";
       import { TextInput } from "../../src/TextInput.ts";
       import { mount } from "../mount.ts";
 
@@ -100,7 +100,26 @@
             idKey: "id",
             isStriped: has("striped"),
             columns: [
-              { key: "name", header: "Name", width: pixel(240) },
+              {
+                key: "name",
+                header: "Name",
+                width: has("shares") ? proportional(3) : pixel(240),
+              },
+              ...(has("radios")
+                ? [
+                    {
+                      key: "size",
+                      width: pixel(120),
+                      renderCell: (task) =>
+                        ["s", "m"].map((size) =>
+                          h.input
+                            .attr("type", "radio")
+                            .attr("name", `size-${task.id}`)
+                            .attr("aria-label", `${size} ${task.id}`),
+                        ),
+                    },
+                  ]
+                : []),
               ...(has("controls")
                 ? [
                     {
@@ -143,7 +162,11 @@
                     },
                   ]
                 : []),
-              { key: "owner", header: "Owner", width: pixel(240) },
+              {
+                key: "owner",
+                header: "Owner",
+                width: has("shares") ? proportional(1) : pixel(240),
+              },
               { key: "hours", header: "Hours", width: pixel(240) },
             ],
             groupedRows: has("groups")
@@ -201,7 +224,10 @@
                 }
               : undefined,
             stickyColumns: has("sticky")
-              ? { startKeys: ["name"], endKeys: ["hours"] }
+              ? {
+                  startKeys: [has("shares") ? "owner" : "name"],
+                  endKeys: ["hours"],
+                }
               : undefined,
             accessibility: has("grid") ? "grid" : undefined,
             virtualization: has("windowed")

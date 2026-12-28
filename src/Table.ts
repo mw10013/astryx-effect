@@ -506,7 +506,7 @@ export const Table = <M, T extends object, R = never>(
       },
     })),
   ];
-  const layout = layOutColumns(columns, { sticky: stickyColumns });
+  const layout = layOutColumns(columns, stickyColumns);
   const pins = [...layout.places.values()].flatMap(({ pin }) =>
     pin === undefined ? [] : [pin],
   );
@@ -762,11 +762,13 @@ export const Table = <M, T extends object, R = never>(
       .attr("aria-current", isCurrent ? "true" : undefined)
       .attr(
         "aria-selected",
-        isSelected
-          ? "true"
-          : mode !== "table" && isSelectable(row.item)
-            ? "false"
-            : undefined,
+        isSelectable(row.item)
+          ? isSelected
+            ? "true"
+            : mode === "table"
+              ? undefined
+              : "false"
+          : undefined,
       );
   };
 
@@ -826,7 +828,10 @@ export const Table = <M, T extends object, R = never>(
                 EmptyState(h, { title: "No data", isCompact: true }),
             ),
         );
-  const table = tableElement(h, props, layout.minWidth);
+  const table = tableElement(h, props, layout.minWidth).attr(
+    "aria-multiselectable",
+    selection !== undefined && mode !== "table" ? "true" : undefined,
+  );
 
   return HeldTable(h, {
     key: props.key,
@@ -915,8 +920,11 @@ export const Table = <M, T extends object, R = never>(
           setSize: props.rowCount ?? firstRowIndex + rows.length - 1,
           scrollTo: held.scrollTo,
         },
-        view: (list) =>
-          held.viewport(list.viewport(region)).children(
+        view: (list) => {
+          const tabStop = held.tabStopOf(
+            list.items.flatMap((index) => rows[index]?.key ?? []),
+          );
+          return held.viewport(list.viewport(region)).children(
             content.children(
               held.table(list.table(table)).children(
                 header,
@@ -928,7 +936,11 @@ export const Table = <M, T extends object, R = never>(
                       : [
                           list
                             .item({
-                              element: held.row(rowElement(row), row.key),
+                              element: held.row(
+                                rowElement(row),
+                                row.key,
+                                tabStop,
+                              ),
                               index,
                             })
                             .attr(
@@ -941,7 +953,8 @@ export const Table = <M, T extends object, R = never>(
                 ),
               ),
             ),
-          ),
+          );
+        },
       });
     },
   });

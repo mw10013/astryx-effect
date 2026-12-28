@@ -113,6 +113,9 @@ const EDITABLE_ROLES = new Set([
   "combobox",
   "slider",
   "spinbutton",
+  "radio",
+  "tab",
+  "option",
 ]);
 const PRESSED_INPUTS = new Set([
   "button",
@@ -120,7 +123,6 @@ const PRESSED_INPUTS = new Set([
   "color",
   "file",
   "image",
-  "radio",
   "reset",
   "submit",
 ]);
@@ -210,6 +212,14 @@ const untabControls = (table: HTMLElement) => {
       else control.setAttribute("tabindex", tabindex);
     }
   };
+};
+
+/** Takes the focus of a removed control, which would go to the page. */
+const focusViewport = (within: Element) => {
+  const viewport = within.closest<HTMLElement>(`[${VIEWPORT}]`);
+  if (viewport === null || document.activeElement !== document.body) return;
+  if (!viewport.hasAttribute("tabindex")) viewport.tabIndex = -1;
+  viewport.focus({ preventScroll: true });
 };
 
 /** The message a key on a grid's row sends; `null` once it is handled. */
@@ -358,8 +368,10 @@ const FollowRows = Mount.makeStream(
                   if (rowOf(table, relatedTarget) !== null) return;
                   // A row that is being removed is still connected here.
                   queueMicrotask(() => {
-                    if (target instanceof Element && target.isConnected)
-                      send(TableMessage.LeftRows());
+                    if (!(target instanceof Element)) return;
+                    if (target.isConnected) send(TableMessage.LeftRows());
+                    else if (table.querySelector(`[${ROW}]`) === null)
+                      focusViewport(table);
                   });
                 },
                 { signal },
@@ -480,6 +492,9 @@ export const HeldTable = Html.component({
       const at = Math.max(0, Math.min(rows.length - 1, index));
       const row = rows[at];
       if (row === undefined) return model;
+      // It has the focus already, so no focus event would end the wait.
+      if (model.hasFocus && model.pending === null && model.active === row.key)
+        return model;
       const moves = model.moves + 1;
       return {
         ...model,
@@ -581,12 +596,16 @@ export const HeldTable = Html.component({
     const isGrid = mode !== "table";
     const isTree = mode === "treegrid";
     const byKey = new Map(rows.map((row) => [row.key, row]));
+    const tabStopOf = (mounted: readonly string[]) =>
+      active !== null && mounted.includes(active) ? active : mounted[0];
     const tabStop =
       active !== null && byKey.has(active) ? active : rows[0]?.key;
     return {
       /** The kit `VirtualList`'s `scrollTo`, for a row that a key went to. */
       scrollTo: scrollTo ?? undefined,
       overflowsInline: edges?.overflowsInline,
+      /** The row to tab to in a windowed table, where the others are gone. */
+      tabStopOf,
       viewport: p.part("div", (b) =>
         b
           .attr(VIEWPORT, "")
@@ -613,11 +632,11 @@ export const HeldTable = Html.component({
           .attr("role", isGrid ? mode : undefined)
           .onMount(FollowRows({ isGrid })),
       ),
-      row: p.part("tr", (b, key: string) => {
+      row: p.part("tr", (b, key: string, stopAt = tabStop) => {
         const row = byKey.get(key);
         const marked = b.attr(ROW, key);
         if (!isGrid || row === undefined) return marked;
-        const stop = marked.attr("tabindex", key === tabStop ? "0" : "-1");
+        const stop = marked.attr("tabindex", key === stopAt ? "0" : "-1");
         const placed = isTree
           ? stop.forward((node) =>
               node.attrs({

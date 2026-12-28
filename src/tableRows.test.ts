@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 
-import { type TableRow, tableRows } from "./tableRows.ts";
+import { tableItems, type TableRow, tableRows } from "./tableRows.ts";
 
 interface Task {
   readonly id: string;
@@ -118,11 +118,27 @@ describe("tableRows", () => {
     const subtasks: Task[] = [];
     const loop: Task = { id: "loop", team: "web", subtasks };
     subtasks.push(loop);
+    const getChildren = (task: Task) => task.subtasks;
     const rows = tableRows({
       data: [loop],
       keyOf,
-      tree: { getChildren: (task) => task.subtasks, expandedKeys: ["loop"] },
+      tree: { getChildren, expandedKeys: ["loop"] },
     });
-    assert.strictEqual(rows.length, 2);
+    assert.deepStrictEqual(outline(rows), ["item:loop"]);
+    assert.strictEqual(tableItems([loop], getChildren).length, 1);
+  });
+
+  it("names a key that two rows share", () => {
+    assert.throws(
+      () =>
+        tableRows({
+          data: [
+            { id: "a", team: "web" },
+            { id: "a", team: "api" },
+          ],
+          keyOf,
+        }),
+      /two rows have the key "a"/u,
+    );
   });
 });
