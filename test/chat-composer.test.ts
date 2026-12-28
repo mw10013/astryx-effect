@@ -590,6 +590,36 @@ it("closes with Escape before there is anything to show", async () => {
   await close();
 }, 45_000);
 
+it("copies nothing from the start of a line that begins with a token", async () => {
+  const { page, editor, press, drafted, close } = await open("text=ab");
+  await editor.click();
+  await press("Mention");
+  await drafted("ab@ana ");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Shift+Enter");
+  await drafted("ab\n@ana ");
+  const selected = await editor.evaluate((node) => {
+    const holder = [...node.childNodes].find(
+      ({ textContent }) => textContent === "\uFEFF",
+    );
+    if (holder !== undefined)
+      getSelection()?.setBaseAndExtent(holder, 0, holder, 1);
+    return getSelection()?.toString();
+  });
+  assert.strictEqual(selected, "\uFEFF");
+  const isNativeCopy = await editor.evaluate((node) =>
+    node.dispatchEvent(
+      new ClipboardEvent("copy", {
+        clipboardData: new DataTransfer(),
+        cancelable: true,
+      }),
+    ),
+  );
+  assert.isFalse(isNativeCopy);
+  await close();
+}, 45_000);
+
 it("takes text at the start of a line that begins with a token", async () => {
   const { page, editor, press, drafted, close } = await open("text=ab");
   await editor.click();
@@ -888,11 +918,22 @@ it("takes files before text, but the text of copied cells", async () => {
     const data = new DataTransfer();
     data.setData("text/plain", "14\t32");
     data.setData("text/html", "<table><td>14<td>32</table>");
-    data.items.add(new File(["x"], "image.png"));
+    data.items.add(new File(["x"], "image.png", { type: "image/png" }));
     document.activeElement?.dispatchEvent(
       new ClipboardEvent("paste", { clipboardData: data, cancelable: true }),
     );
   });
+  await drafted("14\t32");
+  await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.setData("text/plain", "report.csv");
+    data.setData("text/html", "<a href='/report.csv'>report.csv</a>");
+    data.items.add(new File(["x"], "report.csv", { type: "text/csv" }));
+    document.activeElement?.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData: data, cancelable: true }),
+    );
+  });
+  await logged("files report.csv");
   await drafted("14\t32");
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Attach", exact: true }).click();

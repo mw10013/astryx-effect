@@ -723,9 +723,11 @@ export class ChatEditorSession {
     const text = textIn(clipboardData);
     const files = [...(clipboardData?.files ?? [])];
     // Copied cells come as text, HTML and a picture of them.
-    const isRichText =
-      text !== "" && clipboardData?.types.includes("text/html") === true;
-    if (files.length > 0 && !isRichText) {
+    const isPictureOfText =
+      text !== "" &&
+      clipboardData?.types.includes("text/html") === true &&
+      files.every(({ type }) => type.startsWith("image/"));
+    if (files.length > 0 && !isPictureOfText) {
       this.report.pastedFiles(files);
       return;
     }
@@ -770,7 +772,11 @@ export class ChatEditorSession {
   private onCopy(event: ClipboardEvent) {
     this.takeSelection();
     const { start, end } = this.selection;
-    if (start === end) return;
+    if (start === end) {
+      // What is selected can be the character that holds a line's start.
+      if (getSelection()?.isCollapsed === false) event.preventDefault();
+      return;
+    }
     event.preventDefault();
     event.clipboardData?.setData(
       "text/plain",
