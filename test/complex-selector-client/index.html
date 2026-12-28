@@ -1,0 +1,121 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>ComplexSelector</title>
+  </head>
+  <body style="padding: 16px">
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { ComplexSelectorPriceRange } from "../../site/showcase/complex-selector/examples/ComplexSelectorPriceRange.ts";
+      import { Button } from "../../src/Button.ts";
+      import { ComplexSelector } from "../../src/ComplexSelector.ts";
+      import { mount } from "../mount.ts";
+
+      const FIELDS = {
+        Invalid: {
+          triggerLabel: "$5",
+          isRequired: true,
+          description: "Per night",
+          error: "Too low",
+          state: { invalid: true },
+        },
+        Disabled: {
+          triggerLabel: "$6",
+          description: "Per night",
+          disabledMessage: "Ask an editor",
+          state: { disabled: true },
+        },
+        "Read-only": { triggerLabel: "$7", state: { readOnly: true } },
+        Helped: { triggerLabel: "$8", labelTooltip: "Before tax" },
+        Loading: { triggerLabel: "$4", isLoading: true },
+        "Turns off": { triggerLabel: "$3" },
+        Wide: { triggerLabel: "$9", content: "word ".repeat(400) },
+        Own: {
+          renderTrigger: (h) => (popover) =>
+            Button(h, {
+              label: "Own trigger",
+              element: popover.trigger({ element: h.button }),
+            }),
+        },
+        "Own disabled": {
+          state: { disabled: true },
+          disabledMessage: "Ask an owner",
+          isLoading: true,
+          isRequired: true,
+          renderTrigger: (h) => (popover) =>
+            Button(h, {
+              label: "Own disabled trigger",
+              element: popover.trigger({ element: h.button }),
+            }),
+        },
+      };
+
+      const Message = UiSchema.TaggedEnum({
+        Opened: { name: Schema.String },
+        TurnedOff: {},
+        Closed: { name: Schema.String, reason: Schema.String },
+      });
+
+      const Page = Html.component({
+        name: "Page",
+        model: Schema.Struct({
+          open: Schema.NullOr(Schema.String),
+          off: Schema.Boolean,
+          closed: Schema.String,
+        }),
+        message: Message,
+      }).make({
+        init: () => ({ open: null, off: false, closed: "" }),
+        update: {
+          Opened: ($, { name }) => $.evolve({ open: () => name }),
+          TurnedOff: ($) => $.evolve({ off: true }),
+          Closed: ($, { name, reason }) =>
+            $.evolve({
+              open: (open) => (open === name ? null : open),
+              closed: () => `${name}: ${reason}`,
+            }),
+        },
+        view: (h, model) =>
+          h.div.children(
+            ComplexSelectorPriceRange(h, { key: "price" }),
+            Object.entries(FIELDS).map(
+              ([name, { state, renderTrigger, ...look }]) =>
+                ComplexSelector(h, {
+                  content: Button(h, {
+                    label: `Inside ${name}`,
+                    onPress:
+                      name === "Turns off" ? Message.TurnedOff() : undefined,
+                  }),
+                  ...look,
+                  key: name,
+                  label: name,
+                  renderTrigger: renderTrigger?.(h),
+                  props: {
+                    ...(name === "Turns off" && { disabled: model.off }),
+                    ...state,
+                    open: model.open === name,
+                  },
+                  onEmit: {
+                    RequestedOpen: () => Message.Opened({ name }),
+                    RequestedClose: ({ reason }) =>
+                      Message.Closed({ name, reason }),
+                    Settled: () => undefined,
+                  },
+                }),
+            ),
+            h.output.attr("id", "closed").children(model.closed),
+            h.div.attr("style", "height: 400px"),
+          ),
+      });
+      mount(Page);
+    </script>
+  </body>
+</html>
