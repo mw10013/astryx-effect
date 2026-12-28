@@ -724,7 +724,6 @@ export const CodeBlock = <M, R = never>(
     ],
     {
       ...syntaxColors,
-      // A section shows the surface it sits on.
       ...(container === "section" && {
         "--color-syntax-background": undefined,
       }),

@@ -24,7 +24,7 @@ const filled = svg(
 );
 
 const diamond: Indicator = (h, { state }) =>
-  h.span.attr("aria-hidden", "true").children(state === "checked" ? "◆" : "◇");
+  h.span.children(state === "checked" ? "◆" : "◇");
 
 const diamonds = defineTheme({
   name: "diamonds",

@@ -13,7 +13,7 @@ import type { Renderers } from "#parity/astryx.ts";
 import { loose } from "#parity/shared/astryx.ts";
 import { ICONS } from "#parity/shared/icons.ts";
 
-import { harbor, plain } from "./cases.ts";
+import { colorless, harbor } from "./cases.ts";
 
 const mark = ({ state }: IndicatorProps) =>
   createElement(
@@ -40,7 +40,7 @@ const THEMES = {
       ),
     },
   }),
-  plain: defineTheme(plain),
+  plain: defineTheme(colorless),
 };
 
 const panel = createElement(
@@ -69,8 +69,7 @@ const panel = createElement(
 );
 
 export const renderers: Renderers = {
-  // Astryx's first Theme writes its theme and mode to `<html>`. The page's own
-  // go there, so the case's Theme is a nested one, as the port's is.
+  // Astryx's outermost Theme writes to `<html>`, so the case's is nested.
   Theme: ({ props }) =>
     createElement(Theme, {
       theme: neutral,

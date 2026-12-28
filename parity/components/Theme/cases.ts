@@ -4,7 +4,6 @@ import { W } from "#parity/shared/cases.ts";
 
 declare module "#parity/cases.ts" {
   interface NodeRegistry {
-    /** A panel of components that a theme reaches in its three ways. */
     readonly Theme: {
       readonly props: {
         readonly theme: "neutral" | "harbor" | "plain";
@@ -26,7 +25,6 @@ declare module "@astryxdesign/core/Text" {
   }
 }
 
-/** A theme with its own colors, shape, type and component rules. */
 export const harbor = {
   name: "parity-harbor",
   color: { accent: "#0E7490" },
@@ -44,8 +42,7 @@ export const harbor = {
   },
 } as const satisfies DefineThemeInput;
 
-/** A theme that sets no color keeps the colors around it. */
-export const plain = {
+export const colorless = {
   name: "parity-plain",
   radius: { base: 0, multiplier: 1 },
 } as const satisfies DefineThemeInput;

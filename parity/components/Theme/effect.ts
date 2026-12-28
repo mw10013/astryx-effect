@@ -16,7 +16,7 @@ import {
 import type { Renderers } from "#parity/effect.ts";
 import { ICONS } from "#parity/shared/icons.ts";
 
-import { harbor, plain } from "./cases.ts";
+import { colorless, harbor } from "./cases.ts";
 
 const mark: Indicator = (h, { state }) =>
   h.span.attr("aria-hidden", "true").children(state === "checked" ? "◆" : "◇");
@@ -37,17 +37,18 @@ const THEMES = {
       },
     },
   }),
-  plain: defineTheme(plain),
+  plain: defineTheme(colorless),
 };
 
-// The page mounts with `head: false`, so it adds the stylesheets itself.
-if (typeof document !== "undefined") {
+const adoptThemeSheets = () => {
   for (const { css } of [THEMES.harbor, THEMES.plain]) {
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(css?.() ?? "");
     document.adoptedStyleSheets.push(sheet);
   }
-}
+};
+
+if (typeof document !== "undefined") adoptThemeSheets();
 
 export const renderers: Renderers = {
   Theme: (h, { props }) =>

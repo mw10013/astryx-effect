@@ -11,7 +11,7 @@ type Rgba = NonNullable<ReturnType<typeof parseColor>>;
 
 export type MediaSide = "dark" | "light" | "off";
 
-/** The contrast, WCAG's for large text, at which a surface's own text reads. */
+/** WCAG's contrast for large text. */
 const AMBIENT_READS_AT = 3;
 
 const luminance = ({ r, g, b }: Rgba): number => {
@@ -22,13 +22,12 @@ const luminance = ({ r, g, b }: Rgba): number => {
   return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
 };
 
-/** `top` painted over the opaque `under`. */
-export const paintOver = (top: Rgba, under: Rgba): Rgba => {
+export const paintOver = (top: Rgba, opaque: Rgba): Rgba => {
   const mix = (a: number, b: number) => a * top.a + b * (1 - top.a);
   return {
-    r: mix(top.r, under.r),
-    g: mix(top.g, under.g),
-    b: mix(top.b, under.b),
+    r: mix(top.r, opaque.r),
+    g: mix(top.g, opaque.g),
+    b: mix(top.b, opaque.b),
     a: 1,
   };
 };

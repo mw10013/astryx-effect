@@ -236,14 +236,13 @@ export const Link = <M, R = never>(
           download === true ? "" : download === false ? undefined : download,
         )
         .attr("referrerpolicy", props.referrerPolicy);
+  const isPaintedByRoot = color in linkColorStyles;
   return located.children(
     Text(h, {
       type: props.type ?? "body",
       size: props.size,
       weight: props.weight,
-      // Every color the root paints, the label inherits. A color a theme adds
-      // is the label's own.
-      color: color in linkColorStyles ? "inherit" : color,
+      color: isPaintedByRoot ? "inherit" : color,
       display: props.display ?? "inline",
       maxLines,
       xstyle: styles.label,

@@ -3,14 +3,14 @@ import { assert, describe, it } from "@effect/vitest";
 import type { Glyph } from "./glyph.ts";
 import { themeGlyphOf } from "./icons.ts";
 import { withScope } from "./scope.ts";
+import { themeOf } from "./Theme.ts";
 import {
   defineTheme,
   type GlyphRequest,
   type ThemeDefinition,
 } from "./themeDefinition.ts";
 
-/** A glyph that says what it was asked for. */
-const told = ({ size, variant }: GlyphRequest): Glyph => ({
+const requestAsGlyph = ({ size, variant }: GlyphRequest): Glyph => ({
   attrs: { told: `${size} ${variant ?? "none"}` },
   nodes: [],
 });
@@ -23,7 +23,7 @@ const base = defineTheme({
   name: "base",
   tokens: { "--color-accent": "#123456" },
   iconVariants: ["filled"],
-  icons: { close: told },
+  icons: { close: requestAsGlyph },
 });
 
 describe("defineTheme", () => {
@@ -52,5 +52,27 @@ describe("defineTheme", () => {
     assert.strictEqual(asked(child, "filled"), "sm filled");
     assert.strictEqual(asked(child, "outline"), "sm none");
     assert.strictEqual(child.tokens["--color-accent"], "#123456");
+  });
+
+  it("keeps a theme's local tokens and authored sides for its values", () => {
+    const theme = defineTheme({
+      name: "tide",
+      localTokens: { "--tide-ink": ["#111111", "#eeeeee"] },
+      tokens: {
+        "--color-accent": "var(--tide-ink)",
+        "--color-border": ["rgb(1, 2, 3)", "hsl(4, 5%, 6%)"],
+      },
+    });
+    for (const extended of [
+      theme,
+      defineTheme({ name: "tide-child", extends: theme }),
+    ]) {
+      const { token } = themeOf(
+        withScope({}, { theme: extended, scheme: "dark" }),
+      );
+      assert.strictEqual(token("--color-accent"), "#eeeeee");
+      assert.strictEqual(token("--color-border"), "hsl(4, 5%, 6%)");
+      assert.strictEqual(token("--tide-ink"), "");
+    }
   });
 });

@@ -33,10 +33,7 @@ const styles = stylex.create({
   active: { color: colorVars["--color-text-primary"] },
 });
 
-/**
- * The box that puts its children on one media side. A component whose side is
- * fixed, such as `Lightbox`, draws it without `MediaTheme`'s measuring.
- */
+/** The box that puts its children on one media side, with no measuring. */
 export const mediaSurface = <M>(
   root: ElementOf<M, "div">,
   side: MediaSide,
@@ -50,8 +47,7 @@ export const mediaSurface = <M>(
       side === "off" ? undefined : darkPageSide,
     );
 
-/** The color behind `element`, or `null` over an image or no opaque layer. */
-const backdropOf = (element: HTMLElement) => {
+const opaqueColorBehind = (element: HTMLElement) => {
   const layers = [];
   for (
     let node: HTMLElement | null = element;
@@ -69,7 +65,7 @@ const backdropOf = (element: HTMLElement) => {
   return null;
 };
 
-/** The colors `tokens` paint in `host`: a token's own text can be `light-dark()`. */
+/** The colors `tokens` paint in `host`, since a token's text can be `light-dark()`. */
 const paintedIn = (host: HTMLElement, tokens: readonly string[]) => {
   const probe = host.ownerDocument.createElement("span");
   probe.style.display = "none";
@@ -83,7 +79,7 @@ const paintedIn = (host: HTMLElement, tokens: readonly string[]) => {
 };
 
 const measuredSide = (surface: HTMLElement): MediaSide | null => {
-  const backdrop = backdropOf(surface);
+  const backdrop = opaqueColorBehind(surface);
   if (backdrop === null) return null;
   const [ambient = null, onDark, onLight] = paintedIn(surface, [
     "--color-text-primary",
@@ -99,9 +95,8 @@ const Side = Schema.NullOr(Schema.Literals(["dark", "light", "off"]));
 
 const MediaThemeMessage = UiSchema.TaggedEnum({ MeasuredSide: { side: Side } });
 
-/** Measures the parent, which paints the surface and is outside the side. */
-const MeasureSide = Mount.makeStream(
-  "MediaTheme.MeasureSide",
+const MeasureParentSide = Mount.makeStream(
+  "MediaTheme.MeasureParentSide",
   {},
   (root: HTMLElement) =>
     readsOfLook(root, () =>
@@ -123,7 +118,7 @@ const HeldMediaTheme = Html.component({
     root: p.part("div", (b) =>
       p.props.isMeasured
         ? b.onMount(
-            MeasureSide().pipe(
+            MeasureParentSide().pipe(
               Mount.map((side) => MediaThemeMessage.MeasuredSide({ side })),
             ),
           )
@@ -144,8 +139,8 @@ export interface MediaThemeProps<M, R = never> {
    */
   readonly mode: MediaThemeMode;
   /**
-   * What `auto` uses where it cannot measure: on the server, in the first
-   * render, and over an image. `dark` by default.
+   * What `auto` uses on the server, in the first render, over an image and
+   * where no background behind it is opaque. `dark` by default.
    */
   readonly fallback?: "dark" | "light" | undefined;
   /** Draws the content with the `h` it is given. */

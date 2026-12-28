@@ -56,7 +56,7 @@ export const SyntaxTheme = <M, R = never>(
 /** A syntax theme's colors, for what CSS cannot reach, such as a canvas. */
 export interface SyntaxThemeValues {
   readonly name: string;
-  /** The side in use, from the nearest `Theme`. */
+  /** The nearest `Theme`'s side. Outside any it is `light`, whatever the page shows. */
   readonly mode: "light" | "dark";
   readonly token: (name: SyntaxThemeTokenKey) => string;
   readonly tokens: Readonly<Record<SyntaxThemeTokenKey, string>>;
@@ -73,7 +73,7 @@ const onSide = (
   return pair?.groups?.[mode]?.trim() ?? value;
 };
 
-/** The strength of Astryx's default diff rows: the muted tokens at 25%. */
+/** The alpha Astryx's default diff rows give the muted tokens. */
 const DIFF_TINT = 0.25;
 
 const tintOf = (color: string): string | undefined => {
@@ -87,8 +87,7 @@ type Inputs = Readonly<
   Record<string, Parameters<typeof onSide>[0] | undefined>
 >;
 
-/** What a slot the theme leaves out takes: its CSS default, as a value. */
-const defaultOf = (
+const cssDefaultOf = (
   key: string,
   { punctuation }: Inputs,
   page: ThemeValues,
@@ -133,7 +132,7 @@ export const syntaxThemeOf = (h: object): SyntaxThemeValues | null => {
       return [
         key,
         input === undefined
-          ? (defaultOf(key, inputs, page) ?? css)
+          ? (cssDefaultOf(key, inputs, page) ?? css)
           : onSide(input, page.mode),
       ];
     }),

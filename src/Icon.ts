@@ -183,6 +183,9 @@ const drawName = <M>(h: Html.H<M>, props: IconProps, glyph: Glyph) => {
     );
 };
 
+const drawNothing = <M>(h: Html.H<M>) =>
+  elementOf(h, "span").attr("hidden", "");
+
 /** A glyph, or a name's glyph, with Astryx's size, color and theme attributes. */
 export function Icon<M>(
   h: Html.H<M>,
@@ -207,8 +210,5 @@ export function Icon<M>(h: Html.H<M>, props: IconProps) {
   const { size = "md", variant } = props;
   const glyph = themeGlyphOf(h, icon, { size, variant });
   if (glyph === undefined) return null;
-  // The theme draws nothing for it, but the caller chains on the result.
-  return glyph === null
-    ? elementOf(h, "span").attr("hidden", "")
-    : drawName(h, props, glyph);
+  return glyph === null ? drawNothing(h) : drawName(h, props, glyph);
 }

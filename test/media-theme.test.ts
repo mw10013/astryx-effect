@@ -39,21 +39,19 @@ describe("MediaTheme", () => {
         .evaluate((node) => getComputedStyle(node).colorScheme),
       "dark",
     );
-    // Pale: the page's own dark text reads on it.
-    await page.locator("#background-0").click();
+    await page.locator("#pale").click();
     await side("none");
-    // Translucent black, over the page's white.
     await page.locator("body").evaluate((body) => {
       body.style.background = "white";
     });
-    await page.locator("#background-1").click();
+    await page.locator("#translucent-black").click();
     await side("dark");
   });
 
   it("takes `fallback` over an image", async () => {
     const { page, side } = await open();
     await side("dark");
-    await page.locator("#background-2").click();
+    await page.locator("#image").click();
     await side("light");
   });
 

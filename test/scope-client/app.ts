@@ -18,7 +18,6 @@ const TWO = syntaxTheme("two");
 
 const nameOf = (h: object) => scopeOf(h).syntaxTheme?.name ?? "none";
 
-/** A component with a view of its own, as an app or a port writes one. */
 const Nested = Html.component({
   name: "Nested",
   model: Schema.Struct({}),
@@ -33,7 +32,6 @@ const Nested = Html.component({
   },
 });
 
-/** How often the lazy row's function ran, by the scope it ran in. */
 export const runs: Record<string, number> = {};
 
 const LazyRow = <M>(h: Html.H<M>, label: string) => {

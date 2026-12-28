@@ -40,16 +40,21 @@ export const resetIcons = () => {
   registered = {};
 };
 
-/** The glyph a meaning draws outside a `Theme`: registered, else Astryx's. */
+/** The glyph a meaning draws outside a `Theme`. */
 export const glyphOf = (
   name: IconName | NamespacedIconName,
 ): Glyph | undefined => registered[name] ?? fallbacks[name];
 
-/**
- * The glyph a meaning draws in the theme around `h`, or `null` where the theme
- * draws nothing for it. A theme's function is told the variant only when the
- * theme lists it, and a theme that inherits the function lists it too.
- */
+/** `request` without a variant that `listed` lacks. */
+export const listedRequest = (
+  listed: readonly string[] | undefined,
+  { size, variant }: GlyphRequest,
+): GlyphRequest =>
+  variant !== undefined && listed?.includes(variant) === true
+    ? { size, variant }
+    : { size };
+
+/** The glyph a meaning draws around `h`, or `null` where the theme draws none. */
 export const themeGlyphOf = (
   h: object,
   name: IconName | NamespacedIconName,
@@ -59,12 +64,5 @@ export const themeGlyphOf = (
   const entry = theme?.icons?.[name];
   if (theme === undefined || entry === undefined) return glyphOf(name);
   if (typeof entry !== "function") return entry;
-  const { iconVariants, __iconEntryVariants: inherited = {} } = theme;
-  const isListed =
-    variant !== undefined &&
-    [
-      iconVariants,
-      Object.hasOwn(inherited, name) ? inherited[name] : iconVariants,
-    ].every((list) => list?.includes(variant));
-  return entry(isListed ? { size, variant } : { size });
+  return entry(listedRequest(theme.iconVariants, { size, variant }));
 };

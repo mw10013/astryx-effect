@@ -119,12 +119,17 @@ describe("Theme in the browser", () => {
     await page
       .locator("#in-first", { hasText: "test-red dark #ff8888" })
       .waitFor();
-    // `system` inside a forced theme is the reader's own scheme.
-    assert.include(await textOf(page, "in-nested"), "light");
     await page.locator("#swap").click();
     await page
       .locator("#in-first", { hasText: "test-blue dark #8888ff" })
       .waitFor();
+  });
+
+  it("follows the reader's scheme under `system` inside a forced theme", async () => {
+    const { page } = await open({ colorScheme: "light" });
+    await page.locator("#mode-dark").click();
+    await page.locator("#in-first", { hasText: "dark" }).waitFor();
+    await page.locator("#in-nested", { hasText: "light" }).waitFor();
   });
 
   it("follows the reader's scheme under `system`", async () => {
@@ -167,6 +172,22 @@ describe("Theme in the browser", () => {
 });
 
 describe("a theme's indicators", () => {
+  it("are hidden from assistive technology by the port that draws them", async () => {
+    const { page } = await open();
+    await page.getByRole("combobox", { name: "Choice" }).click();
+    await page.getByRole("option", { name: "A" }).waitFor();
+    assert.deepStrictEqual(
+      await page
+        .locator('[data-mark]:not([data-mark^="star"])')
+        .evaluateAll((nodes) =>
+          nodes
+            .filter((node) => node.closest('[aria-hidden="true"]') === null)
+            .map((node) => node.dataset.mark),
+        ),
+      [],
+    );
+  });
+
   it("draw inside the kit's checkbox, which keeps its role, state and focus ring", async () => {
     const { page } = await open();
     const box = page.getByRole("checkbox", { name: "Agree" });

@@ -743,8 +743,7 @@ const drawRow = <M, R>(
             .attr("rel", relFor(item.target, undefined))
       : span([styles.content]).children(...texts);
 
-  // It draws each state itself, so the port does not turn it.
-  const themed = indicatorOf(h, "tree-disclosure");
+  const themeDisclosure = indicatorOf(h, "tree-disclosure");
   const toggle = withThemeProps(
     withStyleX(elementOf(h, "button"), [
       styles.chevronButton,
@@ -759,7 +758,7 @@ const drawRow = <M, R>(
     .attr("aria-label", "Toggle children")
     .attr("aria-disabled", isDisabled ? "true" : undefined)
     .children(
-      themed === undefined
+      themeDisclosure === undefined
         ? Icon(h, {
             icon: "chevronRight",
             size: "sm",
@@ -771,7 +770,9 @@ const drawRow = <M, R>(
           })
         : withStyleX(elementOf(h, "span"), styles.chevronSvg)
             .attr("aria-hidden", "true")
-            .children(themed(h, { state: isOpen ? "expanded" : "collapsed" })),
+            .children(
+              themeDisclosure(h, { state: isOpen ? "expanded" : "collapsed" }),
+            ),
     );
 
   const indent = `${String(level)} * var(--tree-list-indent)`;

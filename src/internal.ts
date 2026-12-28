@@ -83,10 +83,7 @@ export const withThemeProps = <B extends Styled<B>>(
   return element.class(stableClassName(component)).attrs(data);
 };
 
-/**
- * The style of a name a theme can add to, such as a text color. An added name
- * has none here, only the theme's CSS, over `fallback`'s when there is one.
- */
+/** A built-in name's style, or `fallback`'s for a name a theme adds. */
 export const styleNamed = <K extends string, V>(
   styles: Readonly<Record<K, V>>,
   name: string,

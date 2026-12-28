@@ -8,7 +8,6 @@ declare module "#parity/cases.ts" {
       readonly props: {
         readonly mode: MediaThemeMode;
         readonly fallback?: "dark" | "light" | undefined;
-        /** The surface both sides paint around the component. */
         readonly surface: string;
       };
       readonly children: readonly [Node];

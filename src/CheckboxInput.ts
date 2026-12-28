@@ -410,6 +410,7 @@ export const checkboxBox = <M>(
     themed === undefined
       ? drawBox(h, withStyleX(control, focusOutlineStyles.focusVisible), look)
       : indicatorControl(
+          h,
           control,
           [boxStyles.shape, focusOutlineStyles.focusVisible],
           themed(h, look),

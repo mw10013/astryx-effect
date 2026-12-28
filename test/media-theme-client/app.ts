@@ -30,15 +30,15 @@ export const App = Html.component({
           .on("click", Message.SetMode({ mode: name }))
           .children(name),
       ),
-      ...[
-        "rgb(250, 250, 250)",
-        "rgba(0, 0, 0, 0.9)",
-        "linear-gradient(red, blue)",
-      ].map((value, index) =>
+      ...Object.entries({
+        pale: "rgb(250, 250, 250)",
+        "translucent-black": "rgba(0, 0, 0, 0.9)",
+        image: "linear-gradient(red, blue)",
+      }).map(([name, value]) =>
         h.button
-          .id(`background-${String(index)}`)
+          .id(name)
           .on("click", Message.SetBackground({ background: value }))
-          .children(value),
+          .children(name),
       ),
       h.div
         .id("surface")

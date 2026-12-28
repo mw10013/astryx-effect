@@ -486,6 +486,7 @@ export const makeRadioList = <V extends string>(options: {
                           }),
                         )
                       : indicatorControl(
+                          h,
                           control,
                           [circleStyles.shape, focusOutlineStyles.focusVisible],
                           themed(h, look),

@@ -1,7 +1,6 @@
 /**
- * When what is painted around an element may have changed: a scheme or a
- * background. Nothing in the page says so, so this watches the attributes that
- * carry a look, on the element's ancestors, and the reader's color scheme.
+ * Watches what can change the paint around an element: its ancestors' look
+ * attributes, the reader's color scheme and transitions that end.
  */
 
 import * as Effect from "effect/Effect";

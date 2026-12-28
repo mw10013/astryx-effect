@@ -1,8 +1,7 @@
 /**
  * `defineTheme`: Astryx's, with this package's glyphs for `icons` and view
  * functions for `indicators`, where Astryx takes React nodes and components.
- * The result carries its stylesheet's text, so a page that uses only built
- * themes, which ship a stylesheet of their own, loads no CSS generator.
+ * Its stylesheet's text is made when first asked for.
  *
  * Left out: `componentIcons`, which picks a name's glyph per component slot.
  */
@@ -26,7 +25,7 @@ import type * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
 
 import type { Glyph } from "./glyph.ts";
-import type { NamespacedIconName } from "./icons.ts";
+import { listedRequest, type NamespacedIconName } from "./icons.ts";
 
 export interface GlyphRequest {
   readonly size: IconSize;
@@ -42,25 +41,20 @@ export type ThemeIcons = Readonly<
   Partial<Record<IconName | NamespacedIconName, ThemeGlyph>>
 >;
 
-export interface IndicatorProps<
-  F extends IndicatorFamily = IndicatorFamily,
-  M = never,
-> {
+export interface IndicatorProps<F extends IndicatorFamily = IndicatorFamily> {
   readonly state: IndicatorState<F>;
   /** `md` by default. */
   readonly size?: IndicatorSize | undefined;
   readonly isDisabled?: boolean | undefined;
-  /** What to draw in place of the state's mark, such as a busy box's Spinner. */
-  readonly children?: View.Content<M> | undefined;
 }
 
 /**
- * Draws a control's state. It is decoration: the control around it keeps the
- * role, the name, the focus and the keys, so the drawing is `aria-hidden`.
+ * Draws a control's state. It is decoration, which the control around it hides
+ * from assistive technology.
  */
 export type Indicator<F extends IndicatorFamily = IndicatorFamily> = <M>(
   h: Html.H<M>,
-  props: IndicatorProps<F, M>,
+  props: IndicatorProps<F>,
 ) => View.Content<M>;
 
 /** A theme's drawings by indicator name, each for its family's states. */
@@ -73,8 +67,7 @@ interface Replaced {
   readonly indicators?: ThemeIndicators | undefined;
 }
 
-/** Where a theme's rules are: a stylesheet the app imports, or `css`. */
-type Styled =
+type StylesheetSource =
   | { readonly __built: true; readonly css?: undefined }
   | { readonly __built?: undefined; readonly css: () => string };
 
@@ -84,10 +77,16 @@ type Styled =
  */
 export type ThemeDefinition = Omit<
   DefinedTheme,
-  "icons" | "__icons" | "indicators" | "componentIcons" | "__built"
+  | "icons"
+  | "__icons"
+  | "__iconEntryVariants"
+  | "indicators"
+  | "componentIcons"
+  | "__componentIcons"
+  | "__built"
 > &
   Replaced &
-  Styled;
+  StylesheetSource;
 
 export type DefineThemeInput = Omit<
   AstryxInput,
@@ -99,11 +98,37 @@ export type DefineThemeInput = Omit<
   };
 
 /**
- * The order StyleX's `app` layer has between Astryx's own two. A browser takes
- * the order from the first sheet that names the layers, and this one can come
- * before the app's.
+ * `app` is the layer prefix the consuming app gives its StyleX rules. The first
+ * sheet that names the layers sets their order, and this one can come first.
  */
 const LAYERS = "@layer reset, astryx-base, app, astryx-theme;";
+
+/**
+ * `icons` with each function held to the variants of the theme that defines it,
+ * which a theme that extends it keeps.
+ */
+const boundTo = (
+  listed: readonly string[] | undefined,
+  icons: ThemeIcons | undefined,
+): ThemeIcons =>
+  Object.fromEntries(
+    Object.entries(icons ?? {}).map(([name, entry]) => [
+      name,
+      typeof entry === "function"
+        ? (request: GlyphRequest) => entry(listedRequest(listed, request))
+        : entry,
+    ]),
+  );
+
+/** `theme` as Astryx's own functions take it, without the parts React draws. */
+export const astryxThemeOf = ({
+  icons: _icons,
+  indicators: _indicators,
+  css: _css,
+  __built: isBuilt,
+  ...theme
+}: ThemeDefinition): DefinedTheme =>
+  isBuilt === true ? { ...theme, __built: true } : theme;
 
 const cssOf = (theme: DefinedTheme): string => {
   const { prose, component } = generateThemeCSS(theme);
@@ -131,19 +156,31 @@ export const builtTheme = (
     throw new Error(
       `builtTheme("${theme.name}") takes a theme's built entry, such as "@astryxdesign/theme-neutral/built". Make any other theme with astryx-effect's defineTheme.`,
     );
-  const { icons, indicators } = own;
-  return { ...rest, icons, indicators, __built: true };
+  return {
+    ...rest,
+    icons: boundTo(rest.iconVariants, own.icons),
+    indicators: own.indicators,
+    __built: true,
+  };
 };
 
 /** Makes a theme of `input`. Call it once per theme, in a module. */
-export const defineTheme = (input: DefineThemeInput): ThemeDefinition => {
-  // Astryx merges and stores icons and indicators without looking inside them.
-  const theme = defineAstryxTheme(input as unknown as AstryxInput);
-  const { __icons, ...rest } = theme;
+export const defineTheme = ({
+  icons,
+  indicators,
+  extends: base,
+  ...input
+}: DefineThemeInput): ThemeDefinition => {
+  const theme = defineAstryxTheme({
+    ...input,
+    ...(base === undefined ? {} : { extends: astryxThemeOf(base) }),
+  });
+  const { __built: _, ...rest } = theme;
   let css: string | undefined;
   return {
     ...rest,
-    icons: __icons ?? theme.icons,
+    icons: { ...base?.icons, ...boundTo(theme.iconVariants, icons) },
+    indicators: { ...base?.indicators, ...indicators },
     css: () => (css ??= cssOf(theme)),
-  } as unknown as ThemeDefinition;
+  };
 };

@@ -1,14 +1,6 @@
 /**
- * The scope: what a provider, such as `Theme`, sets for the part of a page it
- * holds, where Astryx uses React context.
- *
- * A view function has no context, but every one takes `h`. So a provider hands
- * its content a helper of its own, and a port reads the scope back from the
- * helper it was given with `scopeOf(h)`. A component has its own `h`, so it
- * lists `scopeReads` as its `reads` and starts its view with `scoped(h)`. An
- * app's own components do the same to draw in the theme around them.
- *
- * Only this module knows how a helper is built.
+ * What a provider, such as `Theme`, sets for the part of a page it holds: the
+ * `h` it hands its content carries the scope, where Astryx uses React context.
  */
 
 import type { SyntaxThemeDefinition } from "@astryxdesign/core/theme/syntax";
@@ -27,7 +19,9 @@ export interface Scope {
   readonly theme: ThemeDefinition | undefined;
   /** The nearest `Theme`'s `mode`. */
   readonly mode: "system" | "light" | "dark";
-  /** The side `mode` shows: for `system`, `light` until the browser reports it. */
+  /**
+   * The side in use. Outside a `Theme` it is `light`, whatever the page shows.
+   */
   readonly scheme: "light" | "dark";
   /** The nearest `SyntaxTheme`'s theme, if any. */
   readonly syntaxTheme: SyntaxThemeDefinition | undefined;
@@ -47,8 +41,7 @@ const FIELDS = [
   "syntaxTheme",
 ] as const satisfies readonly (keyof Scope)[];
 
-/** The scopes one step from a scope, by the field and value that differ. */
-class Steps {
+class NextScopes {
   private readonly byObject = new WeakMap<object, Map<keyof Scope, Scope>>();
   private readonly byValue = new Map<unknown, Map<keyof Scope, Scope>>();
 
@@ -66,24 +59,24 @@ class Steps {
   }
 }
 
-const steps = new WeakMap<Scope, Steps>();
+const nextScopes = new WeakMap<Scope, NextScopes>();
 
 /** `from` with `patch` over it: the same object for the same values. */
 export const mergeScope = (from: Scope, patch: Partial<Scope>): Scope => {
-  let scope = from;
+  const merged = { ...from, ...patch };
+  let scope = DEFAULT_SCOPE;
   for (const field of FIELDS) {
-    if (!(field in patch) || patch[field] === scope[field]) continue;
-    const known = steps.get(scope) ?? new Steps();
-    steps.set(scope, known);
-    scope = known.get(scope, field, patch[field]);
+    if (merged[field] === scope[field]) continue;
+    const known = nextScopes.get(scope) ?? new NextScopes();
+    nextScopes.set(scope, known);
+    scope = known.get(scope, field, merged[field]);
   }
   return scope;
 };
 
 interface Derived {
   readonly scope: Scope;
-  /** The runtime's helper, under every scope. */
-  readonly base: object;
+  readonly runtimeHelper: object;
 }
 
 const derived = new WeakMap<object, Derived>();
@@ -102,9 +95,8 @@ type Lazy = (
 const lazyViews = new WeakMap<Scope, WeakMap<LazyView, LazyView>>();
 
 /**
- * `h.lazy` keeps one node per function and arguments, whatever `h` it was
- * called on. A function per scope keeps two regions' nodes apart, and the same
- * function on the next render finds its node again.
+ * `h.lazy` finds a kept node by function and arguments, not by `h`, so each
+ * scope needs a function of its own.
  */
 const lazyViewIn = (scope: Scope, view: LazyView): LazyView => {
   const views = lazyViews.get(scope) ?? new WeakMap<LazyView, LazyView>();
@@ -114,18 +106,15 @@ const lazyViewIn = (scope: Scope, view: LazyView): LazyView => {
   return known;
 };
 
-/**
- * `h` with `patch` over its scope, for a provider to hand its content. It is
- * `h` in every other way: the same ids, elements, children and `h.lazy` store.
- */
+/** `h` with `patch` over its scope, and the same in every other way. */
 export const withScope = <H extends object>(h: H, patch: Partial<Scope>): H => {
   const from = scopeOf(h);
   const scope = mergeScope(from, patch);
   if (scope === from) return h;
-  const base = derived.get(h)?.base ?? h;
-  const { lazy } = base as { readonly lazy?: Lazy };
+  const runtimeHelper = derived.get(h)?.runtimeHelper ?? h;
+  const { lazy } = runtimeHelper as { readonly lazy?: Lazy };
   const helper = Object.create(
-    base,
+    runtimeHelper,
     lazy === undefined
       ? {}
       : {
@@ -136,11 +125,10 @@ export const withScope = <H extends object>(h: H, patch: Partial<Scope>): H => {
           },
         },
   ) as H;
-  derived.set(helper, { scope, base });
+  derived.set(helper, { scope, runtimeHelper });
   return helper;
 };
 
-/** The scope as a component's prop and shared value. The log shows its names. */
 const ScopeSchema = Schema.declare(
   (value): value is Scope => Predicate.hasProperty(value, "scheme"),
   {

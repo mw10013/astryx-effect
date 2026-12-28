@@ -4,10 +4,9 @@
  * Astryx's `Theme`, ported from Astryx 0.7.35 `theme/Theme.tsx`: a theme and a
  * color mode for a part of a page.
  *
- * It takes its content as a function of `h`, `view: (h) => …`, and not as a
- * ready-made child. The `h` it hands over carries the theme, which `themeOf`,
- * a name's glyph and a theme's indicators read. A view built with the outer
- * `h` takes the theme's CSS, but not its glyphs or indicators.
+ * Content is `view: (h) => …`, because the `h` it is given carries the theme's
+ * glyphs, indicators and values; content built with the outer `h` gets its CSS
+ * alone.
  *
  * A theme from `defineTheme` puts its stylesheet in the page's `<head>`, on
  * the server too, once for any number of `Theme`s. A built theme's stylesheet
@@ -18,10 +17,15 @@
  * is the `data-astryx-theme` and `data-theme` the app writes there; a `Theme`
  * around the whole app serves glyphs and indicators.
  *
- * Under `mode: "system"` the scheme is `light` on the server and in the first
- * render, then what the browser shows. Colors never wait for it: they are CSS.
+ * Under `mode: "system"` the server and the first render take the scheme of a
+ * `system` `Theme` around it, else `light`; then it is what the browser shows.
+ * Colors never wait for it: they are CSS.
  *
- * Left out: the reader's text size from iOS (`dynamicType.ts`).
+ * Astryx's `useTheme` reads the page's scheme outside any `Theme`. Here it is
+ * always `light` there, whatever the page shows.
+ *
+ * Left out: the reader's text size from iOS (`dynamicType.ts`), and the mark
+ * for a theme that always reduces motion.
  */
 
 import { colorDefaults } from "@astryxdesign/core/theme";
@@ -45,7 +49,7 @@ import type * as View from "effect/ui/View";
 import { elementOf, type OmittedProps, withStyleX } from "./internal.ts";
 import { PREFERS_DARK, readsOfLook } from "./pageLook.ts";
 import { type Scope, scopeOf, ScopeProvider } from "./scope.ts";
-import type { ThemeDefinition } from "./themeDefinition.ts";
+import { astryxThemeOf, type ThemeDefinition } from "./themeDefinition.ts";
 
 export {
   builtTheme,
@@ -77,11 +81,8 @@ const styles = stylex.create({
   system: { colorScheme: "light dark" },
 });
 
-/**
- * The class whose rule in Astryx's stylesheet declares every default color, so
- * a default follows this wrapper's mode where a build lowers `light-dark()`.
- */
-const coreColors: unknown = Reflect.get(colorVars, "__varGroupHash__");
+/** Astryx's rule for this class declares every default color in this mode. */
+const defaultColorsClass: unknown = Reflect.get(colorVars, "__varGroupHash__");
 
 // Copied from Astryx 0.7.35 `theme/Theme.tsx`: `setsCoreColors`.
 const setsCoreColors = ({
@@ -119,7 +120,6 @@ const Scheme = Schema.Literals(["light", "dark"]);
 
 const ThemeMessage = UiSchema.TaggedEnum({ ReadScheme: { scheme: Scheme } });
 
-/** Reports the side an element draws its colors in. */
 const ReadScheme = Mount.makeStream(
   "Theme.ReadScheme",
   {},
@@ -200,7 +200,7 @@ export const Theme = <M, R = never>(
         mode === "dark" && styles.dark,
         mode === "system" && isForced && styles.system,
       ])
-        .class(isColored ? String(coreColors) : undefined)
+        .class(isColored ? String(defaultColorsClass) : undefined)
         .attr("data-astryx-theme", theme.name)
         .attr("data-astryx-theme-colors", isColored ? "" : undefined)
         .attr("data-theme", mode === "system" ? undefined : mode)
@@ -224,7 +224,10 @@ export const Theme = <M, R = never>(
 export interface ThemeValues {
   /** The nearest theme's name, or `default`. */
   readonly name: string;
-  /** The side in use, never `system`. */
+  /**
+   * The side in use, never `system`. Outside any `Theme` it is `light`, whatever
+   * the page shows.
+   */
   readonly mode: "light" | "dark";
   /** A token's value on that side, or `""` for a name no token has. */
   readonly token: (name: string) => string;
@@ -233,18 +236,14 @@ export interface ThemeValues {
 
 const values = new WeakMap<Scope, ThemeValues>();
 
-/**
- * Astryx's `useTheme`: the nearest `Theme`'s tokens as plain values. A drawing
- * that CSS can color uses the token itself, which needs no render to change.
- */
+/** Astryx's `useTheme`: the nearest `Theme`'s tokens as plain values. */
 export const themeOf = (h: object): ThemeValues => {
   const scope = scopeOf(h);
   const known = values.get(scope);
   if (known !== undefined) return known;
   const { theme, scheme } = scope;
   const tokens = resolveThemeTokens(
-    // Astryx reads only the tokens, which the two types share.
-    theme as Parameters<typeof resolveThemeTokens>[0],
+    theme === undefined ? undefined : astryxThemeOf(theme),
     { mode: scheme },
   );
   const resolved = {

@@ -565,8 +565,8 @@ const optionRow = <M>(
   const isSelected = value === parts.selected;
   const isDisabled = data.disabled === true;
   const isStart = options.indicatorPosition === "start";
-  const themed = indicatorOf(h, "check");
-  const own = parts
+  const themeMark = indicatorOf(h, "check");
+  const selectedOnlyMark = parts
     .itemIndicator({
       element: withStyleX(elementOf(h, "span"), styles.itemMarkColumn),
       value,
@@ -578,14 +578,13 @@ const optionRow = <M>(
         {},
       ),
     );
-  // A theme's drawing can show an unselected row too.
   const mark =
-    themed === undefined
-      ? own
+    themeMark === undefined
+      ? selectedOnlyMark
       : withStyleX(elementOf(h, "span"), styles.itemMarkColumn)
           .attr("aria-hidden", "true")
           .children(
-            themed(h, {
+            themeMark(h, {
               state: isSelected ? "checked" : "unchecked",
               size: "sm",
               isDisabled,

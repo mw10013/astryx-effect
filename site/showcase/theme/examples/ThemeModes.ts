@@ -8,7 +8,6 @@ import { builtTheme, Theme } from "astryx-effect/Theme.ts";
 import { VStack } from "astryx-effect/VStack.ts";
 import type * as Html from "effect/ui/html/Html";
 
-// The page imports `@astryxdesign/theme-neutral/theme.css`.
 const neutral = builtTheme(neutralTheme, { icons: neutralIcons });
 
 const MODES = [

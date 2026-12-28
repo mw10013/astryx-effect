@@ -52,7 +52,6 @@ const mark =
   (h, { state, size = "md" }) =>
     h.i
       .attr("data-mark", `${name} ${state} ${size}`)
-      .attr("aria-hidden", "true")
       .children(state === "checked" ? "●" : "○");
 
 export const red = defineTheme({
@@ -98,7 +97,6 @@ const Message = UiSchema.TaggedEnum({
   SwappedTheme: {},
 });
 
-/** What `themeOf` reads, on a component whose view is its caller's. */
 const values = <M>(h: Html.H<M>, id: string) => {
   const theme = themeOf(h);
   return h.output
