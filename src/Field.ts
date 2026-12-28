@@ -25,6 +25,7 @@ import type * as KitField from "effect/ui/kit/Field";
 import type * as View from "effect/ui/View";
 
 import {
+  type FieldLabelIcon,
   type FieldLookProps as FieldPartsLookProps,
   TextField,
 } from "./fieldParts.ts";
@@ -48,6 +49,11 @@ export interface FieldLookProps extends Omit<
   FieldPartsLookProps,
   "containerXstyle" | "controlXstyle"
 > {
+  readonly labelTooltip?: string | undefined;
+  readonly inputID?: string | undefined;
+  readonly isGroupLabel?: boolean | undefined;
+  readonly labelIcon?: FieldLabelIcon | undefined;
+
   /** StyleX styles merged after the field's own. */
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
@@ -65,12 +71,6 @@ export interface FieldBehaviorProps {
 
 export type FieldProps = FieldLookProps & FieldBehaviorProps;
 
-const groupOnly = {
-  rule: "out-of-scope",
-  reason:
-    "For a label on one control, which each input port draws itself; the label here always names a group.",
-} as const;
-
 const fieldIds = {
   rule: "kit-owns-it",
   reason: "The field makes its ids and points the group at them.",
@@ -78,19 +78,9 @@ const fieldIds = {
 
 export const FieldOmittedProps = {
   children: { rule: "kit-owns-it", reason: "The third argument." },
-  inputID: groupOnly,
-  isGroupLabel: groupOnly,
   labelID: fieldIds,
   descriptionID: fieldIds,
   isDisabled: { rule: "kit-owns-it", reason: "The kit's `props.disabled`." },
-  labelIcon: {
-    rule: "out-of-scope",
-    reason: "An icon before the label, which no caller in the app shows.",
-  },
-  labelTooltip: {
-    rule: "out-of-scope",
-    reason: "A tooltip beside the label, which no caller in the app shows.",
-  },
   className: {
     rule: "kit-owns-it",
     reason: "`xstyle` takes StyleX styles.",
@@ -115,6 +105,7 @@ export const Field = <M, R = never>(
     props: props.props ?? {},
     error: props.error,
     isGroup: true,
+    inputID: props.isGroupLabel ? undefined : props.inputID,
     describesGroup: true,
     control: ({ group, describedBy }) =>
       withStyleX(group(elementOf(h, "div")), styles.group)

@@ -37,6 +37,11 @@ const TEXT_AREA_SIZES = [
 ] as const satisfies readonly TextAreaSize[];
 
 export const cases: readonly Case[] = [
+  {
+    id: "text-area-help-or-busy",
+    width: W,
+    node: textArea({ isLoading: true }),
+  },
   ...TEXT_AREA_SIZES.map((size) => ({
     id: `text-area-size-${size}`,
     width: W,

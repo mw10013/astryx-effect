@@ -23,6 +23,8 @@ export const SwitchStates = Html.component({
     VStack(h, { gap: 4, width: 320 }).children(
       Switch(h, {
         key: "terms",
+        labelTooltip: "Confirm you have read the terms.",
+        labelIcon: "check",
         label: "Accept the terms",
         isRequired: true,
         props: { checked: model.terms, invalid: !model.terms },
@@ -40,6 +42,7 @@ export const SwitchStates = Html.component({
       }),
       Switch(h, {
         key: "locked-on",
+        disabledMessage: "Ask your administrator to change this setting.",
         label: "Managed by your organization",
         props: { checked: true, disabled: true },
       }),

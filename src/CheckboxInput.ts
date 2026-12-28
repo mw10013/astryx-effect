@@ -8,7 +8,7 @@
  * The behavior is the kit's, as `effect/ui/kit/Checkbox` and
  * `effect/ui/kit/Field` document it.
  *
- * Left out: the loading spinner and `aria-busy`; the touch presentation (the
+ * Left out: the touch presentation (the
  * hit band, the press paint, the long-press hold); a click on the description
  * toggling the box; the disabled message's tooltip, which is a `title` on the
  * row instead.
@@ -48,6 +48,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { Spinner } from "./Spinner.ts";
 
 export type CheckboxInputSize = "sm" | "md";
 
@@ -225,6 +226,8 @@ const indeterminateSizeStyles = stylex.create({
 
 /** The props that draw the checkbox, with Astryx's names and values. */
 export interface CheckboxInputLookProps<M> {
+  readonly isLoading?: boolean | undefined;
+
   /** Names the checkbox; always drawn, visually hidden when `isLabelHidden`. */
   readonly label: string;
   readonly isLabelHidden?: boolean | undefined;
@@ -295,10 +298,6 @@ export const CheckboxInputOmittedProps = {
     reason:
       "An async handler whose promise drives the pending state; `onEmit` sends a message.",
   },
-  isLoading: {
-    rule: "out-of-scope",
-    reason: "The spinner in the box that shows `changeAction` pending.",
-  },
   onFocus: {
     rule: "kit-owns-it",
     reason: "The kit's `Field` handles the checkbox's focus.",
@@ -322,6 +321,7 @@ const drawBox = <M, T extends "button" | "span">(
   h: Html.H<M>,
   element: ElementOf<M, T>,
   { state, isDisabled = false, size = "md" }: CheckboxIndicatorProps,
+  isLoading = false,
 ) => {
   const isMarked = state !== "unchecked";
   return withStyleX(
@@ -337,38 +337,46 @@ const drawBox = <M, T extends "button" | "span">(
       isDisabled && boxStyles.disabled,
       isDisabled && !isMarked && boxStyles.disabledUnchecked,
     ],
-  ).children(
-    withThemeProps(
-      h.svg.class(
-        classOf([
-          boxStyles.checkmark,
-          checkmarkSizeStyles[size],
-          state === "checked" && boxStyles.checkmarkVisible,
-        ]),
-      ),
-      "checkbox-indicator-check",
-      { size },
-    )
-      .attrs({ viewBox: "0 0 10 10", "aria-hidden": "true" })
-      .children(
-        h.path.attrs({
-          d: "M8.5 2.5L4 7.5L1.5 5",
-          stroke: "currentColor",
-          "stroke-width": "1.5",
-          fill: "none",
-          "stroke-linecap": "round",
-          "stroke-linejoin": "round",
+  )
+    .attr("aria-busy", isLoading ? "true" : undefined)
+    .children(
+      isLoading
+        ? Spinner(h, { size: "sm", shade: "inherit" })
+        : withThemeProps(
+            h.svg.class(
+              classOf([
+                boxStyles.checkmark,
+                checkmarkSizeStyles[size],
+                state === "checked" && boxStyles.checkmarkVisible,
+              ]),
+            ),
+            "checkbox-indicator-check",
+            { size },
+          )
+            .attrs({ viewBox: "0 0 10 10", "aria-hidden": "true" })
+            .children(
+              h.path.attrs({
+                d: "M8.5 2.5L4 7.5L1.5 5",
+                stroke: "currentColor",
+                "stroke-width": "1.5",
+                fill: "none",
+                "stroke-linecap": "round",
+                "stroke-linejoin": "round",
+              }),
+            ),
+      withStyleX(
+        withThemeProps(elementOf(h, "span"), "checkbox-indicator-dash", {
+          size,
         }),
+        [
+          boxStyles.indeterminateMark,
+          indeterminateSizeStyles[size],
+          !isLoading &&
+            state === "indeterminate" &&
+            boxStyles.indeterminateMarkVisible,
+        ],
       ),
-    withStyleX(
-      withThemeProps(elementOf(h, "span"), "checkbox-indicator-dash", { size }),
-      [
-        boxStyles.indeterminateMark,
-        indeterminateSizeStyles[size],
-        state === "indeterminate" && boxStyles.indeterminateMarkVisible,
-      ],
-    ),
-  );
+    );
 };
 
 /**
@@ -394,6 +402,7 @@ export const checkboxBox = <M>(
   checkbox: CheckboxParts,
   button: ElementOf<M, "button">,
   size: CheckboxInputSize,
+  isLoading = false,
 ) => {
   const state = checkbox.indeterminate
     ? "indeterminate"
@@ -407,8 +416,13 @@ export const checkboxBox = <M>(
     styles.checkboxWrapper,
     !checkbox.disabled && styles.indicatorPressOverlay,
   ]).children(
-    themed === undefined
-      ? drawBox(h, withStyleX(control, focusOutlineStyles.focusVisible), look)
+    themed === undefined || isLoading
+      ? drawBox(
+          h,
+          withStyleX(control, focusOutlineStyles.focusVisible),
+          look,
+          isLoading,
+        )
       : indicatorControl(
           h,
           control,
@@ -442,6 +456,7 @@ export const CheckboxInput = <M>(
       Checkbox.Checkbox(h, {
         props: {
           ...props.props,
+          readOnly: props.isLoading === true || props.props.readOnly,
           disabled: field.disabled,
           required: props.isRequired === true && props.isOptional !== true,
         },
@@ -474,6 +489,7 @@ export const CheckboxInput = <M>(
                   checkbox,
                   field.control(h.button).attr("aria-describedby", describedBy),
                   size,
+                  props.isLoading,
                 ),
                 withStyleX(elementOf(h, "div"), styles.labelWrapper).children(
                   fieldLabel(h, field, {

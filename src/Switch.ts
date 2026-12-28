@@ -27,11 +27,14 @@ import * as Field from "effect/ui/kit/Field";
 import * as KitSwitch from "effect/ui/kit/Switch";
 
 import {
+  disabledHelp,
   fieldLabel,
+  type FieldLabelIcon,
   type FieldLookStatusType,
   fieldStatus,
   type FormLayoutDefaults,
 } from "./fieldParts.ts";
+import { Icon } from "./Icon.ts";
 import {
   cssSize,
   elementOf,
@@ -249,6 +252,10 @@ const styles = stylex.create({
 
 /** The props that draw the switch, with Astryx's names and values. */
 export interface SwitchLookProps {
+  readonly labelTooltip?: string | undefined;
+  readonly disabledMessage?: string | undefined;
+  readonly labelIcon?: FieldLabelIcon | undefined;
+
   /** Names the switch; always drawn, visually hidden when `isLabelHidden`. */
   readonly label: string;
   readonly isLabelHidden?: boolean | undefined;
@@ -329,18 +336,6 @@ export const SwitchOmittedProps = {
     rule: "kit-owns-it",
     reason: "The kit's `Field` handles the switch's blur.",
   },
-  disabledMessage: {
-    rule: "out-of-scope",
-    reason: "A tooltip on the switch, which no caller in the app shows.",
-  },
-  labelTooltip: {
-    rule: "out-of-scope",
-    reason: "A tooltip beside the label, which no caller in the app shows.",
-  },
-  labelIcon: {
-    rule: "out-of-scope",
-    reason: "An icon before the label, which no caller in the app shows.",
-  },
 } satisfies OmittedProps;
 
 /**
@@ -367,6 +362,12 @@ export const Switch = <M>(h: Html.H<M>, props: SwitchProps<M>) => {
     },
     view: (field) => {
       const isDisabled = field.disabled;
+      const help = disabledHelp(
+        h,
+        "switch",
+        props.key ?? props.label,
+        isDisabled ? props.disabledMessage : undefined,
+      );
       const { describedBy, box } = fieldStatus(h, field, {
         id: statusId,
         error: props.error,
@@ -399,7 +400,11 @@ export const Switch = <M>(h: Html.H<M>, props: SwitchProps<M>) => {
             ],
           )
             .attr("aria-busy", isLoading ? "true" : undefined)
-            .attr("aria-describedby", describedBy)
+            .attr(
+              "aria-describedby",
+              [describedBy, help.descriptionId].filter(Boolean).join(" ") ||
+                undefined,
+            )
             .children(
               withStyleX(
                 withThemeProps(parts.thumb(h.span), "switch-thumb", { size }),
@@ -422,6 +427,9 @@ export const Switch = <M>(h: Html.H<M>, props: SwitchProps<M>) => {
         fieldLabel(h, field, {
           element: withThemeProps(field.label(h.label), "switch-label", {}),
           look: props,
+          icon:
+            props.labelIcon !== undefined &&
+            Icon(h, { icon: props.labelIcon, size: "sm", color: "inherit" }),
           isDisabled,
         }),
       );
@@ -434,18 +442,21 @@ export const Switch = <M>(h: Html.H<M>, props: SwitchProps<M>) => {
         {
           width: cssSize(props.width),
         },
-      ).children(
-        withStyleX(elementOf(h, "div"), [
-          styles.container,
-          isLabelHidden && styles.containerLabelHidden,
-          labelSpacing === "spread" && styles.containerSpread,
-          !isDisabled && switchScope,
-        ]).children(
-          labelPosition === "start" ? labelElement : control,
-          labelPosition === "start" ? control : labelElement,
-        ),
-        box,
-      );
+      )
+        .attrs(help.attrs)
+        .children(
+          withStyleX(elementOf(h, "div"), [
+            styles.container,
+            isLabelHidden && styles.containerLabelHidden,
+            labelSpacing === "spread" && styles.containerSpread,
+            !isDisabled && switchScope,
+          ]).children(
+            labelPosition === "start" ? labelElement : control,
+            labelPosition === "start" ? control : labelElement,
+          ),
+          box,
+          help.tooltip,
+        );
     },
   });
 };

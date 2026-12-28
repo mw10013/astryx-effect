@@ -11,8 +11,7 @@
  * with `parent` is the kit's parent checkbox, where Astryx takes a standalone
  * item's `isChecked` and `onCheck`.
  *
- * Left out: `aria-label` on an item, whose label names it; the pending
- * spinner; the touch press paint and hit band; a click on the row's padding or
+ * Left out: `aria-label` on an item, whose label names it; the touch press paint and hit band; a click on the row's padding or
  * `endContent` toggling it; a required group's native validity, so
  * `isRequired` only marks the label; the disabled message's tooltip, which is
  * a `title` on the group instead.
@@ -166,6 +165,8 @@ export const CheckboxListOmittedProps = {
 
 /** The props that draw a row, with Astryx's names and values. */
 export interface CheckboxListItemLookProps<M, R = never> {
+  readonly isLoading?: boolean | undefined;
+
   /** Names the row's checkbox; text stays on one line, and a node wraps. */
   readonly label: string | View.Content<M, R>;
   /** Drawn below the label, and describes the checkbox; text stays on one line. */
@@ -205,10 +206,6 @@ export const CheckboxListItemOmittedProps = {
     reason:
       "A `parent` row reports to the group, whose `Updated` carries the list.",
   },
-  isLoading: {
-    rule: "out-of-scope",
-    reason: "The spinner in the box that shows `changeAction` pending.",
-  },
 } satisfies OmittedProps;
 
 const listItem = <M, R>(
@@ -225,10 +222,10 @@ const listItem = <M, R>(
       value: item.value,
       parent: item.parent,
       disabled: item.disabled,
-      readOnly: list.props.readOnly,
+      readOnly: item.isLoading === true || list.props.readOnly,
     },
     view: (checkbox) => {
-      const isInteractive = !checkbox.readOnly;
+      const isInteractive = !list.props.readOnly;
       const isSelected =
         checkbox.checked && !checkbox.disabled && isInteractive;
       const align = item.align ?? "center";
@@ -285,6 +282,7 @@ const listItem = <M, R>(
                     "aria-describedby": descriptionId,
                   }),
               density === "compact" ? "sm" : "md",
+              item.isLoading,
             ),
           ),
           withStyleX(elementOf(h, "span"), [

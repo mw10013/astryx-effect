@@ -333,6 +333,9 @@ export interface DateRangePreset {
 /** The props that draw the field, with Astryx's names and values. */
 export interface DateRangeInputLookProps
   extends FieldLookProps, Pick<CalendarLookProps, "dateConstraints"> {
+  readonly labelTooltip?: string | undefined;
+  readonly disabledMessage?: string | undefined;
+
   /** `md` by default. */
   readonly size?: DateRangeInputSize | undefined;
   /** The button's text while there is no range; "Select date range" by default. */
@@ -398,14 +401,6 @@ export const DateRangeInputOmittedProps = {
   calendar: {
     rule: "out-of-scope",
     reason: "The port draws Gregorian months only.",
-  },
-  disabledMessage: {
-    rule: "out-of-scope",
-    reason: "A tooltip on the field, which no caller in the app shows.",
-  },
-  labelTooltip: {
-    rule: "out-of-scope",
-    reason: "A tooltip beside the label, which no caller in the app shows.",
   },
   presentation: {
     rule: "out-of-scope",
@@ -493,6 +488,7 @@ export const DateRangeInput = <M>(
       return TextField(h, {
         id: "date-range-input",
         key: options.key,
+        disabledMessage: options.disabledMessage,
         look: options,
         props: { disabled, invalid },
         error: options.error,

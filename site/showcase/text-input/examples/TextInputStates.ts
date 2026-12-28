@@ -19,6 +19,7 @@ export const TextInputStates = Html.component({
     VStack(h, { gap: 4, width: 320 }).children(
       TextInput(h, {
         key: "city",
+        labelTooltip: "Your billing address determines your tax rate.",
         label: "City",
         isOptional: true,
         placeholder: "London",
@@ -27,12 +28,14 @@ export const TextInputStates = Html.component({
       }),
       TextInput(h, {
         key: "id",
+        isLoading: true,
         label: "Account ID",
         isReadOnly: true,
         props: { value: "acct_4821" },
       }),
       TextInput(h, {
         key: "plan",
+        disabledMessage: "Only the account owner can change plans.",
         label: "Plan",
         description: "Change it from billing",
         props: { value: "Team", disabled: true },

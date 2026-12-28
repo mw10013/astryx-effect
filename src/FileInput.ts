@@ -241,6 +241,9 @@ const statusBorderStyles = stylex.create({
 
 /** The props that draw the file input, with Astryx's names and values. */
 export interface FileInputLookProps extends FieldLookProps {
+  readonly labelTooltip?: string | undefined;
+  readonly disabledMessage?: string | undefined;
+
   /** `input`, a row like a text field, by default; `dropzone`, a tall box. */
   readonly mode?: FileInputMode | undefined;
   /** The row's height in `input` mode, as the other fields'; `md` by default. */
@@ -300,14 +303,6 @@ export const FileInputOmittedProps = {
     rule: "kit-owns-it",
     reason: "`FileDrop`'s and `Field`'s `props.disabled`.",
   },
-  disabledMessage: {
-    rule: "out-of-scope",
-    reason: "A tooltip on the field, which no caller in the app shows.",
-  },
-  labelTooltip: {
-    rule: "out-of-scope",
-    reason: "A tooltip beside the label, which no caller in the app shows.",
-  },
   containerClassName: {
     rule: "kit-owns-it",
     reason: "`containerXstyle` takes StyleX styles.",
@@ -349,6 +344,7 @@ export const FileInput = <M>(h: Html.H<M>, props: FileInputProps<M>) => {
       TextField(h, {
         id: "file-input",
         key: props.key,
+        disabledMessage: props.disabledMessage,
         look: {
           ...props,
           statusVariant:

@@ -56,6 +56,11 @@ const TEXT_INPUT_SIZES = [
 ] as const satisfies readonly TextInputSize[];
 
 export const cases: readonly Case[] = [
+  {
+    id: "text-input-help-or-busy",
+    width: W,
+    node: textInput({ isLoading: true, labelTooltip: "Billing address" }),
+  },
   ...TEXT_INPUT_SIZES.map((size) => ({
     id: `text-input-size-${size}`,
     width: W,

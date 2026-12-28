@@ -13,8 +13,7 @@
  * `effect/ui/kit/Combobox` document it. The port holds only whether the list
  * shows and the search's text, which it passes on.
  *
- * Left out: option actions; the bottom sheet; `disabledMessage` and
- * `labelTooltip`; `statusVariant: 'tooltip'`, which hides the status message
+ * Left out: option actions; the bottom sheet; `statusVariant: 'tooltip'`, which hides the status message
  * behind hover and focus; use `attached` or `detached` (#146).
  */
 
@@ -311,6 +310,9 @@ const HeldMultiSelector = makeHeldSelector("AstryxMultiSelector", true);
 
 /** The props that draw the field and its list, with Astryx's names and values. */
 export interface MultiSelectorLookProps extends FieldLookProps {
+  readonly labelTooltip?: string | undefined;
+  readonly disabledMessage?: string | undefined;
+
   /** The values to pick from, with dividers and sections between them. */
   readonly options: readonly MultiSelectorOption[];
   /** The box's text while nothing is selected; "Select…" by default. */
@@ -400,14 +402,6 @@ export const MultiSelectorOmittedProps = {
   },
   isReadOnly: { rule: "kit-owns-it", reason: "The kit's `props.readOnly`." },
   htmlName: { rule: "kit-owns-it", reason: "The kit's `props.name`." },
-  disabledMessage: {
-    rule: "out-of-scope",
-    reason: "A tooltip on the field, which no caller in the app shows.",
-  },
-  labelTooltip: {
-    rule: "out-of-scope",
-    reason: "A tooltip beside the label, which no caller in the app shows.",
-  },
   renderOption: {
     rule: "react-runtime",
     reason: "A React render function; an option draws its `label`.",
@@ -615,6 +609,7 @@ export const MultiSelector = <M>(
       TextField(h, {
         id: "multi-selector",
         key: options.key,
+        disabledMessage: options.disabledMessage,
         // A borderless box keeps its message apart, as Astryx's does.
         look: {
           ...options,

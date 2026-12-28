@@ -361,6 +361,9 @@ const tooltipStyles = stylex.create({
 
 /** The props that draw the slider, with Astryx's names and values. */
 export interface SliderLookProps extends Omit<FieldLookProps, "statusVariant"> {
+  readonly labelTooltip?: string | undefined;
+  readonly disabledMessage?: string | undefined;
+
   /** Formats the value for the tooltip, the text and `aria-valuetext`. */
   readonly formatValue?: ((value: number) => string) | undefined;
   /** `tooltip`, the default, shows the value over the thumb; `text` beside the track. */
@@ -407,14 +410,6 @@ export const SliderOmittedProps = {
   isDisabled: {
     rule: "kit-owns-it",
     reason: "The kit's `Slider`'s and `Field`'s `props.disabled`.",
-  },
-  disabledMessage: {
-    rule: "out-of-scope",
-    reason: "A tooltip on the slider, which no caller in the app shows.",
-  },
-  labelTooltip: {
-    rule: "out-of-scope",
-    reason: "A tooltip beside the label, which no caller in the app shows.",
   },
   containerClassName: {
     rule: "kit-owns-it",
@@ -478,6 +473,7 @@ export const Slider = <M>(h: Html.H<M>, props: SliderProps<M>) => {
   const field = {
     id: "slider",
     key: props.key,
+    disabledMessage: props.disabledMessage,
     look: { ...props, statusVariant: "detached" },
     props: props.props,
     error: props.error,

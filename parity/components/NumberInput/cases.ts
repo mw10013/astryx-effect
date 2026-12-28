@@ -31,6 +31,11 @@ const numberInput = ({ props, ...look }: NumberInputCase = {}): Node => ({
 const SIZES = ["sm", "md", "lg"] as const satisfies readonly NumberInputSize[];
 
 export const cases: readonly Case[] = [
+  {
+    id: "number-input-help-or-busy",
+    width: W,
+    node: numberInput({ labelIcon: "info" }),
+  },
   ...SIZES.flatMap((size) => [
     {
       id: `number-input-size-${size}`,

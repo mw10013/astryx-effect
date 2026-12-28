@@ -35,6 +35,7 @@ import { clearButton } from "./clearButton.ts";
 import {
   attachedStatusIcon,
   type FieldControl,
+  type FieldLabelIcon,
   type FieldLookProps,
   type FieldStatusType,
   statusBoxStyles,
@@ -188,6 +189,10 @@ const stepperSizeStyles = stylex.create({
 
 /** The props that draw the field, with Astryx's names and values. */
 export interface NumberInputLookProps extends FieldLookProps {
+  readonly labelTooltip?: string | undefined;
+  readonly disabledMessage?: string | undefined;
+  readonly labelIcon?: FieldLabelIcon | undefined;
+
   /** `md` by default. */
   readonly size?: NumberInputSize | undefined;
   readonly placeholder?: string | undefined;
@@ -281,18 +286,6 @@ export const NumberInputOmittedProps = {
   onBlur: {
     rule: "kit-owns-it",
     reason: "The kit's `Committed` reports a blur.",
-  },
-  disabledMessage: {
-    rule: "out-of-scope",
-    reason: "A tooltip on the field, which no caller in the app shows.",
-  },
-  labelTooltip: {
-    rule: "out-of-scope",
-    reason: "A tooltip beside the label, which no caller in the app shows.",
-  },
-  labelIcon: {
-    rule: "out-of-scope",
-    reason: "The icon before the label, which no caller in the app shows.",
   },
   containerClassName: {
     rule: "kit-owns-it",
@@ -470,6 +463,7 @@ export const NumberInput = <M>(h: Html.H<M>, props: NumberInputProps<M>) => {
   return TextField(h, {
     id: "number-input",
     key: props.key,
+    disabledMessage: props.disabledMessage,
     look: props,
     props: props.props,
     error: props.error,

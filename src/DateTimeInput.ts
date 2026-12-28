@@ -81,6 +81,9 @@ export interface DateTimeInputLookProps
   extends
     Omit<FieldLookProps, "statusVariant">,
     Pick<CalendarLookProps, "dateConstraints"> {
+  readonly labelTooltip?: string | undefined;
+  readonly disabledMessage?: string | undefined;
+
   /** `md` by default. */
   readonly size?: DateTimeInputSize | undefined;
   /** The date input's text while it is empty; "Select a date" by default. */
@@ -189,14 +192,6 @@ export const DateTimeInputOmittedProps = {
     rule: "out-of-scope",
     reason: "Deprecated for `presentation`.",
   },
-  disabledMessage: {
-    rule: "out-of-scope",
-    reason: "A tooltip on the field, which no caller in the app shows.",
-  },
-  labelTooltip: {
-    rule: "out-of-scope",
-    reason: "A tooltip beside the label, which no caller in the app shows.",
-  },
   containerClassName: {
     rule: "kit-owns-it",
     reason: "`containerXstyle` takes StyleX styles.",
@@ -261,6 +256,7 @@ export const DateTimeInput = <M>(
           TextField(h, {
             id: "date-time-input",
             key: options.key,
+            disabledMessage: options.disabledMessage,
             look: { ...options, statusVariant: "detached" },
             props: { disabled: props.disabled, invalid },
             error: options.error,

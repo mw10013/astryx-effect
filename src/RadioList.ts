@@ -26,8 +26,8 @@
  * is.
  *
  * Left out: `aria-label` on an item, whose label is text; the touch hit band
- * and the press controller's paint (the `:active` fill stays); the label's
- * info tip; the disabled message's tooltip, which is a `title` on the group
+ * and the press controller's paint (the `:active` fill stays); the
+ * disabled message's tooltip, which is a `title` on the group
  * instead.
  */
 
@@ -285,6 +285,8 @@ export interface RadioListLookProps extends Omit<
   FieldLookProps,
   "statusVariant"
 > {
+  readonly labelTooltip?: string | undefined;
+
   /** `vertical` by default. */
   readonly orientation?: RadioListOrientation | undefined;
   /** The radios' size, `md` by default. */
@@ -327,10 +329,6 @@ export const RadioListOmittedProps = {
   },
   isDisabled: { rule: "kit-owns-it", reason: "The kit's `props.disabled`." },
   htmlName: { rule: "kit-owns-it", reason: "The kit's `props.name`." },
-  labelTooltip: {
-    rule: "out-of-scope",
-    reason: "A tooltip beside the label, which no caller in the app shows.",
-  },
   containerClassName: {
     rule: "kit-owns-it",
     reason: "`containerXstyle` takes StyleX styles.",

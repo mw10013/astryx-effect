@@ -11,7 +11,7 @@
  * value shows as Astryx's token over the input until the input has focus.
  *
  * Left out: async and debounced search; the `menu` slot; selecting the text
- * when editing starts; `disabledMessage` and `labelTooltip`;
+ * when editing starts;
  * `statusVariant: 'tooltip'`, which hides the status message behind hover and
  * focus; use `attached` or `detached` (#146).
  */
@@ -375,6 +375,9 @@ type EventOf<Tag extends (typeof TypeaheadEvents.Type)["_tag"]> = Extract<
 
 /** The props that draw the field, with Astryx's names and values. */
 export interface TypeaheadLookProps<M> extends FieldLookProps {
+  readonly labelTooltip?: string | undefined;
+  readonly disabledMessage?: string | undefined;
+
   /** `md` by default. */
   readonly size?: TypeaheadSize | undefined;
   /** The glyph drawn before the input, such as `svg(Search)`. */
@@ -446,14 +449,6 @@ export const TypeaheadOmittedProps = {
   isDisabled: {
     rule: "kit-owns-it",
     reason: "The kit's and `Field`'s `props.disabled`.",
-  },
-  disabledMessage: {
-    rule: "out-of-scope",
-    reason: "A tooltip on the field, which no caller in the app shows.",
-  },
-  labelTooltip: {
-    rule: "out-of-scope",
-    reason: "A tooltip beside the label, which no caller in the app shows.",
   },
   debounceMs: {
     rule: "out-of-scope",
@@ -757,6 +752,7 @@ export const Typeahead = <M>(h: Html.H<M>, options: TypeaheadOptions<M>) => {
   return TextField(h, {
     id: "typeahead",
     key: options.key,
+    disabledMessage: options.disabledMessage,
     look: options,
     props: options.props,
     error: options.error,

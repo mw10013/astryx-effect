@@ -11,7 +11,7 @@
  * on, and the width of `endContent`, which the tokens keep clear of.
  *
  * Left out: async and debounced search; `tokenOverflowBehavior`; the bottom
- * sheet; `disabledMessage` and `labelTooltip`; `statusVariant: 'tooltip'`, which
+ * sheet; `statusVariant: 'tooltip'`, which
  * hides the status message behind hover and focus; use `attached` or
  * `detached` (#146).
  */
@@ -331,6 +331,9 @@ type HeldOptions<M> = Parameters<typeof HeldTokenizer<M>>[1];
 
 /** The props that draw the field, with Astryx's names and values. */
 export interface TokenizerLookProps<M> extends FieldLookProps {
+  readonly labelTooltip?: string | undefined;
+  readonly disabledMessage?: string | undefined;
+
   /** `md` by default. */
   readonly size?: TokenizerSize | undefined;
   /** A glyph, or a registered name, before the tokens. */
@@ -433,14 +436,6 @@ export const TokenizerOmittedProps = {
       "A React render function around the list, or a dialog in its place.",
   },
   handleRef: sharedOmissions.ref,
-  disabledMessage: {
-    rule: "out-of-scope",
-    reason: "A tooltip on the field, which no caller in the app shows.",
-  },
-  labelTooltip: {
-    rule: "out-of-scope",
-    reason: "A tooltip beside the label, which no caller in the app shows.",
-  },
   debounceMs: {
     rule: "out-of-scope",
     reason:
@@ -498,6 +493,7 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
   return TextField(h, {
     id: "tokenizer",
     key: options.key,
+    disabledMessage: options.disabledMessage,
     look: options,
     props: options.props,
     error: options.error,

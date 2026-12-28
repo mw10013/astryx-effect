@@ -51,3 +51,52 @@ it("rings a status field while its editor has focus, not its other buttons", asy
     );
   }
 }, 60_000);
+
+it("labels a custom control and exposes help and pending states", async () => {
+  const page = await newPage();
+  await page.goto("/?help");
+  await page.getByText("Owner", { exact: true }).click();
+  await page.locator("#owner:focus").waitFor();
+  const tip = page.getByRole("button", { name: "About Owner" });
+  await tip.click();
+  await page
+    .getByText("This person manages billing.", { exact: true })
+    .first()
+    .waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByText("Region", { exact: true }).hover();
+  await page
+    .locator(".astryx-tooltip")
+    .filter({ hasText: "Set by your organization" })
+    .waitFor();
+  const code = page.getByRole("textbox", { name: "Team Code" });
+  await code.hover();
+  await page
+    .locator(".astryx-tooltip")
+    .filter({ hasText: "Managed centrally" })
+    .waitFor();
+
+  assert.include(
+    await code.evaluate(
+      (node) =>
+        node
+          .getAttribute("aria-describedby")
+          ?.split(" ")
+          .map(
+            (id) => document.querySelector(`#${CSS.escape(id)}`)?.textContent,
+          )
+          .join(" ") ?? "",
+    ),
+    "Managed centrally",
+  );
+  const box = page.getByRole("checkbox", { name: "Lock" });
+  await box.press("Space");
+  assert.equal(await box.getAttribute("aria-checked"), "false");
+  assert.equal(await box.getAttribute("aria-busy"), "true");
+  assert.equal(
+    await page
+      .getByRole("textbox", { name: "Comment" })
+      .getAttribute("aria-busy"),
+    "true",
+  );
+}, 60_000);
