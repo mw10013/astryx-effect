@@ -72,7 +72,7 @@ export const showcase: ShowcasePage = {
       id: "row-press",
       title: "Press a row to open it",
       description:
-        "rowPress sends the pressed row's item, and currentKey marks the row whose details show. The rows are one tab stop: the arrow keys, Home and End move between them, and Enter opens one.",
+        "rowPress sends the pressed row's item, and currentKey marks the row whose details show. The rows are one tab stop: the arrow keys, Home and End move between them, and Enter opens one. getRowRef names each row, so closing the details gives the focus back to theirs.",
       file: "TableRowPress",
     },
     {

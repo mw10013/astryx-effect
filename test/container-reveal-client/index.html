@@ -1,0 +1,60 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>containerReveal</title>
+  </head>
+  <body style="margin: 0">
+    <div id="mounted"></div>
+    <script type="module">
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+
+      import { Button } from "../../src/Button.ts";
+      import {
+        containerReveal,
+        revealedContent,
+      } from "../../src/containerReveal.ts";
+      import { HStack } from "../../src/HStack.ts";
+      import { mount } from "../mount.ts";
+
+      const row = (h, name, options, content) =>
+        HStack(h, { height: 40, xstyle: containerReveal(options) })
+          .attr("data-row", name)
+          .children(
+            h.span.children(name),
+            HStack(h, { xstyle: revealedContent() })
+              .attr("data-content", name)
+              .children(Button(h, { label: `Edit ${name}` })),
+            HStack(h, { xstyle: revealedContent({ isRevealInverted: true }) })
+              .attr("data-inverted", name)
+              .children("Date"),
+            content,
+          );
+
+      const Rows = Html.component({
+        name: "Rows",
+        model: Schema.Struct({}),
+        message: Schema.Never,
+      }).make({
+        init: () => ({}),
+        update: ($) => $.model,
+        view: (h) =>
+          h.div.children(
+            h.div.style({ height: "40px" }).children("Above"),
+            row(h, "plain"),
+            row(h, "slow", { hoverDelay: 600 }),
+            row(h, "outer", {}, row(h, "inner")),
+            row(h, "held", { forceState: "inactive" }),
+            HStack(h, { xstyle: revealedContent() })
+              .attr("data-content", "loose")
+              .children("Outside a container"),
+          ),
+      });
+      mount(Rows);
+    </script>
+  </body>
+</html>

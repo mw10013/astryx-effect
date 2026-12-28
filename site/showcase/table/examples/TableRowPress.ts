@@ -2,12 +2,16 @@ import * as stylex from "@stylexjs/stylex";
 import { Card } from "astryx-effect/Card.ts";
 import { Heading } from "astryx-effect/Heading.ts";
 import { HStack } from "astryx-effect/HStack.ts";
+import { Icon } from "astryx-effect/Icon.ts";
+import { IconButton } from "astryx-effect/IconButton.ts";
 import { MetadataList } from "astryx-effect/MetadataList.ts";
 import { proportional, Table } from "astryx-effect/Table.ts";
 import { Text } from "astryx-effect/Text.ts";
 import { VStack } from "astryx-effect/VStack.ts";
 import * as Schema from "effect/Schema";
+import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
+import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as UiSchema from "effect/ui/UiSchema";
 
 const CONTACTS = [
@@ -50,8 +54,11 @@ const styles = stylex.create({
   details: { flexBasis: 240, flexGrow: 1 },
 });
 
+const ContactRow = Html.ref("ContactRow", "tr");
+
 const TableRowPressMessage = UiSchema.TaggedEnum({
   PressedContact: { id: Schema.String },
+  PressedClose: { id: Schema.String },
 });
 
 export const TableRowPress = Html.component({
@@ -60,8 +67,14 @@ export const TableRowPress = Html.component({
   message: TableRowPressMessage,
 }).make({
   init: () => ({ openId: "ines" }),
-  update: ($, { id }) =>
-    $.evolve({ openId: (openId) => (openId === id ? null : id) }),
+  update: {
+    PressedContact: ($, { id }) =>
+      $.evolve({ openId: (openId) => (openId === id ? null : id) }),
+    PressedClose: ($, { id }) =>
+      $.evolve({ openId: null }).run(
+        HtmlCommand.focus(ContactRow.at(id), () => Component.noop),
+      ),
+  },
   view: (h, model) => {
     const open = CONTACTS.find(({ id }) => id === model.openId);
     return HStack(h, { gap: 4, wrap: "wrap", width: "100%" }).children(
@@ -70,6 +83,7 @@ export const TableRowPress = Html.component({
           data: CONTACTS,
           idKey: "id",
           hasHover: true,
+          getRowRef: ({ id }) => ContactRow.at(id),
           "aria-label": "Contacts",
           rowPress: {
             currentKey: model.openId,
@@ -87,8 +101,17 @@ export const TableRowPress = Html.component({
               "Press a contact to see the details.",
             )
           : VStack(h, { gap: 3 }).children(
-              Heading(h, { level: 4, accessibilityLevel: 3 }).children(
-                open.name,
+              HStack(h, { hAlign: "between", vAlign: "center" }).children(
+                Heading(h, { level: 4, accessibilityLevel: 3 }).children(
+                  open.name,
+                ),
+                IconButton(h, {
+                  label: `Close ${open.name}`,
+                  variant: "ghost",
+                  size: "sm",
+                  icon: Icon(h, { icon: "close", size: "sm" }),
+                  onPress: TableRowPressMessage.PressedClose({ id: open.id }),
+                }),
               ),
               MetadataList(h, { label: { width: 80 } }, [
                 { label: "Role", children: open.role },

@@ -9,7 +9,9 @@
     <div id="mounted"></div>
     <script type="module">
       import * as Schema from "effect/Schema";
+      import * as Component from "effect/ui/Component";
       import * as Html from "effect/ui/html/Html";
+      import * as HtmlCommand from "effect/ui/html/HtmlCommand";
       import * as UiSchema from "effect/ui/UiSchema";
 
       import "@astryxdesign/core/reset.css";
@@ -41,10 +43,13 @@
             : undefined,
       }));
 
+      const TaskRow = Html.ref("TaskRow", "tr");
+
       const Keys = Schema.Array(Schema.String);
       const Message = UiSchema.TaggedEnum({
         ChangedKeys: { field: Schema.String, keys: Keys },
         PressedTask: { id: Schema.String },
+        PressedFocusTask: { id: Schema.String },
         RemovedTask: { id: Schema.String },
         SetPopover: { open: Schema.Boolean },
         ChangedNote: { note: Schema.String },
@@ -83,6 +88,8 @@
             current: id,
             presses: $.model.presses + 1,
           }),
+          PressedFocusTask: ($, { id }) =>
+            $.run(HtmlCommand.focus(TaskRow.at(id), () => Component.noop)),
           RemovedTask: ($, { id }) => ({
             ...$.model,
             removed: [...$.model.removed, id],
@@ -98,6 +105,7 @@
             "aria-label": "Tasks",
             data: TASKS.filter(({ id }) => !model.removed.includes(id)),
             idKey: "id",
+            getRowRef: ({ id }) => TaskRow.at(id),
             isStriped: has("striped"),
             columns: [
               {
@@ -240,6 +248,10 @@
               .style({ width: "600px", height: has("windowed") ? "400px" : "" })
               .children(table),
             h.button.attr("type", "button").children("After"),
+            Button(h, {
+              label: "Focus Task 4",
+              onPress: Message.PressedFocusTask({ id: "t4" }),
+            }),
             h.output.children(
               JSON.stringify({
                 selected: model.selected,
