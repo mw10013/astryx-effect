@@ -263,7 +263,6 @@ const currentActive = (plot: Layout, active: ChartActive | null) =>
     ? active
     : null;
 
-/** `index` as a row target, or `null` where the chart draws no such row. */
 const sharedActive = (
   plot: Layout,
   index: number | null | undefined,
@@ -274,7 +273,6 @@ const sharedActive = (
     : { index: column.index, series: column.series, mode: "row" };
 };
 
-/** The event for a move from one active point to the next, none on one row. */
 const activeChange = (
   before: ChartActive | null,
   after: ChartTarget | null,

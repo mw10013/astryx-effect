@@ -52,7 +52,6 @@ const GROUP_ICON: Record<GroupId, Glyph> = {
 interface Account {
   readonly id: string;
   readonly name: string;
-  /** The daily drift its history follows, as a fraction. */
   readonly trend: number;
 }
 
@@ -222,7 +221,6 @@ const TOTALS = {
   investments: sum(INVESTMENTS, (account) => account.marketValueCents),
 };
 
-/** Card balances are owed, so they come off the total. */
 const NET_CENTS =
   TOTALS.bank + TOTALS.processors + TOTALS.investments - TOTALS.cards;
 
@@ -245,7 +243,6 @@ const RANGE_DAYS: Record<Range, number> = {
   "1W": 7,
   "1M": 30,
   "3M": 90,
-  // The days from January 1 to `TODAY`.
   YTD: 273,
   "1Y": 365,
 };
@@ -269,10 +266,7 @@ const seedOf = (id: string) => {
   return hash >>> 0 || 1;
 };
 
-/**
- * A year of daily cents for each account, walked back from its figure today,
- * so the last point is the number in its row.
- */
+/** Walked back from today's figure, so the last point is the number in its row. */
 const historyOf = <T extends Account>(
   rows: readonly T[],
   pick: (row: T) => number,
@@ -325,7 +319,6 @@ const TableCollapsibleMessage = UiSchema.TaggedEnum({
   PressedToggleAll: {},
   PickedRange: { range: Range },
   Sorted: { group: GroupId, sort: SortState },
-  /** The day pointed at in one of the group's charts. */
   PointedAt: {
     group: GroupId,
     row: Schema.String,
@@ -335,7 +328,6 @@ const TableCollapsibleMessage = UiSchema.TaggedEnum({
 });
 type Message = typeof TableCollapsibleMessage.Type;
 
-// Below this the widest table's fixed columns leave its names no room.
 const COMPACT_BELOW = 720;
 
 const styles = stylex.create({
@@ -389,7 +381,6 @@ const moneyColumn = <T extends Account>(
   renderCell: (row) => figure(h, cents(row)),
 });
 
-/** A change's direction, and whether it is good: a balance owed is not. */
 const changeLook = (id: string, range: Range, isLiability: boolean) => {
   const percent = changeOf(id, range);
   const isUp = percent >= 0;
@@ -427,7 +418,6 @@ interface Headline {
   readonly header: string;
 }
 
-/** The phone's second column: the group's figure, its change beneath. */
 const compactColumn = <T extends Account>(
   h: Html.H<Message>,
   range: Range,
@@ -475,7 +465,6 @@ const utilization = (h: Html.H<Message>, card: CreditCard) => {
   );
 };
 
-/** One group: the figure it is headed by, its columns and how they sort. */
 interface Group<T extends Account> {
   readonly id: GroupId;
   readonly title: string;
@@ -486,13 +475,11 @@ interface Group<T extends Account> {
   readonly headline: Headline;
   readonly middle: readonly Column<T>[];
   readonly comparators: Readonly<Record<string, TableSortComparator<T>>>;
-  /** The figure is money owed, so a rise is bad. */
   readonly isLiability?: boolean;
 }
 
 const byName = (a: Account, b: Account) => a.name.localeCompare(b.name, "en");
 
-/** Every group and every row's chart, the page's own idea of all open. */
 const isEverythingOpen = (model: {
   readonly openGroups: readonly GroupId[];
   readonly openRows: readonly string[];
@@ -515,7 +502,6 @@ export const TableCollapsible = Html.component({
     pointed: Schema.NullOr(
       Schema.Struct({ group: GroupId, row: Schema.String, day: Schema.Int }),
     ),
-    /** The content's width, `null` until the browser measures it. */
     width: Schema.NullOr(Schema.Number),
   }),
   message: TableCollapsibleMessage,
@@ -606,7 +592,6 @@ export const TableCollapsible = Html.component({
             }),
           ],
           height: 132,
-          // Room at the ends for half of the first and last dates.
           margin: { top: 4, right: 24, bottom: 24, left: 24 },
           yDomain: [Math.min(...values), Math.max(...values)],
           axes: [{ position: "bottom", maxTicks: 5, showAxisLine: false }],
