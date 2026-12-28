@@ -1,7 +1,7 @@
 import { Button } from "astryx-effect/Button.ts";
 import { AlertDialog, DialogHeader } from "astryx-effect/Dialog.ts";
 import { HStack } from "astryx-effect/HStack.ts";
-import { Layout, LayoutContent, LayoutFooter } from "astryx-effect/Layout.ts";
+import { Layout, LayoutFooter } from "astryx-effect/Layout.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as KitDialog from "effect/ui/kit/Dialog";
@@ -45,10 +45,9 @@ export const AlertDialogConfirm = Html.component({
           Layout(h, {
             header: DialogHeader(h, dialog, {
               title: "Discard unsaved changes?",
+              subtitle:
+                "The edits to this prompt since the last save are lost.",
             }),
-            content: LayoutContent(h).children(
-              "The edits to this prompt since the last save are lost.",
-            ),
             footer: LayoutFooter(
               h,
               {},

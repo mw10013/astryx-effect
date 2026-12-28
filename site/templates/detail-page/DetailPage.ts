@@ -587,10 +587,10 @@ export const DetailPage = Html.component({
           },
           (dialog) =>
             Layout(h, {
-              header: DialogHeader(h, dialog, { title: "Refund this order?" }),
-              content: LayoutContent(h).children(
-                "This demo won't refund anything.",
-              ),
+              header: DialogHeader(h, dialog, {
+                title: "Refund this order?",
+                subtitle: "This demo won't refund anything.",
+              }),
               footer: LayoutFooter(
                 h,
                 {},

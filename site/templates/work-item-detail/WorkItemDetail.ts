@@ -547,8 +547,10 @@ const deletionDialog = (h: H, { open, attachment }: Model["deletion"]) =>
     },
     (dialog) =>
       Layout(h, {
-        header: DialogHeader(h, dialog, { title: `Delete ${attachment}?` }),
-        content: LayoutContent(h).children("This demo won't delete anything."),
+        header: DialogHeader(h, dialog, {
+          title: `Delete ${attachment}?`,
+          subtitle: "This demo won't delete anything.",
+        }),
         footer: LayoutFooter(
           h,
           {},
