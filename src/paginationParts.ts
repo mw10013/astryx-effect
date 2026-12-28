@@ -88,7 +88,6 @@ const styles = stylex.create({
 });
 
 const touchStyles = stylex.create({
-  // A finger's room around a dot: 44px tall, and half the gap to the next.
   dot: {
     "::after": {
       content: { default: null, [COARSE]: '""' },
@@ -101,10 +100,7 @@ const touchStyles = stylex.create({
 
 const ChangedNews = UiSchema.TaggedEnum({ ChangedNews: {} });
 
-/**
- * Says `text` to a screen reader each time it changes, and not when it first
- * draws.
- */
+/** Announces `text` when it changes, not when it first draws. */
 export const PageNews = Html.component({
   name: "AstryxPageNews",
   props: Schema.Struct({ text: Schema.String }),
@@ -129,9 +125,8 @@ const PageBoxMessage = UiSchema.TaggedEnum({
 });
 
 /**
- * The kit's field commits on blur, so Enter leaves it and comes back. The
- * field handles its own keys, and Effect UI gives a key to the innermost
- * handler only, so a native listener reads it.
+ * The kit's field commits on blur, not on Enter. Effect UI gives a key to the
+ * innermost handler only, here the field's, so a native listener reads it.
  */
 const CommitOnEnter = Mount.makeStream(
   "AstryxPagination.CommitOnEnter",
@@ -150,12 +145,10 @@ const CommitOnEnter = Mount.makeStream(
     ),
 );
 
-/** `input`'s box: it holds what is typed until the user commits a page. */
 export const PageBox = Html.component({
   name: "AstryxPageBox",
   props: Schema.Struct({
     page: Schema.Number,
-    /** `null` while the page count is unknown, which disables the box. */
     totalPages: Schema.NullOr(Schema.Number),
     label: Schema.String,
     size: Schema.Literals(["sm", "md"]),
@@ -225,7 +218,6 @@ export const PageBox = Html.component({
   },
 });
 
-/** `dots`: a radio per page. */
 export const pageDots = <M>(
   h: Html.H<M>,
   props: {

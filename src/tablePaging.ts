@@ -103,7 +103,6 @@ export const pageControls = <M>(
     (position !== side && position !== "both") ||
     (totalPages === 1 &&
       pagination.hasMore !== true &&
-      // Without its select, a page size that fits every row would be final.
       (pagination.pageSizeOptions ?? []).length === 0)
   )
     return null;
