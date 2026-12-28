@@ -134,14 +134,6 @@ export const itemStyles = stylex.create({
     textDecoration: "none",
     outline: "none",
   },
-  // Not Astryx's: the button's `::after` covers the row.
-  stretched: {
-    "::after": {
-      content: '""',
-      position: "absolute",
-      inset: 0,
-    },
-  },
   inlineContent: {
     flexDirection: "row",
     alignItems: "center",
@@ -281,7 +273,6 @@ export interface ItemProps<
   readonly onPress?: KitButtonOptions<M>["onPress"];
 }
 
-/** The Astryx props `Item` and `ListItem` both leave out. */
 export const itemActionOmissions = {
   onClick: { rule: "kit-owns-it", reason: "The kit `Button`'s `onPress`." },
   interactiveRef: {
@@ -316,17 +307,23 @@ const truncated = (content: unknown, lines: number | undefined) =>
       ? itemStyles.singleTruncate
       : [itemStyles.multiTruncate, itemStyles.lineClamp(lines)];
 
-/**
- * `Item`, which a numbered list's row asks to keep its slots in one cell
- * beside the marker (`hasMarkerColumn`), so the list can align its numbers.
- */
+const pressAreaStyles = stylex.create({
+  wholeRow: {
+    "::after": {
+      content: '""',
+      position: "absolute",
+      inset: 0,
+    },
+  },
+});
+
 export const itemRow = <M, T extends ItemElement = "div", R = never>(
   h: Html.H<M>,
   props: Omit<ItemProps<M, T, R>, "target" | "xstyle"> & {
     readonly target?: string | undefined;
     readonly xstyle?: stylex.StyleXArray<unknown>;
   },
-  hasMarkerColumn: boolean,
+  { hasMarkerColumn }: { readonly hasMarkerColumn: boolean },
 ): ElementOf<M, T, R> => {
   const align = props.align ?? "center";
   const density = props.density ?? "balanced";
@@ -367,7 +364,7 @@ export const itemRow = <M, T extends ItemElement = "div", R = never>(
     ? KitButton.Button(h, {
         element: withStyleX(elementOf(h, "button"), [
           ...actionStyles,
-          itemStyles.stretched,
+          pressAreaStyles.wholeRow,
         ])
           .attr("aria-current", current)
           .attr(FOCUS_OWNER, "")
@@ -456,4 +453,4 @@ export const itemRow = <M, T extends ItemElement = "div", R = never>(
 export const Item = <M, T extends ItemElement = "div", R = never>(
   h: Html.H<M>,
   props: ItemProps<M, T, R>,
-): ElementOf<M, T, R> => itemRow(h, props, false);
+): ElementOf<M, T, R> => itemRow(h, props, { hasMarkerColumn: false });

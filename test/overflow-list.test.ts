@@ -14,12 +14,18 @@ const open = async () => {
   return { page, errors };
 };
 
+// The page's sizes, in `overflow-list-client/index.html`.
+const GAP = 8;
+const ITEM = 60;
+const INDICATOR = 40;
+const SIBLING = 50;
+const ROOM_FOR_THREE = 3 * (ITEM + GAP) + INDICATOR + GAP + SIBLING;
+
 const resize = (page: Page, width: number) =>
   page.locator("#box").evaluate((box: HTMLElement, value) => {
     box.style.width = `${String(value)}px`;
   }, width);
 
-/** Waits until the visible items are `names`, and the indicator `more`. */
 const showsOnly = async (page: Page, names: string, more: string) => {
   const read = () =>
     page.evaluate(() => {
@@ -58,11 +64,9 @@ describe("OverflowList", () => {
     assert.strictEqual(await page.locator("output").textContent(), "");
     await page.getByLabel("Five").fill("kept");
 
-    // The sibling and its gap take 58px. Three items and the indicator need
-    // 244px of the rest.
-    await resize(page, 301);
+    await resize(page, ROOM_FOR_THREE - 1);
     await showsOnly(page, "One Two", "+3");
-    await resize(page, 302);
+    await resize(page, ROOM_FOR_THREE);
     await showsOnly(page, "One Two Three", "+2");
     await resize(page, 60);
     await showsOnly(page, "", "+5");

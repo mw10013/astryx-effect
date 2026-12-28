@@ -10,7 +10,6 @@ import type { Renderers } from "#parity/effect.ts";
 
 const ItemCaseMessage = UiSchema.TaggedEnum({ Pressed: {} });
 
-/** The row with a message for its press, which changes nothing. */
 const ItemCase = Html.component({
   name: "ItemCase",
   props: Schema.Struct({ node: Schema.Unknown }),

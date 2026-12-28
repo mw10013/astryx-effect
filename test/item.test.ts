@@ -12,7 +12,6 @@ describe("Item", () => {
     await row.click({ position: { x: 3, y: 3 } });
     await page.getByRole("button", { name: "Message Ada" }).click();
     await page.getByRole("button", { name: "Ada", exact: true }).press("Enter");
-    // The row lets the pointer through while it is disabled.
     await page
       .locator('[data-row="Grace"]')
       .click({ position: { x: 3, y: 3 }, force: true });

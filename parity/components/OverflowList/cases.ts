@@ -7,7 +7,6 @@ type OverflowListProps = Omit<
   "xstyle" | "overflowRenderer"
 >;
 
-// Each child is an item, and each host draws the indicator as a "+N" Badge.
 declare module "#parity/cases.ts" {
   interface NodeRegistry {
     readonly OverflowList: {

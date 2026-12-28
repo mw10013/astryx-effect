@@ -100,11 +100,9 @@ interface TemplateLiteral extends Node {
   }[];
 }
 
-/** The style properties that take a step of the spacing or the type scale. */
 const SCALED =
   /^(?:(?:margin|padding|scrollMargin|scrollPadding)(?:$|[A-Z])|(?:gap|rowGap|columnGap|fontSize|lineHeight|letterSpacing)$)/u;
 
-/** A length other than zero, such as `8px` or `-0.5rem`, not in a name such as `--spacing-0-5`. */
 const RAW_LENGTH =
   /(?<![\w.-])-?(?!0*\.?0+[a-z])\d*\.?\d+(?:px|rem|em|ch|lh)\b/u;
 
@@ -137,7 +135,6 @@ const rawLength = (node: Node): boolean => {
   }
 };
 
-/** `stylex.create({…})`, or a builder's `.style({…})`. */
 const isStyleCall = (node: unknown) => {
   const callee = member((node as CallLike).callee);
   return (
@@ -148,10 +145,6 @@ const isStyleCall = (node: unknown) => {
   );
 };
 
-/**
- * A style takes its spacing and type sizes from Astryx's scales:
- * `spacingVars["--spacing-2"]`, not `8`.
- */
 const scale = defineRule({
   meta: {
     type: "problem",
@@ -161,17 +154,16 @@ const scale = defineRule({
     },
   },
   create: (context) => {
-    // A component's `padding: 2` is a step, so only a style's own calls count.
-    let styleCalls = 0;
+    let styleCallDepth = 0;
     return {
       CallExpression: (node) => {
-        if (isStyleCall(node)) styleCalls += 1;
+        if (isStyleCall(node)) styleCallDepth += 1;
       },
       "CallExpression:exit": (node) => {
-        if (isStyleCall(node)) styleCalls -= 1;
+        if (isStyleCall(node)) styleCallDepth -= 1;
       },
       Property: (node) => {
-        if (styleCalls === 0) return;
+        if (styleCallDepth === 0) return;
         const { key, value } = node as unknown as Property;
         if (!isIdentifier(key)) return;
         const { name } = key as Identifier;

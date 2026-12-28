@@ -251,7 +251,7 @@ export const ListItem = <M, R = never>(
           props.xstyle,
         ],
       },
-      usesNumberColumns,
+      { hasMarkerColumn: usesNumberColumns },
     ),
     "list-item",
     {},

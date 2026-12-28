@@ -8,9 +8,6 @@ import { ringRoom, STATES, vstack, W } from "#parity/shared/cases.ts";
 const Inbox = svg(InboxSvg);
 const User = svg(UserSvg);
 
-// Text slots, a Lucide icon at the start, which each host draws as its Icon
-// at `sm`, `button` for a small Button at the end, and `isPressable` for a
-// row with a press handler.
 type ItemProps = Omit<
   ItemLookProps<never>,
   "xstyle" | "label" | "description" | "startContent" | "endContent" | "marker"

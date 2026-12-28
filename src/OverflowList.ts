@@ -84,32 +84,22 @@ const Options = Schema.Struct({
   maxRows: Schema.Number,
   collapseFrom: Schema.Literals(["start", "end"]),
   behavior: Schema.Literals(["observeSelf", "observeParent"]),
-  /** Every item's `value`, in order. */
   values: Schema.Array(Schema.String),
   hasIndicator: Schema.Boolean,
 });
 
 const Room = Schema.Struct({
-  /** The width the items can take. */
   available: Schema.Number,
-  /** The list's own inline padding and border. */
-  chrome: Schema.Number,
-  /** The gap in pixels, which follows the theme's scale. */
+  inlineInsets: Schema.Number,
   gap: Schema.Number,
-  /** The list sizes itself in its parent's flex row. */
   isInRow: Schema.Boolean,
 });
 
 const OverflowListModel = Schema.Struct({
   room: Schema.NullOr(Room),
   widths: Schema.Record(Schema.String, Schema.Number),
-  /**
-   * The widest the indicator has been. Its label changes with what it hides,
-   * so a width that could shrink could fold and unfold the list forever.
-   */
-  indicator: Schema.NullOr(Schema.Number),
-  /** The hidden items the last event named. */
-  reported: Schema.Array(Schema.String),
+  widestIndicator: Schema.NullOr(Schema.Number),
+  emittedHidden: Schema.Array(Schema.String),
 });
 
 const OverflowListMessage = UiSchema.TaggedEnum({
@@ -123,7 +113,6 @@ const OverflowListEvents = UiSchema.TaggedEnum({
   ChangedOverflow: { hidden: Schema.Array(Schema.String) },
 });
 
-/** Reports the list's room, and again when an option changes. */
 const MeasureRoom = Mount.makeStream(
   "OverflowList.MeasureRoom",
   { args: { options: Options } },
@@ -139,7 +128,7 @@ const MeasureRoom = Mount.makeStream(
             const px = (value: string) => Number(value.slice(0, -2)) || 0;
             return {
               available: width,
-              chrome:
+              inlineInsets:
                 px(style.paddingLeft) +
                 px(style.paddingRight) +
                 px(style.borderLeftWidth) +
@@ -165,10 +154,6 @@ const spanOf = (widths: readonly number[], gap: number) =>
 /** Layout snaps a width to a fraction of a pixel. */
 const SNAP = 0.05;
 
-/**
- * How many of `widths` fit in `rows` rows, `reserve` left free at the end of
- * the last one. An item wider than a whole row takes one alone.
- */
 const fitCount = (
   widths: readonly number[],
   { available, gap }: typeof Room.Type,
@@ -196,16 +181,12 @@ const fitCount = (
   return widths.length;
 };
 
-/**
- * What the measured list hides, and its widths folded and unfolded, or
- * `undefined` before every box has reported.
- */
 const foldOf = (
   options: typeof Options.Type,
   model: typeof OverflowListModel.Type,
 ) => {
-  const { room, indicator } = model;
-  if (room === null || (options.hasIndicator && indicator === null))
+  const { room, widestIndicator } = model;
+  if (room === null || (options.hasIndicator && widestIndicator === null))
     return undefined;
   const isFromStart = options.collapseFrom === "start";
   const values = isFromStart ? options.values.toReversed() : options.values;
@@ -221,32 +202,33 @@ const foldOf = (
     least,
     Math.min(options.maxVisibleItems ?? length, length),
   );
-  const reserve = indicator === null ? 0 : indicator + room.gap;
+  const reserve = widestIndicator === null ? 0 : widestIndicator + room.gap;
   const fits = (reserved: number) =>
     fitCount(widths, room, options.maxRows, reserved);
   const count =
     most === length && fits(0) === length
       ? length
       : Math.max(least, Math.min(fits(reserve), most));
-  // The width of the row that shows `shown` items.
-  const rowOf = (shown: number) =>
+  const rowWidth = (shown: number) =>
     spanOf(
       [
         ...widths.slice(0, shown),
-        ...(shown < length && indicator !== null ? [indicator] : []),
+        ...(shown < length && widestIndicator !== null
+          ? [widestIndicator]
+          : []),
       ],
       room.gap,
     );
   const hidden = new Set(values.slice(count));
   return {
     hidden: options.values.filter((value) => hidden.has(value)),
-    folded: Math.ceil(Math.min(rowOf(least), rowOf(most))) + room.chrome,
-    unfolded: rowOf(most) + room.chrome,
+    folded:
+      Math.ceil(Math.min(rowWidth(least), rowWidth(most))) + room.inlineInsets,
+    unfolded: rowWidth(most) + room.inlineInsets,
     isInRow: room.isInRow,
   };
 };
 
-/** Measures the boxes its consumer draws, and tells which of them to hide. */
 const MeasuredList = Html.component({
   name: "AstryxOverflowList",
   props: Options,
@@ -255,7 +237,12 @@ const MeasuredList = Html.component({
   events: OverflowListEvents,
   restore: false,
 }).make({
-  init: () => ({ room: null, widths: {}, indicator: null, reported: [] }),
+  init: () => ({
+    room: null,
+    widths: {},
+    widestIndicator: null,
+    emittedHidden: [],
+  }),
   update: ($, message) => {
     const { model } = $;
     const next = OverflowListMessage.match(message, {
@@ -266,14 +253,14 @@ const MeasuredList = Html.component({
       }),
       MeasuredIndicator: ({ width }) => ({
         ...model,
-        indicator: Math.max(model.indicator ?? 0, width),
+        widestIndicator: Math.max(model.widestIndicator ?? 0, width),
       }),
     });
-    const hidden = foldOf($.props, next)?.hidden ?? model.reported;
-    return hidden.length === model.reported.length &&
-      hidden.every((value, index) => value === model.reported[index])
+    const hidden = foldOf($.props, next)?.hidden ?? model.emittedHidden;
+    return hidden.length === model.emittedHidden.length &&
+      hidden.every((value, index) => value === model.emittedHidden[index])
       ? $.set(next)
-      : $.set({ ...next, reported: hidden }).emit(
+      : $.set({ ...next, emittedHidden: hidden }).emit(
           OverflowListEvents.ChangedOverflow({ hidden }),
         );
   },

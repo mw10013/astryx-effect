@@ -15,7 +15,6 @@ interface Member {
   readonly variant?: ButtonVariant | undefined;
   readonly size?: ButtonSize | undefined;
   readonly isDisabled?: boolean | undefined;
-  /** Drawn as an `IconButton`. */
   readonly icon?: string | undefined;
 }
 
