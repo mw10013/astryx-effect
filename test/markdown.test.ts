@@ -56,6 +56,29 @@ describe("Markdown", () => {
     assert.strictEqual(await citation.getAttribute("role"), "doc-noteref");
   }, 60_000);
 
+  it("makes only the table that scrolls a tab stop", async () => {
+    const page = await open();
+    const tables = region(page, "Readme").getByRole("group", { name: "Table" });
+    await page.waitForFunction(
+      (node) => node?.getAttribute("tabindex") === "0",
+      await tables.nth(1).elementHandle(),
+      { timeout: 2000 },
+    );
+    assert.deepStrictEqual(
+      await tables.evaluateAll((nodes) =>
+        nodes.map((node) => [
+          node.tabIndex,
+          node.querySelectorAll('th[scope="col"]').length,
+          node.querySelectorAll("tbody td").length,
+        ]),
+      ),
+      [
+        [-1, 2, 2],
+        [0, 24, 24],
+      ],
+    );
+  }, 60_000);
+
   it("draws raw HTML and an unsafe link as text", async () => {
     const page = await open();
     const readme = region(page, "Readme");

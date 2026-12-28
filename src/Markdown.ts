@@ -19,9 +19,8 @@
  * source and its newest words fade in, as Astryx's do; turning it off draws
  * the rest at once. Leave it out for a source that never streams.
  *
- * A table is drawn with `Table.ts`'s styles, not its `Table`, whose columns
- * have fixed widths. A task's checkbox is disabled, as the kit's own view
- * draws it, where Astryx's is read-only and takes focus.
+ * A task's checkbox is disabled, as the kit's own view draws it, where
+ * Astryx's is read-only and takes focus.
  *
  * Left out: collapsing a long code block, which the `CodeBlock` port leaves
  * out; math, which the kit's parser does not read.
@@ -31,14 +30,12 @@ import type { CodeLanguage } from "@astryxdesign/core/CodeBlock";
 import {
   borderVars,
   colorVars,
-  focusVars,
   fontWeightVars,
   radiusVars,
   spacingVars,
   typeScaleVars,
   typographyVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
-import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import * as stylex from "@stylexjs/stylex";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -53,6 +50,7 @@ import { Blockquote } from "./Blockquote.ts";
 import { CheckboxIndicator } from "./CheckboxInput.ts";
 import { Code } from "./Code.ts";
 import { CodeBlock, CopyCode } from "./CodeBlock.ts";
+import { ComposedTable } from "./ComposedTable.ts";
 import { type HeadingLevel, LEVEL_TO_TAG } from "./Heading.ts";
 import {
   cssSize,
@@ -84,16 +82,6 @@ import {
   fadeNewWords,
   RevealedSource,
 } from "./markdownStreaming.ts";
-import { scrollEdgeFade } from "./scrollEdgeFade.ts";
-import {
-  cellDensityStyles,
-  dividerColumnStyles,
-  dividerRowStyles,
-  headerDensityStyles,
-  headerStyles,
-  tableStyles,
-} from "./Table.ts";
-import { tableRowMarker } from "./tableRowMarker.stylex";
 import { truncatedTextStyles } from "./textDirection.ts";
 
 export type { CodeLanguage } from "@astryxdesign/core/CodeBlock";
@@ -276,6 +264,14 @@ const dynamicStyles = stylex.create({
 });
 
 // Copied from Astryx 0.7.35 `Markdown/Markdown.tsx`.
+const tableStyles = stylex.create({
+  outerEdge: {
+    borderWidth: borderVars["--border-width"],
+    borderStyle: "solid",
+    borderColor: colorVars["--color-border"],
+  },
+});
+
 const cellStyles = stylex.create({
   body: {
     boxSizing: "content-box",
@@ -297,38 +293,6 @@ const cellStyles = stylex.create({
   code: {
     overflowWrap: "break-word",
     "--_astryx-text-overflow-wrap": "break-word",
-  },
-});
-
-// Copied from Astryx 0.7.35 `Markdown/Markdown.tsx`, and from
-// `Table/BaseTable.tsx`, `Table/Table.tsx` and `Table/table.stylex.ts` what
-// `Table.ts` does not export: a table its columns' content sizes.
-const markdownTableStyles = stylex.create({
-  outerEdge: {
-    borderWidth: borderVars["--border-width"],
-    borderStyle: "solid",
-    borderColor: colorVars["--color-border"],
-  },
-  autoLayout: {
-    tableLayout: "auto",
-    wordBreak: "normal",
-    "--_table-cell-word-break": "normal",
-    "--_table-header-white-space": "nowrap",
-  },
-  scroller: {
-    overflowX: "auto",
-    WebkitOverflowScrolling: "touch",
-    overscrollBehaviorX: "auto",
-  },
-  scrollerFocus: {
-    outlineOffset: {
-      default: null,
-      ":focus-visible": `calc(-1 * (${focusVars["--focus-outline-width"]} + ${borderVars["--border-width"]}))`,
-    },
-  },
-  wrappingCell: {
-    overflowWrap: "break-word",
-    wordBreak: "var(--_table-cell-word-break, normal)",
   },
 });
 
@@ -714,6 +678,9 @@ const documentViews = <M, R>(
   let offset = 0;
   const cited = new Map<string, number>();
   const bareContent = new Map<KitMarkdown.Paragraph, Content<M, R>>();
+  // `ComposedTable` hands out its cells only once it draws, after the walk.
+  const cellContent = new Map<KitMarkdown.TableCell, Content<M, R>>();
+  let tables = 0;
 
   const plainText = (text: string) => {
     const start = offset;
@@ -998,8 +965,29 @@ const documentViews = <M, R>(
         spacing.hr,
         ...edgeStyles(rule),
       ]),
-    Table: (_h, table, headerRow, bodyRows) =>
-      withStyleX(
+    Table: (_h, table) => {
+      const cellParts = (cell: KitMarkdown.TableCell, column: number) => {
+        const alignment = table.alignments[column] ?? "None";
+        const dir = inlineDirection(cell.content);
+        const content = cellContent.get(cell);
+        return {
+          align:
+            alignment === "Center" || alignment === "Right"
+              ? cellStyles[alignment]
+              : undefined,
+          // The cell keeps the table's direction, which its rule and alignment
+          // follow; the text in it takes its own.
+          drawn:
+            dir === undefined
+              ? content
+              : div(alignment !== "None" && truncatedTextStyles.pageAlign)
+                  .attr("dir", dir)
+                  .children(content),
+        };
+      };
+      const key = `${props.key ?? "markdown"}-table-${String(tables)}`;
+      tables += 1;
+      return withStyleX(
         withThemeProps(elementOf(h, "div"), "markdown-table", { density }),
         [
           styles.tableWrapper,
@@ -1009,89 +997,52 @@ const documentViews = <M, R>(
           ...edgeStyles(table),
         ],
       ).children(
-        withThemeProps(
-          div([
-            markdownTableStyles.scroller,
-            focusOutlineStyles.focusVisible,
-            markdownTableStyles.scrollerFocus,
-            scrollEdgeFade,
-          ]),
-          "table-scroll-wrapper",
-          {},
-        )
-          .attr("role", "group")
-          .attr("aria-label", "Table")
-          .attr("data-scroll-axis", "inline")
-          .children(
-            withStyleX(withThemeProps(elementOf(h, "table"), "table", {}), [
-              tableStyles.table,
-              tableStyles.base,
-              markdownTableStyles.autoLayout,
-              markdownTableStyles.outerEdge,
-            ]).children(
-              withThemeProps(
-                elementOf(h, "thead"),
-                "table-header",
-                {},
-              ).children(headerRow),
-              withThemeProps(elementOf(h, "tbody"), "table-body", {}).children(
-                bodyRows,
+        ComposedTable<M, R>(h, {
+          key,
+          dividers: "grid",
+          xstyle: tableStyles.outerEdge,
+          view: (parts) => [
+            parts.header().children(
+              parts.row({ isHeaderRow: true }).children(
+                table.headerRow.cells.map((cell, column) => {
+                  const { align, drawn } = cellParts(cell, column);
+                  return parts
+                    .headerCell({
+                      xstyle: [
+                        cellStyles.header,
+                        dynamicStyles.cellMinWidth(
+                          `${String(places.columnWidths.get(cell) ?? 0)}ch`,
+                        ),
+                        align,
+                      ] as stylex.StyleXStyles,
+                    })
+                    .attr("scope", "col")
+                    .children(drawn);
+                }),
               ),
             ),
-          ),
-      ),
-    TableRow: (_h, _row, cells) =>
-      withStyleX(
-        withThemeProps(elementOf(h, "tr"), "table-row", {}),
-        tableRowMarker,
-      ).children(cells),
-    TableCell: (_h, cell, content, alignment, isHeader) => {
-      const align =
-        alignment === "Center" || alignment === "Right"
-          ? cellStyles[alignment]
-          : undefined;
-      const dir = inlineDirection(cell.content);
-      // The cell keeps the table's direction, which its rule and alignment
-      // follow; the text in it takes its own.
-      const drawn =
-        dir === undefined
-          ? content
-          : div(alignment !== "None" && truncatedTextStyles.pageAlign)
-              .attr("dir", dir)
-              .children(content);
-      return isHeader
-        ? withStyleX(
-            withThemeProps(elementOf(h, "th"), "table-header-cell", {
-              density: "balanced",
-            }),
-            [
-              headerStyles.cell,
-              headerDensityStyles.balanced,
-              headerStyles.divider,
-              markdownTableStyles.wrappingCell,
-              dividerColumnStyles.cell,
-              cellStyles.header,
-              dynamicStyles.cellMinWidth(
-                `${String(places.columnWidths.get(cell) ?? 0)}ch`,
+            parts.body().children(
+              table.bodyRows.map(({ cells }) =>
+                parts.row().children(
+                  cells.map((cell, column) => {
+                    const { align, drawn } = cellParts(cell, column);
+                    return parts
+                      .cell({
+                        xstyle: [cellStyles.body, align] as stylex.StyleXStyles,
+                      })
+                      .children(drawn);
+                  }),
+                ),
               ),
-              align,
-            ],
-          )
-            .attr("scope", "col")
-            .children(drawn)
-        : withStyleX(
-            withThemeProps(elementOf(h, "td"), "table-cell", {
-              density: "balanced",
-            }),
-            [
-              cellDensityStyles.balanced,
-              markdownTableStyles.wrappingCell,
-              dividerRowStyles.cell,
-              dividerColumnStyles.cell,
-              cellStyles.body,
-              align,
-            ],
-          ).children(drawn);
+            ),
+          ],
+        }),
+      );
+    },
+    TableRow: () => h.text(""),
+    TableCell: (_h, cell, content) => {
+      cellContent.set(cell, content);
+      return h.text("");
     },
   };
   return views;

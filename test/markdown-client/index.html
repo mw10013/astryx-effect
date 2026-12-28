@@ -20,6 +20,8 @@
       import { Markdown, markdownIsland } from "../../src/Markdown.ts";
       import { mount } from "../mount.ts";
 
+      const WIDE = Array.from({ length: 24 }, (_, i) => `Heading ${i}`);
+
       const README = `# Guide
 
       Read [the setup](#setup) or [the site](https://example.com), <b>raw</b>
@@ -43,6 +45,10 @@
       | Name | Size |
       | :-- | --: |
       | One | 1 |
+
+      | ${WIDE.join(" | ")} |
+      | ${WIDE.map(() => "--").join(" | ")} |
+      | ${WIDE.join(" | ")} |
 
       ![A square](/square.svg)
       `.replaceAll("\n      ", "\n");
