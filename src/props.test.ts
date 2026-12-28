@@ -69,6 +69,7 @@ const PORTS = [
     lookProps: "ItemLookProps",
     args: "unknown, 'div' | 'li' | 'span'",
   },
+  { name: "Outline", file: "Outline.ts", lookProps: "OutlineLookProps" },
   { name: "Stepper", file: "Stepper.ts", lookProps: "StepperLookProps" },
   {
     name: "Step",
