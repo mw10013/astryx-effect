@@ -45,7 +45,7 @@ import { VStack } from "astryx-effect/VStack.ts";
 import * as ByteSize from "effect/ByteSize";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
-import * as Command from "effect/ui/Command";
+import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as HtmlSubscription from "effect/ui/html/HtmlSubscription";
@@ -364,14 +364,12 @@ const labelOf = (
 const usd = (price: number) => `$${price.toFixed(2)}`;
 
 const StripeButton = Html.ref("FormWizardVertical.StripeButton", "button");
+const CoverColumn = Html.ref("FormWizardVertical.CoverColumn", "div");
 const StepHeading = Html.ref("FormWizardVertical.StepHeading", "h1");
 
-const focusStripeButton = HtmlCommand.Focus.make({ ref: StripeButton }).pipe(
-  Command.asNoop,
-);
-const focusStepHeading = HtmlCommand.Focus.make({ ref: StepHeading }).pipe(
-  Command.asNoop,
-);
+const focusStripeButton = HtmlCommand.focus(StripeButton, () => Component.noop);
+const focusCoverColumn = HtmlCommand.focus(CoverColumn, () => Component.noop);
+const focusStepHeading = HtmlCommand.focus(StepHeading, () => Component.noop);
 
 const COVER_WIDTH = 140;
 // The cover is 2:3. The dropzone leaves room for the buttons below it, a 28px
@@ -525,59 +523,66 @@ const coverField = (
         ),
       VStack(h, {
         gap: 3,
-        xstyle: [stackItem({ size: "fill" }), styles.coverColumn],
-      }).children(
-        FileInput(h, {
-          key: "cover-file",
-          label: "Cover image",
-          isLabelHidden: true,
-          mode: "dropzone",
-          placeholder: model.hasCover
-            ? "Drop a new cover, or click to browse"
-            : "Drop a cover here, or click to browse",
-          controlXstyle: model.hasCover ? styles.dropzone : undefined,
-          props: {
-            accept: ["image/png", "image/jpeg"],
-            maxSize: ByteSize.mebibytes(5),
-            invalid: errors.hasCover !== undefined,
-          },
-          fileNames: model.coverFile === null ? [] : [model.coverFile],
-          onEmit: (event) => {
-            const file =
-              event._tag === "Picked" ? event.files.at(0) : undefined;
-            return file && Message.PickedCover({ name: file.name });
-          },
-          onClear: Message.ClearedCoverFile(),
-        }),
-        HStack(h, { gap: 2, wrap: "wrap" }).children(
-          Button(h, {
-            label: "Crop image",
-            size: "sm",
-            props: { disabled: !model.hasCover },
-            onPress: Message.PressedDemo({
-              id: "crop-cover",
-              body: "Demo: the cover crop would open here",
-            }),
+        xstyle: [
+          stackItem({ size: "fill" }),
+          styles.coverColumn,
+          styles.focusTarget,
+        ],
+      })
+        .ref(CoverColumn)
+        .attr("tabindex", "-1")
+        .children(
+          FileInput(h, {
+            key: "cover-file",
+            label: "Cover image",
+            isLabelHidden: true,
+            mode: "dropzone",
+            placeholder: model.hasCover
+              ? "Drop a new cover, or click to browse"
+              : "Drop a cover here, or click to browse",
+            controlXstyle: model.hasCover ? styles.dropzone : undefined,
+            props: {
+              accept: ["image/png", "image/jpeg"],
+              maxSize: ByteSize.mebibytes(5),
+              invalid: errors.hasCover !== undefined,
+            },
+            fileNames: model.coverFile === null ? [] : [model.coverFile],
+            onEmit: (event) => {
+              const file =
+                event._tag === "Picked" ? event.files.at(0) : undefined;
+              return file && Message.PickedCover({ name: file.name });
+            },
+            onClear: Message.ClearedCoverFile(),
           }),
-          Button(h, {
-            label: "Preview on device",
-            variant: "ghost",
-            size: "sm",
-            props: { disabled: !model.hasCover },
-            onPress: Message.PressedDemo({
-              id: "preview-device",
-              body: "Demo: the device preview would open here",
-            }),
-          }),
-          model.hasCover &&
+          HStack(h, { gap: 2, wrap: "wrap" }).children(
             Button(h, {
-              label: "Remove cover",
+              label: "Crop image",
+              size: "sm",
+              props: { disabled: !model.hasCover },
+              onPress: Message.PressedDemo({
+                id: "crop-cover",
+                body: "Demo: the cover crop would open here",
+              }),
+            }),
+            Button(h, {
+              label: "Preview on device",
               variant: "ghost",
               size: "sm",
-              onPress: Message.RemovedCover(),
+              props: { disabled: !model.hasCover },
+              onPress: Message.PressedDemo({
+                id: "preview-device",
+                body: "Demo: the device preview would open here",
+              }),
             }),
+            model.hasCover &&
+              Button(h, {
+                label: "Remove cover",
+                variant: "ghost",
+                size: "sm",
+                onPress: Message.RemovedCover(),
+              }),
+          ),
         ),
-      ),
     ),
   );
 
@@ -1329,7 +1334,11 @@ export const FormWizardVertical = Html.component({
     PickedCover: ($, { name }) =>
       $.evolve({ hasCover: true, coverFile: () => name }),
     ClearedCoverFile: ($) => $.evolve({ coverFile: () => null }),
-    RemovedCover: ($) => $.evolve({ hasCover: false, coverFile: () => null }),
+    // The pressed button goes with the cover, and the focus in it.
+    RemovedCover: ($) =>
+      $.evolve({ hasCover: false, coverFile: () => null }).run(
+        focusCoverColumn,
+      ),
     FocusedField: ($, { field }) => $.evolve({ helpField: () => field }),
     LeftField: ($) => $.evolve({ helpField: () => null }),
     SubmittedStep: ($) => {

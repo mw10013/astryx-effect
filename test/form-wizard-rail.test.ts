@@ -160,6 +160,16 @@ describe("focus in a browser", () => {
     assert.strictEqual(await title.inputValue(), "Aldergate");
   });
 
+  it("stays by the cover when its Remove button goes", async () => {
+    const page = await newPage();
+    await page.goto("/");
+    await page.getByRole("button", { name: "Remove cover" }).click();
+    await page
+      .locator("[tabindex='-1']:focus")
+      .getByRole("button", { name: "Crop image" })
+      .waitFor();
+  });
+
   it("stays in the column while the checks hand over", async () => {
     const page = await newPage();
     await page.clock.install();

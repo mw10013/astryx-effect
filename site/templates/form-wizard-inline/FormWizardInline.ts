@@ -29,7 +29,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import * as Command from "effect/ui/Command";
+import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as Form from "effect/ui/kit/Form";
@@ -523,9 +523,10 @@ const StepBody = Html.ref("FormWizardInline.StepBody", "div");
 // A form gets the focus itself. Checks give way to the next step on their own,
 // so the column holding every step gets it instead, and keeps it.
 const focusStep = (step: number) =>
-  HtmlCommand.Focus.make({
-    ref: STEPS[step]?._tag === "Form" ? StepBody : Steps,
-  }).pipe(Command.asNoop);
+  HtmlCommand.focus(
+    STEPS[step]?._tag === "Form" ? StepBody : Steps,
+    () => Component.noop,
+  );
 
 const styles = stylex.create({
   // Focused only by the wizard, to put the next Tab in the right place.
