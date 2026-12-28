@@ -10,3 +10,6 @@ import * as stylex from "@stylexjs/stylex";
 
 export const tableRowMarker: ReturnType<typeof stylex.defineMarker> =
   stylex.defineMarker();
+
+export const gridRowMarker: ReturnType<typeof stylex.defineMarker> =
+  stylex.defineMarker();

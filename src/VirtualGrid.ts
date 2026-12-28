@@ -31,6 +31,8 @@ import type * as View from "effect/ui/View";
 
 import { elementOf, withStyleX, withThemeProps } from "./internal.ts";
 import { scrollableAreaAround } from "./ScrollableArea.ts";
+import type { TableColumnAlign, TableDensity, TableDividers } from "./Table.ts";
+import { tableRowMarker } from "./tableRowMarker.stylex.ts";
 import {
   cellDensityStyles,
   dividerColumnStyles,
@@ -38,12 +40,8 @@ import {
   headerDensityStyles,
   headerStyles,
   overflowStyles,
-  type TableColumnAlign,
-  type TableDensity,
-  type TableDividers,
   tableStyles,
-} from "./Table.ts";
-import { tableRowMarker } from "./tableRowMarker.stylex.ts";
+} from "./tableStyles.ts";
 
 const headerHeight = (padding: string) =>
   `calc(${typeScaleVars["--text-label-size"]} * ${typeScaleVars["--text-label-leading"]} + 2 * ${padding} + ${borderVars["--border-width"]})`;

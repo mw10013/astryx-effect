@@ -737,12 +737,16 @@ export const SimpleTable = Html.component({
           textOverflow: "truncate",
           hasHover: true,
           "aria-label": "Members",
-          sort: model.sort,
-          onSortChange: (sort) => SimpleTableMessage.ChangedSort({ sort }),
-          selectedKeys,
-          onSelectionChange: (keys) =>
-            SimpleTableMessage.ChangedSelection({ selectedKeys: keys }),
-          getRowLabel: (member) => member.name,
+          sortable: {
+            sort: model.sort,
+            onSortChange: (sort) => SimpleTableMessage.ChangedSort({ sort }),
+          },
+          selection: {
+            selectedKeys,
+            onSelectionChange: (keys) =>
+              SimpleTableMessage.ChangedSelection({ selectedKeys: keys }),
+            getRowLabel: (member) => member.name,
+          },
         }),
         AlertDialog(
           h,

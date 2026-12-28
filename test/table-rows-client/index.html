@@ -1,0 +1,259 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Table rows</title>
+  </head>
+  <body style="margin: 0">
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { Button } from "../../src/Button.ts";
+      import { Popover } from "../../src/Popover.ts";
+      import { pixel, proportional, Table } from "../../src/Table.ts";
+      import { TextInput } from "../../src/TextInput.ts";
+      import { mount } from "../mount.ts";
+
+      const params = new URLSearchParams(location.search);
+      const has = (feature) => params.has(feature);
+      if (has("rtl")) document.documentElement.dir = "rtl";
+
+      const TEAMS = ["Web", "Api", "Ops"];
+      const count = Number(params.get("count") ?? 9);
+      const TASKS = Array.from({ length: count }, (_, index) => ({
+        id: `t${index}`,
+        name: `Task ${index}`,
+        team: TEAMS[index % 3],
+        owner: `Owner ${index}`,
+        hours: index,
+        children:
+          index % 3 === 0
+            ? [
+                { id: `t${index}a`, name: `Task ${index}a`, hours: 1 },
+                { id: `t${index}b`, name: `Task ${index}b`, hours: 2 },
+              ]
+            : undefined,
+      }));
+
+      const Keys = Schema.Array(Schema.String);
+      const Message = UiSchema.TaggedEnum({
+        ChangedKeys: { field: Schema.String, keys: Keys },
+        PressedTask: { id: Schema.String },
+        RemovedTask: { id: Schema.String },
+        SetPopover: { open: Schema.Boolean },
+        ChangedNote: { note: Schema.String },
+      });
+
+      const Tasks = Html.component({
+        name: "Tasks",
+        model: Schema.Struct({
+          collapsed: Keys,
+          branches: Keys,
+          panels: Keys,
+          selected: Keys,
+          removed: Keys,
+          current: Schema.NullOr(Schema.String),
+          presses: Schema.Number,
+          popover: Schema.Boolean,
+          note: Schema.String,
+        }),
+        message: Message,
+      }).make({
+        init: () => ({
+          collapsed: [],
+          branches: [],
+          panels: [],
+          selected: [],
+          removed: [],
+          current: null,
+          presses: 0,
+          popover: false,
+          note: "",
+        }),
+        update: {
+          ChangedKeys: ($, { field, keys }) => ({ ...$.model, [field]: keys }),
+          PressedTask: ($, { id }) => ({
+            ...$.model,
+            current: id,
+            presses: $.model.presses + 1,
+          }),
+          RemovedTask: ($, { id }) => ({
+            ...$.model,
+            removed: [...$.model.removed, id],
+          }),
+          SetPopover: ($, { open }) => ({ ...$.model, popover: open }),
+          ChangedNote: ($, { note }) => ({ ...$.model, note }),
+        },
+        view: (h, model) => {
+          const change = (field) => (keys) =>
+            Message.ChangedKeys({ field, keys });
+          const label = (task) => task.name;
+          const table = Table(h, {
+            "aria-label": "Tasks",
+            data: TASKS.filter(({ id }) => !model.removed.includes(id)),
+            idKey: "id",
+            isStriped: has("striped"),
+            columns: [
+              {
+                key: "name",
+                header: "Name",
+                width: has("shares") ? proportional(3) : pixel(240),
+              },
+              ...(has("radios")
+                ? [
+                    {
+                      key: "size",
+                      width: pixel(120),
+                      renderCell: (task) =>
+                        ["s", "m"].map((size) =>
+                          h.input
+                            .attr("type", "radio")
+                            .attr("name", `size-${task.id}`)
+                            .attr("aria-label", `${size} ${task.id}`),
+                        ),
+                    },
+                  ]
+                : []),
+              ...(has("controls")
+                ? [
+                    {
+                      key: "actions",
+                      header: "Actions",
+                      width: pixel(360),
+                      renderCell: (task) => [
+                        TextInput(h, {
+                          key: `note-${task.id}`,
+                          label: `Note ${task.id}`,
+                          isLabelHidden: true,
+                          props: { value: model.note },
+                          onUpdate: ({ value }) =>
+                            Message.ChangedNote({ note: value }),
+                        }),
+                        Button(h, {
+                          label: `Remove ${task.id}`,
+                          onPress: Message.RemovedTask({ id: task.id }),
+                        }),
+                        task.id === "t0" &&
+                          Popover(h, {
+                            label: "More",
+                            props: { open: model.popover },
+                            onEmit: {
+                              RequestedOpen: () =>
+                                Message.SetPopover({ open: true }),
+                              RequestedClose: () =>
+                                Message.SetPopover({ open: false }),
+                              Settled: () => undefined,
+                            },
+                            content: h.button
+                              .attr("type", "button")
+                              .children("In layer"),
+                            view: (popover) =>
+                              popover
+                                .trigger({ element: h.button })
+                                .children("More"),
+                          }),
+                      ],
+                    },
+                  ]
+                : []),
+              {
+                key: "owner",
+                header: "Owner",
+                width: has("shares") ? proportional(1) : pixel(240),
+              },
+              { key: "hours", header: "Hours", width: pixel(240) },
+            ],
+            groupedRows: has("groups")
+              ? {
+                  groupBy: (task) => task.team,
+                  collapsedGroups: model.collapsed,
+                  onCollapsedGroupsChange: change("collapsed"),
+                }
+              : undefined,
+            tree: has("tree")
+              ? {
+                  expandedKeys: model.branches,
+                  onExpandedKeysChange: change("branches"),
+                  getRowLabel: label,
+                  hasExpandAllControl: true,
+                }
+              : undefined,
+            rowExpansion: has("panels")
+              ? {
+                  expandedKeys: model.panels,
+                  onExpandedKeysChange: change("panels"),
+                  getRowLabel: label,
+                  renderExpanded: (task) =>
+                    h.div
+                      .style({ height: "90px" })
+                      .children(
+                        `Details of ${task.name} `,
+                        h.button
+                          .attr("type", "button")
+                          .children(`Inside ${task.id}`),
+                      ),
+                }
+              : undefined,
+            selection: has("selection")
+              ? {
+                  selectedKeys: model.selected,
+                  onSelectionChange: change("selected"),
+                  getRowLabel: label,
+                  getIsItemEnabled: ({ id }) => id !== "t1",
+                }
+              : undefined,
+            rowIndex: has("index") ? {} : undefined,
+            rowStatus: has("status")
+              ? {
+                  getStatus: ({ hours }) =>
+                    hours % 2 === 0
+                      ? { status: "success", label: "Done" }
+                      : { color: "blue", label: "Open" },
+                }
+              : undefined,
+            rowPress: has("press")
+              ? {
+                  onRowPress: ({ id }) => Message.PressedTask({ id }),
+                  currentKey: model.current,
+                }
+              : undefined,
+            stickyColumns: has("sticky")
+              ? {
+                  startKeys: [has("shares") ? "owner" : "name"],
+                  endKeys: ["hours"],
+                }
+              : undefined,
+            accessibility: has("grid") ? "grid" : undefined,
+            virtualization: has("windowed")
+              ? { rows: { rowHeight: 37, initialViewportHeight: 400 } }
+              : undefined,
+          });
+          return h.div.children(
+            h.button.attr("type", "button").children("Before"),
+            h.div
+              .style({ width: "600px", height: has("windowed") ? "400px" : "" })
+              .children(table),
+            h.button.attr("type", "button").children("After"),
+            h.output.children(
+              JSON.stringify({
+                selected: model.selected,
+                collapsed: model.collapsed,
+                branches: model.branches,
+                panels: model.panels,
+                current: model.current,
+                presses: model.presses,
+              }),
+            ),
+          );
+        },
+      });
+      mount(Tasks);
+    </script>
+  </body>
+</html>

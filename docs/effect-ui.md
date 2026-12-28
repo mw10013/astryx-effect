@@ -53,7 +53,7 @@ Citations are paths from the root of the Effect checkout at commit `41ae3ce37fa4
 - One `R` that several slots share does not infer two different services. The caller writes the type arguments, as in `Table<never, Row, SaveCount | ClearCounts>(h, …)`. `src/render.test.ts`
 - Type a function that draws children as `View.Children<M, R>`, as `FormLayout` and `InputGroup` do. An option annotated as plain `View.Children<M>` loses the services. `packages/effect/src/ui/View.ts:474-475`, `src/FormLayout.ts`
 - Effect's guide uses `C extends View.Children<M> = []` instead, which infers a different service for each child. It is safe only if no child leaves its own `R` to be inferred. A `Link`, a `Table` or the kit's `Button` with no service content becomes `any` there, and `any` hides a missing service. `ai-docs/src/90_ui/01_basics/60_view-functions.ts:23-32`
-- Declare a port's result with `ElementOf`, or with `View.Child<M, Types.NoInfer<R>>` around a kit component. Otherwise a port with no service content gets `unknown` in an array literal of children, and the app does not compile. Ports that do not declare it, such as `Link`, `Layout` and `Table`, and the kit's own `Button`, still do this. Pass those as separate arguments. TypeScript's own `NoInfer` does not work, because it seals a union of services. `packages/effect/src/Types.ts:596`, `src/internal.ts`
+- Declare a port's result with `ElementOf`, or with `View.Child<M, Types.NoInfer<R>>` around a kit component. Otherwise a port with no service content gets `unknown` in an array literal of children, and the app does not compile. Ports that do not declare it, such as `Link` and `Layout`, and the kit's own `Button`, still do this. Pass those as separate arguments. TypeScript's own `NoInfer` does not work, because it seals a union of services. `packages/effect/src/Types.ts:596`, `src/internal.ts`
 - Let an optional part decide when it draws, as in `dialog.portal(h.div)?.children(…)`. Do not test `open`: a dialog that is closing, or kept mounted, still draws. `packages/effect/src/ui/kit/Dialog.ts:30-34`, `packages/effect/src/ui/kit/Dialog.ts:1530`
 - Draw the rows that the kit hands back, such as `combobox.items`, and look up richer content by id. `packages/effect/src/ui/kit/Combobox.ts:13-14`, `packages/effect/src/ui/Component.ts:1691-1693`
 
@@ -161,6 +161,18 @@ Ask these in order, and stop at the first yes.
 6. Is it a rule about which values are allowed? It belongs to the app and its `Field`.
 7. Did the port's own code cause the problem? Remove or correct that code.
 8. Does the kit behave this way alone? Leave the port as it is, and report the behavior. Do not override it.
+
+## Table
+
+The kit has no table, so `src/tableBehavior.ts` is a headless component in the kit's shape, and `src/Table.ts` puts the look on it.
+
+- Each Astryx plugin is one prop, named after the plugin. A prop holds the value and its callback together, so a feature cannot be half wired.
+- `src/tableRows.ts` makes one list of rows: groups, then items with their trees, then open panels. Focus order, stripes, `aria-*` counts, windowing and row numbers all read that list. A feature that changes which rows show belongs there, not in the drawing code.
+- `src/tableColumns.ts` does the same for columns. The header, the pinned offsets and the table's minimum width read one width per column.
+- `row` goes on an element before `VirtualList`'s `item` part. `item` clears the set attributes of a `<tr>`, and `forward` hooks run last set first. `packages/effect/src/ui/View.ts`
+- Grid keys and presses come from a mount's own listeners. A `Stream.fromEventListener` runs after the event has been dispatched, so its `preventDefault` is too late.
+- Only `VirtualList` scrolls a windowed row into view. A second `scrollIntoView` fights it.
+- In grid mode one row is the tab stop, and the controls in rows leave the tab order. The mount writes their `tabindex`, so a cell's content needs no change.
 
 ## Symptoms from the overnight run
 

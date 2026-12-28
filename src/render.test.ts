@@ -21,6 +21,7 @@ import { Button } from "./Button.ts";
 import { CheckboxList } from "./CheckboxList.ts";
 import { CodeBlock } from "./CodeBlock.ts";
 import { Collapsible } from "./Collapsible.ts";
+import { ComposedTable } from "./ComposedTable.ts";
 import { ContextMenu } from "./ContextMenu.ts";
 import { Dialog } from "./Dialog.ts";
 import { FileInput } from "./FileInput.ts";
@@ -929,26 +930,6 @@ describe("Table", () => {
     { id: "c", name: "Alan", age: undefined },
   ];
 
-  it.effect("draws each row of an object that `data` holds twice", () =>
-    Effect.gen(function* () {
-      const [grace] = rows;
-      const html = yield* renderView((h) =>
-        Table(h, {
-          data: [grace, ...rows].filter((row) => row !== undefined),
-          columns: [{ key: "name" }],
-          selectedKeys: ["1"],
-          onSelectionChange: () => undefined as never,
-        }),
-      );
-      assert.deepStrictEqual(
-        [
-          ...html.matchAll(/(?<=aria-selected=")\w+|(?<=<td[^>]*>)\w+/gu),
-        ].flat(),
-        ["Grace", "true", "Grace", "ada", "Alan"],
-      );
-    }),
-  );
-
   const renderSorted = (sort: TableSortState) => {
     const Message = Schema.Struct({ sort: Schema.Array(Schema.Any) });
     return Effect.map(
@@ -968,8 +949,8 @@ describe("Table", () => {
                 { key: "age", header: "Age", sortable: { sortKey: "age" } },
                 { key: "id", header: "Id" },
               ],
-              sort,
-              onSortChange: (next) => ({ sort: next }),
+              idKey: "id",
+              sortable: { sort, onSortChange: (next) => ({ sort: next }) },
             }),
         }),
         {},
@@ -1015,6 +996,53 @@ describe("Table", () => {
     );
   });
 
+  it.effect("draws a table by hand in ComposedTable", () =>
+    Effect.gen(function* () {
+      const { html } = yield* HtmlServer.renderToHtml(
+        Html.component({
+          name: "Invoice",
+          model: Schema.Struct({}),
+          message: Schema.Struct({}),
+        }).make({
+          init: () => ({}),
+          update: ($) => $.model,
+          view: (h) =>
+            ComposedTable(h, {
+              "aria-label": "Invoice",
+              isStriped: true,
+              view: (table) => [
+                table
+                  .header()
+                  .children(
+                    table
+                      .row({ isHeaderRow: true })
+                      .children(table.headerCell().attr("scope", "col")),
+                  ),
+                table.body().children(table.row().children(table.cell())),
+                table
+                  .footer()
+                  .children(
+                    table
+                      .row()
+                      .children(
+                        table.cell().attr("colspan", "2").children("Total"),
+                      ),
+                  ),
+              ],
+            }),
+        }),
+        {},
+      );
+      assert.match(html, /<table[^>]*aria-label="Invoice"/u);
+      assert.match(html, /<thead[^>]*>.*<\/thead><tbody[^>]*>/su);
+      assert.match(
+        html,
+        /<tfoot[^>]*><tr[^>]*><td[^>]*colspan="2"[^>]*>Total/u,
+      );
+      assert.lengthOf(html.match(/data-striped="striped"/gu) ?? [], 2);
+    }),
+  );
+
   describe("a cell that needs a service", () => {
     class SaveCount extends Command.Service<SaveCount>()("app/SaveCount", {
       args: { id: Schema.String },
@@ -1050,6 +1078,7 @@ describe("Table", () => {
     const counted = (h: Html.H<never>) =>
       Table(h, {
         data: [{ id: "a" }],
+        idKey: "id",
         columns: [
           {
             key: "id",
@@ -1158,6 +1187,7 @@ describe("Table", () => {
       const mixed = (h: Html.H<never>) =>
         Table<never, { readonly id: string }, SaveCount | ClearCounts>(h, {
           data: [{ id: "a" }],
+          idKey: "id",
           columns: [
             {
               key: "id",

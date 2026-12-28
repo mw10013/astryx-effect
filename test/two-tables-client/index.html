@@ -47,7 +47,6 @@
                 { id: "2", name: "Alan" },
               ],
               idKey: "id",
-              getRowLabel: ({ name }) => name,
               columns: [
                 {
                   key: "name",
@@ -56,12 +55,24 @@
                   filter: { type: "string" },
                 },
               ],
-              onSelectionChange: shows === "selection" ? send : undefined,
-              onFilterChange:
-                shows === "filters"
-                  ? (column, value) => send({ [column]: value })
+              selection:
+                shows === "selection"
+                  ? {
+                      selectedKeys: [],
+                      onSelectionChange: send,
+                      getRowLabel: ({ name }) => name,
+                    }
                   : undefined,
-              onSortChange: shows === "sort" ? send : undefined,
+              filtering:
+                shows === "filters"
+                  ? {
+                      filters: {},
+                      onFilterChange: (column, value) =>
+                        send({ [column]: value }),
+                    }
+                  : undefined,
+              sortable:
+                shows === "sort" ? { sort: [], onSortChange: send } : undefined,
             });
           };
           return h.div.children(

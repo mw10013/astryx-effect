@@ -114,12 +114,14 @@ export const TableSelection = Html.component({
         idKey: "id",
         hasHover: true,
         "aria-label": "Invoices",
-        selectedKeys: model.selectedKeys,
-        onSelectionChange: (selectedKeys) =>
-          TableSelectionMessage.ChangedSelection({ selectedKeys }),
-        getRowLabel: (invoice) => invoice.id,
-        getIsItemSelectable: (invoice) => invoice.status !== "Void",
-        getIsItemEnabled: (invoice) => invoice.status !== "Paid",
+        selection: {
+          selectedKeys: model.selectedKeys,
+          onSelectionChange: (selectedKeys) =>
+            TableSelectionMessage.ChangedSelection({ selectedKeys }),
+          getRowLabel: (invoice) => invoice.id,
+          getIsItemSelectable: (invoice) => invoice.status !== "Void",
+          getIsItemEnabled: (invoice) => invoice.status !== "Paid",
+        },
         columns: [
           { key: "id", header: "Invoice", width: pixel(112) },
           { key: "customer", header: "Customer", width: proportional(2) },

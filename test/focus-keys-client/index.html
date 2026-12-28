@@ -47,9 +47,12 @@
             ]),
             Table(h, {
               data: [{ name: "Ada", age: 36 }],
-              sort: model.sort,
-              isMultiSortEnabled: true,
-              onSortChange: (sort) => Message.Sorted({ sort }),
+              idKey: "name",
+              sortable: {
+                sort: model.sort,
+                isMultiSortEnabled: true,
+                onSortChange: (sort) => Message.Sorted({ sort }),
+              },
               columns: [
                 { key: "name", header: "Name", sortable: true },
                 { key: "age", header: "Age", sortable: true },

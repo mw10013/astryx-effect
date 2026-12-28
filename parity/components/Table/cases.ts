@@ -7,11 +7,18 @@ import {
   type TableColumnFilter,
   type TableDensity,
   type TableDividers,
+  type TableFilterState,
+  type TableRowStatusMark,
+  type TableSortState,
+  type TableStickyColumns,
+  type TableTreeIndent,
 } from "#astryx-effect/Table.ts";
 import type { Case, Node } from "#parity/cases.ts";
 import { LONG, W } from "#parity/shared/cases.ts";
 
-export type TableCaseRow = Readonly<Record<string, string | number>>;
+export type TableCaseRow = Readonly<
+  Record<string, string | number | readonly TableCaseRow[]>
+>;
 
 /**
  * A column as data: `cells`, when set, holds each row's cell as a node, in
@@ -27,6 +34,55 @@ export interface TableCaseColumn {
   readonly filter?: TableColumnFilter | undefined;
 }
 
+type TableFeature =
+  | "sortable"
+  | "filtering"
+  | "selection"
+  | "groupedRows"
+  | "tree"
+  | "rowExpansion"
+  | "rowIndex"
+  | "rowStatus"
+  | "rowPress"
+  | "stickyColumns"
+  | "virtualization"
+  | "getRowXstyle"
+  | "accessibility";
+
+export interface TableCaseFeatures {
+  readonly groups?:
+    | {
+        readonly by: string;
+        readonly collapsed?: readonly string[] | undefined;
+        readonly order?: readonly string[] | undefined;
+        readonly hasCustomHeading?: boolean | undefined;
+      }
+    | undefined;
+  readonly tree?:
+    | {
+        readonly expandedKeys: readonly string[];
+        readonly indent?: TableTreeIndent | undefined;
+        readonly treeColumnKey?: string | undefined;
+        readonly hasExpandAllControl?: boolean | undefined;
+      }
+    | undefined;
+  readonly expansion?:
+    | {
+        readonly expandedKeys: readonly string[];
+        readonly panelVariant?: "transparent" | "muted" | undefined;
+        readonly plainIds?: readonly string[] | undefined;
+      }
+    | undefined;
+  readonly index?:
+    | {
+        readonly label?: string | undefined;
+        readonly startFrom?: number | undefined;
+      }
+    | undefined;
+  readonly status?: Readonly<Record<string, TableRowStatusMark>> | undefined;
+  readonly sticky?: TableStickyColumns | undefined;
+}
+
 /**
  * With `sort`, the sortable columns' headings are sort controls; with
  * `filters`, the filtered columns' headings have filter controls; with
@@ -35,25 +91,67 @@ export interface TableCaseColumn {
  */
 type TableProps = Omit<
   PortTableProps<never, TableCaseRow>,
-  | "xstyle"
-  | "columns"
-  | "emptyState"
-  | "idKey"
-  | "onSortChange"
-  | "onFilterChange"
-  | "onSelectionChange"
-  | "getIsItemSelectable"
-  | "getIsItemEnabled"
-  | "getRowLabel"
+  "xstyle" | "columns" | "emptyState" | "idKey" | "data" | TableFeature
+> &
+  TableCaseFeatures & {
+    readonly data?: readonly TableCaseRow[] | undefined;
+    readonly sort?: TableSortState | undefined;
+    readonly isMultiSortEnabled?: boolean | undefined;
+    readonly filters?: TableFilterState | undefined;
+    readonly selectedKeys?: readonly string[] | undefined;
+    readonly hasRowHighlight?: boolean | undefined;
+    readonly columns?: readonly TableCaseColumn[] | undefined;
+    readonly emptyState?: string | false | undefined;
+    readonly disabledIds?: readonly string[] | undefined;
+    readonly unselectableIds?: readonly string[] | undefined;
+  };
+
+export const textOf = (row: TableCaseRow, key: string) => {
+  const value = row[key];
+  return typeof value === "string" || typeof value === "number"
+    ? String(value)
+    : "";
+};
+
+export const isControlled = (props: TableProps) =>
+  [
+    props.sort,
+    props.filters,
+    props.selectedKeys,
+    props.groups,
+    props.tree,
+    props.expansion,
+    props.index,
+    props.status,
+    props.sticky,
+  ].some((feature) => feature !== undefined);
+
+export interface ComposedCaseCell {
+  readonly text: string;
+  readonly colSpan?: number | undefined;
+}
+export type ComposedCaseRow = readonly ComposedCaseCell[];
+
+type ComposedCaseProps = Pick<
+  PortTableProps<never, TableCaseRow>,
+  | "density"
+  | "dividers"
+  | "isStriped"
+  | "hasHover"
+  | "verticalAlign"
+  | "textOverflow"
 > & {
-  readonly columns?: readonly TableCaseColumn[] | undefined;
-  readonly emptyState?: string | false | undefined;
-  readonly disabledIds?: readonly string[] | undefined;
-  readonly unselectableIds?: readonly string[] | undefined;
+  readonly header: readonly ComposedCaseRow[];
+  readonly body: readonly ComposedCaseRow[];
+  readonly footer?: readonly ComposedCaseRow[] | undefined;
 };
 
 declare module "#parity/cases.ts" {
   interface NodeRegistry {
+    readonly ComposedTable: {
+      readonly props: ComposedCaseProps;
+      readonly children: readonly [];
+    };
     readonly Table: {
       readonly props: TableProps;
       readonly children: readonly [];
@@ -110,8 +208,8 @@ const MAX_VIEWS = 8420;
 const viewsCell = (row: TableCaseRow): Node => ({
   component: "TableViewsCell",
   props: {
-    id: String(row.id),
-    page: String(row.page),
+    id: textOf(row, "id"),
+    page: textOf(row, "page"),
     views: Number(row.views),
     max: MAX_VIEWS,
   },
@@ -144,6 +242,568 @@ const LONG_ROWS: readonly TableCaseRow[] = [
 const LONG_COLUMNS: readonly TableCaseColumn[] = [
   { key: "name", header: "Name", width: pixel(80) },
   { key: "note", header: "A heading too long to fit its column" },
+];
+
+const PEOPLE: readonly TableCaseRow[] = [
+  {
+    id: "ada",
+    name: "Ada Lovelace",
+    team: "Research",
+    seats: 4,
+    region: "London",
+    renews: "Mar 3",
+    detail: "Runs the proofs reading group.",
+  },
+  {
+    id: "grace",
+    name: "Grace Hopper",
+    team: "Compilers",
+    seats: 12,
+    region: "New York",
+    renews: "Jun 21",
+    detail: "Owns the language front end.",
+  },
+  {
+    id: "alan",
+    name: "Alan Turing",
+    team: "Research",
+    seats: 7,
+    region: "Bletchley",
+    renews: "Sep 9",
+    detail: "On leave until the autumn.",
+  },
+  {
+    id: "edsger",
+    name: "Edsger Dijkstra",
+    team: "Compilers",
+    seats: 2,
+    region: "Austin",
+    renews: "Dec 1",
+    detail: "Reviews every scheduler change.",
+  },
+];
+const PEOPLE_COLUMNS: readonly TableCaseColumn[] = [
+  { key: "name", header: "Name", width: proportional(2) },
+  { key: "team", header: "Team", width: pixel(112) },
+  { key: "seats", header: "Seats", width: pixel(72), align: "end" },
+];
+const WIDE_COLUMNS: readonly TableCaseColumn[] = [
+  { key: "name", header: "Name", width: pixel(140), sortable: true },
+  { key: "team", header: "Team", width: pixel(160), sortable: true },
+  { key: "region", header: "Region", width: pixel(160), sortable: true },
+  { key: "renews", header: "Renews", width: pixel(160), sortable: true },
+  { key: "seats", header: "Seats", width: pixel(80), align: "end" },
+];
+/**
+ * Astryx pads the last cell of a row that opens twice at its end, inside its
+ * context menu's trigger too, which only end-aligned text shows.
+ */
+const PANEL_COLUMNS = [0, 2, 1].flatMap((index) => PEOPLE_COLUMNS[index] ?? []);
+const people = (props: Partial<TableProps>): Node =>
+  table({ data: PEOPLE, columns: PEOPLE_COLUMNS, ...props });
+const pinned = (props: Partial<TableProps>): Node =>
+  table({ data: PEOPLE, columns: WIDE_COLUMNS, sort: [], ...props });
+
+const FILES: readonly TableCaseRow[] = [
+  {
+    id: "src",
+    name: "src",
+    size: "48 KB",
+    area: "Code",
+    children: [
+      {
+        id: "table",
+        name: "table",
+        size: "31 KB",
+        area: "Code",
+        children: [
+          { id: "rows", name: "rows.ts", size: "9 KB", area: "Code" },
+          { id: "cells", name: "cells.ts", size: "22 KB", area: "Code" },
+        ],
+      },
+      { id: "index", name: "index.ts", size: "1 KB", area: "Code" },
+    ],
+  },
+  {
+    id: "docs",
+    name: "docs",
+    size: "12 KB",
+    area: "Writing",
+    children: [
+      { id: "guide", name: "guide.md", size: "12 KB", area: "Writing" },
+    ],
+  },
+  { id: "license", name: "LICENSE", size: "1 KB", area: "Writing" },
+];
+const FILE_COLUMNS: readonly TableCaseColumn[] = [
+  { key: "name", header: "Name", width: proportional(2) },
+  { key: "size", header: "Size", width: pixel(96), align: "end" },
+];
+const files = (
+  tree: Partial<NonNullable<TableCaseFeatures["tree"]>> = {},
+  props: Partial<TableProps> = {},
+): Node =>
+  table({
+    data: FILES,
+    columns: FILE_COLUMNS,
+    tree: { expandedKeys: ["src", "table"], ...tree },
+    ...props,
+  });
+
+const STATUS_ICONS: NonNullable<TableCaseFeatures["status"]> = {
+  ada: { status: "success", label: "Active" },
+  grace: { status: "warning", label: "Payment due" },
+  alan: { status: "error", label: "Suspended" },
+};
+const STATUS_DOTS: NonNullable<TableCaseFeatures["status"]> = {
+  ada: { color: "accent", label: "New" },
+  grace: { color: "yellow", label: "Trial" },
+  alan: { color: "rebeccapurple", label: "Partner" },
+};
+const STATUS_COLOR_ICONS: NonNullable<TableCaseFeatures["status"]> = {
+  ada: { color: "blue", icon: "info", label: "Note" },
+  grace: { color: "orange", icon: "calendar", label: "Renews soon" },
+  alan: { color: "rebeccapurple", icon: "clock", label: "On leave" },
+};
+
+const featureCases: readonly Case[] = [
+  { id: "table-groups", width: 420, node: people({ groups: { by: "team" } }) },
+  {
+    id: "table-groups-collapsed",
+    width: 420,
+    node: people({
+      groups: {
+        by: "team",
+        collapsed: ["Research"],
+        order: ["Compilers", "Research"],
+      },
+    }),
+  },
+  {
+    id: "table-groups-all-collapsed",
+    width: 420,
+    node: people({
+      groups: { by: "team", collapsed: ["Compilers", "Research"] },
+    }),
+  },
+  {
+    id: "table-groups-custom-heading",
+    width: 420,
+    node: people({ groups: { by: "team", hasCustomHeading: true } }),
+  },
+  {
+    id: "table-groups-striped-grid-compact",
+    width: 420,
+    node: people({
+      groups: { by: "team" },
+      isStriped: true,
+      dividers: "grid",
+      density: "compact",
+    }),
+  },
+  {
+    id: "table-groups-selection-index-status",
+    width: 480,
+    node: people({
+      // In group order: the port numbers rows as they show, Astryx as given.
+      data: PEOPLE.toSorted((a, b) =>
+        textOf(b, "team").localeCompare(textOf(a, "team")),
+      ),
+      groups: { by: "team" },
+      selectedKeys: ["grace"],
+      index: {},
+      status: STATUS_ICONS,
+    }),
+  },
+  {
+    id: "table-groups-focus-visible",
+    width: 420,
+    node: people({ groups: { by: "team" } }),
+    state: { pseudo: "focus-visible", target: "Collapse group Compilers" },
+  },
+  {
+    id: "table-groups-hover",
+    width: 420,
+    node: people({ groups: { by: "team" }, hasHover: true }),
+    state: { pseudo: "hover", target: "Collapse group Research" },
+  },
+  { id: "table-tree-closed", width: W, node: files({ expandedKeys: [] }) },
+  ...(["sm", "md", "lg"] as const).map((indent) => ({
+    id: `table-tree-indent-${indent}`,
+    width: W,
+    node: files({ indent }),
+  })),
+  ...DENSITIES.map((density) => ({
+    id: `table-tree-density-${density}`,
+    width: W,
+    node: files({}, { density }),
+  })),
+  {
+    id: "table-tree-expand-all",
+    width: W,
+    node: files({ hasExpandAllControl: true }),
+  },
+  {
+    id: "table-tree-expand-all-open",
+    width: W,
+    node: files({
+      hasExpandAllControl: true,
+      expandedKeys: ["src", "table", "docs"],
+    }),
+  },
+  {
+    id: "table-tree-expand-all-sortable",
+    width: W,
+    node: files(
+      { hasExpandAllControl: true },
+      {
+        sort: [{ sortKey: "name", direction: "ascending" }],
+        columns: FILE_COLUMNS.map((column) => ({ ...column, sortable: true })),
+      },
+    ),
+  },
+  {
+    id: "table-tree-second-column",
+    width: W,
+    node: files(
+      { treeColumnKey: "name" },
+      { columns: FILE_COLUMNS.toReversed() },
+    ),
+  },
+  {
+    id: "table-tree-truncate",
+    width: 200,
+    node: files(
+      {},
+      {
+        textOverflow: "truncate",
+        data: [
+          {
+            id: "src",
+            name: LONG,
+            size: "48 KB",
+            children: [{ id: "a", name: LONG, size: "4 KB" }],
+          },
+        ],
+      },
+    ),
+    expectedDiff: {
+      reason:
+        "Astryx clips a tree column's long text with no sign of it; the port ends it with an ellipsis, as in every other column",
+    },
+  },
+  {
+    id: "table-tree-focus-visible",
+    width: W,
+    node: files({}, { data: FILES.slice(1), density: "compact" }),
+    state: { pseudo: "focus-visible", target: "Expand row" },
+  },
+  {
+    id: "table-tree-hover",
+    width: W,
+    node: files({}, { data: FILES.slice(1), hasHover: true }),
+    state: { pseudo: "hover", target: "Expand row" },
+  },
+  {
+    id: "table-expansion-closed",
+    width: 420,
+    node: people({
+      columns: PANEL_COLUMNS,
+      expansion: { expandedKeys: [], plainIds: ["alan"] },
+    }),
+  },
+  ...DENSITIES.map((density) => ({
+    id: `table-expansion-density-${density}`,
+    width: 420,
+    node: people({
+      columns: PANEL_COLUMNS,
+      expansion: { expandedKeys: ["ada"] },
+      density,
+    }),
+  })),
+  ...DIVIDERS.map((dividers) => ({
+    id: `table-expansion-dividers-${dividers}`,
+    width: 420,
+    node: people({
+      columns: PANEL_COLUMNS,
+      expansion: { expandedKeys: ["grace", "edsger"], panelVariant: "muted" },
+      dividers,
+    }),
+  })),
+  {
+    id: "table-expansion-end-aligned",
+    width: 420,
+    node: people({ expansion: { expandedKeys: ["grace"] } }),
+    expectedDiff: {
+      reason:
+        "Astryx pads the last cell of a row that opens twice, so its text leaves the heading's edge; the port keeps the two in line",
+    },
+  },
+  {
+    id: "table-expansion-striped",
+    width: 420,
+    node: people({
+      columns: PANEL_COLUMNS,
+      expansion: { expandedKeys: ["ada", "grace"] },
+      isStriped: true,
+    }),
+  },
+  {
+    id: "table-expansion-selection",
+    width: 420,
+    node: people({
+      columns: PANEL_COLUMNS,
+      expansion: { expandedKeys: ["grace"] },
+      selectedKeys: ["grace"],
+    }),
+  },
+  {
+    id: "table-expansion-focus-visible",
+    width: 420,
+    node: people({
+      columns: PANEL_COLUMNS,
+      expansion: { expandedKeys: ["ada", "grace", "edsger"] },
+    }),
+    state: { pseudo: "focus-visible", target: "Expand row" },
+  },
+  {
+    id: "table-expansion-hover",
+    width: 420,
+    node: people({
+      columns: PANEL_COLUMNS,
+      expansion: { expandedKeys: ["ada", "grace", "edsger"] },
+      hasHover: true,
+    }),
+    state: { pseudo: "hover", target: "Expand row" },
+  },
+  ...DENSITIES.map((density) => ({
+    id: `table-row-index-${density}`,
+    width: 420,
+    node: people({ index: {}, density }),
+  })),
+  {
+    id: "table-row-index-label-start",
+    width: 420,
+    node: people({ index: { label: "No.", startFrom: 98 } }),
+  },
+  {
+    id: "table-row-status-icons",
+    width: 420,
+    node: people({ status: STATUS_ICONS }),
+  },
+  {
+    id: "table-row-status-dots",
+    width: 420,
+    node: people({ status: STATUS_DOTS }),
+  },
+  {
+    id: "table-row-status-color-icons",
+    width: 420,
+    node: people({ status: STATUS_COLOR_ICONS, density: "compact" }),
+  },
+  {
+    id: "table-sticky-start",
+    width: W,
+    node: pinned({ sticky: { startKeys: ["name"] } }),
+  },
+  {
+    id: "table-sticky-end",
+    width: W,
+    node: pinned({ sticky: { endKeys: ["seats"] } }),
+  },
+  // Focus on a heading's Sort button scrolls it into view, so the columns run
+  // under the pinned ones and the edges draw their shadows.
+  {
+    id: "table-sticky-start-scrolled",
+    width: W,
+    node: pinned({ sticky: { startKeys: ["name"] } }),
+    state: { pseudo: "focus-visible", target: "Renews" },
+  },
+  {
+    id: "table-sticky-both-scrolled",
+    width: 420,
+    node: pinned({
+      sticky: { startKeys: ["name"], endKeys: ["seats"] },
+      isStriped: true,
+      dividers: "grid",
+    }),
+    state: { pseudo: "focus-visible", target: "Renews" },
+  },
+  {
+    id: "table-sticky-dividers-none",
+    width: W,
+    node: pinned({ sticky: { startKeys: ["name"] }, dividers: "none" }),
+    state: { pseudo: "focus-visible", target: "Renews" },
+  },
+  {
+    id: "table-sticky-two-start",
+    width: 420,
+    node: pinned({ sticky: { startKeys: ["name", "team"] } }),
+    state: { pseudo: "focus-visible", target: "Renews" },
+  },
+  {
+    id: "table-sticky-selection",
+    width: W,
+    node: pinned({
+      sticky: { startKeys: ["name"] },
+      selectedKeys: ["grace", "alan"],
+      isStriped: true,
+    }),
+    state: { pseudo: "focus-visible", target: "Renews" },
+  },
+  {
+    id: "table-sticky-hover",
+    width: W,
+    node: pinned({
+      sticky: { startKeys: ["name"] },
+      hasHover: true,
+      isStriped: true,
+    }),
+    state: {
+      pseudo: "hover",
+      target: "Alan Turing Research Bletchley Sep 9 7",
+    },
+  },
+  {
+    id: "table-sticky-status-index-selection",
+    width: 420,
+    node: pinned({
+      sticky: { startKeys: ["name"] },
+      status: STATUS_ICONS,
+      index: {},
+      selectedKeys: ["grace"],
+      density: "compact",
+    }),
+    state: { pseudo: "focus-visible", target: "Renews" },
+  },
+  {
+    id: "table-sticky-expansion",
+    width: W,
+    node: pinned({
+      columns: WIDE_COLUMNS.map((column) => ({ ...column, align: "start" })),
+      sticky: { startKeys: ["name"] },
+      expansion: { expandedKeys: ["grace"], panelVariant: "muted" },
+    }),
+    state: { pseudo: "focus-visible", target: "Renews" },
+  },
+  {
+    id: "table-sticky-groups",
+    width: W,
+    node: pinned({ sticky: { startKeys: ["name"] }, groups: { by: "team" } }),
+    state: { pseudo: "focus-visible", target: "Renews" },
+  },
+  {
+    id: "table-groups-tree-selection-sticky",
+    width: W,
+    node: table({
+      data: FILES,
+      columns: [
+        { key: "name", header: "Name", width: pixel(200), sortable: true },
+        { key: "area", header: "Area", width: pixel(160), sortable: true },
+        { key: "size", header: "Size", width: pixel(120), align: "end" },
+      ],
+      sort: [],
+      groups: { by: "area", hasCustomHeading: true },
+      tree: { expandedKeys: ["src", "table"] },
+      selectedKeys: ["table", "license"],
+      sticky: { startKeys: ["name"] },
+      isStriped: true,
+    }),
+    state: { pseudo: "focus-visible", target: "Area" },
+  },
+  {
+    id: "table-tree-selection-index-status",
+    width: 420,
+    node: files(
+      {},
+      {
+        index: {},
+        selectedKeys: ["rows"],
+        status: { table: { status: "warning", label: "Large" } },
+        dividers: "grid",
+      },
+    ),
+  },
+];
+
+const cells = (...texts: readonly string[]): ComposedCaseRow =>
+  texts.map((text) => ({ text }));
+const composed = (props: Partial<ComposedCaseProps> = {}): Node => ({
+  component: "ComposedTable",
+  props: {
+    header: [cells("Item", "Hours", "Amount")],
+    body: [
+      cells("Discovery workshop", "8", "$1,600.00"),
+      cells("Design system audit", "12", "$2,400.00"),
+      cells("Onboarding prototype", "20", "$4,000.00"),
+      cells("Usability sessions", "6", "$1,200.00"),
+    ],
+    footer: [
+      [{ text: "Subtotal", colSpan: 2 }, { text: "$9,200.00" }],
+      [{ text: "Total", colSpan: 2 }, { text: "$9,936.00" }],
+    ],
+    ...props,
+  },
+  children: [],
+});
+
+const composedCases: readonly Case[] = [
+  ...DENSITIES.map((density) => ({
+    id: `table-composed-density-${density}`,
+    width: 420,
+    node: composed({ density }),
+  })),
+  ...DIVIDERS.map((dividers) => ({
+    id: `table-composed-dividers-${dividers}`,
+    width: 420,
+    node: composed({ dividers }),
+  })),
+  {
+    id: "table-composed-striped",
+    width: 420,
+    node: composed({ isStriped: true }),
+  },
+  {
+    id: "table-composed-hover",
+    width: 420,
+    node: composed({ isStriped: true, hasHover: true }),
+    state: { pseudo: "hover", target: "Design system audit 12 $2,400.00" },
+  },
+  {
+    id: "table-composed-hover-off",
+    width: 420,
+    node: composed(),
+    state: { pseudo: "hover", target: "Design system audit 12 $2,400.00" },
+  },
+  {
+    id: "table-composed-header-hover",
+    width: 420,
+    node: composed({ isStriped: true, hasHover: true }),
+    state: { pseudo: "hover", target: "Item Hours Amount" },
+  },
+  {
+    id: "table-composed-two-header-rows",
+    width: 420,
+    node: composed({
+      header: [
+        [{ text: "Work" }, { text: "Billing", colSpan: 2 }],
+        cells("Item", "Hours", "Amount"),
+      ],
+      footer: undefined,
+      dividers: "grid",
+      isStriped: true,
+    }),
+  },
+  { id: "table-composed-narrow", width: 180, node: composed() },
+  {
+    id: "table-composed-truncate",
+    width: 240,
+    node: composed({
+      body: [cells(LONG, "8", "$1,600.00")],
+      textOverflow: "truncate",
+      verticalAlign: "top",
+    }),
+  },
 ];
 
 export const cases: readonly Case[] = [
@@ -539,4 +1199,6 @@ export const cases: readonly Case[] = [
       ],
     },
   },
+  ...featureCases,
+  ...composedCases,
 ];
