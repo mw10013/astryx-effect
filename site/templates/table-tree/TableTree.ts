@@ -200,6 +200,7 @@ const TableTreeMessage = UiSchema.TaggedEnum({
   PressedClear: {},
   ToggledFolders: { ids: Schema.Array(Schema.String) },
   SelectedFolder: { id: Schema.NullOr(Schema.String) },
+  PickedCrumb: { id: Schema.NullOr(Schema.String) },
   Sorted: { sort: SortState },
   ResizedColumns: { widths: Schema.Record(Schema.String, Schema.Number) },
   ToggledMenu: { menu: Schema.NullOr(Menu) },
@@ -209,6 +210,8 @@ const TableTreeMessage = UiSchema.TaggedEnum({
 type Message = typeof TableTreeMessage.Type;
 
 const SearchInput = Html.ref("TableTree.search", "input");
+
+const CurrentCrumb = Html.ref("TableTree.crumb", "span");
 
 const focusSearch = HtmlCommand.Focus.make({ ref: SearchInput }).pipe(
   Command.asNoop,
@@ -381,10 +384,19 @@ export const TableTree = Html.component({
     SelectedFolder: ($, { id }) =>
       $.evolve({
         folderId: () => id,
-        openMenu: () => null,
+        tab: () => "readme" as const,
         expandedIds: (ids) =>
           id === null || ids.includes(id) ? ids : [...ids, id],
       }),
+    // The pressed crumb becomes the current one, which is not a button.
+    PickedCrumb: ($, { id }) =>
+      $.evolve({
+        folderId: () => id,
+        tab: () => "readme" as const,
+        openMenu: () => null,
+      }).run(
+        HtmlCommand.Focus.make({ ref: CurrentCrumb }).pipe(Command.asNoop),
+      ),
     Sorted: ($, { sort }) => $.evolve({ sort: () => sort }),
     ResizedColumns: ($, { widths }) =>
       $.evolve({ columnWidths: (all) => ({ ...all, ...widths }) }),
@@ -435,7 +447,7 @@ export const TableTree = Html.component({
           RequestedOpen: () =>
             TableTreeMessage.ToggledMenu({ menu: "folders" }),
           RequestedClose: () => TableTreeMessage.ToggledMenu({ menu: null }),
-          Picked: ({ value }) => TableTreeMessage.SelectedFolder({ id: value }),
+          Picked: ({ value }) => TableTreeMessage.PickedCrumb({ id: value }),
           Highlighted: () => undefined,
           RequestedQuery: () => undefined,
           Settled: () => undefined,
@@ -445,10 +457,16 @@ export const TableTree = Html.component({
     const trail = crumbs.map(
       ({ label, id }, index): BreadcrumbItemProps<Message> =>
         index === crumbs.length - 1
-          ? { children: label, isCurrent: true }
+          ? {
+              children: h.span
+                .ref(CurrentCrumb)
+                .attr("tabindex", "-1")
+                .children(label),
+              isCurrent: true,
+            }
           : {
               children: label,
-              onPress: TableTreeMessage.SelectedFolder({ id }),
+              onPress: TableTreeMessage.PickedCrumb({ id }),
             },
     );
     const readme = readmeOf(folderId);
@@ -501,7 +519,7 @@ export const TableTree = Html.component({
         h.div
           .attr("role", "status")
           .children(
-            matchCount > 0 &&
+            isSearching &&
               Text(h, { type: "supporting", color: "secondary" }).children(
                 `${String(matchCount)} ${matchCount === 1 ? "result" : "results"}`,
               ),

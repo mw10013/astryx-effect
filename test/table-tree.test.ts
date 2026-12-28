@@ -84,6 +84,39 @@ describe("Repository tree", () => {
     await page.close();
   }, 60_000);
 
+  it("keeps the focus on the trail when a folder above is picked", async () => {
+    const page = await open();
+    const crumbIsFocused = (name: string) =>
+      page.waitForFunction(
+        (expected) =>
+          document.activeElement?.closest("nav") !== null &&
+          document.activeElement?.textContent === expected,
+        name,
+      );
+    await row(page, "components")
+      .getByRole("button", { name: "Expand components" })
+      .click();
+    await page.getByRole("link", { name: "canvas", exact: true }).click();
+    await page.getByRole("button", { name: "Folders above" }).focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("menuitem", { name: "src" }).press("Enter");
+    await crumbIsFocused("src");
+    await page.getByRole("button", { name: "canvas-editor" }).focus();
+    await page.keyboard.press("Enter");
+    await crumbIsFocused("canvas-editor");
+    await page.close();
+  }, 60_000);
+
+  it("reaches a file's link from its row", async () => {
+    const page = await open();
+    await row(page, "main.ts").focus();
+    await page.keyboard.press("ArrowRight");
+    await page.waitForFunction(
+      () => document.activeElement?.textContent === "main.ts",
+    );
+    await page.close();
+  }, 60_000);
+
   it("folds a deep trail into a menu that leads back up", async () => {
     const page = await open();
     await row(page, "components")
