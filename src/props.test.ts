@@ -107,6 +107,11 @@ const PORTS = [
       "stickyColumns",
       "rowPress",
       "getRowXstyle",
+      "getContextMenuActions",
+      "columnResize",
+      "columnSettings",
+      "pagination",
+      "infiniteScroll",
     ],
   },
   {

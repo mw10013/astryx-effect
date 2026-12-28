@@ -17,6 +17,7 @@ import { IconButton } from "./IconButton.ts";
 import { elementOf, withStyleX } from "./internal.ts";
 import { LOCALE } from "./locale.ts";
 import { defaultCell, fieldOf, type TableColumn } from "./tableColumns.ts";
+import type { TableContextAction } from "./tableMenu.ts";
 import { belongsToControl, hasTextSelection } from "./tablePress.ts";
 import {
   headerControlStyles,
@@ -249,6 +250,40 @@ export const sortTableTree = <T extends object>(
     sort,
     comparators,
   );
+};
+
+/** Astryx's sort actions of a heading's context menu. */
+export const sortActions = <M>(
+  { sort, onSortChange }: TableSortable<M>,
+  sortKey: string,
+): readonly TableContextAction<M>[] => {
+  const current = sort.find((entry) => entry.sortKey === sortKey)?.direction;
+  const by = (direction: TableSortDirection) =>
+    ({
+      id: `sort-${direction}`,
+      label: `Sort ${direction}`,
+      icon: direction === "ascending" ? "arrowUp" : "arrowDown",
+      group: "sort",
+      isChecked: current === direction,
+      onSelect: onSortChange([{ sortKey, direction }]),
+    }) as const;
+  return [
+    by("ascending"),
+    by("descending"),
+    ...(current === undefined
+      ? []
+      : [
+          {
+            id: "sort-clear",
+            label: "Clear sort",
+            icon: "close",
+            group: "sort-clear",
+            onSelect: onSortChange(
+              sort.filter((entry) => entry.sortKey !== sortKey),
+            ),
+          } as const,
+        ]),
+  ];
 };
 
 export const sortHeading = <M, T extends object, R>(

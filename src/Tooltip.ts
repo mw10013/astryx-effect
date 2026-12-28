@@ -67,6 +67,8 @@ const styles = stylex.create({
   contentMaxWidth: (maxWidth: string) => ({ maxWidth }),
 });
 
+export const tooltipSurface = [styles.container, styles.content];
+
 /** Astryx's `--spacing-1`, in pixels, as the kit's `sideOffset`. */
 export const TOOLTIP_GAP = 4;
 

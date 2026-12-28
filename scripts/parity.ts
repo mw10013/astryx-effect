@@ -252,6 +252,7 @@ const shootModal = async (page: Page, url: string) => {
 const CONTROLS = [
   "button",
   "checkbox",
+  "separator",
   "link",
   "radio",
   "textbox",

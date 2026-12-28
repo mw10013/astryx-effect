@@ -14,8 +14,11 @@ import {
   TableHeaderCell,
   TableRow,
   type TableSortState,
+  useTableColumnResize,
   useTableFiltering,
   useTableGroupedRows,
+  useTableInfiniteScroll,
+  useTablePagination,
   useTableRowExpansion,
   useTableRowIndex,
   useTableRowStatus,
@@ -108,6 +111,9 @@ const ControlledTable = ({
   index,
   status,
   sticky,
+  resizedWidths,
+  pages,
+  loadMore,
   data,
   ...props
 }: Readonly<Record<string, unknown>> &
@@ -180,6 +186,19 @@ const ControlledTable = ({
     startKeys: [...(sticky?.startKeys ?? [])],
     endKeys: [...(sticky?.endKeys ?? [])],
   });
+  const resizePlugin = useTableColumnResize<TableCaseRow>({
+    columnWidths: { ...resizedWidths },
+    onColumnResizeEnd: () => undefined,
+  });
+  const pagePlugin = useTablePagination<TableCaseRow>({
+    ...(pages ?? { page: 1, pageSize: 1, totalItems: 1 }),
+    onPageChange: () => undefined,
+  });
+  const loadPlugin = useTableInfiniteScroll<TableCaseRow>({
+    hasMore: loadMore !== undefined,
+    isLoading: loadMore?.isLoading === true,
+    onLoadMore: () => Promise.resolve(),
+  });
   const { selectionConfig } = useTableSelectionState<TableCaseRow>({
     data: rows,
     idKey: idOf,
@@ -216,6 +235,9 @@ const ControlledTable = ({
       ...(status === undefined ? {} : { status: statusPlugin }),
       ...(groups === undefined ? {} : { groups: grouped.plugin }),
       ...(sticky === undefined ? {} : { sticky: stickyPlugin }),
+      ...(resizedWidths === undefined ? {} : { resize: resizePlugin }),
+      ...(pages === undefined ? {} : { pages: pagePlugin }),
+      ...(loadMore === undefined ? {} : { loadMore: loadPlugin }),
     },
   });
 };

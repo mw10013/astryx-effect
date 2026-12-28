@@ -2,16 +2,20 @@
 
 /**
  * A `Table`'s columns: what a caller writes for one, and the width and pinned
- * place each gets.
+ * place each gets. The header, the table's minimum width and the pinned
+ * offsets read the same widths.
  */
 
 import {
   type ColumnWidth,
+  DEFAULT_MIN_COLUMN_WIDTH,
+  pixel,
   resolveColumnWidths,
 } from "@astryxdesign/core/Table/utils";
 import type * as View from "effect/ui/View";
 
 import type { TableColumnFilter } from "./tableFilter.ts";
+import type { TableContextAction } from "./tableMenu.ts";
 import type { TableSortableColumnConfig } from "./tableSort.ts";
 
 export type TableColumnAlign = "start" | "center" | "end";
@@ -47,6 +51,16 @@ export interface TableColumn<T, M, R = never> {
    * with the table's `filtering`.
    */
   readonly filter?: TableColumnFilter | undefined;
+  /** Actions of the heading's context menu, after the sort's own. */
+  readonly contextMenuActions?: readonly TableContextAction<M>[] | undefined;
+  /** `false` keeps the column's width with the table's `columnResize`. */
+  readonly resizable?: boolean | undefined;
+}
+
+/** Astryx's `useTableColumnSettings`: which columns show, and their order. */
+export interface TableColumnSettings {
+  /** The keys of the columns to show, in order; `toggleKey` turns one. */
+  readonly activeColumnKeys: readonly string[];
 }
 
 /** Astryx's `isInvalidDate` and `defaultCellRenderer`, `columnUtils.ts`. */
@@ -80,44 +94,136 @@ export interface TableStickyColumns {
 export interface TableColumnPin {
   readonly side: "start" | "end";
   readonly offset: string;
+  /** Whether it is the pinned column next to the ones that scroll. */
   readonly isEdge: boolean;
 }
 
 export interface TableColumnPlace {
+  /** Its place among all columns, mounted or not. */
+  readonly index: number;
   readonly width: string | undefined;
   readonly minWidth: string;
+  /** Its width in pixels while the table is at its minimum width. */
+  readonly floor: number;
   readonly pin: TableColumnPin | undefined;
 }
 
 export interface TableColumnLayout {
   readonly places: ReadonlyMap<string, TableColumnPlace>;
   readonly minWidth: string;
+  /** How many columns each edge pins. */
+  readonly pinned: readonly [start: number, end: number];
 }
 
+export const columnWidthVariable = (index: number) =>
+  `--_table-column-${String(index)}`;
+
+const DEFAULT_FLEXIBLE_COLUMN_MIN_WIDTH = 60;
+
+/** The narrowest a column gets, Astryx's `resolveColumnMinWidth`. */
+export const minimumWidth = (width: ColumnWidth | undefined): number =>
+  width === undefined
+    ? DEFAULT_FLEXIBLE_COLUMN_MIN_WIDTH
+    : width.type === "pixel"
+      ? width.value
+      : (width.minWidth ?? DEFAULT_MIN_COLUMN_WIDTH);
+
+const sum = (lengths: readonly string[]) =>
+  lengths.length === 0
+    ? "0px"
+    : lengths.length === 1
+      ? lengths.join("")
+      : `calc(${lengths.join(" + ")})`;
+
+interface SizedColumn {
+  readonly key: string;
+  readonly width?: ColumnWidth | undefined;
+}
+
+/**
+ * The columns with the widths a user gave them. The last one flexes when no
+ * other does: a table as wide as its box would stretch every column instead.
+ */
+const resizedColumns = (
+  columns: readonly SizedColumn[],
+  resized: Readonly<Record<string, number>>,
+): readonly SizedColumn[] => {
+  const given = columns.map(({ key, width }) => {
+    const pixels = resized[key];
+    return { key, width: pixels === undefined ? width : pixel(pixels) };
+  });
+  const last = given.at(-1);
+  return last?.width?.type === "pixel" &&
+    Object.keys(resized).length > 0 &&
+    given.every(({ width }) => width?.type === "pixel")
+    ? [
+        ...given.slice(0, -1),
+        {
+          key: last.key,
+          width: { type: "proportional", value: 1, minWidth: last.width.value },
+        },
+      ]
+    : given;
+};
+
+/**
+ * `resized` holds the widths a user gave, in pixels, and gives each column a
+ * variable that a drag can set live. With `isWindowed`, each column gets the
+ * width it has while the table overflows, as some are not in the page.
+ */
 export const layOutColumns = (
-  columns: readonly {
-    readonly key: string;
-    readonly width?: ColumnWidth | undefined;
-  }[],
-  sticky?: TableStickyColumns,
+  columns: readonly SizedColumn[],
+  options: {
+    readonly sticky?: TableStickyColumns | undefined;
+    readonly resized?: Readonly<Record<string, number>> | undefined;
+    readonly isWindowed?: boolean | undefined;
+  } = {},
 ): TableColumnLayout => {
+  const { sticky, resized, isWindowed = false } = options;
+  const sized =
+    resized === undefined ? columns : resizedColumns(columns, resized);
   const widths = resolveColumnWidths(
-    columns.map(({ key, width }) =>
+    sized.map(({ key, width }) =>
       width === undefined ? { key } : { key, width },
     ),
   );
-  const fixedOf = (width: ColumnWidth | undefined) =>
-    width?.type === "pixel" ? width.value : 0;
-  const shareOf = (width: ColumnWidth | undefined) =>
-    width === undefined ? 1 : width.type === "pixel" ? 0 : width.value;
-  const total = (sizeOf: (width: ColumnWidth | undefined) => number) =>
-    columns.reduce((sum, { width }) => sum + sizeOf(width), 0);
-  const free = widths.tableMinWidth - total(fixedOf);
-  const shares = total(shareOf);
-  const floors = columns.map(
-    ({ width }) =>
-      fixedOf(width) + (shares === 0 ? 0 : (free * shareOf(width)) / shares),
+  const isFlexible = (width: ColumnWidth | undefined) =>
+    width?.type !== "pixel";
+  const share = (width: ColumnWidth | undefined) =>
+    width === undefined || width.type === "pixel" ? 1 : width.value;
+  const fixed = sized.reduce(
+    (total, { width }) => total + (width?.type === "pixel" ? width.value : 0),
+    0,
   );
+  const shares = sized.reduce(
+    (total, { width }) => total + (isFlexible(width) ? share(width) : 0),
+    0,
+  );
+  const floors = sized.map(({ width }) =>
+    width?.type === "pixel"
+      ? width.value
+      : ((widths.tableMinWidth - fixed) * share(width)) / shares,
+  );
+  const live = (index: number, length: string) =>
+    resized === undefined
+      ? length
+      : `var(${columnWidthVariable(index)}, ${length})`;
+  const sizes = sized.map(({ key }, index) => {
+    const style = widths.columns.get(key)?.style;
+    const floor = floors[index] ?? 0;
+    const pixels = `${String(floor)}px`;
+    return {
+      index,
+      floor,
+      pixels: live(index, pixels),
+      width: isWindowed
+        ? live(index, pixels)
+        : style?.width === undefined
+          ? undefined
+          : live(index, String(style.width)),
+      minWidth: live(index, String(style?.minWidth ?? "0px")),
+    };
+  });
   const keys = columns.map(({ key }) => key);
   const startEnd = Math.max(
     -1,
@@ -128,36 +234,115 @@ export const layOutColumns = (
     (key, index) => index > startEnd && endKeys.has(key),
   );
   const endStart = firstEnd === -1 ? columns.length : firstEnd;
-  const lengthOf = (between: readonly number[]) =>
-    `${String(between.reduce((sum, floor) => sum + floor, 0))}px`;
+  const lengths = sizes.map(({ pixels }) => pixels);
   const pinOf = (index: number): TableColumnPin | undefined =>
     index <= startEnd
       ? {
           side: "start",
-          offset: lengthOf(floors.slice(0, index)),
+          offset: sum(lengths.slice(0, index)),
           isEdge: index === startEnd,
         }
       : index >= endStart
         ? {
             side: "end",
-            offset: lengthOf(floors.slice(index + 1)),
+            offset: sum(lengths.slice(index + 1)),
             isEdge: index === endStart,
           }
         : undefined;
   return {
     places: new Map(
-      keys.map((key, index) => {
-        const style = widths.columns.get(key)?.style;
-        return [
-          key,
-          {
-            width: style?.width === undefined ? undefined : String(style.width),
-            minWidth: String(style?.minWidth ?? "0px"),
-            pin: pinOf(index),
-          },
-        ];
-      }),
+      sizes.map(({ index, floor, width, minWidth }) => [
+        keys[index] ?? "",
+        { index, floor, width, minWidth, pin: pinOf(index) },
+      ]),
     ),
-    minWidth: `${String(widths.tableMinWidth)}px`,
+    minWidth:
+      resized === undefined
+        ? `${String(widths.tableMinWidth)}px`
+        : sum(lengths),
+    pinned: [startEnd + 1, columns.length - endStart],
   };
+};
+
+const OVERSCAN = 2;
+
+/**
+ * Which columns to mount: the pinned ones, the `focused` one, and the ones in
+ * view with `OVERSCAN` more on each side.
+ */
+export const mountedColumns = (
+  columns: {
+    readonly keys: readonly string[];
+    readonly floors: readonly number[];
+    readonly pinned: readonly [start: number, end: number];
+  },
+  view: { readonly scrolled: number; readonly width: number },
+  focused: string | null,
+): readonly number[] => {
+  const { keys, floors, pinned } = columns;
+  const starts = [0];
+  for (const floor of floors) starts.push((starts.at(-1) ?? 0) + floor);
+  const startOf = (index: number) => starts[index] ?? 0;
+  const total = startOf(floors.length);
+  const from = pinned[0];
+  const to = keys.length - pinned[1];
+  const viewStart = view.scrolled + startOf(from);
+  const viewEnd = view.scrolled + view.width - (total - startOf(to));
+  const inView = floors.flatMap((_, index) =>
+    index >= from &&
+    index < to &&
+    startOf(index) < viewEnd &&
+    startOf(index + 1) > viewStart
+      ? [index]
+      : [],
+  );
+  const first = (inView[0] ?? from) - OVERSCAN;
+  const last = (inView.at(-1) ?? from) + OVERSCAN;
+  return keys.flatMap((key, index) =>
+    view.width >= total ||
+    index < from ||
+    index >= to ||
+    (index >= first && index <= last) ||
+    key === focused
+      ? [index]
+      : [],
+  );
+};
+
+/** The room of the columns left out before the next mounted one. */
+export interface TableColumnGap {
+  readonly _tag: "Gap";
+  readonly key: string;
+  readonly width: string;
+}
+
+export type TableColumnSpan<C> =
+  | { readonly _tag: "Column"; readonly column: C; readonly index: number }
+  | TableColumnGap;
+
+export const columnSpans = <C>(
+  columns: readonly C[],
+  mounted: readonly number[],
+  floors: readonly number[],
+): readonly TableColumnSpan<C>[] => {
+  const spans: TableColumnSpan<C>[] = [];
+  let next = 0;
+  const leaveOut = (to: number) => {
+    const room = floors.slice(next, to).reduce((sum, floor) => sum + floor, 0);
+    if (to > next)
+      spans.push({
+        _tag: "Gap",
+        key: `__gap-${String(to)}`,
+        width: `${String(room)}px`,
+      });
+  };
+  for (const index of mounted) {
+    const column = columns[index];
+    if (column === undefined) continue;
+    leaveOut(index);
+    spans.push({ _tag: "Column", column, index });
+    next = index + 1;
+  }
+  leaveOut(columns.length);
+  return spans;
 };

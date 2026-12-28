@@ -29,6 +29,7 @@ import {
 import type * as stylex from "@stylexjs/stylex";
 import type * as Types from "effect/Types";
 import type * as Html from "effect/ui/html/Html";
+import * as KitCollapsible from "effect/ui/kit/Collapsible";
 import * as KitVirtualList from "effect/ui/kit/VirtualList";
 import type * as View from "effect/ui/View";
 
@@ -36,18 +37,26 @@ import { CheckboxInput } from "./CheckboxInput.ts";
 import { EmptyState } from "./EmptyState.ts";
 import {
   elementOf,
+  type ElementOf,
   type OmittedProps,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { HeldTable, type TableMode } from "./tableBehavior.ts";
+import { HeldTable, ROW_MENU, type TableMode } from "./tableBehavior.ts";
 import {
+  columnSpans,
   defaultCell,
   fieldOf,
   layOutColumns,
+  minimumWidth,
+  mountedColumns,
   type TableColumn,
+  type TableColumnGap,
+  type TableColumnSettings,
+  type TableColumnSpan,
   type TableStickyColumns,
 } from "./tableColumns.ts";
+import { CUT_TEXT, CutTextTip } from "./tableCutText.ts";
 import {
   expandAllHeading,
   groupHeading,
@@ -75,14 +84,31 @@ import {
   type TableRowIndex,
   type TableRowStatus,
 } from "./tableMarks.ts";
+import { type TableContextAction, TableContextMenu } from "./tableMenu.ts";
+import {
+  loadMoreSurface,
+  pageControls,
+  pagedStyles,
+  rowsBeforePage,
+  type TableInfiniteScroll,
+  type TablePagination,
+} from "./tablePaging.ts";
+import {
+  ColumnResizer,
+  resizeHeaderStyles,
+  type TableColumnResize,
+  TrackEdges,
+} from "./tableResize.ts";
 import { gridRowMarker } from "./tableRowMarker.stylex.ts";
 import {
+  panelRowOf,
   type TableItemRow,
   tableItems,
   type TableRow,
   tableRows,
 } from "./tableRows.ts";
 import {
+  sortActions,
   SortCell,
   sortHeading,
   sortKeyOf,
@@ -102,6 +128,7 @@ import {
   menuTriggerStyles,
   panelDividerStyles,
   panelIndentStyles,
+  panelMotionStyles,
   selectionStyles,
   sortStyles,
   stickyStyles,
@@ -119,6 +146,7 @@ export type {
 export type {
   TableColumn,
   TableColumnAlign,
+  TableColumnSettings,
   TableStickyColumns,
 } from "./tableColumns.ts";
 export {
@@ -146,6 +174,13 @@ export type {
   TableTextOverflow,
   TableVerticalAlign,
 } from "./tableLook.ts";
+export type { TableContextAction } from "./tableMenu.ts";
+export {
+  paginateTableData,
+  type TableInfiniteScroll,
+  type TablePagination,
+} from "./tablePaging.ts";
+export type { TableColumnResize } from "./tableResize.ts";
 export type {
   TableRowIndex,
   TableRowStatus,
@@ -195,7 +230,7 @@ export interface TableRowPress<T, M> {
   readonly getIsItemPressable?: ((item: T) => boolean) | undefined;
 }
 
-/** Draws only the rows near the visible ones, in a box that scrolls. */
+/** Draws only what is near the visible part, in a box that scrolls. */
 export interface TableVirtualization {
   readonly rows?:
     | {
@@ -203,6 +238,16 @@ export interface TableVirtualization {
         readonly rowHeight: number;
         /** The box's height before it is measured, and on the server. */
         readonly initialViewportHeight?: number | undefined;
+      }
+    | undefined;
+  /**
+   * Draws only the columns near the visible ones too. Pinned columns and the
+   * one that holds the focus always stay.
+   */
+  readonly columns?:
+    | {
+        /** The box's width before it is measured, and on the server. */
+        readonly initialViewportWidth: number;
       }
     | undefined;
 }
@@ -246,7 +291,18 @@ export interface TableProps<
   readonly rowStatus?: TableRowStatus<T> | undefined;
   readonly rowPress?: TableRowPress<T, M> | undefined;
   readonly stickyColumns?: TableStickyColumns | undefined;
+  readonly columnResize?: TableColumnResize<M> | undefined;
+  readonly columnSettings?: TableColumnSettings | undefined;
+  readonly pagination?: TablePagination<M> | undefined;
+  readonly infiniteScroll?: TableInfiniteScroll<M> | undefined;
   readonly virtualization?: TableVirtualization | undefined;
+  /**
+   * The actions of a row's context menu, before "Expand row". An empty list
+   * leaves the browser's own menu.
+   */
+  readonly getContextMenuActions?:
+    | ((item: T) => readonly TableContextAction<M>[])
+    | undefined;
   /**
    * One tab stop for the rows, with the arrows, Home, End, Page Up and Page
    * Down to move between them, and Left and Right into a row's controls.
@@ -303,8 +359,12 @@ export const Table = <M, T extends object, R = never>(
     rowStatus,
     rowPress,
     stickyColumns,
+    columnResize,
+    pagination,
+    infiniteScroll,
   } = props;
   const windowing = props.virtualization?.rows;
+  const columnWindowing = props.virtualization?.columns;
   const look = lookOf(props);
   const { density, truncates } = look;
   const keyed = (name: string) =>
@@ -433,16 +493,17 @@ export const Table = <M, T extends object, R = never>(
     width: pixel(index.width ?? 48),
     align: "end",
     source: { key: "__rowIndex", header: index.label ?? "#" },
-    cell: (row) => rowNumber(h, row.index + (index.startFrom ?? 1)),
+    cell: (row) => rowNumber(h, row.index + (index.startFrom ?? pageStart + 1)),
   });
 
+  const pageStart = pagination === undefined ? 0 : rowsBeforePage(pagination);
   const panelId = (key: string) => h.id("table-panel", keyed(key));
   const expansionColumn = (
     panels: TableRowExpansion<T, M, R>,
   ): DrawnColumn<T, M, R> => ({
     key: "__expansion",
     feature: "expansion",
-    width: pixel(EXPANSION_COLUMN_WIDTH),
+    width: pixel(panels.width ?? EXPANSION_COLUMN_WIDTH),
     source: { key: "__expansion", header: panelToggleHeading(h) },
     cell: ({ item, isPanelOpen }) => {
       if (isPanelOpen === undefined) return null;
@@ -457,11 +518,15 @@ export const Table = <M, T extends object, R = never>(
     },
   });
 
-  const given: readonly TableColumn<T, M, R>[] =
+  const everyColumn: readonly TableColumn<T, M, R>[] =
     props.columns ??
     generateColumns([...data] as Record<string, unknown>[]).map(
       ({ key, width }) => ({ key, header: capitalize(key), width }),
     );
+  const given =
+    props.columnSettings?.activeColumnKeys.flatMap((key) =>
+      everyColumn.filter((column) => column.key === key),
+    ) ?? everyColumn;
   const treeColumnKey =
     given.find(({ key }) => key === tree?.treeColumnKey)?.key ?? given[0]?.key;
 
@@ -472,7 +537,7 @@ export const Table = <M, T extends object, R = never>(
     if (column.renderCell !== undefined) return column.renderCell(item);
     const text = defaultCell(fieldOf(item, column.key));
     return truncates && text !== ""
-      ? Text(h, { type: "body", maxLines: 1 }).children(text)
+      ? Text(h, { type: "body", maxLines: 1 }).attr(CUT_TEXT, "").children(text)
       : text;
   };
   const columns: readonly DrawnColumn<T, M, R>[] = [
@@ -504,7 +569,27 @@ export const Table = <M, T extends object, R = never>(
       },
     })),
   ];
-  const layout = layOutColumns(columns, stickyColumns);
+  const layout = layOutColumns(columns, {
+    sticky: stickyColumns,
+    resized: columnResize?.columnWidths,
+    isWindowed: columnWindowing !== undefined,
+  });
+  const resizable = columns.flatMap(({ key, width, feature, source }) => {
+    const place = layout.places.get(key);
+    return columnResize === undefined ||
+      feature !== undefined ||
+      source.resizable === false ||
+      place === undefined
+      ? []
+      : [
+          {
+            key,
+            place: place.index,
+            floor: place.floor,
+            minimum: columnResize.minWidth ?? minimumWidth(width),
+          },
+        ];
+  });
   const pins = [...layout.places.values()].flatMap(({ pin }) =>
     pin === undefined ? [] : [pin],
   );
@@ -569,12 +654,30 @@ export const Table = <M, T extends object, R = never>(
     );
   };
 
-  const headerCell = ({
-    key,
-    align,
-    feature,
-    source,
-  }: DrawnColumn<T, M, R>) => {
+  const resizer = ({ key, width, source }: DrawnColumn<T, M, R>) =>
+    columnResize === undefined ||
+    !resizable.slice(0, -1).some((column) => column.key === key)
+      ? undefined
+      : ColumnResizer(h, {
+          key: keyed(`resize-${key}`),
+          props: {
+            label: typeof source.header === "string" ? source.header : key,
+            columnKey: key,
+            columns: resizable,
+            trades: width?.type !== "pixel",
+            maximum: columnResize.maxWidth ?? null,
+          },
+          onEmit: {
+            Resized: ({ widths }) => columnResize.onColumnResizeEnd(widths),
+          },
+        });
+
+  const colIndex = (index: number) =>
+    columnWindowing === undefined ? undefined : String(index + 1);
+
+  const headerCell = (column: DrawnColumn<T, M, R>, index: number) => {
+    const { key, align, feature, source } = column;
+    const resize = resizer(column);
     const heading = source.header ?? source.key;
     const place = layout.places.get(key);
     const pin = pinStyles(key, "headerCell");
@@ -615,6 +718,12 @@ export const Table = <M, T extends object, R = never>(
               Changed: ({ value }) => filtering.onFilterChange(key, value),
             },
           });
+    const actions = [
+      ...(sortable === undefined || sortKey === undefined
+        ? []
+        : sortActions(sortable, sortKey)),
+      ...(source.contextMenuActions ?? []),
+    ];
     const direction = cutTextDirection(content);
     const label =
       after === undefined
@@ -624,6 +733,7 @@ export const Table = <M, T extends object, R = never>(
               truncatedTextStyles.pageAlign,
             ])
               .attr("dir", direction)
+              .attr(CUT_TEXT, "")
               .children(content)
           : content
         : labelRow(content, after, direction);
@@ -634,6 +744,7 @@ export const Table = <M, T extends object, R = never>(
         feature === "expansion" && chevronHeaderCellStyles.cell,
         sortKey !== undefined && sortStyles.cell,
         after !== undefined && filterStyles.headerCellUnclipped,
+        resize !== undefined && resizeHeaderStyles.cell,
         pin.xstyle,
       ],
       {
@@ -645,6 +756,7 @@ export const Table = <M, T extends object, R = never>(
     )
       .key(key)
       .attr("data-column-key", key)
+      .attr("aria-colindex", colIndex(index))
       .attr("scope", "col")
       .attr(
         "aria-sort",
@@ -658,11 +770,20 @@ export const Table = <M, T extends object, R = never>(
           : undefined,
       )
       .children(
-        sortKey === undefined
+        actions.length === 0
           ? label
-          : withStyleX(elementOf(h, "div"), menuTriggerStyles.trigger).children(
-              label,
-            ),
+          : TableContextMenu(h, {
+              key: keyed(`menu-${key}`),
+              label: `Column ${typeof source.header === "string" ? source.header : key}`,
+              actions,
+              view: (menu) =>
+                menu
+                  .trigger(
+                    withStyleX(elementOf(h, "div"), menuTriggerStyles.trigger),
+                  )
+                  .children(label, menu.layer),
+            }),
+        resize,
       );
     return sortKey === undefined ? cell : cell.onMount(SortCell());
   };
@@ -671,6 +792,7 @@ export const Table = <M, T extends object, R = never>(
   const bodyCell = (
     row: TableItemRow<T>,
     { key, align, feature, cell }: DrawnColumn<T, M, R>,
+    index: number,
   ) => {
     const pin = pinStyles(key, "bodyCell");
     return withStyleX(
@@ -684,6 +806,8 @@ export const Table = <M, T extends object, R = never>(
       { textAlign: align, ...pin.style },
     )
       .key(key)
+      .attr("data-column-key", columnWindowing === undefined ? undefined : key)
+      .attr("aria-colindex", colIndex(index))
       .children(cell(row));
   };
 
@@ -722,6 +846,23 @@ export const Table = <M, T extends object, R = never>(
     return undefined;
   };
 
+  const rowActions = (row: TableRow<T>): readonly TableContextAction<M>[] => {
+    if (row._tag !== "Item") return [];
+    const own = props.getContextMenuActions?.(row.item) ?? [];
+    return rowExpansion === undefined || row.isPanelOpen === undefined
+      ? own
+      : [
+          ...own,
+          {
+            id: "row-expansion",
+            label: row.isPanelOpen ? "Collapse row" : "Expand row",
+            group: "row-expansion",
+            onSelect: togglePanel(rowExpansion, keyOf(row.item)),
+          },
+        ];
+  };
+  const hasRowMenus =
+    rowExpansion !== undefined || props.getContextMenuActions !== undefined;
   const rowElement = (row: TableRow<T>) => {
     const gridRow = mode !== "table" && [gridRowMarker, gridStyles.row];
     if (row._tag === "Panel")
@@ -757,6 +898,7 @@ export const Table = <M, T extends object, R = never>(
       ],
     })
       .key(row.key)
+      .attr(ROW_MENU, rowActions(row).length > 0 ? "" : undefined)
       .attr("aria-current", isCurrent ? "true" : undefined)
       .attr(
         "aria-selected",
@@ -770,10 +912,20 @@ export const Table = <M, T extends object, R = never>(
       );
   };
 
-  const rowCells = (row: TableRow<T>): View.Input<M, R> => {
+  type Spans = readonly TableColumnSpan<DrawnColumn<T, M, R>>[];
+  const gapCell = (tag: "th" | "td", { key, width }: TableColumnGap) =>
+    elementOf(h, tag)
+      .key(key)
+      .attr("aria-hidden", "true")
+      .style({ width, padding: "0" });
+  const rowCells = (row: TableRow<T>, spans: Spans): View.Input<M, R> => {
     if (row._tag === "Item")
-      return columns.map((column) => bodyCell(row, column));
-    const spanning = elementOf(h, "td").attr("colspan", String(columns.length));
+      return spans.map((span) =>
+        span._tag === "Gap"
+          ? gapCell("td", span)
+          : bodyCell(row, span.column, span.index),
+      );
+    const spanning = elementOf(h, "td").attr("colspan", String(spans.length));
     if (row._tag === "Group")
       return groupedRows === undefined
         ? null
@@ -791,45 +943,125 @@ export const Table = <M, T extends object, R = never>(
           );
     return rowExpansion === undefined
       ? null
-      : withStyleX(spanning, [
-          expansionStyles.expandedCell,
-          rowExpansion.panelVariant === "muted" && expansionStyles.mutedPanel,
-          panelIndentStyles[density],
-          look.hasRowDividers && panelDividerStyles.panelCell,
-          grid,
-        ]).children(rowExpansion.renderExpanded(row.item));
+      : panelCell(rowExpansion, row.item, spans);
   };
 
-  const numbersRows =
-    props.rowIndexStart !== undefined || props.rowCount !== undefined;
-  const firstRowIndex =
-    props.rowIndexStart ?? (windowing === undefined ? 1 : 2);
-  const header =
-    columns.length > 0 &&
-    withThemeProps(elementOf(h, "thead"), "table-header", {}).children(
-      drawRow(h, look)
-        .attr(
-          "aria-rowindex",
-          windowing !== undefined && firstRowIndex > 1 ? "1" : undefined,
-        )
-        .children(columns.map(headerCell)),
+  const panelCell = (
+    panels: TableRowExpansion<T, M, R>,
+    item: T,
+    spans: Spans,
+    motion?: ElementOf<M, "div">,
+  ) => {
+    const cell = withStyleX(
+      elementOf(h, "td").attr("colspan", String(spans.length)),
+      [
+        expansionStyles.expandedCell,
+        motion !== undefined && panelMotionStyles.cell,
+        panels.panelVariant === "muted" && expansionStyles.mutedPanel,
+        panelIndentStyles[density],
+        look.hasRowDividers && panelDividerStyles.panelCell,
+        grid,
+      ],
     );
+    const content = panels.renderExpanded(item);
+    return cell.children(
+      motion === undefined
+        ? content
+        : motion.children(
+            withStyleX(elementOf(h, "div"), panelMotionStyles.content).children(
+              content,
+            ),
+          ),
+    );
+  };
+
+  const isAnimated = rowExpansion?.isAnimated === true;
+  const animatedPanel = (
+    panels: TableRowExpansion<T, M, R>,
+    row: TableItemRow<T>,
+    spans: Spans,
+    place: (element: ElementOf<M, "tr">, key: string) => ElementOf<M, "tr">,
+  ) =>
+    KitCollapsible.Collapsible(h, {
+      key: keyed(`panel-${row.key}`),
+      props: { open: row.isPanelOpen === true },
+      view: (collapsible) => {
+        const motion = collapsible.panel(
+          withStyleX(elementOf(h, "div"), panelMotionStyles.panel),
+        );
+        // A component draws one element, so a closed panel leaves a hidden row.
+        if (motion === undefined) return h.tr.attr("hidden", "");
+        const panel = panelRowOf(row, keyOf(row.item));
+        return place(rowElement(panel), panel.key).children(
+          panelCell(panels, row.item, spans, motion),
+        );
+      },
+    });
+
+  const isFlat =
+    groupedRows === undefined &&
+    tree === undefined &&
+    rowExpansion === undefined;
+  const rowCount =
+    props.rowCount ??
+    (infiniteScroll?.hasMore === true
+      ? -1
+      : isFlat && pagination?.totalItems !== undefined
+        ? pagination.totalItems + 1
+        : undefined);
+  const numbersRows =
+    props.rowIndexStart !== undefined || rowCount !== undefined;
+  const firstRowIndex =
+    props.rowIndexStart ??
+    (props.rowCount !== undefined && windowing === undefined
+      ? 1
+      : pageStart + 2);
+  const headerRow = (spans: Spans) => {
+    const row = drawRow(h, look, {
+      xstyle: columnResize !== undefined && resizeHeaderStyles.row,
+    })
+      .attr(
+        "aria-rowindex",
+        (windowing !== undefined || numbersRows) && firstRowIndex > 1
+          ? "1"
+          : undefined,
+      )
+      .children(
+        spans.map((span) =>
+          span._tag === "Gap"
+            ? gapCell("th", span)
+            : headerCell(span.column, span.index),
+        ),
+      );
+    return columnResize === undefined ? row : row.onMount(TrackEdges());
+  };
   const tbody = withThemeProps(elementOf(h, "tbody"), "table-body", {});
-  const emptyRow =
-    props.emptyState === false
+  const emptyRow = (spans: Spans) =>
+    props.emptyState === false ||
+    (props.emptyState === undefined && infiniteScroll?.isLoading === true)
       ? null
       : h.tr.children(
           h.td
-            .attr("colspan", String(columns.length))
+            .attr("colspan", String(spans.length))
             .children(
               props.emptyState ??
                 EmptyState(h, { title: "No data", isCompact: true }),
             ),
         );
-  const table = tableElement(h, props, layout.minWidth).attr(
-    "aria-multiselectable",
-    selection !== undefined && mode !== "table" ? "true" : undefined,
-  );
+  const table = tableElement(h, props, layout.minWidth)
+    .attr(
+      "aria-colcount",
+      columnWindowing === undefined ? undefined : String(columns.length),
+    )
+    .attr(
+      "aria-multiselectable",
+      selection !== undefined && mode !== "table" ? "true" : undefined,
+    );
+  const columnWindow = {
+    keys: columns.map(({ key }) => key),
+    floors: columns.map(({ key }) => layout.places.get(key)?.floor ?? 0),
+    pinned: layout.pinned,
+  };
 
   return HeldTable(h, {
     key: props.key,
@@ -844,6 +1076,10 @@ export const Table = <M, T extends object, R = never>(
       })),
       mode,
       isWindowed: windowing !== undefined,
+      hasMore: infiniteScroll?.hasMore === true,
+      isLoading: infiniteScroll?.isLoading === true,
+      columnWindow: columnWindowing === undefined ? null : columnWindow,
+      hasRowMenus,
     },
     onEmit: {
       RequestedToggle: ({ key }) => {
@@ -866,92 +1102,172 @@ export const Table = <M, T extends object, R = never>(
             )
           : undefined;
       },
+      RequestedMore: () => infiniteScroll?.onLoadMore,
     },
     view: (held) => {
-      const region = scrollRegion(h, props, {
-        fits: held.overflowsInline === false,
-        isWindowed: windowing !== undefined,
-        pinsStart: pins.some(({ side }) => side === "start"),
-        pinsEnd: pins.some(({ side }) => side === "end"),
-      });
-      const content = h.div
-        .attr("data-scroll-content", "")
-        .style({ overflow: "visible" });
-      if (windowing === undefined || rows.length === 0)
-        return held.viewport(region).children(
-          content.children(
-            held
-              .table(table)
-              .attr(
-                "aria-rowcount",
-                numbersRows ? String(props.rowCount ?? -1) : undefined,
-              )
-              .children(
-                header,
-                tbody.children(
-                  rows.length === 0
-                    ? emptyRow
-                    : rows.map((row, index) =>
-                        held
-                          .row(rowElement(row), row.key)
-                          .attr(
-                            "aria-rowindex",
-                            numbersRows
-                              ? String(firstRowIndex + index)
-                              : undefined,
-                          )
-                          .children(rowCells(row)),
-                      ),
-                ),
+      const drawTable = () => {
+        const region = scrollRegion(h, props, {
+          fits: held.overflowsInline === false,
+          isWindowed: windowing !== undefined,
+          pinsStart: pins.some(({ side }) => side === "start"),
+          pinsEnd: pins.some(({ side }) => side === "end"),
+        });
+        const spans = columnSpans(
+          columns,
+          columnWindowing === undefined
+            ? columns.map((_, index) => index)
+            : mountedColumns(
+                columnWindow,
+                held.columnView ?? {
+                  scrolled: 0,
+                  width: columnWindowing.initialViewportWidth,
+                },
+                held.focusedColumn,
               ),
-          ),
+          columnWindow.floors,
         );
-      const { rowHeight, initialViewportHeight = 0 } = windowing;
-      return KitVirtualList.VirtualList(h, {
-        props: {
-          keys: rows.map(({ key }) => key),
-          itemSize: rowHeight,
-          initialCount: Math.ceil(initialViewportHeight / rowHeight) + 4,
-          firstPosition: firstRowIndex,
-          setSize: props.rowCount ?? firstRowIndex + rows.length - 1,
-          scrollTo: held.scrollTo,
-        },
-        view: (list) => {
-          const tabStop = held.tabStopOf(
-            list.items.flatMap((index) => rows[index]?.key ?? []),
+        const header =
+          columns.length > 0 &&
+          withThemeProps(elementOf(h, "thead"), "table-header", {}).children(
+            headerRow(spans),
           );
-          return held.viewport(list.viewport(region)).children(
-            content.children(
-              held.table(list.table(table)).children(
-                header,
-                list.list(tbody).children(
-                  list.items.flatMap((index) => {
-                    const row = rows[index];
-                    return row === undefined
-                      ? []
-                      : [
-                          list
-                            .item({
-                              element: held.row(
-                                rowElement(row),
-                                row.key,
-                                tabStop,
-                              ),
-                              index,
-                            })
+        const target = held.menuTarget;
+        const aimed = target === null ? undefined : byKey.get(target.key);
+        const rowMenu = (drawn: View.Input<M, R>) =>
+          TableContextMenu(h, {
+            key: keyed("row-menu"),
+            label: "Row actions",
+            actions: aimed === undefined ? [] : rowActions(aimed),
+            anchor: target?.anchor,
+            view: ({ trigger, layer }) =>
+              withStyleX(elementOf(h, "div"), pagedStyles.contents).children(
+                trigger(
+                  withStyleX(elementOf(h, "div"), menuTriggerStyles.rows),
+                ).children(drawn),
+                layer,
+              ),
+          });
+        const content = (drawn: View.Input<M, R>) =>
+          h.div
+            .attr("data-scroll-content", "")
+            .style({ overflow: "visible" })
+            .children(
+              hasRowMenus ? rowMenu(drawn) : drawn,
+              truncates && CutTextTip(h, {}),
+              infiniteScroll !== undefined &&
+                loadMoreSurface(h, infiniteScroll, held),
+            );
+        if (windowing === undefined || rows.length === 0) {
+          const place = (element: ElementOf<M, "tr">, key: string) => {
+            const index = rows.findIndex((row) => row.key === key);
+            return held
+              .row(element, key)
+              .attr(
+                "aria-rowindex",
+                numbersRows && index !== -1
+                  ? String(firstRowIndex + index)
+                  : undefined,
+              );
+          };
+          return held.viewport(region).children(
+            content(
+              held
+                .table(table)
+                .attr(
+                  "aria-rowcount",
+                  numbersRows ? String(rowCount ?? -1) : undefined,
+                )
+                .children(
+                  header,
+                  tbody.children(
+                    rows.length === 0
+                      ? emptyRow(spans)
+                      : rows.flatMap((row, index) => {
+                          if (row._tag === "Panel" && isAnimated) return [];
+                          const drawn = place(rowElement(row), row.key)
+                            // A closed panel's hidden row comes after it.
                             .attr(
                               "data-table-final-row",
-                              index === rows.length - 1 ? "true" : "false",
+                              isAnimated && index === rows.length - 1
+                                ? "true"
+                                : undefined,
                             )
-                            .children(rowCells(row)),
-                        ];
-                  }),
+                            .children(rowCells(row, spans));
+                          return row._tag === "Item" &&
+                            rowExpansion !== undefined &&
+                            isAnimated &&
+                            row.isPanelOpen !== undefined
+                            ? [
+                                drawn,
+                                animatedPanel(rowExpansion, row, spans, place),
+                              ]
+                            : [drawn];
+                        }),
+                  ),
                 ),
-              ),
             ),
           );
-        },
-      });
+        }
+        const { rowHeight, initialViewportHeight = 0 } = windowing;
+        return KitVirtualList.VirtualList(h, {
+          props: {
+            keys: rows.map(({ key }) => key),
+            itemSize: rowHeight,
+            initialCount: Math.ceil(initialViewportHeight / rowHeight) + 4,
+            firstPosition: firstRowIndex,
+            setSize: rowCount ?? firstRowIndex + rows.length - 1,
+            scrollTo: held.scrollTo,
+          },
+          view: (list) => {
+            const tabStop = held.tabStopOf(
+              list.items.flatMap((index) => rows[index]?.key ?? []),
+            );
+            return held.viewport(list.viewport(region)).children(
+              content(
+                held
+                  .table(list.table(table))
+                  .attr(
+                    "aria-rowcount",
+                    String(rowCount ?? firstRowIndex + rows.length - 1),
+                  )
+                  .children(
+                    header,
+                    list.list(tbody).children(
+                      list.items.flatMap((index) => {
+                        const row = rows[index];
+                        return row === undefined
+                          ? []
+                          : [
+                              list
+                                .item({
+                                  element: held.row(
+                                    rowElement(row),
+                                    row.key,
+                                    tabStop,
+                                  ),
+                                  index,
+                                })
+                                .attr(
+                                  "data-table-final-row",
+                                  index === rows.length - 1 ? "true" : "false",
+                                )
+                                .children(rowCells(row, spans)),
+                            ];
+                      }),
+                    ),
+                  ),
+              ),
+            );
+          },
+        });
+      };
+      return pagination === undefined
+        ? drawTable()
+        : withStyleX(elementOf(h, "div"), pagedStyles.contents).children(
+            pageControls(h, pagination, "above"),
+            drawTable(),
+            pageControls(h, pagination, "below"),
+          );
     },
   });
 };

@@ -48,6 +48,9 @@ const ControlledTable = Html.component({
       index,
       status,
       sticky,
+      resizedWidths,
+      pages,
+      loadMore,
       ...props
     } = (h.props.node as NodeOf<"Table">).props;
     const onToggle = () => TableCaseMessage.Toggled();
@@ -92,6 +95,16 @@ const ControlledTable = Html.component({
           ? undefined
           : { getStatus: (row) => status[textOf(row, "id")] },
       stickyColumns: sticky,
+      columnResize:
+        resizedWidths === undefined
+          ? undefined
+          : { columnWidths: resizedWidths, onColumnResizeEnd: onToggle },
+      pagination:
+        pages === undefined ? undefined : { ...pages, onPageChange: onToggle },
+      infiniteScroll:
+        loadMore === undefined
+          ? undefined
+          : { ...loadMore, hasMore: true, onLoadMore: onToggle() },
       sortable: {
         sort: sort ?? [],
         isMultiSortEnabled,
