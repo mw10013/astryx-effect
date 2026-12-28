@@ -12,7 +12,10 @@ export const renderers: Renderers = {
       loose(NavHeadingMenu),
       props,
       ...items.map((option, index) => {
-        if ("type" in option) return createElement(Divider, { key: index });
+        if ("type" in option)
+          return option.type === "content"
+            ? option.content
+            : createElement(Divider, { key: index });
         const { icon, ...item } = option;
         return createElement(loose(NavHeadingMenuItem), {
           ...item,

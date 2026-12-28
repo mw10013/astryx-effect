@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `NavHeadingMenu` and `NavHeadingMenuItem`: the menu of links a
+ * Astryx's `NavHeadingMenu` and `NavHeadingMenuItem`: the menu a
  * `SideNavHeading` or a `TopNavHeading` opens, on the kit's `Menu`, with the
  * look of Astryx 0.7.35 `NavMenu/NavHeadingMenu.tsx`,
  * `NavMenu/NavHeadingMenuItem.tsx`, `SideNav/SideNavHeading.tsx`,
@@ -13,8 +13,7 @@
  * Hover does not open it for 300ms after a close, and a disabled row has no
  * `href`.
  *
- * Left out: a row's `onClick`, so every row is a link; custom content between
- * the rows; the press model where a held pointer slides across the rows; the
+ * Left out: the press model where a held pointer slides across the rows; the
  * touch-action a scrolling menu takes.
  */
 
@@ -48,6 +47,7 @@ import {
   elementOf,
   LAYER_GUTTER,
   type OmittedProps,
+  type Styled,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
@@ -176,14 +176,19 @@ const panelStyles = stylex.create({
   wrapperContents: { display: "contents" },
 });
 
-/** One row: a link, with an optional icon and a line below its label. */
-export interface NavHeadingMenuItemProps {
+/**
+ * One row, with an optional icon and a line below its label: a link with
+ * `href`, else an action.
+ */
+export interface NavHeadingMenuItemProps<M = never> {
   readonly label: string;
   /** A line below the label. */
   readonly description?: string | undefined;
   /** A glyph, or a registered name, before the label. */
   readonly icon?: Glyph | IconName | NamespacedIconName | undefined;
-  readonly href: string;
+  readonly href?: string | undefined;
+  /** The message picking the row sends, a link's too. */
+  readonly onPress?: M | undefined;
   /** Keeps the row focusable but drops its link. */
   readonly isDisabled?: boolean | undefined;
   readonly xstyle?: stylex.StyleXStyles | undefined;
@@ -194,14 +199,21 @@ export interface NavHeadingMenuDividerData {
   readonly type: "divider";
 }
 
-export type NavHeadingMenuOption =
-  | NavHeadingMenuItemProps
-  | NavHeadingMenuDividerData;
+/** The caller's own content between rows, which no key reaches. */
+export interface NavHeadingMenuContentData<M = never, R = never> {
+  readonly type: "content";
+  readonly content: View.Input<M, R>;
+}
+
+export type NavHeadingMenuOption<M = never, R = never> =
+  | NavHeadingMenuItemProps<M>
+  | NavHeadingMenuDividerData
+  | NavHeadingMenuContentData<M, R>;
 
 /** The `menu` a `SideNavHeading` or `TopNavHeading` opens. */
-export interface NavHeadingMenuProps {
-  /** The rows in order, with dividers. */
-  readonly items: readonly NavHeadingMenuOption[];
+export interface NavHeadingMenuProps<M = never, R = never> {
+  /** The rows in order, with dividers and content between them. */
+  readonly items: readonly NavHeadingMenuOption<M, R>[];
   /** The rows' padding and the menu's least width; `md` by default. */
   readonly size?: NavHeadingMenuSize | undefined;
   /** The menu's least width, over `size`'s. Numbers are pixels. */
@@ -218,9 +230,8 @@ export interface NavHeadingMenuProps {
 
 export const NavHeadingMenuOmittedProps = {
   children: {
-    rule: "out-of-scope",
-    reason:
-      "The compound rows; `items` lists them as data, which the kit draws.",
+    rule: "kit-owns-it",
+    reason: "`items` lists the rows, since the kit takes them as data.",
   },
   ref: {
     rule: "react-runtime",
@@ -230,19 +241,14 @@ export const NavHeadingMenuOmittedProps = {
 
 export const NavHeadingMenuItemOmittedProps = {
   onClick: {
-    rule: "out-of-scope",
-    reason:
-      "An action row; every heading menu in the app lists links, so every row has an `href`.",
+    rule: "kit-owns-it",
+    reason: "The kit's `Picked` event, which sends `onPress`.",
   },
   ref: {
     rule: "react-runtime",
-    reason: "A React ref; the kit's `linkItem` is the row element.",
+    reason: "A React ref; the kit's item part is the row element.",
   },
 } satisfies OmittedProps;
-
-const isDivider = (
-  option: NavHeadingMenuOption,
-): option is NavHeadingMenuDividerData => "type" in option;
 
 const { open: _open, ...menuPropsFields } = KitMenu.MenuProps.fields;
 
@@ -250,6 +256,7 @@ const HeadingMenuMessage = UiSchema.TaggedEnum({
   RequestedOpenHeadingMenu: {},
   RequestedCloseHeadingMenu: { byLeaving: Schema.Boolean },
   CompletedWaitBeforeHoverRearm: {},
+  PickedHeadingMenu: { value: Schema.String },
 });
 
 /**
@@ -280,6 +287,7 @@ const HeldMenu = Html.component({
   props: Schema.Struct(menuPropsFields),
   model: Schema.Struct({ open: Schema.Boolean, hoverArmed: Schema.Boolean }),
   message: HeadingMenuMessage,
+  events: UiSchema.TaggedEnum({ Picked: { value: Schema.String } }),
   restore: false,
 }).make({
   init: () => ({ open: false, hoverArmed: true }),
@@ -292,6 +300,7 @@ const HeldMenu = Html.component({
             WaitBeforeHoverRearm.make({}),
           ),
     CompletedWaitBeforeHoverRearm: ($) => $.evolve({ hoverArmed: true }),
+    PickedHeadingMenu: ($, { value }) => $.emit({ _tag: "Picked", value }),
   },
   parts: (p, model) =>
     p.child(KitMenu.Menu, {
@@ -306,7 +315,7 @@ const HeldMenu = Html.component({
           HeadingMenuMessage.RequestedCloseHeadingMenu({
             byLeaving: reason === "trigger-hover",
           }),
-        Picked: () => undefined,
+        Picked: ({ value }) => HeadingMenuMessage.PickedHeadingMenu({ value }),
         Highlighted: () => undefined,
         RequestedQuery: () => undefined,
         Settled: () => undefined,
@@ -330,7 +339,7 @@ type HeldParts = Parameters<
 export interface HeadingMenuOptions<M, R> {
   /** The menu instance's key, for sibling headings that each have one. */
   readonly key?: string | undefined;
-  readonly menu: NavHeadingMenuProps;
+  readonly menu: NavHeadingMenuProps<M, R>;
   /** Hover opens it after this many milliseconds. */
   readonly hoverDelay: number;
   readonly defaultCloseOnClick: boolean;
@@ -366,7 +375,7 @@ export const headingMenu = <M, R>(
       delay: options.hoverDelay,
       closeDelay: menu.closeDelay ?? 200,
       items: menu.items.flatMap((option, index) =>
-        isDivider(option)
+        "type" in option
           ? []
           : [
               {
@@ -376,6 +385,14 @@ export const headingMenu = <M, R>(
               },
             ],
       ),
+    },
+    onEmit: {
+      Picked: ({ value }) => {
+        const option = menu.items[values.indexOf(value)];
+        return option === undefined || "type" in option
+          ? undefined
+          : option.onPress;
+      },
     },
     view: (held) =>
       withStyleX(elementOf(h, "div"), panelStyles.wrapperContents).children(
@@ -424,10 +441,14 @@ export const headingMenu = <M, R>(
                     .attr("role", "none")
                     .children(
                       menu.items.map((option, index) =>
-                        isDivider(option)
-                          ? held
-                              .separator(Divider(h))
-                              .key(`divider:${String(index)}`)
+                        "type" in option
+                          ? option.type === "divider"
+                            ? held
+                                .separator(Divider(h))
+                                .key(`divider:${String(index)}`)
+                            : elementOf(h, "div")
+                                .key(`content:${String(index)}`)
+                                .children(option.content)
                           : row(
                               h,
                               held,
@@ -452,43 +473,38 @@ export const headingMenu = <M, R>(
 const row = <M>(
   h: Html.H<M>,
   held: HeldParts,
-  item: NavHeadingMenuItemProps,
+  item: NavHeadingMenuItemProps<M>,
   value: string,
   size: NavHeadingMenuSize,
   closeOnClick: boolean,
 ) => {
   const isDisabled = item.isDisabled === true;
-  return withStyleX(
-    withThemeProps(
-      held.linkItem({
-        element: elementOf(h, "a"),
-        value,
-        closeOnClick,
-      }),
-      "nav-heading-menu-item",
-      { size },
-    ),
-    [
+  const look = <B extends Styled<B>>(element: B): B =>
+    withStyleX(withThemeProps(element, "nav-heading-menu-item", { size }), [
       focusOutlineStyles.focusVisible,
       itemStyles.root,
       itemSizeStyles[size],
       isDisabled && itemStyles.disabled,
       item.xstyle,
-    ],
-  )
-    .attr("href", isDisabled ? undefined : item.href)
-    .attr("draggable", "false")
-    .children(
-      item.icon === undefined
+    ]);
+  const element =
+    item.href === undefined
+      ? held.item({ element: look(elementOf(h, "div")), value, closeOnClick })
+      : held
+          .linkItem({ element: look(elementOf(h, "a")), value, closeOnClick })
+          .attr("href", isDisabled ? undefined : item.href)
+          .attr("draggable", "false");
+  return element.children(
+    item.icon === undefined
+      ? null
+      : Icon(h, { icon: item.icon, size: "sm", color: "secondary" }),
+    withStyleX(elementOf(h, "span"), itemStyles.content).children(
+      Text(h, { type: "body", maxLines: 1 }).children(item.label),
+      item.description === undefined || item.description === ""
         ? null
-        : Icon(h, { icon: item.icon, size: "sm", color: "secondary" }),
-      withStyleX(elementOf(h, "span"), itemStyles.content).children(
-        Text(h, { type: "body", maxLines: 1 }).children(item.label),
-        item.description === undefined || item.description === ""
-          ? null
-          : Text(h, { type: "supporting", maxLines: 1 }).children(
-              item.description,
-            ),
-      ),
-    );
+        : Text(h, { type: "supporting", maxLines: 1 }).children(
+            item.description,
+          ),
+    ),
+  );
 };

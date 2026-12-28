@@ -15,6 +15,7 @@ A menu over an area of the page. A right click or a long press opens it at the p
 
 - `${URL}components/context-menu`, example "Actions": a card reading `model-001`, which opens `menu "Folder actions"`. The line under the name turns from `Right-click, or focus and press Shift+F10` into `Picked …`. Source: `site/showcase/context-menu/examples/ContextMenuActions.ts`. Rows: Rename, Duplicate, Archive (disabled), Move to Trash.
 - The same page has "Small radio group": a card reading `Viewing as Icons. Right-click to change.`, which opens `menu "View options"`. Source: `site/showcase/context-menu/examples/ContextMenuRadio.ts`. Rows, in `group "View as"`: Icons, List, Columns.
+- And "Inline area": `issue 482` inside a sentence, which opens `menu "Issue 482"`. Source: `site/showcase/context-menu/examples/ContextMenuProse.ts`. Rows: Open issue, a link, then in `group "Follow"` the checkbox rows Watch and Pin to sidebar, which stay open. `test/menu-rows.test.ts` covers those rows, a menu's header and footer, and submenus.
 - Browser test: `test/context-menu.test.ts`, page `test/context-menu-client/index.html`. It opens the menu with a long press on a phone-sized touch screen, then drags on it: a long menu scrolls and the page does not, and `menuMaxHeight` lifts the 300px cap. It covers no key and no pick.
 
 ## Driving it with Playwright CLI and inspect

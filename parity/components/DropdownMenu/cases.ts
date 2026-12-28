@@ -29,11 +29,23 @@ const DropdownMenuSubMenuRow = Schema.Struct({
   label: Schema.String,
   icon: DropdownMenuRow.fields.icon,
   disabled: Schema.optional(Schema.Boolean),
+  hasSpinner: Schema.optional(Schema.Boolean),
   items: Schema.Array(DropdownMenuRow),
+});
+const DropdownMenuCheckboxRow = Schema.Struct({
+  type: Schema.Literal("checkbox"),
+  ...DropdownMenuRow.fields,
+});
+const DropdownMenuGroupRows = Schema.Struct({
+  type: Schema.Literal("group"),
+  title: Schema.optional(Schema.String),
+  items: Schema.Array(Schema.Union([DropdownMenuRow, DropdownMenuCheckboxRow])),
 });
 const DropdownMenuCaseOption = Schema.Union([
   DropdownMenuRow,
   DropdownMenuSubMenuRow,
+  DropdownMenuCheckboxRow,
+  DropdownMenuGroupRows,
   MenuGroup,
 ]);
 export type DropdownMenuCaseOption = typeof DropdownMenuCaseOption.Type;
@@ -61,6 +73,8 @@ export const DropdownMenuProps = Schema.Struct({
   ),
   alignment: Schema.optional(Schema.Literals(["start", "center", "end"])),
   triggerWidth: Schema.optional(Schema.Number),
+  header: Schema.optional(Schema.String),
+  footer: Schema.optional(Schema.String),
 });
 type DropdownMenuProps = typeof DropdownMenuProps.Type;
 
@@ -145,6 +159,44 @@ const SUBMENUS = [
   },
   { value: "export", label: "Export", icon: "upload" },
 ] as const satisfies readonly DropdownMenuCaseOption[];
+
+const CHECKBOXES = [
+  { type: "checkbox", value: "grid", label: "Show grid", checked: true },
+  {
+    type: "checkbox",
+    value: "snap",
+    label: "Snap to grid",
+    icon: "drag",
+    endContent: "⇧G",
+  },
+  {
+    type: "checkbox",
+    value: "rulers",
+    label: "Rulers",
+    description: "Along the top and the left",
+    checked: true,
+    disabled: true,
+  },
+] as const satisfies readonly DropdownMenuCaseOption[];
+
+const GROUPS = [
+  {
+    type: "group",
+    title: "Version history",
+    items: [
+      { value: "restore", label: "Restore" },
+      { value: "compare", label: "Compare", icon: "copy" },
+      { type: "checkbox", value: "autosave", label: "Autosave" },
+    ],
+  },
+  { type: "divider" },
+  { type: "group", items: [{ value: "close", label: "Close" }] },
+] as const satisfies readonly DropdownMenuCaseOption[];
+
+const LONG_LIST = Array.from({ length: 14 }, (_, index) => ({
+  value: String(index),
+  label: `Label ${String(index + 1)}`,
+}));
 
 /** Room around the trigger for the menu on any side, off the page's edges. */
 const dropdownMenu = (props: Partial<DropdownMenuProps> = {}): Node =>
@@ -283,6 +335,60 @@ export const cases: readonly Case[] = [
     id: "dropdown-menu-submenu",
     width: 400,
     node: dropdownMenu({ items: SUBMENUS }),
+    state: MENU_OPEN,
+  },
+  {
+    id: "dropdown-menu-submenu-spinner",
+    width: 400,
+    node: dropdownMenu({
+      items: [
+        {
+          type: "submenu",
+          value: "move",
+          label: "Move to",
+          hasSpinner: true,
+          items: [{ value: "inbox", label: "Inbox" }],
+        },
+      ],
+    }),
+    state: MENU_OPEN,
+  },
+  {
+    id: "dropdown-menu-checkbox",
+    width: 400,
+    node: dropdownMenu({ items: CHECKBOXES }),
+    state: MENU_OPEN,
+  },
+  {
+    id: "dropdown-menu-checkbox-sm",
+    width: 400,
+    node: dropdownMenu({ items: CHECKBOXES, button: { size: "sm" } }),
+    state: MENU_OPEN,
+  },
+  {
+    id: "dropdown-menu-group",
+    width: 400,
+    node: dropdownMenu({ items: GROUPS }),
+    state: MENU_OPEN,
+  },
+  {
+    id: "dropdown-menu-regions",
+    width: 400,
+    node: dropdownMenu({
+      items: ACTIONS,
+      header: "3 files",
+      footer: "Edited today",
+    }),
+    state: MENU_OPEN,
+  },
+  {
+    id: "dropdown-menu-regions-scroll",
+    width: 400,
+    node: dropdownMenu({
+      items: LONG_LIST,
+      header: "Labels",
+      footer: "14 in all",
+    }),
     state: MENU_OPEN,
   },
   {

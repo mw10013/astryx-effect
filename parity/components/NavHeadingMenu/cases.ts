@@ -6,6 +6,7 @@ import {
 
 import { type Glyph, svg } from "#astryx-effect/glyph.ts";
 import type {
+  NavHeadingMenuContentData,
   NavHeadingMenuDividerData,
   NavHeadingMenuItemProps as PortNavHeadingMenuItemProps,
   NavHeadingMenuProps as PortNavHeadingMenuProps,
@@ -30,6 +31,9 @@ interface NavHeadingMenuProps extends Omit<
   readonly items: readonly (
     | NavHeadingMenuItemProps
     | NavHeadingMenuDividerData
+    | (Omit<NavHeadingMenuContentData, "content"> & {
+        readonly content: string;
+      })
   )[];
 }
 
@@ -143,6 +147,21 @@ export const cases: readonly Case[] = [
           { label: "Globex", icon: Building, href: "#globex" },
           { label: "Settings", icon: Settings, href: "#settings" },
           { label: "Billing", href: "#billing", isDisabled: true },
+        ],
+      }),
+    ),
+    state: OPEN,
+  },
+  {
+    id: "nav-heading-menu-actions",
+    width: 280,
+    node: heading(
+      menu({
+        items: [
+          { label: "Globex", href: "#globex" },
+          { type: "content", content: "2 invitations wait" },
+          { label: "New organization", icon: Building },
+          { label: "Leave Acme", isDisabled: true },
         ],
       }),
     ),

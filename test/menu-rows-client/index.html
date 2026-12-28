@@ -1,0 +1,232 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Menu rows</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { Breadcrumbs } from "../../src/Breadcrumbs.ts";
+      import { Button } from "../../src/Button.ts";
+      import { ContextMenu } from "../../src/ContextMenu.ts";
+      import { DropdownMenu } from "../../src/DropdownMenu.ts";
+      import { SideNavHeading } from "../../src/SideNavHeading.ts";
+      import { TextInput } from "../../src/TextInput.ts";
+      import { mount } from "../mount.ts";
+
+      const Message = UiSchema.TaggedEnum({
+        RequestedMenu: { menu: Schema.String, open: Schema.Boolean },
+        Picked: {
+          value: Schema.String,
+          checked: Schema.UndefinedOr(Schema.Boolean),
+        },
+        Changed: { query: Schema.String },
+        Pressed: { name: Schema.String },
+        ToggledLoading: {},
+      });
+
+      const VIEW = [
+        { value: "grid", label: "Grid" },
+        { value: "rulers", label: "Rulers" },
+        { value: "guides", label: "Guides", disabled: true },
+      ];
+      const LABELS = ["Bug", "Docs", "Feature"];
+
+      const Page = Html.component({
+        name: "Page",
+        model: Schema.Struct({
+          open: Schema.Array(Schema.String),
+          checked: Schema.Array(Schema.String),
+          query: Schema.String,
+          loading: Schema.Boolean,
+          log: Schema.Array(Schema.String),
+        }),
+        message: Message,
+      }).make({
+        init: () => ({
+          open: [],
+          checked: ["grid"],
+          query: "",
+          loading: true,
+          log: [],
+        }),
+        update: {
+          RequestedMenu: ($, { menu, open }) =>
+            $.evolve({
+              open: (all) =>
+                open ? [...all, menu] : all.filter((name) => name !== menu),
+            }),
+          Picked: ($, { value, checked }) =>
+            $.evolve({
+              checked: (all) =>
+                checked === undefined
+                  ? all
+                  : checked
+                    ? [...all, value]
+                    : all.filter((name) => name !== value),
+              log: (log) => [...log, `${value}:${checked}`],
+            }),
+          Changed: ($, { query }) => $.evolve({ query }),
+          Pressed: ($, { name }) =>
+            $.evolve({ log: (log) => [...log, `pressed ${name}`] }),
+          ToggledLoading: ($) => $.evolve({ loading: (loading) => !loading }),
+        },
+        view: (h, model) => {
+          const menu = (name, items) => ({
+            props: {
+              open: model.open.includes(name),
+              items: items.map((item) => ({
+                ...item,
+                checked: model.checked.includes(item.value),
+              })),
+            },
+            onEmit: {
+              RequestedOpen: () =>
+                Message.RequestedMenu({ menu: name, open: true }),
+              RequestedClose: () =>
+                Message.RequestedMenu({ menu: name, open: false }),
+              Picked: ({ value, checked }) =>
+                Message.Picked({ value, checked }),
+              Highlighted: () => undefined,
+              RequestedQuery: () => undefined,
+              Settled: () => undefined,
+            },
+          });
+          const button = (label) => ({
+            renderTrigger: ({ trigger }) =>
+              Button(h, { label, element: trigger({ element: h.button }) }),
+          });
+          const filter = (label) =>
+            TextInput(h, {
+              key: label,
+              label,
+              isLabelHidden: true,
+              props: { value: model.query },
+              onUpdate: ({ value }) => Message.Changed({ query: value }),
+            });
+          const press = (name) =>
+            Button(h, {
+              key: name,
+              label: name,
+              element: h.button.on("click", () => Message.Pressed({ name })),
+            });
+          const labels = LABELS.filter((label) =>
+            label.toLowerCase().includes(model.query.toLowerCase()),
+          ).map((label) => ({ value: label, label }));
+          const rows = [
+            { type: "checkbox", value: "grid", endContent: "G" },
+            { type: "checkbox", value: "rulers", hasCloseOnSelect: true },
+            { type: "content", content: h.p.children("Saved to this file") },
+            {
+              type: "group",
+              title: "Lines",
+              items: [{ type: "checkbox", value: "guides" }, { value: "lock" }],
+            },
+          ];
+          const kitRows = [...VIEW, { value: "lock", label: "Lock" }];
+          return h.div.children(
+            DropdownMenu(h, {
+              key: "view",
+              ...menu("view", kitRows),
+              ...button("View"),
+              items: rows,
+            }),
+            DropdownMenu(h, {
+              key: "labels",
+              ...menu("labels", labels),
+              ...button("Labels"),
+              header: filter("Filter labels"),
+              footer: press("New label"),
+              items: labels.map(({ value }) => ({ type: "checkbox", value })),
+            }),
+            DropdownMenu(h, {
+              key: "note",
+              ...menu("note", VIEW),
+              ...button("Note"),
+              header: "Only words",
+            }),
+            DropdownMenu(h, {
+              key: "more",
+              ...menu("more", [
+                { value: "rename", label: "Rename" },
+                { value: "label", label: "Label as" },
+                { value: "people", label: "People" },
+              ]),
+              ...button("More"),
+              items: [
+                { value: "rename", label: h.strong.children("Rename") },
+                {
+                  type: "submenu",
+                  value: "label",
+                  ...menu("label", labels),
+                  header: filter("Find a label"),
+                  menuWidth: 260,
+                  menuDataTestId: "label-menu",
+                },
+                {
+                  type: "submenu",
+                  value: "people",
+                  hasSpinner: model.loading,
+                  ...menu("people", [{ value: "ann", label: "Ann" }]),
+                },
+              ],
+            }),
+            press("After"),
+            h.button
+              .attr("type", "button")
+              .on("click", () => Message.ToggledLoading())
+              .children("Toggle loading"),
+            h.div.attr("data-prose", "").children(
+              "See ",
+              ContextMenu(h, {
+                key: "area",
+                ...menu("area", kitRows),
+                label: "Reference",
+                triggerAs: "span",
+                items: rows,
+                children: "the reference",
+              }),
+              " for more.",
+            ),
+            Breadcrumbs(h, { label: "Path" }, [
+              { children: "Home", href: "#home" },
+              {
+                children: "Files",
+                menu: { ...menu("crumb", kitRows), items: rows },
+              },
+            ]),
+            SideNavHeading(h, {
+              heading: "Acme",
+              menu: {
+                closeOnClick: true,
+                items: [
+                  { label: "Globex", href: "#globex" },
+                  { type: "content", content: h.p.children("2 invitations") },
+                  {
+                    label: "New organization",
+                    onPress: Message.Pressed({ name: "New organization" }),
+                  },
+                  {
+                    label: "Leave",
+                    isDisabled: true,
+                    onPress: Message.Pressed({ name: "Leave" }),
+                  },
+                ],
+              },
+            }),
+            h.output.children(model.log.join(",")),
+          );
+        },
+      });
+      mount(Page);
+    </script>
+  </body>
+</html>

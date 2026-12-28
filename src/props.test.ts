@@ -426,6 +426,20 @@ const PORTS = [
     args: "unknown",
     unlisted: ["value"],
   },
+  {
+    name: "DropdownMenuCheckboxItem",
+    file: "menuRows.ts",
+    lookProps: "DropdownMenuCheckboxItemData",
+    args: "unknown",
+    unlisted: ["type", "xstyle"],
+  },
+  {
+    name: "DropdownMenuGroup",
+    file: "menuRows.ts",
+    lookProps: "DropdownMenuGroupData",
+    args: "unknown",
+    unlisted: ["type", "items"],
+  },
   // `items` is the rows, Astryx's `children`; `props` and `onEmit` the kit's.
   {
     name: "DropdownMenuSubMenu",
@@ -541,7 +555,11 @@ const PORTS = [
     file: "NavHeadingMenu.ts",
     unlisted: ["items", "closeDelay", "closeOnClick"],
   },
-  { name: "NavHeadingMenuItem", file: "NavHeadingMenu.ts" },
+  {
+    name: "NavHeadingMenuItem",
+    file: "NavHeadingMenu.ts",
+    unlisted: ["onPress"],
+  },
   {
     name: "Slider",
     file: "Slider.ts",

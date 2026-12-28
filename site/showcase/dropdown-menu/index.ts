@@ -20,6 +20,20 @@ export const showcase: ShowcasePage = {
       file: "DropdownMenuRadio",
     },
     {
+      id: "checkboxes",
+      title: "Checkbox rows and groups",
+      description:
+        "Checkbox rows with an icon and a shortcut stay open to toggle several; each group's title names it, and arrow keys skip it.",
+      file: "DropdownMenuCheckboxes",
+    },
+    {
+      id: "filter",
+      title: "Header and footer",
+      description:
+        "A filter field above the rows and a button below them; Tab walks the field, the rows as one stop and the button, and the field keeps focus as rows go.",
+      file: "DropdownMenuFilter",
+    },
+    {
       id: "rows",
       title: "Icons, descriptions and links",
       description:
@@ -32,6 +46,13 @@ export const showcase: ShowcasePage = {
       description:
         "A submenu row opens a menu of its own beside it, on hover, a press or the right arrow; the model holds its open too.",
       file: "DropdownMenuSubMenu",
+    },
+    {
+      id: "submenu-loading",
+      title: "Submenu that loads",
+      description:
+        "The first open loads the people, with a spinner on the row that a screen reader hears; the submenu has a width and a field of its own.",
+      file: "DropdownMenuSubMenuLoading",
     },
   ],
 };

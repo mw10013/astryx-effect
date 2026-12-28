@@ -19,5 +19,12 @@ export const showcase: ShowcasePage = {
         "Size sm rows in a radio group whose checked row comes from the model.",
       file: "ContextMenuRadio",
     },
+    {
+      id: "prose",
+      title: "Inline area",
+      description:
+        "A reference inside a sentence opens the menu, whose checkbox rows sit under a title and stay open.",
+      file: "ContextMenuProse",
+    },
   ],
 };
