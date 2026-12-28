@@ -1,5 +1,3 @@
-/** The repository the page shows: its files, their last commits and its READMEs. */
-
 export type EntryKind =
   | "folder"
   | "typescript"
@@ -9,11 +7,9 @@ export type EntryKind =
   | "text";
 
 export interface RepoEntry {
-  /** The full path, so an entry's folder is a prefix of its id. */
   readonly id: string;
   readonly name: string;
   readonly kind: EntryKind;
-  /** A folder's is the newest commit inside it, as `withRollups` finds it. */
   readonly commitMessage: string;
   readonly committedAt: number;
   readonly children?: readonly RepoEntry[];
@@ -21,7 +17,7 @@ export interface RepoEntry {
 
 export const ROOT_NAME = "canvas-editor";
 
-/** A fixed clock, so an age reads the same on every visit. */
+/** Fixed, so the server and every browser draw the same ages. */
 const NOW = Date.UTC(2026, 8, 9, 16, 0);
 
 const minutesAgo = (count: number) => NOW - count * 60_000;
@@ -218,10 +214,6 @@ const TREE: readonly RepoEntry[] = [
   ),
 ];
 
-/**
- * Gives every folder the newest commit beneath it, message and date from the
- * same file. A pruned tree needs it again, since its folders hold less.
- */
 const withRollups = (nodes: readonly RepoEntry[]): readonly RepoEntry[] =>
   nodes.map((node) => {
     if (node.children === undefined || node.children.length === 0) return node;
@@ -243,7 +235,6 @@ const isMatch = ({ name, commitMessage }: RepoEntry, needle: string) =>
   name.toLowerCase().includes(needle) ||
   commitMessage.toLowerCase().includes(needle);
 
-/** Matches alone, without the folders kept around them. */
 export const countMatches = (
   nodes: readonly RepoEntry[],
   needle: string,
@@ -256,7 +247,6 @@ export const countMatches = (
     0,
   );
 
-/** Each branch with a match in it; a folder that alone matches stays whole. */
 const prune = (
   nodes: readonly RepoEntry[],
   needle: string,
@@ -367,7 +357,6 @@ const entriesIn = (folderId: string | null): readonly RepoEntry[] =>
           ENTRIES,
         );
 
-/** The README a folder holds; `null` is the root. */
 export const readmeOf = (folderId: string | null) =>
   entriesIn(folderId).some(({ name }) => name === "README.md")
     ? READMES[folderId ?? ""]

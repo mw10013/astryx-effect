@@ -172,16 +172,13 @@ const TAB_TEXT = {
 };
 
 const styles = stylex.create({
-  // Toolbar pads by 12px; the table sits on a 16px line.
   header: { paddingInline: spacingVars["--spacing-1"] },
-  // An inset shadow, since a stripe sets the row's background.
   selectedRow: {
     boxShadow: `inset 0 0 0 100vmax ${colorVars["--color-background-blue"]}`,
   },
   readmeTabs: { paddingInline: spacingVars["--spacing-1"] },
 });
 
-/** At this width and below, controls drop their text and the search folds. */
 const NARROW = 720;
 
 const Menu = Schema.Literals(["branch", "file", "folders"]);
@@ -292,7 +289,6 @@ const actionMenu = (
     readonly label: string;
     readonly icon?: Glyph;
     readonly actions: readonly MenuAction[];
-    /** The action a divider goes before. */
     readonly dividerBefore?: string;
     readonly onPick: (action: MenuAction) => Message;
   },
@@ -341,11 +337,9 @@ export const TableTree = Html.component({
   model: Schema.Struct({
     isHeaderNarrow: Schema.Boolean,
     isSidebarInline: Schema.Boolean,
-    /** The content column's width, `null` until the browser measures it. */
     width: Schema.NullOr(Schema.Number),
     query: Schema.String,
     isSearchOpen: Schema.Boolean,
-    /** What the reader opened; a search opens every folder that it keeps. */
     expandedIds: Schema.Array(Schema.String),
     folderId: Schema.NullOr(Schema.String),
     sort: SortState,
@@ -427,7 +421,6 @@ export const TableTree = Html.component({
         id: segments.slice(0, index + 1).join("/"),
       })),
     ];
-    // The root and the last two stay; the folders between fold into a menu.
     const folded = crumbs.length > 3 ? crumbs.slice(1, -2) : [];
     const foldedMenu: BreadcrumbItemProps<Message> = {
       children: "…",
