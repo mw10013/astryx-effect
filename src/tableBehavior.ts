@@ -167,11 +167,13 @@ const ownRowOf = (table: Element, node: EventTarget | null) => {
 
 const keyOf = (row: Element) => row.getAttribute(ROW) ?? "";
 
+/** Its place among the rows. A closed panel's hidden row is not one of them. */
 const indexOf = (row: HTMLElement) =>
-  Number(
-    row.dataset.index ??
-      (row instanceof HTMLTableRowElement ? row.sectionRowIndex : 0),
-  );
+  row.dataset.index === undefined
+    ? [...(row.parentElement?.children ?? [])]
+        .filter((sibling) => sibling.hasAttribute(ROW))
+        .indexOf(row)
+    : Number(row.dataset.index);
 
 const controlsOf = (table: Element, row: Element) =>
   [...row.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
@@ -694,7 +696,8 @@ export const HeldTable = Html.component({
       if (isLoading) return { ...next, loadedAt };
       return next.endSeenAt === loadedAt && hasMore
         ? $.set({ ...next, loadedAt }).emit(TableEvents.RequestedMore())
-        : next;
+        : // The rows changed since, so an end they come back to may load again.
+          { ...next, loadedAt: null };
     };
 
     return TableMessage.match(message, {
@@ -709,7 +712,6 @@ export const HeldTable = Html.component({
       },
       FocusedRow: ({ key, index }) => {
         if (model.pending !== null && model.pending !== key) return model;
-        // The DOM's index counts the rows of closed panels.
         const at = rows.findIndex((row) => row.key === key);
         if (at === -1) return { ...goTo(index), hasFocus: true };
         return {

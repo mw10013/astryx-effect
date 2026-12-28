@@ -51,6 +51,7 @@
         LoadMore: {},
         Dropped: { id: Schema.String },
         FinishedLoad: {},
+        StartedOver: {},
         Did: { what: Schema.String },
       });
 
@@ -95,6 +96,7 @@
             isLoading: has("fails"),
           }),
           FinishedLoad: ($) => ({ ...$.model, isLoading: false }),
+          StartedOver: ($) => ({ ...$.model, loads: 0 }),
           Dropped: ($, { id }) => ({
             ...$.model,
             dropped: [...$.model.dropped, id],
@@ -124,6 +126,10 @@
               .attr("type", "button")
               .on("click", Message.FinishedLoad())
               .children("Finish load"),
+            h.button
+              .attr("type", "button")
+              .on("click", Message.StartedOver())
+              .children("Start over"),
             h.div
               .style({
                 width: "600px",

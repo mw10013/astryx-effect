@@ -65,11 +65,11 @@
                           RowMessage.ChangedHidden({ hidden }),
                       },
                       overflowRenderer: (hidden) =>
-                        h.span
+                        h.button
                           .attr("data-more", "")
                           .attr(
                             "style",
-                            `width: ${hidden.length > 9 ? 160 : 40}px`,
+                            `box-sizing: border-box; padding: 0; width: ${hidden.length > 9 ? 160 : 40}px`,
                           )
                           .children(`+${hidden.length}`),
                     },
