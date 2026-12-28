@@ -35,6 +35,8 @@
         },
         "Read-only": { triggerLabel: "$7", state: { readOnly: true } },
         Helped: { triggerLabel: "$8", labelTooltip: "Before tax" },
+        Loading: { triggerLabel: "$4", isLoading: true },
+        "Turns off": { triggerLabel: "$3" },
         Wide: { triggerLabel: "$9", content: "word ".repeat(400) },
         Own: {
           renderTrigger: (h) => (popover) =>
@@ -45,6 +47,9 @@
         },
         "Own disabled": {
           state: { disabled: true },
+          disabledMessage: "Ask an owner",
+          isLoading: true,
+          isRequired: true,
           renderTrigger: (h) => (popover) =>
             Button(h, {
               label: "Own disabled trigger",
@@ -55,6 +60,7 @@
 
       const Message = UiSchema.TaggedEnum({
         Opened: { name: Schema.String },
+        TurnedOff: {},
         Closed: { name: Schema.String, reason: Schema.String },
       });
 
@@ -62,13 +68,15 @@
         name: "Page",
         model: Schema.Struct({
           open: Schema.NullOr(Schema.String),
+          off: Schema.Boolean,
           closed: Schema.String,
         }),
         message: Message,
       }).make({
-        init: () => ({ open: null, closed: "" }),
+        init: () => ({ open: null, off: false, closed: "" }),
         update: {
           Opened: ($, { name }) => $.evolve({ open: () => name }),
+          TurnedOff: ($) => $.evolve({ off: true }),
           Closed: ($, { name, reason }) =>
             $.evolve({
               open: (open) => (open === name ? null : open),
@@ -81,12 +89,20 @@
             Object.entries(FIELDS).map(
               ([name, { state, renderTrigger, ...look }]) =>
                 ComplexSelector(h, {
-                  content: Button(h, { label: `Inside ${name}` }),
+                  content: Button(h, {
+                    label: `Inside ${name}`,
+                    onPress:
+                      name === "Turns off" ? Message.TurnedOff() : undefined,
+                  }),
                   ...look,
                   key: name,
                   label: name,
                   renderTrigger: renderTrigger?.(h),
-                  props: { ...state, open: model.open === name },
+                  props: {
+                    ...(name === "Turns off" && { disabled: model.off }),
+                    ...state,
+                    open: model.open === name,
+                  },
                   onEmit: {
                     RequestedOpen: () => Message.Opened({ name }),
                     RequestedClose: ({ reason }) =>

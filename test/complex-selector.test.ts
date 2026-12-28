@@ -94,22 +94,79 @@ describe("ComplexSelector", () => {
     assert.strictEqual(await page.getByRole("alert").textContent(), "Too low");
   }, 60_000);
 
-  it("never opens while disabled, and says why", async () => {
+  it("opens by a press on the loading spinner", async () => {
+    const page = await open();
+    const box = await page
+      .locator(".astryx-complex-selector .astryx-spinner")
+      .boundingBox();
+    assert.isNotNull(box);
+    if (box === null) return;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await focused(button(page, "Inside Loading"));
+    assert.strictEqual(
+      await button(page, "Loading $4").getAttribute("aria-busy"),
+      "true",
+    );
+  }, 60_000);
+
+  it("never opens while disabled, and says why on hover and focus", async () => {
     const page = await open();
     const trigger = button(page, "Disabled $6");
-    assert.isTrue(await trigger.isDisabled());
+    const reason = page.getByRole("tooltip").getByText("Ask an editor");
+    assert.strictEqual(await trigger.getAttribute("aria-disabled"), "true");
     assert.sameMembers(await description(trigger), [
       "Per night",
       "Ask an editor",
     ]);
-    const box = page.locator(".astryx-complex-selector[title]");
-    assert.strictEqual(await box.getAttribute("title"), "Ask an editor");
-    await box.click({ force: true });
+    await trigger.click({ force: true });
     await page.locator("label", { hasText: "Disabled" }).click({ force: true });
+    await trigger.press("Enter");
     await button(page, "Own disabled trigger").click({ force: true });
-    await button(page, "Helped $8").click();
-    await button(page, "Inside Helped").waitFor();
-    assert.strictEqual(await page.getByRole("dialog").count(), 1);
+    await page.waitForTimeout(300);
+    assert.strictEqual(await page.getByRole("dialog").count(), 0);
+
+    await page.mouse.move(700, 500);
+    await reason.waitFor({ state: "hidden" });
+    await trigger.hover({ force: true });
+    await reason.waitFor();
+    await page.mouse.move(700, 500);
+    await reason.waitFor({ state: "hidden" });
+    await button(page, "Invalid Required $5").focus();
+    await page.keyboard.press("Tab");
+    await focused(trigger);
+    await reason.waitFor();
+  }, 60_000);
+
+  it("says why it is disabled on a tap", async () => {
+    const page = await open({ hasTouch: true });
+    const box = await button(page, "Disabled $6").boundingBox();
+    assert.isNotNull(box);
+    if (box === null) return;
+    await page.touchscreen.tap(box.x + 5, box.y + 5);
+    await page.getByRole("tooltip").getByText("Ask an editor").waitFor();
+    assert.strictEqual(await page.getByRole("dialog").count(), 0);
+  }, 60_000);
+
+  it("gives its state to a control of the caller's own", async () => {
+    const page = await open();
+    const trigger = button(page, "Own disabled trigger");
+    assert.strictEqual(await trigger.getAttribute("aria-disabled"), "true");
+    assert.strictEqual(await trigger.getAttribute("disabled"), null);
+    assert.strictEqual(await trigger.getAttribute("aria-busy"), "true");
+    assert.sameMembers(await description(trigger), [
+      "Required",
+      "Ask an owner",
+    ]);
+  }, 60_000);
+
+  it("closes when disabled while open, and gives focus back", async () => {
+    const page = await open();
+    const trigger = button(page, "Turns off $3");
+    await trigger.click();
+    await button(page, "Inside Turns off").click();
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    await focused(trigger);
+    assert.strictEqual(await trigger.getAttribute("aria-disabled"), "true");
   }, 60_000);
 
   it("opens while read-only, says so and draws no chevron", async () => {

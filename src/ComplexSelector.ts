@@ -14,9 +14,9 @@
  * `combobox` that ArrowDown opens too. Its name is the label, then the value.
  * A button can't say it is required or read-only, so hidden text describes it.
  *
- * `props.disabled` makes the trigger natively disabled, so it leaves the tab
- * order, and `disabledMessage` is the box's `title` and the trigger's
- * description. `props.readOnly`, which Astryx lacks, draws the field as
+ * A disabled trigger keeps its tab stop, as Astryx's does, so `disabledMessage`
+ * shows in a tooltip on hover, focus and tap. Inside a disabled `Fieldset` the
+ * browser disables it natively. `props.readOnly`, which Astryx lacks, draws the field as
  * `Selector` draws a read-only one. The popup still opens, and its content is
  * the caller's to draw without controls.
  *
@@ -49,6 +49,7 @@ import * as View from "effect/ui/View";
 import {
   type FieldLookProps,
   type FieldStatusType,
+  resolveOptionality,
   TextField,
   wrapperStyles,
 } from "./fieldParts.ts";
@@ -57,6 +58,7 @@ import { Icon } from "./Icon.ts";
 import type { IconName } from "./icons.ts";
 import {
   elementOf,
+  type ElementOf,
   LAYER_GUTTER,
   type OmittedProps,
   withStyleX,
@@ -68,10 +70,12 @@ import {
   type PopoverLookProps,
   type PopoverParts,
   popoverStyles,
+  type PopoverTrigger,
 } from "./Popover.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { Spinner } from "./Spinner.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
+import { Tooltip, type TooltipTrigger } from "./Tooltip.ts";
 import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
 export type ComplexSelectorSize = "sm" | "md" | "lg";
@@ -152,6 +156,8 @@ const styles = stylex.create({
       content: '""',
       position: "absolute",
       inset: 0,
+      // Above the spinner, whose animation paints over a box with none.
+      zIndex: 1,
     },
   },
   value: {
@@ -247,15 +253,19 @@ export interface ComplexSelectorLookProps<M, R = never> extends FieldLookProps {
   readonly startIcon?: Glyph | IconName | undefined;
   /** A spinner in the box, and `aria-busy` on the trigger. */
   readonly isLoading?: boolean | undefined;
-  /** Why the selector is disabled, shown while `props.disabled`. */
+  /**
+   * Why the selector is disabled: the trigger's tooltip and description while
+   * `props.disabled`.
+   */
   readonly disabledMessage?: string | undefined;
   /** Help in an `InfoTip` after the label. */
   readonly labelTooltip?: string | undefined;
   /**
    * Draws a control of the caller's own with the kit's `trigger` part, in
-   * place of the field and its box. `label` still names the popup, and
-   * `props.disabled` still disables the trigger. The other field props draw
-   * nothing.
+   * place of the field and its box. `label` still names the popup. The part
+   * carries `props.disabled` with `disabledMessage`, `isLoading` as
+   * `aria-busy`, and hidden text for a required or read-only field. The other
+   * field props draw nothing.
    */
   readonly renderTrigger?:
     | ((popover: PopoverParts) => View.Input<M, R>)
@@ -268,7 +278,10 @@ export interface ComplexSelectorOptions<M, R = never>
   extends
     ComplexSelectorLookProps<M, R>,
     Pick<PopoverBehaviorProps<M>, "key" | "onEmit"> {
-  /** The kit `Popover`'s props, and the field's state. */
+  /**
+   * The kit `Popover`'s props, and the field's state. The popup doesn't show
+   * while `disabled`, whatever `open` says.
+   */
   readonly props: KitPopover.PopoverProps & {
     readonly disabled?: boolean | undefined;
     readonly readOnly?: boolean | undefined;
@@ -376,6 +389,81 @@ const popupLayer = <M, R>(
       ),
   );
 
+/**
+ * The kit's `trigger` part with the selector's state on it. The `forward`
+ * runs after the caller's `Button` wrote its own `disabled` and `aria-busy`.
+ */
+const stateTrigger = (
+  popover: KitParts,
+  tooltip: TooltipTrigger | undefined,
+  state: {
+    readonly isDisabled: boolean;
+    readonly isLoading: boolean | undefined;
+    readonly describedBy: string | undefined;
+  },
+): PopoverTrigger =>
+  View.wrapPart(
+    popover.trigger,
+    <B extends View.PartTarget<"button">>(
+      options: Omit<Parameters<PopoverTrigger>[0], "element"> & {
+        readonly element: B;
+      },
+    ): ReturnType<B["attr"]> => {
+      const { isDisabled, isLoading, describedBy } = state;
+      const element = options.element as unknown as ElementOf<never, "button">;
+      const trigger = popover.trigger({
+        ...options,
+        element:
+          describedBy === undefined
+            ? element
+            : element.attr(
+                "aria-describedby",
+                [element.elementAttrs["aria-describedby"], describedBy]
+                  .filter((ids) => ids !== undefined)
+                  .join(" "),
+              ),
+        disabled: isDisabled || options.disabled === true,
+      });
+      const described = tooltip?.(trigger) ?? trigger;
+      return described.forward((node) => {
+        const busy = isLoading === true ? node.attr("aria-busy", "true") : node;
+        return isDisabled
+          ? busy
+              .disabled(false)
+              .attr("aria-disabled", "true")
+              .on("click", () => undefined, { preventDefault: "always" })
+          : busy;
+      }) as unknown as ReturnType<B["attr"]>;
+    },
+  );
+
+/** Draws `view` in the tooltip that says why the selector is disabled. */
+const withDisabledMessage = <M, R>(
+  h: Html.H<M>,
+  options: ComplexSelectorOptions<M, R>,
+  isDisabled: boolean,
+  anchor: string | undefined,
+  view: (tooltip: TooltipTrigger | undefined) => View.Input<M, R>,
+) =>
+  options.disabledMessage === undefined
+    ? view(undefined)
+    : Tooltip(h, {
+        key: "disabled-message",
+        content: options.disabledMessage,
+        touchTrigger: isDisabled ? "tap" : undefined,
+        props: {
+          describesTrigger: true,
+          disabled: !isDisabled,
+          ...(anchor !== undefined && { anchor }),
+        },
+        view: ({ trigger }) => view(trigger),
+      });
+
+const hiddenHint = <M>(h: Html.H<M>, id: string, text: string) =>
+  withStyleX(elementOf(h, "span"), visuallyHiddenStyles.visuallyHidden)
+    .attr("id", id)
+    .children(text);
+
 const field = <M, R>(
   h: Html.H<M>,
   popover: KitParts,
@@ -387,7 +475,6 @@ const field = <M, R>(
   const isInput = variant === "input";
   const idKey = options.key ?? options.label;
   const id = (name: string) => h.id(`complex-selector-${name}`, idKey);
-  const { disabledMessage } = options;
   return TextField<M, R>(h, {
     id: "complex-selector",
     // A borderless box keeps its message apart, as Astryx's does.
@@ -400,13 +487,9 @@ const field = <M, R>(
     label: h.label.attr("id", id("label")).attr("for", id("trigger")),
     labelTooltip: options.labelTooltip,
     describesRequired: true,
+    focusableWhenDisabled: true,
     control: ({ member, status, isAttached, isDisabled, describedBy }) => {
       const isReadOnly = options.props.readOnly === true && !isDisabled;
-      const hint = isDisabled
-        ? disabledMessage
-        : isReadOnly
-          ? "Read-only"
-          : undefined;
       const box = withStyleX(
         withThemeProps(elementOf(h, "div"), "complex-selector", {
           variant,
@@ -429,7 +512,6 @@ const field = <M, R>(
         ],
       )
         .attr("id", boxId)
-        .attr("title", isDisabled ? disabledMessage : undefined)
         .children(
           options.startIcon !== undefined &&
             Icon(h, {
@@ -437,32 +519,30 @@ const field = <M, R>(
               size: "sm",
               color: "secondary",
             }),
-          withStyleX(
-            popover.trigger({
-              element: member(
-                h.button
-                  .attr("id", id("trigger"))
-                  .attr("aria-labelledby", `${id("label")} ${id("value")}`)
-                  .attr(
-                    "aria-describedby",
-                    [describedBy, hint === undefined ? undefined : id("hint")]
-                      .filter((part) => part !== undefined)
-                      .join(" ") || undefined,
-                  )
-                  .attr(
-                    "aria-busy",
-                    options.isLoading === true ? "true" : undefined,
-                  ),
-              ),
-              disabled: isDisabled,
-            }),
-            styles.trigger,
-          ).children(
-            withStyleX(elementOf(h, "span"), styles.value)
-              .attr("id", id("value"))
-              .children(
-                options.triggerLabel ?? options.placeholder ?? "Select…",
-              ),
+          withDisabledMessage(h, options, isDisabled, boxId, (tooltip) =>
+            withStyleX(
+              stateTrigger(popover, tooltip, {
+                isDisabled,
+                isLoading: options.isLoading,
+                describedBy:
+                  [describedBy, isReadOnly ? id("read-only") : undefined]
+                    .filter((part) => part !== undefined)
+                    .join(" ") || undefined,
+              })({
+                element: member(
+                  h.button
+                    .attr("id", id("trigger"))
+                    .attr("aria-labelledby", `${id("label")} ${id("value")}`),
+                ),
+              }),
+              styles.trigger,
+            ).children(
+              withStyleX(elementOf(h, "span"), styles.value)
+                .attr("id", id("value"))
+                .children(
+                  options.triggerLabel ?? options.placeholder ?? "Select…",
+                ),
+            ),
           ),
           options.isLoading === true &&
             Spinner(h, { size: "sm" }).attr("aria-hidden", "true"),
@@ -495,14 +575,39 @@ const field = <M, R>(
         );
       return [
         box,
-        hint !== undefined &&
-          withStyleX(elementOf(h, "span"), visuallyHiddenStyles.visuallyHidden)
-            .attr("id", id("hint"))
-            .children(hint),
+        isReadOnly && hiddenHint(h, id("read-only"), "Read-only"),
         popupLayer(h, popover, options),
       ];
     },
   });
+};
+
+const ownTrigger = <M, R>(
+  h: Html.H<M>,
+  popover: KitParts,
+  options: ComplexSelectorOptions<M, R>,
+  renderTrigger: NonNullable<ComplexSelectorOptions<M, R>["renderTrigger"]>,
+) => {
+  const isDisabled = options.props.disabled === true;
+  const hints = [
+    resolveOptionality(options).isRequired && "Required",
+    options.props.readOnly === true && !isDisabled && "Read-only",
+  ].filter((hint) => hint !== false);
+  const hintId = h.id("complex-selector-hint", options.key ?? options.label);
+  return withStyleX(elementOf(h, "div"), styles.bare).children(
+    withDisabledMessage(h, options, isDisabled, undefined, (tooltip) =>
+      renderTrigger({
+        open: popover.open,
+        trigger: stateTrigger(popover, tooltip, {
+          isDisabled,
+          isLoading: options.isLoading,
+          describedBy: hints.length > 0 ? hintId : undefined,
+        }),
+      }),
+    ),
+    hints.length > 0 && hiddenHint(h, hintId, hints.join(", ")),
+    popupLayer(h, popover, options),
+  );
 };
 
 /**
@@ -529,22 +634,12 @@ export const ComplexSelector = <M, R = never>(
       collisionPadding: LAYER_GUTTER,
       ...(renderTrigger === undefined && { anchor: boxId }),
       ...props,
+      open: props.open && disabled !== true,
     },
     onEmit: options.onEmit,
     view: (popover) =>
       renderTrigger === undefined
         ? field(h, popover, options, boxId)
-        : withStyleX(elementOf(h, "div"), styles.bare).children(
-            renderTrigger({
-              open: popover.open,
-              trigger:
-                disabled === true
-                  ? View.wrapPart(popover.trigger, (trigger) =>
-                      popover.trigger({ ...trigger, disabled }),
-                    )
-                  : popover.trigger,
-            }),
-            popupLayer(h, popover, options),
-          ),
+        : ownTrigger(h, popover, options, renderTrigger),
   });
 };

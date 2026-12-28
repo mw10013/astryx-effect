@@ -869,6 +869,11 @@ export const TextField = <M, R = never>(
      * slider's thumb, is described by a visually hidden "Required" instead.
      */
     readonly describesRequired?: boolean | undefined;
+    /**
+     * Leaves `props.disabled` to the control, which then stays focusable; the
+     * kit's `Field` would make it natively disabled.
+     */
+    readonly focusableWhenDisabled?: boolean | undefined;
     /** Help in an `InfoTip` after the label. */
     readonly labelTooltip?: string | undefined;
   } & (
@@ -943,15 +948,17 @@ export const TextField = <M, R = never>(
     ? h.id(`${options.id}-description`, options.key ?? look.label)
     : undefined;
   const describesRequired = options.describesRequired === true && isRequired;
+  const staysFocusable =
+    options.focusableWhenDisabled === true && options.props.disabled === true;
   return Field.Field(h, {
     key: options.key,
     props: {
-      disabled: options.props.disabled,
-      invalid: options.props.invalid,
+      disabled: options.props.disabled === true && !staysFocusable,
+      invalid: staysFocusable ? undefined : options.props.invalid,
       described: description !== undefined,
     },
     view: (field) => {
-      const isDisabled = field.disabled;
+      const isDisabled = field.disabled || staysFocusable;
       const { status, describedBy, box } = fieldStatus(h, field, {
         id: statusId,
         error: options.error,
