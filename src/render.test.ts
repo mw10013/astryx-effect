@@ -21,6 +21,7 @@ import { Button } from "./Button.ts";
 import { CheckboxList } from "./CheckboxList.ts";
 import { CodeBlock } from "./CodeBlock.ts";
 import { Collapsible } from "./Collapsible.ts";
+import { ComposedTable } from "./ComposedTable.ts";
 import { ContextMenu } from "./ContextMenu.ts";
 import { Dialog } from "./Dialog.ts";
 import { FileInput } from "./FileInput.ts";
@@ -994,6 +995,53 @@ describe("Table", () => {
       ["ada", "Alan", "Grace"],
     );
   });
+
+  it.effect("draws a table by hand in ComposedTable", () =>
+    Effect.gen(function* () {
+      const { html } = yield* HtmlServer.renderToHtml(
+        Html.component({
+          name: "Invoice",
+          model: Schema.Struct({}),
+          message: Schema.Struct({}),
+        }).make({
+          init: () => ({}),
+          update: ($) => $.model,
+          view: (h) =>
+            ComposedTable(h, {
+              "aria-label": "Invoice",
+              isStriped: true,
+              view: (table) => [
+                table
+                  .header()
+                  .children(
+                    table
+                      .row({ isHeaderRow: true })
+                      .children(table.headerCell().attr("scope", "col")),
+                  ),
+                table.body().children(table.row().children(table.cell())),
+                table
+                  .footer()
+                  .children(
+                    table
+                      .row()
+                      .children(
+                        table.cell().attr("colspan", "2").children("Total"),
+                      ),
+                  ),
+              ],
+            }),
+        }),
+        {},
+      );
+      assert.match(html, /<table[^>]*aria-label="Invoice"/u);
+      assert.match(html, /<thead[^>]*>.*<\/thead><tbody[^>]*>/su);
+      assert.match(
+        html,
+        /<tfoot[^>]*><tr[^>]*><td[^>]*colspan="2"[^>]*>Total/u,
+      );
+      assert.lengthOf(html.match(/data-striped="striped"/gu) ?? [], 2);
+    }),
+  );
 
   describe("a cell that needs a service", () => {
     class SaveCount extends Command.Service<SaveCount>()("app/SaveCount", {

@@ -28,7 +28,6 @@ import {
   generateColumns,
   pixel,
 } from "@astryxdesign/core/Table/utils";
-import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import type * as stylex from "@stylexjs/stylex";
 import type * as Types from "effect/Types";
 import type * as Html from "effect/ui/html/Html";
@@ -39,12 +38,10 @@ import { CheckboxInput } from "./CheckboxInput.ts";
 import { EmptyState } from "./EmptyState.ts";
 import {
   elementOf,
-  type ElementOf,
   type OmittedProps,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { scrollEdgeFade, scrollEdgeFadeOff } from "./scrollEdgeFade.ts";
 import { HeldTable, type TableMode } from "./tableBehavior.ts";
 import {
   defaultCell,
@@ -66,12 +63,21 @@ import {
 } from "./tableDisclosure.ts";
 import { FilterPopover, type TableFiltering } from "./tableFilter.ts";
 import {
+  cellStyles,
+  drawRow,
+  headerCellStyles,
+  lookOf,
+  scrollRegion,
+  tableElement,
+  type TableLookProps,
+} from "./tableLook.ts";
+import {
   rowNumber,
   rowStatusMark,
   type TableRowIndex,
   type TableRowStatus,
 } from "./tableMarks.ts";
-import { gridRowMarker, tableRowMarker } from "./tableRowMarker.stylex.ts";
+import { gridRowMarker } from "./tableRowMarker.stylex.ts";
 import {
   type TableItemRow,
   tableItems,
@@ -85,37 +91,22 @@ import {
   type TableSortable,
 } from "./tableSort.ts";
 import {
-  cellDensityStyles,
   chevronCellStyles,
   chevronHeaderCellStyles,
-  containerEdgeStyles,
   cutHeadingStyles,
-  dividerColumnStyles,
-  dividerRowStyles,
   EXPANSION_COLUMN_WIDTH,
   expansionStyles,
   filterStyles,
   gridStyles,
   groupStyles,
-  headerDensityStyles,
   headerEndStyles,
-  headerOverflowStyles,
-  headerStyles,
   labelRowStyles,
   menuTriggerStyles,
-  overflowStyles,
   panelDividerStyles,
   panelIndentStyles,
-  rowStyles,
-  scrollWrapperStyles,
-  SELECTED_WASH,
   selectionStyles,
   sortStyles,
   stickyStyles,
-  tableStyles,
-  verticalAlignStyles,
-  viewportStyles,
-  wrapStyles,
 } from "./tableStyles.ts";
 import { Text } from "./Text.ts";
 import { cutTextDirection, truncatedTextStyles } from "./textDirection.ts";
@@ -151,6 +142,13 @@ export {
   TableFilterValue,
 } from "./tableFilter.ts";
 export type {
+  TableDensity,
+  TableDividers,
+  TableLookProps,
+  TableTextOverflow,
+  TableVerticalAlign,
+} from "./tableLook.ts";
+export type {
   TableRowIndex,
   TableRowStatus,
   TableRowStatusColor,
@@ -166,11 +164,6 @@ export {
   type TableSortEntry,
   type TableSortState,
 } from "./tableSort.ts";
-
-export type TableDensity = "compact" | "balanced" | "spacious";
-export type TableDividers = "rows" | "columns" | "grid" | "none";
-export type TableVerticalAlign = "middle" | "top" | "bottom";
-export type TableTextOverflow = "wrap" | "truncate";
 
 /** Rows the user can pick, Astryx's `useTableSelection` and its state hook. */
 export interface TableSelection<T, M> {
@@ -222,30 +215,6 @@ export interface TableRowState {
   readonly isCurrent: boolean;
   /** Whether its detail panel or tree branch is open. */
   readonly isExpanded: boolean;
-}
-
-/** The props of a table's look, which `ComposedTable` takes too. */
-export interface TableLookProps {
-  /** Names the table under its parent; two tables there each need one. */
-  readonly key?: string | undefined;
-  /** The cells' padding; `balanced` by default. */
-  readonly density?: TableDensity | undefined;
-  /** Lines between rows, columns, both or none; `rows` by default. */
-  readonly dividers?: TableDividers | undefined;
-  /** A background wash on every second body row. */
-  readonly isStriped?: boolean | undefined;
-  /** A background on the body row under a pointer. */
-  readonly hasHover?: boolean | undefined;
-  /** The body cells' vertical alignment; `middle` by default. */
-  readonly verticalAlign?: TableVerticalAlign | undefined;
-  /** Long cell text wraps, or is cut to one line; `wrap` by default. */
-  readonly textOverflow?: TableTextOverflow | undefined;
-  /** Names the table and its scroll region. */
-  readonly "aria-label"?: string | undefined;
-  /** Names the table and its scroll region by another element's id. */
-  readonly "aria-labelledby"?: string | undefined;
-  /** StyleX styles merged after the `<table>`'s own. */
-  readonly xstyle?: stylex.StyleXStyles | undefined;
 }
 
 export interface TableProps<
@@ -314,135 +283,6 @@ interface DrawnColumn<T, M, R> {
   readonly source: TableColumn<T, M, R>;
   readonly cell: (row: TableItemRow<T>) => View.Input<M, R>;
 }
-
-const lookOf = (props: TableLookProps) => {
-  const dividers = props.dividers ?? "rows";
-  return {
-    density: props.density ?? "balanced",
-    hasRowDividers: dividers === "rows" || dividers === "grid",
-    hasColumnDividers: dividers === "columns" || dividers === "grid",
-    isStriped: props.isStriped === true,
-    hasHover: props.hasHover === true,
-    verticalAlign: props.verticalAlign ?? "middle",
-    truncates: props.textOverflow === "truncate",
-  } as const;
-};
-type Look = ReturnType<typeof lookOf>;
-
-const drawRow = <M>(
-  h: Html.H<M>,
-  look: Look,
-  options: {
-    readonly parity?: "odd" | "even" | undefined;
-    readonly isBody?: boolean | undefined;
-    readonly isWashed?: boolean | undefined;
-    readonly isSelected?: boolean | undefined;
-    readonly hasOpenPanel?: boolean | undefined;
-    readonly xstyle?: stylex.StyleXArray<unknown>;
-  } = {},
-): ElementOf<M, "tr"> => {
-  const { parity, isBody = false } = options;
-  const { isStriped, hasHover } = look;
-  const isEven = parity === "even";
-  return withStyleX(
-    withThemeProps(elementOf(h, "tr"), "table-row", {
-      parity,
-      striped: isStriped && isBody ? "striped" : undefined,
-      selected: options.isSelected === true ? "selected" : undefined,
-    }),
-    [
-      tableRowMarker,
-      rowStyles.openRowDivider,
-      isBody &&
-        (isStriped && isEven
-          ? hasHover
-            ? rowStyles.stripedHover
-            : rowStyles.striped
-          : hasHover && rowStyles.hover),
-      options.xstyle,
-    ],
-    {
-      ...(options.isWashed === true
-        ? {
-            backgroundColor: SELECTED_WASH,
-            "--table-row-overlay": SELECTED_WASH,
-          }
-        : {}),
-      ...(options.hasOpenPanel === true
-        ? { "--_table-open-row-divider-width": "0px" }
-        : {}),
-    },
-  );
-};
-
-const cellStyles = (look: Look): stylex.StyleXArray<unknown> => [
-  cellDensityStyles[look.density],
-  look.truncates ? overflowStyles.cell : wrapStyles.cell,
-  containerEdgeStyles[look.density],
-  verticalAlignStyles[look.verticalAlign],
-  look.hasRowDividers && dividerRowStyles.cell,
-  look.hasColumnDividers && dividerColumnStyles.cell,
-];
-
-const headerCellStyles = (look: Look): stylex.StyleXArray<unknown> => [
-  headerStyles.cell,
-  headerDensityStyles[look.density],
-  headerStyles.divider,
-  look.truncates ? overflowStyles.cell : headerOverflowStyles.cell,
-  containerEdgeStyles[look.density],
-  look.hasColumnDividers && dividerColumnStyles.cell,
-];
-
-/** The scroll region around a table, before its `viewport` part. */
-const scrollRegion = <M>(
-  h: Html.H<M>,
-  props: TableLookProps,
-  options: {
-    readonly fits: boolean;
-    readonly isWindowed: boolean;
-    readonly pinsStart: boolean;
-    readonly pinsEnd: boolean;
-  },
-) => {
-  const labelledBy = props["aria-labelledby"];
-  return withStyleX(
-    withThemeProps(elementOf(h, "div"), "table-scroll-wrapper", {}),
-    [
-      scrollWrapperStyles.base,
-      options.fits && !options.isWindowed && viewportStyles.fits,
-      scrollWrapperStyles.containerBleed,
-      options.isWindowed && viewportStyles.windowed,
-      focusOutlineStyles.focusVisible,
-      scrollWrapperStyles.focusRingInset,
-      scrollEdgeFade,
-      options.pinsStart && scrollEdgeFadeOff.start,
-      options.pinsEnd && scrollEdgeFadeOff.end,
-      viewportStyles.stickyShadows,
-    ],
-    { overscrollBehaviorX: "auto" },
-  )
-    .attr("role", "group")
-    .attr(
-      "aria-label",
-      labelledBy === undefined ? (props["aria-label"] ?? "Table") : undefined,
-    )
-    .attr("aria-labelledby", labelledBy)
-    .attr("data-container-corner", "")
-    .attr("data-scroll-axis", options.isWindowed ? "both" : "inline");
-};
-
-const tableElement = <M>(
-  h: Html.H<M>,
-  props: TableLookProps,
-  minWidth: string | undefined,
-) =>
-  withStyleX(
-    withThemeProps(elementOf(h, "table"), "table", {}),
-    [tableStyles.table, tableStyles.base, props.xstyle],
-    { minWidth },
-  )
-    .attr("aria-label", props["aria-label"])
-    .attr("aria-labelledby", props["aria-labelledby"]);
 
 /**
  * A table of `data` with Astryx's look. Its requirement is the services its
@@ -1018,6 +858,7 @@ export const Table = <M, T extends object, R = never>(
         const row = byKey.get(key);
         return row?._tag === "Item" &&
           selection !== undefined &&
+          isSelectable(row.item) &&
           isEnabled(row.item)
           ? selection.onSelectionChange(
               toggleKey(selection.selectedKeys, keyOf(row.item)),

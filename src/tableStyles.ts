@@ -467,6 +467,44 @@ export const rowStyles = stylex.create({
   },
 });
 
+/** Stripes for rows whose place only the browser knows. */
+const EVEN_ROW = ":nth-child(even of :not([data-expansion-panel]))";
+
+export const uncountedRowStyles = stylex.create({
+  striped: {
+    backgroundColor: {
+      default: null,
+      [EVEN_ROW]: colorVars["--color-background-muted"],
+    },
+    "--table-row-overlay": {
+      default: null,
+      [EVEN_ROW]: colorVars["--color-background-muted"],
+    },
+  },
+  stripedHover: {
+    backgroundColor: {
+      default: null,
+      [EVEN_ROW]: colorVars["--color-background-muted"],
+      [ROW_HOVER]: {
+        "@media (hover: hover)": colorVars["--color-overlay-hover"],
+      },
+    },
+    "--table-row-overlay": {
+      default: null,
+      [EVEN_ROW]: colorVars["--color-background-muted"],
+      [ROW_HOVER]: {
+        "@media (hover: hover)": colorVars["--color-overlay-hover"],
+      },
+    },
+    transitionProperty: "background-color",
+    transitionDuration: {
+      default: durationVars["--duration-fast"],
+      "@media (prefers-reduced-motion: reduce)": "0s",
+    },
+    transitionTimingFunction: easeVars["--ease-standard"],
+  },
+});
+
 // Copied from Astryx 0.7.35 `Table/plugins/groupedRows/useTableGroupedRows.tsx`.
 export const groupStyles = stylex.create({
   headerRow: {
