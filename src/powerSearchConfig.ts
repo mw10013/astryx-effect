@@ -130,7 +130,6 @@ export const PartialFilter = Schema.Struct({
 });
 export type PartialFilter = typeof PartialFilter.Type;
 
-/** An item a value editor searches. */
 export interface PowerSearchItem {
   readonly id: string;
   readonly label: string;
@@ -259,7 +258,6 @@ export interface NestedOperatorValue {
   readonly type: "nested";
 }
 
-/** What an operator compares with, which decides its value's editor. */
 export type OperatorValue =
   | EmptyOperatorValue
   | StringOperatorValue
@@ -376,7 +374,6 @@ export interface FieldDefinition<
   readonly enumValues?: readonly EnumItem[] | undefined;
 }
 
-/** The rows a list of `FieldDefinition`s filters. */
 export type InferData<D extends readonly FieldDefinition[]> = {
   readonly [F in D[number] as F["key"]]: FieldTypeToValue[F["type"]];
 };

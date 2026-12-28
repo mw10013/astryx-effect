@@ -15,7 +15,6 @@ export const isSameFilters = Schema.toEquivalence(
   Schema.Array(PowerSearchFilter),
 );
 
-/** Where `filter` is now: at `preferred` still, else its first place, else -1. */
 export const indexOfFilter = (
   filters: readonly PowerSearchFilter[],
   filter: PowerSearchFilter,
@@ -79,7 +78,6 @@ const applyEdit = (
       };
 };
 
-/** The change each edit makes to `filters`, leaving out one whose filter is gone. */
 export const replayEdits = (
   filters: readonly PowerSearchFilter[],
   edits: readonly FilterEdit[],

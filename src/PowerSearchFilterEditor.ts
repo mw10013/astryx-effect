@@ -193,7 +193,6 @@ export interface PowerSearchQuery {
 /** What an editor is handed, Astryx's names and values. */
 export interface PowerSearchEditorProps<M> {
   readonly config: PowerSearchConfig;
-  /** The filter to start from. */
   readonly filter: PartialFilter;
   /** `edit` offers Delete. */
   readonly mode: "create" | "edit";
@@ -233,7 +232,6 @@ interface Draft {
   readonly field: string;
   readonly operator: string | undefined;
   readonly value: FilterValue | undefined;
-  /** The parts of a date and time picked so far, until there are both. */
   readonly day: DateTime.Utc | null;
   readonly time: KitTimeField.TimeOfDay | null;
   readonly query: string;
@@ -308,7 +306,6 @@ const isTimeAllowed = (operator: OperatorValue, time: string): boolean =>
   operator.type !== "time" ||
   (time >= (operator.minValue ?? "") && time <= (operator.maxValue ?? "24"));
 
-/** The draft as a filter, once every part of it has a value. */
 const filterOf = (
   config: PowerSearchConfig,
   draft: Draft,
@@ -338,7 +335,6 @@ const EditorMessage = UiSchema.TaggedEnum({
   ReadClock: { now: Schema.DateTimeUtc },
   PickedField: { id: Schema.Number, field: Schema.String },
   PickedOperator: { id: Schema.Number, operator: Schema.String },
-  /** `isFinal` saves the filter too, unless it is one row of a nested one. */
   ChangedValue: {
     id: Schema.Number,
     value: Schema.NullOr(FilterValueSchema),
@@ -368,7 +364,6 @@ const EditorEvents = UiSchema.TaggedEnum({
   },
 });
 
-/** A field's own input, before a button in it such as the calendar's. */
 const TEXT_FIELD = "[data-astryx-field-editor]:not(:disabled)";
 const FOCUSABLE =
   ":is(input, button, select, textarea, a[href], [tabindex]):not(:disabled, [tabindex='-1'])";
@@ -430,7 +425,6 @@ interface EditorContext {
   readonly config: PowerSearchConfig;
   readonly isDisabled: boolean;
   readonly timezoneID: string | undefined;
-  /** The epoch until `isClockRead`; no date's control is drawn before. */
   readonly now: DateTime.Utc;
   readonly isClockRead: boolean;
   readonly limit: number;
@@ -440,7 +434,6 @@ interface EditorContext {
 
 const valueKey = ({ field, operator }: Draft) => `${field}:${operator ?? ""}`;
 
-/** Tells the value's control from those of the group's other filters. */
 const controlKey = (draft: Draft) =>
   `value-${String(draft.id)}-${valueKey(draft)}`;
 
@@ -449,7 +442,6 @@ const valueField = (draft: Draft) => ({
   isLabelHidden: true,
 });
 
-/** The rows of a value's list, with the typed text as one when it is taken. */
 const listItems = (
   source: SearchSource | undefined,
   { query }: Draft,
@@ -484,7 +476,6 @@ const labelOfItem = ({ label }: PowerSearchItem) => label;
 const typed = (id: number, inputValue: string) =>
   EditorMessage.TypedQuery({ id, query: inputValue });
 
-/** A list of values, each a token: `string_list`, `enum_list`, `entity_list`. */
 const listEditor = (
   { h, isDisabled, limit, openingQuery }: EditorContext,
   draft: Draft,
@@ -884,7 +875,6 @@ const valueEditor = (
   }
 };
 
-/** Whether an operator has a control for its value that can be drawn now. */
 const hasControl = (
   { isClockRead }: EditorContext,
   operator: OperatorValue | undefined,
@@ -1251,7 +1241,6 @@ const HeldEditor = Html.component({
         ? next
         : next.emit(EditorEvents.Saved({ filter }));
     };
-    /** Saves an operator that takes no value from the choice itself. */
     const choose = (id: number, update: (edited: Draft) => Draft) => {
       const edited = updateDraft(draft, id, update);
       return !isSheet &&

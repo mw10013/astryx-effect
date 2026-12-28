@@ -11,10 +11,9 @@
  * value shows as Astryx's token over the input until the input has focus.
  *
  * Left out: async and debounced search; the `menu` slot; selecting the text
- * when editing starts;
- * `disabledMessage` and `labelTooltip`; `statusVariant: 'tooltip'`, which
- * hides the status message behind hover and focus; use `attached` or
- * `detached` (#146).
+ * when editing starts; `disabledMessage` and `labelTooltip`;
+ * `statusVariant: 'tooltip'`, which hides the status message behind hover and
+ * focus; use `attached` or `detached` (#146).
  */
 
 import { layerAnimations } from "@astryxdesign/core/Layer/layerAnimations.stylex";

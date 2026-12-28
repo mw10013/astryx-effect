@@ -296,7 +296,6 @@ const PLUS: Glyph = {
   ],
 };
 
-/** Fewer fields than this are all on screen, with no search. */
 const SEARCHABLE_FIELD_COUNT = 8;
 
 const Trigger = Renderer.ref<HTMLButtonElement>(
@@ -359,7 +358,6 @@ const contentOperatorOf = (config: PowerSearchConfig) =>
 const hasContentSearch = (config: PowerSearchConfig) =>
   contentOperatorOf(config)?.value.type === "string";
 
-/** Whether picking a field is the whole filter. */
 const isImmediate = ({ operators: [operator, ...others] }: PowerSearchField) =>
   others.length === 0 && operator?.value.type === "empty";
 
@@ -380,7 +378,6 @@ const matchingFields = (
         .slice(0, maxSearchResults);
 };
 
-/** The fields under their headings, those without one first. */
 const groupsOf = (fields: readonly PowerSearchField[]) => {
   const groups = Map.groupBy(fields, ({ group }) => group);
   const ungrouped = groups.get(undefined);
@@ -406,13 +403,11 @@ const HeldSheet = Html.component({
   }),
   model: Schema.Struct({
     step: Step,
-    /** Add filter opened from the field itself, with no Filters beneath. */
     isDirect: Schema.Boolean,
     rows: Schema.Array(Row),
     nextId: Schema.Number,
     initial: Schema.Array(PowerSearchFilter),
     edits: Schema.Array(FilterEdit),
-    /** Kept while its sheet closes. */
     draft: Schema.NullOr(
       Schema.Struct({
         key: Schema.Number,
@@ -714,7 +709,6 @@ const HeldSheet = Html.component({
       readonly header: View.Input<SheetMessage>;
       readonly body: View.Input<SheetMessage>;
       readonly footer: View.Input<SheetMessage>;
-      /** The sheets and questions that open over this one. */
       readonly layers: readonly View.Input<SheetMessage>[];
     }) =>
       withStyleX(elementOf(h, "div"), [
@@ -1227,7 +1221,6 @@ const HeldSheet = Html.component({
   },
 });
 
-/** A filter's text in the sheets, which have room for all of it. */
 const describe = (
   {
     config,
@@ -1264,7 +1257,6 @@ export interface PowerSearchSheetOptions<M> {
   readonly isInvalid: boolean;
   readonly error: string | undefined;
   readonly look: PowerSearchHeldLook;
-  /** The present, as `PowerSearchToken`'s. */
   readonly now: DateTime.Utc | undefined;
   readonly endContent: View.Input<M>;
   readonly onChange: (change: FilterChange) => M;

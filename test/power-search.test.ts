@@ -23,7 +23,6 @@ const searchOf = (page: Page) =>
 const tokenOf = (page: Page, name: string | RegExp) =>
   page.getByRole("button", { name, exact: true });
 
-/** The value of the last filter once the page has `count` of them. */
 const valueAfter = async (page: Page, count: number): Promise<FilterValue> => {
   await page.waitForFunction(
     (expected) =>
@@ -60,7 +59,6 @@ const valueField = (page: Page, role: "textbox" | "combobox" = "textbox") =>
 const apply = (page: Page) =>
   page.getByRole("dialog").getByRole("button", { name: "Apply" });
 
-/** Types a field's name and picks it, which opens its editor. */
 const add = async (page: Page, field: string) => {
   await searchOf(page).click();
   await page.keyboard.type(field);

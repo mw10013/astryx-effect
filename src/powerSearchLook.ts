@@ -58,7 +58,6 @@ export type PowerSearchComponents = Readonly<
   Partial<Record<OperatorValue["type"], PowerSearchComponentOverride>>
 >;
 
-/** The look props the component's own view draws from. */
 export interface PowerSearchHeldLook extends Pick<
   FieldLookProps,
   "status" | "statusVariant"

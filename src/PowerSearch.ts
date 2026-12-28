@@ -196,17 +196,14 @@ export const PowerSearchOmittedProps = {
 } satisfies OmittedProps;
 
 const Editing = Schema.Struct({
-  /** Keys the editor, so that each opening starts from its filter. */
   id: Schema.Number,
   filter: PartialFilter,
-  /** The filter an edit started from; `null` for a new one. */
   token: Schema.NullOr(
     Schema.Struct({ index: Schema.Number, filter: PowerSearchFilter }),
   ),
   openingQuery: Schema.optional(Schema.String),
 });
 
-/** Where the filter being edited is now, or -1 once the app removed it. */
 const editedIndex = (
   filters: readonly PowerSearchFilter[],
   editing: typeof Editing.Type | null,
@@ -260,7 +257,6 @@ const HeldPowerSearch = Html.component({
   model: Schema.Struct({
     text: Schema.String,
     isEditing: Schema.Boolean,
-    /** Kept while the popover closes. */
     editing: Schema.NullOr(Editing),
     now: Schema.Option(Schema.DateTimeUtc),
     announcement: Schema.String,
@@ -521,7 +517,6 @@ const HeldPowerSearch = Html.component({
         align: "start",
         sideOffset: 4,
         collisionPadding: LAYER_GUTTER,
-        // The editor focuses its value's control itself.
         initialFocus: EditorOverride !== undefined || editingType === "nested",
       },
       onEmit: {

@@ -5,7 +5,6 @@ import type {
 import type { PowerSearchEditorProps as PortEditorProps } from "#astryx-effect/PowerSearchFilterEditor.ts";
 import type { Case, Node } from "#parity/cases.ts";
 
-// Without the messages, which each host wires on its own.
 type EditorProps = Omit<
   PortEditorProps<never>,
   "onSave" | "onCancel" | "onSearch"
@@ -64,7 +63,6 @@ const editor = (
   children: [],
 });
 
-/** Every kind of value, empty as it is created and filled as it is edited. */
 const KINDS: readonly (readonly [string, OperatorValue, FilterValue])[] = [
   ["string", { type: "string" }, { type: "string", value: "roof" }],
   [

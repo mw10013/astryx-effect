@@ -17,7 +17,6 @@ import {
   type SearchSource,
 } from "./powerSearchConfig.ts";
 
-/** A row of the list. Picking one adds its filter, or opens its editor. */
 export interface Suggestion {
   readonly id: string;
   readonly label: string;
@@ -25,27 +24,19 @@ export interface Suggestion {
   readonly operator: PowerSearchOperator | undefined;
   /** The complete filter's value; without one, the row opens the editor. */
   readonly value?: FilterValue | undefined;
-  /** The heading the row lists under. */
   readonly group?: string | undefined;
-  /** The text the editor opens with. */
   readonly openingQuery?: string | undefined;
 }
 
 export interface SuggestionLimits {
-  /** The rows a typed text offers, those of a value alone aside. */
   readonly maxSearchResults: number;
-  /** The rows each operator's own items add. */
   readonly maxOperatorMenuItems: number;
 }
 
-/** The fields listed before anything is typed, at most. */
 const MAX_BROWSED_FIELDS = 1000;
-/** The shortest text that a field without a minimum answers as a value. */
 const MIN_VALUE_ONLY_LENGTH = 2;
-/** A field's rows for a value alone, before its "More" row. */
 const VALUE_ONLY_ROWS = 3;
 
-/** Lowercase and without accents, so either way of typing finds it. */
 const fold = (text: string): string =>
   text.normalize("NFD").replaceAll(/\p{M}/gu, "").toLowerCase();
 
@@ -143,7 +134,6 @@ const completed = (
     .map((item) => row(item.label, item.label, enumValue(operator, item)));
 };
 
-/** `title foobar` and `title contains foobar` as complete filters. */
 const completedBy = (
   field: PowerSearchField,
   query: string,
@@ -168,7 +158,6 @@ const completedBy = (
     : field.operators.flatMap((operator) => completed(field, operator, text));
 };
 
-/** The whole label first, then a label it starts, then a word it starts. */
 const matchingChoices = (
   values: readonly EnumItem[],
   text: string,
@@ -196,7 +185,6 @@ const itemValue = (
     ? { type: "entity_list", value: [item] }
     : textValue(operator, item.label);
 
-/** One operator's complete filters for a value typed alone. */
 const valueOnlyRows = (
   field: PowerSearchField,
   operator: PowerSearchOperator,
@@ -267,7 +255,6 @@ const valueOnlyBy = (
   ];
 };
 
-/** The complete filters a value typed alone offers, fields with items last. */
 const valueOnly = (
   config: PowerSearchConfig,
   query: string,
@@ -304,10 +291,6 @@ const valueOnly = (
   );
 };
 
-/**
- * The rows for a typed text, or every field when nothing is typed. With the
- * config's `contentSearchFieldKey`, the text itself comes first.
- */
 export const suggestionsOf = (
   config: PowerSearchConfig,
   query: string,

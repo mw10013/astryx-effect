@@ -7,8 +7,6 @@ import type { TokenSize } from "#astryx-effect/Token.ts";
 import type { Case, Node } from "#parity/cases.ts";
 import { ringRoom, STATES, vstack } from "#parity/shared/cases.ts";
 
-// Without `onEmit` and `key`, which each host wires on its own, and the
-// StyleX styles.
 type PowerSearchProps = Omit<
   PortPowerSearchOptions<never>,
   "key" | "onEmit" | "xstyle" | "components"
@@ -154,7 +152,6 @@ export const cases: readonly Case[] = [
     node: powerSearch({ size }),
   })),
   {
-    // Every kind of text a token has, over several rows.
     id: "power-search-wrap",
     width: W,
     node: powerSearch({ props: { filters: MANY } }),
@@ -232,7 +229,6 @@ export const cases: readonly Case[] = [
         : undefined,
   })),
   ...SIZES.map((size) => ({
-    // Rows with a type's icon, a description and a match in the middle.
     id: `power-search-open-${size}`,
     width: W,
     node: vstack(
@@ -242,7 +238,6 @@ export const cases: readonly Case[] = [
     state: typed("t"),
   })),
   {
-    // Every field under its group's heading.
     id: "power-search-browse",
     width: W,
     node: vstack({ padding: 10, height: 360 }, powerSearch({ props: empty })),

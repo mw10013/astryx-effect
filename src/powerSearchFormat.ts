@@ -22,11 +22,6 @@ import {
   resolveDateTimeRangePart,
 } from "./powerSearchConfig.ts";
 
-/**
- * The zone a date value is read and written in: a calendar day is midnight in
- * `timezoneID`, else the UTC day, and a value with a time of day shows in
- * `timezoneID`, else in the viewer's zone.
- */
 export const dateZone = (
   timezoneID: string | undefined,
   isDateOnly: boolean,
@@ -41,7 +36,6 @@ export const dateZone = (
 
 const pad = (part: number) => String(part).padStart(2, "0");
 
-/** The day and the `HH:MM` that `zone` shows at an instant. */
 export const wallClockOf = (
   unixSeconds: number,
   zone: DateTime.TimeZone,
@@ -55,7 +49,6 @@ export const wallClockOf = (
   };
 };
 
-/** The instant `zone` shows `day` and `time` at, in Unix seconds. */
 export const unixSecondsOfWallClock = (
   day: DateTime.Utc,
   zone: DateTime.TimeZone,
@@ -79,7 +72,6 @@ const RELATIVE_DATES = [
   { unit: "month", amounts: [1, 3, 6, 12] },
 ] as const;
 
-/** The dates a `date_relative` operator offers, in order. */
 export const relativeDateOptions = ({
   isPastAllowed = true,
   isFutureAllowed = true,
@@ -140,7 +132,6 @@ const formatList = (
     : LIST.format(labels);
 };
 
-/** Whether a range names a day only once the present is known. */
 export const readsClock = ({ start, end }: DateTimeRange): boolean =>
   start.type !== "ABSOLUTE" || end.type !== "ABSOLUTE";
 
@@ -170,7 +161,6 @@ export interface FormatFilterOptions {
   readonly now: Option.Option<DateTime.Utc>;
 }
 
-/** A value as its token reads; `undefined` when there is nothing to read. */
 export const formatFilterValue = (
   operatorValue: OperatorValue,
   value: FilterValue,
@@ -256,7 +246,6 @@ export const formatFilterValue = (
   }
 };
 
-/** A filter's token: its field and operator, its value, and both together. */
 export interface FilterText {
   readonly label: string;
   readonly value: string | undefined;
@@ -265,7 +254,6 @@ export interface FilterText {
 
 const MIN_VALUE_LENGTH = 10;
 
-/** A filter's text; a field the config no longer has reads as its key. */
 export const filterTextOf = (
   filter: PowerSearchFilter,
   field: PowerSearchField | undefined,
