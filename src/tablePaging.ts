@@ -101,7 +101,9 @@ export const pageControls = <M>(
       : Math.ceil(pagination.totalItems / pageSize));
   if (
     (position !== side && position !== "both") ||
-    (totalPages === 1 && pagination.hasMore !== true)
+    (totalPages === 1 &&
+      pagination.hasMore !== true &&
+      (pagination.pageSizeOptions ?? []).length === 0)
   )
     return null;
   const label = pagination.label ?? "Table pagination";
@@ -115,6 +117,7 @@ export const pageControls = <M>(
       pageSize,
       totalPages,
       onChange: onPageChange,
+      isAnnounced: position !== "both" || side === "below",
       label:
         position === "both"
           ? `${label} (${side === "above" ? "top" : "bottom"})`

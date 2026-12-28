@@ -7,7 +7,10 @@ import {
   WHOLE_PIXEL_POPUP,
 } from "#parity/shared/cases.ts";
 
-type PaginationCaseProps = Omit<PaginationProps<never>, "onChange" | "xstyle">;
+type PaginationCaseProps = Omit<
+  PaginationProps<never>,
+  "onChange" | "onPageSizeChange" | "getPageHref" | "xstyle"
+>;
 
 declare module "#parity/cases.ts" {
   interface NodeRegistry {
@@ -131,6 +134,34 @@ export const cases: readonly Case[] = [
     width: W,
     node: pagination({ page: 6, totalPages: 20, step: 5, variant: "compact" }),
   },
+  ...(["md", "sm"] as const).flatMap((size) => [
+    {
+      id: `pagination-dots-${size}`,
+      width: W,
+      node: pagination({ page: 2, totalPages: 5, variant: "dots", size }),
+    },
+    {
+      id: `pagination-input-${size}`,
+      width: W,
+      node: pagination({ page: 3, totalPages: 12, variant: "input", size }),
+    },
+    {
+      id: `pagination-page-sizes-${size}`,
+      width: 560,
+      node: pagination({
+        page: 2,
+        totalItems: 95,
+        pageSize: 20,
+        pageSizeOptions: [10, 20, 50],
+        size,
+      }),
+    },
+  ]),
+  ...(["dots", "input"] as const).map((variant) => ({
+    id: `pagination-${variant}-disabled`,
+    width: W,
+    node: pagination({ page: 2, totalPages: 5, variant, isDisabled: true }),
+  })),
   // Keyboard focus opens Next's tooltip at once, so its case has room below
   // for it and waits for it.
   ...STATES.flatMap((pseudo) => [

@@ -198,6 +198,10 @@
                     ? {
                         ...page,
                         totalItems: count,
+                        position: has("both") ? "both" : undefined,
+                        pageSizeOptions: has("sizes") ? [4, 50] : undefined,
+                        onPageSizeChange: () =>
+                          Message.ChangedPage({ page: 1 }),
                         onPageChange: (next) =>
                           Message.ChangedPage({ page: next }),
                       }

@@ -1,0 +1,65 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Pagination</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { Pagination } from "../../src/Pagination.ts";
+      import { mount } from "../mount.ts";
+
+      const query = new URLSearchParams(location.search);
+
+      const PagedMessage = UiSchema.TaggedEnum({
+        PageChanged: { page: Schema.Number },
+        PageSizeChanged: { pageSize: Schema.Number },
+      });
+
+      const Paged = Html.component({
+        name: "Paged",
+        model: Schema.Struct({
+          page: Schema.Number,
+          pageSize: Schema.Number,
+          sent: Schema.Number,
+        }),
+        message: PagedMessage,
+      }).make({
+        init: () => ({ page: 2, pageSize: 10, sent: 0 }),
+        update: {
+          PageChanged: ($, { page }) =>
+            $.evolve({ page, sent: (sent) => sent + 1 }),
+          PageSizeChanged: ($, { pageSize }) => $.evolve({ page: 1, pageSize }),
+        },
+        view: (h, model) =>
+          h.div.children(
+            Pagination(h, {
+              page: model.page,
+              pageSize: model.pageSize,
+              totalItems: 50,
+              variant: query.get("variant") ?? "pages",
+              pageSizeOptions: query.has("sizes") ? [10, 25] : undefined,
+              getPageHref: query.has("links")
+                ? (page) => `#page-${page}`
+                : undefined,
+              onChange: (page) => PagedMessage.PageChanged({ page }),
+              onPageSizeChange: (pageSize) =>
+                PagedMessage.PageSizeChanged({ pageSize }),
+            }),
+            h.output.children(
+              `page ${model.page} size ${model.pageSize} sent ${model.sent}`,
+            ),
+          ),
+      });
+      mount(Paged);
+    </script>
+  </body>
+</html>

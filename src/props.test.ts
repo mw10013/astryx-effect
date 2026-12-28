@@ -609,8 +609,7 @@ const PORTS = [
     name: "Pagination",
     file: "Pagination.ts",
     args: "unknown",
-    // The `dots` and `input` variants are not ported.
-    narrowed: { variant: "'pages' | 'count' | 'compact' | 'none'" },
+    unlisted: ["isAnnounced"],
   },
   {
     name: "Skeleton",

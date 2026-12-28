@@ -6,12 +6,12 @@
  *
  * No kit module paginates. Each control is the kit's `Button`, as
  * `effect/ui/kit/Button` documents it, and sends `onChange` with the page it
- * goes to; the caller holds the page. The tooltips are keyed by `label`, so
- * two paginations under one parent need different labels.
+ * goes to; the caller holds the page. A page change is announced. The parts
+ * are keyed by `label`, so two paginations under one parent need different
+ * labels.
  *
- * Left out: the polite announcement of each page change; the `dots` and
- * `input` variants and the page-size selector, with their props; links from
- * `getPageHref`.
+ * `dots` is the kit's `RadioGroup`, whose disabled dots leave the tab order, and `input` the kit's `NumberField`,
+ * which takes no page out of range, so Astryx's entry error never arises.
  */
 
 import {
@@ -23,6 +23,7 @@ import {
 } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
+import * as Mount from "effect/ui/Mount";
 
 import { Button, buttonWithContent } from "./Button.ts";
 import { Icon } from "./Icon.ts";
@@ -33,11 +34,24 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { LOCALE } from "./locale.ts";
+import {
+  FollowedLink,
+  PageBox,
+  pageDots,
+  PageNews,
+} from "./paginationParts.ts";
+import { Selector } from "./Selector.ts";
 import { Text } from "./Text.ts";
 import { Tooltip } from "./Tooltip.ts";
 
 /** What sits between previous and next. */
-export type PaginationVariant = "pages" | "count" | "compact" | "none";
+export type PaginationVariant =
+  | "pages"
+  | "count"
+  | "compact"
+  | "dots"
+  | "input"
+  | "none";
 
 export type PaginationSize = "sm" | "md";
 
@@ -89,6 +103,11 @@ const styles = stylex.create({
     backgroundColor: colorVars["--color-neutral"],
     fontWeight: fontWeightVars["--font-weight-medium"],
   },
+  pageSizeSelector: {
+    display: "flex",
+    alignItems: "center",
+    gap: spacingVars["--spacing-2"],
+  },
   // Astryx's `rtlStyles.mirror`.
   mirror: {
     transform: { default: null, ':is([dir="rtl"] *)': "scaleX(-1)" },
@@ -106,13 +125,30 @@ export interface PaginationProps<M> {
   readonly totalPages?: number | undefined;
   /** More pages follow, for a cursor whose total is unknown. */
   readonly hasMore?: boolean | undefined;
+  /**
+   * A page's URL, which makes the numbers and the arrows links to it. A press
+   * that stays in this tab sends `onChange` too, for state the URL does not
+   * hold. `pageSize` comes along when the caller set one.
+   */
+  readonly getPageHref?:
+    | ((page: number, pageSize?: number) => string)
+    | undefined;
   /** Items per page, 10 by default. */
   readonly pageSize?: number | undefined;
+  /** The page sizes to choose from, in a select before the controls. */
+  readonly pageSizeOptions?: readonly number[] | undefined;
+  /**
+   * The message a choice of page size sends. Astryx also calls `onChange(1)`;
+   * here the caller's update goes to page 1 itself.
+   */
+  readonly onPageSizeChange?: ((pageSize: number) => M) | undefined;
   /** `pages` by default. */
   readonly variant?: PaginationVariant | undefined;
+  /** The word before the box in `input`, "Page" by default. */
+  readonly pageLabel?: string | undefined;
   /**
-   * First and last buttons beside previous and next, in `compact` only, and
-   * only with a known page count.
+   * First and last buttons beside previous and next, with a known page count:
+   * on by default in `input`, off in `compact`, never in the rest.
    */
   readonly hasFirstLast?: boolean | undefined;
   /** Pages previous and next move, 1 by default. */
@@ -122,11 +158,15 @@ export interface PaginationProps<M> {
   /** `md` by default. */
   readonly size?: PaginationSize | undefined;
   readonly isDisabled?: boolean | undefined;
+  /** `false` leaves the page change to another pagination of the same pages. */
+  readonly isAnnounced?: boolean | undefined;
   /** The navigation landmark's name, `Pagination` by default. */
   readonly label?: string | undefined;
   /** StyleX styles merged after the landmark's own. */
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
+
+const PAGE_SIZE_SELECTOR_WIDTH = 80;
 
 type PageSlot = number | "...";
 
@@ -194,9 +234,19 @@ export const Pagination = <M>(h: Html.H<M>, props: PaginationProps<M>) => {
       ? Math.max(target, 1)
       : Math.min(Math.max(target, 1), totalPages);
   const showFirstLast =
-    variant === "compact" &&
-    props.hasFirstLast === true &&
-    totalPages !== undefined;
+    totalPages !== undefined &&
+    (variant === "input"
+      ? props.hasFirstLast !== false
+      : variant === "compact" && props.hasFirstLast === true);
+  const pageSizes = props.pageSizeOptions ?? [];
+  const hasPageSizes = pageSizes.length > 0;
+  const hrefOf = (target: number) =>
+    props.getPageHref?.(
+      target,
+      props.pageSize === undefined && !hasPageSizes ? undefined : pageSize,
+    );
+  const onFollowed = (target: number) =>
+    Mount.map(FollowedLink(), () => props.onChange(target));
 
   const arrow = (options: {
     readonly key: string;
@@ -212,33 +262,54 @@ export const Pagination = <M>(h: Html.H<M>, props: PaginationProps<M>) => {
     readonly xstyle?: stylex.StyleXStyles | undefined;
   }) => {
     const disabled = isDisabled || !options.isAvailable;
+    const { target } = options;
+    const href = hrefOf(target);
+    const look = {
+      label: options.label,
+      variant: "ghost",
+      size,
+      isIconOnly: true,
+      icon: Icon(h, {
+        icon: options.icon,
+        size: isSm ? "sm" : "md",
+        xstyle: styles.mirror,
+      }),
+      xstyle: options.xstyle,
+    } as const;
+    const marks = {
+      first: options.rowEnd === "first" ? "first" : undefined,
+      last: options.rowEnd === "last" ? "last" : undefined,
+    };
     return Tooltip(h, {
       key: `pagination-${label}-${options.key}`,
       content: options.label,
       props: { disabled },
-      view: ({ trigger }) =>
-        withThemeProps(
-          Button(h, {
-            label: options.label,
-            variant: "ghost",
-            size,
-            isIconOnly: true,
-            icon: Icon(h, {
-              icon: options.icon,
-              size: isSm ? "sm" : "md",
-              xstyle: styles.mirror,
+      view: ({ trigger }) => {
+        if (href === undefined)
+          return withThemeProps(
+            Button(h, {
+              ...look,
+              tooltip: trigger,
+              props: { disabled, focusableWhenDisabled: true },
+              onPress: props.onChange(target),
             }),
-            xstyle: options.xstyle,
-            tooltip: trigger,
-            props: { disabled, focusableWhenDisabled: true },
-            onPress: props.onChange(options.target),
-          }),
+            "pagination-item",
+            marks,
+          );
+        const link = withThemeProps(
+          Button(h, { ...look, href, tooltip: trigger }),
           "pagination-item",
-          {
-            first: options.rowEnd === "first" ? "first" : undefined,
-            last: options.rowEnd === "last" ? "last" : undefined,
-          },
-        ),
+          marks,
+        );
+        // Still the same link at the last page, so it keeps the focus.
+        return disabled
+          ? link
+              .attr("href", undefined)
+              .attr("role", "link")
+              .attr("aria-disabled", "true")
+              .attr("tabindex", "0")
+          : link.onMount(onFollowed(target));
+      },
     });
   };
 
@@ -259,24 +330,41 @@ export const Pagination = <M>(h: Html.H<M>, props: PaginationProps<M>) => {
           }
           const isActive = item === page;
           const name = `Go to page ${n(item)}`;
-          return withThemeProps(
-            buttonWithContent(
-              h,
-              {
-                label: name,
-                variant: "ghost",
-                size,
-                xstyle: isActive ? styles.activePage : undefined,
-                props: { disabled: isDisabled },
-                onPress: props.onChange(item),
-              },
-              String(item),
-            ),
-            "pagination-item",
-            { selected: isActive ? "selected" : undefined },
-          )
-            .attr("aria-current", isActive ? "page" : undefined)
-            .key(`page-${String(item)}`);
+          const href = hrefOf(item);
+          const look = {
+            variant: "ghost",
+            size,
+            xstyle: isActive ? styles.activePage : undefined,
+          } as const;
+          const marks = { selected: isActive ? "selected" : undefined };
+          const current = isActive ? "page" : undefined;
+          const key = `page-${String(item)}`;
+          return href === undefined || isDisabled
+            ? withThemeProps(
+                buttonWithContent(
+                  h,
+                  {
+                    ...look,
+                    label: name,
+                    props: { disabled: isDisabled },
+                    onPress: props.onChange(item),
+                  },
+                  String(item),
+                ),
+                "pagination-item",
+                marks,
+              )
+                .attr("aria-current", current)
+                .key(key)
+            : withThemeProps(
+                Button(h, { ...look, label: String(item), href }),
+                "pagination-item",
+                marks,
+              )
+                .attr("aria-label", name)
+                .attr("aria-current", current)
+                .onMount(onFollowed(item))
+                .key(key);
         });
       }
       case "count": {
@@ -297,6 +385,31 @@ export const Pagination = <M>(h: Html.H<M>, props: PaginationProps<M>) => {
           ),
         );
       }
+      case "dots": {
+        return totalPages === undefined
+          ? null
+          : pageDots(h, {
+              key: `pagination-${label}-dots`,
+              page,
+              totalPages,
+              size,
+              isDisabled,
+              onChange: props.onChange,
+            });
+      }
+      case "input": {
+        return PageBox(h, {
+          key: `pagination-${label}-box`,
+          props: {
+            page,
+            totalPages: totalPages ?? null,
+            label: props.pageLabel ?? "Page",
+            size,
+            isDisabled,
+          },
+          onEmit: { WentToPage: (event) => props.onChange(event.page) },
+        });
+      }
       case "none": {
         return null;
       }
@@ -309,6 +422,27 @@ export const Pagination = <M>(h: Html.H<M>, props: PaginationProps<M>) => {
   )
     .attr("aria-label", label)
     .children(
+      hasPageSizes &&
+        withStyleX(elementOf(h, "div"), styles.pageSizeSelector).children(
+          Selector(h, {
+            key: `pagination-${label}-size`,
+            label: "Items per page",
+            isLabelHidden: true,
+            size,
+            width: PAGE_SIZE_SELECTOR_WIDTH,
+            props: {
+              value: String(pageSize),
+              items: pageSizes.map((option) => ({
+                value: String(option),
+                label: String(option),
+              })),
+              disabled: isDisabled,
+            },
+            onEmit: {
+              Picked: ({ value }) => props.onPageSizeChange?.(Number(value)),
+            },
+          }),
+        ),
       withStyleX(
         withThemeProps(elementOf(h, "div"), "pagination-list", {
           variant,
@@ -324,7 +458,7 @@ export const Pagination = <M>(h: Html.H<M>, props: PaginationProps<M>) => {
             target: 1,
             isAvailable: hasPrevious,
             rowEnd: "first",
-            xstyle: styles.compactFirst,
+            xstyle: variant === "compact" ? styles.compactFirst : undefined,
           }),
         arrow({
           key: "previous",
@@ -357,14 +491,21 @@ export const Pagination = <M>(h: Html.H<M>, props: PaginationProps<M>) => {
             target: totalPages,
             isAvailable: hasNext,
             rowEnd: "last",
-            xstyle: styles.compactLast,
+            xstyle: variant === "compact" ? styles.compactLast : undefined,
           }),
       ),
+      props.isAnnounced !== false &&
+        PageNews(h, {
+          key: `pagination-${label}-news`,
+          props: {
+            text:
+              totalPages === undefined
+                ? `Page ${n(page)}`
+                : `Page ${n(page)} of ${n(totalPages)}`,
+          },
+        }),
     );
 };
-
-const belongsTo = (owner: string) =>
-  ({ rule: "out-of-scope", reason: `Belongs to ${owner}.` }) as const;
 
 export const PaginationOmittedProps = {
   changeAction: {
@@ -372,16 +513,8 @@ export const PaginationOmittedProps = {
     reason:
       "An async handler run in a React transition; `onChange` sends a message and the caller's `update` runs its command.",
   },
-  getPageHref: {
-    rule: "out-of-scope",
-    reason:
-      "Link pages; every consumer pages by message, and the port's `Button` draws no link.",
+  as: {
+    rule: "react-runtime",
+    reason: "A link component; the router follows the plain links drawn here.",
   },
-  as: belongsTo("`getPageHref`"),
-  pageSizeOptions: {
-    rule: "out-of-scope",
-    reason: "The page-size selector; no consumer lets the reader choose one.",
-  },
-  onPageSizeChange: belongsTo("`pageSizeOptions`"),
-  pageLabel: belongsTo("the `input` variant, which is not ported"),
 } satisfies OmittedProps;
