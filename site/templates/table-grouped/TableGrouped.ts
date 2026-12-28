@@ -126,7 +126,6 @@ const GROUP_BY_OPTIONS: readonly {
   { value: "assignee", label: "Assignee" },
 ];
 
-/** A task's group is its visible label, which also names the group's toggle. */
 const groupOf = (groupBy: Exclude<GroupBy, "none">, task: Task) => {
   switch (groupBy) {
     case "status": {
@@ -419,7 +418,6 @@ export const TableGrouped = Html.component({
     collapsedGroups: Schema.Array(Schema.String),
     areOptionsOpen: Schema.Boolean,
     openId: Schema.NullOr(Schema.String),
-    /** Kept while the sheet slides away. */
     detailsId: Schema.NullOr(Schema.String),
     detailsWidth: Schema.Number,
     openActions: Schema.NullOr(Schema.String),
@@ -474,7 +472,6 @@ export const TableGrouped = Html.component({
             ),
           );
     },
-    // A filter or a closed group may have taken the row away.
     FocusedActions: ($, { isFound }) =>
       isFound
         ? $.model

@@ -1,5 +1,3 @@
-/** The issues the page tracks. */
-
 export type TaskStatus = "in_progress" | "todo" | "backlog" | "done";
 export type TaskPriority = "urgent" | "high" | "medium" | "low" | "none";
 
