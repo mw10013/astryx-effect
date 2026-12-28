@@ -2,9 +2,7 @@
 
 /**
  * Astryx's `Grid`, ported from Astryx 0.7.35 `Grid/Grid.tsx`. The styles are
- * copied from Astryx's file, which keeps them private. The column template,
- * the row height and the sizes are inline styles, where Astryx sets the first
- * two through dynamic StyleX styles.
+ * copied from Astryx's file, which keeps them private.
  */
 
 import type { SpacingStep } from "@astryxdesign/core/Stack/stack.stylex";
@@ -51,6 +49,17 @@ const alignStyles = stylex.create({
   center: { alignItems: "center" },
   end: { alignItems: "end" },
   stretch: { alignItems: "stretch" },
+});
+
+// Copied from Astryx 0.7.35 `Grid/Grid.tsx`. Classes, not inline declarations,
+// so `xstyle` can override them, also inside a media query.
+const dynamicStyles = stylex.create({
+  templateColumns: (value: string) => ({
+    gridTemplateColumns: value,
+  }),
+  autoRows: (value: number) => ({
+    gridAutoRows: `${String(value)}px`,
+  }),
 });
 
 // Copied from Astryx 0.7.35 `Grid/Grid.tsx`.
@@ -188,6 +197,10 @@ export const Grid = <M>(
     }),
     [
       baseStyles.grid,
+      dynamicStyles.templateColumns(
+        templateColumns(columns, props.columnGap ?? gap),
+      ),
+      props.rowHeight !== undefined && dynamicStyles.autoRows(props.rowHeight),
       gap !== undefined && gapStyles[gap],
       props.rowGap !== undefined && rowGapStyles[props.rowGap],
       props.columnGap !== undefined && columnGapStyles[props.columnGap],
@@ -196,11 +209,6 @@ export const Grid = <M>(
       props.xstyle,
     ],
     {
-      gridTemplateColumns: templateColumns(columns, props.columnGap ?? gap),
-      gridAutoRows:
-        props.rowHeight === undefined
-          ? undefined
-          : `${String(props.rowHeight)}px`,
       width: cssSize(props.width),
       height: cssSize(props.height),
       maxWidth: cssSize(props.maxWidth),

@@ -25,6 +25,7 @@ import { Dialog } from "./Dialog.ts";
 import { FileInput } from "./FileInput.ts";
 import { FormLayout } from "./FormLayout.ts";
 import { type Glyph, svg } from "./glyph.ts";
+import { Grid } from "./Grid.ts";
 import { HStack } from "./HStack.ts";
 import { type BuiltInIconName, Icon, type IconProps } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
@@ -1196,6 +1197,26 @@ describe("Popover", () => {
       }))
         .expect(named("Share folder"))
         .toExist();
+    }),
+  );
+});
+
+describe("Grid", () => {
+  const styles = stylex.create({
+    columns: { gridTemplateColumns: "2fr 1fr", gridAutoRows: "auto" },
+  });
+
+  it.effect("leaves its tracks to an `xstyle` that sets them", () =>
+    Effect.gen(function* () {
+      const html = yield* renderView((h) =>
+        Grid(h, { columns: 3, rowHeight: 72, xstyle: styles.columns }),
+      );
+      assert.notMatch(html, /grid-(?:template-columns|auto-rows)\s*:/u);
+      for (const name of (stylex.props(styles.columns).className ?? "").split(
+        " ",
+      )) {
+        assert.include(attrOf(html, "div", "class"), name);
+      }
     }),
   );
 });
