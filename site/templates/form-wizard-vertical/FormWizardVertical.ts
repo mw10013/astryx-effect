@@ -694,6 +694,8 @@ const detailsFields: DrawFields = (h, model, errors) =>
       formLayout,
       props: {
         value: model.categories,
+        // Enter picks the first match; with none highlighted it submits the form.
+        autoHighlight: true,
         invalid: errors.categories !== undefined,
       },
       error: errors.categories,

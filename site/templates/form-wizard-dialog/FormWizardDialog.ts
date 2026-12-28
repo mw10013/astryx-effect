@@ -365,6 +365,8 @@ const deliveryStep: StepView = (h, model, error) => {
         "Groups resolve at send time, so new members are included automatically.",
       props: {
         value: model.recipients,
+        // Enter picks the first match; with none highlighted it submits the form.
+        autoHighlight: true,
         invalid: error("recipients") !== undefined,
       },
       error: error("recipients"),

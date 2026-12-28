@@ -183,6 +183,19 @@ describe("focus in a browser", () => {
     await page.getByText("cover.png").waitFor();
   });
 
+  it("picks the match on Enter in the categories search", async () => {
+    const page = await newPage();
+    await page.goto("/");
+    await page.getByRole("combobox", { name: /Categories/u }).click();
+    await page.keyboard.type("Rom");
+    await page.getByRole("option", { name: "Romance" }).waitFor();
+    await page.keyboard.press("Enter");
+    await page
+      .getByRole("option", { name: "Romance", selected: true })
+      .waitFor();
+    await page.getByRole("heading", { name: "Book details" }).waitFor();
+  });
+
   it("stays in the column while the checks hand over", async () => {
     const page = await newPage();
     await page.clock.install();
