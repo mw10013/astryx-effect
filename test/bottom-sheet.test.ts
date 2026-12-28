@@ -41,7 +41,7 @@ describe("BottomSheet", () => {
   const state = async (page: Page) =>
     (await page.locator("#state").textContent()) ?? "";
 
-  /** Drags the grab bar by `dy`, resting before the release so it is no flick. */
+  /** Rests before the release, so it is no flick. */
   const drag = async (page: Page, sheet: Locator, dy: number) => {
     const y = (await top(sheet)) + 12;
     await page.mouse.move(200, y);
@@ -258,7 +258,7 @@ describe("BottomSheet", () => {
     await sheet.getByRole("button", { name: "Open Inner" }).click();
     const inner = page.getByRole("dialog", { name: "Inner", exact: true });
     await inner.waitFor();
-    // The page behind a modal is hidden from roles, so by its label.
+    // A modal hides the page behind it from roles.
     const covered = page.locator('[aria-label="Outer"]');
     await settled(covered);
     const after = await covered.boundingBox();

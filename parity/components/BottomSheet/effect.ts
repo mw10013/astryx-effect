@@ -45,10 +45,6 @@ const LiveMessage = UiSchema.TaggedEnum({
   OpenChanged: { isOpen: Schema.Boolean },
 });
 
-/**
- * A button that opens the sheet, with its open state in its Model, as the
- * gallery draws it.
- */
 const LiveSheet = Html.component({
   name: "LiveSheet",
   props: Schema.Struct({ node: Schema.Unknown }),

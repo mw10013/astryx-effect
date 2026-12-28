@@ -29,7 +29,6 @@ export const renderers: Renderers = {
   BottomSheet: (node) => sheet(node.props),
 };
 
-/** A button that opens the sheet, with its open state, as the gallery draws it. */
 const LiveSheet = ({ node }: { readonly node: NodeOf<"BottomSheet"> }) => {
   const [isOpen, setOpen] = useState(false);
   return createElement(

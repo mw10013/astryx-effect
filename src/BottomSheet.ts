@@ -76,7 +76,6 @@ const HEIGHT_BUDGETS: Readonly<Record<string, string>> = {
   tall: "92svh",
 };
 
-/** How far the surface reaches below the screen, for a pull past the top. */
 const RESERVE = 48;
 const HANDLE_BAR_HEIGHT = spacingVars["--spacing-6"];
 const REDUCED_MOTION = "@media (prefers-reduced-motion: reduce)";
@@ -251,25 +250,22 @@ const styles = stylex.create({
     // WebKit ignores `min-content` on a block's min-height.
     minHeight: "fit-content",
   },
-  // The part of the sheet below the screen at a lower stop. It is out of flow,
-  // so a hugging sheet doesn't grow by what it scrolls.
+  // Out of flow, so a hugging sheet doesn't grow by what it scrolls.
   belowScreen: {
     position: "absolute",
     width: 1,
     height: "var(--drawer-snap-point-offset, 0px)",
     pointerEvents: "none",
   },
-  // Publishes only the padding past the grab bar's band, so a child that
-  // escapes the padding still starts below the bar.
+  // A child that escapes the padding still starts below the grab bar.
   pastGrabBar: (padding: string) => ({
     "--container-padding-block-start": `max(calc(${padding} - ${HANDLE_BAR_HEIGHT}), 0px)`,
   }),
   clearsGrabBar: {
     paddingBlockStart: `calc(var(--container-padding-block-start, 0px) + ${HANDLE_BAR_HEIGHT})`,
   },
-  // iOS Safari colors its toolbar from the fixed element at the screen's edge.
-  // It skips a hidden or transparent one, and one under 10px, but not a masked
-  // one.
+  // iOS Safari colors its toolbar from the fixed element at the screen's edge,
+  // unless it is hidden, transparent or under 10px. A mask doesn't count.
   edgeTint: {
     position: "fixed",
     insetInline: 0,
@@ -323,8 +319,8 @@ const overflowOf = (body: HTMLElement) =>
   );
 
 /**
- * Whether the body overflows. The kit focuses the first tab stop as the sheet
- * opens, which the body must not be, so it is measured once focus is inside.
+ * The kit focuses the first tab stop as the sheet opens, which the body must
+ * not be, so this measures once focus is inside.
  */
 const TrackOverflow = Mount.makeStream(
   "BottomSheet.TrackOverflow",
@@ -347,7 +343,6 @@ const TrackOverflow = Mount.makeStream(
   },
 );
 
-/** The scrolling body, a named tab stop while its children overflow it. */
 const SheetBody = Html.component({
   name: "BottomSheetBody",
   props: Schema.Struct({

@@ -1,12 +1,10 @@
 import type { BottomSheetProps as PortBottomSheetProps } from "#astryx-effect/BottomSheet.ts";
 import type { Case, Node } from "#parity/cases.ts";
 
-/** An open sheet, in the top layer, which the script screenshots across the viewport. */
 export interface BottomSheetProps {
-  /** Always `true`: a sheet draws in the top layer, alone on its page. */
+  /** Draws the case alone on its page, for the top layer. */
   readonly isModal: true;
   readonly sheet: Pick<PortBottomSheetProps<never>, "height" | "padding">;
-  /** `false` draws no scrim: the kit's `modal: false`. */
   readonly hasScrim?: boolean | undefined;
   readonly body: readonly string[];
 }
@@ -36,7 +34,6 @@ const LONG = Array.from(
   (_, index) => `Row ${String(index + 1)}`,
 );
 
-// Each case is an open sheet, drawn alone on its page.
 export const cases: readonly Case[] = [
   { id: "bottom-sheet-default", width: 400, node: sheet({ sheet: {} }) },
   ...(["hug", "capped", "tall", 240, "50vh"] as const).map((height) => ({

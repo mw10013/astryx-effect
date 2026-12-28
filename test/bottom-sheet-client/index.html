@@ -46,7 +46,6 @@
           Closed: ($, { name, reason }) =>
             $.evolve({
               reasons: (reasons) => [...reasons, reason],
-              // `Form` is Astryx's `purpose="form"`.
               open: (open) =>
                 name === "Form" && reason === "swipe"
                   ? open
