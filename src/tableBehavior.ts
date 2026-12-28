@@ -694,7 +694,8 @@ export const HeldTable = Html.component({
       if (isLoading) return { ...next, loadedAt };
       return next.endSeenAt === loadedAt && hasMore
         ? $.set({ ...next, loadedAt }).emit(TableEvents.RequestedMore())
-        : next;
+        : // The rows changed since, so an end they come back to may load again.
+          { ...next, loadedAt: null };
     };
 
     return TableMessage.match(message, {

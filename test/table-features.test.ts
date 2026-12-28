@@ -295,6 +295,17 @@ describe("Table pages", () => {
     await page.close();
   }, 60_000);
 
+  it("loads more again after the rows go back to the first ones", async () => {
+    const page = await open("infinite&count=20");
+    await scrollToEnd(page);
+    await stateSettles(page, "loads", 1);
+    await page.getByRole("button", { name: "Start over" }).click();
+    await stateSettles(page, "loads", 0);
+    await scrollToEnd(page);
+    await stateSettles(page, "loads", 1);
+    await page.close();
+  }, 60_000);
+
   it("keeps the focus in the table when Load more goes away", async () => {
     const page = await open("infinite&count=30");
     const more = page.getByRole("button", { name: "Load more" });

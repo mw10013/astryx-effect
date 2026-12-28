@@ -15,12 +15,18 @@
  * The first paint draws every item, clipped to the list, since a width is known
  * only once its box is mounted.
  *
+ * The item last pressed or focused hides last, so one that grows with its value
+ * stays under the hand that changed it, and its popup stays open. Astryx hides
+ * it by its place. When the items fit again while the indicator has the focus,
+ * the first of them that comes back takes it.
+ *
  * Left out: `child` on a hidden item, which is named by its `value`; the
  * height cap on a list whose `minVisibleItems` need more than `maxRows`.
  */
 
 import { stack } from "@astryxdesign/core/Stack/stack.stylex";
 import * as stylex from "@stylexjs/stylex";
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import type * as Types from "effect/Types";
@@ -30,6 +36,7 @@ import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
+import { focusMoves } from "./focusMounts.ts";
 import {
   cssSize,
   elementOf,
@@ -117,12 +124,19 @@ const OverflowListModel = Schema.Struct({
     }),
   ),
   lastFold: Schema.NullOr(Fold),
+  lastUsed: Schema.NullOr(Schema.String),
+  isIndicatorFocused: Schema.Boolean,
+  /** The item that takes the focus the indicator had. */
+  refocused: Schema.NullOr(Schema.String),
 });
 
 const OverflowListMessage = UiSchema.TaggedEnum({
   MeasuredRoom: { room: Room },
   MeasuredItem: { value: Schema.String, width: Schema.Number },
+  UsedItem: { value: Schema.String },
   MeasuredIndicator: { width: Schema.Number },
+  MovedIndicatorFocus: { isFocused: Schema.Boolean },
+  ChangedOptions: {},
 });
 
 const OverflowListEvents = UiSchema.TaggedEnum({
@@ -162,12 +176,48 @@ const MeasureRoom = Mount.makeStream(
     ),
 );
 
-/** Reports the indicator's width, and again when the items change. */
+const CONTROL =
+  ":is(input, button, select, textarea, a[href], [tabindex]):not(:disabled, [tabindex='-1'])";
+
+/** Reports the item's width, and each use of a control in it as `null`. */
+const MeasureItem = Mount.makeStream(
+  "OverflowList.MeasureItem",
+  { args: { takesFocus: Schema.Boolean } },
+  (item: HTMLElement, _args, changes) =>
+    Stream.mergeAll(
+      [
+        HtmlMount.size(item).pipe(Stream.map(({ width }) => width)),
+        Stream.fromEventListener(item, "focusin").pipe(Stream.map(() => null)),
+        // Safari doesn't focus a button it presses.
+        Stream.fromEventListener(item, "pointerdown").pipe(
+          Stream.map(() => null),
+        ),
+        changes.pipe(
+          Stream.filter(({ takesFocus }) => takesFocus),
+          Stream.tap(() =>
+            Effect.sync(() => {
+              item.querySelector<HTMLElement>(CONTROL)?.focus();
+            }),
+          ),
+          Stream.map(() => null),
+        ),
+      ],
+      { concurrency: "unbounded" },
+    ),
+);
+
+/** Reports the indicator's width, again when the items change, and its focus. */
 const MeasureIndicator = Mount.makeStream(
   "OverflowList.MeasureIndicator",
   { args: { values: Schema.Array(Schema.String) } },
   (indicator: HTMLElement, _args, changes) =>
-    changes.pipe(Stream.switchMap(() => HtmlMount.size(indicator))),
+    Stream.merge(
+      changes.pipe(
+        Stream.switchMap(() => HtmlMount.size(indicator)),
+        Stream.map(({ width }) => width),
+      ),
+      focusMoves(indicator),
+    ),
 );
 
 const spanOf = (widths: readonly number[], gap: number) =>
@@ -215,44 +265,49 @@ const foldOf = (
   if (room === null || (options.hasIndicator && widestIndicator === null))
     return undefined;
   const isFromStart = options.collapseFrom === "start";
-  const values = isFromStart ? options.values.toReversed() : options.values;
-  const widths: number[] = [];
-  for (const value of values) {
-    const width = model.widths[value];
-    if (width === undefined) return undefined;
-    widths.push(width);
-  }
-  const { length } = widths;
+  const placed = isFromStart ? options.values.toReversed() : options.values;
+  if (placed.some((value) => model.widths[value] === undefined))
+    return undefined;
+  const { length } = placed;
   const least = Math.min(options.minVisibleItems, length);
   const most = Math.max(
     least,
     Math.min(options.maxVisibleItems ?? length, length),
   );
   const reserve = widestIndicator === null ? 0 : widestIndicator + room.gap;
-  const fits = (reserved: number) =>
-    fitCount(widths, room, options.maxRows, reserved);
-  const count =
-    most === length && fits(0) === length
-      ? length
-      : Math.max(least, Math.min(fits(reserve), most));
-  const rowWidth = (shown: number) =>
-    spanOf(
-      [
-        ...widths.slice(0, shown),
-        ...(shown < length && widestIndicator !== null
-          ? [widestIndicator]
-          : []),
-      ],
-      room.gap,
-    );
-  const hidden = new Set(values.slice(count));
-  return {
-    hidden: options.values.filter((value) => hidden.has(value)),
-    folded:
-      Math.ceil(Math.min(rowWidth(least), rowWidth(most))) + room.inlineInsets,
-    unfolded: rowWidth(most) + room.inlineInsets,
-    isInRow: room.isInRow,
+  const foldIn = (values: readonly string[]) => {
+    const widths = values.map((value) => model.widths[value] ?? 0);
+    const fits = (reserved: number) =>
+      fitCount(widths, room, options.maxRows, reserved);
+    const count =
+      most === length && fits(0) === length
+        ? length
+        : Math.max(least, Math.min(fits(reserve), most));
+    const rowWidth = (shown: number) =>
+      spanOf(
+        [
+          ...widths.slice(0, shown),
+          ...(shown < length && widestIndicator !== null
+            ? [widestIndicator]
+            : []),
+        ],
+        room.gap,
+      );
+    const hidden = new Set(values.slice(count));
+    return {
+      hidden: options.values.filter((value) => hidden.has(value)),
+      folded:
+        Math.ceil(Math.min(rowWidth(least), rowWidth(most))) +
+        room.inlineInsets,
+      unfolded: rowWidth(most) + room.inlineInsets,
+      isInRow: room.isInRow,
+    };
   };
+  const fold = foldIn(placed);
+  const { lastUsed } = model;
+  return lastUsed !== null && fold.hidden.includes(lastUsed)
+    ? foldIn([lastUsed, ...placed.filter((value) => value !== lastUsed)])
+    : fold;
 };
 
 /** The last fold, for the frame between a new item and its first width. */
@@ -282,12 +337,26 @@ const MeasuredList = Html.component({
     widths: {},
     indicator: null,
     lastFold: null,
+    lastUsed: null,
+    isIndicatorFocused: false,
+    refocused: null,
   }),
+  onPropsChange: () => OverflowListMessage.ChangedOptions(),
   update: ($, message) => {
     const { model } = $;
     const { values } = $.props;
     const next = OverflowListMessage.match(message, {
+      ChangedOptions: () => model,
       MeasuredRoom: ({ room }) => ({ ...model, room }),
+      UsedItem: ({ value }) => ({
+        ...model,
+        lastUsed: value,
+        refocused: null,
+      }),
+      MovedIndicatorFocus: ({ isFocused }) => ({
+        ...model,
+        isIndicatorFocused: isFocused,
+      }),
       MeasuredItem: ({ value, width }) => ({
         ...model,
         widths: { ...model.widths, [value]: width },
@@ -305,9 +374,17 @@ const MeasuredList = Html.component({
     });
     const fold = foldOf($.props, next);
     if (fold === undefined) return $.set(next);
-    const folded = $.set({ ...next, lastFold: fold });
     const { hidden } = fold;
-    return isSame(hidden, model.lastFold?.hidden ?? [])
+    const wasHidden = model.lastFold?.hidden ?? [];
+    const folded = $.set({
+      ...next,
+      lastFold: fold,
+      refocused:
+        next.isIndicatorFocused && hidden.length === 0
+          ? (wasHidden[0] ?? next.refocused)
+          : next.refocused,
+    });
+    return isSame(hidden, wasHidden)
       ? folded
       : folded.emit(OverflowListEvents.ChangedOverflow({ hidden }));
   },
@@ -322,9 +399,11 @@ const MeasuredList = Html.component({
     ),
     item: p.part("div", (b, value: string) =>
       b.onMount(
-        HtmlMount.Size().pipe(
-          Mount.map(({ width }) =>
-            OverflowListMessage.MeasuredItem({ value, width }),
+        MeasureItem({ takesFocus: model.refocused === value }).pipe(
+          Mount.map((width) =>
+            width === null
+              ? OverflowListMessage.UsedItem({ value })
+              : OverflowListMessage.MeasuredItem({ value, width }),
           ),
         ),
       ),
@@ -332,8 +411,10 @@ const MeasuredList = Html.component({
     indicator: p.part("div", (b) =>
       b.onMount(
         MeasureIndicator({ values: p.props.values }).pipe(
-          Mount.map(({ width }) =>
-            OverflowListMessage.MeasuredIndicator({ width }),
+          Mount.map((moved) =>
+            typeof moved === "number"
+              ? OverflowListMessage.MeasuredIndicator({ width: moved })
+              : OverflowListMessage.MovedIndicatorFocus({ isFocused: moved }),
           ),
         ),
       ),

@@ -63,6 +63,7 @@ describe("OverflowList", () => {
     await showsOnly(page, "One Two Three Four Five", "");
     assert.strictEqual(await page.locator("output").textContent(), "");
     await page.getByLabel("Five").fill("kept");
+    await page.getByLabel("One").focus();
 
     await resize(page, ROOM_FOR_THREE - 1);
     await showsOnly(page, "One Two", "+3");
@@ -88,7 +89,7 @@ describe("OverflowList", () => {
     await page.keyboard.press("Tab");
     assert.strictEqual(
       await page.evaluate(() => document.activeElement?.textContent),
-      "Cap",
+      "+3",
     );
   }, 60_000);
 
@@ -142,5 +143,44 @@ describe("OverflowList", () => {
     });
     assert.deepStrictEqual([...new Set(frames)], [3]);
     await showsOnly(page, "One Two Three", "+3");
+  }, 60_000);
+
+  it("hides the item in use last, and keeps its focus", async () => {
+    const { page, errors } = await open();
+    await showsOnly(page, "One Two Three Four Five", "");
+    await page.getByLabel("Five").focus();
+    await resize(page, ROOM_FOR_THREE);
+    await showsOnly(page, "One Two Five", "+2");
+    assert.strictEqual(
+      await page.evaluate(() => document.activeElement?.ariaLabel),
+      "Five",
+    );
+    await page.getByLabel("One").click();
+    await showsOnly(page, "One Two Three", "+2");
+    assert.deepStrictEqual(errors, []);
+    await page.close();
+  }, 60_000);
+
+  it("gives the indicator's focus to the first item that comes back", async () => {
+    const { page, errors } = await open();
+    await resize(page, ROOM_FOR_THREE);
+    await showsOnly(page, "One Two Three", "+2");
+    await page.locator("[data-more]").focus();
+    await resize(page, 400);
+    await showsOnly(page, "One Two Three Four Five", "");
+    await page.waitForFunction(
+      () => document.activeElement?.ariaLabel === "Four",
+    );
+    await resize(page, ROOM_FOR_THREE);
+    await page.getByLabel("One").focus();
+    await showsOnly(page, "One Two Three", "+2");
+    await resize(page, 400);
+    await showsOnly(page, "One Two Three Four Five", "");
+    assert.strictEqual(
+      await page.evaluate(() => document.activeElement?.ariaLabel),
+      "One",
+    );
+    assert.deepStrictEqual(errors, []);
+    await page.close();
   }, 60_000);
 });
