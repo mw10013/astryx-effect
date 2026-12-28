@@ -92,11 +92,15 @@ describe("checkout-wizard", () => {
     }),
   );
 
-  it.effect("holds an empty cart", () =>
+  it.effect("moves focus off each removed item and holds an empty cart", () =>
     Effect.gen(function* () {
       const story = yield* Story.make(CheckoutWizard, {});
-      for (const item of ["mug", "plate", "bowl"] as const)
-        story.send({ _tag: "ChangedQuantity", item, quantity: 0 });
+      for (const item of ["mug", "plate", "bowl"] as const) {
+        story
+          .send({ _tag: "ChangedQuantity", item, quantity: 0 })
+          .expectExact(HtmlCommand.Focus);
+        story.resolve(HtmlCommand.Focus, { found: true });
+      }
       story.send({ _tag: "SubmittedStep" });
       assert.strictEqual(story.model.step, 0);
     }),

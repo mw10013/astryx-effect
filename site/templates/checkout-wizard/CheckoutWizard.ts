@@ -30,8 +30,9 @@ import { TextInput, type TextInputLookProps } from "astryx-effect/TextInput.ts";
 import { Thumbnail } from "astryx-effect/Thumbnail.ts";
 import { showToast, ToastProvider } from "astryx-effect/Toast.ts";
 import { VStack } from "astryx-effect/VStack.ts";
+import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
-import * as Command from "effect/ui/Command";
+import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as HtmlSubscription from "effect/ui/html/HtmlSubscription";
@@ -160,6 +161,7 @@ const TAX_RATE = 0.08;
 const FREE_SHIPPING_THRESHOLD = 300;
 
 const styles = stylex.create({
+  focusWithoutRing: { outlineStyle: "none" },
   // The minimum width wraps the summary below the form on a phone's first
   // paint, before the media query answers.
   formColumn: { flexBasis: 0, minWidth: "min(100%, 480px)" },
@@ -182,12 +184,14 @@ const TextField = Schema.Literals([
   "city",
   "postalCode",
   "deliveryNote",
-  "cardNumber",
   "cardName",
   "expiry",
-  "cvc",
 ]);
 type TextField = typeof TextField.Type;
+
+const SecretField = Schema.Literals(["cardNumber", "cvc"]);
+type SecretField = typeof SecretField.Type;
+const Secret = Schema.Redacted(Schema.String);
 
 const Model = Schema.Struct({
   isNarrow: Schema.Boolean,
@@ -210,10 +214,10 @@ const Model = Schema.Struct({
   delivery: Delivery,
   isGift: Schema.Boolean,
   deliveryNote: Schema.String,
-  cardNumber: Schema.String,
+  cardNumber: Secret,
   cardName: Schema.String,
   expiry: Schema.String,
-  cvc: Schema.String,
+  cvc: Secret,
   billingMatches: Schema.Boolean,
 });
 type Model = typeof Model.Type;
@@ -225,6 +229,7 @@ const CheckoutWizardMessage = UiSchema.TaggedEnum({
   ChangedPromoCode: { value: Schema.String },
   RequestedPromo: {},
   ChangedText: { field: TextField, value: Schema.String },
+  ChangedSecret: { field: SecretField, value: Secret },
   PickedOption: {
     field: Schema.Literals(["country", "state"]),
     value: Select.SelectValue,
@@ -280,7 +285,10 @@ const orderOf = (model: Model) => {
 };
 
 type Errors = Partial<
-  Record<TextField | "items" | "state" | "delivery", string | undefined>
+  Record<
+    TextField | SecretField | "items" | "state" | "delivery",
+    string | undefined
+  >
 >;
 
 const required = (value: string) =>
@@ -305,17 +313,37 @@ interface CheckoutStep {
   ) => View.Input<typeof Message.Type>;
 }
 
-const textInputs =
-  (h: H, model: Model, errors: Errors, formLayout: FormLayoutDefaults) =>
-  (field: TextField, look: TextInputLookProps) =>
+const textInputs = (
+  h: H,
+  model: Model,
+  errors: Errors,
+  formLayout: FormLayoutDefaults,
+) => {
+  const draw = (
+    field: TextField | SecretField,
+    look: TextInputLookProps,
+    value: string,
+    onChange: (value: string) => typeof Message.Type,
+  ) =>
     TextInput(h, {
       ...look,
       key: field,
       formLayout,
-      props: { value: model[field], invalid: errors[field] !== undefined },
+      props: { value, invalid: errors[field] !== undefined },
       error: errors[field],
-      onUpdate: ({ value }) => Message.ChangedText({ field, value }),
+      onUpdate: (event) => onChange(event.value),
     });
+  return {
+    input: (field: TextField, look: TextInputLookProps) =>
+      draw(field, look, model[field], (value) =>
+        Message.ChangedText({ field, value }),
+      ),
+    secretInput: (field: SecretField, look: TextInputLookProps) =>
+      draw(field, look, Redacted.value(model[field]), (value) =>
+        Message.ChangedSecret({ field, value: Redacted.make(value) }),
+      ),
+  };
+};
 
 const promoStatus = (model: Model, promo: Promo | undefined) => {
   if (promo !== undefined)
@@ -481,7 +509,7 @@ const shippingStep: CheckoutStep = {
   },
   content: (h, model, errors) =>
     FormLayout(h, { defaultOptionality: "required" }, (form) => {
-      const input = textInputs(h, model, errors, form);
+      const { input } = textInputs(h, model, errors, form);
       const row = FormLayout(h, {
         direction: model.isNarrow ? "vertical" : "horizontal",
       });
@@ -625,19 +653,19 @@ const paymentStep: CheckoutStep = {
     "This template validates payment details and completes locally. No card is charged.",
   errors: (model) => ({
     cardNumber: matching(
-      model.cardNumber,
+      Redacted.value(model.cardNumber),
       /^(?:\d\s*){15,}$/u,
       "Enter the full card number.",
     ),
     cardName: required(model.cardName) && "Enter the name printed on the card.",
     expiry: matching(model.expiry, /^\d{2}\s?\/\s?\d{2}$/u, "Use MM/YY."),
-    cvc: matching(model.cvc, /^\d{3,4}$/u, "3 or 4 digits."),
+    cvc: matching(Redacted.value(model.cvc), /^\d{3,4}$/u, "3 or 4 digits."),
   }),
   content: (h, model, errors) =>
     FormLayout(h, { defaultOptionality: "required" }, (form) => {
-      const input = textInputs(h, model, errors, form);
+      const { input, secretInput } = textInputs(h, model, errors, form);
       return [
-        input("cardNumber", {
+        secretInput("cardNumber", {
           label: "Card number",
           inputMode: "numeric",
           placeholder: "4242 4242 4242 4242",
@@ -649,7 +677,7 @@ const paymentStep: CheckoutStep = {
             width: 140,
             placeholder: "MM/YY",
           }),
-          input("cvc", {
+          secretInput("cvc", {
             label: "CVC",
             width: 140,
             inputMode: "numeric",
@@ -695,9 +723,7 @@ const stepToward = (model: Model, target: number) => {
 
 const CheckoutForm = Html.ref("CheckoutForm", "form");
 const StepHeading = Html.ref("StepHeading", "h2");
-const focusStepHeading = HtmlCommand.Focus.make({ ref: StepHeading }).pipe(
-  Command.asNoop,
-);
+const focusStepHeading = HtmlCommand.focus(StepHeading, () => Component.noop);
 
 const headingRow = (h: H, label: string, value: string) =>
   HStack(h, { hAlign: "between", vAlign: "center" }).children(
@@ -790,7 +816,7 @@ const orderSummary = (h: H, model: Model) => {
 };
 
 const stepHeading = (h: H, text: string) =>
-  Heading(h, { level: 2 })
+  Heading(h, { level: 2, xstyle: styles.focusWithoutRing })
     .ref(StepHeading)
     .attr("tabindex", "-1")
     .children(text);
@@ -862,24 +888,26 @@ const stepForm = (h: H, model: Model, step: CheckoutStep) => {
                     ? "One problem above needs fixing first."
                     : `${String(errorCount)} problems above need fixing first.`,
               }),
-            HStack(h, { gap: 3, vAlign: "center", width: "100%" }).children(
-              Button(h, {
-                label: isFirst ? "Continue shopping" : "Back",
-                onPress: isFirst
-                  ? Message.PressedContinueShopping()
-                  : Message.PressedStep({ step: model.step - 1 }),
-              }),
-              VStack(h, { xstyle: stackItem({ size: "fill" }) }).children(
+            HStack(h, { gap: 3, vAlign: "center", width: "100%" })
+              .key("actions")
+              .children(
                 Button(h, {
-                  label: isLast
-                    ? `Pay ${money(orderOf(model).total)}`
-                    : "Continue",
-                  variant: "primary",
-                  width: "100%",
-                  props: { type: "submit" },
+                  label: isFirst ? "Continue shopping" : "Back",
+                  onPress: isFirst
+                    ? Message.PressedContinueShopping()
+                    : Message.PressedStep({ step: model.step - 1 }),
                 }),
+                VStack(h, { xstyle: stackItem({ size: "fill" }) }).children(
+                  Button(h, {
+                    label: isLast
+                      ? `Pay ${money(orderOf(model).total)}`
+                      : "Continue",
+                    variant: "primary",
+                    width: "100%",
+                    props: { type: "submit" },
+                  }),
+                ),
               ),
-            ),
           ),
         ),
       ),
@@ -913,23 +941,27 @@ export const CheckoutWizard = Html.component({
     delivery: "standard" as const,
     isGift: false,
     deliveryNote: "",
-    cardNumber: "",
+    cardNumber: Redacted.make(""),
     cardName: "",
     expiry: "",
-    cvc: "",
+    cvc: Redacted.make(""),
     billingMatches: true,
   }),
   update: {
     ChangedViewport: ($, { isNarrow }) => $.evolve({ isNarrow }),
     ToggledSummary: ($, { open }) => $.evolve({ isSummaryOpen: open }),
-    ChangedQuantity: ($, { item, quantity }) =>
-      $.evolve({
+    ChangedQuantity: ($, { item, quantity }) => {
+      const next = $.evolve({
         quantities: (quantities) => ({ ...quantities, [item]: quantity }),
-      }),
+      });
+      // At zero the item's row goes, and the focus in it.
+      return quantity === 0 ? next.run(focusStepHeading) : next;
+    },
     ChangedPromoCode: ($, { value }) =>
       $.evolve({ promoCode: value, isPromoChecked: false }),
     RequestedPromo: ($) => $.evolve({ isPromoChecked: true }),
     ChangedText: ($, { field, value }) => ({ ...$.model, [field]: value }),
+    ChangedSecret: ($, { field, value }) => ({ ...$.model, [field]: value }),
     PickedOption: ($, { field, value }) => ({ ...$.model, [field]: value }),
     PickedDelivery: ($, { value }) => $.evolve({ delivery: () => value }),
     ToggledOption: ($, { field, checked }) => ({

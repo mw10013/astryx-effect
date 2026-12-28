@@ -27,6 +27,7 @@ import { TextInput, type TextInputProps } from "astryx-effect/TextInput.ts";
 import { Thumbnail } from "astryx-effect/Thumbnail.ts";
 import { showToast, ToastProvider } from "astryx-effect/Toast.ts";
 import { VStack } from "astryx-effect/VStack.ts";
+import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlSubscription from "effect/ui/html/HtmlSubscription";
@@ -232,8 +233,6 @@ const TextField = Schema.Literals([
   "city",
   "zip",
   "phone",
-  "cardNumber",
-  "cvc",
   "cardName",
   "billingAddress",
   "billingCity",
@@ -244,6 +243,10 @@ const TextField = Schema.Literals([
   "giftMessage",
 ]);
 type TextField = typeof TextField.Type;
+
+const SecretField = Schema.Literals(["cardNumber", "cvc"]);
+type SecretField = typeof SecretField.Type;
+const Secret = Schema.Redacted(Schema.String);
 
 const SelectField = Schema.Literals([
   "state",
@@ -278,10 +281,10 @@ const Model = Schema.Struct({
   phone: Schema.String,
   saveInfo: Schema.Boolean,
   delivery: Delivery,
-  cardNumber: Schema.String,
+  cardNumber: Secret,
   expiryMonth: Select.SelectValue,
   expiryYear: Select.SelectValue,
-  cvc: Schema.String,
+  cvc: Secret,
   cardName: Schema.String,
   billingMatchesShipping: Schema.Boolean,
   billingAddress: Schema.String,
@@ -304,6 +307,7 @@ const PaymentFormMessage = UiSchema.TaggedEnum({
   CanceledRemoval: {},
   ConfirmedRemoval: {},
   ChangedText: { field: TextField, value: Schema.String },
+  ChangedSecret: { field: SecretField, value: Secret },
   PickedOption: { field: SelectField, value: Select.SelectValue },
   PickedDelivery: { value: Delivery },
   ToggledOption: { field: ToggleField, checked: Schema.Boolean },
@@ -338,10 +342,12 @@ const BILLING_FIELDS = [
   "billingState",
 ] as const;
 
-type Errors = Partial<Record<TextField | SelectField, string>>;
+type Errors = Partial<Record<TextField | SecretField | SelectField, string>>;
 
-const isBlank = (value: Select.SelectValue) =>
-  typeof value === "string" ? value.trim() === "" : value === null;
+const isBlank = (value: Select.SelectValue | typeof Secret.Type) => {
+  const answer = Redacted.isRedacted(value) ? Redacted.value(value) : value;
+  return typeof answer === "string" ? answer.trim() === "" : answer === null;
+};
 
 const errorsOf = (model: Model): Errors =>
   Object.fromEntries(
@@ -361,18 +367,29 @@ const supportingText = (h: H, text: string) =>
 
 const checkoutForm = (h: H, model: Model) => {
   const errors = model.showsErrors ? errorsOf(model) : {};
-  const input = (
-    field: TextField,
-    look: Omit<TextInputProps<typeof Message.Type>, "props">,
+  type InputLook = Omit<TextInputProps<typeof Message.Type>, "props">;
+  const drawInput = (
+    field: TextField | SecretField,
+    look: InputLook,
+    value: string,
+    onChange: (value: string) => typeof Message.Type,
   ) =>
     TextInput(h, {
       size: "lg",
       ...look,
       key: field,
-      props: { value: model[field], invalid: errors[field] !== undefined },
+      props: { value, invalid: errors[field] !== undefined },
       error: errors[field],
-      onUpdate: ({ value }) => Message.ChangedText({ field, value }),
+      onUpdate: (event) => onChange(event.value),
     });
+  const input = (field: TextField, look: InputLook) =>
+    drawInput(field, look, model[field], (value) =>
+      Message.ChangedText({ field, value }),
+    );
+  const secretInput = (field: SecretField, look: InputLook) =>
+    drawInput(field, look, Redacted.value(model[field]), (value) =>
+      Message.ChangedSecret({ field, value: Redacted.make(value) }),
+    );
   const select = (
     field: SelectField,
     label: string,
@@ -517,7 +534,7 @@ const checkoutForm = (h: H, model: Model) => {
               Badge(h, { label: "Mastercard" }),
               Badge(h, { label: "Amex" }),
             ),
-            input("cardNumber", {
+            secretInput("cardNumber", {
               label: "Card Number",
               inputMode: "numeric",
               placeholder: "1234 5678 9012 3456",
@@ -525,7 +542,7 @@ const checkoutForm = (h: H, model: Model) => {
             Grid(h, { columns: 3, gap: 3 }).children(
               select("expiryMonth", "Expiry Month", "MM", MONTHS),
               select("expiryYear", "Expiry Year", "YY", YEARS),
-              input("cvc", {
+              secretInput("cvc", {
                 label: "CVC",
                 inputMode: "numeric",
                 placeholder: "123",
@@ -845,10 +862,10 @@ export const PaymentForm = Html.component({
     phone: "",
     saveInfo: false,
     delivery: "standard" as const,
-    cardNumber: "",
+    cardNumber: Redacted.make(""),
     expiryMonth: null,
     expiryYear: null,
-    cvc: "",
+    cvc: Redacted.make(""),
     cardName: "",
     billingMatchesShipping: true,
     billingAddress: "",
@@ -876,6 +893,7 @@ export const PaymentForm = Html.component({
         demoToast("removeItem"),
       ),
     ChangedText: ($, { field, value }) => ({ ...$.model, [field]: value }),
+    ChangedSecret: ($, { field, value }) => ({ ...$.model, [field]: value }),
     PickedOption: ($, { field, value }) => ({ ...$.model, [field]: value }),
     PickedDelivery: ($, { value }) => $.evolve({ delivery: () => value }),
     ToggledOption: ($, { field, checked }) => ({
