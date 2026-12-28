@@ -53,7 +53,6 @@ export const ChatStreamScrollLog = Html.component({
   view: (h, { count }) => {
     const ids = Array.from({ length: count }, (_, at) => String(at));
     return ChatStreamScroll(h, {
-      props: { messageIds: ids },
       view: ({ viewport, content, toEnd, isFollowing, hasNewMessages }) =>
         Card(h, { width: "100%", maxWidth: 420 }).children(
           VStack(h, { gap: 3 }).children(

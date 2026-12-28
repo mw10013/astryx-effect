@@ -4,7 +4,7 @@ import { CHAT_SPRING, type SpringState, springStep } from "./chatSpring.ts";
 
 const run = (target: number, elapsed: number) => {
   const path: number[] = [];
-  let state: SpringState = { position: 0, velocity: 0 };
+  let state: SpringState = { position: 0, pixelsPerFrame: 0 };
   while (state.position !== target && path.length < 1000) {
     state = springStep(state, target, elapsed, CHAT_SPRING);
     path.push(state.position);
@@ -34,7 +34,7 @@ describe("springStep", () => {
   });
 
   it("follows a target that moves on", () => {
-    let state: SpringState = { position: 0, velocity: 0 };
+    let state: SpringState = { position: 0, pixelsPerFrame: 0 };
     for (let target = 10; target <= 300; target += 10)
       state = springStep(state, target, 1000 / 60, CHAT_SPRING);
     assert.isAbove(state.position, 150);
@@ -43,8 +43,8 @@ describe("springStep", () => {
 
   it("is at a target the content shrank to", () => {
     assert.deepStrictEqual(
-      springStep({ position: 90, velocity: 12 }, 40, 16, CHAT_SPRING),
-      { position: 40, velocity: 0 },
+      springStep({ position: 90, pixelsPerFrame: 12 }, 40, 16, CHAT_SPRING),
+      { position: 40, pixelsPerFrame: 0 },
     );
   });
 });

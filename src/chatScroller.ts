@@ -2,22 +2,20 @@
 
 /**
  * The scroll position of a conversation, after Astryx 0.7.35
- * `Chat/useChatStreamScroll.ts`: it follows the end, or keeps the first
- * visible message where it is, and it alone writes the position. The browser's
- * own scroll anchoring is off, since it does nothing at the top, where older
- * messages arrive.
+ * `Chat/useChatStreamScroll.ts`. The browser's own scroll anchoring is off,
+ * since it does nothing at the top, where older messages arrive.
  *
- * Any move up that this did not make, and that did not end at the bottom, is
- * the reader's and stops the following: wheel, touch, scrollbar, keys, find in
- * page.
+ * A position that is not the last one written or seen is the reader's move, by
+ * whatever means, except one up that lands on the end: the browser moves there
+ * when the content shrinks.
  */
 
+import { hasNewLastMessage } from "./chatMessageIds.ts";
 import { type ChatSpring, type SpringState, springStep } from "./chatSpring.ts";
 
-/** Marks the element that scrolls, when the component draws it. */
-export const CHAT_VIEWPORT = "data-chat-viewport";
-/** Holds a message's id on its element. */
-export const CHAT_MESSAGE_ID = "data-message-id";
+export const CHAT_VIEWPORT_ATTR = "data-chat-viewport";
+export const CHAT_DOCK_ATTR = "data-chat-dock";
+export const CHAT_MESSAGE_ID_ATTR = "data-message-id";
 
 export type ChatScrollBehavior = "spring" | "instant";
 
@@ -30,26 +28,82 @@ export interface ChatScrollerOptions extends ChatSpring {
 }
 
 export interface ChatPlace {
-  /** Whether the end stays in view as the conversation grows. */
   readonly isFollowing: boolean;
-  /** Whether the reader is farther from the end than the threshold. */
   readonly isScrolledUp: boolean;
+  readonly hasNewMessages: boolean;
+}
+
+interface Seen {
+  readonly element: Element;
+  /** From the top of the view. */
+  readonly top: number;
 }
 
 // The scroll height is rounded, so the end can be up to a pixel away.
 const END = 1;
 // A tab that comes back from the background sends one long frame.
 const MAX_FRAME_MS = 100;
-// A wheel or a finger scrolls some time after its event.
-const INPUT_MS = 100;
 
 const scrollerOf = (
   content: HTMLElement,
   container: ChatScrollerOptions["scrollContainer"],
-): Element => {
-  const page = document.scrollingElement ?? document.documentElement;
+): HTMLElement => {
+  const page = document.documentElement;
   if (container === "page") return page;
-  return content.closest(container?.selector ?? `[${CHAT_VIEWPORT}]`) ?? page;
+  return (
+    content.parentElement?.closest<HTMLElement>(
+      container?.selector ?? `[${CHAT_VIEWPORT_ATTR}]`,
+    ) ?? page
+  );
+};
+
+const MESSAGE = `[${CHAT_MESSAGE_ID_ATTR}]`;
+const OUT_OF_FLOW = new Set(["absolute", "fixed", "sticky"]);
+const SCROLLS = new Set(["auto", "scroll"]);
+
+/**
+ * The elements in view, topmost first. One that the view's top cuts through
+ * comes after what is visible inside it, since it can grow above the view.
+ */
+const elementsBetween = (
+  parent: Element,
+  top: number,
+  bottom: number,
+): readonly Seen[] => {
+  const seen: Seen[] = [];
+  for (const element of parent.children) {
+    if (!(element instanceof HTMLElement)) continue;
+    const rect = element.getBoundingClientRect();
+    if (rect.height > 0 && rect.bottom <= top) continue;
+    if (rect.height > 0 && rect.top >= bottom) break;
+    const { display, position, overflowY } = getComputedStyle(element);
+    if (display === "contents") {
+      seen.push(...elementsBetween(element, top, bottom));
+      continue;
+    }
+    // What moves by itself is no measure of what the messages do.
+    if (
+      rect.height === 0 ||
+      OUT_OF_FLOW.has(position) ||
+      element.getAnimations().length > 0
+    )
+      continue;
+    const hasMessages = element.querySelector(MESSAGE) !== null;
+    if (hasMessages || (rect.top < top && !SCROLLS.has(overflowY)))
+      seen.push(...elementsBetween(element, top, bottom));
+    if (!hasMessages) seen.push({ element, top: rect.top - top });
+  }
+  return seen;
+};
+
+/** Messages first: older ones arrive under a button or a spinner above them. */
+const elementsInView = (content: Element, top: number, bottom: number) => {
+  const seen = elementsBetween(content, top, bottom);
+  const isInMessage = ({ element }: Seen) => element.closest(MESSAGE) !== null;
+  return [
+    ...seen.filter(isInMessage),
+    ...seen.filter((item) => !isInMessage(item)),
+  ];
 };
 
 export const makeChatScroller = (
@@ -60,115 +114,95 @@ export const makeChatScroller = (
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   let options = initial;
   let scroller = scrollerOf(content, options.scrollContainer);
-  let isFollowing = true;
-  // Until the first messages overflow, the end is jumped to.
-  let isPlaced = false;
-  let seen = scroller.scrollTop;
+  let messageIds: readonly string[] = [];
+  let hasOpened = false;
+  let position = scroller.scrollTop;
   let height = scroller.clientHeight;
-  let visible: readonly { readonly id: string; readonly top: number }[] = [];
+  let inView: readonly Seen[] = [];
   let spring: SpringState | undefined;
   let steppedAt = 0;
   let frame = 0;
-  // While the reader's own scroll is on its way, a write would undo it.
-  let isHeld = false;
-  let release: ReturnType<typeof setTimeout> | undefined;
-  let reported: ChatPlace = { isFollowing: true, isScrolledUp: false };
+  let isFollowing = true;
+  let hasNewMessages = false;
+  let reported: ChatPlace = {
+    isFollowing: true,
+    isScrolledUp: false,
+    hasNewMessages: false,
+  };
 
   const isHidden = () =>
     scroller.clientHeight === 0 || content.getClientRects().length === 0;
   const fromEnd = () =>
     scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop;
   const viewTop = () =>
-    scroller === document.scrollingElement
+    scroller === document.documentElement
       ? 0
       : scroller.getBoundingClientRect().top + scroller.clientTop;
-  const topOf = (message: Element) =>
-    message.getBoundingClientRect().top - viewTop();
-  const messageOf = (id: string) =>
-    content.querySelector(`[${CHAT_MESSAGE_ID}="${CSS.escape(id)}"]`);
+  const topOf = (element: Element) =>
+    element.getBoundingClientRect().top - viewTop();
 
   const write = (top: number) => {
     scroller.scrollTo({ top, behavior: "instant" });
-    seen = scroller.scrollTop;
+    position = scroller.scrollTop;
   };
 
   const rest = () => {
     cancelAnimationFrame(frame);
-    frame = 0;
     spring = undefined;
   };
 
-  const rememberVisible = () => {
-    const messages = [...content.querySelectorAll(`[${CHAT_MESSAGE_ID}]`)];
-    const top = viewTop();
-    let from = 0;
-    let to = messages.length;
-    while (from < to) {
-      const middle = Math.floor((from + to) / 2);
-      if ((messages[middle]?.getBoundingClientRect().bottom ?? 0) > top)
-        to = middle;
-      else from = middle + 1;
-    }
-    const found = [];
-    for (const message of messages.slice(from)) {
-      const offset = topOf(message);
-      if (offset >= scroller.clientHeight) break;
-      found.push({
-        id: message.getAttribute(CHAT_MESSAGE_ID) ?? "",
-        top: offset,
-      });
-    }
-    visible = found;
-  };
-
-  const keepVisible = () => {
-    for (const { id, top } of visible) {
-      const message = messageOf(id);
-      if (message === null) continue;
-      const shift = topOf(message) - top;
-      if (Math.abs(shift) < 0.5) return;
-      write(seen + shift);
-      if (spring !== undefined)
-        spring = { ...spring, position: spring.position + shift };
+  const readMove = () => {
+    const moved = scroller.scrollTop - position;
+    if (moved === 0) return;
+    position += moved;
+    const distance = fromEnd();
+    if (moved < 0 && distance <= END) {
+      isFollowing = true;
       return;
     }
-  };
-
-  const readMove = () => {
-    const top = scroller.scrollTop;
-    if (top === seen) return;
-    const isUp = top < seen;
-    seen = top;
-    if (spring !== undefined) spring = { ...spring, position: top };
-    const distance = fromEnd();
-    if (distance <= END || (!isUp && distance <= options.lockThreshold))
-      isFollowing = true;
-    else if (isUp) {
+    inView = inView.map(({ element, top }) => ({ element, top: top - moved }));
+    if (spring !== undefined) spring = { ...spring, position };
+    if (moved < 0) {
       isFollowing = false;
       rest();
-    }
+    } else if (distance <= options.lockThreshold) isFollowing = true;
+  };
+
+  const keepInView = () => {
+    const kept = inView.find(
+      ({ element }) =>
+        content.contains(element) && element.getClientRects().length > 0,
+    );
+    if (kept === undefined) return;
+    const shift = topOf(kept.element) - kept.top;
+    if (Math.abs(shift) < 0.5) return;
+    write(position + shift);
+    if (spring !== undefined)
+      spring = { ...spring, position: spring.position + shift };
   };
 
   const settle = () => {
-    rememberVisible();
+    const top = viewTop();
+    inView = elementsInView(content, top, top + scroller.clientHeight);
+    hasNewMessages &&= !isFollowing;
     const isScrolledUp = !isFollowing && fromEnd() > options.buttonThreshold;
     if (
       isFollowing === reported.isFollowing &&
-      isScrolledUp === reported.isScrolledUp
+      isScrolledUp === reported.isScrolledUp &&
+      hasNewMessages === reported.hasNewMessages
     )
       return;
-    reported = { isFollowing, isScrolledUp };
+    reported = { isFollowing, isScrolledUp, hasNewMessages };
     report(reported);
   };
 
   const step = (now: number) => {
-    frame = 0;
     if (isHidden()) {
       rest();
       return;
     }
     readMove();
-    keepVisible();
+    keepInView();
     if (spring !== undefined) {
       const target = scroller.scrollHeight - scroller.clientHeight;
       spring = springStep(
@@ -186,85 +220,111 @@ export const makeChatScroller = (
   };
 
   const goToEnd = (behavior: ChatScrollBehavior) => {
-    if (behavior === "instant" || !isPlaced || reducedMotion.matches) {
+    if (behavior === "instant" || !hasOpened || reducedMotion.matches) {
       rest();
       write(scroller.scrollHeight);
     } else if (spring === undefined) {
-      spring = { position: scroller.scrollTop, velocity: 0 };
+      spring = { position, pixelsPerFrame: 0 };
       steppedAt = performance.now();
       frame = requestAnimationFrame(step);
     }
   };
 
+  // `scroll-padding` would do this too, but it also moves the messages each
+  // time the reader focuses or types in the dock.
+  const showAboveDock = ({ target }: FocusEvent) => {
+    const dock = content.parentElement?.querySelector(
+      `:scope > [${CHAT_DOCK_ATTR}]`,
+    );
+    if (
+      dock === null ||
+      dock === undefined ||
+      !(target instanceof Element) ||
+      !target.matches(":focus-visible")
+    )
+      return;
+    const covered =
+      target.getBoundingClientRect().bottom - dock.getBoundingClientRect().top;
+    const top = Math.min(covered, topOf(target));
+    if (top <= 0) return;
+    scroller.scrollBy({ top, behavior: "instant" });
+    onScroll();
+  };
+
   const sync = () => {
     if (isHidden()) return;
     readMove();
-    keepVisible();
+    keepInView();
     const isResized = scroller.clientHeight !== height;
     height = scroller.clientHeight;
     const distance = fromEnd();
-    if (!options.isEnabled && isPlaced && spring === undefined)
+    if (!options.isEnabled && hasOpened && spring === undefined)
       isFollowing = distance <= options.lockThreshold;
-    else if (isFollowing && distance > END) {
-      if (!isHeld) goToEnd(isResized ? "instant" : "spring");
-    } else if (distance <= END) isFollowing = true;
-    isPlaced ||=
-      scroller.scrollHeight > scroller.clientHeight &&
-      content.querySelector(`[${CHAT_MESSAGE_ID}]`) !== null;
+    else if (distance <= END) isFollowing = true;
+    else if (isFollowing) goToEnd(isResized ? "instant" : "spring");
+    hasOpened ||=
+      messageIds.length > 0 || scroller.scrollHeight > scroller.clientHeight;
     settle();
   };
 
-  const onInput = () => {
-    rest();
-    isHeld = true;
-    clearTimeout(release);
-    release = setTimeout(() => {
-      isHeld = false;
-      sync();
-    }, INPUT_MS);
+  const readMessages = () => {
+    const ids = Array.from(
+      content.querySelectorAll(MESSAGE),
+      (message) => message.getAttribute(CHAT_MESSAGE_ID_ATTR) ?? "",
+    );
+    hasNewMessages ||= hasNewLastMessage(messageIds, ids);
+    messageIds = ids;
   };
 
   const onScroll = () => {
     if (isHidden()) return;
     readMove();
+    keepInView();
     settle();
   };
 
   const sizes = new ResizeObserver(sync);
-  const watchSizes = () => {
+  const outside = new MutationObserver(() => {
+    watchOutside();
+  });
+  // Whatever is drawn before or after the messages moves the end.
+  const watchOutside = () => {
     sizes.disconnect();
+    outside.disconnect();
     sizes.observe(scroller);
-    // What is drawn beside the messages, such as a composer, moves the end.
-    for (const element of content.parentElement?.children ?? [content])
-      sizes.observe(element, { box: "border-box" });
+    let inner: Element = content;
+    while (inner !== scroller && inner.parentElement !== null) {
+      const parent = inner.parentElement;
+      for (const child of parent.children)
+        sizes.observe(child, { box: "border-box" });
+      outside.observe(parent, { childList: true });
+      inner = parent;
+    }
   };
-  const siblings = new MutationObserver(watchSizes);
-  // Runs before the browser can scroll or draw what was just added.
-  const nodes = new MutationObserver(sync);
+  const inside = new MutationObserver(() => {
+    readMessages();
+    sync();
+  });
 
   let bound = new AbortController();
   const bind = () => {
     const { signal } = bound;
-    const own = scroller as HTMLElement;
-    const anchoring = own.style.overflowAnchor;
-    own.style.overflowAnchor = "none";
+    const { style } = scroller;
+    const { overflowAnchor } = style;
+    style.overflowAnchor = "none";
     signal.addEventListener("abort", () => {
-      own.style.overflowAnchor = anchoring;
+      style.overflowAnchor = overflowAnchor;
     });
-    const isPage = scroller === document.scrollingElement;
-    const target = isPage ? document : scroller;
-    const passive = { signal, passive: true };
-    target.addEventListener("scroll", onScroll, passive);
-    target.addEventListener("wheel", onInput, passive);
-    target.addEventListener("touchmove", onInput, passive);
+    const target = scroller === document.documentElement ? document : scroller;
+    target.addEventListener("scroll", onScroll, { signal, passive: true });
     addEventListener("resize", sync, { signal });
-    watchSizes();
+    watchOutside();
   };
 
   bind();
-  nodes.observe(content, { childList: true, subtree: true });
-  if (content.parentElement !== null)
-    siblings.observe(content.parentElement, { childList: true });
+  content.addEventListener("focusin", showAboveDock);
+  inside.observe(content, { childList: true, subtree: true });
+  readMessages();
   sync();
 
   return {
@@ -272,21 +332,25 @@ export const makeChatScroller = (
       const isOpened = next.conversationId !== options.conversationId;
       options = next;
       const found = scrollerOf(content, options.scrollContainer);
+      if (isOpened || found !== scroller) {
+        rest();
+        inView = [];
+      }
       if (found !== scroller) {
         bound.abort();
         bound = new AbortController();
-        rest();
         scroller = found;
-        seen = scroller.scrollTop;
-        visible = [];
         bind();
+        position = scroller.scrollTop;
       }
       if (isOpened) {
-        rest();
-        visible = [];
+        position = scroller.scrollTop;
+        messageIds = [];
+        hasNewMessages = false;
+        hasOpened = false;
         isFollowing = true;
-        isPlaced = false;
       }
+      readMessages();
       sync();
     },
     toEnd: (behavior: ChatScrollBehavior) => {
@@ -296,7 +360,9 @@ export const makeChatScroller = (
       settle();
     },
     toMessage: (id: string) => {
-      const message = messageOf(id);
+      const message = content.querySelector(
+        `[${CHAT_MESSAGE_ID_ATTR}="${CSS.escape(id)}"]`,
+      );
       if (message === null || isHidden()) return;
       rest();
       const { scrollMarginTop } = getComputedStyle(message);
@@ -305,17 +371,17 @@ export const makeChatScroller = (
           topOf(message) -
           (Number(scrollMarginTop.replace("px", "")) || 0),
       );
-      isPlaced = true;
+      hasOpened = true;
       isFollowing = fromEnd() <= options.lockThreshold;
       settle();
     },
     stop: () => {
       rest();
-      clearTimeout(release);
       bound.abort();
+      content.removeEventListener("focusin", showAboveDock);
       sizes.disconnect();
-      siblings.disconnect();
-      nodes.disconnect();
+      outside.disconnect();
+      inside.disconnect();
     },
   };
 };

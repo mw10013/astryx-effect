@@ -67,7 +67,6 @@ export const ChatLayoutTeam = Html.component({
           h,
           {
             density: "compact",
-            messageIds: ids,
             composer: Button(h, {
               label: "Receive a message",
               variant: "primary",

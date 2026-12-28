@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest";
-import type { BrowserContextOptions, Page } from "playwright";
+import type { BrowserContextOptions, Locator, Page } from "playwright";
 
 import { clientPages } from "./browser.ts";
 
@@ -18,12 +18,12 @@ interface Place {
 
 const open = async (
   scroll: keyof typeof SCROLLERS = "layout",
-  options: BrowserContextOptions & { readonly history?: boolean } = {},
+  options: BrowserContextOptions & { readonly show?: string } = {},
 ) => {
-  const { history = false, ...context } = options;
+  const { show = "", ...context } = options;
   const page = await newPage(context);
-  await page.goto(`/?scroll=${scroll}${history ? "&history" : ""}`);
-  await page.getByRole("log").waitFor();
+  await page.goto(`/?scroll=${scroll}&${show}`);
+  await page.locator("[data-message-id]").first().waitFor();
   const scroller = page.locator(SCROLLERS[scroll]);
   const place = () =>
     scroller.evaluate((element): Place => ({
@@ -53,8 +53,7 @@ const open = async (
   return { page, place, press, isAtEnd, topOf, scrollTo, toEnd };
 };
 
-/** The distance from the end in each of the next frames, after `press`. */
-const framesAfter = (page: Page, name: string, count = 40) =>
+const distancesFromEndAfter = (page: Page, name: string, count = 40) =>
   page.evaluate(
     async ([label, frames]) => {
       const scroller = document.querySelector(".astryx-chat-layout");
@@ -212,7 +211,7 @@ it("stops for a finger, whose next drag down follows again", async () => {
 
 it("asks for older messages once each time the reader arrives at the top", async () => {
   const { page, place, isAtEnd, scrollTo } = await open("layout", {
-    history: true,
+    show: "history",
   });
   const asked = () => page.getByText(/^Asked/u).textContent();
   await isAtEnd();
@@ -255,7 +254,7 @@ it("glides to a new message without a message of its own per frame, and jumps un
   await pause(moving.page);
   await moving.press("Stop");
   await moving.isAtEnd();
-  const glide = await framesAfter(moving.page, "Append");
+  const glide = await distancesFromEndAfter(moving.page, "Append");
   assert.isAbove(new Set(glide.map(Math.round)).size, 5);
   assert.isBelow(glide.at(-1) ?? Infinity, 2);
   await moving.scrollTo(0);
@@ -271,7 +270,7 @@ it("glides to a new message without a message of its own per frame, and jumps un
 
   const reduced = await open("layout", { reducedMotion: "reduce" });
   await reduced.isAtEnd();
-  const jump = await framesAfter(reduced.page, "Append", 6);
+  const jump = await distancesFromEndAfter(reduced.page, "Append", 6);
   assert.isTrue(jump.slice(1).every((distance) => distance <= 1));
   await reduced.page.close();
 }, 45_000);
@@ -290,7 +289,7 @@ it("runs the app's commands and opens another conversation at its end", async ()
   await isAtEnd();
   await press("Go to 25");
   await toEnd.or(page.getByRole("button", { name: "New messages" })).waitFor();
-  const frames = await framesAfter(page, "Open", 6);
+  const frames = await distancesFromEndAfter(page, "Open", 6);
   assert.isTrue(frames.slice(1).every((distance) => distance <= 1));
   await page.getByText("Message 129", { exact: true }).waitFor();
   assert.isBelow((await place()).fromEnd, 2);
@@ -342,40 +341,219 @@ for (const scroll of ["page", "outer"] as const)
     await page.close();
   }, 45_000);
 
-it("lifts the composer over a software keyboard, with the end above it", async () => {
-  const { page, isAtEnd, topOf } = await open("layout", {
-    viewport: { width: 375, height: 460 },
-    hasTouch: true,
-    isMobile: true,
-  });
+const PHONE = {
+  viewport: { width: 375, height: 460 },
+  hasTouch: true,
+  isMobile: true,
+} as const;
+
+/** Leaves `visible` pixels of the page above a software keyboard. */
+const setKeyboard = async (page: Page, visible: number) => {
+  await page.evaluate((height) => {
+    const viewport = window.visualViewport;
+    if (viewport === null) throw new Error("no visual viewport");
+    Object.defineProperty(viewport, "height", {
+      configurable: true,
+      get: () => height,
+    });
+    viewport.dispatchEvent(new Event("resize"));
+  }, visible);
+  await pause(page);
+};
+
+const liftsOf = (page: Page) =>
+  page
+    .locator(SCROLLERS.layout)
+    .evaluateAll((layouts) =>
+      layouts.map((layout) =>
+        Number(
+          getComputedStyle(layout.lastElementChild ?? layout).bottom.replace(
+            "px",
+            "",
+          ),
+        ),
+      ),
+    );
+
+const bottomOf = (locator: Locator) =>
+  locator.evaluate((element) => element.getBoundingClientRect().bottom);
+
+it("lifts the composer over a software keyboard of any height, and back", async () => {
+  const { page, isAtEnd, topOf, toEnd } = await open("layout", PHONE);
   await isAtEnd();
   const composer = page.getByRole("textbox", { name: "Message" });
+  const low = await bottomOf(composer);
   await composer.focus();
-  const setKeyboard = (visible: number) =>
-    page.evaluate((height) => {
-      const viewport = window.visualViewport;
-      if (viewport === null) throw new Error("no visual viewport");
-      Object.defineProperty(viewport, "height", {
-        configurable: true,
-        get: () => height,
-      });
-      viewport.dispatchEvent(new Event("resize"));
-    }, visible);
-  await setKeyboard(260);
-  await page.waitForFunction(
-    () =>
-      (document.querySelector("textarea")?.getBoundingClientRect().bottom ??
-        Infinity) <= 260,
-  );
+  for (const visible of [260, 230, 300]) {
+    await setKeyboard(page, visible);
+    const bottom = await bottomOf(composer);
+    assert.isAtMost(bottom, visible);
+    assert.isAbove(bottom, visible - 30);
+    await isAtEnd();
+    const top = await composer.evaluate(
+      (element) => element.getBoundingClientRect().top,
+    );
+    assert.isBelow(await topOf("39"), top);
+    assert.isFalse(await toEnd.isVisible());
+  }
+  await setKeyboard(page, 460);
+  assert.approximately(await bottomOf(composer), low, 1);
   await isAtEnd();
-  const box = await composer.boundingBox();
-  assert.isAbove((box?.y ?? 0) + (box?.height ?? 0), 230);
-  assert.isBelow(await topOf("39"), box?.y ?? 0);
-  await setKeyboard(460);
-  await page.waitForFunction(
-    () =>
-      (document.querySelector("textarea")?.getBoundingClientRect().bottom ??
-        0) > 400,
-  );
   await page.close();
 }, 45_000);
+
+it("leaves what the reader sees in place as the keyboard changes", async () => {
+  const { page, place, isAtEnd, topOf, scrollTo } = await open("layout", PHONE);
+  await isAtEnd();
+  await page.getByRole("textbox", { name: "Message" }).focus();
+  await setKeyboard(page, 260);
+  await isAtEnd();
+  await scrollTo((await place()).top - 120);
+  await pause(page);
+  const before = await topOf("36");
+  for (const visible of [230, 260, 300]) {
+    await setKeyboard(page, visible);
+    assert.approximately(await topOf("36"), before, 1);
+  }
+  await page.close();
+}, 45_000);
+
+it("lifts only the layout with focus, and measures again as the page scrolls", async () => {
+  const { page } = await open("layout", { ...PHONE, show: "two" });
+  const composers = page.getByRole("textbox", { name: "Message" });
+  await composers.first().focus();
+  await setKeyboard(page, 300);
+  const [first = 0, second] = await liftsOf(page);
+  assert.isAbove(first, 100);
+  assert.equal(second, 0);
+  await page.evaluate(() => {
+    scrollBy({ top: 80, behavior: "instant" });
+  });
+  await pause(page);
+  assert.approximately((await liftsOf(page))[0] ?? NaN, first - 80, 1);
+  await composers.last().evaluate((element) => {
+    element.focus({ preventScroll: true });
+  });
+  await pause(page);
+  const [left, entered = 0] = await liftsOf(page);
+  assert.equal(left, 0);
+  assert.isAbove(entered, 100);
+  await page.close();
+}, 45_000);
+
+it("keeps a scroll that a new message comes right after", async () => {
+  const { page, place, isAtEnd } = await open("layout", { show: "links" });
+  await isAtEnd();
+  await page.evaluate(() => {
+    document.querySelector("a")?.focus();
+    [...document.querySelectorAll("button")]
+      .find(({ textContent }) => textContent === "Append")
+      ?.click();
+  });
+  await page.locator('[data-message-id="40"]').waitFor();
+  await pause(page);
+  assert.isBelow((await place()).top, 100);
+  await page.close();
+}, 45_000);
+
+it("keeps the line the reader sees in place as its own message grows above it", async () => {
+  const { page, press, isAtEnd, scrollTo, place } = await open("layout", {
+    show: "long",
+  });
+  await isAtEnd();
+  await scrollTo((await place()).top - 500);
+  await pause(page);
+  const line = page.locator("#line-40");
+  const before = await bottomOf(line);
+  const { top } = await place();
+  await press("Unfold");
+  await pause(page);
+  assert.approximately(await bottomOf(line), before, 1);
+  assert.approximately((await place()).top, top + 200, 1);
+  await page.close();
+}, 45_000);
+
+it("opens a conversation at its end right after a wheel", async () => {
+  const { page, isAtEnd } = await open();
+  await isAtEnd();
+  await page
+    .locator(SCROLLERS.layout)
+    .dispatchEvent("wheel", { deltaY: 40, bubbles: true });
+  const frames = await distancesFromEndAfter(page, "Open", 6);
+  assert.isTrue(frames.slice(1).every((distance) => distance <= 1));
+  await page.close();
+}, 45_000);
+
+it("glides on while a wheel scrolls nothing", async () => {
+  const { page, isAtEnd } = await open();
+  await isAtEnd();
+  await page.evaluate(() => {
+    setInterval(() => {
+      document
+        .querySelector(".astryx-chat-layout")
+        ?.dispatchEvent(new WheelEvent("wheel", { deltaX: 40 }));
+    }, 10);
+  });
+  const glide = await distancesFromEndAfter(page, "Append", 60);
+  assert.isAtMost(glide.at(-1) ?? Infinity, 1);
+  await page.close();
+}, 45_000);
+
+it("tells of a new message where the end is not followed, until the reader is there", async () => {
+  const { page, press } = await open("layout", { show: "unfollowed" });
+  const viewport = page.locator("#unfollowed");
+  const top = () => viewport.evaluate(({ scrollTop }) => scrollTop);
+  await page.getByText("None new", { exact: true }).waitFor();
+  await pause(page);
+  const before = await top();
+  assert.isAbove(before, 0);
+  await press("Append");
+  await page.getByText("New", { exact: true }).waitFor();
+  assert.approximately(await top(), before, 1);
+  await viewport.evaluate((element) => {
+    element.scrollTo({ top: element.scrollHeight, behavior: "instant" });
+  });
+  await page.getByText("None new", { exact: true }).waitFor();
+  await page.close();
+}, 45_000);
+
+it("keeps the end in view as something after the layout grows", async () => {
+  const { page, press, isAtEnd } = await open("outer", { show: "block" });
+  await isAtEnd();
+  const height = () =>
+    page.locator("#box").evaluate(({ scrollHeight }) => scrollHeight);
+  const before = await height();
+  await press("Footer");
+  await pause(page);
+  assert.isAbove(await height(), before + 100);
+  await isAtEnd();
+  await page.close();
+}, 45_000);
+
+for (const scroll of ["layout", "outer", "page"] as const)
+  it(`shows each link that takes focus above the composer when the ${scroll} scrolls`, async () => {
+    const { page, place, isAtEnd, scrollTo } = await open(scroll, {
+      show: "links",
+    });
+    await isAtEnd();
+    const composer = page.getByRole("textbox", { name: "Message" });
+    await scrollTo(300);
+    await pause(page);
+    await composer.focus();
+    await page.keyboard.type("Hi");
+    await pause(page);
+    assert.approximately((await place()).top, 300, 1);
+    await scrollTo(0);
+    await page.getByRole("link").first().focus();
+    for (let link = 1; link < 20; link += 1) {
+      await page.keyboard.press("Tab");
+      const { bottom, dock } = await page.evaluate(() => ({
+        bottom: document.activeElement?.getBoundingClientRect().bottom ?? NaN,
+        dock:
+          document.querySelector("textarea")?.getBoundingClientRect().top ??
+          NaN,
+      }));
+      assert.isAtMost(bottom, dock);
+    }
+    await page.close();
+  }, 45_000);

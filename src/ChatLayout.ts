@@ -5,14 +5,8 @@
  * conversation with a composer docked under it, on `ChatStreamScroll`, which
  * owns the scrolling. The styles are copied, since Astryx keeps them private.
  *
- * Differs from Astryx: the dock is sticky with every `scrollContainer`, where
- * Astryx fixes it to the window when something else scrolls. So it keeps the
- * layout's width and needs no measuring, but the layout has to reach the
- * bottom of what scrolls: give it a `min-height` when the page does.
+ * Differs from Astryx: the dock is sticky with every `scrollContainer`.
  * `scrollButton` is a function of the reader's place.
- *
- * The dock rises above a software keyboard by the part of the keyboard that
- * covers it, which the kit's `VirtualKeyboard` reads.
  *
  * Left out: the dock moving in step with Chrome's keyboard on Android, and the
  * composer taking focus without Safari scrolling the page.
@@ -36,6 +30,7 @@ import {
   type ChatScrollContainer,
   ChatStreamScroll,
 } from "./ChatStreamScroll.ts";
+import { focusMoves } from "./focusMounts.ts";
 import {
   elementOf,
   type ElementOf,
@@ -97,7 +92,7 @@ const styles = stylex.create({
   },
   blurLayer: {
     position: "absolute",
-    // Astryx's blurs the scroll button too when the composer is low.
+    // Under the scroll button, which Astryx's blurs when the composer is low.
     zIndex: -1,
     bottom: 0,
     insetInlineStart: 0,
@@ -154,21 +149,56 @@ const dockStyles = stylex.create({
   },
 });
 
+const liftDock = (layout: HTMLElement, band: VirtualKeyboard.Band | null) => {
+  const dock = layout.lastElementChild;
+  if (!(dock instanceof HTMLElement)) return;
+  if (band === null || !layout.matches(":focus-within")) {
+    layout.style.removeProperty(KEYBOARD_LIFT);
+    return;
+  }
+  // Without the messages' padding the browser would move the scroll position,
+  // so only the dock goes back while it is measured.
+  dock.style.bottom = "0px";
+  const covered = dock.getBoundingClientRect().bottom - band.bottom;
+  dock.style.removeProperty("bottom");
+  const room = layout.clientHeight - dock.offsetHeight;
+  layout.style.setProperty(
+    KEYBOARD_LIFT,
+    `${String(Math.max(0, Math.ceil(Math.min(covered, room))))}px`,
+  );
+};
+
+/** Each time the layout's place against the keyboard may have changed. */
+const placeMoves = (layout: HTMLElement) =>
+  Stream.merge(
+    focusMoves(layout),
+    Stream.fromEventListener<Event>(document, "scroll", {
+      capture: true,
+    }).pipe(
+      Stream.filter(
+        ({ target }) =>
+          target !== layout &&
+          target instanceof Node &&
+          target.contains(layout),
+      ),
+    ),
+  );
+
 const LiftOverKeyboard = Mount.makeStream(
   "Astryx.LiftOverKeyboard",
   {},
   (layout: HTMLElement) =>
     VirtualKeyboard.watch(layout).pipe(
+      Stream.switchMap((band) =>
+        Stream.merge(
+          Stream.succeed(band),
+          band === null
+            ? Stream.empty
+            : placeMoves(layout).pipe(Stream.map(() => band)),
+        ),
+      ),
       Stream.map((band) => {
-        layout.style.removeProperty(KEYBOARD_LIFT);
-        const dock = layout.lastElementChild;
-        if (band === null || dock === null) return Component.noop;
-        const covered = dock.getBoundingClientRect().bottom - band.bottom;
-        if (covered > 0)
-          layout.style.setProperty(
-            KEYBOARD_LIFT,
-            `${String(Math.ceil(covered))}px`,
-          );
+        liftDock(layout, band);
         return Component.noop;
       }),
       Stream.ensuring(
@@ -179,7 +209,7 @@ const LiftOverKeyboard = Mount.makeStream(
 
 /** What a `scrollButton` of the app's own is drawn from. */
 export interface ChatLayoutScroll<M> {
-  /** Whether the end stays in view as the conversation grows. */
+  /** Whether the reader is at the end, which then stays in view. */
   readonly isFollowing: boolean;
   readonly isScrolledUp: boolean;
   /** Whether a message arrived since the reader left the end. */
@@ -193,11 +223,6 @@ export interface ChatLayoutProps<M, R = never> {
   readonly key?: string | undefined;
   /** Tells conversations apart: another one opens at its end. */
   readonly conversationId?: string | undefined;
-  /**
-   * The ids of the messages in `children`, in order. Each is also its
-   * `ChatMessage`'s `messageId`.
-   */
-  readonly messageIds: readonly string[];
   /** Docked under the messages, on a blurred strip. */
   readonly composer: View.Input<M, R>;
   /**
@@ -210,7 +235,10 @@ export interface ChatLayoutProps<M, R = never> {
     | ((scroll: ChatLayoutScroll<M>) => View.Input<M, R>)
     | null
     | undefined;
-  /** What scrolls, when it isn't the layout itself. */
+  /**
+   * What scrolls, when it isn't the layout itself. The layout must reach its
+   * bottom: give it a `min-height` when the page scrolls.
+   */
   readonly scrollContainer?: ChatScrollContainer | undefined;
   /**
    * `balanced` by default: the dock's padding, its blur, and in `spacious` a
@@ -235,7 +263,8 @@ export const ChatLayoutOmittedProps = {
 } satisfies OmittedProps;
 
 /**
- * A whole chat: `children`, usually a `ChatMessageList`, above the `composer`.
+ * A whole chat: `children`, usually a `ChatMessageList` whose messages have a
+ * `messageId`, above the `composer`.
  * It scrolls itself in a parent with a height, as a flex child or with a
  * height of its own.
  */
@@ -253,7 +282,6 @@ export const ChatLayout = <M, R = never>(
     key: props.key,
     props: {
       conversationId: props.conversationId,
-      messageIds: props.messageIds,
       scrollContainer,
     },
     view: (scroll) => {
@@ -279,7 +307,7 @@ export const ChatLayout = <M, R = never>(
               ? children
               : div(styles.emptyState).children(props.emptyState),
           ),
-          div(styles.dockContainer).children(
+          scroll.dock(div(styles.dockContainer)).children(
             scrollButton === undefined
               ? ChatLayoutScrollButton(h, {
                   isVisible: scroll.isScrolledUp || scroll.hasNewMessages,

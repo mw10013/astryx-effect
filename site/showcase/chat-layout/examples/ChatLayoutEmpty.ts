@@ -35,7 +35,6 @@ export const ChatLayoutEmpty = Html.component({
           h,
           {
             density: "spacious",
-            messageIds: asked.map((_, at) => String(at)),
             emptyState: EmptyState(h, {
               title: "Plan a day out",
               description: "Pick a question to start with.",

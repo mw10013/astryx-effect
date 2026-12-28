@@ -119,7 +119,6 @@ export const ChatLayoutAssistant = Html.component({
         ChatLayout(
           h,
           {
-            messageIds: turns.map(({ id }) => id),
             messagesRef: Messages,
             composer: Form.Form(h, {
               onEmit: () => Message.Sent(),

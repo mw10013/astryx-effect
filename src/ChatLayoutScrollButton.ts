@@ -4,7 +4,7 @@
  * Astryx's `ChatLayoutScrollButton`, ported from Astryx 0.7.35
  * `Chat/ChatLayoutScrollButton.tsx`: the pill above the composer that goes back
  * to the end of the conversation. The styles are copied, since Astryx keeps
- * them private. `ChatLayout` draws one by default.
+ * them private.
  */
 
 import {
@@ -18,12 +18,12 @@ import {
 } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
+import type * as View from "effect/ui/View";
 
 import { Button, type ButtonBehaviorProps } from "./Button.ts";
 import { Icon } from "./Icon.ts";
 import {
   elementOf,
-  type ElementOf,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -95,11 +95,10 @@ export const ChatLayoutScrollButtonOmittedProps = {
   onClick: { rule: "kit-owns-it", reason: "The kit's `onPress`." },
 } satisfies OmittedProps;
 
-/** Returns the box that centers the pill; chain no children on it. */
 export const ChatLayoutScrollButton = <M>(
   h: Html.H<M>,
   props: ChatLayoutScrollButtonProps<M>,
-): ElementOf<M, "div"> => {
+): View.Content<M> => {
   const { isVisible, label = "" } = props;
   const isWide = label !== "";
   const look = {

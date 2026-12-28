@@ -54,7 +54,6 @@ export const ChatOlderHistory = Html.component({
       String(first + index),
     );
     return ChatStreamScroll(h, {
-      props: { messageIds: ids },
       view: ({ viewport, content }) =>
         viewport(h.div.class(stylex.props(styles.scroller).className)).children(
           content(h.div).children(

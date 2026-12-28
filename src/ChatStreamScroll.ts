@@ -12,26 +12,26 @@
  * | :-- | :-- |
  * | `viewport` | `<div>`: the element that scrolls. Leave it out and the conversation scrolls with `scrollContainer`, or the page |
  * | `content` | `<div>`: holds the messages, in `viewport` |
+ * | `dock` | `<div>`: beside `content`, stuck over the bottom of what scrolls. A control focused in the messages stops above it |
  * | `toEnd` | `<button>`: scrolls to the end |
  *
  * Each message's element carries its id, which `ChatMessage` and
- * `ChatSystemMessage` write from `messageId`.
+ * `ChatSystemMessage` write from `messageId`. Without it, nothing tells a new
+ * message.
  *
  * - A conversation opens at its end, at once.
  * - While the reader is at the end, it stays in view as messages arrive and
  *   grow, or as the box resizes. Any scroll up stops that, and a scroll back
  *   to the end starts it again.
- * - While the reader is elsewhere, the first visible message stays where it is,
- *   also when older ones are added above it.
+ * - While the reader is elsewhere, what they see stays where it is, also when
+ *   older messages are added above or a long one grows above the view.
  * - Under reduced motion every move is a jump.
  *
- * Differs from Astryx: a mount writes the position, so nothing has to be
- * called when the content grows. `isScrolledUp` is false while it follows, so a
- * long message that arrives at the end does not flash the button. The reader is
- * back at the end as soon as a scroll down reaches it, not when it ends.
- * `isLocked` is `isFollowing`. `lock` and `scrollToBottom` are
- * `ScrollChatToEnd`; `scrollToMessage` and `scrollToLastMessage` are
- * `ScrollChatToMessage`, after which only a message near the end is followed.
+ * Differs from Astryx: `isScrolledUp` is false while it follows. The reader is
+ * back at the end as soon as a scroll down reaches it. `isLocked` is
+ * `isFollowing`. `lock` and `scrollToBottom` are `ScrollChatToEnd`;
+ * `scrollToMessage` and `scrollToLastMessage` are `ScrollChatToMessage`, after
+ * which only a message near the end is followed.
  *
  * Left out: `unlock`, for which `isEnabled` is the prop; `scrollIfLocked`.
  */
@@ -48,9 +48,9 @@ import * as Mount from "effect/ui/Mount";
 import * as Renderer from "effect/ui/Renderer";
 import * as UiSchema from "effect/ui/UiSchema";
 
-import { chatMessagesChange } from "./chatMessageIds.ts";
 import {
-  CHAT_VIEWPORT,
+  CHAT_DOCK_ATTR,
+  CHAT_VIEWPORT_ATTR,
   type ChatPlace,
   type ChatScrollBehavior,
   makeChatScroller,
@@ -70,12 +70,7 @@ export type ChatScrollContainer = typeof ChatScrollContainer.Type;
 export const ChatStreamScrollProps = Schema.Struct({
   /** Tells conversations apart: another one opens at its end. */
   conversationId: Schema.optional(Schema.String),
-  /**
-   * The messages' ids, in the order they are drawn. An id stays the same for a
-   * message's whole life.
-   */
-  messageIds: Schema.Array(Schema.String),
-  /** The page by default. */
+  /** The `viewport` part by default, or the page when none is drawn. */
   scrollContainer: Schema.optional(ChatScrollContainer),
   /** Whether the end is followed; true by default. */
   isEnabled: Schema.optional(Schema.Boolean),
@@ -206,10 +201,20 @@ const HoldPlace = Mount.makeStream(
     ),
 );
 
+const Place = Schema.Struct({
+  /**
+   * Whether the reader is at the end, which stays in view unless `isEnabled`
+   * is false.
+   */
+  isFollowing: Schema.Boolean,
+  /** Whether the reader is farther from the end than `buttonThreshold`. */
+  isScrolledUp: Schema.Boolean,
+  /** Whether a message arrived since the reader left the end. */
+  hasNewMessages: Schema.Boolean,
+});
+
 const ChatStreamScrollMessage = UiSchema.TaggedEnum({
-  Moved: { isFollowing: Schema.Boolean, isScrolledUp: Schema.Boolean },
-  AddedMessage: {},
-  OpenedConversation: {},
+  Moved: { place: Place },
   PressedToEnd: {},
 });
 
@@ -218,14 +223,7 @@ const Content = Html.ref("AstryxChatStreamScroll.content", "div");
 export const ChatStreamScroll = Html.component({
   name: "AstryxChatStreamScroll",
   props: ChatStreamScrollProps,
-  model: Schema.Struct({
-    /** Whether the end stays in view as the conversation grows. */
-    isFollowing: Schema.Boolean,
-    /** Whether the reader is farther from the end than `buttonThreshold`. */
-    isScrolledUp: Schema.Boolean,
-    /** Whether a message arrived since the reader left the end. */
-    hasNewMessages: Schema.Boolean,
-  }),
+  model: Place,
   message: ChatStreamScrollMessage,
   restore: false,
 }).make({
@@ -234,27 +232,14 @@ export const ChatStreamScroll = Html.component({
     isScrolledUp: false,
     hasNewMessages: false,
   }),
-  onPropsChange: (props, previous) => {
-    const change = chatMessagesChange(previous, props);
-    if (change === undefined) return undefined;
-    return change === "opened"
-      ? ChatStreamScrollMessage.OpenedConversation()
-      : ChatStreamScrollMessage.AddedMessage();
-  },
   update: {
-    Moved: ($, { isFollowing, isScrolledUp }) =>
-      $.evolve({
-        isFollowing,
-        isScrolledUp,
-        hasNewMessages: $.model.hasNewMessages && !isFollowing,
-      }),
-    AddedMessage: ($) => $.evolve({ hasNewMessages: !$.model.isFollowing }),
-    OpenedConversation: ($) => $.evolve({ hasNewMessages: false }),
+    Moved: (_, { place }) => place,
     PressedToEnd: ($) => $.run(ScrollChatToEnd.make({ ref: Content })),
   },
   parts: (p, model) => ({
     ...model,
-    viewport: p.part("div", (b) => b.attr(CHAT_VIEWPORT, "")),
+    viewport: p.part("div", (b) => b.attr(CHAT_VIEWPORT_ATTR, "")),
+    dock: p.part("div", (b) => b.attr(CHAT_DOCK_ATTR, "")),
     content: p.part("div", (b) =>
       b.ref(Content).onMount(
         HoldPlace({
@@ -266,7 +251,7 @@ export const ChatStreamScroll = Html.component({
           damping: p.props.damping ?? CHAT_SPRING.damping,
           stiffness: p.props.stiffness ?? CHAT_SPRING.stiffness,
           mass: p.props.mass ?? CHAT_SPRING.mass,
-        }).pipe(Mount.map((place) => ChatStreamScrollMessage.Moved(place))),
+        }).pipe(Mount.map((place) => ChatStreamScrollMessage.Moved({ place }))),
       ),
     ),
     toEnd: p.part("button", (b) =>

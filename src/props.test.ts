@@ -278,7 +278,6 @@ const PORTS = [
     unlisted: [
       "key",
       "conversationId",
-      "messageIds",
       "messagesRef",
       "scrollContainer",
       "xstyle",

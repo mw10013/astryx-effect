@@ -93,7 +93,6 @@ export const ChatLayoutConversations = Html.component({
             h,
             {
               conversationId: conversation,
-              messageIds: messages.map(({ id }) => id),
               messagesRef: Messages,
               composer: Button(h, {
                 label: "Go to the pinned message",
