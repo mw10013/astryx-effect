@@ -53,13 +53,15 @@ const WatchCutOffText = Mount.makeStream(
     if (element === null) return Stream.empty;
     const hide: Shown = Stream.succeed(TruncateTooltipMessage.HidText());
     const show: Shown = Stream.suspend(() =>
-      isCutOff(element)
+      node.dataset.tooltipText !== undefined || isCutOff(element)
         ? Stream.succeed(
             TruncateTooltipMessage.ShowedText({
-              text: [...element.childNodes]
-                .filter((child) => child !== node)
-                .map((child) => child.textContent ?? "")
-                .join(""),
+              text:
+                node.dataset.tooltipText ??
+                [...element.childNodes]
+                  .filter((child) => child !== node)
+                  .map((child) => child.textContent ?? "")
+                  .join(""),
               anchor: element.id,
             }),
           )
@@ -94,7 +96,10 @@ const WatchCutOffText = Mount.makeStream(
         on("click").pipe(
           Stream.filter(
             ({ detail }) =>
-              detail > 0 && pressedWith === "touch" && !wasOpenAtPress,
+              detail > 0 &&
+              pressedWith === "touch" &&
+              !wasOpenAtPress &&
+              node.dataset.hoverOnly === undefined,
           ),
           Stream.map(() => show),
         ),
@@ -121,7 +126,11 @@ const TruncateTooltipSide = Schema.Literals([
 
 export const TruncateTooltip = Html.component({
   name: "AstryxTruncateTooltip",
-  props: Schema.Struct({ side: TruncateTooltipSide }),
+  props: Schema.Struct({
+    side: TruncateTooltipSide,
+    text: Schema.optional(Schema.String),
+    hoverOnly: Schema.optional(Schema.Boolean),
+  }),
   model: Schema.Struct({
     shown: Schema.NullOr(
       Schema.Struct({ text: Schema.String, anchor: Schema.String }),
@@ -139,6 +148,8 @@ export const TruncateTooltip = Html.component({
   view: (h, { shown }) =>
     withStyleX(elementOf(h, "span"), styles.contents)
       .attr("aria-hidden", "true")
+      .attr("data-tooltip-text", h.props.text)
+      .attr("data-hover-only", h.props.hoverOnly ? "" : undefined)
       .onMount(WatchCutOffText())
       .children(
         shown !== null &&
@@ -155,7 +166,8 @@ export const TruncateTooltip = Html.component({
               RequestedOpen: () => undefined,
               RequestedClose: () => TruncateTooltipMessage.HidText(),
             },
-            view: (tooltip) => tooltipLayer(h, tooltip, shown.text),
+            view: (tooltip) =>
+              tooltipLayer(h, tooltip, h.props.text ?? shown.text),
           }),
       ),
 });

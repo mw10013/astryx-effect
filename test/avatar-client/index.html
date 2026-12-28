@@ -1,0 +1,65 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Avatars</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { Avatar } from "astryx-effect/Avatar.ts";
+      import { Heading } from "astryx-effect/Heading.ts";
+      import { StatusDot } from "astryx-effect/StatusDot.ts";
+      import { Thumbnail } from "astryx-effect/Thumbnail.ts";
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+
+      import { AvatarGroupActions } from "#site/showcase/avatar-group/examples/AvatarGroupActions.ts";
+      import { AvatarStatusDotPresence } from "#site/showcase/avatar-status-dot/examples/AvatarStatusDotPresence.ts";
+      import { AvatarPresence } from "#site/showcase/avatar/examples/AvatarPresence.ts";
+      import { ThumbnailActions } from "#site/showcase/thumbnail/examples/ThumbnailActions.ts";
+
+      import { mount } from "../mount.ts";
+      const Page = Html.component({
+        name: "Page",
+        model: Schema.Null,
+        message: Schema.Never,
+      }).make({
+        init: () => null,
+        update: ($) => $.model,
+        view: (h) =>
+          h.div.children(
+            AvatarGroupActions(h, {}),
+            AvatarPresence(h, {}),
+            AvatarStatusDotPresence(h),
+            StatusDot(h, {
+              label: "Available",
+              tooltip: "Ready for calls",
+              variant: "success",
+            }),
+            Thumbnail(h, { label: "proposal.png" }),
+            ThumbnailActions(h, {}),
+            Heading(h, {
+              level: 2,
+              hasTruncateTooltip: true,
+              maxLines: 1,
+            }).children("Staff"),
+            Avatar(h, { name: "Lee", tooltip: "Staff Engineer" }),
+            h.button.children(
+              "Review",
+              StatusDot(h, {
+                key: "review",
+                hosted: true,
+                label: "Available",
+                tooltip: "In office",
+                variant: "success",
+              }),
+            ),
+          ),
+      });
+      mount(Page);
+    </script>
+  </body>
+</html>

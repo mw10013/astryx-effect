@@ -37,16 +37,12 @@ export const AvatarPresence = Html.component({
           name: "Grace Hopper",
           size: "lg",
           props: { src: model.hasPicture ? PICTURE : undefined },
-          status: h.span.style({
-            display: "block",
-            width: "12px",
-            height: "12px",
-            borderRadius: "9999px",
-            border: "2px solid var(--color-background-surface)",
-            backgroundColor: model.isOnline
-              ? "var(--color-success)"
-              : "var(--color-text-disabled)",
-          }),
+          tooltip: true,
+          status: {
+            dot: model.isOnline
+              ? { variant: "success", label: "Online" }
+              : { variant: "neutral", label: "Away" },
+          },
         }),
         VStack(h, { gap: 0.5 }).children(
           Text(h, { weight: "bold" }).children("Grace Hopper"),

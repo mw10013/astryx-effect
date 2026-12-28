@@ -24,14 +24,9 @@
  * Astryx's hover overlay; it stays focusable and inert while `isLoading` or
  * `isDisabled`. `onRemove` draws the overlaid remove button, which `hover`
  * reveals on hover and keyboard focus and shows under a coarse pointer.
- * `isDisabled` dims the thumbnail and makes both buttons inert. With
- * `onPress`, `label` is the open button's tooltip, which the kit can trigger
- * there.
+ * `isDisabled` dims the thumbnail and makes both buttons inert.
  *
- * Left out: the tooltip without `onPress`, since the kit's tooltip triggers
- * only on a button or a link; the touch press that Astryx's press controller
- * paints; the announcement that the upload started, which the kit asks the
- * caller to make in a `role="status"` element; the remove button's tooltip.
+ * Left out: touch press paint and the upload announcement.
  */
 
 import {
@@ -64,7 +59,8 @@ import {
 } from "./internal.ts";
 import { Skeleton } from "./Skeleton.ts";
 import { Spinner } from "./Spinner.ts";
-import { Tooltip } from "./Tooltip.ts";
+import { Tooltip, type TooltipTrigger } from "./Tooltip.ts";
+import { TruncateTooltip } from "./truncateTooltip.ts";
 
 // Copied from Astryx 0.7.35 `Thumbnail/Thumbnail.tsx`: the WCAG 2.2 2.5.8
 // minimum target.
@@ -441,13 +437,13 @@ export const Thumbnail = <M>(h: Html.H<M>, props: ThumbnailProps<M> = {}) => {
         });
   };
 
-  const removeButton =
-    onRemove !== undefined &&
+  const removeButton = (trigger?: TooltipTrigger) =>
     span([
       styles.removeSlot,
       isHoverReveal && revealStyles.contentLayoutPreserved,
     ]).children(
       Button(h, {
+        tooltip: trigger,
         label: `Remove ${name}`,
         icon: Icon(h, { icon: "close", size: "xsm" }),
         variant: "secondary",
@@ -481,6 +477,12 @@ export const Thumbnail = <M>(h: Html.H<M>, props: ThumbnailProps<M> = {}) => {
     }),
     [styles.root, isDisabled && styles.disabled, props.xstyle],
   )
+    .attr(
+      "id",
+      label && onPress === undefined
+        ? h.id("thumbnail", instanceKey)
+        : undefined,
+    )
     .attrs({ role: "group", "aria-label": name })
     .children(
       withStyleX(elementOf(h, "div"), [
@@ -497,7 +499,20 @@ export const Thumbnail = <M>(h: Html.H<M>, props: ThumbnailProps<M> = {}) => {
             .key("overlay")
             .attr("aria-hidden", "true")
             .children(Spinner(h, { size: "sm", shade: "onMedia" })),
-        removeButton,
+        onRemove !== undefined &&
+          (onPress === undefined || !label
+            ? removeButton()
+            : Tooltip(h, {
+                key: `${instanceKey}:remove`,
+                content: label,
+                view: ({ trigger }) => removeButton(trigger),
+              })),
       ),
+      label && onPress === undefined
+        ? TruncateTooltip(h, {
+            key: instanceKey,
+            props: { side: "top", text: label },
+          })
+        : null,
     );
 };

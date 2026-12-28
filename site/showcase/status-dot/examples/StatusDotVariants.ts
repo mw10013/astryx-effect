@@ -15,7 +15,7 @@ export const StatusDotVariants = <M>(h: Html.H<M>) =>
   HStack(h, { gap: 5, wrap: "wrap", hAlign: "center" }).children(
     ...VARIANTS.map(({ variant, label, isPulsing }) =>
       HStack(h, { gap: 2, vAlign: "center" }).children(
-        StatusDot(h, { variant, label, isPulsing }),
+        StatusDot(h, { variant, label, isPulsing, tooltip: label }),
         Text(h).attr("aria-hidden", "true").children(label),
       ),
     ),

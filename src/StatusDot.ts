@@ -9,6 +9,7 @@
 
 import type { StatusDotVariant } from "@astryxdesign/core/StatusDot";
 import { colorVars } from "@astryxdesign/core/theme/tokens.stylex";
+import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
@@ -21,7 +22,8 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-
+import { TruncateTooltip } from "./truncateTooltip.ts";
+import { VisuallyHidden } from "./VisuallyHidden.ts";
 export type { StatusDotVariant } from "@astryxdesign/core/StatusDot";
 
 // Copied from Astryx 0.7.35 `StatusDot/StatusDot.tsx`.
@@ -51,6 +53,7 @@ const styles = stylex.create({
     },
     outlineOffset: { default: null, "@media (forced-colors: active)": "-1px" },
   },
+  hosted: { pointerEvents: "auto" },
   pulsing: {
     animationName: pulseKeyframes,
     animationDuration: "2s",
@@ -96,11 +99,13 @@ const variants = stylex.create({
   },
 });
 
-export interface StatusDotProps<M> {
+export interface StatusDotLookProps<M> {
   /** The status color. */
   readonly variant: StatusDotVariant;
   /** Names the dot, as an image, for assistive tech. */
   readonly label: string;
+  /** An explanation shown on hover or keyboard focus. */
+  readonly tooltip?: string | undefined;
   /** Fades the dot in and out, unless the user reduces motion. */
   readonly isPulsing?: boolean | undefined;
   /** Drawn centered in the dot, in the variant's ink. */
@@ -109,19 +114,22 @@ export interface StatusDotProps<M> {
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
 
-export const StatusDotOmittedProps = {
-  tooltip: {
-    rule: "out-of-scope",
-    reason:
-      "The kit's `Tooltip` triggers only on a button or a link, and the dot is an image; wrap the dot in one, or set a `title`.",
-  },
-} satisfies OmittedProps;
+export interface StatusDotProps<M> extends StatusDotLookProps<M> {
+  /** Distinguishes dots with the same tooltip label under one parent. */
+  readonly key?: string | undefined;
+  /** Inside another control the dot adds no tab stop and leaves taps to its host. */
+  readonly hosted?: boolean | undefined;
+}
+
+export const StatusDotOmittedProps = {} satisfies OmittedProps;
 
 /** A status dot with Astryx's look. Returns the dot's `<span>` builder. */
 export const StatusDot = <M>(
   h: Html.H<M>,
   props: StatusDotProps<M>,
 ): ElementOf<M, "span"> => {
+  const key = `status:${props.key ?? props.label}`;
+  const explanation = props.tooltip === props.label ? undefined : props.tooltip;
   const isPulsing = props.isPulsing === true;
   return withStyleX(
     withThemeProps(elementOf(h, "span"), "status-dot", {
@@ -129,15 +137,37 @@ export const StatusDot = <M>(
     }),
     [
       styles.base,
+      props.hosted && styles.hosted,
       variants[props.variant],
       isPulsing && styles.pulsing,
       isPulsing && styles.reducedMotion,
+      Boolean(props.tooltip) &&
+        !props.hosted &&
+        focusOutlineStyles.focusVisible,
       props.xstyle,
     ],
   )
-    .attr("role", "img")
-    .attr("aria-label", props.label)
+    .attr("id", props.tooltip ? h.id("status", key) : undefined)
+    .attr("tabindex", props.tooltip && !props.hosted ? "0" : undefined)
+    .attr("aria-description", props.hosted ? undefined : explanation)
+    .attr("role", props.hosted ? undefined : "img")
+    .attr("aria-label", props.hosted ? undefined : props.label)
     .children(
+      props.hosted &&
+        VisuallyHidden(h).children(
+          props.label,
+          explanation ? ` ${explanation}` : null,
+        ),
+      props.tooltip
+        ? TruncateTooltip(h, {
+            key,
+            props: {
+              text: props.tooltip,
+              side: "top",
+              hoverOnly: props.hosted,
+            },
+          })
+        : null,
       isRenderable(props.icon) &&
         withStyleX(elementOf(h, "span"), [styles.icon])
           .attr("aria-hidden", "true")
