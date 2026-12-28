@@ -156,6 +156,22 @@ describe("OverflowList", () => {
       "Five",
     );
     await page.getByLabel("One").click();
+    await reports(page, "[Three Four]");
+    await showsOnly(page, "One Two Five", "+2");
+    await resize(page, ROOM_FOR_THREE + 1);
+    await showsOnly(page, "One Two Three", "+2");
+    assert.deepStrictEqual(errors, []);
+    await page.close();
+  }, 60_000);
+
+  it("hides a used item that grows wider than the list, not the others", async () => {
+    const { page, errors } = await open();
+    await page.getByLabel("Five").focus();
+    await resize(page, ROOM_FOR_THREE);
+    await showsOnly(page, "One Two Five", "+2");
+    await page.getByLabel("Five").evaluate((input: HTMLElement) => {
+      input.style.width = "300px";
+    });
     await showsOnly(page, "One Two Three", "+2");
     assert.deepStrictEqual(errors, []);
     await page.close();

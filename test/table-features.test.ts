@@ -466,6 +466,18 @@ describe("Table animated panels", () => {
     await page.close();
   }, 60_000);
 
+  it("moves the focus past closed panels when a row goes as it takes the focus", async () => {
+    const page = await open("panels&animated&grid&controls&drops");
+    await page
+      .getByRole("button", { name: "2-0", exact: true })
+      .evaluate((press: HTMLElement) => {
+        press.focus();
+        press.click();
+      });
+    await focusedRowSettles(page, "item:t3");
+    await page.close();
+  }, 60_000);
+
   it("draws no divider under the last row", async () => {
     const page = await open("panels&animated");
     const width = await page

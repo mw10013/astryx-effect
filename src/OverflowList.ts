@@ -16,9 +16,11 @@
  * only once its box is mounted.
  *
  * The item last pressed or focused hides last, so one that grows with its value
- * stays under the hand that changed it, and its popup stays open. Astryx hides
- * it by its place. When the items fit again while the indicator has the focus,
- * the first of them that comes back takes it.
+ * stays under the hand that changed it, and its popup stays open. Items used
+ * before it stay until the width changes, so a press moves nothing. An item
+ * wider than the list hides by its place, as each does in Astryx. When the
+ * items fit again while the indicator has the focus, the first of them that
+ * comes back takes it.
  *
  * Left out: `child` on a hidden item, which is named by its `value`; the
  * height cap on a list whose `minVisibleItems` need more than `maxRows`.
@@ -124,7 +126,8 @@ const OverflowListModel = Schema.Struct({
     }),
   ),
   lastFold: Schema.NullOr(Fold),
-  lastUsed: Schema.NullOr(Schema.String),
+  /** Items used since the width changed, latest first, and the last one before. */
+  used: Schema.Array(Schema.String),
   isIndicatorFocused: Schema.Boolean,
   /** The item that takes the focus the indicator had. */
   refocused: Schema.NullOr(Schema.String),
@@ -304,9 +307,13 @@ const foldOf = (
     };
   };
   const fold = foldIn(placed);
-  const { lastUsed } = model;
-  return lastUsed !== null && fold.hidden.includes(lastUsed)
-    ? foldIn([lastUsed, ...placed.filter((value) => value !== lastUsed)])
+  const kept = model.used.filter(
+    (value) =>
+      placed.includes(value) &&
+      fitCount([model.widths[value] ?? 0], room, 1, reserve) === 1,
+  );
+  return kept.some((value) => fold.hidden.includes(value))
+    ? foldIn([...kept, ...placed.filter((value) => !kept.includes(value))])
     : fold;
 };
 
@@ -337,7 +344,7 @@ const MeasuredList = Html.component({
     widths: {},
     indicator: null,
     lastFold: null,
-    lastUsed: null,
+    used: [],
     isIndicatorFocused: false,
     refocused: null,
   }),
@@ -347,10 +354,17 @@ const MeasuredList = Html.component({
     const { values } = $.props;
     const next = OverflowListMessage.match(message, {
       ChangedOptions: () => model,
-      MeasuredRoom: ({ room }) => ({ ...model, room }),
+      MeasuredRoom: ({ room }) => ({
+        ...model,
+        room,
+        used:
+          room.available === model.room?.available
+            ? model.used
+            : model.used.slice(0, 1),
+      }),
       UsedItem: ({ value }) => ({
         ...model,
-        lastUsed: value,
+        used: [value, ...model.used.filter((other) => other !== value)],
         refocused: null,
       }),
       MovedIndicatorFocus: ({ isFocused }) => ({
