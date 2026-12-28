@@ -77,7 +77,7 @@ const styles = stylex.create({
   },
 });
 
-const optionFields = {
+const Options = Schema.Struct({
   gap: Schema.Literals([0, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10]),
   minVisibleItems: Schema.Number,
   maxVisibleItems: Schema.optional(Schema.Number),
@@ -87,8 +87,7 @@ const optionFields = {
   /** Every item's `value`, in order. */
   values: Schema.Array(Schema.String),
   hasIndicator: Schema.Boolean,
-};
-const Options = Schema.Struct(optionFields);
+});
 
 const Room = Schema.Struct({
   /** The width the items can take. */
