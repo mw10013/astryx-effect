@@ -1,0 +1,452 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * Astryx's `BottomSheet`: the kit's `Drawer`, swiped down, with the look of
+ * Astryx 0.7.35 `BottomSheet/BottomSheet.tsx` and
+ * `BottomSheet/BottomSheetPanel.tsx`.
+ *
+ * The behavior is the kit's, as `effect/ui/kit/Drawer` documents it, with
+ * `virtualKeyboard` on unless the caller turns it off. A mouse drags the grab
+ * bar; a finger also drags the content once it is scrolled to its top.
+ *
+ * With the kit's `snapPoints` the sheet's own height is the stop `1`, which
+ * the caller lists. The sheet keeps its height at a lower stop and slides
+ * below the screen, and its content scrolls as far as the part out of sight.
+ *
+ * A sheet drawn in another sheet's content stacks on it: the sheet beneath
+ * shrinks and lifts, and only its scrim draws.
+ *
+ * Left out: the handoff between two sheets when one closes as the other
+ * opens; stacking of sheets drawn side by side; the thinner scrim at a stop of
+ * a quarter of the sheet or less; the settled open of a sheet present on page
+ * load; the name and tab stop of an overflowing body, which the browser makes
+ * a tab stop itself, except Safari.
+ */
+
+import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
+import { container } from "@astryxdesign/core/Layout/container.stylex";
+import { overlayPaddingReset } from "@astryxdesign/core/Layout/padding.stylex";
+import type { SpacingStep } from "@astryxdesign/core/Stack/stack.stylex";
+import {
+  borderVars,
+  colorVars,
+  durationVars,
+  easeVars,
+  focusVars,
+  radiusVars,
+  shadowVars,
+  sizeVars,
+  spacingVars,
+} from "@astryxdesign/core/theme/tokens.stylex";
+import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
+import * as stylex from "@stylexjs/stylex";
+import type * as Types from "effect/Types";
+import type * as Component from "effect/ui/Component";
+import type * as Html from "effect/ui/html/Html";
+import * as KitDrawer from "effect/ui/kit/Drawer";
+import type * as View from "effect/ui/View";
+
+import { layerStructureReset, overlayContainer } from "./Dialog.ts";
+import {
+  cssSize,
+  elementOf,
+  type OmittedProps,
+  withStyleX,
+  withThemeProps,
+} from "./internal.ts";
+import { reducedMotionTransform } from "./reducedMotion.stylex";
+
+export type BottomSheetHeight = "hug" | "capped" | "tall";
+
+/** The kit drawer's parts, which a sheet's content draws with. */
+export type BottomSheetParts = Component.Headless.Parts<
+  typeof KitDrawer.Drawer
+>;
+
+const HEIGHT_BUDGETS: Readonly<Record<string, string>> = {
+  capped: "62svh",
+  tall: "92svh",
+};
+
+/** How far the surface reaches below the screen, for a pull past the top. */
+const RESERVE = 48;
+const HANDLE_BAR_HEIGHT = spacingVars["--spacing-6"];
+const REDUCED_MOTION = "@media (prefers-reduced-motion: reduce)";
+const HIDDEN = ":is([data-starting-style], [data-ending-style])";
+const ENDING = ":is([data-ending-style])";
+const COVERS = "min(var(--nested-drawers, 0), 2)";
+const REST = `translateY(calc(var(--drawer-snap-point-offset, 0px) + var(--drawer-swipe-movement-y, 0px) - ${spacingVars["--spacing-2"]} * ${COVERS})) scale(calc(1 - 0.04 * ${COVERS}))`;
+const DURATION = `${durationVars["--duration-medium"]} * ${reducedMotionTransform.factor}`;
+
+// Copied from Astryx 0.7.35 `BottomSheet/BottomSheet.tsx`,
+// `BottomSheet/BottomSheetPanel.tsx` and `BottomSheet/BottomSheetEdgeTint.tsx`,
+// with the kit's viewport, popup and backdrop for the native `<dialog>`, its
+// panel and `::backdrop`. The kit measures the popup's box to place a stop, so
+// the reserve below the screen is a pseudo-element outside that box.
+const styles = stylex.create({
+  viewport: {
+    position: "fixed",
+    inset: 0,
+    display: "flex",
+    justifyContent: "center",
+    alignItems: "flex-end",
+  },
+  viewportNonModal: {
+    pointerEvents: "none",
+  },
+  scrim: {
+    position: "fixed",
+    inset: 0,
+    backgroundColor: colorVars["--color-overlay"],
+    opacity: {
+      default: "calc(1 - var(--drawer-swipe-progress, 0))",
+      [HIDDEN]: 0,
+    },
+    transitionProperty: "opacity",
+    transitionDuration: {
+      default: durationVars["--duration-medium"],
+      [REDUCED_MOTION]: "0.01s",
+    },
+    transitionTimingFunction: {
+      default: easeVars["--ease-standard"],
+      [ENDING]: "linear",
+    },
+  },
+  // The kit's progress reaches 1 at the stop below the tallest.
+  scrimSnapping: {
+    opacity: {
+      default: 1,
+      [HIDDEN]: 0,
+    },
+  },
+  sheet: {
+    pointerEvents: "auto",
+    boxSizing: "border-box",
+    position: "relative",
+    display: "flex",
+    flexDirection: "column",
+    minHeight: 0,
+    width: "100%",
+    maxWidth: 640,
+    backgroundColor: colorVars["--color-background-surface"],
+    color: colorVars["--color-text-primary"],
+    borderBlockStartWidth: borderVars["--border-width"],
+    borderBlockStartStyle: "solid",
+    borderBlockStartColor: colorVars["--color-border"],
+    borderInlineStartWidth: borderVars["--border-width"],
+    borderInlineStartStyle: "solid",
+    borderInlineStartColor: colorVars["--color-border"],
+    borderInlineEndWidth: borderVars["--border-width"],
+    borderInlineEndStyle: "solid",
+    borderInlineEndColor: colorVars["--color-border"],
+    borderStartStartRadius: radiusVars["--radius-container"],
+    borderStartEndRadius: radiusVars["--radius-container"],
+    boxShadow: shadowVars["--shadow-high"],
+    outline: "none",
+    paddingBlockEnd: "env(safe-area-inset-bottom, 0px)",
+    transformOrigin: "50% 0",
+    transform: {
+      default: REST,
+      [HIDDEN]: {
+        default: `translateY(calc(100% + ${String(RESERVE)}px))`,
+        [REDUCED_MOTION]: REST,
+      },
+    },
+    opacity: {
+      default: 1,
+      [HIDDEN]: {
+        default: 1,
+        [REDUCED_MOTION]: 0,
+      },
+    },
+    transitionProperty: "transform, opacity",
+    transitionDuration: {
+      default: `calc(${DURATION})`,
+      [ENDING]: `calc(${DURATION} * var(--drawer-swipe-strength, 1))`,
+      [REDUCED_MOTION]: "0.01s, 200ms",
+    },
+    transitionTimingFunction: {
+      default: easeVars["--ease-standard"],
+      [ENDING]: {
+        default: easeVars["--ease-exit"],
+        "@media (pointer: coarse)": "cubic-bezier(0.3, 0, 0.6, 0.6)",
+      },
+    },
+    willChange: "transform, opacity",
+    "::after": {
+      content: '""',
+      position: "absolute",
+      // Under the body by 1px, so a fractional height shows no seam.
+      zIndex: -1,
+      insetBlockStart: "calc(100% - 1px)",
+      insetInline: `calc(-1 * ${borderVars["--border-width"]})`,
+      height: RESERVE,
+      boxSizing: "border-box",
+      backgroundColor: "inherit",
+      borderInlineWidth: borderVars["--border-width"],
+      borderInlineStyle: "solid",
+      borderInlineColor: colorVars["--color-border"],
+    },
+  },
+  budget: (height: string) => ({
+    height,
+  }),
+  hug: {
+    height: "fit-content",
+    maxHeight: "92svh",
+  },
+  handleBar: {
+    position: "absolute",
+    insetBlockStart: 0,
+    insetInlineStart: 0,
+    insetInlineEnd: 0,
+    zIndex: 1,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    height: HANDLE_BAR_HEIGHT,
+    borderStartStartRadius: "inherit",
+    borderStartEndRadius: "inherit",
+    backgroundImage: `linear-gradient(to bottom, ${colorVars["--color-background-surface"]} 60%, transparent)`,
+    // WebKit draws the bar under the body's layer while the sheet moves.
+    willChange: "transform",
+    touchAction: "pinch-zoom",
+    cursor: "grab",
+    "::before": {
+      content: '""',
+      width: sizeVars["--size-element-lg"],
+      height: spacingVars["--spacing-1"],
+      borderRadius: radiusVars["--radius-full"],
+      backgroundColor: colorVars["--color-border"],
+    },
+  },
+  body: {
+    flexGrow: 1,
+    minHeight: 0,
+    boxSizing: "border-box",
+    overflow: "auto",
+    overscrollBehavior: "contain",
+    touchAction: "pan-y pinch-zoom",
+    borderStartStartRadius: "inherit",
+    borderStartEndRadius: "inherit",
+    outlineOffset: {
+      default: 0,
+      ":focus-visible": `calc(-1 * ${focusVars["--focus-outline-width"]})`,
+    },
+    backgroundColor: colorVars["--color-background-surface"],
+  },
+  content: {
+    position: "relative",
+    display: "flow-root",
+    boxSizing: "border-box",
+    height: "100%",
+    // WebKit ignores `min-content` on a block's min-height.
+    minHeight: "fit-content",
+    // Out of flow, so a hugging sheet doesn't grow by what it scrolls.
+    "::after": {
+      content: '""',
+      position: "absolute",
+      insetBlockStart: "100%",
+      insetInlineStart: 0,
+      width: 1,
+      height: "var(--drawer-snap-point-offset, 0px)",
+      pointerEvents: "none",
+    },
+  },
+  // Publishes only the padding past the grab bar's band, so a child that
+  // escapes the padding still starts below the bar.
+  pastGrabBar: (padding: string) => ({
+    "--container-padding-block-start": `max(calc(${padding} - ${HANDLE_BAR_HEIGHT}), 0px)`,
+  }),
+  clearsGrabBar: {
+    paddingBlockStart: `calc(var(--container-padding-block-start, 0px) + ${HANDLE_BAR_HEIGHT})`,
+  },
+  // iOS Safari colors its toolbar from the fixed element at the screen's edge.
+  // It skips a hidden or transparent one, and one under 10px, but not a masked
+  // one.
+  edgeTint: {
+    position: "fixed",
+    insetInline: 0,
+    insetBlockEnd: 0,
+    height: 12,
+    backgroundColor: colorVars["--color-background-surface"],
+    zIndex: 2,
+    pointerEvents: "none",
+    maskImage: "linear-gradient(transparent, transparent)",
+    WebkitMaskImage: "linear-gradient(transparent, transparent)",
+  },
+});
+
+const PADDING: Readonly<Record<SpacingStep, string>> = {
+  0: spacingVars["--spacing-0"],
+  0.5: spacingVars["--spacing-0-5"],
+  1: spacingVars["--spacing-1"],
+  1.5: spacingVars["--spacing-1-5"],
+  2: spacingVars["--spacing-2"],
+  3: spacingVars["--spacing-3"],
+  4: spacingVars["--spacing-4"],
+  5: spacingVars["--spacing-5"],
+  6: spacingVars["--spacing-6"],
+  8: spacingVars["--spacing-8"],
+  10: spacingVars["--spacing-10"],
+};
+
+/** The props that draw the sheet, with Astryx's names and values. */
+export interface BottomSheetLookProps {
+  /** Names the sheet, which has no heading of its own. */
+  readonly label: string;
+  /**
+   * `capped` by default, a scrolling 62% of the screen. `hug` fits the content
+   * up to 92% of the screen, and `tall` is 92%. Numbers are pixels, and any
+   * other string is a CSS length.
+   */
+  readonly height?:
+    | BottomSheetHeight
+    | number
+    | (string & Record<never, never>)
+    | undefined;
+  /**
+   * The padding around the content, on the spacing scale; the theme's when
+   * left out. The content always starts below the grab bar.
+   */
+  readonly padding?: SpacingStep | undefined;
+  /** StyleX styles merged after the sheet's own. */
+  readonly xstyle?: stylex.StyleXStyles | undefined;
+}
+
+/** The kit `Drawer`'s `key`, `props` and `onEmit`; the sheet swipes down. */
+export type BottomSheetProps<M> = BottomSheetLookProps &
+  Pick<
+    View.Child.Options<KitDrawer.DrawerProps, KitDrawer.DrawerEvents, M>,
+    "key" | "props" | "onEmit"
+  >;
+
+export const BottomSheetOmittedProps = {
+  children: {
+    rule: "kit-owns-it",
+    reason: "The third argument draws the content from the kit's parts.",
+  },
+  isOpen: { rule: "kit-owns-it", reason: "The kit's `props.open`." },
+  onOpenChange: {
+    rule: "kit-owns-it",
+    reason: "The kit's `RequestedOpen` and `RequestedClose` events.",
+  },
+  finalFocusRef: {
+    rule: "kit-owns-it",
+    reason: "The kit's `finalFocus` part.",
+  },
+  hasScrim: {
+    rule: "kit-owns-it",
+    reason: "The scrim follows the kit's `props.modal`; `false` draws none.",
+  },
+  purpose: {
+    rule: "kit-owns-it",
+    reason:
+      "The kit's `props.disablePointerDismissal`; the caller refuses a `swipe` close, and for `required` an `escape-key` and a `close-watcher` one.",
+  },
+  snapPoints: {
+    rule: "kit-owns-it",
+    reason:
+      "The kit's `props.snapPoints`, with the sheet's own height listed as `1`, and `snapPoint`; it takes `px` and `rem` strings, and a fraction for `%`.",
+  },
+  sheetId: {
+    rule: "out-of-scope",
+    reason: "Deprecated with `BottomSheetSwitcher`, which isn't ported.",
+  },
+} satisfies OmittedProps;
+
+/**
+ * The kit's `Drawer` as a sheet that rises from the bottom edge, with Astryx's
+ * look. `view` draws its content from the kit's parts.
+ */
+export const BottomSheet = <M, R = never>(
+  h: Html.H<M>,
+  props: BottomSheetProps<M>,
+  view: (sheet: BottomSheetParts) => View.Content<M, R>,
+): View.Child<M, Types.NoInfer<R>> => {
+  const { height = "capped", padding } = props;
+  const hasScrim = props.props.modal !== false;
+  return KitDrawer.Drawer(h, {
+    key: props.key,
+    props: {
+      virtualKeyboard: true,
+      ...props.props,
+      swipeDirection: "down",
+    },
+    onEmit: props.onEmit,
+    view: (sheet) =>
+      h.div(
+        sheet
+          .portal(h.div)
+          ?.children(
+            hasScrim &&
+              sheet.backdrop(
+                withStyleX(elementOf(h, "div"), [
+                  styles.scrim,
+                  props.props.snapPoints !== undefined && styles.scrimSnapping,
+                ]),
+              ),
+            sheet
+              .viewport(
+                withStyleX(elementOf(h, "div"), [
+                  styles.viewport,
+                  !hasScrim && styles.viewportNonModal,
+                ]),
+              )
+              .children(
+                sheet
+                  .popup(
+                    withStyleX(
+                      withThemeProps(elementOf(h, "div"), "bottom-sheet", {}),
+                      [
+                        layerTextReset.reset,
+                        layerStructureReset.reset,
+                        styles.sheet,
+                        overlayPaddingReset.reset,
+                        height === "hug"
+                          ? styles.hug
+                          : styles.budget(
+                              HEIGHT_BUDGETS[height] ?? cssSize(height),
+                            ),
+                        props.xstyle,
+                      ],
+                    ).attr("aria-label", props.label),
+                  )
+                  .children(
+                    withStyleX(
+                      withThemeProps(
+                        elementOf(h, "div"),
+                        "bottom-sheet-handle",
+                        {},
+                      ),
+                      styles.handleBar,
+                    ).attr("aria-hidden", "true"),
+                    sheet
+                      .content(
+                        withStyleX(elementOf(h, "div"), [
+                          focusOutlineStyles.focusVisible,
+                          styles.body,
+                        ]),
+                      )
+                      .children(
+                        withStyleX(elementOf(h, "div"), [
+                          styles.content,
+                          ...(padding === undefined
+                            ? container({ useThemeDefault: "bottom-sheet" })
+                            : [
+                                ...overlayContainer("drawer", padding),
+                                styles.pastGrabBar(PADDING[padding]),
+                              ]),
+                          styles.clearsGrabBar,
+                        ]).children(view(sheet)),
+                      ),
+                  ),
+              ),
+            withStyleX(elementOf(h, "div"), styles.edgeTint).attr(
+              "aria-hidden",
+              "true",
+            ),
+          ),
+      ),
+  });
+};
