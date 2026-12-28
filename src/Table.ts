@@ -1036,13 +1036,13 @@ export const Table = <M, T extends object, R = never>(
     return columnResize === undefined ? row : row.onMount(TrackEdges());
   };
   const tbody = withThemeProps(elementOf(h, "tbody"), "table-body", {});
-  const emptyRow =
+  const emptyRow = (spans: Spans) =>
     props.emptyState === false ||
     (props.emptyState === undefined && infiniteScroll?.isLoading === true)
       ? null
       : h.tr.children(
           h.td
-            .attr("colspan", String(columns.length))
+            .attr("colspan", String(spans.length))
             .children(
               props.emptyState ??
                 EmptyState(h, { title: "No data", isCompact: true }),
@@ -1076,8 +1076,8 @@ export const Table = <M, T extends object, R = never>(
       })),
       mode,
       isWindowed: windowing !== undefined,
-      canLoadMore:
-        infiniteScroll?.hasMore === true && !infiniteScroll.isLoading,
+      hasMore: infiniteScroll?.hasMore === true,
+      isLoading: infiniteScroll?.isLoading === true,
       columnWindow: columnWindowing === undefined ? null : columnWindow,
       hasRowMenus,
     },
@@ -1181,13 +1181,18 @@ export const Table = <M, T extends object, R = never>(
                   header,
                   tbody.children(
                     rows.length === 0
-                      ? emptyRow
-                      : rows.flatMap((row) => {
+                      ? emptyRow(spans)
+                      : rows.flatMap((row, index) => {
                           if (row._tag === "Panel" && isAnimated) return [];
-                          const drawn = place(
-                            rowElement(row),
-                            row.key,
-                          ).children(rowCells(row, spans));
+                          const drawn = place(rowElement(row), row.key)
+                            // A closed panel's hidden row comes after it.
+                            .attr(
+                              "data-table-final-row",
+                              isAnimated && index === rows.length - 1
+                                ? "true"
+                                : undefined,
+                            )
+                            .children(rowCells(row, spans));
                           return row._tag === "Item" &&
                             rowExpansion !== undefined &&
                             isAnimated &&

@@ -45,6 +45,7 @@ const MenuItem = Schema.Struct({
 const MenuMessage = UiSchema.TaggedEnum({
   Opened: {},
   Closed: {},
+  ChangedActions: {},
   Picked: { value: Schema.String },
 });
 
@@ -61,9 +62,13 @@ const HeldMenu = Html.component({
   restore: false,
 }).make({
   init: () => ({ isOpen: false }),
+  onPropsChange: () => MenuMessage.ChangedActions(),
   update: {
     Opened: () => ({ isOpen: true }),
     Closed: () => ({ isOpen: false }),
+    // The row it was for is gone.
+    ChangedActions: ({ model, props }) =>
+      props.items.length === 0 ? { isOpen: false } : model,
     Picked: ($, { value }) => $.emit({ _tag: "Picked", value }),
   },
   parts: (p, { isOpen }) =>

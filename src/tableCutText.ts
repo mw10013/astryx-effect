@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
@@ -98,7 +99,8 @@ const FindCutText = Mount.makeStream(
                 pointerType === "mouse" && target instanceof Element
                   ? target.closest("td")
                   : null;
-              if (cell === null) leave();
+              // A table inside a cell shows its own.
+              if (cell === null || cell.closest("table") !== table) leave();
               else show(cell, false);
             },
             { signal },
@@ -166,7 +168,7 @@ const PlaceTip = Mount.make(
       const above = top - TOOLTIP_GAP - box.height;
       tip.style.left = `${String(Math.max(EDGE, Math.min(start, window.innerWidth - EDGE - box.width)))}px`;
       tip.style.top = `${String(above >= EDGE ? above : bottom + TOOLTIP_GAP)}px`;
-    }).pipe(Effect.andThen(Effect.never)),
+    }).pipe(Effect.as(Component.noop)),
 );
 
 export const CutTextTip = Html.component({

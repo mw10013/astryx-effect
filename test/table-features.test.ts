@@ -262,6 +262,19 @@ describe("Table pages", () => {
     await page.close();
   }, 60_000);
 
+  it("leaves a failed load to the button that started it", async () => {
+    const page = await open("infinite&fails&count=3");
+    const finish = page.getByRole("button", { name: "Finish load" });
+    await stateSettles(page, "loads", 1);
+    await finish.click();
+    await page.getByRole("button", { name: "Load more" }).click();
+    await stateSettles(page, "loads", 2);
+    await finish.click();
+    await page.waitForTimeout(200);
+    await stateSettles(page, "loads", 2);
+    await page.close();
+  }, 60_000);
+
   it("keeps the focus in the table when Load more goes away", async () => {
     const page = await open("infinite&count=30");
     const more = page.getByRole("button", { name: "Load more" });
@@ -350,6 +363,20 @@ describe("Table context menus", () => {
     await page.close();
   }, 60_000);
 
+  it("closes when its row goes away, and stays closed", async () => {
+    const page = await open("menus");
+    await page.getByText("1-0", { exact: true }).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Archive t1" }).waitFor();
+    await page
+      .getByRole("button", { name: "Drop t1", includeHidden: true })
+      .dispatchEvent("click");
+    await page.getByRole("menu").waitFor({ state: "detached" });
+    await page.getByText("3-0", { exact: true }).click();
+    await page.waitForTimeout(200);
+    assert.strictEqual(await page.getByRole("menu").count(), 0);
+    await page.close();
+  }, 60_000);
+
   it("opens by key against the focused row and gives the focus back", async () => {
     const page = await open("menus&grid");
     await page.locator("tbody tr[tabindex='0']").focus();
@@ -396,6 +423,25 @@ describe("Table animated panels", () => {
     await page.getByRole("button", { name: "Collapse row" }).click();
     await details.waitFor({ state: "detached" });
     assert.strictEqual(await page.locator("[data-expansion-panel]").count(), 0);
+    await page.close();
+  }, 60_000);
+
+  it("moves the focus to the next row when the focused one goes", async () => {
+    const page = await open("panels&animated&grid&controls&drops");
+    const press = page.getByRole("button", { name: "2-0", exact: true });
+    await press.focus();
+    await page.keyboard.press("Enter");
+    await focusedRowSettles(page, "item:t3");
+    await page.close();
+  }, 60_000);
+
+  it("draws no divider under the last row", async () => {
+    const page = await open("panels&animated");
+    const width = await page
+      .locator('[data-table-row="item:t5"] td')
+      .first()
+      .evaluate((cell) => getComputedStyle(cell).borderBottomWidth);
+    assert.strictEqual(width, "0px");
     await page.close();
   }, 60_000);
 });

@@ -49,6 +49,8 @@
         ChangedPage: { page: Schema.Number },
         ToggledColumn: {},
         LoadMore: {},
+        Dropped: { id: Schema.String },
+        FinishedLoad: {},
         Did: { what: Schema.String },
       });
 
@@ -62,6 +64,8 @@
           columns: Keys,
           loads: Schema.Number,
           did: Keys,
+          dropped: Keys,
+          isLoading: Schema.Boolean,
         }),
         message: Message,
       }).make({
@@ -73,6 +77,8 @@
           columns: ["name", "m0", "m1"],
           loads: 0,
           did: [],
+          dropped: [],
+          isLoading: false,
         }),
         update: {
           Resized: ($, { widths }) => ({
@@ -83,22 +89,41 @@
           ChangedPanels: ($, { keys }) => ({ ...$.model, panels: keys }),
           ChangedPage: ($, { page }) => ({ ...$.model, page }),
           ToggledColumn: ($) => ({ ...$.model, columns: ["m1", "name"] }),
-          LoadMore: ($) => ({ ...$.model, loads: $.model.loads + 1 }),
+          LoadMore: ($) => ({
+            ...$.model,
+            loads: $.model.loads + 1,
+            isLoading: has("fails"),
+          }),
+          FinishedLoad: ($) => ({ ...$.model, isLoading: false }),
+          Dropped: ($, { id }) => ({
+            ...$.model,
+            dropped: [...$.model.dropped, id],
+          }),
           Did: ($, { what }) => ({ ...$.model, did: [...$.model.did, what] }),
         },
         view: (h, model) => {
           const loaded = has("infinite")
-            ? has("stuck")
+            ? has("stuck") || has("fails")
               ? count
               : Math.min(count * (model.loads + 1), count * 3)
             : count;
-          const data = Array.from({ length: loaded }, (_, index) => row(index));
+          const data = Array.from({ length: loaded }, (_, index) =>
+            row(index),
+          ).filter(({ id }) => !model.dropped.includes(id));
           const page = { page: model.page, pageSize: 4 };
           return h.div.children(
             h.button
               .attr("type", "button")
               .on("click", Message.ToggledColumn())
               .children("Choose columns"),
+            h.button
+              .attr("type", "button")
+              .on("click", Message.Dropped({ id: "t1" }))
+              .children("Drop t1"),
+            h.button
+              .attr("type", "button")
+              .on("click", Message.FinishedLoad())
+              .children("Finish load"),
             h.div
               .style({
                 width: "600px",
@@ -138,7 +163,12 @@
                         ? (task) =>
                             h.button
                               .attr("type", "button")
-                              .on("click", Message.Did({ what: "press" }))
+                              .on(
+                                "click",
+                                has("drops")
+                                  ? Message.Dropped({ id: task.id })
+                                  : Message.Did({ what: "press" }),
+                              )
                               .children(task[`m${month}`])
                         : undefined,
                     })),
@@ -176,7 +206,7 @@
                   infiniteScroll: has("infinite")
                     ? {
                         hasMore: loaded < count * 3,
-                        isLoading: false,
+                        isLoading: model.isLoading,
                         onLoadMore: Message.LoadMore(),
                       }
                     : undefined,

@@ -17,6 +17,7 @@ import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlMount from "effect/ui/html/HtmlMount";
 import * as ListNavigation from "effect/ui/kit/ListNavigation";
@@ -516,7 +517,7 @@ const FocusRow = Mount.make("AstryxTable.FocusRow", {}, (row: HTMLElement) =>
     const { scrollLeft } = viewport;
     row.scrollIntoView({ block: "nearest" });
     viewport.scrollLeft = scrollLeft;
-  }).pipe(Effect.andThen(Effect.never)),
+  }).pipe(Effect.as(Component.noop)),
 );
 
 const edgesOf = (viewport: HTMLElement): typeof Edges.Type => {
@@ -642,8 +643,8 @@ export const HeldTable = Html.component({
     rows: Schema.Array(HeldRow),
     mode: TableMode,
     isWindowed: Schema.Boolean,
-    /** Whether more rows can load now; `false` while they load. */
-    canLoadMore: Schema.Boolean,
+    hasMore: Schema.Boolean,
+    isLoading: Schema.Boolean,
     columnWindow: Schema.NullOr(ColumnWindow),
     hasRowMenus: Schema.Boolean,
   }),
@@ -669,7 +670,7 @@ export const HeldTable = Html.component({
   onPropsChange: () => TableMessage.ChangedRows(),
   update: ($, message) => {
     const { model } = $;
-    const { rows, canLoadMore, columnWindow } = $.props;
+    const { rows, hasMore, isLoading, columnWindow } = $.props;
     const goTo = (index: number) => {
       const at = Math.max(0, Math.min(rows.length - 1, index));
       const row = rows[at];
@@ -692,10 +693,14 @@ export const HeldTable = Html.component({
       };
     };
     const loadedAt = endOf(rows);
-    const loadMore = (next: typeof TableModel.Type) =>
-      next.endSeenAt === loadedAt && canLoadMore && next.loadedAt !== loadedAt
+    const loadMore = (next: typeof TableModel.Type) => {
+      if (next.loadedAt === loadedAt) return next;
+      // The button's loads count too, or a failed one would run again.
+      if (isLoading) return { ...next, loadedAt };
+      return next.endSeenAt === loadedAt && hasMore
         ? $.set({ ...next, loadedAt }).emit(TableEvents.RequestedMore())
         : next;
+    };
 
     return TableMessage.match(message, {
       ChangedRows: () => {
@@ -709,13 +714,14 @@ export const HeldTable = Html.component({
       },
       FocusedRow: ({ key, index }) => {
         if (model.pending !== null && model.pending !== key) return model;
-        if (rows.every((row) => row.key !== key))
-          return { ...goTo(index), hasFocus: true };
+        // Not the DOM's index, which counts the rows of closed panels.
+        const at = rows.findIndex((row) => row.key === key);
+        if (at === -1) return { ...goTo(index), hasFocus: true };
         return {
           ...model,
           hasFocus: true,
           active: key,
-          activeIndex: index,
+          activeIndex: at,
           pending: null,
         };
       },
@@ -774,7 +780,8 @@ export const HeldTable = Html.component({
           ? model
           : { ...model, columnView: view };
       },
-      FocusedColumn: ({ key }) => ({ ...model, focusedColumn: key }),
+      FocusedColumn: ({ key }) =>
+        key === model.focusedColumn ? model : { ...model, focusedColumn: key },
       AimedMenu: ({ target }) =>
         sameTarget(target, model.menuTarget)
           ? model

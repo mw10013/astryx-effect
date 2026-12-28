@@ -6,8 +6,8 @@
  * `Table/plugins/columnResize/useTableColumnResize.tsx`.
  *
  * A drag writes each column's width variable on the `<table>`, which the
- * headings, the pinned offsets and the table's minimum width read, so nothing
- * renders until the drag ends. The caller holds the widths it ends with.
+ * headings, the pinned offsets and the table's minimum width read, so the
+ * table does not render until the drag ends. The caller holds the widths it ends with.
  */
 
 import { colorVars } from "@astryxdesign/core/theme/tokens.stylex";
@@ -83,6 +83,7 @@ export const resizeColumns = (
 const HANDLE = "data-resize-handle";
 const STEP = 10;
 const LARGE_STEP = 50;
+const KEYS = new Set(["ArrowLeft", "ArrowRight", "Home", "End"]);
 
 const styles = stylex.create({
   handle: {
@@ -307,10 +308,11 @@ const MoveEdge = Mount.makeStream(
             handle.addEventListener(
               "keydown",
               (event) => {
+                if (!KEYS.has(event.key) || event.altKey || event.metaKey)
+                  return;
                 const measured = measure();
                 const column = measured.columns[measured.index];
-                if (column === undefined || event.altKey || event.metaKey)
-                  return;
+                if (column === undefined) return;
                 const step = event.shiftKey ? LARGE_STEP : STEP;
                 const { maximum } = current;
                 const delta =
@@ -370,9 +372,11 @@ export const ColumnResizer = Html.component({
 }).make({
   init: () => ({ measured: null }),
   update: {
-    Measured: (_, { width, windowWidth }) => ({
-      measured: { width, windowWidth },
-    }),
+    Measured: ({ model }, { width, windowWidth }) =>
+      model.measured?.width === width &&
+      model.measured.windowWidth === windowWidth
+        ? model
+        : { measured: { width, windowWidth } },
     Resized: ($, { widths }) => $.emit({ _tag: "Resized", widths }),
   },
   view: (h, { measured }) => {
