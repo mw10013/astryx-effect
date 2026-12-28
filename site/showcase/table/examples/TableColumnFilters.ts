@@ -128,9 +128,11 @@ export const TableColumnFilters = Html.component({
       idKey: "id",
       hasHover: true,
       "aria-label": "Service jobs",
-      filters: model.filters,
-      onFilterChange: (columnKey, value) =>
-        TableColumnFiltersMessage.ChangedFilter({ columnKey, value }),
+      filtering: {
+        filters: model.filters,
+        onFilterChange: (columnKey, value) =>
+          TableColumnFiltersMessage.ChangedFilter({ columnKey, value }),
+      },
       emptyState: EmptyState(h, {
         title: "No matching jobs",
         description: "Change or clear the filters.",

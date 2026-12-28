@@ -599,9 +599,11 @@ export const TablePage = Html.component({
                       Table(h, {
                         // Sorted after narrowing, so no sorted-but-unfiltered array exists.
                         data: sortTableData(visible, model.sort, COMPARATORS),
-                        sort: model.sort,
-                        onSortChange: (sort) =>
-                          TablePageMessage.ChangedSort({ sort }),
+                        sortable: {
+                          sort: model.sort,
+                          onSortChange: (sort) =>
+                            TablePageMessage.ChangedSort({ sort }),
+                        },
                         columns,
                         idKey: "id",
                         density: "balanced",

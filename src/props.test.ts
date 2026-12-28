@@ -92,24 +92,23 @@ const PORTS = [
     name: "Table",
     file: "Table.ts",
     args: "unknown, Record<string, unknown>",
-    // `useTableSortable`'s, `useTableFiltering`'s and `useTableSelection`'s
-    // configs, which Astryx passes through `plugins`.
+    // The plugins, each a prop that holds its config, and `rowPress` and
+    // `getRowXstyle`, which Astryx lacks.
     unlisted: [
       "key",
       "aria-label",
       "aria-labelledby",
-      "sort",
-      "onSortChange",
-      "allowUnsortedState",
-      "isMultiSortEnabled",
-      "filters",
-      "onFilterChange",
-      "selectedKeys",
-      "onSelectionChange",
-      "getIsItemSelectable",
-      "getIsItemEnabled",
-      "getRowLabel",
-      "hasRowHighlight",
+      "sortable",
+      "filtering",
+      "selection",
+      "groupedRows",
+      "tree",
+      "rowExpansion",
+      "rowIndex",
+      "rowStatus",
+      "stickyColumns",
+      "rowPress",
+      "getRowXstyle",
     ],
   },
   {

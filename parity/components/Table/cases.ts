@@ -7,6 +7,8 @@ import {
   type TableColumnFilter,
   type TableDensity,
   type TableDividers,
+  type TableFilterState,
+  type TableSortState,
 } from "#astryx-effect/Table.ts";
 import type { Case, Node } from "#parity/cases.ts";
 import { LONG, W } from "#parity/shared/cases.ts";
@@ -33,19 +35,31 @@ export interface TableCaseColumn {
  * `selectedKeys`, the rows have checkboxes, keyed by their `id`, the rows in
  * `disabledIds` disabled and the rows in `unselectableIds` without one.
  */
+type TableFeature =
+  | "sortable"
+  | "filtering"
+  | "selection"
+  | "groupedRows"
+  | "tree"
+  | "rowExpansion"
+  | "rowIndex"
+  | "rowStatus"
+  | "rowPress"
+  | "stickyColumns"
+  | "virtualization"
+  | "getRowXstyle"
+  | "accessibility";
+
 type TableProps = Omit<
   PortTableProps<never, TableCaseRow>,
-  | "xstyle"
-  | "columns"
-  | "emptyState"
-  | "idKey"
-  | "onSortChange"
-  | "onFilterChange"
-  | "onSelectionChange"
-  | "getIsItemSelectable"
-  | "getIsItemEnabled"
-  | "getRowLabel"
+  "xstyle" | "columns" | "emptyState" | "idKey" | "data" | TableFeature
 > & {
+  readonly data?: readonly TableCaseRow[] | undefined;
+  readonly sort?: TableSortState | undefined;
+  readonly isMultiSortEnabled?: boolean | undefined;
+  readonly filters?: TableFilterState | undefined;
+  readonly selectedKeys?: readonly string[] | undefined;
+  readonly hasRowHighlight?: boolean | undefined;
   readonly columns?: readonly TableCaseColumn[] | undefined;
   readonly emptyState?: string | false | undefined;
   readonly disabledIds?: readonly string[] | undefined;

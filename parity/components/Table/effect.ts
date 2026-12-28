@@ -30,23 +30,41 @@ const ControlledTable = Html.component({
   init: () => ({}),
   update: ($) => $.model,
   view: (h) => {
-    const { disabledIds, unselectableIds, ...props } = (
-      h.props.node as NodeOf<"Table">
-    ).props;
+    const {
+      data = [],
+      sort,
+      isMultiSortEnabled,
+      filters,
+      selectedKeys,
+      hasRowHighlight,
+      disabledIds = [],
+      unselectableIds = [],
+      ...props
+    } = (h.props.node as NodeOf<"Table">).props;
     return Table(h, {
       ...props,
-      onSortChange: () => TableCaseMessage.ChangedSort(),
-      onFilterChange: () => TableCaseMessage.ChangedFilter(),
-      ...(props.selectedKeys === undefined
-        ? {}
-        : {
-            idKey: "id",
-            onSelectionChange: () => TableCaseMessage.ChangedSelection(),
-            getIsItemEnabled: (row: TableCaseRow) =>
-              !(disabledIds ?? []).includes(String(row.id)),
-            getIsItemSelectable: (row: TableCaseRow) =>
-              !(unselectableIds ?? []).includes(String(row.id)),
-          }),
+      data,
+      idKey: (row) => row.id ?? data.indexOf(row),
+      sortable: {
+        sort: sort ?? [],
+        isMultiSortEnabled,
+        onSortChange: () => TableCaseMessage.ChangedSort(),
+      },
+      filtering: {
+        filters: filters ?? {},
+        onFilterChange: () => TableCaseMessage.ChangedFilter(),
+      },
+      selection:
+        selectedKeys === undefined
+          ? undefined
+          : {
+              selectedKeys,
+              hasRowHighlight,
+              onSelectionChange: () => TableCaseMessage.ChangedSelection(),
+              getIsItemEnabled: (row) => !disabledIds.includes(String(row.id)),
+              getIsItemSelectable: (row) =>
+                !unselectableIds.includes(String(row.id)),
+            },
     });
   },
 });
@@ -60,14 +78,15 @@ export const renderers: Renderers = {
     ) {
       return ControlledTable(h, { props: { node } });
     }
-    const { data, columns, ...props } = node.props;
+    const { data = [], columns, ...props } = node.props;
     return Table(h, {
       ...props,
       data,
+      idKey: (row) => data.indexOf(row),
       columns: columns?.map(({ cells, ...column }) => ({
         ...column,
         renderCell:
-          cells === undefined || data === undefined
+          cells === undefined
             ? undefined
             : (item: TableCaseRow) => {
                 const cell = cells[data.indexOf(item)];

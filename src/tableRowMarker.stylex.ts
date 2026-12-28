@@ -10,3 +10,7 @@ import * as stylex from "@stylexjs/stylex";
 
 export const tableRowMarker: ReturnType<typeof stylex.defineMarker> =
   stylex.defineMarker();
+
+/** A row of a `Table` with grid keys, whose cells draw its focus ring. */
+export const gridRowMarker: ReturnType<typeof stylex.defineMarker> =
+  stylex.defineMarker();

@@ -17,8 +17,8 @@ import { spacingVars } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
 
 const LENGTH = spacingVars["--spacing-8"];
-const START = `transparent, black ${LENGTH}`;
-const END = `black calc(100% - ${LENGTH}), transparent`;
+const START = `transparent, black var(--_scroll-fade-start, ${LENGTH})`;
+const END = `black calc(100% - var(--_scroll-fade-end, ${LENGTH})), transparent`;
 
 // The switch near each end is under a pixel even in a line of 100,000 characters.
 const ltr = stylex.keyframes({
@@ -53,3 +53,9 @@ const styles = stylex.create({
 });
 
 export const scrollEdgeFade = styles.fade;
+
+/** Turns the fade off at one edge, where something pinned covers it. */
+export const scrollEdgeFadeOff = stylex.create({
+  start: { "--_scroll-fade-start": "0px" },
+  end: { "--_scroll-fade-end": "0px" },
+});

@@ -43,9 +43,12 @@
                 { name: "Ada", age: 36, stock: 3 },
                 { name: "Alan", age: 41, stock: 5 },
               ],
-              sort: model.sort,
-              isMultiSortEnabled: true,
-              onSortChange: (sort) => TableSortMessage.ChangedSort({ sort }),
+              idKey: "name",
+              sortable: {
+                sort: model.sort,
+                isMultiSortEnabled: true,
+                onSortChange: (sort) => TableSortMessage.ChangedSort({ sort }),
+              },
               columns: [
                 { key: "name", header: "Name", sortable: true },
                 { key: "age", header: "Age", sortable: true },

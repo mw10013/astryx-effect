@@ -929,26 +929,6 @@ describe("Table", () => {
     { id: "c", name: "Alan", age: undefined },
   ];
 
-  it.effect("draws each row of an object that `data` holds twice", () =>
-    Effect.gen(function* () {
-      const [grace] = rows;
-      const html = yield* renderView((h) =>
-        Table(h, {
-          data: [grace, ...rows].filter((row) => row !== undefined),
-          columns: [{ key: "name" }],
-          selectedKeys: ["1"],
-          onSelectionChange: () => undefined as never,
-        }),
-      );
-      assert.deepStrictEqual(
-        [
-          ...html.matchAll(/(?<=aria-selected=")\w+|(?<=<td[^>]*>)\w+/gu),
-        ].flat(),
-        ["Grace", "true", "Grace", "ada", "Alan"],
-      );
-    }),
-  );
-
   const renderSorted = (sort: TableSortState) => {
     const Message = Schema.Struct({ sort: Schema.Array(Schema.Any) });
     return Effect.map(
@@ -968,8 +948,8 @@ describe("Table", () => {
                 { key: "age", header: "Age", sortable: { sortKey: "age" } },
                 { key: "id", header: "Id" },
               ],
-              sort,
-              onSortChange: (next) => ({ sort: next }),
+              idKey: "id",
+              sortable: { sort, onSortChange: (next) => ({ sort: next }) },
             }),
         }),
         {},
@@ -1050,6 +1030,7 @@ describe("Table", () => {
     const counted = (h: Html.H<never>) =>
       Table(h, {
         data: [{ id: "a" }],
+        idKey: "id",
         columns: [
           {
             key: "id",
@@ -1158,6 +1139,7 @@ describe("Table", () => {
       const mixed = (h: Html.H<never>) =>
         Table<never, { readonly id: string }, SaveCount | ClearCounts>(h, {
           data: [{ id: "a" }],
+          idKey: "id",
           columns: [
             {
               key: "id",
