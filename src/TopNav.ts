@@ -168,6 +168,8 @@ export interface TopNavProps<M, R = never> {
   readonly endContent?: View.Input<M, R>;
   /** The landmark's name; `Top navigation` by default. */
   readonly label?: string | undefined;
+  /** The full bar's id, which a `TopNavMegaMenu` takes as its `anchor`. */
+  readonly id?: string | undefined;
   /** The piece to draw, `default` by default; an `AppShell` names it. */
   readonly renderMode?: TopNavRenderMode | undefined;
   readonly xstyle?: stylex.StyleXStyles | undefined;
@@ -235,6 +237,7 @@ export function TopNav<M, R = never>(
     hasCenter ? styles.baseThreeRegion : styles.baseFlex,
     props.xstyle,
   ])
+    .attr("id", props.id)
     .attr("role", "navigation")
     .attr("aria-label", props.label ?? "Top navigation")
     .children(
