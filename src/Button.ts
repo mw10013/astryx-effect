@@ -376,7 +376,8 @@ export type ButtonBehaviorProps<M> = (
    * The button's place in the `ButtonGroup` it sits in, which the group's
    * members callback hands over: the button takes the group's size and joins
    * its neighbours. The group's item for it disables it, not its own
-   * `props`; disable the item of a busy button too.
+   * `props`; disable the item of a busy button too. A popup on the button
+   * takes `buttonGroup.isDisabled` as its own `props.disabled`.
    */
   readonly buttonGroup?: ButtonGroupMember | undefined;
 };

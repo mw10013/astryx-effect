@@ -24,21 +24,24 @@
         Pressed: { what: Schema.String },
         RequestedOpen: {},
         RequestedClose: {},
+        Disabled: {},
       });
 
       const Save = Html.component({
         name: "Save",
         model: Schema.Struct({
           open: Schema.Boolean,
+          disabled: Schema.Boolean,
           log: Schema.Array(Schema.String),
         }),
         message: SaveMessage,
       }).make({
-        init: () => ({ open: false, log: [] }),
+        init: () => ({ open: false, disabled: false, log: [] }),
         update: {
           Pressed: ($, { what }) => $.evolve({ log: (log) => [...log, what] }),
           RequestedOpen: ($) => $.evolve({ open: true }),
           RequestedClose: ($) => $.evolve({ open: false }),
+          Disabled: ($) => $.evolve({ disabled: true }),
         },
         view: (h, model) =>
           h.div.children(
@@ -47,6 +50,7 @@
               {
                 label: "Save",
                 props: {
+                  disabled: model.disabled,
                   items: [
                     { value: "save" },
                     { value: "undo", disabled: true },
@@ -68,6 +72,7 @@
                 DropdownMenu(h, {
                   props: {
                     open: model.open,
+                    disabled: member("more").isDisabled,
                     items: [{ value: "copy", label: "Save a copy" }],
                   },
                   onEmit: {
@@ -89,6 +94,7 @@
               ],
             ),
             h.button.children("After"),
+            h.button.on("click", SaveMessage.Disabled()).children("Disable"),
             h.output.children(model.log.join(", ")),
           ),
       });

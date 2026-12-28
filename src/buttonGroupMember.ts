@@ -29,6 +29,8 @@ export interface ButtonGroupMember {
   readonly size: "sm" | "md" | "lg";
   readonly isFirst: boolean;
   readonly isLast: boolean;
+  /** The group or its item is disabled; a popup's own `props.disabled` needs it. */
+  readonly isDisabled: boolean;
   /** The kit `Toolbar`'s `button` part for this member's item. */
   readonly part: <M>(element: ElementOf<M, "button">) => ElementOf<M, "button">;
 }

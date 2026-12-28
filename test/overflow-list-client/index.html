@@ -24,6 +24,8 @@
         ChangedHidden: { hidden: Schema.Array(Schema.String) },
         PressedCap: {},
         PressedDrop: {},
+        PressedMany: {},
+        PressedAdd: {},
       });
 
       const Row = Html.component({
@@ -41,6 +43,11 @@
             $.evolve({ log: (log) => [...log, `[${hidden.join(" ")}]`] }),
           PressedCap: ($) => $.evolve({ max: () => 1 }),
           PressedDrop: ($) => $.evolve({ names: ["Four", "One"] }),
+          PressedMany: ($) =>
+            $.evolve({
+              names: Array.from({ length: 20 }, (_, index) => `N${index}`),
+            }),
+          PressedAdd: ($) => $.evolve({ names: (names) => [...names, "New"] }),
         },
         view: (h, model) =>
           h.div.children(
@@ -60,7 +67,10 @@
                       overflowRenderer: (hidden) =>
                         h.span
                           .attr("data-more", "")
-                          .attr("style", "width: 40px")
+                          .attr(
+                            "style",
+                            `width: ${hidden.length > 9 ? 160 : 40}px`,
+                          )
                           .children(`+${hidden.length}`),
                     },
                     model.names.map((name) => ({
@@ -77,6 +87,8 @@
               ),
             h.button.on("click", RowMessage.PressedCap()).children("Cap"),
             h.button.on("click", RowMessage.PressedDrop()).children("Drop"),
+            h.button.on("click", RowMessage.PressedMany()).children("Many"),
+            h.button.on("click", RowMessage.PressedAdd()).children("Add"),
             h.output.children(model.log.join(" ")),
           ),
       });

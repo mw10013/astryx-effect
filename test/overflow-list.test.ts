@@ -100,4 +100,41 @@ describe("OverflowList", () => {
     await showsOnly(page, "Four", "+1");
     await reports(page, "[Two Three Four Five] [One]");
   }, 60_000);
+
+  it("drops a wide indicator's room once fewer items need a narrow one", async () => {
+    const { page } = await open();
+    await page.getByRole("button", { name: "Many" }).click();
+    await showsOnly(page, "N0 N1", "+18");
+    await resize(page, ROOM_FOR_THREE);
+    await page.getByRole("button", { name: "Drop" }).click();
+    await showsOnly(page, "Four One", "");
+    await resize(page, ITEM + GAP + INDICATOR + GAP + SIBLING);
+    await showsOnly(page, "Four", "+1");
+  }, 60_000);
+
+  it("stays folded in every frame while an item is added", async () => {
+    const { page } = await open();
+    await resize(page, ROOM_FOR_THREE);
+    await showsOnly(page, "One Two Three", "+2");
+    const frames = await page.evaluate(async () => {
+      const shown = () =>
+        [...document.querySelectorAll("input")].filter(
+          (input) => getComputedStyle(input).visibility === "visible",
+        ).length;
+      const add = [...document.querySelectorAll("button")].find(
+        (button) => button.textContent === "Add",
+      );
+      add?.click();
+      const counts: number[] = [];
+      for (let frame = 0; frame < 20; frame += 1) {
+        await new Promise((resolve) => {
+          requestAnimationFrame(() => setTimeout(resolve, 0));
+        });
+        counts.push(shown());
+      }
+      return counts;
+    });
+    assert.deepStrictEqual([...new Set(frames)], [3]);
+    await showsOnly(page, "One Two Three", "+3");
+  }, 60_000);
 });

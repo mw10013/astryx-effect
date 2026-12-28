@@ -50,7 +50,12 @@ export const ButtonGroupSplit = Html.component({
           }),
           DropdownMenu(h, {
             menuWidth: "max-content",
-            props: { open: model.open, align: "end", items: OTHERS },
+            props: {
+              open: model.open,
+              align: "end",
+              items: OTHERS,
+              disabled: member("more").isDisabled,
+            },
             onEmit: {
               RequestedOpen: () => ButtonGroupSplitMessage.RequestedOpen(),
               RequestedClose: () => ButtonGroupSplitMessage.RequestedClose(),

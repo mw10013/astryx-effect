@@ -100,8 +100,13 @@ interface TemplateLiteral extends Node {
   }[];
 }
 
+interface ConditionalExpression extends Node {
+  readonly consequent: Node;
+  readonly alternate: Node;
+}
+
 const SCALED =
-  /^(?:(?:margin|padding|scrollMargin|scrollPadding)(?:$|[A-Z])|(?:gap|rowGap|columnGap|fontSize|lineHeight|letterSpacing)$)/u;
+  /^(?:(?:margin|padding|scrollMargin|scrollPadding)(?:$|[A-Z])|(?:gap|rowGap|columnGap|fontSize|lineHeight)$)/u;
 
 const RAW_LENGTH =
   /(?<![\w.-])-?(?!0*\.?0+[a-z])\d*\.?\d+(?:px|rem|em|ch|lh)\b/u;
@@ -113,6 +118,10 @@ const rawLength = (node: Node): boolean => {
       return typeof value === "number"
         ? value !== 0
         : typeof value === "string" && RAW_LENGTH.test(value);
+    }
+    case "ConditionalExpression": {
+      const { consequent, alternate } = node as ConditionalExpression;
+      return rawLength(consequent) || rawLength(alternate);
     }
     case "UnaryExpression": {
       return rawLength((node as Node & { readonly argument: Node }).argument);
@@ -154,21 +163,32 @@ const scale = defineRule({
     },
   },
   create: (context) => {
-    let styleCallDepth = 0;
+    const check = (style: Node): void => {
+      if (style.type === "ArrowFunctionExpression") {
+        check((style as Node & { readonly body: Node }).body);
+        return;
+      }
+      if (style.type !== "ObjectExpression") return;
+      for (const property of (style as ObjectExpression).properties) {
+        if (property.type !== "Property") continue;
+        const { key, value } = property as Property;
+        const name = isIdentifier(key)
+          ? (key as Identifier).name
+          : String((key as Literal).value);
+        if (!SCALED.test(name)) check(value);
+        else if (rawLength(value))
+          context.report({
+            node: property as never,
+            messageId: "raw",
+            data: { name },
+          });
+      }
+    };
     return {
       CallExpression: (node) => {
-        if (isStyleCall(node)) styleCallDepth += 1;
-      },
-      "CallExpression:exit": (node) => {
-        if (isStyleCall(node)) styleCallDepth -= 1;
-      },
-      Property: (node) => {
-        if (styleCallDepth === 0) return;
-        const { key, value } = node as unknown as Property;
-        if (!isIdentifier(key)) return;
-        const { name } = key as Identifier;
-        if (SCALED.test(name) && rawLength(value))
-          context.report({ node, messageId: "raw", data: { name } });
+        if (isStyleCall(node))
+          for (const style of (node as unknown as CallLike).arguments)
+            check(style);
       },
     };
   },

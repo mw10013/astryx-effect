@@ -40,7 +40,7 @@ export const ItemPeople = Html.component({
               label: "Message",
               size: "sm",
               onPress: ItemPeopleMessage.PressedMessage({ name }),
-            }),
+            }).attr("aria-label", `Message ${name}`),
             onPress: ItemPeopleMessage.OpenedProfile({ name }),
           }),
         ),

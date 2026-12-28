@@ -12,6 +12,9 @@
  * width with Effect UI's `Size` mount. A hidden item stays in its box, out of
  * flow, invisible and `inert`.
  *
+ * The first paint draws every item, clipped to the list, since a width is known
+ * only once its box is mounted.
+ *
  * Left out: `child` on a hidden item, which is named by its `value`; the
  * height cap on a list whose `minVisibleItems` need more than `maxRows`.
  */
@@ -95,11 +98,25 @@ const Room = Schema.Struct({
   isInRow: Schema.Boolean,
 });
 
+const Fold = Schema.Struct({
+  hidden: Schema.Array(Schema.String),
+  /** The width it can shrink to, and the width it takes with room to spare. */
+  folded: Schema.Number,
+  unfolded: Schema.Number,
+  isInRow: Schema.Boolean,
+});
+
 const OverflowListModel = Schema.Struct({
   room: Schema.NullOr(Room),
   widths: Schema.Record(Schema.String, Schema.Number),
-  widestIndicator: Schema.NullOr(Schema.Number),
-  emittedHidden: Schema.Array(Schema.String),
+  /** The indicator's widest for one set of items, so its label can't fold and unfold the list forever. */
+  indicator: Schema.NullOr(
+    Schema.Struct({
+      widest: Schema.Number,
+      values: Schema.Array(Schema.String),
+    }),
+  ),
+  lastFold: Schema.NullOr(Fold),
 });
 
 const OverflowListMessage = UiSchema.TaggedEnum({
@@ -184,8 +201,9 @@ const fitCount = (
 const foldOf = (
   options: typeof Options.Type,
   model: typeof OverflowListModel.Type,
-) => {
-  const { room, widestIndicator } = model;
+): typeof Fold.Type | undefined => {
+  const { room } = model;
+  const widestIndicator = model.indicator?.widest ?? null;
   if (room === null || (options.hasIndicator && widestIndicator === null))
     return undefined;
   const isFromStart = options.collapseFrom === "start";
@@ -229,6 +247,20 @@ const foldOf = (
   };
 };
 
+/** The last fold, for the frame between a new item and its first width. */
+const foldWhileMeasuring = (
+  { values }: typeof Options.Type,
+  { lastFold, widths }: typeof OverflowListModel.Type,
+): typeof Fold.Type | undefined => {
+  if (lastFold === null || lastFold.hidden.length === 0) return undefined;
+  const isHidden = (value: string) =>
+    lastFold.hidden.includes(value) || widths[value] === undefined;
+  return { ...lastFold, hidden: values.filter(isHidden) };
+};
+
+const isSame = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((value, index) => value === b[index]);
+
 const MeasuredList = Html.component({
   name: "AstryxOverflowList",
   props: Options,
@@ -240,11 +272,12 @@ const MeasuredList = Html.component({
   init: () => ({
     room: null,
     widths: {},
-    widestIndicator: null,
-    emittedHidden: [],
+    indicator: null,
+    lastFold: null,
   }),
   update: ($, message) => {
     const { model } = $;
+    const { values } = $.props;
     const next = OverflowListMessage.match(message, {
       MeasuredRoom: ({ room }) => ({ ...model, room }),
       MeasuredItem: ({ value, width }) => ({
@@ -253,19 +286,25 @@ const MeasuredList = Html.component({
       }),
       MeasuredIndicator: ({ width }) => ({
         ...model,
-        widestIndicator: Math.max(model.widestIndicator ?? 0, width),
+        indicator: {
+          values,
+          widest:
+            model.indicator !== null && isSame(model.indicator.values, values)
+              ? Math.max(model.indicator.widest, width)
+              : width,
+        },
       }),
     });
-    const hidden = foldOf($.props, next)?.hidden ?? model.emittedHidden;
-    return hidden.length === model.emittedHidden.length &&
-      hidden.every((value, index) => value === model.emittedHidden[index])
-      ? $.set(next)
-      : $.set({ ...next, emittedHidden: hidden }).emit(
-          OverflowListEvents.ChangedOverflow({ hidden }),
-        );
+    const fold = foldOf($.props, next);
+    if (fold === undefined) return $.set(next);
+    const folded = $.set({ ...next, lastFold: fold });
+    const { hidden } = fold;
+    return isSame(hidden, model.lastFold?.hidden ?? [])
+      ? folded
+      : folded.emit(OverflowListEvents.ChangedOverflow({ hidden }));
   },
   parts: (p, model) => ({
-    fold: foldOf(p.props, model),
+    fold: foldOf(p.props, model) ?? foldWhileMeasuring(p.props, model),
     list: p.part("div", (b) =>
       b.onMount(
         MeasureRoom({ options: p.props }).pipe(

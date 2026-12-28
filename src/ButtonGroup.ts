@@ -100,7 +100,9 @@ export const ButtonGroupOmittedProps = {
  * Buttons joined into one surface. `props.items` lists them in order by
  * `value`, and `members` draws them: `member(value)` is what the item's
  * `Button` or `IconButton` takes as `buttonGroup`, beside its `onPress`, or
- * beside the `element` of a popup's trigger, as a split button's menu is.
+ * beside the `element` of a popup's trigger, as a split button's menu is. A
+ * popup opens on its own layer, so also pass it
+ * `disabled: member(value).isDisabled` when its item can be disabled.
  */
 export const ButtonGroup = <M, R = never>(
   h: Html.H<M>,
@@ -140,6 +142,7 @@ export const ButtonGroup = <M, R = never>(
             size,
             isFirst: items[0]?.value === value,
             isLast: items.at(-1)?.value === value,
+            isDisabled: toolbar.isDisabled(value),
             part: (element) => toolbar.button({ element, value }),
           })),
         );

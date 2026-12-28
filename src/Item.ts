@@ -13,8 +13,10 @@
  * click anywhere on it to that button; Effect UI's click payload has no
  * target to tell a click on a nested control apart, so here the button's
  * `::after` stretches over the row instead, the start and end slots
- * included. A `Button` in the end slot is positioned and drawn later, so it
- * keeps its own press. With `href`, they sit in an invisible `<a>`. A
+ * included. A `Button` or `CheckboxInput` in the end slot is positioned and
+ * drawn later, so it keeps its own press, though the row paints as pressed
+ * under it. Any other control in a slot, such as a `Link` or one at the start,
+ * loses its clicks to the row. With `href`, they sit in an invisible `<a>`. A
  * selected row's `aria-current="true"` goes on that button or link, or on the
  * row without one. A disabled row's button or link keeps its tab stop, with
  * `aria-disabled`, as Astryx's does.
@@ -232,11 +234,11 @@ export interface ItemLookProps<M, T extends ItemElement = "div", R = never> {
   readonly as?: T | undefined;
   /** Before the start slot, such as a list's bullet. */
   readonly marker?: View.Input<M, R> | undefined;
-  /** Before the label, such as an icon or an avatar. */
+  /** Before the label, such as an icon or an avatar. A control here gets no clicks in a row with `onPress` or `href`. */
   readonly startContent?: View.Input<M, R> | undefined;
   /** Below the label; a string stays on one line unless `descriptionLines` says otherwise. */
   readonly description?: View.Input<M, R> | undefined;
-  /** After the label, such as a badge or a button. */
+  /** After the label, such as a badge or a button. In a row with `onPress` or `href`, a `Button` or `CheckboxInput` keeps its clicks, and a `Link` does not. */
   readonly endContent?: View.Input<M, R> | undefined;
   /** How the slots sit against the label; `center` by default. */
   readonly align?: ItemAlign | undefined;

@@ -18,9 +18,21 @@ describe("Item", () => {
     await page
       .getByRole("button", { name: "Grace", exact: true })
       .press("Enter");
+    // A last press to wait for, after which a disabled row's would have shown.
+    await page.getByRole("button", { name: "Message Ada" }).click();
+    await page
+      .waitForFunction(
+        () =>
+          document
+            .querySelector("output")
+            ?.textContent.endsWith("Ada, message Ada"),
+        undefined,
+        { timeout: 5000 },
+      )
+      .catch(() => undefined);
     assert.strictEqual(
       await page.locator("output").textContent(),
-      "Ada, message Ada, Ada",
+      "Ada, message Ada, Ada, message Ada",
     );
   }, 60_000);
 });
