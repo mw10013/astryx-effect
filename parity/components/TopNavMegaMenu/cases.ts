@@ -78,7 +78,8 @@ const megaMenu = (props: Partial<TopNavMegaMenuProps> = {}): Node => ({
   children: [],
 });
 
-const panelRoom = (node: Node, minHeight = 420): Node => vstack({ minHeight }, node);
+const panelRoom = (node: Node, minHeight = 420): Node =>
+  vstack({ minHeight }, node);
 
 export const cases: readonly Case[] = [
   { id: "top-nav-mega-menu", width: W, node: megaMenu() },

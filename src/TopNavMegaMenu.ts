@@ -220,7 +220,7 @@ const styles = stylex.create({
   contents: { display: "contents" },
 });
 
-const ITEM = "panel";
+const ONLY_ITEM = "panel";
 
 const PORTAL_ATTRIBUTE = "data-top-nav-mega-menu";
 
@@ -271,7 +271,7 @@ const HeldMegaMenu = Html.component({
   },
   parts: (p, model) =>
     p.child(KitNavigationMenu.NavigationMenu, {
-      props: { ...p.props, value: model.open ? ITEM : null },
+      props: { ...p.props, value: model.open ? ONLY_ITEM : null },
       onEmit: {
         RequestedOpen: () => MegaMenuMessage.RequestedOpenMegaMenu(),
         RequestedClose: () => MegaMenuMessage.RequestedCloseMegaMenu(),
@@ -427,7 +427,7 @@ const popupMenu = <M, R>(h: Html.H<M>, props: TopNavMegaMenuProps<M, R>) =>
                     withThemeProps(
                       menu.trigger({
                         element: elementOf(h, "button"),
-                        value: ITEM,
+                        value: ONLY_ITEM,
                       }),
                       "top-nav-mega-menu",
                       {},
