@@ -45,6 +45,13 @@ export const BreadcrumbsFolders = Html.component({
       children: "…",
       element: h.button.attr("aria-label", "Folders above"),
       menu: {
+        items: [
+          {
+            type: "group",
+            title: "Folders above",
+            items: above.map((name) => ({ value: name })),
+          },
+        ],
         props: {
           open: model.open,
           items: above.map((name) => ({ value: name, label: name })),

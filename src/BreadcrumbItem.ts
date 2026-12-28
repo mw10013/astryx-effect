@@ -21,7 +21,7 @@
  * target's.
  *
  * Left out: the router component from `LinkProvider` (`as`); closing
- * `AppShell`'s phone drawer when an item is picked; composed menu children.
+ * `AppShell`'s phone drawer when an item is picked.
  */
 
 import {

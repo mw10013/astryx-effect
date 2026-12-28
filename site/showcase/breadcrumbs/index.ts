@@ -16,7 +16,7 @@ export const showcase: ShowcasePage = {
       id: "folders",
       title: "Buttons and a menu",
       description:
-        "Items that press a message, and the folders above folded into a menu that the model opens.",
+        "Items that press a message, and the folders above folded into a menu, under a title, that the model opens.",
       file: "BreadcrumbsFolders",
     },
   ],

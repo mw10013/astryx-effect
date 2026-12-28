@@ -1,23 +1,58 @@
 import { Button } from "@astryxdesign/core/Button";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuSubMenu,
 } from "@astryxdesign/core/DropdownMenu";
 import { Icon } from "@astryxdesign/core/Icon";
-import { createElement, Fragment } from "react";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { createElement, Fragment, type ReactNode } from "react";
 
 import type { Renderers } from "#parity/astryx.ts";
 import { loose, menuRows } from "#parity/shared/astryx.ts";
 
-import type { DropdownMenuRow } from "./cases.ts";
+import type { DropdownMenuCaseOption, DropdownMenuRow } from "./cases.ts";
 
-const itemOf = ({ value, disabled, ...row }: DropdownMenuRow) =>
-  createElement(loose(DropdownMenuItem), {
-    ...row,
-    key: value,
-    isDisabled: disabled,
-  });
+const itemOf = ({ value, disabled, checked, ...row }: DropdownMenuRow) =>
+  createElement(
+    loose("type" in row ? DropdownMenuCheckboxItem : DropdownMenuItem),
+    {
+      ...row,
+      type: undefined,
+      key: value,
+      value: checked === true,
+      isDisabled: disabled,
+    },
+  );
+
+const rowOf = (option: DropdownMenuCaseOption, index: number): ReactNode => {
+  if (!("type" in option) || option.type === "checkbox") return itemOf(option);
+  if (option.type === "group")
+    return createElement(
+      DropdownMenuGroup,
+      { key: `group:${String(index)}`, title: option.title },
+      ...option.items.map(itemOf),
+    );
+  return option.type === "submenu"
+    ? createElement(
+        loose(DropdownMenuSubMenu),
+        {
+          key: option.value,
+          label: option.label,
+          icon: option.icon,
+          isDisabled: option.disabled,
+          hasSpinner: option.hasSpinner,
+        },
+        ...option.items.map(itemOf),
+      )
+    : createElement(
+        Fragment,
+        { key: `group:${String(index)}` },
+        ...menuRows([option]),
+      );
+};
 
 export const renderers: Renderers = {
   DropdownMenu: ({
@@ -30,6 +65,9 @@ export const renderers: Renderers = {
       placement,
       alignment,
       triggerWidth,
+      header,
+      footer,
+      filterFieldText,
     },
   }) =>
     createElement(
@@ -38,6 +76,17 @@ export const renderers: Renderers = {
         menuWidth,
         placement,
         alignment,
+        header:
+          filterFieldText === undefined
+            ? header
+            : createElement(TextInput, {
+                label: filterFieldText,
+                isLabelHidden: true,
+                placeholder: filterFieldText,
+                value: "",
+                onChange: () => undefined,
+              }),
+        footer,
         ...(button === undefined
           ? {
               renderTrigger: (props: object) =>
@@ -58,24 +107,6 @@ export const renderers: Renderers = {
               },
             }),
       },
-      ...items.map((option, index) => {
-        if (!("type" in option)) return itemOf(option);
-        return option.type === "submenu"
-          ? createElement(
-              loose(DropdownMenuSubMenu),
-              {
-                key: option.value,
-                label: option.label,
-                icon: option.icon,
-                isDisabled: option.disabled,
-              },
-              ...option.items.map(itemOf),
-            )
-          : createElement(
-              Fragment,
-              { key: `group:${String(index)}` },
-              ...menuRows([option]),
-            );
-      }),
+      ...items.map(rowOf),
     ),
 };

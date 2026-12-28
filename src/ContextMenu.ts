@@ -9,8 +9,11 @@
  * so are `key`, `props` and `onEmit`. `children` is the area that opens the
  * menu, and `items` lays the rows out, each naming a kit item by its `value`.
  *
- * Left out: the bottom sheet; the compound `menuContent`; the
- * `span` trigger; the press model where a held finger drives the highlight.
+ * The kit's `trigger` part takes only a `<div>`, so `triggerAs: "span"` is an
+ * inline `<div>`.
+ *
+ * Left out: the bottom sheet; the press model where a held finger drives the
+ * highlight.
  */
 
 import { layerAnimations } from "@astryxdesign/core/Layer/layerAnimations.stylex";
@@ -59,6 +62,9 @@ const styles = stylex.create({
     WebkitTouchCallout: "none",
     WebkitUserSelect: "none",
     userSelect: "none",
+  },
+  triggerInline: {
+    display: "inline",
   },
   menu: {
     boxSizing: "border-box",
@@ -117,6 +123,12 @@ export interface ContextMenuLookProps<M, R = never> {
   readonly size?: ContextMenuSize | undefined;
   /** The menu's accessible name, `Context menu` by default. */
   readonly label?: string | undefined;
+  /**
+   * `span` lays the area out inline, for a reference inside prose. It is still
+   * a `<div>`, so put it in a `<div>`, not a `<p>`, which the HTML parser ends
+   * at a `<div>`.
+   */
+  readonly triggerAs?: "div" | "span" | undefined;
   /** StyleX styles for the area. */
   readonly triggerXstyle?: stylex.StyleXStyles | undefined;
   /** The caller's `h.div` for the area, to set its attributes and handlers. */
@@ -136,8 +148,8 @@ export type ContextMenuProps<M, R = never> = ContextMenuLookProps<M, R> &
 
 export const ContextMenuOmittedProps = {
   menuContent: {
-    rule: "out-of-scope",
-    reason: "The compound rows; `items` lays out the data rows.",
+    rule: "kit-owns-it",
+    reason: "`items` lays out the rows, since the kit takes them as data.",
   },
   onOpenChange: {
     rule: "kit-owns-it",
@@ -148,10 +160,6 @@ export const ContextMenuOmittedProps = {
     reason: "The bottom sheet; the kit's popup is the one presentation.",
   },
   isDisabled: { rule: "kit-owns-it", reason: "The kit's `props.disabled`." },
-  triggerAs: {
-    rule: "out-of-scope",
-    reason: "The `span` area inside prose, which no caller draws.",
-  },
 } satisfies OmittedProps;
 
 /**
@@ -172,6 +180,7 @@ export const ContextMenu = <M, R = never>(
           .trigger(
             withStyleX(props.element ?? elementOf(h, "div"), [
               styles.trigger,
+              props.triggerAs === "span" && styles.triggerInline,
               props.triggerXstyle,
             ]),
           )

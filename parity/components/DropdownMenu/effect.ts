@@ -23,48 +23,73 @@ const SIDE = {
   end: "inline-end",
 } as const;
 
-const rowsOf = (options: readonly DropdownMenuCaseOption[]) =>
-  options.flatMap((option): readonly DropdownMenuRow[] =>
-    "type" in option
-      ? option.type === "radio-group"
-        ? option.items
-        : option.type === "submenu"
-          ? [option]
-          : []
-      : [option],
-  );
+const rowsIn = (option: DropdownMenuCaseOption): readonly DropdownMenuRow[] => {
+  if (!("type" in option)) return [option];
+  switch (option.type) {
+    case "divider": {
+      return [];
+    }
+    case "radio-group": {
+      return option.items;
+    }
+    case "group": {
+      return option.items.flatMap(rowsIn);
+    }
+    case "submenu":
+    case "checkbox": {
+      return [option];
+    }
+  }
+};
 
-const lookOf = (
-  options: readonly DropdownMenuCaseOption[],
-): DropdownMenuOption[] =>
-  options.map((option) =>
-    "type" in option
-      ? option.type === "divider"
-        ? option
-        : option.type === "submenu"
-          ? {
-              type: "submenu",
-              value: option.value,
-              icon: option.icon,
-              props: { open: false, items: option.items },
-            }
-          : {
-              type: "radio-group",
-              label: option.label,
-              items: option.items.map(({ value }) => ({ value })),
-            }
-      : {
-          value: option.value,
-          variant: option.variant,
-          endContent: option.endContent,
-          icon: option.icon,
-          description: option.description,
-          href: option.href,
-          target: option.target,
-          rel: option.rel,
-          hasCloseOnSelect: option.hasCloseOnSelect,
-        },
-  );
+const lookOf = (option: DropdownMenuCaseOption): DropdownMenuOption => {
+  if (!("type" in option)) {
+    const {
+      label: _label,
+      disabled: _disabled,
+      checked: _checked,
+      ...look
+    } = option;
+    return look;
+  }
+  switch (option.type) {
+    case "divider": {
+      return option;
+    }
+    case "submenu": {
+      return {
+        type: "submenu",
+        value: option.value,
+        icon: option.icon,
+        hasSpinner: option.hasSpinner,
+        props: { open: false, items: option.items },
+      };
+    }
+    case "radio-group": {
+      return {
+        type: "radio-group",
+        label: option.label,
+        items: option.items.map(({ value }) => ({ value })),
+      };
+    }
+    case "group": {
+      return {
+        type: "group",
+        title: option.title,
+        items: option.items.map(lookOf),
+      };
+    }
+    case "checkbox": {
+      return {
+        type: "checkbox",
+        value: option.value,
+        icon: option.icon,
+        description: option.description,
+        endContent: option.endContent,
+      };
+    }
+  }
+};
 
 const Message = UiSchema.TaggedEnum({
   RequestedMenu: { open: Schema.Boolean },
@@ -87,14 +112,14 @@ const HeldDropdownMenu = Html.component({
     return DropdownMenu(h, {
       props: {
         open: model.open,
-        items: rowsOf(props.items).map(
-          ({ value, label, disabled, checked }) => ({
+        items: props.items
+          .flatMap(rowsIn)
+          .map(({ value, label, disabled, checked }) => ({
             value,
             label,
             disabled,
             checked,
-          }),
-        ),
+          })),
         side: SIDE[props.placement ?? "below"],
         align: props.alignment ?? "start",
       },
@@ -102,7 +127,17 @@ const HeldDropdownMenu = Html.component({
         _tag === "RequestedOpen" || _tag === "RequestedClose"
           ? Message.RequestedMenu({ open: _tag === "RequestedOpen" })
           : undefined,
-      items: lookOf(props.items),
+      items: props.items.map(lookOf),
+      header: props.header,
+      footer: props.footer,
+      filterField:
+        props.filterFieldText === undefined
+          ? undefined
+          : {
+              label: props.filterFieldText,
+              query: "",
+              placeholder: props.filterFieldText,
+            },
       menuWidth: props.menuWidth,
       ...(props.button === undefined
         ? {

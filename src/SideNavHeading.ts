@@ -268,7 +268,7 @@ export type SideNavHeadingProps<M, R = never> = SideNavHeadingCommonProps<
     | {
         readonly headingHref?: undefined;
         /** The rows the whole heading opens, a `NavHeadingMenu`. */
-        readonly menu: NavHeadingMenuProps;
+        readonly menu: NavHeadingMenuProps<M, R>;
       }
   );
 
@@ -376,7 +376,7 @@ const railTooltip = <M, R>(
 const menuHeading = <M, R>(
   h: Html.H<M>,
   props: SideNavHeadingCommonProps<M, R>,
-  menu: NavHeadingMenuProps,
+  menu: NavHeadingMenuProps<M, R>,
   icon: View.Content<M, R> | null,
   endContent: View.Content<M, R> | null,
 ) =>

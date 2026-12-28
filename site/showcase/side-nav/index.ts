@@ -37,7 +37,7 @@ export const showcase: ShowcasePage = {
       id: "heading-menu",
       title: "Heading menu",
       description:
-        "The whole heading opens a NavHeadingMenu of links, here an organization switcher; the panel covers the heading and repeats it, and a press on that copy closes it.",
+        "The whole heading opens a NavHeadingMenu, here an organization switcher whose rows send a message, with a note and a link below them; the panel covers the heading and repeats it, and a press on that copy closes it.",
       file: "SideNavHeadingMenu",
     },
     {

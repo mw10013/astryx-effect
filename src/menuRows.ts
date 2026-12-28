@@ -3,18 +3,21 @@
 /**
  * The rows `DropdownMenu` and `ContextMenu` share, their look ported from
  * Astryx 0.7.35 `DropdownMenu/DropdownMenuItem.tsx`,
+ * `DropdownMenu/DropdownMenuCheckboxItem.tsx`,
  * `DropdownMenu/DropdownMenuRadioItem.tsx`,
+ * `DropdownMenu/DropdownMenuGroup.tsx`,
  * `DropdownMenu/DropdownMenuDivider.tsx`,
  * `DropdownMenu/menuRowCorners.stylex.ts` and
- * `Divider/Divider.tsx`, and drawn with the kit menu's `item`,
- * `radioGroup`, `radioItem` and `separator` parts. A row with an `href` is
- * the kit's `linkItem`, an anchor, so Enter follows it. A `submenu` row, its
- * look from `DropdownMenu/DropdownMenuSubMenu.tsx`, opens another kit `Menu`
- * beside it, whose `open` the caller holds as it holds the menu's own.
+ * `Divider/Divider.tsx`, and drawn with the kit menu's parts. A row with an
+ * `href` is the kit's `linkItem`, an anchor, so Enter follows it. A `submenu`
+ * row, its look from `DropdownMenu/DropdownMenuSubMenu.tsx`, opens another kit
+ * `Menu` beside it, whose `open` the caller holds as it holds the menu's own.
  *
- * Left out: a section of rows under a title; the radio's hover tint; the
- * press feedback a held finger paints; the submenu that takes its parent's
- * place on a phone, which here opens beside its row.
+ * Astryx's rows are children. The kit takes its items as data, so the rows are
+ * data too.
+ *
+ * Left out: the press feedback a held finger paints; the submenu that takes
+ * its parent's place on a phone, which here opens beside its row.
  */
 
 import { layerAnimations } from "@astryxdesign/core/Layer/layerAnimations.stylex";
@@ -38,10 +41,12 @@ import type * as KitContextMenu from "effect/ui/kit/ContextMenu";
 import * as KitMenu from "effect/ui/kit/Menu";
 import type * as View from "effect/ui/View";
 
+import { CheckboxIndicator } from "./CheckboxInput.ts";
 import type { Glyph } from "./glyph.ts";
 import { Icon } from "./Icon.ts";
 import type { IconName, NamespacedIconName } from "./icons.ts";
 import {
+  cssSize,
   elementOf,
   isRenderable,
   LAYER_GUTTER,
@@ -53,15 +58,29 @@ import {
 } from "./internal.ts";
 import { densityStyles, itemStyles } from "./Item.ts";
 import { layerViewportInset } from "./layerViewportInset.stylex.ts";
+import {
+  hasMenuPanel,
+  keepsMenuFocus,
+  menuPanel,
+  menuPanelProps,
+  type MenuPanelProps,
+} from "./menuPanel.ts";
 import { popoverPositionerStyles } from "./Popover.ts";
 import { RadioIndicator } from "./RadioList.ts";
+import { Spinner } from "./Spinner.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
+import { VisuallyHidden } from "./VisuallyHidden.ts";
 
 export type MenuSize = "sm" | "md" | "lg";
 
 /** One row: the kit item of this `value`, with Astryx's look. */
 export interface DropdownMenuItemData<M = never> {
   readonly value: string;
+  /**
+   * Drawn in place of the kit item's `label`, which typeahead still matches.
+   * It names the row, so keep the same words in it, and no controls.
+   */
+  readonly label?: View.Input<M> | undefined;
   /** `destructive` draws the label in the error color. */
   readonly variant?: "default" | "destructive" | undefined;
   /** Content after the label, such as a shortcut, which the caller styles. */
@@ -75,30 +94,45 @@ export interface DropdownMenuItemData<M = never> {
   /** The link's target; `_blank` adds `noopener noreferrer` to `rel`. */
   readonly target?: "_blank" | "_self" | undefined;
   readonly rel?: string | undefined;
-  /** Whether picking the row closes the menu; `true` when left out. */
+  /**
+   * Whether picking the row closes the menu. When left out, an action or a
+   * link does, and a checkbox or a radio row does not.
+   */
   readonly hasCloseOnSelect?: boolean | undefined;
+  /** StyleX styles merged after the row's own. */
+  readonly xstyle?: stylex.StyleXStyles | undefined;
 }
 
 export const DropdownMenuItemOmittedProps = {
-  label: { rule: "kit-owns-it", reason: "The kit item's `label`." },
   isDisabled: { rule: "kit-owns-it", reason: "The kit item's `disabled`." },
   onClick: {
     rule: "kit-owns-it",
     reason: "The menu's `Picked` event names the row by its `value`.",
   },
-  xstyle: {
-    rule: "out-of-scope",
-    reason: "No menu in the app restyles one row.",
+  ref: { rule: "react-runtime", reason: "A React ref." },
+} satisfies OmittedProps;
+
+export const DropdownMenuCheckboxItemOmittedProps = {
+  isDisabled: { rule: "kit-owns-it", reason: "The kit item's `disabled`." },
+  onChange: {
+    rule: "kit-owns-it",
+    reason: "The menu's `Picked` event, whose `checked` is the new state.",
   },
   ref: { rule: "react-runtime", reason: "A React ref." },
 } satisfies OmittedProps;
 
+export const DropdownMenuGroupOmittedProps = {
+  children: { rule: "kit-owns-it", reason: "`items`, the group's rows." },
+  className: { rule: "kit-owns-it", reason: "`xstyle` takes StyleX styles." },
+  style: { rule: "kit-owns-it", reason: "`xstyle` takes StyleX styles." },
+  ref: { rule: "react-runtime", reason: "A React ref." },
+} satisfies OmittedProps;
+
 export const DropdownMenuSubMenuOmittedProps = {
-  label: { rule: "kit-owns-it", reason: "The kit item's `label`." },
   isDisabled: { rule: "kit-owns-it", reason: "The kit item's `disabled`." },
   children: {
-    rule: "out-of-scope",
-    reason: "The compound rows; `items` lays out the data rows.",
+    rule: "kit-owns-it",
+    reason: "`items` lays out the rows, since the kit takes them as data.",
   },
   onOpenChange: {
     rule: "kit-owns-it",
@@ -110,15 +144,6 @@ export const DropdownMenuSubMenuOmittedProps = {
     rule: "out-of-scope",
     reason: "The drill-in; the kit's flyout is the one presentation.",
   },
-  hasSpinner: { rule: "out-of-scope", reason: "Rows that load late." },
-  menuWidth: { rule: "out-of-scope", reason: "Astryx's 160px least width." },
-  header: { rule: "out-of-scope", reason: "Content above the rows." },
-  footer: { rule: "out-of-scope", reason: "Content below the rows." },
-  xstyle: {
-    rule: "out-of-scope",
-    reason: "No menu in the app restyles one row.",
-  },
-  menuDataTestId: { rule: "out-of-scope", reason: "A test id." },
   ref: { rule: "react-runtime", reason: "A React ref." },
 } satisfies OmittedProps;
 
@@ -139,13 +164,47 @@ export interface DropdownMenuRadioGroupData<M = never> {
 }
 
 /**
+ * Astryx's `DropdownMenuCheckboxItem`: the kit's checkbox item of this
+ * `value`, checked when its kit item has `checked: true`. `Picked` reports the
+ * new state as `checked`.
+ */
+export interface DropdownMenuCheckboxItemData<M = never> extends Omit<
+  DropdownMenuItemData<M>,
+  "variant" | "href" | "target" | "rel"
+> {
+  readonly type: "checkbox";
+}
+
+/** Astryx's `DropdownMenuGroup`: rows under a title, which names the group. */
+export interface DropdownMenuGroupData<M = never> {
+  readonly type: "group";
+  /** Drawn above the rows, and no control; a group without one has no name. */
+  readonly title?: View.Input<M> | undefined;
+  readonly items: readonly DropdownMenuOption<M>[];
+  readonly xstyle?: stylex.StyleXStyles | undefined;
+}
+
+/**
+ * The caller's own content between rows, such as a note or a skeleton. No key
+ * reaches it, so it holds no control.
+ */
+export interface DropdownMenuContentData<M = never> {
+  readonly type: "content";
+  readonly content: View.Input<M>;
+}
+
+/**
  * Astryx's `DropdownMenuSubMenu`: the kit item of this `value`, which opens a
  * menu of its own beside it. `props` and `onEmit` are that menu's, the kit
  * `Menu`'s, and `items` lays out its rows.
  */
 export interface DropdownMenuSubMenuData<M = never>
   extends
-    Pick<DropdownMenuItemData<M>, "value" | "icon" | "description">,
+    Pick<
+      DropdownMenuItemData<M>,
+      "value" | "label" | "icon" | "description" | "xstyle"
+    >,
+    MenuPanelProps<M>,
     Pick<
       View.Child.Options<
         Omit<KitMenu.MenuProps, "parentItem">,
@@ -157,10 +216,22 @@ export interface DropdownMenuSubMenuData<M = never>
   readonly type: "submenu";
   /** The rows in order, with dividers; every kit item in order when left out. */
   readonly items?: readonly DropdownMenuOption<M>[] | undefined;
+  /** The submenu's least width, `160px` by default. Numbers are pixels. */
+  readonly menuWidth?: number | string | undefined;
+  /**
+   * Draws a spinner in place of the chevron, and says "Loading", while the
+   * submenu's rows load.
+   */
+  readonly hasSpinner?: boolean | undefined;
+  /** The `data-testid` of the submenu's `role="menu"` element. */
+  readonly menuDataTestId?: string | undefined;
 }
 
 export type DropdownMenuOption<M = never> =
   | DropdownMenuItemData<M>
+  | DropdownMenuCheckboxItemData<M>
+  | DropdownMenuGroupData<M>
+  | DropdownMenuContentData<M>
   | DropdownMenuSubMenuData<M>
   | DropdownMenuDividerData
   | DropdownMenuRadioGroupData<M>;
@@ -168,11 +239,19 @@ export type DropdownMenuOption<M = never> =
 /** The kit parts a menu's rows are drawn with, a `Menu`'s or a `ContextMenu`'s. */
 export type MenuRowParts = Pick<
   KitContextMenu.ContextMenuParts,
-  "item" | "linkItem" | "separator" | "radioGroup" | "radioItem"
+  | "item"
+  | "linkItem"
+  | "checkboxItem"
+  | "separator"
+  | "radioGroup"
+  | "radioItem"
+  | "group"
+  | "groupLabel"
 >;
 
-// Copied from Astryx 0.7.35 `DropdownMenu/DropdownMenuItem.tsx`; `radioRoot`
-// is `DropdownMenu/DropdownMenuRadioItem.tsx`'s `root`.
+// Copied from Astryx 0.7.35 `DropdownMenu/DropdownMenuItem.tsx`; `choiceRoot`
+// is the `root` of `DropdownMenu/DropdownMenuCheckboxItem.tsx` and
+// `DropdownMenu/DropdownMenuRadioItem.tsx`.
 const rowStyles = stylex.create({
   root: {
     boxSizing: "border-box",
@@ -184,6 +263,8 @@ const rowStyles = stylex.create({
     color: colorVars["--color-text-primary"],
     backgroundColor: {
       default: "transparent",
+      // Not Astryx's: with a filter field, focus stays there.
+      ":is([data-highlighted])": colorVars["--color-overlay-hover"],
       ":focus": `var(--_menu-row-focus-paint, ${colorVars["--color-overlay-hover"]})`,
       "@media (hover: hover)": {
         default: null,
@@ -199,11 +280,12 @@ const rowStyles = stylex.create({
     textAlign: "start",
     outlineOffset: `calc(-1 * ${focusVars["--focus-outline-width"]})`,
   },
-  radioRoot: {
+  choiceRoot: {
     width: "100%",
     color: colorVars["--color-text-primary"],
     backgroundColor: {
       default: "transparent",
+      ":is([data-highlighted])": colorVars["--color-overlay-hover"],
       ":focus": `var(--_menu-row-focus-paint, ${colorVars["--color-overlay-hover"]})`,
     },
     cursor: {
@@ -277,26 +359,29 @@ const radioGroupStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.35 `DropdownMenu/DropdownMenuSubMenu.tsx`: `menu`
-// and `popover` are its flyout, `caret` the row's chevron, and `mirror`
-// `DropdownMenu/menuDirectionMirror.stylex.ts`'s.
+// Copied from Astryx 0.7.35 `DropdownMenu/DropdownMenuGroup.tsx`.
+const groupStyles = stylex.create({
+  heading: {
+    paddingBlock: spacingVars["--spacing-1"],
+    paddingInline: spacingVars["--spacing-2"],
+    fontFamily: typographyVars["--font-family-body"],
+    fontSize: typeScaleVars["--text-supporting-size"],
+    lineHeight: typeScaleVars["--text-supporting-leading"],
+    color: colorVars["--color-text-secondary"],
+    userSelect: "none",
+  },
+});
+
+// Copied from Astryx 0.7.35 `DropdownMenu/DropdownMenuSubMenu.tsx` and
+// `DropdownMenu/menuDirectionMirror.stylex.ts`.
 const submenuStyles = stylex.create({
-  menu: {
-    boxSizing: "border-box",
-    display: "flex",
-    flexDirection: "column",
-    gap: spacingVars["--spacing-0-5"],
+  surface: {
     maxInlineSize: stylex.firstThatWorks(
       `calc(${layerViewportInset.maxInlineSize})`,
       `calc(${layerViewportInset.maxInlineSizeFallback})`,
     ),
-    maxHeight: stylex.firstThatWorks(
-      `min(300px, ${layerViewportInset.maxBlockSize})`,
-      `min(300px, ${layerViewportInset.maxBlockSizeFallback})`,
-    ),
     "--_dropdown-menu-radius": radiusVars["--radius-container"],
     "--_dropdown-menu-padding": spacingVars["--spacing-1"],
-    padding: spacingVars["--spacing-1"],
     borderRadius: "var(--_dropdown-menu-radius)",
     backgroundColor: colorVars["--color-background-popover"],
     boxShadow: shadowVars["--shadow-low"],
@@ -304,6 +389,17 @@ const submenuStyles = stylex.create({
     transitionProperty: "opacity",
     transitionDuration: durationVars["--duration-fast"],
     transitionTimingFunction: easeVars["--ease-standard"],
+  },
+  menu: {
+    boxSizing: "border-box",
+    display: "flex",
+    flexDirection: "column",
+    gap: spacingVars["--spacing-0-5"],
+    maxHeight: stylex.firstThatWorks(
+      `min(300px, ${layerViewportInset.maxBlockSize})`,
+      `min(300px, ${layerViewportInset.maxBlockSizeFallback})`,
+    ),
+    padding: spacingVars["--spacing-1"],
     outline: "none",
     WebkitTouchCallout: "none",
     userSelect: "none",
@@ -318,6 +414,9 @@ const submenuStyles = stylex.create({
       "160px",
     ),
   },
+  popoverCustomWidth: (width: string) => ({
+    minWidth: width,
+  }),
   caret: {
     display: "flex",
     alignItems: "center",
@@ -347,21 +446,6 @@ const dividerStyles = stylex.create({
   },
 });
 
-const isDivider = <M>(
-  option: DropdownMenuOption<M>,
-): option is DropdownMenuDividerData =>
-  "type" in option && option.type === "divider";
-
-const isRadioGroup = <M>(
-  option: DropdownMenuOption<M>,
-): option is DropdownMenuRadioGroupData<M> =>
-  "type" in option && option.type === "radio-group";
-
-const isSubmenu = <M>(
-  option: DropdownMenuOption<M>,
-): option is DropdownMenuSubMenuData<M> =>
-  "type" in option && option.type === "submenu";
-
 /** The row's icon, label, description and end content, in Item's cells. */
 const rowContent = <M>(
   h: Html.H<M>,
@@ -381,7 +465,9 @@ const rowContent = <M>(
     itemStyles.content,
     item.disabled === true && itemStyles.disabledContent,
   ]).children(
-    withStyleX(elementOf(h, "span"), itemStyles.label).children(item.label),
+    withStyleX(elementOf(h, "span"), itemStyles.label).children(
+      data.label ?? item.label,
+    ),
     isRenderable(data.description)
       ? withStyleX(elementOf(h, "span"), [
           itemStyles.description,
@@ -406,9 +492,10 @@ const ROW_BASE = [
   focusOutlineStyles.focusVisible,
 ];
 
-const radioRow = <M>(
+const choiceRow = <M>(
   h: Html.H<M>,
   menu: MenuRowParts,
+  kind: "checkbox" | "radio",
   item: KitMenu.MenuItem,
   data: DropdownMenuItemData<M>,
   size: MenuSize,
@@ -427,27 +514,32 @@ const radioRow = <M>(
     ),
     [
       ...ROW_BASE,
-      rowStyles.radioRoot,
+      rowStyles.choiceRoot,
       rowSizeStyles[size],
       cornerStyles.root,
       isDisabled && rowStyles.disabled,
+      data.xstyle,
     ],
   );
-  return menu.radioItem({ element, value: item.value }).children(
+  const indicator = {
+    state: isChecked ? "checked" : "unchecked",
+    isDisabled,
+    size: controlSize,
+  } as const;
+  const part = kind === "checkbox" ? menu.checkboxItem : menu.radioItem;
+  return part({
+    element,
+    value: item.value,
+    closeOnClick: data.hasCloseOnSelect,
+  }).children(
     withStyleX(
-      withThemeProps(
-        RadioIndicator(h, {
-          state: isChecked ? "checked" : "unchecked",
-          isDisabled,
-          size: controlSize,
-        }),
-        "dropdown-menu-radio",
-        {
-          size: controlSize,
-          checked: isChecked ? "checked" : undefined,
-          disabled: isDisabled ? "disabled" : undefined,
-        },
-      ),
+      kind === "checkbox"
+        ? CheckboxIndicator(h, indicator)
+        : withThemeProps(RadioIndicator(h, indicator), "dropdown-menu-radio", {
+            size: controlSize,
+            checked: isChecked ? "checked" : undefined,
+            disabled: isDisabled ? "disabled" : undefined,
+          }),
       [rowStyles.marker, indicatorFit[controlSize]],
     ),
     ...rowContent(h, item, data),
@@ -462,6 +554,7 @@ const actionLook = <B extends Styled<B>>(
     readonly isDestructive?: boolean;
     readonly isLink?: boolean;
     readonly isOpen?: boolean;
+    readonly xstyle: stylex.StyleXStyles | undefined;
   },
 ): B =>
   withStyleX(
@@ -485,6 +578,7 @@ const actionLook = <B extends Styled<B>>(
       state.isOpen === true && rowStyles.open,
       state.isDestructive === true && rowStyles.destructive,
       state.isDisabled && rowStyles.disabled,
+      state.xstyle,
     ],
   );
 
@@ -500,6 +594,7 @@ const actionRow = <M>(
     isDisabled,
     isDestructive: data.variant === "destructive",
     isLink: data.href !== undefined,
+    xstyle: data.xstyle,
   };
   const closeOnClick = data.hasCloseOnSelect ?? true;
   const row =
@@ -534,72 +629,117 @@ const submenuRow = <M>(
       // Astryx's `offset`, `--spacing-1`.
       sideOffset: 4,
       collisionPadding: LAYER_GUTTER,
-      ...data.props,
+      ...menuPanelProps(data.props, data),
       parentItem: item.value,
     },
     onEmit: data.onEmit,
-    view: (submenu) =>
-      withStyleX(elementOf(h, "div"), submenuStyles.wrapperContents).children(
-        menu
-          .item({
-            element: submenu.submenuTrigger(
-              actionLook(elementOf(h, "div"), size, {
-                isDisabled: item.disabled === true,
-                isOpen: submenu.open,
-              }),
+    view: (submenu) => {
+      const row = menu.item({
+        element: submenu.submenuTrigger(
+          actionLook(elementOf(h, "div"), size, {
+            isDisabled: item.disabled === true,
+            isOpen: submenu.open,
+            xstyle: data.xstyle,
+          }),
+        ),
+        value: item.value,
+      });
+      const surfaceLook = [
+        submenuStyles.surface,
+        surfaceEdgeStyles.edgeKeepingFocus,
+        layerAnimations.end,
+      ];
+      const surface = withThemeProps(elementOf(h, "div"), "dropdown-menu", {
+        presentation: "popover",
+      });
+      const { rows, pinned } = menuPanelRows(
+        h,
+        submenu,
+        menuPanelProps(data.props, data),
+        data,
+        size,
+      );
+      return withStyleX(
+        elementOf(h, "div"),
+        submenuStyles.wrapperContents,
+      ).children(
+        row.children(
+          ...rowContent(h, item, {
+            value: data.value,
+            label: data.label,
+            icon: data.icon,
+            description: data.description,
+            endContent: withStyleX(
+              elementOf(h, "span"),
+              submenuStyles.caret,
+            ).children(
+              data.hasSpinner === true
+                ? Spinner(h, { size: "sm" })
+                : withThemeProps(
+                    Icon(h, {
+                      icon: "chevronRight",
+                      size: "sm",
+                      color: "secondary",
+                      xstyle: submenuStyles.mirror,
+                    }),
+                    "dropdown-menu-indicator-icon",
+                    {},
+                  ),
             ),
-            value: item.value,
-          })
-          .children(
-            ...rowContent(h, item, {
-              value: data.value,
-              icon: data.icon,
-              description: data.description,
-              endContent: withStyleX(
-                elementOf(h, "span"),
-                submenuStyles.caret,
-              ).children(
-                withThemeProps(
-                  Icon(h, {
-                    icon: "chevronRight",
-                    size: "sm",
-                    color: "secondary",
-                    xstyle: submenuStyles.mirror,
-                  }),
-                  "dropdown-menu-indicator-icon",
-                  {},
-                ),
-              ),
-            }),
-          ),
+          }),
+        ),
+        // Screen readers announce only changes made after a live region is in
+        // the page.
+        data.hasSpinner !== undefined &&
+          VisuallyHidden(h, { as: "div" })
+            .attr("role", "status")
+            .children(data.hasSpinner && "Loading"),
         submenu
           .positioner(
             withStyleX(elementOf(h, "div"), [
               layerTextReset.reset,
               popoverPositionerStyles.base,
-              submenuStyles.popover,
+              data.menuWidth === undefined
+                ? submenuStyles.popover
+                : submenuStyles.popoverCustomWidth(cssSize(data.menuWidth)),
             ]),
           )
           .children(
-            submenu
-              .popup(
-                withStyleX(
-                  withThemeProps(elementOf(h, "div"), "dropdown-menu", {
-                    presentation: "popover",
+            hasMenuPanel(data)
+              ? withStyleX(surface, surfaceLook).children(
+                  menuPanel(h, submenu, data, {
+                    list: elementOf<M, "div">(h, "div").attr(
+                      "data-testid",
+                      data.menuDataTestId,
+                    ),
+                    listXstyle: submenuStyles.menu,
+                    rows,
+                    pinned,
                   }),
-                  [
-                    submenuStyles.menu,
-                    surfaceEdgeStyles.edgeKeepingFocus,
-                    layerAnimations.end,
-                  ],
-                ),
-              )
-              .children(
-                menuRows(h, submenu, data.props.items, data.items, size),
-              ),
+                )
+              : submenu
+                  .popup(withStyleX(surface, [submenuStyles.menu, surfaceLook]))
+                  .attr("data-testid", data.menuDataTestId)
+                  .children(rows),
           ),
-      ),
+      );
+    },
   });
+
+const dividerRow = <M>(h: Html.H<M>, menu: MenuRowParts) =>
+  menu
+    .separator(
+      withThemeProps(
+        withThemeProps(
+          withStyleX(elementOf(h, "div"), dividerStyles.root),
+          "divider",
+          { variant: "subtle", orientation: "horizontal" },
+        ),
+        "dropdown-menu-divider",
+        {},
+      ),
+    )
+    .children(withStyleX(elementOf(h, "div"), dividerStyles.line));
 
 /**
  * The menu's rows in Astryx's look: `options` in order, each row the kit
@@ -612,48 +752,155 @@ export const menuRows = <M>(
   items: readonly KitMenu.MenuItem[],
   options: readonly DropdownMenuOption<M>[] | undefined,
   size: MenuSize,
+  keyPrefix = "",
 ): View.Input<M> => {
   const byValue = new Map(items.map((item) => [item.value, item]));
-  const row = (data: DropdownMenuItemData<M>, radio: boolean) => {
+  const choice = (
+    kind: "checkbox" | "radio",
+    data: DropdownMenuItemData<M>,
+  ) => {
     const item = byValue.get(data.value);
-    if (item === undefined) return null;
-    return (
-      radio
-        ? radioRow(h, menu, item, data, size)
-        : actionRow(h, menu, item, data, size)
-    ).key(item.value);
+    return item === undefined
+      ? null
+      : choiceRow(h, menu, kind, item, data, size).key(item.value);
   };
-  const submenu = (data: DropdownMenuSubMenuData<M>) => {
-    const item = byValue.get(data.value);
-    return item === undefined ? null : submenuRow(h, menu, item, data, size);
+  const draw = (
+    option: DropdownMenuOption<M>,
+    key: string,
+  ): View.Content<M> | null => {
+    if (!("type" in option)) {
+      const item = byValue.get(option.value);
+      return item === undefined
+        ? null
+        : actionRow(h, menu, item, option, size).key(item.value);
+    }
+    switch (option.type) {
+      case "divider": {
+        return dividerRow(h, menu).key(`divider:${key}`);
+      }
+      case "content": {
+        return keepsMenuFocus(elementOf<M, "div">(h, "div"))
+          .key(`content:${key}`)
+          .children(option.content);
+      }
+      case "checkbox": {
+        return choice("checkbox", option);
+      }
+      case "radio-group": {
+        return menu
+          .radioGroup(withStyleX(elementOf(h, "div"), radioGroupStyles.group))
+          .key(`radio-group:${key}`)
+          .attr("aria-label", option.label)
+          .children(option.items.map((data) => choice("radio", data)));
+      }
+      case "group": {
+        const hasTitle = isRenderable(option.title);
+        const group = menu
+          .group({
+            element: withStyleX(elementOf(h, "div"), [option.xstyle]),
+            group: key,
+          })
+          .key(`group:${key}`);
+        return (
+          hasTitle ? group : group.attr("aria-labelledby", undefined)
+        ).children(
+          hasTitle &&
+            menu
+              .groupLabel({
+                element: withStyleX(
+                  withThemeProps(
+                    elementOf(h, "div"),
+                    "dropdown-menu-section-heading",
+                    {},
+                  ),
+                  groupStyles.heading,
+                ),
+                group: key,
+              })
+              .children(option.title),
+          option.items.map((inner, index) =>
+            draw(inner, `${key}.${String(index)}`),
+          ),
+        );
+      }
+      case "submenu": {
+        const item = byValue.get(option.value);
+        return item === undefined
+          ? null
+          : submenuRow(h, menu, item, option, size);
+      }
+    }
   };
   return (options ?? items.map(({ value }) => ({ value }))).map(
-    (option, index) =>
-      isDivider(option)
-        ? menu
-            .separator(
-              withThemeProps(
-                withThemeProps(
-                  withStyleX(elementOf(h, "div"), dividerStyles.root),
-                  "divider",
-                  { variant: "subtle", orientation: "horizontal" },
-                ),
-                "dropdown-menu-divider",
-                {},
-              ),
-            )
-            .key(`divider:${String(index)}`)
-            .children(withStyleX(elementOf(h, "div"), dividerStyles.line))
-        : isRadioGroup(option)
-          ? menu
-              .radioGroup(
-                withStyleX(elementOf(h, "div"), radioGroupStyles.group),
-              )
-              .key(`radio-group:${String(index)}`)
-              .attr("aria-label", option.label)
-              .children(option.items.map((data) => row(data, true)))
-          : isSubmenu(option)
-            ? submenu(option)
-            : row(option, false),
+    (option, index) => draw(option, `${keyPrefix}${String(index)}`),
   );
+};
+
+const valuesOf = <M>(
+  options: readonly DropdownMenuOption<M>[],
+): readonly string[] =>
+  options.flatMap((option) =>
+    "value" in option
+      ? [option.value]
+      : "items" in option
+        ? valuesOf(option.items)
+        : [],
+  );
+
+/** `options` and the rows in their groups that `isKept` keeps. */
+const keepRows = <M>(
+  options: readonly DropdownMenuOption<M>[],
+  isKept: (option: DropdownMenuOption<M>) => boolean,
+): readonly DropdownMenuOption<M>[] =>
+  options
+    .filter(isKept)
+    .map((option) =>
+      "type" in option && option.type === "group"
+        ? { ...option, items: keepRows(option.items, isKept) }
+        : option,
+    );
+
+const isDivider = <M>(option: DropdownMenuOption<M>) =>
+  "type" in option && option.type === "divider";
+
+/**
+ * A menu's rows, split into the scrolling `rows` and the `pinned` footer rows.
+ */
+export const menuPanelRows = <M>(
+  h: Html.H<M>,
+  menu: MenuRowParts,
+  props: Pick<KitMenu.MenuProps, "items" | "query" | "filter">,
+  {
+    items,
+    footerItems = [],
+  }: {
+    readonly items?: readonly DropdownMenuOption<M>[] | undefined;
+    readonly footerItems?: readonly DropdownMenuOption<M>[] | undefined;
+  },
+  size: MenuSize,
+) => {
+  const pinnedValues = new Set(valuesOf(footerItems));
+  const isFiltering =
+    props.filter !== null && (props.query ?? "").trim() !== "";
+  const draw = (
+    options: readonly DropdownMenuOption<M>[],
+    keyPrefix?: string,
+  ) =>
+    menuRows(
+      h,
+      menu,
+      props.items,
+      isFiltering ? keepRows(options, (option) => !isDivider(option)) : options,
+      size,
+      keyPrefix,
+    );
+  return {
+    rows: draw(
+      keepRows(
+        items ?? props.items.map(({ value }) => ({ value })),
+        (option) => !("value" in option && pinnedValues.has(option.value)),
+      ),
+    ),
+    pinned: draw(footerItems, "pinned."),
+  };
 };

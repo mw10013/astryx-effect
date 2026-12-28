@@ -11,8 +11,8 @@
  * each naming a kit item by its `value`; a `submenu` row opens a menu of its
  * own beside it.
  *
- * Left out: the bottom sheet; the header and footer regions; the press
- * model where a held finger drives the highlight.
+ * Left out: the bottom sheet; the press model where a held finger drives the
+ * highlight.
  */
 
 import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
@@ -42,8 +42,14 @@ import {
 } from "./internal.ts";
 import { layerViewportInset } from "./layerViewportInset.stylex.ts";
 import {
+  hasMenuPanel,
+  menuPanel,
+  menuPanelProps,
+  type MenuPanelProps,
+} from "./menuPanel.ts";
+import {
   type DropdownMenuOption,
-  menuRows,
+  menuPanelRows,
   type MenuSize,
 } from "./menuRows.ts";
 import {
@@ -53,12 +59,16 @@ import {
 } from "./Popover.ts";
 
 export type {
+  DropdownMenuCheckboxItemData,
+  DropdownMenuContentData,
   DropdownMenuDividerData,
+  DropdownMenuGroupData,
   DropdownMenuItemData,
   DropdownMenuOption,
   DropdownMenuRadioGroupData,
   DropdownMenuSubMenuData,
 } from "./menuRows.ts";
+export type { MenuFilterField } from "./menuPanel.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 import type { TooltipTrigger } from "./Tooltip.ts";
 
@@ -139,7 +149,10 @@ export type DropdownMenuButton<M> = Omit<ButtonLookProps<M>, "isLoading"> & {
 };
 
 /** The props that draw the menu, with Astryx's names. */
-export interface DropdownMenuLookProps<M, R = never> {
+export interface DropdownMenuLookProps<M, R = never> extends MenuPanelProps<
+  M,
+  R
+> {
   /** The built-in trigger; a `Button` labelled "Menu" when left out. */
   readonly button?: DropdownMenuButton<M> | undefined;
   /**
@@ -187,14 +200,6 @@ export const DropdownMenuOmittedProps = {
     rule: "kit-owns-it",
     reason: "The kit's `RequestedOpen` and `RequestedClose` events.",
   },
-  header: {
-    rule: "out-of-scope",
-    reason: "Content above the rows, which no menu in the app draws.",
-  },
-  footer: {
-    rule: "out-of-scope",
-    reason: "Content below the rows, which no menu in the app draws.",
-  },
   placement: { rule: "kit-owns-it", reason: "The kit's `props.side`." },
   alignment: { rule: "kit-owns-it", reason: "The kit's `props.align`." },
   onClick: {
@@ -202,8 +207,8 @@ export const DropdownMenuOmittedProps = {
     reason: "The kit's trigger handles the press; the caller has `Picked`.",
   },
   children: {
-    rule: "out-of-scope",
-    reason: "The compound rows; `items` lays out the data rows.",
+    rule: "kit-owns-it",
+    reason: "`items` lays out the rows, since the kit takes them as data.",
   },
 } satisfies OmittedProps;
 
@@ -266,11 +271,40 @@ export const dropdownMenuOfSize = <M, R = never>(
       // Astryx's `offset`, `--spacing-1`.
       sideOffset: 4,
       collisionPadding: LAYER_GUTTER,
-      ...props.props,
+      ...menuPanelProps(props.props, props),
     },
     onEmit: props.onEmit,
-    view: (menu) =>
-      withStyleX(elementOf(h, "div"), styles.wrapperContents).children(
+    view: (menu) => {
+      const maxHeight =
+        props.menuMaxHeight !== undefined &&
+        styles.menuMaxHeight(cssSize(props.menuMaxHeight));
+      const surface = withStyleX(
+        withThemeProps(elementOf(h, "div"), "popover", {}),
+        [
+          surfaceEdgeStyles.edgeWithFocusRing,
+          popoverStyles.contentWrapper,
+          popoverStyles.surface,
+          POPOVER_ENTRANCE[menu.side],
+          styles.popoverInMenubar,
+          props.menuWidth === undefined
+            ? styles.popoverMatchTrigger
+            : styles.popoverCustomWidth(cssSize(props.menuWidth)),
+        ],
+      );
+      const element = withThemeProps(
+        props.element ?? elementOf(h, "div"),
+        "dropdown-menu",
+        { presentation: "popover" },
+      );
+      const listXstyle = [styles.dropdown, maxHeight];
+      const { rows, pinned } = menuPanelRows(
+        h,
+        menu,
+        menuPanelProps(props.props, props),
+        props,
+        size,
+      );
+      return withStyleX(elementOf(h, "div"), styles.wrapperContents).children(
         props.renderTrigger === undefined
           ? builtInTrigger(h, props, menu)
           : props.renderTrigger({ trigger: menu.trigger, open: menu.open }),
@@ -282,37 +316,18 @@ export const dropdownMenuOfSize = <M, R = never>(
             ]),
           )
           .children(
-            withStyleX(withThemeProps(elementOf(h, "div"), "popover", {}), [
-              surfaceEdgeStyles.edgeWithFocusRing,
-              popoverStyles.contentWrapper,
-              popoverStyles.surface,
-              POPOVER_ENTRANCE[menu.side],
-              styles.popoverInMenubar,
-              props.menuWidth === undefined
-                ? styles.popoverMatchTrigger
-                : styles.popoverCustomWidth(cssSize(props.menuWidth)),
-            ]).children(
-              menu
-                .popup(
-                  withStyleX(
-                    withThemeProps(
-                      props.element ?? elementOf(h, "div"),
-                      "dropdown-menu",
-                      {
-                        presentation: "popover",
-                      },
-                    ),
-                    [
-                      styles.dropdown,
-                      props.menuMaxHeight !== undefined &&
-                        styles.menuMaxHeight(cssSize(props.menuMaxHeight)),
-                    ],
-                  ),
-                )
-                .children(
-                  menuRows(h, menu, props.props.items, props.items, size),
-                ),
+            surface.children(
+              hasMenuPanel(props)
+                ? menuPanel(h, menu, props, {
+                    list: element,
+                    listXstyle,
+                    maxHeight,
+                    rows,
+                    pinned,
+                  })
+                : menu.popup(withStyleX(element, listXstyle)).children(rows),
             ),
           ),
-      ),
+      );
+    },
   });

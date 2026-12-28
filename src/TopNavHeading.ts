@@ -141,7 +141,7 @@ export type TopNavHeadingProps<M, R = never> = TopNavHeadingCommonProps<M, R> &
     | {
         readonly headingHref?: undefined;
         /** The rows the whole heading opens, a `NavHeadingMenu`. */
-        readonly menu: NavHeadingMenuProps;
+        readonly menu: NavHeadingMenuProps<M, R>;
       }
   );
 
