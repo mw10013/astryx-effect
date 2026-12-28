@@ -132,7 +132,6 @@ export interface TextAreaLookProps extends FieldLookProps, TextEntryLookProps {
   readonly htmlMaxLength?: number | undefined;
   /** The native `spellcheck`; left out, the browser decides. */
   readonly hasSpellCheck?: boolean | undefined;
-  readonly hasAutoFocus?: boolean | undefined;
   /** The native `name`. */
   readonly htmlName?: string | undefined;
   /** The native `autocomplete`. */
@@ -290,7 +289,6 @@ export const TextArea = <M>(h: Html.H<M>, props: TextAreaProps<M>) => {
           .attr("autocomplete", props.autoComplete)
           .attr("spellcheck", props.hasSpellCheck?.toString())
           .attr("readonly", flag(isReadOnly))
-          .attr("autofocus", flag(props.hasAutoFocus === true))
           .attr("required", flag(isRequired))
           .attr("aria-describedby", describedBy),
       ).value(props.props.value);

@@ -13,12 +13,18 @@
       import * as UiSchema from "effect/ui/UiSchema";
 
       import { Dialog, DialogHeader } from "../../src/Dialog.ts";
+      import { TextArea } from "../../src/TextArea.ts";
+      import { TextInput } from "../../src/TextInput.ts";
       import { mount } from "../mount.ts";
 
       const Message = UiSchema.TaggedEnum({
         RequestedOpen: {},
         RequestedClose: {},
       });
+
+      const initialFocus = new URLSearchParams(location.search).get(
+        "initialFocus",
+      );
 
       const Page = Html.component({
         name: "Page",
@@ -44,7 +50,24 @@
               },
               (dialog) => [
                 DialogHeader(h, dialog, { title: "Rename", hasClose: true }),
-                h.input.attr("aria-label", "Name"),
+                TextInput(h, {
+                  key: "name",
+                  label: "Name",
+                  props: { value: "" },
+                  element:
+                    initialFocus === "input"
+                      ? dialog.initialFocus(h.input)
+                      : undefined,
+                }),
+                TextArea(h, {
+                  key: "notes",
+                  label: "Notes",
+                  props: { value: "" },
+                  element:
+                    initialFocus === "textarea"
+                      ? dialog.initialFocus(h.textarea)
+                      : undefined,
+                }),
               ],
             ),
           ),
