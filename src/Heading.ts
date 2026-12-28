@@ -35,6 +35,7 @@ import {
   type ElementOf,
   type OmittedProps,
   sharedOmissions,
+  styleNamed,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
@@ -145,7 +146,7 @@ export const Heading = <M, L extends HeadingLevel>(
       weight: props.weight,
     }),
     [
-      colorStyles[color],
+      styleNamed(colorStyles, color, "primary"),
       type === undefined ? sizeByLevelStyles[level] : sizeByTypeStyles[type],
       type !== undefined && defaultWeightByTypeStyles[type],
       props.weight !== undefined && weightStyles[props.weight],

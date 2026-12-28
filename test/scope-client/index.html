@@ -1,0 +1,37 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Scope</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module">
+      import * as Effect from "effect/Effect";
+      import * as Layer from "effect/Layer";
+      import * as HtmlHydrate from "effect/ui/html/HtmlHydrate";
+      import * as HtmlServer from "effect/ui/html/HtmlServer";
+
+      import { App, runs } from "./app.ts";
+
+      const container = document.querySelector("#app");
+      const { html, state } = await Effect.runPromise(
+        HtmlServer.renderToHtml(App, {}),
+      );
+      container.innerHTML = html;
+      const served = [...container.querySelectorAll("*")];
+      for (const name of Object.keys(runs)) delete runs[name];
+      globalThis.scopeTest = {
+        runs,
+        kept: () => served.filter((node) => node.isConnected).length,
+        served: served.length,
+      };
+      HtmlHydrate.hydrate(
+        App,
+        {},
+        container,
+        JSON.parse(HtmlServer.serializeState(state)),
+      ).pipe(Layer.launch, Effect.runFork);
+    </script>
+  </body>
+</html>

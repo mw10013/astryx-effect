@@ -81,6 +81,7 @@ import {
   markdownPlaces,
 } from "./markdownPlaces.ts";
 import { closeUnfinished, fadeNewWords } from "./markdownStreaming.ts";
+import { scoped, scopeReads } from "./scope.ts";
 import { StreamingText } from "./StreamingText.ts";
 import { truncatedTextStyles } from "./textDirection.ts";
 
@@ -571,6 +572,7 @@ const CopyableCode = Html.component({
   model: Schema.Struct({ copyStatus: CopyStatus }),
   message: CodeMessage,
   restore: false,
+  reads: scopeReads,
 }).make({
   init: () => ({ copyStatus: "idle" as const }),
   update: {
@@ -582,7 +584,8 @@ const CopyableCode = Html.component({
       ),
     ChangedCopyStatus: ($, { status }) => $.evolve({ copyStatus: status }),
   },
-  view: (h, { copyStatus }) => {
+  view: (own, { copyStatus }) => {
+    const h = scoped(own);
     const { code, language, isDiff, minWidth, isCentered } = h.props;
     return CodeBlock(h, {
       code,

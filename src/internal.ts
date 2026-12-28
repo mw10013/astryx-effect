@@ -83,6 +83,18 @@ export const withThemeProps = <B extends Styled<B>>(
   return element.class(stableClassName(component)).attrs(data);
 };
 
+/** A built-in name's style, or `fallback`'s for a name a theme adds. */
+export const styleNamed = <K extends string, V>(
+  styles: Readonly<Record<K, V>>,
+  name: string,
+  fallback?: NoInfer<K>,
+): V | undefined =>
+  Object.hasOwn(styles, name)
+    ? styles[name as K]
+    : fallback === undefined
+      ? undefined
+      : styles[fallback];
+
 /** Astryx's `isRenderable`, but `[]`, which Astryx draws, draws nothing. */
 export const isRenderable = (input: unknown): boolean =>
   input !== undefined &&

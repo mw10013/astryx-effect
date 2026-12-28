@@ -75,6 +75,7 @@ import {
 import { PowerSearchSheet } from "./PowerSearchSheet.ts";
 import type { Suggestion } from "./powerSearchSuggestions.ts";
 import { PowerSearchToken } from "./PowerSearchToken.ts";
+import { scoped, scopeReads } from "./scope.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 import { Tokenizer } from "./Tokenizer.ts";
 import { typeaheadItem } from "./Typeahead.ts";
@@ -274,6 +275,7 @@ const HeldPowerSearch = Html.component({
   events: PowerSearchEvents,
   slots: ["endContent"],
   restore: false,
+  reads: scopeReads,
 }).make({
   init: () => ({
     text: "",
@@ -448,7 +450,8 @@ const HeldPowerSearch = Html.component({
         ),
       ),
   ],
-  view: (h, model) => {
+  view: (own, model) => {
+    const h = scoped(own);
     const { config, filters, isDisabled, isReadOnly, look } = h.props;
     const { components, timezoneID } = look;
     const maxLength = look.maxTokenLength ?? DEFAULT_TOKEN_LENGTH;

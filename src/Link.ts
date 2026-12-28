@@ -36,6 +36,7 @@ import {
   type OmittedProps,
   relFor,
   sharedOmissions,
+  styleNamed,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
@@ -212,7 +213,7 @@ export const Link = <M, R = never>(
     [
       focusOutlineStyles.focusVisible,
       styles.base,
-      linkColorStyles[color],
+      styleNamed(linkColorStyles, color),
       !isDisabled && interactionOverlayStyles.pressedBackgroundColor,
       props.hasUnderline === true && styles.hasUnderline,
       props.isStandalone === true && styles.standalone,
@@ -235,13 +236,13 @@ export const Link = <M, R = never>(
           download === true ? "" : download === false ? undefined : download,
         )
         .attr("referrerpolicy", props.referrerPolicy);
+  const isPaintedByRoot = color in linkColorStyles;
   return located.children(
     Text(h, {
       type: props.type ?? "body",
       size: props.size,
       weight: props.weight,
-      // Every color the root paints, the label inherits.
-      color: "inherit",
+      color: isPaintedByRoot ? "inherit" : color,
       display: props.display ?? "inline",
       maxLines,
       xstyle: styles.label,

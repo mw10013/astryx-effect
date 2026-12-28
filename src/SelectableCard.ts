@@ -34,6 +34,7 @@ import {
   focusOwnerStyles,
   stretchedStyles,
 } from "./focusOwner.ts";
+import { indicatorOf } from "./indicators.ts";
 import {
   elementOf,
   isRenderable,
@@ -181,7 +182,7 @@ export interface SelectableCardLookProps<M> {
   readonly label: string;
   /**
    * Draws the indicator at the card's start, hidden from assistive
-   * technology: a `CheckboxIndicator` by default. `() => null` draws none.
+   * technology: the theme's checkbox by default. `() => null` draws none.
    */
   readonly renderIndicator?:
     | ((props: SelectableCardIndicatorProps) => View.Input<M>)
@@ -244,7 +245,10 @@ export const SelectableCard = <M, R = never>(
       const state = isSelected ? "checked" : "unchecked";
       const indicator =
         props.renderIndicator === undefined
-          ? CheckboxIndicator(h, { state, isDisabled })
+          ? (indicatorOf(h, "checkbox") ?? CheckboxIndicator)(h, {
+              state,
+              isDisabled,
+            })
           : props.renderIndicator({ state, isDisabled });
       return Card(h, {
         width: props.width,

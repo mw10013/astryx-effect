@@ -41,6 +41,7 @@ import {
   type PowerSearchFilter,
 } from "./powerSearchConfig.ts";
 import { searchItems } from "./powerSearchSuggestions.ts";
+import { scoped, scopeReads } from "./scope.ts";
 import { Selector } from "./Selector.ts";
 import { fieldOf, type TableColumn } from "./tableColumns.ts";
 import { filterStyles, headerControlStyles } from "./tableStyles.ts";
@@ -513,6 +514,7 @@ const TableFilterControl = Html.component({
   message: TableFilterMessage,
   events: TableFilterEvents,
   restore: false,
+  reads: scopeReads,
 }).make({
   init: () => ({
     open: false,
@@ -572,7 +574,8 @@ const TableFilterControl = Html.component({
           ),
         ]
       : [],
-  view: (h, { open, draft, refused, query, today }) => {
+  view: (own, { open, draft, refused, query, today }) => {
+    const h = scoped(own);
     const { header, filter, value, isInline } = h.props;
     const label = `Filter ${header}`;
     const shown =

@@ -1,0 +1,48 @@
+/**
+ * Watches what can change the paint around an element: its ancestors'
+ * attributes, the reader's color scheme and transitions that end.
+ */
+
+import * as Effect from "effect/Effect";
+import * as Queue from "effect/Queue";
+import * as Stream from "effect/Stream";
+
+export const PREFERS_DARK = "(prefers-color-scheme: dark)";
+
+/** `read` now, and again each time the look around `element` may differ. */
+export const readsOfLook = <A>(
+  element: HTMLElement,
+  read: () => A,
+): Stream.Stream<A> =>
+  Stream.callback<A>((queue) =>
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        const offer = () => {
+          Queue.offerUnsafe(queue, read());
+        };
+        const media = matchMedia(PREFERS_DARK);
+        const attributes = new MutationObserver(offer);
+        for (
+          let node = element.parentElement;
+          node !== null;
+          node = node.parentElement
+        ) {
+          attributes.observe(node, { attributes: true });
+        }
+        // A background that fades in has its color only once it ends.
+        const { ownerDocument } = element;
+        const onTransition = ({ target }: Event) => {
+          if (target instanceof Node && target.contains(element)) offer();
+        };
+        media.addEventListener("change", offer);
+        ownerDocument.addEventListener("transitionend", onTransition);
+        offer();
+        return () => {
+          attributes.disconnect();
+          media.removeEventListener("change", offer);
+          ownerDocument.removeEventListener("transitionend", onTransition);
+        };
+      }),
+      (stop) => Effect.sync(stop),
+    ),
+  ).pipe(Stream.changes);

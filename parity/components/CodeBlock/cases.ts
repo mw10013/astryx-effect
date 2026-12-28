@@ -1,3 +1,5 @@
+import { dracula } from "@astryxdesign/core/theme/syntax";
+
 import type { CodeBlockProps as PortCodeBlockProps } from "#astryx-effect/CodeBlock.ts";
 import type { Case, Node } from "#parity/cases.ts";
 import { W } from "#parity/shared/cases.ts";
@@ -144,6 +146,11 @@ export const cases: readonly Case[] = [
     width: WIDE,
     node: codeBlock({ container: "section" }),
   },
+  ...(["card", "section"] as const).map((container) => ({
+    id: `codeblock-syntax-theme-${container}`,
+    width: WIDE,
+    node: codeBlock({ syntaxTheme: dracula, container }),
+  })),
   {
     id: "codeblock-end-content",
     width: WIDE,

@@ -308,6 +308,24 @@ const PORTS = [
     unlisted: ["key"],
   },
   {
+    name: "Theme",
+    file: "Theme.ts",
+    unlisted: ["key", "view"],
+    args: "unknown",
+  },
+  {
+    name: "MediaTheme",
+    file: "MediaTheme.ts",
+    unlisted: ["key", "view"],
+    args: "unknown",
+  },
+  {
+    name: "SyntaxTheme",
+    file: "SyntaxTheme.ts",
+    unlisted: ["key", "view"],
+    args: "unknown",
+  },
+  {
     name: "Banner",
     file: "Banner.ts",
     args: "unknown",

@@ -27,6 +27,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { elementOf, withStyleX, withThemeProps } from "./internal.ts";
 import { LOCALE } from "./locale.ts";
 import { NumberInput } from "./NumberInput.ts";
+import { scoped, scopeReads } from "./scope.ts";
 import { VisuallyHidden } from "./VisuallyHidden.ts";
 
 const COARSE = "@media (pointer: coarse)";
@@ -176,6 +177,7 @@ export const PageBox = Html.component({
   message: PageBoxMessage,
   events: UiSchema.TaggedEnum({ WentToPage: { page: Schema.Number } }),
   restore: false,
+  reads: scopeReads,
 }).make({
   init: ({ props }) => ({ value: props.page }),
   onPropsChange: (before, after) =>
@@ -192,7 +194,8 @@ export const PageBox = Html.component({
         : settled.emit({ _tag: "WentToPage", page: next });
     },
   },
-  view: (h, { value }) => {
+  view: (own, { value }) => {
+    const h = scoped(own);
     const { totalPages, label, size, isDisabled } = h.props;
     const text = (theme: string) =>
       withStyleX(withThemeProps(elementOf(h, "span"), theme, { size }), [

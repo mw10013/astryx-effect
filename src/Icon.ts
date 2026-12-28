@@ -4,7 +4,7 @@
  * Astryx's `Icon`, ported from Astryx 0.7.35 `Icon/Icon.tsx`, in its two
  * modes. A `Glyph`, any icon library's `<svg>` read with `svg`, draws as that
  * `<svg>` with its own paint and Astryx's size, color and theme attributes.
- * A name, such as `close`, draws the glyph `glyphOf` resolves as Astryx's
+ * A name, such as `close`, draws the glyph `themeGlyphOf` resolves as Astryx's
  * `IconFromRegistry` does: a sized `<span>` around a 1em `<svg>`. The colors
  * and the registry sizes are copied, since Astryx keeps them private; the
  * component sizes are its exported `iconSizeStyles`.
@@ -13,6 +13,7 @@
  * out. Effect UI has no such context, so the caller names the size.
  */
 
+import type { IconVariant } from "@astryxdesign/core/Icon";
 import {
   type IconSize,
   iconSizeStyles,
@@ -23,7 +24,11 @@ import type * as Html from "effect/ui/html/Html";
 
 import type { fallbackIcons } from "./fallbackIcons.ts";
 import { drawGlyph, type Glyph } from "./glyph.ts";
-import { glyphOf, type IconName, type NamespacedIconName } from "./icons.ts";
+import {
+  type IconName,
+  type NamespacedIconName,
+  themeGlyphOf,
+} from "./icons.ts";
 import {
   classOf,
   elementOf,
@@ -33,6 +38,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 
+export type { IconVariant, IconVariantMap } from "@astryxdesign/core/Icon";
 export type { IconSize } from "@astryxdesign/core/Icon/IconSize.stylex";
 
 // Copied from Astryx 0.7.35 `Icon/Icon.tsx`.
@@ -119,6 +125,11 @@ export interface IconProps<
   /** `md` by default. */
   readonly size?: IconSize | undefined;
   /**
+   * A name's alternate artwork, which the theme's function for that name
+   * draws. The app adds its theme's `iconVariants` to `IconVariantMap`.
+   */
+  readonly variant?: IconVariant | undefined;
+  /**
    * The accessible name of an icon that means something on its own. Without
    * one, the icon is decorative and hidden from assistive tech.
    */
@@ -128,11 +139,6 @@ export interface IconProps<
 }
 
 export const IconOmittedProps = {
-  variant: {
-    rule: "out-of-scope",
-    reason:
-      "A name's alternate artwork; no shipping theme lists `iconVariants`.",
-  },
   className: sharedOmissions.className,
   style: sharedOmissions.style,
   ref: sharedOmissions.ref,
@@ -177,6 +183,9 @@ const drawName = <M>(h: Html.H<M>, props: IconProps, glyph: Glyph) => {
     );
 };
 
+const drawNothing = <M>(h: Html.H<M>) =>
+  elementOf(h, "span").attr("hidden", "");
+
 /** A glyph, or a name's glyph, with Astryx's size, color and theme attributes. */
 export function Icon<M>(
   h: Html.H<M>,
@@ -198,6 +207,8 @@ export function Icon<M>(
 export function Icon<M>(h: Html.H<M>, props: IconProps) {
   const { icon } = props;
   if (typeof icon !== "string") return drawComponent(h, { ...props, icon });
-  const glyph = glyphOf(icon);
-  return glyph === undefined ? null : drawName(h, props, glyph);
+  const { size = "md", variant } = props;
+  const glyph = themeGlyphOf(h, icon, { size, variant });
+  if (glyph === undefined) return null;
+  return glyph === null ? drawNothing(h) : drawName(h, props, glyph);
 }

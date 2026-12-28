@@ -47,6 +47,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { LightboxZoom, type ZoomTransform } from "./lightboxZoom.ts";
+import { mediaSurface } from "./mediaSurface.ts";
 import { Text } from "./Text.ts";
 import { VisuallyHidden } from "./VisuallyHidden.ts";
 
@@ -296,15 +297,6 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.35 `theme/MediaThemeSurface.tsx`: the box that puts the
-// controls and the caption on the dark media surface, which draws nothing.
-const mediaStyles = stylex.create({
-  root: {
-    display: "contents",
-    color: colorVars["--color-text-primary"],
-  },
-});
-
 // Copied from Astryx 0.7.35 `utils/rtlStyles.ts`.
 const rtlStyles = stylex.create({
   mirror: {
@@ -509,129 +501,120 @@ export const Lightbox = <M>(h: Html.H<M>, props: LightboxProps<M>) => {
           dialog.portal(h.div)?.children(
             dialog.backdrop(withStyleX(elementOf(h, "div"), styles.backdrop)),
             popup.children(
-              withStyleX(elementOf(h, "div"), mediaStyles.root)
-                .attr("data-astryx-media", "dark")
-                .children(
-                  withStyleX(elementOf(h, "div"), styles.container).children(
+              mediaSurface(elementOf(h, "div"), "dark").children(
+                withStyleX(elementOf(h, "div"), styles.container).children(
+                  withStyleX(elementOf(h, "div"), styles.chromeLayer).children(
+                    control(styles.closeButton, CLOSE_LABEL, "close", {
+                      element: dialog.close(h.button),
+                    }),
+                    isGallery &&
+                      control(
+                        [styles.navButton, styles.navPrev],
+                        PREVIOUS_LABEL,
+                        "chevronLeft",
+                        {
+                          props: {
+                            disabled: !canPrev,
+                            focusableWhenDisabled: true,
+                          },
+                          onPress: step(-1),
+                        },
+                      ),
+                  ),
+                  withStyleX(elementOf(h, "div"), styles.mediaGroup).children(
                     withStyleX(
                       elementOf(h, "div"),
-                      styles.chromeLayer,
+                      styles.imageWrapper,
                     ).children(
-                      control(styles.closeButton, CLOSE_LABEL, "close", {
-                        element: dialog.close(h.button),
-                      }),
-                      isGallery &&
-                        control(
-                          [styles.navButton, styles.navPrev],
-                          PREVIOUS_LABEL,
-                          "chevronLeft",
-                          {
-                            props: {
-                              disabled: !canPrev,
-                              focusableWhenDisabled: true,
-                            },
-                            onPress: step(-1),
-                          },
-                        ),
-                    ),
-                    withStyleX(elementOf(h, "div"), styles.mediaGroup).children(
-                      withStyleX(
-                        elementOf(h, "div"),
-                        styles.imageWrapper,
-                      ).children(
-                        withStyleX(elementOf(h, "div"), styles.track).children(
-                          withStyleX(elementOf(h, "div"), styles.page)
-                            .key(`${String(index)}:${item.src}`)
-                            .onMount(swipe(isZoomed))
-                            .children(
-                              (photoZoom?.stage(box) ?? box).children(
-                                media(item, photoZoom),
-                              ),
-                              hasCaptionBand &&
-                                withStyleX(elementOf(h, "div"), [
-                                  styles.captionBand,
-                                  caption === undefined &&
-                                    styles.captionBandBare,
-                                ]).children(
-                                  caption !== undefined &&
+                      withStyleX(elementOf(h, "div"), styles.track).children(
+                        withStyleX(elementOf(h, "div"), styles.page)
+                          .key(`${String(index)}:${item.src}`)
+                          .onMount(swipe(isZoomed))
+                          .children(
+                            (photoZoom?.stage(box) ?? box).children(
+                              media(item, photoZoom),
+                            ),
+                            hasCaptionBand &&
+                              withStyleX(elementOf(h, "div"), [
+                                styles.captionBand,
+                                caption === undefined && styles.captionBandBare,
+                              ]).children(
+                                caption !== undefined &&
+                                  withStyleX(
+                                    elementOf(h, "div"),
+                                    styles.captionInBand,
+                                  ).children(
                                     withStyleX(
                                       elementOf(h, "div"),
-                                      styles.captionInBand,
+                                      styles.captionBody,
                                     ).children(
-                                      withStyleX(
-                                        elementOf(h, "div"),
-                                        styles.captionBody,
-                                      ).children(
-                                        dialog
-                                          .description(
-                                            Text(h, {
-                                              as: "p",
-                                              type: "body",
-                                              maxLines: 2,
-                                              xstyle: [
-                                                styles.caption,
-                                                styles.captionClamped,
-                                              ],
-                                            }),
-                                          )
-                                          .children(caption),
-                                      ),
+                                      dialog
+                                        .description(
+                                          Text(h, {
+                                            as: "p",
+                                            type: "body",
+                                            maxLines: 2,
+                                            xstyle: [
+                                              styles.caption,
+                                              styles.captionClamped,
+                                            ],
+                                          }),
+                                        )
+                                        .children(caption),
                                     ),
-                                ),
-                            ),
-                          zoom !== undefined &&
-                            withStyleX(zoom.button(elementOf(h, "button")), [
-                              styles.zoomButton,
-                              focusOutlineStyles.focusVisible,
-                              styles.zoomButtonFocusInset,
-                            ]).attr("aria-label", ZOOM_LABEL),
-                        ),
+                                  ),
+                              ),
+                          ),
+                        zoom !== undefined &&
+                          withStyleX(zoom.button(elementOf(h, "button")), [
+                            styles.zoomButton,
+                            focusOutlineStyles.focusVisible,
+                            styles.zoomButtonFocusInset,
+                          ]).attr("aria-label", ZOOM_LABEL),
                       ),
-                    ),
-                    withStyleX(
-                      elementOf(h, "div"),
-                      styles.chromeLayer,
-                    ).children(
-                      isGallery &&
-                        control(
-                          [styles.navButton, styles.navNext],
-                          NEXT_LABEL,
-                          "chevronRight",
-                          {
-                            props: {
-                              disabled: !canNext,
-                              focusableWhenDisabled: true,
-                            },
-                            onPress: step(1),
-                          },
-                        ),
-                      isGallery &&
-                        Text(h, {
-                          as: "div",
-                          type: "body",
-                          color: "inherit",
-                          xstyle: [
-                            styles.counter,
-                            styles.counterBacking,
-                            styles.onDark,
-                          ],
-                        }).children(
-                          `${String(index + 1)} / ${String(items.length)}`,
-                        ),
                     ),
                   ),
-                  isGallery &&
-                    VisuallyHidden(h, { as: "p" })
-                      .attr("aria-live", "polite")
-                      .children(position(item, index, items.length)),
-                  zoom !== undefined &&
-                    VisuallyHidden(h, { as: "p" })
-                      .attr("aria-live", "polite")
-                      .children(
-                        zoom.hasZoomChanged &&
-                          (isZoomed ? ZOOMED_IN : ZOOMED_OUT),
+                  withStyleX(elementOf(h, "div"), styles.chromeLayer).children(
+                    isGallery &&
+                      control(
+                        [styles.navButton, styles.navNext],
+                        NEXT_LABEL,
+                        "chevronRight",
+                        {
+                          props: {
+                            disabled: !canNext,
+                            focusableWhenDisabled: true,
+                          },
+                          onPress: step(1),
+                        },
                       ),
+                    isGallery &&
+                      Text(h, {
+                        as: "div",
+                        type: "body",
+                        color: "inherit",
+                        xstyle: [
+                          styles.counter,
+                          styles.counterBacking,
+                          styles.onDark,
+                        ],
+                      }).children(
+                        `${String(index + 1)} / ${String(items.length)}`,
+                      ),
+                  ),
                 ),
+                isGallery &&
+                  VisuallyHidden(h, { as: "p" })
+                    .attr("aria-live", "polite")
+                    .children(position(item, index, items.length)),
+                zoom !== undefined &&
+                  VisuallyHidden(h, { as: "p" })
+                    .attr("aria-live", "polite")
+                    .children(
+                      zoom.hasZoomChanged &&
+                        (isZoomed ? ZOOMED_IN : ZOOMED_OUT),
+                    ),
+              ),
             ),
           ),
         );

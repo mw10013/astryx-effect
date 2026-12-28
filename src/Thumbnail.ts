@@ -57,6 +57,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { scoped, scopeReads } from "./scope.ts";
 import { Skeleton } from "./Skeleton.ts";
 import { Spinner } from "./Spinner.ts";
 import { Tooltip, type TooltipTrigger } from "./Tooltip.ts";
@@ -370,12 +371,14 @@ const Picture = Html.component({
   model: Schema.Struct({ failedSrc: Schema.NullOr(Schema.String) }),
   message: PictureMessage,
   restore: false,
+  reads: scopeReads,
 }).make({
   init: () => ({ failedSrc: null }),
   update: {
     FailedImage: ($, { src }) => $.evolve({ failedSrc: () => src }),
   },
-  view: (h, model) => {
+  view: (own, model) => {
+    const h = scoped(own);
     const { src, alt, loading } = h.props;
     if (model.failedSrc === src) return placeholder(h);
     return withStyleX(elementOf(h, "span"), styles.contents).children(

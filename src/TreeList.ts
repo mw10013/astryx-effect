@@ -8,8 +8,7 @@
  * The kit has no tree, so the port owns which rows are expanded, starting
  * from each item's `isExpanded`, and the one row in the tab order.
  *
- * Left out: the animated layout, the touch presentation, typeahead, and a
- * theme's own disclosure mark.
+ * Left out: the animated layout, the touch presentation, and typeahead.
  */
 
 import {
@@ -41,6 +40,7 @@ import type * as View from "effect/ui/View";
 
 import { stretchedStyles } from "./focusOwner.ts";
 import { Icon } from "./Icon.ts";
+import { indicatorOf } from "./indicators.ts";
 import {
   elementOf,
   type ElementOf,
@@ -743,6 +743,7 @@ const drawRow = <M, R>(
             .attr("rel", relFor(item.target, undefined))
       : span([styles.content]).children(...texts);
 
+  const themeDisclosure = indicatorOf(h, "tree-disclosure");
   const toggle = withThemeProps(
     withStyleX(elementOf(h, "button"), [
       styles.chevronButton,
@@ -757,15 +758,21 @@ const drawRow = <M, R>(
     .attr("aria-label", "Toggle children")
     .attr("aria-disabled", isDisabled ? "true" : undefined)
     .children(
-      Icon(h, {
-        icon: "chevronRight",
-        size: "sm",
-        color: "inherit",
-        xstyle: [
-          styles.chevronSvg,
-          isOpen ? styles.chevronExpanded : styles.chevronCollapsed,
-        ],
-      }),
+      themeDisclosure === undefined
+        ? Icon(h, {
+            icon: "chevronRight",
+            size: "sm",
+            color: "inherit",
+            xstyle: [
+              styles.chevronSvg,
+              isOpen ? styles.chevronExpanded : styles.chevronCollapsed,
+            ],
+          })
+        : withStyleX(elementOf(h, "span"), styles.chevronSvg)
+            .attr("aria-hidden", "true")
+            .children(
+              themeDisclosure(h, { state: isOpen ? "expanded" : "collapsed" }),
+            ),
     );
 
   const indent = `${String(level)} * var(--tree-list-indent)`;
