@@ -19,10 +19,10 @@ import {
 const Search = svg(SearchSvg);
 
 // Without `onUpdate`, which each host wires on its own, the caller's
-// element and the StyleX styles.
+// elements and the StyleX styles.
 type TextInputProps = Omit<
   PortTextInputProps<never>,
-  "onUpdate" | "element" | "containerXstyle" | "controlXstyle"
+  "onUpdate" | "element" | "clearElement" | "containerXstyle" | "controlXstyle"
 >;
 
 declare module "#parity/cases.ts" {
@@ -113,6 +113,21 @@ export const cases: readonly Case[] = [
     id: "text-input-placeholder",
     width: W,
     node: textInput({ props: { value: "" }, placeholder: "Full name" }),
+  },
+  ...TEXT_INPUT_SIZES.map((size) => ({
+    id: `text-input-clear-size-${size}`,
+    width: W,
+    node: textInput({ size, hasClear: true }),
+  })),
+  {
+    id: "text-input-clear-status",
+    width: W,
+    node: textInput({ ...textInputStatus("error", "Taken"), hasClear: true }),
+  },
+  {
+    id: "text-input-clear-empty",
+    width: W,
+    node: textInput({ hasClear: true, props: { value: "" } }),
   },
   {
     id: "text-input-disabled",

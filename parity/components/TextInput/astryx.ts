@@ -9,15 +9,18 @@ import {
   toAstryxTextInputProps,
 } from "#parity/shared/astryx.ts";
 
-const toProps = ({ startIcon, ...props }: NodeOf<"TextInput">["props"]) => ({
+const toAstryxProps = ({ props }: NodeOf<"TextInput">) => ({
   ...toAstryxTextInputProps(props),
-  startIcon: startIcon === undefined ? undefined : glyphComponent(startIcon),
+  startIcon:
+    props.startIcon === undefined || typeof props.startIcon === "string"
+      ? props.startIcon
+      : glyphComponent(props.startIcon),
 });
 
 export const renderers: Renderers = {
   TextInput: (node) =>
     createElement(loose(TextInput), {
-      ...toProps(node.props),
+      ...toAstryxProps(node),
       onChange: () => undefined,
     }),
 };
@@ -26,7 +29,7 @@ export const renderers: Renderers = {
 const LiveTextInput = ({ node }: { readonly node: NodeOf<"TextInput"> }) => {
   const [value, setValue] = useState(node.props.props.value ?? "");
   return createElement(loose(TextInput), {
-    ...toProps(node.props),
+    ...toAstryxProps(node),
     value,
     onChange: setValue,
   });

@@ -23,6 +23,8 @@ import type * as Html from "effect/ui/html/Html";
 import type * as Field from "effect/ui/kit/Field";
 import * as Input from "effect/ui/kit/Input";
 
+import { clearButton } from "./clearButton.ts";
+import { makeClearFocus } from "./clearFocus.ts";
 import {
   attachedStatusIcon,
   type FieldControl,
@@ -37,9 +39,11 @@ import {
 } from "./fieldParts.ts";
 import type { Glyph } from "./glyph.ts";
 import { Icon } from "./Icon.ts";
+import type { IconName } from "./icons.ts";
 import type { InputGroupMember } from "./inputGroupMember.ts";
 import {
   elementOf,
+  type ElementOf,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -137,8 +141,10 @@ export interface TextInputLookProps extends FieldLookProps, TextEntryLookProps {
   /** Sets the native `readonly`: shown at full opacity, not editable. */
   readonly isReadOnly?: boolean | undefined;
   readonly placeholder?: string | undefined;
-  /** A glyph drawn before the text. */
-  readonly startIcon?: Glyph | undefined;
+  /** The glyph before the text, such as `svg(Search)`, or a registry name. */
+  readonly startIcon?: Glyph | IconName | undefined;
+  /** A button that empties the field and focuses it, drawn while it has text. */
+  readonly hasClear?: boolean | undefined;
   /** The native `name`. */
   readonly htmlName?: string | undefined;
   /** The native `autocomplete`. */
@@ -163,6 +169,11 @@ export interface TextInputBehaviorProps<M> {
    * `Dialog`'s `initialFocus`. `h.input` when left out.
    */
   readonly element?: Input.InputElement<M> | undefined;
+  /**
+   * The clear button's own builder, such as the kit combobox's `clear` part,
+   * which handles its press; `hasClear` draws it in place of the field's.
+   */
+  readonly clearElement?: ElementOf<M, "button"> | undefined;
   /**
    * The `InputGroup` the input sits in, which its members callback hands
    * over. The group then draws the label, description and message, and the
@@ -205,10 +216,6 @@ export const TextInputOmittedProps = {
     rule: "out-of-scope",
     reason: "A tooltip beside the label, which no caller in the app shows.",
   },
-  hasClear: {
-    rule: "out-of-scope",
-    reason: "The button inside the field that clears it.",
-  },
   containerClassName: {
     rule: "kit-owns-it",
     reason: "`containerXstyle` takes StyleX styles.",
@@ -227,6 +234,8 @@ export const TextInputOmittedProps = {
   },
 } satisfies OmittedProps;
 
+const TextInputFocus = makeClearFocus("AstryxTextInput");
+
 const flag = (on: boolean) => (on ? "" : undefined);
 
 /**
@@ -238,16 +247,19 @@ const flag = (on: boolean) => (on ? "" : undefined);
 export const TextInput = <M>(h: Html.H<M>, props: TextInputProps<M>) => {
   const inputSize = props.size ?? props.inputGroup?.size ?? "md";
   const isReadOnly = props.isReadOnly === true;
-  const box = ({
-    control,
-    status,
-    isAttached,
-    isDisabled,
-    isRequired,
-    describedBy,
-    name,
-    boxXstyle,
-  }: FieldControl) => {
+  const box = (
+    {
+      control,
+      status,
+      isAttached,
+      isDisabled,
+      isRequired,
+      describedBy,
+      name,
+      boxXstyle,
+    }: FieldControl,
+    clear: ElementOf<M, "button"> | undefined,
+  ) => {
     const input = Input.Input(h, {
       element: control(
         withTextEntry(
@@ -290,6 +302,11 @@ export const TextInput = <M>(h: Html.H<M>, props: TextInputProps<M>) => {
       props.startIcon !== undefined &&
         Icon(h, { icon: props.startIcon, size: "sm", color: "secondary" }),
       input,
+      clear !== undefined &&
+        props.props.value !== "" &&
+        !isDisabled &&
+        !isReadOnly &&
+        clearButton(h, `Clear ${props.label}`, clear),
       attachedStatusIcon(h, status, isAttached),
     );
   };
@@ -300,6 +317,18 @@ export const TextInput = <M>(h: Html.H<M>, props: TextInputProps<M>) => {
     props: props.props,
     error: props.error,
     inputGroup: props.inputGroup,
-    control: box,
+    control: (field) =>
+      props.hasClear !== true || props.clearElement !== undefined
+        ? box(field, props.hasClear === true ? props.clearElement : undefined)
+        : TextInputFocus(h, {
+            key: props.key,
+            view: (focus) =>
+              box(
+                { ...field, control: (b) => focus.target(field.control(b)) },
+                focus
+                  .clear(h.button)
+                  .on("click", () => props.onUpdate?.({ value: "" })),
+              ),
+          }),
   });
 };

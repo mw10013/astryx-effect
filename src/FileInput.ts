@@ -33,8 +33,8 @@ import type * as Field from "effect/ui/kit/Field";
 import * as KitFileDrop from "effect/ui/kit/FileDrop";
 import type * as View from "effect/ui/View";
 
+import { clearButton } from "./clearButton.ts";
 import { makeClearFocus } from "./clearFocus.ts";
-import { clearButton } from "./DateInput.ts";
 import {
   attachedStatusIcon,
   type FieldLookProps,
