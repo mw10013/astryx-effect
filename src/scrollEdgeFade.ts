@@ -54,7 +54,6 @@ const styles = stylex.create({
 
 export const scrollEdgeFade = styles.fade;
 
-/** Turns the fade off at one edge, where something pinned covers it. */
 export const scrollEdgeFadeOff = stylex.create({
   start: { "--_scroll-fade-start": "0px" },
   end: { "--_scroll-fade-end": "0px" },

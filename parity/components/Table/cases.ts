@@ -16,7 +16,6 @@ import {
 import type { Case, Node } from "#parity/cases.ts";
 import { LONG, W } from "#parity/shared/cases.ts";
 
-/** A row; a tree's branch holds its child rows in `children`. */
 export type TableCaseRow = Readonly<
   Record<string, string | number | readonly TableCaseRow[]>
 >;
@@ -50,19 +49,15 @@ type TableFeature =
   | "getRowXstyle"
   | "accessibility";
 
-/** Each feature as data, which both hosts turn into their own config. */
 export interface TableCaseFeatures {
-  /** Rows under headings, by the field `by`. */
   readonly groups?:
     | {
         readonly by: string;
         readonly collapsed?: readonly string[] | undefined;
         readonly order?: readonly string[] | undefined;
-        /** Draws the group's name alone, through `renderGroupHeader`. */
         readonly hasCustomHeading?: boolean | undefined;
       }
     | undefined;
-  /** Child rows under `children`. */
   readonly tree?:
     | {
         readonly expandedKeys: readonly string[];
@@ -71,12 +66,10 @@ export interface TableCaseFeatures {
         readonly hasExpandAllControl?: boolean | undefined;
       }
     | undefined;
-  /** A panel under a row, which shows the row's `detail`. */
   readonly expansion?:
     | {
         readonly expandedKeys: readonly string[];
         readonly panelVariant?: "transparent" | "muted" | undefined;
-        /** The rows without a panel. */
         readonly plainIds?: readonly string[] | undefined;
       }
     | undefined;
@@ -86,7 +79,6 @@ export interface TableCaseFeatures {
         readonly startFrom?: number | undefined;
       }
     | undefined;
-  /** The marks of the rows that have one, by the row's `id`. */
   readonly status?: Readonly<Record<string, TableRowStatusMark>> | undefined;
   readonly sticky?: TableStickyColumns | undefined;
 }
@@ -114,7 +106,6 @@ type TableProps = Omit<
     readonly unselectableIds?: readonly string[] | undefined;
   };
 
-/** A row's field as text, "" for a field it lacks. */
 export const textOf = (row: TableCaseRow, key: string) => {
   const value = row[key];
   return typeof value === "string" || typeof value === "number"
@@ -122,7 +113,6 @@ export const textOf = (row: TableCaseRow, key: string) => {
     : "";
 };
 
-/** Whether a case needs the hosts' table with every feature. */
 export const isControlled = (props: TableProps) =>
   [
     props.sort,
@@ -297,7 +287,6 @@ const PEOPLE_COLUMNS: readonly TableCaseColumn[] = [
   { key: "team", header: "Team", width: pixel(112) },
   { key: "seats", header: "Seats", width: pixel(72), align: "end" },
 ];
-/** Columns wide enough that a pinned one always has others to cover. */
 const WIDE_COLUMNS: readonly TableCaseColumn[] = [
   { key: "name", header: "Name", width: pixel(140), sortable: true },
   { key: "team", header: "Team", width: pixel(160), sortable: true },
@@ -415,8 +404,8 @@ const featureCases: readonly Case[] = [
   {
     id: "table-groups-selection-index-status",
     width: 480,
-    // In group order: the port numbers rows as they show, Astryx as given.
     node: people({
+      // In group order: the port numbers rows as they show, Astryx as given.
       data: PEOPLE.toSorted((a, b) =>
         textOf(b, "team").localeCompare(textOf(a, "team")),
       ),

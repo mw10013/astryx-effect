@@ -6,10 +6,8 @@
 
 export interface TableGroupRow<T> {
   readonly _tag: "Group";
-  /** Unique among the table's rows of every kind, unlike an item's own key. */
   readonly key: string;
   readonly group: string;
-  /** The group's root items, whether or not it is collapsed. */
   readonly items: readonly T[];
   readonly isExpanded: boolean;
   readonly level: number;
@@ -23,16 +21,12 @@ export interface TableItemRow<T> {
   readonly _tag: "Item";
   readonly key: string;
   readonly item: T;
-  /** The item's place among the item rows shown, from 0. */
   readonly index: number;
   readonly level: number;
-  /** The tree row or group heading above it. */
   readonly parentKey: string | null;
   readonly posInSet: number;
   readonly setSize: number;
-  /** Whether its tree branch is open; `undefined` on a leaf. */
   readonly isExpanded: boolean | undefined;
-  /** Whether its detail panel is open; `undefined` without one. */
   readonly isPanelOpen: boolean | undefined;
   readonly parity: "odd" | "even";
 }
@@ -42,7 +36,6 @@ export interface TablePanelRow<T> {
   readonly key: string;
   readonly item: T;
   readonly level: number;
-  /** The row it opens under. */
   readonly parentKey: string;
 }
 
@@ -77,7 +70,6 @@ const itemRowKey = (key: string) => `item:${key}`;
 const groupRowKey = (group: string) => `group:${group}`;
 const panelRowKey = (key: string) => `panel:${key}`;
 
-/** Every item of `data`, with its descendants, whether or not a row shows it. */
 export const tableItems = <T>(
   data: readonly T[],
   getChildren?: (item: T) => readonly T[] | undefined,

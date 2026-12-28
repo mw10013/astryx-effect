@@ -109,10 +109,7 @@ const inPadding = (cell: HTMLElement, x: number, y: number) => {
 
 /**
  * Ported from Astryx 0.7.35 `Table/plugins/sortable/useTableSortable.tsx`'s
- * cell press, through `hooks/useClickableContainer.ts`'s proxy: a click on a
- * sortable header cell outside its controls clicks the cell's Sort button,
- * Shift kept, so it sorts as the button does. A click in the cell's padding
- * counts only from a finger, whose target the padding grows.
+ * cell press, through `hooks/useClickableContainer.ts`'s proxy.
  */
 export const SortCell = Mount.makeStream(
   "TableSortCell",
@@ -164,11 +161,7 @@ export const SortCell = Mount.makeStream(
   },
 );
 
-/**
- * The sort a press on `sortKey`'s heading asks for, Astryx's `handleClick`:
- * a plain press sorts by that column alone; an `additive` one, Shift with
- * multi-sort on, turns or drops the column in place, or adds it last.
- */
+/** Astryx's `handleClick`. */
 const nextSort = (
   sort: TableSortState,
   sortKey: string,
@@ -258,14 +251,12 @@ export const sortTableTree = <T extends object>(
   );
 };
 
-/** A sortable heading: its label, then the button that sorts by it. */
 export const sortHeading = <M, T extends object, R>(
   h: Html.H<M>,
   options: {
     readonly sortable: TableSortable<M>;
     readonly sortKey: string;
     readonly column: TableColumn<T, M, R>;
-    /** Tells this table's ids from another's in the same component. */
     readonly keyed: (name: string) => string;
     readonly labelId: string;
   },

@@ -5,16 +5,14 @@
  * `Table/BaseTable.tsx` and its cells and rows. Column widths are Astryx's
  * own, from `@astryxdesign/core/Table/utils`.
  *
- * The kit has no table, so the behavior is `tableBehavior.ts`'s, a headless
- * component in the kit's style. Each Astryx plugin is a prop that holds its
- * config, and passing it turns the feature on. The caller's Model holds the
- * sort, filters, selection and what is open; each callback turns the next
- * value into the caller's message. `ComposedTable` draws a table by hand.
+ * Each Astryx plugin is a prop that holds its config, and passing it turns the
+ * feature on. The caller's Model holds the sort, filters, selection and what is
+ * open; each callback turns the next value into the caller's message.
+ * `ComposedTable` draws a table by hand.
  *
  * `data` is drawn in the order given. Derive it with `filterTableData` or
  * `filterTableTree`, then `sortTableData` or `sortTableTree`; the table then
- * groups it, flattens its trees and adds the open panels, and every feature
- * reads that one list of rows. So all of them combine.
+ * groups it, flattens its trees and adds the open panels.
  *
  * Differences from Astryx: select-all covers every item of `data`, inside
  * closed groups and branches too; `virtualization` measures rows, so it works
@@ -274,7 +272,6 @@ export const TableOmittedProps = {
 
 type Feature = "status" | "index" | "expansion" | "selection";
 
-/** A column as the table draws it: the caller's, or a feature's own. */
 interface DrawnColumn<T, M, R> {
   readonly key: string;
   readonly width?: ColumnWidth | undefined;
@@ -453,6 +450,7 @@ export const Table = <M, T extends object, R = never>(
       return panelToggle(h, {
         isOpen: isPanelOpen,
         rowLabel: panels.getRowLabel?.(item),
+        isBesideTree: tree !== undefined,
         panelId: panelId(key),
         onToggle: togglePanel(panels, key),
       });
@@ -846,7 +844,6 @@ export const Table = <M, T extends object, R = never>(
       })),
       mode,
       isWindowed: windowing !== undefined,
-      canLoadMore: false,
     },
     onEmit: {
       RequestedToggle: ({ key }) => {
@@ -869,7 +866,6 @@ export const Table = <M, T extends object, R = never>(
             )
           : undefined;
       },
-      RequestedMore: () => undefined,
     },
     view: (held) => {
       const region = scrollRegion(h, props, {

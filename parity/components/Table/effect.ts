@@ -24,7 +24,6 @@ const TableCaseMessage = UiSchema.TaggedEnum({
   Toggled: {},
 });
 
-/** A table whose controls send messages that change nothing. */
 const ControlledTable = Html.component({
   name: "ControlledTable",
   props: Schema.Struct({ node: Schema.Unknown }),

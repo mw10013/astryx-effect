@@ -46,7 +46,6 @@ const CONTACTS = [
 ];
 
 const styles = stylex.create({
-  // Beside each other where both fit, else the details go under the table.
   list: { flexBasis: 320, flexGrow: 2, minWidth: 0 },
   details: { flexBasis: 240, flexGrow: 1 },
 });

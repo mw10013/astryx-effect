@@ -2,9 +2,7 @@
 
 /**
  * A `Table`'s columns: what a caller writes for one, and the width and pinned
- * place each gets. The header, the table's minimum width and the pinned
- * offsets read the same widths, so a resized column moves the ones pinned
- * beside it.
+ * place each gets.
  */
 
 import {
@@ -81,9 +79,7 @@ export interface TableStickyColumns {
 
 export interface TableColumnPin {
   readonly side: "start" | "end";
-  /** How far from that edge it sticks. */
   readonly offset: string;
-  /** Whether it is the pinned column next to the ones that scroll. */
   readonly isEdge: boolean;
 }
 
@@ -98,11 +94,6 @@ export interface TableColumnLayout {
   readonly minWidth: string;
 }
 
-/**
- * Lays out `columns` in order. A pinned column sticks where the ones before it
- * end while the table overflows; Astryx adds up their minimum widths, which a
- * proportional column can be wider than, so its columns can overlap.
- */
 export const layOutColumns = (
   columns: readonly {
     readonly key: string;

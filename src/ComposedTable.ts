@@ -98,7 +98,7 @@ export const ComposedTable = <M, R = never>(
 ): View.Child<M, Types.NoInfer<R>> =>
   HeldTable(h, {
     key: props.key,
-    props: { rows: [], mode: "table", isWindowed: false, canLoadMore: false },
+    props: { rows: [], mode: "table", isWindowed: false },
     onEmit: () => undefined,
     view: (held) =>
       held

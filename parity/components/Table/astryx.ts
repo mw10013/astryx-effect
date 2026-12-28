@@ -93,7 +93,6 @@ const NO_SELECTION_CHANGE = () => undefined;
 
 const idOf = (row: TableCaseRow) => textOf(row, "id");
 
-/** A table whose plugins draw the case's features and do nothing on a press. */
 const ControlledTable = ({
   sort,
   isMultiSortEnabled,

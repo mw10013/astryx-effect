@@ -171,11 +171,9 @@ const treeToggle = <M>(
       }),
     );
 
-/** A tree column's cell: the row's indent, its toggle, then `content`. */
 export const treeCell = <M, R>(
   h: Html.H<M>,
   options: {
-    /** The row's depth in its tree, from 0. */
     readonly depth: number;
     readonly indent: TableTreeIndent | undefined;
     readonly isExpanded: boolean | undefined;
@@ -204,7 +202,6 @@ export const treeCell = <M, R>(
   );
 };
 
-/** A tree column's heading with the toggle of every branch before it. */
 export const expandAllHeading = <M, R>(
   h: Html.H<M>,
   options: {
@@ -232,6 +229,8 @@ export const panelToggle = <M>(
   options: {
     readonly isOpen: boolean;
     readonly rowLabel: string | undefined;
+    /** The tree's toggle in the same row already has the row's name. */
+    readonly isBesideTree: boolean;
     readonly panelId: string;
     readonly onToggle: M;
   },
@@ -242,7 +241,12 @@ export const panelToggle = <M>(
   ])
     .attr("type", "button")
     .attr("data-expansion-toggle", "")
-    .attr("aria-label", toggleName(options.isOpen, options.rowLabel))
+    .attr(
+      "aria-label",
+      options.isBesideTree
+        ? `${options.isOpen ? "Hide" : "Show"} details of ${options.rowLabel ?? "row"}`
+        : toggleName(options.isOpen, options.rowLabel),
+    )
     .attr("aria-expanded", options.isOpen ? "true" : "false")
     .attr("aria-controls", options.isOpen ? options.panelId : undefined)
     .on("click", options.onToggle)

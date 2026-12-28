@@ -1,8 +1,7 @@
 /**
  * What a `Table` does, apart from its look: one tab stop and arrow keys over
- * its rows in grid mode, presses on rows, the scroll region's tab stop and
- * edges, and when to load more rows. The kit has no table, so this follows
- * its shape: the caller owns every value, and the Model holds only focus and
+ * its rows in grid mode, presses on rows, and the scroll region's tab stop
+ * and edges. The caller owns every value, and the Model holds only focus and
  * measurements.
  *
  * `row` goes on before `VirtualList`'s `item` part. That part's `forward` hook
@@ -19,7 +18,6 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Html from "effect/ui/html/Html";
-import * as HtmlMount from "effect/ui/html/HtmlMount";
 import * as ListNavigation from "effect/ui/kit/ListNavigation";
 import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
@@ -31,10 +29,8 @@ const HeldRow = Schema.Struct({
   key: Schema.String,
   level: Schema.Number,
   parentKey: Schema.NullOr(Schema.String),
-  /** Its place in its set, `null` on a detail panel. */
   posInSet: Schema.NullOr(Schema.Number),
   setSize: Schema.NullOr(Schema.Number),
-  /** Whether the rows under it show, `null` where none can. */
   isExpanded: Schema.NullOr(Schema.Boolean),
 });
 
@@ -63,16 +59,11 @@ const Edges = Schema.Struct({
 const TableModel = Schema.Struct({
   hasFocus: Schema.Boolean,
   active: Schema.NullOr(Schema.String),
-  /** The active row's place, for the row that takes over when it goes. */
   activeIndex: Schema.Number,
-  /** The row that takes the focus once it is in the page. */
   pending: Schema.NullOr(Schema.String),
   scrollTo: Schema.NullOr(Virtualizer.ScrollTo),
   moves: Schema.Number,
   edges: Schema.NullOr(Edges),
-  isEndVisible: Schema.Boolean,
-  /** How many rows there were at the last load the scroll asked for. */
-  loadedAt: Schema.NullOr(Schema.Number),
 });
 
 const TableMessage = UiSchema.TaggedEnum({
@@ -84,19 +75,13 @@ const TableMessage = UiSchema.TaggedEnum({
   PressedRow: { key: Schema.String, isKeyboard: Schema.Boolean },
   PressedSelect: { key: Schema.String },
   MeasuredEdges: { edges: Edges },
-  SawEnd: { isVisible: Schema.Boolean },
-  PressedMore: {},
 });
 type TableMessage = typeof TableMessage.Type;
 
 export const TableEvents = UiSchema.TaggedEnum({
-  /** Left or Right on a row that opens, to close or open it. */
   RequestedToggle: { key: Schema.String },
-  /** A click on a row outside its controls, or Enter on it. */
   Pressed: { key: Schema.String, isKeyboard: Schema.Boolean },
-  /** Space on a row that can be selected. */
   RequestedSelect: { key: Schema.String },
-  RequestedMore: {},
 });
 
 const ROW = "data-table-row";
@@ -127,16 +112,14 @@ const PRESSED_INPUTS = new Set([
   "submit",
 ]);
 
-/** Whether a control takes the arrows, Home and End for itself. */
-const isEditable = (control: HTMLElement) =>
+const ownsArrowKeys = (control: HTMLElement) =>
   EDITABLE_ROLES.has(control.getAttribute("role") ?? "") ||
   control.isContentEditable ||
   control instanceof HTMLTextAreaElement ||
   control instanceof HTMLSelectElement ||
   (control instanceof HTMLInputElement && !PRESSED_INPUTS.has(control.type));
 
-/** The row of `table` itself that holds `node`, outside the layers it opens. */
-const rowOf = (table: Element, node: EventTarget | null) => {
+const ownRowOf = (table: Element, node: EventTarget | null) => {
   if (!(node instanceof Element)) return null;
   const row = node.closest<HTMLElement>(`[${ROW}]`);
   if (row === null || row.closest("table") !== table) return null;
@@ -155,7 +138,7 @@ const indexOf = (row: HTMLElement) =>
 const controlsOf = (table: Element, row: Element) =>
   [...row.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
     (control) =>
-      rowOf(table, control) === row &&
+      ownRowOf(table, control) === row &&
       !control.matches(":disabled") &&
       control.checkVisibility(),
   );
@@ -169,10 +152,6 @@ const NAVIGATION: Readonly<Record<string, Move>> = {
   PageUp: "previousPage",
 };
 
-/**
- * Keeps the controls in the table's rows out of the tab order, whoever drew
- * them, and gives back each one's own `tabindex` at the end.
- */
 const untabControls = (table: HTMLElement) => {
   const own = new Map<HTMLElement, string | null>();
   const untab = (root: Element) => {
@@ -183,7 +162,7 @@ const untabControls = (table: HTMLElement) => {
       if (!(control instanceof HTMLElement) || control.hasAttribute(ROW))
         continue;
       const tabindex = control.getAttribute("tabindex");
-      if (tabindex === "-1" || rowOf(table, control) === null) continue;
+      if (tabindex === "-1" || ownRowOf(table, control) === null) continue;
       own.set(control, tabindex);
       control.setAttribute("tabindex", "-1");
     }
@@ -214,15 +193,13 @@ const untabControls = (table: HTMLElement) => {
   };
 };
 
-/** Takes the focus of a removed control, which would go to the page. */
-const focusViewport = (within: Element) => {
+const recoverLostFocus = (within: Element) => {
   const viewport = within.closest<HTMLElement>(`[${VIEWPORT}]`);
   if (viewport === null || document.activeElement !== document.body) return;
   if (!viewport.hasAttribute("tabindex")) viewport.tabIndex = -1;
   viewport.focus({ preventScroll: true });
 };
 
-/** The message a key on a grid's row sends; `null` once it is handled. */
 const pressKey = (
   table: HTMLElement,
   row: HTMLElement,
@@ -257,11 +234,11 @@ const pressKey = (
   if (event.isComposing || event.altKey || event.metaKey) return null;
   if (!isOnRow && event.key === "Escape") return focus(row);
   if (event.key === "Tab") {
-    return at !== -1 && controls.some(isEditable)
+    return at !== -1 && controls.some(ownsArrowKeys)
       ? focus(controls[at + (event.shiftKey ? -1 : 1)])
       : null;
   }
-  if (event.shiftKey || (!isOnRow && isEditable(target))) return null;
+  if (event.shiftKey || (!isOnRow && ownsArrowKeys(target))) return null;
   if (event.ctrlKey) {
     return event.key === "Home" || event.key === "End"
       ? move(event.key === "Home" ? "first" : "last")
@@ -320,7 +297,7 @@ const FollowRows = Mount.makeStream(
               table.addEventListener(
                 "click",
                 (event) => {
-                  const row = rowOf(table, event.target);
+                  const row = ownRowOf(table, event.target);
                   if (
                     row === null ||
                     event.defaultPrevented ||
@@ -342,7 +319,7 @@ const FollowRows = Mount.makeStream(
               table.addEventListener(
                 "keydown",
                 (event) => {
-                  const row = rowOf(table, event.target);
+                  const row = ownRowOf(table, event.target);
                   if (row !== null && !event.defaultPrevented)
                     send(pressKey(table, row, event));
                 },
@@ -351,7 +328,7 @@ const FollowRows = Mount.makeStream(
               table.addEventListener(
                 "focusin",
                 (event) => {
-                  const row = rowOf(table, event.target);
+                  const row = ownRowOf(table, event.target);
                   if (row !== null)
                     send(
                       TableMessage.FocusedRow({
@@ -365,13 +342,13 @@ const FollowRows = Mount.makeStream(
               table.addEventListener(
                 "focusout",
                 ({ target, relatedTarget }) => {
-                  if (rowOf(table, relatedTarget) !== null) return;
+                  if (ownRowOf(table, relatedTarget) !== null) return;
                   // A row that is being removed is still connected here.
                   queueMicrotask(() => {
                     if (!(target instanceof Element)) return;
                     if (target.isConnected) send(TableMessage.LeftRows());
                     else if (table.querySelector(`[${ROW}]`) === null)
-                      focusViewport(table);
+                      recoverLostFocus(table);
                   });
                 },
                 { signal },
@@ -397,13 +374,11 @@ const FollowRows = Mount.makeStream(
     ),
 );
 
-/** Focuses a row, and scrolls to it unless its `VirtualList` does. */
 const FocusRow = Mount.make("AstryxTable.FocusRow", {}, (row: HTMLElement) =>
   Effect.sync(() => {
     row.focus({ preventScroll: true });
     const viewport = row.closest(`[${VIEWPORT}]`);
     if (viewport === null) return;
-    // The first row alone would leave the header scrolled away.
     if (indexOf(row) === 0) viewport.scrollTop = 0;
     if (viewport.hasAttribute(WINDOWED)) return;
     const { scrollLeft } = viewport;
@@ -432,7 +407,7 @@ const MeasureEdges = Mount.makeStream(
       Effect.acquireRelease(
         Effect.sync(() => {
           const measure = () => {
-            // A hidden box has no size, and it keeps the edges it had.
+            // A hidden box measures 0, and it keeps the edges it had.
             if (viewport.clientWidth === 0) return;
             Queue.offerUnsafe(queue, edgesOf(viewport));
           };
@@ -465,8 +440,6 @@ export const HeldTable = Html.component({
     rows: Schema.Array(HeldRow),
     mode: TableMode,
     isWindowed: Schema.Boolean,
-    /** Whether more rows can load now; `false` while they load. */
-    canLoadMore: Schema.Boolean,
   }),
   model: TableModel,
   message: TableMessage,
@@ -481,13 +454,11 @@ export const HeldTable = Html.component({
     scrollTo: null,
     moves: 0,
     edges: null,
-    isEndVisible: false,
-    loadedAt: null,
   }),
   onPropsChange: () => TableMessage.ChangedRows(),
   update: ($, message) => {
     const { model } = $;
-    const { rows, canLoadMore } = $.props;
+    const { rows } = $.props;
     const goTo = (index: number) => {
       const at = Math.max(0, Math.min(rows.length - 1, index));
       const row = rows[at];
@@ -509,26 +480,17 @@ export const HeldTable = Html.component({
         },
       };
     };
-    const loadMore = (next: typeof TableModel.Type) =>
-      next.isEndVisible && canLoadMore && next.loadedAt !== rows.length
-        ? $.set({ ...next, loadedAt: rows.length }).emit(
-            TableEvents.RequestedMore(),
-          )
-        : next;
 
     return TableMessage.match(message, {
       ChangedRows: () => {
         const at = rows.findIndex(({ key }) => key === model.active);
-        if (at !== -1) return loadMore({ ...model, activeIndex: at });
-        return loadMore(
-          model.hasFocus && model.active !== null
-            ? goTo(model.activeIndex)
-            : { ...model, pending: null },
-        );
+        if (at !== -1) return { ...model, activeIndex: at };
+        return model.hasFocus && model.active !== null
+          ? goTo(model.activeIndex)
+          : { ...model, pending: null };
       },
       FocusedRow: ({ key, index }) => {
         if (model.pending !== null && model.pending !== key) return model;
-        // The press that focused the row may have removed it already.
         if (rows.every((row) => row.key !== key))
           return { ...goTo(index), hasFocus: true };
         return {
@@ -583,12 +545,6 @@ export const HeldTable = Html.component({
         $.emit(TableEvents.Pressed({ key, isKeyboard })),
       PressedSelect: ({ key }) => $.emit(TableEvents.RequestedSelect({ key })),
       MeasuredEdges: ({ edges }) => ({ ...model, edges }),
-      SawEnd: ({ isVisible }) =>
-        loadMore({ ...model, isEndVisible: isVisible }),
-      PressedMore: () =>
-        $.set({ ...model, loadedAt: rows.length }).emit(
-          TableEvents.RequestedMore(),
-        ),
     });
   },
   parts: (p, { active, pending, scrollTo, edges }) => {
@@ -601,10 +557,8 @@ export const HeldTable = Html.component({
     const tabStop =
       active !== null && byKey.has(active) ? active : rows[0]?.key;
     return {
-      /** The kit `VirtualList`'s `scrollTo`, for a row that a key went to. */
       scrollTo: scrollTo ?? undefined,
       overflowsInline: edges?.overflowsInline,
-      /** The row to tab to in a windowed table, where the others are gone. */
       tabStopOf,
       viewport: p.part("div", (b) =>
         b
@@ -654,17 +608,6 @@ export const HeldTable = Html.component({
           : stop;
         return key === pending ? placed.onMount(FocusRow()) : placed;
       }),
-      /** Goes after the last row, inside the scroll region. */
-      end: p.part("div", (b) =>
-        b
-          .attr("aria-hidden", "true")
-          .onMount(
-            HtmlMount.OnScreen({}).pipe(
-              Mount.map((isVisible) => TableMessage.SawEnd({ isVisible })),
-            ),
-          ),
-      ),
-      more: p.part("button", (b) => b.on("click", TableMessage.PressedMore())),
     };
   },
 });

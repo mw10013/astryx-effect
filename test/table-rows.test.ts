@@ -18,7 +18,6 @@ const state = async (page: Page) =>
     Record<string, unknown>
   >;
 
-/** What has the focus: a row by its key, or a control by its name. */
 const focused = (page: Page) =>
   page.evaluate(() => {
     const active = document.activeElement;
@@ -77,15 +76,13 @@ describe("Table rows", () => {
     const page = await open("groups&tree&panels&selection&index&status&sticky");
     await page
       .getByRole("button", { name: "Expand Task 0", exact: true })
-      .first()
       .waitFor();
     assert.strictEqual(
       await page.getByRole("table", { name: "Tasks" }).count(),
       1,
     );
 
-    // The expansion column comes before the tree's, so its button is first.
-    await page.getByRole("button", { name: "Expand Task 0" }).first().click();
+    await page.getByRole("button", { name: "Show details of Task 0" }).click();
     await page.getByText("Details of Task 0").waitFor();
     const spans = await page.evaluate(() =>
       [...document.querySelectorAll("[data-expansion-panel] > td")].map(
@@ -98,7 +95,6 @@ describe("Table rows", () => {
     await page.getByText("Task 0a", { exact: true }).waitFor();
 
     await page.getByRole("checkbox", { name: "Select all rows" }).click();
-    // Items in closed branches too, but not the disabled one.
     await settles(
       async () => ((await state(page)).selected as readonly string[]).length,
       9 + 6 - 1,
@@ -139,11 +135,6 @@ describe("Table rows", () => {
         `grid&groups&tree&panels&selection&sticky${windowed}`,
       );
       await page.getByRole("treegrid", { name: "Tasks" }).waitFor();
-      await page.getByRole("button", { name: "Before" }).focus();
-      await page.keyboard.press("Tab");
-      await page.keyboard.press("Tab");
-      await page.keyboard.press("Tab");
-      // Past the region's own stop and the header's controls.
       await page.locator("tbody tr[tabindex='0']").focus();
       await focusSettles(page, "group:Web");
 

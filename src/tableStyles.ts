@@ -72,7 +72,6 @@ export const tableStyles = stylex.create({
     "--_table-cell-word-break": "break-word",
     "--_table-header-white-space": "normal",
   },
-  /** Columns as wide as their content, for a table drawn by hand. */
   autoLayout: {
     tableLayout: "auto",
     wordBreak: "normal",
@@ -320,8 +319,7 @@ export const sortStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.35 `Table/tableHeaderControl.stylex.ts`: the box of
-// the Sort button and the filter trigger beside a heading's label.
+// Copied from Astryx 0.7.35 `Table/tableHeaderControl.stylex.ts`.
 export const headerControlStyles = stylex.create({
   tiny: {
     height: "1.25rem",
@@ -336,8 +334,7 @@ export const headerEndStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.35 `Table/BaseTable.tsx`: the row that holds a
-// heading's label and the controls after it.
+// Copied from Astryx 0.7.35 `Table/BaseTable.tsx`.
 export const labelRowStyles = stylex.create({
   row: {
     display: "inline-flex",
@@ -355,9 +352,8 @@ export const labelRowStyles = stylex.create({
 });
 
 // Copied from Astryx 0.7.35 `ContextMenu/ContextMenu.tsx` and
-// `Table/TableHeaderCell.tsx`: the block a sortable heading's sort menu opens
-// from, unpositioned inside a table. The port leaves the menu out and keeps
-// its block, which holds the heading's row off the cell's own ellipsis.
+// `Table/TableHeaderCell.tsx`. The port leaves the sort menu out and keeps the
+// block it opens from.
 export const menuTriggerStyles = stylex.create({
   trigger: {
     position: "static",
@@ -408,7 +404,7 @@ export const selectionStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.35 `Table/rowPaint.ts`: the wash on a selected row.
+// Copied from Astryx 0.7.35 `Table/rowPaint.ts`.
 export const SELECTED_WASH = colorVars["--color-accent-muted"];
 
 export const verticalAlignStyles = stylex.create({
@@ -474,7 +470,6 @@ export const rowStyles = stylex.create({
   },
 });
 
-/** Stripes for rows whose place only the browser knows. */
 const EVEN_ROW = ":nth-child(even of :not([data-expansion-panel]))";
 
 export const uncountedRowStyles = stylex.create({

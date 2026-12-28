@@ -92,8 +92,6 @@ const PORTS = [
     name: "Table",
     file: "Table.ts",
     args: "unknown, Record<string, unknown>",
-    // The plugins, each a prop that holds its config, and `rowPress` and
-    // `getRowXstyle`, which Astryx lacks.
     unlisted: [
       "key",
       "aria-label",

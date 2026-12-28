@@ -17,7 +17,6 @@ const MONTHS = [
   "Dec",
 ];
 
-/** Units sold in each month, in thousands. */
 const REGIONS = [
   {
     region: "North America",

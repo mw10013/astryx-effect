@@ -148,12 +148,7 @@ const TableFilterEvents = UiSchema.TaggedEnum({
   Changed: { value: Schema.NullOr(TableFilterValue) },
 });
 
-/**
- * Astryx's `PopoverFilterTrigger`: the funnel that opens a popover with the
- * column's control, Reset and Apply. The control edits a draft, seeded from
- * the column's value as the popover opens; Apply sends the draft and Reset
- * clears the filter, each closing the popover.
- */
+/** Astryx's `PopoverFilterTrigger`. */
 export const FilterPopover = Html.component({
   name: "AstryxTableFilter",
   props: Schema.Struct({

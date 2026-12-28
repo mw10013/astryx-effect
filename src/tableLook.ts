@@ -81,7 +81,6 @@ export const drawRow = <M>(
   h: Html.H<M>,
   look: Look,
   options: {
-    /** The row's place among the body rows, when the table knows it. */
     readonly parity?: "odd" | "even" | undefined;
     readonly isBody?: boolean | undefined;
     readonly isWashed?: boolean | undefined;
@@ -143,7 +142,6 @@ export const headerCellStyles = (look: Look): stylex.StyleXArray<unknown> => [
   look.hasColumnDividers && dividerColumnStyles.cell,
 ];
 
-/** The scroll region around a table, before its `viewport` part. */
 export const scrollRegion = <M>(
   h: Html.H<M>,
   props: TableLookProps,
@@ -184,7 +182,6 @@ export const scrollRegion = <M>(
 export const tableElement = <M>(
   h: Html.H<M>,
   props: TableLookProps,
-  /** The columns' own; without it, they are as wide as their content. */
   minWidth: string | undefined,
 ) =>
   withStyleX(

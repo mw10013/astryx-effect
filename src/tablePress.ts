@@ -29,7 +29,6 @@ const INTERACTIVE_SELECTORS = [
   "dialog",
 ].join(",");
 
-/** Whether a control in `container`, or a layer open from one, holds `target`. */
 export const belongsToControl = (target: Element, container: Element) => {
   for (
     let current: Element | null = target;
