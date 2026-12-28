@@ -126,6 +126,12 @@ export const cases: readonly Case[] = [
     width: W,
     node: multiSelector({ variant, props: { disabled: true } }),
   })),
+  ...VARIANTS.filter((variant) => variant !== "input").map((variant) => ({
+    id: `multiselector-variant-${variant}-focus-visible`,
+    width: W,
+    node: ringRoom(multiSelector({ variant })),
+    state: { pseudo: "focus-visible" as const, target: "Fabrics" },
+  })),
   {
     id: "multiselector-read-only",
     width: W,

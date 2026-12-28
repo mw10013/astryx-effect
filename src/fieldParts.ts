@@ -36,6 +36,7 @@ import {
   colorVars,
   durationVars,
   easeVars,
+  focusVars,
   fontWeightVars,
   radiusVars,
   shadowVars,
@@ -112,6 +113,8 @@ const FOCUSED_WITH_NO_EDITOR_INSIDE =
   ":focus-within:not(:has([data-astryx-field-editor]))";
 const FOCUS_RING = `inset 0px 0px 0px 2px ${colorVars["--color-accent-muted"]}`;
 
+const KEYBOARD_FOCUS = ":has(:focus-visible)";
+
 // Copied from Astryx 0.7.35 `Field/inputStyles.stylex.ts`.
 export const wrapperStyles = stylex.create({
   base: {
@@ -149,6 +152,26 @@ export const wrapperStyles = stylex.create({
       ":focus-within": FOCUS_RING,
     },
     outline: "none",
+  },
+  // Astryx's `focusOutlineStyles.focusWithin`, whose layer sits below `base`'s
+  // `outline`.
+  keyboardFocus: {
+    outlineWidth: {
+      default: "0",
+      [KEYBOARD_FOCUS]: focusVars["--focus-outline-width"],
+    },
+    outlineStyle: {
+      default: "none",
+      [KEYBOARD_FOCUS]: focusVars["--focus-outline-style"],
+    },
+    outlineColor: {
+      default: null,
+      [KEYBOARD_FOCUS]: focusVars["--focus-outline-color"],
+    },
+    outlineOffset: {
+      default: "0",
+      [KEYBOARD_FOCUS]: focusVars["--focus-outline-offset"],
+    },
   },
   disabled: {
     cursor: "default",

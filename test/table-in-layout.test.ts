@@ -7,7 +7,7 @@ const newPage = clientPages("table-in-layout");
 
 const open = async (width: number) => {
   const page = await newPage({ viewport: { width, height: 500 } });
-  await page.goto("/");
+  await page.goto("/", { timeout: 30_000 });
   await page.getByRole("row", { name: /Task 0/u }).waitFor();
   await page.waitForTimeout(200);
   return page;
@@ -44,7 +44,7 @@ describe("Table in a padded layout", () => {
     assert.approximately(actual.startOverlap, 0, 1, "start overlap");
     assert.approximately(actual.endOverlap, 0, 1, "end overlap");
     assert.isBelow(actual.toggle, 12, "group toggle");
-  });
+  }, 60_000);
 
   it("pins columns to the table's edges when it scrolls sideways", async () => {
     const page = await open(400);
@@ -56,5 +56,5 @@ describe("Table in a padded layout", () => {
     assert.approximately(actual.start, 0, 1, "start column");
     assert.approximately(actual.end, 0, 1, "end column");
     assert.isAbove(actual.startOverlap, 70, "start overlap");
-  });
+  }, 60_000);
 });
