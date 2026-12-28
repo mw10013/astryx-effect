@@ -4,7 +4,7 @@ An unofficial port of [Astryx](https://github.com/meta/astryx) (MIT, Meta Platfo
 
 The docs site, with a live example of each component, is <https://astryx-effect.mw10013.com>.
 
-Start a page from a template, not from a blank file. Ours are in `site/templates/`, each one file to copy, and the docs site draws each at `/templates/<slug>`. For a page we have no template for, find Astryx's closest one and print it:
+Start a page from a template, not from a blank file. Ours are in `site/templates/`, each a folder to copy, and the docs site draws each at `/templates/<slug>`. For a page we have no template for, find Astryx's closest one and print it:
 
 ```sh
 vp run astryx build "checkout page"                  # suggests templates and components for an idea
