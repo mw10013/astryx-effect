@@ -355,6 +355,14 @@ const PORTS = [
     // left out on purpose (#146).
     narrowed: { statusVariant: "'attached' | 'detached'" },
   },
+  // `placeholder` is a prop of Astryx's `CommandPaletteInput`.
+  {
+    name: "CommandPalette",
+    file: "CommandPalette.ts",
+    lookProps: "CommandPaletteLookProps",
+    args: "unknown",
+    unlisted: ["placeholder"],
+  },
   // `element` takes the caller's `h.div` for the menu, where Astryx takes
   // DOM props.
   {

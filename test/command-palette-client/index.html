@@ -1,0 +1,64 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>CommandPalette</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import { CommandPalette } from "../../src/CommandPalette.ts";
+      import { mount } from "../mount.ts";
+
+      const Message = UiSchema.TaggedEnum({
+        Opened: {},
+        Closed: {},
+        Picked: { value: Schema.String },
+      });
+
+      const Page = Html.component({
+        name: "Page",
+        model: Schema.Struct({
+          open: Schema.Boolean,
+          picks: Schema.Array(Schema.String),
+        }),
+        message: Message,
+      }).make({
+        init: () => ({ open: false, picks: [] }),
+        update: {
+          Opened: ($) => $.evolve({ open: true }),
+          Closed: ($) => $.evolve({ open: false }),
+          Picked: ($, { value }) =>
+            $.evolve({ open: false, picks: (picks) => [...picks, value] }),
+        },
+        view: (h, model) =>
+          h.div.children(
+            h.button
+              .attr("type", "button")
+              .on("click", Message.Opened())
+              .children("Commands"),
+            h.output.children(`picks=${model.picks.join(",")}`),
+            CommandPalette(h, {
+              props: { open: model.open },
+              items: [
+                { value: "help", label: "Help" },
+                { value: "new", label: "New file", group: "File" },
+                { value: "home", label: "Home", group: "Go to" },
+                { value: "open", label: "Open file", group: "File" },
+              ],
+              onEmit: {
+                RequestedClose: () => Message.Closed(),
+                Picked: ({ value }) => Message.Picked({ value }),
+              },
+            }),
+          ),
+      });
+      mount(Page);
+    </script>
+  </body>
+</html>
