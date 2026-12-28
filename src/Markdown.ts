@@ -1121,7 +1121,7 @@ export const Markdown = <M, R = never>(
     return root.children(viewSource(h, source, props, false));
   return root.children(
     StreamingText(h, {
-      key: props.key,
+      key: `markdown:${props.key ?? ""}`,
       props: { text: source, isStreaming },
       view: (revealed) =>
         withStyleX(

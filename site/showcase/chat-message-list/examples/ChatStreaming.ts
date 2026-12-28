@@ -89,6 +89,7 @@ export const ChatStreaming = Html.component({
                 },
                 [
                   ChatToolCalls(h, {
+                    key: "searches",
                     calls: [
                       {
                         name: "search_stores",

@@ -25,7 +25,13 @@ it("asks once for older messages at the top, and again only after they came or t
   await asked(0);
   await scrollTo("top");
   await asked(1);
-  await page.getByText("Loading older messages").waitFor();
+  const loading = page.getByText("Loading older messages");
+  await loading.waitFor();
+  const top = await loading.evaluate(
+    (node) => node.parentElement?.getBoundingClientRect().top,
+  );
+  const scroller = await page.locator("#scroller").boundingBox();
+  assert.isAtLeast(top ?? -1, scroller?.y ?? Infinity);
   await press("Fail");
   await page.getByText("Loading older messages").waitFor({ state: "detached" });
   await page.waitForTimeout(300);

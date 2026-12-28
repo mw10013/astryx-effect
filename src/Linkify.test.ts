@@ -63,6 +63,18 @@ describe("linkify", () => {
     );
   });
 
+  it("finds every link with a pattern the app has already used", () => {
+    const issue: LinkifyPattern = {
+      pattern: /#\d+/gu,
+      href: ([match]) => match,
+    };
+    issue.pattern.lastIndex = 8;
+    assert.deepStrictEqual(linkify("Fixes #12", { patterns: [issue] }), [
+      "Fixes ",
+      link("#12", "#12", false),
+    ]);
+  });
+
   it("can leave URLs as text", () => {
     assert.deepStrictEqual(linkify("https://a.com", { hasBuiltins: false }), [
       "https://a.com",

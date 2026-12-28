@@ -52,7 +52,7 @@ const BUILTINS: readonly LinkifyPattern[] = [
 
 const allMatches = (text: string, { pattern }: LinkifyPattern) =>
   text.matchAll(
-    pattern.global ? pattern : new RegExp(pattern, `${pattern.flags}g`),
+    new RegExp(pattern, pattern.global ? pattern.flags : `${pattern.flags}g`),
   );
 
 /**

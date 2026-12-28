@@ -278,8 +278,8 @@ export interface ChatToolCallItem<M, R = never> {
 }
 
 export interface ChatToolCallsProps<M, R = never> {
-  /** Two groups under one parent each need one. */
-  readonly key?: string | undefined;
+  /** Its own among the parts of its message list, such as the message's id. */
+  readonly key: string;
   /** In the order they were made. */
   readonly calls: readonly ChatToolCallItem<M, R>[];
   /** The open group's header; the count of calls by default. */
@@ -314,7 +314,9 @@ const HeldCollapsible = Html.component({
   init: ({ props }) => ({ open: props.open ?? props.defaultOpen }),
   update: {
     Toggled: ($, { open }) =>
-      $.evolve({ open }).emit(Toggled.Toggled({ open })),
+      ($.props.open === undefined ? $.evolve({ open }) : $).emit(
+        Toggled.Toggled({ open }),
+      ),
   },
   parts: (p, model) =>
     p.child(KitCollapsible.Collapsible, {
@@ -478,7 +480,7 @@ export const ChatToolCalls = <M, R = never>(
   const { calls, isExpanded, onExpandedChange } = props;
   const latest = calls.at(-1);
   if (latest === undefined) return null;
-  const key = props.key ?? "tool-calls";
+  const { key } = props;
   const rows = (isInGroup: boolean) =>
     calls.map((call, index) =>
       callRow(h, call, `${key}:${call.key ?? `#${String(index)}`}`, isInGroup),

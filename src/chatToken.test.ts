@@ -38,6 +38,25 @@ describe("splitTokens", () => {
     ]);
   });
 
+  it("gives tokens that share a value its places in order", () => {
+    const again = { ...ana, id: "5" };
+    assert.deepStrictEqual(splitTokens("@ana @ana @ana", [ana, again]), [
+      ana,
+      " ",
+      again,
+      " ",
+      again,
+    ]);
+  });
+
+  it("takes a pasted document as a value", () => {
+    const paste = { id: "6", value: "x".repeat(100_000), label: "Pasted" };
+    assert.deepStrictEqual(splitTokens(`See ${paste.value}`, [paste]), [
+      "See ",
+      paste,
+    ]);
+  });
+
   it("ignores an empty value", () => {
     const empty: ChatToken = { id: "4", value: "", label: "Nothing" };
     assert.deepStrictEqual(splitTokens("Hi", [empty]), ["Hi"]);

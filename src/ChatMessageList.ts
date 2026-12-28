@@ -5,7 +5,9 @@
  * `Chat/ChatMessageList.tsx`: the `role="log"` around a conversation's
  * messages. The styles are copied, since Astryx keeps them private. The
  * density reaches the messages as custom properties, as `chatMessageLook.ts`
- * says. It scrolls nothing itself: put it in the box that scrolls.
+ * says. It scrolls nothing itself: put it in a box that scrolls and keeps its
+ * place when rows are added above, as `column-reverse` does. In a plain one the
+ * top stays in view and asks until all the history is loaded.
  *
  * Astryx names the log nowhere; `label` names it here.
  *
@@ -85,7 +87,8 @@ const styles = stylex.create({
     minHeight: 0,
   },
   loadingTop: {
-    position: "relative",
+    position: "sticky",
+    insetBlockStart: 0,
     display: "flex",
     justifyContent: "center",
     paddingBlock: spacingVars["--spacing-3"],
@@ -178,14 +181,21 @@ const ChatLog = Html.component({
 export interface ChatOlderMessages<M> {
   /** Whether there are older messages to load. */
   readonly hasOlder: boolean;
-  /** Whether a load runs now, which shows a spinner at the top. */
+  /**
+   * Whether a load runs now, which shows a spinner at the top. Turn it off in
+   * the update that adds the messages.
+   */
   readonly isLoading: boolean;
   /**
    * The first message's id, empty without one. When it changes, the messages
-   * above are history, which is not announced.
+   * above are history, which is not announced. Keep it when a list with a limit
+   * drops its first message, or the new one is not announced either.
    */
   readonly oldestId: string;
-  /** The message that loads more, sent when the top comes into view. */
+  /**
+   * The message that loads more, sent when the top comes into view. After a
+   * failed load, a list shorter than its box needs a retry button of the app's.
+   */
   readonly onReachTop: M;
 }
 
