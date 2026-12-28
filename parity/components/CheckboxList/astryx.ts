@@ -42,47 +42,54 @@ const checkboxList = (
       ...toAstryxCheckboxListProps(node.props),
       ...(hasParent ? {} : { value, onChange }),
     },
-    ...node.children.map(
-      ({ props: { parent, disabled, value: itemValue, ...look } }) =>
-        createElement(
-          loose(CheckboxListItem),
-          hasParent
-            ? parent === true
-              ? {
-                  ...look,
-                  key: itemValue,
-                  isDisabled: disabled,
-                  isChecked:
-                    ticked === all.length && all.length > 0
-                      ? true
-                      : ticked > 0
-                        ? "indeterminate"
-                        : false,
-                  onCheck: () => {
-                    onChange(ticked === all.length ? [] : all);
-                  },
-                }
-              : {
-                  ...look,
-                  key: itemValue,
-                  isDisabled: disabled,
-                  isChecked: value.includes(itemValue),
-                  onCheck: (checked: boolean) => {
-                    onChange(
-                      checked
-                        ? [...value, itemValue]
-                        : value.filter((one) => one !== itemValue),
-                    );
-                  },
-                }
+    ...node.children.map(({ props: { isLabelNode, ...props } }) => {
+      const { parent, disabled, value: itemValue, ...text } = props;
+      const look = {
+        ...text,
+        label:
+          isLabelNode === true
+            ? createElement("span", {}, text.label)
+            : text.label,
+      };
+      return createElement(
+        loose(CheckboxListItem),
+        hasParent
+          ? parent === true
+            ? {
+                ...look,
+                key: itemValue,
+                isDisabled: disabled,
+                isChecked:
+                  ticked === all.length && all.length > 0
+                    ? true
+                    : ticked > 0
+                      ? "indeterminate"
+                      : false,
+                onCheck: () => {
+                  onChange(ticked === all.length ? [] : all);
+                },
+              }
             : {
                 ...look,
                 key: itemValue,
-                value: itemValue,
                 isDisabled: disabled,
-              },
-        ),
-    ),
+                isChecked: value.includes(itemValue),
+                onCheck: (checked: boolean) => {
+                  onChange(
+                    checked
+                      ? [...value, itemValue]
+                      : value.filter((one) => one !== itemValue),
+                  );
+                },
+              }
+          : {
+              ...look,
+              key: itemValue,
+              value: itemValue,
+              isDisabled: disabled,
+            },
+      );
+    }),
   );
 };
 

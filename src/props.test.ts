@@ -332,6 +332,7 @@ const PORTS = [
     name: "Selector",
     file: "Selector.ts",
     lookProps: "SelectorLookProps",
+    args: "unknown",
     unlisted: ["formLayout"],
     // Astryx's `tooltip` hides the status message behind hover and focus;
     // left out on purpose (#146).
@@ -609,6 +610,7 @@ const PORTS = [
     name: "Tokenizer",
     file: "Tokenizer.ts",
     lookProps: "TokenizerLookProps",
+    args: "unknown",
     unlisted: ["formLayout"],
     // Astryx's `tooltip` hides the status message behind hover and focus;
     // left out on purpose (#146).

@@ -9,8 +9,15 @@ import { ringRoom, STATES, vstack, W } from "#parity/shared/cases.ts";
 // StyleX styles.
 type SelectorProps = Omit<
   PortSelectorOptions<never>,
-  "key" | "onEmit" | "containerXstyle" | "controlXstyle"
->;
+  | "key"
+  | "onEmit"
+  | "containerXstyle"
+  | "controlXstyle"
+  | "renderOption"
+  | "renderValue"
+> & {
+  readonly hasBadges?: boolean | undefined;
+};
 
 declare module "#parity/cases.ts" {
   interface NodeRegistry {
@@ -102,6 +109,25 @@ export const cases: readonly Case[] = [
       key: "Enter",
     },
   })),
+  ...SELECTOR_SIZES.map((size) => ({
+    id: `selector-rendered-${size}`,
+    width: W,
+    node: selector({ size, hasBadges: true }),
+  })),
+  {
+    id: "selector-rendered-open",
+    width: W,
+    node: vstack(
+      { padding: 10, hAlign: "start" },
+      selector({ hasBadges: true }),
+    ),
+    state: {
+      pseudo: "focus-visible",
+      target: "Reference",
+      opensPopover: true,
+      key: "Enter",
+    },
+  },
   ...STATES.map((pseudo) => ({
     id: `selector-${pseudo}`,
     width: W,

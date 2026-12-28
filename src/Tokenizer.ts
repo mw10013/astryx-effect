@@ -11,7 +11,7 @@
  * passes on.
  *
  * Left out: async and debounced search; `endContent`;
- * `tokenOverflowBehavior`; the bottom sheet; `renderToken` and `renderItem`;
+ * `tokenOverflowBehavior`; the bottom sheet; `renderItem`;
  * `disabledMessage` and `labelTooltip`; `statusVariant: 'tooltip'`, which
  * hides the status message behind hover and focus; use `attached` or
  * `detached` (#146).
@@ -24,6 +24,7 @@ import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as KitCombobox from "effect/ui/kit/Combobox";
 import * as UiSchema from "effect/ui/UiSchema";
+import type * as View from "effect/ui/View";
 
 import { clearButton } from "./DateInput.ts";
 import {
@@ -46,7 +47,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { Token } from "./Token.ts";
+import { Token, type TokenProps } from "./Token.ts";
 import { typeaheadInputStyles, typeaheadPopup } from "./Typeahead.ts";
 
 export type TokenizerSize = "sm" | "md" | "lg";
@@ -290,7 +291,7 @@ const HeldTokenizer = Html.component({
 type HeldOptions<M> = Parameters<typeof HeldTokenizer<M>>[1];
 
 /** The props that draw the field, with Astryx's names and values. */
-export interface TokenizerLookProps extends FieldLookProps {
+export interface TokenizerLookProps<M> extends FieldLookProps {
   /** `md` by default. */
   readonly size?: TokenizerSize | undefined;
   /** A glyph, or a registered name, before the tokens. */
@@ -301,9 +302,16 @@ export interface TokenizerLookProps extends FieldLookProps {
   readonly emptySearchText?: string | undefined;
   /** Focuses the input once it is drawn. */
   readonly hasAutoFocus?: boolean | undefined;
+  /**
+   * Draws a pick in place of its plain `Token`, such as one with a `color`.
+   * `token` is the props of that plain one, its remove button included.
+   */
+  readonly renderToken?:
+    | ((item: KitCombobox.ComboboxItem, token: TokenProps<M>) => View.Input<M>)
+    | undefined;
 }
 
-export interface TokenizerOptions<M> extends TokenizerLookProps {
+export interface TokenizerOptions<M> extends TokenizerLookProps<M> {
   /** Names the instance under its parent; two fields there each need one. */
   readonly key?: string | undefined;
   /**
@@ -365,10 +373,6 @@ export const TokenizerOmittedProps = {
     reason: "The kit's and `Field`'s `props.disabled`.",
   },
   htmlName: { rule: "kit-owns-it", reason: "The kit's `props.name`." },
-  renderToken: {
-    rule: "react-runtime",
-    reason: "A React render function; a token draws its item's `label`.",
-  },
   renderItem: {
     rule: "react-runtime",
     reason: "A React render function; an item draws its `label`.",
@@ -501,27 +505,30 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
             lane.length === 0
               ? undefined
               : `calc(${END_LANE_INSET} + ${lane.join(" + ")} + ${String(lane.length - 1)} * ${spacingVars["--spacing-2"]})`;
-          const tokens = selectedItems.map((item) =>
-            withStyleX(
+          const tokens = selectedItems.map((item) => {
+            const token: TokenProps<M> = {
+              label: item.label,
+              size,
+              isDisabled,
+              removeElement: isLocked
+                ? undefined
+                : combobox.chipRemove({
+                    element: elementOf(h, "button"),
+                    value: item.value,
+                  }),
+            };
+            return withStyleX(
               combobox.chip({
                 element: elementOf(h, "div"),
                 value: item.value,
               }),
               [styles.token, focusOutlineStyles.focusVisible],
             ).children(
-              Token(h, {
-                label: item.label,
-                size,
-                isDisabled,
-                removeElement: isLocked
-                  ? undefined
-                  : combobox.chipRemove({
-                      element: elementOf(h, "button"),
-                      value: item.value,
-                    }),
-              }),
-            ),
-          );
+              options.renderToken === undefined
+                ? Token(h, token)
+                : options.renderToken(item, token),
+            );
+          });
           const input = withStyleX(combobox.input(control(h.input)), [
             typeaheadInputStyles.input,
             isDisabled && typeaheadInputStyles.disabled,

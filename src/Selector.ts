@@ -25,8 +25,8 @@
  * draws on its `:focus-visible`.
  *
  * Left out: `variant`s other than `input`; options' descriptions and icons,
- * dividers and sections; `hasSearch`, `hasClear`, `renderOption`,
- * `renderValue`, `startIcon`, `isLoading`; the bottom sheet;
+ * dividers and sections; `hasSearch`, `hasClear`, `startIcon`,
+ * `isLoading`; the bottom sheet;
  * `statusVariant: 'tooltip'`, which hides the status message behind hover and
  * focus; use `attached` or `detached` (#146).
  */
@@ -51,6 +51,7 @@ import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as KitSelect from "effect/ui/kit/Select";
 import * as UiSchema from "effect/ui/UiSchema";
+import type * as View from "effect/ui/View";
 
 import {
   type FieldLookProps,
@@ -123,9 +124,14 @@ const styles = stylex.create({
     flexGrow: 1,
     minWidth: 0,
     overflow: "hidden",
+    textAlign: "start",
+  },
+  valueLabel: {
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
-    textAlign: "start",
+  },
+  valueInGroup: {
+    maxHeight: "100%",
   },
   icon: {
     flexShrink: 0,
@@ -374,12 +380,20 @@ const HeldSelect = Html.component({
 type HeldOptions<M> = Parameters<typeof HeldSelect<M>>[1];
 
 /** The props that draw the field, with Astryx's names and values. */
-export interface SelectorLookProps extends FieldLookProps {
+export interface SelectorLookProps<M> extends FieldLookProps {
   /** `md` by default. */
   readonly size?: SelectorSize | undefined;
+  /** Draws an option in the list in place of its `label`. */
+  readonly renderOption?:
+    | ((item: KitSelect.SelectItem) => View.Input<M>)
+    | undefined;
+  /** Draws the picked option in the trigger in place of its `label`. */
+  readonly renderValue?:
+    | ((item: KitSelect.SelectItem) => View.Input<M>)
+    | undefined;
 }
 
-export interface SelectorOptions<M> extends SelectorLookProps {
+export interface SelectorOptions<M> extends SelectorLookProps<M> {
   /** Names the instance under its parent; two selects there each need one. */
   readonly key?: string | undefined;
   /** The kit's props, `open` aside, and `Field`'s `invalid`. */
@@ -444,14 +458,6 @@ export const SelectorOmittedProps = {
   emptyText: {
     rule: "out-of-scope",
     reason: "The popup's text for no options, which no caller draws.",
-  },
-  renderOption: {
-    rule: "react-runtime",
-    reason: "A React render function; an option draws its `label`.",
-  },
-  renderValue: {
-    rule: "react-runtime",
-    reason: "A React render function; the kit's `value` part draws the label.",
   },
   renderTrigger: {
     rule: "out-of-scope",
@@ -550,6 +556,11 @@ export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
           boxXstyle,
         }) => {
           const isReadOnly = select.readOnly && !isDisabled;
+          const picked = props.items.find(
+            ({ value }) => value === select.selected,
+          );
+          const renderedValue =
+            picked === undefined ? undefined : options.renderValue?.(picked);
           const icon =
             status !== undefined && isAttached
               ? withThemeProps(
@@ -610,7 +621,13 @@ export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
                 options.controlXstyle,
               ],
             ).children(
-              withStyleX(select.value(elementOf(h, "span")), styles.value),
+              withStyleX(select.value(elementOf(h, "span")), [
+                styles.value,
+                renderedValue === undefined && styles.valueLabel,
+                renderedValue !== undefined &&
+                  group !== undefined &&
+                  styles.valueInGroup,
+              ]).children(renderedValue),
               icon,
             ),
             select
@@ -669,27 +686,32 @@ export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
                         elementOf(h, "span"),
                         styles.itemContent,
                       ).children(
-                        withStyleX(
-                          withThemeProps(
-                            withThemeProps(elementOf(h, "div"), "item", {
-                              density: "balanced",
-                              align: "center",
-                            }),
-                            "selector-option",
-                            {},
-                          ),
-                          optionStyles.root,
-                        ).children(
-                          withStyleX(
-                            elementOf(h, "span"),
-                            optionStyles.content,
-                          ).children(
-                            withStyleX(select.itemText(elementOf(h, "div")), [
-                              optionStyles.label,
+                        options.renderOption === undefined
+                          ? withStyleX(
+                              withThemeProps(
+                                withThemeProps(elementOf(h, "div"), "item", {
+                                  density: "balanced",
+                                  align: "center",
+                                }),
+                                "selector-option",
+                                {},
+                              ),
+                              optionStyles.root,
+                            ).children(
+                              withStyleX(
+                                elementOf(h, "span"),
+                                optionStyles.content,
+                              ).children(
+                                withStyleX(
+                                  select.itemText(elementOf(h, "div")),
+                                  [optionStyles.label, optionStyles.aligned],
+                                ).children(item.label),
+                              ),
+                            )
+                          : withStyleX(select.itemText(elementOf(h, "div")), [
+                              styles.itemContent,
                               optionStyles.aligned,
-                            ]).children(item.label),
-                          ),
-                        ),
+                            ]).children(options.renderOption(item)),
                       ),
                       select
                         .itemIndicator({

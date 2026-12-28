@@ -15,8 +15,15 @@ const Search = svg(SearchSvg);
 // own, and the StyleX styles.
 type TokenizerProps = Omit<
   PortTokenizerOptions<never>,
-  "key" | "onEmit" | "inputGroup" | "containerXstyle" | "controlXstyle"
->;
+  | "key"
+  | "onEmit"
+  | "inputGroup"
+  | "containerXstyle"
+  | "controlXstyle"
+  | "renderToken"
+> & {
+  readonly hasBlueTokens?: boolean | undefined;
+};
 
 /** A tokenizer in an `InputGroup`, after a text addon. */
 interface TokenizerInGroupProps {
@@ -79,6 +86,11 @@ const typed = (key: string) => ({
 });
 
 export const cases: readonly Case[] = [
+  {
+    id: "tokenizer-rendered-token",
+    width: W,
+    node: tokenizer({ hasBlueTokens: true }),
+  },
   ...SIZES.map((size) => ({
     id: `tokenizer-empty-${size}`,
     width: W,

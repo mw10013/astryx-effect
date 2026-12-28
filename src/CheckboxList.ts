@@ -11,7 +11,7 @@
  * with `parent` is the kit's parent checkbox, where Astryx takes a standalone
  * item's `isChecked` and `onCheck`.
  *
- * Left out: `aria-label` on an item, whose label is text; the pending
+ * Left out: `aria-label` on an item, whose label names it; the pending
  * spinner; the touch press paint and hit band; a click on the row's padding or
  * `endContent` toggling it; a required group's native validity, so
  * `isRequired` only marks the label; the disabled message's tooltip, which is
@@ -166,8 +166,8 @@ export const CheckboxListOmittedProps = {
 
 /** The props that draw a row, with Astryx's names and values. */
 export interface CheckboxListItemLookProps<M, R = never> {
-  /** The row's text, which names its checkbox. */
-  readonly label: string;
+  /** Names the row's checkbox; text stays on one line, and a node wraps. */
+  readonly label: string | View.Content<M, R>;
   /** Drawn below the label, and describes the checkbox; text stays on one line. */
   readonly description?: View.Input<M, R> | undefined;
   /** Drawn at the row's end. */
@@ -293,7 +293,7 @@ const listItem = <M, R>(
           ]).children(
             withStyleX(elementOf(h, "span"), [
               itemStyles.label,
-              itemStyles.singleTruncate,
+              typeof item.label === "string" && itemStyles.singleTruncate,
             ])
               .attr("id", labelId)
               .children(item.label),
