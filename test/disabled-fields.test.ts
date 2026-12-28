@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Redacted from "effect/Redacted";
 import type * as Html from "effect/ui/html/Html";
 import * as HtmlServer from "effect/ui/html/HtmlServer";
 import * as HtmlLocator from "effect/ui/html/testing/HtmlLocator";
@@ -20,6 +21,7 @@ import { FileInput } from "#astryx-effect/FileInput.ts";
 import { InputGroup } from "#astryx-effect/InputGroup.ts";
 import { MultiSelector } from "#astryx-effect/MultiSelector.ts";
 import { NumberInput } from "#astryx-effect/NumberInput.ts";
+import { OTPField } from "#astryx-effect/OTPField.ts";
 import { RadioList } from "#astryx-effect/RadioList.ts";
 import { Selector } from "#astryx-effect/Selector.ts";
 import { Slider } from "#astryx-effect/Slider.ts";
@@ -94,6 +96,11 @@ const FIELDS: Readonly<Record<string, Draw>> = {
       ...look,
       hasNumberSteppers: true,
       props: { ...state, value: 1 },
+    }),
+  OTPField: (h, state) =>
+    OTPField(h, {
+      ...look,
+      props: { ...state, value: Redacted.make("12"), length: 6 },
     }),
   RadioList: (h, state) =>
     RadioList(h, { ...look, props: { ...state, value: "ada" } }, items),
