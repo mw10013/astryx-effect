@@ -10,11 +10,11 @@ import { EmptyState } from "astryx-effect/EmptyState.ts";
 import { type Glyph, svg } from "astryx-effect/glyph.ts";
 import { Grid } from "astryx-effect/Grid.ts";
 import { Heading } from "astryx-effect/Heading.ts";
-import { HoverCard } from "astryx-effect/HoverCard.ts";
 import { HStack } from "astryx-effect/HStack.ts";
 import { Icon } from "astryx-effect/Icon.ts";
 import { Layout, LayoutContent, LayoutHeader } from "astryx-effect/Layout.ts";
 import { List } from "astryx-effect/List.ts";
+import { Popover } from "astryx-effect/Popover.ts";
 import { ProgressBar } from "astryx-effect/ProgressBar.ts";
 import { Section } from "astryx-effect/Section.ts";
 import { makeSegmentedControl } from "astryx-effect/SegmentedControl.ts";
@@ -379,6 +379,19 @@ const styles = stylex.create({
   riskDetail: {
     maxWidth: 320,
   },
+  riskTrigger: {
+    padding: 0,
+    borderWidth: 0,
+    backgroundColor: "transparent",
+    color: "inherit",
+    font: "inherit",
+    textAlign: "start",
+    cursor: "pointer",
+    textDecorationLine: "underline",
+    textDecorationStyle: "dashed",
+    textDecorationColor: colorVars["--color-border-emphasized"],
+    textUnderlineOffset: spacingVars["--spacing-0-5"],
+  },
   donut: {
     flexShrink: 0,
   },
@@ -705,7 +718,8 @@ const RiskTitle = (
   risk: Risk,
   isOpen: boolean,
 ) =>
-  HoverCard(h, {
+  Popover(h, {
+    label: risk.title,
     key: risk.id,
     props: { open: isOpen, side: "bottom", align: "start" },
     onEmit: {
@@ -725,8 +739,11 @@ const RiskTitle = (
         ),
       ),
     ),
-    view: (hoverCard) =>
-      hoverCard.trigger().attr("href", "#").children(risk.title),
+    view: (popover) =>
+      popover
+        .trigger({ element: h.button, openOnHover: true })
+        .class(classOf(styles.riskTrigger))
+        .children(risk.title),
   });
 
 const RisksPanel = (
@@ -735,7 +752,7 @@ const RisksPanel = (
   openRiskId: string | null,
 ) =>
   VStack(h, { gap: 4 }).children(
-    PanelHeading(h, "Blockers & risks", "Hover or focus a title for detail"),
+    PanelHeading(h, "Blockers & risks", "Hover or press a title for detail"),
     risks.length === 0
       ? EmptyState(h, {
           title: "No open blockers or risks",

@@ -1,5 +1,4 @@
 import { dataVars } from "@astryxdesign/core/theme/dataTokens.stylex";
-import { spacingVars } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
 import { Avatar } from "astryx-effect/Avatar.ts";
 import { Badge } from "astryx-effect/Badge.ts";
@@ -344,8 +343,6 @@ const styles = stylex.create({
   // Two columns only where a quarter of the row fits the assets: Astryx's
   // `GridSpan` of 3 leaves empty columns on narrower screens.
   chartRow: {
-    display: "grid",
-    gap: spacingVars["--spacing-4"],
     gridTemplateColumns: {
       default: "minmax(0, 1fr)",
       "@media (min-width: 1200px)": "minmax(0, 3fr) minmax(0, 1fr)",
@@ -631,17 +628,15 @@ export const DashboardComposition = Html.component({
               ),
             ),
           ),
-          h.div
-            .class(stylex.props(styles.chartRow).className ?? "")
-            .children(
-              Card(h).children(
-                VStack(h, { gap: 4 }).children(
-                  CardHeader(h, "Portfolio Value", "View details"),
-                  PortfolioChart(h),
-                ),
+          Grid(h, { gap: 4, xstyle: styles.chartRow }).children(
+            Card(h).children(
+              VStack(h, { gap: 4 }).children(
+                CardHeader(h, "Portfolio Value", "View details"),
+                PortfolioChart(h),
               ),
-              TopAssetsCard(h),
             ),
+            TopAssetsCard(h),
+          ),
           Divider(h),
           HStack(h, { hAlign: "between", vAlign: "start" }).children(
             VStack(h, { gap: 1 }).children(
