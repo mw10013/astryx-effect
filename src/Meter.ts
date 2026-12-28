@@ -8,6 +8,8 @@
  *
  * The value is the kit's: `props.value`, `props.min`, `props.max` and
  * `props.valueText`, as `effect/ui/kit/Meter` documents them.
+ *
+ * Left out: `ProgressBar`'s `isDisabled`.
  */
 
 import type * as Html from "effect/ui/html/Html";

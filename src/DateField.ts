@@ -9,6 +9,8 @@
  *
  * The behavior is the kit's, as `effect/ui/kit/DateField` and
  * `effect/ui/kit/Field` document it. Dates read and print in `LOCALE`.
+ *
+ * Left out: `TextInput`'s `inputGroup`.
  */
 
 import type * as Html from "effect/ui/html/Html";
