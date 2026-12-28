@@ -7,7 +7,7 @@ import * as HtmlScene from "effect/ui/html/testing/HtmlScene";
 import * as Positioning from "effect/ui/kit/Positioning";
 import * as Locator from "effect/ui/testing/Locator";
 
-import { Chart, type ChartProps } from "./Chart.ts";
+import { Chart, ChartEvents, type ChartProps } from "./Chart.ts";
 import { axisTicks, type ChartAxisProps } from "./ChartAxis.ts";
 import { compactNumber, currency, shortDate } from "./chartFormat.ts";
 import { hoverColumns, layout } from "./chartLayout.ts";
@@ -362,14 +362,17 @@ describe("Chart hover", () => {
           .expect(card)
           .toBeAbsent()
           .fire(column(TOOLTIP, 1), "pointerenter")
+          .emitted(ChartEvents.ChangedActive({ index: 1 }))
           .expect(card)
           .toHaveText(/^Feb.*revenue\s*19.*cost\s*9$/su);
         placed(s)
           .fire(column(TOOLTIP, 4), "pointerenter")
+          .emitted(ChartEvents.ChangedActive({ index: 4 }))
           .expect(card)
           .toHaveText(/^May/u);
         placed(s)
           .fire(column(TOOLTIP, 4), "pointerleave")
+          .emitted(ChartEvents.ChangedActive({ index: null }))
           .expect(card)
           .toBeAbsent();
       }),
@@ -389,6 +392,7 @@ describe("Chart hover", () => {
         const s = yield* HtmlScene.make(Chart, props);
         expectSizeMounts(s)
           .fire(column(props, 2), "pointerenter")
+          .emitted(ChartEvents.ChangedActive({ index: 2 }))
           .expect(card)
           .toHaveText(/^Mar\s*No data$/u);
         placed(s);
@@ -533,6 +537,7 @@ describe("Chart's legend, title and data table", () => {
         const s = yield* HtmlScene.make(Chart, props);
         s.expectMount(HtmlMount.Size())
           .fire(column(props, 1), "pointerenter")
+          .emitted(ChartEvents.ChangedActive({ index: 1 }))
           .expect(card)
           .toHaveText(/^Mar 2\s*€2\.3K$/u);
         placed(s);
@@ -588,6 +593,7 @@ describe("Chart's utility marks", () => {
         const s = yield* HtmlScene.make(Chart, props);
         s.expectMount(HtmlMount.Size())
           .fire(column(props, 0), "pointerenter")
+          .emitted(ChartEvents.ChangedActive({ index: 0 }))
           .expect(card)
           .toHaveText(/^Mon\s*12$/u);
         placed(s);

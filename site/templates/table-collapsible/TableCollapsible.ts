@@ -326,7 +326,11 @@ const TableCollapsibleMessage = UiSchema.TaggedEnum({
   PickedRange: { range: Range },
   Sorted: { group: GroupId, sort: SortState },
   /** The day pointed at in one of the group's charts. */
-  PointedAt: { group: GroupId, day: Schema.NullOr(Schema.Int) },
+  PointedAt: {
+    group: GroupId,
+    row: Schema.String,
+    day: Schema.NullOr(Schema.Int),
+  },
   Resized: { width: Schema.Number },
 });
 type Message = typeof TableCollapsibleMessage.Type;
@@ -508,11 +512,14 @@ export const TableCollapsible = Html.component({
       processors: SortState,
       investments: SortState,
     }),
-    pointed: Schema.NullOr(Schema.Struct({ group: GroupId, day: Schema.Int })),
+    pointed: Schema.NullOr(
+      Schema.Struct({ group: GroupId, row: Schema.String, day: Schema.Int }),
+    ),
     /** The content's width, `null` until the browser measures it. */
     width: Schema.NullOr(Schema.Number),
   }),
   message: TableCollapsibleMessage,
+  restore: false,
 }).make({
   init: () => ({
     openGroups: GroupId.literals,
@@ -529,21 +536,29 @@ export const TableCollapsible = Html.component({
           open.includes(group)
             ? open.filter((other) => other !== group)
             : [...open, group],
+        pointed: () => null,
       }),
-    ToggledRows: ($, { ids }) => $.evolve({ openRows: () => ids }),
+    ToggledRows: ($, { ids }) =>
+      $.evolve({
+        openRows: () => ids,
+        // A chart that closes under the pointer never says the pointer left.
+        pointed: (pointed) =>
+          pointed !== null && ids.includes(pointed.row) ? pointed : null,
+      }),
     PressedToggleAll: ($) => {
       const isAllOpen = isEverythingOpen($.model);
       return $.evolve({
         openGroups: () => (isAllOpen ? [] : GroupId.literals),
         openRows: () => (isAllOpen ? [] : ROW_IDS),
+        pointed: () => null,
       });
     },
     PickedRange: ($, { range }) =>
       $.evolve({ range: () => range, pointed: () => null }),
     Sorted: ($, { group, sort }) =>
       $.evolve({ sorts: (sorts) => ({ ...sorts, [group]: sort }) }),
-    PointedAt: ($, { group, day }) =>
-      $.evolve({ pointed: () => (day === null ? null : { group, day }) }),
+    PointedAt: ($, { group, row, day }) =>
+      $.evolve({ pointed: () => (day === null ? null : { group, row, day }) }),
     Resized: ($, { width }) => $.evolve({ width: () => width }),
   },
   view: (h, model) => {
@@ -602,7 +617,11 @@ export const TableCollapsible = Html.component({
         onEmit: {
           PressedPoint: () => undefined,
           ChangedActive: ({ index }) =>
-            TableCollapsibleMessage.PointedAt({ group: group.id, day: index }),
+            TableCollapsibleMessage.PointedAt({
+              group: group.id,
+              row: id,
+              day: index,
+            }),
         },
       });
     };
@@ -677,7 +696,11 @@ export const TableCollapsible = Html.component({
                 onExpandedKeysChange: (ids) =>
                   TableCollapsibleMessage.ToggledRows({ ids }),
                 getRowLabel: (row) => row.name,
-                renderExpanded: (row) => detailChart(group, row.id),
+                renderExpanded: (row) =>
+                  h.div
+                    .attr("role", "group")
+                    .attr("aria-label", row.name)
+                    .children(detailChart(group, row.id)),
               },
             }),
           ),

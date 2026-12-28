@@ -30,6 +30,23 @@ describe("Connected accounts", () => {
     await page.close();
   }, 60_000);
 
+  it("lets go of the shared day when the pointed chart closes", async () => {
+    const page = await newPage({ viewport: { width: 1200, height: 1000 } });
+    await page.goto("/");
+    for (const name of ["Operating", "Payroll"])
+      await page.getByRole("button", { name: `Expand ${name}` }).click();
+    const cards = page.getByRole("tooltip");
+    const payroll = page.getByRole("group", { name: "Payroll" });
+    await payroll.getByRole("img", { name: /^Chart of/u }).hover();
+    await cards.nth(1).waitFor();
+    const collapse = page.getByRole("button", { name: "Collapse Payroll" });
+    await collapse.focus();
+    await collapse.press("Enter");
+    await payroll.waitFor({ state: "detached" });
+    await cards.first().waitFor({ state: "detached" });
+    await page.close();
+  }, 60_000);
+
   it("sorts one table and keeps its open rows, by the range's change", async () => {
     const page = await newPage({ viewport: { width: 1200, height: 1000 } });
     await page.goto("/");
@@ -37,10 +54,14 @@ describe("Connected accounts", () => {
     const names = () =>
       bank.locator("tbody tr td:nth-child(2) span:first-child").allInnerTexts();
     const before = await names();
+    await bank.getByRole("button", { name: "Expand Payroll" }).click();
+    const open = bank.getByRole("group", { name: "Payroll" });
+    await open.waitFor();
     await bank.getByRole("button", { name: "Change" }).click();
     await page.waitForTimeout(200);
     const ytd = await names();
     assert.notDeepEqual(ytd, before);
+    assert.isTrue(await open.isVisible());
     await page.getByRole("radio", { name: "1W" }).click();
     await page.waitForTimeout(200);
     assert.notDeepEqual(await names(), ytd, "a new range sorts anew");
