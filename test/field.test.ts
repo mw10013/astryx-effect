@@ -7,8 +7,7 @@ import { Field, type FieldProps } from "#astryx-effect/Field.ts";
 
 import { renderView } from "./view.ts";
 
-/** The group's description, once a browser has found it by the label. */
-const describePlan = (props: Omit<FieldProps, "label">) =>
+const planDescriptionTexts = (props: Omit<FieldProps, "label">) =>
   renderView((h: Html.H<never>) =>
     Field(h, { label: "Plan", ...props }, h.button.children("Growth")),
   ).pipe(
@@ -36,7 +35,7 @@ describe("Field", () => {
   it.effect("describes its named group by the description and the error", () =>
     Effect.gen(function* () {
       assert.deepStrictEqual(
-        yield* describePlan({
+        yield* planDescriptionTexts({
           description: "Change it later",
           props: { invalid: true },
           error: "Pick a plan",
@@ -49,7 +48,7 @@ describe("Field", () => {
   it.effect("describes its named group by a warning", () =>
     Effect.gen(function* () {
       assert.deepStrictEqual(
-        yield* describePlan({
+        yield* planDescriptionTexts({
           status: { type: "warning", message: "Growth ends in May" },
         }),
         ["Growth ends in May"],

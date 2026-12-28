@@ -6,8 +6,7 @@
  * bordered box's shared looks. Ported from Astryx 0.7.35 `Field/Field.tsx`,
  * `Field/FieldLabel.tsx`, `Field/inputStyles.stylex.ts`,
  * `Field/textEntryTraits.ts` and `FieldStatus/FieldStatus.tsx`, whose
- * styles Astryx keeps private. `Field.ts` and `FieldStatus.ts` are the public
- * ports over it.
+ * styles Astryx keeps private.
  *
  * `Field` points the label at the control, the control at its description
  * and error, and marks an invalid field. An invalid field draws Astryx's
@@ -636,8 +635,7 @@ export const attachedStatusIcon = <M>(
     { size: "md", status },
   );
 
-/** Chained after a kit part, keeps the part's own id unless there is one. */
-const ownId = (id: string | undefined) => (id === undefined ? {} : { id });
+const overrideId = (id: string | undefined) => (id === undefined ? {} : { id });
 
 /** A field's label, with its description below it when it has one. */
 export const fieldLabel = <M>(
@@ -661,7 +659,6 @@ export const fieldLabel = <M>(
     readonly labelXstyle?: stylex.StyleXStyles | undefined;
     readonly groupXstyle?: stylex.StyleXStyles | undefined;
     readonly descriptionXstyle?: stylex.StyleXStyles | undefined;
-    /** The description's id, in place of the kit's. */
     readonly descriptionId?: string | undefined;
   },
 ) => {
@@ -703,15 +700,11 @@ export const fieldLabel = <M>(
                   xstyle: options.descriptionXstyle,
                 }),
           )
-          .attrs(ownId(options.descriptionId))
+          .attrs(overrideId(options.descriptionId))
           .children(look.description),
       );
 };
 
-/**
- * Astryx's status message box, drawn on `element`, which carries its role.
- * Only a detached one draws an icon.
- */
 export const statusBox = <M>(
   h: Html.H<M>,
   element: ElementOf<M, "div">,
@@ -764,7 +757,6 @@ export const fieldStatus = <M>(
     readonly status: FieldLookProps["status"];
     readonly variant: FieldStatusVariant;
     readonly xstyle?: stylex.StyleXStyles | undefined;
-    /** The error's id, in place of the kit's. */
     readonly errorId?: string | undefined;
   },
 ) => {
@@ -784,12 +776,14 @@ export const fieldStatus = <M>(
               visuallyHiddenStyles.visuallyHidden,
             ),
           )
-          ?.attrs(ownId(options.errorId))
+          ?.attrs(overrideId(options.errorId))
           .attr("role", undefined)
           .children("Invalid value")
       : statusBox(
           h,
-          field.error(elementOf(h, "div"))?.attrs(ownId(options.errorId)) ??
+          field
+            .error(elementOf(h, "div"))
+            ?.attrs(overrideId(options.errorId)) ??
             elementOf(h, "div").attr("id", options.id).attr("role", "status"),
           {
             type: status,

@@ -36,7 +36,6 @@ import {
 } from "./internal.ts";
 
 const styles = stylex.create({
-  // The column Astryx's own wrapper lays the content in.
   group: {
     display: "flex",
     flexDirection: "column",
