@@ -77,6 +77,22 @@ export const cases: readonly Case[] = [
     node: numberInput({ units: "GB", hasNumberSteppers: true }),
   },
   {
+    id: "number-input-clear",
+    width: W,
+    node: numberInput({ hasClear: true }),
+  },
+  {
+    id: "number-input-clear-units-status",
+    width: W,
+    node: numberInput({
+      hasClear: true,
+      units: "GB",
+      hasNumberSteppers: true,
+      props: { invalid: true },
+      error: "Too many",
+    }),
+  },
+  {
     id: "number-input-format",
     width: W,
     node: numberInput({

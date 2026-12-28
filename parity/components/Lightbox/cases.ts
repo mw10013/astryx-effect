@@ -11,6 +11,7 @@ import type { Case, ExpectedDiff } from "#parity/cases.ts";
 export interface LightboxProps {
   readonly media: LightboxMedia | readonly LightboxMedia[];
   readonly index?: number | undefined;
+  readonly hasZoom?: boolean | undefined;
 }
 
 declare module "#parity/cases.ts" {
@@ -89,6 +90,11 @@ export const cases: readonly Case[] = [
   },
   // The first item: Previous is disabled, so Next takes the focus.
   lightbox("lightbox-gallery-first", { media: GALLERY, index: 0 }, "Next"),
+  lightbox(
+    "lightbox-zoom",
+    { media: GALLERY, index: 0, hasZoom: true },
+    "Zoom",
+  ),
   // An item with no caption keeps the band's space, with no backing.
   lightbox("lightbox-gallery-middle", { media: GALLERY, index: 1 }, "Previous"),
   lightbox("lightbox-gallery-last", { media: GALLERY, index: 2 }, "Close"),

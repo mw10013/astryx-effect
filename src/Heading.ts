@@ -8,7 +8,8 @@
  * `type` sets the size. `accessibilityLevel` writes `aria-level` when it
  * differs from `level`.
  *
- * Left out: the tooltip with the whole text of a cut heading, as in `Text`.
+ * `hasTruncateTooltip` is off by default, where Astryx's is on: the tooltip is
+ * a component, so several in one view each need a `key`.
  */
 
 import type { HeadingLevel, HeadingType } from "@astryxdesign/core/Heading";
@@ -45,6 +46,7 @@ import type {
   TextWordBreak,
   TextWrap,
 } from "./Text.ts";
+import { TruncateTooltip } from "./truncateTooltip.ts";
 
 export type { HeadingLevel, HeadingType } from "@astryxdesign/core/Heading";
 
@@ -75,6 +77,20 @@ export interface HeadingProps<L extends HeadingLevel = HeadingLevel> {
   readonly display?: TextDisplay | undefined;
   /** Lines shown before an ellipsis cuts the text; 0, the default, shows all. */
   readonly maxLines?: number | undefined;
+  /**
+   * Shows the whole text of a heading that `maxLines` cuts in a tooltip, on
+   * hover, tap, or keyboard focus inside; `above`, or on the side named.
+   * False by default.
+   */
+  readonly hasTruncateTooltip?:
+    | boolean
+    | "above"
+    | "below"
+    | "start"
+    | "end"
+    | undefined;
+  /** Names the tooltip under its parent; two there each need one. */
+  readonly key?: string | undefined;
   /** How a cut heading breaks, `break-word` by default. */
   readonly wordBreak?: TextWordBreak | undefined;
   readonly textWrap?: TextWrap | undefined;
@@ -96,12 +112,14 @@ export const HeadingOmittedProps = {
     rule: "kit-owns-it",
     reason: "An attribute on the returned builder.",
   },
-  hasTruncateTooltip: {
-    rule: "out-of-scope",
-    reason:
-      "No tooltip with the whole text of a cut heading: the kit's `Tooltip` triggers only on a button or a link, so set a `title` where it matters.",
-  },
 } satisfies OmittedProps;
+
+const TOOLTIP_SIDE = {
+  above: "top",
+  below: "bottom",
+  start: "inline-start",
+  end: "inline-end",
+} as const;
 
 /**
  * A heading at one of six levels. Returns the `h1` to `h6` builder, so the
@@ -119,7 +137,7 @@ export const Heading = <M, L extends HeadingLevel>(
   const wordBreak = props.wordBreak ?? "break-word";
   const display =
     maxLines > 0 || hasCapsize ? "block" : (props.display ?? "block");
-  return withStyleX(
+  const heading = withStyleX(
     withThemeProps(elementOf(h, LEVEL_TO_TAG[level]), "heading", {
       level,
       color,
@@ -149,5 +167,13 @@ export const Heading = <M, L extends HeadingLevel>(
     accessibilityLevel !== undefined && accessibilityLevel !== level
       ? String(accessibilityLevel)
       : undefined,
+  );
+  const tooltip = props.hasTruncateTooltip ?? false;
+  if (tooltip === false || maxLines === 0) return heading;
+  return heading.attr("id", h.id("heading", props.key)).children(
+    TruncateTooltip(h, {
+      key: props.key,
+      props: { side: TOOLTIP_SIDE[tooltip === true ? "above" : tooltip] },
+    }),
   );
 };

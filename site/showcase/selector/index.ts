@@ -14,9 +14,9 @@ export const showcase: ShowcasePage = {
     },
     {
       id: "placeholder",
-      title: "Placeholder and disabled option",
+      title: "Placeholder, clear button and disabled option",
       description:
-        "With no value the trigger shows the placeholder; a disabled option cannot be picked.",
+        "With no value the trigger shows the placeholder; a disabled option cannot be picked. The clear button takes the pick away.",
       file: "SelectorPlaceholder",
     },
     {

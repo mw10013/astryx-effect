@@ -44,6 +44,16 @@ export type DropdownMenuCaseOption = typeof DropdownMenuCaseOption.Type;
  */
 export const DropdownMenuProps = Schema.Struct({
   trigger: Schema.String,
+  /** The built-in trigger, labelled `trigger`, in place of the case's own. */
+  button: Schema.optional(
+    Schema.Struct({
+      variant: Schema.optional(Schema.Literals(["secondary", "ghost"])),
+      size: Schema.optional(Schema.Literals(["sm", "md", "lg"])),
+      icon: Schema.optional(Schema.Literal("moreHorizontal")),
+      isIconOnly: Schema.optional(Schema.Boolean),
+    }),
+  ),
+  hasChevron: Schema.optional(Schema.Boolean),
   items: Schema.Array(DropdownMenuCaseOption),
   menuWidth: Schema.optional(Schema.Union([Schema.Number, Schema.String])),
   placement: Schema.optional(
@@ -195,6 +205,29 @@ export const cases: readonly Case[] = [
     state: MENU_OPEN,
   },
   { id: "dropdown-menu-closed", width: 400, node: dropdownMenu() },
+  {
+    id: "dropdown-menu-button",
+    width: 400,
+    node: dropdownMenu({ button: {} }),
+  },
+  {
+    id: "dropdown-menu-button-open",
+    width: 400,
+    node: dropdownMenu({ button: { size: "sm" } }),
+    state: MENU_OPEN,
+  },
+  {
+    id: "dropdown-menu-button-no-chevron",
+    width: 400,
+    node: dropdownMenu({ button: {}, hasChevron: false }),
+  },
+  {
+    id: "dropdown-menu-button-icon-only",
+    width: 400,
+    node: dropdownMenu({
+      button: { variant: "ghost", icon: "moreHorizontal", isIconOnly: true },
+    }),
+  },
   {
     id: "dropdown-menu-radio",
     width: 400,

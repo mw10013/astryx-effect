@@ -1,3 +1,4 @@
+import { Button } from "@astryxdesign/core/Button";
 import { InputGroup, InputGroupText } from "@astryxdesign/core/InputGroup";
 import { Token } from "@astryxdesign/core/Token";
 import { Tokenizer } from "@astryxdesign/core/Tokenizer";
@@ -14,6 +15,7 @@ const toAstryxTokenizerProps = ({
   status,
   startIcon,
   hasBlueTokens,
+  endButtons,
   ...look
 }: NodeOf<"Tokenizer">["props"]) => {
   const picked = new Set(props.value);
@@ -23,6 +25,14 @@ const toAstryxTokenizerProps = ({
   });
   return {
     ...look,
+    endContent: endButtons?.map((label) =>
+      createElement(loose(Button), {
+        key: label,
+        label,
+        variant: "ghost",
+        size: "sm",
+      }),
+    ),
     ...(hasBlueTokens === true && {
       renderToken: (
         { label }: { readonly label: string },

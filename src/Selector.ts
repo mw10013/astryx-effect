@@ -24,9 +24,13 @@
  * Astryx keeps it on the trigger, so Astryx's keyboard ring on the option
  * draws on its `:focus-visible`.
  *
+ * `hasClear`'s button lies over the box, since a button can't hold a button.
+ * While it shows, Delete and Backspace on the closed trigger clear too, as in
+ * Astryx.
+ *
  * Left out: `variant`s other than `input`; options' descriptions and icons,
- * dividers and sections; `hasSearch`, `hasClear`, `startIcon`,
- * `isLoading`; the bottom sheet;
+ * dividers and sections; `hasSearch`, `startIcon`, `isLoading`; the
+ * bottom sheet;
  * `statusVariant: 'tooltip'`, which hides the status message behind hover and
  * focus; use `attached` or `detached` (#146).
  */
@@ -48,11 +52,14 @@ import {
 } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
 import * as Schema from "effect/Schema";
+import * as Command from "effect/ui/Command";
 import * as Html from "effect/ui/html/Html";
+import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as KitSelect from "effect/ui/kit/Select";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
+import { clearButton } from "./clearButton.ts";
 import {
   type FieldLookProps,
   type FieldStatusType,
@@ -309,6 +316,31 @@ const surfaceStyles = stylex.create({
   },
 });
 
+// `button` sits before the box's 16px icon, and `room` keeps the value clear.
+const clearStyles = stylex.create({
+  wrapper: {
+    position: "relative",
+    boxSizing: "border-box",
+    width: "100%",
+  },
+  boxInGroup: {
+    height: "100%",
+    borderRadius: "inherit",
+  },
+  room: {
+    width: "20px",
+    flexShrink: 0,
+  },
+  button: {
+    position: "absolute",
+    insetBlockStart: "50%",
+    insetInlineEnd: `calc(${borderVars["--border-width"]} + ${spacingVars["--spacing-3"]} + 1rem + ${spacingVars["--spacing-2"]})`,
+    zIndex: 2,
+    display: "flex",
+    transform: "translateY(-50%)",
+  },
+});
+
 // The kit's `icon` part around Astryx's chevron, which lays out as the
 // box's child.
 const contentsStyles = stylex.create({
@@ -336,11 +368,15 @@ const SelectorMessage = UiSchema.TaggedEnum({
     value: KitSelect.SelectValue,
     reason: KitSelect.SelectChangeReason,
   },
+  PressedClearSelector: {},
 });
+
+const Trigger = Html.ref("AstryxSelector.trigger", "button");
 
 /**
  * The kit's `Select` with `open` in its Model, which grants each request
- * and passes `Picked` on. Its parts are the kit's.
+ * and passes `Picked` on. Its parts are the kit's, `clear`, and
+ * `clearableTrigger`, which clears by key.
  */
 const HeldSelect = Html.component({
   name: "AstryxSelector",
@@ -356,6 +392,10 @@ const HeldSelect = Html.component({
     RequestedCloseSelector: ($) => $.evolve({ open: false }),
     PickedSelector: ($, { value, reason }) =>
       $.emit(SelectorEvents.Picked({ value, reason })),
+    PressedClearSelector: ($) =>
+      $.emit(SelectorEvents.Picked({ value: null, reason: "none" })).run(
+        HtmlCommand.Focus.make({ ref: Trigger }).pipe(Command.asNoop),
+      ),
   },
   parts: (p, model) =>
     p.child(KitSelect.Select, {
@@ -373,7 +413,25 @@ const HeldSelect = Html.component({
           SelectorMessage.PickedSelector({ value, reason }),
         Settled: () => undefined,
       },
-      parts: (select) => select,
+      parts: (select) => ({
+        ...select,
+        trigger: p.part(select.trigger, (b) => b.ref(Trigger)),
+        clearableTrigger: p.part(select.trigger, (b) =>
+          b
+            .ref(Trigger)
+            .on(
+              "keydown",
+              ({ key }) =>
+                !model.open && (key === "Delete" || key === "Backspace")
+                  ? SelectorMessage.PressedClearSelector()
+                  : undefined,
+              { preventDefault: true },
+            ),
+        ),
+        clear: p.part("button", (b) =>
+          b.on("click", SelectorMessage.PressedClearSelector()),
+        ),
+      }),
     }),
 });
 
@@ -383,6 +441,11 @@ type HeldOptions<M> = Parameters<typeof HeldSelect<M>>[1];
 export interface SelectorLookProps<M> extends FieldLookProps {
   /** `md` by default. */
   readonly size?: SelectorSize | undefined;
+  /**
+   * A button in the box that clears the value: the kit's `Picked` with
+   * `null` and the reason `none`.
+   */
+  readonly hasClear?: boolean | undefined;
   /** Draws an option in the list in place of its `label`. */
   readonly renderOption?:
     | ((item: KitSelect.SelectItem) => View.Input<M>)
@@ -438,10 +501,6 @@ export const SelectorOmittedProps = {
   variant: {
     rule: "out-of-scope",
     reason: "The `secondary` and `ghost` triggers, which no caller draws.",
-  },
-  hasClear: {
-    rule: "out-of-scope",
-    reason: "The button inside the field that clears it.",
   },
   hasSearch: {
     rule: "out-of-scope",
@@ -589,47 +648,75 @@ export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
                       { state: select.open ? "expanded" : "collapsed" },
                     ),
                   );
-          return [
-            withStyleX(
-              withThemeProps(
-                select.trigger(
-                  member(
-                    h.button
-                      .attr("aria-label", name)
-                      .attr("aria-describedby", describedBy),
-                  ),
+          const hasClear = options.hasClear === true;
+          const showsClear =
+            hasClear &&
+            typeof props.value === "string" &&
+            !isDisabled &&
+            !isReadOnly;
+          const box = withStyleX(
+            withThemeProps(
+              (showsClear ? select.clearableTrigger : select.trigger)(
+                member(
+                  h.button
+                    .attr("aria-label", name)
+                    .attr("aria-describedby", describedBy),
                 ),
-                "selector",
-                {
-                  variant: "input",
-                  size,
-                  status,
-                  disabled: isDisabled ? "disabled" : undefined,
-                  readonly: isReadOnly ? "readonly" : undefined,
-                },
               ),
-              [
-                wrapperStyles.base,
-                styles.box,
-                sizeStyles[size],
-                isDisabled && wrapperStyles.disabled,
-                isReadOnly && styles.readOnly,
-                select.placeholder && styles.placeholder,
-                statusBoxStyles(status, isDisabled),
-                group !== undefined && styles.inGroup,
-                boxXstyle,
-                options.controlXstyle,
-              ],
-            ).children(
-              withStyleX(select.value(elementOf(h, "span")), [
-                styles.value,
-                renderedValue === undefined && styles.valueLabel,
-                renderedValue !== undefined &&
-                  group !== undefined &&
-                  styles.valueInGroup,
-              ]).children(renderedValue),
-              icon,
+              "selector",
+              {
+                variant: "input",
+                size,
+                status,
+                disabled: isDisabled ? "disabled" : undefined,
+                readonly: isReadOnly ? "readonly" : undefined,
+              },
             ),
+            [
+              wrapperStyles.base,
+              styles.box,
+              sizeStyles[size],
+              isDisabled && wrapperStyles.disabled,
+              isReadOnly && styles.readOnly,
+              select.placeholder && styles.placeholder,
+              statusBoxStyles(status, isDisabled),
+              group !== undefined && styles.inGroup,
+              hasClear
+                ? group !== undefined && clearStyles.boxInGroup
+                : boxXstyle,
+              options.controlXstyle,
+            ],
+          ).children(
+            withStyleX(select.value(elementOf(h, "span")), [
+              styles.value,
+              renderedValue === undefined && styles.valueLabel,
+              renderedValue !== undefined &&
+                group !== undefined &&
+                styles.valueInGroup,
+            ]).children(renderedValue),
+            showsClear && withStyleX(elementOf(h, "span"), clearStyles.room),
+            icon,
+          );
+          return [
+            hasClear
+              ? withStyleX(elementOf(h, "div"), [
+                  clearStyles.wrapper,
+                  boxXstyle,
+                ]).children(
+                  box,
+                  showsClear &&
+                    withStyleX(
+                      elementOf(h, "div"),
+                      clearStyles.button,
+                    ).children(
+                      clearButton(
+                        h,
+                        `Clear ${options.label}`,
+                        select.clear(elementOf(h, "button")),
+                      ),
+                    ),
+                )
+              : box,
             select
               .positioner(
                 withStyleX(elementOf(h, "div"), [

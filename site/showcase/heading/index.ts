@@ -22,7 +22,7 @@ export const showcase: ShowcasePage = {
       id: "outline",
       title: "Outline, truncation and color",
       description:
-        "accessibilityLevel announces another level than the one drawn; maxLines cuts a long heading.",
+        "accessibilityLevel announces another level than the one drawn; maxLines cuts a long heading, and hasTruncateTooltip shows its whole text on hover or tap.",
       file: "HeadingOutline",
     },
   ],

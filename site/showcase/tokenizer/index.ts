@@ -13,6 +13,13 @@ export const showcase: ShowcasePage = {
       file: "TokenizerTags",
     },
     {
+      id: "end-content",
+      title: "End content",
+      description:
+        "Buttons at the field's end, which the tokens keep clear of.",
+      file: "TokenizerEndContent",
+    },
+    {
       id: "states",
       title: "Read-only and disabled",
       description:

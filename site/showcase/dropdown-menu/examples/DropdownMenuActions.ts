@@ -1,4 +1,3 @@
-import { Button } from "astryx-effect/Button.ts";
 import { DropdownMenu } from "astryx-effect/DropdownMenu.ts";
 import { HStack } from "astryx-effect/HStack.ts";
 import { Text } from "astryx-effect/Text.ts";
@@ -52,11 +51,7 @@ export const DropdownMenuActions = Html.component({
           { type: "divider" },
           { value: "trash", variant: "destructive" },
         ],
-        renderTrigger: ({ trigger }) =>
-          Button(h, {
-            label: "Actions",
-            element: trigger({ element: h.button }),
-          }),
+        button: { label: "Actions" },
       }),
       model.picked !== null &&
         Text(h, { type: "supporting" }).children(

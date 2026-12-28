@@ -4,6 +4,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSubMenu,
 } from "@astryxdesign/core/DropdownMenu";
+import { Icon } from "@astryxdesign/core/Icon";
 import { createElement, Fragment } from "react";
 
 import type { Renderers } from "#parity/astryx.ts";
@@ -20,7 +21,16 @@ const itemOf = ({ value, disabled, ...row }: DropdownMenuRow) =>
 
 export const renderers: Renderers = {
   DropdownMenu: ({
-    props: { trigger, items, menuWidth, placement, alignment, triggerWidth },
+    props: {
+      trigger,
+      button,
+      hasChevron,
+      items,
+      menuWidth,
+      placement,
+      alignment,
+      triggerWidth,
+    },
   }) =>
     createElement(
       loose(DropdownMenu),
@@ -28,12 +38,25 @@ export const renderers: Renderers = {
         menuWidth,
         placement,
         alignment,
-        renderTrigger: (props: object) =>
-          createElement(loose(Button), {
-            ...props,
-            label: trigger,
-            width: triggerWidth,
-          }),
+        ...(button === undefined
+          ? {
+              renderTrigger: (props: object) =>
+                createElement(loose(Button), {
+                  ...props,
+                  label: trigger,
+                  width: triggerWidth,
+                }),
+            }
+          : {
+              hasChevron,
+              button: {
+                ...button,
+                label: trigger,
+                icon:
+                  button.icon &&
+                  createElement(Icon, { icon: button.icon, size: "sm" }),
+              },
+            }),
       },
       ...items.map((option, index) => {
         if (!("type" in option)) return itemOf(option);
