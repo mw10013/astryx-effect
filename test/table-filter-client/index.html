@@ -114,6 +114,7 @@
           value: Schema.NullOr(TableFilterValue),
         },
         Sorted: {},
+        Cleared: {},
       });
       const TableFilters = Html.component({
         name: "TableFilters",
@@ -129,6 +130,7 @@
             $.evolve({
               filters: (filters) => setTableFilter(filters, key, value),
             }),
+          Cleared: ($) => $.evolve({ filters: () => ({}) }),
           Sorted: ($) => $.evolve({ sorts: (sorts) => sorts + 1 }),
         },
         view: (h, model) =>
@@ -146,6 +148,7 @@
                 onFilterChange: (key, value) => Message.Changed({ key, value }),
               },
             }),
+            h.button.on("click", Message.Cleared()).children("Clear filters"),
             h.output.children(JSON.stringify(model.filters)),
             h.p.id("sorts").children(String(model.sorts)),
           ),

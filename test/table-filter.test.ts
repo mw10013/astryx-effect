@@ -118,6 +118,38 @@ describe("Table filters", () => {
     await filtersAre(page, { at: "09:30" });
     assert.strictEqual(await page.locator("[aria-invalid=true]").count(), 0);
 
+    const isShown = async (text: RegExp) => {
+      const input = await time.elementHandle();
+      await page.waitForFunction(
+        ([element, source]) =>
+          new RegExp(source, "u").test(
+            (element as HTMLInputElement | null)?.value ?? "",
+          ),
+        [input, text.source] as const,
+      );
+      await page.locator("[aria-invalid=true]").waitFor({ state: "detached" });
+    };
+    await time.fill("8:00 am");
+    await page.keyboard.press("Enter");
+    await page.locator("[aria-invalid=true]").waitFor();
+    await filtersAre(page, { at: "09:30" });
+    await page.keyboard.press("Tab");
+    await isShown(/9:30/u);
+    await time.fill("8:00 am");
+    await page.keyboard.press("Tab");
+    await isShown(/9:30/u);
+
+    await time.fill("8:00 am");
+    await page.keyboard.press("Enter");
+    await page.locator("[aria-invalid=true]").waitFor();
+    await page
+      .getByRole("button", { name: "Clear filters" })
+      .evaluate((button: HTMLButtonElement) => {
+        button.click();
+      });
+    await filtersAre(page, {});
+    await isShown(/^(?!.*\d)/u);
+
     const popover = await open("/?config");
     await popover.getByRole("button", { name: "Filter At" }).click();
     const dialog = popover.getByRole("dialog", { name: "Filter At" });

@@ -14,6 +14,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Html from "effect/ui/html/Html";
 import * as KitTimeField from "effect/ui/kit/TimeField";
+import * as Mount from "effect/ui/Mount";
 import * as Subscription from "effect/ui/Subscription";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
@@ -21,6 +22,7 @@ import type * as View from "effect/ui/View";
 import { Autocomplete } from "./Autocomplete.ts";
 import { Button } from "./Button.ts";
 import { DateInput } from "./DateInput.ts";
+import { TrackFocus } from "./focusMounts.ts";
 import { Icon } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
 import { elementOf, withStyleX } from "./internal.ts";
@@ -127,9 +129,11 @@ export type TableFilterFieldRef = typeof TableFilterFieldRef.Type;
  * - `time` and `entity_list` match every row, as Astryx's `applyFilters` does:
  *   the app applies those itself.
  *
- * A `string`'s `searchSource` suggests its items, and any text is still taken.
- * A time outside `minValue` and `maxValue` is marked and not sent. An
- * operator's `isArbitraryStringAllowed`, `isDateOnly` and `renderItem` are not
+ * Three things here are additions, which Astryx's table filters ignore. A
+ * `string`'s `searchSource` suggests its items, and any text is still taken. A
+ * number shows its `units`. A time outside `minValue` and `maxValue` is marked
+ * and not sent, and an inline one gives way to the applied time as focus
+ * leaves it. An operator's `isArbitraryStringAllowed`, `isDateOnly` and `renderItem` are not
  * read, as in Astryx.
  */
 export const TableColumnFilter = Schema.Union([
@@ -302,6 +306,7 @@ const TableFilterMessage = UiSchema.TaggedEnum({
   TypedQuery: { query: Schema.String },
   AppliedFilter: {},
   ResetFilter: {},
+  MovedFocus: { isFocused: Schema.Boolean },
   ReadClock: { now: Schema.DateTimeUtc },
 });
 type TableFilterMessage = typeof TableFilterMessage.Type;
@@ -497,8 +502,16 @@ const TableFilterControl = Html.component({
   }),
   model: Schema.Struct({
     open: Schema.Boolean,
-    /** The popover's edit, or an inline time out of range. */
+    /** The popover's edit. */
     draft: Schema.NullOr(TableFilterValue),
+    /** An inline time out of range, shown while `applied` is and focus stays. */
+    refused: Schema.NullOr(
+      Schema.Struct({
+        value: TableFilterValue,
+        applied: Schema.optional(TableFilterValue),
+      }),
+    ),
+    isFocused: Schema.Boolean,
     query: Schema.String,
     /** Read for a date's calendar alone. */
     today: Schema.NullOr(Schema.DateTimeUtc),
@@ -507,7 +520,14 @@ const TableFilterControl = Html.component({
   events: TableFilterEvents,
   restore: false,
 }).make({
-  init: () => ({ open: false, draft: null, query: "", today: null }),
+  init: () => ({
+    open: false,
+    draft: null,
+    refused: null,
+    isFocused: false,
+    query: "",
+    today: null,
+  }),
   update: {
     RequestedOpenFilter: ($) =>
       $.set({
@@ -517,12 +537,23 @@ const TableFilterControl = Html.component({
         query: "",
       }),
     RequestedCloseFilter: ($) => $.evolve({ open: false }),
-    EditedFilter: ($, { value }) =>
-      !$.props.isInline || isRefused($.props.filter, value)
-        ? $.evolve({ draft: () => value })
-        : $.evolve({ draft: () => null }).emit(
-            TableFilterEvents.Changed({ value }),
-          ),
+    EditedFilter: ($, { value }) => {
+      if (!$.props.isInline) return $.evolve({ draft: () => value });
+      if (value === null || !isRefused($.props.filter, value))
+        return $.evolve({ refused: () => null }).emit(
+          TableFilterEvents.Changed({ value }),
+        );
+      const refused = $.model.isFocused
+        ? { value, applied: $.props.value }
+        : null;
+      return $.evolve({ refused: () => refused });
+    },
+    MovedFocus: ($, { isFocused }) =>
+      $.set({
+        ...$.model,
+        isFocused,
+        refused: isFocused ? $.model.refused : null,
+      }),
     TypedQuery: ($, { query }) => $.evolve({ query }),
     AppliedFilter: ($) =>
       $.evolve({ open: false }).emit(
@@ -547,13 +578,15 @@ const TableFilterControl = Html.component({
           ),
         ]
       : [],
-  view: (h, { open, draft, query, today }) => {
+  view: (h, { open, draft, refused, query, today }) => {
     const { header, filter, value, isInline } = h.props;
     const label = `Filter ${header}`;
+    const shown =
+      refused !== null && refused.applied === value ? refused.value : value;
     const control = filterControl(h, {
       filter,
       label,
-      value: isInline ? (draft ?? value ?? null) : draft,
+      value: isInline ? (shown ?? null) : draft,
       query,
       today,
       isInline,
@@ -561,6 +594,13 @@ const TableFilterControl = Html.component({
     if (isInline)
       return withStyleX(elementOf(h, "div"), filterStyles.afterInline)
         .attr("data-table-filter", "")
+        .onMount(
+          TrackFocus().pipe(
+            Mount.map((isFocused) =>
+              TableFilterMessage.MovedFocus({ isFocused }),
+            ),
+          ),
+        )
         .children(control);
     return withStyleX(elementOf(h, "div"), filterStyles.afterPopover).children(
       Popover(h, {
