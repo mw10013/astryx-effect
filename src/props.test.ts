@@ -220,6 +220,7 @@ const PORTS = [
     file: "Token.ts",
     lookProps: "TokenLookProps",
     args: "unknown",
+    unlisted: ["name"],
   },
   { name: "Divider", file: "Divider.ts", args: "unknown" },
   {
@@ -360,7 +361,8 @@ const PORTS = [
     name: "Typeahead",
     file: "Typeahead.ts",
     lookProps: "TypeaheadLookProps",
-    unlisted: ["formLayout"],
+    args: "unknown",
+    unlisted: ["formLayout", "openingQuery"],
     // Astryx's `tooltip` hides the status message behind hover and focus;
     // left out on purpose (#146).
     narrowed: { statusVariant: "'attached' | 'detached'" },
@@ -697,10 +699,30 @@ const PORTS = [
     file: "Tokenizer.ts",
     lookProps: "TokenizerLookProps",
     args: "unknown",
-    unlisted: ["formLayout"],
+    unlisted: ["formLayout", "openingQuery"],
     // Astryx's `tooltip` hides the status message behind hover and focus;
     // left out on purpose (#146).
     narrowed: { statusVariant: "'attached' | 'detached'" },
+  },
+  {
+    name: "PowerSearch",
+    file: "PowerSearch.ts",
+    lookProps: "PowerSearchLookProps",
+    args: "unknown",
+    narrowed: { statusVariant: "'attached' | 'detached'" },
+  },
+  {
+    name: "PowerSearchToken",
+    file: "PowerSearchToken.ts",
+    args: "unknown",
+    unlisted: ["size", "now", "onPress", "pressElement", "removeElement"],
+  },
+  {
+    name: "PowerSearchFilterEditor",
+    file: "PowerSearchFilterEditor.ts",
+    lookProps: "PowerSearchEditorProps",
+    args: "unknown",
+    unlisted: ["maxOperatorMenuItems", "openingQuery", "onSearch"],
   },
 ] as const;
 

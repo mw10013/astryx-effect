@@ -85,7 +85,10 @@ const HeldAutocomplete = Html.component({
 type HeldOptions<M> = Parameters<typeof HeldAutocomplete<M>>[1];
 
 /** The props that draw the field, with the names `Typeahead` gives them. */
-export interface AutocompleteLookProps extends TypeaheadLookProps {
+export interface AutocompleteLookProps extends Omit<
+  TypeaheadLookProps<never>,
+  "renderItem" | "openingQuery"
+> {
   /** The input's text while it is empty. */
   readonly placeholder?: string | undefined;
 }
