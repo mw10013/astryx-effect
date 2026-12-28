@@ -314,11 +314,7 @@ const styles = stylex.create({
     paddingBlockEnd: spacingVars["--spacing-10"],
     "--container-padding-block-end": spacingVars["--spacing-10"],
   },
-  // Not `Grid`: the port writes its columns inline, where these tiers can't
-  // override them.
   scorecard: {
-    display: "grid",
-    gap: spacingVars["--spacing-2"],
     gridTemplateColumns: {
       default: `repeat(auto-fit, minmax(min(100%, max(calc(5 * ${typeScaleVars["--text-heading-2-size"]} + 2 * ${spacingVars["--spacing-5"]}), calc(50% - ${spacingVars["--spacing-2"]} / 2))), 1fr))`,
       [MEDIUM]: "repeat(2, 1fr)",
@@ -586,9 +582,9 @@ export const DashboardScorecard = Html.component({
         isNarrow && Narrative(h, period),
         VStack(h, { gap: 6 }).children(
           SectionHeading(h, "Scorecards", "Performance metrics"),
-          h.div
-            .class(classOf(styles.scorecard))
-            .children(KPIS.map((kpi) => ScorecardTile(h, kpi, period))),
+          Grid(h, { gap: 2, xstyle: styles.scorecard }).children(
+            KPIS.map((kpi) => ScorecardTile(h, kpi, period)),
+          ),
         ),
         VStack(h, { gap: 6 }).children(
           SectionHeading(h, "Goal attainment", OKR_SUMMARY),
