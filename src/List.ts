@@ -10,8 +10,8 @@
  * takes `ListItem` children; the list draws each with its `density`,
  * `hasDividers`, `edge` and `listStyle`, which Astryx passes in a context.
  *
- * Left out: reordering (`reorderable`) and the animated layout
- * (`animatedLayout`).
+ * Left out: reordering (`reorderable`), which `SortableList` draws, and the
+ * animated layout (`animatedLayout`).
  */
 
 import { spacingVars } from "@astryxdesign/core/theme/tokens.stylex";
@@ -149,14 +149,96 @@ export const ListOmittedProps = {
     reason: "The rows' layout animation when they are added or removed.",
   },
   reorderable: {
-    rule: "out-of-scope",
-    reason: "Dragging rows to reorder them, with their handles.",
+    rule: "kit-owns-it",
+    reason: "`SortableList`, the kit's component with this list's look.",
   },
   edgeCompensation: {
     rule: "out-of-scope",
     reason: 'Deprecated; `edge="outset"` does its job.',
   },
 } satisfies OmittedProps;
+
+/** What the list's element and box draw from, without the rows' content. */
+export type ListFrame = Omit<ListProps<never>, "key" | "header">;
+
+/** The settings a list hands each of its rows. */
+export const listSettings = (props: ListFrame): ListSettings => ({
+  density: props.density ?? "balanced",
+  hasDividers: props.hasDividers === true,
+  edge: props.edge ?? "padded",
+  listStyle: props.listStyle ?? "none",
+});
+
+/**
+ * The `<ul>` or `<ol>` alone. `isBoxed` leaves the container's corners to the
+ * `listBox` around it.
+ */
+export const listElement = <M>(
+  h: Html.H<M>,
+  props: ListFrame,
+  { isBoxed }: { readonly isBoxed: boolean },
+): ElementOf<M, "ol" | "ul"> => {
+  const { density, edge, hasDividers, listStyle } = listSettings(props);
+  const isOrdered = listStyle === "decimal";
+  const start = props.start ?? 1;
+  const isBleed = edge === "bleed";
+  return withStyleX(
+    withThemeProps(elementOf(h, isOrdered ? "ol" : "ul"), "list", {
+      density,
+      listStyle,
+    }),
+    [
+      styles.list,
+      isOrdered && styles.numberColumns,
+      hasDividers && styles.withDividers,
+      (edge === "outset" || isBleed) && styles.reachesContainerPadding,
+      isBleed && !isBoxed && styles.bleedCorners,
+      listStyle !== "none" && start === 1 && styles.withCounter,
+      props.xstyle,
+    ],
+    listStyle !== "none" && start !== 1
+      ? { counterReset: `astryx-list ${String(start - 1)}` }
+      : {},
+  )
+    .attr("start", isOrdered && start !== 1 ? String(start) : undefined)
+    .attr("role", "list")
+    .attr("data-container-corner", isBleed && !isBoxed ? "" : undefined);
+};
+
+/** The box around a list and what is drawn beside it, such as its header. */
+export const listBox = <M>(
+  h: Html.H<M>,
+  props: ListFrame,
+  { hasHeader }: { readonly hasHeader: boolean },
+): ElementOf<M, "div"> => {
+  const isBleed = props.edge === "bleed";
+  return withStyleX(elementOf(h, "div"), [
+    styles.root,
+    isBleed &&
+      (hasHeader ? styles.bleedCornersBelowHeader : styles.bleedCorners),
+  ]).attr("data-container-corner", isBleed ? "" : undefined);
+};
+
+/**
+ * A list's header, if it has one, and the attributes that name the list by
+ * it: a string is the `aria-label`, anything else is referred to by an ID.
+ */
+export const listHeader = <M, R>(
+  h: Html.H<M>,
+  props: Pick<ListProps<M, R>, "header" | "key">,
+) => {
+  if (props.header === undefined || props.header === null)
+    return { header: undefined, label: undefined, labelledBy: undefined };
+  const label = typeof props.header === "string" ? props.header : undefined;
+  const id = label === undefined ? h.id("list-header", props.key) : undefined;
+  return {
+    header: withStyleX(elementOf(h, "div"), [styles.header])
+      .attr("id", id)
+      .children(props.header),
+    label,
+    labelledBy: id,
+  };
+};
 
 /**
  * A list of rows with Astryx's look. Returns the list's builder, or, with a
@@ -167,56 +249,13 @@ export const List = <M, R = never>(
   props: ListProps<M, R>,
   items: readonly ListItemProps<M, R>[],
 ): ElementOf<M, "ol" | "ul", R> | ElementOf<M, "div", R> => {
-  const list: ListSettings = {
-    density: props.density ?? "balanced",
-    hasDividers: props.hasDividers === true,
-    edge: props.edge ?? "padded",
-    listStyle: props.listStyle ?? "none",
-  };
-  const { edge, listStyle } = list;
-  const isOrdered = listStyle === "decimal";
-  const start = props.start ?? 1;
-  const hasHeader = props.header !== undefined && props.header !== null;
-  const label = typeof props.header === "string" ? props.header : undefined;
-  const headerId =
-    hasHeader && label === undefined
-      ? h.id("list-header", props.key)
-      : undefined;
-  const isBleed = edge === "bleed";
-  const listElement = withStyleX(
-    withThemeProps(elementOf(h, isOrdered ? "ol" : "ul"), "list", {
-      density: list.density,
-      listStyle,
-    }),
-    [
-      styles.list,
-      isOrdered && styles.numberColumns,
-      list.hasDividers && styles.withDividers,
-      (edge === "outset" || isBleed) && styles.reachesContainerPadding,
-      isBleed && !hasHeader && styles.bleedCorners,
-      listStyle !== "none" && start === 1 && styles.withCounter,
-      props.xstyle,
-    ],
-    listStyle !== "none" && start !== 1
-      ? { counterReset: `astryx-list ${String(start - 1)}` }
-      : {},
-  )
+  const settings = listSettings(props);
+  const { header, label, labelledBy } = listHeader(h, props);
+  const list = listElement(h, props, { isBoxed: header !== undefined })
     .attr("aria-label", label)
-    .attr("aria-labelledby", headerId)
-    .attr("start", isOrdered && start !== 1 ? String(start) : undefined)
-    .attr("role", "list")
-    .attr("data-container-corner", isBleed && !hasHeader ? "" : undefined)
-    .children(items.map((item) => ListItem(h, item, list)));
-  if (!hasHeader) return listElement;
-  return withStyleX(elementOf(h, "div"), [
-    styles.root,
-    isBleed && styles.bleedCornersBelowHeader,
-  ])
-    .attr("data-container-corner", isBleed ? "" : undefined)
-    .children(
-      withStyleX(elementOf(h, "div"), [styles.header])
-        .attr("id", headerId)
-        .children(props.header),
-      listElement,
-    );
+    .attr("aria-labelledby", labelledBy)
+    .children(items.map((item) => ListItem(h, item, settings)));
+  return header === undefined
+    ? list
+    : listBox(h, props, { hasHeader: true }).children(header, list);
 };

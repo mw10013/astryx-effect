@@ -7,10 +7,10 @@
  *
  * Astryx's row reads its list's `density`, `hasDividers`, `edge` and
  * `listStyle` from a React context; here `List` passes them as the third
- * argument.
+ * argument, and `SortableList` passes the reorder handle as the fourth.
  *
- * Left out, beside what `Item` leaves out: the reorder handle; a click on a
- * link row's padding or end slot, which follows only from its text here.
+ * Left out, beside what `Item` leaves out: a click on a link row's padding or
+ * end slot, which follows only from its text here.
  */
 
 import type { ItemAlign } from "@astryxdesign/core/Item";
@@ -34,6 +34,7 @@ import {
 import {
   itemActionOmissions,
   type ItemDensity,
+  type ItemEdgeControl,
   type ItemProps,
   itemRow,
 } from "./Item.ts";
@@ -203,8 +204,8 @@ export interface ListItemProps<M, R = never> extends ListItemLookProps<M, R> {
 export const ListItemOmittedProps = {
   ...itemActionOmissions,
   itemKey: {
-    rule: "out-of-scope",
-    reason: "Keys a row for `List`'s reordering, which the port leaves out.",
+    rule: "kit-owns-it",
+    reason: "The `id` of a `SortableList`'s row.",
   },
 } satisfies OmittedProps;
 
@@ -217,6 +218,7 @@ export const ListItem = <M, R = never>(
   h: Html.H<M>,
   props: ListItemProps<M, R>,
   list: ListSettings = NO_LIST,
+  handle?: ItemEdgeControl<M, R>,
 ): ElementOf<M, "li", R> => {
   const { density, hasDividers, edge, listStyle } = list;
   const usesNumberColumns = listStyle === "decimal";
@@ -251,7 +253,10 @@ export const ListItem = <M, R = never>(
           props.xstyle,
         ],
       },
-      { hasMarkerColumn: usesNumberColumns },
+      {
+        hasMarkerColumn: usesNumberColumns,
+        edgeControl: handle,
+      },
     ),
     "list-item",
     {},
