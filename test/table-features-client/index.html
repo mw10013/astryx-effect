@@ -1,0 +1,237 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Table features</title>
+  </head>
+  <body style="margin: 0">
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import {
+        paginateTableData,
+        pixel,
+        proportional,
+        Table,
+      } from "../../src/Table.ts";
+      import { mount } from "../mount.ts";
+
+      const params = new URLSearchParams(location.search);
+      const has = (feature) => params.has(feature);
+      if (has("rtl")) document.documentElement.dir = "rtl";
+
+      const count = Number(params.get("count") ?? 6);
+      const months = Number(params.get("months") ?? 2);
+      const row = (index) => ({
+        id: `t${index}`,
+        name: `Task ${index} with a name too long for its column`,
+        ...Object.fromEntries(
+          Array.from({ length: months }, (_, month) => [
+            `m${month}`,
+            `${index}-${month}`,
+          ]),
+        ),
+      });
+      const width = has("shares") ? proportional(1) : pixel(140);
+
+      const Keys = Schema.Array(Schema.String);
+      const Widths = Schema.Record(Schema.String, Schema.Number);
+      const Message = UiSchema.TaggedEnum({
+        Resized: { widths: Widths },
+        ChangedSort: { sort: Schema.Array(Schema.Any) },
+        ChangedPanels: { keys: Keys },
+        ChangedPage: { page: Schema.Number },
+        ToggledColumn: {},
+        LoadMore: {},
+        Did: { what: Schema.String },
+      });
+
+      const Tasks = Html.component({
+        name: "Tasks",
+        model: Schema.Struct({
+          widths: Widths,
+          sort: Schema.Array(Schema.Any),
+          panels: Keys,
+          page: Schema.Number,
+          columns: Keys,
+          loads: Schema.Number,
+          did: Keys,
+        }),
+        message: Message,
+      }).make({
+        init: () => ({
+          widths: {},
+          sort: [],
+          panels: [],
+          page: 1,
+          columns: ["name", "m0", "m1"],
+          loads: 0,
+          did: [],
+        }),
+        update: {
+          Resized: ($, { widths }) => ({
+            ...$.model,
+            widths: { ...$.model.widths, ...widths },
+          }),
+          ChangedSort: ($, { sort }) => ({ ...$.model, sort }),
+          ChangedPanels: ($, { keys }) => ({ ...$.model, panels: keys }),
+          ChangedPage: ($, { page }) => ({ ...$.model, page }),
+          ToggledColumn: ($) => ({ ...$.model, columns: ["m1", "name"] }),
+          LoadMore: ($) => ({ ...$.model, loads: $.model.loads + 1 }),
+          Did: ($, { what }) => ({ ...$.model, did: [...$.model.did, what] }),
+        },
+        view: (h, model) => {
+          const loaded = has("infinite")
+            ? has("stuck")
+              ? count
+              : Math.min(count * (model.loads + 1), count * 3)
+            : count;
+          const data = Array.from({ length: loaded }, (_, index) => row(index));
+          const page = { page: model.page, pageSize: 4 };
+          return h.div.children(
+            h.button
+              .attr("type", "button")
+              .on("click", Message.ToggledColumn())
+              .children("Choose columns"),
+            h.div
+              .style({
+                width: "600px",
+                height: has("infinite") || has("windowed") ? "300px" : "",
+              })
+              .children(
+                Table(h, {
+                  "aria-label": "Tasks",
+                  data: has("pages")
+                    ? paginateTableData(data, page.page, page.pageSize)
+                    : data,
+                  idKey: "id",
+                  textOverflow: has("cut") ? "truncate" : undefined,
+                  columns: [
+                    {
+                      key: "name",
+                      header: "Name of the task, which is long",
+                      width: has("shares") ? proportional(2) : pixel(160),
+                      sortable: has("sort"),
+                    },
+                    ...Array.from({ length: months }, (_, month) => ({
+                      key: `m${month}`,
+                      header: `Month ${month}`,
+                      width,
+                      sortable: has("sort"),
+                      contextMenuActions:
+                        has("menus") && month === 0
+                          ? [
+                              {
+                                id: "hide",
+                                label: "Hide column",
+                                onSelect: Message.Did({ what: "hide m0" }),
+                              },
+                            ]
+                          : undefined,
+                      renderCell: has("controls")
+                        ? (task) =>
+                            h.button
+                              .attr("type", "button")
+                              .on("click", Message.Did({ what: "press" }))
+                              .children(task[`m${month}`])
+                        : undefined,
+                    })),
+                  ],
+                  sortable: has("sort")
+                    ? {
+                        sort: model.sort,
+                        onSortChange: (sort) => Message.ChangedSort({ sort }),
+                      }
+                    : undefined,
+                  columnResize: has("resize")
+                    ? {
+                        columnWidths: model.widths,
+                        onColumnResizeEnd: (widths) =>
+                          Message.Resized({ widths }),
+                        minWidth: 80,
+                        maxWidth: has("max") ? 300 : undefined,
+                      }
+                    : undefined,
+                  columnSettings: has("settings")
+                    ? { activeColumnKeys: model.columns }
+                    : undefined,
+                  stickyColumns: has("sticky")
+                    ? { startKeys: ["name"] }
+                    : undefined,
+                  pagination: has("pages")
+                    ? {
+                        ...page,
+                        totalItems: count,
+                        onPageChange: (next) =>
+                          Message.ChangedPage({ page: next }),
+                      }
+                    : undefined,
+                  rowIndex: has("pages") ? {} : undefined,
+                  infiniteScroll: has("infinite")
+                    ? {
+                        hasMore: loaded < count * 3,
+                        isLoading: false,
+                        onLoadMore: Message.LoadMore(),
+                      }
+                    : undefined,
+                  virtualization:
+                    has("windowed") || has("colwindow")
+                      ? {
+                          rows: has("windowed") ? { rowHeight: 37 } : undefined,
+                          columns: has("colwindow")
+                            ? { initialViewportWidth: 600 }
+                            : undefined,
+                        }
+                      : undefined,
+                  accessibility: has("grid") ? "grid" : undefined,
+                  rowExpansion: has("panels")
+                    ? {
+                        expandedKeys: model.panels,
+                        onExpandedKeysChange: (keys) =>
+                          Message.ChangedPanels({ keys }),
+                        isAnimated: has("animated"),
+                        renderExpanded: ({ id }) =>
+                          h.div
+                            .style({ height: "80px" })
+                            .children(`Details of ${id}`),
+                      }
+                    : undefined,
+                  getContextMenuActions: has("menus")
+                    ? (task) =>
+                        task.id === "t2"
+                          ? []
+                          : [
+                              {
+                                id: "archive",
+                                label: `Archive ${task.id}`,
+                                onSelect: Message.Did({
+                                  what: `archive ${task.id}`,
+                                }),
+                              },
+                              {
+                                id: "delete",
+                                label: "Delete",
+                                variant: "destructive",
+                                onSelect: Message.Did({
+                                  what: `delete ${task.id}`,
+                                }),
+                              },
+                            ]
+                    : undefined,
+                }),
+              ),
+            h.button.attr("type", "button").children("After"),
+            h.output.children(JSON.stringify(model)),
+          );
+        },
+      });
+      mount(Tasks);
+    </script>
+  </body>
+</html>

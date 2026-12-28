@@ -67,6 +67,9 @@ const styles = stylex.create({
   contentMaxWidth: (maxWidth: string) => ({ maxWidth }),
 });
 
+/** The look of the tooltip's box, for a port that shows one of its own. */
+export const tooltipSurface = [styles.container, styles.content];
+
 /** Astryx's `--spacing-1`, in pixels, as the kit's `sideOffset`. */
 export const TOOLTIP_GAP = 4;
 

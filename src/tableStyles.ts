@@ -352,14 +352,19 @@ export const labelRowStyles = stylex.create({
 });
 
 // Copied from Astryx 0.7.35 `ContextMenu/ContextMenu.tsx` and
-// `Table/TableHeaderCell.tsx`. The port leaves the sort menu out and keeps the
-// block it opens from.
+// `Table/TableHeaderCell.tsx`: the block a heading's context menu opens from,
+// unpositioned inside a table.
 export const menuTriggerStyles = stylex.create({
   trigger: {
     position: "static",
     WebkitTouchCallout: "none",
     WebkitUserSelect: "none",
     userSelect: "none",
+  },
+  /** A long press opens the menu there; a mouse still selects text. */
+  rows: {
+    userSelect: { default: null, "@media (hover: none)": "none" },
+    outline: "none",
   },
 });
 
@@ -769,6 +774,29 @@ export const expansionStyles = stylex.create({
       ':is(:disabled,[aria-disabled="true"])': "default",
     },
   },
+});
+
+/** A panel that grows and shrinks, with the cell's own padding inside it. */
+export const panelMotionStyles = stylex.create({
+  cell: { paddingBlock: 0 },
+  panel: {
+    overflow: "hidden",
+    height: {
+      default: "var(--collapsible-panel-height)",
+      ":is([data-starting-style],[data-ending-style])": 0,
+    },
+    opacity: {
+      default: 1,
+      ":is([data-starting-style],[data-ending-style])": 0,
+    },
+    transitionProperty: "height, opacity",
+    transitionDuration: {
+      default: `calc(${durationVars["--duration-fast"]} * ${reducedMotionTransform.factor})`,
+      "@media (prefers-reduced-motion: reduce)": "0s",
+    },
+    transitionTimingFunction: easeVars["--ease-standard"],
+  },
+  content: { paddingBlock: spacingVars["--spacing-4"] },
 });
 
 // Copied from Astryx 0.7.35 `Table/plugins/rowExpansion/useTableRowExpansion.tsx`.

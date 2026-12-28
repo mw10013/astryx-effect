@@ -41,6 +41,7 @@ import {
 import { layerViewportInset } from "./layerViewportInset.stylex.ts";
 import {
   type DropdownMenuOption,
+  type MenuRowParts,
   menuRows,
   type MenuSize,
 } from "./menuRows.ts";
@@ -175,42 +176,52 @@ export const ContextMenu = <M, R = never>(
             ]),
           )
           .children(props.children),
-        menu
-          .positioner(
-            withStyleX(elementOf(h, "div"), [
-              layerTextReset.reset,
-              popoverPositionerStyles.base,
-              props.menuWidth === undefined
-                ? styles.popover
-                : styles.popoverCustomWidth(cssSize(props.menuWidth)),
-            ]),
-          )
-          .children(
-            menu
-              .popup(
-                withStyleX(
-                  withThemeProps(elementOf(h, "div"), "context-menu", {}),
-                  [
-                    styles.menu,
-                    // On the positioner, its transform would shrink the kit's
-                    // page-wide blocker inside it to the menu's box.
-                    layerAnimations.below,
-                    props.menuMaxHeight !== undefined &&
-                      styles.menuMaxHeight(cssSize(props.menuMaxHeight)),
-                    surfaceEdgeStyles.edgeKeepingFocus,
-                  ],
-                ),
-              )
-              .attr("aria-label", props.label ?? "Context menu")
-              .children(
-                menuRows(
-                  h,
-                  menu,
-                  props.props.items,
-                  props.items,
-                  props.size ?? "md",
-                ),
-              ),
-          ),
+        contextMenuLayer(h, menu, {
+          ...props,
+          rows: props.items,
+          items: props.props.items,
+        }),
       ),
   });
+
+/** The menu a `ContextMenu`'s trigger opens, for a port that draws its own. */
+export const contextMenuLayer = <M>(
+  h: Html.H<M>,
+  menu: Pick<KitContextMenu.ContextMenuParts, "positioner" | "popup"> &
+    MenuRowParts,
+  options: Pick<
+    ContextMenuLookProps<M>,
+    "menuWidth" | "menuMaxHeight" | "size" | "label"
+  > & {
+    readonly items: KitContextMenu.ContextMenuProps["items"];
+    readonly rows?: readonly DropdownMenuOption<M>[] | undefined;
+  },
+) =>
+  menu
+    .positioner(
+      withStyleX(elementOf(h, "div"), [
+        layerTextReset.reset,
+        popoverPositionerStyles.base,
+        options.menuWidth === undefined
+          ? styles.popover
+          : styles.popoverCustomWidth(cssSize(options.menuWidth)),
+      ]),
+    )
+    .children(
+      menu
+        .popup(
+          withStyleX(withThemeProps(elementOf(h, "div"), "context-menu", {}), [
+            styles.menu,
+            // On the positioner, its transform would shrink the kit's
+            // page-wide blocker inside it to the menu's box.
+            layerAnimations.below,
+            options.menuMaxHeight !== undefined &&
+              styles.menuMaxHeight(cssSize(options.menuMaxHeight)),
+            surfaceEdgeStyles.edgeKeepingFocus,
+          ]),
+        )
+        .attr("aria-label", options.label ?? "Context menu")
+        .children(
+          menuRows(h, menu, options.items, options.rows, options.size ?? "md"),
+        ),
+    );

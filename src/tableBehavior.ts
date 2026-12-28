@@ -18,11 +18,14 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Html from "effect/ui/html/Html";
+import * as HtmlMount from "effect/ui/html/HtmlMount";
 import * as ListNavigation from "effect/ui/kit/ListNavigation";
+import * as Positioning from "effect/ui/kit/Positioning";
 import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 import * as Virtualizer from "effect/ui/Virtualizer";
 
+import { mountedColumns } from "./tableColumns.ts";
 import { belongsToControl, hasTextSelection } from "./tablePress.ts";
 
 const HeldRow = Schema.Struct({
@@ -33,6 +36,15 @@ const HeldRow = Schema.Struct({
   setSize: Schema.NullOr(Schema.Number),
   isExpanded: Schema.NullOr(Schema.Boolean),
 });
+
+/** The columns of a table that mounts only the ones in view. */
+export const ColumnWindow = Schema.Struct({
+  keys: Schema.Array(Schema.String),
+  /** Each column's width while the table overflows, in pixels. */
+  floors: Schema.Array(Schema.Number),
+  pinned: Schema.Tuple([Schema.Number, Schema.Number]),
+});
+export type ColumnWindow = typeof ColumnWindow.Type;
 
 export const TableMode = Schema.Literals(["table", "grid", "treegrid"]);
 export type TableMode = typeof TableMode.Type;
@@ -56,6 +68,17 @@ const Edges = Schema.Struct({
   isBeforeEnd: Schema.Boolean,
 });
 
+const ColumnView = Schema.Struct({
+  scrolled: Schema.Number,
+  width: Schema.Number,
+});
+
+/** The row its menu is for, and the box a menu opened by a key goes under. */
+const MenuTarget = Schema.Struct({
+  key: Schema.String,
+  anchor: Schema.NullOr(Positioning.Rect),
+});
+
 const TableModel = Schema.Struct({
   hasFocus: Schema.Boolean,
   active: Schema.NullOr(Schema.String),
@@ -64,6 +87,14 @@ const TableModel = Schema.Struct({
   scrollTo: Schema.NullOr(Virtualizer.ScrollTo),
   moves: Schema.Number,
   edges: Schema.NullOr(Edges),
+  /** The rows there were when their end was last in view, `null` out of it. */
+  endSeenAt: Schema.NullOr(Schema.String),
+  /** The rows there were when the scroll last asked for more. */
+  loadedAt: Schema.NullOr(Schema.String),
+  /** Where the scroll box is among the columns; `null` until measured. */
+  columnView: Schema.NullOr(ColumnView),
+  focusedColumn: Schema.NullOr(Schema.String),
+  menuTarget: Schema.NullOr(MenuTarget),
 });
 
 const TableMessage = UiSchema.TaggedEnum({
@@ -75,6 +106,10 @@ const TableMessage = UiSchema.TaggedEnum({
   PressedRow: { key: Schema.String, isKeyboard: Schema.Boolean },
   PressedSelect: { key: Schema.String },
   MeasuredEdges: { edges: Edges },
+  SawEnd: { at: Schema.NullOr(Schema.String) },
+  ScrolledColumns: { view: ColumnView },
+  FocusedColumn: { key: Schema.NullOr(Schema.String) },
+  AimedMenu: { target: MenuTarget },
 });
 type TableMessage = typeof TableMessage.Type;
 
@@ -82,11 +117,17 @@ export const TableEvents = UiSchema.TaggedEnum({
   RequestedToggle: { key: Schema.String },
   Pressed: { key: Schema.String, isKeyboard: Schema.Boolean },
   RequestedSelect: { key: Schema.String },
+  RequestedMore: {},
 });
 
 const ROW = "data-table-row";
 const WINDOWED = "data-table-windowed";
 const VIEWPORT = "data-table-viewport";
+const COLUMN = "data-column-key";
+/** Marks a row that has a menu. */
+export const ROW_MENU = "data-table-row-menu";
+/** Marks the "Load more" button's box, whose focus the scroll region takes. */
+export const LOAD_MORE = "data-table-load-more";
 
 const FOCUSABLE =
   'a[href],button,input:not([type="hidden"]),select,textarea,summary,[contenteditable]:not([contenteditable="false"]),[tabindex]';
@@ -273,6 +314,95 @@ const pressKey = (
 };
 
 /**
+ * Aims the table's one row menu before the kit's `contextTrigger` around the
+ * table opens it, and keeps from it what is not over a row that has a menu.
+ * A press or a focus aims first, so the menu's items are there when it opens.
+ *
+ * Effect UI hears events on the document in the capture phase, so only a
+ * listener on the window comes before the trigger's.
+ */
+const aimMenus = (
+  table: HTMLElement,
+  send: (message: TableMessage) => void,
+  signal: AbortSignal,
+) => {
+  const aimed = (target: EventTarget | null) => {
+    const row = ownRowOf(table, target);
+    return row?.hasAttribute(ROW_MENU) === true ? row : null;
+  };
+  /** Whether the event is on the table, outside the menus drawn inside it. */
+  const isOwn = ({ target }: Event) =>
+    target instanceof Element &&
+    table.contains(target) &&
+    !table.contains(target.closest("[data-menu-context],[popover]"));
+  const aim = (row: HTMLElement, box: Element | null = null) => {
+    const rect = box?.getBoundingClientRect();
+    send(
+      TableMessage.AimedMenu({
+        target: {
+          key: keyOf(row),
+          anchor:
+            rect === undefined
+              ? null
+              : {
+                  x: rect.x,
+                  y: rect.y,
+                  width: rect.width,
+                  height: rect.height,
+                },
+        },
+      }),
+    );
+  };
+  for (const type of ["pointerdown", "focusin"])
+    table.addEventListener(
+      type,
+      ({ target }) => {
+        const row = aimed(target);
+        if (row !== null) aim(row);
+      },
+      { signal, passive: true },
+    );
+  table.addEventListener(
+    "touchstart",
+    (event) => {
+      if (aimed(event.target) === null) event.stopPropagation();
+    },
+    { signal, passive: true },
+  );
+  window.addEventListener(
+    "contextmenu",
+    (event) => {
+      if (!isOwn(event)) return;
+      const row = aimed(event.target);
+      if (row === null) event.stopPropagation();
+      // A browser sends one after the menu key too, with no pointer.
+      else if (event instanceof PointerEvent && event.pointerType !== "")
+        aim(row);
+    },
+    { signal, capture: true },
+  );
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      if (
+        event.isComposing ||
+        !(
+          event.key === "ContextMenu" ||
+          (event.key === "F10" && event.shiftKey)
+        ) ||
+        !isOwn(event)
+      )
+        return;
+      const row = aimed(event.target);
+      if (row === null) event.stopPropagation();
+      else aim(row, event.target as Element);
+    },
+    { signal, capture: true },
+  );
+};
+
+/**
  * Listens on the table itself: Effect UI gives an event only to the innermost
  * element that handles it, and the controls in a row have handlers of their
  * own. It cancels the browser's default at once, which a stream of events is
@@ -280,12 +410,13 @@ const pressKey = (
  */
 const FollowRows = Mount.makeStream(
   "AstryxTable.FollowRows",
-  { args: { isGrid: Schema.Boolean } },
+  { args: { isGrid: Schema.Boolean, hasRowMenus: Schema.Boolean } },
   (table: HTMLElement, _args, changes) =>
     changes.pipe(
-      Stream.map(({ isGrid }) => isGrid),
-      Stream.changes,
-      Stream.switchMap((isGrid) =>
+      Stream.changesWith(
+        (a, b) => a.isGrid === b.isGrid && a.hasRowMenus === b.hasRowMenus,
+      ),
+      Stream.switchMap(({ isGrid, hasRowMenus }) =>
         Stream.callback<TableMessage>((queue) =>
           Effect.acquireRelease(
             Effect.sync(() => {
@@ -314,6 +445,7 @@ const FollowRows = Mount.makeStream(
                 },
                 { signal },
               );
+              if (hasRowMenus) aimMenus(table, send, signal);
               if (!isGrid) return { listening, restore: () => undefined };
 
               table.addEventListener(
@@ -399,40 +531,110 @@ const edgesOf = (viewport: HTMLElement): typeof Edges.Type => {
   };
 };
 
-const MeasureEdges = Mount.makeStream(
-  "AstryxTable.MeasureEdges",
-  {},
-  (viewport: HTMLElement) =>
-    Stream.callback<typeof Edges.Type>((queue) =>
-      Effect.acquireRelease(
-        Effect.sync(() => {
-          const measure = () => {
-            // A hidden box measures 0, and it keeps the edges it had.
-            if (viewport.clientWidth === 0) return;
-            Queue.offerUnsafe(queue, edgesOf(viewport));
-          };
-          const resizes = new ResizeObserver(measure);
-          resizes.observe(viewport);
-          if (viewport.firstElementChild !== null)
-            resizes.observe(viewport.firstElementChild);
-          viewport.addEventListener("scroll", measure, { passive: true });
-          return () => {
-            resizes.disconnect();
-            viewport.removeEventListener("scroll", measure);
-          };
-        }),
-        (stop) => Effect.sync(stop),
-      ),
-    ).pipe(
-      Stream.changesWith(
-        (a, b) =>
-          a.overflows === b.overflows &&
-          a.overflowsInline === b.overflowsInline &&
-          a.isPastStart === b.isPastStart &&
-          a.isBeforeEnd === b.isBeforeEnd,
+/** The column whose cell in `viewport`'s own table holds `node`. */
+const columnOf = (viewport: Element, node: EventTarget | null) => {
+  const cells: string[] = [];
+  let at = node instanceof Element ? node.closest(`[${COLUMN}]`) : null;
+  while (at !== null) {
+    if (at.closest(`[${VIEWPORT}]`) === viewport)
+      cells.push(at.getAttribute(COLUMN) ?? "");
+    at = at.parentElement?.closest(`[${COLUMN}]`) ?? null;
+  }
+  return cells[0] ?? null;
+};
+
+const FollowViewport = Mount.makeStream(
+  "AstryxTable.FollowViewport",
+  { args: { windowsColumns: Schema.Boolean } },
+  (viewport: HTMLElement, _args, changes) =>
+    changes.pipe(
+      Stream.map(({ windowsColumns }) => windowsColumns),
+      Stream.changes,
+      Stream.switchMap((windowsColumns) =>
+        Stream.callback<TableMessage>((queue) =>
+          Effect.acquireRelease(
+            Effect.sync(() => {
+              const listening = new AbortController();
+              const { signal } = listening;
+              const send = (message: TableMessage) => {
+                Queue.offerUnsafe(queue, message);
+              };
+              const measure = () => {
+                // A hidden box measures 0, and it keeps the edges it had.
+                if (viewport.clientWidth === 0) return;
+                send(TableMessage.MeasuredEdges({ edges: edgesOf(viewport) }));
+                if (windowsColumns)
+                  send(
+                    TableMessage.ScrolledColumns({
+                      view: {
+                        scrolled: Math.abs(viewport.scrollLeft),
+                        width: viewport.clientWidth,
+                      },
+                    }),
+                  );
+              };
+              const resizes = new ResizeObserver(measure);
+              resizes.observe(viewport);
+              if (viewport.firstElementChild !== null)
+                resizes.observe(viewport.firstElementChild);
+              viewport.addEventListener("scroll", measure, {
+                signal,
+                passive: true,
+              });
+              viewport.addEventListener(
+                "focusout",
+                ({ target }) => {
+                  if (
+                    !(target instanceof Element) ||
+                    target.closest(`[${LOAD_MORE}]`) === null
+                  )
+                    return;
+                  queueMicrotask(() => {
+                    if (!target.isConnected) recoverLostFocus(viewport);
+                  });
+                },
+                { signal },
+              );
+              if (windowsColumns) {
+                viewport.addEventListener(
+                  "focusin",
+                  ({ target }) => {
+                    send(
+                      TableMessage.FocusedColumn({
+                        key: columnOf(viewport, target),
+                      }),
+                    );
+                  },
+                  { signal },
+                );
+                viewport.addEventListener(
+                  "focusout",
+                  ({ relatedTarget }) => {
+                    if (relatedTarget === null && !document.hasFocus()) return;
+                    if (columnOf(viewport, relatedTarget) === null)
+                      send(TableMessage.FocusedColumn({ key: null }));
+                  },
+                  { signal },
+                );
+              }
+              return () => {
+                resizes.disconnect();
+                listening.abort();
+              };
+            }),
+            (stop) => Effect.sync(stop),
+          ),
+        ),
       ),
     ),
 );
+
+/** Tells one end of the rows from another: a load that adds none keeps it. */
+const endOf = (rows: readonly (typeof HeldRow.Type)[]) =>
+  `${String(rows.length)}:${rows.at(-1)?.key ?? ""}`;
+
+const sameTarget = Schema.toEquivalence(Schema.NullOr(MenuTarget));
+const sameEdges = Schema.toEquivalence(Schema.NullOr(Edges));
 
 export const HeldTable = Html.component({
   name: "AstryxTable",
@@ -440,6 +642,10 @@ export const HeldTable = Html.component({
     rows: Schema.Array(HeldRow),
     mode: TableMode,
     isWindowed: Schema.Boolean,
+    /** Whether more rows can load now; `false` while they load. */
+    canLoadMore: Schema.Boolean,
+    columnWindow: Schema.NullOr(ColumnWindow),
+    hasRowMenus: Schema.Boolean,
   }),
   model: TableModel,
   message: TableMessage,
@@ -454,11 +660,16 @@ export const HeldTable = Html.component({
     scrollTo: null,
     moves: 0,
     edges: null,
+    endSeenAt: null,
+    loadedAt: null,
+    columnView: null,
+    focusedColumn: null,
+    menuTarget: null,
   }),
   onPropsChange: () => TableMessage.ChangedRows(),
   update: ($, message) => {
     const { model } = $;
-    const { rows } = $.props;
+    const { rows, canLoadMore, columnWindow } = $.props;
     const goTo = (index: number) => {
       const at = Math.max(0, Math.min(rows.length - 1, index));
       const row = rows[at];
@@ -480,14 +691,21 @@ export const HeldTable = Html.component({
         },
       };
     };
+    const loadedAt = endOf(rows);
+    const loadMore = (next: typeof TableModel.Type) =>
+      next.endSeenAt === loadedAt && canLoadMore && next.loadedAt !== loadedAt
+        ? $.set({ ...next, loadedAt }).emit(TableEvents.RequestedMore())
+        : next;
 
     return TableMessage.match(message, {
       ChangedRows: () => {
         const at = rows.findIndex(({ key }) => key === model.active);
-        if (at !== -1) return { ...model, activeIndex: at };
-        return model.hasFocus && model.active !== null
-          ? goTo(model.activeIndex)
-          : { ...model, pending: null };
+        if (at !== -1) return loadMore({ ...model, activeIndex: at });
+        return loadMore(
+          model.hasFocus && model.active !== null
+            ? goTo(model.activeIndex)
+            : { ...model, pending: null },
+        );
       },
       FocusedRow: ({ key, index }) => {
         if (model.pending !== null && model.pending !== key) return model;
@@ -544,11 +762,30 @@ export const HeldTable = Html.component({
       PressedRow: ({ key, isKeyboard }) =>
         $.emit(TableEvents.Pressed({ key, isKeyboard })),
       PressedSelect: ({ key }) => $.emit(TableEvents.RequestedSelect({ key })),
-      MeasuredEdges: ({ edges }) => ({ ...model, edges }),
+      MeasuredEdges: ({ edges }) =>
+        sameEdges(edges, model.edges) ? model : { ...model, edges },
+      SawEnd: ({ at }) => loadMore({ ...model, endSeenAt: at }),
+      ScrolledColumns: ({ view }) => {
+        if (columnWindow === null) return model;
+        const mounted = (at: typeof ColumnView.Type) =>
+          mountedColumns(columnWindow, at, model.focusedColumn).join(",");
+        return model.columnView !== null &&
+          mounted(view) === mounted(model.columnView)
+          ? model
+          : { ...model, columnView: view };
+      },
+      FocusedColumn: ({ key }) => ({ ...model, focusedColumn: key }),
+      AimedMenu: ({ target }) =>
+        sameTarget(target, model.menuTarget)
+          ? model
+          : { ...model, menuTarget: target },
     });
   },
-  parts: (p, { active, pending, scrollTo, edges }) => {
-    const { rows, mode, isWindowed } = p.props;
+  parts: (
+    p,
+    { active, pending, scrollTo, edges, columnView, focusedColumn, menuTarget },
+  ) => {
+    const { rows, mode, isWindowed, columnWindow, hasRowMenus } = p.props;
     const isGrid = mode !== "table";
     const isTree = mode === "treegrid";
     const byKey = new Map(rows.map((row) => [row.key, row]));
@@ -559,7 +796,12 @@ export const HeldTable = Html.component({
     return {
       scrollTo: scrollTo ?? undefined,
       overflowsInline: edges?.overflowsInline,
+      columnView,
+      focusedColumn,
+      menuTarget,
       tabStopOf,
+      /** The `end` part's `key`: a new element says anew if it is in view. */
+      endKey: endOf(rows),
       viewport: p.part("div", (b) =>
         b
           .attr(VIEWPORT, "")
@@ -573,18 +815,12 @@ export const HeldTable = Html.component({
             "data-scrolled-from-end",
             edges?.isBeforeEnd === true ? "" : undefined,
           )
-          .onMount(
-            MeasureEdges().pipe(
-              Mount.map((measured) =>
-                TableMessage.MeasuredEdges({ edges: measured }),
-              ),
-            ),
-          ),
+          .onMount(FollowViewport({ windowsColumns: columnWindow !== null })),
       ),
       table: p.part("table", (b) =>
         b
           .attr("role", isGrid ? mode : undefined)
-          .onMount(FollowRows({ isGrid })),
+          .onMount(FollowRows({ isGrid, hasRowMenus })),
       ),
       row: p.part("tr", (b, key: string, stopAt = tabStop) => {
         const row = byKey.get(key);
@@ -608,6 +844,17 @@ export const HeldTable = Html.component({
           : stop;
         return key === pending ? placed.onMount(FocusRow()) : placed;
       }),
+      end: p.part("div", (b) =>
+        b
+          .attr("aria-hidden", "true")
+          .onMount(
+            HtmlMount.OnScreen({}).pipe(
+              Mount.map((isVisible) =>
+                TableMessage.SawEnd({ at: isVisible ? endOf(rows) : null }),
+              ),
+            ),
+          ),
+      ),
     };
   },
 });

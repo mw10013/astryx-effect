@@ -47,6 +47,11 @@ type TableFeature =
   | "stickyColumns"
   | "virtualization"
   | "getRowXstyle"
+  | "getContextMenuActions"
+  | "columnResize"
+  | "columnSettings"
+  | "pagination"
+  | "infiniteScroll"
   | "accessibility";
 
 export interface TableCaseFeatures {
@@ -81,6 +86,17 @@ export interface TableCaseFeatures {
     | undefined;
   readonly status?: Readonly<Record<string, TableRowStatusMark>> | undefined;
   readonly sticky?: TableStickyColumns | undefined;
+  readonly resizedWidths?: Readonly<Record<string, number>> | undefined;
+  readonly pages?:
+    | {
+        readonly page: number;
+        readonly pageSize: number;
+        readonly totalItems: number;
+        readonly position?: "below" | "above" | "both";
+        readonly align?: "center" | "start" | "end";
+      }
+    | undefined;
+  readonly loadMore?: { readonly isLoading: boolean } | undefined;
 }
 
 /**
@@ -124,6 +140,9 @@ export const isControlled = (props: TableProps) =>
     props.index,
     props.status,
     props.sticky,
+    props.resizedWidths,
+    props.pages,
+    props.loadMore,
   ].some((feature) => feature !== undefined);
 
 export interface ComposedCaseCell {
@@ -365,6 +384,76 @@ const STATUS_COLOR_ICONS: NonNullable<TableCaseFeatures["status"]> = {
   grace: { color: "orange", icon: "calendar", label: "Renews soon" },
   alan: { color: "rebeccapurple", icon: "clock", label: "On leave" },
 };
+
+const RESIZE_COLUMNS: readonly TableCaseColumn[] = [
+  { key: "name", header: "Name", width: pixel(140) },
+  { key: "team", header: "Team", width: pixel(120) },
+  { key: "score", header: "Score", width: pixel(100), align: "end" },
+];
+const resizable = (props: Partial<TableProps> = {}): Node =>
+  people({ columns: RESIZE_COLUMNS, resizedWidths: {}, ...props });
+const PAGE = { page: 2, pageSize: 3, totalItems: 12 } as const;
+
+const pagingCases: readonly Case[] = [
+  { id: "table-resize", width: 480, node: resizable() },
+  {
+    id: "table-resize-widths",
+    width: 480,
+    node: resizable({ resizedWidths: { name: 200, team: 90, score: 190 } }),
+  },
+  {
+    id: "table-resize-shares",
+    width: 480,
+    node: resizable({
+      columns: RESIZE_COLUMNS.map((column) => ({
+        ...column,
+        width: proportional(1),
+      })),
+      dividers: "grid",
+    }),
+  },
+  {
+    id: "table-resize-sortable-sticky",
+    width: 320,
+    node: resizable({
+      columns: RESIZE_COLUMNS.map((column) => ({ ...column, sortable: true })),
+      sort: [{ sortKey: "name", direction: "ascending" }],
+      sticky: { startKeys: ["name"] },
+    }),
+  },
+  {
+    id: "table-resize-focus-visible",
+    width: 480,
+    node: resizable(),
+    state: { pseudo: "focus-visible", target: "Resize column Name" },
+  },
+  {
+    id: "table-resize-hover",
+    width: 480,
+    node: resizable(),
+    state: { pseudo: "hover", target: "Resize column Name" },
+    expectedDiff: {
+      reason:
+        "Astryx puts a handle on the table's own end edge too, which moves nothing; the port has one only between columns",
+    },
+  },
+  { id: "table-pages", width: 480, node: people({ pages: PAGE }) },
+  ...(["start", "end"] as const).map((align) => ({
+    id: `table-pages-${align}`,
+    width: 480,
+    node: people({ pages: { ...PAGE, align } }),
+  })),
+  ...(["above", "both"] as const).map((position) => ({
+    id: `table-pages-${position}`,
+    width: 480,
+    node: people({ pages: { ...PAGE, position } }),
+  })),
+  ...[false, true].map((isLoading) => ({
+    id: `table-load-more${isLoading ? "-loading" : ""}`,
+    width: 480,
+    node: people({ loadMore: { isLoading } }),
+  })),
+];
 
 const featureCases: readonly Case[] = [
   { id: "table-groups", width: 420, node: people({ groups: { by: "team" } }) },
@@ -1200,5 +1289,6 @@ export const cases: readonly Case[] = [
     },
   },
   ...featureCases,
+  ...pagingCases,
   ...composedCases,
 ];

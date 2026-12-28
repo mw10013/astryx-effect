@@ -27,6 +27,8 @@ const INTERACTIVE_SELECTORS = [
   '[role="spinbutton"]',
   "[popover]",
   "dialog",
+  // Ours: a column's resize handle, where Astryx stops the click instead.
+  "[data-resize-handle]",
 ].join(",");
 
 export const belongsToControl = (target: Element, container: Element) => {

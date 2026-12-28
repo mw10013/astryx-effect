@@ -83,6 +83,41 @@ export const showcase: ShowcasePage = {
       file: "TableWindowedRows",
     },
     {
+      id: "columns",
+      title: "Choose and resize columns",
+      description:
+        "columnSettings shows the columns whose keys are in activeColumnKeys, in that order. columnResize puts a handle on each edge between columns: drag it, or focus it and press the arrow keys, with Shift for larger steps. Escape cancels a drag.",
+      file: "TableChosenColumns",
+    },
+    {
+      id: "pagination",
+      title: "Pages",
+      description:
+        "pagination puts page controls under the table, over it, or both. paginateTableData takes the page's rows, and rowIndex counts on from the pages before.",
+      file: "TablePages",
+    },
+    {
+      id: "infinite-scroll",
+      title: "Load more on scroll",
+      description:
+        "infiniteScroll sends onLoadMore as the end of the rows comes into view. The Load more button does the same, for a keyboard and after a load that failed.",
+      file: "TableLoadMore",
+    },
+    {
+      id: "windowed-columns",
+      title: "Hundreds of columns",
+      description:
+        "virtualization.columns draws only the columns near the visible ones, with the pinned ones always there. A year of days scrolls past the site's name.",
+      file: "TableWideColumns",
+    },
+    {
+      id: "context-menus",
+      title: "Row and heading menus",
+      description:
+        "getContextMenuActions gives each row a menu for a right click or a long press. A sortable heading's menu sorts, and a column adds its own with contextMenuActions. With accessibility grid, Shift+F10 or the Menu key opens the focused row's.",
+      file: "TableRowActions",
+    },
+    {
       id: "combined",
       title: "Groups, a tree, selection and a pinned column",
       description:

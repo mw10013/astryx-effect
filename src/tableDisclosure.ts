@@ -75,6 +75,13 @@ export interface TableRowExpansion<T, M, R = never> {
   readonly panelVariant?: "transparent" | "muted" | undefined;
   /** A click on the row, outside its controls, toggles its panel. */
   readonly hasRowClickExpansion?: boolean | undefined;
+  /**
+   * Panels grow and shrink as they open and close. Windowed rows do not
+   * animate, because a closing panel is no longer one of the rows.
+   */
+  readonly isAnimated?: boolean | undefined;
+  /** The toggle column's width in pixels; 40 by default. */
+  readonly width?: number | undefined;
 }
 
 const INDENT_STEP = {

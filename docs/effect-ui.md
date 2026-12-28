@@ -169,6 +169,8 @@ The kit has no table, so `src/tableBehavior.ts` is a headless component in the k
 - Each Astryx plugin is one prop, named after the plugin. A prop holds the value and its callback together, so a feature cannot be half wired.
 - `src/tableRows.ts` makes one list of rows: groups, then items with their trees, then open panels. Focus order, stripes, `aria-*` counts, windowing and row numbers all read that list. A feature that changes which rows show belongs there, not in the drawing code.
 - `src/tableColumns.ts` does the same for columns. The header, the pinned offsets and the table's minimum width read one width per column.
+- A resize drag writes CSS variables on the `<table>`, and only its end sends a message. Effect UI keeps styles that a mount sets through later renders.
+- The kit's `contextTrigger` is a `<div>`, so all rows share one menu around the table. A press or a focus aims it at a row before it opens. Effect UI hears events on `document` in the capture phase, so a listener that must run first goes on `window`.
 - `row` goes on an element before `VirtualList`'s `item` part. `item` clears the set attributes of a `<tr>`, and `forward` hooks run last set first. `packages/effect/src/ui/View.ts`
 - Grid keys and presses come from a mount's own listeners. A `Stream.fromEventListener` runs after the event has been dispatched, so its `preventDefault` is too late.
 - Only `VirtualList` scrolls a windowed row into view. A second `scrollIntoView` fights it.

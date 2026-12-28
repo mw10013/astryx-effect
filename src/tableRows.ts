@@ -70,6 +70,17 @@ const itemRowKey = (key: string) => `item:${key}`;
 const groupRowKey = (group: string) => `group:${group}`;
 const panelRowKey = (key: string) => `panel:${key}`;
 
+export const panelRowOf = <T>(
+  row: TableItemRow<T>,
+  own: string,
+): TablePanelRow<T> => ({
+  _tag: "Panel",
+  key: panelRowKey(own),
+  item: row.item,
+  level: row.level + 1,
+  parentKey: row.key,
+});
+
 export const tableItems = <T>(
   data: readonly T[],
   getChildren?: (item: T) => readonly T[] | undefined,
@@ -135,7 +146,7 @@ export const tableRows = <T>(
       const hasPanel =
         panels !== undefined && panels.getIsItemExpandable?.(item) !== false;
       const isPanelOpen = hasPanel ? open.has(own) : undefined;
-      rows.push({
+      const row: TableItemRow<T> = {
         _tag: "Item",
         key,
         item,
@@ -147,15 +158,9 @@ export const tableRows = <T>(
         isExpanded,
         isPanelOpen,
         parity: parity(),
-      });
-      if (isPanelOpen === true)
-        rows.push({
-          _tag: "Panel",
-          key: panelRowKey(own),
-          item,
-          level: level + 1,
-          parentKey: key,
-        });
+      };
+      rows.push(row);
+      if (isPanelOpen === true) rows.push(panelRowOf(row, own));
       if (isExpanded === true) addItems(children, level + 1, key, path);
     }
   };
