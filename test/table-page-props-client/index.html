@@ -1,0 +1,173 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Props of the table pages</title>
+  </head>
+  <body style="padding: 60px">
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+      import * as Combobox from "effect/ui/kit/Combobox";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { Button } from "../../src/Button.ts";
+      import { DropdownMenu } from "../../src/DropdownMenu.ts";
+      import { Heading } from "../../src/Heading.ts";
+      import { Lightbox } from "../../src/Lightbox.ts";
+      import { NumberInput } from "../../src/NumberInput.ts";
+      import { Selector } from "../../src/Selector.ts";
+      import { Tokenizer } from "../../src/Tokenizer.ts";
+      import { Tooltip } from "../../src/Tooltip.ts";
+      import { mount } from "../mount.ts";
+
+      const TAGS = [
+        { value: "sale", label: "Sale" },
+        { value: "new", label: "New arrival" },
+      ];
+      const photo = (fill) => ({
+        alt: fill,
+        src: `data:image/svg+xml,${encodeURIComponent(
+          `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000"><rect width="100%" height="100%" fill="${fill}"/></svg>`,
+        )}`,
+      });
+      const PHOTOS = [photo("teal"), photo("olive")];
+
+      const Message = UiSchema.TaggedEnum({
+        PickedTag: { value: Schema.NullOr(Schema.String) },
+        ChangedSeats: { value: Schema.NullOr(Schema.Number) },
+        PickedTags: { value: Combobox.ComboboxValue },
+        PressedCc: {},
+        ToggledMenu: { menu: Schema.Boolean },
+        ToggledPhotos: { photos: Schema.Boolean },
+        ChangedPhoto: { index: Schema.Number },
+      });
+
+      const Page = Html.component({
+        name: "Page",
+        model: Schema.Struct({
+          tag: Schema.NullOr(Schema.String),
+          seats: Schema.NullOr(Schema.Number),
+          tags: Combobox.ComboboxValue,
+          cc: Schema.Number,
+          menu: Schema.Boolean,
+          photos: Schema.Boolean,
+          index: Schema.Number,
+        }),
+        message: Message,
+      }).make({
+        init: () => ({
+          tag: "sale",
+          seats: 42,
+          tags: ["sale"],
+          cc: 0,
+          menu: false,
+          photos: false,
+          index: 0,
+        }),
+        update: {
+          PickedTag: ($, { value }) => $.evolve({ tag: () => value }),
+          ChangedSeats: ($, { value }) => $.evolve({ seats: () => value }),
+          PickedTags: ($, { value }) => $.evolve({ tags: () => value }),
+          PressedCc: ($) => $.evolve({ cc: $.model.cc + 1 }),
+          ToggledMenu: ($, { menu }) => $.evolve({ menu }),
+          ToggledPhotos: ($, { photos }) => $.evolve({ photos }),
+          ChangedPhoto: ($, { index }) => $.evolve({ index }),
+        },
+        view: (h, model) =>
+          h.div.children(
+            Selector(h, {
+              key: "tag",
+              label: "Tag",
+              hasClear: true,
+              props: { items: TAGS, value: model.tag },
+              onEmit: { Picked: ({ value }) => Message.PickedTag({ value }) },
+            }),
+            NumberInput(h, {
+              key: "seats",
+              label: "Seats",
+              hasClear: true,
+              props: { value: model.seats },
+              onEmit: {
+                Updated: ({ value }) => Message.ChangedSeats({ value }),
+                Committed: () => undefined,
+              },
+            }),
+            Tokenizer(h, {
+              key: "to",
+              label: "To",
+              width: 320,
+              endContent: Button(h, {
+                label: "Cc",
+                variant: "ghost",
+                size: "sm",
+                onPress: Message.PressedCc(),
+              }),
+              props: { items: TAGS, value: model.tags },
+              onEmit: {
+                Picked: ({ value }) => Message.PickedTags({ value }),
+                RequestedInputValue: () => undefined,
+              },
+            }),
+            Tooltip(h, {
+              content: "Median of 12 runs",
+              touchTrigger: "tap",
+              view: (tooltip) =>
+                Button(h, { label: "Speed", tooltip: tooltip.trigger }),
+            }),
+            h.div.style({ width: "200px" }).children(
+              Heading(h, {
+                level: 2,
+                maxLines: 2,
+                hasTruncateTooltip: true,
+                key: "long",
+              }).children(
+                "A subject far too long to fit two lines of this box",
+              ),
+              Heading(h, {
+                level: 2,
+                maxLines: 2,
+                hasTruncateTooltip: true,
+                key: "short",
+              }).children("Short"),
+            ),
+            DropdownMenu(h, {
+              button: { label: "View", variant: "ghost" },
+              props: {
+                open: model.menu,
+                items: [{ value: "all", label: "All" }],
+              },
+              onEmit: ({ _tag }) =>
+                _tag === "RequestedOpen" || _tag === "RequestedClose"
+                  ? Message.ToggledMenu({ menu: _tag === "RequestedOpen" })
+                  : undefined,
+            }),
+            Button(h, {
+              label: "Photos",
+              onPress: Message.ToggledPhotos({ photos: true }),
+            }),
+            Lightbox(h, {
+              media: PHOTOS,
+              hasZoom: true,
+              index: model.index,
+              onIndexChange: (index) => Message.ChangedPhoto({ index }),
+              props: { open: model.photos },
+              onEmit: {
+                RequestedOpen: () => undefined,
+                RequestedClose: () => Message.ToggledPhotos({ photos: false }),
+                Settled: () => undefined,
+              },
+            }),
+            h.output.children(
+              `tag=${model.tag} seats=${model.seats} tags=${model.tags.join(",")} cc=${model.cc}`,
+            ),
+          ),
+      });
+      mount(Page);
+    </script>
+  </body>
+</html>

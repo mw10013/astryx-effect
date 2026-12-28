@@ -16,7 +16,11 @@ export const HeadingOutline = <M>(h: Html.H<M>) =>
         "Drawn as level 4, announced as level 3.",
       ),
     ),
-    Heading(h, { level: 3, maxLines: 1 }).attr("title", TITLE).children(TITLE),
+    Heading(h, {
+      level: 3,
+      maxLines: 1,
+      hasTruncateTooltip: true,
+    }).children(TITLE),
     Heading(h, { level: 3, color: "secondary", justify: "center" }).children(
       "Centered and secondary",
     ),

@@ -7,9 +7,10 @@
  * The behavior is the kit's, as `effect/ui/kit/Dialog` documents it, and the
  * swipe between photos is the kit's `TrackSwipe`. The caller holds `index`,
  * and the port sends the next one from the buttons, the arrow keys and the
- * swipe.
+ * swipe. `hasZoom`'s zoom is `lightboxZoom.ts`'s.
  *
- * Left out: zoom (`hasZoom`); the pager's slide between photos and the
+ * Left out: a zoomed photo's coast and its give past an edge, and paging from
+ * that edge; the pager's slide between photos and the
  * neighbours drawn beside the current one; the drag down to close on touch;
  * the caption's "more" link, so a caption stops at two lines; the arrow keys'
  * mirroring under right-to-left.
@@ -19,10 +20,14 @@ import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
 import { overlayPaddingReset } from "@astryxdesign/core/Layout/padding.stylex";
 import {
   colorVars,
+  durationVars,
+  easeVars,
+  focusVars,
   radiusVars,
   spacingVars,
   typeScaleVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
+import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import * as stylex from "@stylexjs/stylex";
 import * as Component from "effect/ui/Component";
 import type * as Html from "effect/ui/html/Html";
@@ -41,6 +46,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { LightboxZoom, type ZoomTransform } from "./lightboxZoom.ts";
 import { Text } from "./Text.ts";
 import { VisuallyHidden } from "./VisuallyHidden.ts";
 
@@ -190,6 +196,43 @@ const styles = stylex.create({
     pointerEvents: "auto",
     transformOrigin: "0 0",
   },
+  zoomStage: {
+    position: "relative",
+  },
+  imageZoomable: {
+    cursor: "zoom-in",
+    touchAction: "none",
+  },
+  imageZoomed: {
+    cursor: { default: "grab", ":active": "grabbing" },
+  },
+  imageEased: {
+    transitionProperty: "transform",
+    transitionDuration: {
+      default: durationVars["--duration-medium"],
+      "@media (prefers-reduced-motion: reduce)": "0s",
+    },
+    transitionTimingFunction: easeVars["--ease-standard"],
+  },
+  // Astryx's photo box is the zoom button. Here the button lies over it: the
+  // kit's swipe ignores a press that starts on a button.
+  zoomButton: {
+    gridColumn: "1",
+    gridRow: "1",
+    position: "relative",
+    margin: 0,
+    padding: 0,
+    borderWidth: 0,
+    borderStyle: "none",
+    backgroundColor: "transparent",
+    pointerEvents: "none",
+  },
+  zoomButtonFocusInset: {
+    outlineOffset: {
+      default: "0",
+      ":focus-visible": `calc(-1 * ${focusVars["--focus-outline-width"]})`,
+    },
+  },
   video: {
     maxWidth: "100%",
     maxHeight: "100%",
@@ -274,6 +317,13 @@ const CLOSE_LABEL = "Close";
 const PREVIOUS_LABEL = "Previous";
 const NEXT_LABEL = "Next";
 const VIEWER_LABEL = "Media viewer";
+const ZOOM_LABEL = "Zoom";
+const ZOOMED_IN = "Zoomed in, use arrow keys to pan";
+const ZOOMED_OUT = "Zoomed out";
+
+type ZoomParts<M> = Parameters<
+  NonNullable<Parameters<typeof LightboxZoom<M>>[1]["view"]>
+>[0];
 
 /** The props that draw the lightbox, with Astryx's names and values. */
 export interface LightboxLookProps<M> {
@@ -286,6 +336,12 @@ export interface LightboxLookProps<M> {
    * to. Without it, a gallery stays where it is.
    */
   readonly onIndexChange?: ((index: number) => M) | undefined;
+  /**
+   * Zooms an image: by a pinch, a ctrl-wheel, a double-click or a double tap
+   * at that point, or by the Zoom button, `+`, `-` and `0`. A drag, a scroll
+   * or the arrow keys then pan it. False by default.
+   */
+  readonly hasZoom?: boolean | undefined;
   /** Plays a video as it shows. */
   readonly hasAutoPlay?: boolean | undefined;
   /** StyleX styles merged after the dialog's own. */
@@ -310,12 +366,10 @@ export const LightboxOmittedProps = {
     reason:
       "A view function keeps no state: the caller holds `index` and moves it on `onIndexChange`.",
   },
-  hasZoom: {
-    rule: "out-of-scope",
-    reason:
-      "Astryx's zoom stage, its gestures, keys and pan, is about 1,700 lines of its own.",
-  },
 } satisfies OmittedProps;
+
+const transformOf = ({ x, y, scale }: ZoomTransform) =>
+  `translate(${String(x)}px, ${String(y)}px) scale(${String(scale)})`;
 
 const position = (item: LightboxMedia, index: number, total: number) =>
   item.alt === ""
@@ -375,7 +429,9 @@ export const Lightbox = <M>(h: Html.H<M>, props: LightboxProps<M>) => {
       }),
     );
 
-  const media = (one: LightboxMedia) =>
+  const isZoomable = props.hasZoom === true && item?.type !== "video";
+
+  const media = (one: LightboxMedia, zoom: ZoomParts<M> | undefined) =>
     one.type === "video"
       ? withStyleX(elementOf(h, "video"), styles.video)
           .attr("src", one.src)
@@ -383,157 +439,212 @@ export const Lightbox = <M>(h: Html.H<M>, props: LightboxProps<M>) => {
           .attr("controls", "")
           .attr("autoplay", props.hasAutoPlay === true ? "" : undefined)
           .attr("preload", "auto")
-      : withStyleX(h.img, styles.image)
+      : withStyleX(
+          h.img,
+          [
+            styles.image,
+            zoom !== undefined && styles.imageZoomable,
+            zoom?.isZoomed === true && styles.imageZoomed,
+            zoom?.isEased === true && styles.imageEased,
+          ],
+          zoom === undefined ? {} : { transform: transformOf(zoom.transform) },
+        )
           .attr("src", one.src)
           .attr("alt", one.alt)
           .attr("draggable", "false");
 
-  const swipe = Swipe.TrackSwipe({
-    directions: [
-      ...(canNext ? (["left"] as const) : []),
-      ...(canPrev ? (["right"] as const) : []),
-    ],
-  }).pipe(
-    Mount.map((event) =>
-      event._tag === "Dismissed"
-        ? (step(event.direction === "left" ? 1 : -1) ?? Component.noop)
-        : Component.noop,
-    ),
-  );
+  const swipe = (isZoomed: boolean) =>
+    Swipe.TrackSwipe({
+      directions: [
+        ...(canNext && !isZoomed ? (["left"] as const) : []),
+        ...(canPrev && !isZoomed ? (["right"] as const) : []),
+      ],
+    }).pipe(
+      Mount.map((event) =>
+        event._tag === "Dismissed"
+          ? (step(event.direction === "left" ? 1 : -1) ?? Component.noop)
+          : Component.noop,
+      ),
+    );
 
-  return KitDialog.Dialog(h, {
-    key: props.key,
-    props: props.props,
-    onEmit: props.onEmit,
-    view: (dialog) => {
-      if (item === undefined) return h.div();
-      const caption =
-        item.caption === undefined || item.caption === ""
-          ? undefined
-          : item.caption;
-      const popup = dialog
-        .popup(
-          withStyleX(withThemeProps(elementOf(h, "div"), "lightbox", {}), [
-            layerTextReset.reset,
-            layerStructureReset.reset,
-            styles.dialog,
-            overlayPaddingReset.reset,
-            props.xstyle,
-          ]),
-        )
-        .attr("aria-label", item.alt === "" ? VIEWER_LABEL : item.alt)
-        .on("keydown", onKey, { preventDefault: true });
-      return h.div(
-        dialog.portal(h.div)?.children(
-          dialog.backdrop(withStyleX(elementOf(h, "div"), styles.backdrop)),
-          popup.children(
-            withStyleX(elementOf(h, "div"), mediaStyles.root)
-              .attr("data-astryx-media", "dark")
-              .children(
-                withStyleX(elementOf(h, "div"), styles.container).children(
-                  withStyleX(elementOf(h, "div"), styles.chromeLayer).children(
-                    control(styles.closeButton, CLOSE_LABEL, "close", {
-                      element: dialog.close(h.button),
-                    }),
-                    isGallery &&
-                      control(
-                        [styles.navButton, styles.navPrev],
-                        PREVIOUS_LABEL,
-                        "chevronLeft",
-                        {
-                          props: {
-                            disabled: !canPrev,
-                            focusableWhenDisabled: true,
-                          },
-                          onPress: step(-1),
-                        },
-                      ),
-                  ),
-                  withStyleX(elementOf(h, "div"), styles.mediaGroup).children(
+  const viewer = (zoom: ZoomParts<M> | undefined) =>
+    KitDialog.Dialog(h, {
+      key: props.key,
+      props: props.props,
+      onEmit: props.onEmit,
+      view: (dialog) => {
+        if (item === undefined) return h.div();
+        const caption =
+          item.caption === undefined || item.caption === ""
+            ? undefined
+            : item.caption;
+        const isZoomed = zoom?.isZoomed === true;
+        const photoZoom = isZoomable ? zoom : undefined;
+        const box = withStyleX(elementOf(h, "div"), [
+          styles.pageMedia,
+          photoZoom !== undefined && styles.zoomStage,
+        ]);
+        const popup = dialog
+          .popup(
+            withStyleX(
+              withThemeProps(
+                zoom?.keys(elementOf(h, "div")) ?? elementOf(h, "div"),
+                "lightbox",
+                {},
+              ),
+              [
+                layerTextReset.reset,
+                layerStructureReset.reset,
+                styles.dialog,
+                overlayPaddingReset.reset,
+                props.xstyle,
+              ],
+            ),
+          )
+          .attr("aria-label", item.alt === "" ? VIEWER_LABEL : item.alt)
+          .on("keydown", (key) => (isZoomed ? undefined : onKey(key)), {
+            preventDefault: true,
+          });
+        return h.div(
+          dialog.portal(h.div)?.children(
+            dialog.backdrop(withStyleX(elementOf(h, "div"), styles.backdrop)),
+            popup.children(
+              withStyleX(elementOf(h, "div"), mediaStyles.root)
+                .attr("data-astryx-media", "dark")
+                .children(
+                  withStyleX(elementOf(h, "div"), styles.container).children(
                     withStyleX(
                       elementOf(h, "div"),
-                      styles.imageWrapper,
+                      styles.chromeLayer,
                     ).children(
-                      withStyleX(elementOf(h, "div"), styles.track).children(
-                        withStyleX(elementOf(h, "div"), styles.page)
-                          .key(`${String(index)}:${item.src}`)
-                          .onMount(swipe)
-                          .children(
-                            withStyleX(
-                              elementOf(h, "div"),
-                              styles.pageMedia,
-                            ).children(media(item)),
-                            hasCaptionBand &&
-                              withStyleX(elementOf(h, "div"), [
-                                styles.captionBand,
-                                caption === undefined && styles.captionBandBare,
-                              ]).children(
-                                caption !== undefined &&
-                                  withStyleX(
-                                    elementOf(h, "div"),
-                                    styles.captionInBand,
-                                  ).children(
+                      control(styles.closeButton, CLOSE_LABEL, "close", {
+                        element: dialog.close(h.button),
+                      }),
+                      isGallery &&
+                        control(
+                          [styles.navButton, styles.navPrev],
+                          PREVIOUS_LABEL,
+                          "chevronLeft",
+                          {
+                            props: {
+                              disabled: !canPrev,
+                              focusableWhenDisabled: true,
+                            },
+                            onPress: step(-1),
+                          },
+                        ),
+                    ),
+                    withStyleX(elementOf(h, "div"), styles.mediaGroup).children(
+                      withStyleX(
+                        elementOf(h, "div"),
+                        styles.imageWrapper,
+                      ).children(
+                        withStyleX(elementOf(h, "div"), styles.track).children(
+                          withStyleX(elementOf(h, "div"), styles.page)
+                            .key(`${String(index)}:${item.src}`)
+                            .onMount(swipe(isZoomed))
+                            .children(
+                              (photoZoom?.stage(box) ?? box).children(
+                                media(item, photoZoom),
+                              ),
+                              hasCaptionBand &&
+                                withStyleX(elementOf(h, "div"), [
+                                  styles.captionBand,
+                                  caption === undefined &&
+                                    styles.captionBandBare,
+                                ]).children(
+                                  caption !== undefined &&
                                     withStyleX(
                                       elementOf(h, "div"),
-                                      styles.captionBody,
+                                      styles.captionInBand,
                                     ).children(
-                                      dialog
-                                        .description(
-                                          Text(h, {
-                                            as: "p",
-                                            type: "body",
-                                            maxLines: 2,
-                                            xstyle: [
-                                              styles.caption,
-                                              styles.captionClamped,
-                                            ],
-                                          }),
-                                        )
-                                        .children(caption),
+                                      withStyleX(
+                                        elementOf(h, "div"),
+                                        styles.captionBody,
+                                      ).children(
+                                        dialog
+                                          .description(
+                                            Text(h, {
+                                              as: "p",
+                                              type: "body",
+                                              maxLines: 2,
+                                              xstyle: [
+                                                styles.caption,
+                                                styles.captionClamped,
+                                              ],
+                                            }),
+                                          )
+                                          .children(caption),
+                                      ),
                                     ),
-                                  ),
-                              ),
-                          ),
+                                ),
+                            ),
+                          // Outside the page, so paging keeps its focus.
+                          zoom !== undefined &&
+                            withStyleX(zoom.button(elementOf(h, "button")), [
+                              styles.zoomButton,
+                              focusOutlineStyles.focusVisible,
+                              styles.zoomButtonFocusInset,
+                            ]).attr("aria-label", ZOOM_LABEL),
+                        ),
                       ),
                     ),
-                  ),
-                  withStyleX(elementOf(h, "div"), styles.chromeLayer).children(
-                    isGallery &&
-                      control(
-                        [styles.navButton, styles.navNext],
-                        NEXT_LABEL,
-                        "chevronRight",
-                        {
-                          props: {
-                            disabled: !canNext,
-                            focusableWhenDisabled: true,
+                    withStyleX(
+                      elementOf(h, "div"),
+                      styles.chromeLayer,
+                    ).children(
+                      isGallery &&
+                        control(
+                          [styles.navButton, styles.navNext],
+                          NEXT_LABEL,
+                          "chevronRight",
+                          {
+                            props: {
+                              disabled: !canNext,
+                              focusableWhenDisabled: true,
+                            },
+                            onPress: step(1),
                           },
-                          onPress: step(1),
-                        },
-                      ),
-                    isGallery &&
-                      Text(h, {
-                        as: "div",
-                        type: "body",
-                        color: "inherit",
-                        xstyle: [
-                          styles.counter,
-                          styles.counterBacking,
-                          styles.onDark,
-                        ],
-                      }).children(
-                        `${String(index + 1)} / ${String(items.length)}`,
-                      ),
+                        ),
+                      isGallery &&
+                        Text(h, {
+                          as: "div",
+                          type: "body",
+                          color: "inherit",
+                          xstyle: [
+                            styles.counter,
+                            styles.counterBacking,
+                            styles.onDark,
+                          ],
+                        }).children(
+                          `${String(index + 1)} / ${String(items.length)}`,
+                        ),
+                    ),
                   ),
+                  isGallery &&
+                    VisuallyHidden(h, { as: "p" })
+                      .attr("aria-live", "polite")
+                      .children(position(item, index, items.length)),
+                  zoom !== undefined &&
+                    VisuallyHidden(h, { as: "p" })
+                      .attr("aria-live", "polite")
+                      .children(
+                        zoom.isAnnounced && (isZoomed ? ZOOMED_IN : ZOOMED_OUT),
+                      ),
                 ),
-                isGallery &&
-                  VisuallyHidden(h, { as: "p" })
-                    .attr("aria-live", "polite")
-                    .children(position(item, index, items.length)),
-              ),
+            ),
           ),
-        ),
-      );
-    },
-  });
+        );
+      },
+    });
+  return props.hasZoom === true
+    ? LightboxZoom(h, {
+        key: props.key,
+        props: {
+          item: props.props.open ? `${String(index)}:${item?.src ?? ""}` : "",
+          isEnabled: isZoomable,
+        },
+        view: viewer,
+      })
+    : viewer(undefined);
 };

@@ -25,5 +25,12 @@ export const showcase: ShowcasePage = {
         "Hover waits 600 ms by default; keyboard focus opens it at once either way.",
       file: "TooltipDelay",
     },
+    {
+      id: "tap",
+      title: "Tap and hover indication",
+      description:
+        "On a touch screen a tap opens the tooltip of a trigger that does nothing else. The dashed underline marks text that has one.",
+      file: "TooltipTap",
+    },
   ],
 };

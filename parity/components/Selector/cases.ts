@@ -75,6 +75,34 @@ export const cases: readonly Case[] = [
     width: W,
     node: selector({ props: { value: null, placeholder: "Pick a prompt" } }),
   },
+  ...SELECTOR_SIZES.map((size) => ({
+    id: `selector-clear-${size}`,
+    width: W,
+    node: selector({ size, hasClear: true }),
+  })),
+  {
+    // The value ellipsizes before the clear button.
+    id: "selector-clear-long",
+    width: 200,
+    node: selector({ hasClear: true, props: { value: "portrait" } }),
+  },
+  {
+    id: "selector-clear-status",
+    width: W,
+    node: selector({
+      hasClear: true,
+      props: { invalid: true },
+      error: "Pick another",
+    }),
+  },
+  {
+    id: "selector-clear-empty",
+    width: W,
+    node: selector({
+      hasClear: true,
+      props: { value: null, placeholder: "Pick a prompt" },
+    }),
+  },
   {
     id: "selector-disabled",
     width: W,

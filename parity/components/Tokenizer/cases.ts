@@ -21,7 +21,10 @@ type TokenizerProps = Omit<
   | "containerXstyle"
   | "controlXstyle"
   | "renderToken"
+  | "endContent"
 > & {
+  /** The labels of small ghost buttons, as `endContent`. */
+  readonly endButtons?: readonly string[] | undefined;
   readonly hasBlueTokens?: boolean | undefined;
 };
 
@@ -114,6 +117,25 @@ export const cases: readonly Case[] = [
     id: "tokenizer-clear",
     width: W,
     node: tokenizer({ hasClear: true }),
+  },
+  {
+    id: "tokenizer-end-content",
+    width: W,
+    node: tokenizer({ endButtons: ["Cc", "Bcc"], hasClear: true }),
+  },
+  {
+    id: "tokenizer-end-content-empty",
+    width: W,
+    node: tokenizer({ endButtons: ["Cc", "Bcc"], props: { value: [] } }),
+  },
+  {
+    // Tokens wrap short of the end content.
+    id: "tokenizer-end-content-wrap",
+    width: W,
+    node: tokenizer({
+      endButtons: ["Cc", "Bcc"],
+      props: { value: TAGS.slice(0, 5).map(({ value }) => value) },
+    }),
   },
   {
     id: "tokenizer-status-attached-error",

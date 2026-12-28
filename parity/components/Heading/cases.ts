@@ -11,7 +11,7 @@ import type {
   HeadingProps as PortHeadingProps,
 } from "#astryx-effect/Heading.ts";
 import type { Case, Node, NodeOf } from "#parity/cases.ts";
-import { LONG, W } from "#parity/shared/cases.ts";
+import { LONG, vstack, W } from "#parity/shared/cases.ts";
 
 declare module "#parity/cases.ts" {
   interface NodeRegistry {
@@ -84,6 +84,22 @@ export const cases: readonly Case[] = [
     width: 200,
     node: heading(LONG, { level: 2, maxLines: 2 }),
   },
+  ...(["above", "below"] as const).map((hasTruncateTooltip) => ({
+    // A hover shows the whole text.
+    id: `heading-truncate-tooltip-${hasTruncateTooltip}`,
+    width: 400,
+    node: vstack(
+      { padding: 10, hAlign: "start" },
+      {
+        component: "VStack",
+        props: { width: 200 },
+        children: [
+          heading(LONG, { level: 2, maxLines: 1, hasTruncateTooltip }),
+        ],
+      },
+    ),
+    state: { pointer: { x: 80, y: 52 }, opensPopover: true },
+  })),
   ...(["center", "end"] as const).map((justify) => ({
     id: `heading-justify-${justify}`,
     width: W,

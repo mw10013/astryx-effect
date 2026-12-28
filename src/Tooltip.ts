@@ -8,8 +8,15 @@
  * port holds only whether the tooltip shows. Pass `describesTrigger` for text
  * that adds to the trigger's name.
  *
- * Left out: the touch tap that opens it; the hover indication under a text
- * trigger; `focusTrigger`; `anchorRef`'s sibling mode.
+ * The kit's tooltip ignores touch. `touchTrigger: "tap"` adds the tap that
+ * opens it and the next that closes it, for a trigger that does nothing else.
+ *
+ * `hasHoverIndication` underlines the trigger's own text. Astryx underlines
+ * only a child that is bare text, and does so by default (`auto`); here the
+ * trigger is a button or a link the caller draws, so the caller asks for it.
+ *
+ * Left out: the tap that opens a disabled trigger's tooltip under `auto`;
+ * `focusTrigger`; `anchorRef`'s sibling mode.
  */
 
 import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
@@ -29,6 +36,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
 import {
+  classOf,
   cssSize,
   elementOf,
   LAYER_GUTTER,
@@ -43,10 +51,17 @@ export { TooltipProvider } from "effect/ui/kit/Tooltip";
 
 // Copied from Astryx 0.7.35 `Tooltip/useTooltip.tsx`: `container` is the
 // layer's surface, `content` its inner box. `wrapperContents` is from
-// `Tooltip/Tooltip.tsx`, the box around the trigger that draws nothing.
+// `Tooltip/Tooltip.tsx`, the box around the trigger that draws nothing, and so
+// is `hoverIndication`.
 const styles = stylex.create({
   wrapperContents: {
     display: "contents",
+  },
+  hoverIndication: {
+    textDecorationLine: "underline",
+    textDecorationStyle: "dashed",
+    textDecorationColor: colorVars["--color-border-emphasized"],
+    textUnderlineOffset: "2px",
   },
   container: {
     backgroundColor: colorVars["--color-background-inverted"],
@@ -83,9 +98,18 @@ const TooltipMessage = UiSchema.TaggedEnum({
   RequestedCloseTooltip: {},
 });
 
+const TooltipTouchTrigger = Schema.Literals(["auto", "tap", "none"]);
+
+/** What a tap on the trigger does. */
+export type TooltipTouchTrigger = typeof TooltipTouchTrigger.Type;
+
 const HeldTooltip = Html.component({
   name: "AstryxTooltip",
-  props: TooltipProps,
+  props: Schema.Struct({
+    ...propsFields,
+    touchTrigger: Schema.optional(TooltipTouchTrigger),
+    hasHoverIndication: Schema.optional(Schema.Boolean),
+  }),
   model: Schema.Struct({ open: Schema.Boolean }),
   message: TooltipMessage,
   restore: false,
@@ -95,15 +119,34 @@ const HeldTooltip = Html.component({
     RequestedOpenTooltip: ($) => $.evolve({ open: true }),
     RequestedCloseTooltip: ($) => $.evolve({ open: false }),
   },
-  parts: (p, model) =>
-    p.child(KitTooltip.Tooltip, {
-      props: { ...p.props, open: model.open },
+  parts: (p, model) => {
+    const { touchTrigger, hasHoverIndication, ...props } = p.props;
+    return p.child(KitTooltip.Tooltip, {
+      props: { ...props, open: model.open },
       onEmit: {
         RequestedOpen: () => TooltipMessage.RequestedOpenTooltip(),
         RequestedClose: () => TooltipMessage.RequestedCloseTooltip(),
       },
-      parts: (tooltip) => tooltip,
-    }),
+      parts: (tooltip) => ({
+        ...tooltip,
+        trigger: p.part(tooltip.trigger, (b) => {
+          const trigger =
+            hasHoverIndication === true
+              ? b.class(classOf(styles.hoverIndication))
+              : b;
+          return touchTrigger === "tap"
+            ? trigger.on("click", ({ pointerType }) =>
+                pointerType === "touch"
+                  ? model.open
+                    ? TooltipMessage.RequestedCloseTooltip()
+                    : TooltipMessage.RequestedOpenTooltip()
+                  : undefined,
+              )
+            : trigger;
+        }),
+      }),
+    });
+  },
 });
 
 type KitParts = Parameters<
@@ -128,6 +171,13 @@ export interface TooltipLookProps {
   readonly content: string;
   /** The width at which the text wraps, padding included; 300 pixels by default. */
   readonly maxWidth?: number | string | undefined;
+  /**
+   * `tap` opens the tooltip on a tap of the trigger, and the next tap closes
+   * it. `auto`, the default, and `none` leave the tap to the trigger.
+   */
+  readonly touchTrigger?: TooltipTouchTrigger | undefined;
+  /** A dashed underline on a trigger drawn as text; false by default. */
+  readonly hasHoverIndication?: boolean | undefined;
 }
 
 export interface TooltipOptions<M, R = never> extends TooltipLookProps {
@@ -153,6 +203,8 @@ export const Tooltip = <M, R = never>(
       sideOffset: TOOLTIP_GAP,
       collisionPadding: LAYER_GUTTER,
       ...options.props,
+      touchTrigger: options.touchTrigger,
+      hasHoverIndication: options.hasHoverIndication,
     },
     view: (tooltip) =>
       withStyleX(elementOf(h, "div"), styles.wrapperContents).children(
@@ -210,18 +262,10 @@ export const TooltipOmittedProps = {
     rule: "kit-owns-it",
     reason: "The kit opens on keyboard focus of the trigger alone.",
   },
-  touchTrigger: {
-    rule: "out-of-scope",
-    reason: "The kit's tooltip does not open on touch.",
-  },
   isEnabled: { rule: "kit-owns-it", reason: "The kit's `props.disabled`." },
   onOpenChange: {
     rule: "kit-owns-it",
     reason: "The tooltip holds `open` and grants the kit's requests.",
-  },
-  hasHoverIndication: {
-    rule: "out-of-scope",
-    reason: "The kit's trigger is a button or a link, never bare text.",
   },
   isOpen: {
     rule: "kit-owns-it",

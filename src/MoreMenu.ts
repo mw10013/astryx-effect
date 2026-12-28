@@ -16,13 +16,16 @@
  * Left out: the bottom sheet, and the trigger's host `data-*` attributes.
  */
 
-import { colorVars } from "@astryxdesign/core/theme/tokens.stylex";
-import * as stylex from "@stylexjs/stylex";
+import type * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
 
 import type { ButtonSize, ButtonVariant } from "./Button.ts";
-import { dropdownMenuOfSize, type DropdownMenuProps } from "./DropdownMenu.ts";
+import {
+  dropdownMenuOfSize,
+  type DropdownMenuProps,
+  menuTriggerStyles,
+} from "./DropdownMenu.ts";
 import { Icon } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
 import {
@@ -77,14 +80,6 @@ export const MoreMenuOmittedProps = {
   },
 } satisfies OmittedProps;
 
-// Copied from Astryx 0.7.35 `DropdownMenu/DropdownMenu.tsx`: the built-in
-// trigger's fill while its menu is open.
-const styles = stylex.create({
-  triggerOpen: {
-    backgroundImage: `linear-gradient(${colorVars["--color-overlay-pressed"]}, ${colorVars["--color-overlay-pressed"]})`,
-  },
-});
-
 const ICON_SIZE = { sm: "sm", md: "sm", lg: "md" } as const;
 
 /** A three-dot button that opens a menu of actions. */
@@ -114,7 +109,7 @@ export const MoreMenu = <M>(h: Html.H<M>, props: MoreMenuProps<M>) => {
               icon:
                 props.icon ??
                 Icon(h, { icon: "moreHorizontal", size: ICON_SIZE[size] }),
-              xstyle: open && styles.triggerOpen,
+              xstyle: open && menuTriggerStyles.open,
               tooltip: tooltip.trigger,
               element: trigger({
                 element: props.triggerElement ?? elementOf(h, "button"),

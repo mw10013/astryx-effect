@@ -17,6 +17,9 @@ interface TooltipProps {
   readonly align?: "start" | "center" | "end" | undefined;
   readonly disabled?: boolean | undefined;
   readonly maxWidth?: number | string | undefined;
+  readonly hasHoverIndication?: boolean | undefined;
+  /** Bare text as the trigger, in place of `button`. */
+  readonly text?: string | undefined;
   readonly button: NodeOf<"Button">["props"];
 }
 
@@ -123,6 +126,11 @@ export const cases: readonly Case[] = [
       reason:
         "Out of room at its end alignment, Astryx narrows the tooltip to the room left, wraps its text and flips it below; the kit keeps its width and flips its alignment to the start, above",
     },
+  },
+  {
+    id: "tooltip-hover-indication",
+    width: 400,
+    node: tooltip({ hasHoverIndication: true, text: "Trash" }),
   },
   {
     // Disabled, focus on the trigger shows no tooltip.

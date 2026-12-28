@@ -22,13 +22,19 @@ import {
 } from "@astryxdesign/core/theme/tokens.stylex";
 import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
 import * as stylex from "@stylexjs/stylex";
-import type * as Html from "effect/ui/html/Html";
+import * as Schema from "effect/Schema";
+import * as Command from "effect/ui/Command";
+import * as Html from "effect/ui/html/Html";
+import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import type * as Field from "effect/ui/kit/Field";
 import * as NumberField from "effect/ui/kit/NumberField";
+import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
+import { clearButton } from "./clearButton.ts";
 import {
   attachedStatusIcon,
+  type FieldControl,
   type FieldLookProps,
   type FieldStatusType,
   statusBoxStyles,
@@ -38,6 +44,7 @@ import {
 import { Icon } from "./Icon.ts";
 import type { InputGroupMember } from "./inputGroupMember.ts";
 import {
+  type ElementOf,
   elementOf,
   type OmittedProps,
   withStyleX,
@@ -186,6 +193,11 @@ export interface NumberInputLookProps extends FieldLookProps {
   readonly units?: string | undefined;
   /** Draws increment and decrement buttons at the end, on fine pointers. */
   readonly hasNumberSteppers?: boolean | undefined;
+  /**
+   * A button that clears the value and focuses the input. It emits the kit's
+   * `Updated` and `Committed` with `null` and the reason `input-clear`.
+   */
+  readonly hasClear?: boolean | undefined;
   readonly hasAutoFocus?: boolean | undefined;
   /** The native `autocomplete`. */
   readonly autoComplete?: string | undefined;
@@ -282,10 +294,6 @@ export const NumberInputOmittedProps = {
     rule: "out-of-scope",
     reason: "The icon inside the field, before the value.",
   },
-  hasClear: {
-    rule: "out-of-scope",
-    reason: "The button inside the field that clears it.",
-  },
   containerClassName: {
     rule: "kit-owns-it",
     reason: "`containerXstyle` takes StyleX styles.",
@@ -303,6 +311,41 @@ export const NumberInputOmittedProps = {
     reason: "`controlXstyle` takes StyleX styles.",
   },
 } satisfies OmittedProps;
+
+const ClearedInput = Html.ref("AstryxNumberInputClear.input", "input");
+
+const NumberInputClear = Html.component({
+  name: "AstryxNumberInputClear",
+  model: Schema.Null,
+  message: UiSchema.TaggedEnum({ PressedClearNumberInput: {} }),
+  events: NumberField.NumberFieldEvents,
+}).make({
+  init: () => null,
+  update: {
+    PressedClearNumberInput: ($) =>
+      $.emit(
+        NumberField.NumberFieldEvents.Updated({
+          value: null,
+          reason: "input-clear",
+        }),
+      )
+        .emit(
+          NumberField.NumberFieldEvents.Committed({
+            value: null,
+            reason: "input-clear",
+          }),
+        )
+        .run(
+          HtmlCommand.Focus.make({ ref: ClearedInput }).pipe(Command.asNoop),
+        ),
+  },
+  parts: (p) => ({
+    input: p.part("input", (b) => b.ref(ClearedInput)),
+    clear: p.part("button", (b) =>
+      b.on("click", { _tag: "PressedClearNumberInput" }),
+    ),
+  }),
+});
 
 /** Astryx's `numberInput:stepperDown` glyph at `xsm`, turned over for up. */
 const StepperIcon = <M>(h: Html.H<M>, isUp: boolean) =>
@@ -323,14 +366,8 @@ export const NumberInput = <M>(h: Html.H<M>, props: NumberInputProps<M>) => {
   const hasNumberSteppers = props.hasNumberSteppers === true;
   const { invalid: _invalid, ...kitProps } = props.props;
   const isReadOnly = kitProps.readOnly === true;
-  return TextField(h, {
-    id: "number-input",
-    key: props.key,
-    look: props,
-    props: props.props,
-    error: props.error,
-    inputGroup: props.inputGroup,
-    control: ({
+  const box = (
+    {
       control,
       status,
       isAttached,
@@ -339,83 +376,109 @@ export const NumberInput = <M>(h: Html.H<M>, props: NumberInputProps<M>) => {
       describedBy,
       name,
       boxXstyle,
-    }) =>
-      NumberField.NumberField(h, {
-        key: props.key,
-        props: { ...kitProps, disabled: isDisabled, required: isRequired },
-        onEmit: props.onEmit,
-        view: (field) =>
-          field
-            .root(
-              withStyleX(
-                withThemeProps(elementOf(h, "div"), "number-input", {
-                  size: inputSize,
-                  status,
-                  disabled: isDisabled ? "disabled" : undefined,
-                  readonly: isReadOnly ? "readonly" : undefined,
-                }),
-                [
-                  wrapperStyles.base,
-                  wrapperStyles.textField,
-                  styles.wrapper,
-                  hasNumberSteppers && styles.wrapperWithNumberSteppers,
-                  hasNumberSteppers
-                    ? stepperSizeStyles[inputSize]
-                    : inputRowSizeStyles[inputSize],
-                  isDisabled && wrapperStyles.disabled,
-                  statusBoxStyles(status, isDisabled),
-                  boxXstyle,
-                  props.controlXstyle,
-                ],
-              ),
-            )
-            .children(
-              field.input(
-                control(
-                  withStyleX(h.input, [
-                    textInputStyles.input,
-                    isDisabled && textInputStyles.inputDisabled,
-                  ])
-                    .attr("placeholder", props.placeholder)
-                    .attr("autocomplete", props.autoComplete)
-                    .attr(
-                      "autofocus",
-                      props.hasAutoFocus === true ? "" : undefined,
-                    )
-                    .attr("aria-label", name)
-                    .attr("aria-describedby", describedBy),
-                ),
-              ),
-              props.units !== undefined &&
-                withStyleX(elementOf(h, "span"), styles.units).children(
-                  props.units,
-                ),
-              attachedStatusIcon(h, status, isAttached),
-              hasNumberSteppers &&
-                withStyleX(elementOf(h, "div"), styles.numberSteppers).children(
-                  withThemeProps(
-                    field.increment({
-                      element: withStyleX(elementOf(h, "button"), [
-                        styles.numberStepperButton,
-                        interactionOverlayStyles.backgroundImage,
-                      ]).attr("aria-label", `Increment ${props.label}`),
-                    }),
-                    "number-input-stepper",
-                    { direction: "increment" },
-                  ).children(StepperIcon(h, true)),
-                  withThemeProps(
-                    field.decrement({
-                      element: withStyleX(elementOf(h, "button"), [
-                        styles.numberStepperButton,
-                        interactionOverlayStyles.backgroundImage,
-                        styles.decrementButton,
-                      ]).attr("aria-label", `Decrement ${props.label}`),
-                    }),
-                    "number-input-stepper",
-                    { direction: "decrement" },
-                  ).children(StepperIcon(h, false)),
-                ),
+    }: FieldControl,
+    clear: ElementOf<M, "button"> | undefined,
+  ) =>
+    NumberField.NumberField(h, {
+      key: props.key,
+      props: { ...kitProps, disabled: isDisabled, required: isRequired },
+      onEmit: props.onEmit,
+      view: (field) =>
+        field
+          .root(
+            withStyleX(
+              withThemeProps(elementOf(h, "div"), "number-input", {
+                size: inputSize,
+                status,
+                disabled: isDisabled ? "disabled" : undefined,
+                readonly: isReadOnly ? "readonly" : undefined,
+              }),
+              [
+                wrapperStyles.base,
+                wrapperStyles.textField,
+                styles.wrapper,
+                hasNumberSteppers && styles.wrapperWithNumberSteppers,
+                hasNumberSteppers
+                  ? stepperSizeStyles[inputSize]
+                  : inputRowSizeStyles[inputSize],
+                isDisabled && wrapperStyles.disabled,
+                statusBoxStyles(status, isDisabled),
+                boxXstyle,
+                props.controlXstyle,
+              ],
             ),
-      }),
+          )
+          .children(
+            field.input(
+              control(
+                withStyleX(h.input, [
+                  textInputStyles.input,
+                  isDisabled && textInputStyles.inputDisabled,
+                ])
+                  .attr("placeholder", props.placeholder)
+                  .attr("autocomplete", props.autoComplete)
+                  .attr(
+                    "autofocus",
+                    props.hasAutoFocus === true ? "" : undefined,
+                  )
+                  .attr("aria-label", name)
+                  .attr("aria-describedby", describedBy),
+              ),
+            ),
+            props.units !== undefined &&
+              withStyleX(elementOf(h, "span"), styles.units).children(
+                props.units,
+              ),
+            clear !== undefined &&
+              typeof kitProps.value === "number" &&
+              !isDisabled &&
+              !isReadOnly &&
+              clearButton(h, `Clear ${props.label}`, clear),
+            attachedStatusIcon(h, status, isAttached),
+            hasNumberSteppers &&
+              withStyleX(elementOf(h, "div"), styles.numberSteppers).children(
+                withThemeProps(
+                  field.increment({
+                    element: withStyleX(elementOf(h, "button"), [
+                      styles.numberStepperButton,
+                      interactionOverlayStyles.backgroundImage,
+                    ]).attr("aria-label", `Increment ${props.label}`),
+                  }),
+                  "number-input-stepper",
+                  { direction: "increment" },
+                ).children(StepperIcon(h, true)),
+                withThemeProps(
+                  field.decrement({
+                    element: withStyleX(elementOf(h, "button"), [
+                      styles.numberStepperButton,
+                      interactionOverlayStyles.backgroundImage,
+                      styles.decrementButton,
+                    ]).attr("aria-label", `Decrement ${props.label}`),
+                  }),
+                  "number-input-stepper",
+                  { direction: "decrement" },
+                ).children(StepperIcon(h, false)),
+              ),
+          ),
+    });
+  return TextField(h, {
+    id: "number-input",
+    key: props.key,
+    look: props,
+    props: props.props,
+    error: props.error,
+    inputGroup: props.inputGroup,
+    control: (field) =>
+      props.hasClear === true
+        ? NumberInputClear(h, {
+            key: props.key,
+            onEmit: props.onEmit,
+            view: (parts) =>
+              box(
+                { ...field, control: (b) => parts.input(field.control(b)) },
+                parts.clear(elementOf(h, "button")),
+              ),
+          })
+        : box(field, undefined),
   });
 };

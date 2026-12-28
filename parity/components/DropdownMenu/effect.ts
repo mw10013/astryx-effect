@@ -7,6 +7,7 @@ import {
   DropdownMenu,
   type DropdownMenuOption,
 } from "#astryx-effect/DropdownMenu.ts";
+import { Icon } from "#astryx-effect/Icon.ts";
 import type { Renderers } from "#parity/effect.ts";
 
 import {
@@ -103,12 +104,25 @@ const HeldDropdownMenu = Html.component({
           : undefined,
       items: lookOf(props.items),
       menuWidth: props.menuWidth,
-      renderTrigger: ({ trigger }) =>
-        Button(h, {
-          label: props.trigger,
-          width: props.triggerWidth,
-          element: trigger({ element: h.button }),
-        }),
+      ...(props.button === undefined
+        ? {
+            renderTrigger: ({ trigger }) =>
+              Button(h, {
+                label: props.trigger,
+                width: props.triggerWidth,
+                element: trigger({ element: h.button }),
+              }),
+          }
+        : {
+            hasChevron: props.hasChevron,
+            button: {
+              ...props.button,
+              label: props.trigger,
+              icon:
+                props.button.icon &&
+                Icon(h, { icon: props.button.icon, size: "sm" }),
+            },
+          }),
     });
   },
 });

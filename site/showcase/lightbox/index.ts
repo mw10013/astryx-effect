@@ -14,9 +14,9 @@ export const showcase: ShowcasePage = {
     },
     {
       id: "gallery",
-      title: "Gallery",
+      title: "Gallery with zoom",
       description:
-        "Opens at the photo pressed; Previous and Next, the arrow keys and a swipe move the index, and the counter and live region follow it.",
+        "Opens at the photo pressed; Previous and Next, the arrow keys and a swipe move the index, and the counter and live region follow it. A double-click, a pinch, + or the Zoom button zooms the photo, and a drag or the arrow keys pan it.",
       file: "LightboxGallery",
     },
   ],

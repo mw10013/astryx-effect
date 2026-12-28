@@ -40,6 +40,7 @@ export const LightboxGallery = Html.component({
       ),
       Lightbox(h, {
         media: PHOTOS,
+        hasZoom: true,
         index: model.index,
         onIndexChange: (index) =>
           LightboxGalleryMessage.ChangedIndex({ index }),

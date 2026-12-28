@@ -6,17 +6,18 @@
  * `menuRows.ts`'s, shared with `ContextMenu`.
  *
  * The behavior is the kit's, as `effect/ui/kit/Menu` documents it, and so are
- * `key`, `props` and `onEmit`. `renderTrigger` draws the trigger, and `items`
- * lays the rows out, each naming a kit item by its `value`; a `submenu` row
- * opens a menu of its own beside it.
+ * `key`, `props` and `onEmit`. `button` draws the built-in `Button` trigger,
+ * or `renderTrigger` one of the caller's own, and `items` lays the rows out,
+ * each naming a kit item by its `value`; a `submenu` row opens a menu of its
+ * own beside it.
  *
- * Left out: the built-in `button` trigger and its chevron; the bottom sheet;
- * the header and footer regions; the press model where a held finger drives
- * the highlight.
+ * Left out: the bottom sheet; the header and footer regions; the press
+ * model where a held finger drives the highlight.
  */
 
 import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
 import {
+  colorVars,
   durationVars,
   easeVars,
   radiusVars,
@@ -28,6 +29,8 @@ import type * as Html from "effect/ui/html/Html";
 import * as KitMenu from "effect/ui/kit/Menu";
 import type * as View from "effect/ui/View";
 
+import { Button, type ButtonLookProps } from "./Button.ts";
+import { Icon } from "./Icon.ts";
 import {
   cssSize,
   type ElementOf,
@@ -57,6 +60,7 @@ export type {
   DropdownMenuSubMenuData,
 } from "./menuRows.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
+import type { TooltipTrigger } from "./Tooltip.ts";
 
 const MENU_MAX_BLOCK_SIZE = `min(300px, ${layerViewportInset.maxBlockSize})`;
 const MENU_MAX_BLOCK_SIZE_FALLBACK = `min(300px, ${layerViewportInset.maxBlockSizeFallback})`;
@@ -126,16 +130,33 @@ export interface DropdownMenuTriggerParts {
   readonly open: boolean;
 }
 
+/** The built-in trigger: a `Button`'s look, and the kit's part on it. */
+export type DropdownMenuButton<M> = Omit<ButtonLookProps<M>, "isLoading"> & {
+  /** The caller's `h.button`, to set its attributes. */
+  readonly element?: ElementOf<M, "button"> | undefined;
+  /** The `trigger` part of a `Tooltip` around the menu. */
+  readonly tooltip?: TooltipTrigger | undefined;
+};
+
 /** The props that draw the menu, with Astryx's names. */
 export interface DropdownMenuLookProps<M, R = never> {
+  /** The built-in trigger; a `Button` labelled "Menu" when left out. */
+  readonly button?: DropdownMenuButton<M> | undefined;
+  /**
+   * Ends the built-in trigger with a chevron, unless it is icon-only or has
+   * an `endContent`; true by default.
+   */
+  readonly hasChevron?: boolean | undefined;
   /**
    * Draws the control the menu hangs off, with the kit's `trigger` part.
    * Draw it here, not inside a child component such as `Tooltip`: the kit
    * finds the trigger when the menu opens, and a child's patch lands too
    * late, so the menu opens at the page's corner. Put a `Tooltip` around
-   * the `DropdownMenu` instead.
+   * the `DropdownMenu` instead. It takes the place of `button`.
    */
-  readonly renderTrigger: (menu: DropdownMenuTriggerParts) => View.Input<M, R>;
+  readonly renderTrigger?:
+    | ((menu: DropdownMenuTriggerParts) => View.Input<M, R>)
+    | undefined;
   /** The rows in order, with dividers; every kit item in order when left out. */
   readonly items?: readonly DropdownMenuOption<M>[] | undefined;
   /** The menu's least width; the trigger's when left out. Numbers are pixels. */
@@ -157,15 +178,6 @@ export type DropdownMenuProps<M, R = never> = DropdownMenuLookProps<M, R> &
   >;
 
 export const DropdownMenuOmittedProps = {
-  button: {
-    rule: "out-of-scope",
-    reason:
-      "The built-in `Button` trigger; every menu in the app hangs off its own control through `renderTrigger`.",
-  },
-  hasChevron: {
-    rule: "out-of-scope",
-    reason: "The chevron on the built-in `button` trigger.",
-  },
   presentation: {
     rule: "out-of-scope",
     reason: "The bottom sheet; the kit's popup is the one presentation.",
@@ -195,15 +207,48 @@ export const DropdownMenuOmittedProps = {
   },
 } satisfies OmittedProps;
 
+// Copied from Astryx 0.7.35 `DropdownMenu/DropdownMenu.tsx`: the built-in
+// trigger's fill while its menu is open.
+export const menuTriggerStyles = stylex.create({
+  open: {
+    backgroundImage: `linear-gradient(${colorVars["--color-overlay-pressed"]}, ${colorVars["--color-overlay-pressed"]})`,
+  },
+});
+
+const builtInTrigger = <M>(
+  h: Html.H<M>,
+  props: Pick<DropdownMenuLookProps<M>, "button" | "hasChevron">,
+  { trigger, open }: DropdownMenuTriggerParts,
+) => {
+  const { element, endContent, xstyle, ...button } = props.button ?? {
+    label: "Menu",
+  };
+  return Button(h, {
+    ...button,
+    endContent:
+      endContent ??
+      (props.hasChevron !== false && button.isIconOnly !== true
+        ? Icon(h, { icon: "chevronDown", size: "sm", color: "inherit" })
+        : undefined),
+    xstyle: [open && menuTriggerStyles.open, xstyle],
+    element: trigger({ element: element ?? elementOf(h, "button") }),
+  });
+};
+
 /**
- * The kit's `Menu` with Astryx's look: the caller's trigger, then the menu
- * on the popover's surface, both in a `display: contents` wrapper, so the
+ * The kit's `Menu` with Astryx's look: the trigger, then the menu on
+ * the popover's surface, both in a `display: contents` wrapper, so the
  * trigger lays out as the wrapper's parent's child.
  */
 export const DropdownMenu = <M, R = never>(
   h: Html.H<M>,
   props: DropdownMenuProps<M, R>,
-): View.Child<M, Types.NoInfer<R>> => dropdownMenuOfSize(h, props, "md");
+): View.Child<M, Types.NoInfer<R>> =>
+  dropdownMenuOfSize(
+    h,
+    props,
+    props.renderTrigger === undefined ? (props.button?.size ?? "md") : "md",
+  );
 
 /**
  * `DropdownMenu` with its rows at `size`, for a port whose menu takes a size,
@@ -226,7 +271,9 @@ export const dropdownMenuOfSize = <M, R = never>(
     onEmit: props.onEmit,
     view: (menu) =>
       withStyleX(elementOf(h, "div"), styles.wrapperContents).children(
-        props.renderTrigger({ trigger: menu.trigger, open: menu.open }),
+        props.renderTrigger === undefined
+          ? builtInTrigger(h, props, menu)
+          : props.renderTrigger({ trigger: menu.trigger, open: menu.open }),
         menu
           .positioner(
             withStyleX(elementOf(h, "div"), [

@@ -26,6 +26,7 @@ export const NumberInputPrice = Html.component({
       label: "Price",
       description: `Saved: ${model.saved === null ? "none" : String(model.saved)}`,
       width: 240,
+      hasClear: true,
       props: {
         value: model.price,
         min: 0,

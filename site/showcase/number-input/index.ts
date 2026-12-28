@@ -14,9 +14,9 @@ export const showcase: ShowcasePage = {
     },
     {
       id: "price",
-      title: "Format",
+      title: "Format and clear button",
       description:
-        "A currency format: the field shows it once it loses focus, and the description follows Committed.",
+        "A currency format: the field shows it once it loses focus, and the description follows Committed. The clear button commits no value.",
       file: "NumberInputPrice",
     },
     {

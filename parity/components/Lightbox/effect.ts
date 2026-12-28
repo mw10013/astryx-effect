@@ -38,6 +38,7 @@ const LiveLightbox = Html.component({
       }),
       Lightbox(h, {
         media: node.props.media,
+        hasZoom: node.props.hasZoom,
         index: model.index,
         onIndexChange: (index) => LiveMessage.IndexChanged({ index }),
         props: { open: model.isOpen },

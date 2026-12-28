@@ -7,11 +7,11 @@
  * list are `Typeahead`'s.
  *
  * The behavior is the kit's, as `effect/ui/kit/Combobox` documents it. The
- * port holds only whether the list shows and the input's text, which it
- * passes on.
+ * port holds only whether the list shows, the input's text, which it passes
+ * on, and the width of `endContent`, which the tokens keep clear of.
  *
- * Left out: async and debounced search; `endContent`;
- * `tokenOverflowBehavior`; the bottom sheet; `renderItem`;
+ * Left out: async and debounced search; `tokenOverflowBehavior`; the bottom
+ * sheet; `renderItem`;
  * `disabledMessage` and `labelTooltip`; `statusVariant: 'tooltip'`, which
  * hides the status message behind hover and focus; use `attached` or
  * `detached` (#146).
@@ -22,7 +22,9 @@ import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex
 import * as stylex from "@stylexjs/stylex";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
+import * as HtmlMount from "effect/ui/html/HtmlMount";
 import * as KitCombobox from "effect/ui/kit/Combobox";
+import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
@@ -41,6 +43,7 @@ import type { IconName } from "./icons.ts";
 import type { InputGroupMember } from "./inputGroupMember.ts";
 import {
   elementOf,
+  isRenderable,
   LAYER_GUTTER,
   type OmittedProps,
   sharedOmissions,
@@ -62,8 +65,8 @@ const INPUT_CARET_ROOM = "2px";
 // doesn't draw.
 const SPINNER_WIDTH = "14px";
 
-// Copied from Astryx 0.7.35 `Tokenizer/Tokenizer.tsx`. `spinnerRoom` and
-// `chips` are the port's.
+// Copied from Astryx 0.7.35 `Tokenizer/Tokenizer.tsx`. `endContent`,
+// `spinnerRoom` and `chips` are the port's.
 const styles = stylex.create({
   wrapper: {
     position: "relative",
@@ -104,6 +107,11 @@ const styles = stylex.create({
     gap: spacingVars["--spacing-2"],
     flexShrink: 0,
     zIndex: 1,
+  },
+  endContent: {
+    display: "flex",
+    alignItems: "center",
+    gap: spacingVars["--spacing-2"],
   },
   spinnerRoom: {
     width: SPINNER_WIDTH,
@@ -245,17 +253,22 @@ const TokenizerMessage = UiSchema.TaggedEnum({
     inputValue: Schema.String,
     reason: KitCombobox.ComboboxChangeReason,
   },
+  MeasuredEndContentTokenizer: { width: Schema.Number },
 });
 
 const HeldTokenizer = Html.component({
   name: "AstryxTokenizer",
   props: TokenizerProps,
-  model: Schema.Struct({ open: Schema.Boolean, inputValue: Schema.String }),
+  model: Schema.Struct({
+    open: Schema.Boolean,
+    inputValue: Schema.String,
+    endContentWidth: Schema.Number,
+  }),
   message: TokenizerMessage,
   events: TokenizerEvents,
   restore: false,
 }).make({
-  init: () => ({ open: false, inputValue: "" }),
+  init: () => ({ open: false, inputValue: "", endContentWidth: 0 }),
   update: {
     RequestedOpenTokenizer: ($) => $.evolve({ open: true }),
     RequestedCloseTokenizer: ($) => $.evolve({ open: false }),
@@ -265,6 +278,8 @@ const HeldTokenizer = Html.component({
       $.evolve({ inputValue }).emit(
         TokenizerEvents.RequestedInputValue({ inputValue, reason }),
       ),
+    MeasuredEndContentTokenizer: ($, { width }) =>
+      $.evolve({ endContentWidth: width }),
   },
   parts: (p, model) =>
     p.child(KitCombobox.Combobox, {
@@ -284,7 +299,22 @@ const HeldTokenizer = Html.component({
         Highlighted: () => undefined,
         Settled: () => undefined,
       },
-      parts: (combobox) => combobox,
+      parts: (combobox) => ({
+        ...combobox,
+        endContentWidth: model.endContentWidth,
+        endContent: p.part("div", (b) =>
+          // The box's own press would open the list.
+          b
+            .on("mousedown", () => undefined)
+            .onMount(
+              HtmlMount.Size().pipe(
+                Mount.map(({ width }) =>
+                  TokenizerMessage.MeasuredEndContentTokenizer({ width }),
+                ),
+              ),
+            ),
+        ),
+      }),
     }),
 });
 
@@ -296,6 +326,11 @@ export interface TokenizerLookProps<M> extends FieldLookProps {
   readonly size?: TokenizerSize | undefined;
   /** A glyph, or a registered name, before the tokens. */
   readonly startIcon?: Glyph | IconName | undefined;
+  /**
+   * Drawn at the field's end, before the clear button; the tokens and the
+   * text keep clear of it. A control in it handles its own presses.
+   */
+  readonly endContent?: View.Input<M>;
   /** A button that removes every token. */
   readonly hasClear?: boolean | undefined;
   /** The list's text when nothing matches; "No results found" by default. */
@@ -401,11 +436,6 @@ export const TokenizerOmittedProps = {
     reason:
       "The list is the field's width or wider; no caller in the app fixes it.",
   },
-  endContent: {
-    rule: "out-of-scope",
-    reason:
-      "A trailing slot the field would measure to keep tokens clear of it; no caller in the app draws one.",
-  },
   tokenOverflowBehavior: {
     rule: "out-of-scope",
     reason:
@@ -495,12 +525,14 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
               : undefined;
           const statusIcon = attachedStatusIcon(h, status, isAttached);
           const hasSpinnerRoom = hasTokens && !isDisabled;
+          const hasEndContent = isRenderable(options.endContent);
           const lane = [
             hasSpinnerRoom && SPINNER_WIDTH,
+            hasEndContent && `${String(combobox.endContentWidth)}px`,
             clear !== undefined && CLEAR_WIDTH,
             statusIcon !== false && STATUS_ICON_WIDTH,
           ].filter((width) => width !== false);
-          // Astryx measures the lane; its parts have fixed widths.
+          // Astryx measures the lane; only `endContent` has no fixed width.
           const reserve =
             lane.length === 0
               ? undefined
@@ -605,6 +637,11 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
                 ]).children(
                   hasSpinnerRoom &&
                     withStyleX(elementOf(h, "span"), styles.spinnerRoom),
+                  hasEndContent &&
+                    withStyleX(
+                      combobox.endContent(elementOf(h, "div")),
+                      styles.endContent,
+                    ).children(options.endContent),
                   clear !== undefined && clearButton(h, "Clear all", clear),
                   statusIcon,
                 ),

@@ -24,7 +24,7 @@ export const SelectorPlaceholder = Html.component({
   view: (h, model) =>
     Selector(h, {
       label: "Region",
-      isRequired: true,
+      hasClear: true,
       width: 280,
       props: {
         items: REGIONS,

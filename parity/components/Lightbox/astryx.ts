@@ -23,6 +23,7 @@ const LiveLightbox = ({ node }: { readonly node: NodeOf<"Lightbox"> }) => {
     }),
     createElement(loose(Lightbox), {
       media: node.props.media,
+      hasZoom: node.props.hasZoom,
       index,
       onIndexChange: setIndex,
       isOpen,
