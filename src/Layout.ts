@@ -617,8 +617,8 @@ export interface LayoutPanelProps {
   /**
    * The region whose size is the panel's width, in place of `width`. Draw a
    * `ResizeHandle` with the same region right after a start panel, or right
-   * before an end one with `isReversed`. A collapsed panel has no width and
-   * is inert.
+   * before an end one with `isReversed`; a second handle in the same view
+   * needs a `key`. A collapsed panel has no width and is inert.
    */
   readonly resizable?: ResizableRegion | undefined;
   readonly xstyle?: stylex.StyleXStyles | undefined;

@@ -161,14 +161,29 @@ const extentOf = (handle: HTMLElement, args: TrackHandleArgs) => {
       ).pipe(Stream.map(() => (vertical ? view.innerHeight : view.innerWidth)));
 };
 
-/** Holds the resize cursor and keeps text unselected over the whole page. */
+/** The styles each held body had, and how many drags hold it. */
+const heldPages = new WeakMap<
+  HTMLElement,
+  { readonly cursor: string; readonly userSelect: string; holds: number }
+>();
+
+/**
+ * Holds the resize cursor and keeps text unselected over the whole page, until
+ * the last of the drags that hold it ends.
+ */
 const holdPage = (body: HTMLElement, vertical: boolean) => {
   const { cursor, userSelect } = body.style;
+  const held = heldPages.get(body) ?? { cursor, userSelect, holds: 0 };
+  heldPages.set(body, held);
+  held.holds += 1;
   body.style.cursor = vertical ? "row-resize" : "col-resize";
   body.style.userSelect = "none";
   return () => {
-    body.style.cursor = cursor;
-    body.style.userSelect = userSelect;
+    held.holds -= 1;
+    if (held.holds > 0) return;
+    heldPages.delete(body);
+    body.style.cursor = held.cursor;
+    body.style.userSelect = held.userSelect;
   };
 };
 
@@ -195,7 +210,7 @@ const inputOf = (
       const { ownerDocument: document } = handle;
       let latest = args;
       let drag: Drag | null = null;
-      let lastFocused: Node | null = null;
+      let lastFocused: Element | null = null;
       const send = (message: ResizableMessage) => {
         Queue.offerUnsafe(queue, message);
       };
@@ -294,7 +309,18 @@ const inputOf = (
         if (!latest.disabled) send(ResizableMessage.DoubleClicked());
       };
       const onFocusIn = (event: FocusEvent) => {
-        lastFocused = event.target as Node | null;
+        lastFocused = event.target as Element | null;
+      };
+      // A focus the user gave up, not one the browser took from an element
+      // that turned inert or hidden.
+      const onFocusOut = (event: FocusEvent) => {
+        if (
+          event.relatedTarget === null &&
+          lastFocused?.closest("[inert]") === null &&
+          lastFocused.checkVisibility()
+        ) {
+          lastFocused = null;
+        }
       };
 
       // By the time a collapse arrives here, the browser may have dropped
@@ -323,6 +349,7 @@ const inputOf = (
           handle.addEventListener("keydown", onKey, { signal });
           handle.addEventListener("dblclick", onDoubleClick, { signal });
           document.addEventListener("focusin", onFocusIn, { signal });
+          document.addEventListener("focusout", onFocusOut, { signal });
           return listening;
         }),
         (listening) =>

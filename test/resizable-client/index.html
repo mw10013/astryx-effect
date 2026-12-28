@@ -38,6 +38,14 @@
           basis: "container",
         },
         viewport: { size: "50%" },
+        clamped: {
+          size: {
+            type: "percent",
+            value: 50,
+            min: { type: "pixel", value: 200 },
+            max: { type: "pixel", value: 400 },
+          },
+        },
       };
       const query = new URLSearchParams(location.search);
       const region = REGIONS[query.get("region") ?? "end"];
@@ -104,7 +112,19 @@
           );
           return h.div.children(
             Layout(h, {
-              start: isStart ? [panel, handle] : undefined,
+              start: query.has("two")
+                ? [
+                    LayoutPanel(h, { width: 100 }),
+                    ResizeHandle(h, {
+                      key: "folders",
+                      resizable: { size: 100 },
+                      label: "Resize folders",
+                      onEmit: () => undefined,
+                    }),
+                  ]
+                : isStart
+                  ? [panel, handle]
+                  : undefined,
               content: LayoutContent(h).children(
                 h.output.children(model.log),
                 h.button.on("click", Message.Disabled()).children("Disable"),

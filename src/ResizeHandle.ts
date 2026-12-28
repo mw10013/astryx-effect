@@ -23,6 +23,8 @@
  * LayoutPanel(h, { resizable }).children(...),
  * ```
  *
+ * A second handle in the same view needs a `key`, or the view fails.
+ *
  * Of `useResizable`'s other options, `defaultSize` and `defaultIsCollapsed`
  * are the Model's first values, `onSizeChange` and `onCollapseChange` the
  * `Resized` and `Toggled` events, and `containerRef` the region's `basis`. An

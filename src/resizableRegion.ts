@@ -22,7 +22,8 @@ const Pixel = Schema.Struct({
 
 /**
  * Pixels, a share of the region's `basis` such as `"58%"`, or a share with a
- * pixel floor or ceiling, `percent(58, { min: pixel(320) })`.
+ * pixel floor or ceiling, `percent(58, { min: pixel(320) })`. With both, the
+ * ceiling wins over a larger floor.
  */
 export const ResizableSize = Schema.Union([
   Schema.Number,
@@ -140,11 +141,13 @@ const toCss = (size: ResizableSize, unit: string): string => {
   if (typeof size === "number") return `${String(size)}px`;
   if (typeof size === "string") return size.slice(0, -1) + unit;
   const share = `${String(size.value)}${unit}`;
-  if (size.min !== undefined)
-    return `max(${share}, ${String(size.min.value)}px)`;
-  if (size.max !== undefined)
-    return `min(${share}, ${String(size.max.value)}px)`;
-  return share;
+  const floored =
+    size.min === undefined
+      ? share
+      : `max(${share}, ${String(size.min.value)}px)`;
+  return size.max === undefined
+    ? floored
+    : `min(${floored}, ${String(size.max.value)}px)`;
 };
 
 /**

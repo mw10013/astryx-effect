@@ -199,6 +199,72 @@ describe("Resizable in a LayoutPanel", () => {
     );
   }, 60_000);
 
+  it("leaves focus alone when the panel collapses after focus left it", async () => {
+    const page = await open("region=collapsible");
+    const collapse = page.getByRole("button", { name: "Collapse" });
+    await collapse.focus();
+    await page.mouse.click(300, 500);
+    assert.strictEqual(
+      await page.evaluate(() => document.activeElement?.localName),
+      "body",
+    );
+    await collapse.evaluate((button: HTMLElement) => {
+      button.click();
+    });
+    await waitForWidth(page, 0);
+    await page.waitForTimeout(100);
+    assert.strictEqual(
+      await page.evaluate(() => document.activeElement?.localName),
+      "body",
+    );
+  }, 60_000);
+
+  it("gives the page its cursor back after two drags at once", async () => {
+    const page = await open("region=end&two");
+    const cdp = await page.context().newCDPSession(page);
+    const points = await Promise.all(
+      ["Resize folders", "Resize details"].map(async (name, id) => {
+        const box = await page.getByRole("separator", { name }).boundingBox();
+        return { x: box?.x ?? 0, y: 200, id };
+      }),
+    );
+    const touch = (type: "touchStart" | "touchEnd", touchPoints = points) =>
+      cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+    const held = () =>
+      page.evaluate(() => [
+        document.body.style.cursor,
+        document.body.style.userSelect,
+      ]);
+    await touch("touchStart", points.slice(0, 1));
+    await touch("touchStart");
+    await page.waitForFunction(
+      () => document.querySelectorAll("[data-resizing]").length === 2,
+    );
+    // A `touchEnd` lifts the points it lists: the first one touched.
+    await touch("touchEnd", points.slice(0, 1));
+    await page.waitForFunction(
+      () =>
+        [...document.querySelectorAll("[data-resizing]")]
+          .map((handle) => handle.getAttribute("aria-label"))
+          .join(",") === "Resize details",
+    );
+    assert.deepStrictEqual(await held(), ["col-resize", "none"]);
+    await touch("touchEnd", points.slice(1));
+    await page.waitForFunction(
+      () => document.querySelector("[data-resizing]") === null,
+    );
+    assert.deepStrictEqual(await held(), ["", ""]);
+  }, 60_000);
+
+  it("keeps a percentage size between its own floor and ceiling", async () => {
+    const page = await open("region=clamped");
+    await waitForWidth(page, 400);
+    await page.setViewportSize({ width: 600, height: 600 });
+    await waitForWidth(page, 300);
+    await page.setViewportSize({ width: 380, height: 600 });
+    await waitForWidth(page, 200);
+  }, 60_000);
+
   it("rests only on its snaps", async () => {
     const page = await open("region=snaps");
     await handleOf(page).focus();
