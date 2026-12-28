@@ -169,7 +169,12 @@ const megaFeatured = (
     xstyle:
       panel.renderMode === "drawer-content" ? undefined : styles.megaFeatured,
   }).children(
-    TopNavMegaMenuFeaturedCard(h, { ...card, image: PLACEHOLDER_IMAGE, panel }),
+    TopNavMegaMenuFeaturedCard(h, {
+      ...card,
+      image: PLACEHOLDER_IMAGE,
+      panel,
+      onLinkPress: Message.PressedNavLink(),
+    }),
   );
 
 const topNav = (h: Html.H<Message>, renderMode: TopNavRenderMode) => {

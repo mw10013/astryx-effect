@@ -556,7 +556,7 @@ const PORTS = [
     name: "TopNavMegaMenuFeaturedCard",
     file: "TopNavMegaMenuFeaturedCard.ts",
     args: "unknown",
-    unlisted: ["xstyle", "panel"],
+    unlisted: ["xstyle", "panel", "onLinkPress"],
   },
   { name: "Toast", file: "Toast.ts", args: "unknown" },
   {

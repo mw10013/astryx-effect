@@ -79,6 +79,8 @@ export interface TopNavMegaMenuFeaturedCardProps<M, R = never> {
   /** The link's text, drawn with `linkHref`. */
   readonly linkLabel?: string | undefined;
   readonly linkHref?: string | undefined;
+  /** The message a press of the link sends, as to close an app's nav drawer. */
+  readonly onLinkPress?: M | undefined;
   /** Drawn below the link. */
   readonly children?: View.Input<M, R>;
   /** The mega menu's panel, which its `featured` function is given. */
@@ -94,8 +96,9 @@ export const TopNavMegaMenuFeaturedCard = <M, R = never>(
   h: Html.H<M>,
   props: TopNavMegaMenuFeaturedCardProps<M, R>,
 ): ElementOf<M, "div", R> => {
-  const { panel, image, imageAlt, linkLabel, linkHref } = props;
-  const base = elementOf(h, "a").attr("href", linkHref);
+  const { panel, image, imageAlt, linkLabel, linkHref, onLinkPress } = props;
+  const link = elementOf(h, "a").attr("href", linkHref);
+  const base = onLinkPress === undefined ? link : link.on("click", onLinkPress);
   const isDecorative = imageAlt === undefined || imageAlt === "";
   return withStyleX(
     withThemeProps(elementOf(h, "div"), "top-nav-mega-menu-featured-card", {}),
