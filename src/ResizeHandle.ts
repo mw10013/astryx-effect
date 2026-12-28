@@ -66,7 +66,7 @@ const SP8 = spacingVars["--spacing-8"];
 const RESIZING = "[data-resizing]";
 const HIT_AREA = "var(--resize-handle-hit-area, 16px)";
 const DISABLED = ':is(:disabled,[aria-disabled="true"])';
-const BRIDGE = `calc(-1 * ${SP1} - 1px)`;
+const BRIDGE_INSET = `calc(-1 * ${SP1} - 1px)`;
 
 // Copied from Astryx 0.7.35 `Resizable/ResizeHandle.tsx`, with the handle's own
 // hover, focus and `data-resizing` in place of React state.
@@ -213,8 +213,8 @@ const styles = stylex.create({
       content: '""',
       position: "absolute",
       insetBlock: 0,
-      insetInlineStart: { default: 0, ':is([dir="rtl"] *)': BRIDGE },
-      insetInlineEnd: { default: BRIDGE, ':is([dir="rtl"] *)': 0 },
+      insetInlineStart: { default: 0, ':is([dir="rtl"] *)': BRIDGE_INSET },
+      insetInlineEnd: { default: BRIDGE_INSET, ':is([dir="rtl"] *)': 0 },
     },
   },
   bridgeLeft: {
@@ -222,8 +222,8 @@ const styles = stylex.create({
       content: '""',
       position: "absolute",
       insetBlock: 0,
-      insetInlineStart: { default: BRIDGE, ':is([dir="rtl"] *)': 0 },
-      insetInlineEnd: { default: 0, ':is([dir="rtl"] *)': BRIDGE },
+      insetInlineStart: { default: BRIDGE_INSET, ':is([dir="rtl"] *)': 0 },
+      insetInlineEnd: { default: 0, ':is([dir="rtl"] *)': BRIDGE_INSET },
     },
   },
   bridgeDown: {
@@ -232,7 +232,7 @@ const styles = stylex.create({
       position: "absolute",
       insetInline: 0,
       insetBlockStart: 0,
-      insetBlockEnd: BRIDGE,
+      insetBlockEnd: BRIDGE_INSET,
     },
   },
   bridgeUp: {
@@ -240,7 +240,7 @@ const styles = stylex.create({
       content: '""',
       position: "absolute",
       insetInline: 0,
-      insetBlockStart: BRIDGE,
+      insetBlockStart: BRIDGE_INSET,
       insetBlockEnd: 0,
     },
   },

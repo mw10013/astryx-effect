@@ -120,7 +120,7 @@ const ResizableModel = Schema.Struct({
     Schema.Struct({
       from: Schema.Number,
       at: Schema.Number,
-      before: Schema.Number,
+      expandedBefore: Schema.Number,
       moved: Schema.NullOr(Schema.Number),
     }),
   ),
@@ -130,7 +130,7 @@ const KEYBOARD_STEP = 10;
 const KEYBOARD_LARGE_STEP = 50;
 /** The seconds of its velocity a flick coasts, as iOS scrolling does. */
 const COAST = 0.499;
-const STILLNESS = 40;
+const STILLNESS_MS = 40;
 
 const TrackHandleArgs = Schema.Struct({
   vertical: Schema.Boolean,
@@ -246,7 +246,7 @@ const inputOf = (
         const at = along(event, drag);
         drag.samples = [
           ...drag.samples.filter(
-            ({ time }) => event.timeStamp - time <= STILLNESS,
+            ({ time }) => event.timeStamp - time <= STILLNESS_MS,
           ),
           { at, time: event.timeStamp },
         ];
@@ -261,7 +261,7 @@ const inputOf = (
         const { samples, sign } = drag;
         end();
         const recent = samples.filter(
-          ({ time }) => event.timeStamp - time <= STILLNESS,
+          ({ time }) => event.timeStamp - time <= STILLNESS_MS,
         );
         const [first] = recent;
         const last = recent.at(-1);
@@ -449,7 +449,12 @@ export const Resizable = Html.component({
       PressedHandle: () => {
         const from = collapsed ? 0 : pixels.expanded;
         return $.evolve({
-          drag: { from, at: from, before: pixels.expanded, moved: null },
+          drag: {
+            from,
+            at: from,
+            expandedBefore: pixels.expanded,
+            moved: null,
+          },
         });
       },
       DraggedHandle: ({ delta }) => {
@@ -475,9 +480,9 @@ export const Resizable = Html.component({
           rest < pixels.collapsedSize
         ) {
           return ended.emit(
-            ...(pixels.expanded === drag.before
+            ...(pixels.expanded === drag.expandedBefore
               ? []
-              : [ResizableEvents.Resized({ size: drag.before })]),
+              : [ResizableEvents.Resized({ size: drag.expandedBefore })]),
             ResizableEvents.Toggled({ collapsed: true }),
           );
         }
