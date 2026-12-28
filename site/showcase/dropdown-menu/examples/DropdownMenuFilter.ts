@@ -1,8 +1,5 @@
 import { Button } from "astryx-effect/Button.ts";
 import { DropdownMenu } from "astryx-effect/DropdownMenu.ts";
-import { Text } from "astryx-effect/Text.ts";
-import { TextInput } from "astryx-effect/TextInput.ts";
-import { VStack } from "astryx-effect/VStack.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
@@ -34,41 +31,41 @@ export const DropdownMenuFilter = Html.component({
       "Performance",
       "Regression",
     ],
-    checked: ["Bug"],
+    checked: ["1"],
   }),
   update: {
-    RequestedMenu: ($, { open }) => $.evolve({ open, query: "" }),
+    RequestedMenu: ($, { open }) => $.evolve({ open }),
     ChangedQuery: ($, { query }) => $.evolve({ query }),
     Toggled: ($, { value, checked }) =>
       $.evolve({
         checked: (all) =>
           checked ? [...all, value] : all.filter((name) => name !== value),
       }),
-    Created: ($) => {
-      const name = $.model.query.trim();
-      return name === "" || $.model.labels.includes(name)
-        ? $.model
-        : $.evolve({
-            query: "",
-            labels: (all) => [...all, name],
-            checked: (all) => [...all, name],
-          });
-    },
+    Created: ($) =>
+      $.evolve({
+        query: "",
+        labels: (all) => [...all, $.model.query.trim()],
+        checked: (all) => [...all, String($.model.labels.length)],
+      }),
   },
   view: (h, model) => {
     const query = model.query.trim();
-    const shown = model.labels.filter((label) =>
-      label.toLowerCase().includes(query.toLowerCase()),
-    );
+    const isNew = query !== "" && !model.labels.includes(query);
     return DropdownMenu(h, {
       menuWidth: 240,
       props: {
         open: model.open,
-        items: shown.map((label) => ({
-          value: label,
-          label,
-          checked: model.checked.includes(label),
-        })),
+        query: model.query,
+        autoHighlight: true,
+        items: [
+          ...model.labels.map((label, index) => ({
+            value: String(index),
+            label,
+            checked: model.checked.includes(String(index)),
+          })),
+          // Its label holds the query, so the kit's filter keeps it.
+          ...(isNew ? [{ value: "create", label: `Create “${query}”` }] : []),
+        ],
       },
       onEmit: {
         RequestedOpen: () =>
@@ -76,44 +73,20 @@ export const DropdownMenuFilter = Html.component({
         RequestedClose: () =>
           DropdownMenuFilterMessage.RequestedMenu({ open: false }),
         Picked: ({ value, checked }) =>
-          DropdownMenuFilterMessage.Toggled({
-            value,
-            checked: checked === true,
-          }),
+          checked === undefined
+            ? DropdownMenuFilterMessage.Created()
+            : DropdownMenuFilterMessage.Toggled({ value, checked }),
         Highlighted: () => undefined,
-        RequestedQuery: () => undefined,
+        RequestedQuery: ({ query }) =>
+          DropdownMenuFilterMessage.ChangedQuery({ query }),
         Settled: () => undefined,
       },
-      header: TextInput(h, {
-        label: "Filter labels",
-        isLabelHidden: true,
-        placeholder: "Filter labels",
-        size: "sm",
-        props: { value: model.query },
-        onUpdate: ({ value }) =>
-          DropdownMenuFilterMessage.ChangedQuery({ query: value }),
-      }),
-      items:
-        shown.length === 0
-          ? [
-              {
-                type: "content",
-                content: VStack(h, {
-                  paddingInline: 2,
-                  paddingBlock: 1,
-                }).children(
-                  Text(h, { type: "supporting" }).children("No label matches"),
-                ),
-              },
-            ]
-          : shown.map((value) => ({ type: "checkbox", value })),
-      footer: Button(h, {
-        label: query === "" ? "Create label" : `Create “${query}”`,
-        variant: "ghost",
-        size: "sm",
-        props: { disabled: query === "" || model.labels.includes(query) },
-        onPress: DropdownMenuFilterMessage.Created(),
-      }),
+      filterField: { label: "Filter labels", placeholder: "Filter labels" },
+      items: model.labels.map((_, index) => ({
+        type: "checkbox",
+        value: String(index),
+      })),
+      footerItems: isNew ? [{ value: "create", hasCloseOnSelect: false }] : [],
       renderTrigger: ({ trigger }) =>
         Button(h, {
           label: `Labels (${String(model.checked.length)})`,

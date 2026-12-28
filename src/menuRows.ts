@@ -60,13 +60,7 @@ import {
 } from "./internal.ts";
 import { densityStyles, itemStyles } from "./Item.ts";
 import { layerViewportInset } from "./layerViewportInset.stylex.ts";
-import {
-  hasMenuRegions,
-  menuFrame,
-  menuFrameStyles,
-  menuInFrameStyles,
-  type MenuRegions,
-} from "./menuRegions.ts";
+import { hasMenuPanel, menuPanel, type MenuPanelProps } from "./menuPanel.ts";
 import { popoverPositionerStyles } from "./Popover.ts";
 import { RadioIndicator } from "./RadioList.ts";
 import { Spinner } from "./Spinner.ts";
@@ -188,7 +182,7 @@ export interface DropdownMenuGroupData<M = never> {
 
 /**
  * The caller's own content between rows, such as a note or a skeleton. No key
- * reaches it: put controls in the menu's `header` or `footer`.
+ * reaches it, so it holds no control.
  */
 export interface DropdownMenuContentData<M = never> {
   readonly type: "content";
@@ -206,7 +200,7 @@ export interface DropdownMenuSubMenuData<M = never>
       DropdownMenuItemData<M>,
       "value" | "label" | "icon" | "description" | "xstyle"
     >,
-    MenuRegions<M>,
+    MenuPanelProps<M>,
     Pick<
       View.Child.Options<
         Omit<KitMenu.MenuProps, "parentItem">,
@@ -265,6 +259,8 @@ const rowStyles = stylex.create({
     color: colorVars["--color-text-primary"],
     backgroundColor: {
       default: "transparent",
+      // Not Astryx's: with a filter field, focus stays there.
+      ":is([data-highlighted])": colorVars["--color-overlay-hover"],
       ":focus": `var(--_menu-row-focus-paint, ${colorVars["--color-overlay-hover"]})`,
       "@media (hover: hover)": {
         default: null,
@@ -285,6 +281,7 @@ const rowStyles = stylex.create({
     color: colorVars["--color-text-primary"],
     backgroundColor: {
       default: "transparent",
+      ":is([data-highlighted])": colorVars["--color-overlay-hover"],
       ":focus": `var(--_menu-row-focus-paint, ${colorVars["--color-overlay-hover"]})`,
     },
     cursor: {
@@ -634,7 +631,6 @@ const submenuRow = <M>(
     },
     onEmit: data.onEmit,
     view: (submenu) => {
-      const hasRegions = hasMenuRegions(data);
       const row = menu.item({
         element: submenu.submenuTrigger(
           actionLook(elementOf(h, "div"), size, {
@@ -653,22 +649,18 @@ const submenuRow = <M>(
       const surface = withThemeProps(elementOf(h, "div"), "dropdown-menu", {
         presentation: "popover",
       });
-      const popup = submenu
-        .popup(
-          hasRegions
-            ? withStyleX(elementOf(h, "div"), [
-                submenuStyles.menu,
-                menuInFrameStyles,
-              ])
-            : withStyleX(surface, [submenuStyles.menu, surfaceLook]),
-        )
-        .attr("data-testid", data.menuDataTestId)
-        .children(menuRows(h, submenu, data.props.items, data.items, size));
+      const { rows, pinned } = menuPanelRows(
+        h,
+        submenu,
+        data.props,
+        data,
+        size,
+      );
       return withStyleX(
         elementOf(h, "div"),
         submenuStyles.wrapperContents,
       ).children(
-        (hasRegions ? row.attr("aria-haspopup", "dialog") : row).children(
+        row.children(
           ...rowContent(h, item, {
             value: data.value,
             label: data.label,
@@ -709,15 +701,22 @@ const submenuRow = <M>(
             ]),
           )
           .children(
-            hasRegions
-              ? menuFrame(
-                  h,
-                  withStyleX(surface, [menuFrameStyles, surfaceLook]),
-                  data,
-                  row.elementAttrs.id,
-                  popup,
+            hasMenuPanel(data)
+              ? withStyleX(surface, surfaceLook).children(
+                  menuPanel(h, submenu, data, {
+                    list: elementOf<M, "div">(h, "div").attr(
+                      "data-testid",
+                      data.menuDataTestId,
+                    ),
+                    listXstyle: submenuStyles.menu,
+                    rows,
+                    pinned,
+                  }),
                 )
-              : popup,
+              : submenu
+                  .popup(withStyleX(surface, [submenuStyles.menu, surfaceLook]))
+                  .attr("data-testid", data.menuDataTestId)
+                  .children(rows),
           ),
       );
     },
@@ -830,4 +829,57 @@ export const menuRows = <M>(
   return (options ?? items.map(({ value }) => ({ value }))).map(
     (option, index) => draw(option, String(index)),
   );
+};
+
+const valuesOf = <M>(
+  options: readonly DropdownMenuOption<M>[],
+): readonly string[] =>
+  options.flatMap((option) =>
+    "value" in option
+      ? [option.value]
+      : "items" in option
+        ? valuesOf(option.items)
+        : [],
+  );
+
+/**
+ * The rows of a menu that may have `footerItems`: `rows`, every other kit item
+ * when `items` is left out, and those `pinned` below them. The dividers go
+ * while the kit filters, since it hides the rows between them.
+ */
+export const menuPanelRows = <M>(
+  h: Html.H<M>,
+  menu: MenuRowParts,
+  props: Pick<KitMenu.MenuProps, "items" | "query" | "filter">,
+  {
+    items,
+    footerItems,
+  }: {
+    readonly items?: readonly DropdownMenuOption<M>[] | undefined;
+    readonly footerItems?: readonly DropdownMenuOption<M>[] | undefined;
+  },
+  size: MenuSize,
+) => {
+  const pinnedValues = new Set(valuesOf(footerItems ?? []));
+  const options: readonly DropdownMenuOption<M>[] =
+    items ??
+    props.items
+      .filter(({ value }) => !pinnedValues.has(value))
+      .map(({ value }) => ({ value }));
+  const isFiltering =
+    props.filter !== null && (props.query ?? "").trim() !== "";
+  return {
+    rows: menuRows(
+      h,
+      menu,
+      props.items,
+      isFiltering
+        ? options.filter(
+            (option) => !("type" in option) || option.type !== "divider",
+          )
+        : options,
+      size,
+    ),
+    pinned: menuRows(h, menu, props.items, footerItems ?? [], size),
+  };
 };

@@ -123,63 +123,130 @@ describe("menu checkbox rows and groups", () => {
   }, 60_000);
 });
 
-describe("menu header and footer", () => {
-  it("walks the header, the rows as one stop and the footer with Tab", async () => {
-    const page = await open();
-    const trigger = button(page, "Labels");
-    assert.strictEqual(await trigger.getAttribute("aria-haspopup"), "dialog");
-    await trigger.press("Enter");
-    const dialog = page.getByRole("dialog", { name: "Labels", exact: true });
-    await dialog.getByRole("menu", { name: "Labels" }).waitFor();
-    const filter = dialog.getByRole("textbox", { name: "Filter labels" });
-    const footer = dialog.getByRole("button", { name: "New label" });
-    await waitForFocus(checkbox(page, "Bug"));
-    await page.keyboard.press("ArrowDown");
-    await waitForFocus(checkbox(page, "Docs"));
-    await page.keyboard.press("Tab");
-    await waitForFocus(footer);
-    await page.keyboard.press("Tab");
-    await waitForFocus(filter);
-    await page.keyboard.press("Tab");
-    await waitForFocus(checkbox(page, "Docs"));
-    await page.keyboard.press("Shift+Tab");
-    await waitForFocus(filter);
-    await page.keyboard.press("Shift+Tab");
-    await waitForFocus(footer);
-    await page.keyboard.press("Enter");
-    await waitForLog(page, "pressed New label");
-    assert.isTrue(await dialog.isVisible());
-    await page.keyboard.press("Escape");
-    await dialog.waitFor({ state: "hidden" });
-    await waitForFocus(trigger);
-  }, 60_000);
+const isOutside = (menu: Locator, text: string) =>
+  menu.evaluate(
+    (node, words) =>
+      !node.textContent.includes(words) &&
+      node.parentElement?.textContent.includes(words) === true,
+    text,
+  );
 
-  it("keeps focus in a field that filters the rows away", async () => {
+describe("menu filter field", () => {
+  const openLabels = async () => {
     const page = await open();
     await button(page, "Labels").press("Enter");
-    await waitForFocus(checkbox(page, "Bug"));
-    const filter = page.getByRole("textbox", { name: "Filter labels" });
-    await filter.click();
+    const field = page.getByRole("searchbox", { name: "Filter labels" });
+    await waitForFocus(field);
+    return { page, field, menu: page.getByRole("menu", { name: "Labels" }) };
+  };
+
+  it("filters the rows and picks one with focus in the field", async () => {
+    const { page, field, menu } = await openLabels();
     await page.keyboard.type("feat", { delay: 30 });
-    await checkbox(page, "Bug").waitFor({ state: "detached" });
-    await settle(page);
-    assert.strictEqual(await filter.inputValue(), "feat");
-    await waitForFocus(filter);
-    await page.keyboard.press("Tab");
-    await waitForFocus(page.getByRole("menu", { name: "Labels" }));
+    await checkbox(page, "Bug").waitFor({ state: "hidden" });
     await page.keyboard.press("ArrowDown");
-    await waitForFocus(page.getByRole("menuitemcheckbox", { name: "Feature" }));
+    const feature = checkbox(page, "Feature");
+    await page.waitForFunction(
+      (id) =>
+        document.activeElement?.getAttribute("aria-activedescendant") === id,
+      await feature.getAttribute("id"),
+    );
+    await page.waitForFunction(
+      (node) =>
+        node !== null &&
+        getComputedStyle(node).backgroundColor !== "rgba(0, 0, 0, 0)",
+      await feature.elementHandle(),
+    );
     await page.keyboard.press("Enter");
     await waitForLog(page, "Feature:true");
+    assert.strictEqual(await feature.getAttribute("aria-checked"), "true");
+    assert.isTrue(await menu.isVisible());
+    await waitForFocus(field);
   }, 60_000);
 
-  it("closes on Tab when the regions hold no control", async () => {
+  it("says when no row matches, and clears", async () => {
+    const { page, field, menu } = await openLabels();
+    await field.fill("zebra");
+    await page.getByRole("status").getByText("No label matches").waitFor();
+    assert.isTrue(await isOutside(menu, "No label matches"));
+    await menu.locator("xpath=..").locator("button").click();
+    await checkbox(page, "Bug").waitFor();
+    assert.strictEqual(await field.inputValue(), "");
+    await waitForFocus(field);
+  }, 60_000);
+
+  it("closes on Escape, returns focus and empties the field", async () => {
+    const { page, field, menu } = await openLabels();
+    await page.keyboard.type("bug", { delay: 30 });
+    await page.keyboard.press("Escape");
+    await menu.waitFor({ state: "hidden" });
+    await waitForFocus(button(page, "Labels"));
+    await page.keyboard.press("Enter");
+    await waitForFocus(field);
+    assert.strictEqual(await field.inputValue(), "");
+  }, 60_000);
+});
+
+describe("menu header, footer and footer items", () => {
+  const openFolders = async () => {
     const page = await open();
-    await button(page, "Note").press("Enter");
-    const dialog = page.getByRole("dialog", { name: "Note" });
-    await waitForFocus(page.getByRole("menuitem", { name: "Grid" }));
+    await button(page, "Folders").press("Enter");
+    const menu = page.getByRole("menu", { name: "Folders", exact: true });
+    await waitForFocus(row(page, "Folder 0"));
+    await page.waitForFunction(
+      () =>
+        !document
+          .getAnimations()
+          .some(({ playState }) => playState === "running"),
+    );
+    return { page, menu };
+  };
+  const row = (page: Page, name: string) =>
+    page.getByRole("menuitem", { name, exact: true });
+
+  it("draws the header and the footer outside the menu", async () => {
+    const { page, menu } = await openFolders();
+    assert.isTrue(await isOutside(menu, "Move to"));
+    assert.isTrue(await isOutside(menu, "20 folders"));
+    assert.strictEqual(await menu.getByRole("menuitem").count(), 21);
     await page.keyboard.press("Tab");
-    await dialog.waitFor({ state: "hidden" });
+    await menu.waitFor({ state: "hidden" });
+  }, 60_000);
+
+  it("keeps a footer item in place, and the keys reach it", async () => {
+    const { page } = await openFolders();
+    const create = row(page, "Create folder");
+    const before = await create.boundingBox();
+    await page.keyboard.type("Folder 9");
+    await waitForFocus(row(page, "Folder 9"));
+    await page.keyboard.press("End");
+    await waitForFocus(create);
+    await page.keyboard.press("ArrowUp");
+    await waitForFocus(row(page, "Folder 19"));
+    assert.strictEqual((await create.boundingBox())?.y, before?.y);
+    const last = await row(page, "Folder 19").boundingBox();
+    if (last === null || before === null) throw new Error("not drawn");
+    assert.isAtMost(last.y + last.height, before.y);
+    // The kit starts a new search 500ms after the last letter.
+    await page.waitForTimeout(600);
+    await page.keyboard.type("cr");
+    await waitForFocus(create);
+    await page.keyboard.press("Enter");
+    await waitForLog(page, "create:undefined");
+    await waitForFocus(button(page, "Folders"));
+  }, 60_000);
+
+  it("keeps the keys after a press on the header", async () => {
+    const { page } = await openFolders();
+    await page.getByText("Move to", { exact: true }).click();
+    await page.keyboard.press("End");
+    await waitForFocus(row(page, "Create folder"));
+  }, 60_000);
+
+  it("focuses the menu when the pointer opens it", async () => {
+    const page = await open();
+    await button(page, "Folders").click();
+    await waitForFocus(page.getByRole("menu", { name: "Folders" }));
   }, 60_000);
 });
 
@@ -189,59 +256,45 @@ describe("submenus", () => {
     await waitForFocus(page.getByRole("menuitem", { name: "Rename" }));
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("ArrowRight");
-    const dialog = page.getByRole("dialog", { name: "Label as" });
-    await dialog.waitFor();
-    return dialog;
+    const field = page.getByRole("searchbox", { name: "Find a label" });
+    await waitForFocus(field);
+    return field;
   };
 
-  it("takes a header, a width and a test id", async () => {
+  it("takes a width and a test id", async () => {
     const page = await open();
-    const dialog = await openLabels(page);
-    const row = page.getByRole("menuitem", { name: "Label as" });
-    assert.strictEqual(await row.getAttribute("aria-haspopup"), "dialog");
+    await openLabels(page);
+    const menu = page.getByTestId("label-menu");
+    assert.strictEqual(await menu.getAttribute("role"), "menu");
     assert.strictEqual(
-      await page.getByTestId("label-menu").getAttribute("role"),
-      "menu",
+      await menu.evaluate(
+        (node) => node.parentElement?.parentElement?.offsetWidth,
+      ),
+      260,
     );
-    const width = await dialog.evaluate((node) =>
-      node instanceof HTMLElement ? node.offsetWidth : 0,
-    );
-    assert.strictEqual(width, 260);
   }, 60_000);
 
-  it("keeps the keys typed in its header, and Escape closes it alone", async () => {
+  it("keeps the keys typed in its field", async () => {
     const page = await open();
-    const dialog = await openLabels(page);
-    const filter = dialog.getByRole("textbox", { name: "Find a label" });
-    await filter.focus();
-    // Typeahead in the parent would take "r" to Rename, and ArrowLeft would
-    // close the submenu.
+    const field = await openLabels(page);
+    // Typeahead in the parent would take "r" to Rename.
     await page.keyboard.type("ure", { delay: 30 });
-    await page.keyboard.press("ArrowLeft");
     await settle(page);
-    assert.strictEqual(await filter.inputValue(), "ure");
-    await waitForFocus(filter);
-    await page.keyboard.press("Escape");
-    await dialog.waitFor({ state: "hidden" });
-    await waitForFocus(page.getByRole("menuitem", { name: "Label as" }));
-    assert.isTrue(await page.getByRole("menu", { name: "More" }).isVisible());
+    assert.strictEqual(await field.inputValue(), "ure");
+    await waitForFocus(field);
   }, 60_000);
 
-  it("stays open as the pointer leaves while its field has focus", async () => {
+  it("filters and picks in a submenu that hover opened", async () => {
     const page = await open();
     await button(page, "More").click();
     await page.getByRole("menuitem", { name: "Label as" }).hover();
-    const dialog = page.getByRole("dialog", { name: "Label as" });
-    await dialog.waitFor();
-    const filter = dialog.getByRole("textbox", { name: "Find a label" });
-    await filter.click();
-    const field = await filter.boundingBox();
-    if (field === null) throw new Error("the field is not drawn");
-    // Straight up from the field, since a row under the pointer takes focus.
-    await page.mouse.move(field.x + 100, field.y - 60, { steps: 8 });
-    await page.waitForTimeout(600);
-    assert.isTrue(await dialog.isVisible());
-    await waitForFocus(filter);
+    const field = page.getByRole("searchbox", { name: "Find a label" });
+    await field.click();
+    await page.keyboard.type("doc", { delay: 30 });
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await waitForLog(page, "Docs:undefined");
+    await page.getByRole("menu").first().waitFor({ state: "hidden" });
   }, 60_000);
 
   it("says Loading while its rows load", async () => {

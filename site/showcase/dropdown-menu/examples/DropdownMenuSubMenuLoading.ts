@@ -2,7 +2,6 @@ import { Button } from "astryx-effect/Button.ts";
 import { DropdownMenu } from "astryx-effect/DropdownMenu.ts";
 import { HStack } from "astryx-effect/HStack.ts";
 import { Text } from "astryx-effect/Text.ts";
-import { TextInput } from "astryx-effect/TextInput.ts";
 import { VStack } from "astryx-effect/VStack.ts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -51,7 +50,7 @@ export const DropdownMenuSubMenuLoading = Html.component({
   update: {
     RequestedMenu: ($, { open }) => $.evolve({ open }),
     RequestedPeople: ($, { open }) => {
-      const next = $.evolve({ isPeopleOpen: open, query: "" });
+      const next = $.evolve({ isPeopleOpen: open });
       return open && $.model.people === null
         ? next.run(LoadPeople.make({}))
         : next;
@@ -68,9 +67,6 @@ export const DropdownMenuSubMenuLoading = Html.component({
       RequestedQuery: () => undefined,
       Settled: () => undefined,
     };
-    const people = (model.people ?? []).filter((name) =>
-      name.toLowerCase().includes(model.query.trim().toLowerCase()),
-    );
     return HStack(h, { gap: 3, vAlign: "center" }).children(
       DropdownMenu(h, {
         props: {
@@ -94,20 +90,18 @@ export const DropdownMenuSubMenuLoading = Html.component({
             value: "assign",
             hasSpinner: model.isPeopleOpen && model.people === null,
             menuWidth: 220,
-            header: TextInput(h, {
+            filterField: {
               label: "Find a person",
-              isLabelHidden: true,
               placeholder: "Find a person",
-              size: "sm",
-              props: { value: model.query },
-              onUpdate: ({ value }) =>
-                DropdownMenuSubMenuLoadingMessage.ChangedQuery({
-                  query: value,
-                }),
-            }),
+              emptyText: "No one matches",
+            },
             props: {
               open: model.isPeopleOpen,
-              items: people.map((name) => ({ value: name, label: name })),
+              query: model.query,
+              items: (model.people ?? []).map((name) => ({
+                value: name,
+                label: name,
+              })),
             },
             items:
               model.people === null
@@ -127,6 +121,8 @@ export const DropdownMenuSubMenuLoading = Html.component({
                 : undefined,
             onEmit: {
               ...events,
+              RequestedQuery: ({ query }) =>
+                DropdownMenuSubMenuLoadingMessage.ChangedQuery({ query }),
               RequestedOpen: () =>
                 DropdownMenuSubMenuLoadingMessage.RequestedPeople({
                   open: true,

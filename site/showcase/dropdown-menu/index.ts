@@ -28,10 +28,17 @@ export const showcase: ShowcasePage = {
     },
     {
       id: "filter",
-      title: "Header and footer",
+      title: "Filter field",
       description:
-        "A filter field above the rows and a button below them; Tab walks the field, the rows as one stop and the button, and the field keeps focus as rows go.",
+        "Focus stays in the field while the arrow keys move through the labels that match; a name that is new adds a row that creates it.",
       file: "DropdownMenuFilter",
+    },
+    {
+      id: "header",
+      title: "Header, footer and a row that stays",
+      description:
+        "A title and a count hold still while the folders scroll, and so does Create folder, a row the arrow keys and typeahead reach.",
+      file: "DropdownMenuHeader",
     },
     {
       id: "rows",
@@ -51,7 +58,7 @@ export const showcase: ShowcasePage = {
       id: "submenu-loading",
       title: "Submenu that loads",
       description:
-        "The first open loads the people, with a spinner on the row that a screen reader hears; the submenu has a width and a field of its own.",
+        "The first open loads the people, with a spinner on the row that a screen reader hears; the submenu has a width and a filter field of its own.",
       file: "DropdownMenuSubMenuLoading",
     },
   ],

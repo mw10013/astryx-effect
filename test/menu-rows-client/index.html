@@ -19,7 +19,6 @@
       import { ContextMenu } from "../../src/ContextMenu.ts";
       import { DropdownMenu } from "../../src/DropdownMenu.ts";
       import { SideNavHeading } from "../../src/SideNavHeading.ts";
-      import { TextInput } from "../../src/TextInput.ts";
       import { mount } from "../mount.ts";
 
       const Message = UiSchema.TaggedEnum({
@@ -28,7 +27,7 @@
           value: Schema.String,
           checked: Schema.UndefinedOr(Schema.Boolean),
         },
-        Changed: { query: Schema.String },
+        RequestedQuery: { menu: Schema.String, query: Schema.String },
         Pressed: { name: Schema.String },
         ToggledLoading: {},
       });
@@ -45,7 +44,7 @@
         model: Schema.Struct({
           open: Schema.Array(Schema.String),
           checked: Schema.Array(Schema.String),
-          query: Schema.String,
+          queries: Schema.Record(Schema.String, Schema.String),
           loading: Schema.Boolean,
           log: Schema.Array(Schema.String),
         }),
@@ -54,7 +53,7 @@
         init: () => ({
           open: [],
           checked: ["grid"],
-          query: "",
+          queries: {},
           loading: true,
           log: [],
         }),
@@ -74,7 +73,8 @@
                     : all.filter((name) => name !== value),
               log: (log) => [...log, `${value}:${checked}`],
             }),
-          Changed: ($, { query }) => $.evolve({ query }),
+          RequestedQuery: ($, { menu, query }) =>
+            $.evolve({ queries: (all) => ({ ...all, [menu]: query }) }),
           Pressed: ($, { name }) =>
             $.evolve({ log: (log) => [...log, `pressed ${name}`] }),
           ToggledLoading: ($) => $.evolve({ loading: (loading) => !loading }),
@@ -104,23 +104,32 @@
             renderTrigger: ({ trigger }) =>
               Button(h, { label, element: trigger({ element: h.button }) }),
           });
-          const filter = (label) =>
-            TextInput(h, {
-              key: label,
-              label,
-              isLabelHidden: true,
-              props: { value: model.query },
-              onUpdate: ({ value }) => Message.Changed({ query: value }),
-            });
+          const filtered = (name, items) => {
+            const { props, onEmit } = menu(name, items);
+            return {
+              props: { ...props, query: model.queries[name] ?? "" },
+              onEmit: {
+                ...onEmit,
+                RequestedQuery: ({ query }) =>
+                  Message.RequestedQuery({ menu: name, query }),
+              },
+            };
+          };
           const press = (name) =>
             Button(h, {
               key: name,
               label: name,
               element: h.button.on("click", () => Message.Pressed({ name })),
             });
-          const labels = LABELS.filter((label) =>
-            label.toLowerCase().includes(model.query.toLowerCase()),
-          ).map((label) => ({ value: label, label }));
+          const labels = LABELS.map((label) => ({ value: label, label }));
+          const checkLabels = LABELS.map((value) => ({
+            type: "checkbox",
+            value,
+          }));
+          const folders = Array.from({ length: 20 }, (_, index) => ({
+            value: `folder-${index}`,
+            label: `Folder ${index}`,
+          }));
           const rows = [
             { type: "checkbox", value: "grid", endContent: "G" },
             { type: "checkbox", value: "rulers", hasCloseOnSelect: true },
@@ -141,17 +150,24 @@
             }),
             DropdownMenu(h, {
               key: "labels",
-              ...menu("labels", labels),
+              ...filtered("labels", labels),
               ...button("Labels"),
-              header: filter("Filter labels"),
-              footer: press("New label"),
-              items: labels.map(({ value }) => ({ type: "checkbox", value })),
+              filterField: {
+                label: "Filter labels",
+                emptyText: "No label matches",
+              },
+              items: checkLabels,
             }),
             DropdownMenu(h, {
-              key: "note",
-              ...menu("note", VIEW),
-              ...button("Note"),
-              header: "Only words",
+              key: "folders",
+              ...menu("folders", [
+                ...folders,
+                { value: "create", label: "Create folder" },
+              ]),
+              ...button("Folders"),
+              header: "Move to",
+              footerItems: [{ value: "create" }],
+              footer: "20 folders",
             }),
             DropdownMenu(h, {
               key: "more",
@@ -166,8 +182,8 @@
                 {
                   type: "submenu",
                   value: "label",
-                  ...menu("label", labels),
-                  header: filter("Find a label"),
+                  ...filtered("label", labels),
+                  filterField: { label: "Find a label" },
                   menuWidth: 260,
                   menuDataTestId: "label-menu",
                 },

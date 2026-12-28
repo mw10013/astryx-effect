@@ -75,6 +75,8 @@ export const DropdownMenuProps = Schema.Struct({
   triggerWidth: Schema.optional(Schema.Number),
   header: Schema.optional(Schema.String),
   footer: Schema.optional(Schema.String),
+  /** The label and placeholder of a filter field above the rows. */
+  filterField: Schema.optional(Schema.String),
 });
 type DropdownMenuProps = typeof DropdownMenuProps.Type;
 
@@ -380,6 +382,16 @@ export const cases: readonly Case[] = [
       footer: "Edited today",
     }),
     state: MENU_OPEN,
+  },
+  {
+    id: "dropdown-menu-filter",
+    width: 400,
+    node: dropdownMenu({ items: LONG_LIST, filterField: "Filter labels" }),
+    state: MENU_OPEN,
+    expectedDiff: {
+      reason:
+        "The kit keeps focus in a menu's filter field and highlights no row until a key moves; Astryx's field is a control beside the menu, and the menu focuses its first row",
+    },
   },
   {
     id: "dropdown-menu-regions-scroll",

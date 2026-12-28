@@ -7,6 +7,7 @@ import {
   DropdownMenuSubMenu,
 } from "@astryxdesign/core/DropdownMenu";
 import { Icon } from "@astryxdesign/core/Icon";
+import { TextInput } from "@astryxdesign/core/TextInput";
 import { createElement, Fragment, type ReactNode } from "react";
 
 import type { Renderers } from "#parity/astryx.ts";
@@ -66,6 +67,7 @@ export const renderers: Renderers = {
       triggerWidth,
       header,
       footer,
+      filterField,
     },
   }) =>
     createElement(
@@ -74,7 +76,16 @@ export const renderers: Renderers = {
         menuWidth,
         placement,
         alignment,
-        header,
+        header:
+          filterField === undefined
+            ? header
+            : createElement(TextInput, {
+                label: filterField,
+                isLabelHidden: true,
+                placeholder: filterField,
+                value: "",
+                onChange: () => undefined,
+              }),
         footer,
         ...(button === undefined
           ? {
