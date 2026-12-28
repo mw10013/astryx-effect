@@ -188,8 +188,8 @@ describe("OverflowList", () => {
       () => document.activeElement?.ariaLabel === "Four",
     );
     await resize(page, ROOM_FOR_THREE);
+    await showsOnly(page, "One Two Four", "+2");
     await page.getByLabel("One").focus();
-    await showsOnly(page, "One Two Three", "+2");
     await resize(page, 400);
     await showsOnly(page, "One Two Three Four Five", "");
     assert.strictEqual(
