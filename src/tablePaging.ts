@@ -115,6 +115,7 @@ export const pageControls = <M>(
       pageSize,
       totalPages,
       onChange: onPageChange,
+      isAnnounced: position !== "both" || side === "below",
       label:
         position === "both"
           ? `${label} (${side === "above" ? "top" : "bottom"})`

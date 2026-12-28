@@ -14,29 +14,45 @@ const draw = <M>(h: Html.H<M>, props: PaginationProps<M>) =>
 export const renderers: Renderers = {
   // Parity draws a still frame, so the controls' messages are never sent.
   Pagination: (h, node) =>
-    draw(h, { ...node.props, onChange: () => undefined as never }),
+    draw(h, {
+      ...node.props,
+      onChange: () => undefined as never,
+      onPageSizeChange: () => undefined as never,
+    }),
 };
 
 const LiveMessage = UiSchema.TaggedEnum({
   PageChanged: { page: Schema.Number },
+  PageSizeChanged: { pageSize: Schema.Number },
 });
+
+const propsOf = (node: unknown) => (node as NodeOf<"Pagination">).props;
 
 /** The pagination with its page in its Model, as the gallery draws it. */
 const LivePagination = Html.component({
   name: "LivePagination",
   props: Schema.Struct({ node: Schema.Unknown }),
-  model: Schema.Struct({ page: Schema.Number }),
+  model: Schema.Struct({
+    page: Schema.Number,
+    pageSize: Schema.UndefinedOr(Schema.Number),
+  }),
   message: LiveMessage,
 }).make({
   init: ({ props }) => ({
-    page: (props.node as NodeOf<"Pagination">).props.page,
+    page: propsOf(props.node).page,
+    pageSize: propsOf(props.node).pageSize,
   }),
-  update: ($, { page }) => $.evolve({ page }),
-  view: (h, model) =>
+  update: {
+    PageChanged: ($, { page }) => $.evolve({ page }),
+    PageSizeChanged: ($, { pageSize }) => $.evolve({ page: 1, pageSize }),
+  },
+  view: (h, { page, pageSize }) =>
     draw(h, {
-      ...(h.props.node as NodeOf<"Pagination">).props,
-      page: model.page,
+      ...propsOf(h.props.node),
+      page,
+      pageSize,
       onChange: (page) => LiveMessage.PageChanged({ page }),
+      onPageSizeChange: (pageSize) => LiveMessage.PageSizeChanged({ pageSize }),
     }),
 });
 
