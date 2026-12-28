@@ -81,6 +81,13 @@ const PORTS = [
   { name: "EmptyState", file: "EmptyState.ts", args: "unknown" },
   { name: "List", file: "List.ts", args: "unknown", unlisted: ["key"] },
   {
+    name: "TreeList",
+    file: "TreeList.ts",
+    lookProps: "TreeListLookProps",
+    args: "unknown",
+    unlisted: ["aria-label", "xstyle"],
+  },
+  {
     name: "Table",
     file: "Table.ts",
     args: "unknown, Record<string, unknown>",
