@@ -65,7 +65,7 @@ const WatchCutOffText = Mount.makeStream(
           )
         : Stream.empty,
     );
-    let wasOpen = false;
+    let wasOpenAtPress = false;
     // WebKit reports a tap's `click` as a mouse's, so the press before it says.
     let pressedWith = "";
     const on = <K extends keyof HTMLElementEventMap>(type: K) =>
@@ -87,13 +87,14 @@ const WatchCutOffText = Mount.makeStream(
         on("pointerdown").pipe(
           Stream.map(({ pointerType }) => {
             pressedWith = pointerType;
-            wasOpen = node.childElementCount > 0;
+            wasOpenAtPress = node.childElementCount > 0;
             return hide;
           }),
         ),
         on("click").pipe(
           Stream.filter(
-            ({ detail }) => detail > 0 && pressedWith === "touch" && !wasOpen,
+            ({ detail }) =>
+              detail > 0 && pressedWith === "touch" && !wasOpenAtPress,
           ),
           Stream.map(() => show),
         ),

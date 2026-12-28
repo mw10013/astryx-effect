@@ -628,7 +628,8 @@ export const Lightbox = <M>(h: Html.H<M>, props: LightboxProps<M>) => {
                     VisuallyHidden(h, { as: "p" })
                       .attr("aria-live", "polite")
                       .children(
-                        zoom.isAnnounced && (isZoomed ? ZOOMED_IN : ZOOMED_OUT),
+                        zoom.hasZoomChanged &&
+                          (isZoomed ? ZOOMED_IN : ZOOMED_OUT),
                       ),
                 ),
             ),

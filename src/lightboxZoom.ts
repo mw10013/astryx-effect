@@ -341,14 +341,14 @@ const LightboxZoomModel = Schema.Struct({
   geometry: Schema.NullOr(ZoomGeometry),
   transform: ZoomTransform,
   isEased: Schema.Boolean,
-  isAnnounced: Schema.Boolean,
+  hasZoomChanged: Schema.Boolean,
 });
 
 const FRESH: typeof LightboxZoomModel.Type = {
   geometry: null,
   transform: FITTED,
   isEased: false,
-  isAnnounced: false,
+  hasZoomChanged: false,
 };
 
 const PANS: Readonly<Record<string, Point | undefined>> = {
@@ -371,8 +371,8 @@ const withTransform = (
     ...model,
     transform,
     isEased,
-    isAnnounced:
-      model.isAnnounced || isZoomed(transform) !== isZoomed(model.transform),
+    hasZoomChanged:
+      model.hasZoomChanged || isZoomed(transform) !== isZoomed(model.transform),
   };
 };
 
@@ -449,7 +449,7 @@ export const LightboxZoom = Html.component({
     return {
       isZoomed: zoomed,
       isEased: model.isEased,
-      isAnnounced: model.isAnnounced,
+      hasZoomChanged: model.hasZoomChanged,
       transform: model.transform,
       keys: p.part("div", (b) =>
         b.on(
