@@ -34,7 +34,7 @@ import {
   statusBoxStyles,
   TextField,
   wrapperStyles,
-} from "./field.ts";
+} from "./fieldParts.ts";
 import { Icon } from "./Icon.ts";
 import type { InputGroupMember } from "./inputGroupMember.ts";
 import {

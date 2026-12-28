@@ -40,7 +40,7 @@ import {
   type FieldLookProps,
   type FieldStatusType,
   TextField,
-} from "./field.ts";
+} from "./fieldParts.ts";
 import { Icon } from "./Icon.ts";
 import {
   elementOf,

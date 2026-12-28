@@ -5,7 +5,7 @@
  * `RadioList/RadioList.tsx`, `RadioList/RadioListItem.tsx` and
  * `Indicator/RadioIndicator.tsx` to an Effect UI view function over the
  * kit's `RadioGroup` and `Field`. Each row draws `Item.ts`'s look; the
- * field around the group is `field.ts`'s, with the label as the group's
+ * field around the group is `fieldParts.ts`'s, with the label as the group's
  * legend.
  *
  * The behavior props, `key`, `props`, `onEmit`, `error` and each item's
@@ -47,7 +47,11 @@ import type * as Field from "effect/ui/kit/Field";
 import * as RadioGroup from "effect/ui/kit/RadioGroup";
 import type * as View from "effect/ui/View";
 
-import { type FieldLookProps, resolveOptionality, TextField } from "./field.ts";
+import {
+  type FieldLookProps,
+  resolveOptionality,
+  TextField,
+} from "./fieldParts.ts";
 import { indicatorScope } from "./indicatorMarkers.stylex";
 import {
   elementOf,

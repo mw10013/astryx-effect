@@ -2,7 +2,7 @@
 
 /**
  * Astryx's `DateTimeInput`, its typed field for a fine pointer: the kit's
- * `DatePicker` and `TimeField` side by side in one `field.ts` group, with the
+ * `DatePicker` and `TimeField` side by side in one `fieldParts.ts` group, with the
  * look of Astryx 0.7.35 `DateTimeInput/DateTimeInput.tsx`.
  *
  * The behavior is the kit's, as `effect/ui/kit/DatePicker` and
@@ -38,7 +38,7 @@ import {
   statusBoxStyles,
   TextField,
   wrapperStyles,
-} from "./field.ts";
+} from "./fieldParts.ts";
 import {
   elementOf,
   type OmittedProps,

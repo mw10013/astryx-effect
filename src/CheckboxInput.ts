@@ -35,7 +35,7 @@ import {
   type FieldLookStatusType,
   fieldStatus,
   type FormLayoutDefaults,
-} from "./field.ts";
+} from "./fieldParts.ts";
 import { indicatorScope } from "./indicatorMarkers.stylex";
 import {
   classOf,

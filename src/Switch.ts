@@ -31,7 +31,7 @@ import {
   type FieldLookStatusType,
   fieldStatus,
   type FormLayoutDefaults,
-} from "./field.ts";
+} from "./fieldParts.ts";
 import {
   cssSize,
   elementOf,

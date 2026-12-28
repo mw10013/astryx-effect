@@ -5,7 +5,7 @@
  * `Selector/Selector.tsx`, `Item/Item.tsx` and `Popover/usePopover.tsx`, and
  * drawn on the kit's `Select`. The chevron and the check are
  * `Icon`'s names. The field around it, its label, description
- * and message box, is `field.ts`'s, shared with `TextInput`.
+ * and message box, is `fieldParts.ts`'s, shared with `TextInput`.
  *
  * The behavior is the kit's, as `effect/ui/kit/Select` documents it: the
  * keyboard, the typeahead, the popup laid over the trigger with the selected
@@ -59,7 +59,7 @@ import {
   statusBoxStyles,
   TextField,
   wrapperStyles,
-} from "./field.ts";
+} from "./fieldParts.ts";
 import { Icon } from "./Icon.ts";
 import type { InputGroupMember } from "./inputGroupMember.ts";
 import {

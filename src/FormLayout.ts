@@ -35,7 +35,7 @@ import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
 
-import type { FormLayoutDefaults, FormOptionality } from "./field.ts";
+import type { FormLayoutDefaults, FormOptionality } from "./fieldParts.ts";
 import { formLayoutMarker } from "./formLayoutMarker.stylex.ts";
 import {
   elementOf,
@@ -46,7 +46,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 
-export type { FormLayoutDefaults, FormOptionality } from "./field.ts";
+export type { FormLayoutDefaults, FormOptionality } from "./fieldParts.ts";
 
 export type FormLayoutDirection =
   | "vertical"
