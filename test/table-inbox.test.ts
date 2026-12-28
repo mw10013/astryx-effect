@@ -214,6 +214,16 @@ describe("table-inbox", () => {
       await button(page, "Cc").click();
       await composer(page).getByRole("combobox", { name: "Cc" }).waitFor();
       assert.strictEqual(await button(page, "Cc").count(), 0);
+      await page.keyboard.type("copy@person.example");
+      await page
+        .getByRole("option", { name: 'Create "copy@person.example"' })
+        .waitFor();
+      assert.strictEqual(
+        await composer(page).getByRole("combobox", { name: "Cc" }).inputValue(),
+        "copy@person.example",
+        "Cc has the focus",
+      );
+      await composer(page).getByRole("combobox", { name: "Cc" }).fill("");
 
       const title = composer(page).getByRole("textbox", { name: "Subject" });
       await title.pressSequentially("Helo");
