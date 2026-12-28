@@ -345,6 +345,7 @@ const styles = stylex.create({
     borderRadius: radiusVars["--radius-inner"],
     backgroundColor: colorVars["--color-background-muted"],
   },
+  count: { flexShrink: 0 },
   good: { color: colorVars["--color-text-green"] },
   bad: { color: colorVars["--color-text-red"] },
 });
@@ -632,6 +633,7 @@ export const TableCollapsible = Html.component({
               Badge(h, {
                 variant: "neutral",
                 label: String(group.rows.length),
+                xstyle: styles.count,
               }),
             ),
             HStack(h, { gap: 2, vAlign: "center" }).children(
