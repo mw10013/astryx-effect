@@ -92,7 +92,7 @@ describe("FormLayout", () => {
         'textbox "Name"',
         'textbox "SKURequired" required',
         'textbox "Notes"',
-        'combobox "Category"',
+        'combobox "Category": Select…',
         'switch "Track stock"',
       ]);
     }),
@@ -106,7 +106,7 @@ describe("FormLayout", () => {
           'textbox "Name" required',
           'textbox "SKU" required',
           'textbox "NotesOptional"',
-          'combobox "Category" required',
+          'combobox "Category": Select… required',
           'switch "Track stock"',
         ]);
       }),

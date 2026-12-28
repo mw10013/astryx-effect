@@ -76,6 +76,11 @@ export const cases: readonly Case[] = [
     width: W,
     node: numberInput({ units: "GB", hasNumberSteppers: true }),
   },
+  ...SIZES.map((size) => ({
+    id: `number-input-start-icon-${size}`,
+    width: W,
+    node: numberInput({ size, startIcon: "search" }),
+  })),
   {
     id: "number-input-clear",
     width: W,

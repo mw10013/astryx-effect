@@ -41,7 +41,9 @@ import {
   TextField,
   wrapperStyles,
 } from "./fieldParts.ts";
+import type { Glyph } from "./glyph.ts";
 import { Icon } from "./Icon.ts";
+import type { IconName } from "./icons.ts";
 import type { InputGroupMember } from "./inputGroupMember.ts";
 import {
   type ElementOf,
@@ -189,6 +191,8 @@ export interface NumberInputLookProps extends FieldLookProps {
   /** `md` by default. */
   readonly size?: NumberInputSize | undefined;
   readonly placeholder?: string | undefined;
+  /** The glyph before the value, such as `svg(Search)`, or a registry name. */
+  readonly startIcon?: Glyph | IconName | undefined;
   /** Text after the value, such as "%" or "GB". */
   readonly units?: string | undefined;
   /** Draws increment and decrement buttons at the end, on fine pointers. */
@@ -289,10 +293,6 @@ export const NumberInputOmittedProps = {
   labelIcon: {
     rule: "out-of-scope",
     reason: "The icon before the label, which no caller in the app shows.",
-  },
-  startIcon: {
-    rule: "out-of-scope",
-    reason: "The icon inside the field, before the value.",
   },
   containerClassName: {
     rule: "kit-owns-it",
@@ -409,6 +409,12 @@ export const NumberInput = <M>(h: Html.H<M>, props: NumberInputProps<M>) => {
             ),
           )
           .children(
+            props.startIcon !== undefined &&
+              Icon(h, {
+                icon: props.startIcon,
+                size: "sm",
+                color: "secondary",
+              }),
             field.input(
               control(
                 withStyleX(h.input, [

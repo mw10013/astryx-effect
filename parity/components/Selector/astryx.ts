@@ -4,19 +4,24 @@ import { createElement } from "react";
 
 import type { Renderers } from "#parity/astryx.ts";
 import type { NodeOf } from "#parity/cases.ts";
-import { loose } from "#parity/shared/astryx.ts";
+import { glyphComponent, loose } from "#parity/shared/astryx.ts";
 
 const badge = ({ label }: { readonly label: string }) =>
   createElement(loose(Badge), { label, variant: "blue" });
+
+const iconOf = (icon: NodeOf<"Selector">["props"]["startIcon"]) =>
+  icon === undefined || typeof icon === "string" ? icon : glyphComponent(icon);
 
 const toAstryxSelectorProps = ({
   hasBadges,
   props,
   error,
   status,
+  startIcon,
   ...look
 }: NodeOf<"Selector">["props"]) => ({
   ...look,
+  startIcon: iconOf(startIcon),
   ...(hasBadges === true && { renderOption: badge, renderValue: badge }),
   options: props.items,
   value: props.value ?? undefined,
