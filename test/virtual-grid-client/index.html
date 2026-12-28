@@ -1,0 +1,82 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>VirtualGrid</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { pixel, Table } from "../../src/Table.ts";
+      import { VirtualGrid } from "../../src/VirtualGrid.ts";
+      import { mount } from "../mount.ts";
+
+      const LOOKS = [
+        { density: "balanced", dividers: "rows", size: 37 },
+        { density: "compact", dividers: "grid", size: 29 },
+        { density: "spacious", dividers: "columns", size: 44 },
+      ];
+      const KEYS = ["a", "b", "c"];
+
+      const Page = Html.component({
+        name: "Page",
+        model: Schema.Struct({}),
+        message: Schema.Never,
+      }).make({
+        init: () => ({}),
+        update: ($) => $.model,
+        view: (h) =>
+          h.div.children(
+            LOOKS.map(({ size, ...look }, index) =>
+              h.div
+                .key(String(index))
+                .style({ width: "300px" })
+                .children(
+                  Table(h, {
+                    ...look,
+                    key: `table-${index}`,
+                    "aria-label": `Table ${index}`,
+                    textOverflow: "truncate",
+                    data: [0, 1, 2].map((row) => ({ row })),
+                    columns: KEYS.map((key) => ({
+                      key,
+                      header: key,
+                      width: pixel(100),
+                      renderCell: ({ row }) => `${key}${row}`,
+                    })),
+                  }),
+                  VirtualGrid(
+                    h,
+                    {
+                      ...look,
+                      key: `grid-${index}`,
+                      label: `Grid ${index}`,
+                      height: 200,
+                      props: {
+                        rows: { count: 5000, size },
+                        columns: { size: 100 },
+                      },
+                    },
+                    [
+                      ...KEYS,
+                      ...Array.from({ length: 200 }, (_, at) => `d${at}`),
+                    ].map((key) => ({
+                      key,
+                      header: key,
+                      renderCell: (row) => `${key}${row}`,
+                    })),
+                  ),
+                ),
+            ),
+          ),
+      });
+      mount(Page);
+    </script>
+  </body>
+</html>
