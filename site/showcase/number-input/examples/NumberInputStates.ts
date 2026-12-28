@@ -46,6 +46,8 @@ export const NumberInputStates = Html.component({
       }),
       NumberInput(h, {
         key: "quota",
+        labelIcon: "info",
+        disabledMessage: "Upgrade your plan for more requests.",
         label: "Quota",
         description: "Set by your plan",
         hasNumberSteppers: true,

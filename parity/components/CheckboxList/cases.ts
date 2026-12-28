@@ -66,6 +66,13 @@ const DENSITIES = [
 ] as const satisfies readonly CheckboxListDensity[];
 
 export const cases: readonly Case[] = [
+  {
+    id: "checkbox-list-help-or-busy",
+    width: W,
+    node: checkboxList({}, [
+      { value: "email", label: "Email", isLoading: true },
+    ]),
+  },
   ...DENSITIES.map((density) => ({
     id: `checkbox-list-density-${density}`,
     width: W,

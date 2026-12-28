@@ -103,6 +103,8 @@ export interface InputGroupLookProps extends Pick<
   | "isRequired"
   | "formLayout"
 > {
+  readonly labelTooltip?: string | undefined;
+
   /**
    * The members' size, `md` by default. A member that sets its own size
    * keeps it.
@@ -138,10 +140,6 @@ export const InputGroupOmittedProps = {
   isDisabled: {
     rule: "kit-owns-it",
     reason: "`Field`'s `props.disabled`, which reaches each member.",
-  },
-  labelTooltip: {
-    rule: "out-of-scope",
-    reason: "A tooltip beside the label, which no caller in the app shows.",
   },
 } satisfies OmittedProps;
 

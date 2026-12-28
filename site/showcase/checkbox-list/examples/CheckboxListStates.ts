@@ -11,7 +11,7 @@ const CheckboxListStatesMessage = UiSchema.TaggedEnum({
 const DAYS = [
   { value: "mon", label: "Monday" },
   { value: "wed", label: "Wednesday" },
-  { value: "fri", label: "Friday" },
+  { value: "fri", isLoading: true, label: "Friday" },
 ];
 
 export const CheckboxListStates = Html.component({

@@ -40,6 +40,11 @@ const CHECKED = {
 } as const;
 
 export const cases: readonly Case[] = [
+  {
+    id: "checkbox-input-help-or-busy",
+    width: W,
+    node: checkboxInput({ isLoading: true }),
+  },
   ...CHECKBOX_SIZES.flatMap((size) =>
     Object.entries(CHECKED).map(([state, props]) => ({
       id: `checkbox-input-${size}-${state}`,

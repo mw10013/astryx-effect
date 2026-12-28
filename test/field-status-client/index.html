@@ -15,6 +15,9 @@
       import * as Schema from "effect/Schema";
       import * as Html from "effect/ui/html/Html";
 
+      import { CheckboxInput } from "../../src/CheckboxInput.ts";
+      import { Field } from "../../src/Field.ts";
+      import { InputGroup } from "../../src/InputGroup.ts";
       import { MultiSelector } from "../../src/MultiSelector.ts";
       import { NumberInput } from "../../src/NumberInput.ts";
       import { Selector } from "../../src/Selector.ts";
@@ -37,34 +40,82 @@
       }).make({
         init: () => null,
         view: (h) =>
-          h.div.children(
-            TextInput(h, { ...field("TextInput"), props: { value: "" } }),
-            TextArea(h, { ...field("TextArea"), props: { value: "" } }),
-            NumberInput(h, {
-              ...field("NumberInput"),
-              hasNumberSteppers: true,
-              props: { value: 1 },
-            }),
-            Selector(h, {
-              ...field("Selector"),
-              props: { items, value: "par" },
-            }),
-            MultiSelector(h, {
-              ...field("MultiSelector"),
-              hasClear: true,
-              options: items,
-              props: { value: ["par"] },
-            }),
-            Typeahead(h, {
-              ...field("Typeahead"),
-              props: { items, value: "par" },
-            }),
-            Tokenizer(h, {
-              ...field("Tokenizer"),
-              hasClear: true,
-              props: { items, value: ["par"] },
-            }),
-          ),
+          location.search === "?help"
+            ? h.div.children(
+                Field(
+                  h,
+                  {
+                    key: "owner",
+                    label: "Owner",
+                    inputID: "owner",
+                    labelTooltip: "This person manages billing.",
+                  },
+                  h.input.attr("id", "owner"),
+                ),
+                TextInput(h, {
+                  key: "region",
+                  label: "Region",
+                  disabledMessage: "Set by your organization",
+                  props: { value: "North", disabled: true },
+                }),
+                InputGroup(
+                  h,
+                  {
+                    key: "team",
+                    label: "Team",
+                    description: "Billing",
+                    props: {},
+                  },
+                  (group) => [
+                    TextInput(h, {
+                      label: "Code",
+                      inputGroup: group,
+                      disabledMessage: "Managed centrally",
+                      props: { disabled: true, value: "ABC" },
+                    }),
+                  ],
+                ),
+                CheckboxInput(h, {
+                  key: "lock",
+                  label: "Lock",
+                  isLoading: true,
+                  props: { checked: false },
+                }),
+                TextArea(h, {
+                  key: "comment",
+                  label: "Comment",
+                  isLoading: true,
+                  props: { value: "" },
+                }),
+              )
+            : h.div.children(
+                TextInput(h, { ...field("TextInput"), props: { value: "" } }),
+                TextArea(h, { ...field("TextArea"), props: { value: "" } }),
+                NumberInput(h, {
+                  ...field("NumberInput"),
+                  hasNumberSteppers: true,
+                  props: { value: 1 },
+                }),
+                Selector(h, {
+                  ...field("Selector"),
+                  props: { items, value: "par" },
+                }),
+                MultiSelector(h, {
+                  ...field("MultiSelector"),
+                  hasClear: true,
+                  options: items,
+                  props: { value: ["par"] },
+                }),
+                Typeahead(h, {
+                  ...field("Typeahead"),
+                  props: { items, value: "par" },
+                }),
+                Tokenizer(h, {
+                  ...field("Tokenizer"),
+                  hasClear: true,
+                  props: { items, value: ["par"] },
+                }),
+              ),
       });
       mount(Page);
     </script>

@@ -381,6 +381,9 @@ export interface SelectorTriggerParts {
 
 /** The props that draw the field, with Astryx's names and values. */
 export interface SelectorLookProps<M> extends FieldLookProps {
+  readonly labelTooltip?: string | undefined;
+  readonly disabledMessage?: string | undefined;
+
   /** `md` by default. */
   readonly size?: SelectorSize | undefined;
   /** The box's look; `input`, the bordered field, by default. */
@@ -475,14 +478,6 @@ export const SelectorOmittedProps = {
   presentation: {
     rule: "out-of-scope",
     reason: "The bottom sheet; the kit's popup is the one presentation.",
-  },
-  disabledMessage: {
-    rule: "out-of-scope",
-    reason: "A tooltip on the field, which no caller in the app shows.",
-  },
-  labelTooltip: {
-    rule: "out-of-scope",
-    reason: "A tooltip beside the label, which no caller in the app shows.",
   },
   onClick: {
     rule: "kit-owns-it",
@@ -875,6 +870,7 @@ export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
         ? TextField(h, {
             id: "selector",
             key: options.key,
+            disabledMessage: options.disabledMessage,
             // A borderless box keeps its message apart, as Astryx's does.
             look: {
               ...options,

@@ -6,6 +6,7 @@ export const TextAreaStates = <M>(h: Html.H<M>) =>
   VStack(h, { gap: 4, width: 360 }).children(
     TextArea(h, {
       key: "notes",
+      isLoading: true,
       label: "Release notes",
       isReadOnly: true,
       rows: 3,
@@ -13,6 +14,7 @@ export const TextAreaStates = <M>(h: Html.H<M>) =>
     }),
     TextArea(h, {
       key: "comment",
+      disabledMessage: "This discussion is closed.",
       label: "Comment",
       description: "Comments are closed",
       rows: 3,

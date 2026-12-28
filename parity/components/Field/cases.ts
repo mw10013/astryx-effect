@@ -48,6 +48,11 @@ const field = (
 });
 
 export const cases: readonly Case[] = [
+  {
+    id: "field-help-or-busy",
+    width: W,
+    node: field({ labelTooltip: "Plan details" }),
+  },
   { id: "field-group", width: W, node: field({}) },
   { id: "field-group-cards", width: W, node: field({ label: "Plan" }, plans) },
   {

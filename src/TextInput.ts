@@ -48,6 +48,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { Spinner } from "./Spinner.ts";
 
 export type TextInputType =
   | "text"
@@ -134,6 +135,11 @@ export const inputRowSizeStyles = stylex.create({
 
 /** The props that draw the field, with Astryx's names and values. */
 export interface TextInputLookProps extends FieldLookProps, TextEntryLookProps {
+  readonly isLoading?: boolean | undefined;
+
+  readonly labelTooltip?: string | undefined;
+  readonly disabledMessage?: string | undefined;
+
   /** The native `type`. */
   readonly type?: TextInputType | undefined;
   /** `md` by default. */
@@ -196,10 +202,6 @@ export const TextInputOmittedProps = {
     reason:
       "An async handler whose promise drives the pending state; `onUpdate` sends a message.",
   },
-  isLoading: {
-    rule: "out-of-scope",
-    reason: "The spinner that shows `changeAction` pending.",
-  },
   onEnter: {
     rule: "kit-owns-it",
     reason: "A form's submit handles Enter.",
@@ -207,14 +209,6 @@ export const TextInputOmittedProps = {
   onKeyDown: {
     rule: "kit-owns-it",
     reason: "A key handler goes on the caller's `element`.",
-  },
-  disabledMessage: {
-    rule: "out-of-scope",
-    reason: "A tooltip on the field, which no caller in the app shows.",
-  },
-  labelTooltip: {
-    rule: "out-of-scope",
-    reason: "A tooltip beside the label, which no caller in the app shows.",
   },
   containerClassName: {
     rule: "kit-owns-it",
@@ -275,6 +269,7 @@ export const TextInput = <M>(h: Html.H<M>, props: TextInputProps<M>) => {
           .attr("autocomplete", props.autoComplete)
           .attr("spellcheck", props.hasSpellCheck?.toString())
           .attr("readonly", flag(isReadOnly))
+          .attr("aria-busy", props.isLoading ? "true" : undefined)
           .attr("required", flag(isRequired))
           .attr("aria-label", name)
           .attr("aria-describedby", describedBy),
@@ -302,6 +297,7 @@ export const TextInput = <M>(h: Html.H<M>, props: TextInputProps<M>) => {
       props.startIcon !== undefined &&
         Icon(h, { icon: props.startIcon, size: "sm", color: "secondary" }),
       input,
+      props.isLoading && Spinner(h, { size: "sm" }).attr("aria-hidden", "true"),
       clear !== undefined &&
         props.props.value !== "" &&
         !isDisabled &&
@@ -313,6 +309,7 @@ export const TextInput = <M>(h: Html.H<M>, props: TextInputProps<M>) => {
   return TextField(h, {
     id: "text-input",
     key: props.key,
+    disabledMessage: props.disabledMessage,
     look: props,
     props: props.props,
     error: props.error,

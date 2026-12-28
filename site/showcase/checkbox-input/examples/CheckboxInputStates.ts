@@ -33,6 +33,7 @@ export const CheckboxInputStates = Html.component({
       }),
       CheckboxInput(h, {
         key: "audit",
+        isLoading: true,
         label: "Audit log",
         description: "Always on for this plan",
         props: { checked: true, readOnly: true },

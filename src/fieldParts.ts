@@ -53,7 +53,9 @@ import * as Field from "effect/ui/kit/Field";
 import * as View from "effect/ui/View";
 
 import { formLayoutMarker } from "./formLayoutMarker.stylex.ts";
+import type { Glyph } from "./glyph.ts";
 import { Icon } from "./Icon.ts";
+import type { IconName } from "./icons.ts";
 import { InfoTip } from "./InfoTip.ts";
 import {
   INPUT_GROUP_ITEM,
@@ -68,7 +70,34 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { Text } from "./Text.ts";
+import { TruncateTooltip } from "./truncateTooltip.ts";
 import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
+
+export type FieldLabelIcon = Glyph | IconName;
+interface LabelHelp {
+  readonly labelTooltip?: string | undefined;
+  readonly labelIcon?: FieldLabelIcon | undefined;
+}
+
+export const disabledHelp = <M>(
+  h: Html.H<M>,
+  name: string,
+  instance: string,
+  text: string | undefined,
+) => {
+  if (text === undefined)
+    return { attrs: {}, tooltip: undefined, descriptionId: undefined };
+  const key = `disabled:${name}:${instance}`;
+  const descriptionId = h.id("disabled-reason", key);
+  return {
+    descriptionId,
+    attrs: { id: h.id("disabled-help", key) },
+    tooltip: [
+      h.span.attr("hidden", "").attr("id", descriptionId).children(text),
+      TruncateTooltip(h, { key, props: { side: "top", text } }),
+    ],
+  };
+};
 
 export type FieldStatusType = "error" | "warning" | "success";
 /** The status an invalid field leaves to `status`; `props.invalid` is the error. */
@@ -687,15 +716,16 @@ export const fieldLabel = <M>(
   options: {
     /** The kit part that names the control. */
     readonly element: ElementOf<M, "div"> | ElementOf<M, "label">;
-    readonly look: Pick<
-      FieldLookProps,
-      | "label"
-      | "isLabelHidden"
-      | "description"
-      | "isOptional"
-      | "isRequired"
-      | "formLayout"
-    >;
+    readonly look: Pick<LabelHelp, "labelTooltip"> &
+      Pick<
+        FieldLookProps,
+        | "label"
+        | "isLabelHidden"
+        | "description"
+        | "isOptional"
+        | "isRequired"
+        | "formLayout"
+      >;
     readonly isDisabled: boolean;
     /** Drawn before the label's text. */
     readonly icon?: View.Input<M> | undefined;
@@ -710,9 +740,10 @@ export const fieldLabel = <M>(
   const { look } = options;
   const isLabelHidden = look.isLabelHidden === true;
   const { marker } = resolveOptionality(look);
+  const helpText = options.labelTooltip ?? look.labelTooltip;
   const text = withStyleX(withThemeProps(options.element, "field-label", {}), [
     labelStyles.label,
-    options.labelTooltip === undefined && options.labelXstyle,
+    helpText === undefined && options.labelXstyle,
     options.isDisabled && labelStyles.labelDisabled,
     isLabelHidden && visuallyHiddenStyles.visuallyHidden,
   ]).children(
@@ -725,7 +756,7 @@ export const fieldLabel = <M>(
       ),
   );
   const label =
-    options.labelTooltip === undefined
+    helpText === undefined
       ? text
       : withStyleX(elementOf(h, "span"), [
           labelStyles.labelRow,
@@ -734,7 +765,7 @@ export const fieldLabel = <M>(
         ]).children(
           text,
           InfoTip(h, {
-            content: options.labelTooltip,
+            content: helpText,
             label: `About ${look.label}`,
             xstyle: isLabelHidden ? labelStyles.infoTipHidden : undefined,
           }),
@@ -879,7 +910,8 @@ export const TextField = <M, R = never>(
   options: {
     readonly id: string;
     readonly key?: string | undefined;
-    readonly look: FieldLookProps;
+    readonly look: FieldLookProps & LabelHelp;
+    readonly disabledMessage?: string | undefined;
     readonly props: {
       readonly disabled?: boolean | undefined;
       readonly invalid?: boolean | undefined;
@@ -907,6 +939,7 @@ export const TextField = <M, R = never>(
          * group label.
          */
         readonly isGroup: true;
+        readonly inputID?: string | undefined;
         /**
          * Gives the description and the error ids of the field's own, which
          * `describedBy` then lists, for a group whose members don't take
@@ -935,11 +968,18 @@ export const TextField = <M, R = never>(
   if (options.isGroup !== true && options.inputGroup !== undefined) {
     const { inputGroup } = options;
     const isDisabled = options.props.disabled === true || inputGroup.isDisabled;
+    const help = disabledHelp(
+      h,
+      options.id,
+      options.key ?? look.label,
+      isDisabled ? options.disabledMessage : undefined,
+    );
     return withStyleX(elementOf(h, "div"), [
       inputGroupMemberStyles.inGroup,
       inputGroupMemberStyles.input,
     ])
       .attr(INPUT_GROUP_ITEM, "")
+      .attrs(help.attrs)
       .children(
         options.control({
           control: inputGroup.member,
@@ -952,10 +992,14 @@ export const TextField = <M, R = never>(
           isDisabled,
           isFocused: false,
           isRequired: resolveOptionality(look).isRequired,
-          describedBy: inputGroup.describedBy,
+          describedBy:
+            [inputGroup.describedBy, help.descriptionId]
+              .filter(Boolean)
+              .join(" ") || undefined,
           name: `${inputGroup.label} ${look.label}`,
           boxXstyle: inputGroupMemberStyles.inputBox,
         }),
+        help.tooltip,
       );
   }
   const isLabelHidden = look.isLabelHidden === true;
@@ -982,6 +1026,12 @@ export const TextField = <M, R = never>(
     },
     view: (field) => {
       const isDisabled = field.disabled || staysFocusable;
+      const help = disabledHelp(
+        h,
+        options.id,
+        options.key ?? look.label,
+        isDisabled ? options.disabledMessage : undefined,
+      );
       const { status, describedBy, box } = fieldStatus(h, field, {
         id: statusId,
         error: options.error,
@@ -1003,6 +1053,7 @@ export const TextField = <M, R = never>(
           [
             description === undefined ? undefined : descriptionId,
             describedBy,
+            help.descriptionId,
             describesRequired ? requiredId : undefined,
           ]
             .filter((id) => id !== undefined)
@@ -1028,32 +1079,40 @@ export const TextField = <M, R = never>(
           look.containerXstyle,
         ],
         { width: cssSize(look.width) },
-      ).children(
-        fieldLabel(h, field, {
-          element:
-            options.isGroup === true
-              ? field.legend(elementOf(h, "div"))
-              : (options.label ?? field.label(h.label)),
-          look,
-          isDisabled,
-          labelXstyle: [
-            horizontalLabelsStyles.label,
-            showsDescription && horizontalLabelsStyles.labelBesideDescription,
-          ],
-          groupXstyle: horizontalLabelsStyles.labelGroup,
-          descriptionXstyle: horizontalLabelsStyles.secondColumn,
-          descriptionId,
-          labelTooltip: options.labelTooltip,
-        }),
-        withStyleX(elementOf(h, "div"), [
-          isAttached
-            ? [fieldStyles.inputStatusWrapper, fieldStyles.stretch]
-            : horizontalLabelsStyles.detached,
-          horizontalLabelsStyles.secondColumn,
-          showsDescription && horizontalLabelsStyles.belowDescription,
-        ]).children(control, box),
-        required,
-      );
+      )
+        .attrs(help.attrs)
+        .children(
+          fieldLabel(h, field, {
+            element:
+              options.isGroup === true
+                ? options.inputID === undefined
+                  ? field.legend(elementOf(h, "div"))
+                  : field.legend(h.label).attr("for", options.inputID)
+                : (options.label ?? field.label(h.label)),
+            look,
+            isDisabled,
+            labelXstyle: [
+              horizontalLabelsStyles.label,
+              showsDescription && horizontalLabelsStyles.labelBesideDescription,
+            ],
+            groupXstyle: horizontalLabelsStyles.labelGroup,
+            descriptionXstyle: horizontalLabelsStyles.secondColumn,
+            descriptionId,
+            labelTooltip: options.labelTooltip,
+            icon:
+              look.labelIcon !== undefined &&
+              Icon(h, { icon: look.labelIcon, size: "sm", color: "inherit" }),
+          }),
+          withStyleX(elementOf(h, "div"), [
+            isAttached
+              ? [fieldStyles.inputStatusWrapper, fieldStyles.stretch]
+              : horizontalLabelsStyles.detached,
+            horizontalLabelsStyles.secondColumn,
+            showsDescription && horizontalLabelsStyles.belowDescription,
+          ]).children(control, box),
+          required,
+          help.tooltip,
+        );
     },
   });
 };

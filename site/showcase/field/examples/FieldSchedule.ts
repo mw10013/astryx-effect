@@ -27,7 +27,13 @@ export const FieldSchedule = Html.component({
   view: (h, model) =>
     Field(
       h,
-      { label: "How often", description: SENT[model.cadence], width: 320 },
+      {
+        labelIcon: "info",
+        labelTooltip: "Choose how frequently you want an update.",
+        label: "How often",
+        description: SENT[model.cadence],
+        width: 320,
+      },
       CadenceControl(
         h,
         {

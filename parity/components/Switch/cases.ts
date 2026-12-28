@@ -34,6 +34,11 @@ const CHECKED = [false, true] as const;
 const onOff = (checked: boolean) => (checked ? "on" : "off");
 
 export const cases: readonly Case[] = [
+  {
+    id: "switch-help-or-busy",
+    width: W,
+    node: switchNode({ labelIcon: "info" }),
+  },
   ...SIZES.flatMap((size) =>
     CHECKED.map((checked) => ({
       id: `switch-${size}-${onOff(checked)}`,

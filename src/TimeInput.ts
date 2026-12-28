@@ -62,6 +62,9 @@ const styles = stylex.create({
 
 /** The props that draw the field, with Astryx's names and values. */
 export interface TimeInputLookProps extends FieldLookProps {
+  readonly labelTooltip?: string | undefined;
+  readonly disabledMessage?: string | undefined;
+
   /** `md` by default. */
   readonly size?: TimeInputSize | undefined;
   /** The input's text while it is empty; "Select a time" by default. */
@@ -141,14 +144,6 @@ export const TimeInputOmittedProps = {
   nativePicker: {
     rule: "out-of-scope",
     reason: "Deprecated for `presentation`.",
-  },
-  disabledMessage: {
-    rule: "out-of-scope",
-    reason: "A tooltip on the field, which no caller in the app shows.",
-  },
-  labelTooltip: {
-    rule: "out-of-scope",
-    reason: "A tooltip beside the label, which no caller in the app shows.",
   },
   hasAutoFocus: {
     rule: "out-of-scope",
@@ -237,6 +232,7 @@ export const TimeInput = <M>(h: Html.H<M>, options: TimeInputOptions<M>) => {
           TextField(h, {
             id: "time-input",
             key: options.key,
+            disabledMessage: options.disabledMessage,
             look: options,
             props: { disabled: props.disabled, invalid },
             error: options.error,

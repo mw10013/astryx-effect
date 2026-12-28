@@ -41,6 +41,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { Spinner } from "./Spinner.ts";
 
 export type TextAreaSize = "sm" | "md" | "lg";
 
@@ -96,6 +97,9 @@ const styles = stylex.create({
   textareaDisabled: {
     cursor: "default",
   },
+  textareaWithBusyStatus: {
+    paddingInlineEnd: `calc(var(--_textarea-inline-padding) + ${spacingVars["--spacing-12"]})`,
+  },
   textareaWithStatus: {
     paddingInlineEnd: `calc(var(--_textarea-inline-padding) + ${spacingVars["--spacing-6"]})`,
   },
@@ -121,6 +125,11 @@ const sizeStyles = stylex.create({
 
 /** The props that draw the field, with Astryx's names and values. */
 export interface TextAreaLookProps extends FieldLookProps, TextEntryLookProps {
+  readonly isLoading?: boolean | undefined;
+
+  readonly labelTooltip?: string | undefined;
+  readonly disabledMessage?: string | undefined;
+
   /** `md` by default; sets the inner padding, as `rows` sets the height. */
   readonly size?: TextAreaSize | undefined;
   /** Sets the native `readonly`: shown at full opacity, not editable. */
@@ -183,10 +192,6 @@ export const TextAreaOmittedProps = {
     reason:
       "An async handler whose promise drives the pending state; `onUpdate` sends a message.",
   },
-  isLoading: {
-    rule: "out-of-scope",
-    reason: "The spinner that shows `changeAction` pending.",
-  },
   maxLength: {
     rule: "out-of-scope",
     reason:
@@ -207,14 +212,6 @@ export const TextAreaOmittedProps = {
   ref: {
     rule: "react-runtime",
     reason: "A React ref; `Html.ref` goes on the caller's `element`.",
-  },
-  disabledMessage: {
-    rule: "out-of-scope",
-    reason: "A tooltip on the field, which no caller in the app shows.",
-  },
-  labelTooltip: {
-    rule: "out-of-scope",
-    reason: "A tooltip beside the label, which no caller in the app shows.",
   },
   startIcon: {
     rule: "out-of-scope",
@@ -252,6 +249,7 @@ export const TextArea = <M>(h: Html.H<M>, props: TextAreaProps<M>) => {
   return TextField(h, {
     id: "text-area",
     key: props.key,
+    disabledMessage: props.disabledMessage,
     look: props,
     props: props.props,
     error: props.error,
@@ -277,7 +275,8 @@ export const TextArea = <M>(h: Html.H<M>, props: TextAreaProps<M>) => {
               styles.textareaStretch,
               sizeStyles[areaSize],
               isDisabled && styles.textareaDisabled,
-              hasIcon && styles.textareaWithStatus,
+              (hasIcon || props.isLoading) && styles.textareaWithStatus,
+              hasIcon && props.isLoading && styles.textareaWithBusyStatus,
             ],
           ),
           props,
@@ -289,6 +288,7 @@ export const TextArea = <M>(h: Html.H<M>, props: TextAreaProps<M>) => {
           .attr("autocomplete", props.autoComplete)
           .attr("spellcheck", props.hasSpellCheck?.toString())
           .attr("readonly", flag(isReadOnly))
+          .attr("aria-busy", props.isLoading ? "true" : undefined)
           .attr("required", flag(isRequired))
           .attr("aria-describedby", describedBy),
       ).value(props.props.value);
@@ -312,8 +312,10 @@ export const TextArea = <M>(h: Html.H<M>, props: TextAreaProps<M>) => {
         props.onUpdate === undefined
           ? textarea
           : textarea.on("input", props.onUpdate),
-        hasIcon &&
+        (hasIcon || props.isLoading) &&
           withStyleX(elementOf(h, "span"), styles.endSlot).children(
+            props.isLoading &&
+              Spinner(h, { size: "sm" }).attr("aria-hidden", "true"),
             attachedStatusIcon(h, status, isAttached),
           ),
       );
