@@ -4,18 +4,18 @@
  * Astryx's `MultiSelector`: the kit's `Select` with `multiple`, or with
  * `hasSearch` the kit's `Combobox` with `multiple` and `inputInPopup`, inside
  * `fieldParts.ts`'s field, with the look of Astryx 0.7.35
- * `MultiSelector/MultiSelector.tsx`, `Field/PanelSearchInput.tsx`,
- * `Field/inputStyles.stylex.ts` and `Popover/usePopover.tsx`. Each row draws
- * `CheckboxInput`'s box, inert, and a badge is a `Badge`.
+ * `MultiSelector/MultiSelector.tsx`, `Field/inputStyles.stylex.ts` and
+ * `Popover/usePopover.tsx`. `selectorParts.ts` holds what it shares with
+ * `Selector`. Each row draws `CheckboxInput`'s box, inert, and a badge is a
+ * `Badge`.
  *
  * The behavior is the kit's, as `effect/ui/kit/Select` and
  * `effect/ui/kit/Combobox` document it. The port holds only whether the list
  * shows and the search's text, which it passes on.
  *
- * Left out: the clear button in the search row; option actions; the bottom
- * sheet; `disabledMessage` and `labelTooltip`; `statusVariant: 'tooltip'`,
- * which hides the status message behind hover and focus; use `attached` or
- * `detached` (#146).
+ * Left out: option actions; the bottom sheet; `disabledMessage` and
+ * `labelTooltip`; `statusVariant: 'tooltip'`, which hides the status message
+ * behind hover and focus; use `attached` or `detached` (#146).
  */
 
 import { layerAnimations } from "@astryxdesign/core/Layer/layerAnimations.stylex";
@@ -23,9 +23,6 @@ import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
 import {
   borderVars,
   colorVars,
-  durationVars,
-  easeVars,
-  focusVars,
   fontWeightVars,
   radiusVars,
   sizeVars,
@@ -36,19 +33,13 @@ import {
 import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
 import * as stylex from "@stylexjs/stylex";
 import * as Schema from "effect/Schema";
-import * as Command from "effect/ui/Command";
-import * as Html from "effect/ui/html/Html";
-import * as HtmlCommand from "effect/ui/html/HtmlCommand";
+import type * as Html from "effect/ui/html/Html";
 import * as Checkbox from "effect/ui/kit/Checkbox";
-import * as KitCombobox from "effect/ui/kit/Combobox";
-import * as KitSelect from "effect/ui/kit/Select";
-import * as UiSchema from "effect/ui/UiSchema";
-import type * as View from "effect/ui/View";
+import type * as KitCombobox from "effect/ui/kit/Combobox";
 
 import { Badge } from "./Badge.ts";
 import { checkboxBox } from "./CheckboxInput.ts";
 import { clearButton } from "./clearButton.ts";
-import { Divider } from "./Divider.ts";
 import {
   type FieldLookProps,
   type FieldStatusType,
@@ -71,7 +62,21 @@ import {
 } from "./internal.ts";
 import { LOCALE } from "./locale.ts";
 import { popoverPositionerStyles, popoverStyles } from "./Popover.ts";
-import { reducedMotionTransform } from "./reducedMotion.stylex";
+import {
+  everyEvent,
+  type HeldSelectorParts,
+  kitItemsOf,
+  makeHeldSelector,
+  selectorBoxStyles,
+  selectorHighlight,
+  selectorIndicator,
+  type SelectorOnEmit,
+  selectorOpenStyles,
+  selectorPropsFields,
+  selectorRows,
+  selectorSearchPanel,
+  selectorSurfaceStyles,
+} from "./selectorParts.ts";
 import { Spinner } from "./Spinner.ts";
 import { cutTextDirection } from "./textDirection.ts";
 
@@ -112,10 +117,6 @@ export const MultiSelectorOption = Schema.Union([
   MultiSelectorSection,
 ]);
 export type MultiSelectorOption = typeof MultiSelectorOption.Type;
-
-const COARSE = "@media (pointer: coarse)";
-const FORCED_COLORS = "@media (forced-colors: active)";
-const IOS = "@supports (-webkit-touch-callout: none)";
 
 // Copied from Astryx 0.7.35 `MultiSelector/MultiSelector.tsx`. `trigger`
 // adds the `::after` that carries a press on the box to the button.
@@ -207,61 +208,6 @@ const styles = stylex.create({
     color: colorVars["--color-text-secondary"],
     fontWeight: fontWeightVars["--font-weight-medium"],
   },
-  icon: {
-    flexShrink: 0,
-  },
-  iconRotation: {
-    transitionProperty: "transform",
-    transitionDuration: {
-      default: `calc(${durationVars["--duration-fast"]} * ${reducedMotionTransform.factor})`,
-      "@media (prefers-reduced-motion: reduce)": "0s",
-    },
-    transitionTimingFunction: easeVars["--ease-standard"],
-    transformOrigin: "center",
-  },
-  iconOpen: {
-    transform: "rotate(180deg)",
-  },
-  ghost: {
-    width: "auto",
-    borderWidth: 0,
-    backgroundColor: "transparent",
-    boxShadow: {
-      default: "none",
-      ':hover:not(:focus-within):where(:not(:disabled,[aria-disabled="true"]))':
-        {
-          "@media (hover: hover)": "none",
-        },
-      ":focus-within": "none",
-    },
-    fontWeight: fontWeightVars["--font-weight-medium"],
-    transitionProperty: "background-image, background-color, color, opacity",
-  },
-  secondary: {
-    borderWidth: 0,
-    backgroundColor: colorVars["--color-neutral"],
-    boxShadow: {
-      default: "none",
-      ':hover:not(:focus-within):where(:not(:disabled,[aria-disabled="true"]))':
-        {
-          "@media (hover: hover)": "none",
-        },
-      ":focus-within": "none",
-    },
-    fontWeight: fontWeightVars["--font-weight-medium"],
-    transitionProperty: "background-image, background-color, color, opacity",
-  },
-  ghostDisabled: {
-    backgroundImage: "none",
-  },
-  readOnly: {
-    cursor: "default",
-  },
-  searchPanel: {
-    display: "flex",
-    flexDirection: "column",
-    maxHeight: "var(--available-height)",
-  },
   dropdown: {
     boxSizing: "border-box",
     minHeight: 0,
@@ -271,18 +217,6 @@ const styles = stylex.create({
   },
   listbox: {
     outline: "none",
-  },
-  sectionHeading: {
-    paddingBlock: spacingVars["--spacing-1"],
-    paddingInline: spacingVars["--spacing-2"],
-    fontFamily: typographyVars["--font-family-body"],
-    fontSize: typeScaleVars["--text-supporting-size"],
-    lineHeight: typeScaleVars["--text-supporting-leading"],
-    color: colorVars["--color-text-secondary"],
-    userSelect: "none",
-  },
-  divider: {
-    marginBlock: spacingVars["--spacing-1"],
   },
   item: {
     boxSizing: "border-box",
@@ -305,27 +239,6 @@ const styles = stylex.create({
     borderStyle: "none",
     outlineStyle: "none",
   },
-  itemHighlighted: {
-    backgroundColor: colorVars["--color-overlay-hover"],
-  },
-  itemFocusVisible: {
-    outlineWidth: {
-      default: null,
-      ":focus-visible": focusVars["--focus-outline-width"],
-    },
-    outlineStyle: {
-      default: null,
-      ":focus-visible": focusVars["--focus-outline-style"],
-    },
-    outlineColor: {
-      default: null,
-      ":focus-visible": focusVars["--focus-outline-color"],
-    },
-    outlineOffset: {
-      default: null,
-      ":focus-visible": `calc(-1 * ${focusVars["--focus-outline-width"]})`,
-    },
-  },
   itemDisabled: {
     opacity: 0.5,
     color: colorVars["--color-text-disabled"],
@@ -344,14 +257,6 @@ const styles = stylex.create({
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
-  },
-  emptyState: {
-    padding: spacingVars["--spacing-3"],
-    textAlign: "center",
-    color: colorVars["--color-text-secondary"],
-    fontFamily: typographyVars["--font-family-body"],
-    fontSize: typeScaleVars["--text-label-size"],
-    lineHeight: typeScaleVars["--text-label-leading"],
   },
 });
 
@@ -390,257 +295,19 @@ const rowStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.35 `Field/PanelSearchInput.tsx`.
-const searchStyles = stylex.create({
-  wrapper: {
-    paddingBlock: spacingVars["--spacing-1"],
-    paddingInline: spacingVars["--spacing-1"],
-  },
-  field: {
-    boxSizing: "border-box",
-    display: "flex",
-    alignItems: "center",
-    gap: spacingVars["--spacing-2"],
-    width: "100%",
-    paddingBlock: spacingVars["--spacing-1-5"],
-    paddingInline: spacingVars["--spacing-2"],
-    borderRadius: radiusVars["--radius-element"],
-    transitionProperty: "box-shadow",
-    transitionDuration: {
-      default: durationVars["--duration-fast"],
-      "@media (prefers-reduced-motion: reduce)": "0s",
-    },
-    transitionTimingFunction: easeVars["--ease-standard"],
-    boxShadow: {
-      default: "none",
-      ":has(input:focus-visible)": `inset 0 0 0 2px ${colorVars["--color-accent"]}`,
-    },
-  },
-  icon: {
-    display: "flex",
-    alignItems: "center",
-    flexShrink: 0,
-  },
-  input: {
-    flexGrow: 1,
-    flexShrink: 1,
-    minWidth: 0,
-    padding: 0,
-    margin: 0,
-    borderWidth: 0,
-    borderStyle: "none",
-    backgroundColor: "transparent",
-    color: colorVars["--color-text-primary"],
-    fontFamily: typographyVars["--font-family-body"],
-    fontSize: {
-      default: typeScaleVars["--text-label-size"],
-      [COARSE]: {
-        [IOS]: `max(1rem, ${typeScaleVars["--text-label-size"]})`,
-      },
-    },
-    lineHeight: typeScaleVars["--text-label-leading"],
-    outline: "none",
-    "::placeholder": {
-      color: colorVars["--color-text-secondary"],
-    },
-  },
-});
-
-const surfaceStyles = stylex.create({
-  surface: {
-    boxSizing: "border-box",
-    minWidth: "var(--anchor-width)",
-  },
-  // `surfaceEdge.ts`'s forced-colors edge, with no focus ring: the kit
-  // focuses the popup of an empty list, which Astryx never focuses.
-  edge: {
-    outlineWidth: { default: null, [FORCED_COLORS]: "1px" },
-    outlineStyle: { default: "none", [FORCED_COLORS]: "solid" },
-    outlineColor: { default: null, [FORCED_COLORS]: "CanvasText" },
-    outlineOffset: { default: null, [FORCED_COLORS]: "-1px" },
-  },
-});
-
-// The bordered box's `:focus-within` look, from `fieldParts.ts`'s
-// `wrapperStyles`, while the list is open. Astryx keeps focus on its trigger
-// while its list is open; the kit's select moves it into the popover, whose
-// focus the box's `:focus-within` does not see.
-const openStyles = stylex.create({
-  border: {
-    borderColor: {
-      default: colorVars["--color-accent"],
-      "@media (forced-colors: active)": "Highlight",
-    },
-  },
-  ring: {
-    boxShadow: `inset 0px 0px 0px 2px ${colorVars["--color-accent-muted"]}`,
-  },
-});
-
-const {
-  open: _open,
-  items: _items,
-  multiple: _multiple,
-  placeholder: _placeholder,
-  alignItemWithTrigger: _alignItemWithTrigger,
-  ...sharedFields
-} = KitSelect.SelectProps.fields;
-
 /**
  * The props the kit's `Select` and `Combobox` share, without `multiple`,
  * which is always on, `open`, which the selector holds, and `items`, which
  * `options` lists. With `hasSearch`, also the combobox's `autoHighlight`
  * and `filter`.
  */
-export const MultiSelectorProps = Schema.Struct({
-  ...sharedFields,
-  autoHighlight: KitCombobox.ComboboxProps.fields.autoHighlight,
-  filter: KitCombobox.ComboboxProps.fields.filter,
-});
+export const MultiSelectorProps = Schema.Struct(selectorPropsFields);
 export type MultiSelectorProps = typeof MultiSelectorProps.Type;
 
-const ChangeReason = Schema.Union([
-  KitCombobox.ComboboxChangeReason,
-  KitSelect.SelectChangeReason,
-]);
+/** The kit's `Picked`, and with `hasSearch` its `RequestedInputValue`. */
+export { SelectorEvents as MultiSelectorEvents } from "./selectorParts.ts";
 
-/**
- * What the selector emits: the kit's `Picked`, and with `hasSearch` its
- * `RequestedInputValue`.
- */
-export const MultiSelectorEvents = UiSchema.TaggedEnum({
-  Picked: { value: KitCombobox.ComboboxValue, reason: ChangeReason },
-  RequestedInputValue: {
-    inputValue: Schema.String,
-    reason: KitCombobox.ComboboxChangeReason,
-  },
-});
-
-const MultiSelectorMessage = UiSchema.TaggedEnum({
-  RequestedOpenMultiSelector: {},
-  RequestedCloseMultiSelector: {},
-  PickedMultiSelector: {
-    value: KitCombobox.ComboboxValue,
-    reason: ChangeReason,
-  },
-  RequestedInputValueMultiSelector: {
-    inputValue: Schema.String,
-    reason: KitCombobox.ComboboxChangeReason,
-  },
-  PressedClearMultiSelector: {},
-});
-
-const Trigger = Html.ref("AstryxMultiSelector.trigger", "button");
-
-const itemsOf = (
-  options: readonly MultiSelectorOption[],
-): readonly KitCombobox.ComboboxItem[] =>
-  options.flatMap((option, index) => {
-    const listed: readonly MultiSelectorOptionData[] =
-      typeof option === "string"
-        ? [{ value: option }]
-        : "type" in option
-          ? option.type === "section"
-            ? option.options
-            : []
-          : [option];
-    return listed.map((item) => ({
-      ...item,
-      label: item.label ?? item.value,
-      group: String(index),
-    }));
-  });
-
-const HeldMultiSelector = Html.component({
-  name: "AstryxMultiSelector",
-  props: Schema.Struct({
-    ...MultiSelectorProps.fields,
-    items: Schema.Array(KitCombobox.ComboboxItem),
-    hasSearch: Schema.Boolean,
-  }),
-  model: Schema.Struct({ open: Schema.Boolean, inputValue: Schema.String }),
-  message: MultiSelectorMessage,
-  events: MultiSelectorEvents,
-  restore: false,
-}).make({
-  init: () => ({ open: false, inputValue: "" }),
-  update: {
-    RequestedOpenMultiSelector: ($) => $.evolve({ open: true }),
-    RequestedCloseMultiSelector: ($) => $.evolve({ open: false }),
-    PickedMultiSelector: ($, { value, reason }) =>
-      $.emit(MultiSelectorEvents.Picked({ value, reason })),
-    RequestedInputValueMultiSelector: ($, { inputValue, reason }) =>
-      $.evolve({ inputValue }).emit(
-        MultiSelectorEvents.RequestedInputValue({ inputValue, reason }),
-      ),
-    PressedClearMultiSelector: ($) =>
-      $.emit(MultiSelectorEvents.Picked({ value: [], reason: "none" })).run(
-        HtmlCommand.Focus.make({ ref: Trigger }).pipe(Command.asNoop),
-      ),
-  },
-  parts: (p, model) => {
-    const { hasSearch, autoHighlight, filter, ...props } = p.props;
-    const box = p.id("box");
-    const shared = {
-      ...props,
-      anchor: box,
-      open: model.open,
-      multiple: true,
-    } as const;
-    const onEmit = {
-      RequestedOpen: () => MultiSelectorMessage.RequestedOpenMultiSelector(),
-      RequestedClose: () => MultiSelectorMessage.RequestedCloseMultiSelector(),
-      Picked: ({
-        value,
-        reason,
-      }: Parameters<typeof MultiSelectorMessage.PickedMultiSelector>[0]) =>
-        MultiSelectorMessage.PickedMultiSelector({ value, reason }),
-      Settled: () => undefined,
-    };
-    return hasSearch
-      ? p.child(KitCombobox.Combobox, {
-          props: {
-            ...shared,
-            inputValue: model.inputValue,
-            inputInPopup: true,
-            autoHighlight,
-            filter,
-            locale: LOCALE,
-          },
-          onEmit: {
-            ...onEmit,
-            RequestedInputValue: ({ inputValue, reason }) =>
-              MultiSelectorMessage.RequestedInputValueMultiSelector({
-                inputValue,
-                reason,
-              }),
-            Highlighted: () => undefined,
-          },
-          parts: (combobox) => ({ ...combobox, box, clearSelect: undefined }),
-        })
-      : p.child(KitSelect.Select, {
-          props: { ...shared, alignItemWithTrigger: false },
-          onEmit,
-          parts: (select) => ({
-            ...select,
-            box,
-            items: p.props.items,
-            input: undefined,
-            trigger: p.part(select.trigger, (b) => b.ref(Trigger)),
-            clear: undefined,
-            clearSelect: p.part("button", (b) =>
-              b
-                .attr("type", "button")
-                .on("click", MultiSelectorMessage.PressedClearMultiSelector()),
-            ),
-            empty: undefined,
-          }),
-        });
-  },
-});
-
-type HeldOptions<M> = Parameters<typeof HeldMultiSelector<M>>[1];
-type Parts<M> = Parameters<NonNullable<HeldOptions<M>["view"]>>[0];
+const HeldMultiSelector = makeHeldSelector("AstryxMultiSelector", true);
 
 /** The props that draw the field and its list, with Astryx's names and values. */
 export interface MultiSelectorLookProps extends FieldLookProps {
@@ -691,7 +358,7 @@ export interface MultiSelectorOptions<M> extends MultiSelectorLookProps {
     readonly invalid?: boolean | undefined;
   };
   /** The kit's `Picked`, and with `hasSearch` its `RequestedInputValue`. */
-  readonly onEmit?: HeldOptions<M>["onEmit"];
+  readonly onEmit?: SelectorOnEmit<M> | undefined;
   /** The kit's error part while `props.invalid`; "Invalid value", hidden, when left out. */
   readonly error?: string | undefined;
   /**
@@ -855,118 +522,53 @@ const display = <M>(
   }
 };
 
-const rows = <M>(
+const optionRow = <M>(
   h: Html.H<M>,
   options: MultiSelectorOptions<M>,
-  parts: Parts<M>,
+  parts: HeldSelectorParts,
   chosen: ReadonlySet<string>,
+  item: KitCombobox.ComboboxItem,
 ) => {
   const size = options.size ?? "md";
   const isEnd = options.indicatorPosition === "end";
-  const idKey = options.key ?? options.label;
-  const row = (item: KitCombobox.ComboboxItem) => {
-    const isSelected = chosen.has(item.value);
-    const isDisabled = item.disabled === true;
-    const isHighlighted = parts.highlighted === item.value;
-    const checkbox = withStyleX(elementOf(h, "div"), [
-      styles.checkbox,
-      isEnd && styles.checkboxEnd,
-    ])
-      .attr("inert", "")
-      .children(
-        Checkbox.Checkbox(h, {
-          key: `${idKey}-${item.value}`,
-          props: { checked: isSelected, disabled: isDisabled },
-          view: (box) =>
-            checkboxBox(h, box, h.button, size === "lg" ? "md" : size),
-        }),
-      );
-    return withStyleX(
-      withThemeProps(
-        parts.item({ element: elementOf(h, "div"), value: item.value }),
-        "multi-selector-option",
-        {
-          size,
-          highlighted: isHighlighted ? "highlighted" : undefined,
-          selected: isSelected ? "selected" : undefined,
-          disabled: isDisabled ? "disabled" : undefined,
-        },
-      ),
-      [
-        styles.item,
-        itemSizeStyles[size],
-        isHighlighted && styles.itemHighlighted,
-        styles.itemFocusVisible,
-        isDisabled && styles.itemDisabled,
-      ],
-    ).children(
-      !isEnd && checkbox,
-      withStyleX(elementOf(h, "span"), styles.itemLabel).children(item.label),
-      isEnd && checkbox,
+  const isSelected = chosen.has(item.value);
+  const isDisabled = item.disabled === true;
+  const checkbox = withStyleX(elementOf(h, "div"), [
+    styles.checkbox,
+    isEnd && styles.checkboxEnd,
+  ])
+    .attr("inert", "")
+    .children(
+      Checkbox.Checkbox(h, {
+        key: `${options.key ?? options.label}-${item.value}`,
+        props: { checked: isSelected, disabled: isDisabled },
+        view: (box) =>
+          checkboxBox(h, box, h.button, size === "lg" ? "md" : size),
+      }),
     );
-  };
-  const shown = Map.groupBy(parts.items, ({ group }) => group);
-  const drawn: View.Input<M>[] = [];
-  let pendingDivider: View.Input<M> = null;
-  options.options.forEach((option, index) => {
-    const key = String(index);
-    if (
-      typeof option !== "string" &&
-      "type" in option &&
-      option.type === "divider"
-    ) {
-      pendingDivider =
-        drawn.length > 0 &&
-        Divider(h, { xstyle: styles.divider })
-          .attr("aria-hidden", "true")
-          .key(`divider-${key}`);
-      return;
-    }
-    const items = shown.get(key) ?? [];
-    if (items.length === 0) return;
-    const title =
-      typeof option !== "string" && "title" in option
-        ? option.title
-        : undefined;
-    drawn.push(
-      pendingDivider,
-      title === undefined
-        ? items.map(row)
-        : parts.group({ element: elementOf(h, "div"), group: key }).children(
-            withStyleX(
-              withThemeProps(
-                parts.groupLabel({
-                  element: elementOf(h, "div"),
-                  group: key,
-                }),
-                "multi-selector-section-heading",
-                {},
-              ),
-              styles.sectionHeading,
-            ).children(title),
-            items.map(row),
-          ),
-    );
-    pendingDivider = null;
-  });
-  const isEmpty = parts.items.length === 0;
-  const empty = withThemeProps(
-    elementOf(h, "div"),
-    "multi-selector-empty-state",
-    {},
+  return withStyleX(
+    withThemeProps(
+      parts.item({ element: elementOf(h, "div"), value: item.value }),
+      "multi-selector-option",
+      {
+        size,
+        highlighted:
+          parts.highlighted === item.value ? "highlighted" : undefined,
+        selected: isSelected ? "selected" : undefined,
+        disabled: isDisabled ? "disabled" : undefined,
+      },
+    ),
+    [
+      styles.item,
+      itemSizeStyles[size],
+      selectorHighlight(parts, item.value),
+      isDisabled && styles.itemDisabled,
+    ],
+  ).children(
+    !isEnd && checkbox,
+    withStyleX(elementOf(h, "span"), styles.itemLabel).children(item.label),
+    isEnd && checkbox,
   );
-  return [
-    ...drawn,
-    (parts.empty !== undefined || isEmpty) &&
-      withStyleX(
-        parts.empty?.(empty) ?? empty,
-        isEmpty && styles.emptyState,
-      ).children(
-        options.options.length === 0
-          ? (options.emptyText ?? "No options")
-          : (options.emptySearchText ?? "No results found"),
-      ),
-  ];
 };
 
 /**
@@ -986,7 +588,7 @@ export const MultiSelector = <M>(
   const hasSearch = options.hasSearch === true;
   const { invalid, ...props } = options.props;
   const { isRequired } = resolveOptionality(options);
-  const items = itemsOf(options.options);
+  const items = kitItemsOf(options.options);
   const labels = new Map(items.map(({ value, label }) => [value, label]));
   const selected = [props.value ?? []].flat().map((value) => ({
     value,
@@ -1003,9 +605,12 @@ export const MultiSelector = <M>(
       disabled: props.disabled === true || group?.isDisabled === true,
       required: props.required ?? isRequired,
       items,
+      alignItemWithTrigger: false,
       hasSearch,
+      hasClear: options.hasClear === true,
+      isDefaultOpen: false,
     },
-    onEmit: options.onEmit,
+    onEmit: everyEvent(options.onEmit),
     view: (parts) =>
       TextField(h, {
         id: "multi-selector",
@@ -1031,39 +636,11 @@ export const MultiSelector = <M>(
           boxXstyle,
         }) => {
           const isReadOnly = parts.readOnly && !isDisabled;
-          const element = elementOf(h, "button");
           const clear =
-            options.hasClear === true &&
-            selected.length > 0 &&
-            !isDisabled &&
-            !isReadOnly
-              ? (parts.clear?.({ element }) ?? parts.clearSelect?.(element))
-              : undefined;
+            isDisabled || isReadOnly
+              ? undefined
+              : parts.clear?.(elementOf(h, "button"));
           const keepsFocusLook = isInput && !hasSearch && parts.open;
-          const indicator =
-            status !== undefined && isAttached
-              ? Icon(h, {
-                  icon: status,
-                  size: "sm",
-                  color: status,
-                  xstyle: styles.icon,
-                })
-              : isReadOnly
-                ? null
-                : withThemeProps(
-                    Icon(h, {
-                      icon: "chevronDown",
-                      color: "secondary",
-                      size: "sm",
-                      xstyle: [
-                        styles.icon,
-                        styles.iconRotation,
-                        parts.open && styles.iconOpen,
-                      ],
-                    }),
-                    "multi-selector-indicator-icon",
-                    { state: parts.open ? "expanded" : "collapsed" },
-                  );
           const list = withStyleX(
             elementOf(h, "div"),
             styles.dropdown,
@@ -1071,7 +648,16 @@ export const MultiSelector = <M>(
             withStyleX(
               parts.list(elementOf(h, "div").attr("aria-label", name)),
               styles.listbox,
-            ).children(...rows(h, options, parts, chosen)),
+            ).children(
+              selectorRows(h, parts, {
+                name: "multi-selector",
+                listed: options.options,
+                row: (item) => optionRow(h, options, parts, chosen, item),
+                emptyText: options.emptyText ?? "No options",
+                emptySearchText: options.emptySearchText ?? "No results found",
+                isLoading: options.isLoading === true,
+              }),
+            ),
           );
           const popup = withStyleX(
             withThemeProps(
@@ -1081,44 +667,19 @@ export const MultiSelector = <M>(
             ),
             [
               popoverStyles.surface,
-              surfaceStyles.surface,
-              surfaceStyles.edge,
+              selectorSurfaceStyles.surface,
+              selectorSurfaceStyles.edge,
               layerAnimations.below,
             ],
           ).children(
             parts.input === undefined
               ? list
-              : withStyleX(elementOf(h, "div"), styles.searchPanel).children(
-                  withStyleX(
-                    withThemeProps(
-                      elementOf(h, "div"),
-                      "multi-selector-search",
-                      {},
-                    ),
-                    searchStyles.wrapper,
-                  ).children(
-                    withStyleX(
-                      elementOf(h, "div"),
-                      searchStyles.field,
-                    ).children(
-                      Icon(h, {
-                        icon: "search",
-                        size: "sm",
-                        color: "secondary",
-                        xstyle: searchStyles.icon,
-                      }),
-                      withStyleX(parts.input(h.input), searchStyles.input)
-                        .attr("aria-label", "Search options")
-                        .attr(
-                          "placeholder",
-                          options.searchPlaceholder ?? "Search…",
-                        )
-                        .attr("enterkeyhint", "search"),
-                    ),
-                  ),
-                  Divider(h),
+              : selectorSearchPanel(h, parts, {
+                  name: "multi-selector",
+                  placeholder: options.searchPlaceholder,
+                  isLoading: options.isLoading === true,
                   list,
-                ),
+                }),
           );
           return withStyleX(
             withThemeProps(elementOf(h, "div"), "multi-selector", {
@@ -1132,19 +693,20 @@ export const MultiSelector = <M>(
               wrapperStyles.base,
               styles.box,
               rowStyles[size],
-              variant === "secondary" && styles.secondary,
-              variant === "ghost" && styles.ghost,
+              variant === "secondary" && selectorBoxStyles.secondary,
+              variant === "ghost" && selectorBoxStyles.ghost,
               !isInput && rowStyles.uncapped,
               !isInput && interactionOverlayStyles.backgroundImage,
               !isInput && wrapperStyles.keyboardFocus,
               isDisabled && wrapperStyles.disabled,
-              isReadOnly && styles.readOnly,
-              !isInput && isDisabled && styles.ghostDisabled,
-              !isInput && isReadOnly && styles.ghostDisabled,
+              isReadOnly && selectorBoxStyles.readOnly,
+              !isInput &&
+                (isDisabled || isReadOnly) &&
+                selectorBoxStyles.noOverlay,
               selected.length === 0 && styles.placeholder,
-              keepsFocusLook && openStyles.border,
+              keepsFocusLook && selectorOpenStyles.border,
               isInput && statusBoxStyles(status, isDisabled),
-              keepsFocusLook && openStyles.ring,
+              keepsFocusLook && selectorOpenStyles.ring,
               group !== undefined && [styles.inGroup, rowStyles.uncapped],
               boxXstyle,
               options.controlXstyle,
@@ -1166,7 +728,7 @@ export const MultiSelector = <M>(
                       .attr("aria-describedby", describedBy),
                   ),
                 ),
-                [styles.trigger, isReadOnly && styles.readOnly],
+                [styles.trigger, isReadOnly && selectorBoxStyles.readOnly],
               ).children(
                 withStyleX(elementOf(h, "span"), styles.content).children(
                   display(h, options, selected),
@@ -1176,7 +738,12 @@ export const MultiSelector = <M>(
                 Spinner(h, { size: "sm" }).attr("aria-hidden", "true"),
               clear !== undefined &&
                 clearButton(h, `Clear all ${options.label}`, clear),
-              indicator,
+              selectorIndicator(h, {
+                name: "multi-selector",
+                status: isAttached ? status : undefined,
+                isReadOnly,
+                isOpen: parts.open,
+              }),
               parts
                 .positioner(
                   withStyleX(elementOf(h, "div"), [

@@ -369,6 +369,12 @@ const PORTS = [
     narrowed: { statusVariant: "'attached' | 'detached'" },
   },
   {
+    name: "SelectorOption",
+    file: "Selector.ts",
+    lookProps: "SelectorOptionProps",
+    args: "unknown",
+  },
+  {
     name: "Typeahead",
     file: "Typeahead.ts",
     lookProps: "TypeaheadLookProps",

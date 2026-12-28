@@ -1,0 +1,125 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Selector picks</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+      import * as Select from "effect/ui/kit/Select";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { Button } from "../../src/Button.ts";
+      import { Selector } from "../../src/Selector.ts";
+      import { mount } from "../mount.ts";
+
+      const ITEMS = [
+        {
+          type: "section",
+          title: "Fruit",
+          options: [
+            {
+              value: "apple",
+              label: "Apple",
+              description: "Crisp",
+              icon: "success",
+            },
+            { value: "pear", label: "Pear" },
+          ],
+        },
+        { type: "divider" },
+        {
+          type: "section",
+          title: "Roots",
+          options: [
+            { value: "beet", label: "Beet", disabled: true },
+            { value: "carrot", label: "Carrot" },
+          ],
+        },
+        "Kelp",
+      ];
+
+      const Message = UiSchema.TaggedEnum({
+        Picked: { value: Select.SelectValue },
+        ChangedText: { text: Schema.String },
+        PressedMount: {},
+      });
+
+      const Page = Html.component({
+        name: "Page",
+        model: Schema.Struct({
+          food: Select.SelectValue,
+          text: Schema.String,
+          isMounted: Schema.Boolean,
+        }),
+        message: Message,
+      }).make({
+        init: () => ({ food: null, text: "", isMounted: false }),
+        update: {
+          Picked: ($, { value }) => $.evolve({ food: () => value }),
+          ChangedText: ($, { text }) => $.evolve({ text: () => text }),
+          PressedMount: ($) => $.evolve({ isMounted: true }),
+        },
+        view: (h, model) => {
+          const selector = (label, { props, ...look } = {}) =>
+            Selector(h, {
+              key: label,
+              label,
+              ...look,
+              props: { items: ITEMS, value: model.food, ...props },
+              onEmit: {
+                Picked: ({ value }) => Message.Picked({ value }),
+                RequestedInputValue: ({ inputValue }) =>
+                  Message.ChangedText({ text: inputValue }),
+              },
+            });
+          return h.div.children(
+            h.form.children(
+              selector("Food", { hasClear: true, props: { name: "food" } }),
+              selector("Searched food", { hasSearch: true, hasClear: true }),
+            ),
+            selector("Ghost food", { variant: "ghost" }),
+            selector("Own food", {
+              renderTrigger: ({ open, selected, trigger }) =>
+                Button(h, {
+                  label: `${selected?.label ?? "Nothing"}, ${open ? "open" : "closed"}`,
+                  element: trigger(h.button),
+                }),
+            }),
+            selector("Named food", {
+              renderTrigger: ({ selected, trigger }) => {
+                const label = `Pick: ${selected?.label ?? "none"}`;
+                return Button(h, {
+                  label,
+                  element: trigger(h.button),
+                }).attr("aria-label", label);
+              },
+            }),
+            selector("Loading food", { isLoading: true, props: { items: [] } }),
+            selector("No food", {
+              emptyText: "The pantry is bare",
+              props: { items: [] },
+            }),
+            selector("Read-only food", {
+              hasClear: true,
+              isDefaultOpen: true,
+              props: { readOnly: true },
+            }),
+            Button(h, { label: "Mount", onPress: Message.PressedMount() }),
+            model.isMounted &&
+              selector("Mounted food", { isDefaultOpen: true }),
+            h.output.children(`food=${model.food ?? ""}`),
+            h.output.children(`text=${model.text}`),
+          );
+        },
+      });
+      mount(Page);
+    </script>
+  </body>
+</html>

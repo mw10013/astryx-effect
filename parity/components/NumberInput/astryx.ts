@@ -3,15 +3,20 @@ import { createElement, useState } from "react";
 
 import type { Renderers } from "#parity/astryx.ts";
 import type { NodeOf } from "#parity/cases.ts";
-import { loose } from "#parity/shared/astryx.ts";
+import { glyphComponent, loose } from "#parity/shared/astryx.ts";
 
 const toAstryxNumberInputProps = ({
   props: { value, disabled, invalid, readOnly, format, min, max, step },
   error,
   status,
+  startIcon,
   ...look
 }: NodeOf<"NumberInput">["props"]) => ({
   ...look,
+  startIcon:
+    startIcon === undefined || typeof startIcon === "string"
+      ? startIcon
+      : glyphComponent(startIcon),
   value,
   min,
   max,

@@ -83,6 +83,15 @@ describe("MultiSelector", () => {
     assert.isTrue(await isFocused(search));
     assert.deepStrictEqual(await badges.allTextContents(), ["Gift idea"]);
 
+    await search.pressSequentially("gi");
+    await clear.click();
+    await outputIs(page, "tags=");
+    await outputIs(page, "text=");
+    assert.isTrue(await list.isVisible());
+    assert.isTrue(await isFocused(search));
+    await gift.click();
+    await outputIs(page, "tags=gift");
+
     await search.pressSequentially("zz");
     await page
       .getByRole("status")

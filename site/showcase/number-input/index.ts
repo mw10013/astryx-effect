@@ -26,6 +26,13 @@ export const showcase: ShowcasePage = {
       file: "NumberInputSizes",
     },
     {
+      id: "zoom",
+      title: "Start icon",
+      description:
+        "A glyph before the value; the wheel over the focused field steps by 10.",
+      file: "NumberInputZoom",
+    },
+    {
       id: "states",
       title: "Placeholder, status, read-only and disabled",
       description:
