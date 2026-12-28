@@ -160,6 +160,7 @@ const styles = stylex.create({
     display: "flex",
     flexDirection: "inherit",
     alignItems: "inherit",
+    justifyContent: "inherit",
     gap: "inherit",
     flexGrow: 1,
     minWidth: 0,
