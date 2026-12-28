@@ -76,7 +76,7 @@ const HEIGHT_BUDGETS: Readonly<Record<string, string>> = {
   tall: "92svh",
 };
 
-const RESERVE = 48;
+const SURFACE_BELOW_SCREEN = 48;
 const HANDLE_BAR_HEIGHT = spacingVars["--spacing-6"];
 const REDUCED_MOTION = "@media (prefers-reduced-motion: reduce)";
 const HIDDEN = ":is([data-starting-style], [data-ending-style])";
@@ -155,7 +155,7 @@ const styles = stylex.create({
     transform: {
       default: REST,
       [HIDDEN]: {
-        default: `translateY(calc(100% + ${String(RESERVE)}px))`,
+        default: `translateY(calc(100% + ${String(SURFACE_BELOW_SCREEN)}px))`,
         [REDUCED_MOTION]: REST,
       },
     },
@@ -187,7 +187,7 @@ const styles = stylex.create({
       zIndex: -1,
       insetBlockStart: "calc(100% - 1px)",
       insetInline: `calc(-1 * ${borderVars["--border-width"]})`,
-      height: RESERVE,
+      height: SURFACE_BELOW_SCREEN,
       boxSizing: "border-box",
       backgroundColor: "inherit",
       borderInlineWidth: borderVars["--border-width"],
