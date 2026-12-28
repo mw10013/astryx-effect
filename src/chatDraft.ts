@@ -231,6 +231,19 @@ export const moveOffset = (
     : Math.min(offset, after.length);
 };
 
+/** Where `range` of `from` is in `to`, if the same text is still there. */
+export const moveRange = (
+  from: ChatDraft,
+  to: ChatDraft,
+  range: ChatDraftRange,
+): ChatDraftRange | undefined => {
+  const start = moveOffset(from, to, range.start);
+  const moved = { start, end: start + range.end - range.start };
+  return isSameDraft(sliceDraft(from, range), sliceDraft(to, moved))
+    ? moved
+    : undefined;
+};
+
 /** `prefix-N`, with the first `N` that no id in `taken` has. */
 export const freshId = (prefix: string, taken: ReadonlySet<string>): string => {
   let next = 1;

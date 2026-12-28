@@ -88,4 +88,17 @@ describe("chat draft", () => {
     const changed = new Map([["ana", done]]);
     expect(ChatDraft.withTokens(draft, changed).segments[1]).toEqual(done);
   });
+
+  it("finds a range again after an edit elsewhere, and not after one in it", () => {
+    const range = { start: 4, end: 9 };
+    const move = (to: string) =>
+      ChatDraft.moveRange(
+        ChatDraft.fromText("say hello now"),
+        ChatDraft.fromText(to),
+        range,
+      );
+    expect(move("I say hello now")).toEqual({ start: 6, end: 11 });
+    expect(move("say hello")).toEqual(range);
+    expect(move("say hullo now")).toBeUndefined();
+  });
 });

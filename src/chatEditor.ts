@@ -33,6 +33,7 @@ import { sortFiles } from "./chatFiles.ts";
 import { ChatInsertion } from "./chatInsertion.ts";
 import type { ChatToken } from "./chatToken.ts";
 import { ChatTrigger } from "./chatTriggers.ts";
+import { ChatWords } from "./chatWords.ts";
 import { LAYER_GUTTER } from "./internal.ts";
 
 export const ChatSuggestion = Schema.Struct({
@@ -255,6 +256,20 @@ export const InsertIntoChatComposer = Command.make(
   ({ ref, insertion }) =>
     withSession(ref, (session) => {
       session.insert(insertion);
+    }),
+);
+
+/**
+ * Writes a `Dictated` event's words at the caret of the composer whose
+ * `editorRef` is `ref`, without moving focus. Once the person edits an utterance
+ * or sends it, or the app changes the draft, the rest of it is ignored.
+ */
+export const WriteToChatComposer = Command.make(
+  "ChatEditor.Write",
+  { args: { ref: Renderer.Ref, words: ChatWords }, mode: "queue" },
+  ({ ref, words }) =>
+    withSession(ref, (session) => {
+      session.dictate(words);
     }),
 );
 

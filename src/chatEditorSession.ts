@@ -18,6 +18,7 @@ import {
   type ChipLook,
   type ChipOptions,
   lineStartSide,
+  markInterim,
   offsetAt,
   openLineStarts,
   readDraft,
@@ -36,6 +37,7 @@ import {
 } from "./chatKeys.ts";
 import type { ChatToken } from "./chatToken.ts";
 import { type ChatTrigger, matchTrigger } from "./chatTriggers.ts";
+import type { ChatWords } from "./chatWords.ts";
 import { pastedTextLabel } from "./pastedText.ts";
 
 type Draft = ChatDraft.ChatDraft;
@@ -99,6 +101,10 @@ const textIn = (data: DataTransfer | null) =>
     .replaceAll(/\r\n?/gu, "\n")
     .replaceAll("\uFEFF", "");
 
+/** Scripts that put no space between words. */
+const UNSPACED =
+  /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u;
+
 const isApple = () => /Mac|iPhone|iPad/u.test(navigator.platform);
 
 const collapsed = (offset: number): Range => ({ start: offset, end: offset });
@@ -124,6 +130,12 @@ export class ChatEditorSession {
   private dismissedStart: number | null = null;
   private isEnterWaiting = false;
   private lineStartSide: ReturnType<typeof lineStartSide>;
+  private interim: {
+    readonly utterance: string;
+    readonly range: Range;
+  } | null = null;
+  private ignoredUtterance = "";
+  private readonly wordsHeardWhileComposing = new Map<string, ChatWords>();
 
   private readonly root: HTMLElement;
   private settings: EditorSettings;
@@ -170,6 +182,7 @@ export class ChatEditorSession {
 
   dispose() {
     this.controller.abort();
+    if (this.interim !== null) markInterim(this.root, undefined);
   }
 
   update(settings: EditorSettings) {
@@ -237,9 +250,122 @@ export class ChatEditorSession {
       this.sent.push(this.draft);
     this.recalled = null;
     this.setMatch(null);
+    this.ignoreSpokenWords();
     this.isSentUnedited = true;
     this.sends += 1;
     this.report.submitted(this.draft);
+  }
+
+  dictate(words: ChatWords) {
+    if (this.settings.isDisabled) return;
+    if (this.composition !== null) {
+      this.wordsHeardWhileComposing.set(
+        words._tag === "Heard" ? words.utterance : words._tag,
+        words,
+      );
+      return;
+    }
+    switch (words._tag) {
+      case "Heard": {
+        if (words.utterance !== this.ignoredUtterance) this.hear(words);
+        return;
+      }
+      case "Finished": {
+        this.keepInterim();
+        return;
+      }
+      case "Cancelled": {
+        const { interim } = this;
+        this.keepInterim();
+        if (interim !== null) this.writeSpoken(interim.range, "", true);
+      }
+    }
+  }
+
+  private writeWordsHeard() {
+    const heard = [...this.wordsHeardWhileComposing.values()];
+    this.wordsHeardWhileComposing.clear();
+    for (const words of heard) this.dictate(words);
+  }
+
+  private hear({
+    utterance,
+    text,
+    isFinal,
+  }: Extract<ChatWords, { readonly _tag: "Heard" }>) {
+    if (this.interim?.utterance !== utterance) this.keepInterim();
+    this.takeSelection();
+    const { interim } = this;
+    const range = interim?.range ?? this.selection;
+    const beside = (start: number) =>
+      ChatDraft.serialize(
+        ChatDraft.sliceDraft(this.draft, { start, end: start + 1 }),
+      );
+    const words = text.trim();
+    const isSpaced = words !== "" && !UNSPACED.test(words);
+    const isAfterWord = /\S$/u.test(beside(range.start - 1));
+    const isBeforeSpace = /^\s/u.test(beside(range.end));
+    const written = [
+      isSpaced && isAfterWord ? " " : "",
+      words,
+      isSpaced && isFinal && !isBeforeSpace ? " " : "",
+    ].join("");
+    this.interim = null;
+    // One undo takes back the whole utterance.
+    this.writeSpoken(range, written, interim === null);
+    if (isFinal) this.ignoredUtterance = utterance;
+    else
+      this.interim = {
+        utterance,
+        range: { start: range.start, end: range.start + written.length },
+      };
+    this.showInterim();
+  }
+
+  private writeSpoken(range: Range, text: string, isNewStep: boolean) {
+    const draft = ChatDraft.replaceRange(
+      this.draft,
+      range,
+      ChatDraft.fromText(text),
+    );
+    const { start, end } = this.selection;
+    const move = (offset: number) =>
+      offset === range.end
+        ? range.start + text.length
+        : ChatDraft.moveOffset(this.draft, draft, offset);
+    const selection = {
+      start: move(start === range.start && end === range.end ? end : start),
+      end: move(end),
+    };
+    this.lastEdit = { kind: "", at: 0 };
+    this.show(History.edited(this.state, { draft, selection }, isNewStep));
+  }
+
+  /** Makes the interim words text like any other. */
+  private keepInterim() {
+    if (this.interim === null) return;
+    this.ignoredUtterance = this.interim.utterance;
+    this.interim = null;
+    this.showInterim();
+  }
+
+  private ignoreSpokenWords() {
+    this.keepInterim();
+    for (const words of this.wordsHeardWhileComposing.values())
+      if (words._tag === "Heard") this.ignoredUtterance = words.utterance;
+    this.wordsHeardWhileComposing.clear();
+  }
+
+  private moveInterim(from: Draft, to: Draft) {
+    if (this.interim === null) return;
+    const range = ChatDraft.moveRange(from, to, this.interim.range);
+    if (range === undefined) this.keepInterim();
+    else this.interim = { ...this.interim, range };
+    this.showInterim();
+  }
+
+  private showInterim() {
+    markInterim(this.root, this.interim?.range);
   }
 
   private takeAnswer() {
@@ -291,6 +417,7 @@ export class ChatEditorSession {
     }));
     this.takeSelection();
     redrawChips(this.root, (id) => this.segments.get(id), this.chips);
+    this.showInterim();
     if (this.composition === null) this.showSelection();
   }
 
@@ -350,6 +477,7 @@ export class ChatEditorSession {
   private putBack(state: History.EditorState) {
     this.states = [state];
     this.lastEdit = { kind: "", at: 0 };
+    this.ignoreSpokenWords();
     this.write(state.draft);
     this.showEmpty();
     this.showSelection();
@@ -374,6 +502,7 @@ export class ChatEditorSession {
   }
 
   private change(state: History.EditorState) {
+    this.moveInterim(this.draft, state.draft);
     this.states = [...this.states, state];
     this.revision += 1;
     this.isSentUnedited = false;
@@ -392,6 +521,7 @@ export class ChatEditorSession {
     this.change(state);
     this.showSelection();
     this.scrollToCaret();
+    this.writeWordsHeard();
   }
 
   private scrollToCaret() {
@@ -857,6 +987,7 @@ export class ChatEditorSession {
       this.composition = null;
       this.openLineStarts();
       this.takeAnswer();
+      this.writeWordsHeard();
     });
     on("paste", (event) => {
       this.onPaste(event);
