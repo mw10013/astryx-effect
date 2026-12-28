@@ -4,10 +4,10 @@ import { clientPages } from "./browser.ts";
 
 const newPage = clientPages("dialog");
 
-const open = async () => {
+const open = async (url = "/") => {
   const page = await newPage();
   page.setDefaultTimeout(10_000);
-  await page.goto("/");
+  await page.goto(url);
   return page;
 };
 
@@ -25,4 +25,23 @@ describe("Dialog", () => {
     await dialog.getByRole("button", { name: "Close" }).click();
     await dialog.waitFor({ state: "detached" });
   }, 60_000);
+
+  it.each([
+    ["TextInput", "input", "Name"],
+    ["TextArea", "textarea", "Notes"],
+  ])(
+    "opens with focus on a %s drawn with initialFocus",
+    async (_, field, label) => {
+      const page = await open(`/?initialFocus=${field}`);
+      await page.getByRole("dialog", { name: "Rename" }).waitFor();
+      await page.waitForFunction(
+        () => document.activeElement !== document.body,
+      );
+      const isFocused = await page
+        .getByRole("textbox", { name: label })
+        .evaluate((element) => element === document.activeElement);
+      assert.isTrue(isFocused, `focus is not on ${label}`);
+    },
+    60_000,
+  );
 });

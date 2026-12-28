@@ -135,7 +135,6 @@ export interface TextInputLookProps extends FieldLookProps, TextEntryLookProps {
   /** Sets the native `readonly`: shown at full opacity, not editable. */
   readonly isReadOnly?: boolean | undefined;
   readonly placeholder?: string | undefined;
-  readonly hasAutoFocus?: boolean | undefined;
   /** The native `name`. */
   readonly htmlName?: string | undefined;
   /** The native `autocomplete`. */
@@ -264,7 +263,6 @@ export const TextInput = <M>(h: Html.H<M>, props: TextInputProps<M>) => {
           .attr("autocomplete", props.autoComplete)
           .attr("spellcheck", props.hasSpellCheck?.toString())
           .attr("readonly", flag(isReadOnly))
-          .attr("autofocus", flag(props.hasAutoFocus === true))
           .attr("required", flag(isRequired))
           .attr("aria-label", name)
           .attr("aria-describedby", describedBy),

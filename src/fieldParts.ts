@@ -533,7 +533,7 @@ export interface FieldLookProps {
   readonly controlXstyle?: stylex.StyleXStyles | undefined;
 }
 
-/** The touch-keyboard props of Astryx's `Field/textEntryTraits.ts`. */
+/** `hasAutoFocus`, and the touch-keyboard props of Astryx's `Field/textEntryTraits.ts`. */
 export interface TextEntryLookProps {
   /** The native `enterkeyhint`. */
   readonly enterKeyHint?: EnterKeyHint | undefined;
@@ -543,18 +543,19 @@ export interface TextEntryLookProps {
   readonly autoCapitalize?: AutoCapitalize | undefined;
   /** The native `autocorrect`, `on` or `off`. */
   readonly hasAutoCorrect?: boolean | undefined;
+  /** The native `autofocus`; left out, the one on the caller's `element` stays. */
+  readonly hasAutoFocus?: boolean | undefined;
 }
 
 interface Attributed<B> {
   readonly attr: (name: string, value: string | undefined) => B;
 }
 
-/** Writes the touch-keyboard props as their native attributes. */
 export const withTextEntry = <B extends Attributed<B>>(
   element: B,
   props: TextEntryLookProps,
-): B =>
-  element
+): B => {
+  const entry = element
     .attr("enterkeyhint", props.enterKeyHint)
     .attr("inputmode", props.inputMode)
     .attr("autocapitalize", props.autoCapitalize)
@@ -566,6 +567,8 @@ export const withTextEntry = <B extends Attributed<B>>(
           ? "on"
           : "off",
     );
+  return props.hasAutoFocus === true ? entry.attr("autofocus", "") : entry;
+};
 
 type FieldParts = Parameters<Parameters<typeof Field.Field>[1]["view"]>[0];
 
