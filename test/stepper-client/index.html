@@ -1,0 +1,95 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Stepper</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { Stepper } from "../../src/Stepper.ts";
+      import { mount } from "../mount.ts";
+
+      const CounterMessage = UiSchema.TaggedEnum({ Pressed: {} });
+      const Counter = Html.component({
+        name: "Counter",
+        model: Schema.Number,
+        message: CounterMessage,
+      }).make({
+        init: () => 0,
+        update: { Pressed: ($) => $.model + 1 },
+        view: (h, count) =>
+          h.button
+            .on("click", CounterMessage.Pressed())
+            .children(`Count ${count}`),
+      });
+
+      const WizardMessage = UiSchema.TaggedEnum({
+        PressedStep: { step: Schema.Number },
+      });
+      const Wizard = Html.component({
+        name: "Wizard",
+        model: Schema.Struct({
+          activeStep: Schema.Number,
+          log: Schema.Array(Schema.Number),
+        }),
+        message: WizardMessage,
+      }).make({
+        init: () => ({ activeStep: 0, log: [] }),
+        update: {
+          PressedStep: ($, { step }) =>
+            $.evolve({ activeStep: step, log: (log) => [...log, step] }),
+        },
+        view: (h, model) =>
+          h.div.children(
+            h.div
+              .attr("id", "box")
+              .attr("style", "width: 800px")
+              .children(
+                Stepper(
+                  h,
+                  {
+                    activeStep: model.activeStep,
+                    onStepPress: (step) => WizardMessage.PressedStep({ step }),
+                  },
+                  [
+                    {
+                      label: "Account",
+                      children: [
+                        Counter(h, { key: "outer" }),
+                        Stepper(
+                          h,
+                          { key: "inner", label: "Inner", activeStep: 0 },
+                          [
+                            {
+                              label: "Inner one",
+                              children: Counter(h, { key: "inner" }),
+                            },
+                          ],
+                        ),
+                      ],
+                    },
+                    {
+                      label: "Locked",
+                      description: "Needs a plan",
+                      isDisabled: true,
+                    },
+                    { label: "Billing" },
+                    { label: "Review" },
+                  ],
+                ),
+              ),
+            h.output.children(model.log.join(" ")),
+          ),
+      });
+      mount(Wizard);
+    </script>
+  </body>
+</html>
