@@ -6,9 +6,7 @@
  * progress glyphs are copied, since Astryx keeps them private.
  *
  * The steps are data, the third argument, and a step's index is its place in
- * the array. The caller owns `activeStep`. The component holds only what
- * nobody outside decides: its width, which picks the compact layout, and the
- * step it came from, which times the connector's fill.
+ * the array. The caller owns `activeStep`.
  *
  * With `onStepPress`, each step is the kit's `Button`. A disabled one keeps
  * its tab stop. A step's `children` sit outside its button, and stay mounted
@@ -74,7 +72,6 @@ const RTL = ':is([dir="rtl"] *)';
 
 const BAR_WIDTH = spacingVars["--spacing-1"];
 const INDICATOR_SIZE = spacingVars["--spacing-4"];
-/** The indicator and the gap after it: how far text under a label indents. */
 const INDICATOR_GUTTER = spacingVars["--spacing-6"];
 /** A theme's gap between a connector and the indicator, held to a length that fits. */
 const CONNECTOR_GAP = `max(0px, min(var(--step-connector-gap, 0px), ${spacingVars["--spacing-2"]}))`;
@@ -128,8 +125,7 @@ const stepperStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.35 `Stepper/Step.tsx`. What the separated and
-// on-track layouts, and a button and a plain step, style alike is one entry.
+// Copied from Astryx 0.7.35 `Stepper/Step.tsx`.
 const styles = stylex.create({
   horizontalStep: {
     display: "flex",
@@ -288,8 +284,7 @@ const styles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.35 `Stepper/Step.tsx`: the track, whose fill is a
-// `::before` scaled along it, and the on-track rail around an indicator.
+// Copied from Astryx 0.7.35 `Stepper/Step.tsx`.
 const connectorStyles = stylex.create({
   track: {
     position: "relative",
@@ -337,7 +332,6 @@ const connectorStyles = stylex.create({
     alignSelf: "stretch",
     flexShrink: 0,
     width: INDICATOR_SIZE,
-    // Cancels the surface's padding, so the line runs on from step to step.
     marginBlock: `calc(-1 * ${blockPadding})`,
   }),
   horizontalRail: {
@@ -408,7 +402,6 @@ const horizontalFill = stylex.create({
 
 type Progress = "completed" | "in-progress" | "not-started";
 
-/** What an indicator's color says: its status, or how far the flow has come. */
 type Tone = StepStatus | Progress | "disabled";
 
 // Copied from Astryx 0.7.35 `Stepper/Step.tsx`.
@@ -489,7 +482,6 @@ const STATUS_TEXT = {
   error: "error",
 } as const satisfies Record<StepStatus, string | undefined>;
 
-/** The part of a node-to-node span one connector fills: from `offset`, for `share` of its time. */
 interface Slice {
   readonly offset: string;
   readonly share: string;
@@ -622,8 +614,7 @@ const MeasuredStepper = Html.component({
   },
   parts: (p, model) => ({
     width: model.width,
-    /** The span whose fill moves: only a single step forward animates. */
-    movingSpan:
+    movingGap:
       p.props.activeStep === model.previousStep + 1
         ? model.previousStep
         : undefined,
@@ -638,11 +629,10 @@ const MeasuredStepper = Html.component({
   }),
 });
 
-/** What every step of one stepper shares. */
 interface Flow<M> {
   readonly activeStep: number;
   readonly lastStep: number;
-  readonly movingSpan: number | undefined;
+  readonly movingGap: number | undefined;
   readonly isVertical: boolean;
   readonly isOnTrack: boolean;
   readonly isCompact: boolean;
@@ -651,7 +641,6 @@ interface Flow<M> {
   readonly descriptionId: (step: number) => string;
 }
 
-/** A step in its place, with what several of its parts read. */
 interface PlacedStep<M, R> extends Step<M, R> {
   readonly index: number;
   readonly progress: Progress;
@@ -834,7 +823,6 @@ const drawDescription = <M, R>(
     .attr("id", options.id)
     .children(description);
 
-/** The step's label area: the kit's `Button` with `onStepPress`, else a plain box. */
 const drawSurface = <M, R>(
   h: Html.H<M>,
   flow: Flow<M>,
@@ -872,19 +860,18 @@ const drawSurface = <M, R>(
   });
 };
 
-/** One piece of the track. `span` counts the gaps between steps, from 0. */
 const drawConnector = <M>(
   h: Html.H<M>,
   flow: Flow<M>,
   options: {
     readonly name: "step-bar" | "step-connector";
     readonly isDisabled?: boolean | undefined;
-    readonly span: number;
+    readonly gap: number;
     readonly slice: Slice;
     readonly xstyle: stylex.StyleXArray<unknown>;
   },
 ) => {
-  const { span, slice } = options;
+  const { gap, slice } = options;
   const fill = flow.isVertical ? verticalFill : horizontalFill;
   return withStyleX(
     withThemeProps(
@@ -895,8 +882,8 @@ const drawConnector = <M>(
     [
       connectorStyles.track,
       options.xstyle,
-      span < flow.activeStep ? fill.filled : fill.empty,
-      span === flow.movingSpan &&
+      gap < flow.activeStep ? fill.filled : fill.empty,
+      gap === flow.movingGap &&
         connectorStyles.timing(slice.offset, slice.share),
     ],
   ).attr("aria-hidden", "true");
@@ -909,7 +896,6 @@ const drawContent = <M, R>(
 ) => {
   if (!isRenderable(step.children)) return undefined;
   const hasGutter = flow.isOnTrack ? flow.isVertical : step.hasIndicator;
-  // Keyed, so it keeps its state as the surface before it changes its tag.
   return withStyleX(
     elementOf(h, "div"),
     styles.content(step.inlinePadding, hasGutter ? INDICATOR_GUTTER : "0px"),
@@ -927,7 +913,7 @@ const drawSeparated = <M, R>(
   const bar = drawConnector(h, flow, {
     name: "step-bar",
     isDisabled: step.isDisabled,
-    span: step.index - 1,
+    gap: step.index - 1,
     slice: SLICES.bar,
     xstyle: flow.isVertical
       ? connectorStyles.verticalBar
@@ -965,7 +951,7 @@ const drawOnTrack = <M, R>(
   const isLast = index === flow.lastStep && connectorStyles.hidden;
   const lead = drawConnector(h, flow, {
     name: "step-connector",
-    span: index - 1,
+    gap: index - 1,
     slice: isVertical ? SLICES.verticalLead : SLICES.horizontalLead,
     xstyle: [
       isVertical
@@ -984,7 +970,7 @@ const drawOnTrack = <M, R>(
       : SLICES.verticalTrailAboveContent;
   const trail = drawConnector(h, flow, {
     name: "step-connector",
-    span: index,
+    gap: index,
     slice: isVertical ? verticalTrail : SLICES.horizontalTrail,
     xstyle: [
       isVertical
@@ -1026,7 +1012,7 @@ const drawOnTrack = <M, R>(
       .children(
         drawConnector(h, flow, {
           name: "step-connector",
-          span: index,
+          gap: index,
           slice: SLICES.verticalBesideContent,
           xstyle: [connectorStyles.besideContent(inlinePadding), isLast],
         }),
@@ -1064,7 +1050,6 @@ const drawStep = <M, R>(
     );
 };
 
-/** The current step's label under a compact track, with Previous and Next beside it. */
 const drawSummary = <M, R>(
   h: Html.H<M>,
   flow: Flow<M>,
@@ -1145,11 +1130,11 @@ export const Stepper = <M, R = never>(
   return MeasuredStepper(h, {
     key: props.key,
     props: { activeStep },
-    view: ({ width, movingSpan, descriptionId, list }) => {
+    view: ({ width, movingGap, descriptionId, list }) => {
       const flow: Flow<M> = {
         activeStep,
         lastStep: steps.length - 1,
-        movingSpan,
+        movingGap,
         isVertical,
         isOnTrack,
         isCompact:

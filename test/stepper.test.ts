@@ -29,7 +29,6 @@ const isCurrent = (page: Page, label: string) =>
 const isLogged = (page: Page, log: string) =>
   page.locator("output", { hasText: new RegExp(`^${log}$`, "u") }).waitFor();
 
-/** Whether each step's bar takes time to fill. */
 const movingBars = (page: Page) =>
   page
     .getByRole("list", { name: "Progress", exact: true })
@@ -70,7 +69,6 @@ describe("Stepper", () => {
         .textContent(),
       "Needs a plan",
     );
-    // A later press is the only one logged.
     await step(page, "Go to step 4: Review").click();
     await isLogged(page, "3");
   }, 60_000);
@@ -87,7 +85,6 @@ describe("Stepper", () => {
     await isLogged(page, "2");
     await next.click();
     await isLogged(page, "2 3");
-    // The control that turned off keeps the focus.
     assert.strictEqual(await next.getAttribute("aria-disabled"), "true");
     assert.isTrue(
       await next.evaluate((button) => button === document.activeElement),

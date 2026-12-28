@@ -58,7 +58,6 @@ const PLAIN: readonly StepCase[] = [
   { label: "Billing" },
   { label: "Review" },
 ];
-/** One of each text part, a cut label among them. */
 const TEXTS: readonly StepCase[] = [
   { label: "Account", description: "Email and password" },
   { label: "Profile", isOptional: true, endContent: "2 min" },
@@ -69,7 +68,6 @@ const CONTENTS: readonly StepCase[] = PLAIN.map(({ label }) => ({
   description: `About ${label}`,
   content: "Its form goes here",
 }));
-/** Every status on a passed, the current and a later step. */
 const STATUSES: readonly StepCase[] = [
   { label: "Accent", status: "accent" },
   { label: "Success", status: "success" },
