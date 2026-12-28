@@ -55,6 +55,34 @@ describe("Selector hasClear", () => {
   }, 60_000);
 });
 
+describe("Selector hasClear by key", () => {
+  it("clears on Delete and Backspace from the closed trigger only", async () => {
+    const page = await open();
+    const trigger = page.getByRole("combobox", { name: "Tag" });
+    const listbox = page.getByRole("listbox");
+    for (const key of ["Delete", "Backspace"]) {
+      await trigger.focus();
+      await page.keyboard.press("Enter");
+      await page.getByRole("option", { name: "New arrival" }).click();
+      await outputHas(page, "tag=new");
+      await waitFocused(page, trigger);
+
+      await page.keyboard.press("Enter");
+      await listbox.waitFor();
+      await page.keyboard.press(key);
+      await page.keyboard.press("Escape");
+      await listbox.waitFor({ state: "hidden" });
+      await waitFocused(page, trigger);
+      await outputHas(page, "tag=new");
+
+      await page.keyboard.press(key);
+      await outputHas(page, "tag=null");
+      assert.isTrue(await isFocused(trigger));
+      assert.strictEqual(await listbox.count(), 0);
+    }
+  }, 60_000);
+});
+
 describe("NumberInput hasClear", () => {
   it("clears a typed value and focuses the input", async () => {
     const page = await open();
@@ -93,7 +121,26 @@ describe("Tokenizer endContent", () => {
   }, 60_000);
 });
 
+/** Taps as WebKit does, whose `click` is a plain `MouseEvent`. */
+const tapWithMouseClick = (element: Locator) =>
+  element.evaluate((node) => {
+    const init = { bubbles: true, cancelable: true, composed: true };
+    const pointer = { ...init, pointerId: 7, pointerType: "touch" };
+    node.dispatchEvent(new PointerEvent("pointerdown", pointer));
+    node.dispatchEvent(new PointerEvent("pointerup", pointer));
+    node.dispatchEvent(new MouseEvent("click", { ...init, detail: 1 }));
+  });
+
 describe("Tooltip touchTrigger", () => {
+  it("opens on a tap whose click has no pointer type", async () => {
+    const page = await open({ hasTouch: true });
+    const tooltip = page.locator(".astryx-tooltip", {
+      hasText: "Median of 12 runs",
+    });
+    await tapWithMouseClick(page.getByRole("button", { name: "Speed" }));
+    await tooltip.waitFor({ timeout: 2000 });
+  }, 60_000);
+
   it("opens on a tap, and closes on the next and on a tap elsewhere", async () => {
     const page = await open({ hasTouch: true });
     const trigger = page.getByRole("button", { name: "Speed" });
@@ -142,6 +189,12 @@ describe("Heading hasTruncateTooltip", () => {
     await tooltipOf(page).waitFor();
     await page.mouse.move(0, 0);
     await tooltipOf(page).waitFor({ state: "hidden" });
+  }, 60_000);
+
+  it("opens on a tap whose click has no pointer type", async () => {
+    const page = await open({ hasTouch: true });
+    await tapWithMouseClick(page.locator("h2").first());
+    await tooltipOf(page).waitFor({ timeout: 2000 });
   }, 60_000);
 
   it("opens on a tap and closes on the next", async () => {

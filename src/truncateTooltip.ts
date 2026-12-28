@@ -68,6 +68,8 @@ const WatchCutOffText = Mount.makeStream(
         : Stream.empty,
     );
     let wasOpen = false;
+    // WebKit reports a tap's `click` as a mouse's, so the press before it says.
+    let pressedWith = "";
     const on = <K extends keyof HTMLElementEventMap>(type: K) =>
       Stream.fromEventListener<HTMLElementEventMap[K]>(element, type);
     return Stream.mergeAll(
@@ -86,13 +88,16 @@ const WatchCutOffText = Mount.makeStream(
         ),
         // The press that ends in a tap closes an open tooltip as it lands.
         on("pointerdown").pipe(
-          Stream.map(() => {
+          Stream.map(({ pointerType }) => {
+            pressedWith = pointerType;
             wasOpen = node.childElementCount > 0;
             return hide;
           }),
         ),
         on("click").pipe(
-          Stream.filter((event) => event.pointerType === "touch" && !wasOpen),
+          Stream.filter(
+            ({ detail }) => detail > 0 && pressedWith === "touch" && !wasOpen,
+          ),
           Stream.map(() => show),
         ),
         on("focusin").pipe(

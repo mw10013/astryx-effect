@@ -25,8 +25,8 @@
  * draws on its `:focus-visible`.
  *
  * `hasClear`'s button lies over the box, which can't hold a button in a
- * button, and always returns focus to the trigger. The kit's trigger has no
- * key that clears it, where Astryx's takes Delete and Backspace.
+ * button, and always returns focus to the trigger. While it shows, Delete and
+ * Backspace on the closed trigger clear too, as in Astryx.
  *
  * Left out: `variant`s other than `input`; options' descriptions and icons,
  * dividers and sections; `hasSearch`, `startIcon`, `isLoading`; the
@@ -376,7 +376,8 @@ const Trigger = Html.ref("AstryxSelector.trigger", "button");
 
 /**
  * The kit's `Select` with `open` in its Model, which grants each request
- * and passes `Picked` on. Its parts are the kit's, and `clear`.
+ * and passes `Picked` on. Its parts are the kit's, `clear`, and
+ * `clearableTrigger`, the trigger while there is a value to clear.
  */
 const HeldSelect = Html.component({
   name: "AstryxSelector",
@@ -416,6 +417,18 @@ const HeldSelect = Html.component({
       parts: (select) => ({
         ...select,
         trigger: p.part(select.trigger, (b) => b.ref(Trigger)),
+        clearableTrigger: p.part(select.trigger, (b) =>
+          b
+            .ref(Trigger)
+            .on(
+              "keydown",
+              ({ key }) =>
+                !model.open && (key === "Delete" || key === "Backspace")
+                  ? SelectorMessage.PressedClearSelector()
+                  : undefined,
+              { preventDefault: true },
+            ),
+        ),
         clear: p.part("button", (b) =>
           b.on("click", SelectorMessage.PressedClearSelector()),
         ),
@@ -644,7 +657,7 @@ export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
             !isReadOnly;
           const box = withStyleX(
             withThemeProps(
-              select.trigger(
+              (showsClear ? select.clearableTrigger : select.trigger)(
                 member(
                   h.button
                     .attr("aria-label", name)
