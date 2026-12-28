@@ -13,7 +13,9 @@ import { Toolbar } from "astryx-effect/Toolbar.ts";
 import { Tooltip } from "astryx-effect/Tooltip.ts";
 import { VStack } from "astryx-effect/VStack.ts";
 import * as Schema from "effect/Schema";
+import * as Command from "effect/ui/Command";
 import * as Html from "effect/ui/html/Html";
+import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as Combobox from "effect/ui/kit/Combobox";
 import * as KitDrawer from "effect/ui/kit/Drawer";
 import * as UiSchema from "effect/ui/UiSchema";
@@ -90,6 +92,11 @@ const DIRECTORY: readonly Person[] = CONVERSATIONS.map(
 
 const PeopleField = Schema.Literals(["to", "cc", "bcc"]);
 type PeopleField = typeof PeopleField.Type;
+
+const FieldInput = Html.ref("TableInbox.people", "input");
+
+const focusOn = (field: PeopleField) =>
+  HtmlCommand.Focus.make({ ref: FieldInput.at(field) }).pipe(Command.asNoop);
 
 const FIELD_LABEL: Record<PeopleField, string> = {
   to: "Recipient",
@@ -182,8 +189,8 @@ export const Composer = Html.component({
       },
       Typed: ({ field, text }) =>
         $.evolve({ typed: (typed) => ({ ...typed, [field]: text }) }),
-      PressedCc: () => change({ hasCc: true }),
-      PressedBcc: () => change({ hasBcc: true }),
+      PressedCc: () => change({ hasCc: true }).run(focusOn("cc")),
+      PressedBcc: () => change({ hasBcc: true }).run(focusOn("bcc")),
       ChangedSubject: ({ subject }) => change({ subject }),
       ChangedBody: ({ body }) => change({ body }),
       // Demo only: replace this toast with the call that sends the message.
@@ -216,6 +223,7 @@ export const Composer = Html.component({
         label: FIELD_LABEL[field],
         isLabelHidden: true,
         hasAutoFocus: field === "to",
+        element: h.input.ref(FieldInput.at(field)),
         endContent: field === "to" && [
           !draft.hasCc &&
             Button(h, {

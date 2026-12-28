@@ -16,6 +16,7 @@ import { Icon } from "astryx-effect/Icon.ts";
 import { Layout, LayoutContent, LayoutHeader } from "astryx-effect/Layout.ts";
 import { ProgressBar } from "astryx-effect/ProgressBar.ts";
 import { makeSegmentedControl } from "astryx-effect/SegmentedControl.ts";
+import { Stack } from "astryx-effect/Stack.ts";
 import {
   pixel,
   proportional,
@@ -640,7 +641,11 @@ export const TableCollapsible = Html.component({
                 xstyle: styles.count,
               }),
             ),
-            HStack(h, { gap: 2, vAlign: "center" }).children(
+            Stack(h, {
+              direction: isCompact ? "vertical" : "horizontal",
+              gap: isCompact ? 0 : 2,
+              align: isCompact ? "end" : "center",
+            }).children(
               Text(h, { color: "secondary" }).children(group.summaryLabel),
               Text(h, { weight: "semibold", hasTabularNumbers: true }).children(
                 money(TOTALS[id]),
