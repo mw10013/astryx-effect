@@ -3,7 +3,7 @@
  * no code field, so its look comes from `TextInput`: each slot is a square of
  * `TextInput`'s box, with its height, border, radius, focus ring, hover,
  * status border and text, and the label, description and message are
- * `field.ts`'s.
+ * `fieldParts.ts`'s.
  *
  * The behavior is the kit's, as `effect/ui/kit/OTPField` and
  * `effect/ui/kit/Field` document it.
@@ -21,7 +21,7 @@ import {
   statusBoxStyles,
   TextField,
   wrapperStyles,
-} from "./field.ts";
+} from "./fieldParts.ts";
 import { elementOf, withStyleX, withThemeProps } from "./internal.ts";
 import {
   inputRowSizeStyles,

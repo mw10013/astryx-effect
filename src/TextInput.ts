@@ -34,7 +34,7 @@ import {
   TextField,
   withTextEntry,
   wrapperStyles,
-} from "./field.ts";
+} from "./fieldParts.ts";
 import type { InputGroupMember } from "./inputGroupMember.ts";
 import {
   elementOf,

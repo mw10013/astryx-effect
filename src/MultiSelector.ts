@@ -3,7 +3,7 @@
 /**
  * Astryx's `MultiSelector`: the kit's `Select` with `multiple`, or with
  * `hasSearch` the kit's `Combobox` with `multiple` and `inputInPopup`, inside
- * `field.ts`'s field, with the look of Astryx 0.7.35
+ * `fieldParts.ts`'s field, with the look of Astryx 0.7.35
  * `MultiSelector/MultiSelector.tsx`, `Field/PanelSearchInput.tsx`,
  * `Field/inputStyles.stylex.ts` and `Popover/usePopover.tsx`. Each row draws
  * `CheckboxInput`'s box, inert, and a badge is a `Badge`.
@@ -57,7 +57,7 @@ import {
   statusBoxStyles,
   TextField,
   wrapperStyles,
-} from "./field.ts";
+} from "./fieldParts.ts";
 import type { Glyph } from "./glyph.ts";
 import { Icon } from "./Icon.ts";
 import type { IconName } from "./icons.ts";
@@ -462,7 +462,7 @@ const surfaceStyles = stylex.create({
   },
 });
 
-// The bordered box's `:focus-within` look, from `field.ts`'s
+// The bordered box's `:focus-within` look, from `fieldParts.ts`'s
 // `wrapperStyles`, while the list is open. Astryx keeps focus on its trigger
 // while its list is open; the kit's select moves it into the popover, whose
 // focus the box's `:focus-within` does not see.

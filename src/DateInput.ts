@@ -2,7 +2,7 @@
 
 /**
  * Astryx's `DateInput`, its typed field for a fine pointer: the kit's
- * `DatePicker` inside `field.ts`'s field, with the look of Astryx 0.7.35
+ * `DatePicker` inside `fieldParts.ts`'s field, with the look of Astryx 0.7.35
  * `DateInput/DateInput.tsx`. `Calendar.ts` draws the popover's calendar.
  *
  * The behavior is the kit's, as `effect/ui/kit/DatePicker` documents it. The
@@ -47,7 +47,7 @@ import {
   statusBoxStyles,
   TextField,
   wrapperStyles,
-} from "./field.ts";
+} from "./fieldParts.ts";
 import { Icon } from "./Icon.ts";
 import type { InputGroupMember } from "./inputGroupMember.ts";
 import {

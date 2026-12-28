@@ -2,7 +2,7 @@
 
 /**
  * Astryx's `DateRangeInput`, its field for a fine pointer: the kit's
- * `Popover` around its `RangeCalendar` inside `field.ts`'s field, with the
+ * `Popover` around its `RangeCalendar` inside `fieldParts.ts`'s field, with the
  * look of Astryx 0.7.35 `DateRangeInput/DateRangeInput.tsx`. `Calendar.ts`
  * draws the popover's calendar.
  *
@@ -57,7 +57,7 @@ import {
   statusBoxStyles,
   TextField,
   wrapperStyles,
-} from "./field.ts";
+} from "./fieldParts.ts";
 import { Icon } from "./Icon.ts";
 import {
   elementOf,

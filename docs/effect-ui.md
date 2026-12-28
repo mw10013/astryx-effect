@@ -60,7 +60,7 @@ Citations are paths from the root of the Effect checkout at commit `41ae3ce37fa4
 ### Ids and keys
 
 - For an id that the kit does not make, use `h.id(name, key)`. The same instance, name and key always give the same id, on the server and in the browser. `packages/effect/src/ui/View.ts:1342-1348`
-- Give each repeated target its own stable key: the caller's `key`, then the row's value. Two fields can have the same label, so a label is only the fallback. `packages/effect/src/ui/kit/Tabs.ts:945-946`, `src/field.ts`
+- Give each repeated target its own stable key: the caller's `key`, then the row's value. Two fields can have the same label, so a label is only the fallback. `packages/effect/src/ui/kit/Tabs.ts:945-946`, `src/fieldParts.ts`
 - If the name is a string, set `aria-label`. It needs no id. `src/List.ts`, `src/SideNavSection.ts`
 - Two children of one component with the same key under one parent fail that parent's render. Wrapping each in its own element does not help. `packages/effect/test/ui/DuplicatePaths.test.ts:76-96`
 

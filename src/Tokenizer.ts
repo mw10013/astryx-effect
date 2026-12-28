@@ -2,7 +2,7 @@
 
 /**
  * Astryx's `Tokenizer`: the kit's `Combobox` with `multiple` and its chips,
- * inside `field.ts`'s field, with the look of Astryx 0.7.35
+ * inside `fieldParts.ts`'s field, with the look of Astryx 0.7.35
  * `Tokenizer/Tokenizer.tsx`. Each pick is a `Token`, and the input and the
  * list are `Typeahead`'s.
  *
@@ -33,7 +33,7 @@ import {
   statusBoxStyles,
   TextField,
   wrapperStyles,
-} from "./field.ts";
+} from "./fieldParts.ts";
 import type { Glyph } from "./glyph.ts";
 import { Icon } from "./Icon.ts";
 import type { IconName } from "./icons.ts";

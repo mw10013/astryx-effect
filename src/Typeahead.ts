@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `Typeahead`: the kit's `Combobox` inside `field.ts`'s field, with
+ * Astryx's `Typeahead`: the kit's `Combobox` inside `fieldParts.ts`'s field, with
  * the look of Astryx 0.7.35 `Typeahead/Typeahead.tsx`,
  * `Typeahead/BaseTypeahead.tsx`, `Typeahead/TypeaheadItem.tsx`,
  * `Field/InputClearButton.tsx` and `Popover/usePopover.tsx`.
@@ -43,7 +43,7 @@ import {
   statusBoxStyles,
   TextField,
   wrapperStyles,
-} from "./field.ts";
+} from "./fieldParts.ts";
 import type { Glyph } from "./glyph.ts";
 import { Icon } from "./Icon.ts";
 import type { InputGroupMember } from "./inputGroupMember.ts";

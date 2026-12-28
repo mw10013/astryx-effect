@@ -37,7 +37,7 @@ import {
   type FieldLookProps,
   type GroupFieldControl,
   TextField,
-} from "./field.ts";
+} from "./fieldParts.ts";
 import { indicatorScope } from "./indicatorMarkers.stylex";
 import {
   elementOf,

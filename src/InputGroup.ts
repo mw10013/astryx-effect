@@ -21,7 +21,7 @@ import type * as Html from "effect/ui/html/Html";
 import type * as Field from "effect/ui/kit/Field";
 import type * as View from "effect/ui/View";
 
-import { type FieldLookProps, TextField } from "./field.ts";
+import { type FieldLookProps, TextField } from "./fieldParts.ts";
 import {
   INPUT_GROUP_ITEM,
   type InputGroupMember,

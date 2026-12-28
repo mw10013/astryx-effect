@@ -29,7 +29,11 @@ import type * as Field from "effect/ui/kit/Field";
 import * as KitSlider from "effect/ui/kit/Slider";
 import type * as View from "effect/ui/View";
 
-import { type FieldControl, type FieldLookProps, TextField } from "./field.ts";
+import {
+  type FieldControl,
+  type FieldLookProps,
+  TextField,
+} from "./fieldParts.ts";
 import {
   elementOf,
   type ElementOf,

@@ -14,7 +14,7 @@
 import { borderVars, radiusVars } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
 
-import type { FieldControl } from "./field.ts";
+import type { FieldControl } from "./fieldParts.ts";
 
 export type InputGroupSize = "sm" | "md" | "lg";
 
