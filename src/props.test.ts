@@ -235,8 +235,9 @@ const PORTS = [
     name: "TopNav",
     file: "TopNav.ts",
     args: "unknown",
-    // Astryx's TopNav reads its render mode from its AppShell's context.
-    unlisted: ["renderMode"],
+    // Astryx's TopNav reads its render mode from its AppShell's context, and
+    // its mega menus find it in the page.
+    unlisted: ["renderMode", "id"],
   },
   // Astryx's `logoLabel`, which its CLI page leaves out.
   {
@@ -535,6 +536,27 @@ const PORTS = [
     file: "TopNavMenu.ts",
     lookProps: "TopNavMenuLookProps",
     unlisted: ["xstyle"],
+  },
+  {
+    name: "TopNavMegaMenu",
+    file: "TopNavMegaMenu.ts",
+    lookProps: "TopNavMegaMenuLookProps",
+    args: "unknown",
+    // Astryx's menu reads its TopNav's render mode from context.
+    unlisted: ["xstyle", "renderMode"],
+  },
+  {
+    name: "TopNavMegaMenuItem",
+    file: "TopNavMegaMenuItem.ts",
+    args: "unknown",
+    // Astryx's item reads its panel from context.
+    unlisted: ["xstyle", "panel"],
+  },
+  {
+    name: "TopNavMegaMenuFeaturedCard",
+    file: "TopNavMegaMenuFeaturedCard.ts",
+    args: "unknown",
+    unlisted: ["xstyle", "panel", "onLinkPress"],
   },
   { name: "Toast", file: "Toast.ts", args: "unknown" },
   {

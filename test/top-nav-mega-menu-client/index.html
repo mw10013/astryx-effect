@@ -1,0 +1,61 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Top nav mega menu</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import { TopNav } from "../../src/TopNav.ts";
+      import { TopNavMegaMenu } from "../../src/TopNavMegaMenu.ts";
+      import { TopNavMegaMenuFeaturedCard } from "../../src/TopNavMegaMenuFeaturedCard.ts";
+      import { TopNavMegaMenuItem } from "../../src/TopNavMegaMenuItem.ts";
+      import { mount } from "../mount.ts";
+
+      const renderMode =
+        new URLSearchParams(location.search).get("renderMode") ?? "default";
+
+      const Nav = Html.component({
+        name: "Nav",
+        model: Schema.Struct({}),
+        message: UiSchema.TaggedEnum({ Pressed: {} }),
+      }).make({
+        init: () => ({}),
+        update: ($) => $.model,
+        view: (h) => {
+          const navId = h.id("nav");
+          return TopNav(h, {
+            id: navId,
+            renderMode,
+            startContent: [
+              ["Shop", "Womenswear", "Shop the edit"],
+              ["Brands", "Aether", "Discover the label"],
+            ].map(([label, title, linkLabel]) =>
+              TopNavMegaMenu(h, {
+                label,
+                anchor: navId,
+                renderMode,
+                items: (panel) =>
+                  TopNavMegaMenuItem(h, { panel, title, href: "#item" }),
+                featured: (panel) =>
+                  TopNavMegaMenuFeaturedCard(h, {
+                    panel,
+                    title: "Featured",
+                    linkLabel,
+                    linkHref: "#featured",
+                  }),
+              }),
+            ),
+          });
+        },
+      });
+      mount(Nav);
+    </script>
+  </body>
+</html>
