@@ -4,7 +4,7 @@ import { Badge } from "astryx-effect/Badge.ts";
 import { Button, type ButtonVariant } from "astryx-effect/Button.ts";
 import { Card } from "astryx-effect/Card.ts";
 import { Center } from "astryx-effect/Center.ts";
-import { CodeBlock } from "astryx-effect/CodeBlock.ts";
+import { CodeBlock, CopyCode } from "astryx-effect/CodeBlock.ts";
 import { Divider } from "astryx-effect/Divider.ts";
 import { svg } from "astryx-effect/glyph.ts";
 import { Heading } from "astryx-effect/Heading.ts";
@@ -20,6 +20,7 @@ import { Text } from "astryx-effect/Text.ts";
 import { showToast, ToastProvider } from "astryx-effect/Toast.ts";
 import { VStack } from "astryx-effect/VStack.ts";
 import * as Schema from "effect/Schema";
+import * as Command from "effect/ui/Command";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlSubscription from "effect/ui/html/HtmlSubscription";
 import * as UiSchema from "effect/ui/UiSchema";
@@ -57,6 +58,7 @@ const BEST_PRACTICES = [
 ];
 
 const ExampleId = Schema.Literals(["semantics", "badge"]);
+const CopyStatus = Schema.Literals(["idle", "copied", "failed"]);
 
 interface Example {
   readonly id: typeof ExampleId.Type;
@@ -129,6 +131,8 @@ const styles = stylex.create({
 const DocumentationDesignMessage = UiSchema.TaggedEnum({
   ChangedViewport: { isNarrow: Schema.Boolean },
   SelectedExampleTab: { example: ExampleId, tab: ExampleTab },
+  PressedCopy: { example: ExampleId, code: Schema.String },
+  ChangedCopyStatus: { example: ExampleId, status: CopyStatus },
   PressedDemoAction: { action: DemoAction },
 });
 
@@ -139,6 +143,7 @@ export const DocumentationDesign = Html.component({
     // reads well at every width, and the browser then reports its own.
     isNarrow: Schema.Boolean,
     exampleTabs: Schema.Struct({ semantics: ExampleTab, badge: ExampleTab }),
+    copied: Schema.Struct({ example: ExampleId, status: CopyStatus }),
   }),
   message: DocumentationDesignMessage,
 }).make({
@@ -148,11 +153,22 @@ export const DocumentationDesign = Html.component({
       semantics: "description" as const,
       badge: "description" as const,
     },
+    copied: { example: "semantics" as const, status: "idle" as const },
   }),
   update: {
     ChangedViewport: ($, { isNarrow }) => $.evolve({ isNarrow }),
     SelectedExampleTab: ($, { example, tab }) =>
       $.evolve({ exampleTabs: { ...$.model.exampleTabs, [example]: tab } }),
+    PressedCopy: ($, { example, code }) =>
+      $.run(
+        CopyCode.make({ code }).pipe(
+          Command.map((status) =>
+            DocumentationDesignMessage.ChangedCopyStatus({ example, status }),
+          ),
+        ),
+      ),
+    ChangedCopyStatus: ($, { example, status }) =>
+      $.evolve({ copied: { example, status } }),
     // Demo only: replace this toast with the call that performs the action.
     PressedDemoAction: ($, { action }) =>
       $.send(
@@ -254,7 +270,17 @@ export const DocumentationDesign = Html.component({
             ),
             model.exampleTabs[id] === "description"
               ? Text(h, { type: "body" }).children(description)
-              : CodeBlock(h, { code, language: "tsx", width: "100%" }),
+              : CodeBlock(h, {
+                  code,
+                  language: "tsx",
+                  width: "100%",
+                  onCopyPress: DocumentationDesignMessage.PressedCopy({
+                    example: id,
+                    code,
+                  }),
+                  copyStatus:
+                    model.copied.example === id ? model.copied.status : "idle",
+                }),
           ),
         ),
       );
