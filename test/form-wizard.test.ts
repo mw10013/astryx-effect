@@ -12,8 +12,7 @@ import { viewHost } from "./view.ts";
 
 const button = (name: string) => HtmlLocator.role("button", { name });
 const textbox = (name: string) => HtmlLocator.role("textbox", { name });
-/** A required field, whose name ends in its marker. */
-const required = (label: string) =>
+const requiredTextbox = (label: string) =>
   HtmlLocator.role("textbox", {
     name: new RegExp(`^${label}.*Required$`, "u"),
   });
@@ -29,7 +28,7 @@ describe("form-wizard", () => {
   it.effect("holds an invalid step, then walks to the end", () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(Page, {});
-      yield* play.type(required("Workspace name"), "");
+      yield* play.type(requiredTextbox("Workspace name"), "");
       yield* play.expect(Locator.text("Enter a name")).toBeAbsent();
       yield* play.click(button("Next"));
       yield* play.expect(heading("Workspace details")).toExist();
@@ -37,11 +36,11 @@ describe("form-wizard", () => {
         .expect(Locator.text("Enter a name for the workspace."))
         .toExist();
 
-      yield* play.type(required("Workspace name"), "Acme");
-      yield* play.submit(required("Workspace name"));
+      yield* play.type(requiredTextbox("Workspace name"), "Acme");
+      yield* play.submit(requiredTextbox("Workspace name"));
       yield* play.expect(heading("Invite your team")).toBeFocused();
       yield* play.click(button("Back"));
-      yield* play.expect(required("Workspace name")).toHaveValue("Acme");
+      yield* play.expect(requiredTextbox("Workspace name")).toHaveValue("Acme");
 
       yield* play.click(button("Next"));
       yield* play.click(button("Next"));
@@ -78,7 +77,7 @@ describe("form-wizard", () => {
   it.effect("sends the last step back to one the stepper passed over", () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(Page, {});
-      yield* play.type(required("Workspace name"), "");
+      yield* play.type(requiredTextbox("Workspace name"), "");
       yield* play.click(button("Go to step 4: Review"));
       yield* play.expect(Locator.text("1 step needs attention")).toExist();
       yield* play.click(checkbox(TERMS));
@@ -90,7 +89,7 @@ describe("form-wizard", () => {
 
 describe("form-wizard-dialog", () => {
   const Page = viewHost((h) => h.div.children(dialogWizard.render(h)));
-  const name = required("Report name");
+  const name = requiredTextbox("Report name");
 
   it.effect("holds an invalid step, then schedules the report", () =>
     Effect.gen(function* () {
@@ -111,7 +110,7 @@ describe("form-wizard-dialog", () => {
       yield* play.click(button("Continue"));
       yield* play.click(button("Continue"));
       yield* play.expect(Locator.text("Pick a start date.")).toExist();
-      const firstRun = required("First run");
+      const firstRun = requiredTextbox("First run");
       yield* play.type(firstRun, "12/01/2026");
       yield* play.keydown(firstRun, "Enter");
       yield* play.click(button("Continue"));

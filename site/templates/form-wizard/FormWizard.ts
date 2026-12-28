@@ -44,19 +44,12 @@ import type * as View from "effect/ui/View";
 const NARROW_QUERY = "(max-width: 640px)";
 
 const styles = stylex.create({
-  // The form adds only its submit: the layout fills the page as if it were
-  // not there.
   form: { display: "contents" },
-  // Takes focus on a step change only to be read out, so it draws no ring.
-  stepHeading: { outlineStyle: "none" },
-  // Both footer zones start from no width, so the step counter stays centered
-  // whatever the buttons say.
+  focusWithoutRing: { outlineStyle: "none" },
   footerZone: { flexBasis: 0 },
-  // On a phone the buttons move to a line of their own instead of shrinking.
   footerActions: { minWidth: "fit-content" },
 });
 
-/** The fields `validate` checks. */
 type CheckedField = "name" | "slug" | "invites" | "seats" | "terms";
 type Errors = Readonly<Record<CheckedField, string | undefined>>;
 
@@ -243,8 +236,7 @@ const Message = FormWizardMessage;
 const Model = Schema.Struct({
   isNarrow: Schema.Boolean,
   step: Step,
-  // The steps the user has tried to leave: only these show their errors.
-  attempted: Schema.Array(Step),
+  attemptedSteps: Schema.Array(Step),
   name: Schema.String,
   slug: Schema.String,
   region: Select.SelectValue,
@@ -298,7 +290,6 @@ const seatsError = (model: Model) => {
   return undefined;
 };
 
-/** The one copy of the rules: it gates Next, tints the steps and fills the review. */
 const validate = (model: Model): Errors => {
   const invalidEmails = parseEmails(model.invites).filter(
     (email) => !EMAIL_PATTERN.test(email),
@@ -321,9 +312,8 @@ const validate = (model: Model): Errors => {
 const stepErrors = (errors: Errors, step: Step) =>
   STEPS[step].fields.flatMap((field) => errors[field] ?? []);
 
-/** The errors of a step the user has tried to leave. */
 const shownErrors = (model: Model, step: Step) =>
-  model.attempted.includes(step) ? stepErrors(validate(model), step) : [];
+  model.attemptedSteps.includes(step) ? stepErrors(validate(model), step) : [];
 
 const stepBeside = (step: Step, offset: 1 | -1) =>
   Step.literals[Step.literals.indexOf(step) + offset];
@@ -649,7 +639,7 @@ export const FormWizard = Html.component({
   init: () => ({
     isNarrow: false,
     step: "workspace" as const,
-    attempted: [],
+    attemptedSteps: [],
     name: "Northwind Robotics",
     slug: "northwind-robotics",
     region: "us-east",
@@ -679,20 +669,21 @@ export const FormWizard = Html.component({
       const { step } = $.model;
       const errors = validate($.model);
       const isBroken = (other: Step) => stepErrors(errors, other).length > 0;
-      const attempted = Arr.union($.model.attempted, [step]);
+      const attemptedSteps = Arr.union($.model.attemptedSteps, [step]);
       // `Form` moves focus to the first invalid field.
-      if (isBroken(step)) return $.evolve({ attempted: () => attempted });
+      if (isBroken(step))
+        return $.evolve({ attemptedSteps: () => attemptedSteps });
       const next = stepBeside(step, 1);
       if (next !== undefined)
-        return $.evolve({ step: next, attempted: () => attempted }).run(
-          focusHeading,
-        );
-      // A step passed over with the stepper can still be broken.
+        return $.evolve({
+          step: next,
+          attemptedSteps: () => attemptedSteps,
+        }).run(focusHeading);
       const broken = Step.literals.find(isBroken);
       if (broken !== undefined)
         return $.evolve({
           step: broken,
-          attempted: () => Arr.union(attempted, [broken]),
+          attemptedSteps: () => Arr.union(attemptedSteps, [broken]),
         });
       // Demo only: replace this toast with the call that performs the action.
       return $.send(
@@ -703,17 +694,16 @@ export const FormWizard = Html.component({
         }),
       );
     },
-    // Any step is reachable, and moving forward counts as trying to leave.
     PressedStep: ($, { step }) => {
-      const { step: from, attempted } = $.model;
+      const { step: from, attemptedSteps } = $.model;
       const isForward =
         Step.literals.indexOf(step) > Step.literals.indexOf(from);
       return $.evolve({
         step,
-        attempted: () => (isForward ? Arr.union(attempted, [from]) : attempted),
+        attemptedSteps: () =>
+          isForward ? Arr.union(attemptedSteps, [from]) : attemptedSteps,
       }).run(focusHeading);
     },
-    // Skipping declines the step, so it clears what the step would send.
     PressedSkip: ($) =>
       $.evolve({ step: "plan" as const, invites: "", inviteNote: "" }).run(
         focusHeading,
@@ -738,7 +728,7 @@ export const FormWizard = Html.component({
     const { heading, description, isOptional } = STEPS[step];
     const activeStep = Step.literals.indexOf(step);
     const previous = stepBeside(step, -1);
-    const isAttempted = model.attempted.includes(step);
+    const isAttempted = model.attemptedSteps.includes(step);
     const errors = validate(model);
 
     const header = LayoutHeader(
@@ -831,7 +821,7 @@ export const FormWizard = Html.component({
                 .children(
                   VStack(h, { gap: 5 }).children(
                     VStack(h, { gap: 1 }).children(
-                      Heading(h, { level: 2, xstyle: styles.stepHeading })
+                      Heading(h, { level: 2, xstyle: styles.focusWithoutRing })
                         .ref(StepHeading)
                         .attr("tabindex", "-1")
                         .children(heading),

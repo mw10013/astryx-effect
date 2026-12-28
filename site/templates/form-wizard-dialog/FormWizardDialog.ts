@@ -49,14 +49,10 @@ import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
 const styles = stylex.create({
-  // The form adds only its submit: the layout fills the dialog as if it were
-  // not there.
   form: { display: "contents" },
-  // Takes focus on a step change only to be read out, so it draws no ring.
-  stepPanel: { outlineStyle: "none" },
+  focusWithoutRing: { outlineStyle: "none" },
 });
 
-/** The fields `validate` checks. */
 type CheckedField = "name" | "sections" | "time" | "startDate" | "recipients";
 type Errors = Readonly<Record<CheckedField, string | undefined>>;
 
@@ -161,8 +157,7 @@ const Model = Schema.Struct({
   ),
   open: Schema.Boolean,
   step: Step,
-  // The steps the user has tried to leave: only these show their errors.
-  attempted: Schema.Array(Step),
+  attemptedSteps: Schema.Array(Step),
   name: Schema.String,
   dataset: Select.SelectValue,
   sections: Schema.Array(Schema.String),
@@ -180,7 +175,7 @@ type Model = typeof Model.Type;
 
 const NEW_DRAFT: Omit<Model, "reports" | "open"> = {
   step: "report",
-  attempted: [],
+  attemptedSteps: [],
   name: "",
   dataset: "pipeline",
   sections: ["summary", "charts"],
@@ -213,9 +208,8 @@ const stepErrors = (model: Model, step: Step) => {
   return STEPS[step].fields.flatMap((field) => errors[field] ?? []);
 };
 
-/** The errors of a step the user has tried to leave. */
 const shownErrors = (model: Model, step: Step) =>
-  model.attempted.includes(step) ? stepErrors(model, step) : [];
+  model.attemptedSteps.includes(step) ? stepErrors(model, step) : [];
 
 const stepBeside = (step: Step, offset: 1 | -1) =>
   Step.literals[Step.literals.indexOf(step) + offset];
@@ -474,15 +468,16 @@ export const FormWizardDialog = Html.component({
     ToggledSkipEmpty: ($, { checked }) => $.evolve({ skipEmpty: checked }),
     SubmittedStep: ($) => {
       const { step } = $.model;
-      const attempted = Arr.union($.model.attempted, [step]);
+      const attemptedSteps = Arr.union($.model.attemptedSteps, [step]);
       // `Form` moves focus to the first invalid field.
       if (stepErrors($.model, step).length > 0)
-        return $.evolve({ attempted: () => attempted });
+        return $.evolve({ attemptedSteps: () => attemptedSteps });
       const next = stepBeside(step, 1);
       if (next !== undefined)
-        return $.evolve({ step: next, attempted: () => attempted }).run(
-          focusStep,
-        );
+        return $.evolve({
+          step: next,
+          attemptedSteps: () => attemptedSteps,
+        }).run(focusStep);
       const report = { name: $.model.name.trim(), runs: runsOf($.model) };
       return $.evolve({
         open: false,
@@ -501,7 +496,7 @@ export const FormWizardDialog = Html.component({
   view: (h, model) => {
     const { step } = model;
     const errors = validate(model);
-    const isAttempted = model.attempted.includes(step);
+    const isAttempted = model.attemptedSteps.includes(step);
     const problems = shownErrors(model, step).length;
 
     const wizard = (dialog: DialogParts) =>
@@ -513,7 +508,6 @@ export const FormWizardDialog = Html.component({
             .children(
               Layout(h, {
                 padding: 4,
-                // Both header rows stay pinned while a long step scrolls.
                 header: [
                   DialogHeader(h, dialog, {
                     title: "Schedule a report",
@@ -544,7 +538,7 @@ export const FormWizardDialog = Html.component({
                 content: LayoutContent(h, {
                   role: "group",
                   label: STEPS[step].label,
-                  xstyle: styles.stepPanel,
+                  xstyle: styles.focusWithoutRing,
                 })
                   .key(step)
                   .ref(StepPanel)
@@ -632,7 +626,6 @@ export const FormWizardDialog = Html.component({
               props: {
                 open: model.open,
                 id: "schedule-report",
-                // A stray press outside can't discard a half-finished flow.
                 disablePointerDismissal: true,
               },
               onEmit: {
