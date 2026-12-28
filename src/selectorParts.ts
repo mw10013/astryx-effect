@@ -27,7 +27,7 @@ import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as KitCombobox from "effect/ui/kit/Combobox";
 import * as KitSelect from "effect/ui/kit/Select";
 import * as UiSchema from "effect/ui/UiSchema";
-import type * as View from "effect/ui/View";
+import * as View from "effect/ui/View";
 
 import { clearButton } from "./clearButton.ts";
 import { Divider } from "./Divider.ts";
@@ -273,11 +273,11 @@ const dataOf = <O extends OptionData>(
 ): readonly (O | OptionData)[] =>
   typeof entry === "string"
     ? [{ value: entry }]
-    : "type" in entry
-      ? entry.type === "section"
+    : "value" in entry
+      ? [entry]
+      : entry.type === "section"
         ? entry.options
-        : []
-      : [entry];
+        : [];
 
 export const optionsOf = <O extends OptionData>(
   listed: readonly SelectorListed<O>[],
@@ -500,6 +500,14 @@ export const makeHeldSelector = (name: string, multiple: boolean) =>
             parts: (combobox) => ({
               ...combobox,
               ...own,
+              clear:
+                multiple && canClear
+                  ? View.wrapPart(
+                      combobox.clear,
+                      <B extends View.PartTarget<"button">>(element: B) =>
+                        combobox.clear({ element }),
+                    )
+                  : own.clear,
               trigger: p.part(combobox.trigger, (b) => b.ref(Trigger)),
               input: p.part(combobox.input, (b) => b.ref(SearchInput)),
               itemText: p.part("div", (b) => b),
@@ -675,10 +683,11 @@ export const selectorRows = <M, O extends OptionData>(
   let pendingDivider: View.Content<M> | false = false;
   options.listed.forEach((entry, index) => {
     const key = String(index);
-    const typed = typeof entry !== "string" && "type" in entry && entry;
+    const typed = typeof entry !== "string" && !("value" in entry) && entry;
     if (typed !== false && typed.type === "divider") {
       pendingDivider =
         drawn.length > 0 &&
+        parts.query === "" &&
         Divider(h, { xstyle: selectorListStyles.divider })
           .attr("aria-hidden", "true")
           .key(`divider-${key}`);

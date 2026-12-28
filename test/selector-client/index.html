@@ -92,6 +92,15 @@
                   element: trigger(h.button),
                 }),
             }),
+            selector("Named food", {
+              renderTrigger: ({ selected, trigger }) => {
+                const label = `Pick: ${selected?.label ?? "none"}`;
+                return Button(h, {
+                  label,
+                  element: trigger(h.button),
+                }).attr("aria-label", label);
+              },
+            }),
             selector("Loading food", { isLoading: true, props: { items: [] } }),
             selector("No food", {
               emptyText: "The pantry is bare",

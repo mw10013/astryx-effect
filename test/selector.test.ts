@@ -97,6 +97,11 @@ describe("Selector", () => {
       "Carrot",
     ]);
 
+    assert.strictEqual(
+      await page.getByRole("listbox").locator(".astryx-divider").count(),
+      0,
+    );
+
     await search.pressSequentially("zz");
     await status.filter({ hasText: "No results found" }).waitFor();
     await page.getByRole("button", { name: "Clear Search options" }).click();
@@ -120,7 +125,7 @@ describe("Selector", () => {
     await outputIs(page, "food=");
   }, 60_000);
 
-  it("hangs off a button of the caller's own, named by the label", async () => {
+  it("hangs off a button of the caller's own, named by the label unless it names itself", async () => {
     const page = await open();
     const trigger = triggerOf(page, "Own food");
     assert.strictEqual(await trigger.textContent(), "Nothing, closed");
@@ -135,6 +140,7 @@ describe("Selector", () => {
     await outputIs(page, "food=apple");
     await focused(page, trigger);
     assert.strictEqual(await trigger.textContent(), "Apple, closed");
+    await triggerOf(page, "Pick: Apple").waitFor();
   }, 60_000);
 
   it("shows its list from the start, but not while read-only", async () => {

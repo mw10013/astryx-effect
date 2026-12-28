@@ -374,7 +374,7 @@ export interface SelectorTriggerParts {
   readonly open: boolean;
   /** The picked option. */
   readonly selected: SelectorItem | undefined;
-  /** Turns the caller's button into the selector's trigger, named by `label`. */
+  /** Turns the caller's button into the selector's trigger, named by `label` unless it names itself. */
   readonly trigger: HeldSelectorParts["trigger"];
 }
 
@@ -402,9 +402,11 @@ export interface SelectorLookProps<M> extends FieldLookProps {
   readonly indicatorPosition?: SelectorIndicatorPosition | undefined;
   /**
    * Draws a button of the caller's own with the selector's `trigger` part, in
-   * place of the field and its box, with the list beside it. The part names
-   * the button by `label` and carries the field's state. The other props of
-   * the field and its box draw nothing.
+   * place of the field and its box, with the list beside it. A button
+   * with neither `aria-label` nor `aria-labelledby` is named by `label`: a
+   * combobox takes no name from its text, so give the button the text it
+   * shows as its `aria-label`. The other props of the field and its box draw
+   * nothing.
    */
   readonly renderTrigger?:
     | ((select: SelectorTriggerParts) => View.Input<M>)
@@ -675,7 +677,7 @@ const popupLayer = <M>(
     );
 };
 
-const triggerNamedByLabel = (
+const triggerWithFieldState = (
   parts: HeldSelectorParts,
   state: {
     readonly label: string;
@@ -689,7 +691,11 @@ const triggerNamedByLabel = (
       (parts.trigger(element) as unknown as ElementOf<never, "button">).forward(
         (node) =>
           node.attrs({
-            "aria-label": state.label,
+            "aria-label":
+              node.elementAttrs["aria-label"] ??
+              (node.elementAttrs["aria-labelledby"] === undefined
+                ? state.label
+                : undefined),
             "aria-busy": state.isLoading ? "true" : undefined,
             "aria-invalid": state.isInvalid ? "true" : undefined,
           }),
@@ -879,7 +885,7 @@ export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
             renderTrigger({
               open: parts.open,
               selected: picked,
-              trigger: triggerNamedByLabel(parts, {
+              trigger: triggerWithFieldState(parts, {
                 label: options.label,
                 isLoading: options.isLoading === true,
                 isInvalid: invalid === true,

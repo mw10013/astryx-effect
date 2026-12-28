@@ -29,11 +29,13 @@ export const SelectorTrigger = Html.component({
       onEmit: {
         Picked: ({ value }) => SelectorTriggerMessage.PickedOrder({ value }),
       },
-      renderTrigger: ({ selected, trigger }) =>
-        Button(h, {
-          label: `Sort: ${selected?.label ?? "none"}`,
+      renderTrigger: ({ selected, trigger }) => {
+        const label = `Sort: ${selected?.label ?? "none"}`;
+        return Button(h, {
+          label,
           variant: "secondary",
           element: trigger(h.button),
-        }),
+        }).attr("aria-label", label);
+      },
     }),
 });
