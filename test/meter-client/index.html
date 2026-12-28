@@ -1,0 +1,45 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Meter</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { Meter } from "../../src/Meter.ts";
+      import { ProgressBar } from "../../src/ProgressBar.ts";
+      import { mount } from "../mount.ts";
+
+      const look = {
+        label: "Storage",
+        hasValueLabel: true,
+        variant:
+          new URLSearchParams(location.search).get("variant") ?? undefined,
+        marks: [{ value: 5, label: "Free plan" }],
+        props: { value: 12, max: 16, valueText: "12 of 16 GB" },
+      };
+
+      const Page = Html.component({
+        name: "Page",
+        model: Schema.Null,
+        message: Schema.Never,
+      }).make({
+        init: () => null,
+        update: ($) => $.model,
+        view: (h) =>
+          h.div.children(
+            h.section.children(Meter(h, look)),
+            h.section.children(ProgressBar(h, look)),
+          ),
+      });
+      mount(Page);
+    </script>
+  </body>
+</html>

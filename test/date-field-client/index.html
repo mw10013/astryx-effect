@@ -1,0 +1,71 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>DateField</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as DateTime from "effect/DateTime";
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { DateField } from "../../src/DateField.ts";
+      import { TextInput } from "../../src/TextInput.ts";
+      import { mount } from "../mount.ts";
+
+      const search = new URLSearchParams(location.search);
+      const status = search.get("status");
+      const look = {
+        size: search.get("size") ?? undefined,
+        description: "Say which",
+        status:
+          status === null ? undefined : { type: status, message: "Look again" },
+        error: "Wrong",
+      };
+      const state = {
+        invalid: search.has("invalid"),
+        disabled: search.has("disabled"),
+      };
+
+      const Day = Schema.NullOr(Schema.DateTimeUtc);
+      const Message = UiSchema.TaggedEnum({ Committed: { date: Day } });
+
+      const Page = Html.component({
+        name: "Page",
+        model: Schema.Struct({ date: Day }),
+        message: Message,
+      }).make({
+        init: () => ({ date: null }),
+        update: ($, { date }) => $.evolve({ date: () => date }),
+        view: (h, model) =>
+          h.form.children(
+            DateField(h, {
+              ...look,
+              key: "date",
+              label: "Birth date",
+              props: { ...state, value: model.date, name: "birth-date" },
+              onEmit: { Committed: ({ date }) => Message.Committed({ date }) },
+            }),
+            TextInput(h, {
+              ...look,
+              key: "name",
+              label: "Name",
+              props: { ...state, value: "" },
+            }),
+            h.output.children(
+              model.date === null
+                ? "none"
+                : DateTime.formatIsoDateUtc(model.date),
+            ),
+          ),
+      });
+      mount(Page);
+    </script>
+  </body>
+</html>

@@ -12,8 +12,10 @@ import * as Locator from "effect/ui/testing/Locator";
 import * as TestHost from "effect/ui/testing/TestHost";
 import type * as View from "effect/ui/View";
 
+import { Autocomplete } from "#astryx-effect/Autocomplete.ts";
 import { CheckboxInput } from "#astryx-effect/CheckboxInput.ts";
 import { CheckboxList } from "#astryx-effect/CheckboxList.ts";
+import { DateField } from "#astryx-effect/DateField.ts";
 import { DateInput } from "#astryx-effect/DateInput.ts";
 import { DateRangeInput } from "#astryx-effect/DateRangeInput.ts";
 import { DateTimeInput } from "#astryx-effect/DateTimeInput.ts";
@@ -49,10 +51,14 @@ type Draw = (
 ) => View.Input<never>;
 
 const FIELDS: Readonly<Record<string, Draw>> = {
+  Autocomplete: (h, state) =>
+    Autocomplete(h, { ...look, props: { ...state, items, value: "Ada" } }),
   CheckboxInput: (h, state) =>
     CheckboxInput(h, { ...look, props: { ...state, checked: false } }),
   CheckboxList: (h, state) =>
     CheckboxList(h, { ...look, props: { ...state, value: ["ada"] } }, items),
+  DateField: (h, state) =>
+    DateField(h, { ...look, props: { ...state, value: today } }),
   DateInput: (h, state) =>
     DateInput(h, {
       ...look,

@@ -1,0 +1,58 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Fieldset</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { Fieldset } from "../../src/Fieldset.ts";
+      import { FormLayout } from "../../src/FormLayout.ts";
+      import { TextInput } from "../../src/TextInput.ts";
+      import { mount } from "../mount.ts";
+
+      const Message = UiSchema.TaggedEnum({ Toggled: {} });
+
+      const Page = Html.component({
+        name: "Page",
+        model: Schema.Struct({ disabled: Schema.Boolean }),
+        message: Message,
+      }).make({
+        init: () => ({ disabled: false }),
+        update: ($) => $.evolve({ disabled: (disabled) => !disabled }),
+        view: (h, { disabled }) => {
+          const fields = (group) =>
+            ["Street", "City"].map((label) =>
+              TextInput(h, {
+                key: label,
+                label: `${group} ${label}`,
+                props: { value: "Halifax" },
+              }),
+            );
+          return h.div.children(
+            Fieldset(
+              h,
+              {
+                label: "Billing",
+                description: "On every invoice",
+                props: { disabled },
+              },
+              fields("Billing"),
+            ),
+            FormLayout(h).children(fields("Shipping")),
+            h.button.on("click", () => Message.Toggled()).children("Toggle"),
+          );
+        },
+      });
+      mount(Page);
+    </script>
+  </body>
+</html>

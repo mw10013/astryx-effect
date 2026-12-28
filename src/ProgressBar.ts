@@ -299,103 +299,114 @@ export const ProgressBarOmittedProps = {
   },
 } satisfies OmittedProps;
 
+type ProgressParts<M> = Parameters<
+  NonNullable<Parameters<typeof KitProgress.Progress<M>>[1]["view"]>
+>[0];
+
+/** The label row, then the track with its fill and marks, which `Meter` draws too. */
+export const drawBar = <M>(
+  h: Html.H<M>,
+  progress: Pick<ProgressParts<M>, "root" | "label" | "value" | "percentage">,
+  range: Pick<KitProgress.ProgressProps, "min" | "max">,
+  props: ProgressBarLookProps,
+) => {
+  const { min = 0, max = 100 } = range;
+  const variant = props.variant ?? "accent";
+  const isDisabled = props.isDisabled === true;
+  const isLabelHidden = props.isLabelHidden === true;
+  const { percentage } = progress;
+  const isIndeterminate = percentage === null;
+  const showValueLabel = props.hasValueLabel === true && !isIndeterminate;
+  const fillVariant: FillVariant = isDisabled ? "disabled" : variant;
+  const span = (styled: stylex.StyleXArray<unknown>) =>
+    withStyleX(elementOf(h, "span"), styled);
+  const marks = isIndeterminate
+    ? []
+    : (props.marks ?? [])
+        .filter((mark) => Number.isFinite(mark.value))
+        .map((mark) => {
+          const clamped = Math.min(Math.max(min, mark.value), max);
+          const pct = max > min ? ((clamped - min) / (max - min)) * 100 : 0;
+          return {
+            label: mark.label,
+            pct,
+            isOnFill: percentage > 0 && pct <= percentage,
+          };
+        });
+  return withStyleX(
+    withThemeProps(elementOf(h, "div"), "progress-bar", { variant }),
+    [styles.container, props.xstyle],
+  ).children(
+    !isLabelHidden || showValueLabel
+      ? withStyleX(elementOf(h, "div"), styles.header).children(
+          progress
+            .label(
+              span([
+                styles.label,
+                isLabelHidden && styles.visuallyHidden,
+                isDisabled && styles.labelDisabled,
+              ]),
+            )
+            .children(props.label),
+          showValueLabel &&
+            progress.value(
+              span([
+                styles.valueLabel,
+                isDisabled && styles.valueLabelDisabled,
+              ]),
+            ),
+        )
+      : progress
+          .label(span(visuallyHiddenStyles.visuallyHidden))
+          .children(props.label),
+    withStyleX(elementOf(h, "div"), styles.trackContainer).children(
+      progress
+        .root(
+          withStyleX(
+            withThemeProps(elementOf(h, "div"), "progress-bar-track", {}),
+            [styles.track, isDisabled && styles.trackDisabled],
+          ),
+        )
+        .children(
+          withStyleX(
+            withThemeProps(elementOf(h, "div"), "progress-bar-fill", {
+              variant: fillVariant,
+            }),
+            [
+              isIndeterminate ? styles.indeterminateFill : styles.fill,
+              variantStyles[fillVariant],
+              isDisabled && styles.fillDisabled,
+            ],
+            isIndeterminate
+              ? PULSE_STYLE
+              : { "--_progress-bar-fill": `${String(percentage)}%` },
+          ),
+        ),
+      ...marks.map((mark) =>
+        withStyleX(
+          withThemeProps(elementOf(h, "span"), "progress-bar-mark", {
+            variant: fillVariant,
+            placement: mark.isOnFill ? "fill" : "track",
+          }),
+          [
+            styles.mark,
+            mark.isOnFill
+              ? markOnFillStyles[fillVariant]
+              : isDisabled
+                ? markOnTrackStyles.trackDisabled
+                : markOnTrackStyles.track,
+          ],
+          { insetInlineStart: `${String(mark.pct)}%` },
+        ).attrs({ role: "img", "aria-label": mark.label }),
+      ),
+    ),
+  );
+};
+
 /** The kit's `Progress` with Astryx's look: the label row, then the track. */
 export const ProgressBar = <M>(h: Html.H<M>, props: ProgressBarProps) =>
   KitProgress.Progress(h, {
     key: props.key,
     props: props.props,
-    view: (progress) => {
-      const variant = props.variant ?? "accent";
-      const isDisabled = props.isDisabled === true;
-      const isLabelHidden = props.isLabelHidden === true;
-      const { percentage } = progress;
-      const isIndeterminate = percentage === null;
-      const showValueLabel = props.hasValueLabel === true && !isIndeterminate;
-      const fillVariant: FillVariant = isDisabled ? "disabled" : variant;
-      const span = (styled: stylex.StyleXArray<unknown>) =>
-        withStyleX(elementOf(h, "span"), styled);
-      const min = props.props.min ?? 0;
-      const max = props.props.max ?? 100;
-      const marks = isIndeterminate
-        ? []
-        : (props.marks ?? [])
-            .filter((mark) => Number.isFinite(mark.value))
-            .map((mark) => {
-              const clamped = Math.min(Math.max(min, mark.value), max);
-              const pct = max > min ? ((clamped - min) / (max - min)) * 100 : 0;
-              return {
-                label: mark.label,
-                pct,
-                isOnFill: percentage > 0 && pct <= percentage,
-              };
-            });
-      return withStyleX(
-        withThemeProps(elementOf(h, "div"), "progress-bar", { variant }),
-        [styles.container, props.xstyle],
-      ).children(
-        !isLabelHidden || showValueLabel
-          ? withStyleX(elementOf(h, "div"), styles.header).children(
-              progress
-                .label(
-                  span([
-                    styles.label,
-                    isLabelHidden && styles.visuallyHidden,
-                    isDisabled && styles.labelDisabled,
-                  ]),
-                )
-                .children(props.label),
-              showValueLabel &&
-                progress.value(
-                  span([
-                    styles.valueLabel,
-                    isDisabled && styles.valueLabelDisabled,
-                  ]),
-                ),
-            )
-          : progress
-              .label(span(visuallyHiddenStyles.visuallyHidden))
-              .children(props.label),
-        withStyleX(elementOf(h, "div"), styles.trackContainer).children(
-          progress
-            .root(
-              withStyleX(
-                withThemeProps(elementOf(h, "div"), "progress-bar-track", {}),
-                [styles.track, isDisabled && styles.trackDisabled],
-              ),
-            )
-            .children(
-              withStyleX(
-                withThemeProps(elementOf(h, "div"), "progress-bar-fill", {
-                  variant: fillVariant,
-                }),
-                [
-                  isIndeterminate ? styles.indeterminateFill : styles.fill,
-                  variantStyles[fillVariant],
-                  isDisabled && styles.fillDisabled,
-                ],
-                isIndeterminate
-                  ? PULSE_STYLE
-                  : { "--_progress-bar-fill": `${String(percentage)}%` },
-              ),
-            ),
-          ...marks.map((mark) =>
-            withStyleX(
-              withThemeProps(elementOf(h, "span"), "progress-bar-mark", {
-                variant: fillVariant,
-                placement: mark.isOnFill ? "fill" : "track",
-              }),
-              [
-                styles.mark,
-                mark.isOnFill
-                  ? markOnFillStyles[fillVariant]
-                  : isDisabled
-                    ? markOnTrackStyles.trackDisabled
-                    : markOnTrackStyles.track,
-              ],
-              { insetInlineStart: `${String(mark.pct)}%` },
-            ).attrs({ role: "img", "aria-label": mark.label }),
-          ),
-        ),
-      );
-    },
+    view: (progress) => drawBar(h, progress, props.props, props),
   });
