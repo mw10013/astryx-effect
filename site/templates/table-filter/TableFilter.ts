@@ -1,12 +1,3 @@
-/**
- * Astryx's `table-filter` page: a contractor's jobs under a row of filters.
- *
- * Its filters, columns, density, pinned edges and grouping make up a view,
- * which the user can save, apply and rename. The row of filters gives way to
- * an advanced search over the same filters, to the saved views, and to bulk
- * actions while rows are picked.
- */
-
 import { stackItem } from "@astryxdesign/core/Stack/stackItem.stylex";
 import {
   colorVars,
@@ -336,7 +327,6 @@ const jobTable = (
   const rows = loadedRows(results, model);
   const cells = jobColumns(h, view.density);
   const { columns, grouping } = view;
-  // On a phone a pinned column would leave little of the others to scroll.
   const start = isCompact ? 0 : PINNED[view.pinnedStart];
   const end = isCompact ? 0 : PINNED[view.pinnedEnd];
   return Table(h, {
@@ -427,13 +417,11 @@ export const TableFilter = Html.component({
   }),
   update: ($, message) => {
     const { model } = $;
-    /** The first rows of another set of results. */
     const fromTheTop = { loadedCount: PAGE_SIZE, isLoadingMore: false };
     const fetch = (part: Partial<Model>) =>
       $.evolve({ ...fromTheTop, isFetching: true, ...part }).run(
         Fetch.make({}),
       );
-    /** Filters the user sets leave the saved view they came from. */
     const filter = (filters: Model["filters"]) =>
       fetch({ filters, quoteDraft: null, activeViewId: null });
     const changeView = (view: Model["view"]) =>
@@ -562,7 +550,6 @@ export const TableFilter = Html.component({
               ),
             );
       },
-      // A filter or a closed group may have taken the row away.
       FocusedRow: ({ isFound }) =>
         isFound ? model : $.evolve({}).run(focus(PageTitle)),
       ResizedDetails: ({ size }) => $.evolve({ detailsWidth: size }),
@@ -572,7 +559,6 @@ export const TableFilter = Html.component({
           : $.evolve({ isLoadingMore: true }).run(LoadMore.make({})),
       FinishedFetch: () => $.evolve({ isFetching: false }),
       LoadedMore: () =>
-        // New filters since the request left its rows behind.
         model.isLoadingMore
           ? $.evolve({
               isLoadingMore: false,

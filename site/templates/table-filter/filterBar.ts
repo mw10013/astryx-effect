@@ -1,5 +1,3 @@
-/** The row of filters, which folds what does not fit behind a count. */
-
 import {
   colorVars,
   durationVars,
@@ -50,7 +48,6 @@ import {
 const Search = svg(SearchSvg);
 const SlidersHorizontal = svg(SlidersHorizontalSvg);
 
-/** The width kept free for the result count and "Clear all", in pixels. */
 const COUNT_SPACE = 184;
 const FOLDED_BUTTON = 44;
 
@@ -73,10 +70,8 @@ const styles = stylex.create({
     },
     transitionTimingFunction: easeVars["--ease-standard"],
   },
-  // `OverflowList` fits its parent's content box, so this box's width must
-  // come from the row and never from the filters. The padding keeps the
-  // count's space out of the fit, and the count takes it back as a margin.
-  // Shrinking first, the filters fold before the search gives way.
+  // `OverflowList` measures its parent's content box: this padding keeps room
+  // for the count, which the count's negative margin takes back.
   slot: {
     display: "flex",
     alignItems: "center",
@@ -92,7 +87,6 @@ const styles = stylex.create({
   },
   filled: { backgroundColor: colorVars["--color-overlay-pressed"] },
   quote: { width: 300 },
-  // A column stretches the buttons to the selectors' width.
   folded: { display: "flex", flexDirection: "column" },
 });
 
@@ -186,7 +180,6 @@ const quoteFilter = (h: Html.H<Message>, model: Model, place: Place) => {
   });
 };
 
-/** The filters by name, drawn in the bar or in what the bar folds away. */
 const filterControls = (h: Html.H<Message>, model: Model, place: Place) => {
   const { filters } = model;
   const isUpcoming = filters.some((filter) => Equal.equals(filter, UPCOMING));

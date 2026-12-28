@@ -1,5 +1,3 @@
-/** One job's details, beside the table or in a sheet over it. */
-
 import { stackItem } from "@astryxdesign/core/Stack/stackItem.stylex";
 import { Badge } from "astryx-effect/Badge.ts";
 import { Button } from "astryx-effect/Button.ts";

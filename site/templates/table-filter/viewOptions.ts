@@ -1,5 +1,3 @@
-/** The view options: which columns, how dense, what is pinned, how grouped. */
-
 import { stackItem } from "@astryxdesign/core/Stack/stackItem.stylex";
 import {
   borderVars,
@@ -100,7 +98,6 @@ const SECTIONS: readonly {
 
 const SectionTabs = makeTabList({ value: ViewSection });
 
-/** The button that moves a column to the other list, in whichever it is. */
 export const ColumnButton = Html.ref("TableFilter.column", "button");
 
 const columnPanel = (
@@ -168,7 +165,6 @@ const columnsPanel = (h: Html.H<Message>, view: TableView) => {
           id: key,
           label: COLUMN_LABEL[key],
           endContent:
-            // The job names its row, so a table without it says nothing.
             key === "summary"
               ? Tooltip(h, {
                   key: "locked",
@@ -395,7 +391,6 @@ export const viewOptionsButton = (h: Html.H<Message>, model: Model) => {
   });
 };
 
-/** The same options on a phone, where the rail is a row of tabs. */
 export const viewOptionsSheet = (h: Html.H<Message>, model: Model) =>
   BottomSheet(
     h,

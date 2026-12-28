@@ -1,5 +1,3 @@
-/** The looks more than one part of the page gives its buttons. */
-
 import {
   borderVars,
   colorVars,
@@ -9,7 +7,6 @@ import {
 } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
 
-/** A toggle that sits among the selectors, in their border and type. */
 export const chipStyles = stylex.create({
   chrome: {
     flexShrink: 0,
@@ -25,7 +22,6 @@ export const chipStyles = stylex.create({
   },
 });
 
-/** A button that reads as a link, beside text a real button would outweigh. */
 export const textButtonStyles = stylex.create({
   root: {
     height: "auto",

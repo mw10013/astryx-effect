@@ -1,5 +1,3 @@
-/** A mechanical contractor's service jobs, and the words that name them. */
-
 export type JobStatus =
   | "scheduled"
   | "in_progress"
@@ -17,19 +15,15 @@ interface SeedJob {
   readonly status: JobStatus;
   readonly priority: Priority;
   readonly scheduledAt: string;
-  /** In whole dollars. */
   readonly quoted: number;
   readonly equipment: string;
 }
 
 export interface Job extends Omit<SeedJob, "scheduledAt"> {
-  /** Unix milliseconds. */
   readonly scheduledAt: number;
-  /** The same instant as a date, which the date filters read. */
   readonly scheduledOn: Date;
 }
 
-// Active work first, then completed jobs that make up a site's history.
 const SEED: readonly SeedJob[] = [
   {
     id: "SJ-2148",
@@ -335,15 +329,11 @@ const SEED: readonly SeedJob[] = [
 
 const DAY = 86_400_000;
 
-/**
- * The page's fixed "now", three weeks before the last job: the site prerenders
- * the page, so a real clock would draw something else in the browser.
- */
+/** Fixed, since the site prerenders the page: a real clock would differ. */
 export const NOW =
   Math.max(...SEED.map(({ scheduledAt }) => Date.parse(scheduledAt))) -
   21 * DAY;
 
-/** Past work is no longer scheduled, and old work is no longer under way. */
 const statusAt = (status: JobStatus, when: number): JobStatus => {
   if (when > NOW) return "scheduled";
   const isRecent = when > NOW - 45 * DAY;
@@ -351,7 +341,6 @@ const statusAt = (status: JobStatus, when: number): JobStatus => {
   return status === "in_progress" && !isRecent ? "completed" : status;
 };
 
-/** The seed repeated back through the calendar, for a list worth scrolling. */
 export const JOBS: readonly Job[] = Array.from({ length: 5 }, (_, cycle) =>
   SEED.map((job, index): Job => {
     const daysBack = cycle === 0 ? 0 : cycle * 37 + ((index * 13) % 29);
@@ -390,7 +379,6 @@ export const PRIORITY_LABEL: Readonly<Record<Priority, string>> = {
   normal: "Normal",
 };
 
-/** The next step the details panel offers. */
 export const NEXT_ACTION: Readonly<Record<JobStatus, string>> = {
   scheduled: "Dispatch technician",
   in_progress: "Mark complete",

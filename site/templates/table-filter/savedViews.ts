@@ -1,5 +1,3 @@
-/** The saved views: the row that applies one, and the form that names one. */
-
 import { stackItem } from "@astryxdesign/core/Stack/stackItem.stylex";
 import * as stylex from "@stylexjs/stylex";
 import { BottomSheet } from "astryx-effect/BottomSheet.ts";
@@ -56,7 +54,6 @@ const styles = stylex.create({
   token: { minWidth: 0, maxWidth: "100%" },
 });
 
-/** Shows the row of saved views; the focus rests here when a view goes. */
 export const SavedViewsButton = Html.ref("TableFilter.savedViews", "button");
 
 export const savedViewsToggle = (h: Html.H<Message>, isOn: boolean) =>
@@ -184,7 +181,6 @@ const FORM_TEXT = {
   },
 };
 
-/** A dialog, and on a phone a sheet, with the name typed so far kept. */
 export const savedViewForm = (h: Html.H<Message>, model: Model) => {
   const { viewForm, isCompact } = model;
   const kind = viewForm?.kind ?? "create";
@@ -224,7 +220,6 @@ export const savedViewForm = (h: Html.H<Message>, model: Model) => {
         ),
       ),
     );
-  // A stray press or swipe must not lose a name half typed.
   const props = { open: viewForm !== null, disablePointerDismissal: true };
   return isCompact
     ? BottomSheet(

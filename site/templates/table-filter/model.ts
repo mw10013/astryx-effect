@@ -1,5 +1,3 @@
-/** What the page holds, what can happen on it, and the rows that follow. */
-
 import {
   applyFilters,
   createPowerSearchConfig,
@@ -38,14 +36,12 @@ const named = (names: readonly string[]): readonly Choice[] =>
 
 export const PRIORITY_CHOICES = choicesOf(PRIORITY_LABEL);
 
-/** The fields the bar filters by any of several values. */
 export const LIST_FILTERS = [
   { key: "status", label: "Status", choices: choicesOf(STATUS_LABEL) },
   { key: "customer", label: "Customer", choices: named(CUSTOMERS) },
   { key: "technician", label: "Technician", choices: named(TECHNICIANS) },
 ] as const;
 
-/** The bar and the advanced search edit the same filters. */
 export const { config: SEARCH } = createPowerSearchConfig(
   [
     { key: "summary", type: "string", label: "Summary" },
@@ -149,7 +145,6 @@ export const GROUPINGS: readonly Choice<Grouping>[] = [
   { value: "customer", label: "Customer" },
 ];
 
-/** How the table draws its rows, which the view options edit. */
 export const TableView = Schema.Struct({
   columns: Schema.Array(ColumnKey),
   density: Density,
@@ -167,7 +162,6 @@ export const INITIAL_VIEW: TableView = {
   grouping: "customer",
 };
 
-/** The whole screen under a name: its filters and its table view. */
 export const SavedView = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
@@ -219,7 +213,6 @@ export const INITIAL_SAVED_VIEWS: readonly SavedView[] = [
   },
 ];
 
-/** Open work: every status but Completed. */
 export const INITIAL_FILTERS: readonly PowerSearchFilter[] = [
   {
     field: "status",
@@ -247,10 +240,6 @@ export const ViewSection = Schema.Literals([
 ]);
 export type ViewSection = typeof ViewSection.Type;
 
-/**
- * What is open over the page. The quote filter opens from the bar, or from the
- * filters folded behind the bar's count.
- */
 const Layer = Schema.Literals(["quote", "folded", "foldedQuote", "view"]);
 
 export const Model = Schema.Struct({
@@ -259,7 +248,6 @@ export const Model = Schema.Struct({
   query: Schema.String,
   bar: Schema.Literals(["filters", "search", "views"]),
   layer: Schema.NullOr(Layer),
-  /** The quote range under the thumbs until they are let go. */
   quoteDraft: Schema.NullOr(Range),
   foldedFilters: Schema.Array(Schema.String),
   view: TableView,
@@ -268,7 +256,6 @@ export const Model = Schema.Struct({
   collapsedGroups: Schema.Array(Schema.String),
   savedViews: Schema.Array(SavedView),
   activeViewId: Schema.NullOr(Schema.String),
-  /** The name typed for a view to create, or for the active one. */
   viewForm: Schema.NullOr(
     Schema.Struct({
       kind: Schema.Literals(["create", "edit"]),
@@ -277,7 +264,6 @@ export const Model = Schema.Struct({
   ),
   createdViews: Schema.Number,
   selectedIds: Schema.Array(Schema.String),
-  /** The job in the details, which a closing sheet still shows. */
   detailsId: Schema.NullOr(Schema.String),
   areDetailsOpen: Schema.Boolean,
   detailsWidth: Schema.Number,
@@ -356,7 +342,6 @@ const valueText = ({ field, value }: PowerSearchFilter) => {
     : `${labelOf(first)} +${String(rest.length)}`;
 };
 
-/** A filter in words, as in "Status is Overdue". */
 export const filterText = (filter: PowerSearchFilter) => {
   const field =
     SEARCH.fields.find(({ key }) => key === filter.field)?.label ??
@@ -368,7 +353,6 @@ export const filterText = (filter: PowerSearchFilter) => {
     .join(" ");
 };
 
-/** The values a field's own filter picks, whatever wrote it. */
 export const pickedValues = (
   filters: readonly PowerSearchFilter[],
   field: string,
@@ -414,7 +398,6 @@ export const quoteFilters = ({
   ];
 };
 
-/** The heading a job's row goes under. */
 export const groupOf = (job: Job, grouping: Grouping): string =>
   grouping === "none" ? "" : labelOf(job[grouping]);
 
@@ -426,7 +409,6 @@ export const GROUP_ORDER: Readonly<Record<Grouping, readonly string[]>> = {
   customer: CUSTOMERS,
 };
 
-// By urgency: the labels' alphabet would put High before Urgent.
 const RANK: Readonly<Record<string, readonly string[]>> = {
   priority: ["urgent", "high", "normal"],
   status: ["overdue", "on_hold", "in_progress", "scheduled", "completed"],
@@ -443,7 +425,6 @@ const compareBy = (key: string, a: Job, b: Job) => {
     : String(one).localeCompare(String(other), "en");
 };
 
-/** The jobs that match, sorted group by group, then by the headings' sort. */
 export const resultsOf = ({
   filters,
   query,
@@ -472,7 +453,6 @@ export const resultsOf = ({
     });
 };
 
-/** The rows loaded so far, on to the end of the group the last one is in. */
 export const loadedRows = (
   results: readonly Job[],
   { loadedCount, view: { grouping } }: Pick<Model, "loadedCount" | "view">,
