@@ -12,7 +12,10 @@ export const ChatTrigger = Schema.Struct({
   hasMultiWordQuery: Schema.optional(Schema.Boolean),
   /** Names the list; `Suggestions` by default. */
   label: Schema.optional(Schema.String),
-  /** Said when nothing fits the query; `No results` by default. */
+  /**
+   * Said when nothing fits the query; `No results` by default, or nothing with
+   * `hasMultiWordQuery`.
+   */
   emptyText: Schema.optional(Schema.String),
   /** Said while the app looks; `Searching…` by default. */
   loadingText: Schema.optional(Schema.String),

@@ -2,16 +2,15 @@
  * The behavior of `ChatComposerInput` and `ChatComposer`, which draw it: the
  * editor, its suggestions, a token's card, and the send and stop buttons.
  *
- * One mount owns what is inside the editor's element (`chatEditorSession`), so
- * the browser's edit stands and is reported with a revision, and the app
- * answers by passing the draft and that revision back.
+ * One mount owns the editor's content (`chatEditorSession`); a revision ties each
+ * edit to the app's answer.
  */
 
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Queue from "effect/Queue";
-import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Command from "effect/ui/Command";
@@ -19,6 +18,8 @@ import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as Dismissal from "effect/ui/kit/Dismissal";
+import * as KitFileDrop from "effect/ui/kit/FileDrop";
+import * as ListNavigation from "effect/ui/kit/ListNavigation";
 import * as KitPopover from "effect/ui/kit/Popover";
 import * as Positioning from "effect/ui/kit/Positioning";
 import * as Mount from "effect/ui/Mount";
@@ -28,6 +29,7 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { ChatDraft, isEmpty, serialize, tokenOffset } from "./chatDraft.ts";
 import type { ChipLook } from "./chatEditorDom.ts";
 import { ChatEditorSession } from "./chatEditorSession.ts";
+import { sortFiles } from "./chatFiles.ts";
 import { ChatInsertion } from "./chatInsertion.ts";
 import type { ChatToken } from "./chatToken.ts";
 import { ChatTrigger } from "./chatTriggers.ts";
@@ -36,7 +38,7 @@ import { LAYER_GUTTER } from "./internal.ts";
 export const ChatSuggestion = Schema.Struct({
   id: Schema.String,
   label: Schema.String,
-  /** Rows that share one follow each other under it as a heading. */
+  /** Neighboring rows with the same one show under it as a heading. */
   group: Schema.optional(Schema.String),
   /** What goes in the draft in place of the trigger and the query. */
   insertion: ChatInsertion,
@@ -63,11 +65,14 @@ export const chatEditorFields = {
   isDisabled: Schema.optional(Schema.Boolean),
   /** What opens suggestions, each with a `Queried` event. */
   triggers: Schema.optional(Schema.Array(ChatTrigger)),
-  /** The app's answer to the last `Queried`; one for another `id` is ignored. */
+  /**
+   * The app's answer to a `Queried`. Rows for an earlier query stay, not
+   * selectable, until the last one is answered.
+   */
   suggestions: Schema.optional(ChatSuggestions),
   /**
-   * Whether Enter sends; Control or Command with Enter always does. `never`
-   * suits a page for phones, whose keyboards have no Shift+Enter.
+   * Whether Enter sends, `always` by default; Control or Command with Enter
+   * does either way. `never` suits a page for phones, whose keyboards have no Shift+Enter.
    */
   submitOnEnter: Schema.optional(Schema.Literals(["always", "never"])),
   /** Whether the arrow keys bring sent messages back; `true` by default. */
@@ -79,6 +84,10 @@ export const chatEditorFields = {
   longPaste: Schema.optional(Schema.Literals(["token", "text", "event"])),
   /** `200` by default. */
   longPasteLength: Schema.optional(Schema.Number),
+  /** The files taken, as a file input's: `.csv`, `image/png` or `image/*`. */
+  acceptedFiles: Schema.optional(Schema.Array(Schema.String)),
+  /** The size of the largest file taken, such as `ByteSize.mebibytes(5)`. */
+  maxFileSize: Schema.optional(Schema.ByteSize),
 };
 
 /** Astryx's `useChatPasteAsToken` turns longer pastes into tokens. */
@@ -90,8 +99,13 @@ export const ChatEditorEvents = UiSchema.TaggedEnum({
   /** `text` is the draft's, trimmed. The app clears the draft. */
   Submitted: { draft: ChatDraft, text: Schema.String },
   Stopped: {},
-  /** Files pasted or dropped. */
+  /** Files pasted, dropped or picked. */
   AddedFiles: { files: Schema.Array(Schema.File) },
+  /** Files that `acceptedFiles` or `maxFileSize` keeps out. */
+  RejectedFiles: {
+    files: Schema.Array(Schema.File),
+    reason: Schema.Literals(["invalid-type", "file-too-large"]),
+  },
   /** A long paste, with `longPaste: "event"`. */
   PastedText: { text: Schema.String },
   Queried: {
@@ -119,7 +133,20 @@ const EditorReport = UiSchema.TaggedEnum({
 });
 type EditorReport = typeof EditorReport.Type;
 
-const sessions = new WeakMap<Element, ChatEditorSession>();
+interface Running {
+  readonly ready: Deferred.Deferred<ChatEditorSession>;
+  session?: ChatEditorSession;
+}
+
+const editors = new WeakMap<Element, Running>();
+
+const runningIn = (editor: Element): Running => {
+  const known = editors.get(editor);
+  if (known !== undefined) return known;
+  const running = { ready: Deferred.makeUnsafe<ChatEditorSession>() };
+  editors.set(editor, running);
+  return running;
+};
 
 const RunEditor = Mount.makeStream(
   "ChatEditor.Run",
@@ -136,10 +163,11 @@ const RunEditor = Mount.makeStream(
       hasHistory: Schema.Boolean,
       longPaste: Schema.Literals(["token", "text", "event"]),
       longPasteLength: Schema.Number,
-      opens: Schema.Literals(["pasted", "all"]),
-      anchorId: Schema.String,
-      chipId: Schema.String,
+      openableTokens: Schema.Literals(["pasted", "all"]),
+      suggestionsAnchorId: Schema.String,
+      chipIdPrefix: Schema.String,
       lookOf: LookOf,
+      answeredSends: Schema.Number,
     },
   },
   (editor: HTMLElement, args, changes) =>
@@ -177,11 +205,13 @@ const RunEditor = Mount.makeStream(
           ),
           (running) =>
             Effect.sync(() => {
-              sessions.delete(editor);
+              editors.delete(editor);
               running.dispose();
             }),
         );
-        sessions.set(editor, session);
+        const running = runningIn(editor);
+        running.session = session;
+        yield* Deferred.succeed(running.ready, session);
         send(EditorReport.Ready());
         yield* Stream.runForEach(changes, (next) =>
           Effect.sync(() => {
@@ -192,7 +222,7 @@ const RunEditor = Mount.makeStream(
     ),
 );
 
-/** A command can run before the editor's mount does. */
+/** Waits for the editor's mount, which comes after the render `lookup` awaits. */
 const withSession = (
   ref: typeof Renderer.Ref.Type,
   run: (session: ChatEditorSession) => void,
@@ -201,16 +231,7 @@ const withSession = (
     const refs = yield* Renderer.Refs;
     const editor = yield* refs.lookup(ref);
     if (Option.isNone(editor)) return Component.noop;
-    const running = Effect.sync(() => sessions.get(editor.value as Element));
-    const session = yield* running.pipe(
-      Effect.repeat({
-        schedule: Schedule.spaced("16 millis"),
-        while: (found) => found === undefined,
-        times: 60,
-      }),
-      Effect.andThen(running),
-    );
-    if (session !== undefined) run(session);
+    run(yield* Deferred.await(runningIn(editor.value as Element).ready));
     return Component.noop;
   });
 
@@ -264,12 +285,12 @@ const DismissSuggestions = Command.make(
     }),
 );
 
-const Expand = Command.make(
-  "ChatEditor.Expand",
+const ExpandToken = Command.make(
+  "ChatEditor.ExpandToken",
   { args: { ref: Renderer.Ref, id: Schema.String } },
   ({ ref, id }) =>
     withSession(ref, (session) => {
-      session.expand(id);
+      session.expandToken(id);
     }),
 );
 
@@ -277,12 +298,12 @@ const PRESSABLE =
   "a, button, input, select, textarea, label, summary, [contenteditable], [role], [tabindex]";
 
 /**
- * Focuses the editor for a press on a blank part of the frame, and says when
- * the editor has focus from the keyboard: `:focus-visible` matches an editable
- * element after a mouse press too.
+ * Focuses the editor for a press on a blank part of the frame. It reports
+ * keyboard focus itself, since `:focus-visible` matches an editable element
+ * after a mouse press too.
  */
-const RunFrame = Mount.makeStream(
-  "ChatEditor.RunFrame",
+const FocusFromFrame = Mount.makeStream(
+  "ChatEditor.FocusFromFrame",
   { args: { editorId: Schema.String } },
   (frame: HTMLElement, { editorId }) =>
     Stream.callback<boolean>((queue) =>
@@ -344,7 +365,7 @@ const RunFrame = Mount.makeStream(
                 editor !== null &&
                 (pressed === null || !frame.contains(pressed))
               )
-                sessions.get(editor)?.focus();
+                editors.get(editor)?.session?.focus();
             },
             { signal },
           );
@@ -358,8 +379,7 @@ const RunFrame = Mount.makeStream(
     ),
 );
 
-/** A quick answer shows no loading row. */
-const LOADING_DELAY = "150 millis";
+const LOADING_ROW_DELAY = "150 millis";
 
 const ChatEditorMessage = UiSchema.TaggedEnum({
   Reported: { report: EditorReport },
@@ -370,7 +390,11 @@ const ChatEditorMessage = UiSchema.TaggedEnum({
   MovedFocus: { isKeyboard: Schema.Boolean },
   PressedSend: {},
   PressedStop: {},
-  DroppedFiles: { files: Schema.Array(Schema.File) },
+  PickedFiles: { files: Schema.Array(Schema.File) },
+  RejectedFiles: {
+    files: Schema.Array(Schema.File),
+    reason: KitFileDrop.FileDropRejectReason,
+  },
   ClosedToken: {},
   PressedExpand: {},
 });
@@ -380,7 +404,7 @@ const WaitForAnswer = Command.make(
   { args: { id: Schema.Number }, mode: "switch" },
   ({ id }) =>
     Effect.as(
-      Effect.sleep(LOADING_DELAY),
+      Effect.sleep(LOADING_ROW_DELAY),
       ChatEditorMessage.WaitedForAnswer({ id }),
     ),
 );
@@ -403,17 +427,17 @@ const ChatEditorModel = Schema.Struct({
   active: Schema.Number,
   openToken: Schema.NullOr(Schema.String),
   hasKeyboardFocus: Schema.Boolean,
+  sends: Schema.Number,
 });
 type Model = typeof ChatEditorModel.Type;
 
 const ChatEditorProps = Schema.Struct({
   ...chatEditorFields,
   lookOf: LookOf,
-  opens: Schema.Literals(["pasted", "all"]),
+  openableTokens: Schema.Literals(["pasted", "all"]),
 });
 type Props = typeof ChatEditorProps.Type;
 
-/** What the suggestions show for the match. */
 const suggestionsOf = (props: Props, { match, isSlow }: Model) => {
   const trigger = props.triggers?.find(
     ({ character }) => character === match?.character,
@@ -466,6 +490,7 @@ export const ChatEditor = Html.component({
     active: 0,
     openToken: null,
     hasKeyboardFocus: false,
+    sends: 0,
   }),
   update: ($, message) => {
     const accept = (index: number) => {
@@ -500,7 +525,7 @@ export const ChatEditor = Html.component({
           return $.emit(ChatEditorEvents.Edited(report));
         }
         case "Submitted": {
-          return $.emit(
+          return $.evolve({ sends: $.model.sends + 1 }).emit(
             ChatEditorEvents.Submitted({
               draft: report.draft,
               text: serialize(report.draft).trim(),
@@ -508,7 +533,22 @@ export const ChatEditor = Html.component({
           );
         }
         case "AddedFiles": {
-          return $.emit(ChatEditorEvents.AddedFiles(report));
+          const { taken, wrongType, tooLarge } = sortFiles(report.files, {
+            accept: $.props.acceptedFiles,
+            maxSize: $.props.maxFileSize,
+          });
+          const rejections = [
+            { files: wrongType, reason: "invalid-type" as const },
+            { files: tooLarge, reason: "file-too-large" as const },
+          ].filter(({ files }) => files.length > 0);
+          return $.emit(
+            ...(taken.length > 0
+              ? [ChatEditorEvents.AddedFiles({ files: taken })]
+              : []),
+            ...rejections.map((rejection) =>
+              ChatEditorEvents.RejectedFiles(rejection),
+            ),
+          );
         }
         case "PastedText": {
           return $.emit(ChatEditorEvents.PastedText(report));
@@ -521,8 +561,11 @@ export const ChatEditor = Html.component({
           const active = activeIndex($.props, $.model);
           if (report.action === "accept") return accept(active);
           if (count === 0) return $.model;
-          const next =
-            (active + (report.action === "next" ? 1 : -1) + count) % count;
+          const next = ListNavigation.step(
+            active,
+            count - 1,
+            report.action === "next" ? 1 : -1,
+          );
           return $.evolve({ active: next }).run(
             HtmlCommand.ScrollIntoView.make({
               ref: OptionRow.at(String(next)),
@@ -583,10 +626,14 @@ export const ChatEditor = Html.component({
       case "PressedStop": {
         return $.emit(ChatEditorEvents.Stopped());
       }
-      case "DroppedFiles": {
-        return $.props.isDisabled === true || message.files.length === 0
+      case "PickedFiles": {
+        return $.emit(ChatEditorEvents.AddedFiles(message));
+      }
+      case "RejectedFiles": {
+        const { files, reason } = message;
+        return reason === "too-many-files"
           ? $.model
-          : $.emit(ChatEditorEvents.AddedFiles({ files: message.files }));
+          : $.emit(ChatEditorEvents.RejectedFiles({ files, reason }));
       }
       case "ClosedToken": {
         return $.evolve({ openToken: null });
@@ -596,7 +643,7 @@ export const ChatEditor = Html.component({
         return openToken === null
           ? $.model
           : $.evolve({ openToken: null }).run(
-              Expand.make({ ref: Editor, id: openToken }),
+              ExpandToken.make({ ref: Editor, id: openToken }),
             );
       }
     }
@@ -607,14 +654,14 @@ export const ChatEditor = Html.component({
       draft,
       suggestions,
       lookOf,
-      opens,
+      openableTokens,
       isDisabled = false,
       triggers = [],
     } = props;
     const editorId = p.id("editor");
     const listId = p.id("suggestions");
     const anchorId = p.id("anchor");
-    const chipId = `${p.id("chip")}-`;
+    const chipIdPrefix = `${p.id("chip")}-`;
     const shown = suggestionsOf(props, model);
     const active =
       shown?.isAnswered === true && shown.items.length > 0
@@ -671,10 +718,11 @@ export const ChatEditor = Html.component({
             hasHistory: props.hasHistory ?? true,
             longPaste: props.longPaste ?? "token",
             longPasteLength: props.longPasteLength ?? LONG_PASTE,
-            opens,
-            anchorId,
-            chipId,
+            openableTokens,
+            suggestionsAnchorId: anchorId,
+            chipIdPrefix,
             lookOf,
+            answeredSends: model.sends,
           }).pipe(
             Mount.map((report) => ChatEditorMessage.Reported({ report })),
           ),
@@ -688,16 +736,9 @@ export const ChatEditor = Html.component({
       shown: shown && { ...shown, active },
       openSegment,
       anchor: p.part("span", (b) => b.id(anchorId).attr("aria-hidden", "true")),
-      /** The element files can be dropped on. */
-      dropArea: p.part("div", (b) =>
-        b
-          .dropTarget({ accepts: ["Files"], dropEffect: "copy" })
-          .on("drop", ({ files }) => ChatEditorMessage.DroppedFiles({ files })),
-      ),
-      /** The element whose blank parts focus the editor. */
-      body: p.part("div", (b) =>
+      focusArea: p.part("div", (b) =>
         b.onMount(
-          RunFrame({ editorId }).pipe(
+          FocusFromFrame({ editorId }).pipe(
             Mount.map((isKeyboard) =>
               ChatEditorMessage.MovedFocus({ isKeyboard }),
             ),
@@ -768,7 +809,7 @@ export const ChatEditor = Html.component({
     return p.child(KitPopover.Popover, {
       props: {
         open: openSegment !== undefined,
-        anchor: chipId + (openToken ?? ""),
+        anchor: chipIdPrefix + (openToken ?? ""),
         side: "top",
         align: "start",
         sideOffset: 4,
@@ -779,12 +820,31 @@ export const ChatEditor = Html.component({
         RequestedClose: () => ChatEditorMessage.ClosedToken(),
         Settled: () => undefined,
       },
-      parts: (card) => ({
-        ...own,
-        card,
-        /** Takes `card.finalFocus` too, so a closed card gives focus back. */
-        editor,
-      }),
+      parts: (card) =>
+        p.child(KitFileDrop.FileDrop, {
+          props: {
+            accept: props.acceptedFiles,
+            maxSize: props.maxFileSize,
+            multiple: true,
+            disabled: isDisabled,
+          },
+          onEmit: {
+            Picked: ({ files }) => ChatEditorMessage.PickedFiles({ files }),
+            Rejected: ({ files, reason }) =>
+              ChatEditorMessage.RejectedFiles({ files, reason }),
+          },
+          parts: (fileDrop) => ({
+            ...own,
+            card,
+            /** Takes `card.finalFocus` too, so a closed card gives focus back. */
+            editor,
+            /** The element files can be dropped on. */
+            dropArea: fileDrop.root,
+            isDraggedOver: fileDrop.dragOver,
+            /** Makes a button open the file picker. */
+            attach: fileDrop.trigger,
+          }),
+        }),
     });
   },
 });

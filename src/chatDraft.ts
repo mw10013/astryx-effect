@@ -35,15 +35,25 @@ export type ChatDraftRange = typeof ChatDraftRange.Type;
 
 export const emptyDraft: ChatDraft = { segments: [] };
 
-/** A draft of `segments`, with neighboring texts joined and empty ones dropped. */
+/**
+ * A draft of `segments`, with neighboring texts joined and empty ones dropped.
+ * A token whose `id` came before gets a new one.
+ */
 export const fromSegments = (
   segments: readonly ChatDraftSegment[],
 ): ChatDraft => {
   const joined: ChatDraftSegment[] = [];
+  const ids = new Set<string>();
   for (const segment of segments) {
     const last = joined.at(-1);
-    if (segment._tag === "Token") joined.push(segment);
-    else if (segment.text === "") continue;
+    if (segment._tag === "Token") {
+      const { token } = segment;
+      const id = ids.has(token.id) ? freshId(token.id, ids) : token.id;
+      ids.add(id);
+      joined.push(
+        id === token.id ? segment : { ...segment, token: { ...token, id } },
+      );
+    } else if (segment.text === "") continue;
     else if (last?._tag === "Text")
       joined[joined.length - 1] = textSegment(last.text + segment.text);
     else joined.push(segment);
@@ -89,7 +99,6 @@ const segmentLength = (segment: ChatDraftSegment) =>
 export const draftLength = (draft: ChatDraft): number =>
   draft.segments.reduce((sum, segment) => sum + segmentLength(segment), 0);
 
-/** The part of the draft in `range`. */
 export const sliceDraft = (
   draft: ChatDraft,
   { start, end }: ChatDraftRange,
@@ -113,7 +122,6 @@ export const sliceDraft = (
   );
 };
 
-/** The draft with `insertion` in place of `range`. */
 export const replaceRange = (
   draft: ChatDraft,
   { start, end }: ChatDraftRange,
@@ -158,13 +166,16 @@ export const textBefore = (draft: ChatDraft, offset: number): string => {
   return last?._tag === "Text" ? last.text : "";
 };
 
-const sameToken = Schema.toEquivalence(DraftToken);
+const isSameToken = Schema.toEquivalence(DraftToken);
 
-const isSameSegment = (a: ChatDraftSegment, b: ChatDraftSegment | undefined) =>
+export const isSameSegment = (
+  a: ChatDraftSegment,
+  b: ChatDraftSegment | undefined,
+): boolean =>
   b !== undefined &&
   (a._tag === "Text"
     ? b._tag === "Text" && a.text === b.text
-    : b._tag === "Token" && sameToken(a, b));
+    : b._tag === "Token" && isSameToken(a, b));
 
 export const isSameDraft = (a: ChatDraft, b: ChatDraft): boolean =>
   a === b ||
@@ -172,6 +183,18 @@ export const isSameDraft = (a: ChatDraft, b: ChatDraft): boolean =>
     a.segments.every((segment, index) =>
       isSameSegment(segment, b.segments[index]),
     ));
+
+/** `draft` with the tokens that `changed` holds, by `id`, as they are there. */
+export const withTokens = (
+  draft: ChatDraft,
+  changed: ReadonlyMap<string, ChatDraftSegment>,
+): ChatDraft => ({
+  segments: draft.segments.map((segment) =>
+    segment._tag === "Token"
+      ? (changed.get(segment.token.id) ?? segment)
+      : segment,
+  ),
+});
 
 const unitsOf = (draft: ChatDraft) =>
   draft.segments.flatMap((segment) =>

@@ -105,6 +105,7 @@ export const ChatComposerSearch = Html.component({
           Submitted: () => Message.Submitted(),
           Stopped: () => undefined,
           AddedFiles: () => undefined,
+          RejectedFiles: () => undefined,
           PastedText: () => undefined,
           Queried: ({ query, id }) => Message.Queried({ query, id }),
           AcceptedSuggestion: () => undefined,

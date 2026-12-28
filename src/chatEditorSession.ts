@@ -1,21 +1,29 @@
 /**
- * What runs a composer's editor in the browser: it owns the element's content,
- * takes its input and reports each edit. The draft's rules are in `chatDraft`,
- * the keys' in `chatKeys` and the element's reading in `chatEditorDom`.
+ * Owns the content of a composer's editor, takes its input and reports each
+ * edit. The draft's rules are in `chatDraft`, the keys' in `chatKeys`, undo and
+ * the app's answers in `chatEditHistory`, and the element in `chatEditorDom`.
  *
- * - The browser makes an edit and this reads the result, but for the edits it
- *   makes differently from browser to browser: a new line, a paste, a drop and
- *   the removal of a token.
- * - Undo is its own and covers every edit, since a browser's forgets what a
- *   page wrote, and then puts back text that was never there.
+ * - The browser makes an edit and this reads it, but for those browsers make
+ *   differently: a new line, a paste, a drop, removing a token.
+ * - Undo is its own, since a browser's goes wrong once a page writes to the
+ *   element.
+ * - Every write but the browser's own ends a composition, whose text it
+ *   replaces. So a refusal waits for the composition to end, and a draft of the
+ *   app's own does not.
  */
 
 import * as ChatDraft from "./chatDraft.ts";
+import * as History from "./chatEditHistory.ts";
 import {
   type ChipLook,
+  type ChipOptions,
+  lineStartSide,
+  offsetAt,
+  openLineStarts,
   readDraft,
   readSelection,
   rectAt,
+  redrawChips,
   TOKEN_ATTRIBUTE,
   writeDraft,
   writeSelection,
@@ -33,7 +41,6 @@ import { pastedTextLabel } from "./pastedText.ts";
 type Draft = ChatDraft.ChatDraft;
 type Range = ChatDraft.ChatDraftRange;
 
-/** What the editor needs from the last render. */
 export interface EditorSettings {
   readonly draft: Draft;
   readonly revision: number;
@@ -51,13 +58,12 @@ export interface EditorSettings {
   readonly hasHistory: boolean;
   readonly longPaste: "token" | "text" | "event";
   readonly longPasteLength: number;
-  /** Which tokens a press opens. */
-  readonly opens: "pasted" | "all";
-  /** The element the suggestions are placed at. */
-  readonly anchorId: string;
-  /** What a chip's `id` starts with. */
-  readonly chipId: string;
+  readonly openableTokens: "pasted" | "all";
+  readonly suggestionsAnchorId: string;
+  readonly chipIdPrefix: string;
   readonly lookOf: (token: ChatToken) => ChipLook;
+  /** How many sends the app has had the chance to answer. */
+  readonly answeredSends: number;
 }
 
 export interface EditorReports {
@@ -72,20 +78,26 @@ export interface EditorReports {
   readonly pastedText: (text: string) => void;
 }
 
-interface Snapshot {
-  readonly draft: Draft;
-  readonly selection: Range;
+interface InsertOptions {
+  /** Whether a space follows, one that is there or a new one. */
+  readonly spaceAfter?: boolean;
+  /** How much of what follows the caret goes after. */
+  readonly caretAfterTyped?: number;
 }
 
-const UNDO_LIMIT = 200;
-/** Edits of one kind closer than this undo together. */
-const UNDO_GROUP_MS = 500;
+interface Match {
+  readonly character: string;
+  readonly query: string;
+  readonly start: number;
+}
 
-/**
- * An answer this soon after its query was typed takes an Enter pressed before
- * it. Later, a person has seen that the app is looking.
- */
-const EARLY_ENTER_MS = 150;
+const SAME_KIND_UNDO_GROUP_MS = 500;
+
+/** The clipboard's or a drop's text, with one kind of line break. */
+const textIn = (data: DataTransfer | null) =>
+  (data?.getData("text/plain") ?? "")
+    .replaceAll(/\r\n?/gu, "\n")
+    .replaceAll("\uFEFF", "");
 
 const isApple = () => /Mac|iPhone|iPad/u.test(navigator.platform);
 
@@ -93,36 +105,25 @@ const collapsed = (offset: number): Range => ({ start: offset, end: offset });
 
 export class ChatEditorSession {
   private readonly controller = new AbortController();
-  private draft: Draft;
+  /** The one the app answered last, then one for each edit since. */
+  private states: readonly History.EditorState[];
   private revision: number;
-  private selection: Range;
   /** Every token seen, so undo can bring one back. */
   private readonly segments = new Map<string, ChatDraft.ChatDraftSegment>();
-  /** What was there before the last edit, which the app can go back to. */
-  private previous: Snapshot;
-  private undoStack: Snapshot[] = [];
-  private redoStack: Snapshot[] = [];
   private lastEdit = { kind: "", at: 0 };
-  private isComposing = false;
-  private isWriteWaiting = false;
-  /** The draft last submitted, the same object until the next edit. */
-  private submitted: Draft | null = null;
+  private composition: { hasUndoStep: boolean } | null = null;
+  private isSentUnedited = false;
+  private sends = 0;
   private isCaretWaiting = false;
   private readonly sent: Draft[] = [];
   private recalled: { readonly index: number; readonly unsent: Draft } | null =
     null;
-  private match: {
-    readonly character: string;
-    readonly query: string;
-    readonly start: number;
-  } | null = null;
-  /** The last match the app had nothing for. */
-  private unmatched: ChatEditorSession["match"] = null;
-  private isEnterEarly = false;
-  private matchedAt = 0;
-  /** Where the last match started. */
-  private triggerStart = 0;
+  private match: Match | null = null;
+  private lastMatchWithoutRows: Match | null = null;
+  private lastMatchStart = 0;
   private dismissedStart: number | null = null;
+  private isEnterWaiting = false;
+  private lineStartSide: ReturnType<typeof lineStartSide>;
 
   private readonly root: HTMLElement;
   private settings: EditorSettings;
@@ -136,14 +137,35 @@ export class ChatEditorSession {
     this.root = root;
     this.settings = settings;
     this.report = report;
-    this.draft = settings.draft;
     this.revision = settings.revision;
-    this.selection = collapsed(ChatDraft.draftLength(settings.draft));
-    this.previous = { draft: this.draft, selection: this.selection };
+    this.states = [
+      History.newState({
+        draft: settings.draft,
+        selection: collapsed(ChatDraft.draftLength(settings.draft)),
+      }),
+    ];
     this.write(settings.draft);
     this.showEmpty();
     this.showEditable();
     this.listen();
+  }
+
+  private get state(): History.EditorState {
+    const state = this.states.at(-1);
+    if (state === undefined) throw new Error("an editor has no state");
+    return state;
+  }
+
+  private get draft() {
+    return this.state.draft;
+  }
+
+  private get selection() {
+    return this.state.selection;
+  }
+
+  private select(selection: Range) {
+    this.states = [...this.states.slice(0, -1), { ...this.state, selection }];
   }
 
   dispose() {
@@ -151,18 +173,11 @@ export class ChatEditorSession {
   }
 
   update(settings: EditorSettings) {
-    const { draft, revision } = settings;
     const wasDisabled = this.settings.isDisabled;
     this.settings = settings;
     if (settings.isDisabled !== wasDisabled) this.showEditable();
+    this.settleEnter();
     this.takeAnswer();
-    if (revision < this.revision) return;
-    this.revision = revision;
-    if (ChatDraft.isSameDraft(draft, this.draft)) this.isWriteWaiting = false;
-    // A touch keyboard composes every word, and composes on through a send.
-    else if (this.isComposing && this.submitted !== this.draft)
-      this.isWriteWaiting = true;
-    else this.takeDraft(draft);
   }
 
   focus() {
@@ -170,10 +185,12 @@ export class ChatEditorSession {
     this.showSelection();
   }
 
-  /** Puts `insertion` at the caret, and focuses the editor. */
   insert(insertion: ChatInsertion) {
+    if (this.settings.isDisabled) return;
     this.root.focus({ preventScroll: true });
-    this.replace(this.selection, insertion, !isPlainText(insertion));
+    this.replace(this.selection, insertion, {
+      spaceAfter: !isPlainText(insertion),
+    });
   }
 
   /**
@@ -181,14 +198,17 @@ export class ChatEditorSession {
    * What was typed since stays, after it.
    */
   accept(insertion: ChatInsertion, character: string, query: string) {
-    const start = this.triggerStart;
+    if (this.settings.isDisabled) return;
+    const start = this.lastMatchStart;
     const range = { start, end: start + character.length + query.length };
     const replaced = ChatDraft.sliceDraft(this.draft, range);
     if (ChatDraft.serialize(replaced) !== character + query) return;
     // The text put in can start with the trigger itself.
     this.dismissedStart = start;
-    const typed = Math.max(0, this.selection.end - range.end);
-    this.replace(range, insertion, true, typed);
+    this.replace(range, insertion, {
+      spaceAfter: true,
+      caretAfterTyped: Math.max(0, this.selection.end - range.end),
+    });
   }
 
   dismissSuggestions() {
@@ -196,50 +216,117 @@ export class ChatEditorSession {
     this.setMatch(null);
   }
 
-  /** Puts a token's text in its place. */
-  expand(id: string) {
+  expandToken(id: string) {
+    if (this.settings.isDisabled) return;
     const start = ChatDraft.tokenOffset(this.draft, id);
     const segment = this.segments.get(id);
     if (start === undefined || segment?._tag !== "Token") return;
     this.edit(
       ChatDraft.expandToken(this.draft, id),
       collapsed(start + segment.token.value.length),
-      "expand",
     );
   }
 
   submit() {
-    this.read("input");
-    if (this.settings.isDisabled || ChatDraft.isEmpty(this.draft)) return;
-    this.sent.push(this.draft);
+    this.takeBrowserEdit("input");
+    const { isDisabled, answeredSends } = this.settings;
+    if (isDisabled || ChatDraft.isEmpty(this.draft)) return;
+    if (this.isSentUnedited && answeredSends < this.sends) return;
+    const last = this.sent.at(-1);
+    if (last === undefined || !ChatDraft.isSameDraft(last, this.draft))
+      this.sent.push(this.draft);
     this.recalled = null;
     this.setMatch(null);
-    this.submitted = this.draft;
+    this.isSentUnedited = true;
+    this.sends += 1;
     this.report.submitted(this.draft);
   }
 
   private takeAnswer() {
+    const { draft, revision } = this.settings;
+    if (revision < this.revision) return;
+    this.revision = revision;
+    this.takeTokens(draft);
+    const answer = History.answerOf(this.states, draft, this.isSentUnedited);
+    if (answer._tag === "Kept") {
+      this.states = [this.state];
+      return;
+    }
+    if (answer._tag === "Refused") {
+      if (this.composition === null) this.putBack(answer.state);
+      return;
+    }
+    const move = (offset: number) =>
+      ChatDraft.moveOffset(this.draft, draft, offset);
+    const { start, end } = this.selection;
+    this.putBack(
+      History.newState({
+        draft,
+        selection: { start: move(start), end: move(end) },
+      }),
+    );
+  }
+
+  /** A token can change while it is there, as an upload's does. */
+  private takeTokens(draft: Draft) {
+    const changed = new Map(
+      draft.segments.flatMap((segment) => {
+        if (segment._tag === "Text") return [];
+        const known = this.segments.get(segment.token.id);
+        return known === undefined || ChatDraft.isSameSegment(segment, known)
+          ? []
+          : [[segment.token.id, segment] as const];
+      }),
+    );
+    if (changed.size === 0) return;
+    this.remember(draft);
+    const renew = <T extends History.EditorText>(text: T): T => ({
+      ...text,
+      draft: ChatDraft.withTokens(text.draft, changed),
+    });
+    this.states = this.states.map((state) => ({
+      ...renew(state),
+      undo: state.undo.map((text) => renew(text)),
+      redo: state.redo.map((text) => renew(text)),
+    }));
+    this.takeSelection();
+    redrawChips(this.root, (id) => this.segments.get(id), this.chips);
+    if (this.composition === null) this.showSelection();
+  }
+
+  private settleEnter() {
     const suggestions = this.suggestions();
-    if (suggestions === "none") this.unmatched = this.match;
+    if (suggestions === "none") this.lastMatchWithoutRows = this.match;
     if (suggestions === "pending") return;
-    const isEarly =
-      this.isEnterEarly && performance.now() - this.matchedAt < EARLY_ENTER_MS;
-    this.isEnterEarly = false;
-    if (isEarly && suggestions === "rows") this.report.pressed("accept");
+    const isWaiting = this.isEnterWaiting;
+    this.isEnterWaiting = false;
+    // Without rows it does nothing: a send cannot be taken back.
+    if (isWaiting && suggestions === "rows") this.report.pressed("accept");
   }
 
   private showEditable() {
     this.root.contentEditable = this.settings.isDisabled ? "false" : "true";
   }
 
-  private write(draft: Draft) {
+  private get chips(): ChipOptions {
+    return {
+      lookOf: this.settings.lookOf,
+      isOpenable: (segment) => this.isOpenable(segment),
+      idPrefix: this.settings.chipIdPrefix,
+    };
+  }
+
+  private remember(draft: Draft) {
     for (const segment of draft.segments)
       if (segment._tag === "Token")
         this.segments.set(segment.token.id, segment);
-    writeDraft(this.root, draft, this.settings.lookOf);
-    for (const chip of this.root.querySelectorAll(`[${TOKEN_ATTRIBUTE}]`))
-      chip.id =
-        this.settings.chipId + (chip.getAttribute(TOKEN_ATTRIBUTE) ?? "");
+  }
+
+  private write(draft: Draft) {
+    this.remember(draft);
+    writeDraft(this.root, draft, this.chips);
+    // Chrome sends no `compositionend` for text that is taken away.
+    this.composition = null;
   }
 
   private showEmpty() {
@@ -253,69 +340,56 @@ export class ChatEditorSession {
     return this.root.ownerDocument.activeElement === this.root;
   }
 
-  /** Selecting in an element focuses it, so without focus this waits for it. */
+  /** In Chrome, selecting in an element focuses it, so this waits for focus. */
   private showSelection() {
     this.isCaretWaiting = !this.hasFocus();
     if (!this.isCaretWaiting) writeSelection(this.root, this.selection);
   }
 
-  /** The app's own draft: a rejected edit, a sent message, another text. */
-  private takeDraft(draft: Draft) {
-    const { previous } = this;
-    const isRejection = ChatDraft.isSameDraft(previous.draft, draft);
-    const last = this.undoStack.at(-1);
-    if (!isRejection) this.undoStack = [];
-    else if (last !== undefined && ChatDraft.isSameDraft(last.draft, draft))
-      this.undoStack.pop();
-    this.redoStack = [];
+  /** Shows a state that is the app's answer, not an edit to report. */
+  private putBack(state: History.EditorState) {
+    this.states = [state];
     this.lastEdit = { kind: "", at: 0 };
-    const move = (offset: number) =>
-      ChatDraft.moveOffset(this.draft, draft, offset);
-    this.selection = isRejection
-      ? previous.selection
-      : { start: move(this.selection.start), end: move(this.selection.end) };
-    this.draft = draft;
-    this.previous = { draft, selection: this.selection };
-    this.isWriteWaiting = false;
-    this.write(draft);
+    this.write(state.draft);
     this.showEmpty();
     this.showSelection();
     this.rematch();
   }
 
-  private remember(kind: string) {
+  /** Whether undo stops before an edit, or takes it with the last one. */
+  private isNewStep(kind: string) {
+    const { composition, lastEdit } = this;
     const at = performance.now();
-    const isSameEdit =
-      kind !== "" &&
-      kind === this.lastEdit.kind &&
-      at - this.lastEdit.at < UNDO_GROUP_MS;
     this.lastEdit = { kind, at };
-    this.redoStack = [];
-    if (isSameEdit && this.undoStack.length > 0) return;
-    this.undoStack.push({ draft: this.draft, selection: this.selection });
-    if (this.undoStack.length > UNDO_LIMIT) this.undoStack.shift();
+    if (composition !== null) {
+      const isFirst = !composition.hasUndoStep;
+      composition.hasUndoStep = true;
+      return isFirst;
+    }
+    return (
+      kind === "" ||
+      kind !== lastEdit.kind ||
+      at - lastEdit.at >= SAME_KIND_UNDO_GROUP_MS
+    );
   }
 
-  private settle(draft: Draft, selection: Range) {
-    this.previous = { draft: this.draft, selection: this.selection };
-    this.draft = draft;
-    this.selection = selection;
+  private change(state: History.EditorState) {
+    this.states = [...this.states, state];
     this.revision += 1;
-    this.isWriteWaiting = false;
+    this.isSentUnedited = false;
     this.showEmpty();
-    this.report.edited(draft, this.revision);
+    this.report.edited(state.draft, this.revision);
     this.rematch();
   }
 
-  /** Makes an edit of this session's own, and shows the caret after it. */
-  private edit(draft: Draft, selection: Range, kind: string) {
-    this.remember(kind);
-    this.show({ draft, selection });
+  private edit(draft: Draft, selection: Range) {
+    this.lastEdit = { kind: "", at: 0 };
+    this.show(History.edited(this.state, { draft, selection }, true));
   }
 
-  private show({ draft, selection }: Snapshot) {
-    this.write(draft);
-    this.settle(draft, selection);
+  private show(state: History.EditorState) {
+    this.write(state.draft);
+    this.change(state);
     this.showSelection();
     this.scrollToCaret();
   }
@@ -328,23 +402,26 @@ export class ChatEditorSession {
     else if (caret.top < box.top) this.root.scrollTop += caret.top - box.top;
   }
 
-  /** Takes what the browser did to the element. */
-  private read(kind: string) {
+  private takeBrowserEdit(kind: string) {
     const draft = readDraft(this.root, (id) => this.segments.get(id));
     const selection = readSelection(this.root, draft) ?? this.selection;
     if (ChatDraft.isSameDraft(draft, this.draft)) {
-      this.selection = selection;
+      this.select(selection);
       return;
     }
-    this.remember(kind);
-    this.settle(draft, selection);
+    const isNewStep = this.isNewStep(kind);
+    this.change(History.edited(this.state, { draft, selection }, isNewStep));
+  }
+
+  private openLineStarts() {
+    if (this.composition === null && openLineStarts(this.root))
+      this.showSelection();
   }
 
   private replace(
     range: Range,
     insertion: ChatInsertion,
-    isWord: boolean,
-    typed = 0,
+    options: InsertOptions,
   ) {
     const segment = isPlainText(insertion)
       ? ChatDraft.textSegment(insertion)
@@ -352,18 +429,13 @@ export class ChatEditorSession {
           ...insertion,
           id: ChatDraft.freshId("token", new Set(this.segments.keys())),
         });
-    this.replaceWith(range, segment, isWord, typed);
+    this.replaceWith(range, segment, options);
   }
 
-  /**
-   * `isWord` puts a space after it, unless one is there. The caret goes after
-   * it, and after `typed` more.
-   */
   private replaceWith(
     range: Range,
     segment: ChatDraft.ChatDraftSegment,
-    isWord: boolean,
-    typed = 0,
+    { spaceAfter = false, caretAfterTyped = 0 }: InsertOptions = {},
   ) {
     const after = ChatDraft.serialize(
       ChatDraft.sliceDraft(this.draft, {
@@ -371,33 +443,30 @@ export class ChatEditorSession {
         end: range.end + 1,
       }),
     );
-    const hasSpace = /^\s/u.test(after);
+    const hasSpace = /^[^\S\n]/u.test(after);
     const inserted = ChatDraft.fromSegments([
       segment,
-      ChatDraft.textSegment(isWord && !hasSpace ? " " : ""),
+      ChatDraft.textSegment(spaceAfter && !hasSpace ? " " : ""),
     ]);
     const caret =
       range.start +
       ChatDraft.draftLength(inserted) +
-      (isWord && hasSpace && typed === 0 ? 1 : 0) +
-      typed;
+      (spaceAfter && hasSpace && caretAfterTyped === 0 ? 1 : 0) +
+      caretAfterTyped;
     this.edit(
       ChatDraft.replaceRange(this.draft, range, inserted),
       collapsed(caret),
-      "",
     );
   }
 
   private insertText(text: string) {
-    this.replaceWith(this.selection, ChatDraft.textSegment(text), false);
+    this.replaceWith(this.selection, ChatDraft.textSegment(text));
   }
 
-  private step(from: Snapshot[], to: Snapshot[]) {
-    const snapshot = from.pop();
-    if (snapshot === undefined) return;
-    to.push({ draft: this.draft, selection: this.selection });
+  private step(state: History.EditorState | undefined) {
+    if (state === undefined) return;
     this.lastEdit = { kind: "", at: 0 };
-    this.show(snapshot);
+    this.show(state);
   }
 
   private get isRecalling() {
@@ -419,7 +488,7 @@ export class ChatEditorSession {
     const draft = this.sent[index] ?? from.unsent;
     this.recalled =
       index < this.sent.length ? { index, unsent: from.unsent } : null;
-    this.edit(draft, { start: 0, end: ChatDraft.draftLength(draft) }, "");
+    this.edit(draft, { start: 0, end: ChatDraft.draftLength(draft) });
   }
 
   private rematch() {
@@ -438,17 +507,14 @@ export class ChatEditorSession {
     );
   }
 
-  private setMatch(match: ChatEditorSession["match"]) {
+  private setMatch(match: Match | null) {
     const isSame =
       match?.character === this.match?.character &&
       match?.query === this.match?.query &&
       match?.start === this.match?.start;
     this.match = match;
-    if (!isSame) {
-      this.isEnterEarly = false;
-      this.matchedAt = performance.now();
-    }
-    if (match !== null) this.triggerStart = match.start;
+    if (!isSame) this.isEnterWaiting = false;
+    if (match !== null) this.lastMatchStart = match.start;
     this.placeAnchor();
     if (!isSame)
       this.report.matched(
@@ -459,7 +525,7 @@ export class ChatEditorSession {
   /** Keeps the anchor on the trigger as the text wraps or scrolls. */
   private placeAnchor() {
     const anchor = this.root.ownerDocument.querySelector<HTMLElement>(
-      `[id="${this.settings.anchorId}"]`,
+      `[id="${this.settings.suggestionsAnchorId}"]`,
     );
     const parent = anchor?.offsetParent;
     if (this.match === null || !anchor || !parent) return;
@@ -473,7 +539,7 @@ export class ChatEditorSession {
   }
 
   private suggestions(): ChatKeyState["suggestions"] {
-    const { match, unmatched } = this;
+    const { match, lastMatchWithoutRows: empty } = this;
     const { answered } = this.settings;
     if (match === null) return "closed";
     if (
@@ -482,19 +548,18 @@ export class ChatEditorSession {
     ) {
       // More after a query without rows is prose, and Enter sends it.
       const isProse =
-        match.start === unmatched?.start &&
-        match.character === unmatched.character &&
-        match.query.startsWith(unmatched.query);
+        match.start === empty?.start &&
+        match.character === empty.character &&
+        match.query.startsWith(empty.query);
       return isProse ? "none" : "pending";
     }
     return answered.rows > 0 ? "rows" : "none";
   }
 
-  private canOpen(id: string) {
-    const segment = this.segments.get(id);
+  private isOpenable(segment: ChatDraft.ChatDraftSegment | undefined) {
     return (
       segment?._tag === "Token" &&
-      (this.settings.opens === "all" || segment.isPastedText === true)
+      (this.settings.openableTokens === "all" || segment.isPastedText === true)
     );
   }
 
@@ -508,12 +573,16 @@ export class ChatEditorSession {
       .flatMap((range) =>
         ChatDraft.tokensOf(ChatDraft.sliceDraft(this.draft, range)),
       )
-      .find(({ id }) => this.canOpen(id))?.id;
+      .find(({ id }) => this.isOpenable(this.segments.get(id)))?.id;
   }
 
   private act(action: ChatKeyAction) {
     switch (action) {
       case "wait": {
+        return;
+      }
+      case "dismiss": {
+        this.dismissSuggestions();
         return;
       }
       case "accept":
@@ -523,11 +592,11 @@ export class ChatEditorSession {
         return;
       }
       case "undo": {
-        this.step(this.undoStack, this.redoStack);
+        this.step(History.undone(this.state));
         return;
       }
       case "redo": {
-        this.step(this.redoStack, this.undoStack);
+        this.step(History.redone(this.state));
         return;
       }
       case "older": {
@@ -564,29 +633,37 @@ export class ChatEditorSession {
       submitOnEnter,
       canRecallOlder: hasHistory && isAtStart && (older ?? 0) > 0,
       canRecallNewer: hasHistory && isAtEnd && this.isRecalling,
-      isBesideToken: this.tokenBeside() !== undefined,
+      isBesideOpenableToken: this.tokenBeside() !== undefined,
     });
   }
 
   private onKeyDown(event: KeyboardEvent) {
+    if (this.settings.isDisabled) return;
     this.takeSelection();
+    const { ctrlKey, metaKey } = event;
     const action = this.actionFor({
       key: event.key,
       shift: event.shiftKey,
       alt: event.altKey,
-      mod: isApple() ? event.metaKey : event.ctrlKey,
-      // Safari ends the composition before the key that ended it.
-      // oxlint-disable-next-line typescript/no-deprecated -- no other property says so
-      isComposing: this.isComposing || event.keyCode === 229,
+      controlOrCommand: ctrlKey || metaKey,
+      platformModifier: isApple() ? metaKey : ctrlKey,
+      // Safari before the fix of WebKit bug 311717 ends the composition before
+      // its last key.
+      // oxlint-disable-next-line typescript/no-deprecated -- only `keyCode` tells
+      isComposing: this.composition !== null || event.keyCode === 229,
     });
     if (action === undefined) return;
     event.preventDefault();
-    if (action === "wait" && event.key === "Enter") this.isEnterEarly = true;
+    if (action === "wait" && event.key === "Enter") this.isEnterWaiting = true;
     this.act(action);
   }
 
   private onBeforeInput(event: InputEvent) {
     const { inputType } = event;
+    if (this.settings.isDisabled) {
+      event.preventDefault();
+      return;
+    }
     if (inputType === "historyUndo" || inputType === "historyRedo") {
       event.preventDefault();
       this.act(inputType === "historyUndo" ? "undo" : "redo");
@@ -596,43 +673,38 @@ export class ChatEditorSession {
       event.preventDefault();
       return;
     }
-    if (inputType === "insertFromDrop") {
-      event.preventDefault();
-      const [place] = event.getTargetRanges();
-      if (place !== undefined)
-        this.root.ownerDocument
-          .getSelection()
-          ?.collapse(place.startContainer, place.startOffset);
-      this.takeSelection();
-      this.insertText(event.dataTransfer?.getData("text/plain") ?? "");
-      return;
-    }
-    if (this.isComposing || !event.cancelable) return;
+    if (this.composition !== null || !event.cancelable) return;
     if (inputType === "insertParagraph" || inputType === "insertLineBreak") {
-      // Only a touch keyboard's Enter gets here: `onKeyDown` takes the others.
+      // A touch keyboard's Enter: `onKeyDown` takes the others.
       event.preventDefault();
       this.takeSelection();
       const action = this.actionFor({
         key: "Enter",
         shift: inputType === "insertLineBreak",
         alt: false,
-        mod: false,
+        controlOrCommand: false,
+        platformModifier: false,
         isComposing: false,
       });
       if (action !== undefined) this.act(action);
       return;
     }
-    const isBackward = inputType === "deleteContentBackward";
-    if (!isBackward && inputType !== "deleteContentForward") return;
+    if (!inputType.startsWith("delete")) return;
     this.takeSelection();
     const { start, end } = this.selection;
-    const range = isBackward
-      ? { start: start - 1, end: start }
-      : { start, end: start + 1 };
-    const isToken =
-      start === end &&
+    if (start !== end) return;
+    const before = { start: start - 1, end: start };
+    const after = { start, end: start + 1 };
+    const hasToken = (range: Range) =>
       ChatDraft.tokensOf(ChatDraft.sliceDraft(this.draft, range)).length > 0;
-    if (!isToken) return;
+    const isBackward = inputType.endsWith("Backward");
+    const isAtLineStart =
+      isBackward &&
+      hasToken(after) &&
+      ChatDraft.textBefore(this.draft, start).endsWith("\n");
+    const isOneUnit = inputType.startsWith("deleteContent");
+    const range = isBackward ? before : after;
+    if (!isAtLineStart && !(isOneUnit && hasToken(range))) return;
     event.preventDefault();
     this.remove(range);
   }
@@ -641,22 +713,23 @@ export class ChatEditorSession {
     this.edit(
       ChatDraft.replaceRange(this.draft, range, ChatDraft.emptyDraft),
       collapsed(range.start),
-      "",
     );
   }
 
   private onPaste(event: ClipboardEvent) {
     event.preventDefault();
+    if (this.settings.isDisabled) return;
     const { clipboardData } = event;
-    const text = (clipboardData?.getData("text/plain") ?? "").replaceAll(
-      /\r\n?/gu,
-      "\n",
-    );
+    const text = textIn(clipboardData);
     const files = [...(clipboardData?.files ?? [])];
-    if (text === "") {
-      if (files.length > 0) this.report.pastedFiles(files);
+    // Copied cells come as text, HTML and a picture of them.
+    const isRichText =
+      text !== "" && clipboardData?.types.includes("text/html") === true;
+    if (files.length > 0 && !isRichText) {
+      this.report.pastedFiles(files);
       return;
     }
+    if (text === "") return;
     this.takeSelection();
     const { longPaste, longPasteLength } = this.settings;
     if (longPaste === "text" || text.length <= longPasteLength) {
@@ -678,8 +751,20 @@ export class ChatEditorSession {
           label: pastedTextLabel(text),
         },
       },
-      true,
+      { spaceAfter: true },
     );
+  }
+
+  private onDrop(event: DragEvent) {
+    // The kit's `FileDrop` around this takes files.
+    if (event.dataTransfer?.types.includes("Files") === true) return;
+    event.preventDefault();
+    // Focus brings the old caret back, so the place is read before it.
+    const offset = offsetAt(this.root, event.clientX, event.clientY);
+    const text = textIn(event.dataTransfer);
+    if (this.settings.isDisabled || offset === undefined || text === "") return;
+    this.root.focus({ preventScroll: true });
+    this.replaceWith(collapsed(offset), ChatDraft.textSegment(text));
   }
 
   private onCopy(event: ClipboardEvent) {
@@ -691,21 +776,34 @@ export class ChatEditorSession {
       "text/plain",
       ChatDraft.serialize(ChatDraft.sliceDraft(this.draft, this.selection)),
     );
-    if (event.type === "cut") this.remove(this.selection);
+    if (event.type === "cut" && !this.settings.isDisabled)
+      this.remove(this.selection);
   }
 
   private takeSelection() {
     if (!this.hasFocus() || this.isCaretWaiting) return;
-    this.selection = readSelection(this.root, this.draft) ?? this.selection;
+    this.select(readSelection(this.root, this.draft) ?? this.selection);
   }
 
   private onSelectionChange() {
-    if (this.isComposing || !this.hasFocus()) return;
+    if (this.composition !== null || !this.hasFocus()) return;
     const { start, end } = this.selection;
     this.takeSelection();
+    this.passLineStart();
     if (start === this.selection.start && end === this.selection.end) return;
     this.lastEdit = { kind: "", at: 0 };
     this.rematch();
+  }
+
+  /** Makes one stop of the two sides of an empty line start. */
+  private passLineStart() {
+    const { lineStartSide: last } = this;
+    const side = lineStartSide(this.root);
+    this.lineStartSide = side;
+    if (side !== "before") return;
+    if (last === "after") this.select(collapsed(this.selection.start - 1));
+    this.showSelection();
+    this.lineStartSide = lineStartSide(this.root);
   }
 
   private openChip(target: EventTarget | null) {
@@ -714,10 +812,10 @@ export class ChatEditorSession {
         ? target.closest(`[${TOKEN_ATTRIBUTE}]`)
         : undefined;
     const id = chip?.getAttribute(TOKEN_ATTRIBUTE) ?? undefined;
-    if (id === undefined || !this.canOpen(id)) return;
+    if (id === undefined || !this.isOpenable(this.segments.get(id))) return;
     const at = ChatDraft.tokenOffset(this.draft, id);
     if (at === undefined) return;
-    this.selection = collapsed(at + 1);
+    this.select(collapsed(at + 1));
     this.showSelection();
     this.report.openedToken(id);
   }
@@ -742,15 +840,17 @@ export class ChatEditorSession {
       this.onBeforeInput(event);
     });
     on("input", ({ inputType }) => {
-      this.read(inputType);
+      this.takeBrowserEdit(inputType);
+      this.openLineStarts();
     });
     on("compositionstart", () => {
-      this.isComposing = true;
+      this.composition = { hasUndoStep: false };
     });
     on("compositionend", () => {
-      this.isComposing = false;
-      this.read("insertCompositionText");
-      if (this.isWriteWaiting) this.takeDraft(this.settings.draft);
+      this.takeBrowserEdit("insertCompositionText");
+      this.composition = null;
+      this.openLineStarts();
+      this.takeAnswer();
     });
     on("paste", (event) => {
       this.onPaste(event);
@@ -760,6 +860,9 @@ export class ChatEditorSession {
     });
     on("cut", (event) => {
       this.onCopy(event);
+    });
+    on("drop", (event) => {
+      this.onDrop(event);
     });
     on("dragstart", (event) => {
       event.preventDefault();
@@ -772,7 +875,7 @@ export class ChatEditorSession {
       this.rematch();
     });
     on("blur", () => {
-      // A browser would put the caret at the start when focus comes back.
+      // Chrome puts the caret at the start when focus comes back.
       this.isCaretWaiting = true;
       this.setMatch(null);
     });

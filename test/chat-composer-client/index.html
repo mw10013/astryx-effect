@@ -12,6 +12,10 @@
       import "@astryxdesign/core/astryx.css";
       import * as Chat from "astryx-effect/ChatComposer.ts";
       import { ChatComposerDrawer } from "astryx-effect/ChatComposerDrawer.ts";
+      import { ChatLayout } from "astryx-effect/ChatLayout.ts";
+      import { ChatMessage } from "astryx-effect/ChatMessage.ts";
+      import { ChatMessageBubble } from "astryx-effect/ChatMessageBubble.ts";
+      import { ChatMessageList } from "astryx-effect/ChatMessageList.ts";
       import * as Schema from "effect/Schema";
       import * as Html from "effect/ui/html/Html";
       import * as UiSchema from "effect/ui/UiSchema";
@@ -47,6 +51,8 @@
         PressedMention: {},
         PressedFocus: {},
         PressedToggle: {},
+        PressedUpload: { label: Schema.String },
+        PressedPut: { text: Schema.String },
       });
 
       const editorRef = Html.ref("Page.composer", "div");
@@ -88,25 +94,36 @@
         }),
         message: Message,
       }).make({
-        init: () => ({
-          draft: Chat.fromText(options.get("text") ?? ""),
-          revision: 0,
-          query: undefined,
-          suggestions: undefined,
-          isDisabled: false,
-          log: [],
-        }),
+        init: ($) => {
+          const model = {
+            draft: Chat.fromText(options.get("text") ?? ""),
+            revision: 0,
+            query: undefined,
+            suggestions: undefined,
+            isDisabled: false,
+            log: [],
+          };
+          return options.has("early")
+            ? $.set(model).run(
+                Chat.InsertIntoChatComposer.make({
+                  ref: editorRef,
+                  insertion: "early",
+                }),
+              )
+            : model;
+        },
         update: {
           Edited: ($, { draft, revision }) =>
             options.has("limit") &&
             Chat.serialize(draft).length > Number(options.get("limit"))
               ? $.evolve({ revision })
               : $.evolve({ draft, revision }),
-          Submitted: ($, { text }) =>
-            $.evolve({
-              draft: Chat.emptyDraft,
+          Submitted: ($, { text }) => {
+            return $.evolve({
+              draft: options.has("keep") ? $.model.draft : Chat.emptyDraft,
               log: (log) => [...log, `sent ${JSON.stringify(text)}`],
-            }),
+            });
+          },
           Queried: ($, query) => {
             const { character, id } = query;
             return $.evolve({
@@ -127,6 +144,27 @@
                     : answer($.model.query),
                 }),
           PressedClear: ($) => $.evolve({ draft: Chat.fromText("from app") }),
+          PressedPut: ($, { text }) => $.evolve({ draft: Chat.fromText(text) }),
+          PressedUpload: ($, { label }) => {
+            const token = { id: "file", value: "sales.csv", label };
+            const { draft } = $.model;
+            return $.evolve({
+              draft:
+                label === "done"
+                  ? {
+                      segments: draft.segments.map((segment) =>
+                        segment._tag === "Token"
+                          ? { ...segment, token }
+                          : segment,
+                      ),
+                    }
+                  : Chat.fromSegments([
+                      Chat.textSegment("see "),
+                      Chat.tokenSegment(token),
+                      Chat.textSegment(" now"),
+                    ]),
+            });
+          },
           PressedMention: ($) =>
             $.run(
               Chat.InsertIntoChatComposer.make({
@@ -142,6 +180,29 @@
         view: (h, model) => {
           const button = (label, message) =>
             h.button.on("click", message).children(label);
+          // The layout has the screen to itself, over the controls.
+          const inPlace = (composer) =>
+            options.has("layout")
+              ? h.div
+                  .style({ position: "fixed", inset: "0", display: "flex" })
+                  .children(
+                    ChatLayout(
+                      h,
+                      { composer },
+                      ChatMessageList(
+                        h,
+                        { label: "Chat" },
+                        Array.from({ length: 30 }, (_, at) =>
+                          ChatMessage(
+                            h,
+                            { sender: "user", messageId: String(at) },
+                            ChatMessageBubble(h, {}, `Message ${at}`),
+                          ).key(String(at)),
+                        ),
+                      ),
+                    ),
+                  )
+              : composer;
           return h.div
             .style({ "padding-top": "320px", "max-width": "420px" })
             .children(
@@ -160,54 +221,69 @@
               button("Mention", Message.PressedMention()),
               button("Focus", Message.PressedFocus()),
               button("Toggle", Message.PressedToggle()),
-              Chat.ChatComposer(h, {
-                key: "composer",
-                editorRef,
-                placeholder: "Ask about sales",
-                label: "Message",
-                maxRows: 4,
-                isStopShown: options.has("stop"),
-                elevation: options.has("flat") ? "none" : "low",
-                props: {
-                  draft: model.draft,
-                  revision: model.revision,
-                  isDisabled: model.isDisabled,
-                  submitOnEnter: options.has("touch") ? "never" : "always",
-                  longPaste: options.get("paste") ?? "token",
-                  triggers: [
-                    {
-                      character: "@",
-                      hasMultiWordQuery: true,
-                      label: "People",
-                    },
-                    { character: "/" },
-                  ],
-                  suggestions: model.suggestions,
-                },
-                drawer: ChatComposerDrawer(
-                  h,
-                  { key: "files", count: 1, label: "Attachments" },
-                  h.button.children("sales.csv"),
-                ),
-                footerActions: h.button.children("Attach"),
-                onEmit: {
-                  Edited: ({ draft, revision }) =>
-                    Message.Edited({ draft, revision }),
-                  Submitted: ({ draft, text }) =>
-                    Message.Submitted({ draft, text }),
-                  Queried: ({ character, query, id }) =>
-                    Message.Queried({ character, query, id }),
-                  Stopped: () => Message.Noted({ note: "stopped" }),
-                  AddedFiles: ({ files }) =>
-                    Message.Noted({
-                      note: `files ${files.map(({ name }) => name).join()}`,
-                    }),
-                  PastedText: ({ text }) =>
-                    Message.Noted({ note: `pasted ${text.length}` }),
-                  AcceptedSuggestion: ({ character, id }) =>
-                    Message.Noted({ note: `accepted ${character} ${id}` }),
-                },
-              }),
+              button(
+                "Uploading",
+                Message.PressedUpload({ label: "uploading" }),
+              ),
+              button("Done", Message.PressedUpload({ label: "done" })),
+              button("Lines", Message.PressedPut({ text: "ask \nthanks" })),
+              h.a.attr("href", "https://example.com/").children("A link"),
+              inPlace(
+                Chat.ChatComposer(h, {
+                  key: "composer",
+                  editorRef,
+                  placeholder: "Ask about sales",
+                  label: "Message",
+                  maxRows: 4,
+                  isStopShown: options.has("stop"),
+                  elevation: options.has("flat") ? "none" : "low",
+                  props: {
+                    draft: model.draft,
+                    revision: model.revision,
+                    isDisabled: model.isDisabled,
+                    submitOnEnter: options.has("touch") ? "never" : "always",
+                    longPaste: options.get("paste") ?? "token",
+                    triggers: [
+                      {
+                        character: "@",
+                        hasMultiWordQuery: true,
+                        label: "People",
+                      },
+                      { character: "/" },
+                    ],
+                    suggestions: model.suggestions,
+                    acceptedFiles: options.has("accept") ? [".csv"] : undefined,
+                  },
+                  drawer: ChatComposerDrawer(
+                    h,
+                    { key: "files", count: 1, label: "Attachments" },
+                    h.button.children("sales.csv"),
+                  ),
+                  footerActions: ({ attach }) =>
+                    attach(h.button).children("Attach"),
+                  onEmit: {
+                    Edited: ({ draft, revision }) =>
+                      Message.Edited({ draft, revision }),
+                    Submitted: ({ draft, text }) =>
+                      Message.Submitted({ draft, text }),
+                    Queried: ({ character, query, id }) =>
+                      Message.Queried({ character, query, id }),
+                    Stopped: () => Message.Noted({ note: "stopped" }),
+                    AddedFiles: ({ files }) =>
+                      Message.Noted({
+                        note: `files ${files.map(({ name }) => name).join()}`,
+                      }),
+                    RejectedFiles: ({ files, reason }) =>
+                      Message.Noted({
+                        note: `${reason} ${files.map(({ name }) => name).join()}`,
+                      }),
+                    PastedText: ({ text }) =>
+                      Message.Noted({ note: `pasted ${text.length}` }),
+                    AcceptedSuggestion: ({ character, id }) =>
+                      Message.Noted({ note: `accepted ${character} ${id}` }),
+                  },
+                }),
+              ),
             );
         },
       });

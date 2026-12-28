@@ -6,9 +6,8 @@
  * a drawer, actions and a status, and a button that sends or stops. The styles
  * are copied, since Astryx keeps them private.
  *
- * It draws its own text box, whose behavior and look are
- * `ChatComposerInput`'s, so it takes that one's `props`, events and look here
- * rather than an input as a slot. The app clears the draft when a message is
+ * It draws its own text box, so it takes `ChatComposerInput`'s `props`, events
+ * and look rather than an input as a slot. The app clears the draft on
  * `Submitted`.
  *
  * - A file can be dropped anywhere on the composer, drawer included.
@@ -31,6 +30,7 @@ import {
 } from "@astryxdesign/core/theme/tokens.stylex";
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import * as stylex from "@stylexjs/stylex";
+import * as Predicate from "effect/Predicate";
 import type * as Types from "effect/Types";
 import type * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
@@ -148,7 +148,8 @@ const styles = stylex.create({
     gap: spacingVars["--spacing-1"],
     flexShrink: 0,
   },
-  // A disabled composer takes no presses, but its answer can be stopped.
+  // Lets Stop be pressed in a disabled composer, and `sendActions` with it, as
+  // Astryx's does.
   interruptible: {
     pointerEvents: "auto",
   },
@@ -178,6 +179,12 @@ const styles = stylex.create({
     marginBlockStart: "calc(-1 * var(--_chat-composer-radius))",
     borderEndStartRadius: "var(--_chat-composer-radius)",
     borderEndEndRadius: "var(--_chat-composer-radius)",
+  },
+  draggedOver: {
+    outlineWidth: "2px",
+    outlineStyle: "dashed",
+    outlineColor: colorVars["--color-accent"],
+    outlineOffset: "-2px",
   },
   flatKeyboardFocus: {
     boxShadow: "none",
@@ -245,7 +252,6 @@ export interface ChatComposerStatus {
   readonly message: string;
 }
 
-/** The parts a custom send button is drawn with. */
 export type ChatSendParts = Pick<ChatEditorParts, "send" | "stop" | "canSend">;
 
 export interface ChatComposerLookProps<
@@ -263,8 +269,15 @@ export interface ChatComposerLookProps<
   /** Drawn above the text at the start, and `headerContext` at the end. */
   readonly headerActions?: View.Input<M, R> | undefined;
   readonly headerContext?: View.Input<M, R> | undefined;
-  /** Drawn below the text at the start. */
-  readonly footerActions?: View.Input<M, R> | undefined;
+  /**
+   * Drawn below the text at the start. As a function it takes `attach`, which
+   * makes a button open the file picker:
+   * `({ attach }) => IconButton(h, { element: attach(h.button), … })`.
+   */
+  readonly footerActions?:
+    | View.Input<M, R>
+    | ((parts: Pick<ChatEditorParts, "attach">) => View.Input<M, R>)
+    | undefined;
   /** Drawn before the send button. */
   readonly sendActions?: View.Input<M, R> | undefined;
   /**
@@ -304,8 +317,8 @@ export const ChatComposerOmittedProps = {
 } satisfies OmittedProps;
 
 /**
- * Each politeness has a region that is always there, since one that arrives
- * with its text is not announced reliably.
+ * A live region that arrives with its text is not announced reliably, so both
+ * are always there.
  */
 const statusBar = <M>(
   h: Html.H<M>,
@@ -336,6 +349,7 @@ export const ChatComposer = <M, R = never>(
     elevation = "low",
     isStopShown = false,
     statusPosition = "bottom",
+    footerActions,
     headerActions,
     headerContext,
     status,
@@ -366,7 +380,7 @@ export const ChatComposer = <M, R = never>(
           statusPosition === "top" && statusBar(h, status, "top"),
           options.drawer,
           editor
-            .body(
+            .focusArea(
               div([
                 styles.body,
                 elevationStyles[elevation],
@@ -375,6 +389,7 @@ export const ChatComposer = <M, R = never>(
                   elevation === "none" &&
                   styles.flatKeyboardFocus,
                 density === "compact" && styles.compact,
+                editor.isDraggedOver && styles.draggedOver,
                 xstyle,
               ]),
             )
@@ -387,7 +402,11 @@ export const ChatComposer = <M, R = never>(
                 ),
               div(styles.inputArea).children(drawChatEditor(h, editor, input)),
               div(styles.footer).children(
-                div(styles.footerLeft).children(options.footerActions),
+                div(styles.footerLeft).children(
+                  Predicate.isFunction(footerActions)
+                    ? footerActions(editor)
+                    : footerActions,
+                ),
                 div([
                   styles.footerRight,
                   isOff && isStopShown && styles.interruptible,

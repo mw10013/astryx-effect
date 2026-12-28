@@ -1,21 +1,28 @@
-import { spacingVars } from "@astryxdesign/core/theme/tokens.stylex";
-import * as stylex from "@stylexjs/stylex";
 import { Avatar } from "astryx-effect/Avatar.ts";
-import { Button } from "astryx-effect/Button.ts";
 import { Card } from "astryx-effect/Card.ts";
+import {
+  ChatComposer,
+  ChatDraft,
+  type ChatSuggestion,
+  ChatSuggestions,
+  emptyDraft,
+  fromText,
+} from "astryx-effect/ChatComposer.ts";
+import { ChatComposerDrawer } from "astryx-effect/ChatComposerDrawer.ts";
 import { ChatLayout } from "astryx-effect/ChatLayout.ts";
 import { ChatMessage } from "astryx-effect/ChatMessage.ts";
 import { ChatMessageBubble } from "astryx-effect/ChatMessageBubble.ts";
 import { ChatMessageList } from "astryx-effect/ChatMessageList.ts";
 import { ScrollChatToEnd } from "astryx-effect/ChatStreamScroll.ts";
+import { Icon } from "astryx-effect/Icon.ts";
+import { IconButton } from "astryx-effect/IconButton.ts";
 import { Markdown } from "astryx-effect/Markdown.ts";
-import { TextInput } from "astryx-effect/TextInput.ts";
+import { Token } from "astryx-effect/Token.ts";
 import { VStack } from "astryx-effect/VStack.ts";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Html from "effect/ui/html/Html";
-import * as Form from "effect/ui/kit/Form";
 import * as Subscription from "effect/ui/Subscription";
 import * as UiSchema from "effect/ui/UiSchema";
 
@@ -37,10 +44,11 @@ const ANSWER = `Start a sourdough loaf the evening before.
 Let it cool for an hour before you cut it. The crumb is still setting, and a loaf cut too early is gummy.`;
 const CHUNKS = ANSWER.match(/[\s\S]{1,24}/gu) ?? [];
 
-const styles = stylex.create({
-  form: { display: "flex", gap: spacingVars["--spacing-2"] },
-  field: { flex: 1, minWidth: 0 },
-});
+const COMMANDS: readonly ChatSuggestion[] = [
+  { id: "scale", label: "Scale a recipe", insertion: "/scale" },
+  { id: "plan", label: "Plan a baking day", insertion: "/plan" },
+  { id: "rescue", label: "Rescue a dough", insertion: "/rescue" },
+];
 
 const Turn = Schema.Struct({
   id: Schema.String,
@@ -49,8 +57,12 @@ const Turn = Schema.Struct({
 });
 
 const Message = UiSchema.TaggedEnum({
-  EditedDraft: { draft: Schema.String },
-  Sent: {},
+  Edited: { draft: ChatDraft, revision: Schema.Number },
+  Submitted: { text: Schema.String },
+  Stopped: {},
+  Queried: { query: Schema.String, id: Schema.Number },
+  AddedFiles: { names: Schema.Array(Schema.String) },
+  RemovedFile: { name: Schema.String },
   ReceivedChunk: { chunk: Schema.String },
   Finished: {},
 });
@@ -61,7 +73,10 @@ export const ChatLayoutAssistant = Html.component({
   name: "ChatLayoutAssistant",
   model: Schema.Struct({
     turns: Schema.Array(Turn),
-    draft: Schema.String,
+    draft: ChatDraft,
+    revision: Schema.Number,
+    suggestions: Schema.UndefinedOr(ChatSuggestions),
+    files: Schema.Array(Schema.String),
     isAnswering: Schema.Boolean,
   }),
   message: Message,
@@ -76,24 +91,42 @@ export const ChatLayoutAssistant = Html.component({
         text: "Drop a spoonful in water. If it floats, it is ready.",
       },
     ],
-    draft: "How do I bake my first loaf?",
+    draft: fromText("How do I bake my first loaf?"),
+    revision: 0,
+    suggestions: undefined,
+    files: ["starter.jpg"],
     isAnswering: false,
   }),
   update: {
-    EditedDraft: ($, { draft }) => $.evolve({ draft }),
-    Sent: ($) => {
-      const { turns, draft, isAnswering } = $.model;
-      if (isAnswering || draft.trim() === "") return $.model;
+    Edited: ($, { draft, revision }) => $.evolve({ draft, revision }),
+    Submitted: ($, { text }) => {
+      const { turns, isAnswering } = $.model;
+      if (isAnswering) return $.model;
       return $.evolve({
         turns: [
           ...turns,
-          { id: String(turns.length), sender: "user", text: draft },
+          { id: String(turns.length), sender: "user", text },
           { id: String(turns.length + 1), sender: "assistant", text: "" },
         ],
-        draft: "",
+        draft: emptyDraft,
+        files: [],
         isAnswering: true,
       }).run(ScrollChatToEnd.make({ ref: Messages }));
     },
+    Stopped: ($) => $.evolve({ isAnswering: false }),
+    Queried: ($, { query, id }) =>
+      $.evolve({
+        suggestions: {
+          id,
+          items: COMMANDS.filter(({ label }) =>
+            label.toLowerCase().includes(query.toLowerCase()),
+          ),
+        },
+      }),
+    AddedFiles: ($, { names }) =>
+      $.evolve({ files: [...new Set([...$.model.files, ...names])] }),
+    RemovedFile: ($, { name }) =>
+      $.evolve({ files: $.model.files.filter((file) => file !== name) }),
     ReceivedChunk: ($, { chunk }) =>
       $.evolve({
         turns: $.model.turns.map((turn, at, { length }) =>
@@ -113,38 +146,61 @@ export const ChatLayoutAssistant = Html.component({
         ),
       ),
   ],
-  view: (h, { turns, draft, isAnswering }) =>
+  view: (h, { turns, draft, revision, suggestions, files, isAnswering }) =>
     Card(h, { width: "100%", maxWidth: 560, height: 440, padding: 0 }).children(
       VStack(h, { height: "100%" }).children(
         ChatLayout(
           h,
           {
             messagesRef: Messages,
-            composer: Form.Form(h, {
-              onEmit: () => Message.Sent(),
-              view: ({ root }) =>
-                root(h.form)
-                  .class(stylex.props(styles.form).className)
-                  .children(
-                    TextInput(h, {
-                      label: "Ask the baker",
-                      isLabelHidden: true,
-                      placeholder: "Ask the baker",
-                      props: { value: draft },
-                      containerXstyle: styles.field,
-                      onUpdate: ({ value }) =>
-                        Message.EditedDraft({ draft: value }),
-                    }),
-                    Button(h, {
-                      label: "Send",
-                      variant: "primary",
-                      props: {
-                        type: "submit",
-                        disabled: isAnswering,
-                        focusableWhenDisabled: true,
-                      },
-                    }),
+            composer: ChatComposer(h, {
+              label: "Ask the baker",
+              placeholder: "Ask the baker, or type /",
+              maxRows: 5,
+              isStopShown: isAnswering,
+              props: {
+                draft,
+                revision,
+                triggers: [{ character: "/", label: "Commands" }],
+                suggestions,
+                acceptedFiles: ["image/*"],
+              },
+              onEmit: {
+                Edited: (edited) =>
+                  Message.Edited({
+                    draft: edited.draft,
+                    revision: edited.revision,
+                  }),
+                Submitted: ({ text }) => Message.Submitted({ text }),
+                Stopped: () => Message.Stopped(),
+                Queried: ({ query, id }) => Message.Queried({ query, id }),
+                AddedFiles: (added) =>
+                  Message.AddedFiles({
+                    names: added.files.map(({ name }) => name),
+                  }),
+                RejectedFiles: () => undefined,
+                PastedText: () => undefined,
+                AcceptedSuggestion: () => undefined,
+              },
+              drawer:
+                files.length > 0 &&
+                ChatComposerDrawer(
+                  h,
+                  { key: "photos", count: files.length, label: "Photos" },
+                  files.map((name) =>
+                    Token(h, {
+                      label: name,
+                      onRemove: Message.RemovedFile({ name }),
+                    }).key(name),
                   ),
+                ),
+              footerActions: ({ attach }) =>
+                IconButton(h, {
+                  label: "Add a photo",
+                  icon: Icon(h, { icon: "upload" }),
+                  variant: "ghost",
+                  element: attach(h.button),
+                }),
             }),
           },
           ChatMessageList(

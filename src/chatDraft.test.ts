@@ -75,4 +75,17 @@ describe("chat draft", () => {
       "chip-3",
     );
   });
+
+  it("gives a second token with the same id one of its own", () => {
+    const twice = ChatDraft.append(draft, ChatDraft.fromSegments([token]));
+    const ids = ChatDraft.tokensOf(twice).map(({ id }) => id);
+    expect(ids).toEqual(["ana", "ana-1"]);
+    expect(ChatDraft.serialize(twice)).toBe("hi @ana there@ana");
+  });
+
+  it("changes tokens by id", () => {
+    const done = ChatDraft.tokenSegment({ ...ana, label: "Ana R." });
+    const changed = new Map([["ana", done]]);
+    expect(ChatDraft.withTokens(draft, changed).segments[1]).toEqual(done);
+  });
 });

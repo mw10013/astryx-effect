@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest";
-import type { BrowserContextOptions, Page } from "playwright";
+import type { BrowserContextOptions, Locator, Page } from "playwright";
 
 import { clientPages } from "./browser.ts";
 
@@ -327,8 +327,6 @@ it("waits for the app's answer, and ignores an answer to an older query", async 
   await editor.click();
   await page.keyboard.type("@");
   await page.getByRole("status").getByText("Searching…").waitFor();
-  await page.keyboard.press("Enter");
-  assert.isFalse((await lines()).some((line) => line.startsWith("sent")));
   await click("Answer");
   await page.getByRole("option", { name: "Ben Cho" }).waitFor();
   await page.keyboard.type("be");
@@ -339,11 +337,8 @@ it("waits for the app's answer, and ignores an answer to an older query", async 
   await page.waitForTimeout(100);
   await page.keyboard.press("Enter");
   await drafted("@be");
+  assert.isFalse((await lines()).some((line) => line.startsWith("sent")));
   await click("Answer");
-  await page.getByRole("option", { name: "Ana Ruiz" }).waitFor({
-    state: "detached",
-  });
-  await page.keyboard.press("Enter");
   await drafted("@Ben Cho ");
   await page.keyboard.type("/zzz");
   await page.getByTestId("log").getByText("asked /zzz").waitFor();
@@ -536,3 +531,493 @@ it("folds the drawer and takes its files out of reach", async () => {
     .waitFor({ state: "hidden" });
   await close();
 }, 45_000);
+
+const compose = async (page: Page) => {
+  const client = await page.context().newCDPSession(page);
+  return {
+    compose: (text: string) =>
+      client.send("Input.imeSetComposition", {
+        text,
+        selectionStart: text.length,
+        selectionEnd: text.length,
+      }),
+    commit: (text: string) => client.send("Input.insertText", { text }),
+  };
+};
+
+it("keeps an Enter until the answer, unless the text changes first", async () => {
+  const { page, editor, drafted, logged, lines, close } = await open("async");
+  const answer = () =>
+    page
+      .getByRole("button", { name: "Answer", exact: true })
+      .dispatchEvent("click");
+  await editor.click();
+  await page.keyboard.type("@ben");
+  await logged("asked @ben 4");
+  await page.waitForTimeout(400);
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Backspace");
+  await logged("asked @be 5");
+  await answer();
+  await page.getByRole("option", { name: "Ben Cho" }).waitFor();
+  await drafted("@be");
+  await page.keyboard.type("n");
+  await logged("asked @ben 6");
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(400);
+  await answer();
+  await drafted("@Ben Cho ");
+  await page.keyboard.type("/zzz");
+  await logged("asked /zzz 10");
+  await page.keyboard.press("Enter");
+  await answer();
+  await page.getByRole("status").getByText("No results").waitFor();
+  assert.isFalse((await lines()).some((line) => line.startsWith("sent")));
+  await close();
+}, 45_000);
+
+it("closes with Escape before there is anything to show", async () => {
+  const { page, editor, logged, close } = await open("async");
+  await editor.click();
+  await page.keyboard.type("@");
+  await logged("asked @ 1");
+  await page.keyboard.press("Escape");
+  await page
+    .getByRole("button", { name: "Answer", exact: true })
+    .dispatchEvent("click");
+  await page.waitForTimeout(200);
+  assert.strictEqual(await page.getByRole("listbox").count(), 0);
+  await close();
+}, 45_000);
+
+it("takes text at the start of a line that begins with a token", async () => {
+  const { page, editor, press, drafted, close } = await open("text=ab");
+  await editor.click();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("ArrowRight");
+  await press("Mention");
+  await drafted("a@ana b");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.type("QW");
+  await drafted("a\nQW@ana b");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+  await drafted("a\n@ana b");
+  await page.keyboard.press("End");
+  await page.keyboard.press("Home");
+  const { compose: write, commit } = await compose(page);
+  await write("に");
+  await commit("日");
+  await drafted("a\n日@ana b");
+  await page.keyboard.press("Backspace");
+  await paste(page, "in");
+  await drafted("a\nin@ana b");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+  await drafted("a@ana b");
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.type("x");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Delete");
+  await page.keyboard.type("y");
+  await drafted("a\ny@ana b");
+  for (let at = 0; at < 3; at += 1) await page.keyboard.press("Backspace");
+  await drafted("@ana b");
+  await page.keyboard.type("z");
+  await drafted("z@ana b");
+  await close();
+}, 45_000);
+
+it("crosses the start of such a line with one press each way", async () => {
+  const { page, editor, press, drafted, close } = await open("text=ab");
+  await editor.click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Shift+Enter");
+  await press("Mention");
+  await drafted("ab\n@ana ");
+  await page.keyboard.press("Home");
+  await page.waitForTimeout(50);
+  await page.keyboard.press("ArrowLeft");
+  await page.waitForTimeout(50);
+  await page.keyboard.type("1");
+  await drafted("ab1\n@ana ");
+  await page.keyboard.press("ArrowRight");
+  await page.waitForTimeout(50);
+  await page.keyboard.type("2");
+  await drafted("ab1\n2@ana ");
+  await close();
+}, 45_000);
+
+it("changes nothing while disabled, but copies", async () => {
+  const { page, editor, press, drafted, close } = await open("text=draft");
+  await editor.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type("s");
+  await drafted("drafts");
+  await press("Toggle");
+  await page.locator('[contenteditable="false"][role="textbox"]').waitFor();
+  await editor.focus();
+  await page.evaluate(() => {
+    getSelection()?.selectAllChildren(
+      document.querySelector('[role="textbox"]') ?? document.body,
+    );
+  });
+  const clip = (type: string) =>
+    editor.evaluate((node, name) => {
+      const data = new DataTransfer();
+      if (name === "paste") data.setData("text/plain", "CLIP");
+      node.dispatchEvent(
+        new ClipboardEvent(name, { clipboardData: data, cancelable: true }),
+      );
+      return data.getData("text/plain");
+    }, type);
+  assert.strictEqual(await clip("copy"), "drafts");
+  await clip("paste");
+  await clip("cut");
+  for (const key of ["ControlOrMeta+z", "Shift+Enter", "Enter", "ArrowUp"])
+    await page.keyboard.press(key);
+  await press("Mention");
+  await page.waitForTimeout(100);
+  await drafted("drafts");
+  assert.strictEqual(await editor.textContent(), "drafts");
+  await close();
+}, 45_000);
+
+it("goes on after a write ends a composition", async () => {
+  const { page, editor, press, drafted, logged, close } = await open();
+  await editor.click();
+  const input = await compose(page);
+  await input.compose("hello");
+  await press("Send");
+  await logged('sent "hello"');
+  await drafted("");
+  await page.keyboard.type("next");
+  await page.keyboard.press("Enter");
+  await logged('sent "next"');
+  await drafted("");
+  await input.compose("@cle");
+  await page.getByRole("option", { name: "Cleo Diaz" }).click();
+  await drafted("@Cleo Diaz ");
+  await press("Replace");
+  await drafted("from app");
+  assert.strictEqual(await editor.textContent(), "from app");
+  await editor.click();
+  await page.keyboard.press("Enter");
+  await logged('sent "from app"');
+  await close();
+}, 45_000);
+
+it("shows a draft of the app's at once while a word is composed", async () => {
+  const { page, editor, drafted, close } = await open();
+  await editor.click();
+  const input = await compose(page);
+  await input.compose("wor");
+  await drafted("wor");
+  await page.getByRole("button", { name: "Replace" }).dispatchEvent("click");
+  await drafted("from app");
+  assert.strictEqual(await editor.textContent(), "from app");
+  await input.compose("d");
+  await drafted("from appd");
+  await close();
+}, 45_000);
+
+it("undoes a composed word at once", async () => {
+  const { page, editor, drafted, close } = await open();
+  await editor.click();
+  await page.keyboard.type("a");
+  const input = await compose(page);
+  for (const text of ["n", "に", "にほん"]) {
+    await input.compose(text);
+    await page.waitForTimeout(600);
+  }
+  await input.commit("日本");
+  await drafted("a日本");
+  await page.keyboard.press("ControlOrMeta+z");
+  await drafted("a");
+  await close();
+}, 45_000);
+
+it("puts dropped text where it was dropped", async () => {
+  const { page, editor, drafted, close } = await open("text=hello world");
+  await editor.click();
+  await page.keyboard.press("End");
+  const at = await editor.evaluate((node) => {
+    const range = document.createRange();
+    const text = node.firstChild;
+    if (text === null) throw new Error("no text");
+    range.setStart(text, 3);
+    const { x, y, height } = range.getBoundingClientRect();
+    return { x, y: y + height / 2 };
+  });
+  const link = await page.getByRole("link", { name: "A link" }).boundingBox();
+  if (link === null) throw new Error("no link");
+  await page.mouse.move(link.x + 5, link.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(at.x, at.y, { steps: 8 });
+  await page.mouse.up();
+  await drafted("helhttps://example.com/lo world");
+  await page.keyboard.type("!");
+  await drafted("helhttps://example.com/!lo world");
+  await close();
+}, 45_000);
+
+it("keeps the caret on the line a token goes at the end of", async () => {
+  const { page, editor, press, drafted, close } = await open();
+  await press("Lines");
+  await drafted("ask \nthanks");
+  await editor.click();
+  await page.keyboard.press("ControlOrMeta+Home");
+  await page.keyboard.press("End");
+  await page.keyboard.type("@ana");
+  await page.getByRole("option", { name: "Ana Ruiz" }).click();
+  await drafted("ask @Ana Ruiz \nthanks");
+  await page.keyboard.type("for help");
+  await drafted("ask @Ana Ruiz for help\nthanks");
+  await close();
+}, 45_000);
+
+it("scrolls to the empty line a new line makes in a full box", async () => {
+  const { page, editor, drafted, close } = await open();
+  await editor.click();
+  await paste(page, "1\n2\n3\n4");
+  await page.keyboard.press("Shift+Enter");
+  await drafted("1\n2\n3\n4\n");
+  const hidden = () =>
+    editor.evaluate(
+      (node) => node.scrollHeight - node.clientHeight - node.scrollTop,
+    );
+  assert.isBelow(await hidden(), 5);
+  await page.keyboard.press("ControlOrMeta+a");
+  await paste(page, "1\n2\n3\n4\n5\n");
+  assert.isBelow(await hidden(), 5);
+  await close();
+}, 45_000);
+
+it("draws a token again when the app changes it, and keeps undo", async () => {
+  const { page, editor, press, drafted, close } = await open();
+  await press("Uploading");
+  await editor.getByText("uploading").waitFor();
+  await editor.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type("!");
+  await drafted("see sales.csv now!");
+  await page
+    .getByRole("button", { name: "Done", exact: true })
+    .dispatchEvent("click");
+  await editor.getByText("done").waitFor();
+  assert.strictEqual(await editor.getByText("uploading").count(), 0);
+  await editor.click();
+  await page.keyboard.press("ControlOrMeta+z");
+  await drafted("see sales.csv now");
+  assert.strictEqual(await editor.textContent(), "see done now");
+  await close();
+}, 45_000);
+
+it("sends once for two presses, and again for a retry", async () => {
+  const busy = await open();
+  await busy.editor.click();
+  await busy.page.keyboard.type("once");
+  await busy.drafted("once");
+  await busy.editor.evaluate((node) => {
+    for (let press = 0; press < 2; press += 1)
+      node.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", cancelable: true }),
+      );
+  });
+  await busy.logged('sent "once"');
+  await busy.drafted("");
+  await busy.page.waitForTimeout(100);
+  assert.deepStrictEqual(await busy.lines(), ['sent "once"']);
+  await busy.close();
+  const kept = await open("keep");
+  await kept.editor.click();
+  await kept.page.keyboard.type("again");
+  await kept.page.keyboard.press("Enter");
+  await kept.logged('sent "again"');
+  await kept.page.keyboard.press("Enter");
+  await kept.page.waitForTimeout(200);
+  assert.deepStrictEqual(await kept.lines(), ['sent "again"', 'sent "again"']);
+  await kept.close();
+}, 45_000);
+
+it("starts undo anew after a send, and keeps it over refusals", async () => {
+  const sent = await open();
+  await sent.editor.click();
+  await sent.page.keyboard.type("secret");
+  await sent.page.keyboard.press("ControlOrMeta+a");
+  await sent.page.keyboard.press("Backspace");
+  await sent.drafted("");
+  await paste(sent.page, "hello");
+  await sent.page.keyboard.press("Enter");
+  await sent.logged('sent "hello"');
+  await sent.page.keyboard.press("ControlOrMeta+z");
+  await sent.page.waitForTimeout(100);
+  await sent.drafted("");
+  await sent.close();
+  const refused = await open("limit=2");
+  await refused.editor.click();
+  await refused.page.keyboard.type("ab");
+  await refused.page.evaluate(() => {
+    for (const text of ["c", "d"]) {
+      const data = new DataTransfer();
+      data.setData("text/plain", text);
+      document.activeElement?.dispatchEvent(
+        new ClipboardEvent("paste", { clipboardData: data, cancelable: true }),
+      );
+    }
+  });
+  await refused.page.waitForTimeout(100);
+  assert.strictEqual(await refused.editor.textContent(), "ab");
+  await refused.page.keyboard.press("ControlOrMeta+z");
+  await refused.drafted("");
+  await refused.close();
+}, 45_000);
+
+it("takes files before text, but the text of copied cells", async () => {
+  const { page, editor, drafted, logged, close } = await open("accept");
+  await editor.click();
+  await paste(page, "sales.csv", ["sales.csv"]);
+  await logged("files sales.csv");
+  await drafted("");
+  await paste(page, "photo.png", ["photo.png"]);
+  await logged("invalid-type photo.png");
+  await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.setData("text/plain", "14\t32");
+    data.setData("text/html", "<table><td>14<td>32</table>");
+    data.items.add(new File(["x"], "image.png"));
+    document.activeElement?.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData: data, cancelable: true }),
+    );
+  });
+  await drafted("14\t32");
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Attach", exact: true }).click();
+  await (
+    await chooser
+  ).setFiles({
+    name: "week.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("1"),
+  });
+  await logged("files week.csv");
+  await close();
+}, 45_000);
+
+it("shows that a file can be dropped", async () => {
+  const { page, close } = await open();
+  const drag = async (type: string) => {
+    const transfer = await page.evaluateHandle(() => {
+      const data = new DataTransfer();
+      data.items.add(new File(["x"], "sales.csv"));
+      return data;
+    });
+    await page
+      .locator(".astryx-chat-composer")
+      .dispatchEvent(type, { dataTransfer: transfer });
+  };
+  const over = page.locator(".astryx-chat-composer[data-drag-over]");
+  await drag("dragenter");
+  await over.waitFor();
+  await drag("dragleave");
+  await over.waitFor({ state: "detached" });
+  await close();
+}, 45_000);
+
+it("runs an insert from before the editor is there", async () => {
+  const { drafted, close } = await open("early");
+  await drafted("early");
+  await close();
+}, 45_000);
+
+it("tells a screen reader that a pasted text opens, and with which key", async () => {
+  const { page, editor, close } = await open();
+  await editor.click();
+  await paste(page, LONG);
+  const chip = editor.getByRole("button", {
+    name: /Alt\+Down Arrow opens it/u,
+  });
+  await chip.waitFor();
+  assert.strictEqual(
+    await chip.getAttribute("aria-keyshortcuts"),
+    "Alt+ArrowDown",
+  );
+  await close();
+}, 45_000);
+
+for (const [name, options] of [
+  ["a desktop", { viewport: { width: 1280, height: 720 } }],
+  [
+    "a phone",
+    {
+      viewport: { width: 390, height: 700 },
+      hasTouch: true,
+      isMobile: true,
+    },
+  ],
+] as const)
+  it(`keeps the last message and itself in view in a layout on ${name}`, async () => {
+    const { page, editor, drafted, close } = await open("layout", options);
+    const last = page.getByText("Message 29", { exact: true });
+    const composer = page.locator(".astryx-chat-composer");
+    const boxOf = async (locator: Locator) => {
+      const box = await locator.boundingBox();
+      if (box === null) throw new Error("not drawn");
+      return box;
+    };
+    const isInView = async (visible: number) => {
+      await page.waitForTimeout(300);
+      const message = await boxOf(last);
+      const frame = await boxOf(composer);
+      assert.isAtMost(message.y + message.height, frame.y);
+      assert.isAtMost(frame.y + frame.height, visible);
+      assert.isAtLeast(frame.x, 0);
+      assert.isAtMost(frame.x + frame.width, options.viewport.width);
+    };
+    const { height } = options.viewport;
+    await isInView(height);
+    const { height: small } = await boxOf(composer);
+    await editor.click();
+    await paste(page, "1\n2\n3\n4\n5\n6");
+    await drafted("1\n2\n3\n4\n5\n6");
+    await isInView(height);
+    assert.isAbove((await boxOf(composer)).height, small + 60);
+    await page.getByRole("button", { name: "Collapse Attachments" }).click();
+    await isInView(height);
+    await page.getByRole("button", { name: "Expand Attachments" }).click();
+    await isInView(height);
+    await editor.click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.type(" @");
+    const list = page.getByRole("listbox");
+    await list.waitFor();
+    const isListInView = async (visible: number) => {
+      await page.waitForTimeout(300);
+      const box = await boxOf(list);
+      assert.isAtLeast(box.y, 0);
+      assert.isAtLeast(box.x, 0);
+      assert.isAtMost(box.x + box.width, options.viewport.width);
+      assert.isAtMost(box.y + box.height, visible);
+    };
+    await isListInView(height);
+    if (name === "a phone") {
+      const visible = 420;
+      await page.evaluate((shown) => {
+        const viewport = window.visualViewport;
+        if (viewport === null) throw new Error("no visual viewport");
+        Object.defineProperty(viewport, "height", {
+          configurable: true,
+          get: () => shown,
+        });
+        viewport.dispatchEvent(new Event("resize"));
+      }, visible);
+      await isInView(visible);
+      await isListInView(visible);
+    }
+    await page.getByRole("option", { name: "Ana Ruiz" }).click();
+    await drafted("1\n2\n3\n4\n5\n6 @Ana Ruiz ");
+    await close();
+  }, 45_000);

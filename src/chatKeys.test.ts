@@ -11,7 +11,7 @@ const state: ChatKeyState = {
   submitOnEnter: "always",
   canRecallOlder: false,
   canRecallNewer: false,
-  isBesideToken: false,
+  isBesideOpenableToken: false,
 };
 
 const press = (keys: string, patch: Partial<ChatKeyState> = {}) => {
@@ -21,7 +21,8 @@ const press = (keys: string, patch: Partial<ChatKeyState> = {}) => {
       key: parts.at(-1) ?? "",
       shift: parts.includes("Shift"),
       alt: parts.includes("Alt"),
-      mod: parts.includes("Mod"),
+      controlOrCommand: parts.includes("Mod") || parts.includes("Control"),
+      platformModifier: parts.includes("Mod"),
       isComposing: parts.includes("Composing"),
     },
     { ...state, ...patch },
@@ -45,6 +46,8 @@ describe("actionForKey", () => {
     ["Shift+Enter", { suggestions: "rows" }, "newline"],
     ["Enter", { suggestions: "pending" }, "wait"],
     ["Tab", { suggestions: "pending" }, undefined],
+    ["Escape", { suggestions: "pending" }, "dismiss"],
+    ["Escape", { suggestions: "rows" }, undefined],
     ["Enter", { suggestions: "none" }, "send"],
     ["ArrowDown", { suggestions: "rows", canRecallNewer: true }, "next"],
     ["ArrowUp", { suggestions: "rows", canRecallOlder: true }, "previous"],
@@ -53,11 +56,13 @@ describe("actionForKey", () => {
     ["Shift+ArrowUp", { canRecallOlder: true }, undefined],
     ["ArrowDown", { canRecallNewer: true }, "newer"],
     ["ArrowUp", {}, undefined],
-    ["Alt+ArrowDown", { isBesideToken: true }, "open-token"],
+    ["Alt+ArrowDown", { isBesideOpenableToken: true }, "open-token"],
     ["Alt+ArrowDown", {}, undefined],
     ["Mod+z", {}, "undo"],
     ["Shift+Mod+Z", {}, "redo"],
     ["Mod+y", {}, "redo"],
+    ["Control+Enter", { submitOnEnter: "never" }, "send"],
+    ["Control+z", {}, undefined],
     ["a", {}, undefined],
   ])("%s with %j does %s", (keys, patch, action) => {
     expect(press(keys, patch)).toBe(action);

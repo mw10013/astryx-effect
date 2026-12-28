@@ -92,6 +92,7 @@ export const ChatComposerStates = Html.component({
             Submitted: () => undefined,
             Stopped: () => undefined,
             AddedFiles: () => undefined,
+            RejectedFiles: () => undefined,
             PastedText: () => undefined,
             Queried: () => undefined,
             AcceptedSuggestion: () => undefined,

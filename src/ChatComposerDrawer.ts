@@ -7,9 +7,8 @@
  * are copied, since Astryx keeps them private.
  *
  * The bar is the trigger of the kit's `Collapsible`, a `<button>` where Astryx
- * has a `<div role="button">`, and at least 24px high, where Astryx's is 20.
- * The drawer is folded as `isCollapsed` says when the app passes it; otherwise
- * it holds that itself.
+ * has a `<div role="button">`, with a press area 24px high, where Astryx's is
+ * 20.
  */
 
 import {
@@ -168,7 +167,10 @@ export interface ChatComposerDrawerProps<M, R = never> {
   readonly label?: string | undefined;
   /** Shown while folded, in place of the count and the label. */
   readonly collapsedSummary?: View.Input<M, R> | undefined;
-  /** Whether it is folded. Without it, the drawer holds this itself. */
+  /**
+   * Whether it is folded. Without it, the drawer holds this itself.
+   * Ignored without a `count`.
+   */
   readonly isCollapsed?: boolean | undefined;
   /** Whether a drawer without `isCollapsed` starts folded. */
   readonly defaultIsCollapsed?: boolean | undefined;

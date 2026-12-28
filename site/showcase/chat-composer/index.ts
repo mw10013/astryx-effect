@@ -16,7 +16,7 @@ export const showcase: ShowcasePage = {
       id: "search",
       title: "Suggestions from a search",
       description:
-        "renderSuggestion draws the rows. An answer to an older query is ignored, so a slow search never replaces a newer one.",
+        "renderSuggestion draws the rows. The rows of an earlier query stay until the last one is answered, but cannot be picked.",
       file: "ChatComposerSearch",
     },
     {

@@ -16,13 +16,13 @@
  * - `InsertIntoChatComposer` and `FocusChatComposer` are Astryx's `handleRef`;
  *   they find the composer by the ref passed as `editorRef`.
  * - Suggestions are data: the app answers each `Queried` with rows, or with
- *   none. Until it does, Enter waits, so it never sends a half-typed name.
- * - Undo covers every edit, those of tokens, pastes, suggestions and the
- *   insert command too. A draft the app sets itself, such as the empty one
- *   after a message is sent, starts undo anew; a refused edit leaves it.
- * - A long paste is a token, whose card shows the text and puts it back. A press
- *   on the token opens the card, as does Alt with the down arrow beside it,
- *   where Astryx opens it on hover, out of the keyboard's reach.
+ *   none. Until it does, a plain Enter does not send; it takes the first row
+ *   once there is one.
+ * - Undo covers every edit. A draft the app sets itself starts it anew.
+ * - A long paste is a token by default. A press on it, or Alt+Down beside it,
+ *   opens a card with the text; Astryx's opens on hover.
+ * - Pasted files are taken before pasted text, as Astryx's are, but for a copy
+ *   of cells or rich text, which holds a picture of itself.
  * - A press on a suggestion accepts on release, so a finger can scroll the list.
  *
  * It draws no focus ring, as Astryx's does not: `ChatComposer`, or the frame an
@@ -99,8 +99,8 @@ const LINE_HEIGHT = 22;
 const ROW = "22px";
 const MAX_ROWS = 8;
 
-// The 16px floor is for iOS alone, which zooms the page to a focused control
-// under 16px and is the one to support `-webkit-touch-callout`.
+// iOS alone supports `-webkit-touch-callout`, and zooms to a focused control
+// under 16px.
 const FONT_SIZE = {
   default: typeScaleVars["--text-body-size"],
   "@media (pointer: coarse)": {
@@ -151,7 +151,7 @@ const styles = stylex.create({
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
-    // The editor knows it is empty before the next render does.
+    // `data-empty` changes before the next render.
     display: {
       default: "none",
       [stylex.when.siblingBefore(":is([data-empty])")]: "block",
@@ -164,7 +164,7 @@ const styles = stylex.create({
     opacity: 0.5,
     pointerEvents: "none",
   },
-  // The kit's positioner sits in a box that would narrow it.
+  // The kit's positioner sits in an empty portal box, which would narrow it.
   surface: {
     width: "max-content",
   },
@@ -266,7 +266,7 @@ type EditorOptions<M> = Parameters<typeof ChatEditor<M>>[1];
 
 export type ChatComposerInputBehavior = Omit<
   EditorOptions<never>["props"],
-  "lookOf" | "opens"
+  "lookOf" | "openableTokens"
 >;
 
 export interface ChatComposerInputLookProps<M, R = never> {
@@ -494,7 +494,6 @@ const tokenCard = <M, R>(
   );
 };
 
-/** What `ChatEditor` takes from a port that draws it. */
 export const editorPropsOf = <M, R>(
   h: Html.H<M>,
   props: ChatComposerInputBehavior,
@@ -502,11 +501,10 @@ export const editorPropsOf = <M, R>(
 ) => ({
   ...props,
   lookOf: chipLookOf(h),
-  opens:
+  openableTokens:
     look.renderTokenCard === undefined ? ("pasted" as const) : ("all" as const),
 });
 
-/** The text box with its suggestions and its tokens' card. */
 export const drawChatEditor = <M, R = never>(
   h: Html.H<M>,
   editor: ChatEditorParts,

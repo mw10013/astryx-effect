@@ -1,7 +1,7 @@
 /**
  * Reads and writes a chat draft in the editor's element, and finds a place in
- * it. A browser edits the element freely and an Android keyboard can put a line
- * in a `<div>`, so what is read is any such tree; what is written is flat.
+ * it. A browser edits the element freely, so what is read is any tree, a line in
+ * a `<div>` of its own too; what is written is flat.
  */
 
 import {
@@ -10,6 +10,7 @@ import {
   type ChatDraftSegment,
   draftLength,
   fromSegments,
+  isSameSegment,
   textSegment,
 } from "./chatDraft.ts";
 import type { ChatToken } from "./chatToken.ts";
@@ -17,7 +18,6 @@ import type { Glyph, GlyphNode } from "./glyph.ts";
 
 export const TOKEN_ATTRIBUTE = "data-chat-token";
 
-/** The classes and the glyph a token's chip is built with. */
 export interface ChipLook {
   readonly chip: string;
   readonly badge: string;
@@ -45,14 +45,36 @@ const spanOf = (document: Document, className: string) => {
   return span;
 };
 
+type TokenSegment = Extract<ChatDraftSegment, { readonly _tag: "Token" }>;
+
+export interface ChipOptions {
+  readonly lookOf: (token: ChatToken) => ChipLook;
+  readonly isOpenable: (segment: TokenSegment) => boolean;
+  /** What a chip's `id` starts with. */
+  readonly idPrefix: string;
+}
+
+/** What each chip was drawn from. */
+const drawn = new WeakMap<Element, TokenSegment>();
+
 const drawChip = (
   document: Document,
-  { id, label, variant = "neutral" }: ChatToken,
-  look: ChipLook,
+  segment: TokenSegment,
+  { lookOf, isOpenable, idPrefix }: ChipOptions,
 ) => {
+  const { id, label, variant = "neutral" } = segment.token;
+  const look = lookOf(segment.token);
   const chip = spanOf(document, look.chip);
+  chip.id = idPrefix + id;
   chip.setAttribute(TOKEN_ATTRIBUTE, id);
   chip.contentEditable = "false";
+  if (isOpenable(segment)) {
+    chip.setAttribute("role", "button");
+    chip.setAttribute("aria-haspopup", "dialog");
+    chip.setAttribute("aria-label", `${label}, Alt+Down Arrow opens it`);
+    chip.setAttribute("aria-keyshortcuts", "Alt+ArrowDown");
+  }
+  drawn.set(chip, segment);
   const badge = spanOf(document, look.badge);
   badge.title = label;
   badge.dataset.variant = variant;
@@ -76,6 +98,14 @@ const drawChip = (
   return chip;
 };
 
+/**
+ * Chrome cannot type between a new line and a chip, so an empty text node there
+ * holds this. It is no part of the draft.
+ */
+const LINE_START = "\uFEFF";
+
+const textIn = (data: string) => data.replaceAll(LINE_START, "");
+
 type Piece =
   | { readonly _tag: "Text"; readonly node: Text }
   | { readonly _tag: "Token"; readonly node: HTMLElement; readonly id: string }
@@ -85,7 +115,14 @@ type Piece =
 const BLOCKS = new Set(["DIV", "P"]);
 
 const lengthOf = (piece: Piece) =>
-  piece._tag === "Text" ? piece.node.data.length : 1;
+  piece._tag === "Text" ? textIn(piece.node.data).length : 1;
+
+const isChip = (node: Node | null) =>
+  node instanceof HTMLElement && node.hasAttribute(TOKEN_ATTRIBUTE);
+
+/** The break Chrome puts before a chip when it empties the line there. */
+const isPlaceholder = (node: Node) =>
+  node instanceof HTMLBRElement && isChip(node.nextSibling);
 
 /** The element's parts in order. A `Block` is the line a `<div>` starts. */
 const piecesOf = (root: HTMLElement): readonly Piece[] => {
@@ -101,7 +138,8 @@ const piecesOf = (root: HTMLElement): readonly Piece[] => {
       if (id !== null) pieces.push({ _tag: "Token", node, id });
       else if (node.tagName === "BR") {
         const holdsLine = parent !== root && node.nextSibling === null;
-        if (!holdsLine) pieces.push({ _tag: "Break", node });
+        if (!holdsLine && !isPlaceholder(node))
+          pieces.push({ _tag: "Break", node });
       } else {
         if (BLOCKS.has(node.tagName) && pieces.length > 0)
           pieces.push({ _tag: "Block", node });
@@ -121,7 +159,7 @@ const hasFiller = (pieces: readonly Piece[]) => {
   const last = pieces.at(-1);
   return (
     last?._tag === "Break" ||
-    (last?._tag === "Text" && last.node.data.endsWith("\n"))
+    (last?._tag === "Text" && textIn(last.node.data).endsWith("\n"))
   );
 };
 
@@ -136,7 +174,7 @@ export const readDraft = (
       (piece._tag === "Token" ? segmentOf(piece.id) : undefined) ??
       textSegment(
         piece._tag === "Text"
-          ? piece.node.data
+          ? textIn(piece.node.data)
           : piece._tag === "Token"
             ? ""
             : "\n",
@@ -148,11 +186,11 @@ export const readDraft = (
   return fromSegments(segments);
 };
 
-/** Makes the element hold `draft`, keeping the chips it already has. */
+/** Keeps the chips that are still right, so nothing in them is lost. */
 export const writeDraft = (
   root: HTMLElement,
   draft: ChatDraft,
-  lookOf: (token: ChatToken) => ChipLook,
+  options: ChipOptions,
 ) => {
   const { ownerDocument: document } = root;
   const chips = new Map(
@@ -160,16 +198,41 @@ export const writeDraft = (
       piece._tag === "Token" ? [[piece.id, piece.node]] : [],
     ),
   );
-  const nodes: Node[] = draft.segments.map((segment) =>
-    segment._tag === "Text"
-      ? document.createTextNode(segment.text)
-      : (chips.get(segment.token.id) ??
-        drawChip(document, segment.token, lookOf(segment.token))),
-  );
+  const nodes: Node[] = draft.segments.flatMap((segment, index) => {
+    if (segment._tag === "Text") return document.createTextNode(segment.text);
+    const { id } = segment.token;
+    const known = chips.get(id);
+    chips.delete(id);
+    const chip =
+      known !== undefined && isSameSegment(segment, drawn.get(known))
+        ? known
+        : drawChip(document, segment, options);
+    const before = draft.segments[index - 1];
+    return before?._tag === "Text" && before.text.endsWith("\n")
+      ? [document.createTextNode(LINE_START), chip]
+      : chip;
+  });
   const last = draft.segments.at(-1);
   if (last?._tag === "Text" && last.text.endsWith("\n"))
     nodes.push(document.createElement("br"));
   root.replaceChildren(...nodes);
+};
+
+/** Draws the chips again whose token is not what `segmentOf` gives for it. */
+export const redrawChips = (
+  root: HTMLElement,
+  segmentOf: (id: string) => ChatDraftSegment | undefined,
+  options: ChipOptions,
+) => {
+  for (const piece of piecesOf(root)) {
+    if (piece._tag !== "Token") continue;
+    const segment = segmentOf(piece.id);
+    if (
+      segment?._tag === "Token" &&
+      !isSameSegment(segment, drawn.get(piece.node))
+    )
+      piece.node.replaceWith(drawChip(root.ownerDocument, segment, options));
+  }
 };
 
 const indexOf = (node: Node) =>
@@ -183,7 +246,6 @@ const endOf = (piece: Piece): readonly [Node, number] => {
     : [node.parentNode, indexOf(node) + 1];
 };
 
-/** The offset of a DOM place in the element's draft. */
 export const offsetOf = (
   root: HTMLElement,
   node: Node,
@@ -194,7 +256,7 @@ export const offsetOf = (
   let offset = 0;
   for (const piece of piecesOf(root)) {
     if (piece.node === node && piece._tag === "Text")
-      return offset + nodeOffset;
+      return offset + textIn(piece.node.data.slice(0, nodeOffset)).length;
     if (piece._tag === "Token" && piece.node.contains(node)) return offset + 1;
     if (place.comparePoint(...endOf(piece)) > 0) break;
     offset += lengthOf(piece);
@@ -202,7 +264,20 @@ export const offsetOf = (
   return offset;
 };
 
-/** The DOM place of an offset in the element's draft. */
+/** The place in a text node after `count` of its characters. */
+const nodeOffsetOf = ({ data }: Text, count: number) => {
+  let rest = count;
+  let at = 0;
+  while (at < data.length && (rest > 0 || data[at] === LINE_START)) {
+    if (data[at] !== LINE_START) rest -= 1;
+    at += 1;
+  }
+  return at;
+};
+
+const startsLine = (piece: Piece | undefined) =>
+  piece?._tag === "Text" && piece.node.data.startsWith(LINE_START);
+
 export const placeOf = (
   root: HTMLElement,
   offset: number,
@@ -210,14 +285,84 @@ export const placeOf = (
   const pieces = piecesOf(root);
   let rest = offset;
   let place: readonly [Node, number] = [root, 0];
-  for (const piece of pieces) {
-    if (piece._tag === "Text" && rest <= piece.node.data.length)
-      return [piece.node, rest];
+  for (const [index, piece] of pieces.entries()) {
+    const length = lengthOf(piece);
+    const isAtNextLine = rest === length && startsLine(pieces[index + 1]);
+    if (piece._tag === "Text" && rest <= length && !isAtNextLine)
+      return [piece.node, nodeOffsetOf(piece.node, rest)];
     if (rest === 0) return place;
-    rest -= lengthOf(piece);
+    rest -= length;
     place = endOf(piece);
   }
   return place;
+};
+
+/** Makes a line start before each chip that lost its own to an edit. */
+export const openLineStarts = (root: HTMLElement): boolean => {
+  const placeholders = [...root.childNodes].filter((node) =>
+    isPlaceholder(node),
+  );
+  for (const node of placeholders) node.remove();
+  const pieces = piecesOf(root);
+  const closed = pieces.filter((piece, index) => {
+    const before = pieces[index - 1];
+    return (
+      piece._tag === "Token" &&
+      before?._tag === "Text" &&
+      before.node.data.endsWith("\n")
+    );
+  });
+  for (const { node } of closed)
+    node.parentNode?.insertBefore(
+      root.ownerDocument.createTextNode(LINE_START),
+      node,
+    );
+  return closed.length + placeholders.length > 0;
+};
+
+/**
+ * The side of a chip's empty line start the caret is on, whose two sides are one
+ * place in the draft.
+ */
+export const lineStartSide = (
+  root: HTMLElement,
+): "before" | "after" | undefined => {
+  const selection = root.ownerDocument.getSelection();
+  const node = selection?.focusNode;
+  if (selection?.isCollapsed !== true || !(node instanceof Text))
+    return undefined;
+  const { focusOffset: at } = selection;
+  if (textIn(node.data.slice(0, at)) === "") {
+    if (node.data[at] === LINE_START) return "before";
+    if (at > 0) return "after";
+  }
+  const { nextSibling: next } = node;
+  return at === node.data.length &&
+    next instanceof Text &&
+    next.data.startsWith(LINE_START)
+    ? "before"
+    : undefined;
+};
+
+/** The offset under a point of the viewport. */
+export const offsetAt = (
+  root: HTMLElement,
+  x: number,
+  y: number,
+): number | undefined => {
+  const { ownerDocument: page } = root;
+  const place =
+    "caretPositionFromPoint" in page
+      ? page.caretPositionFromPoint(x, y)
+      : undefined;
+  if (place && root.contains(place.offsetNode))
+    return offsetOf(root, place.offsetNode, place.offset);
+  // Safari before 26.2 has only this one.
+  // oxlint-disable-next-line typescript/no-deprecated -- the fallback
+  const range = page.caretRangeFromPoint?.(x, y);
+  return range && root.contains(range.startContainer)
+    ? offsetOf(root, range.startContainer, range.startOffset)
+    : undefined;
 };
 
 /** The selection in the element, or `undefined` when it is elsewhere. */
@@ -257,12 +402,16 @@ export const writeSelection = (
     ?.setBaseAndExtent(anchor, anchorOffset, focus, focusOffset);
 };
 
-/** The viewport box of the character at an offset. */
+/** The character's viewport box, or the editor's when it has none. */
 export const rectAt = (root: HTMLElement, offset: number): DOMRect => {
   const [node, at] = placeOf(root, offset);
   const range = root.ownerDocument.createRange();
   range.setStart(node, at);
   if (node instanceof Text && at < node.data.length) range.setEnd(node, at + 1);
   const [first] = range.getClientRects();
-  return first ?? root.getBoundingClientRect();
+  if (first !== undefined) return first;
+  // The empty last line has only the line break that holds it open.
+  const { lastChild } = root;
+  const isOnLastLine = offset > 0 && lastChild instanceof HTMLBRElement;
+  return (isOnLastLine ? lastChild : root).getBoundingClientRect();
 };

@@ -14,9 +14,11 @@ import { ChatMessage } from "astryx-effect/ChatMessage.ts";
 import { ChatMessageBubble } from "astryx-effect/ChatMessageBubble.ts";
 import { ChatMessageList } from "astryx-effect/ChatMessageList.ts";
 import { ChatTokenizedText } from "astryx-effect/ChatTokenizedText.ts";
+import { Icon } from "astryx-effect/Icon.ts";
 import { IconButton } from "astryx-effect/IconButton.ts";
 import { Token } from "astryx-effect/Token.ts";
 import { VStack } from "astryx-effect/VStack.ts";
+import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
@@ -71,6 +73,7 @@ const Message = UiSchema.TaggedEnum({
     id: Schema.Number,
   },
   AddedFiles: { names: Schema.Array(Schema.String) },
+  RejectedFiles: { problem: Schema.String },
   RemovedFile: { name: Schema.String },
   PressedMention: {},
 });
@@ -90,6 +93,7 @@ export const ChatComposerAssistant = Html.component({
     revision: Schema.Number,
     suggestions: Schema.UndefinedOr(ChatSuggestions),
     files: Schema.Array(Schema.String),
+    problem: Schema.UndefinedOr(Schema.String),
     sent: Schema.Array(Sent),
     isAnswering: Schema.Boolean,
   }),
@@ -101,6 +105,7 @@ export const ChatComposerAssistant = Html.component({
     revision: 0,
     suggestions: undefined,
     files: ["week-32-sales.csv"],
+    problem: undefined,
     sent: [],
     isAnswering: false,
   }),
@@ -110,6 +115,7 @@ export const ChatComposerAssistant = Html.component({
       $.evolve({
         draft: emptyDraft,
         files: [],
+        problem: undefined,
         sent: [
           ...$.model.sent,
           { text, tokens: tokensOf(draft), files: $.model.files },
@@ -121,7 +127,11 @@ export const ChatComposerAssistant = Html.component({
     Queried: ($, { character, query, id }) =>
       $.evolve({ suggestions: { id, items: suggest(character, query) } }),
     AddedFiles: ($, { names }) =>
-      $.evolve({ files: [...new Set([...$.model.files, ...names])] }),
+      $.evolve({
+        files: [...new Set([...$.model.files, ...names])],
+        problem: undefined,
+      }),
+    RejectedFiles: ($, { problem }) => $.evolve({ problem }),
     RemovedFile: ($, { name }) =>
       $.evolve({ files: $.model.files.filter((file) => file !== name) }),
     PressedMention: ($) =>
@@ -165,13 +175,27 @@ export const ChatComposerAssistant = Html.component({
           revision: model.revision,
           triggers: TRIGGERS,
           suggestions: model.suggestions,
+          acceptedFiles: [".csv", "image/*"],
+          maxFileSize: ByteSize.mebibytes(5),
         },
+        status:
+          model.problem === undefined
+            ? undefined
+            : { type: "error", message: model.problem },
         onEmit: {
           Edited: ({ draft, revision }) => Message.Edited({ draft, revision }),
           Submitted: ({ draft, text }) => Message.Submitted({ draft, text }),
           Stopped: () => Message.Stopped(),
           AddedFiles: ({ files }) =>
             Message.AddedFiles({ names: files.map(({ name }) => name) }),
+          RejectedFiles: ({ files, reason }) =>
+            Message.RejectedFiles({
+              problem: `${files.map(({ name }) => name).join(", ")}: ${
+                reason === "invalid-type"
+                  ? "only pictures and .csv files"
+                  : "5 MB at most"
+              }`,
+            }),
           PastedText: () => undefined,
           Queried: ({ character, query, id }) =>
             Message.Queried({ character, query, id }),
@@ -189,12 +213,20 @@ export const ChatComposerAssistant = Html.component({
               }).key(name),
             ),
           ),
-        footerActions: IconButton(h, {
-          label: "Mention someone",
-          icon: "@",
-          variant: "ghost",
-          onPress: Message.PressedMention(),
-        }),
+        footerActions: ({ attach }) => [
+          IconButton(h, {
+            label: "Attach a file",
+            icon: Icon(h, { icon: "upload" }),
+            variant: "ghost",
+            element: attach(h.button),
+          }).key("attach"),
+          IconButton(h, {
+            label: "Mention someone",
+            icon: "@",
+            variant: "ghost",
+            onPress: Message.PressedMention(),
+          }).key("mention"),
+        ],
       }),
     ),
 });
