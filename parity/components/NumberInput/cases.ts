@@ -82,7 +82,6 @@ export const cases: readonly Case[] = [
     node: numberInput({ hasClear: true }),
   },
   {
-    // The clear button sits after the units, before the status icon.
     id: "number-input-clear-units-status",
     width: W,
     node: numberInput({

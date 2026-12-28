@@ -2,9 +2,7 @@
 
 /**
  * `Lightbox`'s zoom. The geometry is from Astryx 0.7.35
- * `Lightbox/zoomStage.ts`, and the keys from `Lightbox/Lightbox.tsx`. The
- * zoom and the pan are in the Model, and a Mount on the photo's box reports
- * the photo's place and the gestures.
+ * `Lightbox/zoomStage.ts`, and the keys from `Lightbox/Lightbox.tsx`.
  */
 
 import * as Effect from "effect/Effect";
@@ -18,22 +16,19 @@ import * as UiSchema from "effect/ui/UiSchema";
 const Point = Schema.Struct({ x: Schema.Number, y: Schema.Number });
 type Point = typeof Point.Type;
 
-/** The photo's offset from its fitted place, and its scale from that size. */
+/** The offset and scale from the fitted photo's. */
 const ZoomTransform = Schema.Struct({ ...Point.fields, scale: Schema.Number });
 export type ZoomTransform = typeof ZoomTransform.Type;
 
 const ZoomGeometry = Schema.Struct({
-  /** The stage's size, in pixels. */
   width: Schema.Number,
   height: Schema.Number,
-  /** The fitted photo's box in the stage. */
   fit: Schema.Struct({
     ...Point.fields,
     width: Schema.Number,
     height: Schema.Number,
   }),
   maxScale: Schema.Number,
-  /** The zoom a double tap goes to. */
   doubleTapScale: Schema.Number,
 });
 export type ZoomGeometry = typeof ZoomGeometry.Type;
@@ -45,7 +40,6 @@ const PAN_STEP = 50;
 
 export const isZoomed = ({ scale }: ZoomTransform) => scale > 1.001;
 
-/** The limits for a photo `naturalWidth` image pixels wide. */
 export const geometryOf = (
   { width, height, fit }: Pick<ZoomGeometry, "width" | "height" | "fit">,
   naturalWidth: number,
@@ -79,7 +73,7 @@ const restOnAxis = (
     ? (stageSize - size) / 2 - fitStart
     : Math.min(0 - fitStart, Math.max(stageSize - size - fitStart, offset));
 
-/** The nearest place with no gap at an edge, or centred where it fits. */
+/** Leaves no gap at an edge, and centres a photo that fits. */
 export const resting = (
   { width, height, fit }: ZoomGeometry,
   { x, y, scale }: ZoomTransform,
@@ -92,7 +86,7 @@ export const resting = (
       }
     : FITTED;
 
-/** Shows at `to` the photo's point under `from`, at `scale` within limits. */
+/** Brings the photo's point under `from` to `to`. */
 export const moved = (
   geometry: ZoomGeometry,
   transform: ZoomTransform,
@@ -110,10 +104,7 @@ export const moved = (
   });
 };
 
-/**
- * The same photo after the stage resizes: the point at its centre stays
- * there, at the size it had on screen.
- */
+/** Keeps the point at the stage's centre, and the size on screen. */
 export const resized = (
   before: ZoomGeometry,
   after: ZoomGeometry,
@@ -139,7 +130,7 @@ export const resized = (
 
 const LightboxZoomMessage = UiSchema.TaggedEnum({
   MeasuredPhoto: { geometry: ZoomGeometry },
-  /** A pinch, a drag or a scroll, by one input event's travel. */
+  /** One input event of a pinch, a drag or a scroll. */
   MovedPhoto: { from: Point, to: Point, factor: Schema.Number },
   DoublePressedPhoto: { point: Point, isTouch: Schema.Boolean },
   PressedZoom: {},
@@ -149,7 +140,6 @@ const LightboxZoomMessage = UiSchema.TaggedEnum({
   ChangedItem: {},
 });
 
-/** Marks the photo's box while it is zoomed, for the Mount to read. */
 const ZOOMED = "data-zoomed";
 
 const TAP_MS = 300;
@@ -229,8 +219,8 @@ const WatchPhoto = Mount.makeStream(
             },
             { signal },
           );
-          // The page around the stage, since the swipe captures the pointer
-          // there, which sends it the double-click too.
+          // The kit's swipe captures the pointer on the page, so its moves and
+          // double-click go there.
           const page = stage.parentElement ?? stage;
           page.addEventListener(
             "pointermove",
@@ -295,8 +285,7 @@ const WatchPhoto = Mount.makeStream(
             "dblclick",
             (event) => {
               const point = pointOf(event);
-              // A finger's double tap is `release`'s. A point below the stage
-              // is on the caption.
+              // `release` has a finger's double tap; below is the caption.
               if (isTouch || point.y > stage.clientHeight) return;
               send(
                 LightboxZoomMessage.DoublePressedPhoto({
@@ -351,9 +340,7 @@ const WatchPhoto = Mount.makeStream(
 const LightboxZoomModel = Schema.Struct({
   geometry: Schema.NullOr(ZoomGeometry),
   transform: ZoomTransform,
-  /** The last change was a jump, which the photo eases to. */
   isEased: Schema.Boolean,
-  /** The zoom has changed since the item showed, so it is announced. */
   isAnnounced: Schema.Boolean,
 });
 
@@ -397,7 +384,7 @@ const zoomedInAt = (model: Model, scale: number, point?: Point) =>
 
 const fitted = (model: Model) => withTransform(model, true, () => FITTED);
 
-/** Holds one item's zoom; `item` names it, and a new one starts fitted. */
+/** A new `item` starts fitted. */
 export const LightboxZoom = Html.component({
   name: "AstryxLightboxZoom",
   props: Schema.Struct({ item: Schema.String, isEnabled: Schema.Boolean }),

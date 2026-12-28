@@ -85,7 +85,6 @@ export const cases: readonly Case[] = [
     node: heading(LONG, { level: 2, maxLines: 2 }),
   },
   ...(["above", "below"] as const).map((hasTruncateTooltip) => ({
-    // A hover shows the whole text.
     id: `heading-truncate-tooltip-${hasTruncateTooltip}`,
     width: 400,
     node: vstack(

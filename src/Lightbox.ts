@@ -214,8 +214,8 @@ const styles = stylex.create({
     },
     transitionTimingFunction: easeVars["--ease-standard"],
   },
-  // Astryx's photo box is the zoom button. Here the button lies over it: the
-  // kit's swipe ignores a press that starts on a button.
+  // Astryx's photo box is the zoom button. This one lies over the box, since
+  // the kit's swipe ignores a press on a button.
   zoomButton: {
     gridColumn: "1",
     gridRow: "1",
@@ -579,7 +579,6 @@ export const Lightbox = <M>(h: Html.H<M>, props: LightboxProps<M>) => {
                                     ),
                                 ),
                             ),
-                          // Outside the page, so paging keeps its focus.
                           zoom !== undefined &&
                             withStyleX(zoom.button(elementOf(h, "button")), [
                               styles.zoomButton,

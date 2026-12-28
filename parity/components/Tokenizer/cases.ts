@@ -129,7 +129,6 @@ export const cases: readonly Case[] = [
     node: tokenizer({ endButtons: ["Cc", "Bcc"], props: { value: [] } }),
   },
   {
-    // Tokens wrap short of the end content.
     id: "tokenizer-end-content-wrap",
     width: W,
     node: tokenizer({

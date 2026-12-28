@@ -5,10 +5,8 @@
  * `Text/TruncationTooltip.tsx` and `Text/useTruncation.ts`. It is a child of
  * the text's element, and draws nothing until that element shows it.
  *
- * The kit's `Tooltip` draws and places it, and closes it on Escape and on a
- * press elsewhere. The kit's trigger is a button or a link, which a heading is
- * not, so a Mount listens on the element: a hover opens it after the kit's
- * delay, keyboard focus inside opens it at once, and a tap opens and closes it.
+ * The trigger of the kit's `Tooltip` is a button or a link, which a heading is
+ * not, so a Mount listens on the element and opens it.
  */
 
 import * as stylex from "@stylexjs/stylex";
@@ -86,7 +84,6 @@ const WatchCutOffText = Mount.makeStream(
           Stream.filter(({ pointerType }) => pointerType !== "touch"),
           Stream.map(() => hide),
         ),
-        // The press that ends in a tap closes an open tooltip as it lands.
         on("pointerdown").pipe(
           Stream.map(({ pointerType }) => {
             pressedWith = pointerType;
@@ -114,7 +111,6 @@ const WatchCutOffText = Mount.makeStream(
   },
 );
 
-/** The kit's `side`: Astryx's `above`, `below`, `start` or `end`. */
 const TruncateTooltipSide = Schema.Literals([
   "top",
   "bottom",

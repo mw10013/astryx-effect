@@ -81,7 +81,6 @@ export const cases: readonly Case[] = [
     node: selector({ size, hasClear: true }),
   })),
   {
-    // The value ellipsizes before the clear button.
     id: "selector-clear-long",
     width: 200,
     node: selector({ hasClear: true, props: { value: "portrait" } }),

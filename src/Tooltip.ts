@@ -8,12 +8,11 @@
  * port holds only whether the tooltip shows. Pass `describesTrigger` for text
  * that adds to the trigger's name.
  *
- * The kit's tooltip ignores touch. `touchTrigger: "tap"` adds the tap that
- * opens it and the next that closes it, for a trigger that does nothing else.
+ * The kit's tooltip ignores touch, so the port adds `touchTrigger: "tap"`, for
+ * a trigger that does nothing else.
  *
- * `hasHoverIndication` underlines the trigger's own text. Astryx underlines
- * only a child that is bare text, and does so by default (`auto`); here the
- * trigger is a button or a link the caller draws, so the caller asks for it.
+ * `hasHoverIndication` is off by default, where Astryx underlines a child that
+ * is bare text: here the trigger is a button or a link the caller draws.
  *
  * Left out: the tap that opens a disabled trigger's tooltip under `auto`;
  * `focusTrigger`; `anchorRef`'s sibling mode.
@@ -100,7 +99,6 @@ const TooltipMessage = UiSchema.TaggedEnum({
 
 const TooltipTouchTrigger = Schema.Literals(["auto", "tap", "none"]);
 
-/** What a tap on the trigger does. */
 export type TooltipTouchTrigger = typeof TooltipTouchTrigger.Type;
 
 const HeldTooltip = Html.component({

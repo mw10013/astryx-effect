@@ -90,7 +90,6 @@ export const cases: readonly Case[] = [
   },
   // The first item: Previous is disabled, so Next takes the focus.
   lightbox("lightbox-gallery-first", { media: GALLERY, index: 0 }, "Next"),
-  // The photo's box is the zoom button, with its ring inside its edge.
   lightbox(
     "lightbox-zoom",
     { media: GALLERY, index: 0, hasZoom: true },

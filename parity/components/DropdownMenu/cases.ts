@@ -211,7 +211,6 @@ export const cases: readonly Case[] = [
     node: dropdownMenu({ button: {} }),
   },
   {
-    // The fill of an open menu's trigger, and rows at the button's size.
     id: "dropdown-menu-button-open",
     width: 400,
     node: dropdownMenu({ button: { size: "sm" } }),

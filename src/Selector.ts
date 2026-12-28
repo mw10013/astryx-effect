@@ -24,9 +24,9 @@
  * Astryx keeps it on the trigger, so Astryx's keyboard ring on the option
  * draws on its `:focus-visible`.
  *
- * `hasClear`'s button lies over the box, which can't hold a button in a
- * button, and always returns focus to the trigger. While it shows, Delete and
- * Backspace on the closed trigger clear too, as in Astryx.
+ * `hasClear`'s button lies over the box, since a button can't hold a button.
+ * While it shows, Delete and Backspace on the closed trigger clear too, as in
+ * Astryx.
  *
  * Left out: `variant`s other than `input`; options' descriptions and icons,
  * dividers and sections; `hasSearch`, `startIcon`, `isLoading`; the
@@ -316,8 +316,7 @@ const surfaceStyles = stylex.create({
   },
 });
 
-// The clear button lies over the box, before its 16px icon. `room` keeps the
-// value out from under it.
+// `button` sits before the box's 16px icon, and `room` keeps the value clear.
 const clearStyles = stylex.create({
   wrapper: {
     position: "relative",
@@ -377,7 +376,7 @@ const Trigger = Html.ref("AstryxSelector.trigger", "button");
 /**
  * The kit's `Select` with `open` in its Model, which grants each request
  * and passes `Picked` on. Its parts are the kit's, `clear`, and
- * `clearableTrigger`, the trigger while there is a value to clear.
+ * `clearableTrigger`, which clears by key.
  */
 const HeldSelect = Html.component({
   name: "AstryxSelector",

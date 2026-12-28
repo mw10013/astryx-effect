@@ -2,7 +2,6 @@ import { assert, describe, it } from "@effect/vitest";
 
 import { FITTED, geometryOf, moved, resized } from "./lightboxZoom.ts";
 
-// A 400 by 200 photo centred in a 400 by 400 stage.
 const stage = geometryOf(
   { width: 400, height: 400, fit: { x: 0, y: 100, width: 400, height: 200 } },
   800,

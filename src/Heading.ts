@@ -8,9 +8,8 @@
  * `type` sets the size. `accessibilityLevel` writes `aria-level` when it
  * differs from `level`.
  *
- * `hasTruncateTooltip`, a tooltip with the whole text of a heading `maxLines`
- * cuts, is off unless asked for, where Astryx's is on: it is a component, so
- * a view that draws several names each with a `key`.
+ * `hasTruncateTooltip` is off by default, where Astryx's is on: the tooltip is
+ * a component, so several in one view each need a `key`.
  */
 
 import type { HeadingLevel, HeadingType } from "@astryxdesign/core/Heading";
