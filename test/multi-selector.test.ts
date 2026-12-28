@@ -96,6 +96,25 @@ describe("MultiSelector", () => {
     assert.strictEqual(await clear.count(), 0);
   }, 60_000);
 
+  it("rings a ghost selector for the keyboard, not for a mouse click that opens its search", async () => {
+    const page = await open();
+    const { trigger } = fieldOf(page, "Ghost tags");
+    const outline = () =>
+      page
+        .locator(".astryx-multi-selector")
+        .filter({ has: trigger })
+        .evaluate((node) => getComputedStyle(node).outlineStyle);
+
+    await trigger.click();
+    const search = page.getByRole("combobox", { name: "Search options" });
+    await search.and(page.locator(":focus")).waitFor();
+    assert.strictEqual(await outline(), "none");
+
+    await page.keyboard.press("Escape");
+    await trigger.and(page.locator(":focus")).waitFor();
+    assert.strictEqual(await outline(), "solid");
+  }, 60_000);
+
   it("draws no clear button while read-only", async () => {
     const page = await open();
     await fieldOf(page, "Tags").trigger.click();

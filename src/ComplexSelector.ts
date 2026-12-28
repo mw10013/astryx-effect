@@ -31,7 +31,6 @@ import {
   colorVars,
   durationVars,
   easeVars,
-  focusVars,
   fontWeightVars,
   radiusVars,
   sizeVars,
@@ -84,7 +83,6 @@ export type ComplexSelectorStatusType = FieldStatusType;
 
 const COARSE = "@media (pointer: coarse)";
 const IOS = "@supports (-webkit-touch-callout: none)";
-const KEYBOARD_FOCUS = ":has(:focus-visible)";
 const HOVER =
   ':hover:not(:focus-within):where(:not(:disabled,[aria-disabled="true"]))';
 
@@ -110,26 +108,6 @@ const styles = stylex.create({
     lineHeight: typeScaleVars["--text-label-leading"],
     color: colorVars["--color-text-primary"],
     cursor: "pointer",
-  },
-  // Astryx's `focusOutlineStyles.focusWithinCombobox`, which sits in a layer
-  // below `wrapperStyles.base`'s `outline`.
-  focusRing: {
-    outlineWidth: {
-      default: "0",
-      [KEYBOARD_FOCUS]: focusVars["--focus-outline-width"],
-    },
-    outlineStyle: {
-      default: "none",
-      [KEYBOARD_FOCUS]: focusVars["--focus-outline-style"],
-    },
-    outlineColor: {
-      default: null,
-      [KEYBOARD_FOCUS]: focusVars["--focus-outline-color"],
-    },
-    outlineOffset: {
-      default: "0",
-      [KEYBOARD_FOCUS]: focusVars["--focus-outline-offset"],
-    },
   },
   trigger: {
     display: "flex",
@@ -500,7 +478,7 @@ const field = <M, R>(
           wrapperStyles.base,
           styles.box,
           sizeStyles[size],
-          styles.focusRing,
+          wrapperStyles.keyboardFocus,
           variant === "secondary" && styles.secondary,
           variant === "ghost" && styles.ghost,
           !isInput && interactionOverlayStyles.backgroundImage,

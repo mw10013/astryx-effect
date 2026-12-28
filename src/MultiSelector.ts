@@ -33,7 +33,6 @@ import {
   typeScaleVars,
   typographyVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
-import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
 import * as stylex from "@stylexjs/stylex";
 import * as Schema from "effect/Schema";
@@ -1137,7 +1136,7 @@ export const MultiSelector = <M>(
               variant === "ghost" && styles.ghost,
               !isInput && rowStyles.uncapped,
               !isInput && interactionOverlayStyles.backgroundImage,
-              !isInput && focusOutlineStyles.focusWithin,
+              !isInput && wrapperStyles.keyboardFocus,
               isDisabled && wrapperStyles.disabled,
               isReadOnly && styles.readOnly,
               !isInput && isDisabled && styles.ghostDisabled,
