@@ -69,7 +69,11 @@ import {
   toggleKey,
   treeCell,
 } from "./tableDisclosure.ts";
-import { FilterPopover, type TableFiltering } from "./tableFilter.ts";
+import {
+  filteredColumns,
+  headingFilter,
+  type TableFiltering,
+} from "./tableFilter.ts";
 import {
   cellStyles,
   drawRow,
@@ -163,10 +167,13 @@ export {
   filterTableTree,
   setTableFilter,
   TableColumnFilter,
+  TableFilterFieldRef,
   type TableFiltering,
   TableFilterOption,
   type TableFilterState,
   TableFilterValue,
+  type TableFilterVariant,
+  toSearchFilters,
 } from "./tableFilter.ts";
 export type {
   TableDensity,
@@ -531,10 +538,12 @@ export const Table = <M, T extends object, R = never>(
     generateColumns([...data] as Record<string, unknown>[]).map(
       ({ key, width }) => ({ key, header: capitalize(key), width }),
     );
-  const given =
+  const shown =
     props.columnSettings?.activeColumnKeys.flatMap((key) =>
       everyColumn.filter((column) => column.key === key),
     ) ?? everyColumn;
+  const given =
+    filtering === undefined ? shown : filteredColumns(shown, filtering);
   const treeColumnKey =
     given.find(({ key }) => key === tree?.treeColumnKey)?.key ?? given[0]?.key;
 
@@ -712,20 +721,10 @@ export const Table = <M, T extends object, R = never>(
       tree?.hasExpandAllControl === true && key === treeColumnKey
         ? expandAll(tree, sorted)
         : sorted;
-    const after =
-      source.filter === undefined || filtering === undefined
-        ? undefined
-        : FilterPopover(h, {
-            key: keyed(`filter-${key}`),
-            props: {
-              header: typeof source.header === "string" ? source.header : key,
-              filter: source.filter,
-              value: filtering.filters[key],
-            },
-            onEmit: {
-              Changed: ({ value }) => filtering.onFilterChange(key, value),
-            },
-          });
+    const { after, below } =
+      filtering === undefined
+        ? {}
+        : headingFilter(h, filtering, source, keyed(`filter-${key}`));
     const actions = [
       ...(sortable === undefined || sortKey === undefined
         ? []
@@ -791,6 +790,7 @@ export const Table = <M, T extends object, R = never>(
                   )
                   .children(label, menu.layer),
             }),
+        below,
         resize,
       );
     return sortKey === undefined ? cell : cell.onMount(SortCell());

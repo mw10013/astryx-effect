@@ -29,6 +29,9 @@ const INTERACTIVE_SELECTORS = [
   "dialog",
   // Ours: a column's resize handle, where Astryx stops the click instead.
   "[data-resize-handle]",
+  // Ours: an inline filter. A select's list opens over its button, so the
+  // press's click lands on the element around both.
+  "[data-table-filter]",
 ].join(",");
 
 export const belongsToControl = (target: Element, container: Element) => {

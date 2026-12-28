@@ -381,6 +381,19 @@ export const filterStyles = stylex.create({
   headerCellUnclipped: {
     overflow: "visible",
   },
+  afterInline: {
+    display: "flex",
+    flexDirection: "column",
+    gap: spacingVars["--spacing-1"],
+    marginTop: spacingVars["--spacing-1"],
+    minWidth: 0,
+  },
+  placeholder: {
+    height: "32px",
+  },
+  placeholderCompact: {
+    height: "28px",
+  },
   triggerInactive: {
     opacity: {
       default: 0.35,
