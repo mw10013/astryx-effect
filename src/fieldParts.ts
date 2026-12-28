@@ -551,7 +551,6 @@ interface Attributed<B> {
   readonly attr: (name: string, value: string | undefined) => B;
 }
 
-/** Writes the text-entry props as their native attributes. */
 export const withTextEntry = <B extends Attributed<B>>(
   element: B,
   props: TextEntryLookProps,
