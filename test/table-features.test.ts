@@ -237,6 +237,26 @@ describe("Table pages", () => {
     await page.close();
   }, 60_000);
 
+  it("announces a page once with controls above and below", async () => {
+    const page = await open("pages&both&count=10");
+    await page
+      .getByRole("navigation", { name: "Table pagination (top)" })
+      .getByRole("button", { name: "Go to next page" })
+      .click();
+    await stateSettles(page, "page", 2);
+    const said = (
+      await page.locator("[aria-live=polite]").allTextContents()
+    ).filter((text) => text.startsWith("Page "));
+    assert.deepStrictEqual(said, ["Page 2 of 3"]);
+    await page.close();
+  }, 60_000);
+
+  it("keeps the page sizes when one page holds every row", async () => {
+    const page = await open("pages&sizes&count=3");
+    await page.getByRole("combobox", { name: "Items per page" }).waitFor();
+    await page.close();
+  }, 60_000);
+
   for (const windowed of ["", "&windowed"]) {
     it(`loads more as the end comes into view${windowed === "" ? "" : ", windowed"}`, async () => {
       const page = await open(`infinite&count=20${windowed}`);
