@@ -191,6 +191,13 @@ const PORTS = [
     args: "unknown",
     unlisted: ["xstyle"],
   },
+  { name: "AvatarGroup", file: "AvatarGroup.ts" },
+  {
+    name: "AvatarGroupOverflow",
+    file: "AvatarGroup.ts",
+    lookProps: "AvatarGroupOverflowLookProps",
+    args: "unknown",
+  },
   {
     name: "Token",
     file: "Token.ts",
