@@ -69,6 +69,15 @@ const PORTS = [
     lookProps: "ItemLookProps",
     args: "unknown, 'div' | 'li' | 'span'",
   },
+  { name: "Stepper", file: "Stepper.ts", lookProps: "StepperLookProps" },
+  {
+    name: "Step",
+    file: "Stepper.ts",
+    lookProps: "Step",
+    args: "unknown",
+    // Astryx's `xstyle` is in `BaseProps`, which the CLI leaves out.
+    unlisted: ["key", "xstyle"],
+  },
   { name: "EmptyState", file: "EmptyState.ts", args: "unknown" },
   { name: "List", file: "List.ts", args: "unknown", unlisted: ["key"] },
   {
