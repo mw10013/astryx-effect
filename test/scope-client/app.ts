@@ -32,6 +32,23 @@ const Nested = Html.component({
   },
 });
 
+const ComponentLeavingScope = Html.component({
+  name: "ComponentLeavingScope",
+  model: Schema.Struct({}),
+  message: Schema.Never,
+}).make({
+  init: () => ({}),
+  update: ($) => $.model,
+  view: (h) =>
+    ScopeProvider(h, {
+      patch: { mode: "dark" },
+      view: (inner) =>
+        inner.div
+          .attr("data-beyond", nameOf(inner))
+          .children(Nested(inner, { key: "beyond" })),
+    }),
+});
+
 export const runs: Record<string, number> = {};
 
 const LazyRow = <M>(h: Html.H<M>, label: string) => {
@@ -131,6 +148,11 @@ export const App = Html.component({
                 .attr("data-inner", nameOf(inner))
                 .children(Nested(inner, { key: "inner" })),
           }),
+      }),
+      ScopeProvider(h, {
+        key: "beyond",
+        patch: { syntaxTheme: ONE },
+        view: (inner) => ComponentLeavingScope(inner, {}),
       }),
     );
   },

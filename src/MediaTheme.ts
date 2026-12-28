@@ -9,43 +9,17 @@
  * It takes its content as a function of `h`, `view: (h) => …`, as `Theme` does.
  */
 
-import { colorVars } from "@astryxdesign/core/theme/tokens.stylex";
 import { parseColor } from "@astryxdesign/core/utils";
-import * as stylex from "@stylexjs/stylex";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
-import {
-  type ElementOf,
-  elementOf,
-  type OmittedProps,
-  withStyleX,
-} from "./internal.ts";
+import { elementOf, type OmittedProps } from "./internal.ts";
 import { type MediaSide, mediaSideOf, paintOver } from "./mediaSide.ts";
+import { mediaSurface } from "./mediaSurface.ts";
 import { readsOfLook } from "./pageLook.ts";
-
-// Copied from Astryx 0.7.35 `theme/MediaThemeSurface.tsx`.
-const styles = stylex.create({
-  root: { display: "contents" },
-  active: { color: colorVars["--color-text-primary"] },
-});
-
-/** The box that puts its children on one media side, with no measuring. */
-export const mediaSurface = <M>(
-  root: ElementOf<M, "div">,
-  side: MediaSide,
-  /** The side on a dark page, where it differs. */
-  darkPageSide?: "dark" | "light",
-) =>
-  withStyleX(root, [styles.root, side !== "off" && styles.active])
-    .attr("data-astryx-media", side === "off" ? undefined : side)
-    .attr(
-      "data-astryx-media-dark-page",
-      side === "off" ? undefined : darkPageSide,
-    );
 
 const opaqueColorBehind = (element: HTMLElement) => {
   const layers = [];

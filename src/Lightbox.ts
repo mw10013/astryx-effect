@@ -47,7 +47,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { LightboxZoom, type ZoomTransform } from "./lightboxZoom.ts";
-import { mediaSurface } from "./MediaTheme.ts";
+import { mediaSurface } from "./mediaSurface.ts";
 import { Text } from "./Text.ts";
 import { VisuallyHidden } from "./VisuallyHidden.ts";
 

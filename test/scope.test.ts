@@ -78,6 +78,13 @@ describe("the scope a provider sets", () => {
     assert.strictEqual(runs.one, 1);
   });
 
+  it("reaches a provider inside a component that does not read it", async () => {
+    const { page } = await open();
+    const beyond = page.locator("[data-beyond]");
+    assert.strictEqual(await beyond.getAttribute("data-beyond"), "one");
+    assert.strictEqual(await beyond.textContent(), "one");
+  });
+
   it("reaches kit children and components with their own view, and follows a change", async () => {
     const { page, problems } = await open();
     await page.getByRole("button", { name: "Kit one" }).click();

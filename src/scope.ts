@@ -150,20 +150,33 @@ const ScopeKey = Component.sharedKey({
   schema: ScopeSchema,
 });
 
+/** The `reads` of a component whose view draws in the scope around it. */
+export const scopeReads = {
+  scope: { provider: ScopeKey, optional: true },
+} as const;
+
+const PatchSchema = Schema.declare((value): value is Partial<Scope> =>
+  Predicate.isObject(value),
+);
+
 const HeldScope = Html.component({
   name: "AstryxScope",
-  props: Schema.Struct({ scope: ScopeSchema }),
+  props: Schema.Struct({ patch: PatchSchema }),
   model: Schema.Struct({}),
   message: Schema.Never,
+  reads: scopeReads,
   shares: {
     key: ScopeKey,
-    value: ({ props }) => props.scope,
+    value: ({ props, reads }) =>
+      mergeScope(reads.scope ?? DEFAULT_SCOPE, props.patch),
     schema: ScopeSchema,
   },
 }).make({
   init: () => ({}),
   update: ($) => $.model,
-  parts: () => ({}),
+  parts: ({ props, reads }) => ({
+    scope: mergeScope(reads.scope ?? DEFAULT_SCOPE, props.patch),
+  }),
 });
 
 export interface ScopeProviderProps<M, R = never> {
@@ -173,23 +186,19 @@ export interface ScopeProviderProps<M, R = never> {
   readonly view: (h: Html.H<M>) => View.Content<M, R>;
 }
 
-/** Draws `view` in the scope around it with `patch` over it. */
+/**
+ * Draws `view` in the scope around it with `patch` over it. It reads that scope
+ * itself, so it need not be drawn with `scoped(h)`.
+ */
 export const ScopeProvider = <M, R = never>(
   h: Html.H<M>,
   { key, patch, view }: ScopeProviderProps<M, R>,
-) => {
-  const inner = withScope(h, patch);
-  return HeldScope(h, {
+) =>
+  HeldScope(h, {
     ...(key === undefined ? {} : { key }),
-    props: { scope: scopeOf(inner) },
-    view: () => view(inner),
+    props: { patch },
+    view: ({ scope }) => view(withScope(h, scope)),
   });
-};
-
-/** The `reads` of a component whose view draws in the scope around it. */
-export const scopeReads = {
-  scope: { provider: ScopeKey, optional: true },
-} as const;
 
 /**
  * The helper of a component that lists `scopeReads`, in the scope around it:

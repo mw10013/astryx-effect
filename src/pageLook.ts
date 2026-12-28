@@ -1,19 +1,11 @@
 /**
- * Watches what can change the paint around an element: its ancestors' look
+ * Watches what can change the paint around an element: its ancestors'
  * attributes, the reader's color scheme and transitions that end.
  */
 
 import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
-
-const LOOK_ATTRIBUTES = [
-  "class",
-  "style",
-  "data-theme",
-  "data-astryx-theme",
-  "data-astryx-media",
-];
 
 export const PREFERS_DARK = "(prefers-color-scheme: dark)";
 
@@ -35,7 +27,7 @@ export const readsOfLook = <A>(
           node !== null;
           node = node.parentElement
         ) {
-          attributes.observe(node, { attributeFilter: LOOK_ATTRIBUTES });
+          attributes.observe(node, { attributes: true });
         }
         // A background that fades in has its color only once it ends.
         const { ownerDocument } = element;

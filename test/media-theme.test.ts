@@ -48,6 +48,18 @@ describe("MediaTheme", () => {
     await side("dark");
   });
 
+  it("measures again when a data attribute changes the surface", async () => {
+    const { page, side } = await open();
+    await side("dark");
+    await page.addStyleTag({
+      content: "#surface[data-on] { background: white !important; }",
+    });
+    await page.locator("#surface").evaluate((node) => {
+      node.dataset.on = "";
+    });
+    await side("none");
+  });
+
   it("takes `fallback` over an image", async () => {
     const { page, side } = await open();
     await side("dark");

@@ -48,7 +48,7 @@ import type * as View from "effect/ui/View";
 
 import { elementOf, type OmittedProps, withStyleX } from "./internal.ts";
 import { PREFERS_DARK, readsOfLook } from "./pageLook.ts";
-import { type Scope, scopeOf, ScopeProvider } from "./scope.ts";
+import { type Scope, scopeOf, ScopeProvider, scopeReads } from "./scope.ts";
 import { astryxThemeOf, type ThemeDefinition } from "./themeDefinition.ts";
 
 export {
@@ -141,6 +141,7 @@ const HeldTheme = Html.component({
   }),
   model: Schema.Struct({ scheme: Schema.NullOr(Scheme) }),
   message: ThemeMessage,
+  reads: scopeReads,
   restore: false,
 }).make({
   init: () => ({ scheme: null }),
@@ -148,6 +149,7 @@ const HeldTheme = Html.component({
   head: ({ props }) =>
     props.theme.css === undefined ? [] : [HtmlHead.style(props.theme.css())],
   parts: (p, model) => ({
+    around: p.reads.scope,
     scheme: model.scheme,
     root: p.part("div", (b) =>
       p.props.mode === "system"
@@ -187,14 +189,13 @@ export const Theme = <M, R = never>(
   h: Html.H<M>,
   { key, theme, mode = "system", view }: ThemeProps<M, R>,
 ) => {
-  const around = scopeOf(h);
-  const isForced = around.mode !== "system";
   const isColored = setsCoreColors(theme);
   return HeldTheme(h, {
     ...(key === undefined ? {} : { key }),
     props: { theme, mode },
-    view: ({ root, scheme }) =>
-      withStyleX(root(elementOf(h, "div")), [
+    view: ({ root, scheme, around = scopeOf(h) }) => {
+      const isForced = around.mode !== "system";
+      return withStyleX(root(elementOf(h, "div")), [
         styles.base,
         mode === "light" && styles.light,
         mode === "dark" && styles.dark,
@@ -216,7 +217,8 @@ export const Theme = <M, R = never>(
             },
             view,
           }),
-        ),
+        );
+    },
   });
 };
 

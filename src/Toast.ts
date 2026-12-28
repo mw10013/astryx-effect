@@ -55,7 +55,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { mediaSurface } from "./MediaTheme.ts";
+import { mediaSurface } from "./mediaSurface.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 
 export { ToastProvider } from "effect/ui/kit/Toast";
