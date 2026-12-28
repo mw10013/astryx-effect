@@ -16,8 +16,7 @@
  * comes after the content.
  *
  * Left out: the scroll region's role and label that `LayoutContent` and
- * `LayoutPanel` add while they overflow; the block bleed and corner variables
- * a `Table` reads; the `data-container` attribute naming the container a
+ * `LayoutPanel` add while they overflow; the `data-container` attribute naming the container a
  * region sits in, which the theme does not read; the slide of a resizable
  * panel as it collapses and opens.
  */
@@ -39,6 +38,7 @@ import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
 
+import { containerBlockBleedStyles } from "./containerBlockBleed.ts";
 import {
   cssSize,
   elementOf,
@@ -540,6 +540,7 @@ const edge = <M, R>(
     .children(
       withStyleX(elementOf(h, "div"), [
         isHeader ? edgeStyles.headerInner : edgeStyles.footerInner,
+        containerBlockBleedStyles.publish,
         props.padding === 0 && edgeStyles.fullBleed,
         ...regionPadding(props.padding),
         props.paddingBlockEnd !== undefined &&
@@ -589,6 +590,7 @@ export const LayoutContent = <M>(
 ): ElementOf<M, "div"> =>
   withStyleX(withThemeProps(elementOf(h, "div"), "layout-content", {}), [
     contentStyles.content,
+    containerBlockBleedStyles.publish,
     props.isScrollable !== false && contentStyles.scrollable,
     props.padding === 0 && contentStyles.fullBleed,
     ...regionPadding(props.padding),
@@ -640,6 +642,7 @@ export const LayoutPanel = <M>(
     withThemeProps(elementOf(h, "div"), "layout-panel", {}),
     [
       panelStyles.panel,
+      containerBlockBleedStyles.publish,
       props.isScrollable !== false && !isZeroWidth && panelStyles.scrollable,
       padding === 0 && panelStyles.fullBleed,
       ...regionPadding(padding),

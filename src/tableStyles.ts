@@ -21,6 +21,7 @@ import { gridRowMarker, tableRowMarker } from "./tableRowMarker.stylex.ts";
 // Copied from Astryx 0.7.35 `Table/Table.tsx`.
 export const scrollWrapperStyles = stylex.create({
   base: {
+    "--_table-pin-inset": "initial",
     overflowX: "auto",
     WebkitOverflowScrolling: "touch",
   },
@@ -537,12 +538,12 @@ export const groupStyles = stylex.create({
     paddingInlineStart: spacingVars["--spacing-1"],
   },
   headerInnerPinned: {
-    insetInlineStart: 0,
+    insetInlineStart: "var(--_table-pin-inset, 0)",
     position: "sticky",
     width: "fit-content",
   },
   customHeaderChevronPinned: {
-    insetInlineStart: spacingVars["--spacing-1"],
+    insetInlineStart: `var(--_table-pin-inset, ${spacingVars["--spacing-1"]})`,
     position: "sticky",
     zIndex: 1,
   },
@@ -1029,7 +1030,10 @@ export const viewportStyles = stylex.create({
       ":is([data-scrolled-from-end])": "1",
     },
   },
+  // The page's scroll container takes over here, and its padding would push a
+  // cell pinned to `0` out of place. Nothing scrolls sideways, so none is.
   fits: {
+    "--_table-pin-inset": "auto",
     overflowX: "clip",
   },
   windowed: {
