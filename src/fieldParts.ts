@@ -53,6 +53,7 @@ import * as View from "effect/ui/View";
 
 import { formLayoutMarker } from "./formLayoutMarker.stylex.ts";
 import { Icon } from "./Icon.ts";
+import { InfoTip } from "./InfoTip.ts";
 import {
   INPUT_GROUP_ITEM,
   type InputGroupMember,
@@ -443,6 +444,23 @@ const labelStyles = stylex.create({
     color: colorVars["--color-text-disabled"],
     cursor: "default",
   },
+  labelRow: {
+    display: "inline-flex",
+    alignItems: "center",
+    verticalAlign: "top",
+    gap: spacingVars["--spacing-1"],
+  },
+  labelRowHidden: {
+    display: "contents",
+  },
+  // Shows a hidden label's info button while it has keyboard focus.
+  infoTipHidden: {
+    position: { default: "absolute", ":focus-visible": "relative" },
+    alignSelf: "flex-start",
+    clip: { default: "rect(0, 0, 0, 0)", ":focus-visible": "auto" },
+    overflow: { default: "hidden", ":focus-visible": "visible" },
+    whiteSpace: "nowrap",
+  },
   optionalRequired: {
     fontWeight: fontWeightVars["--font-weight-normal"],
     fontSize: typeScaleVars["--text-supporting-size"],
@@ -663,14 +681,16 @@ export const fieldLabel = <M>(
     readonly groupXstyle?: stylex.StyleXStyles | undefined;
     readonly descriptionXstyle?: stylex.StyleXStyles | undefined;
     readonly descriptionId?: string | undefined;
+    /** Help in an `InfoTip` after the label. */
+    readonly labelTooltip?: string | undefined;
   },
 ) => {
   const { look } = options;
   const isLabelHidden = look.isLabelHidden === true;
   const { marker } = resolveOptionality(look);
-  const label = withStyleX(withThemeProps(options.element, "field-label", {}), [
+  const text = withStyleX(withThemeProps(options.element, "field-label", {}), [
     labelStyles.label,
-    options.labelXstyle,
+    options.labelTooltip === undefined && options.labelXstyle,
     options.isDisabled && labelStyles.labelDisabled,
     isLabelHidden && visuallyHiddenStyles.visuallyHidden,
   ]).children(
@@ -682,6 +702,22 @@ export const fieldLabel = <M>(
         marker,
       ),
   );
+  // Outside the label, whose press would also press the control.
+  const label =
+    options.labelTooltip === undefined
+      ? text
+      : withStyleX(elementOf(h, "span"), [
+          labelStyles.labelRow,
+          options.labelXstyle,
+          isLabelHidden && labelStyles.labelRowHidden,
+        ]).children(
+          text,
+          InfoTip(h, {
+            content: options.labelTooltip,
+            label: `About ${look.label}`,
+            xstyle: isLabelHidden ? labelStyles.infoTipHidden : undefined,
+          }),
+        );
   return look.description === undefined
     ? label
     : withStyleX(elementOf(h, "div"), [
@@ -835,6 +871,8 @@ export const TextField = <M, R = never>(
      * slider's thumb, is described by a visually hidden "Required" instead.
      */
     readonly describesRequired?: boolean | undefined;
+    /** Help in an `InfoTip` after the label. */
+    readonly labelTooltip?: string | undefined;
   } & (
     | {
         /**
@@ -977,6 +1015,7 @@ export const TextField = <M, R = never>(
           groupXstyle: horizontalLabelsStyles.labelGroup,
           descriptionXstyle: horizontalLabelsStyles.secondColumn,
           descriptionId,
+          labelTooltip: options.labelTooltip,
         }),
         withStyleX(elementOf(h, "div"), [
           isAttached
