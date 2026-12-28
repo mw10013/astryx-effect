@@ -2,9 +2,7 @@
 
 /**
  * Astryx's `Grid`, ported from Astryx 0.7.35 `Grid/Grid.tsx`. The styles are
- * copied from Astryx's file, which keeps them private. The column template,
- * the row height and the sizes are inline styles, where Astryx sets the first
- * two through dynamic StyleX styles.
+ * copied from Astryx's file, which keeps them private.
  */
 
 import type { SpacingStep } from "@astryxdesign/core/Stack/stack.stylex";
