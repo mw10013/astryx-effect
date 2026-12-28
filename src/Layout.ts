@@ -18,8 +18,8 @@
  * Left out: the scroll region's role and label that `LayoutContent` and
  * `LayoutPanel` add while they overflow; the block bleed and corner variables
  * a `Table` reads; the `data-container` attribute naming the container a
- * region sits in, which the theme does not read; a resizable panel (see
- * `LayoutPanelOmittedProps`).
+ * region sits in, which the theme does not read; the slide of a resizable
+ * panel as it collapses and opens.
  */
 
 import {
@@ -50,6 +50,11 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { layoutFooterMarker, layoutHeaderMarker } from "./layoutEdges.stylex";
+import {
+  isRegionCollapsed,
+  regionSize,
+  type ResizableRegion,
+} from "./resizableRegion.ts";
 
 export type LayoutHeight = "fill" | "auto";
 
@@ -609,6 +614,13 @@ export interface LayoutPanelProps {
   readonly role?: Html.AriaRole | undefined;
   /** Numbers are pixels; strings are used as written. */
   readonly width?: SizeValue | undefined;
+  /**
+   * The region whose size is the panel's width, in place of `width`. Draw a
+   * `ResizeHandle` with the same region right after a start panel, or right
+   * before an end one with `isReversed`. A collapsed panel has no width and
+   * is inert.
+   */
+  readonly resizable?: ResizableRegion | undefined;
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
 
@@ -620,8 +632,10 @@ export const LayoutPanel = <M>(
   h: Html.H<M>,
   props: LayoutPanelProps = {},
 ): ElementOf<M, "div"> => {
-  const { padding } = props;
-  const isZeroWidth = props.width === 0;
+  const { padding, resizable } = props;
+  const width = resizable === undefined ? props.width : regionSize(resizable);
+  const isZeroWidth = width === 0;
+  const isCollapsed = resizable !== undefined && isRegionCollapsed(resizable);
   return withStyleX(
     withThemeProps(elementOf(h, "div"), "layout-panel", {}),
     [
@@ -637,18 +651,15 @@ export const LayoutPanel = <M>(
       isZeroWidth && panelStyles.zeroWidth,
       props.xstyle,
     ],
-    { width: cssSize(props.width) },
+    { width: cssSize(width) },
   )
     .attr("role", props.role)
-    .attr("aria-label", props.label);
+    .attr("aria-label", props.label)
+    .attr("inert", isCollapsed ? "" : undefined)
+    .attr("aria-hidden", isCollapsed ? "true" : undefined);
 };
 
 export const LayoutPanelOmittedProps = {
-  resizable: {
-    rule: "out-of-scope",
-    reason:
-      "The width a `useResizable` controller drives, with the resize handle beside the panel and its collapse.",
-  },
   children: sharedOmissions.children,
   ref: sharedOmissions.ref,
 } satisfies OmittedProps;

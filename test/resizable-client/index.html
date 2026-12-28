@@ -1,0 +1,123 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Resizable</title>
+    <style>
+      body {
+        margin: 0;
+      }
+      #mounted > div {
+        height: 400px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import { Layout, LayoutContent, LayoutPanel } from "../../src/Layout.ts";
+      import { percent, pixel } from "../../src/resizableRegion.ts";
+      import { ResizeHandle } from "../../src/ResizeHandle.ts";
+      import { mount } from "../mount.ts";
+
+      const REGIONS = {
+        end: { size: 300, minSize: 200, maxSize: 500 },
+        collapsible: { size: 300, minSize: 200, collapsible: true },
+        snaps: { size: 200, snaps: [200, 300, 400] },
+        percent: {
+          size: percent(50, { min: pixel(320) }),
+          minSize: "25%",
+          maxSize: "75%",
+          basis: "container",
+        },
+        viewport: { size: "50%" },
+      };
+      const query = new URLSearchParams(location.search);
+      const region = REGIONS[query.get("region") ?? "end"];
+      const isStart = query.has("start");
+      if (query.has("rtl")) document.documentElement.dir = "rtl";
+
+      const Message = UiSchema.TaggedEnum({
+        Resized: { size: Schema.Number },
+        Committed: { size: Schema.Number },
+        Toggled: { collapsed: Schema.Boolean },
+        Disabled: {},
+      });
+
+      const Page = Html.component({
+        name: "Page",
+        model: Schema.Struct({
+          size: Schema.Unknown,
+          collapsed: Schema.Boolean,
+          disabled: Schema.Boolean,
+          log: Schema.String,
+        }),
+        message: Message,
+      }).make({
+        init: () => ({
+          size: region.size,
+          collapsed: false,
+          disabled: false,
+          log: "",
+        }),
+        update: {
+          Resized: ($, { size }) => $.evolve({ size: () => size }),
+          Committed: ($, { size }) =>
+            $.evolve({ log: (log) => `${log}committed=${size};` }),
+          Toggled: ($, { collapsed }) =>
+            $.evolve({
+              collapsed,
+              log: (log) => `${log}collapsed=${collapsed};`,
+            }),
+          Disabled: ($) => $.evolve({ disabled: true }),
+        },
+        view: (h, model) => {
+          const resizable = {
+            ...region,
+            size: model.size,
+            collapsed: model.collapsed,
+          };
+          const handle = ResizeHandle(h, {
+            resizable,
+            isReversed: !isStart,
+            isDisabled: model.disabled,
+            hasDivider: true,
+            isAlwaysVisible: !query.has("hidden"),
+            label: "Resize details",
+            onEmit: (event) => event,
+          });
+          const panel = LayoutPanel(h, {
+            resizable,
+            label: "Details",
+            role: "complementary",
+          }).children(
+            h.button
+              .on("click", Message.Toggled({ collapsed: true }))
+              .children("Collapse"),
+          );
+          return h.div.children(
+            Layout(h, {
+              start: isStart ? [panel, handle] : undefined,
+              content: LayoutContent(h).children(
+                h.output.children(model.log),
+                h.button.on("click", Message.Disabled()).children("Disable"),
+                h.iframe
+                  .attr("title", "Frame")
+                  .attr("style", "width:100%;height:200px"),
+              ),
+              end: isStart ? undefined : [handle, panel],
+            }),
+          );
+        },
+      });
+      mount(Page);
+    </script>
+  </body>
+</html>
