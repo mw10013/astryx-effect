@@ -398,7 +398,6 @@ const NUMBERS = [
 
 type Content<M, R> = KitMarkdown.InlineContent<M, R>;
 
-/** Draws one part of the document in place of Astryx's look. */
 type Renderer<M, R, P> = (h: Html.H<M>, props: P) => View.Content<M, R>;
 type Container<M, R, P> = (
   h: Html.H<M>,
@@ -557,7 +556,6 @@ const CodeMessage = UiSchema.TaggedEnum({
 const isCodeLanguage = (value: unknown): value is CodeLanguage =>
   typeof value === "object" && value !== null && "identifiers" in value;
 
-/** A fenced block's `CodeBlock`, with the status of its Copy. */
 const CopyableCode = Html.component({
   name: "AstryxMarkdownCode",
   props: Schema.Struct({
@@ -615,7 +613,7 @@ const fenceLanguage = (
   };
 };
 
-/** Astryx's `applyInlinePlugins`: the first match of the text left wins. */
+/** Astryx's `applyInlinePlugins`. */
 const pluginMatches = <M, R>(
   text: string,
   plugins: readonly MarkdownInlinePlugin<M, R>[],
@@ -643,7 +641,6 @@ const pluginMatches = <M, R>(
 
 const CITED = /\[(?<square>[^[\]]+)\]|【(?<lenticular>[^【】]+)】/gu;
 
-/** The views that draw one document in Astryx's look. */
 const documentViews = <M, R>(
   h: Html.H<M>,
   document: KitMarkdown.Document,
@@ -674,11 +671,11 @@ const documentViews = <M, R>(
   const span = (styled: stylex.StyleXArray<unknown>) =>
     withStyleX(elementOf(h, "span"), styled);
 
-  // The kit's walk visits text in reading order, which both of these count.
+  // The kit draws text in reading order, which these count on.
   let offset = 0;
   const cited = new Map<string, number>();
   const bareContent = new Map<KitMarkdown.Paragraph, Content<M, R>>();
-  // `ComposedTable` hands out its cells only once it draws, after the walk.
+  // `ComposedTable` draws its cells after the kit's walk.
   const cellContent = new Map<KitMarkdown.TableCell, Content<M, R>>();
   let tables = 0;
 
@@ -975,8 +972,7 @@ const documentViews = <M, R>(
             alignment === "Center" || alignment === "Right"
               ? cellStyles[alignment]
               : undefined,
-          // The cell keeps the table's direction, which its rule and alignment
-          // follow; the text in it takes its own.
+          // On the cell, `dir` would turn its borders and alignment too.
           drawn:
             dir === undefined
               ? content

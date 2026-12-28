@@ -125,7 +125,6 @@ const PORTS = [
     name: "Markdown",
     file: "Markdown.ts",
     args: "unknown",
-    // The kit's extensions, in place of Astryx's `plugins`.
     unlisted: ["key", "islands", "inlineIslands"],
   },
   { name: "MetadataList", file: "MetadataList.ts", args: "unknown" },

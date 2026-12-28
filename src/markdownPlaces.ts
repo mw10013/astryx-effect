@@ -35,14 +35,12 @@ const nodeText = (node: KitMarkdown.Inline): string => {
   }
 };
 
-/** The text of inline nodes. */
 export const inlineText = (nodes: Inlines): string =>
   nodes.map(nodeText).join("");
 
 const directionText = (nodes: Inlines): string =>
   inlineText(nodes.filter(({ _tag }) => _tag !== "Image"));
 
-/** A block's prose; a code block and a table read on their own terms. */
 const blockText = (block: KitMarkdown.Block): string => {
   switch (block._tag) {
     case "Heading":
@@ -127,28 +125,21 @@ interface Edges {
 
 export interface ListItemPlace {
   readonly list: KitMarkdown.List;
-  /** How many lists hold the item's list. */
   readonly depth: number;
 }
 
 export interface MarkdownPlaces {
-  /** Whether a block is the first or the last of the blocks beside it. */
   readonly edges: ReadonlyMap<KitMarkdown.Block, Edges>;
-  /** The top-level headings' ids. */
   readonly headingIds: ReadonlyMap<KitMarkdown.Heading, string>;
   readonly items: ReadonlyMap<KitMarkdown.ListItem, ListItemPlace>;
-  /** Paragraphs drawn as their content alone, in the row that holds them. */
   readonly bare: ReadonlySet<KitMarkdown.Paragraph>;
-  /** Each header cell's width floor, in `ch`. */
   readonly columnWidths: ReadonlyMap<KitMarkdown.TableCell, number>;
   readonly codeInTables: ReadonlySet<KitMarkdown.Inline>;
-  /** Text inside a link, where a citation's own link can't go. */
+  /** Text inside a link, which can't hold a citation's link. */
   readonly linked: ReadonlySet<KitMarkdown.Inline>;
-  /** The characters of every `Text` and `InlineCode`, for the fade. */
   readonly length: number;
 }
 
-/** A list whose every item is a task of plain paragraphs. */
 export const isTaskList = (list: KitMarkdown.List): boolean =>
   list.items.every(
     ({ checked, blocks }) =>
@@ -156,7 +147,6 @@ export const isTaskList = (list: KitMarkdown.List): boolean =>
       blocks.every(({ _tag }) => _tag === "Paragraph"),
   );
 
-/** Reads the places of a document's nodes. */
 export const markdownPlaces = (
   document: KitMarkdown.Document,
 ): MarkdownPlaces => {
@@ -255,7 +245,6 @@ export const markdownPlaces = (
   };
 };
 
-/** Every block's inline content on one line, for the inline display. */
 export const inlineContent = (blocks: Blocks): Inlines =>
   blocks.flatMap((block, index): Inlines => {
     const content = ((): Inlines => {

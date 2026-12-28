@@ -59,7 +59,6 @@ const withoutUnfinishedLink = (line: string): string => {
   return line.slice(0, line[bracket - 1] === "!" ? bracket - 1 : bracket);
 };
 
-/** The runs of `*`, `~~` and backticks that `line` opens and does not close. */
 const openMarks = (line: string, from: number) => {
   const open: { readonly mark: string; readonly end: number }[] = [];
   const marks = /\\.|`+|\*{1,3}|~~/gu;
@@ -100,9 +99,8 @@ const withMarksClosed = (line: string): string => {
 };
 
 /**
- * `source` with the syntax its last line leaves unfinished held back (a link,
- * a line of markers) or closed (emphasis, strikethrough, code), so neither
- * shows as text for a moment. Code in an open fence is left alone.
+ * Holds back a link or a line of markers that `source` ends in unfinished, and
+ * closes its emphasis, strikethrough and code.
  */
 export const closeUnfinished = (source: string): string => {
   const start = source.lastIndexOf("\n") + 1;
@@ -117,7 +115,6 @@ export const closeUnfinished = (source: string): string => {
 
 const graphemes = new Intl.Segmenter(LOCALE, { granularity: "grapheme" });
 
-/** The first `length` UTF-16 units of `text`, less a character it would cut. */
 export const wholeCharacters = (text: string, length: number): string =>
   length >= text.length
     ? text
@@ -134,10 +131,7 @@ const RevealMessage = UiSchema.TaggedEnum({
   ReplacedSource: { length: Schema.Number },
 });
 
-/**
- * Hands its `view` the part of `source` to draw: all of it, or, while it
- * streams, a prefix that grows steadily. An emptied source starts over.
- */
+/** Reveals `source` steadily while it streams; an emptied one starts over. */
 export const RevealedSource = Html.component({
   name: "AstryxMarkdownReveal",
   props: Schema.Struct({ source: Schema.String, isStreaming: Schema.Boolean }),
@@ -188,9 +182,8 @@ export const RevealedSource = Html.component({
 const FADING_CHARACTERS = 300;
 
 /**
- * `text`, which starts `offset` characters into a document of `total`, with
- * each of the document's newest words in a span that fades in when it is
- * added. The spans are keyed by their offset, so a word fades once.
+ * `text` starts `offset` characters into a document of `total`. Each span's key
+ * is its word's offset there, so a word fades once.
  */
 export const fadeNewWords = <M>(
   h: Html.H<M>,
