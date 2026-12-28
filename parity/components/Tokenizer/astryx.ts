@@ -1,4 +1,5 @@
 import { InputGroup, InputGroupText } from "@astryxdesign/core/InputGroup";
+import { Token } from "@astryxdesign/core/Token";
 import { Tokenizer } from "@astryxdesign/core/Tokenizer";
 import { createStaticSource } from "@astryxdesign/core/Typeahead";
 import { createElement } from "react";
@@ -12,6 +13,7 @@ const toAstryxTokenizerProps = ({
   error,
   status,
   startIcon,
+  hasBlueTokens,
   ...look
 }: NodeOf<"Tokenizer">["props"]) => {
   const picked = new Set(props.value);
@@ -21,6 +23,12 @@ const toAstryxTokenizerProps = ({
   });
   return {
     ...look,
+    ...(hasBlueTokens === true && {
+      renderToken: (
+        { label }: { readonly label: string },
+        onRemove: () => void,
+      ) => createElement(loose(Token), { label, color: "blue", onRemove }),
+    }),
     startIcon:
       startIcon === undefined || typeof startIcon === "string"
         ? startIcon

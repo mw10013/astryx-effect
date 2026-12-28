@@ -14,8 +14,10 @@ type CheckboxListProps = Omit<
 >;
 type CheckboxListItemProps = Omit<
   PortCheckboxListItemProps<never>,
-  "description" | "endContent"
+  "label" | "description" | "endContent"
 > & {
+  readonly label: string;
+  readonly isLabelNode?: boolean | undefined;
   readonly description?: string | undefined;
   readonly endContent?: string | undefined;
 };
@@ -145,6 +147,23 @@ export const cases: readonly Case[] = [
         align: "start",
       },
       { value: "push", label: "Push", endContent: "Live" },
+    ]),
+  },
+  {
+    id: "checkbox-list-label-node",
+    width: W,
+    node: checkboxList({}, [
+      {
+        value: "email",
+        label: "A label long enough that its row wraps it onto a second line",
+        isLabelNode: true,
+        align: "first-line",
+        endContent: "Daily",
+      },
+      {
+        value: "push",
+        label: "A label long enough that its row cuts it short",
+      },
     ]),
   },
   { id: "checkbox-list-width", width: W, node: checkboxList({ width: 200 }) },

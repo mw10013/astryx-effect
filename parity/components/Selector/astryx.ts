@@ -1,3 +1,4 @@
+import { Badge } from "@astryxdesign/core/Badge";
 import { Selector } from "@astryxdesign/core/Selector";
 import { createElement } from "react";
 
@@ -5,13 +6,18 @@ import type { Renderers } from "#parity/astryx.ts";
 import type { NodeOf } from "#parity/cases.ts";
 import { loose } from "#parity/shared/astryx.ts";
 
+const badge = ({ label }: { readonly label: string }) =>
+  createElement(loose(Badge), { label, variant: "blue" });
+
 const toAstryxSelectorProps = ({
+  hasBadges,
   props,
   error,
   status,
   ...look
 }: NodeOf<"Selector">["props"]) => ({
   ...look,
+  ...(hasBadges === true && { renderOption: badge, renderValue: badge }),
   options: props.items,
   value: props.value ?? undefined,
   placeholder: props.placeholder,

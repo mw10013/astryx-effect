@@ -2,16 +2,27 @@ import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
 
-import { CheckboxList } from "#astryx-effect/CheckboxList.ts";
+import {
+  CheckboxList,
+  type CheckboxListItemProps,
+} from "#astryx-effect/CheckboxList.ts";
 import type { NodeOf } from "#parity/cases.ts";
 import type { Renderers } from "#parity/effect.ts";
+
+const itemProps = <M>(
+  h: Html.H<M>,
+  { isLabelNode, ...item }: NodeOf<"CheckboxListItem">["props"],
+): CheckboxListItemProps<M> => ({
+  ...item,
+  label: isLabelNode === true ? h.span.children(item.label) : item.label,
+});
 
 export const renderers: Renderers = {
   CheckboxList: (h, node) =>
     CheckboxList(
       h,
       node.props,
-      node.children.map((item) => item.props),
+      node.children.map((item) => itemProps(h, item.props)),
     ),
 };
 
@@ -39,7 +50,7 @@ const LiveCheckboxList = Html.component({
         props: { ...node.props.props, value: model.value },
         onEmit: { Updated: ({ value }) => LiveMessage.Updated({ value }) },
       },
-      node.children.map((item) => item.props),
+      node.children.map((item) => itemProps(h, item.props)),
     );
   },
 });
