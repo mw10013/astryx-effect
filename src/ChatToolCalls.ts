@@ -31,13 +31,11 @@ import {
 } from "@astryxdesign/core/theme/tokens.stylex";
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import * as stylex from "@stylexjs/stylex";
-import * as Schema from "effect/Schema";
-import * as Html from "effect/ui/html/Html";
-import * as KitCollapsible from "effect/ui/kit/Collapsible";
-import * as UiSchema from "effect/ui/UiSchema";
+import type * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
 
 import { Badge } from "./Badge.ts";
+import { HeldCollapsible } from "./heldCollapsible.ts";
 import { Icon } from "./Icon.ts";
 import {
   elementOf,
@@ -297,37 +295,6 @@ export interface ChatToolCallsProps<M, R = never> {
 }
 
 export const ChatToolCallsOmittedProps = {} satisfies OmittedProps;
-
-const Toggled = UiSchema.TaggedEnum({ Toggled: { open: Schema.Boolean } });
-
-const HeldCollapsible = Html.component({
-  name: "AstryxChatToolCallsCollapsible",
-  props: Schema.Struct({
-    open: Schema.optional(Schema.Boolean),
-    defaultOpen: Schema.Boolean,
-  }),
-  model: Schema.Struct({ open: Schema.Boolean }),
-  message: Toggled,
-  events: Toggled,
-  restore: false,
-}).make({
-  init: ({ props }) => ({ open: props.open ?? props.defaultOpen }),
-  update: {
-    Toggled: ($, { open }) =>
-      ($.props.open === undefined ? $.evolve({ open }) : $).emit(
-        Toggled.Toggled({ open }),
-      ),
-  },
-  parts: (p, model) =>
-    p.child(KitCollapsible.Collapsible, {
-      props: { open: p.props.open ?? model.open, keepMounted: true },
-      onEmit: {
-        Toggled: ({ open }) => Toggled.Toggled({ open }),
-        Settled: () => undefined,
-      },
-      parts: (collapsible) => collapsible,
-    }),
-});
 
 const cutText = <M>(h: Html.H<M>, text: string, style: stylex.StyleXStyles) => {
   const dir = cutTextDirection(text);
