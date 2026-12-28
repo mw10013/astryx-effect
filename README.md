@@ -4,6 +4,16 @@ An unofficial port of [Astryx](https://github.com/meta/astryx) (MIT, Meta Platfo
 
 The docs site, with a live example of each component, is <https://astryx-effect.mw10013.com>.
 
+Start a page from a template, not from a blank file. Ours are in `site/templates/`, each one file to copy, and the docs site draws each at `/templates/<slug>`. For a page we have no template for, find Astryx's closest one and print it:
+
+```sh
+vp run astryx build "checkout page"                  # suggests templates and components for an idea
+vp run astryx template checkout-wizard --skeleton    # a template's layout alone
+vp run astryx template checkout-wizard               # its whole source
+```
+
+What they print is React, so keep its frame, spacing and component names and write it with this repo's components. Skip the `astryx init` and `pnpm add` steps they suggest, and give `template` no path, since a path writes the React file.
+
 The styles are Astryx's own: the functions call its exported StyleX modules, such as `stack()` and `Text/text.stylex`, and set the `astryx-<component>` class and `data-*` attributes the neutral theme targets. Code copied from Astryx keeps Meta's copyright header and names the Astryx file and version it came from. Astryx's license is in [LICENSE](LICENSE).
 
 Layout and presentational components (Stack, Text, Card, Banner, Spinner, Icon, CodeBlock) port Astryx's API, but for the props each lists in its `<Name>OmittedProps`. An interactive component is the Effect UI kit's component with Astryx's look: its behavior is the kit's, taken as it is, so its behavior props, events and parts come straight from the kit module (`effect/ui/kit/Button`'s `props` and `onPress`), and only its look props (`label`, `variant`, `size`, `isLoading`) keep Astryx's names and values. A disabled `Button` is natively disabled and leaves the tab order unless `props.focusableWhenDisabled` keeps it; `isLoading` is the kit's pending state, disabled and focusable. There is no behavior parity: the kit owns behavior. Before writing or changing a port, read [docs/effect-ui.md](docs/effect-ui.md), which says how to use the kit and what is left to fix.
