@@ -187,6 +187,7 @@ const SEARCH: PowerSearchConfig = {
 
 const styles = stylex.create({
   page: { height: "100%" },
+  subtitle: { flexShrink: 1000 },
 });
 
 const EMPTY_DRAFT = {
@@ -306,6 +307,7 @@ const columns = (
             type: "body",
             color: "secondary",
             maxLines: 1,
+            xstyle: styles.subtitle,
           }).children(`› ${subtitle}`),
       ),
   },
