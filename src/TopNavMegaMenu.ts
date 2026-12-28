@@ -217,11 +217,9 @@ const styles = stylex.create({
     backgroundColor: colorVars["--color-background-muted"],
     overflow: "hidden",
   },
-  // The kit's root and list draw no box, so the trigger is the bar's own item.
   contents: { display: "contents" },
 });
 
-/** The one item of each mega menu's kit menu. */
 const ITEM = "panel";
 
 const PORTAL_ATTRIBUTE = "data-top-nav-mega-menu";
@@ -258,10 +256,6 @@ const AnotherOpens = Mount.makeStream(
 const { value: _value, ...menuPropsFields } =
   KitNavigationMenu.NavigationMenuProps.fields;
 
-/**
- * The kit's `NavigationMenu` of one item with its open state in its Model,
- * which grants each request. Its parts are the kit's.
- */
 const HeldMegaMenu = Html.component({
   name: "AstryxTopNavMegaMenu",
   props: Schema.Struct(menuPropsFields),
@@ -300,7 +294,6 @@ const DrawerMenuMessage = UiSchema.TaggedEnum({
   ToggledDrawerMenu: { open: Schema.Boolean },
 });
 
-/** The kit's `Collapsible` with `open` in its Model. Its parts are the kit's. */
 const HeldDrawerMenu = Html.component({
   name: "AstryxTopNavMegaMenuDrawer",
   model: Schema.Struct({ open: Schema.Boolean }),

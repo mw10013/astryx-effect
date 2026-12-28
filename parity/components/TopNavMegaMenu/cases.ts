@@ -29,7 +29,6 @@ interface FeaturedCase {
 }
 
 interface TopNavMegaMenuProps {
-  /** The `TopNav` slot the menu is in, or `drawer` for the phone drawer's row. */
   readonly place: "start" | "center" | "drawer";
   readonly label: string;
   readonly items: readonly MegaMenuItemCase[];
@@ -79,8 +78,7 @@ const megaMenu = (props: Partial<TopNavMegaMenuProps> = {}): Node => ({
   children: [],
 });
 
-/** Room below for the panel. */
-const room = (node: Node, minHeight = 420): Node => vstack({ minHeight }, node);
+const panelRoom = (node: Node, minHeight = 420): Node => vstack({ minHeight }, node);
 
 export const cases: readonly Case[] = [
   { id: "top-nav-mega-menu", width: W, node: megaMenu() },
@@ -99,7 +97,7 @@ export const cases: readonly Case[] = [
   {
     id: "top-nav-mega-menu-hover-open",
     width: 960,
-    node: room(megaMenu({ featured: FEATURED })),
+    node: panelRoom(megaMenu({ featured: FEATURED })),
     state: { pointer: { x: 60, y: 24 }, opensPopover: true },
   },
   {
@@ -107,7 +105,7 @@ export const cases: readonly Case[] = [
     // the two sides round a centered fraction of a pixel differently.
     id: "top-nav-mega-menu-center",
     width: 1100,
-    node: room(
+    node: panelRoom(
       megaMenu({
         place: "center",
         items: ITEMS.map((item) => ({ ...item, description: LONG })),
@@ -119,7 +117,7 @@ export const cases: readonly Case[] = [
   {
     id: "top-nav-mega-menu-item-focus-visible",
     width: 960,
-    node: room(megaMenu(), 260),
+    node: panelRoom(megaMenu(), 260),
     state: {
       pseudo: "focus-visible",
       target: LABEL,
@@ -129,11 +127,10 @@ export const cases: readonly Case[] = [
     },
   },
   {
-    // Too narrow for both, the featured card wraps below the items.
     id: "top-nav-mega-menu-narrow",
     width: 480,
     viewport: 560,
-    node: room(megaMenu({ featured: FEATURED }), 560),
+    node: panelRoom(megaMenu({ featured: FEATURED }), 560),
     state: { pointer: { x: 60, y: 24 }, opensPopover: true },
   },
   {

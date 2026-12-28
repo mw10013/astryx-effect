@@ -50,7 +50,6 @@ const RESOURCES = [
 ];
 
 export const TopNavMegaMenuProducts = <M>(h: Html.H<M>) => {
-  // Each panel opens below this bar.
   const navId = h.id("mega-menu-nav");
   return TopNav(h, {
     id: navId,

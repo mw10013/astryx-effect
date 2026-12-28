@@ -16,7 +16,6 @@ export const TopNavMegaMenuDrawer = <M>(h: Html.H<M>) =>
   Card(h, { padding: 2, width: 280 }).children(
     TopNavMegaMenu(h, {
       label: "Products",
-      // AppShell hands its topNav function this mode for the drawer.
       renderMode: "drawer-content",
       items: (panel) => [
         TopNavMegaMenuItem(h, {
