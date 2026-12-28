@@ -11,6 +11,5 @@ export const template: Template = {
   description:
     "An executive summary: headline numbers with their change over a chosen period, goal progress, trend charts against the prior period, and a rail of written commentary that folds into the page when narrow.",
   code,
-  // The page shows toasts, so it sits inside a ToastViewport.
   render: (h) => ToastViewport(h, { view: () => DashboardScorecard(h, {}) }),
 };

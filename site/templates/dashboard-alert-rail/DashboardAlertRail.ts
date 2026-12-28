@@ -57,8 +57,6 @@ const Stop = svg(
 
 const NARROW_QUERY = "(max-width: 1024px)";
 
-// ============= TYPES =============
-
 const TimeWindow = Schema.Literals(["1h", "1d", "7d"]);
 type TimeWindow = typeof TimeWindow.Type;
 
@@ -100,8 +98,6 @@ const SEVERITY_RANK: Record<HealthStatus, number> = {
   healthy: 2,
 };
 
-// ============= DETERMINISTIC TIME-SERIES =============
-
 const ENV_FACTOR: Record<Environment, number> = {
   production: 1,
   staging: 0.16,
@@ -114,18 +110,15 @@ const ENV_LATENCY_FACTOR: Record<Environment, number> = {
   development: 0.7,
 };
 
-// Pseudo-noise in [0, 1), the same on every render.
 const hashNoise = (i: number, seed: number) => {
   const x = Math.sin(i * 127.1 + seed * 311.7) * 43_758.5453;
   return x - Math.floor(x);
 };
 
-// Signed jitter in [-1, 1).
 const jitter = (i: number, seed: number) => {
   return hashNoise(i, seed) * 2 - 1;
 };
 
-// Sparse heavy-tail burst in [0, 1], zero most of the time.
 const burstAt = (i: number, seed: number, rate: number) => {
   const gate = hashNoise(i, seed);
   if (gate < 1 - rate) {
@@ -138,8 +131,6 @@ const burstAt = (i: number, seed: number, rate: number) => {
 // A Monday, so the week window runs from Mon to Sun.
 const SERIES_START = DateTime.makeUnsafe("2026-06-22T00:00:00Z");
 
-// A diurnal baseline under constant jitter, punctuated by sparse bursts, with a
-// sustained latency spike mid-window to match the SEV2 alert in the rail.
 const buildWindow = (n: number, stepSec: number, cycles: number) => {
   const spikeCenter = Math.round(n * 0.62);
   const spikeWidth = Math.max(3, Math.round(n * 0.05));
@@ -153,9 +144,7 @@ const buildWindow = (n: number, stepSec: number, cycles: number) => {
     const dist = Math.abs(i - spikeCenter);
     const spike = dist <= spikeWidth ? (1 - dist / (spikeWidth + 1)) * 170 : 0;
 
-    // A real slowdown hits the whole distribution, hardest at the tail.
     const burst = burstAt(i, 3.1, 0.14);
-    // Deploys and outages move every region together.
     const pulse = burstAt(i, 7.3, 0.18) - burstAt(i, 9.7, 0.12);
 
     return {
@@ -198,8 +187,6 @@ const SERIES: Record<TimeWindow, WindowSeries> = {
   },
 };
 
-// ============= KPI DATA (per environment) =============
-
 interface Kpi {
   readonly key: "health" | "error" | "latency" | "availability";
   readonly label: string;
@@ -207,7 +194,7 @@ interface Kpi {
   readonly status: HealthStatus;
   readonly statusLabel: string;
   readonly delta: string;
-  /** Whether the delta direction is good. */
+  /** Whether the change is good, which also picks the arrow. */
   readonly deltaPositive: boolean;
 }
 
@@ -328,7 +315,6 @@ const KPI_BY_ENV: Record<Environment, readonly Kpi[]> = {
   ],
 };
 
-// 120 samples per KPI, tail-sliced to the active window so it ends "now".
 const SPARKLINES: Record<Kpi["key"], readonly number[]> = {
   // prettier-ignore
   health: [97.6, 97.6, 97.7, 97.6, 98, 97.4, 96.5, 97.3, 97.3, 97, 97, 97.6, 96.8, 97.2, 91.7, 92.2, 95, 96.3, 96.5, 96.4, 96.8, 95.9, 96.7, 96.7, 96.4, 97.1, 97, 97, 96.1, 96.7, 96, 95.7, 96.9, 97.3, 96.1, 95.8, 96.9, 96.2, 96.6, 96.7, 97.2, 92.7, 96.5, 97.2, 96.5, 95.8, 96, 97.4, 96.8, 96.9, 96.4, 96.9, 97.3, 96.2, 97.3, 96.2, 97, 97.3, 89.5, 90.1, 91.8, 95.1, 96.4, 97.7, 97.2, 97.8, 97, 97.5, 97.1, 98, 96.8, 96.8, 97.7, 97.7, 96.8, 97.2, 93.2, 95.3, 97.2, 97.7, 97.3, 98.2, 97.6, 97.3, 97, 97.4, 96.5, 98, 96.9, 97.1, 96.5, 96.4, 97.6, 87.4, 90, 94.1, 97.1, 97.1, 97.5, 97.6, 96.9, 96.9, 96.8, 96.5, 95.8, 96.7, 96.7, 97.2, 91.7, 91.5, 92.3, 95.3, 96.9, 97.4, 96.8, 97.9, 97.5, 98.3, 97.9, 98.6],
@@ -339,8 +325,6 @@ const SPARKLINES: Record<Kpi["key"], readonly number[]> = {
   // prettier-ignore
   availability: [99.891, 99.956, 99.885, 99.964, 99.882, 99.92, 99.696, 99.897, 99.913, 99.948, 99.918, 99.942, 99.921, 99.928, 99.94, 99.902, 99.551, 99.853, 99.853, 99.891, 99.887, 99.926, 99.912, 99.911, 99.739, 99.873, 99.877, 99.85, 99.844, 99.895, 99.854, 99.851, 99.912, 99.426, 99.593, 99.821, 99.851, 99.928, 99.767, 99.852, 99.854, 99.866, 99.87, 99.929, 99.856, 99.925, 99.672, 99.882, 99.926, 99.865, 99.944, 99.941, 99.807, 99.91, 99.892, 99.922, 99.937, 99.338, 99.491, 99.743, 99.925, 99.871, 99.95, 99.909, 99.949, 99.687, 99.844, 99.911, 99.93, 99.882, 99.894, 99.536, 99.833, 99.867, 99.927, 99.88, 99.883, 99.926, 99.895, 99.653, 99.827, 99.906, 99.941, 99.893, 99.863, 99.916, 99.781, 99.885, 99.846, 99.896, 99.876, 99.485, 99.534, 99.738, 99.832, 99.241, 99.321, 99.422, 99.698, 99.828, 99.824, 99.837, 99.828, 99.61, 99.761, 99.878, 99.843, 99.845, 99.529, 99.75, 99.838, 99.83, 99.423, 99.728, 99.817, 99.827, 99.811, 99.871, 99.925, 99.98],
 };
-
-// ============= DRILL-DOWN ROWS =============
 
 interface HostRow {
   readonly id: string;
@@ -511,8 +495,6 @@ const HOST_ROWS: readonly HostRow[] = [
   },
 ];
 
-// ============= ALERTS =============
-
 type AlertState = "firing" | "acknowledged" | "resolved";
 
 interface Alert {
@@ -590,8 +572,6 @@ const ALERT_ORDER: readonly AlertState[] = [
   "resolved",
 ];
 
-// ============= CONTROLS =============
-
 const TimeWindowControl = makeSegmentedControl({ value: TimeWindow });
 
 const TIME_WINDOWS = TimeWindow.literals.map((value) => ({
@@ -625,22 +605,15 @@ const DashboardAlertRailMessage = UiSchema.TaggedEnum({
   PickedRegion: { value: Region },
 });
 
-// ============= STYLES =============
-
 const styles = stylex.create({
   page: { height: "100dvh" },
-  // Translucent, so the band reads the same on a card and on the panel.
   railHeader: { backgroundColor: colorVars["--color-background-muted"] },
-  // The opaque layer the translucent band needs; without it the rows read
-  // through the header as they scroll past.
   stickyHeader: {
     position: "sticky",
     insetBlockStart: 0,
     zIndex: 1,
     backgroundColor: colorVars["--color-background-surface"],
   },
-  // Below ~420px the row can't honor the 3px bar floor, so it scrolls rather
-  // than thinning bars, which would hide the outage days this strip shows.
   strip: {
     display: "flex",
     gap: spacingVars["--spacing-0-5"],
@@ -648,7 +621,6 @@ const styles = stylex.create({
     overscrollBehaviorX: "contain",
     scrollbarWidth: "thin",
   },
-  // No radius: at 3–8px wide the smallest token (4px) rounds a bar away.
   bar: {
     flexBasis: 0,
     flexGrow: 1,
@@ -666,8 +638,6 @@ const uptimeColors = stylex.create({
 
 const classOf = (...styled: readonly stylex.StyleXStyles[]) =>
   stylex.props(...styled).className ?? "";
-
-// ============= CHART CARDS =============
 
 interface ChartLine {
   readonly key: MetricKey;
@@ -731,7 +701,6 @@ const MetricChart = <M>(
             line(key, { label, color, strokeWidth: 1.5, formatValue }),
           ),
           height: 280,
-          // From 0, with headroom for the highest line's stroke.
           yDomain: [0, top * props.scale * 1.05],
           grid: {},
           axes: [
@@ -751,9 +720,6 @@ const MetricChart = <M>(
   );
 };
 
-// ============= KPI TILE =============
-
-// Every window stays densely sampled: a thinned sparkline smooths its spikes.
 const SPARK_LEN: Record<TimeWindow, number> = { "1h": 60, "1d": 90, "7d": 120 };
 
 const KpiTile = <M>(h: Html.H<M>, kpi: Kpi, timeWindow: TimeWindow) => {
@@ -796,7 +762,6 @@ const KpiTile = <M>(h: Html.H<M>, kpi: Kpi, timeWindow: TimeWindow) => {
           height: 40,
           margin: { top: 4, right: 0, bottom: 2, left: 0 },
           xDomain: [0, spark.length - 1],
-          // Fitted to the data: from 0, availability (99.2–100%) draws flat.
           yDomain: [Math.min(...spark), Math.max(...spark)],
         },
       }),
@@ -804,13 +769,6 @@ const KpiTile = <M>(h: Html.H<M>, kpi: Kpi, timeWindow: TimeWindow) => {
   );
 };
 
-// ============= RAIL SECTIONS =============
-
-/**
- * One labelled region of the triage rail. `isInRail` pins the header to the
- * top of the panel, whose one scroll region both sections share. Folded
- * inline, each section gets its own card.
- */
 const RailSection = <M>(
   h: Html.H<M>,
   props: {
@@ -897,7 +855,6 @@ const NoServices = <M>(h: Html.H<M>) =>
     isCompact: true,
   });
 
-/** Rows sort worst-first, since a scrolling rail can't be scanned like a grid. */
 const ServiceBreakdown = <M>(
   h: Html.H<M>,
   rows: readonly HostRow[],
@@ -951,10 +908,6 @@ const ServiceBreakdown = <M>(
         ),
   );
 
-// ============= UPTIME HISTORY =============
-
-// Deliberately on its own time base, not the header's 1h/1d/7d control: uptime
-// is measured in days. Environment and region still filter the roster.
 const UPTIME_DAYS = 90;
 const DAY_INDEXES = Array.from({ length: UPTIME_DAYS }, (_, i) => i);
 
@@ -990,14 +943,12 @@ const UPTIME_STATUS_RISK: Record<HealthStatus, number> = {
   critical: 7,
 };
 
-// The strip's last bar has to agree with what the rest of the page reports.
 const UPTIME_TODAY: Record<HealthStatus, UptimeStatus> = {
   healthy: "operational",
   warning: "degraded",
   critical: "down",
 };
 
-// Stable per service, so a history doesn't reshuffle as the roster is filtered.
 const seedForService = (service: string) =>
   Array.from(
     { length: service.length },
@@ -1012,9 +963,6 @@ const buildUptime = (
   const seed = seedForService(service);
   const risk = UPTIME_ENV_RISK[environment] * UPTIME_STATUS_RISK[status];
 
-  // Fixed quotas rather than a per-day coin flip: over 90 draws the variance of
-  // independent rolls swamps the risk signal. The ±40% wobble keeps same-status
-  // peers from rendering identically without reordering the bands.
   const downWobble = 0.6 + 0.8 * hashNoise(seed, 3.7);
   const degradedWobble = 0.6 + 0.8 * hashNoise(seed, 5.9);
   const downCount = Math.round(
@@ -1034,8 +982,6 @@ const buildUptime = (
     return rank < downCount + degradedCount ? "degraded" : "operational";
   });
 
-  // Per-service, not per-day: a per-day wobble averages out to the same figure
-  // for every service, leaving equal-quota peers showing an identical number.
   const cleanDay = DAY_UPTIME.operational - 0.02 - hashNoise(seed, 11.3) * 0.06;
   const served = days.reduce(
     (sum, day, i) =>
@@ -1058,14 +1004,12 @@ const buildUptime = (
 
 type ServiceUptime = ReturnType<typeof buildUptime>;
 
-// Index 0 is the oldest day, UPTIME_DAYS - 1 is today.
 const dayLabel = (i: number) => {
   const ago = UPTIME_DAYS - 1 - i;
   if (ago === 0) return "Today";
   return ago === 1 ? "Yesterday" : `${String(ago)} days ago`;
 };
 
-/** One service's 90-day strip: a single image to assistive tech. */
 const UptimeStrip = <M>(h: Html.H<M>, entry: ServiceUptime) => {
   const { service, days, degradedDays, downDays } = entry;
   const incidents =
@@ -1105,7 +1049,6 @@ const UptimeRow = <M>(h: Html.H<M>, entry: ServiceUptime) =>
     UptimeStrip(h, entry),
   );
 
-/** One strip per service, taking the worst status across its regions. */
 const AllServicesUptime = <M>(
   h: Html.H<M>,
   rows: readonly HostRow[],
@@ -1159,8 +1102,6 @@ const AllServicesUptime = <M>(
     ),
   );
 };
-
-// ============= MAIN =============
 
 export const DashboardAlertRail = Html.component({
   name: "DashboardAlertRail",
@@ -1308,7 +1249,6 @@ export const DashboardAlertRail = Html.component({
         ),
         Divider(h),
         AllServicesUptime(h, rows, environment, contextLabel),
-        // Narrow: the rail folds in here, one card per section.
         isNarrow &&
           VStack(h, { gap: 4 }).children(
             Card(h, { padding: 0 }).children(AlertsFeed(h, false)),

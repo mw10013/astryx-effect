@@ -52,9 +52,6 @@ const NARROW_QUERY = "(max-width: 1024px)";
 const Period = Schema.Literals(["WoW", "MoM", "QoQ"]);
 type Period = typeof Period.Type;
 
-// ============= STATUS =============
-
-/** Astryx's red, amber and green, by the color each draws in. */
 type Rag = "success" | "warning" | "error";
 
 const ragFor = (deltaPct: number, higherIsBetter: boolean): Rag => {
@@ -69,15 +66,11 @@ const okrRag = (pct: number): Rag => {
   return pct >= 70 ? "warning" : "error";
 };
 
-// ============= SCORECARD DATA =============
-
 interface Kpi {
   readonly key: string;
   readonly label: string;
   readonly value: string;
-  /** Percent change per period. */
   readonly delta: Record<Period, number>;
-  /** Whether an increase is good (revenue) or bad (churn, cost). */
   readonly higherIsBetter: boolean;
 }
 
@@ -125,8 +118,6 @@ const KPIS: readonly Kpi[] = [
     higherIsBetter: true,
   },
 ];
-
-// ============= OKR / GOAL ATTAINMENT =============
 
 interface Okr {
   readonly objective: string;
@@ -176,8 +167,6 @@ const attainment = ({ actual, target }: Okr) => (actual / target) * 100;
 
 const OKR_SUMMARY = `${String(OKRS.filter((okr) => attainment(okr) >= 90).length)} of ${String(OKRS.length)} on track`;
 
-// ============= TREND DATA (period-over-period) =============
-
 const makeTrend = (
   base: number,
   growth: number,
@@ -196,10 +185,8 @@ const makeTrend = (
 
 interface Trend {
   readonly title: string;
-  /** `k` counts thousands. */
   readonly unit: "k" | "%";
   readonly color: string;
-  /** Left out, an area's axis starts at 0 on its own. */
   readonly yDomain?: readonly [number, number];
   readonly data: ReturnType<typeof makeTrend>;
 }
@@ -232,8 +219,6 @@ const TRENDS: readonly Trend[] = [
     data: makeTrend(88, 0.06, 0.03, 0.02),
   },
 ];
-
-// ============= AUTO-GENERATED NARRATIVE =============
 
 type CalloutStatus = "success" | "warning" | "info";
 
@@ -318,25 +303,19 @@ const CALLOUT_ICON = {
   info: { icon: "info", color: "accent", label: "Context" },
 } as const satisfies Record<CalloutStatus, unknown>;
 
-// ============= STYLES =============
-
 const MEDIUM = "@media (min-width: 768px) and (max-width: 1199.98px)";
 const LARGE = "@media (min-width: 1200px)";
 const PHONE = "@media (not (min-width: 768px))";
 
 const styles = stylex.create({
-  // Anchors the page to the viewport height, as Astryx's `height="fill"`.
   fillViewport: { minHeight: "100dvh" },
-  // Deepens the bottom gutter so the last section doesn't butt against the
-  // edge. Bleed children read the container variable, so it follows.
+  // Bleed children read the container variable, so it follows.
   contentBottomPad: {
     paddingBlockEnd: spacingVars["--spacing-10"],
     "--container-padding-block-end": spacingVars["--spacing-10"],
   },
-  // Six tiles in 2 columns, or 3 when large. On a phone a tile is at least
-  // five times the value's type size plus its inset, so a narrow screen or a
-  // larger text size falls back to one tile per row. The `Grid` port writes
-  // its columns inline, where these tiers can't override them.
+  // Not `Grid`: the port writes its columns inline, where these tiers can't
+  // override them.
   scorecard: {
     display: "grid",
     gap: spacingVars["--spacing-2"],
@@ -346,7 +325,6 @@ const styles = stylex.create({
       [LARGE]: "repeat(3, 1fr)",
     },
   },
-  // On a phone the change moves under the value when both don't fit.
   valueRow: { flexWrap: { default: null, [PHONE]: "wrap" } },
 });
 
@@ -355,8 +333,6 @@ const classOf = (...styled: readonly stylex.StyleXStyles[]) =>
 
 const Fill = <M>(h: Html.H<M>, ...children: View.Input<M>[]) =>
   h.div.class(classOf(...stackItem({ size: "fill" }))).children(...children);
-
-// ============= SECTIONS =============
 
 const SectionHeading = <M>(h: Html.H<M>, title: string, hint: string) =>
   HStack(h, { hAlign: "between", vAlign: "center", gap: 3 }).children(
@@ -511,8 +487,6 @@ const Narrative = <M>(h: Html.H<M>, period: Period) =>
     ),
   );
 
-// ============= MAIN =============
-
 const PeriodControl = makeSegmentedControl({ value: Period });
 
 const DashboardScorecardMessage = UiSchema.TaggedEnum({
@@ -609,7 +583,6 @@ export const DashboardScorecard = Html.component({
       xstyle: styles.contentBottomPad,
     }).children(
       VStack(h, { gap: 10 }).children(
-        // Narrow: the end rail folds in here.
         isNarrow && Narrative(h, period),
         VStack(h, { gap: 6 }).children(
           SectionHeading(h, "Scorecards", "Performance metrics"),
