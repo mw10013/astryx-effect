@@ -118,6 +118,24 @@ export const PageNews = Html.component({
       .children(first === null ? h.props.text : undefined),
 });
 
+/**
+ * Reports a plain click on a link once the browser has followed it. Changing
+ * the page during the click would move `href`, and the browser would follow
+ * the moved one.
+ */
+export const FollowedLink = Mount.makeStream(
+  "AstryxPagination.FollowedLink",
+  {},
+  (link: HTMLElement) =>
+    Stream.fromEventListener<MouseEvent>(link, "click").pipe(
+      Stream.filter(
+        (click) =>
+          !(click.ctrlKey || click.metaKey || click.shiftKey || click.altKey),
+      ),
+      Stream.mapEffect(() => Effect.sleep(1)),
+    ),
+);
+
 const PageBoxMessage = UiSchema.TaggedEnum({
   ChangedPageBox: {},
   UpdatedPageBox: { value: Schema.NullOr(Schema.Number) },
@@ -168,7 +186,7 @@ export const PageBox = Html.component({
     CommittedPageBox: ($, { value }) => {
       const { page } = $.props;
       const next = value === null ? page : Math.round(value);
-      const settled = $.evolve({ value: () => next });
+      const settled = $.evolve({ value: () => page });
       return next === page
         ? settled
         : settled.emit({ _tag: "WentToPage", page: next });

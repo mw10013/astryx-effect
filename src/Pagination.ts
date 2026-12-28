@@ -10,7 +10,7 @@
  * are keyed by `label`, so two paginations under one parent need different
  * labels.
  *
- * `dots` is the kit's `RadioGroup`, and `input` the kit's `NumberField`,
+ * `dots` is the kit's `RadioGroup`, whose disabled dots leave the tab order, and `input` the kit's `NumberField`,
  * which takes no page out of range, so Astryx's entry error never arises.
  */
 
@@ -23,6 +23,7 @@ import {
 } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
+import * as Mount from "effect/ui/Mount";
 
 import { Button, buttonWithContent } from "./Button.ts";
 import { Icon } from "./Icon.ts";
@@ -33,7 +34,12 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { LOCALE } from "./locale.ts";
-import { PageBox, pageDots, PageNews } from "./paginationParts.ts";
+import {
+  FollowedLink,
+  PageBox,
+  pageDots,
+  PageNews,
+} from "./paginationParts.ts";
 import { Selector } from "./Selector.ts";
 import { Text } from "./Text.ts";
 import { Tooltip } from "./Tooltip.ts";
@@ -239,11 +245,8 @@ export const Pagination = <M>(h: Html.H<M>, props: PaginationProps<M>) => {
       target,
       props.pageSize === undefined && !hasPageSizes ? undefined : pageSize,
     );
-  /** A click that opens the link elsewhere changes no page here. */
-  const goHere = (target: number) => (press: Html.PointerPayload) =>
-    press.ctrl || press.meta || press.shift || press.alt || press.button !== 0
-      ? undefined
-      : props.onChange(target);
+  const onFollowed = (target: number) =>
+    Mount.map(FollowedLink(), () => props.onChange(target));
 
   const arrow = (options: {
     readonly key: string;
@@ -305,7 +308,7 @@ export const Pagination = <M>(h: Html.H<M>, props: PaginationProps<M>) => {
               .attr("role", "link")
               .attr("aria-disabled", "true")
               .attr("tabindex", "0")
-          : link.on("click", goHere(target));
+          : link.onMount(onFollowed(target));
       },
     });
   };
@@ -360,7 +363,7 @@ export const Pagination = <M>(h: Html.H<M>, props: PaginationProps<M>) => {
               )
                 .attr("aria-label", name)
                 .attr("aria-current", current)
-                .on("click", goHere(item))
+                .onMount(onFollowed(item))
                 .key(key);
         });
       }

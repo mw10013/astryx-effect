@@ -94,6 +94,17 @@ describe("Pagination in a browser", () => {
     await shows(page, "page 5 size 10 sent 2");
   }, 60_000);
 
+  it("follows the clicked link, not the next page's", async () => {
+    const page = await open("links");
+    const next = page.getByRole("link", { name: "Go to next page" });
+    await next.click();
+    await shows(page, "page 3 size 10 sent 1");
+    assert.isTrue(page.url().endsWith("#page-3"));
+    await next.click();
+    await shows(page, "page 4 size 10 sent 2");
+    assert.isTrue(page.url().endsWith("#page-4"));
+  }, 60_000);
+
   it("leaves this page alone when a link opens in a new tab", async () => {
     const page = await open("links");
     await page
