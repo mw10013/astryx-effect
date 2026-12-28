@@ -47,8 +47,8 @@ export interface TableColumn<T, M, R = never> {
    */
   readonly sortable?: boolean | TableSortableColumnConfig | undefined;
   /**
-   * The heading gets a filter control for the field at `key`. Takes effect
-   * with the table's `filtering`.
+   * The heading gets a control for this filter. Takes effect with the table's
+   * `filtering`.
    */
   readonly filter?: TableColumnFilter | undefined;
   /** Actions of the heading's context menu, after the sort's own. */

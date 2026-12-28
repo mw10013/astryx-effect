@@ -32,7 +32,7 @@ import {
 import { Text } from "@astryxdesign/core/Text";
 import { createElement } from "react";
 
-import type { TableColumnFilter } from "#astryx-effect/Table.ts";
+import type { TableFilterVariant } from "#astryx-effect/Table.ts";
 import type { Renderers } from "#parity/astryx.ts";
 import { loose } from "#parity/shared/astryx.ts";
 
@@ -41,12 +41,13 @@ import {
   isControlled,
   type TableCaseColumn,
   type TableCaseFeatures,
+  type TableCaseFilter,
   type TableCaseRow,
   textOf,
 } from "./cases.ts";
 
 /** The port's column filter as the PowerSearch operator value it stands for. */
-const operatorValueOf = (filter: TableColumnFilter): OperatorValue => {
+const operatorValueOf = (filter: TableCaseFilter): OperatorValue => {
   switch (filter.type) {
     case "string": {
       return { type: "string" };
@@ -59,8 +60,15 @@ const operatorValueOf = (filter: TableColumnFilter): OperatorValue => {
         ...(filter.maxValue === undefined ? {} : { maxValue: filter.maxValue }),
       };
     }
-    case "enum": {
-      return { type: "enum", values: [...filter.values] };
+    case "enum":
+    case "enum_list": {
+      return { type: filter.type, values: [...filter.values] };
+    }
+    case "date_absolute":
+    case "time":
+    case "string_list":
+    case "entity_list": {
+      return { type: filter.type };
     }
   }
 };
@@ -100,6 +108,7 @@ const ControlledTable = ({
   sort,
   isMultiSortEnabled,
   filters,
+  filterVariant,
   selectedKeys,
   hasRowHighlight,
   disabledIds,
@@ -122,6 +131,7 @@ const ControlledTable = ({
     readonly sort: TableSortState | undefined;
     readonly isMultiSortEnabled: boolean | undefined;
     readonly filters: TableFilterState | undefined;
+    readonly filterVariant: TableFilterVariant | undefined;
     readonly selectedKeys: readonly string[] | undefined;
     readonly hasRowHighlight: boolean | undefined;
     readonly disabledIds: readonly string[] | undefined;
@@ -220,6 +230,7 @@ const ControlledTable = ({
     filters: filters ?? {},
     onFilterChange: () => undefined,
     searchConfig: searchConfigOf(caseColumns),
+    ...(filterVariant === undefined ? {} : { variant: filterVariant }),
   });
   return createElement(loose(Table), {
     ...props,
@@ -250,6 +261,7 @@ export const renderers: Renderers = {
       sort,
       isMultiSortEnabled,
       filters,
+      filterVariant,
       selectedKeys,
       hasRowHighlight,
       disabledIds,
@@ -265,6 +277,7 @@ export const renderers: Renderers = {
             sort: sort === undefined ? undefined : [...sort],
             isMultiSortEnabled,
             filters,
+            filterVariant,
             selectedKeys,
             hasRowHighlight,
             disabledIds,

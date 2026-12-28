@@ -23,8 +23,15 @@ export const showcase: ShowcasePage = {
       id: "column-filters",
       title: "Column filters",
       description:
-        "A column's filter gives its heading a funnel that opens its control: text, a number or a list of options. Apply sends the filtering prop's onFilterChange with the column's new value and Reset clears it; setTableFilter keeps the Model's filters and filterTableData drops the rows that don't match. The status filter starts on Scheduled.",
+        "A column's filter gives its heading a funnel that opens its control: text, a number, options, a date, a time or a list. Apply sends the filtering prop's onFilterChange with the column's new value and Reset clears it; setTableFilter keeps the Model's filters and filterTableData drops the rows that don't match. The status filter starts on Scheduled.",
       file: "TableColumnFilters",
+    },
+    {
+      id: "inline-filters",
+      title: "Inline filters",
+      description:
+        "With variant: inline, each filter's control sits below its heading and filters as it changes. The columns name fields of a PowerSearch config, passed as searchConfig, and may pick an operator; toSearchFilters turns the table's filters into the ones PowerSearch and a server take.",
+      file: "TableInlineFilters",
     },
     {
       id: "selection",

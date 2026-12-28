@@ -1,0 +1,159 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Table filters</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import {
+        filterTableData,
+        setTableFilter,
+        Table,
+        TableFilterValue,
+      } from "../../src/Table.ts";
+      import { mount } from "../mount.ts";
+
+      const search = new URLSearchParams(location.search);
+      const variant = search.get("variant");
+      const STATUSES = [
+        { value: "open", label: "Open" },
+        { value: "done", label: "Done" },
+      ];
+      const day = (date) => new Date(`${date}T00:00:00Z`);
+      const ROWS = [
+        {
+          name: "Roof",
+          visits: 2,
+          status: "open",
+          stage: "open",
+          due: day("2026-03-01"),
+          tags: ["red"],
+          at: "09:30",
+        },
+        {
+          name: "Gutter",
+          visits: 3,
+          status: "done",
+          stage: "done",
+          due: day("2026-03-20"),
+          tags: ["blue", "red"],
+          at: "10:00",
+        },
+      ];
+      const operator = (value) => [{ key: "contains", label: "is", value }];
+      const searchConfig = {
+        name: "Jobs",
+        fields: [
+          {
+            key: "name",
+            label: "Name",
+            operators: operator({
+              type: "string",
+              searchSource: {
+                items: ["Roof", "Gutter"].map((label) => ({
+                  id: label,
+                  label,
+                })),
+              },
+            }),
+          },
+          {
+            key: "visits",
+            label: "Visits",
+            operators: operator({ type: "integer", units: "days" }),
+          },
+          {
+            key: "at",
+            label: "At",
+            operators: operator({
+              type: "time",
+              minValue: "09:00",
+              maxValue: "17:00",
+            }),
+          },
+        ],
+      };
+      const ALL_COLUMNS = [
+        { key: "name", header: "Name", filter: { type: "string" } },
+        { key: "visits", header: "Visits", filter: { type: "integer" } },
+        {
+          key: "status",
+          header: "Status",
+          sortable: true,
+          filter: { type: "enum", values: STATUSES },
+        },
+        {
+          key: "stage",
+          header: "Stage",
+          filter: { type: "enum_list", values: STATUSES },
+        },
+        { key: "due", header: "Due", filter: { type: "date_absolute" } },
+        { key: "at", header: "At", filter: { type: "time" } },
+        { key: "tags", header: "Tags", filter: { type: "string_list" } },
+      ];
+      const COLUMNS = search.has("config")
+        ? [
+            { key: "name", header: "Name", filter: "name" },
+            { key: "visits", header: "Visits", filter: "visits" },
+            { key: "at", header: "At", filter: "at" },
+          ]
+        : ALL_COLUMNS;
+
+      const Message = UiSchema.TaggedEnum({
+        Changed: {
+          key: Schema.String,
+          value: Schema.NullOr(TableFilterValue),
+        },
+        Sorted: {},
+        Cleared: {},
+      });
+      const TableFilters = Html.component({
+        name: "TableFilters",
+        model: Schema.Struct({
+          filters: Schema.Record(Schema.String, TableFilterValue),
+          sorts: Schema.Number,
+        }),
+        message: Message,
+      }).make({
+        init: () => ({ filters: {}, sorts: 0 }),
+        update: {
+          Changed: ($, { key, value }) =>
+            $.evolve({
+              filters: (filters) => setTableFilter(filters, key, value),
+            }),
+          Cleared: ($) => $.evolve({ filters: () => ({}) }),
+          Sorted: ($) => $.evolve({ sorts: (sorts) => sorts + 1 }),
+        },
+        view: (h, model) =>
+          h.div.children(
+            Table(h, {
+              "aria-label": "Jobs",
+              data: filterTableData(ROWS, model.filters, COLUMNS, searchConfig),
+              columns: COLUMNS,
+              idKey: "name",
+              sortable: { sort: [], onSortChange: () => Message.Sorted() },
+              filtering: {
+                filters: model.filters,
+                searchConfig,
+                variant: variant ?? undefined,
+                onFilterChange: (key, value) => Message.Changed({ key, value }),
+              },
+            }),
+            h.button.on("click", Message.Cleared()).children("Clear filters"),
+            h.output.children(JSON.stringify(model.filters)),
+            h.p.id("sorts").children(String(model.sorts)),
+          ),
+      });
+      mount(TableFilters);
+    </script>
+  </body>
+</html>

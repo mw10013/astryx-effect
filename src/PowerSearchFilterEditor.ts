@@ -60,6 +60,7 @@ import {
   FilterValue as FilterValueSchema,
   findField,
   findOperator,
+  isTimeAllowed,
   type OperatorValue,
   PartialFilter,
   type PowerSearchConfig,
@@ -301,10 +302,6 @@ const removeDraft = (draft: Draft, id: number): Draft => ({
     .filter((child) => child.id !== id)
     .map((child) => removeDraft(child, id)),
 });
-
-const isTimeAllowed = (operator: OperatorValue, time: string): boolean =>
-  operator.type !== "time" ||
-  (time >= (operator.minValue ?? "") && time <= (operator.maxValue ?? "24"));
 
 const filterOf = (
   config: PowerSearchConfig,

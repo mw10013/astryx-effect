@@ -468,6 +468,10 @@ const operatorsOf = ({
   }
 };
 
+export const isTimeAllowed = (operator: OperatorValue, time: string): boolean =>
+  operator.type !== "time" ||
+  (time >= (operator.minValue ?? "") && time <= (operator.maxValue ?? "24"));
+
 const SECONDS_BY_UNIT = {
   second: 1,
   minute: 60,

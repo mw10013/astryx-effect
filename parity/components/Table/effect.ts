@@ -38,6 +38,7 @@ const ControlledTable = Html.component({
       sort,
       isMultiSortEnabled,
       filters,
+      filterVariant,
       selectedKeys,
       hasRowHighlight,
       disabledIds = [],
@@ -112,6 +113,7 @@ const ControlledTable = Html.component({
       },
       filtering: {
         filters: filters ?? {},
+        variant: filterVariant,
         onFilterChange: () => TableCaseMessage.ChangedFilter(),
       },
       selection:

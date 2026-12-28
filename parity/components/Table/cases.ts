@@ -8,6 +8,7 @@ import {
   type TableDensity,
   type TableDividers,
   type TableFilterState,
+  type TableFilterVariant,
   type TableRowStatusMark,
   type TableSortState,
   type TableStickyColumns,
@@ -18,6 +19,11 @@ import { LONG, W } from "#parity/shared/cases.ts";
 
 export type TableCaseRow = Readonly<
   Record<string, string | number | readonly TableCaseRow[]>
+>;
+
+export type TableCaseFilter = Extract<
+  TableColumnFilter,
+  { readonly type: string }
 >;
 
 /**
@@ -31,7 +37,7 @@ export interface TableCaseColumn {
   readonly align?: TableColumnAlign | undefined;
   readonly cells?: readonly Node[] | undefined;
   readonly sortable?: boolean | undefined;
-  readonly filter?: TableColumnFilter | undefined;
+  readonly filter?: TableCaseFilter | undefined;
 }
 
 type TableFeature =
@@ -115,6 +121,7 @@ type TableProps = Omit<
     readonly sort?: TableSortState | undefined;
     readonly isMultiSortEnabled?: boolean | undefined;
     readonly filters?: TableFilterState | undefined;
+    readonly filterVariant?: TableFilterVariant | undefined;
     readonly selectedKeys?: readonly string[] | undefined;
     readonly hasRowHighlight?: boolean | undefined;
     readonly columns?: readonly TableCaseColumn[] | undefined;
@@ -249,6 +256,47 @@ const FILTER_COLUMNS: readonly TableCaseColumn[] = [
   { key: "views", header: "Views", filter: { type: "integer" } },
   { key: "newUsers", header: "New Users" },
 ];
+const STATUS_OPTIONS = [
+  { value: "live", label: "Live" },
+  { value: "draft", label: "Draft" },
+];
+const KIND_COLUMNS: readonly TableCaseColumn[] = [
+  { key: "page", header: "Page", filter: { type: "string" } },
+  { key: "views", header: "Views", filter: { type: "integer" } },
+  {
+    key: "status",
+    header: "Status",
+    filter: { type: "enum", values: STATUS_OPTIONS },
+  },
+  {
+    key: "stages",
+    header: "Stages",
+    filter: { type: "enum_list", values: STATUS_OPTIONS },
+  },
+  { key: "newUsers", header: "New Users" },
+];
+const MORE_KIND_COLUMNS: readonly TableCaseColumn[] = [
+  { key: "day", header: "Day", filter: { type: "date_absolute" } },
+  { key: "page", header: "Page" },
+  { key: "hour", header: "Hour", filter: { type: "time" } },
+  { key: "tags", header: "Tags", filter: { type: "string_list" } },
+];
+const KIND_FILTERS: TableFilterState = {
+  page: "pr",
+  views: 4830,
+  status: "live",
+  stages: ["live", "draft"],
+};
+const MORE_KIND_FILTERS: TableFilterState = {
+  day: "2026-03-09",
+  hour: "09:30",
+  tags: ["red", "blue"],
+};
+const GROUPED_DIGITS = {
+  reason:
+    "The kit groups a number's digits, 4,830, where Astryx's input shows 4830",
+};
+
 const filtered = (props: Partial<TableProps> = {}): Node =>
   table({ data: PAGES, columns: FILTER_COLUMNS, filters: {}, ...props });
 
@@ -1248,6 +1296,58 @@ export const cases: readonly Case[] = [
           filter: { type: "string" },
         },
       ],
+    }),
+  },
+  ...(["inline", "inline-compact"] as const).flatMap((filterVariant) => [
+    {
+      id: `table-filter-${filterVariant}`,
+      width: 900,
+      node: filtered({ filterVariant, columns: KIND_COLUMNS }),
+    },
+    {
+      id: `table-filter-${filterVariant}-more`,
+      width: 900,
+      node: filtered({ filterVariant, columns: MORE_KIND_COLUMNS }),
+    },
+  ]),
+  {
+    id: "table-filter-inline-active",
+    width: 900,
+    node: filtered({
+      filterVariant: "inline",
+      columns: KIND_COLUMNS,
+      filters: KIND_FILTERS,
+    }),
+    expectedDiff: GROUPED_DIGITS,
+  },
+  {
+    id: "table-filter-inline-more-active",
+    width: 900,
+    node: filtered({
+      filterVariant: "inline",
+      columns: MORE_KIND_COLUMNS,
+      filters: MORE_KIND_FILTERS,
+    }),
+    expectedDiff: {
+      reason:
+        "The kit's DateField shows the locale's numeric date, 03/09/2026, where Astryx's field shows its long format, March 9, 2026",
+    },
+  },
+  {
+    id: "table-filter-inline-sort",
+    width: 560,
+    node: filtered({
+      filterVariant: "inline",
+      sort: [{ sortKey: "page", direction: "ascending" }],
+      columns: FILTER_COLUMNS.map((column) => ({ ...column, sortable: true })),
+    }),
+  },
+  {
+    id: "table-filter-inline-none",
+    width: W,
+    node: filtered({
+      filterVariant: "inline-compact",
+      columns: PAGE_COLUMNS,
     }),
   },
   {
