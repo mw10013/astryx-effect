@@ -26,6 +26,7 @@ import { dropdownMenuOfSize, type DropdownMenuProps } from "./DropdownMenu.ts";
 import { Icon } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
 import {
+  type ElementOf,
   elementOf,
   type OmittedProps,
   withStyleX,
@@ -45,6 +46,11 @@ export interface MoreMenuLookProps<M> {
   readonly size?: ButtonSize | undefined;
   /** Drawn in place of the three-dot glyph. */
   readonly icon?: View.Content<M> | string | undefined;
+  /**
+   * The caller's `h.button` for the trigger, to set its attributes or make it
+   * a toolbar's item: `toolbar.button({ element: h.button, value })`.
+   */
+  readonly triggerElement?: ElementOf<M, "button"> | undefined;
   /** StyleX styles merged after the menu's own. */
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
@@ -110,7 +116,9 @@ export const MoreMenu = <M>(h: Html.H<M>, props: MoreMenuProps<M>) => {
                 Icon(h, { icon: "moreHorizontal", size: ICON_SIZE[size] }),
               xstyle: open && styles.triggerOpen,
               tooltip: tooltip.trigger,
-              element: trigger({ element: h.button }),
+              element: trigger({
+                element: props.triggerElement ?? elementOf(h, "button"),
+              }),
             }),
         },
         size,

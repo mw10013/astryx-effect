@@ -27,7 +27,9 @@ const rowsOf = (options: readonly DropdownMenuCaseOption[]) =>
     "type" in option
       ? option.type === "radio-group"
         ? option.items
-        : []
+        : option.type === "submenu"
+          ? [option]
+          : []
       : [option],
   );
 
@@ -38,11 +40,18 @@ const lookOf = (
     "type" in option
       ? option.type === "divider"
         ? option
-        : {
-            type: "radio-group",
-            label: option.label,
-            items: option.items.map(({ value }) => ({ value })),
-          }
+        : option.type === "submenu"
+          ? {
+              type: "submenu",
+              value: option.value,
+              icon: option.icon,
+              props: { open: false, items: option.items },
+            }
+          : {
+              type: "radio-group",
+              label: option.label,
+              items: option.items.map(({ value }) => ({ value })),
+            }
       : {
           value: option.value,
           variant: option.variant,

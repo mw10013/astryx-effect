@@ -26,5 +26,12 @@ export const showcase: ShowcasePage = {
         "Rows with an icon or a line below the label, a row that stays open to report Copied, and link rows that Enter follows.",
       file: "DropdownMenuRows",
     },
+    {
+      id: "submenu",
+      title: "Submenu",
+      description:
+        "A submenu row opens a menu of its own beside it, on hover, a press or the right arrow; the model holds its open too.",
+      file: "DropdownMenuSubMenu",
+    },
   ],
 };

@@ -1,11 +1,18 @@
 import { Button } from "astryx-effect/Button.ts";
-import { HStack } from "astryx-effect/HStack.ts";
+import { svg } from "astryx-effect/glyph.ts";
+import { Icon } from "astryx-effect/Icon.ts";
 import { pixel, proportional, Table } from "astryx-effect/Table.ts";
+import { TableSelectionToolbar } from "astryx-effect/TableSelectionToolbar.ts";
 import { Text } from "astryx-effect/Text.ts";
 import { VStack } from "astryx-effect/VStack.ts";
 import * as Schema from "effect/Schema";
+import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
+import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as UiSchema from "effect/ui/UiSchema";
+import { Bell as BellSvg } from "lucide-static";
+
+const Bell = svg(BellSvg);
 
 interface Invoice {
   readonly id: string;
@@ -50,34 +57,58 @@ const INVOICES: readonly Invoice[] = [
 const TableSelectionMessage = UiSchema.TaggedEnum({
   ChangedSelection: { selectedKeys: Schema.Array(Schema.String) },
   ClearedSelection: {},
+  PressedSend: {},
 });
+
+const Summary = Html.ref("TableSelection.Summary", "span");
 
 export const TableSelection = Html.component({
   name: "TableSelection",
-  model: Schema.Struct({ selectedKeys: Schema.Array(Schema.String) }),
+  model: Schema.Struct({
+    selectedKeys: Schema.Array(Schema.String),
+    sent: Schema.Number,
+  }),
   message: TableSelectionMessage,
 }).make({
-  init: () => ({ selectedKeys: ["INV-1041"] }),
+  init: () => ({ selectedKeys: ["INV-1041"], sent: 0 }),
   update: ($, message) =>
     TableSelectionMessage.match(message, {
       ChangedSelection: ({ selectedKeys }) =>
         $.evolve({ selectedKeys: () => selectedKeys }),
-      ClearedSelection: () => $.evolve({ selectedKeys: () => [] }),
+      ClearedSelection: () =>
+        $.evolve({ selectedKeys: () => [] }).run(
+          HtmlCommand.focus(Summary, () => Component.noop),
+        ),
+      PressedSend: () =>
+        $.evolve({ sent: (sent) => sent + $.model.selectedKeys.length }),
     }),
   view: (h, model) =>
     VStack(h, { gap: 3, width: "100%" }).children(
-      HStack(h, { gap: 3, vAlign: "center" }).children(
-        Text(h, { type: "supporting" }).children(
-          `${String(model.selectedKeys.length)} selected`,
-        ),
-        Button(h, {
-          label: "Clear selection",
-          variant: "ghost",
-          size: "sm",
-          props: { disabled: model.selectedKeys.length === 0 },
-          onPress: TableSelectionMessage.ClearedSelection(),
-        }),
-      ),
+      TableSelectionToolbar(h, {
+        selectedKeys: model.selectedKeys,
+        onClearSelection: TableSelectionMessage.ClearedSelection(),
+        props: { items: [{ value: "send" }] },
+        startContent: (toolbar) =>
+          Button(h, {
+            label: "Send reminder",
+            variant: "ghost",
+            size: "sm",
+            icon: Icon(h, { icon: Bell }),
+            element: toolbar.button({
+              element: h.button.on(
+                "click",
+                TableSelectionMessage.PressedSend(),
+              ),
+              value: "send",
+            }),
+          }),
+      }) ??
+        Text(h, { type: "supporting" })
+          .ref(Summary)
+          .attr("tabindex", "-1")
+          .children(
+            `${String(model.sent)} ${model.sent === 1 ? "reminder" : "reminders"} sent`,
+          ),
       Table(h, {
         data: INVOICES,
         idKey: "id",
