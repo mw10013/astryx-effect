@@ -389,7 +389,7 @@ const scrollWrapperStyles = stylex.create({
 });
 
 // Copied from Astryx 0.7.35 `Table/BaseTable.tsx` and `Table/Table.tsx`.
-const tableStyles = stylex.create({
+export const tableStyles = stylex.create({
   table: {
     width: "100%",
     borderCollapse: "collapse",
@@ -405,7 +405,7 @@ const tableStyles = stylex.create({
 });
 
 // Copied from Astryx 0.7.35 `Table/table.stylex.ts`.
-const overflowStyles = stylex.create({
+export const overflowStyles = stylex.create({
   cell: {
     overflow: "hidden",
     textOverflow: "ellipsis",
@@ -487,7 +487,7 @@ const containerEdgeStyles = stylex.create({
 });
 
 // Copied from Astryx 0.7.35 `Table/TableHeaderCell.tsx`.
-const headerDensityStyles = stylex.create({
+export const headerDensityStyles = stylex.create({
   compact: {
     paddingBlock: spacingVars["--spacing-1"],
     "--_table-header-inline": spacingVars["--spacing-2"],
@@ -520,7 +520,7 @@ const headerDensityStyles = stylex.create({
   },
 });
 
-const headerStyles = stylex.create({
+export const headerStyles = stylex.create({
   cell: {
     fontWeight: fontWeightVars["--font-weight-semibold"],
     color: colorVars["--color-text-secondary"],
@@ -535,7 +535,7 @@ const headerStyles = stylex.create({
 });
 
 // Copied from Astryx 0.7.35 `Table/TableCell.tsx`.
-const cellDensityStyles = stylex.create({
+export const cellDensityStyles = stylex.create({
   compact: {
     paddingBlock: spacingVars["--spacing-1"],
     paddingInline: spacingVars["--spacing-2"],
@@ -559,7 +559,7 @@ const cellDensityStyles = stylex.create({
   },
 });
 
-const dividerRowStyles = stylex.create({
+export const dividerRowStyles = stylex.create({
   cell: {
     "--_table-row-divider-width": {
       default: `var(--_table-open-row-divider-width, ${borderVars["--border-width"]})`,
@@ -580,7 +580,7 @@ const dividerRowStyles = stylex.create({
 });
 
 // The same in `TableCell.tsx` and `TableHeaderCell.tsx`.
-const dividerColumnStyles = stylex.create({
+export const dividerColumnStyles = stylex.create({
   cell: {
     borderInlineEndWidth: {
       default: borderVars["--border-width"],

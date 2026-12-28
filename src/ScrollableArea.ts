@@ -44,6 +44,7 @@ import type * as View from "effect/ui/View";
 import {
   boxSize,
   elementOf,
+  type ElementOf,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -191,6 +192,20 @@ export const ScrollableArea = <M, R = never>(
   h: Html.H<M>,
   props: ScrollableAreaProps,
   children: View.Input<M, R>,
+) => scrollableAreaAround(h, props, { part: (viewport) => viewport }, children);
+
+/**
+ * `ScrollableArea` for a kit component that takes the scrolling element as a
+ * part of its own, as `VirtualList` does: `viewport.part` applies that part.
+ */
+export const scrollableAreaAround = <M, R = never>(
+  h: Html.H<M>,
+  props: ScrollableAreaProps,
+  viewport: {
+    readonly part: (element: ElementOf<M, "div">) => ElementOf<M, "div">;
+    readonly xstyle?: stylex.StyleXArray<unknown>;
+  },
+  children: View.Input<M, R>,
 ) => {
   const axis = props.axis ?? "block";
   const padding = props.padding ?? 0;
@@ -231,13 +246,16 @@ export const ScrollableArea = <M, R = never>(
         .children(
           area
             .viewport(
-              withStyleX(elementOf(h, "div"), [
-                styles.viewport,
-                focusOutlineStyles.focusVisible,
-                props.overscroll === "contain" && styles.contain,
-              ])
-                .attr("role", props.role ?? "group")
-                .attr("aria-label", props.label),
+              viewport.part(
+                withStyleX(elementOf(h, "div"), [
+                  styles.viewport,
+                  focusOutlineStyles.focusVisible,
+                  props.overscroll === "contain" && styles.contain,
+                  viewport.xstyle,
+                ])
+                  .attr("role", props.role ?? "group")
+                  .attr("aria-label", props.label),
+              ),
             )
             .children(
               area

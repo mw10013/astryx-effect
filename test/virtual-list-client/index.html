@@ -1,0 +1,67 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>VirtualList</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { List } from "../../src/List.ts";
+      import { VirtualList } from "../../src/VirtualList.ts";
+      import { mount } from "../mount.ts";
+
+      const LOOKS = [
+        {},
+        { density: "compact", hasDividers: true },
+        { density: "spacious", hasDividers: true },
+      ];
+      const row = (index) => ({
+        label: `Row ${index + 1}`,
+        description: "Description",
+      });
+
+      const Page = Html.component({
+        name: "Page",
+        model: Schema.Struct({}),
+        message: Schema.Never,
+      }).make({
+        init: () => ({}),
+        update: ($) => $.model,
+        view: (h) =>
+          h.div.children(
+            LOOKS.map((look, index) =>
+              h.div
+                .key(String(index))
+                .style({ width: "300px" })
+                .children(
+                  List(
+                    h,
+                    { ...look, header: `List ${index}` },
+                    [0, 1, 2].map(row),
+                  ),
+                  VirtualList(
+                    h,
+                    {
+                      ...look,
+                      key: `virtual-${index}`,
+                      label: `Virtual ${index}`,
+                      height: 200,
+                      props: { count: 5000, itemSize: 40 },
+                    },
+                    row,
+                  ),
+                ),
+            ),
+          ),
+      });
+      mount(Page);
+    </script>
+  </body>
+</html>
