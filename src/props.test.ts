@@ -264,7 +264,6 @@ const PORTS = [
     unlisted: ["onCopyPress", "copyStatus"],
   },
   { name: "Icon", file: "Icon.ts" },
-  // `label` names the log, `older` is Astryx's `scrollToTopAction`, and
   // Astryx's `xstyle` is in `BaseProps`, which most chat pages leave out.
   {
     name: "ChatMessageList",

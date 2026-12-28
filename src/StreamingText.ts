@@ -7,7 +7,7 @@
  * draws nothing itself. `Markdown` with `isStreaming` already does this.
  *
  * The pace is in characters a millisecond, the same at any refresh rate, where
- * Astryx reveals a count a frame. Its `fast` is slower than its `natural` on a
+ * Astryx reveals a count a frame, 10 for `natural`. Its `fast` is slower than its `natural` on a
  * 60 Hz screen; here it is twice as fast.
  *
  * Text revealed inside a `ChatMessageList` needs that list's `isStreaming`, or
@@ -28,8 +28,11 @@ export const wholeCharacters = (text: string, length: number): string =>
     ? text
     : text.slice(0, graphemes.segment(text).containing(length)?.index ?? 0);
 
-// Astryx's `natural` is 10 characters a 60 Hz frame.
-const CHARACTERS_PER_MS = { natural: 0.6, fast: 1.2, instant: Infinity };
+const CHARACTERS_PER_MS = {
+  natural: (10 * 60) / 1000,
+  fast: (20 * 60) / 1000,
+  instant: Infinity,
+};
 // A tab that comes back from the background sends one long frame.
 const MAX_FRAME_MS = 100;
 

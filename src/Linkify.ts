@@ -37,7 +37,6 @@ export interface LinkifiedLink {
   readonly isExternal: boolean;
 }
 
-// After Astryx 0.7.35 `Link/useLinkify.tsx`.
 const BUILTINS: readonly LinkifyPattern[] = [
   {
     pattern: /https?:\/\/[^\s<>'")\]},]*[^\s<>'")\]},.!?;:]/gu,
@@ -45,7 +44,6 @@ const BUILTINS: readonly LinkifyPattern[] = [
     isExternal: true,
   },
   {
-    // A match starts only where a local part does, so a long word is read once.
     pattern:
       /(?<![a-zA-Z0-9._%+-])[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/gu,
     href: ([address]) => `mailto:${address}`,

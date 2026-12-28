@@ -45,10 +45,8 @@ const RADIUS = `var(--_chat-bubble-radius, ${radiusVars["--radius-chat"]})`;
 const START_CORNER = `var(--_chat-start-corner, ${radiusVars["--radius-inner"]})`;
 const END_CORNER = `var(--_chat-end-corner, ${RADIUS})`;
 
-// Copied from Astryx 0.7.35 `Chat/ChatMessageBubble.tsx`, its density and
-// sender styles read from the custom properties.
+// Copied from Astryx 0.7.35 `Chat/ChatMessageBubble.tsx`.
 const styles = stylex.create({
-  // Not Astryx's: holds the parts where Astryx has a fragment.
   fragment: {
     display: "contents",
   },

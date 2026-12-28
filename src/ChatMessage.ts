@@ -42,16 +42,14 @@ import {
 
 export type { ChatDensity, ChatMessageSender } from "./chatMessageLook.ts";
 
-// Copied from Astryx 0.7.35 `Chat/ChatMessage.tsx`, its gaps read from the
-// density's custom properties.
+// Copied from Astryx 0.7.35 `Chat/ChatMessage.tsx`.
 const styles = stylex.create({
   root: {
     display: "flex",
     alignItems: "flex-start",
     maxWidth: "100%",
-    // The avatar lines up with a bubble's name row when the message holds one.
-    // Judged from the article: a sibling's `:has(~ …)` makes WebKit check every
-    // earlier sibling again on each insertion.
+    // On the article: a sibling's `:has(~ …)` makes WebKit check every earlier
+    // sibling again on each insertion.
     "--_chat-avatar-offset": {
       default: "0px",
       ":has([data-chat-name])": spacingVars["--spacing-5"],

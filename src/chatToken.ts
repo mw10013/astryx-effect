@@ -1,12 +1,8 @@
-/**
- * An inline token of a chat message, such as a mention or an attached file, as
- * data: the message that shows it, the composer that edits it and the app's
- * own storage share it.
- */
-
 import * as Schema from "effect/Schema";
 
 /**
+ * An inline token of a chat message, such as a mention or an attached file.
+ *
  * - `id` names what it stands for, such as a person's id.
  * - `value` is its text in the message, such as `@ana`.
  * - `label` is what a reader sees.
@@ -42,11 +38,7 @@ export type ChatToken = typeof ChatToken.Type;
 const escaped = (text: string) =>
   text.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
 
-/**
- * Splits `text` at each token's `value`. Where two values start alike, the
- * longer wins, so `@ana` never takes the start of `@anabel`. A token with an
- * empty value matches nothing.
- */
+/** Splits `text` at each token's `value`; the longer of two that start alike wins. */
 export const splitTokens = (
   text: string,
   tokens: readonly ChatToken[],

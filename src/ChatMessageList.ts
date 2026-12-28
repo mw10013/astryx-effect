@@ -10,11 +10,11 @@
  * Astryx names the log nowhere; `label` names it here.
  *
  * `older` takes the place of Astryx's `scrollToTopAction`, whose promise is
- * the app's own state here. The top coming into view asks for older messages
- * once for each `oldestId`, so a load that failed is not asked for again until
- * the user scrolls away and back. Messages added above are not announced: the
- * log is `aria-live="off"` from the render that adds them until the browser
- * has reported it.
+ * the app's own state here. The top asks for older messages each time it comes
+ * into view, and again after `oldestId` changes. A load that failed is asked
+ * for again only once the user scrolls away and back. Messages added above are
+ * not announced: the log is `aria-live="off"` for 500 ms after `oldestId`
+ * changes, so a message that arrives at the end in that time is silent too.
  */
 
 import type { SpacingStep } from "@astryxdesign/core/Stack/stack.stylex";
@@ -52,7 +52,8 @@ const styles = stylex.create({
     flexDirection: "column",
     flex: 1,
     minHeight: 0,
-    // The box that scrolls the log clips at its edges.
+  },
+  focusRingInset: {
     outlineOffset: {
       default: null,
       ":focus-visible": `calc(-1 * ${focusVars["--focus-outline-width"]})`,
@@ -113,8 +114,7 @@ const gapStyles = stylex.create({
   10: { gap: spacingVars["--spacing-10"] },
 });
 
-/** Long enough for each browser to report an insertion to a screen reader. */
-const REPORT_DELAY = Duration.millis(500);
+const HISTORY_SILENCE = Duration.millis(500);
 
 const ChatLogMessage = UiSchema.TaggedEnum({
   ChangedOldest: {},
@@ -127,7 +127,7 @@ const WaitForReport = Command.make(
   { args: { oldestId: Schema.String }, mode: "switch" },
   ({ oldestId }) =>
     Effect.as(
-      Effect.sleep(REPORT_DELAY),
+      Effect.sleep(HISTORY_SILENCE),
       ChatLogMessage.ReportedOldest({ oldestId }),
     ),
 );
@@ -204,7 +204,7 @@ export interface ChatMessageListProps<M, R = never> {
   readonly emptyState?: View.Input<M, R> | undefined;
   /**
    * Whether a message is still arriving. The log is then `aria-busy`, so a
-   * screen reader waits for the whole message.
+   * screen reader can wait for the whole message.
    */
   readonly isStreaming?: boolean | undefined;
   readonly older?: ChatOlderMessages<M> | undefined;
@@ -252,6 +252,7 @@ export const ChatMessageList = <M, R = never>(
             chatDensityStyles[density],
             focusOutlineStyles.focusVisible,
             styles.root,
+            styles.focusRingInset,
             props.xstyle,
           ],
         ),
@@ -274,8 +275,6 @@ export const ChatMessageList = <M, R = never>(
                   Spinner(h, { size: "md" }).attr("aria-hidden", "true"),
                   VisuallyHidden(h).children("Loading older messages"),
                 ),
-            // Below the spinner: above it, a scroller that keeps its place from
-            // the end would push it out of view and back with each load.
             older?.hasOlder === true &&
               top(elementOf(h, "div")).key(`top:${older.oldestId}`),
             props.align !== "top" &&

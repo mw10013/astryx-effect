@@ -7,8 +7,8 @@
  * Astryx keeps them private.
  *
  * The status is an image named "Message sent" and so on. Astryx puts that name
- * on a plain `<span>`, where assistive technology ignores it. The dots between
- * the parts are hidden from it.
+ * on a plain `<span>`, where ARIA allows no name. The dots between the parts
+ * are hidden from a screen reader.
  */
 
 import {

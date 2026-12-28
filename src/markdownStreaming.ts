@@ -4,7 +4,8 @@
  * What `Markdown` does while its source streams in, after Astryx 0.7.35
  * `Markdown/streaming.ts` and `trimStreamingArtifacts` of
  * `Markdown/parser.ts`: the source's unfinished tail closed or held back, and
- * the newest words split into spans that fade in. `StreamingText` reveals it.
+ * the newest words split into spans that fade in. `StreamingText` reveals
+ * the source.
  */
 
 import { durationVars, easeVars } from "@astryxdesign/core/theme/tokens.stylex";

@@ -52,10 +52,11 @@ import { Spinner } from "./Spinner.ts";
 import { cutTextDirection, truncatedTextStyles } from "./textDirection.ts";
 import { VisuallyHidden } from "./VisuallyHidden.ts";
 
+const HOVER_OVERHANG = spacingVars["--spacing-1"];
 const HOVER = ':hover:where(:not(:disabled,[aria-disabled="true"]))';
 
-// Copied from Astryx 0.7.35 `Chat/ChatToolCalls.tsx`, but `held`, `trigger`
-// and `panel`.
+// Copied from Astryx 0.7.35 `Chat/ChatToolCalls.tsx`, adapted to the kit's
+// `Collapsible`.
 const styles = stylex.create({
   root: {
     display: "flex",
@@ -86,11 +87,9 @@ const styles = stylex.create({
     },
     transitionTimingFunction: easeVars["--ease-standard"],
   },
-  // The rows' hover fill reaches past the text by this much, and the panel
-  // clips at its edge.
   groupPanel: {
-    paddingInline: spacingVars["--spacing-1"],
-    marginInline: `calc(-1 * ${spacingVars["--spacing-1"]})`,
+    paddingInline: HOVER_OVERHANG,
+    marginInline: `calc(-1 * ${HOVER_OVERHANG})`,
   },
   list: {
     display: "flex",
@@ -144,8 +143,8 @@ const styles = stylex.create({
   },
   rowPressable: {
     borderRadius: radiusVars["--radius-element"],
-    paddingInline: spacingVars["--spacing-1"],
-    marginInline: `calc(-1 * ${spacingVars["--spacing-1"]})`,
+    paddingInline: HOVER_OVERHANG,
+    marginInline: `calc(-1 * ${HOVER_OVERHANG})`,
     backgroundColor: {
       default: null,
       "@media (hover: hover)": {
@@ -160,8 +159,10 @@ const styles = stylex.create({
       ":focus-visible": `calc(-1 * ${focusVars["--focus-outline-width"]})`,
     },
   },
-  status: {
+  visuallyHiddenContainer: {
     position: "relative",
+  },
+  status: {
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
@@ -225,8 +226,6 @@ const styles = stylex.create({
     paddingBlockEnd: spacingVars["--spacing-2"],
   },
   count: {
-    // Holds the hidden text's absolute box.
-    position: "relative",
     display: "inline-flex",
     alignItems: "center",
     gap: spacingVars["--spacing-0-5"],
@@ -301,7 +300,6 @@ export const ChatToolCallsOmittedProps = {} satisfies OmittedProps;
 
 const Toggled = UiSchema.TaggedEnum({ Toggled: { open: Schema.Boolean } });
 
-/** The kit's `Collapsible`, holding `open` while the caller leaves it out. */
 const HeldCollapsible = Html.component({
   name: "AstryxChatToolCallsCollapsible",
   props: Schema.Struct({
@@ -355,7 +353,11 @@ const statusIcon = <M, R>(
   h: Html.H<M>,
   { status = "complete", errorMessage }: ChatToolCallItem<M, R>,
 ) =>
-  withStyleX(elementOf(h, "span"), [styles.status, statusStyles[status]])
+  withStyleX(elementOf(h, "span"), [
+    styles.visuallyHiddenContainer,
+    styles.status,
+    statusStyles[status],
+  ])
     .attr("title", status === "error" ? errorMessage : undefined)
     .children(
       status === "running" || status === "pending"
@@ -456,7 +458,7 @@ const groupHeader = <M, R>(
           latest.target !== undefined &&
             cutText(h, latest.target, styles.target),
         ]),
-    span(styles.count).children(
+    span([styles.visuallyHiddenContainer, styles.count]).children(
       !isOpen && wrench("xsm"),
       !isOpen && count,
       !isOpen && VisuallyHidden(h).children(" tool calls"),
@@ -466,8 +468,8 @@ const groupHeader = <M, R>(
 };
 
 /**
- * The tools a message called, from the list a model's API returns. Returns the
- * root's builder, or `null` without a call.
+ * The tools a message called. Returns the root's builder, or `null` without a
+ * call.
  */
 export const ChatToolCalls = <M, R = never>(
   h: Html.H<M>,
