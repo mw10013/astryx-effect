@@ -9,10 +9,8 @@
  * so are `key`, `props` and `onEmit`. `children` is the area that opens the
  * menu, and `items` lays the rows out, each naming a kit item by its `value`.
  *
- * The kit's `trigger` part takes only a `<div>`, so `triggerAs: "span"` is a
- * `<div>` laid out inline. The menu's elements are `<div>`s after it. Draw the
- * prose around it as a `<div>`, since the browser ends a server-rendered `<p>`
- * at the first one.
+ * The kit's `trigger` part takes only a `<div>`, so `triggerAs: "span"` is an
+ * inline `<div>`.
  *
  * Left out: the bottom sheet; the press model where a held finger drives the
  * highlight.
@@ -65,7 +63,6 @@ const styles = stylex.create({
     WebkitUserSelect: "none",
     userSelect: "none",
   },
-  // Not Astryx's, whose inline area is a `<span>`.
   triggerInline: {
     display: "inline",
   },
@@ -126,7 +123,11 @@ export interface ContextMenuLookProps<M, R = never> {
   readonly size?: ContextMenuSize | undefined;
   /** The menu's accessible name, `Context menu` by default. */
   readonly label?: string | undefined;
-  /** `span` lays the area out inline, for a reference inside prose. */
+  /**
+   * `span` lays the area out inline, for a reference inside prose. It is still
+   * a `<div>`, so put it in a `<div>`, not a `<p>`, which the HTML parser ends
+   * at a `<div>`.
+   */
   readonly triggerAs?: "div" | "span" | undefined;
   /** StyleX styles for the area. */
   readonly triggerXstyle?: stylex.StyleXStyles | undefined;

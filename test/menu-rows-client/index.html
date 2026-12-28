@@ -156,7 +156,13 @@
                 label: "Filter labels",
                 emptyText: "No label matches",
               },
-              items: checkLabels,
+              items: [
+                ...checkLabels.slice(0, 2),
+                {
+                  type: "group",
+                  items: [{ type: "divider" }, ...checkLabels.slice(2)],
+                },
+              ],
             }),
             DropdownMenu(h, {
               key: "folders",

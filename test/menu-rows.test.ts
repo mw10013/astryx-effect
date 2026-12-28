@@ -31,8 +31,7 @@ const waitForLog = (page: Page, text: string) =>
     text,
   );
 
-/** Two frames, for what must not happen. */
-const settle = (page: Page) =>
+const waitTwoFrames = (page: Page) =>
   page.evaluate(
     () =>
       new Promise<void>((resolve) => {
@@ -142,8 +141,11 @@ describe("menu filter field", () => {
 
   it("filters the rows and picks one with focus in the field", async () => {
     const { page, field, menu } = await openLabels();
+    const dividers = menu.getByRole("separator");
+    assert.strictEqual(await dividers.count(), 1);
     await page.keyboard.type("feat", { delay: 30 });
     await checkbox(page, "Bug").waitFor({ state: "hidden" });
+    assert.strictEqual(await dividers.count(), 0);
     await page.keyboard.press("ArrowDown");
     const feature = checkbox(page, "Feature");
     await page.waitForFunction(
@@ -274,12 +276,11 @@ describe("submenus", () => {
     );
   }, 60_000);
 
-  it("keeps the keys typed in its field", async () => {
+  it("keeps keys typed in its field from the parent menu's typeahead", async () => {
     const page = await open();
     const field = await openLabels(page);
-    // Typeahead in the parent would take "r" to Rename.
     await page.keyboard.type("ure", { delay: 30 });
-    await settle(page);
+    await waitTwoFrames(page);
     assert.strictEqual(await field.inputValue(), "ure");
     await waitForFocus(field);
   }, 60_000);
@@ -330,7 +331,7 @@ describe("NavHeadingMenu", () => {
     await page.keyboard.press("End");
     await waitForFocus(page.getByRole("menuitem", { name: "Leave" }));
     await page.keyboard.press("Enter");
-    await settle(page);
+    await waitTwoFrames(page);
     await waitForLog(page, "pressed New organization");
     await globex.click();
     await page.waitForURL("**/#globex");

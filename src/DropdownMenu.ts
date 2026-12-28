@@ -9,8 +9,7 @@
  * `key`, `props` and `onEmit`. `button` draws the built-in `Button` trigger,
  * or `renderTrigger` one of the caller's own, and `items` lays the rows out,
  * each naming a kit item by its `value`; a `submenu` row opens a menu of its
- * own beside it. `menuPanel.ts` has the header, the filter field and the
- * footer around the rows.
+ * own beside it.
  *
  * Left out: the bottom sheet; the press model where a held finger drives the
  * highlight.

@@ -13,10 +13,8 @@
  * row, its look from `DropdownMenu/DropdownMenuSubMenu.tsx`, opens another kit
  * `Menu` beside it, whose `open` the caller holds as it holds the menu's own.
  *
- * Astryx's rows are children, which it finds in the DOM. The kit takes its
- * items as data, so the rows are data too, and the caller's own content has
- * two places: a row's `label`, `description` and `endContent`, and a `content`
- * option between rows, which no key reaches.
+ * Astryx's rows are children. The kit takes its items as data, so the rows are
+ * data too.
  *
  * Left out: the press feedback a held finger paints; the submenu that takes
  * its parent's place on a phone, which here opens beside its row.
@@ -368,9 +366,8 @@ const groupStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.35 `DropdownMenu/DropdownMenuSubMenu.tsx`: `surface`,
-// `menu` and `popover` are its flyout, `caret` the row's chevron, and `mirror`
-// `DropdownMenu/menuDirectionMirror.stylex.ts`'s.
+// Copied from Astryx 0.7.35 `DropdownMenu/DropdownMenuSubMenu.tsx` and
+// `DropdownMenu/menuDirectionMirror.stylex.ts`.
 const submenuStyles = stylex.create({
   surface: {
     maxInlineSize: stylex.firstThatWorks(
@@ -685,7 +682,8 @@ const submenuRow = <M>(
             ),
           }),
         ),
-        // Drawn before the spinner, so that a screen reader hears it start.
+        // Screen readers announce only changes made after a live region is in
+        // the page.
         data.hasSpinner !== undefined &&
           VisuallyHidden(h, { as: "div" })
             .attr("role", "status")
@@ -842,10 +840,19 @@ const valuesOf = <M>(
         : [],
   );
 
+const withoutDividers = <M>(
+  options: readonly DropdownMenuOption<M>[],
+): readonly DropdownMenuOption<M>[] =>
+  options.flatMap((option): readonly DropdownMenuOption<M>[] => {
+    if (!("type" in option)) return [option];
+    if (option.type === "divider") return [];
+    return option.type === "group"
+      ? [{ ...option, items: withoutDividers(option.items) }]
+      : [option];
+  });
+
 /**
- * The rows of a menu that may have `footerItems`: `rows`, every other kit item
- * when `items` is left out, and those `pinned` below them. The dividers go
- * while the kit filters, since it hides the rows between them.
+ * A menu's rows, split into the scrolling `rows` and the `pinned` footer rows.
  */
 export const menuPanelRows = <M>(
   h: Html.H<M>,
@@ -868,18 +875,13 @@ export const menuPanelRows = <M>(
       .map(({ value }) => ({ value }));
   const isFiltering =
     props.filter !== null && (props.query ?? "").trim() !== "";
-  return {
-    rows: menuRows(
+  const draw = (listed: readonly DropdownMenuOption<M>[]) =>
+    menuRows(
       h,
       menu,
       props.items,
-      isFiltering
-        ? options.filter(
-            (option) => !("type" in option) || option.type !== "divider",
-          )
-        : options,
+      isFiltering ? withoutDividers(listed) : listed,
       size,
-    ),
-    pinned: menuRows(h, menu, props.items, footerItems ?? [], size),
-  };
+    );
+  return { rows: draw(options), pinned: draw(footerItems ?? []) };
 };

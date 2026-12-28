@@ -1,16 +1,13 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * What a `DropdownMenu` and a submenu draw around their scrolling rows: the
- * `header` and `footer` of Astryx 0.7.35 `DropdownMenu/DropdownMenu.tsx` and
- * `DropdownMenu/DropdownMenuSubMenu.tsx`, a filter field, and rows that stay
- * in place.
+ * What a `DropdownMenu` and a submenu draw around their rows, from Astryx
+ * 0.7.35 `DropdownMenu/DropdownMenu.tsx` and
+ * `DropdownMenu/DropdownMenuSubMenu.tsx`.
  *
- * Astryx puts any control in `header` and `footer`, which makes its popover a
- * dialog. Here the menu stays a menu, with only rows in its `role="menu"`: the
- * field is the kit's `input` part, and a footer's action is one of the kit's
- * items. The kit's `popup` is that menu, or with a field the box around it and
- * its `list`.
+ * Astryx takes any control in `header` and `footer`, and its popover is then a
+ * dialog. Here it stays a menu: they take no focus, and `filterField` and
+ * `footerItems` are kit parts.
  */
 
 import {
@@ -76,10 +73,9 @@ export const hasMenuPanel = <M, R>(props: MenuPanelProps<M, R>) =>
   props.filterField !== undefined ||
   hasFooterItems(props);
 
-// Copied from Astryx 0.7.35 `DropdownMenu/DropdownMenu.tsx`: `panel` is its
-// `regionsFrame` and `list` its `menuInFrame`.
+// Copied from Astryx 0.7.35 `DropdownMenu/DropdownMenu.tsx`.
 const styles = stylex.create({
-  panel: {
+  regionsFrame: {
     boxSizing: "border-box",
     display: "flex",
     flexDirection: "column",
@@ -89,7 +85,7 @@ const styles = stylex.create({
     ),
     outline: "none",
   },
-  list: {
+  menuInFrame: {
     flexGrow: 1,
     flexShrink: 1,
     minBlockSize: 0,
@@ -98,8 +94,9 @@ const styles = stylex.create({
     flexShrink: 0,
     padding: spacingVars["--spacing-1"],
   },
-  // Not Astryx's: the list of a menu with footer items, whose rows scroll in
-  // `scroller`.
+});
+
+const ownStyles = stylex.create({
   splitList: {
     gap: 0,
     padding: 0,
@@ -124,7 +121,6 @@ const styles = stylex.create({
     gap: spacingVars["--spacing-0-5"],
     padding: spacingVars["--spacing-1"],
   },
-  // Not Astryx's, whose menu has no text for no rows: a group title's text.
   empty: {
     paddingBlock: spacingVars["--spacing-1"],
     paddingInline: spacingVars["--spacing-3"],
@@ -140,10 +136,9 @@ type KitParts = Pick<
   "popup" | "list" | "input" | "clear" | "empty"
 >;
 
-const region = <M, R>(h: Html.H<M>, content: View.Input<M, R>) =>
+const focusKeepingRegion = <M, R>(h: Html.H<M>, content: View.Input<M, R>) =>
   isRenderable(content)
     ? withStyleX(elementOf(h, "div"), styles.region)
-        // A press on the content leaves focus in the menu.
         .on("mousedown", () => undefined, { preventDefault: "always" })
         .children(content)
     : null;
@@ -163,8 +158,7 @@ const filterBox = <M>(h: Html.H<M>, menu: KitParts, field: MenuFilterField) => {
 };
 
 /**
- * The header, the field, the menu of `rows` and `pinned` rows, and the footer.
- * `list` is the caller's element, in the look its menu has alone.
+ * Draws the header, the filter field, the rows and the footer.
  */
 export const menuPanel = <M, R>(
   h: Html.H<M>,
@@ -182,34 +176,34 @@ export const menuPanel = <M, R>(
   const hasField = props.filterField !== undefined;
   const panel = elementOf<M, "div">(h, "div");
   return withStyleX(hasField ? menu.popup(panel) : panel, [
-    styles.panel,
+    styles.regionsFrame,
     parts.maxHeight,
   ]).children(
-    region(h, props.header),
+    focusKeepingRegion(h, props.header),
     props.filterField !== undefined &&
       withStyleX(elementOf(h, "div"), styles.region).children(
         filterBox(h, menu, props.filterField),
       ),
     props.filterField !== undefined &&
       menu
-        .empty(withStyleX(elementOf(h, "div"), styles.empty))
+        .empty(withStyleX(elementOf(h, "div"), ownStyles.empty))
         ?.children(props.filterField.emptyText ?? "No results found"),
     withStyleX((hasField ? menu.list : menu.popup)(parts.list), [
       parts.listXstyle,
-      styles.list,
-      isSplit && styles.splitList,
+      styles.menuInFrame,
+      isSplit && ownStyles.splitList,
     ]).children(
       isSplit
         ? [
-            withStyleX(elementOf(h, "div"), styles.scroller).children(
+            withStyleX(elementOf(h, "div"), ownStyles.scroller).children(
               parts.rows,
             ),
-            withStyleX(elementOf(h, "div"), styles.pinned).children(
+            withStyleX(elementOf(h, "div"), ownStyles.pinned).children(
               parts.pinned,
             ),
           ]
         : parts.rows,
     ),
-    region(h, props.footer),
+    focusKeepingRegion(h, props.footer),
   );
 };

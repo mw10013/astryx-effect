@@ -75,8 +75,7 @@ export const DropdownMenuProps = Schema.Struct({
   triggerWidth: Schema.optional(Schema.Number),
   header: Schema.optional(Schema.String),
   footer: Schema.optional(Schema.String),
-  /** The label and placeholder of a filter field above the rows. */
-  filterField: Schema.optional(Schema.String),
+  filterFieldText: Schema.optional(Schema.String),
 });
 type DropdownMenuProps = typeof DropdownMenuProps.Type;
 
@@ -386,7 +385,7 @@ export const cases: readonly Case[] = [
   {
     id: "dropdown-menu-filter",
     width: 400,
-    node: dropdownMenu({ items: LONG_LIST, filterField: "Filter labels" }),
+    node: dropdownMenu({ items: LONG_LIST, filterFieldText: "Filter labels" }),
     state: MENU_OPEN,
     expectedDiff: {
       reason:

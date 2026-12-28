@@ -67,7 +67,7 @@ export const renderers: Renderers = {
       triggerWidth,
       header,
       footer,
-      filterField,
+      filterFieldText,
     },
   }) =>
     createElement(
@@ -77,12 +77,12 @@ export const renderers: Renderers = {
         placement,
         alignment,
         header:
-          filterField === undefined
+          filterFieldText === undefined
             ? header
             : createElement(TextInput, {
-                label: filterField,
+                label: filterFieldText,
                 isLabelHidden: true,
-                placeholder: filterField,
+                placeholder: filterFieldText,
                 value: "",
                 onChange: () => undefined,
               }),

@@ -112,7 +112,7 @@ const HeldDropdownMenu = Html.component({
     return DropdownMenu(h, {
       props: {
         open: model.open,
-        query: props.filterField === undefined ? undefined : "",
+        query: props.filterFieldText === undefined ? undefined : "",
         items: props.items
           .flatMap(rowsIn)
           .map(({ value, label, disabled, checked }) => ({
@@ -132,9 +132,12 @@ const HeldDropdownMenu = Html.component({
       header: props.header,
       footer: props.footer,
       filterField:
-        props.filterField === undefined
+        props.filterFieldText === undefined
           ? undefined
-          : { label: props.filterField, placeholder: props.filterField },
+          : {
+              label: props.filterFieldText,
+              placeholder: props.filterFieldText,
+            },
       menuWidth: props.menuWidth,
       ...(props.button === undefined
         ? {
