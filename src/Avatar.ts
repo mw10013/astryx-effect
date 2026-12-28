@@ -18,7 +18,7 @@
  * Left out: the name tooltip and the tab stop that reveals it, since the
  * kit's tooltip triggers only on a button or a link; `AvatarStatusDot`,
  * whose label Astryx composes into the avatar's name; the link and button
- * avatars; `AvatarGroup`'s ring and overlap.
+ * avatars.
  */
 
 import type { AvatarShape, AvatarSize } from "@astryxdesign/core/Avatar";
@@ -33,6 +33,7 @@ import type * as Html from "effect/ui/html/Html";
 import * as KitAvatar from "effect/ui/kit/Avatar";
 import type * as View from "effect/ui/View";
 
+import type { AvatarGroupMember } from "./AvatarGroup.ts";
 import {
   elementOf,
   type ElementOf,
@@ -50,11 +51,11 @@ const CIRCLE_EDGE_OFFSET_RATIO = (1 - 1 / Math.SQRT2) / 2;
 const INITIALS_FONT_SIZE_RATIO = 0.4;
 const NAMED_SIZES = { xsm: 20, sm: 24, md: 36, lg: 48, xl: 128 } as const;
 
-const resolveSize = (size: AvatarSize): number =>
+export const resolveAvatarSize = (size: AvatarSize): number =>
   typeof size === "number" ? size : NAMED_SIZES[size];
 
 // Copied from Astryx 0.7.35 `Avatar/Avatar.tsx`.
-const shapeStyles = stylex.create({
+export const avatarShapeStyles = stylex.create({
   circle: { "--_avatar-radius": radiusVars["--radius-full"] },
   rounded: { "--_avatar-radius": radiusVars["--radius-element"] },
   square: { "--_avatar-radius": radiusVars["--radius-none"] },
@@ -176,6 +177,21 @@ const cssString = (text: string): string =>
 const meaningful = (value: string | undefined): string | undefined =>
   value !== undefined && value.trim() !== "" ? value : undefined;
 
+// Copied from Astryx 0.7.35 `Avatar/Avatar.tsx` and
+// `Avatar/avatarRing.stylex.ts`.
+const groupStyles = stylex.create({
+  ring: {
+    borderWidth: "2px",
+    borderStyle: "solid",
+    borderColor: colorVars["--color-background-surface"],
+    backgroundColor: colorVars["--color-background-surface"],
+    boxSizing: "content-box",
+  },
+  overlap: {
+    marginInlineStart: "var(--_avatar-group-overlap)",
+  },
+});
+
 /** The props that draw the avatar, with Astryx's names. */
 export interface AvatarLookProps<M> {
   /** Drawn when `props.src` fails, before the initials. */
@@ -200,6 +216,11 @@ export interface AvatarBehaviorProps {
   readonly key?: string | undefined;
   /** The kit's `AvatarProps`: `src` and the image's other attributes, and `fallbackDelay`. */
   readonly props?: KitAvatar.AvatarProps | undefined;
+  /**
+   * The `AvatarGroup` the avatar sits in, which its members callback hands
+   * over: the avatar takes the group's size and shape over its own.
+   */
+  readonly avatarGroup?: AvatarGroupMember | undefined;
 }
 
 export type AvatarProps<M> = AvatarLookProps<M> & AvatarBehaviorProps;
@@ -229,9 +250,11 @@ export const AvatarOmittedProps = {
  * `Avatar`. Returns the kit's root `<span>`.
  */
 export const Avatar = <M>(h: Html.H<M>, props: AvatarProps<M>) => {
-  const size = props.size ?? "md";
-  const shape = props.shape ?? "circle";
-  const pixels = resolveSize(size);
+  const group = props.avatarGroup;
+  const size = group?.size ?? props.size ?? "md";
+  const shape = group?.shape ?? props.shape ?? "circle";
+  const loneFallback = group === undefined && styles.loneFallback;
+  const pixels = resolveAvatarSize(size);
   const name = meaningful(props.name);
   const label = meaningful(props.alt) ?? name;
   const initials = name === undefined ? "" : getInitials(name);
@@ -240,7 +263,7 @@ export const Avatar = <M>(h: Html.H<M>, props: AvatarProps<M>) => {
   const fallback = (element: ElementOf<M, "span">) => {
     const plate = withThemeProps(element, "avatar-fallback", { size });
     return initials === ""
-      ? withStyleX(plate, [styles.fallback, styles.loneFallback]).children(
+      ? withStyleX(plate, [styles.fallback, loneFallback]).children(
           h.svg
             .attrs({
               width: String(pixels * 0.6),
@@ -258,7 +281,7 @@ export const Avatar = <M>(h: Html.H<M>, props: AvatarProps<M>) => {
         )
       : withStyleX(plate, [
           styles.fallback,
-          styles.loneFallback,
+          loneFallback,
           dynamicStyles.fontSize(pixels),
           dynamicStyles.initials(cssString(initials)),
         ]);
@@ -276,7 +299,8 @@ export const Avatar = <M>(h: Html.H<M>, props: AvatarProps<M>) => {
             [
               styles.wrapper,
               dynamicStyles.size(pixels),
-              shapeStyles[shape],
+              group !== undefined && [groupStyles.ring, groupStyles.overlap],
+              avatarShapeStyles[shape],
               props.xstyle,
             ],
           ),

@@ -14,6 +14,7 @@ import { expectTypeOf } from "vite-plus/test";
 
 import { renderView } from "#test/view.ts";
 
+import { AvatarGroup, AvatarGroupOverflow } from "./AvatarGroup.ts";
 import { Banner } from "./Banner.ts";
 import { Breadcrumbs } from "./Breadcrumbs.ts";
 import { Button } from "./Button.ts";
@@ -723,6 +724,32 @@ it.effect("Slider names a range by its label, and each thumb by its end", () =>
     assert.match(html, new RegExp(`id="${legend ?? ""}"[^>]*>Price<`, "u"));
     assert.include(html, 'aria-label="Minimum value"');
     assert.include(html, 'aria-label="Maximum value"');
+  }),
+);
+
+it.effect("AvatarGroupOverflow is a button only when it can be pressed", () =>
+  Effect.gen(function* () {
+    const MoreMessage = UiSchema.TaggedEnum({ Pressed: {} });
+    const More = Html.component({
+      name: "More",
+      model: Schema.Struct({}),
+      message: MoreMessage,
+    }).make({
+      init: () => ({}),
+      update: ($) => $.model,
+      view: (h) =>
+        AvatarGroup(h, {}, (avatarGroup) => [
+          AvatarGroupOverflow(h, { avatarGroup, count: 1234 }),
+          AvatarGroupOverflow(h, {
+            avatarGroup,
+            count: -1,
+            onPress: MoreMessage.Pressed(),
+          }),
+        ]),
+    });
+    const { html } = yield* HtmlServer.renderToHtml(More, {});
+    assert.match(html, /<span [^>]*aria-label="1,234 more"/u);
+    assert.match(html, /<button [^>]*aria-label="0 more"/u);
   }),
 );
 
