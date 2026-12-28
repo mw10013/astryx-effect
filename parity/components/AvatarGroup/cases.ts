@@ -3,7 +3,6 @@ import type { AvatarGroupProps as PortAvatarGroupProps } from "#astryx-effect/Av
 import type { Case, Node } from "#parity/cases.ts";
 import { ringRoom, STATES, W } from "#parity/shared/cases.ts";
 
-/** One avatar: a `name` draws its initials, and none draws the person icon. */
 interface Member {
   readonly name?: string | undefined;
   readonly size?: AvatarSize | undefined;

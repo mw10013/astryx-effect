@@ -171,18 +171,24 @@ type KitButtonOptions<M> = NonNullable<
 >;
 
 /** The group, and what makes the indicator a button. */
-export interface AvatarGroupOverflowBehaviorProps<M> {
+export type AvatarGroupOverflowBehaviorProps<M> = {
   /** What `AvatarGroup` hands its members callback. */
   readonly avatarGroup: AvatarGroupMember;
-  /** Sent when the indicator is pressed; makes it a button. */
-  readonly onPress?: KitButtonOptions<M>["onPress"];
-  /**
-   * The `<button>` a kit part made from the caller's `h.button`, such as a
-   * `Popover`'s `trigger`, which owns its press; draws it in place of
-   * `onPress`'s.
-   */
-  readonly element?: ElementOf<M, "button"> | undefined;
-}
+} & (
+  | {
+      /** Sent when the indicator is pressed; makes it a button. */
+      readonly onPress?: KitButtonOptions<M>["onPress"];
+      readonly element?: undefined;
+    }
+  | {
+      /**
+       * The `<button>` a kit part made from the caller's `h.button`, such as
+       * a `Popover`'s `trigger`, which owns its press.
+       */
+      readonly element: ElementOf<M, "button">;
+      readonly onPress?: undefined;
+    }
+);
 
 export type AvatarGroupOverflowProps<M> = AvatarGroupOverflowLookProps<M> &
   AvatarGroupOverflowBehaviorProps<M>;
