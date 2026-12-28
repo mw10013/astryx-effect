@@ -486,10 +486,13 @@ export const TableFilter = Html.component({
               : layer,
         }),
       ToggledSearch: ({ isOn }) =>
-        $.evolve({ bar: isOn ? "search" : "filters", layer: null }).run(
-          focus(SearchToggle),
-        ),
-      ShowedBar: ({ bar }) => $.evolve({ bar, layer: null }),
+        $.evolve({
+          bar: isOn ? "search" : "filters",
+          layer: null,
+          barLimit: undefined,
+        }).run(focus(SearchToggle)),
+      ShowedBar: ({ bar }) =>
+        $.evolve({ bar, layer: null, barLimit: undefined }),
       OpenedLayer: ({ layer }) =>
         $.evolve({
           layer,
@@ -568,7 +571,8 @@ export const TableFilter = Html.component({
         }).run(focus(SavedViewsButton)),
       Sorted: ({ sort }) => $.evolve({ ...fromTheTop, sort }),
       ToggledGroups: ({ groups }) => $.evolve({ collapsedGroups: groups }),
-      Selected: ({ ids }) => $.evolve({ selectedIds: ids, layer: null }),
+      Selected: ({ ids }) =>
+        $.evolve({ selectedIds: ids, layer: null, barLimit: undefined }),
       PressedUnselectAll: () =>
         $.evolve({ selectedIds: [] }).run(focus(SavedViewsButton)),
       OpenedJob: ({ id }) => $.evolve({ detailsId: id, areDetailsOpen: true }),

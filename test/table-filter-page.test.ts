@@ -380,6 +380,21 @@ describe("Filtered jobs", () => {
     await page.close();
   }, 60_000);
 
+  it("draws every filter again on a wide bar that went while its popover was open", async () => {
+    const page = await open(1000);
+    const more = button(page, /more filter/u);
+    const checkbox = jobRows(page).first().getByRole("checkbox");
+    const unselect = button(page, "Unselect All");
+    await more.click();
+    await page.getByRole("dialog", { name: /more filter/u }).waitFor();
+    await checkbox.click();
+    await unselect.click();
+    await more.waitFor();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await more.waitFor({ state: "hidden" });
+    await page.close();
+  }, 60_000);
+
   it("keeps the focus when the last folded filter fits again", async () => {
     const page = await open(1240);
     const priority = page.getByRole("combobox", { name: /Priority filter/u });
