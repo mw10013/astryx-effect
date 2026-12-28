@@ -12,8 +12,9 @@
  * marks the last heading, or the one whose link was pressed.
  *
  * A pressed link is a plain `#id` link, so the browser or the app's router
- * scrolls, moves focus and writes the hash. A `scroll-margin-top` on the
- * headings keeps them clear of a fixed header, and the spy reads it too.
+ * scrolls and writes the hash. Effect's router leaves focus on the link, where
+ * Astryx moves it to the heading. A `scroll-margin-top` on the headings keeps
+ * them clear of a fixed header, and the spy reads it too.
  *
  * Left out: `parseOutlineFromMarkdown`, `useOutlineFromMarkdown` and
  * `useOutlineFromDOM`, since `items` is data the caller passes; the smooth
@@ -308,7 +309,10 @@ export interface OutlineItem {
 export interface OutlineLookProps {
   /** The headings, in the order they are on the page. */
   readonly items: readonly OutlineItem[];
-  /** Marks this item instead of the one the scroll spy reads. */
+  /**
+   * Marks this item instead of the one the scroll spy reads. The spy still
+   * emits `ChangedActive`.
+   */
   readonly activeId?: string | undefined;
   /** Names the landmark, `Table of contents` by default. */
   readonly label?: string | undefined;
