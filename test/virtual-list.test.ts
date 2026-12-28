@@ -8,7 +8,6 @@ const newPage = clientPages("virtual-list");
 const listOf = (page: Page, name: string) =>
   page.getByRole("list", { name, exact: true });
 
-/** The second row's computed style, and the space around it. */
 const rowLook = (page: Page, name: string) =>
   listOf(page, name)
     .getByRole("listitem")

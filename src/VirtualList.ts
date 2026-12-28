@@ -20,20 +20,16 @@ import { List } from "./List.ts";
 import { type ListDensity, ListItem, type ListItemProps } from "./ListItem.ts";
 import { scrollableAreaAround } from "./ScrollableArea.ts";
 
-// Both rings are drawn inward, since the scrolling box, and a card around it,
-// would cut them off.
-const RING_INSET = `calc(-1 * ${focusVars["--focus-outline-width"]})`;
+const RING_INSIDE_CLIP = `calc(-1 * ${focusVars["--focus-outline-width"]})`;
 
 const styles = stylex.create({
   viewport: {
-    outlineOffset: { default: null, ":focus-visible": RING_INSET },
+    outlineOffset: { default: null, ":focus-visible": RING_INSIDE_CLIP },
   },
   row: {
-    outlineOffset: { default: "0", ":focus-within": RING_INSET },
+    outlineOffset: { default: "0", ":focus-within": RING_INSIDE_CLIP },
   },
-  // `ListItem` drops the divider of the last row drawn, which here is seldom
-  // the list's last. The row would also measure a pixel short.
-  dividerBeforeMore: {
+  dividerBeforeUndrawnRows: {
     ":last-child": {
       borderBlockEndWidth: borderVars["--border-width"],
     },
@@ -99,7 +95,7 @@ export const VirtualList = <M, R = never>(
                       styles.row,
                       hasDividers &&
                         index < list.count - 1 &&
-                        styles.dividerBeforeMore,
+                        styles.dividerBeforeUndrawnRows,
                       item.xstyle,
                     ] as unknown as stylex.StyleXStyles,
                   },

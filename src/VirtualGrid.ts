@@ -15,7 +15,13 @@
  * Left out of `Table`: sorting, filters, selection, stripes and hover.
  */
 
-import { colorVars, focusVars } from "@astryxdesign/core/theme/tokens.stylex";
+import {
+  borderVars,
+  colorVars,
+  focusVars,
+  spacingVars,
+  typeScaleVars,
+} from "@astryxdesign/core/theme/tokens.stylex";
 import type { SizeValue } from "@astryxdesign/core/utils";
 import * as stylex from "@stylexjs/stylex";
 import type * as Types from "effect/Types";
@@ -39,6 +45,16 @@ import {
 } from "./Table.ts";
 import { tableRowMarker } from "./tableRowMarker.stylex.ts";
 
+const headerHeight = (padding: string) =>
+  `calc(${typeScaleVars["--text-label-size"]} * ${typeScaleVars["--text-label-leading"]} + 2 * ${padding} + ${borderVars["--border-width"]})`;
+
+/** Keeps a cell that takes focus from scrolling to under the header. */
+const roomForHeaderStyles = stylex.create({
+  compact: { scrollPaddingTop: headerHeight(spacingVars["--spacing-1"]) },
+  balanced: { scrollPaddingTop: headerHeight(spacingVars["--spacing-2"]) },
+  spacious: { scrollPaddingTop: headerHeight(spacingVars["--spacing-3"]) },
+});
+
 const styles = stylex.create({
   // The background is Astryx's for a pinned table column.
   headerRow: {
@@ -48,14 +64,11 @@ const styles = stylex.create({
     zIndex: 1,
     backgroundColor: `var(--table-sticky-background, ${colorVars["--color-background-card"]})`,
   },
-  // Keeps the header's `zIndex` under the scrollbar and the focus ring.
   viewport: {
     isolation: "isolate",
     outlineStyle: "none",
   },
-  // The header would cover the viewport's own ring, so the box around it
-  // draws the ring, inward, since a card would cut it off.
-  focusRing: {
+  focusRingOverHeader: {
     "--_virtual-grid-ring": {
       default: "none",
       ":has(> :focus-visible)": focusVars["--focus-outline-style"],
@@ -193,13 +206,13 @@ export const VirtualGrid = <M, R = never>(
           label: props.label,
           height: props.height,
           xstyle: [
-            styles.focusRing,
+            styles.focusRingOverHeader,
             props.xstyle,
           ] as unknown as stylex.StyleXStyles,
         },
         {
           part: grid.viewport,
-          xstyle: styles.viewport,
+          xstyle: [styles.viewport, roomForHeaderStyles[density]],
         },
         grid
           .grid(

@@ -69,7 +69,10 @@
                     ].map((key) => ({
                       key,
                       header: key,
-                      renderCell: (row) => `${key}${row}`,
+                      renderCell: (row) =>
+                        key === "c"
+                          ? h.a.attr("href", "#").children(`${key}${row}`)
+                          : `${key}${row}`,
                     })),
                   ),
                 ),

@@ -89,8 +89,12 @@ describe("VirtualGrid", () => {
     ]);
     assert.strictEqual(column?.y, box?.y);
     assert.strictEqual(column?.x, cell?.x);
+  }, 60_000);
 
-    // One focus ring, on the box around the viewport, over the header.
+  it("rings the box around the viewport on focus, over the header", async () => {
+    const page = await newPage();
+    await page.goto("/");
+    const viewport = page.getByRole("group", { name: "Grid 0" });
     await viewport.press("Home");
     assert.deepStrictEqual(
       await viewport.evaluate((element) => {
@@ -103,5 +107,35 @@ describe("VirtualGrid", () => {
       }),
       ["none", "solid"],
     );
+  }, 60_000);
+
+  it("keeps a link that takes focus clear of the header", async () => {
+    const page = await newPage();
+    await page.goto("/");
+    for (const [look, size] of [37, 29, 44].entries()) {
+      const grid = page.getByRole("table", { name: `Grid ${String(look)}` });
+      const heading = grid.getByRole("columnheader", {
+        name: "c",
+        exact: true,
+      });
+      await page
+        .getByRole("group", { name: `Grid ${String(look)}` })
+        .evaluate((element, top) => {
+          element.scrollTop = top;
+        }, 30 * size);
+      await grid.getByRole("link", { name: "c32", exact: true }).focus();
+      for (let press = 0; press < 12; press += 1) {
+        await page.keyboard.press("Shift+Tab");
+        const [link, header] = await Promise.all([
+          grid.locator("a:focus").boundingBox(),
+          heading.boundingBox(),
+        ]);
+        assert.isAtLeast(
+          link?.y ?? 0,
+          (header?.y ?? 0) + (header?.height ?? 0) - 1,
+          `grid ${String(look)}, press ${String(press)}`,
+        );
+      }
+    }
   }, 60_000);
 });
