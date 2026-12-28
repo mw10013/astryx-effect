@@ -220,8 +220,6 @@ const styles = stylex.create({
     top: spacingVars["--spacing-4"],
     alignSelf: "flex-start",
   },
-  // The name wraps beside its price; the price drops below only when the
-  // badge doesn't fit.
   itemName: { flexBasis: 0, flexGrow: 1 },
   itemPrice: { marginInlineStart: "auto" },
 });
@@ -266,10 +264,8 @@ type ToggleField = typeof ToggleField.Type;
 const Model = Schema.Struct({
   isNarrow: Schema.Boolean,
   isSummaryOpen: Schema.Boolean,
-  /** The item whose removal the open dialog asks to confirm. */
   removing: Schema.NullOr(ItemId),
-  /** Set by Place Order. Errors show from then on. */
-  submitted: Schema.Boolean,
+  showsErrors: Schema.Boolean,
   quantities: Schema.Record(ItemId, Schema.Number),
   email: Schema.String,
   emailOffers: Schema.Boolean,
@@ -364,7 +360,7 @@ const supportingText = (h: H, text: string) =>
   Text(h, { type: "supporting", color: "secondary" }).children(text);
 
 const checkoutForm = (h: H, model: Model) => {
-  const errors = model.submitted ? errorsOf(model) : {};
+  const errors = model.showsErrors ? errorsOf(model) : {};
   const input = (
     field: TextField,
     look: Omit<TextInputProps<typeof Message.Type>, "props">,
@@ -751,7 +747,6 @@ const orderLine = (h: H, model: Model, item: OrderItem) =>
                 format: { maximumFractionDigits: 0 },
               },
               onEmit: {
-                // An emptied field keeps the last quantity.
                 Updated: ({ value }) =>
                   value === null
                     ? undefined
@@ -837,7 +832,7 @@ export const PaymentForm = Html.component({
     isNarrow: false,
     isSummaryOpen: true,
     removing: null,
-    submitted: false,
+    showsErrors: false,
     quantities: { mug: 1, plate: 1, bowl: 1 },
     email: "",
     emailOffers: false,
@@ -892,7 +887,7 @@ export const PaymentForm = Html.component({
     // `Form` focuses the first field with an error.
     SubmittedOrder: ($) =>
       Object.keys(errorsOf($.model)).length > 0
-        ? $.evolve({ submitted: true })
+        ? $.evolve({ showsErrors: true })
         : $.send(ToastProvider, demoToast("placeOrder")),
   },
   subscriptions: () => [

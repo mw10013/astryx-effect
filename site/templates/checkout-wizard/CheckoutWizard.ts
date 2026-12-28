@@ -194,7 +194,6 @@ const Model = Schema.Struct({
   isSummaryOpen: Schema.Boolean,
   /** The open step's index; `STEPS.length` once the order is placed. */
   step: Schema.Number,
-  /** How many steps the user has tried to pass. Those show their errors. */
   attemptedSteps: Schema.Number,
   quantities: Schema.Record(ItemId, Schema.Number),
   promoCode: Schema.String,
@@ -248,7 +247,6 @@ const priceOrFree = (amount: number) => (amount === 0 ? "Free" : money(amount));
 const countryOf = (model: Model) =>
   COUNTRIES.find(({ value }) => value === model.country) ?? US;
 
-/** The order as answered so far, which the summary and the steps both draw. */
 const orderOf = (model: Model) => {
   const items = CART_ITEMS.map((item) => ({
     ...item,
@@ -300,11 +298,10 @@ interface CheckoutStep {
   readonly heading: string;
   readonly description?: string;
   readonly errors: (model: Model) => Errors;
-  /** The step's fields. `errors` is empty until the step is attempted. */
   readonly content: (
     h: H,
     model: Model,
-    errors: Errors,
+    shownErrors: Errors,
   ) => View.Input<typeof Message.Type>;
 }
 
@@ -406,7 +403,6 @@ const cartStep: CheckoutStep = {
                           format: { maximumFractionDigits: 0 },
                         },
                         onEmit: {
-                          // An emptied field keeps the last quantity.
                           Updated: ({ value }) =>
                             value === null
                               ? undefined
@@ -684,8 +680,7 @@ const paymentStep: CheckoutStep = {
 
 const STEPS = [cartStep, shippingStep, deliveryStep, paymentStep];
 
-/** Opens `target`, or the first step on the way there that has errors. */
-const goTo = (model: Model, target: number) => {
+const stepToward = (model: Model, target: number) => {
   const blocked = STEPS.findIndex(
     ({ errors }, index) =>
       index >= model.step && index < target && countErrors(errors(model)) > 0,
@@ -951,14 +946,14 @@ export const CheckoutWizard = Html.component({
         }),
       ),
     PressedStep: ($, { step }) => {
-      const next = goTo($.model, step);
+      const next = stepToward($.model, step);
       return next.step === step
         ? $.evolve(next).run(focusStepHeading)
         : $.evolve(next).run(Form.FormFocusInvalid.make({ ref: CheckoutForm }));
     },
     // `Form` focuses the first invalid field when the step stays open.
     SubmittedStep: ($) => {
-      const next = goTo($.model, $.model.step + 1);
+      const next = stepToward($.model, $.model.step + 1);
       return next.step === $.model.step
         ? $.evolve(next)
         : $.evolve(next).run(focusStepHeading);
@@ -1004,10 +999,7 @@ export const CheckoutWizard = Html.component({
             wrap: isNarrow ? "nowrap" : "wrap",
             gap: 6,
             vAlign: "start",
-          }).children(
-            // First on a phone, in the page as well as on screen.
-            isNarrow ? [summary, form] : [form, summary],
-          ),
+          }).children(isNarrow ? [summary, form] : [form, summary]),
         ),
       ),
     });
