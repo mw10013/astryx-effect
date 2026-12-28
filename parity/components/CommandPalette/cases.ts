@@ -8,10 +8,6 @@ import { svg } from "#astryx-effect/glyph.ts";
 import type { Case, Node } from "#parity/cases.ts";
 import { LONG } from "#parity/shared/cases.ts";
 
-/**
- * A palette drawn in place, `isInline` in Astryx, or `isModal`, open in the
- * top layer over a backdrop.
- */
 export interface CommandPaletteProps extends Omit<
   CommandPaletteLookProps<never>,
   "footer"
@@ -35,7 +31,6 @@ const PLAIN = [
   { value: "settings", label: "Settings" },
   { value: "profile", label: "Profile" },
 ];
-// The ungrouped item and the split group show the order both sides give.
 const GROUPED: readonly CommandPaletteItem[] = [
   { value: "help", label: "Help" },
   {
@@ -67,7 +62,6 @@ const press = (key: string) =>
   ({ pseudo: "focus-visible", target: "Search commands", key }) as const;
 
 export const cases: readonly Case[] = [
-  // Astryx's default width, 640.
   {
     id: "command-palette-default",
     width: 640,

@@ -131,8 +131,7 @@ const listStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.35 `CommandPalette/CommandPaletteItem.tsx`; `label`
-// is what Astryx's examples with a shortcut draw in `renderItem`.
+// Copied from Astryx 0.7.35 `CommandPalette/CommandPaletteItem.tsx`.
 const itemStyles = stylex.create({
   item: {
     display: "flex",
@@ -164,10 +163,10 @@ const itemStyles = stylex.create({
     opacity: 0.5,
     cursor: "default",
   },
-  label: {
-    flex: 1,
-    minWidth: 0,
-  },
+});
+
+const labelStyles = stylex.create({
+  label: { flex: 1, minWidth: 0 },
 });
 
 // Copied from Astryx 0.7.35 `CommandPalette/CommandPaletteFooter.tsx`.
@@ -192,7 +191,6 @@ const footerStyles = stylex.create({
   },
 });
 
-/** One command. */
 export interface CommandPaletteItem {
   /** What `Picked` carries. Unique among the items. */
   readonly value: string;
@@ -390,7 +388,7 @@ const commandRow = <M>(
   ).children(
     item.icon !== undefined &&
       Icon(h, { icon: item.icon, size: "sm", color: "secondary" }),
-    withStyleX(elementOf(h, "span"), itemStyles.label).children(item.label),
+    withStyleX(elementOf(h, "span"), labelStyles.label).children(item.label),
     item.shortcut !== undefined &&
       Kbd(h, { key: item.value, keys: item.shortcut }),
   );
