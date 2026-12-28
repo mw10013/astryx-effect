@@ -39,8 +39,6 @@ const ArrowUp = svg(ArrowUpSvg);
 const Download = svg(DownloadSvg);
 const TrendingDown = svg(TrendingDownSvg);
 
-// ============= TYPES =============
-
 const Segment = Schema.Literals(["all", "web", "ios", "android"]);
 type Segment = typeof Segment.Type;
 const isSegment = Schema.is(Segment);
@@ -53,14 +51,13 @@ const FunnelWindowControl = makeSegmentedControl({ value: FunnelWindow });
 interface FunnelStage {
   readonly color: keyof typeof barColors;
   readonly label: string;
-  // Users entering this stage over 30 days, per segment.
+  // Users entering this stage over 30 days.
   readonly users: Record<Segment, number>;
 }
 
 interface Cohort {
   readonly label: string;
   readonly size: number;
-  // Retention % by week index (week 0 = 100 by definition).
   readonly retention: readonly number[];
 }
 
@@ -69,8 +66,6 @@ interface Kpi {
   readonly value: string;
   readonly delta: number;
 }
-
-// ============= STYLES =============
 
 const styles = stylex.create({
   funnel: {
@@ -116,9 +111,6 @@ const barColors = stylex.create({
 const classOf = (...style: readonly stylex.StyleXStyles[]) =>
   stylex.props(...style).className ?? "";
 
-// ============= DATA =============
-
-// Window multipliers applied to the base (30d) stage counts.
 const WINDOW_FACTOR: Record<FunnelWindow, number> = {
   "7d": 0.24,
   "30d": 1,
@@ -153,7 +145,6 @@ const FUNNEL_STAGES: readonly FunnelStage[] = [
   },
 ];
 
-// Weekly stage-conversion rates, in percent.
 const TREND = [
   { label: "W1", signup: 30.1, activate: 52.4, subscribe: 38.2 },
   { label: "W2", signup: 31.4, activate: 54.1, subscribe: 36.9 },
@@ -269,15 +260,11 @@ const funnelOf = (segment: Segment, funnelWindow: FunnelWindow) => {
 
 type Funnel = ReturnType<typeof funnelOf>;
 
-// ============= MESSAGES =============
-
 const DashboardCohortFunnelMessage = UiSchema.TaggedEnum({
   PickedFunnelWindow: { funnelWindow: FunnelWindow },
   PickedSegment: { segment: Segment },
   PressedExport: {},
 });
-
-// ============= CARDS =============
 
 const KpiTile = <M>(h: Html.H<M>, kpi: Kpi) =>
   Card(h, { padding: 4 }).children(
@@ -405,9 +392,6 @@ const ConversionTrend = <M>(h: Html.H<M>) =>
     },
   });
 
-// ============= COHORT RETENTION =============
-
-// Green is sticky, red is leaky.
 const retentionColor = (percent: number): TokenColor => {
   if (percent >= 70) return "green";
   if (percent >= 50) return "teal";
@@ -486,8 +470,6 @@ const CohortRetention = <M>(h: Html.H<M>) =>
       ),
     ),
   );
-
-// ============= MAIN =============
 
 const SectionHeading = <M>(h: Html.H<M>, title: string, hint: string) =>
   VStack(h).children(

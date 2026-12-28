@@ -53,8 +53,6 @@ const STOP = svg(
   '<svg viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M4.5 7.5a3 3 0 0 1 3-3h9a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-9a3 3 0 0 1-3-3v-9Z" clip-rule="evenodd" /></svg>',
 );
 
-// ============= STYLES =============
-
 const dataColors = stylex.create({
   blue: { color: dataVars["--color-data-categorical-blue"] },
   teal: { color: dataVars["--color-data-categorical-teal"] },
@@ -65,7 +63,6 @@ const dataColors = stylex.create({
 });
 
 const styles = stylex.create({
-  // Wider tracks on wide screens than the grid's own `minWidth`.
   metricsGrid: {
     gridTemplateColumns: {
       default: null,
@@ -89,14 +86,10 @@ const styles = stylex.create({
 const classOf = (...style: readonly stylex.StyleXStyles[]) =>
   stylex.props(...style).className ?? "";
 
-// ============= DATA =============
-
 interface Metric {
   readonly label: string;
   readonly value: string;
-  // Whether a rising value is good (engagement) or bad (bounce rate).
   readonly higherIsBetter: boolean;
-  // Percent change over a day, week, month and year.
   readonly deltas: {
     readonly dd: number;
     readonly ww: number;
@@ -108,7 +101,6 @@ interface Metric {
 
 const TREND_DAYS = 90;
 
-// Deterministic noise in [0, 1), so the server and the browser draw the same data.
 function noise(i: number, seed: number): number {
   const x = Math.sin(i * 127.1 + seed * 311.7) * 43_758.5453;
   return x - Math.floor(x);
@@ -214,8 +206,6 @@ const OVERVIEW_METRICS: readonly Metric[] = [
   },
 ];
 
-// Daily active users by device. Weekends swing traffic from desktop to
-// mobile, and each day carries its own jitter plus the occasional spike.
 const ACTIVE_TREND = Array.from({ length: TREND_DAYS }, (_, day) => {
   const isWeekend = day % 7 === 5 || day % 7 === 6;
   const spike = noise(day, 61) > 0.88 ? 1 : 0;
@@ -319,16 +309,12 @@ const formatCount = (n: number) => n.toLocaleString("en-US");
 
 const formatDelta = (n: number) => `${n > 0 ? "+" : ""}${n.toFixed(1)}%`;
 
-// ============= MESSAGES =============
-
 const FilterField = Schema.Literals(["range", "segment", "device"]);
 
 const DashboardComparisonMessage = UiSchema.TaggedEnum({
   PickedFilter: { field: FilterField, value: Select.SelectValue },
   PressedExport: {},
 });
-
-// ============= METRIC CARDS =============
 
 const DeltaValue = <M>(h: Html.H<M>, label: string, value: number) =>
   Text(h, {
@@ -361,7 +347,6 @@ const MetricCard = <M>(h: Html.H<M>, metric: Metric) => {
           }),
         ),
       ),
-      // Decorative: the value and the deltas already say what it shows.
       VStack(h)
         .attr("aria-hidden", "true")
         .children(
@@ -397,8 +382,6 @@ const MetricCard = <M>(h: Html.H<M>, metric: Metric) => {
     ),
   );
 };
-
-// ============= ACTIVE USERS TREND =============
 
 const tooltipCount = numberFormat({
   notation: "compact",
@@ -444,8 +427,6 @@ const ActiveUsersTrend = <M>(h: Html.H<M>) =>
     },
   });
 
-// ============= BREAKDOWN =============
-
 const BreakdownCard = <M>(
   h: Html.H<M>,
   title: string,
@@ -483,8 +464,6 @@ const BreakdownCard = <M>(
       ),
     ),
   );
-
-// ============= ACQUISITION TABLE =============
 
 const acquisitionColumns = <M>(
   h: Html.H<M>,
@@ -535,8 +514,6 @@ const acquisitionColumns = <M>(
       }),
   },
 ];
-
-// ============= MAIN =============
 
 const SectionHeading = <M>(
   h: Html.H<M>,
