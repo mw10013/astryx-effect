@@ -5,8 +5,9 @@
  * `Selector`, over the kit's `Field`: the label, the description, the message box, and the
  * bordered box's shared looks. Ported from Astryx 0.7.35 `Field/Field.tsx`,
  * `Field/FieldLabel.tsx`, `Field/inputStyles.stylex.ts`,
- * `Field/textEntryTraits.ts` and `FieldStatus/FieldStatus.tsx`, which Astryx
- * keeps private.
+ * `Field/textEntryTraits.ts` and `FieldStatus/FieldStatus.tsx`, whose
+ * styles Astryx keeps private. `Field.ts` and `FieldStatus.ts` are the public
+ * ports over it.
  *
  * `Field` points the label at the control, the control at its description
  * and error, and marks an invalid field. An invalid field draws Astryx's
@@ -584,7 +585,8 @@ export interface FieldControl {
   /**
    * The ids that describe the control where the kit doesn't: the message
    * box's, for a warning's or a success's message, then the hidden "Required"
-   * of `describesRequired`.
+   * of `describesRequired`. Under `describesGroup`, the description's and the
+   * error's too.
    */
   readonly describedBy: string | undefined;
   /**
@@ -634,6 +636,9 @@ export const attachedStatusIcon = <M>(
     { size: "md", status },
   );
 
+/** Chained after a kit part, keeps the part's own id unless there is one. */
+const ownId = (id: string | undefined) => (id === undefined ? {} : { id });
+
 /** A field's label, with its description below it when it has one. */
 export const fieldLabel = <M>(
   h: Html.H<M>,
@@ -656,6 +661,8 @@ export const fieldLabel = <M>(
     readonly labelXstyle?: stylex.StyleXStyles | undefined;
     readonly groupXstyle?: stylex.StyleXStyles | undefined;
     readonly descriptionXstyle?: stylex.StyleXStyles | undefined;
+    /** The description's id, in place of the kit's. */
+    readonly descriptionId?: string | undefined;
   },
 ) => {
   const { look } = options;
@@ -696,14 +703,56 @@ export const fieldLabel = <M>(
                   xstyle: options.descriptionXstyle,
                 }),
           )
+          .attrs(ownId(options.descriptionId))
           .children(look.description),
       );
 };
 
 /**
+ * Astryx's status message box, drawn on `element`, which carries its role.
+ * Only a detached one draws an icon.
+ */
+export const statusBox = <M>(
+  h: Html.H<M>,
+  element: ElementOf<M, "div">,
+  look: {
+    readonly type: FieldStatusType;
+    readonly message: string;
+    readonly variant: FieldStatusVariant;
+    readonly xstyle?: stylex.StyleXStyles | undefined;
+  },
+): ElementOf<M, "div"> => {
+  const { type, message, variant } = look;
+  const isAttached = variant === "attached";
+  return withStyleX(
+    withThemeProps(element, "field-status", { type, variant }),
+    [
+      statusStyles.base,
+      isAttached ? statusStyles.attached : statusStyles.detached,
+      statusColorStyles[type],
+      look.xstyle,
+    ],
+  ).children(
+    isAttached
+      ? message
+      : withStyleX(elementOf(h, "span"), statusStyles.detachedContent).children(
+          withStyleX(elementOf(h, "span"), statusStyles.detachedIcon).children(
+            withThemeProps(
+              Icon(h, { icon: type, size: "sm" }),
+              "field-status-icon",
+              { type },
+            ),
+          ),
+          h.span.children(message),
+        ),
+  );
+};
+
+/**
  * What a field says below its control: the kit's error while it is invalid
  * and enabled, else the caller's `status`. `describedBy` is the id of a
- * `status` message, which the kit doesn't point the control at.
+ * `status` message or of an error with an `errorId`, which the kit doesn't
+ * point the control at.
  */
 export const fieldStatus = <M>(
   h: Html.H<M>,
@@ -715,6 +764,8 @@ export const fieldStatus = <M>(
     readonly status: FieldLookProps["status"];
     readonly variant: FieldStatusVariant;
     readonly xstyle?: stylex.StyleXStyles | undefined;
+    /** The error's id, in place of the kit's. */
+    readonly errorId?: string | undefined;
   },
 ) => {
   const isError = field.invalid && !field.disabled;
@@ -722,7 +773,6 @@ export const fieldStatus = <M>(
     ? "error"
     : options.status?.type;
   const message = (isError ? options.error : options.status?.message) ?? "";
-  const isAttached = options.variant === "attached";
   const box =
     status === undefined || message === ""
       ? // Astryx's fallback for an error without a message, so assistive
@@ -734,44 +784,27 @@ export const fieldStatus = <M>(
               visuallyHiddenStyles.visuallyHidden,
             ),
           )
-          ?.attr("role", undefined)
+          ?.attrs(ownId(options.errorId))
+          .attr("role", undefined)
           .children("Invalid value")
-      : withStyleX(
-          withThemeProps(
-            field.error(h.div) ??
-              h.div.attr("id", options.id).attr("role", "status"),
-            "field-status",
-            { type: status, variant: options.variant },
-          ),
-          [
-            statusStyles.base,
-            isAttached ? statusStyles.attached : statusStyles.detached,
-            statusColorStyles[status],
-            options.xstyle,
-          ],
-        ).children(
-          isAttached
-            ? message
-            : withStyleX(
-                elementOf(h, "span"),
-                statusStyles.detachedContent,
-              ).children(
-                withStyleX(
-                  elementOf(h, "span"),
-                  statusStyles.detachedIcon,
-                ).children(
-                  withThemeProps(
-                    Icon(h, { icon: status, size: "sm" }),
-                    "field-status-icon",
-                    { type: status },
-                  ),
-                ),
-                h.span.children(message),
-              ),
+      : statusBox(
+          h,
+          field.error(elementOf(h, "div"))?.attrs(ownId(options.errorId)) ??
+            elementOf(h, "div").attr("id", options.id).attr("role", "status"),
+          {
+            type: status,
+            message,
+            variant: options.variant,
+            xstyle: options.xstyle,
+          },
         );
   return {
     status,
-    describedBy: message !== "" && !isError ? options.id : undefined,
+    describedBy: isError
+      ? options.errorId
+      : message === ""
+        ? undefined
+        : options.id,
     box,
   };
 };
@@ -813,6 +846,12 @@ export const TextField = <M, R = never>(
          * group label.
          */
         readonly isGroup: true;
+        /**
+         * Gives the description and the error ids of the field's own, which
+         * `describedBy` then lists, for a group whose members don't take
+         * `member` and so are not described by the kit.
+         */
+        readonly describesGroup?: boolean | undefined;
         readonly control: (field: GroupFieldControl) => View.Input<M, R>;
       }
     | {
@@ -865,6 +904,11 @@ export const TextField = <M, R = never>(
   const showsDescription = description !== undefined && !isLabelHidden;
   const statusId = h.id(`${options.id}-status`, options.key ?? look.label);
   const requiredId = h.id(`${options.id}-required`, options.key ?? look.label);
+  const describesGroup =
+    options.isGroup === true && options.describesGroup === true;
+  const descriptionId = describesGroup
+    ? h.id(`${options.id}-description`, options.key ?? look.label)
+    : undefined;
   const describesRequired = options.describesRequired === true && isRequired;
   return Field.Field(h, {
     key: options.key,
@@ -881,6 +925,7 @@ export const TextField = <M, R = never>(
         status: look.status,
         variant: isAttached ? "attached" : "detached",
         xstyle: isAttached ? fieldStyles.attachedStatusLayer : undefined,
+        errorId: describesGroup ? statusId : undefined,
       });
       const control = options.control({
         control: markAsEditor(field.control),
@@ -892,7 +937,11 @@ export const TextField = <M, R = never>(
         isFocused: field.focused,
         isRequired,
         describedBy:
-          [describedBy, describesRequired ? requiredId : undefined]
+          [
+            description === undefined ? undefined : descriptionId,
+            describedBy,
+            describesRequired ? requiredId : undefined,
+          ]
             .filter((id) => id !== undefined)
             .join(" ") || undefined,
       });
@@ -930,6 +979,7 @@ export const TextField = <M, R = never>(
           ],
           groupXstyle: horizontalLabelsStyles.labelGroup,
           descriptionXstyle: horizontalLabelsStyles.secondColumn,
+          descriptionId,
         }),
         withStyleX(elementOf(h, "div"), [
           isAttached

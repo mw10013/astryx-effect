@@ -552,6 +552,17 @@ const PORTS = [
   },
   { name: "FormLayout", file: "FormLayout.ts" },
   {
+    name: "Field",
+    file: "Field.ts",
+    lookProps: "FieldLookProps",
+    unlisted: ["formLayout"],
+    // Astryx's `tooltip` hides the status message behind hover and focus;
+    // left out on purpose (#146).
+    narrowed: { statusVariant: "'attached' | 'detached'" },
+  },
+  // FieldStatus takes Astryx's `BaseProps` `xstyle`, which its CLI page omits.
+  { name: "FieldStatus", file: "FieldStatus.ts", unlisted: ["xstyle"] },
+  {
     name: "InputGroup",
     file: "InputGroup.ts",
     lookProps: "InputGroupLookProps",
