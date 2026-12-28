@@ -6,6 +6,13 @@ export const showcase: ShowcasePage = {
     "Avatars overlapping in a row, such as a task's watchers, with a +N for the ones not drawn.",
   examples: [
     {
+      id: "actions",
+      title: "Reviewer actions",
+      description:
+        "Use the arrow keys to reach the profile link and overflow button. Select Nina to filter reviewers or press +3 to show everyone.",
+      file: "AvatarGroupActions",
+    },
+    {
       id: "sizes",
       title: "Sizes and shapes",
       description:

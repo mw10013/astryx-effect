@@ -9,7 +9,7 @@ export const showcase: ShowcasePage = {
       id: "variants",
       title: "Variants",
       description:
-        "Five status colors. label names the dot as an image; the visible text beside it is hidden from assistive tech so the status is read once. isPulsing fades the dot in and out for a status that is still changing, unless the user reduces motion.",
+        "Five status colors. Hover or focus a dot for its tooltip. label names the dot as an image; the visible text beside it is hidden from assistive tech so the status is read once. isPulsing fades the dot in and out for a status that is still changing, unless the user reduces motion.",
       file: "StatusDotVariants",
     },
     {

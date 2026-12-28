@@ -60,6 +60,15 @@ const AVATAR_SHAPES = [
 ] as const satisfies readonly AvatarShape[];
 
 export const cases: readonly Case[] = [
+  {
+    id: "avatar-link-focus",
+    width: W,
+    node: hstack(
+      { padding: 3 },
+      avatar({ name: "Jane Doe", href: "/profile", tooltip: false }),
+    ),
+    state: { pseudo: "focus-visible", target: "Jane Doe" },
+  },
   ...AVATAR_SIZES.map((size) => ({
     id: `avatar-size-${String(size)}`,
     width: W,

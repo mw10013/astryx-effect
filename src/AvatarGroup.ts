@@ -10,9 +10,8 @@
  * hands its members callback an `AvatarGroupMember`, which each `Avatar` and
  * the `AvatarGroupOverflow` take as `avatarGroup`.
  *
- * Left out: the arrow keys between members and the hint that names them,
- * since this folder's `Avatar` is never a link or a button, which leaves the
- * overflow as the one tab stop; the touch press.
+ * AvatarGroupToolbar uses the kit's toolbar role and arrow navigation for
+ * interactive members. Left out: the arrow-key hint and touch press.
  */
 
 import type { AvatarShape, AvatarSize } from "@astryxdesign/core/Avatar";
@@ -28,6 +27,7 @@ import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOv
 import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
 import * as KitButton from "effect/ui/kit/Button";
+import * as KitToolbar from "effect/ui/kit/Toolbar";
 import type * as View from "effect/ui/View";
 
 import { avatarShapeStyles, resolveAvatarSize } from "./Avatar.ts";
@@ -109,6 +109,10 @@ const overflowStyles = stylex.create({
 export interface AvatarGroupMember {
   readonly size: AvatarSize;
   readonly shape: AvatarShape;
+  readonly button?: <M>(
+    element: ElementOf<M, "button">,
+  ) => ElementOf<M, "button">;
+  readonly link?: <M>(element: ElementOf<M, "a">) => ElementOf<M, "a">;
 }
 
 /** The props that draw the group, with Astryx's names and values. */
@@ -155,6 +159,35 @@ export const AvatarGroup = <M, R = never>(
     .attr("aria-label", "Avatars")
     .children(members({ size, shape }));
 };
+
+/** List only buttons and links in items. Static images stay out of the arrow order. */
+export const AvatarGroupToolbar = <M, R = never>(
+  h: Html.H<M>,
+  options: AvatarGroupProps & {
+    readonly key?: string | undefined;
+    readonly label: string;
+    readonly props: Pick<KitToolbar.ToolbarProps, "items">;
+  },
+  members: (
+    member: (value: string) => AvatarGroupMember,
+  ) => View.Children<M, R>,
+) =>
+  KitToolbar.Toolbar(h, {
+    key: options.key,
+    props: options.props,
+    view: (toolbar) =>
+      toolbar
+        .root(
+          AvatarGroup(h, options, (group) =>
+            members((value) => ({
+              ...group,
+              button: (element) => toolbar.button({ element, value }),
+              link: (element) => toolbar.link({ element, value }),
+            })),
+          ),
+        )
+        .attr("aria-label", options.label),
+  });
 
 /** The props that draw the indicator, with Astryx's names. */
 export interface AvatarGroupOverflowLookProps<M> {
@@ -232,7 +265,8 @@ export const AvatarGroupOverflow = <M>(
       .attr("role", "img")
       .attr("aria-label", label)
       .children(content);
-  const button = dress(props.element ?? elementOf(h, "button"), [
+  const element = props.element ?? elementOf(h, "button");
+  const button = dress(props.avatarGroup.button?.(element) ?? element, [
     focusOutlineStyles.focusVisible,
     overflowStyles.button,
     interactionOverlayStyles.backgroundImageOnNeutral,
