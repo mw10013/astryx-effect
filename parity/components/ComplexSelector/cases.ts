@@ -14,9 +14,7 @@ import {
   W,
 } from "#parity/shared/cases.ts";
 
-// `placement` and `alignment` are Astryx's, which the port's page passes as
-// the kit's `side` and `align`. `button` is the label of the control
-// `renderTrigger` draws.
+// `placement` and `alignment` are Astryx's names for the kit's `side` and `align`.
 export type ComplexSelectorProps = Omit<
   ComplexSelectorOptions<never>,
   | "key"
@@ -74,7 +72,6 @@ const VARIANTS = [
 ] as const satisfies readonly ComplexSelectorVariant[];
 const STATUSES = ["warning", "success"] as const;
 
-// The label, then the value.
 const TARGET = "Price $200 – $800";
 
 const OPEN = {
@@ -84,7 +81,6 @@ const OPEN = {
   key: "Enter",
 } as const satisfies CaseState;
 
-/** Room above and below the box for the popup. */
 const open = (props: Partial<ComplexSelectorProps> = {}) => ({
   width: W,
   node: vstack(

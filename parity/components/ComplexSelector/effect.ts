@@ -14,7 +14,6 @@ const ComplexSelectorCaseMessage = UiSchema.TaggedEnum({
   OpenChanged: { open: Schema.Boolean },
 });
 
-/** Holds the selector's `open`, which Astryx's keeps. */
 const ComplexSelectorCase = Html.component({
   name: "ComplexSelectorCase",
   props: Schema.Struct({ selector: Schema.Unknown, content: Schema.Unknown }),
@@ -28,7 +27,6 @@ const ComplexSelectorCase = Html.component({
       .selector as ComplexSelectorProps;
     return ComplexSelector(h, {
       ...look,
-      // Drawn by the case on its own page; a node that sends no message.
       content: h.props.content as string,
       props: {
         ...props,

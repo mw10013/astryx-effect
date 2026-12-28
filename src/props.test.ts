@@ -667,8 +667,7 @@ const PORTS = [
     args: "unknown",
     // `content` is Astryx's `children`.
     unlisted: ["formLayout", "content"],
-    // Astryx's `tooltip` hides the status message behind hover and focus;
-    // left out on purpose (#146).
+    // Astryx's `tooltip`, left out on purpose (#146).
     narrowed: { statusVariant: "'attached' | 'detached'" },
   },
   { name: "InfoTip", file: "InfoTip.ts", lookProps: "InfoTipLookProps" },

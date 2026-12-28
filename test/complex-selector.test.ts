@@ -13,7 +13,6 @@ const focused = (element: Locator) =>
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
 
-/** The text of the elements that describe the control, in order. */
 const description = (control: Locator) =>
   control.evaluate((node) =>
     (node.getAttribute("aria-describedby") ?? "")
@@ -67,7 +66,6 @@ describe("ComplexSelector", () => {
     const box = page.locator(".astryx-complex-selector").first();
     const popup = page.getByRole("dialog", { name: "Price", exact: true });
     const size = await box.boundingBox();
-    // The chevron, past the button's text.
     const chevron = { x: (size?.width ?? 0) - 20, y: 16 };
 
     await box.click({ position: chevron });
@@ -109,7 +107,6 @@ describe("ComplexSelector", () => {
     await box.click({ force: true });
     await page.locator("label", { hasText: "Disabled" }).click({ force: true });
     await button(page, "Own disabled trigger").click({ force: true });
-    // A later field opens, so an earlier request would have shown by now.
     await button(page, "Helped $8").click();
     await button(page, "Inside Helped").waitFor();
     assert.strictEqual(await page.getByRole("dialog").count(), 1);

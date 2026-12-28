@@ -215,7 +215,7 @@ const styles = stylex.create({
     overflow: "auto",
     padding: spacingVars["--spacing-3"],
   },
-  // Not Astryx's: the box around `renderTrigger`'s control draws nothing.
+  // Not Astryx's.
   bare: {
     display: "contents",
   },

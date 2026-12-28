@@ -453,7 +453,6 @@ const labelStyles = stylex.create({
   labelRowHidden: {
     display: "contents",
   },
-  // Shows a hidden label's info button while it has keyboard focus.
   infoTipHidden: {
     position: { default: "absolute", ":focus-visible": "relative" },
     alignSelf: "flex-start",
@@ -702,7 +701,6 @@ export const fieldLabel = <M>(
         marker,
       ),
   );
-  // Outside the label, whose press would also press the control.
   const label =
     options.labelTooltip === undefined
       ? text

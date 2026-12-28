@@ -13,8 +13,7 @@ export const renderers: Renderers = {
     createElement(loose(ComplexSelector), {
       ...look,
       value: null,
-      // The port's trigger is named by its label, then its value, and a
-      // state finds its target by name.
+      // The port's name, by which a state finds its target.
       "aria-label":
         button === undefined
           ? `${look.label} ${look.triggerLabel ?? ""}`
