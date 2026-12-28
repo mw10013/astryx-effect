@@ -1,7 +1,5 @@
-import { Button } from "astryx-effect/Button.ts";
 import { Stepper } from "astryx-effect/Stepper.ts";
 import { Text } from "astryx-effect/Text.ts";
-import { VStack } from "astryx-effect/VStack.ts";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
@@ -37,32 +35,19 @@ export const StepperVertical = Html.component({
   update: {
     PressedStep: ($, { step }) => $.evolve({ activeStep: step }),
   },
-  view: (h, { activeStep }) => {
-    const goTo = (step: number) => StepperVerticalMessage.PressedStep({ step });
-    return Stepper(
+  view: (h, { activeStep }) =>
+    Stepper(
       h,
       {
         label: "Deployment",
         orientation: "vertical",
         activeStep,
-        onStepPress: goTo,
+        onStepPress: (step) => StepperVerticalMessage.PressedStep({ step }),
       },
       STEPS.map(({ label, description, body }, index) => ({
         label,
         description,
-        children:
-          index === activeStep &&
-          VStack(h, { gap: 3, hAlign: "start" }).children(
-            Text(h).children(body),
-            index < STEPS.length - 1 &&
-              Button(h, {
-                label: "Continue",
-                variant: "primary",
-                size: "sm",
-                onPress: goTo(index + 1),
-              }),
-          ),
+        children: index === activeStep && Text(h).children(body),
       })),
-    );
-  },
+    ),
 });

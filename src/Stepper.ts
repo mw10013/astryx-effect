@@ -15,9 +15,10 @@
  * The first paint draws every label, since the width is known only once the
  * list is mounted.
  *
- * Left out: the touch press that Astryx's press controller paints; the static
- * drawing of a control passed as `endContent` or `indicator` to a pressable
- * step, which here must not be interactive.
+ * Left out: the touch press that Astryx's press controller paints; the tooltip
+ * of a disabled Previous or Next; the static drawing of a control passed as
+ * `endContent` or `indicator` to a pressable step, which here must not be
+ * interactive.
  */
 
 import {
