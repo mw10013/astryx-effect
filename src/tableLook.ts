@@ -184,11 +184,17 @@ export const scrollRegion = <M>(
 export const tableElement = <M>(
   h: Html.H<M>,
   props: TableLookProps,
+  /** The columns' own; without it, they are as wide as their content. */
   minWidth: string | undefined,
 ) =>
   withStyleX(
     withThemeProps(elementOf(h, "table"), "table", {}),
-    [tableStyles.table, tableStyles.base, props.xstyle],
+    [
+      tableStyles.table,
+      minWidth === undefined && tableStyles.autoLayout,
+      tableStyles.base,
+      props.xstyle,
+    ],
     { minWidth },
   )
     .attr("aria-label", props["aria-label"])

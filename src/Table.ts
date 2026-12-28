@@ -452,7 +452,6 @@ export const Table = <M, T extends object, R = never>(
       const key = keyOf(item);
       return panelToggle(h, {
         isOpen: isPanelOpen,
-        density,
         rowLabel: panels.getRowLabel?.(item),
         panelId: panelId(key),
         onToggle: togglePanel(panels, key),

@@ -420,6 +420,8 @@ const MeasureEdges = Mount.makeStream(
       Effect.acquireRelease(
         Effect.sync(() => {
           const measure = () => {
+            // A hidden box has no size, and it keeps the edges it had.
+            if (viewport.clientWidth === 0) return;
             Queue.offerUnsafe(queue, edgesOf(viewport));
           };
           const resizes = new ResizeObserver(measure);

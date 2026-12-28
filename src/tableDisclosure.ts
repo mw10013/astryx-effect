@@ -231,16 +231,14 @@ export const panelToggle = <M>(
   h: Html.H<M>,
   options: {
     readonly isOpen: boolean;
-    readonly density: keyof typeof chevronOffsetStyles;
     readonly rowLabel: string | undefined;
     readonly panelId: string;
     readonly onToggle: M;
   },
 ) =>
   withStyleX(elementOf(h, "button"), [
-    focusOutlineStyles.focusVisible,
     expansionStyles.chevronButton,
-    chevronOffsetStyles[options.density],
+    chevronOffsetStyles.button,
   ])
     .attr("type", "button")
     .attr("data-expansion-toggle", "")

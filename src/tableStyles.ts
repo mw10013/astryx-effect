@@ -72,6 +72,13 @@ export const tableStyles = stylex.create({
     "--_table-cell-word-break": "break-word",
     "--_table-header-white-space": "normal",
   },
+  /** Columns as wide as their content, for a table drawn by hand. */
+  autoLayout: {
+    tableLayout: "auto",
+    wordBreak: "normal",
+    "--_table-cell-word-break": "normal",
+    "--_table-header-white-space": "nowrap",
+  },
   base: {
     fontFamily: "inherit",
     color: colorVars["--color-text-primary"],
@@ -815,14 +822,8 @@ export const chevronCellStyles = stylex.create({
 
 // Copied from Astryx 0.7.35 `Table/plugins/rowExpansion/useTableRowExpansion.tsx`.
 export const chevronOffsetStyles = stylex.create({
-  compact: {
-    marginInlineStart: `calc((${EXPANSION_COLUMN} - ${CHEVRON_SIZE}) / 2 - ${spacingVars["--spacing-2"]})`,
-  },
-  balanced: {
-    marginInlineStart: `calc((${EXPANSION_COLUMN} - ${CHEVRON_SIZE}) / 2 - ${spacingVars["--spacing-3"]})`,
-  },
-  spacious: {
-    marginInlineStart: `calc((${EXPANSION_COLUMN} - ${CHEVRON_SIZE}) / 2 - ${spacingVars["--spacing-4"]})`,
+  button: {
+    marginInlineStart: `calc((${EXPANSION_COLUMN} - ${CHEVRON_SIZE}) / 2)`,
   },
 });
 
