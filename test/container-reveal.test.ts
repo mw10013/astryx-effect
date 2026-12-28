@@ -12,7 +12,6 @@ const open = async (options?: BrowserContextOptions) => {
   return page;
 };
 
-/** Once every transition has ended. */
 const looks = async (page: Page, name: string, part = "content") => {
   await page.evaluate(async () => {
     await new Promise(requestAnimationFrame);
@@ -29,7 +28,6 @@ const looks = async (page: Page, name: string, part = "content") => {
 const SHOWN = "1 static";
 const HIDDEN = "0 absolute";
 
-/** Points at the row's empty end. */
 const hover = (page: Page, name: string) =>
   page.locator(`[data-row="${name}"]`).hover({ position: { x: 900, y: 20 } });
 

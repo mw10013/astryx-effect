@@ -29,10 +29,8 @@ export const ACTION: Record<Action, ActionLook> = {
 
 export const ROW_ACTIONS = Action.literals;
 
-/** All that a stacked row has room for. */
 export const STACKED_ROW_ACTIONS: readonly Action[] = ["archive", "delete"];
 
-/** The actions on a whole thread; a reply answers one message. */
 export const THREAD_ACTIONS: readonly Action[] = ["archive", "move", "delete"];
 
 const styles = stylex.create({
@@ -41,7 +39,6 @@ const styles = stylex.create({
   },
 });
 
-/** An icon that points along the reading order. */
 export const DirectionalIcon = <M>(h: Html.H<M>, icon: Glyph) =>
   Icon(h, { icon, size: "sm", xstyle: styles.mirror });
 
@@ -50,7 +47,6 @@ export const ActionIcon = <M>(h: Html.H<M>, action: Action) =>
     ? DirectionalIcon(h, ACTION.reply.icon)
     : Icon(h, { icon: ACTION[action].icon, size: "sm" });
 
-/** What an action is about: one conversation, or `undefined`, the selection. */
 type Target = Conversation | undefined;
 
 const nameOf = (target: Target) =>

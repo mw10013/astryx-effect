@@ -30,7 +30,6 @@ import type { Conversation, Priority } from "./data.ts";
 
 export const Paperclip = svg(PaperclipSvg);
 
-/** Tokens for a thread's priority, unless it is normal, and its tags. */
 export const PRIORITY_TOKEN: Record<
   Priority,
   { readonly label: string; readonly color: TokenColor } | undefined
@@ -40,13 +39,10 @@ export const PRIORITY_TOKEN: Record<
   normal: undefined,
 };
 
-// A small `IconButton` is 28px wide, and `gap: 0.5` is 2px.
 const actionsWidth = (count: number) => count * 28 + (count - 1) * 2;
 
-/** The widest time, "Yesterday", after a paperclip and its gap. */
 const TIME_WIDTH = 76 + 16 + 4;
 
-/** A cell's inline padding, both sides, at `density: "balanced"`. */
 const CELL_INSET = 24;
 
 const styles = stylex.create({
@@ -54,18 +50,14 @@ const styles = stylex.create({
   claimCell: { flexBasis: "100%", flexShrink: 0 },
   // The paperclip would paint outside its squeezed box.
   time: { overflow: "hidden" },
-  // Only the preview gives way to the subject.
   subject: { flexShrink: 0, maxWidth: "100%" },
 });
 
-/** Each row reveals its actions once the pointer rests on it. */
 export const ROW_REVEAL = containerReveal({ hoverDelay: 90 });
 
 interface ColumnOptions<M> {
-  /** Sender over subject in one column, for a list too narrow for more. */
   readonly isStacked: boolean;
   readonly hasTags: boolean;
-  /** Without a hover the actions always show, beside the time. */
   readonly isTouch: boolean;
   readonly onAction: (action: Action, conversation: Conversation) => M;
 }

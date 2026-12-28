@@ -48,14 +48,12 @@ const X = svg(XSvg);
 
 const MESSAGE_GAP = 3;
 
-/** The widest a message's prose runs, however wide the pane. */
 const MESSAGE_WIDTH = 680;
 
 const styles = stylex.create({
   gutter: { flexShrink: 0 },
 });
 
-/** The avatar's column, so what follows lines up with the sender's name. */
 const gutter = <M>(h: Html.H<M>) =>
   VStack(h, { width: resolveAvatarSize("md"), xstyle: styles.gutter });
 
@@ -66,14 +64,12 @@ const ThreadHistoryMessage = UiSchema.TaggedEnum({
   ClosedLightbox: {},
 });
 
-/** One thread's messages. Key it by the thread, so each opens at its newest. */
 const ThreadHistory = Html.component({
   name: "TableInboxThread",
   props: Schema.Struct({ conversationId: Schema.String }),
   model: Schema.Struct({
     openMessages: Schema.Array(Schema.String),
     isLightboxOpen: Schema.Boolean,
-    /** Whose attachments the lightbox shows, kept while it closes. */
     lightboxMessageId: Schema.NullOr(Schema.String),
     lightboxIndex: Schema.Number,
   }),
@@ -209,7 +205,6 @@ export const BackToInbox = Html.ref("TableInbox.back", "button");
 
 export interface ConversationPaneOptions<M> {
   readonly conversation: Conversation;
-  /** In place of the list, rather than beside it. */
   readonly isFullWidth: boolean;
   readonly onClose: M;
   readonly onAction: (action: Action) => M;
@@ -272,9 +267,7 @@ export const ConversationPane = <M>(
           }).children(subject),
         ),
       ]
-    : // The heading has no padding of its own to reach the 24px line below it,
-      // and the close button has.
-      VStack(h, {
+    : VStack(h, {
         paddingBlockStart: 4,
         paddingInlineStart: 3,
         paddingInlineEnd: 2,

@@ -167,7 +167,6 @@ const styles = stylex.create({
 const asXstyle = (style: stylex.StyleXArray<unknown>) =>
   style as stylex.StyleXStyles;
 
-/** What drives a container's reveal, with `useContainerReveal`'s names. */
 export interface ContainerRevealOptions {
   /**
    * Milliseconds the pointer rests on the container before its content shows,
@@ -183,7 +182,6 @@ export interface ContainerRevealOptions {
   readonly forceState?: "active" | "inactive" | undefined;
 }
 
-/** How one element answers its container. */
 export interface RevealedContentOptions {
   /**
    * Shows the content at rest and hides it on hover, for what the revealed
@@ -199,7 +197,6 @@ export interface RevealedContentOptions {
   readonly forceVisibility?: "shown" | "hidden" | undefined;
 }
 
-/** The styles of an element whose hover or focus reveals its content. */
 export const containerReveal = ({
   hoverDelay = 0,
   forceState,
@@ -211,7 +208,6 @@ export const containerReveal = ({
     forceState === "active" && styles.stateActive,
   ]);
 
-/** The styles of the content that its container reveals, or hides. */
 export const revealedContent = ({
   isRevealInverted = false,
   isLayoutPreserved = false,

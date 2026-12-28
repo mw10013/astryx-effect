@@ -70,30 +70,19 @@ const SquarePen = svg(SquarePenSvg);
 
 const CategoryTabs = makeTabList({ value: Category });
 
-// Every breakpoint is a width of the page's own box or its list, not of the
-// window, so the page also fits in a frame.
-
-/** Below it the pane takes the list's place. */
 const SINGLE_SURFACE_BELOW = 900;
-/** Below it the list's rows stack the sender over the subject. */
 const STACK_ROWS_BELOW = 560;
-/** Below it the list drops its tags. */
 const DROP_TAGS_BELOW = 900;
 
 const LIST_MIN_WIDTH = 300;
 const PANE_MIN_WIDTH = 440;
 
-/** The tab strip's height, so the bar in its place doesn't move the table. */
 const SELECTION_BAR_HEIGHT = 37;
 
-/** The unread dot, on the page's 16px line. */
 const STATUS_WIDTH = 36;
 
 const styles = stylex.create({
-  // Focus lands here after a press removes the control pressed. It is no tab
-  // stop, so it draws no ring.
   focusTarget: { outlineStyle: "none" },
-  // The table's head sits on the header's line.
   tableContent: { paddingBlockStart: 0, paddingBlockEnd: 0 },
   selectionBar: {
     borderRadius: radiusVars["--radius-element"],
@@ -116,20 +105,16 @@ const ConversationRow = Html.ref("TableInbox.row", "tr");
 
 const TableInboxModel = Schema.Struct({
   category: Category,
-  /** The thread the user opened. */
   chosenId: Schema.NullOr(Schema.String),
   isPaneClosed: Schema.Boolean,
   selectedKeys: Schema.Array(Schema.String),
-  /** The page's and the list's widths, `null` until the browser measures them. */
   surfaceWidth: Schema.NullOr(Schema.Number),
   listWidth: Schema.NullOr(Schema.Number),
-  /** The width the user gave the pane, `null` for two thirds of the page. */
   paneWidth: Schema.NullOr(Schema.Number),
   isTouch: Schema.Boolean,
   isComposerOpen: Schema.Boolean,
   draft: Draft,
   isDeletionOpen: Schema.Boolean,
-  /** The conversation to delete, or `null` for the selected ones. */
   deletionId: Schema.NullOr(Schema.String),
 });
 type TableInboxModel = typeof TableInboxModel.Type;
@@ -140,7 +125,6 @@ const TableInboxMessage = UiSchema.TaggedEnum({
   PickedCategory: { category: Category },
   PressedConversation: { id: Schema.String },
   ClosedConversation: { id: Schema.String },
-  /** `id` is `null` for the selected conversations. */
   PressedAction: { action: Action, id: Schema.NullOr(Schema.String) },
   PressedReply: { id: Schema.String, isReplyAll: Schema.Boolean },
   ChangedSelection: { selectedKeys: Schema.Array(Schema.String) },
@@ -162,10 +146,6 @@ const isBelow = (width: number | null, limit: number) =>
 const isSingleSurface = ({ surfaceWidth }: TableInboxModel) =>
   isBelow(surfaceWidth, SINGLE_SURFACE_BELOW);
 
-/**
- * The thread in the pane: the one chosen while its tab shows it, else the
- * first, but for a page with room for the list alone.
- */
 const openConversation = (model: TableInboxModel) => {
   if (model.isPaneClosed) return undefined;
   const visible = conversationsIn(model.category);
@@ -344,7 +324,6 @@ export const TableInbox = Html.component({
         ),
       );
 
-    // Taller than the strip it replaces, it runs up into the title's padding.
     const selectionBar = VStack(h, {
       height: SELECTION_BAR_HEIGHT,
       vAlign: "end",
@@ -470,7 +449,6 @@ export const TableInbox = Html.component({
       height: "fill",
       header: LayoutHeader(
         h,
-        // Elsewhere the tab strip draws the line.
         { hasDivider: isPaneFullWidth, padding: 0 },
         VStack(h).children(
           titleRow,

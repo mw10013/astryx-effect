@@ -8,7 +8,6 @@ import type { Renderers } from "#parity/astryx.ts";
 import type { NodeOf } from "#parity/cases.ts";
 import { loose } from "#parity/shared/astryx.ts";
 
-/** The hook, typed to take a case's options, with optional ones `undefined`. */
 const useReveal = useContainerReveal as () => Readonly<
   Record<
     "getContainerProps" | "getContentRevealProps",

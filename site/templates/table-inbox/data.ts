@@ -2,10 +2,6 @@ import * as Schema from "effect/Schema";
 
 export type Priority = "urgent" | "high" | "normal";
 
-/**
- * Where a thread stands, which is also its tab. `inbox` means nothing more has
- * happened to it, but the Inbox tab shows every thread.
- */
 export const Category = Schema.Literals([
   "inbox",
   "escalations",
@@ -36,7 +32,6 @@ export interface Conversation {
   readonly subject: string;
   readonly preview: string;
   readonly tags: readonly string[];
-  /** The row's short form; the pane shows `receivedFull`. */
   readonly receivedAt: string;
   readonly receivedFull: string;
   readonly isUnread: boolean;
@@ -372,7 +367,6 @@ export const CATEGORIES: readonly {
   { value: "resolved", label: "Resolved", unread: unreadIn("resolved") },
 ];
 
-/** The thread oldest first; its newest message is the conversation's own. */
 export const threadMessages = (
   conversation: Conversation,
 ): readonly ThreadMessage[] => [

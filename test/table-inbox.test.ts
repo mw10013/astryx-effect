@@ -11,7 +11,6 @@ const PHONE = {
   isMobile: true,
 };
 
-/** Runs `use` on the open page, which must log no error. */
 const inbox = async (
   options: BrowserContextOptions,
   use: (page: Page) => Promise<void>,

@@ -34,17 +34,14 @@ const Send = svg(SendSvg);
 const Trash2 = svg(Trash2Svg);
 const X = svg(XSvg);
 
-/** Someone to write to: `value` is the address, `label` the name. */
 type Person = typeof Combobox.ComboboxItem.Type;
 const People = Schema.Array(Combobox.ComboboxItem);
 
 export const Draft = Schema.Struct({
-  /** The thread it replies to. */
   conversationId: Schema.NullOr(Schema.String),
   to: People,
   cc: People,
   bcc: People,
-  /** Whether the user asked for the field, which stays once it empties. */
   hasCc: Schema.Boolean,
   hasBcc: Schema.Boolean,
   subject: Schema.String,
@@ -63,14 +60,8 @@ export const EMPTY_DRAFT: Draft = {
   body: "",
 };
 
-/** The team's own addresses, which a reply never goes to. */
 const OUR_DOMAIN = "@support.example";
 
-/**
- * The reply to `conversation`: to its newest message's sender or, for a reply
- * to all, to every customer who wrote in it. It keeps what `draft` holds for
- * the same thread, and nothing of another's.
- */
 export const replyTo = (
   draft: Draft,
   conversation: Conversation,
@@ -106,7 +97,6 @@ const FIELD_LABEL: Record<PeopleField, string> = {
   bcc: "Bcc",
 };
 
-/** The people a field offers, and "Create" for typed text that names none. */
 const suggestions = (picked: readonly Person[], typed: string) => {
   const known = [
     ...DIRECTORY,
@@ -153,10 +143,6 @@ const ComposerEvents = UiSchema.TaggedEnum({
   Discarded: {},
 });
 
-/**
- * The compose sheet. It is not modal, so the inbox behind it can be read and
- * used while writing, and only Escape and its buttons close it.
- */
 export const Composer = Html.component({
   name: "TableInboxComposer",
   props: Schema.Struct({ isOpen: Schema.Boolean, draft: Draft }),
