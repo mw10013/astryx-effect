@@ -107,6 +107,7 @@ const PORTS = [
       "stickyColumns",
       "rowPress",
       "getRowXstyle",
+      "getRowRef",
       "getContextMenuActions",
       "columnResize",
       "columnSettings",

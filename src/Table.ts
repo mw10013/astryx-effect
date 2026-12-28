@@ -31,6 +31,7 @@ import type * as Types from "effect/Types";
 import type * as Html from "effect/ui/html/Html";
 import * as KitCollapsible from "effect/ui/kit/Collapsible";
 import * as KitVirtualList from "effect/ui/kit/VirtualList";
+import type * as Renderer from "effect/ui/Renderer";
 import type * as View from "effect/ui/View";
 
 import { CheckboxInput } from "./CheckboxInput.ts";
@@ -280,6 +281,13 @@ export interface TableProps<
   /** StyleX styles for one body row, merged after its own. */
   readonly getRowXstyle?:
     | ((item: T, state: TableRowState) => stylex.StyleXStyles | undefined)
+    | undefined;
+  /**
+   * A body row's own ref, such as `Row.at(item.id)`, for an `HtmlCommand` that
+   * focuses or scrolls to it. Focus needs a grid, whose rows take it.
+   */
+  readonly getRowRef?:
+    | ((item: T) => Renderer.Ref<HTMLTableRowElement>)
     | undefined;
   readonly sortable?: TableSortable<M> | undefined;
   readonly filtering?: TableFiltering<M> | undefined;
@@ -880,7 +888,7 @@ export const Table = <M, T extends object, R = never>(
     const isCurrent =
       rowPress !== undefined && (rowPress.currentKey ?? null) === key;
     const hasOpenPanel = row.isPanelOpen === true;
-    return drawRow(h, look, {
+    const element = drawRow(h, look, {
       isBody: true,
       parity: row.parity,
       isSelected,
@@ -910,6 +918,8 @@ export const Table = <M, T extends object, R = never>(
               : "false"
           : undefined,
       );
+    const ref = props.getRowRef?.(row.item);
+    return ref === undefined ? element : element.ref(ref);
   };
 
   type Spans = readonly TableColumnSpan<DrawnColumn<T, M, R>>[];

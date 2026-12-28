@@ -47,6 +47,7 @@ type TableFeature =
   | "stickyColumns"
   | "virtualization"
   | "getRowXstyle"
+  | "getRowRef"
   | "getContextMenuActions"
   | "columnResize"
   | "columnSettings"

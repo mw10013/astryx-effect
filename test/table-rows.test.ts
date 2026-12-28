@@ -248,6 +248,16 @@ describe("Table rows", () => {
     await page.close();
   }, 60_000);
 
+  for (const windowed of ["", "&windowed"]) {
+    it(`focuses a row${windowed === "" ? "" : ", windowed,"} by the caller's ref, and the arrows go on from it`, async () => {
+      const page = await open(`grid&groups&panels${windowed}`);
+      await page.getByRole("button", { name: "Focus Task 4" }).click();
+      await focusSettles(page, "item:t4");
+      await press(page, "ArrowDown", "item:t7");
+      await page.close();
+    }, 60_000);
+  }
+
   it("mirrors Left and Right in a right-to-left page", async () => {
     const page = await open("grid&tree&rtl");
     await page.locator("tbody tr[tabindex='0']").focus();
