@@ -369,6 +369,11 @@ const PORTS = [
     args: "unknown",
   },
   {
+    name: "CollapsibleGroup",
+    file: "CollapsibleGroup.ts",
+    lookProps: "CollapsibleGroupLookProps",
+  },
+  {
     name: "ToggleButtonGroup",
     file: "ToggleButtonGroup.ts",
     lookProps: "ToggleButtonGroupLookProps",

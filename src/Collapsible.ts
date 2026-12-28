@@ -13,12 +13,12 @@
  * `disabled`, as the kit makes it, where Astryx keeps it focusable with
  * `aria-disabled`.
  *
- * Left out: `CollapsibleGroup` and its density and dividers; the open and
- * close animation; the panel is in the page only while open, as the kit
- * draws it, where Astryx hides it with `display: none`.
+ * Left out: the open and close animation; the panel is in the page only while
+ * open, as the kit draws it, where Astryx hides it with `display: none`.
  */
 
 import {
+  borderVars,
   colorVars,
   durationVars,
   easeVars,
@@ -32,11 +32,14 @@ import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOv
 import * as stylex from "@stylexjs/stylex";
 import type * as Types from "effect/Types";
 import type * as Html from "effect/ui/html/Html";
+import type * as KitAccordion from "effect/ui/kit/Accordion";
 import * as KitCollapsible from "effect/ui/kit/Collapsible";
 import type * as View from "effect/ui/View";
 
+import type { HeadingElement, HeadingLevel } from "./Heading.ts";
 import { Icon } from "./Icon.ts";
 import {
+  type ElementOf,
   elementOf,
   type OmittedProps,
   sharedOmissions,
@@ -124,7 +127,30 @@ const styles = stylex.create({
     lineHeight: typeScaleVars["--text-body-leading"],
     color: colorVars["--color-text-primary"],
   },
+  divided: {
+    borderBlockStartWidth: {
+      default: borderVars["--border-width"],
+      ":first-child": "0",
+    },
+    borderBlockStartStyle: "solid",
+    borderBlockStartColor: colorVars["--color-border"],
+  },
 });
+
+// Copied from Astryx 0.7.35 `Collapsible/Collapsible.tsx`: its
+// `densityStyles`.
+const triggerDensity = stylex.create({
+  compact: { paddingBlock: spacingVars["--spacing-1"] },
+  balanced: { paddingBlock: spacingVars["--spacing-2"] },
+  spacious: { paddingBlock: spacingVars["--spacing-3"] },
+});
+const contentDensity = stylex.create({
+  compact: { paddingBlockEnd: spacingVars["--spacing-1"] },
+  balanced: { paddingBlockEnd: spacingVars["--spacing-2"] },
+  spacious: { paddingBlockEnd: spacingVars["--spacing-3"] },
+});
+
+export type CollapsibleDensity = keyof typeof triggerDensity;
 
 /** The props that draw the collapsible, with Astryx's names and values. */
 export interface CollapsibleLookProps<M, R = never> {
@@ -159,7 +185,7 @@ export const CollapsibleOmittedProps = {
   onOpenChange: { rule: "kit-owns-it", reason: "The kit's `Toggled` event." },
   value: {
     rule: "out-of-scope",
-    reason: "`CollapsibleGroup`'s coordination, which no caller draws.",
+    reason: "An item of a group is `CollapsibleGroupItem`, which takes it.",
   },
   animatedLayout: {
     rule: "react-runtime",
@@ -170,79 +196,101 @@ export const CollapsibleOmittedProps = {
   style: sharedOmissions.style,
 } satisfies OmittedProps;
 
+type CollapsibleParts = Pick<
+  Parameters<Parameters<typeof KitAccordion.AccordionItem>[1]["view"]>[0],
+  "root" | "trigger" | "panel" | "open" | "disabled"
+>;
+
+export const drawCollapsible = <M, R>(
+  h: Html.H<M>,
+  parts: CollapsibleParts,
+  look: CollapsibleLookProps<M, R> & {
+    readonly density?: CollapsibleDensity | undefined;
+    readonly isDivided?: boolean | undefined;
+    readonly header?: ElementOf<M, HeadingElement<HeadingLevel>> | undefined;
+  },
+) => {
+  const position = look.chevronPosition ?? "end";
+  const isStart = position === "start";
+  const { density } = look;
+  const isDivided = look.isDivided === true;
+  const isOpen = parts.open;
+  const isDisabled = parts.disabled;
+  const chevron = Icon(h, {
+    icon: isStart ? "chevronRight" : "chevronDown",
+    color: "secondary",
+    xstyle: [
+      styles.chevron,
+      isStart && styles.chevronStart,
+      isStart
+        ? isOpen
+          ? styles.chevronStartOpen
+          : styles.chevronStartClosed
+        : isOpen
+          ? styles.chevronOpen
+          : styles.chevronClosed,
+    ],
+    size: "sm",
+  });
+  const trigger = parts
+    .trigger(
+      withStyleX(
+        withThemeProps(elementOf(h, "button"), "collapsible-trigger", {
+          density,
+          chevronPosition: position,
+          open: isOpen ? "open" : undefined,
+          disabled: isDisabled ? "disabled" : undefined,
+        }),
+        [
+          focusOutlineStyles.focusVisible,
+          styles.trigger,
+          density !== undefined && triggerDensity[density],
+          !isDisabled && interactionOverlayStyles.pressedBackgroundColor,
+          isDisabled && styles.triggerDisabled,
+        ],
+      ),
+    )
+    .children(
+      isStart ? chevron : null,
+      withStyleX(elementOf(h, "span"), styles.triggerLabel).children(
+        look.trigger,
+      ),
+      isStart ? null : chevron,
+    );
+  return parts
+    .root(
+      withStyleX(
+        withThemeProps(elementOf(h, "div"), "collapsible", {
+          density,
+          divided: isDivided ? "divided" : undefined,
+        }),
+        [styles.root, isDivided && styles.divided, look.xstyle],
+      ),
+    )
+    .children(
+      look.header?.children(trigger) ?? trigger,
+      parts
+        .panel(
+          withStyleX(
+            withThemeProps(elementOf(h, "div"), "collapsible-content", {
+              density,
+              open: isOpen ? "open" : undefined,
+            }),
+            [styles.content, density !== undefined && contentDensity[density]],
+          ),
+        )
+        ?.children(h.div(look.children)) ?? null,
+    );
+};
+
 /** The kit's `Collapsible` with Astryx's look: the trigger row, then the panel. */
 export const Collapsible = <M, R = never>(
   h: Html.H<M>,
   props: CollapsibleProps<M, R>,
-): View.Child<M, Types.NoInfer<R>> => {
-  const position = props.chevronPosition ?? "end";
-  const isStart = position === "start";
-  return KitCollapsible.Collapsible(h, {
+): View.Child<M, Types.NoInfer<R>> =>
+  KitCollapsible.Collapsible(h, {
     key: props.key,
     props: props.props,
     onEmit: props.onEmit,
-    view: (collapsible) => {
-      const isOpen = collapsible.open;
-      const isDisabled = collapsible.disabled;
-      const chevron = Icon(h, {
-        icon: isStart ? "chevronRight" : "chevronDown",
-        color: "secondary",
-        xstyle: [
-          styles.chevron,
-          isStart && styles.chevronStart,
-          isStart
-            ? isOpen
-              ? styles.chevronStartOpen
-              : styles.chevronStartClosed
-            : isOpen
-              ? styles.chevronOpen
-              : styles.chevronClosed,
-        ],
-        size: "sm",
-      });
-      return collapsible
-        .root(
-          withStyleX(withThemeProps(elementOf(h, "div"), "collapsible", {}), [
-            styles.root,
-            props.xstyle,
-          ]),
-        )
-        .children(
-          collapsible
-            .trigger(
-              withStyleX(
-                withThemeProps(elementOf(h, "button"), "collapsible-trigger", {
-                  chevronPosition: position,
-                  open: isOpen ? "open" : undefined,
-                  disabled: isDisabled ? "disabled" : undefined,
-                }),
-                [
-                  focusOutlineStyles.focusVisible,
-                  styles.trigger,
-                  !isDisabled &&
-                    interactionOverlayStyles.pressedBackgroundColor,
-                  isDisabled && styles.triggerDisabled,
-                ],
-              ),
-            )
-            .children(
-              isStart ? chevron : null,
-              withStyleX(elementOf(h, "span"), styles.triggerLabel).children(
-                props.trigger,
-              ),
-              isStart ? null : chevron,
-            ),
-          collapsible
-            .panel(
-              withStyleX(
-                withThemeProps(elementOf(h, "div"), "collapsible-content", {
-                  open: isOpen ? "open" : undefined,
-                }),
-                styles.content,
-              ),
-            )
-            ?.children(h.div(props.children)) ?? null,
-        );
-    },
+    view: (collapsible) => drawCollapsible(h, collapsible, props),
   });
-};

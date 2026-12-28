@@ -90,6 +90,13 @@ const styles = stylex.create({
     overflowX: "hidden",
     overscrollBehavior: "contain",
   },
+  // Not Astryx's: a `Menubar` that moves to its next menu shows it at once.
+  popoverInMenubar: {
+    animationIterationCount: {
+      default: 1,
+      ':is([data-instant="group"] > *)': 0,
+    },
+  },
   popoverMatchTrigger: {
     minWidth: stylex.firstThatWorks(
       `min(var(--anchor-width), ${layerViewportInset.maxInlineSize})`,
@@ -198,7 +205,7 @@ export const DropdownMenu = <M, R = never>(
 
 /**
  * `DropdownMenu` with its rows at `size`, for a port whose menu takes a size,
- * such as `BreadcrumbItem`'s `menuSize`.
+ * such as `BreadcrumbItem`'s `menuSize` or a `Menubar`.
  */
 export const dropdownMenuOfSize = <M, R = never>(
   h: Html.H<M>,
@@ -231,6 +238,7 @@ export const dropdownMenuOfSize = <M, R = never>(
               popoverStyles.contentWrapper,
               popoverStyles.surface,
               POPOVER_ENTRANCE[menu.side],
+              styles.popoverInMenubar,
               props.menuWidth === undefined
                 ? styles.popoverMatchTrigger
                 : styles.popoverCustomWidth(cssSize(props.menuWidth)),

@@ -1,0 +1,87 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Menubar</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { Button } from "../../src/Button.ts";
+      import { DropdownMenu } from "../../src/DropdownMenu.ts";
+      import { Menubar } from "../../src/Menubar.ts";
+      import { mount } from "../mount.ts";
+
+      const Message = UiSchema.TaggedEnum({
+        RequestedOpen: { menu: Schema.String },
+        RequestedClose: { menu: Schema.String },
+        Picked: { value: Schema.String },
+      });
+
+      const MENUS = [
+        { label: "File", items: ["New", "Save"] },
+        { label: "Edit", items: ["Undo", "Redo"] },
+      ];
+
+      const Page = Html.component({
+        name: "Page",
+        model: Schema.Struct({
+          open: Schema.NullOr(Schema.String),
+          picked: Schema.String,
+        }),
+        message: Message,
+      }).make({
+        init: () => ({ open: null, picked: "" }),
+        update: {
+          RequestedOpen: ($, { menu }) => $.evolve({ open: menu }),
+          RequestedClose: ($, { menu }) =>
+            $.model.open === menu ? $.evolve({ open: null }) : $.model,
+          Picked: ($, { value }) => $.evolve({ picked: value }),
+        },
+        view: (h, model) => {
+          const menu = (label, items) => ({
+            props: {
+              open: model.open === label,
+              items: items.map((value) => ({ value, label: value })),
+            },
+            onEmit: {
+              RequestedOpen: () => Message.RequestedOpen({ menu: label }),
+              RequestedClose: () => Message.RequestedClose({ menu: label }),
+              Picked: ({ value }) => Message.Picked({ value }),
+              Highlighted: () => undefined,
+              RequestedQuery: () => undefined,
+              Settled: () => undefined,
+            },
+          });
+          return h.div.children(
+            Menubar(
+              h,
+              { label: "Editor", props: {} },
+              MENUS.map(({ label, items }) => ({
+                label,
+                ...menu(label, items),
+              })),
+            ),
+            DropdownMenu(h, {
+              ...menu("Actions", ["New", "Save"]),
+              renderTrigger: ({ trigger }) =>
+                Button(h, {
+                  label: "Actions",
+                  element: trigger({ element: h.button }),
+                }),
+            }),
+            h.output.children(model.picked),
+          );
+        },
+      });
+      mount(Page);
+    </script>
+  </body>
+</html>
