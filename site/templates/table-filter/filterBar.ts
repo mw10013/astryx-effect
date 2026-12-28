@@ -183,7 +183,8 @@ const quoteFilter = (h: Html.H<Message>, model: Model, place: Place) => {
 const filterControls = (h: Html.H<Message>, model: Model, place: Place) => {
   const { filters } = model;
   const isUpcoming = filters.some((filter) => Equal.equals(filter, UPCOMING));
-  const [priority = null] = pickedValues(filters, "priority");
+  const priorities = pickedValues(filters, "priority");
+  const [priority = null] = priorities;
   return [
     {
       value: "upcoming",
@@ -248,7 +249,8 @@ const filterControls = (h: Html.H<Message>, model: Model, place: Place) => {
         isLabelHidden: true,
         size: "sm",
         hasClear: true,
-        renderValue: ({ label, value }) => `Priority is ${label ?? value}`,
+        renderValue: ({ label, value }) =>
+          `Priority is ${label ?? value}${priorities.length > 1 ? `, +${String(priorities.length - 1)}` : ""}`,
         controlXstyle: priority === null ? undefined : styles.filled,
         props: {
           value: priority,
@@ -274,6 +276,9 @@ const filterControls = (h: Html.H<Message>, model: Model, place: Place) => {
     { value: "quote", content: quoteFilter(h, model, place) },
   ];
 };
+
+/** Upcoming, the lists, priority and quote. */
+export const FILTER_COUNT = LIST_FILTERS.length + 3;
 
 const foldedLabel = (count: number) =>
   `${String(count)} more ${count === 1 ? "filter" : "filters"}`;
@@ -313,7 +318,11 @@ const foldedButton = (
     return Button(h, {
       ...look,
       onPress: Message.OpenedLayer({ layer: "folded" }),
-    }).attrs({ "aria-label": label, "aria-haspopup": "dialog" });
+    }).attrs({
+      "aria-label": label,
+      "aria-haspopup": "dialog",
+      "aria-expanded": isFoldedOpen(model) ? "true" : "false",
+    });
   return Popover(h, {
     key: "folded",
     label,
@@ -322,7 +331,7 @@ const foldedButton = (
     onEmit: {
       RequestedOpen: () => Message.OpenedLayer({ layer: "folded" }),
       RequestedClose: () => Message.OpenedLayer({ layer: null }),
-      Settled: () => undefined,
+      Settled: ({ open }) => (open ? undefined : Message.SettledFolded()),
     },
     view: ({ trigger }) =>
       Button(h, {
@@ -344,12 +353,15 @@ export const foldedFiltersSheet = (h: Html.H<Message>, model: Model) =>
       onEmit: {
         RequestedOpen: () => undefined,
         RequestedClose: () => Message.OpenedLayer({ layer: null }),
-        Settled: () => undefined,
+        Settled: ({ open }) => (open ? undefined : Message.SettledFolded()),
         Snapped: () => undefined,
       },
     },
     () => foldedList(h, model, model.foldedFilters),
   );
+
+/** Drawn in another place in each bar, so the focus follows it. */
+export const SearchToggle = Html.ref("TableFilter.searchToggle", "button");
 
 export const advancedSearchToggle = (h: Html.H<Message>, isOn: boolean) => {
   const label = "Advanced search";
@@ -364,8 +376,8 @@ export const advancedSearchToggle = (h: Html.H<Message>, isOn: boolean) => {
         icon: Icon(h, { icon: SlidersHorizontal, size: "sm" }),
         tooltip: trigger,
         props: { pressed: isOn },
-        onToggle: ({ pressed }) =>
-          Message.ShowedBar({ bar: pressed ? "search" : "filters" }),
+        onToggle: ({ pressed }) => Message.ToggledSearch({ isOn: pressed }),
+        element: h.button.ref(SearchToggle),
       }),
   });
 };
@@ -405,6 +417,7 @@ export const filterBar = (
           behavior: "observeParent",
           gap: 2,
           minVisibleItems: model.isCompact ? 0 : 1,
+          maxVisibleItems: model.barLimit,
           overflowRenderer: (values) => foldedButton(h, model, values),
           onEmit: ({ hidden }) => Message.FoldedFilters({ values: hidden }),
         },

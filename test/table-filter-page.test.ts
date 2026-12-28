@@ -54,6 +54,23 @@ const focusIsOn = (page: Page, text: string) =>
     );
   }, text);
 
+const focusIsIn = async (page: Page) => {
+  assert.notStrictEqual(
+    await page.evaluate(() => document.activeElement?.tagName),
+    "BODY",
+    "the focus is not lost",
+  );
+};
+
+const rowsPass = (page: Page, count: number) =>
+  page.waitForFunction(
+    (least) =>
+      [...document.querySelectorAll("tr")].filter((row) =>
+        /SJ-\d/u.test(row.textContent),
+      ).length > least,
+    count,
+  );
+
 const headings = async (page: Page) =>
   (await page.getByRole("columnheader").allTextContents())
     .map(
@@ -336,6 +353,160 @@ describe("Filtered jobs", () => {
       id,
     );
     assert.strictEqual(await overflow(page), 0);
+    await page.close();
+  }, 60_000);
+
+  it("keeps a filter in place while it is used, on a bar with no room to spare", async () => {
+    const page = await open(1280);
+    await page.getByRole("button", { name: /Quote filter/u }).click();
+    const thumb = page.getByRole("slider").first();
+    await thumb.focus();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await page.waitForTimeout(500);
+    assert.isTrue(
+      await thumb.evaluate((element) => element === document.activeElement),
+      "the thumb keeps the focus",
+    );
+    await page.getByRole("button", { name: "Done" }).click();
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    await page.waitForTimeout(300);
+    assert.isTrue(
+      await page
+        .getByRole("button", { name: /Quote filter.*over \$200/u })
+        .isVisible(),
+    );
+    await focusIsIn(page);
+    await page.close();
+  }, 60_000);
+
+  it("keeps the focus when the last folded filter fits again", async () => {
+    const page = await open(1240);
+    const priority = page.getByRole("combobox", { name: /Priority filter/u });
+    if (!(await priority.isVisible())) {
+      await page.getByRole("button", { name: /more filter/u }).click();
+    }
+    await priority.last().focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("option", { name: "Urgent" }).waitFor();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(500);
+    await focusIsIn(page);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(500);
+    await focusIsIn(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.waitForTimeout(500);
+    await focusIsIn(page);
+    await page.close();
+  }, 60_000);
+
+  it("loads more after a search is typed and cleared", async () => {
+    const page = await open();
+    await jobRows(page).last().scrollIntoViewIfNeeded();
+    const first = await jobRows(page).count();
+    await rowsPass(page, first);
+    const search = page.getByRole("textbox", { name: "Search jobs" });
+    await search.fill("ice");
+    await page.waitForTimeout(600);
+    await search.fill("");
+    await page.waitForTimeout(600);
+    const reset = await jobRows(page).count();
+    await jobRows(page).last().scrollIntoViewIfNeeded();
+    await rowsPass(page, reset);
+    await page.close();
+  }, 60_000);
+
+  it("keeps the focus on the search toggle, and off a search that is not drawn", async () => {
+    const page = await open();
+    await page.getByRole("textbox", { name: "Search jobs" }).fill("zzzz");
+    await page.getByText("No jobs match these filters").waitFor();
+    await button(page, "Advanced search").first().focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("combobox", { name: "Search jobs" }).waitFor();
+    await focusIsOn(page, "Advanced search");
+    await page
+      .getByRole("main")
+      .getByRole("button", { name: "Clear all" })
+      .click();
+    await focusIsOn(page, "Service jobs");
+    await button(page, "Advanced search").focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("textbox", { name: "Search jobs" }).waitFor();
+    await focusIsOn(page, "Advanced search");
+    await page.close();
+  }, 60_000);
+
+  it("keeps what is open when the window crosses to a phone and back", async () => {
+    const page = await open();
+    const options = page.getByRole("dialog", { name: "View options" });
+    const isInside = () =>
+      options.evaluate((element) => element.contains(document.activeElement));
+    await button(page, "View options").click();
+    await options.waitFor();
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.waitForTimeout(700);
+      assert.isTrue(await options.isVisible(), String(width));
+      assert.isTrue(await isInside(), `the focus at ${String(width)}`);
+    }
+    await page.keyboard.press("Escape");
+    await options.waitFor({ state: "detached" });
+
+    const id = await jobId(page, 1);
+    await jobRows(page).nth(1).focus();
+    await page.keyboard.press("Enter");
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.getByRole("dialog", { name: "Job details" }).waitFor();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const details = page.getByRole("complementary", { name: "Job details" });
+    await details.waitFor();
+    await page.waitForTimeout(700);
+    await focusIsIn(page);
+    assert.isTrue(await details.getByText(new RegExp(id, "u")).isVisible());
+    await page.close();
+  }, 60_000);
+
+  it("moves to another visit's details, and names a view on a phone", async () => {
+    const page = await open();
+    await jobRows(page).first().focus();
+    await page.keyboard.press("Enter");
+    const details = page.getByRole("complementary", { name: "Job details" });
+    const visit = details.getByRole("button", { name: /2026/u }).first();
+    await visit.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.activeElement?.tagName === "H2");
+    await page.setViewportSize({ width: 390, height: 900 });
+    await button(page, "Close details").click();
+    await page
+      .getByRole("dialog", { name: "Job details" })
+      .waitFor({ state: "hidden" });
+    await button(page, "Create saved view").click();
+    const form = page.getByRole("dialog", { name: "Create new saved view" });
+    await form.waitFor();
+    await page.waitForTimeout(500);
+    await page.keyboard.type("Mine");
+    assert.strictEqual(
+      await form.getByRole("textbox", { name: "Name" }).inputValue(),
+      "Mine",
+    );
+    await page.close();
+  }, 60_000);
+
+  it("sorts by the heading pressed", async () => {
+    const page = await open();
+    await page
+      .getByRole("columnheader", { name: /Quote/u })
+      .getByRole("button")
+      .first()
+      .click();
+    await page.waitForFunction(
+      () =>
+        [...document.querySelectorAll("th")]
+          .find((heading) => heading.textContent.includes("Quote"))
+          ?.getAttribute("aria-sort") === "ascending",
+    );
     await page.close();
   }, 60_000);
 });

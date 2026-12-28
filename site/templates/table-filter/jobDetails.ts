@@ -1,4 +1,5 @@
 import { stackItem } from "@astryxdesign/core/Stack/stackItem.stylex";
+import * as stylex from "@stylexjs/stylex";
 import { Badge } from "astryx-effect/Badge.ts";
 import { Button } from "astryx-effect/Button.ts";
 import { Divider } from "astryx-effect/Divider.ts";
@@ -12,7 +13,7 @@ import { Section } from "astryx-effect/Section.ts";
 import { StatusDot } from "astryx-effect/StatusDot.ts";
 import { Text } from "astryx-effect/Text.ts";
 import { VStack } from "astryx-effect/VStack.ts";
-import type * as Html from "effect/ui/html/Html";
+import * as Html from "effect/ui/html/Html";
 
 import {
   formatDate,
@@ -52,6 +53,12 @@ export const priorityDot = (h: Html.H<Message>, priority: Priority) =>
     isPulsing: priority === "urgent",
   });
 
+const styles = stylex.create({
+  title: { outlineStyle: "none" },
+});
+
+export const DetailsTitle = Html.ref("TableFilter.details", "h2");
+
 export const jobDetails = (
   h: Html.H<Message>,
   job: Job,
@@ -86,7 +93,10 @@ export const jobDetails = (
                 `${PRIORITY_LABEL[job.priority]} · ${job.id}`,
               ),
             ),
-            Heading(h, { level: 2 }).children(job.summary),
+            Heading(h, { level: 2, xstyle: styles.title })
+              .ref(DetailsTitle.at(isSheet ? "sheet" : "panel"))
+              .attr("tabindex", "-1")
+              .children(job.summary),
           ),
           IconButton(h, {
             label: "Close details",
@@ -154,7 +164,7 @@ export const jobDetails = (
                   labelLines: 2,
                   description: `${formatDate(visit.scheduledAt)} · ${visit.technician}`,
                   endContent: statusBadge(h, visit.status),
-                  onPress: Message.OpenedJob({ id: visit.id }),
+                  onPress: Message.PickedVisit({ id: visit.id }),
                 }).key(visit.id),
               ),
         ),

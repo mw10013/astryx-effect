@@ -335,7 +335,10 @@ export const viewOptionsButton = (h: Html.H<Message>, model: Model) => {
       ...TRIGGER,
       endContent,
       onPress: Message.OpenedLayer({ layer: "view" }),
-    }).attr("aria-haspopup", "dialog");
+    }).attrs({
+      "aria-haspopup": "dialog",
+      "aria-expanded": model.layer === "view" ? "true" : "false",
+    });
   return Popover(h, {
     key: "view-options",
     label: "View options",

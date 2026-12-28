@@ -55,11 +55,18 @@ import {
 
 import {
   advancedSearchToggle,
+  FILTER_COUNT,
   filterBar,
   foldedFiltersSheet,
   SearchInput,
+  SearchToggle,
 } from "./filterBar.ts";
-import { jobDetails, priorityDot, statusBadge } from "./jobDetails.ts";
+import {
+  DetailsTitle,
+  jobDetails,
+  priorityDot,
+  statusBadge,
+} from "./jobDetails.ts";
 import {
   formatMoney,
   formatScheduled,
@@ -154,6 +161,12 @@ const PageTitle = Html.ref("TableFilter.title", "h1");
 const focus = (ref: Parameters<typeof HtmlCommand.Focus.make>[0]["ref"]) =>
   HtmlCommand.Focus.make({ ref }).pipe(Command.asNoop);
 
+/** Focuses the page's title when `ref` isn't drawn. */
+const focusOr = (ref: Parameters<typeof HtmlCommand.Focus.make>[0]["ref"]) =>
+  HtmlCommand.Focus.make({ ref }).pipe(
+    Command.map(({ found }) => Message.Refocused({ isFound: found })),
+  );
+
 // Demo only: replace these sleeps with the requests that fetch the jobs.
 const Fetch = Command.make(
   "TableFilter.Fetch",
@@ -225,6 +238,9 @@ const bulkBar = (h: Html.H<Message>, ids: readonly string[]) =>
         Text(h, { type: "body" }).children(
           `${String(ids.length)} ${ids.length === 1 ? "job" : "jobs"} selected`,
         ),
+        Text(h, { type: "body", color: "secondary" })
+          .attr("aria-hidden", "true")
+          .children("•"),
         Button(h, {
           label: "Unselect All",
           variant: "ghost",
@@ -405,7 +421,8 @@ export const TableFilter = Html.component({
     collapsedGroups: [],
     savedViews: INITIAL_SAVED_VIEWS,
     activeViewId: null,
-    viewForm: null,
+    isViewFormOpen: false,
+    viewForm: { kind: "create", name: "" },
     createdViews: 0,
     selectedIds: [],
     detailsId: null,
@@ -433,7 +450,12 @@ export const TableFilter = Html.component({
         activeViewId: null,
       });
     return Message.match(message, {
-      ChangedSurface: ({ isCompact }) => $.evolve({ isCompact, layer: null }),
+      ChangedSurface: ({ isCompact }) => {
+        const changed = $.evolve({ isCompact });
+        return model.areDetailsOpen && model.isCompact && !isCompact
+          ? changed.run(focus(DetailsTitle.at("panel")))
+          : changed;
+      },
       Searched: ({ query }) => fetch({ query }),
       FilteredField: ({ field, filter: next }) =>
         filter([
@@ -453,7 +475,7 @@ export const TableFilter = Html.component({
           query: "",
           quoteDraft: null,
           activeViewId: null,
-        }).run(focus(SearchInput)),
+        }).run(focusOr(SearchInput)),
       FoldedFilters: ({ values }) =>
         $.evolve({
           foldedFilters: values,
@@ -463,8 +485,20 @@ export const TableFilter = Html.component({
               ? null
               : layer,
         }),
+      ToggledSearch: ({ isOn }) =>
+        $.evolve({ bar: isOn ? "search" : "filters", layer: null }).run(
+          focus(SearchToggle),
+        ),
       ShowedBar: ({ bar }) => $.evolve({ bar, layer: null }),
-      OpenedLayer: ({ layer }) => $.evolve({ layer }),
+      OpenedLayer: ({ layer }) =>
+        $.evolve({
+          layer,
+          barLimit: (limit) =>
+            layer === "folded" && limit === undefined
+              ? FILTER_COUNT - model.foldedFilters.length
+              : limit,
+        }),
+      SettledFolded: () => $.evolve({ barLimit: undefined }),
       PickedSection: ({ section }) => $.evolve({ viewSection: section }),
       ChangedView: ({ view }) => changeView(view),
       ToggledColumn: ({ column }) => {
@@ -490,6 +524,7 @@ export const TableFilter = Html.component({
       },
       OpenedViewForm: ({ kind }) =>
         $.evolve({
+          isViewFormOpen: true,
           viewForm: {
             kind,
             name:
@@ -502,15 +537,15 @@ export const TableFilter = Html.component({
           },
         }),
       NamedView: ({ name }) =>
-        $.evolve({ viewForm: (form) => form && { ...form, name } }),
-      ClosedViewForm: () => $.evolve({ viewForm: null }),
+        $.evolve({ viewForm: (form) => ({ ...form, name }) }),
+      ClosedViewForm: () => $.evolve({ isViewFormOpen: false }),
       SubmittedViewForm: () => {
         const { viewForm, activeViewId, filters, view } = model;
-        const name = viewForm?.name.trim() ?? "";
-        if (viewForm === null || name === "") return model;
+        const name = viewForm.name.trim();
+        if (name === "") return model;
         if (viewForm.kind === "edit")
           return $.evolve({
-            viewForm: null,
+            isViewFormOpen: false,
             savedViews: (views) =>
               views.map((saved) =>
                 saved.id === activeViewId ? { ...saved, name } : saved,
@@ -518,7 +553,7 @@ export const TableFilter = Html.component({
           });
         const id = `created-${String(model.createdViews + 1)}`;
         return $.evolve({
-          viewForm: null,
+          isViewFormOpen: false,
           createdViews: (count) => count + 1,
           savedViews: (views) => [...views, { id, name, filters, view }],
           activeViewId: id,
@@ -526,7 +561,7 @@ export const TableFilter = Html.component({
       },
       PressedDeleteView: () =>
         $.evolve({
-          viewForm: null,
+          isViewFormOpen: false,
           activeViewId: null,
           savedViews: (views) =>
             views.filter(({ id }) => id !== model.activeViewId),
@@ -537,20 +572,18 @@ export const TableFilter = Html.component({
       PressedUnselectAll: () =>
         $.evolve({ selectedIds: [] }).run(focus(SavedViewsButton)),
       OpenedJob: ({ id }) => $.evolve({ detailsId: id, areDetailsOpen: true }),
+      PickedVisit: ({ id }) =>
+        $.evolve({ detailsId: id }).run(
+          focus(DetailsTitle.at(model.isCompact ? "sheet" : "panel")),
+        ),
       ClosedJob: () => {
         const closed = $.evolve({ areDetailsOpen: false });
         // A sheet gives the focus back itself.
         return model.isCompact || model.detailsId === null
           ? closed
-          : closed.run(
-              HtmlCommand.Focus.make({ ref: JobRow.at(model.detailsId) }).pipe(
-                Command.map(({ found }) =>
-                  Message.FocusedRow({ isFound: found }),
-                ),
-              ),
-            );
+          : closed.run(focusOr(JobRow.at(model.detailsId)));
       },
-      FocusedRow: ({ isFound }) =>
+      Refocused: ({ isFound }) =>
         isFound ? model : $.evolve({}).run(focus(PageTitle)),
       ResizedDetails: ({ size }) => $.evolve({ detailsWidth: size }),
       RequestedMore: () =>

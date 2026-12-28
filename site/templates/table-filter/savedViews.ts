@@ -18,6 +18,7 @@ import { Tooltip } from "astryx-effect/Tooltip.ts";
 import { VStack } from "astryx-effect/VStack.ts";
 import * as Option from "effect/Option";
 import * as Html from "effect/ui/html/Html";
+import type * as Input from "effect/ui/kit/Input";
 import { Bookmark as BookmarkSvg, Pencil as PencilSvg } from "lucide-static";
 
 import { chipStyles } from "./look.ts";
@@ -182,9 +183,8 @@ const FORM_TEXT = {
 };
 
 export const savedViewForm = (h: Html.H<Message>, model: Model) => {
-  const { viewForm, isCompact } = model;
-  const kind = viewForm?.kind ?? "create";
-  const name = viewForm?.name ?? "";
+  const { isCompact } = model;
+  const { kind, name } = model.viewForm;
   const { title, subtitle } = FORM_TEXT[kind];
   const saved =
     kind === "edit"
@@ -195,32 +195,34 @@ export const savedViewForm = (h: Html.H<Message>, model: Model) => {
     variant: "primary",
     props: { disabled: name.trim() === "", type: "submit" },
   });
-  const form = h.form
-    .on("submit", Message.SubmittedViewForm(), { preventDefault: true })
-    .children(
-      VStack(h, { gap: 4 }).children(
-        TextInput(h, {
-          key: "name",
-          label: "Name",
-          props: { value: name },
-          onUpdate: ({ value }) => Message.NamedView({ name: value }),
-        }),
-        summary(h, saved),
-        HStack(h, {
-          gap: 2,
-          hAlign: kind === "edit" ? "between" : "end",
-        }).children(
-          kind === "edit" &&
-            Button(h, {
-              label: "Delete",
-              variant: "destructive",
-              onPress: Message.PressedDeleteView(),
-            }),
-          submit,
+  const form = (nameInput: Input.InputElement<Message>) =>
+    h.form
+      .on("submit", Message.SubmittedViewForm(), { preventDefault: true })
+      .children(
+        VStack(h, { gap: 4 }).children(
+          TextInput(h, {
+            key: "name",
+            label: "Name",
+            element: nameInput,
+            props: { value: name },
+            onUpdate: ({ value }) => Message.NamedView({ name: value }),
+          }),
+          summary(h, saved),
+          HStack(h, {
+            gap: 2,
+            hAlign: kind === "edit" ? "between" : "end",
+          }).children(
+            kind === "edit" &&
+              Button(h, {
+                label: "Delete",
+                variant: "destructive",
+                onPress: Message.PressedDeleteView(),
+              }),
+            submit,
+          ),
         ),
-      ),
-    );
-  const props = { open: viewForm !== null, disablePointerDismissal: true };
+      );
+  const props = { open: model.isViewFormOpen, disablePointerDismissal: true };
   return isCompact
     ? BottomSheet(
         h,
@@ -237,7 +239,7 @@ export const savedViewForm = (h: Html.H<Message>, model: Model) => {
             Snapped: () => undefined,
           },
         },
-        () =>
+        (sheet) =>
           VStack(h, { gap: 4 }).children(
             HStack(h, { gap: 2 }).children(
               VStack(h, {
@@ -257,7 +259,7 @@ export const savedViewForm = (h: Html.H<Message>, model: Model) => {
                 onPress: Message.ClosedViewForm(),
               }),
             ),
-            form,
+            form(sheet.initialFocus(h.input)),
           ),
       )
     : Dialog(
@@ -275,7 +277,7 @@ export const savedViewForm = (h: Html.H<Message>, model: Model) => {
         (dialog) =>
           Layout(h, {
             header: DialogHeader(h, dialog, { title, subtitle }),
-            content: LayoutContent(h, { padding: 4 }).children(form),
+            content: LayoutContent(h, { padding: 4 }).children(form(h.input)),
           }),
       );
 };
