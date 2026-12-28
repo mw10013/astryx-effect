@@ -7,10 +7,6 @@
  *
  * The behavior is the kit's, as `effect/ui/kit/OTPField` and
  * `effect/ui/kit/Field` document it.
- *
- * The message box draws apart from the slots, as under Astryx's other fields
- * of several controls. An attached box is tucked under its control, and would
- * show between the slots.
  */
 
 import { sizeVars, spacingVars } from "@astryxdesign/core/theme/tokens.stylex";
@@ -39,7 +35,7 @@ const styles = stylex.create({
     gap: spacingVars["--spacing-2"],
   },
   slot: {
-    flex: "none",
+    flex: "0 1 auto",
     paddingBlock: 0,
     paddingInline: 0,
     textAlign: "center",

@@ -65,6 +65,16 @@ describe("OTPField", () => {
     60_000,
   );
 
+  it("shrinks its slots to fit a narrow box", async () => {
+    const page = await newPage({ viewport: { width: 120, height: 600 } });
+    await page.goto("/");
+    const slots = page.locator(".astryx-otp-field");
+    assert.isAtMost(
+      await slots.evaluate((row) => row.scrollWidth - row.clientWidth),
+      0,
+    );
+  }, 60_000);
+
   it("takes a typed code, and names, describes and marks its slots", async () => {
     const page = await newPage();
     await page.goto("/?invalid");

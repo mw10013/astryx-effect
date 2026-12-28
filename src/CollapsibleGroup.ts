@@ -95,7 +95,6 @@ export const CollapsibleGroupOmittedProps = {
   style: sharedOmissions.style,
 } satisfies OmittedProps;
 
-/** What an item needs, and only a `CollapsibleGroup` around it provides. */
 type InAccordion = Component.Shared<"Accordion">;
 
 /** What a `CollapsibleGroup` hands each item it draws. */

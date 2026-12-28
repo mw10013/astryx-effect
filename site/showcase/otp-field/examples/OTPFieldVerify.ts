@@ -30,6 +30,7 @@ export const OTPFieldVerify = Html.component({
   view: (h, model) =>
     OTPField(h, {
       label: "Verification code",
+      width: "min(360px, 100%)",
       description: "We sent six digits to your phone.",
       status:
         model.result === "right"

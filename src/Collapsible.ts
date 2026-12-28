@@ -13,10 +13,8 @@
  * `disabled`, as the kit makes it, where Astryx keeps it focusable with
  * `aria-disabled`.
  *
- * `CollapsibleGroup.ts` draws a set of them, one open at a time.
- *
- * Left out: the open and close animation; the panel is in the page only while open, as the kit
- * draws it, where Astryx hides it with `display: none`.
+ * Left out: the open and close animation; the panel is in the page only while
+ * open, as the kit draws it, where Astryx hides it with `display: none`.
  */
 
 import {
@@ -203,14 +201,12 @@ type CollapsibleParts = Pick<
   "root" | "trigger" | "panel" | "open" | "disabled"
 >;
 
-/** The trigger row, then the panel, on a `Collapsible`'s or an `AccordionItem`'s parts. */
 export const drawCollapsible = <M, R>(
   h: Html.H<M>,
   parts: CollapsibleParts,
   look: CollapsibleLookProps<M, R> & {
     readonly density?: CollapsibleDensity | undefined;
     readonly isDivided?: boolean | undefined;
-    /** The element around the trigger. */
     readonly header?: ElementOf<M, HeadingElement<HeadingLevel>> | undefined;
   },
 ) => {

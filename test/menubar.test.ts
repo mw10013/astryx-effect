@@ -26,19 +26,21 @@ const LOOK = [
   "paddingTop",
 ] as const;
 
-/** How the open menu's surface, its box and its first row are drawn. */
 const menuLook = (page: Page, name: string) =>
-  page.getByRole("menu", { name }).evaluate(
-    (menu, names) =>
-      [menu.parentElement, menu, menu.querySelector('[role="menuitem"]')].map(
-        (element) => {
-          if (element === null) throw new Error("the menu has no row");
-          const style = getComputedStyle(element);
-          return names.map((name) => style[name]);
-        },
-      ),
-    LOOK,
-  );
+  page.getByRole("menu", { name }).evaluate(async (menu, names) => {
+    const surface = menu.parentElement;
+    const row = menu.querySelector('[role="menuitem"]');
+    if (surface === null || row === null) throw new Error("the menu is empty");
+    await Promise.all(
+      surface
+        .getAnimations({ subtree: true })
+        .map((animation) => animation.finished),
+    );
+    return [surface, menu, row].map((element) => {
+      const style = getComputedStyle(element);
+      return names.map((property) => style[property]);
+    });
+  }, LOOK);
 
 describe("Menubar", () => {
   it("takes one tab stop and moves an open menu along the bar", async () => {
