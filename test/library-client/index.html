@@ -1,0 +1,20 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Library</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { LibraryPage } from "#site/templates/library/LibraryPage.ts";
+
+      import { mount } from "../mount.ts";
+
+      mount(LibraryPage);
+    </script>
+  </body>
+</html>

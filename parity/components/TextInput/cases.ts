@@ -1,3 +1,6 @@
+import { Search as SearchSvg } from "lucide-static";
+
+import { svg } from "#astryx-effect/glyph.ts";
 import type {
   TextInputProps as PortTextInputProps,
   TextInputSize,
@@ -12,6 +15,8 @@ import {
   TEXT_INPUT_STATUSES,
   W,
 } from "#parity/shared/cases.ts";
+
+const Search = svg(SearchSvg);
 
 // Without `onUpdate`, which each host wires on its own, the caller's
 // element and the StyleX styles.
@@ -89,6 +94,16 @@ export const cases: readonly Case[] = [
       statusVariant: "detached",
     }),
   },
+  ...TEXT_INPUT_SIZES.map((size) => ({
+    id: `text-input-start-icon-${size}`,
+    width: W,
+    node: textInput({
+      size,
+      startIcon: Search,
+      placeholder: "Search...",
+      props: { value: "" },
+    }),
+  })),
   {
     id: "text-input-description",
     width: W,

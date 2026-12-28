@@ -3,12 +3,21 @@ import { createElement, useState } from "react";
 
 import type { Renderers } from "#parity/astryx.ts";
 import type { NodeOf } from "#parity/cases.ts";
-import { loose, toAstryxTextInputProps } from "#parity/shared/astryx.ts";
+import {
+  glyphComponent,
+  loose,
+  toAstryxTextInputProps,
+} from "#parity/shared/astryx.ts";
+
+const toProps = ({ startIcon, ...props }: NodeOf<"TextInput">["props"]) => ({
+  ...toAstryxTextInputProps(props),
+  startIcon: startIcon === undefined ? undefined : glyphComponent(startIcon),
+});
 
 export const renderers: Renderers = {
   TextInput: (node) =>
     createElement(loose(TextInput), {
-      ...toAstryxTextInputProps(node.props),
+      ...toProps(node.props),
       onChange: () => undefined,
     }),
 };
@@ -17,7 +26,7 @@ export const renderers: Renderers = {
 const LiveTextInput = ({ node }: { readonly node: NodeOf<"TextInput"> }) => {
   const [value, setValue] = useState(node.props.props.value ?? "");
   return createElement(loose(TextInput), {
-    ...toAstryxTextInputProps(node.props),
+    ...toProps(node.props),
     value,
     onChange: setValue,
   });
