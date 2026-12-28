@@ -1,0 +1,171 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Markdown</title>
+    <style>
+      :root {
+        --duration-medium: 410ms;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import { Markdown, markdownIsland } from "../../src/Markdown.ts";
+      import { mount } from "../mount.ts";
+
+      const WIDE = Array.from({ length: 24 }, (_, i) => `Heading ${i}`);
+
+      const README = `# Guide
+
+      Read [the setup](#setup) or [the site](https://example.com), <b>raw</b>
+      and [bad](javascript:alert%281%29) [1].
+
+      ## Setup
+
+      ## Setup
+
+      - [x] Installed
+      - [ ] Configured
+
+      \`\`\`ts
+      const a = 1;
+      \`\`\`
+
+      \`\`\`
+      second
+      \`\`\`
+
+      | Name | Size |
+      | :-- | --: |
+      | One | 1 |
+
+      | ${WIDE.join(" | ")} |
+      | ${WIDE.map(() => "--").join(" | ")} |
+      | ${WIDE.join(" | ")} |
+
+      ![A square](/square.svg)
+      `.replaceAll("\n      ", "\n");
+
+      const CUSTOM = `# Custom
+
+      Text with \`code\` and [a link](/x) for #42.
+
+      \`\`\`diff-ts
+      + a
+      \`\`\`
+
+      > quote
+
+      ---
+
+      ::Note{tone="calm"}
+
+      In :Badge[line]{tone="loud"}.
+      `.replaceAll("\n      ", "\n");
+
+      const Tone = Schema.Struct({ tone: Schema.String });
+      const Message = UiSchema.TaggedEnum({
+        PressedLink: { href: Schema.String },
+        ChangedSource: { source: Schema.String },
+        Finished: {},
+      });
+
+      const Page = Html.component({
+        name: "Page",
+        model: Schema.Struct({
+          href: Schema.String,
+          source: Schema.String,
+          isStreaming: Schema.Boolean,
+        }),
+        message: Message,
+      }).make({
+        init: () => ({ href: "none", source: "", isStreaming: true }),
+        update: {
+          PressedLink: ($, { href }) => $.evolve({ href }),
+          ChangedSource: ($, { source }) => $.evolve({ source }),
+          Finished: ($) => $.evolve({ isStreaming: false }),
+        },
+        view: (h, model) =>
+          h.div.children(
+            h.section.attr("aria-label", "Readme").children(
+              Markdown(h, {
+                key: "readme",
+                children: README,
+                headingLevelStart: 2,
+                sources: { 1: { title: "Notes", url: "https://example.com" } },
+                onLinkClick: (href) =>
+                  href.startsWith("#")
+                    ? undefined
+                    : Message.PressedLink({ href }),
+              }),
+            ),
+            h.section.attr("aria-label", "Custom").children(
+              Markdown(h, {
+                key: "custom",
+                children: CUSTOM,
+                components: {
+                  heading: (h, { level, id }, content) =>
+                    h.p.children(`h${level} ${id}: `, content),
+                  inlineCode: (h, { code }) => h.kbd.children(code),
+                  link: (h, { href }, content) =>
+                    h.a.attr("href", `/go${href}`).children(content),
+                  code: (h, { code, language }) =>
+                    h.pre.children(`${language}|${code}`),
+                  blockquote: (h, content) => h.aside.children(content),
+                  hr: (h) => h.p.children("* * *"),
+                },
+                inlinePlugins: [
+                  {
+                    pattern: /#(\d+)/,
+                    render: (h, match) =>
+                      h.a
+                        .attr("href", `/issues/${match[1]}`)
+                        .children(match[0]),
+                  },
+                ],
+                islands: {
+                  Note: markdownIsland(Tone, (h, { tone }) =>
+                    h.p.children(`note ${tone}`),
+                  ),
+                },
+                inlineIslands: {
+                  Badge: markdownIsland(Tone, (h, { tone }, content) =>
+                    h.mark.attr("title", tone).children(content),
+                  ),
+                },
+              }),
+            ),
+            h.section.attr("aria-label", "Inline").children(
+              Markdown(h, {
+                children: "# One **two**\n\n- three",
+                display: "inline",
+              }),
+            ),
+            h.section.attr("aria-label", "Stream").children(
+              Markdown(h, {
+                key: "stream",
+                children: model.source,
+                isStreaming: model.isStreaming,
+              }),
+            ),
+            h.textarea
+              .attr("aria-label", "Source")
+              .value(model.source)
+              .on("input", ({ value }) =>
+                Message.ChangedSource({ source: value }),
+              ),
+            h.button.on("click", Message.Finished()).children("Finish"),
+            h.output.children(`href=${model.href}`),
+          ),
+      });
+      mount(Page);
+    </script>
+  </body>
+</html>
