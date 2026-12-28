@@ -80,6 +80,7 @@ import {
 } from "./powerSearchFormat.ts";
 import { searchItems } from "./powerSearchSuggestions.ts";
 import { RadioList } from "./RadioList.ts";
+import { scoped, scopeReads } from "./scope.ts";
 import { Selector } from "./Selector.ts";
 import { TextInput } from "./TextInput.ts";
 import { TimeInput } from "./TimeInput.ts";
@@ -1224,6 +1225,7 @@ const HeldEditor = Html.component({
   message: EditorMessage,
   events: EditorEvents,
   restore: false,
+  reads: scopeReads,
 }).make({
   init: ({ props }) => ({
     ...draftsOf(props.filter, props.openingQuery ?? ""),
@@ -1338,7 +1340,8 @@ const HeldEditor = Html.component({
           ),
         ]
       : [],
-  view: (h, { draft, now }) => {
+  view: (own, { draft, now }) => {
+    const h = scoped(own);
     const { config, filter, isReadOnly, openingQuery } = h.props;
     const context: EditorContext = {
       h,

@@ -3,10 +3,13 @@
 /**
  * Astryx's `Text`, ported from Astryx 0.7.35 `Text/Text.tsx`.
  *
- * Left out: the custom types and colors a theme adds by augmenting Astryx's
- * `CustomTextTypes` and `TextColorMap`, since `type` and `color` take the
- * built-in ones; the context that tells a `Link` inside a clamped text to
- * keep the clamp.
+ * A theme adds types and colors of its own as Astryx's do: the app augments
+ * `CustomTextTypes` in `@astryxdesign/core/theme` and `TextColorMap` in
+ * `@astryxdesign/core/Text`, and the theme styles `type:<name>` and
+ * `color:<name>`.
+ *
+ * Left out: the context that tells a `Link` inside a clamped text to keep the
+ * clamp.
  */
 
 import {
@@ -25,9 +28,9 @@ import {
   wordBreakStyles,
 } from "@astryxdesign/core/Text/text.stylex";
 import type {
-  BuiltinTextColor,
-  BuiltinTextType,
+  TextColor,
   TextSize,
+  TextType,
   TextWeight,
 } from "@astryxdesign/core/theme";
 import type * as stylex from "@stylexjs/stylex";
@@ -38,6 +41,7 @@ import {
   type ElementOf,
   type OmittedProps,
   sharedOmissions,
+  styleNamed,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
@@ -45,9 +49,12 @@ import { TruncateTooltip } from "./truncateTooltip.ts";
 
 export { TrackTruncation } from "./truncateTooltip.ts";
 
-export type TextType = BuiltinTextType;
-export type TextColor = BuiltinTextColor;
-export type { TextSize, TextWeight } from "@astryxdesign/core/theme";
+export type {
+  TextColor,
+  TextSize,
+  TextType,
+  TextWeight,
+} from "@astryxdesign/core/theme";
 export type TextDisplay = keyof typeof displayStyles;
 export type TextJustify = keyof typeof justifyStyles;
 export type TextWordBreak = keyof typeof wordBreakStyles;
@@ -132,10 +139,10 @@ export const Text = <M, T extends TextElement = "span">(
       color,
     }),
     [
-      colorStyles[color],
-      sizeByTypeStyles[type],
+      styleNamed(colorStyles, color, "primary"),
+      styleNamed(sizeByTypeStyles, type, "body"),
       props.size !== undefined && sizeStyles[props.size],
-      defaultWeightByTypeStyles[type],
+      styleNamed(defaultWeightByTypeStyles, type, "body"),
       props.weight !== undefined && weightStyles[props.weight],
       maxLines === 1
         ? truncationStyles.singleLine

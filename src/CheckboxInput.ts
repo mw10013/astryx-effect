@@ -37,6 +37,7 @@ import {
   type FormLayoutDefaults,
 } from "./fieldParts.ts";
 import { indicatorScope } from "./indicatorMarkers.stylex";
+import { indicatorControl, indicatorOf } from "./indicators.ts";
 import {
   classOf,
   cssSize,
@@ -103,6 +104,7 @@ const styles = stylex.create({
 // Copied from Astryx 0.7.35 `Indicator/CheckboxIndicator.tsx`, with the
 // button's own resets and cursor, which Astryx's hidden input carries.
 const boxStyles = stylex.create({
+  shape: { borderRadius: radiusVars["--radius-inner"] },
   box: {
     boxSizing: "border-box",
     display: "flex",
@@ -369,7 +371,10 @@ const drawBox = <M, T extends "button" | "span">(
   );
 };
 
-/** Astryx's `CheckboxIndicator`: the box alone, for a control drawn elsewhere. */
+/**
+ * Astryx's `CheckboxIndicator`: the box alone, for a control drawn elsewhere.
+ * It is Astryx's own drawing under any theme.
+ */
 export const CheckboxIndicator = <M>(
   h: Html.H<M>,
   props: CheckboxIndicatorProps,
@@ -389,25 +394,28 @@ export const checkboxBox = <M>(
   checkbox: CheckboxParts,
   button: ElementOf<M, "button">,
   size: CheckboxInputSize,
-) =>
-  withStyleX(elementOf(h, "div"), [
+) => {
+  const state = checkbox.indeterminate
+    ? "indeterminate"
+    : checkbox.checked
+      ? "checked"
+      : "unchecked";
+  const look = { state, isDisabled: checkbox.disabled, size } as const;
+  const control = checkbox.root(button);
+  const themed = indicatorOf(h, "checkbox");
+  return withStyleX(elementOf(h, "div"), [
     styles.checkboxWrapper,
     !checkbox.disabled && styles.indicatorPressOverlay,
   ]).children(
-    drawBox(
-      h,
-      withStyleX(checkbox.root(button), focusOutlineStyles.focusVisible),
-      {
-        state: checkbox.indeterminate
-          ? "indeterminate"
-          : checkbox.checked
-            ? "checked"
-            : "unchecked",
-        isDisabled: checkbox.disabled,
-        size,
-      },
-    ),
+    themed === undefined
+      ? drawBox(h, withStyleX(control, focusOutlineStyles.focusVisible), look)
+      : indicatorControl(
+          control,
+          [boxStyles.shape, focusOutlineStyles.focusVisible],
+          themed(h, look),
+        ),
   );
+};
 
 /**
  * A labelled checkbox with Astryx's look. Draws the box, the label beside it

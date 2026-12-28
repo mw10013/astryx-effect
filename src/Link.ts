@@ -36,6 +36,7 @@ import {
   type OmittedProps,
   relFor,
   sharedOmissions,
+  styleNamed,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
@@ -212,7 +213,7 @@ export const Link = <M, R = never>(
     [
       focusOutlineStyles.focusVisible,
       styles.base,
-      linkColorStyles[color],
+      styleNamed(linkColorStyles, color),
       !isDisabled && interactionOverlayStyles.pressedBackgroundColor,
       props.hasUnderline === true && styles.hasUnderline,
       props.isStandalone === true && styles.standalone,
@@ -240,8 +241,9 @@ export const Link = <M, R = never>(
       type: props.type ?? "body",
       size: props.size,
       weight: props.weight,
-      // Every color the root paints, the label inherits.
-      color: "inherit",
+      // Every color the root paints, the label inherits. A color a theme adds
+      // is the label's own.
+      color: color in linkColorStyles ? "inherit" : color,
       display: props.display ?? "inline",
       maxLines,
       xstyle: styles.label,

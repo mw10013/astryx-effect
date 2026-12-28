@@ -27,6 +27,10 @@
 
 import { type CodeLanguage, tokenize } from "@astryxdesign/core/CodeBlock";
 import {
+  type SyntaxThemeDefinition,
+  syntaxThemeStyle,
+} from "@astryxdesign/core/theme/syntax";
+import {
   borderVars,
   colorVars,
   focusVars,
@@ -367,6 +371,11 @@ export interface CodeBlockProps<M, R = never> {
   readonly width?: string | undefined;
   /** `card` by default, bordered; `section` blends into its surface. */
   readonly container?: CodeBlockContainer | undefined;
+  /**
+   * The colors of this block's code, from `defineSyntaxTheme` or a preset. The
+   * nearest `SyntaxTheme`'s, else the theme's, when left out.
+   */
+  readonly syntaxTheme?: SyntaxThemeDefinition | undefined;
   /** StyleX styles merged after the root's own. */
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
@@ -388,11 +397,6 @@ export const CodeBlockOmittedProps = {
     rule: "out-of-scope",
     reason:
       "Deprecated; a language value made with `createCodeLanguage` takes the same function.",
-  },
-  syntaxTheme: {
-    rule: "react-runtime",
-    reason:
-      "Astryx's `SyntaxTheme` provider; a theme sets the `--color-syntax-*` tokens.",
   },
   highlightMode: {
     rule: "out-of-scope",
@@ -655,6 +659,8 @@ export const CodeBlock = <M, R = never>(
     ),
   );
 
+  const syntaxColors =
+    props.syntaxTheme === undefined ? {} : syntaxThemeStyle(props.syntaxTheme);
   const maxHeight = cssSize(props.maxHeight);
   const viewport = withStyleX(
     elementOf(h, "div"),
@@ -716,14 +722,23 @@ export const CodeBlock = <M, R = never>(
       containerStyles[container],
       props.xstyle,
     ],
-  ).children(
-    showHeader && header,
-    viewport,
-    hasControls &&
-      !showHeader &&
-      div([
-        styles.cornerCluster,
-        size === "sm" ? styles.cornerClusterSm : styles.cornerClusterMd,
-      ]).children(props.endContent, copy),
-  );
+    {
+      ...syntaxColors,
+      // A section shows the surface it sits on.
+      ...(container === "section" && {
+        "--color-syntax-background": undefined,
+      }),
+    },
+  )
+    .attr("data-astryx-syntax-theme", props.syntaxTheme?.name)
+    .children(
+      showHeader && header,
+      viewport,
+      hasControls &&
+        !showHeader &&
+        div([
+          styles.cornerCluster,
+          size === "sm" ? styles.cornerClusterSm : styles.cornerClusterMd,
+        ]).children(props.endContent, copy),
+    );
 };

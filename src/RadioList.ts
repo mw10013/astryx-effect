@@ -53,6 +53,7 @@ import {
   TextField,
 } from "./fieldParts.ts";
 import { indicatorScope } from "./indicatorMarkers.stylex";
+import { indicatorControl, indicatorOf } from "./indicators.ts";
 import {
   elementOf,
   type OmittedProps,
@@ -130,6 +131,7 @@ const rowStyles = stylex.create({
 // Copied from Astryx 0.7.35 `Indicator/RadioIndicator.tsx`, with the
 // button's own resets and cursor, which Astryx's hidden input carries.
 const circleStyles = stylex.create({
+  shape: { borderRadius: "50%" },
   circle: {
     boxSizing: "border-box",
     display: "flex",
@@ -269,7 +271,10 @@ const drawDot = <M>(h: Html.H<M>, size: RadioListSize) =>
     [circleStyles.dot, dotSizeStyles[size]],
   );
 
-/** Astryx's `RadioIndicator`: the circle alone, for a control drawn elsewhere. */
+/**
+ * Astryx's `RadioIndicator`: the circle alone, for a control drawn elsewhere.
+ * It is Astryx's own drawing under any theme.
+ */
 export const RadioIndicator = <M>(h: Html.H<M>, props: RadioIndicatorProps) =>
   drawCircle(elementOf(h, "span"), props)
     .attr("aria-hidden", "true")
@@ -402,6 +407,7 @@ export const makeRadioList = <V extends string>(options: {
     const size = props.size ?? "md";
     const orientation = props.orientation ?? "vertical";
     const { isRequired } = resolveOptionality(props);
+    const themed = indicatorOf(h, "radio");
     // The group around the field, as `Selector` holds its select: the kit's
     // group is generic in its value, which a field's control cannot be.
     return Group(h, {
@@ -450,10 +456,7 @@ export const makeRadioList = <V extends string>(options: {
                   const labelId = `${id}-label`;
                   const descriptionId = `${id}-description`;
                   const hasDescription = item.description !== undefined;
-                  const radio = withStyleX(
-                    member(h.button),
-                    focusOutlineStyles.focusVisible,
-                  )
+                  const radio = member(h.button)
                     .attr("id", id)
                     .attr("aria-labelledby", labelId)
                     .attr(
@@ -462,19 +465,31 @@ export const makeRadioList = <V extends string>(options: {
                         .filter((part) => part !== undefined)
                         .join(" ") || undefined,
                     );
-                  const circle = drawCircle(
-                    radioGroup.radio({ element: radio, value: item.value }),
-                    {
-                      state: isChecked ? "checked" : "unchecked",
-                      isDisabled: isItemDisabled,
-                      size,
-                    },
-                  ).children(
-                    radioGroup.indicator({
-                      element: drawDot(h, size),
-                      value: item.value,
-                    }),
-                  );
+                  const control = radioGroup.radio({
+                    element: radio,
+                    value: item.value,
+                  });
+                  const look = {
+                    state: isChecked ? "checked" : "unchecked",
+                    isDisabled: isItemDisabled,
+                    size,
+                  } as const;
+                  const circle =
+                    themed === undefined
+                      ? drawCircle(
+                          withStyleX(control, focusOutlineStyles.focusVisible),
+                          look,
+                        ).children(
+                          radioGroup.indicator({
+                            element: drawDot(h, size),
+                            value: item.value,
+                          }),
+                        )
+                      : indicatorControl(
+                          control,
+                          [circleStyles.shape, focusOutlineStyles.focusVisible],
+                          themed(h, look),
+                        );
                   return withStyleX(
                     withThemeProps(
                       withThemeProps(elementOf(h, "div"), "item", {

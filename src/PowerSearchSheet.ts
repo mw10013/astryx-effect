@@ -99,6 +99,7 @@ import {
 } from "./powerSearchLook.ts";
 import type { Suggestion } from "./powerSearchSuggestions.ts";
 import { PowerSearchToken } from "./PowerSearchToken.ts";
+import { scoped, scopeReads } from "./scope.ts";
 import { Text } from "./Text.ts";
 import { TextInput } from "./TextInput.ts";
 import { VisuallyHidden } from "./VisuallyHidden.ts";
@@ -452,6 +453,7 @@ const HeldSheet = Html.component({
   events: SheetEvents,
   slots: ["endContent"],
   restore: false,
+  reads: scopeReads,
 }).make({
   init: () => ({
     step: "closed" as const,
@@ -721,7 +723,8 @@ const HeldSheet = Html.component({
         $.emit(SheetEvents.Searched({ field, operator, query })),
     });
   },
-  view: (h, model) => {
+  view: (own, model) => {
+    const h = scoped(own);
     const { config, filters, isDisabled, isReadOnly, look, now } = h.props;
     const { step, draft, rows } = model;
     const isLocked = isDisabled || isReadOnly;

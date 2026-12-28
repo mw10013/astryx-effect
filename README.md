@@ -110,11 +110,37 @@ registerIcons(neutralIcons);
 
 `src/neutralIcons.ts` and `src/fallbackIcons.ts` are generated from Astryx by `vp run icons`, and `test/icons.test.ts` fails when they drift. A table registered later overrides an earlier one name by name.
 
-The limit is one table per process. Astryx reads a theme's icons from React context, so two themes can draw on one page. Here `registerIcons` sets the glyphs for every view the process draws, so two themes' glyphs can't share a server page. An entry that registers a different table from the other entry mismatches at hydration.
+`registerIcons` sets one table for every view the process draws, so an entry that registers a different table from the other entry mismatches at hydration. For two themes' glyphs on one page, give each `Theme` its own.
 
 Both parity pages apply the neutral theme: the Astryx page imports `@astryxdesign/theme-neutral`, and the port's page registers `neutralIcons`. `vp run parity` also draws every case with each page registering one marker glyph for every name instead, so a port that draws a glyph some other way than through the registry differs.
 
 The site and the parity pages take Lucide's glyphs from `lucide-static`, pinned to the version the Astryx side's `lucide-react` draws.
+
+## Themes
+
+The page's own theme is a stylesheet import and the `data-astryx-theme` and `data-theme` the app writes on `<html>`. `Theme` draws a part of a page in another one:
+
+```ts
+import { neutralTheme } from "@astryxdesign/theme-neutral/built";
+import { neutralIcons } from "astryx-effect/neutralIcons.ts";
+import { builtTheme, defineTheme, Theme } from "astryx-effect/Theme.ts";
+
+const neutral = builtTheme(neutralTheme, { icons: neutralIcons });
+const canvas = defineTheme({ name: "canvas", color: { accent: "#7C3AED" } });
+
+Theme(h, {
+  theme: neutral,
+  mode: appearance,
+  view: (h) =>
+    Theme(h, { theme: canvas, mode: "light", view: (h) => editor(h) }),
+});
+```
+
+- Content is `view: (h) => …`, drawn with the `h` it is given. That `h` carries the theme's glyphs and indicators, and `themeOf(h)`, `themeNameOf(h)` and `syntaxThemeOf(h)` read it. Content built with the outer `h` gets the colors only.
+- Your own component inside a `Theme` starts from its own `h`. To draw the theme's glyphs there, list `reads: scopeReads` and draw with `scoped(h)`, both from `astryx-effect/scope.ts`.
+- `defineTheme` puts its stylesheet in the page's `<head>`, on the server too. An app that mounts with `head: false` adds `theme.css()` itself. A built theme's stylesheet is the app's to import.
+- A text type, text color, icon variant or indicator a theme adds is declared as in Astryx, by augmenting `CustomTextTypes`, `TextColorMap`, `IconVariantMap` or `IndicatorMap`.
+- `MediaTheme` draws content over a photo or a colored surface, and `SyntaxTheme` sets the colors of the code inside it. Both take `view` too.
 
 ## Internationalization
 

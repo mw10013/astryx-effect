@@ -55,6 +55,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { mediaSurface } from "./MediaTheme.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 
 export { ToastProvider } from "effect/ui/kit/Toast";
@@ -140,15 +141,6 @@ const styles = stylex.create({
   },
   swipe: {
     "--_toast-swipe-y": "var(--toast-swipe-movement-y, 0px)",
-  },
-});
-
-// Copied from Astryx 0.7.35 `theme/MediaThemeSurface.tsx`: the box that names the
-// card's text side, which draws nothing.
-const mediaStyles = stylex.create({
-  root: {
-    display: "contents",
-    color: colorVars["--color-text-primary"],
   },
 });
 
@@ -326,26 +318,27 @@ const drawCard = <M, R>(
     props.isExiting === true && styles.exiting,
     rootStyles,
   ]).children(
-    withStyleX(elementOf(h, "div"), mediaStyles.root)
-      .attr("data-astryx-media", "dark")
-      .attr("data-astryx-media-dark-page", isError ? undefined : "light")
-      .children(
-        withStyleX(elementOf(h, "div"), styles.inner).children(
-          withStyleX(builders.body, styles.content).children(props.body),
-          withStyleX(elementOf(h, "div"), styles.endContent).children(
-            props.endContent,
-            Button(h, {
-              label: DISMISS_LABEL,
-              variant: "ghost",
-              size: "sm",
-              icon: Icon(h, { icon: "close", size: "sm" }),
-              isIconOnly: true,
-              xstyle: styles.close,
-              element: builders.close.class(stableClassName("toast-close")),
-            }),
-          ),
+    mediaSurface(
+      elementOf(h, "div"),
+      "dark",
+      isError ? undefined : "light",
+    ).children(
+      withStyleX(elementOf(h, "div"), styles.inner).children(
+        withStyleX(builders.body, styles.content).children(props.body),
+        withStyleX(elementOf(h, "div"), styles.endContent).children(
+          props.endContent,
+          Button(h, {
+            label: DISMISS_LABEL,
+            variant: "ghost",
+            size: "sm",
+            icon: Icon(h, { icon: "close", size: "sm" }),
+            isIconOnly: true,
+            xstyle: styles.close,
+            element: builders.close.class(stableClassName("toast-close")),
+          }),
         ),
       ),
+    ),
   );
 };
 

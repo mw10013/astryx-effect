@@ -10,7 +10,7 @@
  * Left out: the `<length>` registration of the private geometry vars, which
  * only matters to a theme that writes a bare `0`; the rotor's phase sync,
  * which pins every ring to one start time; the announcement when the spinner
- * mounts; a theme's own spinner picture.
+ * mounts.
  */
 
 import {
@@ -21,6 +21,7 @@ import {
 import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
 
+import { indicatorOf } from "./indicators.ts";
 import {
   classOf,
   elementOf,
@@ -69,6 +70,12 @@ const rotorStyles = stylex.create({
 
 // Copied from Astryx 0.7.35 `Spinner/Spinner.tsx`.
 const styles = stylex.create({
+  themeSpinner: {
+    display: "block",
+    gridArea: "1 / 1",
+    width: "100%",
+    height: "100%",
+  },
   wrapper: {
     display: "inline-flex",
     flexDirection: "column",
@@ -216,6 +223,7 @@ export const Spinner = <M>(
         (name) => name !== undefined && name.trim() !== "",
       ) ?? "Loading",
   };
+  const themed = indicatorOf(h, "spinner");
   // The theme's vars sit on whichever element carries `astryx-spinner`.
   const ring = withStyleX(
     hasLabel
@@ -232,22 +240,28 @@ export const Spinner = <M>(
       height: `var(${BOX_SIZE}, ${String(frame)}px)`,
     },
   ).children(
-    h.svg
-      .class(classOf(styles.ring))
-      .attrs({ width: "0", height: "0", "aria-hidden": "true" })
-      .children(circle([styles.track, trackOpacityStyles[shade]])),
-    withStyleX(elementOf(h, "span"), [styles.rotor, rotorStyles.turn])
-      .attr("aria-hidden", "true")
-      .children(
-        h.svg
-          .class(classOf(styles.ring))
-          .attrs({ width: String(frame), height: String(frame) })
-          .children(
-            circle(styles.arc, {
-              "stroke-dasharray": `${String(arc)} ${String(circumference - arc)}`,
-            }),
-          ),
-      ),
+    themed !== undefined &&
+      withStyleX(elementOf(h, "span"), styles.themeSpinner)
+        .attr("aria-hidden", "true")
+        .children(themed(h, { state: "busy" })),
+    themed === undefined &&
+      h.svg
+        .class(classOf(styles.ring))
+        .attrs({ width: "0", height: "0", "aria-hidden": "true" })
+        .children(circle([styles.track, trackOpacityStyles[shade]])),
+    themed === undefined &&
+      withStyleX(elementOf(h, "span"), [styles.rotor, rotorStyles.turn])
+        .attr("aria-hidden", "true")
+        .children(
+          h.svg
+            .class(classOf(styles.ring))
+            .attrs({ width: String(frame), height: String(frame) })
+            .children(
+              circle(styles.arc, {
+                "stroke-dasharray": `${String(arc)} ${String(circumference - arc)}`,
+              }),
+            ),
+        ),
   );
   if (!hasLabel) return ring.attrs(progressbar);
   return withStyleX(

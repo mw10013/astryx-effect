@@ -27,6 +27,7 @@ import {
   type ElementOf,
   isRenderable,
   type OmittedProps,
+  styleNamed,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
@@ -173,7 +174,7 @@ export const Badge = <M>(
     [
       styles.base,
       isRenderable(label) && styles.grows,
-      variants[variant],
+      styleNamed(variants, variant),
       props.xstyle,
     ],
   )

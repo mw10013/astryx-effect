@@ -45,6 +45,7 @@ import { CheckboxIndicator } from "./CheckboxInput.ts";
 import type { Glyph } from "./glyph.ts";
 import { Icon } from "./Icon.ts";
 import type { IconName, NamespacedIconName } from "./icons.ts";
+import { indicatorOf } from "./indicators.ts";
 import {
   cssSize,
   elementOf,
@@ -526,6 +527,7 @@ const choiceRow = <M>(
     isDisabled,
     size: controlSize,
   } as const;
+  const themed = indicatorOf(h, kind);
   const part = kind === "checkbox" ? menu.checkboxItem : menu.radioItem;
   return part({
     element,
@@ -533,13 +535,21 @@ const choiceRow = <M>(
     closeOnClick: data.hasCloseOnSelect,
   }).children(
     withStyleX(
-      kind === "checkbox"
-        ? CheckboxIndicator(h, indicator)
-        : withThemeProps(RadioIndicator(h, indicator), "dropdown-menu-radio", {
-            size: controlSize,
-            checked: isChecked ? "checked" : undefined,
-            disabled: isDisabled ? "disabled" : undefined,
-          }),
+      themed === undefined
+        ? kind === "checkbox"
+          ? CheckboxIndicator(h, indicator)
+          : withThemeProps(
+              RadioIndicator(h, indicator),
+              "dropdown-menu-radio",
+              {
+                size: controlSize,
+                checked: isChecked ? "checked" : undefined,
+                disabled: isDisabled ? "disabled" : undefined,
+              },
+            )
+        : elementOf(h, "span")
+            .attr("aria-hidden", "true")
+            .children(themed(h, indicator)),
       [rowStyles.marker, indicatorFit[controlSize]],
     ),
     ...rowContent(h, item, data),

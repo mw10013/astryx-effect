@@ -1,15 +1,17 @@
 /**
- * Glyphs by meaning, as Astryx's icon registry resolves them: a glyph
- * registered with `registerIcons`, else Astryx's built-in fallback. Astryx
- * checks the active theme's table first; here the app registers its theme's
- * table instead, once, in a module that both its server and client entries
- * import. One table serves the whole process.
+ * Glyphs by meaning, as Astryx's icon registry resolves them: the nearest
+ * `Theme`'s, else one registered with `registerIcons`, else Astryx's built-in
+ * fallback. The registered table serves the whole process, so an app calls
+ * `registerIcons` once, in a module that both its server and client entries
+ * import. A theme's table serves its own part of the page.
  */
 
 import type { IconName } from "@astryxdesign/core/Icon";
 
 import { fallbackIcons } from "./fallbackIcons.ts";
 import type { Glyph } from "./glyph.ts";
+import { scopeOf } from "./scope.ts";
+import type { GlyphRequest } from "./themeDefinition.ts";
 
 export type { IconName } from "@astryxdesign/core/Icon";
 export type NamespacedIconName = `${string}:${string}`;
@@ -38,7 +40,31 @@ export const resetIcons = () => {
   registered = {};
 };
 
-/** The glyph a meaning draws: registered, else Astryx's fallback. */
+/** The glyph a meaning draws outside a `Theme`: registered, else Astryx's. */
 export const glyphOf = (
   name: IconName | NamespacedIconName,
 ): Glyph | undefined => registered[name] ?? fallbacks[name];
+
+/**
+ * The glyph a meaning draws in the theme around `h`, or `null` where the theme
+ * draws nothing for it. A theme's function is told the variant only when the
+ * theme lists it, and a theme that inherits the function lists it too.
+ */
+export const themeGlyphOf = (
+  h: object,
+  name: IconName | NamespacedIconName,
+  { size, variant }: GlyphRequest,
+): Glyph | null | undefined => {
+  const { theme } = scopeOf(h);
+  const entry = theme?.icons?.[name];
+  if (theme === undefined || entry === undefined) return glyphOf(name);
+  if (typeof entry !== "function") return entry;
+  const { iconVariants, __iconEntryVariants: inherited = {} } = theme;
+  const isListed =
+    variant !== undefined &&
+    [
+      iconVariants,
+      Object.hasOwn(inherited, name) ? inherited[name] : iconVariants,
+    ].every((list) => list?.includes(variant));
+  return entry(isListed ? { size, variant } : { size });
+};

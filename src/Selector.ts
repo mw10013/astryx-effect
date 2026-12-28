@@ -68,6 +68,7 @@ import {
 import type { Glyph } from "./glyph.ts";
 import { Icon } from "./Icon.ts";
 import type { IconName } from "./icons.ts";
+import { indicatorOf } from "./indicators.ts";
 import type { InputGroupMember } from "./inputGroupMember.ts";
 import {
   elementOf,
@@ -564,7 +565,8 @@ const optionRow = <M>(
   const isSelected = value === parts.selected;
   const isDisabled = data.disabled === true;
   const isStart = options.indicatorPosition === "start";
-  const mark = parts
+  const themed = indicatorOf(h, "check");
+  const own = parts
     .itemIndicator({
       element: withStyleX(elementOf(h, "span"), styles.itemMarkColumn),
       value,
@@ -576,6 +578,19 @@ const optionRow = <M>(
         {},
       ),
     );
+  // A theme's drawing can show an unselected row too.
+  const mark =
+    themed === undefined
+      ? own
+      : withStyleX(elementOf(h, "span"), styles.itemMarkColumn)
+          .attr("aria-hidden", "true")
+          .children(
+            themed(h, {
+              state: isSelected ? "checked" : "unchecked",
+              size: "sm",
+              isDisabled,
+            }),
+          );
   return withStyleX(
     withThemeProps(
       parts.item({ element: elementOf(h, "div"), value }),
