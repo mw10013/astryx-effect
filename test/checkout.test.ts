@@ -12,6 +12,7 @@ import * as TestHost from "effect/ui/testing/TestHost";
 import type { Template } from "#site/templates.ts";
 import { CheckoutWizard } from "#site/templates/checkout-wizard/CheckoutWizard.ts";
 import { template as checkoutWizard } from "#site/templates/checkout-wizard/index.ts";
+import { template as paymentForm } from "#site/templates/payment-form/index.ts";
 
 import { viewHost } from "./view.ts";
 
@@ -110,6 +111,62 @@ describe("checkout-wizard", () => {
       yield* play.keydown(textbox("Promo code"), "Enter");
       yield* play.expect(applied).toExist();
       yield* play.expect(Locator.text("−$30.80")).toExist();
+    }).pipe(Effect.provide(TestHost.layer())),
+  );
+});
+
+describe("payment-form", () => {
+  it.effect("flags what is missing, then places the order", () =>
+    Effect.gen(function* () {
+      const play = yield* mount(paymentForm);
+      const missing = Locator.text("Required");
+      const placed = Locator.text("Demo: your order would be placed here");
+      const pick = (name: string, option: string) =>
+        play
+          .click(HtmlLocator.role("combobox", { name }))
+          .pipe(
+            Effect.andThen(
+              play.click(HtmlLocator.role("option", { name: option })),
+            ),
+          );
+      yield* play.expect(missing).toBeAbsent();
+      yield* play.click(button("Place Order"));
+      yield* play.expect(missing).toHaveCount(13);
+      yield* play.expect(placed).toBeAbsent();
+      yield* Effect.forEach(
+        Object.entries({
+          Email: "ada@example.org",
+          "First Name": "Ada",
+          "Last Name": "Lovelace",
+          Address: "1 Main Street",
+          City: "Portland",
+          "ZIP Code": "97205",
+          "Phone Number": "555 0100",
+          "Card Number": "4242 4242 4242 4242",
+          CVC: "123",
+          "Name on Card": "Ada Lovelace",
+        }),
+        ([name, value]) => play.type(textbox(name), value),
+      );
+      yield* pick("State", "Oregon");
+      yield* pick("Expiry Month", "12");
+      yield* pick("Expiry Year", "2030");
+      yield* play.expect(missing).toBeAbsent();
+      yield* play.click(button("Place Order"));
+      yield* play.expect(placed).toExist();
+    }).pipe(Effect.provide(TestHost.layer())),
+  );
+
+  it.effect("asks for a billing address of its own", () =>
+    Effect.gen(function* () {
+      const play = yield* mount(paymentForm);
+      yield* play.click(button("Place Order"));
+      yield* play.click(
+        HtmlLocator.role("checkbox", {
+          name: "Use shipping address as billing address",
+        }),
+      );
+      yield* play.expect(Locator.text("Required")).toHaveCount(17);
     }).pipe(Effect.provide(TestHost.layer())),
   );
 });
