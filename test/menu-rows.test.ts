@@ -265,15 +265,18 @@ describe("menu header, footer and footer items", () => {
     assert.strictEqual(await share.count(), 1);
     await page.getByRole("menuitem", { name: "Folder 0" }).hover();
     await page.mouse.wheel(0, 2000);
-    await page.waitForFunction((node) => {
-      const box = node?.getBoundingClientRect();
-      return (
-        box !== undefined &&
-        node?.contains(
-          document.elementFromPoint(box.x + 20, box.y + box.height / 2),
-        )
-      );
-    }, await share.elementHandle());
+    await page.waitForFunction(
+      (node) => {
+        const box = node?.getBoundingClientRect();
+        return (
+          box !== undefined &&
+          node?.contains(
+            document.elementFromPoint(box.x + 20, box.y + box.height / 2),
+          )
+        );
+      },
+      await share.elementHandle(),
+    );
     await share.click();
     await page.getByRole("menuitem", { name: "Link" }).waitFor();
   }, 60_000);
