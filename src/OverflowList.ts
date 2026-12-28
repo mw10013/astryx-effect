@@ -162,6 +162,14 @@ const MeasureRoom = Mount.makeStream(
     ),
 );
 
+/** Reports the indicator's width, and again when the items change. */
+const MeasureIndicator = Mount.makeStream(
+  "OverflowList.MeasureIndicator",
+  { args: { values: Schema.Array(Schema.String) } },
+  (indicator: HTMLElement, _args, changes) =>
+    changes.pipe(Stream.switchMap(() => HtmlMount.size(indicator))),
+);
+
 const spanOf = (widths: readonly number[], gap: number) =>
   Math.max(
     0,
@@ -323,7 +331,7 @@ const MeasuredList = Html.component({
     ),
     indicator: p.part("div", (b) =>
       b.onMount(
-        HtmlMount.Size().pipe(
+        MeasureIndicator({ values: p.props.values }).pipe(
           Mount.map(({ width }) =>
             OverflowListMessage.MeasuredIndicator({ width }),
           ),

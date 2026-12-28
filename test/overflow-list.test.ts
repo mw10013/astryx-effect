@@ -105,7 +105,13 @@ describe("OverflowList", () => {
     const { page } = await open();
     await page.getByRole("button", { name: "Many" }).click();
     await showsOnly(page, "N0 N1", "+18");
-    await resize(page, ROOM_FOR_THREE);
+    // Wide enough that the narrow indicator is the one drawn at the drop.
+    await resize(page, 1050);
+    await showsOnly(
+      page,
+      Array.from({ length: 12 }, (_, index) => `N${String(index)}`).join(" "),
+      "+8",
+    );
     await page.getByRole("button", { name: "Drop" }).click();
     await showsOnly(page, "Four One", "");
     await resize(page, ITEM + GAP + INDICATOR + GAP + SIBLING);

@@ -105,6 +105,10 @@ interface ConditionalExpression extends Node {
   readonly alternate: Node;
 }
 
+interface LogicalExpression extends Node {
+  readonly right: Node;
+}
+
 const SCALED =
   /^(?:(?:margin|padding|scrollMargin|scrollPadding)(?:$|[A-Z])|(?:gap|rowGap|columnGap|fontSize|lineHeight)$)/u;
 
@@ -122,6 +126,9 @@ const rawLength = (node: Node): boolean => {
     case "ConditionalExpression": {
       const { consequent, alternate } = node as ConditionalExpression;
       return rawLength(consequent) || rawLength(alternate);
+    }
+    case "LogicalExpression": {
+      return rawLength((node as LogicalExpression).right);
     }
     case "UnaryExpression": {
       return rawLength((node as Node & { readonly argument: Node }).argument);
@@ -168,8 +175,20 @@ const scale = defineRule({
         check((style as Node & { readonly body: Node }).body);
         return;
       }
+      if (style.type === "ConditionalExpression") {
+        const { consequent, alternate } = style as ConditionalExpression;
+        check(consequent);
+        check(alternate);
+        return;
+      }
+      if (style.type === "LogicalExpression") {
+        check((style as LogicalExpression).right);
+        return;
+      }
       if (style.type !== "ObjectExpression") return;
       for (const property of (style as ObjectExpression).properties) {
+        if (property.type === "SpreadElement")
+          check((property as Node & { readonly argument: Node }).argument);
         if (property.type !== "Property") continue;
         const { key, value } = property as Property;
         const name = isIdentifier(key)
