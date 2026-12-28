@@ -36,7 +36,7 @@ import * as KitCombobox from "effect/ui/kit/Combobox";
 import type * as Input from "effect/ui/kit/Input";
 import * as UiSchema from "effect/ui/UiSchema";
 
-import { clearButton } from "./DateInput.ts";
+import { clearButton } from "./clearButton.ts";
 import {
   attachedStatusIcon,
   type FieldControl,

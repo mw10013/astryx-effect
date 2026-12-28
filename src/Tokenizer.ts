@@ -26,7 +26,7 @@ import * as KitCombobox from "effect/ui/kit/Combobox";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
-import { clearButton } from "./DateInput.ts";
+import { clearButton } from "./clearButton.ts";
 import {
   attachedStatusIcon,
   type FieldLookProps,

@@ -43,6 +43,7 @@ import {
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { Spinner } from "./Spinner.ts";
 import { switchScope } from "./switchMarkers.stylex";
+import type { TooltipTrigger } from "./Tooltip.ts";
 
 export type SwitchSize = "sm" | "md";
 export type SwitchLabelPosition = "start" | "end";
@@ -298,6 +299,8 @@ export interface SwitchBehaviorProps<M> {
   readonly onToggle?:
     | ((event: { readonly checked: boolean }) => M | undefined)
     | undefined;
+  /** The `trigger` part of the `Tooltip` that describes the switch. */
+  readonly tooltip?: TooltipTrigger | undefined;
   /** The kit's error part while `props.invalid`; "Invalid value", hidden, when left out. */
   readonly error?: string | undefined;
 }
@@ -380,9 +383,13 @@ export const Switch = <M>(h: Html.H<M>, props: SwitchProps<M>) => {
         onToggle: props.onToggle,
         view: (parts) =>
           withStyleX(
-            withThemeProps(parts.root(field.control(h.button)), "switch", {
-              size,
-            }),
+            withThemeProps(
+              parts.root(field.control(props.tooltip?.(h.button) ?? h.button)),
+              "switch",
+              {
+                size,
+              },
+            ),
             [
               styles.track,
               trackSizeStyles[size],

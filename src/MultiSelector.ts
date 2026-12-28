@@ -48,7 +48,7 @@ import type * as View from "effect/ui/View";
 
 import { Badge } from "./Badge.ts";
 import { checkboxBox } from "./CheckboxInput.ts";
-import { clearButton } from "./DateInput.ts";
+import { clearButton } from "./clearButton.ts";
 import { Divider } from "./Divider.ts";
 import {
   type FieldLookProps,

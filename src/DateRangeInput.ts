@@ -49,7 +49,8 @@ import {
   drawCalendar,
   unavailableDays,
 } from "./Calendar.ts";
-import { clearButton, monthOf } from "./DateInput.ts";
+import { clearButton } from "./clearButton.ts";
+import { monthOf } from "./DateInput.ts";
 import {
   attachedStatusIcon,
   type FieldLookProps,

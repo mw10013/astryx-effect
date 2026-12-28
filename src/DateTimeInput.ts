@@ -22,8 +22,8 @@ import type * as Html from "effect/ui/html/Html";
 import * as KitTimeField from "effect/ui/kit/TimeField";
 
 import type { CalendarLookProps } from "./Calendar.ts";
+import { clearButton } from "./clearButton.ts";
 import {
-  clearButton,
   type DateInputEvents,
   type DateInputProps,
   datePopover,

@@ -20,8 +20,9 @@ import type * as Html from "effect/ui/html/Html";
 import * as KitTimeField from "effect/ui/kit/TimeField";
 import type * as View from "effect/ui/View";
 
+import { clearButton } from "./clearButton.ts";
 import { makeClearFocus } from "./clearFocus.ts";
-import { clearButton, fieldEnd } from "./DateInput.ts";
+import { fieldEnd } from "./DateInput.ts";
 import {
   type FieldLookProps,
   type FieldStatusType,
