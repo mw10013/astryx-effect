@@ -211,7 +211,7 @@ const ACTIVE_TREND = Array.from({ length: TREND_DAYS }, (_, day) => {
   const spike = noise(day, 61) > 0.88 ? 1 : 0;
   const thousands = (n: number) => Math.round(n) * 1000;
   return {
-    label: `Day ${String(day + 1)}`,
+    day: `Day ${String(day + 1)}`,
     desktop: thousands(
       520 +
         (day * 90) / TREND_DAYS +
@@ -393,7 +393,7 @@ const ActiveUsersTrend = <M>(h: Html.H<M>) =>
     key: "active-users",
     props: {
       data: ACTIVE_TREND,
-      xKey: "label",
+      xKey: "day",
       series: [
         area("mobile", {
           label: "Mobile",
