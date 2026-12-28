@@ -64,7 +64,13 @@ describe("Grouped issues", () => {
     );
     const kept = await taskRows(page).count();
     assert.isAbove(kept, 0);
-    assert.isBelow(kept, 30);
+    assert.strictEqual(
+      await taskRows(page)
+        .filter({ has: page.getByRole("img", { name: "Done" }) })
+        .count(),
+      kept,
+      "every row left is done",
+    );
     await page
       .getByText(`${String(kept)} issue${kept === 1 ? "" : "s"}`)
       .first()
@@ -104,6 +110,16 @@ describe("Grouped issues", () => {
     await page.getByRole("button", { name: "Close panel" }).click();
     await details(page).waitFor({ state: "detached" });
     await focusIsOn(page, "Actions for TASK-1001");
+
+    await row(page, "TASK-1004").getByText("Testing code").click();
+    await page.getByRole("button", { name: /Todo/u }).click();
+    await row(page, "TASK-1004").waitFor({ state: "detached" });
+    await page.getByRole("button", { name: "Close panel" }).click();
+    await page.waitForFunction(
+      () => document.activeElement?.tagName === "H1",
+      undefined,
+      { timeout: 5000 },
+    );
     await page.close();
   }, 60_000);
 
@@ -145,6 +161,9 @@ describe("Grouped issues", () => {
     assert.strictEqual(await details(page).count(), 0);
     await page.keyboard.press("Escape");
     await sheet.waitFor({ state: "hidden" });
+    await page.waitForFunction(() =>
+      document.activeElement?.textContent.includes("TASK-1004"),
+    );
     assert.strictEqual(
       await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,

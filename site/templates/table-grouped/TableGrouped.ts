@@ -188,6 +188,7 @@ const SEARCH: PowerSearchConfig = {
 const styles = stylex.create({
   page: { height: "100%" },
   subtitle: { flexShrink: 1000 },
+  focusTarget: { outlineStyle: "none" },
 });
 
 const EMPTY_DRAFT = {
@@ -205,6 +206,7 @@ const TableGroupedMessage = UiSchema.TaggedEnum({
   ToggledGroups: { groups: Schema.Array(Schema.String) },
   OpenedTask: { id: Schema.String },
   ClosedTask: {},
+  FocusedActions: { isFound: Schema.Boolean },
   ResizedDetails: { size: Schema.Number },
   ToggledActions: { id: Schema.NullOr(Schema.String) },
   PickedAction: { id: Schema.String, action: Schema.String },
@@ -220,6 +222,7 @@ const TableGroupedMessage = UiSchema.TaggedEnum({
 type Message = typeof TableGroupedMessage.Type;
 
 const ActionsButton = Html.ref("TableGrouped.actions", "button");
+const PageTitle = Html.ref("TableGrouped.title", "h1");
 
 const statusDot = (h: Html.H<Message>, status: TaskStatus) =>
   StatusDot(h, { variant: STATUS_DOT[status], label: STATUS_LABEL[status] });
@@ -465,10 +468,19 @@ export const TableGrouped = Html.component({
         ? closed
         : closed.run(
             HtmlCommand.Focus.make({ ref: ActionsButton.at(openId) }).pipe(
-              Command.asNoop,
+              Command.map(({ found }) =>
+                TableGroupedMessage.FocusedActions({ isFound: found }),
+              ),
             ),
           );
     },
+    // A filter or a closed group may have taken the row away.
+    FocusedActions: ($, { isFound }) =>
+      isFound
+        ? $.model
+        : $.evolve({}).run(
+            HtmlCommand.Focus.make({ ref: PageTitle }).pipe(Command.asNoop),
+          ),
     ResizedDetails: ($, { size }) => $.evolve({ detailsWidth: () => size }),
     ToggledActions: ($, { id }) => $.evolve({ openActions: () => id }),
     PickedAction: ($, { id, action }) => {
@@ -563,7 +575,10 @@ export const TableGrouped = Html.component({
         VStack(h, { gap: 4 }).children(
           HStack(h, { gap: 3, vAlign: "center", wrap: "wrap" }).children(
             VStack(h, { xstyle: stackItem({ size: "fill" }) }).children(
-              Heading(h, { level: 1 }).children("All Issues"),
+              Heading(h, { level: 1, xstyle: styles.focusTarget })
+                .ref(PageTitle)
+                .attr("tabindex", "-1")
+                .children("All Issues"),
             ),
             Button(h, {
               label: "Create issue",
@@ -609,6 +624,14 @@ export const TableGrouped = Html.component({
                   collapsedGroups: model.collapsedGroups,
                   onCollapsedGroupsChange: (groups) =>
                     TableGroupedMessage.ToggledGroups({ groups }),
+                  renderGroupHeader: ({ key, items }) =>
+                    HStack(h, { gap: 2, vAlign: "center" }).children(
+                      Text(h, { type: "body", weight: "bold" }).children(key),
+                      Badge(h, {
+                        variant: "neutral",
+                        label: String(items.length),
+                      }),
+                    ),
                 },
           rowPress: {
             onRowPress: ({ id }) => TableGroupedMessage.OpenedTask({ id }),
