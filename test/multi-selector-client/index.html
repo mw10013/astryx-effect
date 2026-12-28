@@ -55,13 +55,14 @@
           ChangedText: ($, { text }) => $.evolve({ text: () => text }),
         },
         view: (h, model) => {
-          const selector = (label, hasSearch, props) =>
+          const selector = (label, hasSearch, props, variant) =>
             MultiSelector(h, {
               key: label,
               label,
               options: OPTIONS,
               triggerDisplay: "badges",
               hasSearch,
+              variant,
               hasClear: true,
               props: { value: model.tags, ...props },
               onEmit: {
@@ -75,6 +76,7 @@
               selector("Tags", false, { name: "tags" }),
               selector("Searched tags", true, { name: "searched" }),
             ),
+            selector("Ghost tags", true, {}, "ghost"),
             selector("Read-only tags", false, { readOnly: true }),
             selector("Read-only searched tags", true, { readOnly: true }),
             h.output

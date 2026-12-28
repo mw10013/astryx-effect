@@ -113,7 +113,8 @@ const FOCUSED_WITH_NO_EDITOR_INSIDE =
   ":focus-within:not(:has([data-astryx-field-editor]))";
 const FOCUS_RING = `inset 0px 0px 0px 2px ${colorVars["--color-accent-muted"]}`;
 
-const KEYBOARD_FOCUS = ":has(:focus-visible)";
+// An input is a popup's search field, which matches after a mouse click too.
+const KEYBOARD_FOCUS = ":has(:focus-visible:not(input))";
 
 // Copied from Astryx 0.7.35 `Field/inputStyles.stylex.ts`.
 export const wrapperStyles = stylex.create({
@@ -153,8 +154,7 @@ export const wrapperStyles = stylex.create({
     },
     outline: "none",
   },
-  // Astryx's `focusOutlineStyles.focusWithin`, whose layer sits below `base`'s
-  // `outline`.
+  // Astryx's `focusOutlineStyles`, whose layer sits below `base`'s `outline`.
   keyboardFocus: {
     outlineWidth: {
       default: "0",
