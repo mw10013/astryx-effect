@@ -52,7 +52,6 @@ const Plus = svg(PlusSvg);
 
 type Modality = "text" | "image" | "audio" | "video" | "document";
 
-/** Every modality, in the order each cell draws them. */
 const MODALITIES: readonly {
   readonly id: Modality;
   readonly label: string;
@@ -69,26 +68,20 @@ interface Model {
   readonly id: string;
   readonly name: string;
   readonly provider: string;
-  /** Context window in tokens. */
   readonly context: number;
-  /** The most tokens in one response. */
   readonly maxOutput: number;
   readonly cutoff: string;
   readonly inputModalities: readonly Modality[];
   readonly outputModalities: readonly Modality[];
   readonly hasOpenWeights: boolean;
-  /** Prices are in dollars per million tokens. */
   readonly inputPrice: number;
   readonly outputPrice: number;
   readonly cachedPrice: number;
-  /** Output tokens per second. */
   readonly speed: number;
-  /** Seconds to the first token. */
   readonly latency: number;
   readonly mmlu: number;
   readonly humanEval: number;
   readonly math: number;
-  /** Requests per minute. */
   readonly rateLimit: number;
   readonly hasStreaming: boolean;
   readonly hasTools: boolean;
@@ -316,14 +309,12 @@ const GROUPS = [
   "Limits",
 ] as const;
 
-/** A number, which can win its row. */
 interface Figure {
   readonly _tag: "Figure";
   readonly get: (model: Model) => number;
   readonly better: "higher" | "lower";
   readonly format: Intl.NumberFormat;
   readonly unit?: string;
-  /** Out of 100, with a bar. */
   readonly isScore?: boolean;
 }
 
@@ -337,7 +328,6 @@ type SpecCell =
     }
   | { readonly _tag: "Uptime" };
 
-/** One criterion, read from every model. */
 interface Spec {
   readonly id: string;
   readonly group: (typeof GROUPS)[number];
@@ -547,8 +537,6 @@ const SPECS: readonly Spec[] = [
 ];
 
 const styles = stylex.create({
-  // The wash fills the cell: these undo and restore the padding of the
-  // table's `spacious` density.
   best: {
     backgroundColor: colorVars["--color-background-blue"],
     boxSizing: "content-box",
@@ -558,7 +546,6 @@ const styles = stylex.create({
     paddingInline: spacingVars["--spacing-4"],
   },
   tableFrame: { width: "100%", maxWidth: "100%", minWidth: 0 },
-  // Pinned after the group's toggle.
   groupHeading: {
     position: "sticky",
     insetInlineStart: spacingVars["--spacing-6"],
@@ -578,7 +565,6 @@ const styles = stylex.create({
     },
   },
   days: { display: "flex", width: "100%", height: 28 },
-  // The gap between bars is the day's own, so the pointer is always on a day.
   day: { flex: "1 1 0", minWidth: 0 },
   bar: { width: "calc(100% - 2px)", height: "100%", borderRadius: 2 },
   operational: { backgroundColor: colorVars["--color-text-success"] },
@@ -609,7 +595,6 @@ const STATUSES = ["operational", "degraded", "outage"] as const;
 const statusOf = (uptime: number): (typeof STATUSES)[number] =>
   uptime >= 99.95 ? "operational" : uptime >= 99 ? "degraded" : "outage";
 
-/** A month of daily uptime per model: the same every time, no two alike. */
 const uptimeOf = (id: string) => {
   let state = 0;
   for (const char of id)
@@ -646,7 +631,6 @@ const UptimeMessage = UiSchema.TaggedEnum({
   LeftDays: {},
 });
 
-/** A bar per day, with the month's average, or the pointed day's uptime. */
 const UptimeStrip = Html.component({
   name: "UptimeStrip",
   props: Schema.Struct({ modelId: Schema.String }),
@@ -707,7 +691,6 @@ const TableComparisonMessage = UiSchema.TaggedEnum({
 });
 type Message = typeof TableComparisonMessage.Type;
 
-/** A cell's one line, on the edge the figures share. */
 const line = (h: Html.H<Message>, isBest = false) =>
   HStack(h, {
     gap: 1,
@@ -785,7 +768,6 @@ const figure = (
   );
 };
 
-/** The best of the compared models, so each swap ranks the row anew. */
 const bestOf = ({ get, better }: Figure, compared: readonly Model[]) =>
   Math[better === "higher" ? "max" : "min"](...compared.map(get));
 
@@ -840,7 +822,6 @@ const modelOption = (h: Html.H<Message>, id: string) => {
 export const TableComparison = Html.component({
   name: "TableComparison",
   model: Schema.Struct({
-    /** The compared models' ids, a column each. */
     compared: Schema.Array(Schema.String),
     isHighlightOn: Schema.Boolean,
     collapsedGroups: Schema.Array(Schema.String),
