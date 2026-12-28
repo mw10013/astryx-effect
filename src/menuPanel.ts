@@ -34,10 +34,12 @@ import { layerViewportInset } from "./layerViewportInset.stylex.ts";
 import type { DropdownMenuOption } from "./menuRows.ts";
 import { inputRowSizeStyles, textInputStyles } from "./TextInput.ts";
 
-/** The field above the rows, whose text is the kit's `props.query`. */
+/** The field above the rows. */
 export interface MenuFilterField {
   /** The field's accessible name, which is not drawn. */
   readonly label: string;
+  /** The field's text, which the app stores: the kit's `props.query`. */
+  readonly query: string;
   readonly placeholder?: string | undefined;
   /** Drawn while no row matches; "No results found" by default. */
   readonly emptyText?: string | undefined;
@@ -51,8 +53,8 @@ export interface MenuPanelProps<M, R = never> {
    */
   readonly header?: View.Input<M, R> | undefined;
   /**
-   * A field that filters the rows. Pass `query` in `props`, and store what
-   * `RequestedQuery` asks for; `filter: null` leaves the matching to the app.
+   * A field that filters the rows. Store what `RequestedQuery` asks for;
+   * `filter: null` in `props` leaves the matching to the app.
    */
   readonly filterField?: MenuFilterField | undefined;
   /**
@@ -63,6 +65,15 @@ export interface MenuPanelProps<M, R = never> {
   /** Content below the rows that takes no focus, such as a count or a hint. */
   readonly footer?: View.Input<M, R> | undefined;
 }
+
+/** The kit `Menu`'s `props` for a menu with this panel. */
+export const menuPanelProps = <
+  P extends { readonly query?: string | undefined },
+>(
+  props: P,
+  { filterField }: Pick<MenuPanelProps<never>, "filterField">,
+): P =>
+  filterField === undefined ? props : { ...props, query: filterField.query };
 
 const hasFooterItems = <M, R>({ footerItems }: MenuPanelProps<M, R>) =>
   footerItems !== undefined && footerItems.length > 0;
@@ -106,7 +117,8 @@ const ownStyles = stylex.create({
     display: "flex",
     flexDirection: "column",
     flexGrow: 1,
-    flexShrink: 1,
+    // Gives way to the pinned rows until nothing of it is left.
+    flexShrink: 1_000_000,
     minBlockSize: 0,
     gap: spacingVars["--spacing-0-5"],
     padding: spacingVars["--spacing-1"],
@@ -117,9 +129,13 @@ const ownStyles = stylex.create({
   pinned: {
     display: "flex",
     flexDirection: "column",
-    flexShrink: 0,
+    flexShrink: 1,
+    minBlockSize: 0,
     gap: spacingVars["--spacing-0-5"],
     padding: spacingVars["--spacing-1"],
+    overflowY: "auto",
+    overflowX: "hidden",
+    overscrollBehavior: "contain",
   },
   empty: {
     paddingBlock: spacingVars["--spacing-1"],
@@ -136,10 +152,18 @@ type KitParts = Pick<
   "popup" | "list" | "input" | "clear" | "empty"
 >;
 
-const focusKeepingRegion = <M, R>(h: Html.H<M>, content: View.Input<M, R>) =>
+/** A press on `element` leaves focus in the menu or its field. */
+export const keepsMenuFocus = <M>(element: ElementOf<M, "div">) =>
+  element.on("mousedown", () => undefined, { preventDefault: "always" });
+
+const focusKeepingRegion = <M, R>(
+  h: Html.H<M>,
+  key: string,
+  content: View.Input<M, R>,
+) =>
   isRenderable(content)
-    ? withStyleX(elementOf(h, "div"), styles.region)
-        .on("mousedown", () => undefined, { preventDefault: "always" })
+    ? keepsMenuFocus(withStyleX(elementOf(h, "div"), styles.region))
+        .key(key)
         .children(content)
     : null;
 
@@ -179,31 +203,34 @@ export const menuPanel = <M, R>(
     styles.regionsFrame,
     parts.maxHeight,
   ]).children(
-    focusKeepingRegion(h, props.header),
+    focusKeepingRegion(h, "header", props.header),
     props.filterField !== undefined &&
-      withStyleX(elementOf(h, "div"), styles.region).children(
-        filterBox(h, menu, props.filterField),
-      ),
+      withStyleX(elementOf(h, "div"), styles.region)
+        .key("filter")
+        .children(filterBox(h, menu, props.filterField)),
     props.filterField !== undefined &&
       menu
         .empty(withStyleX(elementOf(h, "div"), ownStyles.empty))
-        ?.children(props.filterField.emptyText ?? "No results found"),
+        ?.key("empty")
+        .children(props.filterField.emptyText ?? "No results found"),
     withStyleX((hasField ? menu.list : menu.popup)(parts.list), [
       parts.listXstyle,
       styles.menuInFrame,
       isSplit && ownStyles.splitList,
-    ]).children(
-      isSplit
-        ? [
-            withStyleX(elementOf(h, "div"), ownStyles.scroller).children(
-              parts.rows,
-            ),
-            withStyleX(elementOf(h, "div"), ownStyles.pinned).children(
-              parts.pinned,
-            ),
-          ]
-        : parts.rows,
-    ),
-    focusKeepingRegion(h, props.footer),
+    ])
+      .key("list")
+      .children(
+        isSplit
+          ? [
+              withStyleX(elementOf(h, "div"), ownStyles.scroller).children(
+                parts.rows,
+              ),
+              withStyleX(elementOf(h, "div"), ownStyles.pinned).children(
+                parts.pinned,
+              ),
+            ]
+          : parts.rows,
+      ),
+    focusKeepingRegion(h, "footer", props.footer),
   );
 };

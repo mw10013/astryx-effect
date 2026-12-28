@@ -58,7 +58,13 @@ import {
 } from "./internal.ts";
 import { densityStyles, itemStyles } from "./Item.ts";
 import { layerViewportInset } from "./layerViewportInset.stylex.ts";
-import { hasMenuPanel, menuPanel, type MenuPanelProps } from "./menuPanel.ts";
+import {
+  hasMenuPanel,
+  keepsMenuFocus,
+  menuPanel,
+  menuPanelProps,
+  type MenuPanelProps,
+} from "./menuPanel.ts";
 import { popoverPositionerStyles } from "./Popover.ts";
 import { RadioIndicator } from "./RadioList.ts";
 import { Spinner } from "./Spinner.ts";
@@ -623,7 +629,7 @@ const submenuRow = <M>(
       // Astryx's `offset`, `--spacing-1`.
       sideOffset: 4,
       collisionPadding: LAYER_GUTTER,
-      ...data.props,
+      ...menuPanelProps(data.props, data),
       parentItem: item.value,
     },
     onEmit: data.onEmit,
@@ -649,7 +655,7 @@ const submenuRow = <M>(
       const { rows, pinned } = menuPanelRows(
         h,
         submenu,
-        data.props,
+        menuPanelProps(data.props, data),
         data,
         size,
       );
@@ -746,6 +752,7 @@ export const menuRows = <M>(
   items: readonly KitMenu.MenuItem[],
   options: readonly DropdownMenuOption<M>[] | undefined,
   size: MenuSize,
+  keyPrefix = "",
 ): View.Input<M> => {
   const byValue = new Map(items.map((item) => [item.value, item]));
   const choice = (
@@ -772,7 +779,7 @@ export const menuRows = <M>(
         return dividerRow(h, menu).key(`divider:${key}`);
       }
       case "content": {
-        return elementOf<M, "div">(h, "div")
+        return keepsMenuFocus(elementOf<M, "div">(h, "div"))
           .key(`content:${key}`)
           .children(option.content);
       }
@@ -825,7 +832,7 @@ export const menuRows = <M>(
     }
   };
   return (options ?? items.map(({ value }) => ({ value }))).map(
-    (option, index) => draw(option, String(index)),
+    (option, index) => draw(option, `${keyPrefix}${String(index)}`),
   );
 };
 
@@ -840,16 +847,21 @@ const valuesOf = <M>(
         : [],
   );
 
-const withoutDividers = <M>(
+/** `options` and the rows in their groups that `isKept` keeps. */
+const keepRows = <M>(
   options: readonly DropdownMenuOption<M>[],
+  isKept: (option: DropdownMenuOption<M>) => boolean,
 ): readonly DropdownMenuOption<M>[] =>
-  options.flatMap((option): readonly DropdownMenuOption<M>[] => {
-    if (!("type" in option)) return [option];
-    if (option.type === "divider") return [];
-    return option.type === "group"
-      ? [{ ...option, items: withoutDividers(option.items) }]
-      : [option];
-  });
+  options
+    .filter(isKept)
+    .map((option) =>
+      "type" in option && option.type === "group"
+        ? { ...option, items: keepRows(option.items, isKept) }
+        : option,
+    );
+
+const isDivider = <M>(option: DropdownMenuOption<M>) =>
+  "type" in option && option.type === "divider";
 
 /**
  * A menu's rows, split into the scrolling `rows` and the `pinned` footer rows.
@@ -860,28 +872,35 @@ export const menuPanelRows = <M>(
   props: Pick<KitMenu.MenuProps, "items" | "query" | "filter">,
   {
     items,
-    footerItems,
+    footerItems = [],
   }: {
     readonly items?: readonly DropdownMenuOption<M>[] | undefined;
     readonly footerItems?: readonly DropdownMenuOption<M>[] | undefined;
   },
   size: MenuSize,
 ) => {
-  const pinnedValues = new Set(valuesOf(footerItems ?? []));
-  const options: readonly DropdownMenuOption<M>[] =
-    items ??
-    props.items
-      .filter(({ value }) => !pinnedValues.has(value))
-      .map(({ value }) => ({ value }));
+  const pinnedValues = new Set(valuesOf(footerItems));
   const isFiltering =
     props.filter !== null && (props.query ?? "").trim() !== "";
-  const draw = (listed: readonly DropdownMenuOption<M>[]) =>
+  const draw = (
+    options: readonly DropdownMenuOption<M>[],
+    keyPrefix?: string,
+  ) =>
     menuRows(
       h,
       menu,
       props.items,
-      isFiltering ? withoutDividers(listed) : listed,
+      isFiltering ? keepRows(options, (option) => !isDivider(option)) : options,
       size,
+      keyPrefix,
     );
-  return { rows: draw(options), pinned: draw(footerItems ?? []) };
+  return {
+    rows: draw(
+      keepRows(
+        items ?? props.items.map(({ value }) => ({ value })),
+        (option) => !("value" in option && pinnedValues.has(option.value)),
+      ),
+    ),
+    pinned: draw(footerItems, "pinned."),
+  };
 };

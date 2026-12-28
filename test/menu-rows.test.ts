@@ -238,6 +238,46 @@ describe("menu header, footer and footer items", () => {
     await waitForFocus(button(page, "Folders"));
   }, 60_000);
 
+  it("keeps the field's caret and focus through a new header and a press on content", async () => {
+    const page = await open();
+    await button(page, "Pinned").click();
+    const field = page.getByRole("searchbox", { name: "Find" });
+    await waitForFocus(field);
+    await page.getByText("Shared with your team").click();
+    await page.keyboard.type("fol", { delay: 30 });
+    await page.getByText("Results").waitFor();
+    assert.strictEqual(await field.inputValue(), "fol");
+    await waitForFocus(field);
+  }, 60_000);
+
+  it("names a footer's group apart, draws a pinned row once, and scrolls to the last", async () => {
+    const page = await open();
+    await button(page, "Pinned").click();
+    await page
+      .getByRole("group", { name: "People" })
+      .getByRole("menuitem", { name: "Ann" })
+      .waitFor();
+    await page
+      .getByRole("group", { name: "Folders" })
+      .getByRole("menuitem", { name: "Folder 0" })
+      .waitFor();
+    const share = page.getByRole("menuitem", { name: "Share" });
+    assert.strictEqual(await share.count(), 1);
+    await page.getByRole("menuitem", { name: "Folder 0" }).hover();
+    await page.mouse.wheel(0, 2000);
+    await page.waitForFunction((node) => {
+      const box = node?.getBoundingClientRect();
+      return (
+        box !== undefined &&
+        node?.contains(
+          document.elementFromPoint(box.x + 20, box.y + box.height / 2),
+        )
+      );
+    }, await share.elementHandle());
+    await share.click();
+    await page.getByRole("menuitem", { name: "Link" }).waitFor();
+  }, 60_000);
+
   it("keeps the keys after a press on the header", async () => {
     const { page } = await openFolders();
     await page.getByText("Move to", { exact: true }).click();

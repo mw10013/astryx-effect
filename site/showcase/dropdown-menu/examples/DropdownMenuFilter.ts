@@ -55,7 +55,6 @@ export const DropdownMenuFilter = Html.component({
       menuWidth: 240,
       props: {
         open: model.open,
-        query: model.query,
         autoHighlight: true,
         items: [
           ...model.labels.map((label, index) => ({
@@ -81,7 +80,11 @@ export const DropdownMenuFilter = Html.component({
           DropdownMenuFilterMessage.ChangedQuery({ query }),
         Settled: () => undefined,
       },
-      filterField: { label: "Filter labels", placeholder: "Filter labels" },
+      filterField: {
+        label: "Filter labels",
+        query: model.query,
+        placeholder: "Filter labels",
+      },
       items: model.labels.map((_, index) => ({
         type: "checkbox",
         value: String(index),

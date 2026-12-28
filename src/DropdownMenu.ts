@@ -41,7 +41,12 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { layerViewportInset } from "./layerViewportInset.stylex.ts";
-import { hasMenuPanel, menuPanel, type MenuPanelProps } from "./menuPanel.ts";
+import {
+  hasMenuPanel,
+  menuPanel,
+  menuPanelProps,
+  type MenuPanelProps,
+} from "./menuPanel.ts";
 import {
   type DropdownMenuOption,
   menuPanelRows,
@@ -266,7 +271,7 @@ export const dropdownMenuOfSize = <M, R = never>(
       // Astryx's `offset`, `--spacing-1`.
       sideOffset: 4,
       collisionPadding: LAYER_GUTTER,
-      ...props.props,
+      ...menuPanelProps(props.props, props),
     },
     onEmit: props.onEmit,
     view: (menu) => {
@@ -292,7 +297,13 @@ export const dropdownMenuOfSize = <M, R = never>(
         { presentation: "popover" },
       );
       const listXstyle = [styles.dropdown, maxHeight];
-      const { rows, pinned } = menuPanelRows(h, menu, props.props, props, size);
+      const { rows, pinned } = menuPanelRows(
+        h,
+        menu,
+        menuPanelProps(props.props, props),
+        props,
+        size,
+      );
       return withStyleX(elementOf(h, "div"), styles.wrapperContents).children(
         props.renderTrigger === undefined
           ? builtInTrigger(h, props, menu)

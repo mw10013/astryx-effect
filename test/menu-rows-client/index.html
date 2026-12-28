@@ -107,7 +107,7 @@
           const filtered = (name, items) => {
             const { props, onEmit } = menu(name, items);
             return {
-              props: { ...props, query: model.queries[name] ?? "" },
+              props,
               onEmit: {
                 ...onEmit,
                 RequestedQuery: ({ query }) =>
@@ -115,6 +115,7 @@
               },
             };
           };
+          const queryOf = (name) => model.queries[name] ?? "";
           const press = (name) =>
             Button(h, {
               key: name,
@@ -154,6 +155,7 @@
               ...button("Labels"),
               filterField: {
                 label: "Filter labels",
+                query: queryOf("labels"),
                 emptyText: "No label matches",
               },
               items: [
@@ -189,7 +191,10 @@
                   type: "submenu",
                   value: "label",
                   ...filtered("label", labels),
-                  filterField: { label: "Find a label" },
+                  filterField: {
+                    label: "Find a label",
+                    query: queryOf("label"),
+                  },
                   menuWidth: 260,
                   menuDataTestId: "label-menu",
                 },
@@ -198,6 +203,34 @@
                   value: "people",
                   hasSpinner: model.loading,
                   ...menu("people", [{ value: "ann", label: "Ann" }]),
+                },
+              ],
+            }),
+            DropdownMenu(h, {
+              key: "pinned",
+              ...filtered("pinned", [
+                { value: "ann", label: "Ann" },
+                { value: "share", label: "Share" },
+                ...folders,
+              ]),
+              ...button("Pinned"),
+              header: queryOf("pinned") === "" ? undefined : "Results",
+              filterField: { label: "Find", query: queryOf("pinned") },
+              items: [
+                { type: "group", title: "People", items: [{ value: "ann" }] },
+                { type: "content", content: "Shared with your team" },
+                { value: "share" },
+              ],
+              footerItems: [
+                {
+                  type: "group",
+                  title: "Folders",
+                  items: folders.map(({ value }) => ({ value })),
+                },
+                {
+                  type: "submenu",
+                  value: "share",
+                  ...menu("share", [{ value: "link", label: "Link" }]),
                 },
               ],
             }),

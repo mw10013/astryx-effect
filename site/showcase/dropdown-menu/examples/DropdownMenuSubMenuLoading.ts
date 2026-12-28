@@ -91,13 +91,13 @@ export const DropdownMenuSubMenuLoading = Html.component({
             hasSpinner: model.isPeopleOpen && model.people === null,
             menuWidth: 220,
             filterField: {
+              query: model.query,
               label: "Find a person",
               placeholder: "Find a person",
               emptyText: "No one matches",
             },
             props: {
               open: model.isPeopleOpen,
-              query: model.query,
               items: (model.people ?? []).map((name) => ({
                 value: name,
                 label: name,
