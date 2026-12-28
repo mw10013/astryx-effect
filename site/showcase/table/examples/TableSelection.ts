@@ -106,7 +106,9 @@ export const TableSelection = Html.component({
         Text(h, { type: "supporting" })
           .ref(Summary)
           .attr("tabindex", "-1")
-          .children(`${String(model.sent)} reminders sent`),
+          .children(
+            `${String(model.sent)} ${model.sent === 1 ? "reminder" : "reminders"} sent`,
+          ),
       Table(h, {
         data: INVOICES,
         idKey: "id",
