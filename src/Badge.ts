@@ -11,6 +11,7 @@
  */
 
 import type { BadgeVariant } from "@astryxdesign/core/Badge";
+import { stableClassName } from "@astryxdesign/core/naming";
 import {
   colorVars,
   fontWeightVars,
@@ -23,6 +24,7 @@ import type * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
 
 import {
+  classOf,
   elementOf,
   type ElementOf,
   isRenderable,
@@ -152,6 +154,15 @@ export interface BadgeProps<M> {
   /** StyleX styles merged after the badge's own. */
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
+
+/**
+ * The classes `Badge` draws with, for a badge built outside a view, such as a
+ * token in a chat composer's editor.
+ */
+export const badgeClasses = (variant: BadgeVariant = "neutral") => ({
+  badge: `${stableClassName("badge")} ${classOf([styles.base, styles.grows, styleNamed(variants, variant)])}`,
+  label: classOf(styles.label),
+});
 
 export const BadgeOmittedProps = {} satisfies OmittedProps;
 

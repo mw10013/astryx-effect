@@ -326,6 +326,42 @@ const PORTS = [
     args: "unknown",
     unlisted: ["key"],
   },
+  // Its text box's own options.
+  {
+    name: "ChatComposer",
+    file: "ChatComposer.ts",
+    lookProps: "ChatComposerLookProps",
+    args: "unknown",
+    unlisted: [
+      "label",
+      "maxRows",
+      "enterKeyHint",
+      "renderSuggestion",
+      "renderTokenCard",
+      "xstyle",
+    ],
+  },
+  // `renderSuggestion` and `renderTokenCard` are the `render` of Astryx's
+  // items and tokens.
+  {
+    name: "ChatComposerInput",
+    file: "ChatComposerInput.ts",
+    lookProps: "ChatComposerInputLookProps",
+    args: "unknown",
+    unlisted: ["renderSuggestion", "renderTokenCard", "xstyle"],
+  },
+  {
+    name: "ChatComposerDrawer",
+    file: "ChatComposerDrawer.ts",
+    args: "unknown",
+    unlisted: ["key", "xstyle"],
+  },
+  {
+    name: "ChatSendButton",
+    file: "ChatSendButton.ts",
+    lookProps: "ChatSendButtonLookProps",
+    args: "unknown",
+  },
   {
     name: "Theme",
     file: "Theme.ts",

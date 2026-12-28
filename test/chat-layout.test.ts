@@ -1,4 +1,4 @@
-import { assert, it } from "@effect/vitest";
+import { assert, expect, it } from "@effect/vitest";
 import type { BrowserContextOptions, Locator, Page } from "playwright";
 
 import { clientPages } from "./browser.ts";
@@ -135,9 +135,10 @@ it("stops for the wheel, and follows again once it is back at the end", async ()
   await page.mouse.wheel(0, -40);
   await pause(page);
   const { top, fromEnd } = await place();
-  await pause(page);
+  await expect
+    .poll(async () => (await place()).fromEnd)
+    .toBeGreaterThan(fromEnd);
   assert.approximately((await place()).top, top, 1);
-  assert.isAbove((await place()).fromEnd, fromEnd);
   await page.mouse.wheel(0, 5000);
   await pause(page);
   const back = await place();

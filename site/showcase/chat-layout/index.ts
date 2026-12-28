@@ -9,7 +9,7 @@ export const showcase: ShowcasePage = {
       id: "assistant",
       title: "With an assistant",
       description:
-        "Send a question. The answer stays in view as it streams in; scroll up and it stops following, until you are back at the end.",
+        "Send a question from the ChatComposer. The answer stays in view as it streams in and as the draft grows; scroll up and it stops following, until you are back at the end.",
       file: "ChatLayoutAssistant",
     },
     {

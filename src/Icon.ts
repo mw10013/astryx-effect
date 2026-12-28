@@ -18,6 +18,7 @@ import {
   type IconSize,
   iconSizeStyles,
 } from "@astryxdesign/core/Icon/IconSize.stylex";
+import { stableClassName } from "@astryxdesign/core/naming";
 import { colorVars } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
@@ -143,6 +144,10 @@ export const IconOmittedProps = {
   style: sharedOmissions.style,
   ref: sharedOmissions.ref,
 } satisfies OmittedProps;
+
+/** The class of a name's box, for an icon built outside a view. */
+export const iconBoxClass = (size: IconSize) =>
+  `${stableClassName("icon")} ${classOf([styles.span, colorStyles.inherit, registrySizeStyles[size]])}`;
 
 const a11yOf = (label: string | undefined): Readonly<Record<string, string>> =>
   label !== undefined && label !== ""
