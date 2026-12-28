@@ -27,7 +27,9 @@ import { VisuallyHidden } from "astryx-effect/VisuallyHidden.ts";
 import { VStack } from "astryx-effect/VStack.ts";
 import * as Match from "effect/Match";
 import * as Schema from "effect/Schema";
+import * as Command from "effect/ui/Command";
 import * as Html from "effect/ui/html/Html";
+import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as UiSchema from "effect/ui/UiSchema";
 import {
   AudioLines as AudioLinesSvg,
@@ -650,6 +652,7 @@ const UptimeStrip = Html.component({
   props: Schema.Struct({ modelId: Schema.String }),
   model: Schema.Struct({ day: Schema.NullOr(Schema.Int) }),
   message: UptimeMessage,
+  restore: false,
 }).make({
   init: () => ({ day: null }),
   update: {
@@ -692,6 +695,8 @@ const UptimeStrip = Html.component({
     );
   },
 });
+
+const AddModel = Html.ref("TableComparison.addModel", "button");
 
 const TableComparisonMessage = UiSchema.TaggedEnum({
   PickedModel: { slot: Schema.Int, model: Schema.String },
@@ -850,8 +855,15 @@ export const TableComparison = Html.component({
   update: {
     PickedModel: ($, { slot, model }) =>
       $.evolve({ compared: (ids) => ids.with(slot, model) }),
-    ClearedModel: ($, { slot }) =>
-      $.evolve({ compared: (ids) => ids.toSpliced(slot, 1) }),
+    ClearedModel: ($, { slot }) => {
+      const cleared = $.evolve({ compared: (ids) => ids.toSpliced(slot, 1) });
+      // The last column goes, and the focused selector with it.
+      return slot === $.model.compared.length - 1
+        ? cleared.run(
+            HtmlCommand.Focus.make({ ref: AddModel }).pipe(Command.asNoop),
+          )
+        : cleared;
+    },
     PressedAdd: ($) =>
       $.evolve({
         compared: (ids) => {
@@ -925,9 +937,12 @@ export const TableComparison = Html.component({
             label: "Add model",
             variant: "secondary",
             icon: Icon(h, { icon: Plus, size: "sm" }),
-            props: { disabled: ids.length === MODELS.length },
+            props: {
+              disabled: ids.length === MODELS.length,
+              focusableWhenDisabled: true,
+            },
             onPress: TableComparisonMessage.PressedAdd(),
-          }),
+          }).ref(AddModel),
         ),
       ),
       content: LayoutContent(h, { role: "main", padding: 4 }).children(

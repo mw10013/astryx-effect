@@ -44,6 +44,44 @@ describe("Compare models", () => {
     await page.close();
   }, 60_000);
 
+  it("keeps the keyboard's place as columns come and go", async () => {
+    const page = await newPage({ viewport: { width: 1280, height: 1000 } });
+    await page.goto("/");
+    const isFocused = (name: string) =>
+      page.waitForFunction(
+        (expected) =>
+          (document.activeElement?.getAttribute("aria-label") ??
+            document.activeElement?.textContent) === expected,
+        name,
+      );
+    await page.getByRole("button", { name: "Clear Model 3" }).press("Enter");
+    await isFocused("Add model");
+    const models = page.getByRole("combobox", { name: /^Model \d$/u });
+    for (const count of [3, 4, 5, 6, 7, 8]) {
+      await page.keyboard.press("Enter");
+      await models.nth(count - 1).waitFor();
+    }
+    const add = page.getByRole("button", { name: "Add model" });
+    assert.strictEqual(await add.getAttribute("aria-disabled"), "true");
+    await isFocused("Add model");
+    await page.close();
+  }, 60_000);
+
+  it("reads the pointed day's uptime, and the average again after", async () => {
+    const page = await newPage({ viewport: { width: 1280, height: 1000 } });
+    await page.goto("/");
+    const uptime = page
+      .getByRole("row", { name: /^Uptime/u })
+      .getByRole("cell")
+      .nth(1);
+    await uptime.getByText(/% average$/u).waitFor();
+    await uptime.locator("[aria-hidden=true] > div").nth(4).hover();
+    await uptime.getByText(/ · .*% · /u).waitFor();
+    await page.mouse.move(2, 2);
+    await uptime.getByText(/% average$/u).waitFor();
+    await page.close();
+  }, 60_000);
+
   it("keeps the criteria and group headings in place on a phone", async () => {
     const page = await newPage({ viewport: { width: 390, height: 800 } });
     await page.goto("/");
