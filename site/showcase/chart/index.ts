@@ -75,5 +75,12 @@ export const showcase: ShowcasePage = {
         "With `isPointPressable`, a click on a point's column, the stretch of x where it is the nearest, emits `PressedPoint` with the row's index in `data` and its x value. A parent maps it with `onEmit`, say to open the pressed collection's page. It works with or without `tooltip`; with it, Enter presses the point the arrow keys reached.",
       file: "ChartPressPoint",
     },
+    {
+      id: "shared-point",
+      title: "Charts that share a point",
+      description:
+        "`ChangedActive` reports the row the pointer or the arrow keys reached, and `activeIndex` shows a row in a chart nobody points at. A parent that joins the two reads one month across every chart.",
+      file: "ChartSharedPoint",
+    },
   ],
 };

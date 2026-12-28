@@ -38,6 +38,7 @@ export const ChartPressPoint = Html.component({
           isPointPressable: true,
         },
         onEmit: {
+          ChangedActive: () => undefined,
           PressedPoint: ({ x }) =>
             ChartPressPointMessage.PressedCollection({ collection: x }),
         },
