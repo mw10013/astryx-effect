@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 
-import { closeUnfinished, wholeCharacters } from "./markdownStreaming.ts";
+import { closeUnfinished } from "./markdownStreaming.ts";
 
 describe("closeUnfinished", () => {
   it.each([
@@ -42,10 +42,4 @@ describe("closeUnfinished", () => {
       "```\na\n```\n\n**b**",
     );
   });
-});
-
-it("cuts text between whole characters", () => {
-  assert.strictEqual(wholeCharacters("a👩‍👩‍👧b", 3), "a");
-  assert.strictEqual(wholeCharacters("abc", 2), "ab");
-  assert.strictEqual(wholeCharacters("abc", 9), "abc");
 });

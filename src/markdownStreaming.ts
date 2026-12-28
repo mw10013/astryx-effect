@@ -2,22 +2,17 @@
 
 /**
  * What `Markdown` does while its source streams in, after Astryx 0.7.35
- * `hooks/useStreamingText.ts`, `Markdown/streaming.ts` and
- * `trimStreamingArtifacts` of `Markdown/parser.ts`: a steady reveal of a
- * bursty source, the source's unfinished tail closed or held back, and the
- * newest words split into spans that fade in.
+ * `Markdown/streaming.ts` and `trimStreamingArtifacts` of
+ * `Markdown/parser.ts`: the source's unfinished tail closed or held back, and
+ * the newest words split into spans that fade in. `StreamingText` reveals it.
  */
 
 import { durationVars, easeVars } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
-import * as Schema from "effect/Schema";
-import * as Html from "effect/ui/html/Html";
-import * as HtmlSubscription from "effect/ui/html/HtmlSubscription";
-import * as UiSchema from "effect/ui/UiSchema";
+import type * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
 
 import { elementOf, withStyleX } from "./internal.ts";
-import { LOCALE } from "./locale.ts";
 
 // Copied from Astryx 0.7.35 `Markdown/Markdown.tsx`.
 const styles = stylex.create({
@@ -112,71 +107,6 @@ export const closeUnfinished = (source: string): string => {
   if (BARE_MARKER.test(line)) return before;
   return before + withMarksClosed(withoutUnfinishedLink(line));
 };
-
-const graphemes = new Intl.Segmenter(LOCALE, { granularity: "grapheme" });
-
-export const wholeCharacters = (text: string, length: number): string =>
-  length >= text.length
-    ? text
-    : text.slice(0, graphemes.segment(text).containing(length)?.index ?? 0);
-
-// The reveal of Astryx's `natural` speed: 10 characters a 60 Hz frame.
-const CHARACTERS_PER_MS = 0.6;
-// A tab that comes back from the background sends one long frame.
-const MAX_FRAME_MS = 100;
-
-const RevealMessage = UiSchema.TaggedEnum({
-  PassedFrame: { delta: Schema.Number },
-  ChangedReducedMotion: { isReduced: Schema.Boolean },
-  ReplacedSource: { length: Schema.Number },
-});
-
-/** Reveals `source` steadily while it streams; an emptied one starts over. */
-export const RevealedSource = Html.component({
-  name: "AstryxMarkdownReveal",
-  props: Schema.Struct({ source: Schema.String, isStreaming: Schema.Boolean }),
-  model: Schema.Struct({ length: Schema.Number, isReduced: Schema.Boolean }),
-  message: RevealMessage,
-  restore: false,
-}).make({
-  init: ({ props }) => ({
-    length: props.isStreaming ? 0 : props.source.length,
-    isReduced: false,
-  }),
-  onPropsChange: ({ source, isStreaming }) =>
-    isStreaming && source !== ""
-      ? undefined
-      : RevealMessage.ReplacedSource({ length: source.length }),
-  update: {
-    PassedFrame: ($, { delta }) =>
-      $.evolve({
-        length: Math.min(
-          $.model.length + Math.min(delta, MAX_FRAME_MS) * CHARACTERS_PER_MS,
-          $.props.source.length,
-        ),
-      }),
-    ChangedReducedMotion: ($, { isReduced }) => $.evolve({ isReduced }),
-    ReplacedSource: ($, { length }) => $.evolve({ length }),
-  },
-  subscriptions: ({ model, props }) => [
-    HtmlSubscription.onMediaQuery(
-      "(prefers-reduced-motion: reduce)",
-      (isReduced) => RevealMessage.ChangedReducedMotion({ isReduced }),
-    ),
-    props.isStreaming &&
-      !model.isReduced &&
-      model.length < props.source.length &&
-      HtmlSubscription.onAnimationFrame((delta) =>
-        RevealMessage.PassedFrame({ delta }),
-      ),
-  ],
-  parts: (p, { length, isReduced }) => ({
-    source:
-      p.props.isStreaming && !isReduced
-        ? wholeCharacters(p.props.source, Math.floor(length))
-        : p.props.source,
-  }),
-});
 
 /** What a fade takes to finish at the reveal's speed, in characters. */
 const FADING_CHARACTERS = 300;

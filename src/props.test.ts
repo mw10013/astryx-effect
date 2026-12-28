@@ -264,6 +264,50 @@ const PORTS = [
     unlisted: ["onCopyPress", "copyStatus"],
   },
   { name: "Icon", file: "Icon.ts" },
+  // `label` names the log, `older` is Astryx's `scrollToTopAction`, and
+  // Astryx's `xstyle` is in `BaseProps`, which most chat pages leave out.
+  {
+    name: "ChatMessageList",
+    file: "ChatMessageList.ts",
+    args: "unknown",
+    unlisted: ["key", "label", "older", "xstyle"],
+  },
+  {
+    name: "ChatMessage",
+    file: "ChatMessage.ts",
+    args: "unknown",
+    unlisted: ["xstyle"],
+  },
+  {
+    name: "ChatMessageBubble",
+    file: "ChatMessageBubble.ts",
+    args: "unknown",
+    unlisted: ["xstyle"],
+  },
+  {
+    name: "ChatMessageMetadata",
+    file: "ChatMessageMetadata.ts",
+    args: "unknown",
+    unlisted: ["xstyle"],
+  },
+  {
+    name: "ChatSystemMessage",
+    file: "ChatSystemMessage.ts",
+    args: "unknown",
+  },
+  // `renderToken` is the `render` of Astryx's custom token.
+  {
+    name: "ChatTokenizedText",
+    file: "ChatTokenizedText.ts",
+    args: "unknown",
+    unlisted: ["renderToken"],
+  },
+  {
+    name: "ChatToolCalls",
+    file: "ChatToolCalls.ts",
+    args: "unknown",
+    unlisted: ["key"],
+  },
   {
     name: "Banner",
     file: "Banner.ts",
