@@ -16,9 +16,9 @@
  * comes after the content.
  *
  * Left out: the scroll region's role and label that `LayoutContent` and
- * `LayoutPanel` add while they overflow; the `data-container` attribute naming the container a
- * region sits in, which the theme does not read; the slide of a resizable
- * panel as it collapses and opens.
+ * `LayoutPanel` add while they overflow; the `data-container` attribute naming
+ * the container a region sits in, which the theme does not read; the slide of a
+ * resizable panel as it collapses and opens.
  */
 
 import {
