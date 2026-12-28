@@ -45,6 +45,7 @@ import { VStack } from "astryx-effect/VStack.ts";
 import * as ByteSize from "effect/ByteSize";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
+import * as Struct from "effect/Struct";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlCommand from "effect/ui/html/HtmlCommand";
@@ -173,7 +174,6 @@ const MIN_BLURB = 120;
 const MAX_CATEGORIES = 3;
 const EARLIEST_RELEASE = DateTime.makeUnsafe("2026-09-01T00:00:00Z");
 
-/** What the user has entered so far, valid or not. */
 const Draft = Schema.Struct({
   authorName: Schema.String,
   penName: Schema.String,
@@ -187,8 +187,7 @@ const Draft = Schema.Struct({
   series: Schema.String,
   seriesNumber: Schema.NullOr(Schema.Number),
   hasCover: Schema.Boolean,
-  // The name of a file picked to replace the cover.
-  coverFile: Schema.NullOr(Schema.String),
+  coverFileName: Schema.NullOr(Schema.String),
   blurb: Schema.String,
   categories: Schema.Array(Schema.String),
 
@@ -208,7 +207,6 @@ const Draft = Schema.Struct({
 });
 type Draft = typeof Draft.Type;
 
-// What the side panel says about a field, beyond the field's own description.
 const FIELD_HELP = {
   authorName: [
     "Shown on the book page and in search results.",
@@ -260,27 +258,12 @@ const FIELD_HELP = {
   ],
 } satisfies { readonly [Field in keyof Draft]?: readonly string[] };
 
-const HelpField = Schema.Literals([
-  "authorName",
-  "penName",
-  "bio",
-  "title",
-  "subtitle",
-  "edition",
-  "series",
-  "seriesNumber",
-  "blurb",
-  "price",
-  "isStripeLinked",
-  "isConfirmed",
-]);
+const HelpField = Schema.Literals(Struct.keys(FIELD_HELP));
 
 const Model = Schema.Struct({
   ...Draft.fields,
   step: Schema.Number,
-  // The steps whose errors show: those Continue was pressed on or skipped past.
-  attempted: Schema.ReadonlySet(Schema.Number),
-  // The focused field, when the side panel has something to say about it.
+  attemptedSteps: Schema.ReadonlySet(Schema.Number),
   helpField: Schema.NullOr(HelpField),
   hasRail: Schema.Boolean,
   hasGuidance: Schema.Boolean,
@@ -350,8 +333,7 @@ type DrawFields = (
 interface Step {
   readonly label: string;
   readonly description: string;
-  /** What the side panel says while no field has something of its own. */
-  readonly help: readonly string[];
+  readonly defaultHelp: readonly string[];
   readonly errors: (draft: Draft) => Errors;
   readonly fields: DrawFields;
 }
@@ -397,8 +379,7 @@ const styles = stylex.create({
 const className = (style: stylex.StyleXStyles) =>
   stylex.props(style).className ?? "";
 
-/** Lets the side panel speak about a field while focus is in it. */
-const explained = (
+const withFocusHelp = (
   h: Html.H<Message>,
   field: typeof HelpField.Type,
   control: View.Input<Message>,
@@ -413,7 +394,6 @@ const fieldsLayout = (
   fields: (layout: FormLayoutDefaults) => View.Children<Message, never>,
 ) => FormLayout(h, { defaultOptionality: "optional" }, fields);
 
-/** Two fields side by side, stacked once the page is too narrow for a rail. */
 const pairLayout = (
   h: Html.H<Message>,
   model: Model,
@@ -430,7 +410,7 @@ const pairLayout = (
 
 const profileFields: DrawFields = (h, model, errors) =>
   fieldsLayout(h, (formLayout) => [
-    explained(
+    withFocusHelp(
       h,
       "authorName",
       TextInput(h, {
@@ -448,7 +428,7 @@ const profileFields: DrawFields = (h, model, errors) =>
           Message.ChangedText({ field: "authorName", value }),
       }),
     ),
-    explained(
+    withFocusHelp(
       h,
       "penName",
       TextInput(h, {
@@ -461,7 +441,7 @@ const profileFields: DrawFields = (h, model, errors) =>
           Message.ChangedText({ field: "penName", value }),
       }),
     ),
-    explained(
+    withFocusHelp(
       h,
       "bio",
       TextArea(h, {
@@ -546,7 +526,8 @@ const coverField = (
               maxSize: ByteSize.mebibytes(5),
               invalid: errors.hasCover !== undefined,
             },
-            fileNames: model.coverFile === null ? [] : [model.coverFile],
+            fileNames:
+              model.coverFileName === null ? [] : [model.coverFileName],
             onEmit: (event) => {
               const file =
                 event._tag === "Picked" ? event.files.at(0) : undefined;
@@ -588,7 +569,7 @@ const coverField = (
 
 const detailsFields: DrawFields = (h, model, errors) =>
   fieldsLayout(h, (formLayout) => [
-    explained(
+    withFocusHelp(
       h,
       "title",
       TextInput(h, {
@@ -604,7 +585,7 @@ const detailsFields: DrawFields = (h, model, errors) =>
       }),
     ),
     coverField(h, model, errors, formLayout),
-    explained(
+    withFocusHelp(
       h,
       "subtitle",
       TextInput(h, {
@@ -618,7 +599,7 @@ const detailsFields: DrawFields = (h, model, errors) =>
       }),
     ),
     pairLayout(h, model, (pair) => [
-      explained(
+      withFocusHelp(
         h,
         "edition",
         TextInput(h, {
@@ -643,7 +624,7 @@ const detailsFields: DrawFields = (h, model, errors) =>
       }),
     ]),
     pairLayout(h, model, (pair) => [
-      explained(
+      withFocusHelp(
         h,
         "series",
         TextInput(h, {
@@ -656,7 +637,7 @@ const detailsFields: DrawFields = (h, model, errors) =>
             Message.ChangedText({ field: "series", value }),
         }),
       ),
-      explained(
+      withFocusHelp(
         h,
         "seriesNumber",
         NumberInput(h, {
@@ -684,7 +665,7 @@ const detailsFields: DrawFields = (h, model, errors) =>
         }),
       ),
     ]),
-    explained(
+    withFocusHelp(
       h,
       "blurb",
       TextArea(h, {
@@ -798,7 +779,7 @@ const distributionFields: DrawFields = (h, model, errors) =>
           Picked: ({ date }) => Message.PickedReleaseDate({ date }),
         },
       }),
-      explained(
+      withFocusHelp(
         h,
         "price",
         NumberInput(h, {
@@ -890,7 +871,7 @@ const payoutFields: DrawFields = (h, model, errors) =>
         error: errors.isStripeLinked,
       },
       // Inside the field, whose own group takes the focus events.
-      explained(
+      withFocusHelp(
         h,
         "isStripeLinked",
         Card(h, { padding: 4 }).children(
@@ -1085,7 +1066,7 @@ const finalizeFields: DrawFields = (h, model, errors) =>
       })),
     ),
     Divider(h),
-    explained(
+    withFocusHelp(
       h,
       "isConfirmed",
       CheckboxInput(h, {
@@ -1130,7 +1111,7 @@ const STEPS: readonly [Step, ...Step[]] = [
   {
     label: "Author profile",
     description: "Create the profile readers see on your books.",
-    help: [
+    defaultHelp: [
       "Shared across every book you publish.",
       "Edits here reach titles already on sale.",
       "Readers see this before they see the book.",
@@ -1150,7 +1131,7 @@ const STEPS: readonly [Step, ...Step[]] = [
   {
     label: "Book details",
     description: "Add the metadata that helps readers discover the book.",
-    help: [
+    defaultHelp: [
       "Everything here feeds search and the store page.",
       "The cover and title are judged first.",
       "All of it stays editable after publishing.",
@@ -1175,7 +1156,7 @@ const STEPS: readonly [Step, ...Step[]] = [
   {
     label: "Distribution",
     description: "Choose where, when, and at what price the book goes on sale.",
-    help: [
+    defaultHelp: [
       "Territory and price take effect at release.",
       "Moving a date earlier needs a fresh review.",
       "Pre-orders open once the book clears review.",
@@ -1196,7 +1177,7 @@ const STEPS: readonly [Step, ...Step[]] = [
   {
     label: "Payouts and agreements",
     description: "Link a payout account and accept the publishing terms.",
-    help: [
+    defaultHelp: [
       "Royalties accrue from the release date.",
       "They pay out only once an account is linked.",
       "Linking late delays the money, never loses it.",
@@ -1212,7 +1193,7 @@ const STEPS: readonly [Step, ...Step[]] = [
   {
     label: "Finalize and submit",
     description: "Confirm the audio is ready and send the book for review.",
-    help: [
+    defaultHelp: [
       "Nothing is final until you submit.",
       "Metadata stays editable during review.",
       "Replacing the audio restarts the queue.",
@@ -1230,12 +1211,12 @@ const isBroken = (step: Step, draft: Draft) =>
   Object.values(step.errors(draft)).some((error) => error !== undefined);
 
 const shownErrors = (model: Model, step: Step, index: number) =>
-  model.attempted.has(index) ? step.errors(model) : {};
+  model.attemptedSteps.has(index) ? step.errors(model) : {};
 
 const enterStep = (step: number) => ({ step, helpField: () => null });
 
 const attempt = (...steps: readonly number[]) => ({
-  attempted: (attempted: Model["attempted"]) =>
+  attemptedSteps: (attempted: Model["attemptedSteps"]) =>
     new Set([...attempted, ...steps]),
 });
 
@@ -1254,10 +1235,9 @@ const progress = (
       onStepPress: (step) => Message.PressedStep({ step }),
     },
     STEPS.map((step, index) => {
-      const hasError = model.attempted.has(index) && isBroken(step, model);
+      const hasError = model.attemptedSteps.has(index) && isBroken(step, model);
       return {
         label: step.label,
-        // Only the rail has room for descriptions.
         description: orientation === "vertical" ? step.description : undefined,
         status: hasError ? "error" : undefined,
         indicator: hasError
@@ -1300,7 +1280,7 @@ export const FormWizardVertical = Html.component({
     series: "The Aldergate Files",
     seriesNumber: 2,
     hasCover: true,
-    coverFile: null,
+    coverFileName: null,
     blurb:
       "When a retired stenographer starts receiving transcripts of conversations she never had, the only person who believes her is the detective who put her husband away.",
     categories: ["mystery", "literary"],
@@ -1316,7 +1296,7 @@ export const FormWizardVertical = Html.component({
     accepted: [],
     isConfirmed: false,
     step: 1,
-    attempted: new Set([0]),
+    attemptedSteps: new Set([0]),
     helpField: null,
     hasRail: true,
     hasGuidance: true,
@@ -1332,11 +1312,11 @@ export const FormWizardVertical = Html.component({
     PickedSalesModel: ($, { salesModel }) => $.evolve({ salesModel }),
     PickedReleaseDate: ($, { date }) => $.evolve({ releaseDate: () => date }),
     PickedCover: ($, { name }) =>
-      $.evolve({ hasCover: true, coverFile: () => name }),
-    ClearedCoverFile: ($) => $.evolve({ coverFile: () => null }),
+      $.evolve({ hasCover: true, coverFileName: () => name }),
+    ClearedCoverFile: ($) => $.evolve({ coverFileName: () => null }),
     // The pressed button goes with the cover, and the focus in it.
     RemovedCover: ($) =>
-      $.evolve({ hasCover: false, coverFile: () => null }).run(
+      $.evolve({ hasCover: false, coverFileName: () => null }).run(
         focusCoverColumn,
       ),
     FocusedField: ($, { field }) => $.evolve({ helpField: () => field }),
@@ -1381,7 +1361,6 @@ export const FormWizardVertical = Html.component({
     ChangedRail: ($, { hasRail }) => $.evolve({ hasRail }),
     ChangedGuidance: ($, { hasGuidance }) => $.evolve({ hasGuidance }),
   },
-  // The widths are the columns added up: one panel and the form, then both.
   subscriptions: () => [
     HtmlSubscription.onMediaQuery("(min-width: 1000px)", (hasRail) =>
       Message.ChangedRail({ hasRail }),
@@ -1442,7 +1421,7 @@ export const FormWizardVertical = Html.component({
               }).children(
                 guidance(
                   h,
-                  helpField === null ? step.help : FIELD_HELP[helpField],
+                  helpField === null ? step.defaultHelp : FIELD_HELP[helpField],
                 ),
               ),
             content: LayoutContent(h, { role: "main" }).children(

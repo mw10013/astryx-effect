@@ -104,7 +104,6 @@ describe("FormWizardVertical", () => {
   it.effect("returns to the first broken step, then submits", () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(Page, {});
-      // The rail lets a step be skipped.
       yield* play.click(button(/Finalize and submit/u));
       yield* play.click(checkbox(/^This is the final audio/u));
       yield* play.click(button("Submit for review"));

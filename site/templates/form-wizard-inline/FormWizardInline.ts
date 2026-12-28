@@ -51,7 +51,6 @@ const Zap = svg(ZapSvg);
 const RepoId = Schema.Literals(["web", "api", "design"]);
 const isRepoId = Schema.is(RepoId);
 
-// What the inspect step finds, by repository.
 const REPOS = {
   web: {
     name: "northwind/web",
@@ -151,7 +150,6 @@ const NODE_LABELS = {
   "24": "Node 24 · Current",
 } satisfies Record<typeof NodeVersion.Type, string>;
 
-/** What the user has answered so far, valid or not. */
 const Draft = Schema.Struct({
   repoId: RepoId,
   triggers: Schema.Array(Schema.String),
@@ -203,10 +201,8 @@ interface Check {
   readonly fails?: boolean;
 }
 
-/** A step the user fills in, or one that runs its checks by itself. */
 type Step = {
   readonly label: string;
-  /** The step's result, on its row once it is behind. */
   readonly summary: (draft: Draft) => string;
 } & (
   | {
@@ -706,7 +702,6 @@ export const FormWizardInline = Html.component({
     FailedCheck: ($) => $.evolve({ hasFailed: true }),
     SettledStep: ($) => $.evolve(enterStep($.model.step + 1)),
   },
-  // A failed check starts nothing, which halts the column there.
   subscriptions: ({ model }) => {
     const step = STEPS[model.step];
     if (step?._tag !== "Checks" || model.hasFailed) return [];
