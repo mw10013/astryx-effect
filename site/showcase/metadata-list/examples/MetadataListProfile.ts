@@ -20,30 +20,37 @@ const User = svg(UserSvg);
 
 export const MetadataListProfile = <M>(h: Html.H<M>) =>
   Card(h, { width: 400 }).children(
-    MetadataList(h, { title: Text(h, { type: "label" }).children("Account") }, [
+    MetadataList(
+      h,
       {
-        label: "Name",
-        icon: Icon(h, { icon: User, size: "sm" }),
-        children: "Ada Lovelace",
+        maxNumOfItems: 2,
+        title: Text(h, { type: "label" }).children("Account"),
       },
-      {
-        label: "Email",
-        icon: Icon(h, { icon: Mail, size: "sm" }),
-        children: Link(
-          h,
-          { href: "mailto:ada@example.com" },
-          "ada@example.com",
-        ),
-      },
-      {
-        label: "Role",
-        icon: Icon(h, { icon: Shield, size: "sm" }),
-        children: Badge(h, { label: "Admin", variant: "info" }),
-      },
-      {
-        label: "Joined",
-        icon: Icon(h, { icon: Calendar, size: "sm" }),
-        children: "March 4, 2026",
-      },
-    ]),
+      [
+        {
+          label: "Name",
+          icon: Icon(h, { icon: User, size: "sm" }),
+          children: "Ada Lovelace",
+        },
+        {
+          label: "Email",
+          icon: Icon(h, { icon: Mail, size: "sm" }),
+          children: Link(
+            h,
+            { href: "mailto:ada@example.com" },
+            "ada@example.com",
+          ),
+        },
+        {
+          label: "Role",
+          icon: Icon(h, { icon: Shield, size: "sm" }),
+          children: Badge(h, { label: "Admin", variant: "info" }),
+        },
+        {
+          label: "Joined",
+          icon: Icon(h, { icon: Calendar, size: "sm" }),
+          children: "March 4, 2026",
+        },
+      ],
+    ),
   );

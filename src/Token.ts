@@ -6,7 +6,7 @@
  *
  * The behavior is the kit's, as `effect/ui/kit/Button` documents it.
  *
- * Left out: the link token (`href`); the touch and held-Space press feedback;
+ * Left out: the touch and held-Space press feedback;
  * the focus handoff between a link token's structures; the Tokenizer's naming
  * context.
  */
@@ -98,6 +98,7 @@ const styles = stylex.create({
     borderWidth: 0,
   },
   invisibleButton: {
+    textDecorationLine: "none",
     cursor: {
       default: "inherit",
       ':is(:disabled,[aria-disabled="true"])': "default",
@@ -234,6 +235,7 @@ const colorStyles = stylex.create({
 export interface TokenLookProps<M> {
   /** The text, and the remove button's name. */
   readonly label: string;
+  readonly href?: string | undefined;
   /** `md` by default. */
   readonly size?: TokenSize | undefined;
   /** `default` by default. */
@@ -276,7 +278,16 @@ export interface TokenBehaviorProps<M> {
   readonly pressElement?: ElementOf<M, "button"> | undefined;
 }
 
-export type TokenProps<M> = TokenLookProps<M> & TokenBehaviorProps<M>;
+export type TokenProps<M> = TokenLookProps<M> &
+  TokenBehaviorProps<M> &
+  (
+    | { readonly href?: undefined }
+    | {
+        readonly href: string;
+        readonly onPress?: undefined;
+        readonly pressElement?: undefined;
+      }
+  );
 
 export const TokenOmittedProps = {
   onClick: { rule: "kit-owns-it", reason: "The kit `Button`'s `onPress`." },
@@ -284,14 +295,10 @@ export const TokenOmittedProps = {
     rule: "kit-owns-it",
     reason: "The remove button's kit `Button` message, `onRemove`.",
   },
-  href: {
-    rule: "out-of-scope",
-    reason: "The link token; the caller wraps the token in a link.",
-  },
 } satisfies OmittedProps;
 
 /**
- * A compact label with Astryx's look: static, or a button with `onPress`,
+ * A compact label, a link with `href` or a button with `onPress`,
  * with a remove button for `onRemove`. Returns the token's `<span>`.
  */
 export const Token = <M>(
@@ -303,7 +310,9 @@ export const Token = <M>(
   const isDisabled = props.isDisabled === true;
   const isLabelHidden = props.isLabelHidden === true;
   const isButton =
-    props.onPress !== undefined || props.pressElement !== undefined;
+    props.href !== undefined ||
+    props.onPress !== undefined ||
+    props.pressElement !== undefined;
   const buttonProps = { disabled: isDisabled };
   const dir = cutTextDirection(props.label);
   const label = withStyleX(elementOf(h, "span"), [
@@ -360,20 +369,28 @@ export const Token = <M>(
     .attr("aria-label", isLabelHidden ? props.label : undefined)
     .attr("aria-description", props.description);
   if (!isButton) return root.children(props.icon, label, endSlot, removeButton);
-  const press = (element: ElementOf<M, "button">) =>
+  const press = <T extends "button" | "a">(element: ElementOf<M, T>) =>
     withStyleX(element, [styles.invisibleButton, styles.stretched])
       .attr("aria-label", props.name)
       .attr(FOCUS_OWNER, "")
       .children(label);
   return root.children(
     props.icon,
-    props.pressElement === undefined
-      ? KitButton.Button(h, {
-          element: press(elementOf(h, "button")),
-          props: buttonProps,
-          onPress: props.onPress,
-        })
-      : press(props.pressElement),
+    props.href === undefined
+      ? props.pressElement === undefined
+        ? KitButton.Button(h, {
+            element: press(elementOf(h, "button")),
+            props: buttonProps,
+            onPress: props.onPress,
+          })
+        : press(props.pressElement)
+      : press(
+          elementOf(h, "a")
+            .attr("href", isDisabled ? undefined : props.href)
+            .attr("role", isDisabled ? "link" : undefined)
+            .attr("tabindex", isDisabled ? "0" : undefined)
+            .attr("aria-disabled", isDisabled ? "true" : undefined),
+        ),
     endSlot,
     removeButton,
   );

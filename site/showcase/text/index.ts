@@ -23,8 +23,15 @@ export const showcase: ShowcasePage = {
       id: "truncation",
       title: "Truncation and alignment",
       description:
-        "maxLines cuts the text with an ellipsis after one or more lines; justify aligns it.",
+        "Hover over clipped text to read it in a tooltip with hasTruncateTooltip. The centered example uses hasCapsize to trim space above and below the letters.",
       file: "TextTruncation",
+    },
+    {
+      id: "measure",
+      title: "Detect clipped text",
+      description:
+        "TrackTruncation reports when text stops fitting, so a control can offer the full note.",
+      file: "TextMeasure",
     },
   ],
 };

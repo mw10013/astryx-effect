@@ -19,13 +19,18 @@ const TokenCase = Html.component({
   init: () => ({}),
   update: ($) => $.model,
   view: (h) => {
-    const { icon, isPressable, isRemovable, ...props } = (
+    const { icon, href, isPressable, isRemovable, ...props } = (
       h.props.node as NodeOf<"Token">
     ).props;
     return Token(h, {
       ...props,
       icon: icon === undefined ? undefined : Icon(h, { icon, size: "xsm" }),
-      onPress: isPressable === true ? TokenCaseMessage.Pressed() : undefined,
+      ...(href === undefined
+        ? {
+            onPress:
+              isPressable === true ? TokenCaseMessage.Pressed() : undefined,
+          }
+        : { href }),
       onRemove: isRemovable === true ? TokenCaseMessage.Removed() : undefined,
     });
   },

@@ -105,6 +105,7 @@ const HeldTooltip = Html.component({
   name: "AstryxTooltip",
   props: Schema.Struct({
     ...propsFields,
+    isDefaultOpen: Schema.optional(Schema.Boolean),
     touchTrigger: Schema.optional(TooltipTouchTrigger),
     hasHoverIndication: Schema.optional(Schema.Boolean),
   }),
@@ -112,13 +113,18 @@ const HeldTooltip = Html.component({
   message: TooltipMessage,
   restore: false,
 }).make({
-  init: () => ({ open: false }),
+  init: ({ props }) => ({ open: props.isDefaultOpen ?? false }),
   update: {
     RequestedOpenTooltip: ($) => $.evolve({ open: true }),
     RequestedCloseTooltip: ($) => $.evolve({ open: false }),
   },
   parts: (p, model) => {
-    const { touchTrigger, hasHoverIndication, ...props } = p.props;
+    const {
+      touchTrigger,
+      hasHoverIndication,
+      isDefaultOpen: _initial,
+      ...props
+    } = p.props;
     return p.child(KitTooltip.Tooltip, {
       props: { ...props, open: model.open },
       onEmit: {
@@ -167,6 +173,7 @@ export interface TooltipParts {
 export interface TooltipLookProps {
   /** The text, short and on one subject. */
   readonly content: string;
+  readonly isDefaultOpen?: boolean | undefined;
   /** The width at which the text wraps, padding included; 300 pixels by default. */
   readonly maxWidth?: number | string | undefined;
   /**
@@ -201,6 +208,7 @@ export const Tooltip = <M, R = never>(
       sideOffset: TOOLTIP_GAP,
       collisionPadding: LAYER_GUTTER,
       ...options.props,
+      isDefaultOpen: options.isDefaultOpen,
       touchTrigger: options.touchTrigger,
       hasHoverIndication: options.hasHoverIndication,
     },
@@ -268,9 +276,5 @@ export const TooltipOmittedProps = {
   isOpen: {
     rule: "kit-owns-it",
     reason: "The tooltip holds `open` and grants the kit's requests.",
-  },
-  isDefaultOpen: {
-    rule: "out-of-scope",
-    reason: "No tooltip in the app shows before it is hovered or focused.",
   },
 } satisfies OmittedProps;

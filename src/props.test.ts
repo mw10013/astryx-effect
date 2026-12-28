@@ -25,6 +25,18 @@ const CHECK_DIR = path.join(ROOT, "node_modules/.tmp/astryx-effect-props");
 const modules: Readonly<Record<string, Readonly<Record<string, unknown>>>> =
   import.meta.glob(["./*.ts", "!./*.test.ts"], { eager: true });
 
+const toolbarDimensions = [
+  "width",
+  "height",
+  "padding",
+  "paddingBlock",
+  "paddingInline",
+  "paddingBlockStart",
+  "paddingBlockEnd",
+  "paddingInlineStart",
+  "paddingInlineEnd",
+] as const;
+
 /**
  * Each port, its file, its props' type arguments (every tag its `as` takes,
  * or any message), props the port takes that the CLI leaves unlisted, and
@@ -34,7 +46,7 @@ const PORTS = [
   { name: "Stack", file: "Stack.ts", args: "StackElement" },
   { name: "HStack", file: "HStack.ts", args: "StackElement" },
   { name: "VStack", file: "VStack.ts", args: "StackElement" },
-  { name: "Text", file: "Text.ts", args: "TextElement" },
+  { name: "Text", file: "Text.ts", unlisted: ["key"], args: "TextElement" },
   { name: "Heading", file: "Heading.ts", unlisted: ["key"] },
   { name: "Center", file: "Center.ts" },
   { name: "AspectRatio", file: "AspectRatio.ts" },
@@ -133,7 +145,12 @@ const PORTS = [
     args: "unknown",
     unlisted: ["key", "islands", "inlineIslands"],
   },
-  { name: "MetadataList", file: "MetadataList.ts", args: "unknown" },
+  {
+    name: "MetadataList",
+    file: "MetadataList.ts",
+    unlisted: ["key"],
+    args: "unknown",
+  },
   {
     name: "MetadataListItem",
     file: "MetadataListItem.ts",
@@ -184,12 +201,12 @@ const PORTS = [
     file: "Button.ts",
     lookProps: "ButtonAllLookProps",
     args: "unknown",
-    unlisted: ["xstyle"],
+    unlisted: ["xstyle", "hasTruncateTooltip", "key"],
   },
   {
     name: "IconButton",
     file: "IconButton.ts",
-    lookProps: "IconButtonLookProps",
+    lookProps: "IconButtonAllLookProps",
     args: "unknown",
     unlisted: ["xstyle"],
   },
@@ -251,7 +268,7 @@ const PORTS = [
     name: "Banner",
     file: "Banner.ts",
     args: "unknown",
-    unlisted: ["role", "aria-label"],
+    unlisted: ["role", "aria-label", "key"],
   },
   {
     name: "TopNavItem",
@@ -430,6 +447,7 @@ const PORTS = [
     name: "Toolbar",
     file: "Toolbar.ts",
     lookProps: "ToolbarLookProps",
+    unlisted: toolbarDimensions,
     args: "unknown",
   },
   // `selectedKeys` and `onClearSelection` are Astryx's `selection`.
@@ -438,7 +456,7 @@ const PORTS = [
     file: "TableSelectionToolbar.ts",
     lookProps: "TableSelectionToolbarLookProps",
     args: "unknown",
-    unlisted: ["selectedKeys", "onClearSelection"],
+    unlisted: ["selectedKeys", "onClearSelection", ...toolbarDimensions],
   },
   {
     name: "Collapsible",

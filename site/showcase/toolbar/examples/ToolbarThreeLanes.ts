@@ -17,6 +17,9 @@ export const ToolbarThreeLanes = <M>(h: Html.H<M>) =>
   VStack(h, { width: 480 }).children(
     Toolbar(h, {
       label: "Document",
+      size: "sm",
+      width: "100%",
+      padding: 2,
       variant: "section",
       dividers: ["bottom"],
       props: {
@@ -28,6 +31,7 @@ export const ToolbarThreeLanes = <M>(h: Html.H<M>) =>
           variant: "ghost",
           isIconOnly: true,
           icon: Icon(h, { icon: ChevronLeft }),
+          size: toolbar.size,
           element: toolbar.button({ element: h.button, value: "back" }),
         }),
       centerContent: () =>
@@ -40,11 +44,13 @@ export const ToolbarThreeLanes = <M>(h: Html.H<M>) =>
           variant: "ghost",
           isIconOnly: true,
           icon: Icon(h, { icon: Share }),
+          size: toolbar.size,
           element: toolbar.button({ element: h.button, value: "share" }),
         }),
         Button(h, {
           label: "Publish",
           variant: "primary",
+          size: toolbar.size,
           element: toolbar.button({ element: h.button, value: "publish" }),
         }),
       ],

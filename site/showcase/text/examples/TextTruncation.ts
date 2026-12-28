@@ -7,7 +7,11 @@ const NOTE =
 
 export const TextTruncation = <M>(h: Html.H<M>) =>
   VStack(h, { gap: 4, width: 260 }).children(
-    Text(h, { maxLines: 1 }).attr("title", NOTE).children(NOTE),
-    Text(h, { maxLines: 2 }).attr("title", NOTE).children(NOTE),
-    Text(h, { justify: "center", display: "block" }).children(NOTE),
+    Text(h, { key: "one", maxLines: 1, hasTruncateTooltip: true }).children(
+      NOTE,
+    ),
+    Text(h, { key: "two", maxLines: 2, hasTruncateTooltip: "below" }).children(
+      NOTE,
+    ),
+    Text(h, { justify: "center", hasCapsize: true }).children(NOTE),
   );

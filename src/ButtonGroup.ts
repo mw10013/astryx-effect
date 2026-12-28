@@ -11,7 +11,7 @@
  * the disabled items. So the group's role is the kit's `toolbar`, the ARIA
  * pattern for buttons that share a tab stop, where Astryx's is `group`.
  *
- * Left out: a member that is a link (`Button`'s `href`); the touch press that
+ * Left out: the touch press that
  * tracks across the buttons, and its wider touch target.
  */
 
@@ -143,6 +143,7 @@ export const ButtonGroup = <M, R = never>(
             isFirst: items[0]?.value === value,
             isLast: items.at(-1)?.value === value,
             isDisabled: toolbar.isDisabled(value),
+            link: (element) => toolbar.link({ element, value }),
             part: (element) => toolbar.button({ element, value }),
           })),
         );

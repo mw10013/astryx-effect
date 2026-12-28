@@ -53,6 +53,7 @@ const TOKEN_COLORS = [
 const TOKEN_SIZES = ["sm", "md", "lg"] as const satisfies readonly TokenSize[];
 
 export const cases: readonly Case[] = [
+  { id: "token-link", width: W, node: token({ href: "/design" }) },
   ...TOKEN_COLORS.map((color) => ({
     id: `token-color-${color}`,
     width: W,

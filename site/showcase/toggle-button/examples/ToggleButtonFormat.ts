@@ -43,6 +43,7 @@ export const ToggleButtonFormat = Html.component({
       HStack(h, { gap: 1 }).children(
         Format.literals.map((format) =>
           ToggleButton(h, {
+            key: format,
             label: LABELS[format],
             icon: Icon(h, { icon: ICONS[format] }),
             isIconOnly: true,

@@ -30,3 +30,33 @@ describe("Tooltip", () => {
     await dialog.waitFor({ state: "hidden" });
   }, 60_000);
 });
+
+it("starts open and can be dismissed", async () => {
+  const page = await newPage();
+  await page.goto("/?open");
+  const tip = page.getByRole("tooltip", { name: "Jump to a folder" });
+  await tip.waitFor();
+  await page.keyboard.press("Escape");
+  await tip.waitFor({ state: "hidden" });
+}, 45_000);
+
+it("shows the icon toggle's name and the clipped button text", async () => {
+  const page = await newPage();
+  await page.goto("/");
+  for (const name of ["Bold", "Download all attachments"]) {
+    await page.getByRole("button", { name }).hover();
+    await page.locator(".astryx-tooltip").filter({ hasText: name }).waitFor();
+  }
+}, 45_000);
+
+it("keeps focus as an icon label changes and shows the next clipped label on Tab", async () => {
+  const page = await newPage();
+  await page.goto("/");
+  await page.getByRole("button", { name: "Bold" }).press("Space");
+  await page.locator('button[aria-label="Remove bold"]:focus').waitFor();
+  await page.keyboard.press("Tab");
+  await page
+    .locator(".astryx-tooltip")
+    .filter({ hasText: "Download all attachments" })
+    .waitFor();
+}, 45_000);

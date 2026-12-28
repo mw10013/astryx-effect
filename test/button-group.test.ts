@@ -77,3 +77,25 @@ describe("ButtonGroup", () => {
     assert.deepStrictEqual(await isRounded("More"), [false, true]);
   }, 60_000);
 });
+
+it("moves focus through grouped links, then tabs to a token", async () => {
+  const page = await newPage();
+  await page.goto("/");
+  const preview = page.getByRole("link", { name: "Preview File Explorer" });
+  const full = page.getByRole("link", {
+    name: "Open File Explorer in a new tab",
+  });
+  await preview.press("ArrowRight");
+  await page.locator('a[href="/templates/file-explorer/full"]:focus').waitFor();
+  assert.equal(await full.getAttribute("rel"), "noopener");
+  assert.equal(await full.getAttribute("target"), "_blank");
+  await page.keyboard.press("Tab");
+  await page.locator('a[href="/templates/kanban-board"]:focus').waitFor();
+  await page.keyboard.press("Tab");
+  await page.locator('a[aria-disabled="true"]:focus').waitFor();
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Remove Roadmap" }).click();
+  await page.locator("output").filter({ hasText: "removed" }).waitFor();
+  assert.equal(new URL(page.url()).pathname, "/");
+  await page.close();
+}, 45_000);

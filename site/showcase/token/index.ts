@@ -6,6 +6,12 @@ export const showcase: ShowcasePage = {
     "A compact label for a tag or a choice, that can be pressed or removed.",
   examples: [
     {
+      id: "links",
+      title: "Link",
+      description: "A linked token takes the reader to the sprint board.",
+      file: "TokenLinks",
+    },
+    {
       id: "colors",
       title: "Colors and sizes",
       description:

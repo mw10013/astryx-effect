@@ -16,20 +16,23 @@
       import "@astryxdesign/core/astryx.css";
       import { Button } from "../../src/Button.ts";
       import { Dialog } from "../../src/Dialog.ts";
+      import { ToggleButton } from "../../src/ToggleButton.ts";
       import { Tooltip } from "../../src/Tooltip.ts";
       import { mount } from "../mount.ts";
 
       const TooltipsMessage = UiSchema.TaggedEnum({
         RequestedCloseDialog: {},
+        Toggled: {},
       });
 
       const Tooltips = Html.component({
         name: "Tooltips",
-        model: Schema.Struct({ open: Schema.Boolean }),
+        model: Schema.Struct({ open: Schema.Boolean, bold: Schema.Boolean }),
         message: TooltipsMessage,
       }).make({
-        init: () => ({ open: true }),
+        init: () => ({ open: true, bold: false }),
         update: {
+          Toggled: ($) => $.evolve({ bold: !$.model.bold }),
           RequestedCloseDialog: ($) => $.evolve({ open: false }),
         },
         view: (h, model) =>
@@ -48,9 +51,22 @@
               h.input.attr("aria-label", "Name"),
               Tooltip(h, {
                 content: "Jump to a folder",
+                isDefaultOpen: location.search === "?open",
                 props: { describesTrigger: true },
                 view: (tooltip) =>
                   Button(h, { label: "Jump", tooltip: tooltip.trigger }),
+              }),
+              ToggleButton(h, {
+                label: model.bold ? "Remove bold" : "Bold",
+                icon: "B",
+                isIconOnly: true,
+                props: { pressed: model.bold },
+                onToggle: () => TooltipsMessage.Toggled(),
+              }),
+              Button(h, {
+                label: "Download all attachments",
+                width: 100,
+                hasTruncateTooltip: true,
               }),
             ],
           ),

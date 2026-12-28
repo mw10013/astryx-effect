@@ -17,6 +17,7 @@ export const MeterVariants = <M>(h: Html.H<M>) =>
         key: label,
         label,
         variant,
+        isDisabled: label === "Watch",
         hasValueLabel: true,
         props: { value },
       }),

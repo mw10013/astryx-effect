@@ -19,7 +19,7 @@ export const LayoutRegions = <M>(h: Html.H<M>) =>
         { hasDivider: true, padding: 4 },
         Text(h, { type: "display-3", as: "h3" }).children("Invite teammates"),
       ),
-      content: LayoutContent(h, { padding: 4 }).children(
+      children: LayoutContent(h, { padding: 4 }).children(
         Text(h, { color: "secondary" }).children(
           "Teammates get access to every project in this workspace once they accept.",
         ),

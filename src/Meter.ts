@@ -8,8 +8,6 @@
  *
  * The value is the kit's: `props.value`, `props.min`, `props.max` and
  * `props.valueText`, as `effect/ui/kit/Meter` documents them.
- *
- * Left out: `ProgressBar`'s `isDisabled`.
  */
 
 import type * as Html from "effect/ui/html/Html";
@@ -18,7 +16,7 @@ import * as KitMeter from "effect/ui/kit/Meter";
 import { drawBar, type ProgressBarLookProps } from "./ProgressBar.ts";
 
 /** The props that draw the meter, with the names `ProgressBar` gives them. */
-export type MeterLookProps = Omit<ProgressBarLookProps, "isDisabled">;
+export type MeterLookProps = ProgressBarLookProps;
 
 /** The kit `Meter`'s `key` and `props`. */
 export interface MeterProps extends MeterLookProps {
@@ -32,5 +30,6 @@ export const Meter = <M>(h: Html.H<M>, props: MeterProps) =>
   KitMeter.Meter(h, {
     key: props.key,
     props: props.props,
-    view: (meter) => drawBar(h, meter, props.props, props),
+    view: (meter) =>
+      drawBar(h, meter, props.props, props, `Meter:${props.key ?? ""}`),
   });

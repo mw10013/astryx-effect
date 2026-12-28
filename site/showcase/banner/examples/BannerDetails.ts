@@ -9,6 +9,7 @@ export const BannerDetails = <M>(h: Html.H<M>) =>
       status: "error",
       title: "3 files failed to upload",
       elevation: "low",
+      collapsible: true,
       children: VStack(h, { gap: 1 }).children(
         Text(h, { type: "code" }).children("model-001.png"),
         Text(h, { type: "code" }).children("model-002.png"),

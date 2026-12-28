@@ -391,6 +391,7 @@ const regionPadding = (padding: SpacingStep | undefined) =>
 export interface LayoutProps<M, R = never> {
   readonly header?: View.Input<M, R>;
   readonly content?: View.Input<M, R>;
+  readonly children?: View.Input<M, R>;
   readonly footer?: View.Input<M, R>;
   /** The start side panel, drawn with `LayoutPanel`. */
   readonly start?: View.Input<M, R>;
@@ -413,11 +414,6 @@ export const LayoutOmittedProps = {
     rule: "react-runtime",
     reason:
       "A React context default for the regions' dividers; each region takes `hasDivider`.",
-  },
-  children: {
-    rule: "out-of-scope",
-    reason:
-      "Free children in place of the regions; `header`, `content` and `footer` draw them.",
   },
   ref: sharedOmissions.ref,
 } satisfies OmittedProps;
@@ -486,7 +482,7 @@ export const Layout = <M, R = never>(
             !hasStart &&
             !hasEnd &&
             layoutStyles.singleColumnContent,
-        ]).children(props.content),
+        ]).children(props.content ?? props.children),
         hasEnd ? props.end : null,
       ),
       props.footer,

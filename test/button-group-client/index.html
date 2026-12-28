@@ -14,10 +14,14 @@
 
       import "@astryxdesign/core/reset.css";
       import "@astryxdesign/core/astryx.css";
+      import { ButtonGroupLinks } from "#site/showcase/button-group/examples/ButtonGroupLinks.ts";
+      import { TokenLinks } from "#site/showcase/token/examples/TokenLinks.ts";
+
       import { Button } from "../../src/Button.ts";
       import { ButtonGroup } from "../../src/ButtonGroup.ts";
       import { DropdownMenu } from "../../src/DropdownMenu.ts";
       import { IconButton } from "../../src/IconButton.ts";
+      import { Token } from "../../src/Token.ts";
       import { mount } from "../mount.ts";
 
       const SaveMessage = UiSchema.TaggedEnum({
@@ -96,6 +100,18 @@
             h.button.children("After"),
             h.button.on("click", SaveMessage.Disabled()).children("Disable"),
             h.output.children(model.log.join(", ")),
+            ButtonGroupLinks(h),
+            TokenLinks(h),
+            Token(h, {
+              label: "Archived",
+              href: "/archived",
+              isDisabled: true,
+            }),
+            Token(h, {
+              label: "Roadmap",
+              href: "/roadmap",
+              onRemove: SaveMessage.Pressed({ what: "removed" }),
+            }),
           ),
       });
       mount(Save);

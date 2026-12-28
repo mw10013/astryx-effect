@@ -6,6 +6,13 @@ export const showcase: ShowcasePage = {
     "Related buttons joined into one surface, with one tab stop and the arrow keys between them.",
   examples: [
     {
+      id: "links",
+      title: "Linked views",
+      description:
+        "Use the arrow keys to move between the preview and full-window links.",
+      file: "ButtonGroupLinks",
+    },
+    {
       id: "actions",
       title: "Actions",
       description:

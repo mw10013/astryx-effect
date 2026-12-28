@@ -13,6 +13,11 @@ export const ButtonSizes = <M>(h: Html.H<M>) =>
     Button(h, { label: "Medium", size: "md" }),
     Button(h, { label: "Large", size: "lg" }),
     Button(h, {
+      label: "Download all attachments",
+      width: 136,
+      hasTruncateTooltip: true,
+    }),
+    Button(h, {
       label: "Add",
       size: "md",
       isIconOnly: true,

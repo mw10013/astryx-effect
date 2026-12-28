@@ -32,6 +32,7 @@ export interface ButtonGroupMember {
   /** The group or its item is disabled; a popup's own `props.disabled` needs it. */
   readonly isDisabled: boolean;
   /** The kit `Toolbar`'s `button` part for this member's item. */
+  readonly link: <M>(element: ElementOf<M, "a">) => ElementOf<M, "a">;
   readonly part: <M>(element: ElementOf<M, "button">) => ElementOf<M, "button">;
 }
 

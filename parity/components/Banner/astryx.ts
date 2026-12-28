@@ -11,7 +11,7 @@ export const renderers: Renderers = {
       loose(Banner),
       {
         ...node.props,
-        collapsible: false,
+        collapsible: node.props.collapsible ?? false,
         icon:
           node.props.icon === undefined
             ? undefined
