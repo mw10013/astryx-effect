@@ -83,7 +83,6 @@ const STATUS_WIDTH = 36;
 
 const styles = stylex.create({
   focusTarget: { outlineStyle: "none" },
-  tableContent: { paddingBlockStart: 0, paddingBlockEnd: 0 },
   selectionBar: {
     borderRadius: radiusVars["--radius-element"],
     opacity: { default: 1, "@starting-style": 0 },
@@ -459,7 +458,6 @@ export const TableInbox = Html.component({
       content: LayoutContent(h, {
         role: "main",
         padding: 4,
-        xstyle: !isPaneFullWidth && visible.length > 0 && styles.tableContent,
       })
         .onMount(
           HtmlMount.Size().pipe(
