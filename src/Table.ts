@@ -609,8 +609,8 @@ export const Table = <M, T extends object, R = never>(
         pin === undefined
           ? {}
           : pin.side === "start"
-            ? { insetInlineStart: pin.offset }
-            : { insetInlineEnd: pin.offset },
+            ? { insetInlineStart: `var(--_table-pin-inset, ${pin.offset})` }
+            : { insetInlineEnd: `var(--_table-pin-inset, ${pin.offset})` },
     };
   };
 

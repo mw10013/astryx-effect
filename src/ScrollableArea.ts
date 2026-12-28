@@ -41,6 +41,7 @@ import type * as Html from "effect/ui/html/Html";
 import * as KitScrollArea from "effect/ui/kit/ScrollArea";
 import type * as View from "effect/ui/View";
 
+import { containerBlockBleedStyles } from "./containerBlockBleed.ts";
 import {
   boxSize,
   elementOf,
@@ -99,24 +100,6 @@ const styles = stylex.create({
   },
   contentWithInlineOverflow: {
     inlineSize: "max-content",
-  },
-  // Copied from Astryx 0.7.35 `Layout/containerBlockBleed.stylex.ts`, which
-  // the package keeps private; `Table` reads it.
-  publishBleed: {
-    "--_container-bleed-block-start": {
-      default: "0px",
-      ":has(> [data-container-corner]:first-child)": {
-        default: "var(--container-padding-block-start, 0px)",
-        ":has(> * [data-container-corner])": "0px",
-      },
-    },
-    "--_container-bleed-block-end": {
-      default: "0px",
-      ":has(> [data-container-corner]:last-child)": {
-        default: "var(--container-padding-block-end, 0px)",
-        ":has(> * [data-container-corner])": "0px",
-      },
-    },
   },
   scrollbarVertical: {
     width: SCROLLBAR,
@@ -271,7 +254,7 @@ export const scrollableAreaAround = <M, R = never>(
                     containerPaddingInlineEndVarStyles[inlineEnd],
                     containerPaddingBlockStartVarStyles[blockStart],
                     containerPaddingBlockEndVarStyles[blockEnd],
-                    styles.publishBleed,
+                    containerBlockBleedStyles.publish,
                   ]),
                 )
                 .children(children),
