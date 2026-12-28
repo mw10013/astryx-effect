@@ -84,7 +84,105 @@ const locale = defineRule({
   }),
 });
 
+interface Property extends Node {
+  readonly key: Node;
+  readonly value: Node;
+}
+interface ObjectExpression extends Node {
+  readonly properties: readonly Node[];
+}
+interface Literal extends Node {
+  readonly value: unknown;
+}
+interface TemplateLiteral extends Node {
+  readonly quasis: readonly {
+    readonly value: { readonly raw: string };
+  }[];
+}
+
+/** The style properties that take a step of the spacing or the type scale. */
+const SCALED =
+  /^(?:(?:margin|padding|scrollMargin|scrollPadding)(?:$|[A-Z])|(?:gap|rowGap|columnGap|fontSize|lineHeight|letterSpacing)$)/u;
+
+/** A length other than zero, such as `8px` or `-0.5rem`, not in a name such as `--spacing-0-5`. */
+const RAW_LENGTH =
+  /(?<![\w.-])-?(?!0*\.?0+[a-z])\d*\.?\d+(?:px|rem|em|ch|lh)\b/u;
+
+const rawLength = (node: Node): boolean => {
+  switch (node.type) {
+    case "Literal": {
+      const { value } = node as Literal;
+      return typeof value === "number"
+        ? value !== 0
+        : typeof value === "string" && RAW_LENGTH.test(value);
+    }
+    case "UnaryExpression": {
+      return rawLength((node as Node & { readonly argument: Node }).argument);
+    }
+    case "TemplateLiteral": {
+      return (node as TemplateLiteral).quasis.some(({ value }) =>
+        RAW_LENGTH.test(value.raw),
+      );
+    }
+    case "ObjectExpression": {
+      return (node as ObjectExpression).properties.some(
+        (property) =>
+          property.type === "Property" &&
+          rawLength((property as Property).value),
+      );
+    }
+    default: {
+      return false;
+    }
+  }
+};
+
+/** `stylex.create({…})`, or a builder's `.style({…})`. */
+const isStyleCall = (node: unknown) => {
+  const callee = member((node as CallLike).callee);
+  return (
+    callee !== undefined &&
+    (isIdentifier(callee.property, "style") ||
+      (isIdentifier(callee.property, "create") &&
+        isIdentifier(callee.object, "stylex")))
+  );
+};
+
+/**
+ * A style takes its spacing and type sizes from Astryx's scales:
+ * `spacingVars["--spacing-2"]`, not `8`.
+ */
+const scale = defineRule({
+  meta: {
+    type: "problem",
+    docs: { description: "Take spacing and type sizes from Astryx's scales." },
+    messages: {
+      raw: "`{{name}}` takes a step of Astryx's scale, not a raw size: `spacingVars` for spacing, `typeScaleVars` for type, from @astryxdesign/core/theme/tokens.stylex. Better still, use the component's own prop (`gap`, `padding`, `type`).",
+    },
+  },
+  create: (context) => {
+    // A component's `padding: 2` is a step, so only a style's own calls count.
+    let styleCalls = 0;
+    return {
+      CallExpression: (node) => {
+        if (isStyleCall(node)) styleCalls += 1;
+      },
+      "CallExpression:exit": (node) => {
+        if (isStyleCall(node)) styleCalls -= 1;
+      },
+      Property: (node) => {
+        if (styleCalls === 0) return;
+        const { key, value } = node as unknown as Property;
+        if (!isIdentifier(key)) return;
+        const { name } = key as Identifier;
+        if (SCALED.test(name) && rawLength(value))
+          context.report({ node, messageId: "raw", data: { name } });
+      },
+    };
+  },
+});
+
 export default definePlugin({
   meta: { name: "astryx" },
-  rules: { locale },
+  rules: { locale, scale },
 });

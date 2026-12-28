@@ -41,7 +41,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { densityStyles, itemStyles } from "./item.ts";
+import { densityStyles, itemStyles } from "./Item.ts";
 import { RadioIndicator } from "./RadioList.ts";
 
 export type MenuSize = "sm" | "md" | "lg";

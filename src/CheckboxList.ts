@@ -50,7 +50,7 @@ import {
   type ItemAlign,
   type ItemDensity,
   itemStyles,
-} from "./item.ts";
+} from "./Item.ts";
 
 export type CheckboxListDensity = ItemDensity;
 export type CheckboxListItemAlign = ItemAlign;

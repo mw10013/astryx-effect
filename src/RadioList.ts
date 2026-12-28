@@ -4,7 +4,7 @@
  * Astryx's `RadioList` and `RadioListItem`, ported from Astryx 0.7.35
  * `RadioList/RadioList.tsx`, `RadioList/RadioListItem.tsx` and
  * `Indicator/RadioIndicator.tsx` to an Effect UI view function over the
- * kit's `RadioGroup` and `Field`. Each row draws `item.ts`'s `Item` look; the
+ * kit's `RadioGroup` and `Field`. Each row draws `Item.ts`'s look; the
  * field around the group is `field.ts`'s, with the label as the group's
  * legend.
  *
@@ -57,7 +57,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { densityStyles, type ItemAlign, itemStyles } from "./item.ts";
+import { densityStyles, type ItemAlign, itemStyles } from "./Item.ts";
 
 export type RadioListSize = "sm" | "md";
 export type RadioListOrientation = "vertical" | "horizontal";

@@ -1,0 +1,52 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Item</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { Button } from "../../src/Button.ts";
+      import { Item } from "../../src/Item.ts";
+      import { mount } from "../mount.ts";
+
+      const ItemsMessage = UiSchema.TaggedEnum({
+        Pressed: { what: Schema.String },
+      });
+
+      const Items = Html.component({
+        name: "Items",
+        model: Schema.Struct({ log: Schema.Array(Schema.String) }),
+        message: ItemsMessage,
+      }).make({
+        init: () => ({ log: [] }),
+        update: ($, { what }) => $.evolve({ log: (log) => [...log, what] }),
+        view: (h, model) =>
+          h.div.children(
+            ...["Ada", "Grace"].map((name) =>
+              Item(h, {
+                label: name,
+                density: "spacious",
+                isDisabled: name === "Grace",
+                endContent: Button(h, {
+                  label: `Message ${name}`,
+                  onPress: ItemsMessage.Pressed({ what: `message ${name}` }),
+                }),
+                onPress: ItemsMessage.Pressed({ what: name }),
+              }).attr("data-row", name),
+            ),
+            h.output.children(model.log.join(", ")),
+          ),
+      });
+      mount(Items);
+    </script>
+  </body>
+</html>

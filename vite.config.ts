@@ -94,7 +94,10 @@ export default defineConfig({
       },
       {
         files: ["site/**"],
-        rules: { "no-restricted-imports": ["error", siteImports] },
+        rules: {
+          "no-restricted-imports": ["error", siteImports],
+          "astryx/scale": "error",
+        },
       },
       {
         files: ["parity/components/**"],
