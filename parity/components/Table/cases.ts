@@ -21,7 +21,6 @@ export type TableCaseRow = Readonly<
   Record<string, string | number | readonly TableCaseRow[]>
 >;
 
-/** A filter written on its column, which names no `searchConfig` field. */
 export type TableCaseFilter = Extract<
   TableColumnFilter,
   { readonly type: string }

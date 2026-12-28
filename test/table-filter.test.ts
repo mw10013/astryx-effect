@@ -19,7 +19,6 @@ const filtersAre = (page: Page, filters: object) =>
     JSON.stringify(filters),
   );
 
-/** The table's own rows, not those of a date filter's calendar. */
 const ROWS = "[aria-label=Jobs] > tbody > tr";
 
 const rowsAre = async (page: Page, names: readonly string[]) => {

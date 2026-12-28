@@ -107,7 +107,7 @@ type TableFilterKind = typeof TableFilterKind.Type;
 
 /**
  * Astryx's `TableFilterFieldRef`: a field of the table's
- * `filtering.searchConfig`, and one of its operators, its default by default.
+ * `filtering.searchConfig`, with its default operator unless one is named.
  */
 export const TableFilterFieldRef = Schema.Struct({
   field: Schema.String,
@@ -129,12 +129,12 @@ export type TableFilterFieldRef = typeof TableFilterFieldRef.Type;
  * - `time` and `entity_list` match every row, as Astryx's `applyFilters` does:
  *   the app applies those itself.
  *
- * Three things here are additions, which Astryx's table filters ignore. A
- * `string`'s `searchSource` suggests its items, and any text is still taken. A
- * number shows its `units`. A time outside `minValue` and `maxValue` is marked
- * and not sent, and an inline one gives way to the applied time as focus
- * leaves it. An operator's `isArbitraryStringAllowed`, `isDateOnly` and `renderItem` are not
- * read, as in Astryx.
+ * Additions, which Astryx's table filters ignore: a `string`'s `searchSource`
+ * suggests its items, and any text is still taken; a number shows its `units`;
+ * a time outside `minValue` and `maxValue` is marked and not sent, and an
+ * inline one gives way to the applied time as focus leaves it. As in Astryx,
+ * an operator's `isArbitraryStringAllowed`, `isDateOnly` and `renderItem` are
+ * not read.
  */
 export const TableColumnFilter = Schema.Union([
   Schema.String,
@@ -144,9 +144,8 @@ export const TableColumnFilter = Schema.Union([
 export type TableColumnFilter = typeof TableColumnFilter.Type;
 
 /**
- * Where a filter's control is: in a popover the heading's funnel opens, or
- * below the heading, which `inline-compact` gives less room in a column
- * without one.
+ * `inline-compact` differs from `inline` only in leaving less room below the
+ * heading of a column without a filter.
  */
 export type TableFilterVariant = "popover" | "inline" | "inline-compact";
 
@@ -183,7 +182,6 @@ export const setTableFilter = (
   return rest;
 };
 
-/** The operators `createPowerSearchConfig` gives each kind's field first. */
 const DEFAULT_OPERATORS: Readonly<Record<TableFilterKind["type"], string>> = {
   string: "contains",
   integer: "equals",
@@ -231,7 +229,6 @@ const resolveFilter = (
   );
 };
 
-/** `value` as `type` compares it, or `undefined` when it is another kind. */
 const toFilterValue = (
   type: OperatorValue["type"],
   value: TableFilterValue,
@@ -502,9 +499,7 @@ const TableFilterControl = Html.component({
   }),
   model: Schema.Struct({
     open: Schema.Boolean,
-    /** The popover's edit. */
     draft: Schema.NullOr(TableFilterValue),
-    /** An inline time out of range, shown while `applied` is and focus stays. */
     refused: Schema.NullOr(
       Schema.Struct({
         value: TableFilterValue,
@@ -513,7 +508,6 @@ const TableFilterControl = Html.component({
     ),
     isFocused: Schema.Boolean,
     query: Schema.String,
-    /** Read for a date's calendar alone. */
     today: Schema.NullOr(Schema.DateTimeUtc),
   }),
   message: TableFilterMessage,
@@ -667,10 +661,7 @@ export const filteredColumns = <T, M, R>(
           : { ...column, width: proportional(1) },
       );
 
-/**
- * Astryx's `transformHeaderCell`: a heading's filter, `after` its label or
- * `below` it.
- */
+/** Astryx's `transformHeaderCell`. */
 export const headingFilter = <T, M, R>(
   h: Html.H<M>,
   {
