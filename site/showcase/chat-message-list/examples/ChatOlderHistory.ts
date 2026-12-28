@@ -2,8 +2,8 @@ import * as stylex from "@stylexjs/stylex";
 import { ChatMessage } from "astryx-effect/ChatMessage.ts";
 import { ChatMessageBubble } from "astryx-effect/ChatMessageBubble.ts";
 import { ChatMessageList } from "astryx-effect/ChatMessageList.ts";
+import { ChatStreamScroll } from "astryx-effect/ChatStreamScroll.ts";
 import { ChatSystemMessage } from "astryx-effect/ChatSystemMessage.ts";
-import { VStack } from "astryx-effect/VStack.ts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
@@ -27,11 +27,8 @@ const LINES = [
 const PAGE = 6;
 const TOTAL = 30;
 
-// A reversed column keeps its place from the end, so messages added above
-// don't move the ones on screen.
 const styles = stylex.create({
-  scroller: { flexDirection: "column-reverse", overflowY: "auto" },
-  list: { flex: "none" },
+  scroller: { height: 320, maxWidth: 480, overflowY: "auto", width: "100%" },
 });
 
 const Message = UiSchema.TaggedEnum({ ReachedTop: {}, LoadedOlder: {} });
@@ -52,38 +49,43 @@ export const ChatOlderHistory = Html.component({
     LoadedOlder: ($) =>
       $.evolve({ first: (first) => first - PAGE, isLoading: false }),
   },
-  view: (h, { first, isLoading }) =>
-    VStack(h, {
-      width: "100%",
-      maxWidth: 480,
-      height: 320,
-      xstyle: styles.scroller,
-    }).children(
-      ChatMessageList(
-        h,
-        {
-          label: "Chat with Ines",
-          density: "compact",
-          xstyle: styles.list,
-          older: {
-            hasOlder: first > 0,
-            isLoading,
-            oldestId: String(first),
-            onReachTop: Message.ReachedTop(),
-          },
-        },
-        [
-          first === 0 &&
-            ChatSystemMessage(h, {}, "Conversation started").key("start"),
-          ...Array.from({ length: TOTAL - first }, (_, index) => {
-            const at = first + index;
-            return ChatMessage(
+  view: (h, { first, isLoading }) => {
+    const ids = Array.from({ length: TOTAL - first }, (_, index) =>
+      String(first + index),
+    );
+    return ChatStreamScroll(h, {
+      view: ({ viewport, content }) =>
+        viewport(h.div.class(stylex.props(styles.scroller).className)).children(
+          content(h.div).children(
+            ChatMessageList(
               h,
-              { sender: at % 2 === 0 ? "user" : "assistant" },
-              ChatMessageBubble(h, {}, LINES[at % LINES.length]),
-            ).key(String(at));
-          }),
-        ],
-      ),
-    ),
+              {
+                label: "Chat with Ines",
+                density: "compact",
+                older: {
+                  hasOlder: first > 0,
+                  isLoading,
+                  oldestId: String(first),
+                  onReachTop: Message.ReachedTop(),
+                },
+              },
+              [
+                first === 0 &&
+                  ChatSystemMessage(h, {}, "Conversation started").key("start"),
+                ...ids.map((id) =>
+                  ChatMessage(
+                    h,
+                    {
+                      sender: Number(id) % 2 === 0 ? "user" : "assistant",
+                      messageId: id,
+                    },
+                    ChatMessageBubble(h, {}, LINES[Number(id) % LINES.length]),
+                  ).key(id),
+                ),
+              ],
+            ),
+          ),
+        ),
+    });
+  },
 });

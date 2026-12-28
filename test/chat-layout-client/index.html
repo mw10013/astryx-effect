@@ -1,0 +1,274 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Chat layout</title>
+    <style>
+      body {
+        margin: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { ChatLayout } from "astryx-effect/ChatLayout.ts";
+      import { ChatLayoutScrollButton } from "astryx-effect/ChatLayoutScrollButton.ts";
+      import { ChatMessage } from "astryx-effect/ChatMessage.ts";
+      import { ChatMessageBubble } from "astryx-effect/ChatMessageBubble.ts";
+      import { ChatMessageList } from "astryx-effect/ChatMessageList.ts";
+      import {
+        ScrollChatToEnd,
+        ScrollChatToMessage,
+        ChatStreamScroll,
+      } from "astryx-effect/ChatStreamScroll.ts";
+      import * as Effect from "effect/Effect";
+      import * as Schema from "effect/Schema";
+      import * as Command from "effect/ui/Command";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import { mount } from "../mount.ts";
+
+      const query = new URLSearchParams(location.search);
+      const scroll = query.get("scroll");
+      const has = (name) => query.get(name) !== null;
+      window.draws = 0;
+
+      const Message = UiSchema.TaggedEnum({
+        Pressed: { name: Schema.String },
+        Grew: {},
+        ReachedTop: {},
+        LoadedOlder: {},
+      });
+      const LoadOlder = Command.make("LoadOlder", {}, () =>
+        Effect.as(Effect.sleep("150 millis"), Message.LoadedOlder()),
+      );
+      const Grow = Command.make("Grow", {}, () =>
+        Effect.as(Effect.sleep("30 millis"), Message.Grew()),
+      );
+      const Messages = Html.ref("Messages", "div");
+      const BUTTONS = [
+        "Append",
+        "Prepend",
+        "Open",
+        "Stream",
+        "Stop",
+        "End",
+        "Go to 25",
+        "Compose",
+        "Shrink",
+        "Unfold",
+        "Footer",
+      ];
+
+      const Page = Html.component({
+        name: "Page",
+        model: Schema.Struct({
+          conversation: Schema.String,
+          first: Schema.Number,
+          last: Schema.Number,
+          grown: Schema.Number,
+          isStreaming: Schema.Boolean,
+          isTall: Schema.Boolean,
+          isUnfolded: Schema.Boolean,
+          hasFooter: Schema.Boolean,
+          height: Schema.Number,
+          asked: Schema.Number,
+          isLoading: Schema.Boolean,
+        }),
+        message: Message,
+      }).make({
+        init: () => ({
+          conversation: "a",
+          first: 20,
+          last: 40,
+          grown: 0,
+          isStreaming: false,
+          isTall: false,
+          isUnfolded: false,
+          hasFooter: false,
+          height: 400,
+          asked: 0,
+          isLoading: false,
+        }),
+        update: {
+          Pressed: ($, { name }) => {
+            switch (name) {
+              case "Append":
+                return $.evolve({ last: (last) => last + 1 });
+              case "Prepend":
+                return $.evolve({ first: (first) => first - 10 });
+              case "Open":
+                return $.evolve({ conversation: "b", first: 100, last: 130 });
+              case "Stream":
+                return $.evolve({ isStreaming: true }).run(Grow.make());
+              case "Stop":
+                return $.evolve({ isStreaming: false });
+              case "End":
+                return $.run(ScrollChatToEnd.make({ ref: Messages }));
+              case "Compose":
+                return $.evolve({ isTall: (isTall) => !isTall });
+              case "Unfold":
+                return $.evolve({ isUnfolded: true });
+              case "Footer":
+                return $.evolve({ hasFooter: true });
+              case "Shrink":
+                return $.evolve({ height: 250 });
+              default:
+                return $.run(
+                  ScrollChatToMessage.make({ ref: Messages, messageId: "25" }),
+                );
+            }
+          },
+          Grew: ($) =>
+            $.model.isStreaming
+              ? $.evolve({ grown: (grown) => grown + 1 }).run(Grow.make())
+              : $.model,
+          ReachedTop: ($) =>
+            $.evolve({ asked: (asked) => asked + 1, isLoading: true }).run(
+              LoadOlder.make(),
+            ),
+          LoadedOlder: ($) =>
+            $.evolve({ first: (first) => first - 5, isLoading: false }),
+        },
+        view: (h, model) => {
+          const ids = Array.from(
+            { length: model.last - model.first },
+            (_, at) => String(model.first + at),
+          );
+          const row = (id, at) =>
+            ChatMessage(
+              h,
+              { sender: "assistant", name: "Ana", messageId: id },
+              ChatMessageBubble(
+                h,
+                {},
+                h.div.children(
+                  h.span.children(
+                    `Message ${id}`,
+                    at === ids.length - 1 && " more words".repeat(model.grown),
+                  ),
+                  has("links") &&
+                    h.a.attr("href", "#link").children(`Link ${id}`),
+                  has("long") &&
+                    at === ids.length - 1 &&
+                    h.div.children(
+                      h.div.style({
+                        height: model.isUnfolded ? "200px" : "0px",
+                      }),
+                      Array.from({ length: 60 }, (_, line) =>
+                        h.p.attr("id", `line-${line}`).children(`Line ${line}`),
+                      ),
+                    ),
+                ),
+              ),
+            ).key(id);
+          const layout = (key) =>
+            ChatLayout(
+              h,
+              {
+                key,
+                conversationId: model.conversation,
+                messagesRef: key === "first" ? Messages : undefined,
+                scrollContainer:
+                  scroll === "page"
+                    ? "page"
+                    : scroll === "outer"
+                      ? { selector: "#box" }
+                      : undefined,
+                scrollButton: (state) => {
+                  window.draws += 1;
+                  return ChatLayoutScrollButton(h, {
+                    isVisible: state.isScrolledUp || state.hasNewMessages,
+                    label: state.hasNewMessages ? "New messages" : undefined,
+                    element: state.toEnd(h.button),
+                  });
+                },
+                composer: h.textarea.attr("aria-label", "Message").style({
+                  display: "block",
+                  width: "100%",
+                  height: model.isTall ? "160px" : "40px",
+                }),
+              },
+              ChatMessageList(
+                h,
+                {
+                  older: has("history")
+                    ? {
+                        hasOlder: model.first > 0,
+                        isLoading: model.isLoading,
+                        oldestId: ids[0],
+                        onReachTop: Message.ReachedTop(),
+                      }
+                    : undefined,
+                },
+                ids.map(row),
+              ),
+            );
+          const unfollowed = ChatStreamScroll(h, {
+            props: { isEnabled: false },
+            view: ({ viewport, content, hasNewMessages }) =>
+              viewport(h.div)
+                .attr("id", "unfollowed")
+                .style({ height: "400px", overflow: "auto" })
+                .children(
+                  content(h.div).children(ids.map(row)),
+                  h.output
+                    .style({ position: "fixed", bottom: "0" })
+                    .children(hasNewMessages ? "New" : "None new"),
+                ),
+          });
+          const box = {
+            display: has("block") ? "block" : "flex",
+            "flex-direction": "column",
+            height: `${model.height}px`,
+            "margin-top": "60px",
+          };
+          return h.div.children(
+            h.div
+              .style({
+                position: "fixed",
+                top: "0",
+                right: "0",
+                "z-index": "9",
+              })
+              .children(
+                BUTTONS.map((name) =>
+                  h.button
+                    .on("click", Message.Pressed({ name }))
+                    .children(name),
+                ),
+                h.output.children(`Asked ${model.asked}`),
+              ),
+            h.div
+              .attr("id", "box")
+              .style(
+                scroll === "page"
+                  ? {
+                      display: "flex",
+                      "flex-direction": "column",
+                      "min-height": "100vh",
+                    }
+                  : {
+                      ...box,
+                      overflow: scroll === "outer" ? "auto" : "hidden",
+                    },
+              )
+              .children(
+                has("unfollowed") ? unfollowed : layout("first"),
+                model.hasFooter &&
+                  h.div.style({ height: "150px", "flex-shrink": "0" }),
+              ),
+            has("two") && h.div.style(box).children(layout("second")),
+            has("two") && h.div.style({ height: "1500px" }),
+          );
+        },
+      });
+      mount(Page);
+    </script>
+  </body>
+</html>

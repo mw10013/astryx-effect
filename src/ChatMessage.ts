@@ -31,6 +31,7 @@ import {
   type ChatMessageSender,
   chatSenderStyles,
 } from "./chatMessageLook.ts";
+import { CHAT_MESSAGE_ID_ATTR } from "./chatScroller.ts";
 import {
   elementOf,
   type ElementOf,
@@ -141,6 +142,11 @@ export interface ChatMessageProps<M, R = never> {
    * `system`. When the last content is a bubble, set the bubble's `metadata`.
    */
   readonly metadata?: View.Input<M, R> | undefined;
+  /**
+   * The message's id, the same for its whole life. `ChatStreamScroll` reads it
+   * to tell a new message and to scroll to one.
+   */
+  readonly messageId?: string | undefined;
   /** The list's by default, or `balanced` outside one. */
   readonly density?: ChatDensity | undefined;
   /** StyleX styles merged after the message's own. */
@@ -185,6 +191,7 @@ export const ChatMessage = <M, R = never>(
       props.xstyle,
     ],
   )
+    .attr(CHAT_MESSAGE_ID_ATTR, props.messageId)
     .attr("aria-label", name === "" ? `Message from ${sender}` : name)
     .children(
       hasAvatar && div(styles.avatarWrap).children(props.avatar),
