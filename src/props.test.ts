@@ -460,6 +460,12 @@ const PORTS = [
   { name: "LayoutContent", file: "Layout.ts", unlisted: ["xstyle"] },
   { name: "LayoutFooter", file: "Layout.ts", unlisted: ["xstyle"] },
   { name: "LayoutPanel", file: "Layout.ts", unlisted: ["xstyle"] },
+  {
+    name: "ResizeHandle",
+    file: "ResizeHandle.ts",
+    lookProps: "ResizeHandleLookProps",
+    args: "unknown",
+  },
   { name: "AppShell", file: "AppShell.ts", args: "unknown" },
   {
     name: "SideNav",
