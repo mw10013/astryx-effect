@@ -34,7 +34,6 @@ describe("SortableList", () => {
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
     await page.mouse.move(from.x, to.y + 4, { steps: 5 });
-    // The copy draws though the row's end slot holds a component.
     await page.locator("[popover][inert]", { hasText: "Apple" }).waitFor();
     const line = await page
       .locator('[data-drop-position="after"]')

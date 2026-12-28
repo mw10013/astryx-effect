@@ -161,7 +161,6 @@ export const ListOmittedProps = {
 /** What the list's element and box draw from, without the rows' content. */
 export type ListFrame = Omit<ListProps<never>, "key" | "header">;
 
-/** The settings a list hands each of its rows. */
 export const listSettings = (props: ListFrame): ListSettings => ({
   density: props.density ?? "balanced",
   hasDividers: props.hasDividers === true,

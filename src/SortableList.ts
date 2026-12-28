@@ -40,7 +40,6 @@ export interface SortableListNews
   readonly name: string;
 }
 
-/** `List`'s props, with the handle's and the announcements'. */
 export interface SortableListLookProps<M, R = never>
   extends ListProps<M, R>, SortableLookProps {
   /** Names a list without a `header`. */

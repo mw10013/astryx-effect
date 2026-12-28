@@ -65,7 +65,6 @@ const styles = stylex.create({
   },
 });
 
-// One line of a row's label and its padding, as `Item`'s densities set it.
 const LABEL_LINE = `${typeScaleVars["--text-body-size"]} * ${typeScaleVars["--text-body-leading"]}`;
 const emptyHeights = stylex.create({
   compact: {
@@ -79,7 +78,6 @@ const emptyHeights = stylex.create({
   },
 });
 
-/** One list of a group. */
 export interface SortableGroupList<M, R = never> {
   /** Unique in the group; `Moved` reports it. */
   readonly id: string;
@@ -96,7 +94,6 @@ export interface SortableGroupNews
   readonly listName: string;
 }
 
-/** `List`'s look, for every list, with the handles' and announcements'. */
 export interface SortableGroupLookProps
   extends Omit<ListFrame, "edge" | "start">, SortableLookProps {
   /** The sentence a screen reader hears; English by default. */

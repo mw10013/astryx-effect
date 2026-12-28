@@ -187,7 +187,6 @@ const previewStyles = stylex.create({
   },
 });
 
-/** Where each row's handle sits: after its content, or before it. */
 export type SortableHandlePlacement = "start" | "end";
 
 /**
@@ -202,7 +201,6 @@ export type SortableRow<M, R = never> = Omit<ListItemProps<M, R>, "label"> & {
     | { readonly label: View.Input<M, R>; readonly name: string }
   );
 
-/** The props both sortables add to the list's look. */
 export interface SortableLookProps {
   /** `end` by default. */
   readonly handlePlacement?: SortableHandlePlacement | undefined;
@@ -234,7 +232,6 @@ const drawHandle = <M, R>(
   const element = withStyleX(elementOf(h, "button"), [
     focusOutlineStyles.focusVisible,
     handleStyles.handle,
-    // A disabled row dims its end slot.
     !(isInEndSlot && row.isDisabled === true) && handleStyles.dimmed,
     isAtStart ? handleStyles.start : handleStyles.end,
     placement === "end" && handleStyles.afterContent,
@@ -253,7 +250,6 @@ const drawHandle = <M, R>(
   return { element, placement } as const;
 };
 
-/** A list's rows, each the kit's `item` with its `handle`. */
 export const sortableRows = <M, R>(
   h: Html.H<M>,
   parts: SortableParts,
