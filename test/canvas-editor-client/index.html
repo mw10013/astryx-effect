@@ -1,0 +1,32 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Canvas Editor</title>
+  </head>
+  <body style="margin: 0">
+    <div id="mounted" style="height: 100dvh"></div>
+    <script type="module">
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+
+      import { template } from "#site/templates/canvas-editor/index.ts";
+
+      import { mount } from "../mount.ts";
+
+      const Page = Html.component({
+        name: "Page",
+        model: Schema.Struct({}),
+        message: Schema.Never,
+      }).make({
+        init: () => ({}),
+        update: ($) => $.model,
+        view: (h) => template.render(h),
+      });
+      mount(Page);
+    </script>
+  </body>
+</html>
