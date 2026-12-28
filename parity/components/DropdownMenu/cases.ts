@@ -23,7 +23,19 @@ const DropdownMenuRow = Schema.Struct({
   hasCloseOnSelect: Schema.optional(Schema.Boolean),
 });
 export type DropdownMenuRow = typeof DropdownMenuRow.Type;
-const DropdownMenuCaseOption = Schema.Union([DropdownMenuRow, MenuGroup]);
+const DropdownMenuSubMenuRow = Schema.Struct({
+  type: Schema.Literal("submenu"),
+  value: Schema.String,
+  label: Schema.String,
+  icon: DropdownMenuRow.fields.icon,
+  disabled: Schema.optional(Schema.Boolean),
+  items: Schema.Array(DropdownMenuRow),
+});
+const DropdownMenuCaseOption = Schema.Union([
+  DropdownMenuRow,
+  DropdownMenuSubMenuRow,
+  MenuGroup,
+]);
 export type DropdownMenuCaseOption = typeof DropdownMenuCaseOption.Type;
 
 /**
@@ -104,6 +116,24 @@ const LINKS = [
   },
   { value: "off", label: "Unavailable", href: "/off", disabled: true },
   { value: "copy", label: "Copy link", hasCloseOnSelect: false },
+] as const satisfies readonly DropdownMenuCaseOption[];
+
+const SUBMENUS = [
+  {
+    type: "submenu",
+    value: "role",
+    label: "Change role",
+    items: [{ value: "admin", label: "Admin" }],
+  },
+  {
+    type: "submenu",
+    value: "move",
+    label: "Move to",
+    icon: "search",
+    disabled: true,
+    items: [{ value: "inbox", label: "Inbox" }],
+  },
+  { value: "export", label: "Export", icon: "upload" },
 ] as const satisfies readonly DropdownMenuCaseOption[];
 
 /** Room around the trigger for the menu on any side, off the page's edges. */
@@ -214,6 +244,12 @@ export const cases: readonly Case[] = [
     id: "dropdown-menu-link",
     width: 400,
     node: dropdownMenu({ items: LINKS }),
+    state: MENU_OPEN,
+  },
+  {
+    id: "dropdown-menu-submenu",
+    width: 400,
+    node: dropdownMenu({ items: SUBMENUS }),
     state: MENU_OPEN,
   },
   {

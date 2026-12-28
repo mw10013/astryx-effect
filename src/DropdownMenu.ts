@@ -7,11 +7,12 @@
  *
  * The behavior is the kit's, as `effect/ui/kit/Menu` documents it, and so are
  * `key`, `props` and `onEmit`. `renderTrigger` draws the trigger, and `items`
- * lays the rows out, each naming a kit item by its `value`.
+ * lays the rows out, each naming a kit item by its `value`; a `submenu` row
+ * opens a menu of its own beside it.
  *
  * Left out: the built-in `button` trigger and its chevron; the bottom sheet;
- * the header and footer regions; submenus; the press model where a held
- * finger drives the highlight.
+ * the header and footer regions; the press model where a held finger drives
+ * the highlight.
  */
 
 import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
@@ -53,6 +54,7 @@ export type {
   DropdownMenuItemData,
   DropdownMenuOption,
   DropdownMenuRadioGroupData,
+  DropdownMenuSubMenuData,
 } from "./menuRows.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 

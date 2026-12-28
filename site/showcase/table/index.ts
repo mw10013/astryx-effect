@@ -30,7 +30,7 @@ export const showcase: ShowcasePage = {
       id: "selection",
       title: "Row selection",
       description:
-        "onSelectionChange adds a checkbox to every row and a select-all checkbox to the header, which shows a dash while some rows are selected; the Model keeps selectedKeys. getIsItemSelectable leaves the void invoice without a checkbox and getIsItemEnabled freezes the paid one, so select-all leaves both as they are.",
+        "onSelectionChange adds a checkbox to every row and a select-all checkbox to the header, which shows a dash while some rows are selected; the Model keeps selectedKeys. TableSelectionToolbar shows the bulk actions, the count and Unselect All while a row is selected. getIsItemSelectable leaves the void invoice without a checkbox and getIsItemEnabled freezes the paid one, so select-all leaves both as they are.",
       file: "TableSelection",
     },
     {

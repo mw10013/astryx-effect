@@ -9,7 +9,7 @@
  * so are `key`, `props` and `onEmit`. `children` is the area that opens the
  * menu, and `items` lays the rows out, each naming a kit item by its `value`.
  *
- * Left out: the bottom sheet; submenus; the compound `menuContent`; the
+ * Left out: the bottom sheet; the compound `menuContent`; the
  * `span` trigger; the press model where a held finger drives the highlight.
  */
 

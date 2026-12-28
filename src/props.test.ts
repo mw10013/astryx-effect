@@ -365,6 +365,14 @@ const PORTS = [
     args: "unknown",
     unlisted: ["value"],
   },
+  // `items` is the rows, Astryx's `children`; `props` and `onEmit` the kit's.
+  {
+    name: "DropdownMenuSubMenu",
+    file: "menuRows.ts",
+    lookProps: "DropdownMenuSubMenuData",
+    args: "unknown",
+    unlisted: ["type", "value", "items", "props", "onEmit"],
+  },
   // `element` takes the caller's `h.div` for the area, where Astryx takes
   // DOM props.
   {
@@ -379,6 +387,14 @@ const PORTS = [
     file: "Toolbar.ts",
     lookProps: "ToolbarLookProps",
     args: "unknown",
+  },
+  // `selectedKeys` and `onClearSelection` are Astryx's `selection`.
+  {
+    name: "TableSelectionToolbar",
+    file: "TableSelectionToolbar.ts",
+    lookProps: "TableSelectionToolbarLookProps",
+    args: "unknown",
+    unlisted: ["selectedKeys", "onClearSelection"],
   },
   {
     name: "Collapsible",
@@ -579,6 +595,8 @@ const PORTS = [
     file: "MoreMenu.ts",
     lookProps: "MoreMenuLookProps",
     args: "unknown",
+    // The caller's `h.button`, where Astryx takes DOM props.
+    unlisted: ["triggerElement"],
   },
   { name: "FormLayout", file: "FormLayout.ts" },
   {

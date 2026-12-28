@@ -42,6 +42,7 @@
  * next keys, so the selection lives in the caller's Model; a key outside
  * `data`, or a disabled row's, stays as it is, as Astryx's does. A selected
  * row carries `aria-selected` and Astryx's accent wash.
+ * `TableSelectionToolbar.ts` is the bar of bulk actions that goes with it.
  *
  * The rest is presentational: the kit has no table module. A column's
  * `renderCell` returns Effect UI content where Astryx's returns React nodes.
@@ -56,8 +57,7 @@
  * a field of a PowerSearch config, with an operator other than the field's
  * default (a column's `filter` is the operator value itself); the
  * `enum_list`, `date_absolute`, `time`, `string_list` and `entity_list`
- * filters; `TableSelectionToolbar`; row and column
- * virtualization (`virtualization`), column resizing
+ * filters; row and column virtualization (`virtualization`), column resizing
  * (`useTableColumnResize`), and every other plugin (`plugins`:
  * pagination, column settings, sticky columns, grouped rows, tree data, row
  * expansion, row status, row index, infinite scroll); children mode
