@@ -98,7 +98,7 @@ for (const template of TEMPLATES) {
           templateHref(template.slug),
         );
         assert.deepStrictEqual(failures, []);
-        assert.include(html, `>${template.name}</h1>`);
+        assert.include(html, `>${template.name.replaceAll("&", "&amp;")}</h1>`);
         assert.include(html, `href="${templateFullHref(template.slug)}"`);
       }),
     );
