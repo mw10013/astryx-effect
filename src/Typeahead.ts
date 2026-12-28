@@ -10,8 +10,8 @@
  * port holds only whether the list shows and the input's text. The picked
  * value shows as Astryx's token over the input until the input has focus.
  *
- * Left out: async and debounced search; item icons, descriptions and group
- * headings; the `menu` slot; selecting the text when editing starts;
+ * Left out: async and debounced search; the `menu` slot; selecting the text
+ * when editing starts;
  * `disabledMessage` and `labelTooltip`; `statusVariant: 'tooltip'`, which
  * hides the status message behind hover and focus; use `attached` or
  * `detached` (#146).
@@ -35,6 +35,7 @@ import * as Html from "effect/ui/html/Html";
 import * as KitCombobox from "effect/ui/kit/Combobox";
 import type * as Input from "effect/ui/kit/Input";
 import * as UiSchema from "effect/ui/UiSchema";
+import type * as View from "effect/ui/View";
 
 import { clearButton } from "./clearButton.ts";
 import {
@@ -57,6 +58,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { layerViewportInset } from "./layerViewportInset.stylex.ts";
 import { popoverPositionerStyles, popoverStyles } from "./Popover.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 import { Token } from "./Token.ts";
@@ -199,6 +201,15 @@ const baseStyles = stylex.create({
     minWidth: 0,
     overflow: "hidden",
   },
+  groupHeading: {
+    paddingInline: spacingVars["--spacing-2"],
+    paddingBlockStart: spacingVars["--spacing-2"],
+    paddingBlockEnd: spacingVars["--spacing-1"],
+    fontSize: typeScaleVars["--text-supporting-size"],
+    lineHeight: typeScaleVars["--text-supporting-leading"],
+    color: colorVars["--color-text-secondary"],
+    userSelect: "none",
+  },
   emptyState: {
     padding: spacingVars["--spacing-3"],
     textAlign: "center",
@@ -248,6 +259,14 @@ const itemStyles = stylex.create({
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
   },
+  description: {
+    fontSize: typeScaleVars["--text-supporting-size"],
+    lineHeight: typeScaleVars["--text-supporting-leading"],
+    color: colorVars["--color-text-secondary"],
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+  },
 });
 
 // Astryx's selected item's check, `<Icon icon="check" color="primary">`.
@@ -261,6 +280,7 @@ const surfaceStyles = stylex.create({
     boxSizing: "border-box",
     minWidth: "var(--anchor-width)",
   },
+  fixedWidth: (width: string) => ({ width }),
 });
 
 const {
@@ -273,10 +293,14 @@ const {
 export const TypeaheadProps = Schema.Struct(propsFields);
 export type TypeaheadProps = typeof TypeaheadProps.Type;
 
-/** What the field emits: the kit's `Picked`. */
+/** What the field emits: the kit's `Picked` and `RequestedInputValue`. */
 export const TypeaheadEvents = UiSchema.TaggedEnum({
   Picked: {
     value: KitCombobox.ComboboxValue,
+    reason: KitCombobox.ComboboxChangeReason,
+  },
+  RequestedInputValue: {
+    inputValue: Schema.String,
     reason: KitCombobox.ComboboxChangeReason,
   },
 });
@@ -288,7 +312,10 @@ const TypeaheadMessage = UiSchema.TaggedEnum({
     value: KitCombobox.ComboboxValue,
     reason: KitCombobox.ComboboxChangeReason,
   },
-  RequestedInputValueTypeahead: { inputValue: Schema.String },
+  RequestedInputValueTypeahead: {
+    inputValue: Schema.String,
+    reason: KitCombobox.ComboboxChangeReason,
+  },
 });
 
 const labelOf = (props: TypeaheadProps): string => {
@@ -300,42 +327,55 @@ const labelOf = (props: TypeaheadProps): string => {
 
 const HeldTypeahead = Html.component({
   name: "AstryxTypeahead",
-  props: TypeaheadProps,
+  props: Schema.Struct({
+    ...propsFields,
+    openingQuery: Schema.optional(Schema.String),
+  }),
   model: Schema.Struct({ open: Schema.Boolean, inputValue: Schema.String }),
   message: TypeaheadMessage,
   events: TypeaheadEvents,
   restore: false,
 }).make({
-  init: ({ props }) => ({ open: false, inputValue: labelOf(props) }),
+  init: ({ props: { openingQuery, ...props } }) =>
+    openingQuery === undefined
+      ? { open: false, inputValue: labelOf(props) }
+      : { open: true, inputValue: openingQuery },
   update: {
     RequestedOpenTypeahead: ($) => $.evolve({ open: true }),
     RequestedCloseTypeahead: ($) => $.evolve({ open: false }),
     PickedTypeahead: ($, { value, reason }) =>
       $.emit(TypeaheadEvents.Picked({ value, reason })),
-    RequestedInputValueTypeahead: ($, { inputValue }) =>
-      $.evolve({ inputValue }),
+    RequestedInputValueTypeahead: ($, { inputValue, reason }) =>
+      $.evolve({ inputValue }).emit(
+        TypeaheadEvents.RequestedInputValue({ inputValue, reason }),
+      ),
   },
-  parts: (p, model) =>
-    p.child(KitCombobox.Combobox, {
-      props: { ...p.props, open: model.open, inputValue: model.inputValue },
+  parts: (p, model) => {
+    const { openingQuery: _openingQuery, ...props } = p.props;
+    return p.child(KitCombobox.Combobox, {
+      props: { ...props, open: model.open, inputValue: model.inputValue },
       onEmit: {
         RequestedOpen: () => TypeaheadMessage.RequestedOpenTypeahead(),
         RequestedClose: () => TypeaheadMessage.RequestedCloseTypeahead(),
         Picked: ({ value, reason }) =>
           TypeaheadMessage.PickedTypeahead({ value, reason }),
-        RequestedInputValue: ({ inputValue }) =>
-          TypeaheadMessage.RequestedInputValueTypeahead({ inputValue }),
+        RequestedInputValue: ({ inputValue, reason }) =>
+          TypeaheadMessage.RequestedInputValueTypeahead({ inputValue, reason }),
         Highlighted: () => undefined,
         Settled: () => undefined,
       },
       parts: (combobox) => combobox,
-    }),
+    });
+  },
 });
 
-type HeldOptions<M> = Parameters<typeof HeldTypeahead<M>>[1];
+type EventOf<Tag extends (typeof TypeaheadEvents.Type)["_tag"]> = Extract<
+  typeof TypeaheadEvents.Type,
+  { readonly _tag: Tag }
+>;
 
 /** The props that draw the field, with Astryx's names and values. */
-export interface TypeaheadLookProps extends FieldLookProps {
+export interface TypeaheadLookProps<M> extends FieldLookProps {
   /** `md` by default. */
   readonly size?: TypeaheadSize | undefined;
   /** The glyph drawn before the input, such as `svg(Search)`. */
@@ -346,9 +386,15 @@ export interface TypeaheadLookProps extends FieldLookProps {
   readonly emptySearchText?: string | undefined;
   /** Focuses the input once it is drawn. */
   readonly hasAutoFocus?: boolean | undefined;
+  /** Draws an item in the list in place of its label. */
+  readonly renderItem?:
+    | ((item: KitCombobox.ComboboxItem) => View.Input<M>)
+    | undefined;
+  /** The text the field first shows, with its matches, in place of the value's. */
+  readonly openingQuery?: string | undefined;
 }
 
-export interface TypeaheadOptions<M> extends TypeaheadLookProps {
+export interface TypeaheadOptions<M> extends TypeaheadLookProps<M> {
   /** Names the instance under its parent; two fields there each need one. */
   readonly key?: string | undefined;
   /**
@@ -356,8 +402,16 @@ export interface TypeaheadOptions<M> extends TypeaheadLookProps {
    * `limit` is 10 and `autoHighlight` true by default.
    */
   readonly props: TypeaheadProps & { readonly invalid?: boolean | undefined };
-  /** The kit's `Picked`. */
-  readonly onEmit?: HeldOptions<M>["onEmit"];
+  /** The kit's `Picked`, and its `RequestedInputValue` as the text changes. */
+  readonly onEmit?:
+    | ((event: typeof TypeaheadEvents.Type) => M | undefined)
+    | {
+        readonly Picked: (event: EventOf<"Picked">) => M | undefined;
+        readonly RequestedInputValue?:
+          | ((event: EventOf<"RequestedInputValue">) => M | undefined)
+          | undefined;
+      }
+    | undefined;
   /** The kit's error part while `props.invalid`; "Invalid value", hidden, when left out. */
   readonly error?: string | undefined;
   /**
@@ -402,18 +456,14 @@ export const TypeaheadOmittedProps = {
     rule: "out-of-scope",
     reason: "A tooltip beside the label, which no caller in the app shows.",
   },
-  renderItem: {
-    rule: "react-runtime",
-    reason: "A React render function; an item draws its `label`.",
-  },
   debounceMs: {
     rule: "out-of-scope",
     reason:
       "The delay before an async search; the kit filters `items` as the text changes.",
   },
   onChangeQuery: {
-    rule: "out-of-scope",
-    reason: "The text is the field's own; no caller in the app reads it.",
+    rule: "kit-owns-it",
+    reason: "The kit's `RequestedInputValue`.",
   },
   onOpenChange: {
     rule: "out-of-scope",
@@ -452,9 +502,33 @@ type ComboboxParts<M> = Parameters<
   NonNullable<Parameters<typeof KitCombobox.Combobox<M>>[1]["view"]>
 >[0];
 
+/** Astryx's `TypeaheadItem`: a label, with an icon before and a text below. */
+export const typeaheadItem = <M>(
+  h: Html.H<M>,
+  item: {
+    readonly label: string;
+    readonly icon?: View.Input<M>;
+    readonly description?: string | undefined;
+  },
+) =>
+  withStyleX(
+    withThemeProps(elementOf(h, "div"), "typeahead-item", {}),
+    itemStyles.container,
+  ).children(
+    item.icon,
+    withStyleX(elementOf(h, "div"), itemStyles.content).children(
+      withStyleX(elementOf(h, "span"), itemStyles.label).children(item.label),
+      item.description !== undefined &&
+        withStyleX(elementOf(h, "span"), itemStyles.description).children(
+          item.description,
+        ),
+    ),
+  );
+
 /**
  * Astryx's `BaseTypeahead` popup, which `Tokenizer` draws too: the matches
- * under the field, a check on each selected one, and the empty text.
+ * under the field and their group headings, a check on each selected one, and
+ * the empty text.
  */
 export const typeaheadPopup = <M>(
   h: Html.H<M>,
@@ -464,18 +538,58 @@ export const typeaheadPopup = <M>(
     | "popup"
     | "list"
     | "items"
+    | "groups"
+    | "group"
+    | "groupLabel"
     | "selectedItems"
     | "highlighted"
     | "item"
     | "empty"
   >,
-  options: {
+  options: Pick<TypeaheadLookProps<M>, "emptySearchText" | "renderItem"> & {
     readonly size: TypeaheadSize;
-    readonly emptySearchText: string | undefined;
+    /** Pixels; the list is never narrower than the field. */
+    readonly menuWidth?: number | undefined;
   },
 ) => {
-  const { size } = options;
+  const { size, menuWidth } = options;
   const selected = new Set(combobox.selectedItems.map(({ value }) => value));
+  const row = (item: KitCombobox.ComboboxItem) => {
+    const isSelected = selected.has(item.value);
+    const isHighlighted = combobox.highlighted === item.value;
+    return withStyleX(
+      withThemeProps(
+        combobox.item({
+          element: elementOf(h, "div"),
+          value: item.value,
+        }),
+        "typeahead-option",
+        {
+          size,
+          highlighted: isHighlighted ? "highlighted" : undefined,
+          selected: isSelected ? "selected" : undefined,
+        },
+      ),
+      [
+        baseStyles.item,
+        itemSizeStyles[size],
+        isHighlighted && baseStyles.itemHighlighted,
+        isSelected && baseStyles.itemSelected,
+      ],
+    ).children(
+      withStyleX(elementOf(h, "span"), baseStyles.itemContent).children(
+        options.renderItem === undefined
+          ? typeaheadItem(h, { label: item.label })
+          : options.renderItem(item),
+      ),
+      isSelected &&
+        Icon(h, {
+          icon: "check",
+          xstyle: checkStyles.primary,
+          size: "sm",
+        }),
+    );
+  };
   return combobox
     .positioner(
       withStyleX(elementOf(h, "div").key("popup"), [
@@ -495,6 +609,10 @@ export const typeaheadPopup = <M>(
           surfaceEdgeStyles.edgeWithFocusRing,
           popoverStyles.surface,
           surfaceStyles.surface,
+          menuWidth !== undefined &&
+            surfaceStyles.fixedWidth(
+              `min(${String(menuWidth)}px, ${layerViewportInset.maxInlineSizeFallback})`,
+            ),
           layerAnimations.below,
         ],
       ).children(
@@ -508,56 +626,25 @@ export const typeaheadPopup = <M>(
         )
           .attr("aria-label", "Search results")
           .children(
-            combobox.items.map((item) => {
-              const isSelected = selected.has(item.value);
-              const isHighlighted = combobox.highlighted === item.value;
-              return withStyleX(
-                withThemeProps(
-                  combobox.item({
-                    element: elementOf(h, "div"),
-                    value: item.value,
-                  }),
-                  "typeahead-option",
-                  {
-                    size,
-                    highlighted: isHighlighted ? "highlighted" : undefined,
-                    selected: isSelected ? "selected" : undefined,
-                  },
-                ),
-                [
-                  baseStyles.item,
-                  itemSizeStyles[size],
-                  isHighlighted && baseStyles.itemHighlighted,
-                  isSelected && baseStyles.itemSelected,
-                ],
-              ).children(
-                withStyleX(
-                  elementOf(h, "span"),
-                  baseStyles.itemContent,
-                ).children(
-                  withStyleX(
-                    withThemeProps(elementOf(h, "div"), "typeahead-item", {}),
-                    itemStyles.container,
-                  ).children(
-                    withStyleX(
-                      elementOf(h, "div"),
-                      itemStyles.content,
-                    ).children(
+            combobox.groups.flatMap(({ key, items }) =>
+              key === undefined
+                ? items.map(row)
+                : combobox
+                    .group({
+                      element: elementOf(h, "div").key(`group-${key}`),
+                      group: key,
+                    })
+                    .children(
                       withStyleX(
-                        elementOf(h, "span"),
-                        itemStyles.label,
-                      ).children(item.label),
+                        combobox.groupLabel({
+                          element: elementOf(h, "div"),
+                          group: key,
+                        }),
+                        baseStyles.groupHeading,
+                      ).children(key),
+                      items.map(row),
                     ),
-                  ),
-                ),
-                isSelected &&
-                  Icon(h, {
-                    icon: "check",
-                    xstyle: checkStyles.primary,
-                    size: "sm",
-                  }),
-              );
-            }),
+            ),
             withStyleX(
               withThemeProps(
                 combobox.empty(elementOf(h, "div")),
@@ -581,10 +668,11 @@ export const typeaheadBox = <M>(
     Pick<ComboboxParts<M>, "inputGroup" | "input" | "clear" | "readOnly">,
   field: FieldControl,
   options: Pick<
-    TypeaheadLookProps,
+    TypeaheadLookProps<M>,
     | "startIcon"
     | "hasClear"
     | "emptySearchText"
+    | "renderItem"
     | "hasAutoFocus"
     | "controlXstyle"
   > & {
@@ -651,6 +739,7 @@ export const typeaheadBox = <M>(
     typeaheadPopup(h, combobox, {
       size,
       emptySearchText: options.emptySearchText,
+      renderItem: options.renderItem,
     }),
   );
 };
@@ -665,6 +754,7 @@ export const Typeahead = <M>(h: Html.H<M>, options: TypeaheadOptions<M>) => {
   const group = options.inputGroup;
   const size = options.size ?? group?.size ?? "md";
   const { invalid: _invalid, ...props } = options.props;
+  const { onEmit } = options;
   return TextField(h, {
     id: "typeahead",
     key: options.key,
@@ -684,8 +774,16 @@ export const Typeahead = <M>(h: Html.H<M>, options: TypeaheadOptions<M>) => {
           ...props,
           disabled: field.isDisabled,
           required: props.required ?? field.isRequired,
+          openingQuery: options.openingQuery,
         },
-        onEmit: options.onEmit,
+        onEmit:
+          onEmit === undefined || typeof onEmit === "function"
+            ? onEmit
+            : {
+                Picked: onEmit.Picked,
+                RequestedInputValue:
+                  onEmit.RequestedInputValue ?? (() => undefined),
+              },
         view: (combobox) =>
           typeaheadBox(h, combobox, field, {
             ...options,

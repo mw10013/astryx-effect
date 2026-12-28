@@ -1,0 +1,180 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>PowerSearch</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import {
+        createPowerSearchConfig,
+        PowerSearch,
+        PowerSearchFilter,
+      } from "../../src/PowerSearch.ts";
+      import { mount } from "../mount.ts";
+
+      const people = ["Ann", "Bob", "Cid"].map((label) => ({
+        id: label.toLowerCase(),
+        label,
+      }));
+
+      const { config: jobs } = createPowerSearchConfig(
+        [
+          { key: "title", type: "string", label: "Title" },
+          { key: "quote", type: "number", label: "Quote" },
+          { key: "urgent", type: "boolean", label: "Urgent" },
+          { key: "due", type: "date", label: "Due" },
+          {
+            key: "status",
+            type: "enum",
+            label: "Status",
+            enumValues: [
+              { value: "open", label: "Open" },
+              { value: "done", label: "Done" },
+            ],
+          },
+          { key: "tags", type: "string_list", label: "Tags" },
+        ],
+        "Jobs",
+      );
+      const operator = (value, key = "is") => ({ key, label: key, value });
+      const config = {
+        ...jobs,
+        fields: [
+          ...jobs.fields,
+          {
+            key: "owner",
+            label: "Owner",
+            operators: [
+              operator({
+                type: "entity_list",
+                searchSource: { items: people },
+              }),
+            ],
+          },
+          {
+            key: "city",
+            label: "City",
+            operators: [
+              operator({ type: "string", searchSource: { items: people } }),
+            ],
+          },
+          {
+            key: "at",
+            label: "Starts",
+            operators: [
+              operator({ type: "time", minValue: "09:00", maxValue: "17:00" }),
+            ],
+          },
+          {
+            key: "seen",
+            label: "Seen",
+            operators: [
+              operator({ type: "date_absolute", isDateOnly: false }, "at"),
+              operator({ type: "date_relative" }, "since"),
+            ],
+          },
+          {
+            key: "color",
+            label: "Color",
+            operators: [
+              operator({
+                type: "custom",
+                getString: (value) => value.toUpperCase(),
+                Editor: (h, { value, onChange }) =>
+                  h.input
+                    .attr("aria-label", "Color")
+                    .value(value ?? "")
+                    .on("input", ({ value: next }) => onChange(next)),
+              }),
+            ],
+          },
+          {
+            key: "any",
+            label: "Group",
+            operators: [operator({ type: "nested" }, "any of")],
+          },
+        ],
+      };
+
+      const Message = UiSchema.TaggedEnum({
+        Changed: {
+          filters: Schema.Array(PowerSearchFilter),
+          change: Schema.String,
+        },
+        Searched: { query: Schema.String },
+        PressedDrop: {},
+      });
+
+      const status = {
+        field: "status",
+        operator: "is",
+        value: { type: "enum", value: "open" },
+      };
+
+      const Page = Html.component({
+        name: "Page",
+        model: Schema.Struct({
+          filters: Schema.Array(PowerSearchFilter),
+          change: Schema.String,
+          query: Schema.String,
+        }),
+        message: Message,
+      }).make({
+        init: () => ({
+          filters: new URLSearchParams(location.search).has("locked")
+            ? [{ ...status, isReadOnly: true }]
+            : [],
+          change: "",
+          query: "",
+        }),
+        update: {
+          Changed: ($, { filters, change }) =>
+            $.set({
+              ...$.model,
+              filters,
+              change: `${$.model.change} ${change}`.trim(),
+            }),
+          Searched: ($, { query }) => $.evolve({ query }),
+          PressedDrop: ($) =>
+            $.evolve({ filters: (filters) => filters.slice(1) }),
+        },
+        view: (h, model) =>
+          h.div.children(
+            PowerSearch(h, {
+              config,
+              label: "Jobs",
+              timezoneID: "America/New_York",
+              resultCount: 10 - model.filters.length,
+              endContent: h.button("Export"),
+              props: { filters: model.filters },
+              onEmit: {
+                Changed: ({ filters, changeType, index }) =>
+                  Message.Changed({
+                    filters,
+                    change: `${changeType} ${index}`,
+                  }),
+                RequestedSearch: ({ field, operator, query }) =>
+                  Message.Searched({
+                    query: `${field} ${operator} ${query}`,
+                  }),
+              },
+            }),
+            h.button.on("click", Message.PressedDrop()).children("Drop first"),
+            h.output.id("filters").children(JSON.stringify(model.filters)),
+            h.output.id("change").children(model.change),
+            h.output.id("query").children(model.query),
+          ),
+      });
+      mount(Page);
+    </script>
+  </body>
+</html>

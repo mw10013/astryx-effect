@@ -246,6 +246,8 @@ export interface TokenLookProps<M> {
   readonly description?: string | undefined;
   /** Drawn after the label, before the remove button. */
   readonly endContent?: View.Input<M>;
+  /** All the text shown, `endContent`'s too; names the buttons. */
+  readonly name?: string | undefined;
   /** Hides the label from sight; it still names the token. */
   readonly isLabelHidden?: boolean | undefined;
   /** StyleX styles merged after the token's own. */
@@ -267,6 +269,11 @@ export interface TokenBehaviorProps<M> {
    * part, which handles its press; draws it in place of `onRemove`'s.
    */
   readonly removeElement?: ElementOf<M, "button"> | undefined;
+  /**
+   * The token's button's own builder, such as a kit popover's `trigger` part,
+   * which handles its press; draws it in place of `onPress`'s.
+   */
+  readonly pressElement?: ElementOf<M, "button"> | undefined;
 }
 
 export type TokenProps<M> = TokenLookProps<M> & TokenBehaviorProps<M>;
@@ -295,7 +302,8 @@ export const Token = <M>(
   const color = props.color ?? "default";
   const isDisabled = props.isDisabled === true;
   const isLabelHidden = props.isLabelHidden === true;
-  const isButton = props.onPress !== undefined;
+  const isButton =
+    props.onPress !== undefined || props.pressElement !== undefined;
   const buttonProps = { disabled: isDisabled };
   const dir = cutTextDirection(props.label);
   const label = withStyleX(elementOf(h, "span"), [
@@ -317,7 +325,7 @@ export const Token = <M>(
       styles.removeButton,
       interactionOverlayStyles.backgroundImage,
     ])
-      .attr("aria-label", `Remove ${props.label}`)
+      .attr("aria-label", `Remove ${props.name ?? props.label}`)
       .attr("data-astryx-token-remove", "")
       .children(
         Icon(h, { icon: "close", xstyle: removeIconStyles.xsm, size: "sm" }),
@@ -352,18 +360,20 @@ export const Token = <M>(
     .attr("aria-label", isLabelHidden ? props.label : undefined)
     .attr("aria-description", props.description);
   if (!isButton) return root.children(props.icon, label, endSlot, removeButton);
+  const press = (element: ElementOf<M, "button">) =>
+    withStyleX(element, [styles.invisibleButton, styles.stretched])
+      .attr("aria-label", props.name)
+      .attr(FOCUS_OWNER, "")
+      .children(label);
   return root.children(
     props.icon,
-    KitButton.Button(h, {
-      element: withStyleX(elementOf(h, "button"), [
-        styles.invisibleButton,
-        styles.stretched,
-      ])
-        .attr(FOCUS_OWNER, "")
-        .children(label),
-      props: buttonProps,
-      onPress: props.onPress,
-    }),
+    props.pressElement === undefined
+      ? KitButton.Button(h, {
+          element: press(elementOf(h, "button")),
+          props: buttonProps,
+          onPress: props.onPress,
+        })
+      : press(props.pressElement),
     endSlot,
     removeButton,
   );

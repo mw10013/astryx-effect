@@ -11,8 +11,7 @@
  * on, and the width of `endContent`, which the tokens keep clear of.
  *
  * Left out: async and debounced search; `tokenOverflowBehavior`; the bottom
- * sheet; `renderItem`;
- * `disabledMessage` and `labelTooltip`; `statusVariant: 'tooltip'`, which
+ * sheet; `disabledMessage` and `labelTooltip`; `statusVariant: 'tooltip'`, which
  * hides the status message behind hover and focus; use `attached` or
  * `detached` (#146).
  */
@@ -24,6 +23,7 @@ import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlMount from "effect/ui/html/HtmlMount";
 import * as KitCombobox from "effect/ui/kit/Combobox";
+import type * as Input from "effect/ui/kit/Input";
 import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
@@ -258,7 +258,10 @@ const TokenizerMessage = UiSchema.TaggedEnum({
 
 const HeldTokenizer = Html.component({
   name: "AstryxTokenizer",
-  props: TokenizerProps,
+  props: Schema.Struct({
+    ...propsFields,
+    openingQuery: Schema.optional(Schema.String),
+  }),
   model: Schema.Struct({
     open: Schema.Boolean,
     inputValue: Schema.String,
@@ -268,7 +271,11 @@ const HeldTokenizer = Html.component({
   events: TokenizerEvents,
   restore: false,
 }).make({
-  init: () => ({ open: false, inputValue: "", endContentWidth: 0 }),
+  init: ({ props: { openingQuery = "" } }) => ({
+    open: openingQuery !== "",
+    inputValue: openingQuery,
+    endContentWidth: 0,
+  }),
   update: {
     RequestedOpenTokenizer: ($) => $.evolve({ open: true }),
     RequestedCloseTokenizer: ($) => $.evolve({ open: false }),
@@ -281,10 +288,11 @@ const HeldTokenizer = Html.component({
     MeasuredEndContentTokenizer: ($, { width }) =>
       $.evolve({ endContentWidth: width }),
   },
-  parts: (p, model) =>
-    p.child(KitCombobox.Combobox, {
+  parts: (p, model) => {
+    const { openingQuery: _openingQuery, ...props } = p.props;
+    return p.child(KitCombobox.Combobox, {
       props: {
-        ...p.props,
+        ...props,
         multiple: true,
         open: model.open,
         inputValue: model.inputValue,
@@ -315,7 +323,8 @@ const HeldTokenizer = Html.component({
             ),
         ),
       }),
-    }),
+    });
+  },
 });
 
 type HeldOptions<M> = Parameters<typeof HeldTokenizer<M>>[1];
@@ -337,6 +346,14 @@ export interface TokenizerLookProps<M> extends FieldLookProps {
   readonly emptySearchText?: string | undefined;
   /** Focuses the input once it is drawn. */
   readonly hasAutoFocus?: boolean | undefined;
+  /** The list's width in pixels; it is never narrower than the field. */
+  readonly menuWidth?: number | undefined;
+  /** The text the field first shows, with its matches. */
+  readonly openingQuery?: string | undefined;
+  /** Draws an item in the list in place of its label. */
+  readonly renderItem?:
+    | ((item: KitCombobox.ComboboxItem) => View.Input<M>)
+    | undefined;
   /**
    * Draws a pick in place of its plain `Token`, such as one with a `color`.
    * `token` is the props of that plain one, its remove button included.
@@ -354,6 +371,8 @@ export interface TokenizerOptions<M> extends TokenizerLookProps<M> {
    * `invalid`. `limit` is 10 and `autoHighlight` true by default.
    */
   readonly props: TokenizerProps & { readonly invalid?: boolean | undefined };
+  /** The caller's `h.input`, to stack a part on it. */
+  readonly element?: Input.InputElement<M> | undefined;
   /** The kit's `Picked` and `RequestedInputValue`. */
   readonly onEmit?: HeldOptions<M>["onEmit"];
   /** The kit's error part while `props.invalid`; "Invalid value", hidden, when left out. */
@@ -408,10 +427,6 @@ export const TokenizerOmittedProps = {
     reason: "The kit's and `Field`'s `props.disabled`.",
   },
   htmlName: { rule: "kit-owns-it", reason: "The kit's `props.name`." },
-  renderItem: {
-    rule: "react-runtime",
-    reason: "A React render function; an item draws its `label`.",
-  },
   menu: {
     rule: "react-runtime",
     reason:
@@ -430,11 +445,6 @@ export const TokenizerOmittedProps = {
     rule: "out-of-scope",
     reason:
       "The delay before an async search; the app debounces its own fetch on `RequestedInputValue`.",
-  },
-  menuWidth: {
-    rule: "out-of-scope",
-    reason:
-      "The list is the field's width or wider; no caller in the app fixes it.",
   },
   tokenOverflowBehavior: {
     rule: "out-of-scope",
@@ -513,6 +523,7 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
           ...props,
           disabled: isDisabled,
           required: props.required ?? isRequired,
+          openingQuery: options.openingQuery,
         },
         onEmit: options.onEmit,
         view: (combobox) => {
@@ -561,15 +572,18 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
                 : options.renderToken(item, token),
             );
           });
-          const input = withStyleX(combobox.input(control(h.input)), [
-            typeaheadInputStyles.input,
-            isDisabled && typeaheadInputStyles.disabled,
-            hasTokens
-              ? isInGroup
-                ? styles.inGroupInput
-                : styles.inputCompact
-              : styles.inputReserve,
-          ])
+          const input = withStyleX(
+            combobox.input(control(options.element ?? h.input)),
+            [
+              typeaheadInputStyles.input,
+              isDisabled && typeaheadInputStyles.disabled,
+              hasTokens
+                ? isInGroup
+                  ? styles.inGroupInput
+                  : styles.inputCompact
+                : styles.inputReserve,
+            ],
+          )
             // A space keeps `:placeholder-shown` beside tokens, as Astryx's.
             .attr("placeholder", hasTokens ? " " : props.placeholder)
             .attr("enterkeyhint", "search")
@@ -648,6 +662,8 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
               typeaheadPopup(h, combobox, {
                 size,
                 emptySearchText: options.emptySearchText,
+                menuWidth: options.menuWidth,
+                renderItem: options.renderItem,
               }),
             );
         },
