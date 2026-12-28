@@ -107,12 +107,6 @@ const styles = stylex.create({
     alignSelf: "start",
   },
   heroImage: { borderRadius: radiusVars["--radius-container"] },
-  thumbImage: {
-    width: "100%",
-    height: "100%",
-    objectFit: "cover",
-    display: "block",
-  },
 });
 
 const className = (styled: stylex.StyleXStyles) =>
@@ -201,28 +195,26 @@ export const ProductDetail = Html.component({
       Grid(h, { columns: 3, gap: 2 }).children(
         IMAGES.map((src, index) => {
           const label = `Product image ${String(index + 1)}`;
-          return AspectRatio(
+          // The ratio is inside the card, since it would clip the focus ring.
+          return SelectableCard(
             h,
-            { ratio: 1 },
-            SelectableCard(
-              h,
-              {
-                key: `image-${String(index)}`,
-                label,
-                variant: "transparent",
-                padding: 0,
-                width: "100%",
-                height: "100%",
-                // A checkbox would shrink the image; the ring shows the pick.
-                renderIndicator: () => null,
-                props: { checked: model.selectedImage === index },
-                onEmit: {
-                  Toggled: () => ProductDetailMessage.SelectedImage({ index }),
-                },
+            {
+              key: `image-${String(index)}`,
+              label,
+              variant: "transparent",
+              padding: 0,
+              width: "100%",
+              // A checkbox would shrink the image; the ring shows the pick.
+              renderIndicator: () => null,
+              props: { checked: model.selectedImage === index },
+              onEmit: {
+                Toggled: () => ProductDetailMessage.SelectedImage({ index }),
               },
-              h.img
-                .class(className(styles.thumbImage))
-                .attrs({ src, alt: label }),
+            },
+            AspectRatio(
+              h,
+              { ratio: 1, fit: "cover" },
+              h.img.attrs({ src, alt: label }),
             ),
           );
         }),
