@@ -56,9 +56,8 @@ interface Milestone {
   readonly id: string;
   readonly name: string;
   readonly phase: ReleasePhase;
-  /** Days since kickoff, as `end` is. */
-  readonly start: number;
-  readonly end: number;
+  readonly startDay: number;
+  readonly endDay: number;
   readonly status: Rag;
   readonly dateLabel: string;
 }
@@ -138,7 +137,6 @@ const TIMELINE_DAYS = 90;
 const TIMELINE_TICKS = [0, 15, 30, 45, 60, 75, 90];
 const PROJECT_DAY = 58;
 
-// The points add up to the 320 the burndown starts from.
 const TASK_STATUS: readonly {
   readonly label: string;
   readonly tasks: number;
@@ -157,8 +155,8 @@ const MILESTONES: readonly Milestone[] = [
     id: "m1",
     name: "Kickoff & scoping",
     phase: "build",
-    start: 0,
-    end: 8,
+    startDay: 0,
+    endDay: 8,
     status: "onTrack",
     dateLabel: "Apr 1 – Apr 9",
   },
@@ -166,8 +164,8 @@ const MILESTONES: readonly Milestone[] = [
     id: "m2",
     name: "Architecture sign-off",
     phase: "build",
-    start: 8,
-    end: 20,
+    startDay: 8,
+    endDay: 20,
     status: "onTrack",
     dateLabel: "Apr 9 – Apr 21",
   },
@@ -175,8 +173,8 @@ const MILESTONES: readonly Milestone[] = [
     id: "m3",
     name: "Feature complete",
     phase: "build",
-    start: 20,
-    end: 44,
+    startDay: 20,
+    endDay: 44,
     status: "atRisk",
     dateLabel: "Apr 21 – May 15",
   },
@@ -184,8 +182,8 @@ const MILESTONES: readonly Milestone[] = [
     id: "m4",
     name: "Private beta",
     phase: "beta",
-    start: 44,
-    end: 62,
+    startDay: 44,
+    endDay: 62,
     status: "atRisk",
     dateLabel: "May 15 – Jun 2",
   },
@@ -193,8 +191,8 @@ const MILESTONES: readonly Milestone[] = [
     id: "m5",
     name: "Bug bash & hardening",
     phase: "beta",
-    start: 58,
-    end: 72,
+    startDay: 58,
+    endDay: 72,
     status: "blocked",
     dateLabel: "May 29 – Jun 12",
   },
@@ -202,8 +200,8 @@ const MILESTONES: readonly Milestone[] = [
     id: "m6",
     name: "GA readiness review",
     phase: "ga",
-    start: 72,
-    end: 82,
+    startDay: 72,
+    endDay: 82,
     status: "onTrack",
     dateLabel: "Jun 12 – Jun 22",
   },
@@ -211,8 +209,8 @@ const MILESTONES: readonly Milestone[] = [
     id: "m7",
     name: "Public launch",
     phase: "ga",
-    start: 82,
-    end: 90,
+    startDay: 82,
+    endDay: 90,
     status: "onTrack",
     dateLabel: "Jun 22 – Jun 30",
   },
@@ -326,21 +324,19 @@ const RISKS: readonly Risk[] = [
   },
 ];
 
-// Story points left at the start of each week.
-const ACTUAL_REMAINING = [
-  320, 300, 286, 262, 240, 226, 210, 182, 150, 132, 96, 54, 20,
-];
-
-const BURNDOWN = ACTUAL_REMAINING.map((actual, i) => ({
-  week: `W${String(i + 1)}`,
-  actual,
-  ideal: Math.round(320 - (320 / (ACTUAL_REMAINING.length - 1)) * i),
-}));
-
 const TOTAL_POINTS = TASK_STATUS.reduce((sum, s) => sum + s.points, 0);
 const TOTAL_TASKS = TASK_STATUS.reduce((sum, s) => sum + s.tasks, 0);
 
-// The program is as healthy as its worst workstream.
+const POINTS_LEFT_BY_WEEK = [
+  320, 300, 286, 262, 240, 226, 210, 182, 150, 132, 96, 54, 20,
+];
+
+const BURNDOWN = POINTS_LEFT_BY_WEEK.map((actual, i) => ({
+  week: `W${String(i + 1)}`,
+  actual,
+  ideal: Math.round(TOTAL_POINTS * (1 - i / (POINTS_LEFT_BY_WEEK.length - 1))),
+}));
+
 const PROGRAM_STATUS: Rag =
   (["blocked", "atRisk"] as const).find((status) =>
     WORKSTREAMS.some((w) => w.status === status),
@@ -369,14 +365,12 @@ const DONUT_INNER_RADIUS = 70;
 
 const GANTT_ROW_HEIGHT = 44;
 const GANTT_LABEL_WIDTH = 168;
-/** The room above the rows for "Today" and below them for the day axis. */
-const GANTT_AXIS_HEIGHT = 24;
+const GANTT_LABEL_GUTTER = 24;
 
 const styles = stylex.create({
   contentBottomPad: {
     paddingBlockEnd: spacingVars["--spacing-10"],
   },
-  // The header and sections run edge to edge; the column inside is capped.
   contentColumn: {
     width: "100%",
     maxWidth: 1440,
@@ -390,12 +384,12 @@ const styles = stylex.create({
   },
   gantt: {
     position: "relative",
-    paddingBlock: GANTT_AXIS_HEIGHT,
+    paddingBlock: GANTT_LABEL_GUTTER,
     paddingInlineEnd: spacingVars["--spacing-4"],
   },
   ganttPlot: {
     position: "absolute",
-    insetBlock: GANTT_AXIS_HEIGHT,
+    insetBlock: GANTT_LABEL_GUTTER,
     insetInlineStart: GANTT_LABEL_WIDTH,
     insetInlineEnd: spacingVars["--spacing-4"],
   },
@@ -418,7 +412,6 @@ const styles = stylex.create({
   },
   aboveLine: { insetBlockEnd: "100%" },
   belowLine: { insetBlockStart: "100%" },
-  // Every other day label, where a phone has no room for all of them.
   wideOnly: {
     display: { default: "none", "@media (min-width: 640px)": "block" },
   },
@@ -542,7 +535,6 @@ const GanttChart = <M>(h: Html.H<M>, milestones: readonly Milestone[]) => {
       .class(classOf(styles.ganttLine, ...style))
       .style({ insetInlineStart: daysAsPercent(day) });
   return VStack(h, { gap: 3 }).children(
-    // Time runs left to right in every reading direction.
     h.div
       .class(classOf(styles.gantt))
       .attr("dir", "ltr")
@@ -604,8 +596,10 @@ const GanttChart = <M>(h: Html.H<M>, milestones: readonly Milestone[]) => {
                       ),
                     )
                     .style({
-                      marginInlineStart: daysAsPercent(milestone.start),
-                      width: daysAsPercent(milestone.end - milestone.start),
+                      marginInlineStart: daysAsPercent(milestone.startDay),
+                      width: daysAsPercent(
+                        milestone.endDay - milestone.startDay,
+                      ),
                     }),
                 ),
             ),
@@ -625,7 +619,6 @@ const RING_RADIUS = (DONUT_OUTER_RADIUS + DONUT_INNER_RADIUS) / 2;
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
 const RING_GAP = 2;
 
-// Each status's arc along the ring, clockwise from the top.
 const DONUT_ARCS = TASK_STATUS.map(({ color, points }, i) => {
   const before = TASK_STATUS.slice(0, i).reduce((sum, s) => sum + s.points, 0);
   return {

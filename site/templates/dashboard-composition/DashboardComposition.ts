@@ -35,7 +35,6 @@ const ArrowUp = svg(ArrowUpSvg);
 
 // ============= DATA =============
 
-// The portfolio's value on these days; the days between are filled in.
 const VALUE_ANCHORS: readonly (readonly [day: number, value: number])[] = [
   [0, 230_000],
   [14, 238_000],
@@ -73,7 +72,6 @@ const LAST_DAY = 406;
 const YEAR_START = Date.UTC(2024, 9, 14);
 const YEAR_END = Date.UTC(2025, 9, 14);
 
-// Oct 2024 to Oct 2025, with the same noise on every render.
 const PORTFOLIO_VALUES = VALUE_ANCHORS.slice(1).flatMap(([d1, v1], i) => {
   const [d0, v0] = VALUE_ANCHORS[i] ?? [0, 0];
   const length = d1 - d0 + (d1 === LAST_DAY ? 1 : 0);
@@ -119,8 +117,7 @@ const TOP_ASSETS = [
   },
 ];
 
-// A day of prices, one every 15 minutes for 96 points, the same on every render.
-const genSpark = (
+const seededPrices = (
   seed: number,
   start: number,
   end: number,
@@ -153,7 +150,7 @@ const MARKET_INDICES = [
     price: "43,821.67",
     change: "+0.42%",
     positive: true,
-    spark: genSpark(1337, 78, 84, 3.2),
+    spark: seededPrices(1337, 78, 84, 3.2),
   },
   {
     name: "NASDAQ",
@@ -161,7 +158,7 @@ const MARKET_INDICES = [
     price: "18,942.18",
     change: "-0.50%",
     positive: false,
-    spark: genSpark(2042, 86, 78, 3.8),
+    spark: seededPrices(2042, 86, 78, 3.8),
   },
   {
     name: "S&P 500",
@@ -169,7 +166,7 @@ const MARKET_INDICES = [
     price: "5,918.33",
     change: "+0.21%",
     positive: true,
-    spark: genSpark(3155, 71, 75, 2.8),
+    spark: seededPrices(3155, 71, 75, 2.8),
   },
   {
     name: "NYSE Composite",
@@ -177,7 +174,7 @@ const MARKET_INDICES = [
     price: "19,752.41",
     change: "-0.20%",
     positive: false,
-    spark: genSpark(4287, 70, 65, 3),
+    spark: seededPrices(4287, 70, 65, 3),
   },
   {
     name: "NVIDIA Corp.",
@@ -185,7 +182,7 @@ const MARKET_INDICES = [
     price: "$177.39",
     change: "+0.93%",
     positive: true,
-    spark: genSpark(5519, 60, 67, 3.6),
+    spark: seededPrices(5519, 60, 67, 3.6),
   },
   {
     name: "Intel Corp.",
@@ -193,7 +190,7 @@ const MARKET_INDICES = [
     price: "$50.38",
     change: "+4.89%",
     positive: true,
-    spark: genSpark(6701, 40, 51, 2.6),
+    spark: seededPrices(6701, 40, 51, 2.6),
   },
   {
     name: "Nokia Corp.",
@@ -201,7 +198,7 @@ const MARKET_INDICES = [
     price: "$8.82",
     change: "+6.65%",
     positive: true,
-    spark: genSpark(7823, 30, 41, 2.4),
+    spark: seededPrices(7823, 30, 41, 2.4),
   },
   {
     name: "Tesla, Inc.",
@@ -209,7 +206,7 @@ const MARKET_INDICES = [
     price: "$360.59",
     change: "-5.42%",
     positive: false,
-    spark: genSpark(8945, 90, 76, 4.2),
+    spark: seededPrices(8945, 90, 76, 4.2),
   },
 ];
 
@@ -231,7 +228,7 @@ const TRENDING_STOCKS: readonly StockRow[] = [
     dailyPts: 1.35,
     dailyPct: 0.72,
     weekChg: 22.4,
-    spark: genSpark(11_023, 60, 70, 2.6, 48),
+    spark: seededPrices(11_023, 60, 70, 2.6, 48),
   },
   {
     id: "2",
@@ -240,7 +237,7 @@ const TRENDING_STOCKS: readonly StockRow[] = [
     dailyPts: 3.2,
     dailyPct: 0.78,
     weekChg: 18.6,
-    spark: genSpark(12_591, 55, 65, 2.4, 48),
+    spark: seededPrices(12_591, 55, 65, 2.4, 48),
   },
   {
     id: "3",
@@ -249,7 +246,7 @@ const TRENDING_STOCKS: readonly StockRow[] = [
     dailyPts: 1.65,
     dailyPct: 0.93,
     weekChg: 45.2,
-    spark: genSpark(13_744, 40, 68, 3.8, 48),
+    spark: seededPrices(13_744, 40, 68, 3.8, 48),
   },
   {
     id: "4",
@@ -258,7 +255,7 @@ const TRENDING_STOCKS: readonly StockRow[] = [
     dailyPts: -0.8,
     dailyPct: -0.43,
     weekChg: 15.3,
-    spark: genSpark(14_882, 70, 63, 2.5, 48),
+    spark: seededPrices(14_882, 70, 63, 2.5, 48),
   },
   {
     id: "5",
@@ -267,7 +264,7 @@ const TRENDING_STOCKS: readonly StockRow[] = [
     dailyPts: 2.1,
     dailyPct: 1.37,
     weekChg: 12.8,
-    spark: genSpark(15_967, 50, 60, 2.7, 48),
+    spark: seededPrices(15_967, 50, 60, 2.7, 48),
   },
   {
     id: "6",
@@ -276,7 +273,7 @@ const TRENDING_STOCKS: readonly StockRow[] = [
     dailyPts: 4.5,
     dailyPct: 0.9,
     weekChg: 35.1,
-    spark: genSpark(17_105, 45, 61, 3, 48),
+    spark: seededPrices(17_105, 45, 61, 3, 48),
   },
   {
     id: "7",
@@ -285,7 +282,7 @@ const TRENDING_STOCKS: readonly StockRow[] = [
     dailyPts: -20.67,
     dailyPct: -5.42,
     weekChg: -8.3,
-    spark: genSpark(18_249, 90, 64, 4.4, 48),
+    spark: seededPrices(18_249, 90, 64, 4.4, 48),
   },
   {
     id: "8",
@@ -294,7 +291,7 @@ const TRENDING_STOCKS: readonly StockRow[] = [
     dailyPts: 2.35,
     dailyPct: 4.89,
     weekChg: -12.5,
-    spark: genSpark(19_388, 65, 57, 2.8, 48),
+    spark: seededPrices(19_388, 65, 57, 2.8, 48),
   },
   {
     id: "9",
@@ -303,7 +300,7 @@ const TRENDING_STOCKS: readonly StockRow[] = [
     dailyPts: -1.2,
     dailyPct: -0.73,
     weekChg: 28.7,
-    spark: genSpark(20_471, 50, 63, 2.9, 48),
+    spark: seededPrices(20_471, 50, 63, 2.9, 48),
   },
   {
     id: "10",
@@ -312,7 +309,7 @@ const TRENDING_STOCKS: readonly StockRow[] = [
     dailyPts: 5.4,
     dailyPct: 0.87,
     weekChg: 42.1,
-    spark: genSpark(21_556, 42, 58, 2.6, 48),
+    spark: seededPrices(21_556, 42, 58, 2.6, 48),
   },
 ];
 
