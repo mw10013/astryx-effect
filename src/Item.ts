@@ -319,13 +319,25 @@ const pressAreaStyles = stylex.create({
   },
 });
 
+/** A row's own control, such as a reorder handle, beside its slots or in one. */
+export interface ItemEdgeControl<M, R = never> {
+  readonly control: View.Content<M, R>;
+  readonly placement: "start" | "end" | "end-slot";
+}
+
 export const itemRow = <M, T extends ItemElement = "div", R = never>(
   h: Html.H<M>,
   props: Omit<ItemProps<M, T, R>, "target" | "xstyle"> & {
     readonly target?: string | undefined;
     readonly xstyle?: stylex.StyleXArray<unknown>;
   },
-  { hasMarkerColumn }: { readonly hasMarkerColumn: boolean },
+  {
+    hasMarkerColumn,
+    edgeControl,
+  }: {
+    readonly hasMarkerColumn: boolean;
+    readonly edgeControl?: ItemEdgeControl<M, R> | undefined;
+  },
 ): ElementOf<M, T, R> => {
   const align = props.align ?? "center";
   const density = props.density ?? "balanced";
@@ -393,6 +405,7 @@ export const itemRow = <M, T extends ItemElement = "div", R = never>(
           isDisabled && itemStyles.disabledContent,
         ]).children(...labelAndDescription);
   const content = [
+    edgeControl?.placement === "start" && edgeControl.control,
     isRenderable(props.startContent) &&
       span([
         itemStyles.startContent,
@@ -404,7 +417,11 @@ export const itemRow = <M, T extends ItemElement = "div", R = never>(
         itemStyles.endContent,
         isFirstLine && itemStyles.firstLineSlot,
         isDisabled && itemStyles.disabledContent,
-      ]).children(props.endContent),
+      ]).children(
+        props.endContent,
+        edgeControl?.placement === "end-slot" && edgeControl.control,
+      ),
+    edgeControl?.placement === "end" && edgeControl.control,
   ];
 
   return withStyleX(

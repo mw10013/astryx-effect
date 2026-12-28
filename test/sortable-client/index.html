@@ -1,0 +1,101 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Sortable</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+      import * as SortableGroupKit from "effect/ui/kit/SortableGroup";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { MoreMenu } from "../../src/MoreMenu.ts";
+      import { SortableGroup } from "../../src/SortableGroup.ts";
+      import { SortableList } from "../../src/SortableList.ts";
+      import { mount } from "../mount.ts";
+
+      const Place = SortableGroupKit.SortableGroupPlace;
+      const Message = UiSchema.TaggedEnum({
+        Reordered: { from: Schema.Number, to: Schema.Number },
+        Moved: { from: Place, to: Place },
+      });
+
+      const Page = Html.component({
+        name: "Page",
+        model: Schema.Struct({
+          fruit: Schema.Array(Schema.String),
+          lists: Schema.Record(Schema.String, Schema.Array(Schema.String)),
+        }),
+        message: Message,
+      }).make({
+        init: () => ({
+          fruit: ["Apple", "Banana", "Cherry"],
+          lists: { todo: ["Write", "Test"], done: [] },
+        }),
+        update: {
+          Reordered: ($, { from, to }) => {
+            const fruit = [...$.model.fruit];
+            fruit.splice(to, 0, ...fruit.splice(from, 1));
+            return { ...$.model, fruit };
+          },
+          Moved: ($, { from, to }) => {
+            const todo = [...$.model.lists.todo];
+            const done = [...$.model.lists.done];
+            const listOf = (id) => (id === "todo" ? todo : done);
+            const [row] = listOf(from.list).splice(from.index, 1);
+            listOf(to.list).splice(to.index, 0, row);
+            return { ...$.model, lists: { todo, done } };
+          },
+        },
+        view: (h, model) =>
+          h.div.children(
+            SortableList(
+              h,
+              {
+                label: "Fruit",
+                onEmit: ({ from, to }) => Message.Reordered({ from, to }),
+              },
+              model.fruit.map((name) => ({
+                id: name,
+                label: name,
+                endContent: MoreMenu(h, {
+                  key: name,
+                  label: `More ${name}`,
+                  props: { open: false, items: [] },
+                  onEmit: () => undefined,
+                }),
+              })),
+            ),
+            h.output.attr("id", "fruit").children(model.fruit.join(", ")),
+            SortableGroup(
+              h,
+              {
+                lists: ["todo", "done"].map((id) => ({
+                  id,
+                  name: id,
+                  rows: model.lists[id].map((name) => ({
+                    id: name,
+                    label: name,
+                  })),
+                })),
+                onEmit: ({ from, to }) => Message.Moved({ from, to }),
+              },
+              (list) => ["todo", "done"].map(list),
+            ),
+            h.output
+              .attr("id", "lists")
+              .children(
+                `${model.lists.todo.join(", ")} | ${model.lists.done.join(", ")}`,
+              ),
+          ),
+      });
+      mount(Page);
+    </script>
+  </body>
+</html>
