@@ -8,7 +8,7 @@ import { ringRoom, STATES, W } from "#parity/shared/cases.ts";
 /** A toggle button group with its toggles, text only. */
 type ToggleButtonGroupProps = Omit<
   PortToggleButtonGroupProps<never>,
-  "key" | "onEmit" | "xstyle"
+  "key" | "onEmit" | "renderItems" | "xstyle"
 > & {
   readonly items: readonly Omit<
     ToggleButtonGroupItem<never>,

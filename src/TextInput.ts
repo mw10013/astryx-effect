@@ -35,6 +35,8 @@ import {
   withTextEntry,
   wrapperStyles,
 } from "./fieldParts.ts";
+import type { Glyph } from "./glyph.ts";
+import { Icon } from "./Icon.ts";
 import type { InputGroupMember } from "./inputGroupMember.ts";
 import {
   elementOf,
@@ -135,6 +137,8 @@ export interface TextInputLookProps extends FieldLookProps, TextEntryLookProps {
   /** Sets the native `readonly`: shown at full opacity, not editable. */
   readonly isReadOnly?: boolean | undefined;
   readonly placeholder?: string | undefined;
+  /** A glyph drawn before the text. */
+  readonly startIcon?: Glyph | undefined;
   /** The native `name`. */
   readonly htmlName?: string | undefined;
   /** The native `autocomplete`. */
@@ -200,10 +204,6 @@ export const TextInputOmittedProps = {
   labelTooltip: {
     rule: "out-of-scope",
     reason: "A tooltip beside the label, which no caller in the app shows.",
-  },
-  startIcon: {
-    rule: "out-of-scope",
-    reason: "The icon inside the field, before the text.",
   },
   hasClear: {
     rule: "out-of-scope",
@@ -286,7 +286,12 @@ export const TextInput = <M>(h: Html.H<M>, props: TextInputProps<M>) => {
         boxXstyle,
         props.controlXstyle,
       ],
-    ).children(input, attachedStatusIcon(h, status, isAttached));
+    ).children(
+      props.startIcon !== undefined &&
+        Icon(h, { icon: props.startIcon, size: "sm", color: "secondary" }),
+      input,
+      attachedStatusIcon(h, status, isAttached),
+    );
   };
   return TextField(h, {
     id: "text-input",

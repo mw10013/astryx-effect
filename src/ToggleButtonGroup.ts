@@ -49,6 +49,12 @@ const groupStyles = stylex.create({
   },
 });
 
+/** A drawn toggle of the group, under its item's value. */
+export interface DrawnToggle<M, V extends string = string> {
+  readonly value: V;
+  readonly content: View.Content<M>;
+}
+
 /** The props that draw the group, with Astryx's names and values. */
 export interface ToggleButtonGroupLookProps {
   /** The group's `aria-label`, never drawn. */
@@ -71,6 +77,14 @@ export interface ToggleButtonGroupBehaviorProps<
   "key" | "onEmit"
 > {
   readonly props: Omit<ToggleGroup.ToggleGroupProps<V>, "items">;
+  /**
+   * Lays out the drawn toggles, for a layout between them and the group, such
+   * as an `OverflowList`. Pass `disabled` on an item the layout hides, so the
+   * tab stop and the arrow keys skip it.
+   */
+  readonly renderItems?:
+    | ((toggles: readonly DrawnToggle<M, V>[]) => View.Input<M>)
+    | undefined;
 }
 
 export type ToggleButtonGroupProps<
@@ -132,8 +146,20 @@ export const makeToggleButtonGroup = <V extends string>(options: {
         items: items.map(({ value, disabled }) => ({ value, disabled })),
       },
       onEmit: props.onEmit,
-      view: (group) =>
-        group
+      view: (group) => {
+        const toggles = items.map((item) => ({
+          value: item.value,
+          content: toggleButtonOn(
+            h,
+            { ...item, size: props.size },
+            {
+              element: group.item({ element: h.button, value: item.value }),
+              isPressed: group.value.includes(item.value),
+              isGrouped: true,
+            },
+          ),
+        }));
+        return group
           .root(
             withStyleX(
               withThemeProps(elementOf(h, "div"), "toggle-button-group", {}),
@@ -145,18 +171,11 @@ export const makeToggleButtonGroup = <V extends string>(options: {
             ).attr("aria-label", props.label),
           )
           .children(
-            items.map((item) =>
-              toggleButtonOn(
-                h,
-                { ...item, size: props.size },
-                {
-                  element: group.item({ element: h.button, value: item.value }),
-                  isPressed: group.value.includes(item.value),
-                  isGrouped: true,
-                },
-              ),
-            ),
-          ),
+            props.renderItems === undefined
+              ? toggles.map(({ content }) => content)
+              : props.renderItems(toggles),
+          );
+      },
     });
   return Object.assign(view, { ToggleGroup: Group });
 };
