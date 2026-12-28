@@ -1,0 +1,173 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Chat messages</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { ChatMessage } from "astryx-effect/ChatMessage.ts";
+      import { ChatMessageBubble } from "astryx-effect/ChatMessageBubble.ts";
+      import { ChatMessageList } from "astryx-effect/ChatMessageList.ts";
+      import { ChatToolCalls } from "astryx-effect/ChatToolCalls.ts";
+      import { StreamingText } from "astryx-effect/StreamingText.ts";
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import { mount } from "../mount.ts";
+
+      const Message = UiSchema.TaggedEnum({
+        ReachedTop: {},
+        PressedFail: {},
+        PressedPrepend: {},
+        PressedAppend: {},
+        PressedLock: {},
+        Expanded: { isExpanded: Schema.Boolean },
+        PressedStream: {},
+        PressedFinish: {},
+      });
+
+      const TEXT = "Three stores are open past nine tonight. ".repeat(20);
+
+      const Page = Html.component({
+        name: "Page",
+        model: Schema.Struct({
+          first: Schema.Number,
+          last: Schema.Number,
+          asked: Schema.Number,
+          isLoading: Schema.Boolean,
+          isLocked: Schema.Boolean,
+          isExpanded: Schema.Boolean,
+          text: Schema.String,
+          isStreaming: Schema.Boolean,
+        }),
+        message: Message,
+      }).make({
+        init: () => ({
+          first: 20,
+          last: 40,
+          asked: 0,
+          isLoading: false,
+          isLocked: false,
+          isExpanded: false,
+          text: "",
+          isStreaming: false,
+        }),
+        update: {
+          ReachedTop: ($) =>
+            $.evolve({ asked: (asked) => asked + 1, isLoading: true }),
+          PressedFail: ($) => $.evolve({ isLoading: false }),
+          PressedPrepend: ($) =>
+            $.evolve({ first: (first) => first - 10, isLoading: false }),
+          PressedAppend: ($) => $.evolve({ last: (last) => last + 1 }),
+          PressedLock: ($) => $.evolve({ isLocked: true }),
+          Expanded: ($, { isExpanded }) =>
+            $.model.isLocked ? $.model : $.evolve({ isExpanded }),
+          PressedStream: ($) => $.evolve({ text: TEXT, isStreaming: true }),
+          PressedFinish: ($) => $.evolve({ isStreaming: false }),
+        },
+        view: (h, model) => {
+          const button = (label, message) =>
+            h.button.on("click", message).children(label);
+          return h.div.children(
+            button("Fail", Message.PressedFail()),
+            button("Prepend", Message.PressedPrepend()),
+            button("Append", Message.PressedAppend()),
+            button("Lock", Message.PressedLock()),
+            button("Stream", Message.PressedStream()),
+            button("Finish", Message.PressedFinish()),
+            h.output.children(`Asked ${model.asked}`),
+            h.div
+              .attr("id", "scroller")
+              .style({
+                display: "flex",
+                "flex-direction": "column-reverse",
+                height: "300px",
+                overflow: "auto",
+              })
+              .children(
+                h.div.children(
+                  ChatMessageList(
+                    h,
+                    {
+                      key: "history",
+                      label: "History",
+                      older: {
+                        hasOlder: model.first > 0,
+                        isLoading: model.isLoading,
+                        oldestId: String(model.first),
+                        onReachTop: Message.ReachedTop(),
+                      },
+                    },
+                    Array.from(
+                      { length: model.last - model.first },
+                      (_, index) =>
+                        ChatMessage(
+                          h,
+                          { sender: "user", name: "Ana" },
+                          ChatMessageBubble(
+                            h,
+                            {},
+                            `Message ${model.first + index}`,
+                          ),
+                        ).key(String(model.first + index)),
+                    ),
+                  ),
+                ),
+              ),
+            ChatMessageList(
+              h,
+              {
+                key: "stream",
+                label: "Stream",
+                isStreaming: model.isStreaming,
+                emptyState: "Nothing yet",
+              },
+              model.text !== "" &&
+                ChatMessage(
+                  h,
+                  { sender: "assistant" },
+                  StreamingText(h, {
+                    props: { text: model.text, isStreaming: model.isStreaming },
+                    view: ({ text }) =>
+                      h.p.attr("data-testid", "streamed").children(text),
+                  }),
+                ),
+            ),
+            ChatToolCalls(h, {
+              key: "held",
+              calls: [
+                { name: "read", target: "auth.ts" },
+                { name: "read", target: "auth.ts" },
+                {
+                  name: "bash",
+                  target: "vp test run",
+                  status: "error",
+                  errorMessage: "2 tests failed",
+                  resultDetail: "Expected 200, got 401",
+                },
+              ],
+            }),
+            ChatToolCalls(h, {
+              key: "controlled",
+              label: "Two edits",
+              isExpanded: model.isExpanded,
+              onExpandedChange: (isExpanded) =>
+                Message.Expanded({ isExpanded }),
+              calls: [
+                { name: "edit", target: "a.ts" },
+                { name: "edit", target: "b.ts" },
+              ],
+            }),
+          );
+        },
+      });
+      mount(Page);
+    </script>
+  </body>
+</html>

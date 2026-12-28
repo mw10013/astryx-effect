@@ -80,11 +80,8 @@ import {
   isTaskList,
   markdownPlaces,
 } from "./markdownPlaces.ts";
-import {
-  closeUnfinished,
-  fadeNewWords,
-  RevealedSource,
-} from "./markdownStreaming.ts";
+import { closeUnfinished, fadeNewWords } from "./markdownStreaming.ts";
+import { StreamingText } from "./StreamingText.ts";
 import { truncatedTextStyles } from "./textDirection.ts";
 
 export type { CodeLanguage } from "@astryxdesign/core/CodeBlock";
@@ -1123,9 +1120,9 @@ export const Markdown = <M, R = never>(
   if (isStreaming === undefined || typeof source !== "string")
     return root.children(viewSource(h, source, props, false));
   return root.children(
-    RevealedSource(h, {
-      key: props.key,
-      props: { source, isStreaming },
+    StreamingText(h, {
+      key: `markdown:${props.key ?? ""}`,
+      props: { text: source, isStreaming },
       view: (revealed) =>
         withStyleX(
           elementOf(h, isInline ? "span" : "div"),
@@ -1133,7 +1130,7 @@ export const Markdown = <M, R = never>(
         ).children(
           viewSource(
             h,
-            isStreaming ? closeUnfinished(revealed.source) : revealed.source,
+            isStreaming ? closeUnfinished(revealed.text) : revealed.text,
             props,
             isStreaming,
           ),
