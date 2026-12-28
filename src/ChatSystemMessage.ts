@@ -19,6 +19,7 @@ import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
 
+import { CHAT_MESSAGE_ID } from "./chatScroller.ts";
 import { Divider } from "./Divider.ts";
 import {
   elementOf,
@@ -66,6 +67,8 @@ export interface ChatSystemMessageProps<M> {
   readonly variant?: ChatSystemMessageVariant | undefined;
   /** Drawn before the text; the `divider` variant draws none. */
   readonly icon?: View.Input<M> | undefined;
+  /** The message's id, by which `ChatStreamScroll` finds it. */
+  readonly messageId?: string | undefined;
   /** StyleX styles merged after the message's own. */
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
@@ -91,13 +94,17 @@ export const ChatSystemMessage = <M>(
   return withStyleX(
     withThemeProps(elementOf(h, "div"), "chat-system-message", { variant }),
     [styles[variant], props.xstyle],
-  ).children(
-    variant === "divider"
-      ? Divider(h, { label: children })
-      : withStyleX(elementOf(h, "span"), styles.content).children(
-          isRenderable(props.icon) &&
-            withStyleX(elementOf(h, "span"), styles.icon).children(props.icon),
-          children,
-        ),
-  );
+  )
+    .attr(CHAT_MESSAGE_ID, props.messageId)
+    .children(
+      variant === "divider"
+        ? Divider(h, { label: children })
+        : withStyleX(elementOf(h, "span"), styles.content).children(
+            isRenderable(props.icon) &&
+              withStyleX(elementOf(h, "span"), styles.icon).children(
+                props.icon,
+              ),
+            children,
+          ),
+    );
 };

@@ -272,10 +272,29 @@ const PORTS = [
     unlisted: ["key", "label", "older", "xstyle"],
   },
   {
+    name: "ChatLayout",
+    file: "ChatLayout.ts",
+    args: "unknown",
+    unlisted: [
+      "key",
+      "conversationId",
+      "messageIds",
+      "messagesRef",
+      "scrollContainer",
+      "xstyle",
+    ],
+  },
+  {
+    name: "ChatLayoutScrollButton",
+    file: "ChatLayoutScrollButton.ts",
+    args: "unknown",
+    unlisted: ["element", "onPress", "xstyle"],
+  },
+  {
     name: "ChatMessage",
     file: "ChatMessage.ts",
     args: "unknown",
-    unlisted: ["xstyle"],
+    unlisted: ["messageId", "xstyle"],
   },
   {
     name: "ChatMessageBubble",
@@ -293,6 +312,7 @@ const PORTS = [
     name: "ChatSystemMessage",
     file: "ChatSystemMessage.ts",
     args: "unknown",
+    unlisted: ["messageId"],
   },
   // `renderToken` is the `render` of Astryx's custom token.
   {
