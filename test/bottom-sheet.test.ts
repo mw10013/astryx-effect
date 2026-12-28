@@ -166,7 +166,7 @@ describe("BottomSheet", () => {
     assert.strictEqual(await top(sheet), HEIGHT / 2);
     assert.strictEqual(
       await page
-        .locator("[data-drawer-backdrop]")
+        .locator("[data-drawer-backdrop][data-open]")
         .evaluate((node) => getComputedStyle(node).opacity),
       "1",
     );
@@ -184,12 +184,72 @@ describe("BottomSheet", () => {
     assert.strictEqual(await top(sheet), HEIGHT * 0.08);
   }, 60_000);
 
+  it("scrolls by the keys with nothing else to focus, and names what scrolls", async () => {
+    const { page, sheet } = await open("Info");
+    const body = sheet.getByRole("group", { name: "Info", exact: true });
+    await body.waitFor();
+    await page.keyboard.press("Tab");
+    assert.isTrue(
+      await body.evaluate((node) => node === document.activeElement),
+    );
+    await page.keyboard.press("End");
+    await page.waitForFunction(
+      () => (document.activeElement?.scrollTop ?? 0) > 0,
+    );
+  }, 60_000);
+
+  it("adds no tab stop to content that fits, until a snap point cuts it", async () => {
+    const { sheet } = await open("Cut");
+    const group = sheet.getByRole("group", { name: "Cut" });
+    await sheet.page().waitForTimeout(200);
+    assert.strictEqual(await group.count(), 0);
+    await sheet.getByRole("button", { name: "Resize" }).press("Enter");
+    await group.waitFor();
+    await sheet.getByRole("button", { name: "Resize" }).press("Enter");
+    await group.waitFor({ state: "detached" });
+  }, 60_000);
+
+  it("focuses the first field of an overflowing sheet, not its body", async () => {
+    const { page, sheet } = await open("Fields");
+    const isFocused = async () => {
+      await sheet.getByRole("group", { name: "Fields" }).waitFor();
+      return sheet
+        .getByRole("textbox", { name: "Name" })
+        .evaluate((node) => node === document.activeElement);
+    };
+    assert.isTrue(await isFocused());
+    await page.keyboard.press("Escape");
+    await sheet.waitFor({ state: "hidden" });
+    await page.getByRole("button", { name: "Open Fields" }).click();
+    assert.isTrue(await isFocused(), "on a second open, kept mounted");
+  }, 60_000);
+
+  it("is an alert dialog, named by its title, with role: alertdialog", async () => {
+    const page = await newPage({ viewport: { width: 400, height: HEIGHT } });
+    page.setDefaultTimeout(10_000);
+    await page.goto("/");
+    await page.getByRole("button", { name: "Open Required" }).click();
+    await page
+      .getByRole("alertdialog", { name: "Terms changed", exact: true })
+      .waitFor();
+  }, 60_000);
+
+  it("draws no content before it opens", async () => {
+    const page = await newPage();
+    await page.goto("/");
+    await page.getByRole("button", { name: "Open Info" }).waitFor();
+    assert.strictEqual(await page.evaluate("drawnClosed()"), 0);
+  }, 60_000);
+
   it("leaves the page usable with modal: false", async () => {
     const { page, sheet } = await open("Plain");
     await page.getByRole("button", { name: "Count" }).click();
     await page.getByText("count=1").waitFor();
     assert.isTrue(await sheet.isVisible());
-    assert.strictEqual(await page.locator("[data-drawer-backdrop]").count(), 0);
+    assert.strictEqual(
+      await page.locator("[data-drawer-backdrop][data-open]").count(),
+      0,
+    );
   }, 60_000);
 
   it("shrinks and lifts under a sheet opened from its content, with one scrim", async () => {
@@ -204,7 +264,10 @@ describe("BottomSheet", () => {
     const after = await covered.boundingBox();
     assert.closeTo(after?.width ?? 0, (before?.width ?? 0) * 0.96, 0.5);
     assert.closeTo(after?.y ?? 0, (before?.y ?? 0) - 8, 0.5);
-    assert.strictEqual(await page.locator("[data-drawer-backdrop]").count(), 1);
+    assert.strictEqual(
+      await page.locator("[data-drawer-backdrop][data-open]").count(),
+      1,
+    );
     await settled(inner);
     await page.keyboard.press("Escape");
     await inner.waitFor({ state: "detached" });

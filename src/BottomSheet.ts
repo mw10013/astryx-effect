@@ -13,14 +13,16 @@
  * the caller lists. The sheet keeps its height at a lower stop and slides
  * below the screen, and its content scrolls as far as the part out of sight.
  *
+ * While its content overflows, the body is a tab stop named by the sheet's
+ * label, so the keys scroll a sheet with nothing else to focus.
+ *
  * A sheet drawn in another sheet's content stacks on it: the sheet beneath
  * shrinks and lifts, and only its scrim draws.
  *
  * Left out: the handoff between two sheets when one closes as the other
  * opens; stacking of sheets drawn side by side; the thinner scrim at a stop of
  * a quarter of the sheet or less; the settled open of a sheet present on page
- * load; the name and tab stop of an overflowing body, which the browser makes
- * a tab stop itself, except Safari.
+ * load.
  */
 
 import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
@@ -40,10 +42,16 @@ import {
 } from "@astryxdesign/core/theme/tokens.stylex";
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import * as stylex from "@stylexjs/stylex";
+import * as Effect from "effect/Effect";
+import * as Queue from "effect/Queue";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import type * as Types from "effect/Types";
 import type * as Component from "effect/ui/Component";
-import type * as Html from "effect/ui/html/Html";
+import * as Html from "effect/ui/html/Html";
 import * as KitDrawer from "effect/ui/kit/Drawer";
+import * as Mount from "effect/ui/Mount";
+import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
 import { layerStructureReset, overlayContainer } from "./Dialog.ts";
@@ -224,6 +232,7 @@ const styles = stylex.create({
     flexGrow: 1,
     minHeight: 0,
     boxSizing: "border-box",
+    position: "relative",
     overflow: "auto",
     overscrollBehavior: "contain",
     touchAction: "pan-y pinch-zoom",
@@ -236,22 +245,19 @@ const styles = stylex.create({
     backgroundColor: colorVars["--color-background-surface"],
   },
   content: {
-    position: "relative",
     display: "flow-root",
     boxSizing: "border-box",
     height: "100%",
     // WebKit ignores `min-content` on a block's min-height.
     minHeight: "fit-content",
-    // Out of flow, so a hugging sheet doesn't grow by what it scrolls.
-    "::after": {
-      content: '""',
-      position: "absolute",
-      insetBlockStart: "100%",
-      insetInlineStart: 0,
-      width: 1,
-      height: "var(--drawer-snap-point-offset, 0px)",
-      pointerEvents: "none",
-    },
+  },
+  // The part of the sheet below the screen at a lower stop. It is out of flow,
+  // so a hugging sheet doesn't grow by what it scrolls.
+  belowScreen: {
+    position: "absolute",
+    width: 1,
+    height: "var(--drawer-snap-point-offset, 0px)",
+    pointerEvents: "none",
   },
   // Publishes only the padding past the grab bar's band, so a child that
   // escapes the padding still starts below the bar.
@@ -291,10 +297,97 @@ const PADDING: Readonly<Record<SpacingStep, string>> = {
   10: spacingVars["--spacing-10"],
 };
 
+const SheetBodyMessage = UiSchema.TaggedEnum({
+  Measured: { overflows: Schema.Boolean },
+});
+
+const overflowOf = (body: HTMLElement) =>
+  Stream.callback<boolean>((queue) =>
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        const observer = new ResizeObserver(() => {
+          Queue.offerUnsafe(
+            queue,
+            body.scrollHeight > body.clientHeight ||
+              body.scrollWidth > body.clientWidth,
+          );
+        });
+        for (const box of [body, ...body.children]) observer.observe(box);
+        return observer;
+      }),
+      (observer) =>
+        Effect.sync(() => {
+          observer.disconnect();
+        }),
+    ),
+  );
+
+/**
+ * Whether the body overflows. The kit focuses the first tab stop as the sheet
+ * opens, which the body must not be, so it is measured once focus is inside.
+ */
+const TrackOverflow = Mount.makeStream(
+  "BottomSheet.TrackOverflow",
+  { args: { open: Schema.Boolean, takesFocus: Schema.Boolean } },
+  (body: HTMLElement, _args, changes) => {
+    const sheet = body.parentElement ?? body;
+    return changes.pipe(
+      Stream.changesWith((a, b) => a.open === b.open),
+      Stream.switchMap(({ open, takesFocus }) => {
+        if (!open) return Stream.succeed(false);
+        return takesFocus && !sheet.matches(":focus-within")
+          ? Stream.fromEventListener(sheet, "focusin").pipe(
+              Stream.take(1),
+              Stream.flatMap(() => overflowOf(body)),
+            )
+          : overflowOf(body);
+      }),
+      Stream.map((overflows) => SheetBodyMessage.Measured({ overflows })),
+    );
+  },
+);
+
+/** The scrolling body, a named tab stop while its children overflow it. */
+const SheetBody = Html.component({
+  name: "BottomSheetBody",
+  props: Schema.Struct({
+    label: Schema.String,
+    open: Schema.Boolean,
+    takesFocus: Schema.Boolean,
+  }),
+  model: Schema.Struct({ overflows: Schema.Boolean }),
+  message: SheetBodyMessage,
+  restore: false,
+}).make({
+  init: () => ({ overflows: false }),
+  update: { Measured: ($, { overflows }) => $.evolve({ overflows }) },
+  parts: (p, { overflows }) => ({
+    body: p.part("div", (b) =>
+      b
+        .attrs({
+          tabindex: overflows ? "0" : undefined,
+          role: overflows ? "group" : undefined,
+          "aria-label": overflows ? p.props.label : undefined,
+        })
+        .onMount(
+          TrackOverflow({
+            open: p.props.open,
+            takesFocus: p.props.takesFocus,
+          }),
+        ),
+    ),
+  }),
+});
+
 /** The props that draw the sheet, with Astryx's names and values. */
 export interface BottomSheetLookProps {
   /** Names the sheet, which has no heading of its own. */
   readonly label: string;
+  /**
+   * `dialog` by default. `alertdialog` is for a sheet the user has to answer,
+   * Astryx's `purpose="required"`.
+   */
+  readonly role?: "dialog" | "alertdialog" | undefined;
   /**
    * `capped` by default, a scrolling 62% of the screen. `hug` fits the content
    * up to 92% of the screen, and `tall` is 92%. Numbers are pixels, and any
@@ -342,7 +435,7 @@ export const BottomSheetOmittedProps = {
   purpose: {
     rule: "kit-owns-it",
     reason:
-      "The kit's `props.disablePointerDismissal`; the caller refuses a `swipe` close, and for `required` an `escape-key` and a `close-watcher` one.",
+      'The kit\'s `props.disablePointerDismissal`; the caller refuses a `swipe` close. For `required` it also refuses an `escape-key` and a `close-watcher` one, and passes `role: "alertdialog"`.',
   },
   snapPoints: {
     rule: "kit-owns-it",
@@ -364,7 +457,7 @@ export const BottomSheet = <M, R = never>(
   props: BottomSheetProps<M>,
   view: (sheet: BottomSheetParts) => View.Content<M, R>,
 ): View.Child<M, Types.NoInfer<R>> => {
-  const { height = "capped", padding } = props;
+  const { height = "capped", label, padding, role = "dialog" } = props;
   const hasScrim = props.props.modal !== false;
   return KitDrawer.Drawer(h, {
     key: props.key,
@@ -374,61 +467,73 @@ export const BottomSheet = <M, R = never>(
       swipeDirection: "down",
     },
     onEmit: props.onEmit,
-    view: (sheet) =>
-      h.div(
-        sheet
-          .portal(h.div)
-          ?.children(
-            hasScrim &&
-              sheet.backdrop(
-                withStyleX(elementOf(h, "div"), [
-                  styles.scrim,
-                  props.props.snapPoints !== undefined && styles.scrimSnapping,
-                ]),
-              ),
-            sheet
-              .viewport(
-                withStyleX(elementOf(h, "div"), [
-                  styles.viewport,
-                  !hasScrim && styles.viewportNonModal,
-                ]),
-              )
-              .children(
-                sheet
-                  .popup(
-                    withStyleX(
-                      withThemeProps(elementOf(h, "div"), "bottom-sheet", {}),
-                      [
-                        layerTextReset.reset,
-                        layerStructureReset.reset,
-                        styles.sheet,
-                        overlayPaddingReset.reset,
-                        height === "hug"
-                          ? styles.hug
-                          : styles.budget(
-                              HEIGHT_BUDGETS[height] ?? cssSize(height),
-                            ),
-                        props.xstyle,
-                      ],
-                    ).attr("aria-label", props.label),
-                  )
-                  .children(
-                    withStyleX(
-                      withThemeProps(
-                        elementOf(h, "div"),
-                        "bottom-sheet-handle",
-                        {},
-                      ),
-                      styles.handleBar,
-                    ).attr("aria-hidden", "true"),
-                    sheet
-                      .content(
-                        withStyleX(elementOf(h, "div"), [
-                          focusOutlineStyles.focusVisible,
-                          styles.body,
-                        ]),
-                      )
-                      .children(
+    view: (sheet) => {
+      // Drawn here and not in `SheetBody`'s view, which runs after the popup
+      // has read the title that names it.
+      const portal = sheet.portal(h.div);
+      const content = portal && view(sheet);
+      return h.div(
+        portal?.children(
+          hasScrim &&
+            sheet.backdrop(
+              withStyleX(elementOf(h, "div"), [
+                styles.scrim,
+                props.props.snapPoints !== undefined && styles.scrimSnapping,
+              ]),
+            ),
+          sheet
+            .viewport(
+              withStyleX(elementOf(h, "div"), [
+                styles.viewport,
+                !hasScrim && styles.viewportNonModal,
+              ]),
+            )
+            .children(
+              sheet
+                .popup(
+                  withStyleX(
+                    withThemeProps(elementOf(h, "div"), "bottom-sheet", {}),
+                    [
+                      layerTextReset.reset,
+                      layerStructureReset.reset,
+                      styles.sheet,
+                      overlayPaddingReset.reset,
+                      height === "hug"
+                        ? styles.hug
+                        : styles.budget(
+                            HEIGHT_BUDGETS[height] ?? cssSize(height),
+                          ),
+                      props.xstyle,
+                    ],
+                  ).attr("aria-label", label),
+                )
+                .forward((popup) => popup.attr("role", role))
+                .children(
+                  withStyleX(
+                    withThemeProps(
+                      elementOf(h, "div"),
+                      "bottom-sheet-handle",
+                      {},
+                    ),
+                    styles.handleBar,
+                  ).attr("aria-hidden", "true"),
+                  SheetBody(h, {
+                    props: {
+                      label,
+                      open: props.props.open,
+                      takesFocus:
+                        (props.props.modal ?? true) === true ||
+                        props.props.initialFocus !== false,
+                    },
+                    view: ({ body }) =>
+                      body(
+                        sheet.content(
+                          withStyleX(elementOf(h, "div"), [
+                            focusOutlineStyles.focusVisible,
+                            styles.body,
+                          ]),
+                        ),
+                      ).children(
                         withStyleX(elementOf(h, "div"), [
                           styles.content,
                           ...(padding === undefined
@@ -438,15 +543,18 @@ export const BottomSheet = <M, R = never>(
                                 styles.pastGrabBar(PADDING[padding]),
                               ]),
                           styles.clearsGrabBar,
-                        ]).children(view(sheet)),
+                        ]).children(content),
+                        withStyleX(elementOf(h, "div"), styles.belowScreen),
                       ),
-                  ),
-              ),
-            withStyleX(elementOf(h, "div"), styles.edgeTint).attr(
-              "aria-hidden",
-              "true",
+                  }),
+                ),
             ),
+          withStyleX(elementOf(h, "div"), styles.edgeTint).attr(
+            "aria-hidden",
+            "true",
           ),
-      ),
+        ),
+      );
+    },
   });
 };

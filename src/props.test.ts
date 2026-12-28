@@ -666,7 +666,7 @@ const PORTS = [
     name: "BottomSheet",
     file: "BottomSheet.ts",
     lookProps: "BottomSheetLookProps",
-    unlisted: ["xstyle"],
+    unlisted: ["role", "xstyle"],
   },
   // `hasClose` draws the kit's `close` part, where Astryx draws a close
   // button for `onOpenChange`.

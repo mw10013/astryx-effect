@@ -26,6 +26,9 @@
         Counted: {},
       });
 
+      let drawnClosed = 0;
+      globalThis.drawnClosed = () => drawnClosed;
+
       const Page = Html.component({
         name: "Page",
         model: Schema.Struct({
@@ -85,9 +88,21 @@
               .children(
                 `count=${model.count} snap=${model.snapPoint} ${model.reasons.join(",")}`,
               ),
-            ["Info", "Form", "Snaps", "Plain", "Outer"].map(opener),
+            [
+              "Info",
+              "Form",
+              "Snaps",
+              "Plain",
+              "Outer",
+              "Required",
+              "Fields",
+              "Cut",
+            ].map(opener),
             Button(h, { label: "Count", onPress: Message.Counted() }),
-            sheet("Info", {}, {}, () => rows),
+            sheet("Info", {}, {}, () => {
+              if (!model.open.includes("Info")) drawnClosed += 1;
+              return rows;
+            }),
             sheet(
               "Form",
               { height: "hug" },
@@ -108,6 +123,28 @@
               { height: "hug" },
               { modal: false, disablePointerDismissal: true },
               () => "Press Count to count.",
+            ),
+            sheet(
+              "Required",
+              { height: "hug", role: "alertdialog" },
+              { disablePointerDismissal: true },
+              (parts) => [
+                parts.title(h.h2).children("Terms changed"),
+                parts.close(h.button).children("Accept"),
+              ],
+            ),
+            sheet("Fields", {}, { keepMounted: true }, () => [
+              h.input.attr("aria-label", "Name"),
+              ...rows,
+            ]),
+            sheet(
+              "Cut",
+              { height: "tall" },
+              { snapPoints: [0.25, 1], snapPoint: model.snapPoint },
+              (parts) => [
+                parts.snapTrigger(h.button).children("Resize"),
+                ...rows.slice(0, 15),
+              ],
             ),
             sheet("Outer", { height: 400 }, {}, () => [
               opener("Inner"),
