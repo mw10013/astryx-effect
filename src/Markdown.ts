@@ -22,6 +22,9 @@
  * A task's checkbox is disabled, as the kit's own view draws it, where
  * Astryx's is read-only and takes focus.
  *
+ * A source's id in escaped brackets, `\[1\]`, still cites it: the kit's
+ * document no longer says what was escaped.
+ *
  * Left out: collapsing a long code block, which the `CodeBlock` port leaves
  * out; math, which the kit's parser does not read.
  */
@@ -487,7 +490,10 @@ export const markdownIsland = <
 export interface MarkdownProps<M, R = never> {
   /** The Markdown source, or a document the kit already parsed. */
   readonly children: string | KitMarkdown.Document;
-  /** Tells apart several documents in one view that hold code or stream. */
+  /**
+   * Needed as soon as one view draws two documents: the code and the tables
+   * in them are components, which collide without it.
+   */
   readonly key?: string | undefined;
   /**
    * `inline` draws every block's text in one `<span>`, in the type around it;
@@ -620,7 +626,13 @@ const pluginMatches = <M, R>(
 ) => {
   const matches = plugins
     .flatMap((plugin) =>
-      [...text.matchAll(plugin.pattern)].flatMap((match) => {
+      [
+        ...text.matchAll(
+          plugin.pattern.global
+            ? plugin.pattern
+            : new RegExp(plugin.pattern, `${plugin.pattern.flags}g`),
+        ),
+      ].flatMap((match) => {
         const end =
           plugin.getEndIndex === undefined
             ? match.index + match[0].length
@@ -792,11 +804,13 @@ const documentViews = <M, R>(
       ).children(content);
     },
     Image: (_h, { url, alt, title }) =>
-      components.image?.(h, { src: url, alt }) ??
-      withStyleX(h.img, styles.image)
-        .attr("src", url)
-        .attr("alt", alt)
-        .attr("title", Option.getOrUndefined(title)),
+      url === ""
+        ? h.span.children(`[${alt}]`)
+        : (components.image?.(h, { src: url, alt }) ??
+          withStyleX(h.img, styles.image)
+            .attr("src", url)
+            .attr("alt", alt)
+            .attr("title", Option.getOrUndefined(title))),
     Heading: (_h, heading, content) => {
       const level = Math.min(
         heading.level + (props.headingLevelStart ?? 1) - 1,

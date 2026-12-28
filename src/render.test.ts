@@ -35,6 +35,7 @@ import type { NamespacedIconName } from "./icons.ts";
 import { InputGroup } from "./InputGroup.ts";
 import { Layout } from "./Layout.ts";
 import { List } from "./List.ts";
+import { Markdown } from "./Markdown.ts";
 import { MetadataList } from "./MetadataList.ts";
 import { MultiSelector } from "./MultiSelector.ts";
 import { NumberInput } from "./NumberInput.ts";
@@ -1307,6 +1308,18 @@ describe("Thumbnail", () => {
       const html = yield* renderView((h) => Thumbnail(h, { src: "/ada.png" }));
       assert.strictEqual(attrOf(html, "img", "role"), "presentation");
       assert.strictEqual(attrOf(html, "img", "aria-hidden"), "true");
+    }),
+  );
+});
+
+describe("Markdown", () => {
+  it.effect("draws an image without a URL as its text", () =>
+    Effect.gen(function* () {
+      const html = yield* renderView((h) =>
+        Markdown(h, { children: "See ![the chart]() here." }),
+      );
+      assert.include(html, "[the chart]");
+      assert.notInclude(html, "<img");
     }),
   );
 });
