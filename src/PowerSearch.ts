@@ -28,10 +28,12 @@ import * as Stream from "effect/Stream";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlSubscription from "effect/ui/html/HtmlSubscription";
 import * as KitPopover from "effect/ui/kit/Popover";
+import * as Mount from "effect/ui/Mount";
 import * as Subscription from "effect/ui/Subscription";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
+import { TakeFocus, TrackFocus } from "./focusMounts.ts";
 import { Icon } from "./Icon.ts";
 import type { IconName } from "./icons.ts";
 import {
@@ -221,6 +223,7 @@ const PowerSearchMessage = UiSchema.TaggedEnum({
   LeftEditor: {},
   ChangedCompact: { isCompact: Schema.Boolean },
   ToggledSheet: { isOpen: Schema.Boolean },
+  MovedFocus: { isFocused: Schema.Boolean },
   ChangedInSheet: changeFields,
   TypedInSheet: { text: Schema.String },
   SearchedValues: {
@@ -261,7 +264,11 @@ const HeldPowerSearch = Html.component({
     now: Schema.Option(Schema.DateTimeUtc),
     announcement: Schema.String,
     isCompact: Schema.Boolean,
+    /** Until the sheets have closed and given focus back. */
     isSheetOpen: Schema.Boolean,
+    isFocused: Schema.Boolean,
+    /** The control a swap of presentation draws takes the focus the old one had. */
+    takesFocus: Schema.Boolean,
   }),
   message: PowerSearchMessage,
   events: PowerSearchEvents,
@@ -276,6 +283,8 @@ const HeldPowerSearch = Html.component({
     announcement: "",
     isCompact: false,
     isSheetOpen: false,
+    isFocused: false,
+    takesFocus: false,
   }),
   update: ($, message) => {
     const { model } = $;
@@ -396,12 +405,23 @@ const HeldPowerSearch = Html.component({
       },
       LeftEditor: () => $.set({ ...model, isEditing: false }),
       ChangedCompact: ({ isCompact }) =>
+        isCompact === model.isCompact
+          ? model
+          : model.isSheetOpen
+            ? $.set({ ...model, isCompact })
+            : $.set({
+                ...model,
+                isCompact,
+                isEditing: false,
+                takesFocus: model.isFocused || model.isEditing,
+              }),
+      ToggledSheet: ({ isOpen }) =>
         $.set({
           ...model,
-          isCompact,
-          isEditing: model.isEditing && !isCompact,
+          isSheetOpen: isOpen,
+          takesFocus: isOpen ? model.takesFocus : !model.isCompact,
         }),
-      ToggledSheet: ({ isOpen }) => $.set({ ...model, isSheetOpen: isOpen }),
+      MovedFocus: ({ isFocused }) => $.set({ ...model, isFocused }),
       TypedInSheet: ({ text }) =>
         $.emit(PowerSearchEvents.RequestedInputValue({ inputValue: text })),
       ChangedInSheet: (change) => $.emit(PowerSearchEvents.Changed(change)),
@@ -409,14 +429,15 @@ const HeldPowerSearch = Html.component({
         $.emit(PowerSearchEvents.RequestedSearch({ field, operator, query })),
     });
   },
-  subscriptions: ({ props }) => [
+  subscriptions: ({ model, props }) => [
     props.presentation === "adaptive" &&
       HtmlSubscription.onMediaQuery(COMPACT_TOUCH_QUERY, (isCompact) =>
         PowerSearchMessage.ChangedCompact({ isCompact }),
       ),
-    props.filters.some(
-      ({ value }) => value.type === "date_range" && readsClock(value.value),
-    ) &&
+    (model.isSheetOpen ||
+      props.filters.some(
+        ({ value }) => value.type === "date_range" && readsClock(value.value),
+      )) &&
       Subscription.make(
         "clock",
         Stream.fromEffectSchedule(
@@ -451,6 +472,9 @@ const HeldPowerSearch = Html.component({
         onType: (text) => PowerSearchMessage.TypedInSheet({ text }),
         onSearch: (search) => PowerSearchMessage.SearchedValues(search),
         onToggle: (isOpen) => PowerSearchMessage.ToggledSheet({ isOpen }),
+        takesFocus: model.takesFocus,
+        onFocusMove: (isFocused) =>
+          PowerSearchMessage.MovedFocus({ isFocused }),
       });
     }
     const anchorId = h.id("power-search");
@@ -533,6 +557,13 @@ const HeldPowerSearch = Html.component({
       view: (popover) =>
         withThemeProps(elementOf(h, "div"), "power-search", {})
           .id(anchorId)
+          .onMount(
+            TrackFocus().pipe(
+              Mount.map((isFocused) =>
+                PowerSearchMessage.MovedFocus({ isFocused }),
+              ),
+            ),
+          )
           .children(
             Tokenizer(h, {
               label: look.label ?? "Search",
@@ -549,7 +580,9 @@ const HeldPowerSearch = Html.component({
                 (filters.length === 0 ||
                   filters.some((filter) => filter.isReadOnly !== true)),
               error: h.props.error,
-              element: popover.finalFocus(h.input),
+              element: popover.finalFocus(
+                model.takesFocus ? h.input.onMount(TakeFocus()) : h.input,
+              ),
               props: {
                 value: tokens.map(({ id }) => id),
                 items: tokens.map(({ id, full }) => ({

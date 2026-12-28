@@ -83,6 +83,11 @@
             ],
           },
           {
+            key: "period",
+            label: "Period",
+            operators: [operator({ type: "date_range" }, "in")],
+          },
+          {
             key: "color",
             label: "Color",
             operators: [
@@ -104,6 +109,23 @@
           },
         ],
       };
+
+      const LastWeek = (h, { filter, onSave }) =>
+        h.button
+          .on(
+            "click",
+            onSave({
+              ...filter,
+              value: {
+                type: "date_range",
+                value: {
+                  start: { type: "RELATIVE", backValue: 7, unit: "day" },
+                  end: { type: "NOW" },
+                },
+              },
+            }),
+          )
+          .children("Last 7 days");
 
       const Message = UiSchema.TaggedEnum({
         Changed: {
@@ -151,6 +173,7 @@
           h.div.children(
             PowerSearch(h, {
               config,
+              components: { date_range: { Editor: LastWeek } },
               label: "Jobs",
               timezoneID: "America/New_York",
               resultCount: 10 - model.filters.length,

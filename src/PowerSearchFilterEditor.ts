@@ -368,7 +368,11 @@ const TEXT_FIELD = "[data-astryx-field-editor]:not(:disabled)";
 const FOCUSABLE =
   ":is(input, button, select, textarea, a[href], [tabindex]):not(:disabled, [tabindex='-1'])";
 
-/** Focuses the value's control once the popover has placed it. */
+/**
+ * Focuses the value's control once the popover has placed it. The kit's
+ * `initialFocus` part can't: it acts only as the popover opens, and picking
+ * another operator brings a new control while it is open.
+ */
 const FocusFirstControl = Mount.make(
   "PowerSearch.FocusFirstControl",
   {},

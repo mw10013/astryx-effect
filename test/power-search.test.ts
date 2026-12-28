@@ -437,6 +437,7 @@ describe("PowerSearch on a phone", () => {
       .getByRole("button", { name: "Title contains roof", exact: true })
       .waitFor();
     await title.waitFor({ state: "hidden" });
+    await sheet(page, "Add filter").waitFor({ state: "hidden" });
     await isFocused(
       sheet(page, "Filters").getByRole("button", { name: "Add filter" }),
     );
@@ -500,6 +501,7 @@ describe("PowerSearch on a phone", () => {
     const urgent = sheet(page, "Urgent");
     await urgent.getByRole("radio").first().tap();
     await urgent.getByRole("button", { name: "Add filter" }).tap();
+    await sheet(page, "Add filter").waitFor({ state: "hidden" });
     await press(page, "Filters", "Done");
     await valueAfter(page, 2);
 
@@ -535,5 +537,88 @@ describe("PowerSearch on a phone", () => {
     await fields.getByRole("button", { name: "Starts" }).waitFor();
     await fields.getByRole("textbox").fill("zzz");
     await fields.getByText("No filters match your search").waitFor();
+  }, 60_000);
+
+  it("keeps one press on Add filter from reaching what is under it", async () => {
+    const page = await open("/", PHONE);
+    const pressTwice = async (gap: number) => {
+      const button = sheet(page, "Title").getByRole("button", {
+        name: "Add filter",
+      });
+      await button.tap({ trial: true });
+      const box = await button.boundingBox();
+      if (box === null) throw new Error("no button");
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2] as const;
+      await page.touchscreen.tap(x, y);
+      if (gap > 0) await page.waitForTimeout(gap);
+      await page.touchscreen.tap(x, y);
+      await sheet(page, "Title").waitFor({ state: "hidden" });
+      await sheet(page, "Add filter").waitFor({ state: "hidden" });
+      await page.waitForTimeout(300);
+      assert.strictEqual(await page.getByRole("alertdialog").count(), 0);
+      assert.isTrue(await sheet(page, "Filters").isVisible());
+      assert.strictEqual(await page.locator("#change").textContent(), "");
+    };
+    await field(page).tap();
+    await press(page, "Add filter", "Title");
+    await sheet(page, "Title").getByRole("textbox").fill("a");
+    await pressTwice(0);
+    for (const gap of [0, 120, 200]) {
+      await press(page, "Filters", "Add filter");
+      await press(page, "Add filter", "Title");
+      await sheet(page, "Title").getByRole("textbox").fill("b");
+      await pressTwice(gap);
+    }
+    await press(page, "Filters", "Done");
+    await valueAfter(page, 4);
+  }, 60_000);
+
+  it("names a relative range's days in the sheet that adds it", async () => {
+    const page = await open("/", PHONE);
+    await field(page).tap();
+    await press(page, "Add filter", "Period");
+    const period = sheet(page, "Period in");
+    await period.getByRole("button", { name: "Last 7 days" }).tap();
+    await sheet(page, "Filters")
+      .getByRole("button", { name: /^Period in .*\d{4}/u })
+      .waitFor();
+  }, 60_000);
+
+  it("hands focus to the other presentation when the screen's size swaps them", async () => {
+    const narrow = { width: 390, height: 780 };
+    const wide = { width: 1024, height: 780 };
+    const page = await open("/", { ...PHONE, viewport: wide });
+    await add(page, "Title");
+    await isFocused(valueField(page));
+    await page.keyboard.type("a");
+    await page.keyboard.press("Enter");
+    await tokenOf(page, "Title: contains a").click();
+    await isFocused(valueField(page));
+    await page.keyboard.type("bc");
+    await page.setViewportSize(narrow);
+    await isFocused(field(page));
+    assert.strictEqual(await page.getByRole("dialog").count(), 0);
+    await page.setViewportSize(wide);
+    await isFocused(searchOf(page));
+
+    await page.setViewportSize(narrow);
+    await field(page).tap();
+    await press(page, "Filters", "Title contains a");
+    await sheet(page, "Title").getByRole("textbox").fill("z");
+    await page.setViewportSize(wide);
+    await sheet(page, "Title").getByRole("button", { name: "Apply" }).tap();
+    await sheet(page, "Title").waitFor({ state: "hidden" });
+    await press(page, "Filters", "Done");
+    await tokenOf(page, "Title: contains z").waitFor();
+    await isFocused(searchOf(page));
+    assert.strictEqual(
+      await page.locator("#change").textContent(),
+      "add 0 edit 0",
+    );
+
+    await page.getByRole("button", { name: "Drop first" }).focus();
+    await page.setViewportSize(narrow);
+    await field(page).waitFor();
+    await isFocused(page.getByRole("button", { name: "Drop first" }));
   }, 60_000);
 });

@@ -38,6 +38,7 @@ import * as Command from "effect/ui/Command";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as KitForm from "effect/ui/kit/Form";
+import * as Mount from "effect/ui/Mount";
 import * as Renderer from "effect/ui/Renderer";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
@@ -52,6 +53,7 @@ import {
   TextField,
   wrapperStyles,
 } from "./fieldParts.ts";
+import { TakeFocus, TrackFocus } from "./focusMounts.ts";
 import type { Glyph } from "./glyph.ts";
 import { Heading } from "./Heading.ts";
 import { Icon } from "./Icon.ts";
@@ -312,7 +314,24 @@ const focus = (ref: typeof Trigger) =>
 const Row = Schema.Struct({ id: Schema.Number, filter: PowerSearchFilter });
 type Row = typeof Row.Type;
 
-const Step = Schema.Literals(["closed", "manage", "fields", "value"]);
+/** Each may be drawn in the ones before it. */
+const SheetName = Schema.Literals(["manage", "fields", "value"]);
+type SheetName = typeof SheetName.Type;
+const Step = Schema.Literals(["closed", ...SheetName.literals]);
+type Step = typeof Step.Type;
+
+/** Whether each sheet is open: that of the step, and those it opened from. */
+const openSheets = (
+  step: Step,
+  { isDirect, isNew }: { readonly isDirect: boolean; readonly isNew: boolean },
+): Readonly<Record<SheetName, boolean>> => {
+  const fields = step === "fields" || (step === "value" && isNew);
+  return {
+    manage: step !== "closed" && !(isDirect && fields),
+    fields,
+    value: step === "value",
+  };
+};
 
 const SheetMessage = UiSchema.TaggedEnum({
   PressedTrigger: {},
@@ -325,8 +344,9 @@ const SheetMessage = UiSchema.TaggedEnum({
   PressedRow: { id: Schema.Number },
   PressedRemove: { id: Schema.Number },
   SavedFilter: { filter: Schema.NullOr(PowerSearchFilter) },
-  LeftStep: { step: Step },
-  SettledSheets: {},
+  LeftStep: { step: Step, isOutsidePress: Schema.optional(Schema.Boolean) },
+  SettledSheet: { sheet: SheetName, isOpen: Schema.Boolean },
+  MovedFocus: { isFocused: Schema.Boolean },
   PressedDone: {},
   PressedClear: {},
   AnsweredClear: { isConfirmed: Schema.Boolean },
@@ -348,6 +368,7 @@ const SheetEvents = UiSchema.TaggedEnum({
     query: Schema.String,
   },
   Toggled: { isOpen: Schema.Boolean },
+  MovedFocus: { isFocused: Schema.Boolean },
 });
 
 const contentOperatorOf = (config: PowerSearchConfig) =>
@@ -400,6 +421,7 @@ const HeldSheet = Html.component({
     hasEndContent: Schema.Boolean,
     now: Schema.Option(Schema.DateTimeUtc),
     look: LookProp,
+    takesFocus: Schema.Boolean,
   }),
   model: Schema.Struct({
     step: Step,
@@ -419,6 +441,12 @@ const HeldSheet = Html.component({
     query: Schema.String,
     question: Schema.NullOr(Schema.Literals(["clear", "discard"])),
     announcement: Schema.String,
+    /**
+     * The sheets still moving since one was left. A second press on its button
+     * lands on what is under it, the sheet beneath or its footer, so neither
+     * takes one.
+     */
+    settling: Schema.Array(SheetName),
   }),
   message: SheetMessage,
   events: SheetEvents,
@@ -436,18 +464,31 @@ const HeldSheet = Html.component({
     query: "",
     question: null,
     announcement: "",
+    settling: [],
   }),
   update: ($, message) => {
     const { model } = $;
     const { config, filters, look, isDisabled, isReadOnly } = $.props;
     const { rows } = model;
     const isLocked = isDisabled || isReadOnly;
+    const isSettling = model.settling.length > 0;
+    const movingTo = (step: Step): readonly SheetName[] => {
+      const from = {
+        isDirect: model.isDirect,
+        isNew: model.draft?.rowId === null,
+      };
+      const [before, after] = [
+        openSheets(model.step, from),
+        openSheets(step, from),
+      ];
+      return SheetName.literals.filter((name) => before[name] !== after[name]);
+    };
     const nameOf = ({ field, operator, value }: PowerSearchFilter) =>
       describe($.props, { field, operator, value }).full;
     const close = () =>
-      $.set({ ...model, step: "closed", question: null })
-        .emit(SheetEvents.Toggled({ isOpen: false }))
-        .run(focus(Trigger).pipe(Command.asNoop));
+      $.set({ ...model, step: "closed", question: null }).run(
+        focus(Trigger).pipe(Command.asNoop),
+      );
     const isChanged = !isSameFilters(
       model.initial,
       rows.map(({ filter }) => filter),
@@ -456,6 +497,7 @@ const HeldSheet = Html.component({
       $.set({
         ...model,
         step: "manage",
+        settling: movingTo("manage"),
         query: "",
         rows: [...rows, { id: model.nextId, filter }],
         nextId: model.nextId + 1,
@@ -475,6 +517,7 @@ const HeldSheet = Html.component({
       return $.set({
         ...model,
         step: "manage",
+        settling: movingTo("manage"),
         rows: kept,
         edits: [...model.edits, { type: "remove", filters: [row.filter] }],
         announcement: `Removed ${nameOf(row.filter)}`,
@@ -542,6 +585,7 @@ const HeldSheet = Html.component({
           query: "",
           question: null,
           announcement: "",
+          settling: [],
         }).emit(SheetEvents.Toggled({ isOpen: true }));
       },
       PressedAdd: () =>
@@ -595,37 +639,63 @@ const HeldSheet = Html.component({
           : $.set({
               ...model,
               step: "manage",
+              settling: movingTo("manage"),
               rows: rows.map((row) =>
                 row.id === rowId ? { ...row, filter } : row,
               ),
               edits: [...model.edits, { type: "edit", from, to: filter }],
             });
       },
-      LeftStep: ({ step }) => {
-        if (step !== model.step) return model;
-        if (step === "value")
+      LeftStep: ({ step, isOutsidePress }) => {
+        if (step !== model.step || (isSettling && isOutsidePress === true))
+          return model;
+        if (step === "value") {
+          const beneath =
+            model.draft === null || model.draft.rowId !== null
+              ? "manage"
+              : "fields";
           return $.set({
             ...model,
-            step:
-              model.draft === null || model.draft.rowId !== null
-                ? "manage"
-                : "fields",
+            step: beneath,
+            settling: movingTo(beneath),
           });
+        }
         if (step === "fields" && !model.isDirect)
-          return $.set({ ...model, step: "manage" });
+          return $.set({
+            ...model,
+            step: "manage",
+            settling: movingTo("manage"),
+          });
         return isChanged ? $.set({ ...model, question: "discard" }) : close();
       },
-      SettledSheets: () =>
-        isDisabled && model.step !== "closed" ? close() : model,
-      PressedDone: () =>
-        (isChanged && !isLocked
-          ? replayEdits(filters, model.edits)
-          : []
-        ).reduce(
+      SettledSheet: ({ sheet, isOpen }) => {
+        // A sheet that has closed takes those drawn in it out of the page,
+        // and one taken out doesn't settle.
+        const at = SheetName.literals.indexOf(sheet);
+        const settled = $.set({
+          ...model,
+          settling: model.settling.filter((name) =>
+            isOpen ? name !== sheet : SheetName.literals.indexOf(name) < at,
+          ),
+        });
+        if (isOpen) return settled;
+        const closed = SheetEvents.Toggled({ isOpen: false });
+        if (model.step === "closed") return settled.emit(closed);
+        return isDisabled ? close().emit(closed) : settled;
+      },
+      MovedFocus: ({ isFocused }) =>
+        $.emit(SheetEvents.MovedFocus({ isFocused })),
+      PressedDone: () => {
+        if (isSettling) return model;
+        const changes =
+          isChanged && !isLocked ? replayEdits(filters, model.edits) : [];
+        return changes.reduce(
           (next, change) => next.emit(SheetEvents.Changed(change)),
           close(),
-        ),
-      PressedClear: () => $.set({ ...model, question: "clear" }),
+        );
+      },
+      PressedClear: () =>
+        isSettling ? model : $.set({ ...model, question: "clear" }),
       AnsweredClear: ({ isConfirmed }) => {
         const removed = rows.filter(({ filter }) => filter.isReadOnly !== true);
         if (!isConfirmed || isLocked || removed.length === 0)
@@ -656,6 +726,7 @@ const HeldSheet = Html.component({
     const { step, draft, rows } = model;
     const isLocked = isDisabled || isReadOnly;
     const isNew = draft?.rowId === null;
+    const isOpen = openSheets(step, { isDirect: model.isDirect, isNew });
     const isContentSearch = hasContentSearch(config);
     const isChanged = !isSameFilters(
       model.initial,
@@ -678,9 +749,13 @@ const HeldSheet = Html.component({
           props: { open: open && !isDisabled },
           onEmit: {
             RequestedOpen: () => undefined,
-            RequestedClose: () => SheetMessage.LeftStep({ step: name }),
-            Settled: ({ open: isOpen }) =>
-              isOpen ? undefined : SheetMessage.SettledSheets(),
+            RequestedClose: ({ reason }) =>
+              SheetMessage.LeftStep({
+                step: name,
+                isOutsidePress: reason === "outside-press",
+              }),
+            Settled: ({ open: hasOpened }) =>
+              SheetMessage.SettledSheet({ sheet: name, isOpen: hasOpened }),
             Snapped: () => undefined,
           },
         },
@@ -974,34 +1049,30 @@ const HeldSheet = Html.component({
     };
 
     const fieldsSheet = () =>
-      sheet(
-        "fields",
-        step === "fields" || (step === "value" && isNew),
-        "Add filter",
-        (parts) =>
-          listSheet({
-            header: [
-              header(parts, "Add filter"),
-              isContentSearch
-                ? search("Search", look.placeholder ?? "Search…")
-                : config.fields.length >= SEARCHABLE_FIELD_COUNT &&
-                  search("Search filters", "Search filters…"),
-            ],
-            body: isContentSearch ? suggestionRows() : fieldRows(),
-            footer:
-              model.isDirect &&
-              Button(h, {
-                label: "Done",
-                variant: "primary",
-                width: "100%",
-                xstyle: styles.touchAction,
-                onPress: SheetMessage.PressedDone(),
-              }),
-            layers: [
-              valueSheet(step === "value" && isNew),
-              model.isDirect && discard(),
-            ],
-          }),
+      sheet("fields", isOpen.fields, "Add filter", (parts) =>
+        listSheet({
+          header: [
+            header(parts, "Add filter"),
+            isContentSearch
+              ? search("Search", look.placeholder ?? "Search…")
+              : config.fields.length >= SEARCHABLE_FIELD_COUNT &&
+                search("Search filters", "Search filters…"),
+          ],
+          body: isContentSearch ? suggestionRows() : fieldRows(),
+          footer:
+            model.isDirect &&
+            Button(h, {
+              label: "Done",
+              variant: "primary",
+              width: "100%",
+              xstyle: styles.touchAction,
+              onPress: SheetMessage.PressedDone(),
+            }),
+          layers: [
+            valueSheet(isNew && isOpen.value),
+            model.isDirect && discard(),
+          ],
+        }),
       );
 
     const filterRows = () =>
@@ -1046,178 +1117,182 @@ const HeldSheet = Html.component({
       rows.some(({ filter }) => filter.isReadOnly !== true);
 
     const manageSheet = () =>
-      sheet(
-        "manage",
-        step === "manage" ||
-          (step === "fields" && !model.isDirect) ||
-          (step === "value" && (!isNew || !model.isDirect)),
-        "Filters",
-        (parts) =>
-          listSheet({
-            header: header(
-              parts,
-              "Filters",
-              !isLocked && rows.length > 0 && addButton(false),
-            ),
-            body:
-              rows.length > 0
-                ? filterRows()
-                : EmptyState(h, {
-                    title: isChanged ? "No filters" : "No filters applied",
-                    description:
-                      "Add a filter to narrow your results and find what you need faster.",
-                    headingLevel: 4,
-                    icon: Icon(h, {
-                      icon: "funnel",
-                      size: "lg",
-                      color: "secondary",
-                    }),
-                    xstyle: styles.emptyState,
-                    actions: !isLocked && addButton(true),
-                  }),
-            footer: (rows.length > 0 || isChanged) && [
-              hasClear &&
-                Button(h, {
-                  label: "Clear all",
-                  variant: "secondary",
-                  size: "lg",
-                  xstyle: styles.equalAction,
-                  onPress: SheetMessage.PressedClear(),
-                }),
-              Button(h, {
-                label: "Done",
-                variant: "primary",
-                size: "lg",
-                width: hasClear ? undefined : "100%",
-                xstyle: hasClear
-                  ? styles.equalAction
-                  : [styles.soleAction, styles.touchHitArea],
-                onPress: SheetMessage.PressedDone(),
-              }),
-            ],
-            layers: [
-              VisuallyHidden(h)
-                .attr("role", "status")
-                .children(model.announcement),
-              !model.isDirect && fieldsSheet(),
-              !isNew && valueSheet(step === "value"),
-              !(model.isDirect && step === "fields") && discard(),
-              question(
-                "clear",
-                {
-                  title: "Clear all filters?",
+      sheet("manage", isOpen.manage, "Filters", (parts) =>
+        listSheet({
+          header: header(
+            parts,
+            "Filters",
+            !isLocked && rows.length > 0 && addButton(false),
+          ),
+          body:
+            rows.length > 0
+              ? filterRows()
+              : EmptyState(h, {
+                  title: isChanged ? "No filters" : "No filters applied",
                   description:
-                    "This removes all editable filters from this search.",
-                  confirm: "Clear filters",
-                  cancel: "Keep filters",
-                },
-                (isConfirmed) => SheetMessage.AnsweredClear({ isConfirmed }),
-              ),
-            ],
-          }),
+                    "Add a filter to narrow your results and find what you need faster.",
+                  headingLevel: 4,
+                  icon: Icon(h, {
+                    icon: "funnel",
+                    size: "lg",
+                    color: "secondary",
+                  }),
+                  xstyle: styles.emptyState,
+                  actions: !isLocked && addButton(true),
+                }),
+          footer: (rows.length > 0 || isChanged) && [
+            hasClear &&
+              Button(h, {
+                label: "Clear all",
+                variant: "secondary",
+                size: "lg",
+                xstyle: styles.equalAction,
+                onPress: SheetMessage.PressedClear(),
+              }),
+            Button(h, {
+              label: "Done",
+              variant: "primary",
+              size: "lg",
+              width: hasClear ? undefined : "100%",
+              xstyle: hasClear
+                ? styles.equalAction
+                : [styles.soleAction, styles.touchHitArea],
+              onPress: SheetMessage.PressedDone(),
+            }),
+          ],
+          layers: [
+            VisuallyHidden(h)
+              .attr("role", "status")
+              .children(model.announcement),
+            !model.isDirect && fieldsSheet(),
+            !isNew && valueSheet(isOpen.value),
+            !(model.isDirect && step === "fields") && discard(),
+            question(
+              "clear",
+              {
+                title: "Clear all filters?",
+                description:
+                  "This removes all editable filters from this search.",
+                confirm: "Clear filters",
+                cancel: "Keep filters",
+              },
+              (isConfirmed) => SheetMessage.AnsweredClear({ isConfirmed }),
+            ),
+          ],
+        }),
       );
 
     const size = look.size ?? "md";
     const hasTokens = filters.length > 0;
     const label = look.label ?? "Search";
     const placeholder = look.placeholder ?? "Search…";
-    return withThemeProps(elementOf(h, "div"), "power-search", {}).children(
-      TextField(h, {
-        id: "power-search",
-        look: {
-          ...look,
-          label,
-          isLabelHidden: look.isLabelHidden !== false,
-          containerXstyle: look.xstyle,
-        },
-        props: { disabled: isDisabled, invalid: h.props.isInvalid },
-        error: h.props.error,
-        label: elementOf(h, "label")
-          .id(h.id("label"))
-          .attr("for", h.id("trigger")),
-        control: ({ member, status, isAttached, describedBy }) => {
-          const statusIcon = attachedStatusIcon(h, status, isAttached);
-          return withStyleX(elementOf(h, "div"), [
-            wrapperStyles.base,
-            wrapperStyles.textField,
-            triggerStyles.wrapper,
-            hasTokens && triggerStyles.wrapperWithTokens,
-            triggerSizeStyles[size],
-            isDisabled && wrapperStyles.disabled,
-            statusBoxStyles(status, isDisabled),
-          ])
-            .attr("aria-disabled", isDisabled ? "true" : undefined)
-            .on("click", SheetMessage.PressedTrigger())
-            .children(
-              withStyleX(elementOf(h, "div"), triggerStyles.contentSection)
-                .id(h.id("content"))
-                .children(
-                  look.startIcon !== undefined &&
-                    withStyleX(elementOf(h, "span"), [
-                      hasTokens && triggerStyles.startIconWithTokens,
-                    ]).children(
-                      Icon(h, {
-                        icon: look.startIcon,
-                        size: "sm",
-                        color: "secondary",
-                      }),
-                    ),
-                  ...filters.map((filter) => {
-                    const field = findField(config, filter.field);
-                    const operator = findOperator(field, filter.operator);
-                    const TokenOverride =
-                      operator && look.components?.[operator.value.type]?.Token;
-                    return (TokenOverride ?? PowerSearchToken)(h, {
-                      filter,
-                      field,
-                      operator,
-                      maxLength: look.maxTokenLength ?? DEFAULT_TOKEN_LENGTH,
-                      size,
-                      isDisabled,
-                      timezoneID: look.timezoneID,
-                      now: Option.getOrUndefined(now),
-                    });
-                  }),
-                  withStyleX(member(elementOf(h, "button")), [
-                    triggerStyles.trigger,
-                    hasTokens && triggerStyles.triggerWithTokens,
-                  ])
-                    .ref(Trigger)
-                    .id(h.id("trigger"))
-                    .attrs({
-                      type: "button",
-                      autofocus: look.hasAutoFocus === true ? "" : undefined,
-                      "aria-disabled": isDisabled ? "true" : undefined,
-                      "aria-haspopup": "dialog",
-                      "aria-expanded": step === "closed" ? "false" : "true",
-                      "aria-labelledby": `${h.id("label")} ${h.id("content")}`,
-                      "aria-describedby": describedBy,
-                    })
-                    .children(
-                      !hasTokens &&
-                        withStyleX(
-                          elementOf(h, "span"),
-                          triggerStyles.placeholder,
-                        ).children(placeholder),
-                    ),
-                ),
-              (look.resultCount !== undefined ||
-                h.props.hasEndContent ||
-                statusIcon !== false) &&
-                withStyleX(elementOf(h, "div"), triggerStyles.endSection)
-                  .on("click", () => undefined)
+    const trigger = h.props.takesFocus
+      ? elementOf(h, "button").onMount(TakeFocus())
+      : elementOf(h, "button");
+    return withThemeProps(elementOf(h, "div"), "power-search", {})
+      .onMount(
+        TrackFocus().pipe(
+          Mount.map((isFocused) => SheetMessage.MovedFocus({ isFocused })),
+        ),
+      )
+      .children(
+        TextField(h, {
+          id: "power-search",
+          look: {
+            ...look,
+            label,
+            isLabelHidden: look.isLabelHidden !== false,
+            containerXstyle: look.xstyle,
+          },
+          props: { disabled: isDisabled, invalid: h.props.isInvalid },
+          error: h.props.error,
+          label: elementOf(h, "label")
+            .id(h.id("label"))
+            .attr("for", h.id("trigger")),
+          control: ({ member, status, isAttached, describedBy }) => {
+            const statusIcon = attachedStatusIcon(h, status, isAttached);
+            return withStyleX(elementOf(h, "div"), [
+              wrapperStyles.base,
+              wrapperStyles.textField,
+              triggerStyles.wrapper,
+              hasTokens && triggerStyles.wrapperWithTokens,
+              triggerSizeStyles[size],
+              isDisabled && wrapperStyles.disabled,
+              statusBoxStyles(status, isDisabled),
+            ])
+              .attr("aria-disabled", isDisabled ? "true" : undefined)
+              .on("click", SheetMessage.PressedTrigger())
+              .children(
+                withStyleX(elementOf(h, "div"), triggerStyles.contentSection)
+                  .id(h.id("content"))
                   .children(
-                    look.resultCount !== undefined &&
-                      resultCount(h, look.resultCount),
-                    h.slots.endContent,
-                    statusIcon,
+                    look.startIcon !== undefined &&
+                      withStyleX(elementOf(h, "span"), [
+                        hasTokens && triggerStyles.startIconWithTokens,
+                      ]).children(
+                        Icon(h, {
+                          icon: look.startIcon,
+                          size: "sm",
+                          color: "secondary",
+                        }),
+                      ),
+                    ...filters.map((filter) => {
+                      const field = findField(config, filter.field);
+                      const operator = findOperator(field, filter.operator);
+                      const TokenOverride =
+                        operator &&
+                        look.components?.[operator.value.type]?.Token;
+                      return (TokenOverride ?? PowerSearchToken)(h, {
+                        filter,
+                        field,
+                        operator,
+                        maxLength: look.maxTokenLength ?? DEFAULT_TOKEN_LENGTH,
+                        size,
+                        isDisabled,
+                        timezoneID: look.timezoneID,
+                        now: Option.getOrUndefined(now),
+                      });
+                    }),
+                    withStyleX(member(trigger), [
+                      triggerStyles.trigger,
+                      hasTokens && triggerStyles.triggerWithTokens,
+                    ])
+                      .ref(Trigger)
+                      .id(h.id("trigger"))
+                      .attrs({
+                        type: "button",
+                        autofocus: look.hasAutoFocus === true ? "" : undefined,
+                        "aria-disabled": isDisabled ? "true" : undefined,
+                        "aria-haspopup": "dialog",
+                        "aria-expanded": step === "closed" ? "false" : "true",
+                        "aria-labelledby": `${h.id("label")} ${h.id("content")}`,
+                        "aria-describedby": describedBy,
+                      })
+                      .children(
+                        !hasTokens &&
+                          withStyleX(
+                            elementOf(h, "span"),
+                            triggerStyles.placeholder,
+                          ).children(placeholder),
+                      ),
                   ),
-            );
-        },
-      }),
-      model.isDirect && fieldsSheet(),
-      manageSheet(),
-    );
+                (look.resultCount !== undefined ||
+                  h.props.hasEndContent ||
+                  statusIcon !== false) &&
+                  withStyleX(elementOf(h, "div"), triggerStyles.endSection)
+                    .on("click", () => undefined)
+                    .children(
+                      look.resultCount !== undefined &&
+                        resultCount(h, look.resultCount),
+                      h.slots.endContent,
+                      statusIcon,
+                    ),
+              );
+          },
+        }),
+        model.isDirect && fieldsSheet(),
+        manageSheet(),
+      );
   },
 });
 
@@ -1263,14 +1338,25 @@ export interface PowerSearchSheetOptions<M> {
   readonly onType: (text: string) => M;
   readonly onSearch: (search: PowerSearchQuery) => M;
   readonly onToggle: (isOpen: boolean) => M;
+  /** The button takes the focus as it is drawn. */
+  readonly takesFocus: boolean;
+  readonly onFocusMove: (isFocused: boolean) => M;
 }
 
 export const PowerSearchSheet = <M>(
   h: Html.H<M>,
   options: PowerSearchSheetOptions<M>,
 ) => {
-  const { endContent, now, onChange, onType, onSearch, onToggle, ...props } =
-    options;
+  const {
+    endContent,
+    now,
+    onChange,
+    onType,
+    onSearch,
+    onToggle,
+    onFocusMove,
+    ...props
+  } = options;
   return HeldSheet(h, {
     key: "sheet",
     props: {
@@ -1286,6 +1372,7 @@ export const PowerSearchSheet = <M>(
       Searched: ({ field, operator, query }) =>
         onSearch({ field, operator, query }),
       Toggled: ({ isOpen }) => onToggle(isOpen),
+      MovedFocus: ({ isFocused }) => onFocusMove(isFocused),
     },
   });
 };
