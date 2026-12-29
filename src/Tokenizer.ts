@@ -6,23 +6,30 @@
  * `Tokenizer/Tokenizer.tsx`. Each pick is a `Token`, and the input and the
  * list are `Typeahead`'s.
  *
- * The behavior is the kit's, as `effect/ui/kit/Combobox` documents it. The
- * port holds only whether the list shows, the input's text, which it passes
- * on, and the width of `endContent`, which the tokens keep clear of.
+ * The behavior is the kit's, as `effect/ui/kit/Combobox` documents it, and
+ * `searchCombobox.ts` holds the rest. The port holds the width of
+ * `endContent`, which the tokens keep clear of, and whether focus is inside.
  *
- * Left out: async and debounced search; `tokenOverflowBehavior`; the bottom
- * sheet; `statusVariant: 'tooltip'`, which
- * hides the status message behind hover and focus; use `attached` or
- * `detached` (#146).
+ * `tokenOverflowBehavior` draws one field where Astryx draws two: the same
+ * tokens and input fold and unfold, so a press that brings focus lands on what
+ * was pressed.
+ *
+ * Left out: the bottom sheet; `statusVariant: 'tooltip'`, which hides the
+ * status message behind hover and focus; use `attached` or `detached` (#146).
  */
 
-import { sizeVars, spacingVars } from "@astryxdesign/core/theme/tokens.stylex";
+import {
+  colorVars,
+  sizeVars,
+  spacingVars,
+  typeScaleVars,
+} from "@astryxdesign/core/theme/tokens.stylex";
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import * as stylex from "@stylexjs/stylex";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlMount from "effect/ui/html/HtmlMount";
-import * as KitCombobox from "effect/ui/kit/Combobox";
+import type * as KitCombobox from "effect/ui/kit/Combobox";
 import type * as Input from "effect/ui/kit/Input";
 import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
@@ -37,6 +44,7 @@ import {
   TextField,
   wrapperStyles,
 } from "./fieldParts.ts";
+import { TrackFocus } from "./focusMounts.ts";
 import type { Glyph } from "./glyph.ts";
 import { Icon } from "./Icon.ts";
 import type { IconName } from "./icons.ts";
@@ -50,8 +58,23 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { LOCALE } from "./locale.ts";
+import { OverflowList } from "./OverflowList.ts";
+import {
+  everySearchEvent,
+  SearchCombobox,
+  SearchEvents,
+  type SearchItem,
+  type SearchOnEmit,
+  searchPropsFields,
+} from "./searchCombobox.ts";
 import { Token, type TokenProps } from "./Token.ts";
-import { typeaheadInputStyles, typeaheadPopup } from "./Typeahead.ts";
+import {
+  searchSpinner,
+  typeaheadInputStyles,
+  type TypeaheadMenu,
+  typeaheadPopup,
+} from "./Typeahead.ts";
 
 export type TokenizerSize = "sm" | "md" | "lg";
 export type TokenizerStatusType = FieldStatusType;
@@ -61,8 +84,8 @@ const TOKEN_ROW_INSET = `calc(${spacingVars["--spacing-1"]} - 1px)`;
 const END_LANE_RESERVE_VAR = "--_tokenizer-end-lane-reserve";
 const INPUT_TEXT_INSET = `calc(${spacingVars["--spacing-2"]} - ${spacingVars["--spacing-1"]} + 1px)`;
 const INPUT_CARET_ROOM = "2px";
-// Beside tokens Astryx keeps room for its search spinner, which this port
-// doesn't draw.
+const LAYER_ANCHOR = "--_tokenizer";
+// Beside tokens Astryx keeps room for its search spinner.
 const SPINNER_WIDTH = "14px";
 
 // Copied from Astryx 0.7.35 `Tokenizer/Tokenizer.tsx`. `endContent`,
@@ -188,6 +211,68 @@ const styles = stylex.create({
   chips: {
     display: "contents",
   },
+  truncatedWrapper: {
+    flexWrap: "nowrap",
+    overflow: "hidden",
+  },
+  // The row the "+N more" is fitted to.
+  truncatedChips: {
+    display: "flex",
+    alignItems: "center",
+    flex: "1 1 0",
+    minWidth: 0,
+  },
+  unfoldedList: {
+    display: "contents",
+  },
+  inGroupTrackContentTruncated: {
+    width: "100%",
+  },
+  inputTruncated: {
+    width: 0,
+    minWidth: 0,
+    flex: "0 0 0",
+    padding: 0,
+    opacity: 0,
+    position: "absolute",
+  },
+  overflowText: {
+    flexShrink: 0,
+    whiteSpace: "nowrap",
+    fontSize: typeScaleVars["--text-supporting-size"],
+    lineHeight: typeScaleVars["--text-supporting-leading"],
+    color: colorVars["--color-text-secondary"],
+    paddingInline: spacingVars["--spacing-1"],
+  },
+  // Holds the field's place while the field draws over it.
+  placeholder: {
+    width: "100%",
+    minWidth: 0,
+    anchorName: LAYER_ANCHOR,
+    anchorScope: LAYER_ANCHOR,
+  },
+  // Over what the browser gives a popover, open or not.
+  layer: {
+    margin: 0,
+    inset: "auto",
+    width: "100%",
+  },
+  layerExpanded: {
+    position: "fixed",
+    positionAnchor: LAYER_ANCHOR,
+    top: "anchor(top)",
+    left: "anchor(left)",
+    width: "anchor-size(width)",
+    height: "auto",
+    overflow: "visible",
+  },
+});
+
+// Copied from Astryx 0.7.35 `Tokenizer/Tokenizer.tsx`.
+const truncatedSizeStyles = stylex.create({
+  sm: { height: sizeVars["--size-element-sm"] },
+  md: { height: sizeVars["--size-element-md"] },
+  lg: { height: sizeVars["--size-element-lg"] },
 });
 
 // Copied from Astryx 0.7.35 `Tokenizer/Tokenizer.tsx`.
@@ -216,44 +301,29 @@ const endSectionSizeStyles = stylex.create({
 const CLEAR_WIDTH = "20px";
 const STATUS_ICON_WIDTH = "1.25rem";
 
-const {
-  multiple: _multiple,
-  open: _open,
-  inputValue: _inputValue,
-  ...propsFields
-} = KitCombobox.ComboboxProps.fields;
+const { multiple: _multiple, ...propsFields } = searchPropsFields;
 
 /**
  * The kit's `ComboboxProps` without `multiple`, which is always on, and
- * `open` and `inputValue`, which the field holds.
+ * `open` and `inputValue`, which the field holds. An item takes an `icon` and
+ * a `description` too, and `search` turns on a search the app answers.
  */
 export const TokenizerProps = Schema.Struct(propsFields);
 export type TokenizerProps = typeof TokenizerProps.Type;
 
-/** What the field emits: the kit's `Picked` and `RequestedInputValue`. */
-export const TokenizerEvents = UiSchema.TaggedEnum({
-  Picked: {
-    value: KitCombobox.ComboboxValue,
-    reason: KitCombobox.ComboboxChangeReason,
-  },
-  RequestedInputValue: {
-    inputValue: Schema.String,
-    reason: KitCombobox.ComboboxChangeReason,
-  },
-});
+/** What the field emits; see `searchCombobox.ts` for `Queried`. */
+export { SearchEvents as TokenizerEvents } from "./searchCombobox.ts";
+export { SearchAnswer, type SearchItem } from "./searchCombobox.ts";
+
+export type TokenizerOverflowBehavior =
+  | "none"
+  | "unfocusedInline"
+  | "unfocusedLayer";
 
 const TokenizerMessage = UiSchema.TaggedEnum({
-  RequestedOpenTokenizer: {},
-  RequestedCloseTokenizer: {},
-  PickedTokenizer: {
-    value: KitCombobox.ComboboxValue,
-    reason: KitCombobox.ComboboxChangeReason,
-  },
-  RequestedInputValueTokenizer: {
-    inputValue: Schema.String,
-    reason: KitCombobox.ComboboxChangeReason,
-  },
-  MeasuredEndContentTokenizer: { width: Schema.Number },
+  Reported: { event: SearchEvents },
+  MeasuredEndContent: { width: Schema.Number },
+  MovedFocus: { isInside: Schema.Boolean },
 });
 
 const HeldTokenizer = Html.component({
@@ -263,52 +333,40 @@ const HeldTokenizer = Html.component({
     openingQuery: Schema.optional(Schema.String),
   }),
   model: Schema.Struct({
-    open: Schema.Boolean,
-    inputValue: Schema.String,
     endContentWidth: Schema.Number,
+    hasFocus: Schema.Boolean,
   }),
   message: TokenizerMessage,
-  events: TokenizerEvents,
+  events: SearchEvents,
   restore: false,
 }).make({
-  init: ({ props: { openingQuery = "" } }) => ({
-    open: openingQuery !== "",
-    inputValue: openingQuery,
-    endContentWidth: 0,
-  }),
+  init: () => ({ endContentWidth: 0, hasFocus: false }),
   update: {
-    RequestedOpenTokenizer: ($) => $.evolve({ open: true }),
-    RequestedCloseTokenizer: ($) => $.evolve({ open: false }),
-    PickedTokenizer: ($, { value, reason }) =>
-      $.emit(TokenizerEvents.Picked({ value, reason })),
-    RequestedInputValueTokenizer: ($, { inputValue, reason }) =>
-      $.evolve({ inputValue }).emit(
-        TokenizerEvents.RequestedInputValue({ inputValue, reason }),
-      ),
-    MeasuredEndContentTokenizer: ($, { width }) =>
-      $.evolve({ endContentWidth: width }),
+    Reported: ($, { event }) => $.emit(event),
+    MeasuredEndContent: ($, { width }) => $.evolve({ endContentWidth: width }),
+    MovedFocus: ($, { isInside }) => $.evolve({ hasFocus: isInside }),
   },
-  parts: (p, model) => {
-    const { openingQuery: _openingQuery, ...props } = p.props;
-    return p.child(KitCombobox.Combobox, {
+  parts: (p, model) =>
+    p.child(SearchCombobox, {
       props: {
-        ...props,
+        ...p.props,
         multiple: true,
-        open: model.open,
-        inputValue: model.inputValue,
+        isDefaultOpen: (p.props.openingQuery ?? "") !== "",
+        ungrouped: "first",
       },
-      onEmit: {
-        RequestedOpen: () => TokenizerMessage.RequestedOpenTokenizer(),
-        RequestedClose: () => TokenizerMessage.RequestedCloseTokenizer(),
-        Picked: ({ value, reason }) =>
-          TokenizerMessage.PickedTokenizer({ value, reason }),
-        RequestedInputValue: ({ inputValue, reason }) =>
-          TokenizerMessage.RequestedInputValueTokenizer({ inputValue, reason }),
-        Highlighted: () => undefined,
-        Settled: () => undefined,
-      },
+      onEmit: (event) => TokenizerMessage.Reported({ event }),
       parts: (combobox) => ({
         ...combobox,
+        hasFocus: model.hasFocus,
+        box: p.part("div", (b) =>
+          b.onMount(
+            TrackFocus().pipe(
+              Mount.map((isInside) =>
+                TokenizerMessage.MovedFocus({ isInside }),
+              ),
+            ),
+          ),
+        ),
         endContentWidth: model.endContentWidth,
         endContent: p.part("div", (b) =>
           // The box's own press would open the list.
@@ -317,17 +375,16 @@ const HeldTokenizer = Html.component({
             .onMount(
               HtmlMount.Size().pipe(
                 Mount.map(({ width }) =>
-                  TokenizerMessage.MeasuredEndContentTokenizer({ width }),
+                  TokenizerMessage.MeasuredEndContent({ width }),
                 ),
               ),
             ),
         ),
       }),
-    });
-  },
+    }),
 });
 
-type HeldOptions<M> = Parameters<typeof HeldTokenizer<M>>[1];
+const COUNT = new Intl.NumberFormat(LOCALE);
 
 /** The props that draw the field, with Astryx's names and values. */
 export interface TokenizerLookProps<M> extends FieldLookProps {
@@ -354,9 +411,19 @@ export interface TokenizerLookProps<M> extends FieldLookProps {
   /** The text the field first shows, with its matches. */
   readonly openingQuery?: string | undefined;
   /** Draws an item in the list in place of its label. */
-  readonly renderItem?:
-    | ((item: KitCombobox.ComboboxItem) => View.Input<M>)
-    | undefined;
+  readonly renderItem?: ((item: SearchItem) => View.Input<M>) | undefined;
+  /**
+   * Text above and below the list, where Astryx's `menu` draws around it. The
+   * keyboard reaches only the list's items, so it holds no controls.
+   */
+  readonly menu?: TypeaheadMenu<M> | undefined;
+  /**
+   * What tokens past one row do while focus is outside: wrap (`none`, the
+   * default), or fold behind "+N more". Focus unfolds them in place, which
+   * moves what is below, or over it with `unfocusedLayer`. An `InputGroup`'s
+   * one row never grows, so there the tokens unfold in place.
+   */
+  readonly tokenOverflowBehavior?: TokenizerOverflowBehavior | undefined;
   /**
    * Draws a pick in place of its plain `Token`, such as one with a `color`.
    * `token` is the props of that plain one, its remove button included.
@@ -376,8 +443,11 @@ export interface TokenizerOptions<M> extends TokenizerLookProps<M> {
   readonly props: TokenizerProps & { readonly invalid?: boolean | undefined };
   /** The caller's `h.input`, to stack a part on it. */
   readonly element?: Input.InputElement<M> | undefined;
-  /** The kit's `Picked` and `RequestedInputValue`. */
-  readonly onEmit?: HeldOptions<M>["onEmit"];
+  /**
+   * The kit's `Picked` and `RequestedInputValue`, `ChangedOpen` as the list
+   * opens and closes, and with `props.search` the `Queried` to answer.
+   */
+  readonly onEmit?: SearchOnEmit<M> | undefined;
   /** The kit's error part while `props.invalid`; "Invalid value", hidden, when left out. */
   readonly error?: string | undefined;
   /**
@@ -393,7 +463,7 @@ export const TokenizerOmittedProps = {
   searchSource: {
     rule: "kit-owns-it",
     reason:
-      "The kit's `props.items`, which its `contains` matcher filters; an app that searches a server replaces them on `RequestedInputValue`.",
+      "The kit's `props.items`, which its `contains` matcher filters, or `props.search`, which the app answers; props hold no functions.",
   },
   value: { rule: "kit-owns-it", reason: "The kit's `props.value`." },
   onChange: { rule: "kit-owns-it", reason: "The kit's `Picked`." },
@@ -412,7 +482,8 @@ export const TokenizerOmittedProps = {
   },
   minQueryLength: {
     rule: "kit-owns-it",
-    reason: "The kit opens the list at any length of text.",
+    reason:
+      "The kit opens the list at any length of text; the app answers a short `Queried` with no items.",
   },
   maxMenuItems: { rule: "kit-owns-it", reason: "The kit's `props.limit`." },
   maxEntries: {
@@ -430,30 +501,18 @@ export const TokenizerOmittedProps = {
     reason: "The kit's and `Field`'s `props.disabled`.",
   },
   htmlName: { rule: "kit-owns-it", reason: "The kit's `props.name`." },
-  menu: {
-    rule: "react-runtime",
-    reason:
-      "A React render function around the list, or a dialog in its place.",
-  },
   handleRef: sharedOmissions.ref,
   debounceMs: {
-    rule: "out-of-scope",
-    reason:
-      "The delay before an async search; the app debounces its own fetch on `RequestedInputValue`.",
-  },
-  tokenOverflowBehavior: {
-    rule: "out-of-scope",
-    reason:
-      "Summarizing tokens that overflow measures the row; the tokens wrap.",
+    rule: "kit-owns-it",
+    reason: "`props.search.debounceMs`, beside the search it delays.",
   },
   presentation: {
     rule: "out-of-scope",
     reason: "The bottom sheet; the kit's popup is the one presentation.",
   },
   onOpenChange: {
-    rule: "out-of-scope",
-    reason:
-      "Whether the list shows is the field's own; no caller in the app reads it.",
+    rule: "kit-owns-it",
+    reason: "The `ChangedOpen` event.",
   },
   onFocus: { rule: "kit-owns-it", reason: "The kit's `Field` tracks focus." },
   onBlur: { rule: "kit-owns-it", reason: "The kit's `Field` tracks focus." },
@@ -521,20 +580,25 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
           required: props.required ?? isRequired,
           openingQuery: options.openingQuery,
         },
-        onEmit: options.onEmit,
+        onEmit: everySearchEvent(options.onEmit),
         view: (combobox) => {
-          const { selectedItems } = combobox;
+          const { selectedItems, isBusy } = combobox;
           const hasTokens = selectedItems.length > 0;
+          const overflow = options.tokenOverflowBehavior ?? "none";
+          const isLayer = overflow === "unfocusedLayer" && !isInGroup;
+          const isTruncated =
+            overflow !== "none" && hasTokens && !combobox.hasFocus;
           const isLocked = isDisabled || combobox.readOnly;
           const clear =
             options.hasClear === true && !isLocked
               ? combobox.clear({ element: elementOf(h, "button") })
               : undefined;
           const statusIcon = attachedStatusIcon(h, status, isAttached);
-          const hasSpinnerRoom = hasTokens && !isDisabled;
+          const hasSpinnerRoom =
+            hasTokens && !isDisabled && !(isLayer && isTruncated);
           const hasEndContent = isRenderable(options.endContent);
           const lane = [
-            hasSpinnerRoom && SPINNER_WIDTH,
+            (hasSpinnerRoom || isBusy) && SPINNER_WIDTH,
             hasEndContent && `${String(combobox.endContentWidth)}px`,
             clear !== undefined && CLEAR_WIDTH,
             statusIcon !== false && STATUS_ICON_WIDTH,
@@ -544,7 +608,7 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
             lane.length === 0
               ? undefined
               : `calc(${END_LANE_INSET} + ${lane.join(" + ")} + ${String(lane.length - 1)} * ${spacingVars["--spacing-2"]})`;
-          const tokens = selectedItems.map((item) => {
+          const tokenOf = (item: KitCombobox.ComboboxItem) => {
             const token: TokenProps<M> = {
               label: item.label,
               size,
@@ -567,17 +631,44 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
                 ? Token(h, token)
                 : options.renderToken(item, token),
             );
-          });
+          };
+          const tokens =
+            overflow === "none"
+              ? selectedItems.map(tokenOf)
+              : [
+                  // While unfolded it lists every token, so none remounts.
+                  OverflowList(
+                    h,
+                    {
+                      key: `${options.key ?? options.label}-tokens`,
+                      gap: 1,
+                      behavior: "observeParent",
+                      minVisibleItems: isTruncated ? 0 : selectedItems.length,
+                      overflowRenderer: (hidden) =>
+                        withStyleX(
+                          elementOf(h, "span"),
+                          styles.overflowText,
+                        ).children(`+${COUNT.format(hidden.length)} more`),
+                      xstyle: isTruncated ? undefined : styles.unfoldedList,
+                    },
+                    selectedItems.map((item) => ({
+                      value: item.value,
+                      content: tokenOf(item),
+                    })),
+                  ),
+                ];
           const input = withStyleX(
             combobox.input(control(options.element ?? h.input)),
             [
               typeaheadInputStyles.input,
               isDisabled && typeaheadInputStyles.disabled,
-              hasTokens
-                ? isInGroup
-                  ? styles.inGroupInput
-                  : styles.inputCompact
-                : styles.inputReserve,
+              isTruncated
+                ? styles.inputTruncated
+                : hasTokens
+                  ? isInGroup
+                    ? styles.inGroupInput
+                    : styles.inputCompact
+                  : styles.inputReserve,
             ],
           )
             // A space keeps `:placeholder-shown` beside tokens, as Astryx's.
@@ -585,7 +676,8 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
             .attr("enterkeyhint", "search")
             .attr("autofocus", options.hasAutoFocus === true ? "" : undefined)
             .attr("aria-label", name)
-            .attr("aria-describedby", describedBy);
+            .attr("aria-describedby", describedBy)
+            .attr("aria-busy", isBusy ? "true" : undefined);
           const row = [
             options.startIcon !== undefined &&
               withStyleX(
@@ -598,13 +690,20 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
                   color: "secondary",
                 }),
               ),
-            withStyleX(combobox.chips(elementOf(h, "div")), styles.chips)
+            withStyleX(
+              combobox.chips(elementOf(h, "div")),
+              isTruncated ? styles.truncatedChips : styles.chips,
+            )
               .attr("aria-label", options.label)
               .children(...tokens, input),
           ];
-          return withStyleX(
+          const element = combobox.box(elementOf(h, "div"));
+          const isExpandedLayer = isLayer && combobox.hasFocus;
+          const box = withStyleX(
             withThemeProps(
-              combobox.inputGroup(elementOf(h, "div")),
+              combobox.inputGroup(
+                isLayer ? element.popover("manual", isExpandedLayer) : element,
+              ),
               "tokenizer",
               {
                 size,
@@ -621,6 +720,12 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
               isDisabled && wrapperStyles.disabled,
               statusBoxStyles(status, isDisabled),
               isInGroup && styles.inGroupWrapper,
+              isTruncated && [
+                styles.truncatedWrapper,
+                truncatedSizeStyles[size],
+              ],
+              isLayer && styles.layer,
+              isExpandedLayer && styles.layerExpanded,
               boxXstyle,
               options.controlXstyle,
             ],
@@ -632,10 +737,10 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
             .children(
               isInGroup
                 ? withStyleX(elementOf(h, "div"), styles.inGroupTrack).children(
-                    withStyleX(
-                      elementOf(h, "div"),
+                    withStyleX(elementOf(h, "div"), [
                       styles.inGroupTrackContent,
-                    ).children(...row),
+                      isTruncated && styles.inGroupTrackContentTruncated,
+                    ]).children(...row),
                   )
                 : row,
               lane.length > 0 &&
@@ -645,8 +750,10 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
                   isInGroup && styles.inGroupEndSection,
                   isInGroup && hasTokens && styles.inGroupEndSectionWithTokens,
                 ]).children(
-                  hasSpinnerRoom &&
-                    withStyleX(elementOf(h, "span"), styles.spinnerRoom),
+                  isBusy
+                    ? searchSpinner(h)
+                    : hasSpinnerRoom &&
+                        withStyleX(elementOf(h, "span"), styles.spinnerRoom),
                   hasEndContent &&
                     withStyleX(
                       combobox.endContent(elementOf(h, "div")),
@@ -660,8 +767,15 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
                 emptySearchText: options.emptySearchText,
                 menuWidth: options.menuWidth,
                 renderItem: options.renderItem,
+                menu: options.menu,
               }),
             );
+          return isLayer
+            ? withStyleX(elementOf(h, "div"), [
+                styles.placeholder,
+                truncatedSizeStyles[size],
+              ]).children(box)
+            : box;
         },
       }),
   });

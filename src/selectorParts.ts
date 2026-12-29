@@ -250,6 +250,7 @@ interface OptionData {
   readonly value: string;
   readonly label?: string | undefined;
   readonly disabled?: boolean | undefined;
+  readonly action?: { readonly label: string } | undefined;
 }
 
 /** A plain value, an option, a divider, or a section under an optional title. */
@@ -304,6 +305,45 @@ export const kitItemsOf = <O extends OptionData>(
     })),
   );
 
+const ACTION = "astryx-action:";
+
+/** The kit item that stands for the control beside an option. */
+export const actionValue = (value: string) => `${ACTION}${value}`;
+const isAction = ({ value }: KitCombobox.ComboboxItem) =>
+  value.startsWith(ACTION);
+
+/** The values whose options carry an action. */
+export const actionedValues = <O extends OptionData>(
+  listed: readonly SelectorListed<O>[],
+): readonly string[] =>
+  listed.flatMap((entry) =>
+    dataOf(entry).flatMap(({ value, action }) =>
+      action === undefined ? [] : [value],
+    ),
+  );
+
+/**
+ * Each option in a row of its own, with its action beside it. The action has
+ * the option's label, so a search keeps or drops both.
+ */
+const inRows = (
+  items: readonly KitCombobox.ComboboxItem[],
+  actioned: readonly string[],
+): readonly KitCombobox.ComboboxItem[] =>
+  items.flatMap((item, row) => [
+    { ...item, row },
+    ...(actioned.includes(item.value)
+      ? [
+          {
+            value: actionValue(item.value),
+            label: item.label,
+            group: item.group,
+            row,
+          },
+        ]
+      : []),
+  ]);
+
 const {
   open: _open,
   items: _items,
@@ -325,8 +365,8 @@ const ChangeReason = Schema.Union([
 ]);
 
 /**
- * What a selector emits: the kit's `Picked`, and with `hasSearch` its
- * `RequestedInputValue`.
+ * What a selector emits: the kit's `Picked`, with `hasSearch` its
+ * `RequestedInputValue`, and `ChangedOpen` as the list opens and closes.
  */
 export const SelectorEvents = UiSchema.TaggedEnum({
   Picked: { value: KitCombobox.ComboboxValue, reason: ChangeReason },
@@ -334,6 +374,9 @@ export const SelectorEvents = UiSchema.TaggedEnum({
     inputValue: Schema.String,
     reason: KitCombobox.ComboboxChangeReason,
   },
+  ChangedOpen: { open: Schema.Boolean },
+  /** `MultiSelector`'s: the control beside the option with this `value`. */
+  PressedAction: { value: Schema.String },
 });
 
 type SelectorEvent = typeof SelectorEvents.Type;
@@ -350,6 +393,12 @@ export type SelectorOnEmit<M> =
       readonly RequestedInputValue?:
         | ((event: EventOf<"RequestedInputValue">) => M | undefined)
         | undefined;
+      readonly ChangedOpen?:
+        | ((event: EventOf<"ChangedOpen">) => M | undefined)
+        | undefined;
+      readonly PressedAction?:
+        | ((event: EventOf<"PressedAction">) => M | undefined)
+        | undefined;
     };
 
 export const everyEvent = <M>(onEmit: SelectorOnEmit<M> | undefined) =>
@@ -358,6 +407,8 @@ export const everyEvent = <M>(onEmit: SelectorOnEmit<M> | undefined) =>
     : {
         Picked: onEmit.Picked,
         RequestedInputValue: onEmit.RequestedInputValue ?? (() => undefined),
+        ChangedOpen: onEmit.ChangedOpen ?? (() => undefined),
+        PressedAction: onEmit.PressedAction ?? (() => undefined),
       };
 
 const SelectorMessage = UiSchema.TaggedEnum({
@@ -387,6 +438,8 @@ export const makeHeldSelector = (name: string, multiple: boolean) =>
       hasSearch: Schema.Boolean,
       hasClear: Schema.Boolean,
       isDefaultOpen: Schema.Boolean,
+      /** The options with an action; any at all makes the list a grid. */
+      actioned: Schema.optional(Schema.Array(Schema.String)),
     }),
     model: Schema.Struct({
       open: Schema.Boolean,
@@ -403,10 +456,28 @@ export const makeHeldSelector = (name: string, multiple: boolean) =>
       isSearchKeyHighlight: false,
     }),
     update: {
-      RequestedOpenSelector: ($) => $.evolve({ open: true }),
-      RequestedCloseSelector: ($) => $.evolve({ open: false }),
-      PickedSelector: ($, { value, reason }) =>
-        $.emit(SelectorEvents.Picked({ value, reason })),
+      RequestedOpenSelector: ($) =>
+        $.model.open
+          ? $.model
+          : $.evolve({ open: true }).emit(
+              SelectorEvents.ChangedOpen({ open: true }),
+            ),
+      RequestedCloseSelector: ($) =>
+        $.model.open
+          ? $.evolve({ open: false }).emit(
+              SelectorEvents.ChangedOpen({ open: false }),
+            )
+          : $.model,
+      PickedSelector: ($, { value, reason }) => {
+        const pressed = $.props.actioned?.find((actioned) =>
+          [value ?? []].flat().includes(actionValue(actioned)),
+        );
+        return $.emit(
+          pressed === undefined
+            ? SelectorEvents.Picked({ value, reason })
+            : SelectorEvents.PressedAction({ value: pressed }),
+        );
+      },
       RequestedInputValueSelector: ($, { inputValue, reason }) =>
         $.evolve({ inputValue }).emit(
           SelectorEvents.RequestedInputValue({ inputValue, reason }),
@@ -440,8 +511,10 @@ export const makeHeldSelector = (name: string, multiple: boolean) =>
         alignItemWithTrigger,
         autoHighlight,
         filter,
+        actioned = [],
         ...props
       } = p.props;
+      const isGrid = actioned.length > 0;
       const box = p.id("box");
       const canClear =
         hasClear &&
@@ -481,6 +554,8 @@ export const makeHeldSelector = (name: string, multiple: boolean) =>
         ? p.child(KitCombobox.Combobox, {
             props: {
               ...shared,
+              items: isGrid ? inRows(props.items, actioned) : props.items,
+              grid: isGrid,
               inputValue: model.inputValue,
               inputInPopup: true,
               autoHighlight,
@@ -500,6 +575,9 @@ export const makeHeldSelector = (name: string, multiple: boolean) =>
             parts: (combobox) => ({
               ...combobox,
               ...own,
+              isGrid,
+              items: combobox.items.filter((item) => !isAction(item)),
+              actions: combobox.items.filter(isAction),
               clear:
                 multiple && canClear
                   ? View.wrapPart(
@@ -533,6 +611,9 @@ export const makeHeldSelector = (name: string, multiple: boolean) =>
               ...select,
               ...own,
               items: p.props.items,
+              isGrid: false,
+              actions: [],
+              row: undefined,
               input: undefined,
               trigger: p.part(select.trigger, (b) =>
                 b

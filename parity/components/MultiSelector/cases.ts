@@ -62,14 +62,14 @@ const DISPLAYS = [
 ] as const satisfies readonly MultiSelectorTriggerDisplay[];
 const ALL = TAGS.map(({ value }) => value);
 
-const open = (node: Node): Pick<Case, "node" | "state"> => ({
+const open = (node: Node, key = "Enter"): Pick<Case, "node" | "state"> => ({
   // Room below the box for the list.
   node: vstack({ padding: 10, hAlign: "start" }, node, vstack({ height: 240 })),
   state: {
     pseudo: "focus-visible",
     target: "Fabrics",
     opensPopover: true,
-    key: "Enter",
+    key,
   },
 });
 
@@ -222,6 +222,28 @@ export const cases: readonly Case[] = [
         "The kit's combobox highlights the first selected option when its list opens; Astryx's highlights no row until a key moves it",
     },
   },
+  ...SIZES.map((size) => ({
+    // Buttons beside options, one of them disabled. Enter would close the
+    // kit's searched list again as it is let go, with nothing selected.
+    id: `multiselector-open-actions-${size}`,
+    width: W,
+    ...open(
+      multiSelector({
+        size,
+        hasSearch: true,
+        props: { value: [] },
+        options: TAGS.map((tag, index) => ({
+          ...tag,
+          disabled: index === 3,
+          action:
+            index === 1
+              ? undefined
+              : { label: `Edit ${tag.label}`, icon: "wrench" as const },
+        })),
+      }),
+      "ArrowDown",
+    ),
+  })),
   {
     id: "multiselector-open-empty",
     width: W,

@@ -4,6 +4,7 @@ import { svg } from "#astryx-effect/glyph.ts";
 import type { InputGroupSize } from "#astryx-effect/InputGroup.ts";
 import type {
   TokenizerOptions as PortTokenizerOptions,
+  TokenizerOverflowBehavior,
   TokenizerSize,
 } from "#astryx-effect/Tokenizer.ts";
 import type { Case, Node } from "#parity/cases.ts";
@@ -80,6 +81,10 @@ const tokenizer = (look: TokenizerCase = {}): Node => ({
   children: [],
 });
 const SIZES = ["sm", "md", "lg"] as const satisfies readonly TokenizerSize[];
+const OVERFLOWS = [
+  "unfocusedInline",
+  "unfocusedLayer",
+] as const satisfies readonly TokenizerOverflowBehavior[];
 // Typing opens the list under the field.
 const typed = (key: string) => ({
   pseudo: "focus-visible" as const,
@@ -164,6 +169,62 @@ export const cases: readonly Case[] = [
     width: W,
     node: tokenizer({ startIcon: Search, props: { value: [] } }),
   },
+  ...OVERFLOWS.flatMap((tokenOverflowBehavior) => {
+    const overflowing = {
+      tokenOverflowBehavior,
+      props: { value: TAGS.map(({ value }) => value) },
+    } as const;
+    const id = `tokenizer-${tokenOverflowBehavior}`;
+    // What Astryx's stand-in for the unfocused field leaves out.
+    const expectedDiff =
+      tokenOverflowBehavior === "unfocusedLayer"
+        ? {
+            reason:
+              "The port keeps the placeholder text and the clear button while focus is outside; Astryx draws them only in the focused field's layer",
+          }
+        : undefined;
+    return [
+      ...SIZES.map((size) => ({
+        id: `${id}-${size}`,
+        width: W,
+        node: tokenizer({ ...overflowing, size }),
+      })),
+      {
+        id: `${id}-icon`,
+        width: W,
+        node: tokenizer({ ...overflowing, startIcon: Search }),
+        expectedDiff: {
+          reason:
+            "Astryx fits the tokens to the whole field, so the start icon pushes the count off its end; the port fits them to the room beside the icon",
+        },
+      },
+      {
+        id: `${id}-fits`,
+        width: W,
+        node: tokenizer({ tokenOverflowBehavior }),
+      },
+      {
+        id: `${id}-disabled`,
+        width: W,
+        node: tokenizer({
+          ...overflowing,
+          props: { ...overflowing.props, disabled: true },
+        }),
+      },
+      {
+        id: `${id}-empty`,
+        width: W,
+        node: tokenizer({ tokenOverflowBehavior, props: { value: [] } }),
+        expectedDiff,
+      },
+      {
+        id: `${id}-clear`,
+        width: W,
+        node: tokenizer({ ...overflowing, hasClear: true }),
+        expectedDiff,
+      },
+    ];
+  }),
   ...SIZES.map((size) => ({
     // The matches are not picked: Astryx's list leaves out the picked ones.
     id: `tokenizer-open-${size}`,
@@ -185,6 +246,22 @@ export const cases: readonly Case[] = [
     node: ringRoom(tokenizer()),
     state: { pseudo, target: "Tags" },
   })),
+  {
+    id: "tokenizer-unfocusedInline-in-group",
+    width: W,
+    node: {
+      component: "TokenizerInGroup",
+      props: {
+        label: "Filter",
+        addon: "Tags",
+        tokenizer: tokenizerProps({
+          tokenOverflowBehavior: "unfocusedInline",
+          props: { value: TAGS.map(({ value }) => value) },
+        }),
+      },
+      children: [],
+    },
+  },
   {
     id: "tokenizer-in-group",
     width: W,

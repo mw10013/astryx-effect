@@ -7,12 +7,17 @@
  * `Item`, `Empty` and `Footer` parts.
  *
  * The behavior is the kit's, as `effect/ui/kit/Dialog` and
- * `effect/ui/kit/Combobox` document it. The app holds `open`. The port holds
- * the search text, which starts empty each time the palette opens.
+ * `effect/ui/kit/Combobox` document it, with `searchCombobox.ts`. The app
+ * holds `open`. The port holds the search text, which starts empty each time
+ * the palette opens.
  *
- * Left out: async search sources, so the app changes `items` and the palette
- * filters them by label; optimistic search and its spinner; picker mode; the
- * spoken count of results. The palette's parts are not exported alone.
+ * While an answer is late, the last rows that fit the text stay and can be
+ * picked, as Astryx's optimistic search has it.
+ *
+ * Differs: with a `value`, the picked row is marked and not highlighted when
+ * the palette opens, since the kit moves an inline list's highlight only by
+ * key, pointer and typing. Left out: the palette's parts are not exported
+ * alone.
  */
 
 import {
@@ -25,12 +30,10 @@ import {
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
 import * as stylex from "@stylexjs/stylex";
-import * as Schema from "effect/Schema";
 import type * as Types from "effect/Types";
-import * as Html from "effect/ui/html/Html";
-import * as KitCombobox from "effect/ui/kit/Combobox";
+import type * as Html from "effect/ui/html/Html";
+import type * as KitCombobox from "effect/ui/kit/Combobox";
 import type * as KitDialog from "effect/ui/kit/Dialog";
-import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
 import { Dialog, type DialogParts } from "./Dialog.ts";
@@ -45,7 +48,13 @@ import {
 } from "./internal.ts";
 import { Kbd } from "./Kbd.ts";
 import { Layout, LayoutContent, LayoutFooter, LayoutHeader } from "./Layout.ts";
-import { LOCALE } from "./locale.ts";
+import {
+  type Search,
+  SearchCombobox,
+  type SearchItem,
+} from "./searchCombobox.ts";
+import { resultCount, SEARCHING, searchSpinner } from "./Typeahead.ts";
+import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
 const COARSE = "@media (pointer: coarse)";
 const IOS = "@supports (-webkit-touch-callout: none)";
@@ -65,6 +74,12 @@ const inputStyles = stylex.create({
     alignItems: "center",
     flexShrink: 0,
     color: colorVars["--color-text-secondary"],
+  },
+  end: {
+    display: "flex",
+    alignItems: "center",
+    gap: spacingVars["--spacing-1"],
+    flexShrink: 0,
   },
   input: {
     flex: 1,
@@ -159,6 +174,9 @@ const itemStyles = stylex.create({
   highlighted: {
     backgroundColor: colorVars["--color-overlay-hover"],
   },
+  selected: {
+    backgroundColor: colorVars["--color-accent-muted"],
+  },
   disabled: {
     opacity: 0.5,
     cursor: "default",
@@ -191,6 +209,8 @@ const footerStyles = stylex.create({
   },
 });
 
+export { SearchAnswer } from "./searchCombobox.ts";
+
 export interface CommandPaletteItem {
   /** What `Picked` carries. Unique among the items. */
   readonly value: string;
@@ -205,60 +225,8 @@ export interface CommandPaletteItem {
   readonly disabled?: boolean | undefined;
 }
 
-const PaletteEvents = UiSchema.TaggedEnum({
-  Picked: { value: Schema.String },
-});
-
-const PaletteMessage = UiSchema.TaggedEnum({
-  PickedCommand: { value: Schema.String },
-  RequestedQuery: { query: Schema.String },
-});
-
-const HeldPalette = Html.component({
-  name: "AstryxCommandPalette",
-  props: Schema.Struct({ items: Schema.Array(KitCombobox.ComboboxItem) }),
-  model: Schema.Struct({ query: Schema.String }),
-  message: PaletteMessage,
-  events: PaletteEvents,
-  restore: false,
-}).make({
-  init: () => ({ query: "" }),
-  update: {
-    PickedCommand: ($, { value }) => $.emit(PaletteEvents.Picked({ value })),
-    RequestedQuery: ($, { query }) => $.evolve({ query }),
-  },
-  parts: (p, model) =>
-    p.child(KitCombobox.Combobox, {
-      props: {
-        open: false,
-        inline: true,
-        autoHighlight: true,
-        openOnInputClick: false,
-        locale: LOCALE,
-        inputValue: model.query,
-        items: p.props.items,
-      },
-      onEmit: {
-        RequestedOpen: () => undefined,
-        RequestedClose: () => undefined,
-        Picked: ({ value }) =>
-          typeof value === "string"
-            ? PaletteMessage.PickedCommand({ value })
-            : undefined,
-        // A pick also asks for its label as the text.
-        RequestedInputValue: ({ inputValue, reason }) =>
-          reason === "item-press"
-            ? undefined
-            : PaletteMessage.RequestedQuery({ query: inputValue }),
-        Highlighted: () => undefined,
-        Settled: () => undefined,
-      },
-      parts: (combobox) => combobox,
-    }),
-});
-
 type PaletteParts<M> = Parameters<
-  NonNullable<Parameters<typeof HeldPalette<M>>[1]["view"]>
+  NonNullable<Parameters<typeof SearchCombobox<M>>[1]["view"]>
 >[0];
 
 /** The props that draw the palette, with Astryx's names and values. */
@@ -269,6 +237,10 @@ export interface CommandPaletteLookProps<M, R = never> {
   readonly placeholder?: string | undefined;
   /** Drawn when nothing matches; "No results" by default. */
   readonly emptySearchText?: string | undefined;
+  /** Drawn with no text and no items; "Type to search" by default. */
+  readonly emptyBootstrapText?: string | undefined;
+  /** The picked command, for a palette that picks one of a list. */
+  readonly value?: string | null | undefined;
   /** Drawn in place of the footer's keyboard hints, in their text style. */
   readonly footer?: View.Input<M, R>;
   /** 640 by default. Numbers are pixels. */
@@ -285,7 +257,10 @@ export interface CommandPaletteOptions<
   readonly key?: string | undefined;
   /** The kit `Dialog`'s props. */
   readonly props: KitDialog.DialogProps;
-  readonly items: readonly CommandPaletteItem[];
+  /** The commands, which the text filters by label; `search` replaces them. */
+  readonly items?: readonly CommandPaletteItem[] | undefined;
+  /** Turns on a search the app answers; see `searchCombobox.ts`. */
+  readonly search?: Search | undefined;
   readonly onEmit: {
     /** The kit `Dialog`'s: Escape or a press outside. */
     readonly RequestedClose: (
@@ -296,6 +271,13 @@ export interface CommandPaletteOptions<
     ) => M | undefined;
     /** A command was picked. No `RequestedClose` follows, so close here too. */
     readonly Picked: (event: { readonly value: string }) => M | undefined;
+    /** With `search`: asks for what matches `query`, "" as the palette opens. */
+    readonly Queried?:
+      | ((event: {
+          readonly id: number;
+          readonly query: string;
+        }) => M | undefined)
+      | undefined;
   };
 }
 
@@ -311,13 +293,10 @@ export const CommandPaletteOmittedProps = {
   },
   searchSource: {
     rule: "kit-owns-it",
-    reason: "`items`, which the kit's `contains` matcher filters.",
+    reason:
+      "`items`, which the kit's `contains` matcher filters, or `search`, which the app answers.",
   },
   onValueChange: { rule: "kit-owns-it", reason: "The kit's `Picked`." },
-  value: {
-    rule: "out-of-scope",
-    reason: "Picker mode; a command is run, not selected.",
-  },
   input: {
     rule: "react-runtime",
     reason: "A React slot; `placeholder` sets what its default draws.",
@@ -327,19 +306,7 @@ export const CommandPaletteOmittedProps = {
     reason:
       "A React render function; an item draws its `icon`, `label` and `shortcut`.",
   },
-  emptyBootstrapText: {
-    rule: "out-of-scope",
-    reason: "For a source with nothing to show before a search.",
-  },
 } satisfies OmittedProps;
-
-/** Astryx's order: each group where its first item is, then the ungrouped. */
-const inGroupOrder = (items: readonly CommandPaletteItem[]) => {
-  const groups = Map.groupBy(items, ({ group }) => group);
-  const ungrouped = groups.get(undefined) ?? [];
-  groups.delete(undefined);
-  return [...groups.values(), ungrouped].flat();
-};
 
 const searchField = <M>(
   h: Html.H<M>,
@@ -360,15 +327,24 @@ const searchField = <M>(
     ])
       .attr("enterkeyhint", "search")
       .attr("aria-label", "Search commands")
+      .attr("aria-busy", combobox.isBusy ? "true" : undefined)
       .attr("placeholder", placeholder ?? "Search…"),
+    combobox.isBusy &&
+      withStyleX(elementOf(h, "span"), inputStyles.end).children(
+        withStyleX(elementOf(h, "span"), inputStyles.icon).children(
+          searchSpinner(h),
+        ),
+      ),
   );
 
 const commandRow = <M>(
   h: Html.H<M>,
   combobox: PaletteParts<M>,
-  item: CommandPaletteItem,
+  item: SearchItem,
+  value: string | null | undefined,
 ) => {
   const isHighlighted = combobox.highlighted === item.value;
+  const isSelected = value === item.value;
   const isDisabled = item.disabled === true;
   return withStyleX(
     withThemeProps(
@@ -376,6 +352,7 @@ const commandRow = <M>(
       "command-palette-item",
       {
         highlighted: isHighlighted ? "highlighted" : undefined,
+        selected: isSelected ? "selected" : undefined,
         disabled: isDisabled ? "disabled" : undefined,
       },
     ),
@@ -383,6 +360,7 @@ const commandRow = <M>(
       itemStyles.item,
       !isDisabled && interactionOverlayStyles.backgroundColor,
       isHighlighted && itemStyles.highlighted,
+      isSelected && itemStyles.selected,
       isDisabled && itemStyles.disabled,
     ],
   ).children(
@@ -394,17 +372,47 @@ const commandRow = <M>(
   );
 };
 
+const emptyTextOf = <M>(
+  { note, error }: PaletteParts<M>,
+  options: Pick<
+    CommandPaletteLookProps<M>,
+    "emptySearchText" | "emptyBootstrapText"
+  >,
+) => {
+  switch (note) {
+    case "blank": {
+      return undefined;
+    }
+    case "searching": {
+      return SEARCHING;
+    }
+    case "failed": {
+      return error;
+    }
+    case "untyped": {
+      return options.emptyBootstrapText ?? "Type to search";
+    }
+    case "none": {
+      return options.emptySearchText ?? "No results";
+    }
+  }
+};
+
 const results = <M>(
   h: Html.H<M>,
   combobox: PaletteParts<M>,
-  items: readonly CommandPaletteItem[],
-  emptySearchText: string | undefined,
+  options: Pick<
+    CommandPaletteOptions<M>,
+    "value" | "emptySearchText" | "emptyBootstrapText"
+  >,
 ) => {
-  const byValue = new Map(items.map((item) => [item.value, item]));
+  const byValue = new Map(combobox.listed.map((item) => [item.value, item]));
   const rows = (shown: readonly KitCombobox.ComboboxItem[]) =>
-    shown.map(({ value, label }) =>
-      commandRow(h, combobox, byValue.get(value) ?? { value, label }),
+    shown.map((item) =>
+      commandRow(h, combobox, byValue.get(item.value) ?? item, options.value),
     );
+  const emptyText = emptyTextOf(combobox, options);
+  const count = combobox.items.length;
   return [
     withStyleX(
       withThemeProps(
@@ -449,13 +457,20 @@ const results = <M>(
     combobox
       .empty(elementOf(h, "div").key("empty"))
       .children(
-        withStyleX(elementOf(h, "div"), listStyles.list).children(
-          withStyleX(
-            withThemeProps(elementOf(h, "div"), "command-palette-empty", {}),
-            listStyles.empty,
-          ).children(emptySearchText ?? "No results"),
-        ),
+        emptyText !== undefined &&
+          withStyleX(elementOf(h, "div"), listStyles.list).children(
+            withStyleX(
+              withThemeProps(elementOf(h, "div"), "command-palette-empty", {}),
+              listStyles.empty,
+            ).children(emptyText),
+          ),
       ),
+    withStyleX(
+      combobox.status(elementOf(h, "div").key("status")),
+      visuallyHiddenStyles.visuallyHidden,
+    ).children(
+      combobox.note === "none" && count > 0 ? resultCount(count) : undefined,
+    ),
   ];
 };
 
@@ -472,9 +487,8 @@ const hint = <M>(h: Html.H<M>, keys: readonly string[], text: string) =>
 export const CommandPalette = <M, R = never>(
   h: Html.H<M>,
   options: CommandPaletteOptions<M, R>,
-): View.Child<M, Types.NoInfer<R>> => {
-  const items = inGroupOrder(options.items);
-  return Dialog<M, R>(
+): View.Child<M, Types.NoInfer<R>> =>
+  Dialog<M, R>(
     h,
     {
       key: options.key,
@@ -492,16 +506,26 @@ export const CommandPalette = <M, R = never>(
       },
     },
     (dialog) =>
-      HeldPalette<M, R>(h, {
+      SearchCombobox<M, R>(h, {
         props: {
-          items: items.map(({ value, label, group, disabled }) => ({
-            value,
-            label,
-            group,
-            disabled,
-          })),
+          inline: true,
+          autoHighlight: true,
+          openOnInputClick: false,
+          value: options.value,
+          items: options.items ?? [],
+          search: options.search,
+          openingQuery: "",
+          ungrouped: "last",
         },
-        onEmit: { Picked: options.onEmit.Picked },
+        onEmit: {
+          Picked: ({ value }) =>
+            typeof value === "string"
+              ? options.onEmit.Picked({ value })
+              : undefined,
+          RequestedInputValue: () => undefined,
+          ChangedOpen: () => undefined,
+          Queried: options.onEmit.Queried ?? (() => undefined),
+        },
         view: (combobox) =>
           Layout(h, {
             header: LayoutHeader(
@@ -510,7 +534,7 @@ export const CommandPalette = <M, R = never>(
               searchField(h, dialog, combobox, options.placeholder),
             ),
             content: LayoutContent(h, { padding: 0 }).children(
-              results(h, combobox, items, options.emptySearchText),
+              results(h, combobox, options),
             ),
             footer: LayoutFooter(
               h,
@@ -533,4 +557,3 @@ export const CommandPalette = <M, R = never>(
           }),
       }),
   );
-};

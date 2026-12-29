@@ -107,6 +107,22 @@ export const cases: readonly Case[] = [
     state: press("z"),
   },
   {
+    id: "command-palette-empty-bootstrap",
+    width: 480,
+    node: palette({ items: [], emptyBootstrapText: "Type a file's name" }),
+  },
+  {
+    id: "command-palette-value",
+    width: 480,
+    node: palette({ value: "settings" }),
+  },
+  {
+    id: "command-palette-value-highlighted",
+    width: 480,
+    node: palette({ value: "home" }),
+    state: press("Home"),
+  },
+  {
     id: "command-palette-item-hover",
     width: 480,
     node: palette(),

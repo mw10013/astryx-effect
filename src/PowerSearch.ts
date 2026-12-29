@@ -194,7 +194,7 @@ export const PowerSearchOmittedProps = {
   tokenOverflowBehavior: {
     rule: "out-of-scope",
     reason:
-      "`Tokenizer` leaves it out: summarizing tokens measures the row; the tokens wrap.",
+      "The filter editor takes the focus, which would fold away the token it edits; the tokens wrap.",
   },
 } satisfies OmittedProps;
 

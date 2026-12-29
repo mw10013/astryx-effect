@@ -13,8 +13,13 @@
  * `effect/ui/kit/Combobox` document it. The port holds only whether the list
  * shows and the search's text, which it passes on.
  *
- * Left out: option actions; the bottom sheet; `statusVariant: 'tooltip'`, which hides the status message
- * behind hover and focus; use `attached` or `detached` (#146).
+ * Differs: an option's `action` is data, and the list is then the kit's
+ * `Combobox` with `grid`, which reaches it with ArrowRight. The kit's `Select`
+ * has no grid, so such a list always has the search row, and a press on an
+ * action clears its text, as a pick does.
+ *
+ * Left out: the bottom sheet; `statusVariant: 'tooltip'`, which hides the
+ * status message behind hover and focus; use `attached` or `detached` (#146).
  */
 
 import { layerAnimations } from "@astryxdesign/core/Layer/layerAnimations.stylex";
@@ -22,6 +27,7 @@ import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
 import {
   borderVars,
   colorVars,
+  focusVars,
   fontWeightVars,
   radiusVars,
   sizeVars,
@@ -49,6 +55,7 @@ import {
 } from "./fieldParts.ts";
 import type { Glyph } from "./glyph.ts";
 import { Icon } from "./Icon.ts";
+import { IconButton } from "./IconButton.ts";
 import type { IconName } from "./icons.ts";
 import type { InputGroupMember } from "./inputGroupMember.ts";
 import {
@@ -61,14 +68,19 @@ import {
 } from "./internal.ts";
 import { LOCALE } from "./locale.ts";
 import { popoverPositionerStyles, popoverStyles } from "./Popover.ts";
+import { SearchIcon } from "./searchCombobox.ts";
 import {
+  actionedValues,
+  actionValue,
   everyEvent,
   type HeldSelectorParts,
   kitItemsOf,
   makeHeldSelector,
+  optionsOf,
   selectorBoxStyles,
   selectorHighlight,
   selectorIndicator,
+  selectorListStyles,
   type SelectorOnEmit,
   selectorOpenStyles,
   selectorPropsFields,
@@ -85,14 +97,24 @@ export type MultiSelectorTriggerDisplay = "count" | "labels" | "badges";
 export type MultiSelectorIndicatorPosition = "start" | "end";
 export type MultiSelectorStatusType = FieldStatusType;
 
+/** A button at the end of an option's row; a press emits `PressedAction`. */
+export const MultiSelectorAction = Schema.Struct({
+  /** Names the button, the option included, such as "Edit Wool". */
+  label: Schema.String,
+  icon: SearchIcon,
+});
+export type MultiSelectorAction = typeof MultiSelectorAction.Type;
+
 /**
  * One option: the value it selects, the label drawn and searched (the value
- * when left out), and whether it can be picked.
+ * when left out), whether it can be picked, and a button beside it, which
+ * works on a disabled option too.
  */
 export const MultiSelectorOptionData = Schema.Struct({
   value: Schema.String,
   label: Schema.optional(Schema.String),
   disabled: Schema.optional(Schema.Boolean),
+  action: Schema.optional(MultiSelectorAction),
 });
 export type MultiSelectorOptionData = typeof MultiSelectorOptionData.Type;
 
@@ -257,6 +279,27 @@ const styles = stylex.create({
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
   },
+  optionCell: {
+    display: "flex",
+    alignItems: "center",
+    gap: spacingVars["--spacing-2"],
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 0,
+    alignSelf: "stretch",
+  },
+  actionCell: {
+    display: "flex",
+    alignItems: "center",
+    flexShrink: 0,
+    borderRadius: radiusVars["--radius-element"],
+  },
+  actionCellActive: {
+    outlineWidth: focusVars["--focus-outline-width"],
+    outlineStyle: focusVars["--focus-outline-style"],
+    outlineColor: focusVars["--focus-outline-color"],
+    outlineOffset: focusVars["--focus-outline-offset"],
+  },
 });
 
 // Copied from Astryx 0.7.35 `MultiSelector/MultiSelector.tsx`.
@@ -303,7 +346,10 @@ const rowStyles = stylex.create({
 export const MultiSelectorProps = Schema.Struct(selectorPropsFields);
 export type MultiSelectorProps = typeof MultiSelectorProps.Type;
 
-/** The kit's `Picked`, and with `hasSearch` its `RequestedInputValue`. */
+/**
+ * The kit's `Picked`, with `hasSearch` its `RequestedInputValue`,
+ * `ChangedOpen` as the list opens and closes, and `PressedAction`.
+ */
 export { SelectorEvents as MultiSelectorEvents } from "./selectorParts.ts";
 
 const HeldMultiSelector = makeHeldSelector("AstryxMultiSelector", true);
@@ -347,6 +393,8 @@ export interface MultiSelectorLookProps extends FieldLookProps {
   readonly isLoading?: boolean | undefined;
   /** A button in the box that clears the selection. */
   readonly hasClear?: boolean | undefined;
+  /** Shows the list from the start, unless disabled or read-only. */
+  readonly isDefaultOpen?: boolean | undefined;
 }
 
 export interface MultiSelectorOptions<M> extends MultiSelectorLookProps {
@@ -359,7 +407,10 @@ export interface MultiSelectorOptions<M> extends MultiSelectorLookProps {
   readonly props: MultiSelectorProps & {
     readonly invalid?: boolean | undefined;
   };
-  /** The kit's `Picked`, and with `hasSearch` its `RequestedInputValue`. */
+  /**
+   * The kit's `Picked`, with `hasSearch` its `RequestedInputValue`,
+   * `ChangedOpen` as the list opens and closes, and `PressedAction`.
+   */
   readonly onEmit?: SelectorOnEmit<M> | undefined;
   /** The kit's error part while `props.invalid`; "Invalid value", hidden, when left out. */
   readonly error?: string | undefined;
@@ -410,19 +461,14 @@ export const MultiSelectorOmittedProps = {
     rule: "out-of-scope",
     reason: "The bottom sheet; the kit's popup is the one presentation.",
   },
-  isDefaultOpen: {
-    rule: "out-of-scope",
-    reason: "No selector in the app opens before it is pressed.",
-  },
   renderTrigger: {
     rule: "react-runtime",
     reason: "A React render function for the control the list hangs off.",
   },
   handleRef: sharedOmissions.ref,
   onOpenChange: {
-    rule: "out-of-scope",
-    reason:
-      "Whether the list shows is the selector's own; no caller in the app reads it.",
+    rule: "kit-owns-it",
+    reason: "The `ChangedOpen` event.",
   },
   onClick: {
     rule: "kit-owns-it",
@@ -522,6 +568,7 @@ const optionRow = <M>(
   parts: HeldSelectorParts,
   chosen: ReadonlySet<string>,
   item: KitCombobox.ComboboxItem,
+  action: MultiSelectorAction | undefined,
 ) => {
   const size = options.size ?? "md";
   const isEnd = options.indicatorPosition === "end";
@@ -540,14 +587,56 @@ const optionRow = <M>(
           checkboxBox(h, box, h.button, size === "lg" ? "md" : size),
       }),
     );
+  const { row, isGrid } = parts;
+  const own = parts.actions.find(
+    ({ value }) => value === actionValue(item.value),
+  );
+  const isActionHighlighted =
+    own !== undefined && parts.highlighted === own.value;
+  const option = parts.item({
+    element: elementOf(h, "div"),
+    value: item.value,
+  });
+  const content = [
+    !isEnd && checkbox,
+    withStyleX(elementOf(h, "span"), styles.itemLabel).children(item.label),
+    isEnd && checkbox,
+  ];
+  const actionCell = () => {
+    const cell = withStyleX(elementOf(h, "div"), [
+      styles.actionCell,
+      isActionHighlighted &&
+        parts.isSearchKeyHighlight &&
+        styles.actionCellActive,
+    ]);
+    return (
+      own === undefined
+        ? cell.attr("role", "gridcell")
+        : parts
+            .item({ element: cell, value: own.value })
+            .attr("aria-selected", undefined)
+    ).children(
+      action !== undefined &&
+        IconButton(h, {
+          label: action.label,
+          icon: Icon(h, { icon: action.icon, size: "sm" }) ?? "",
+          variant: "ghost",
+          size: "sm",
+        }).attr("tabindex", "-1"),
+    );
+  };
   return withStyleX(
     withThemeProps(
-      parts.item({ element: elementOf(h, "div"), value: item.value }),
+      isGrid && row !== undefined
+        ? row(elementOf(h, "div").key(`row-${item.value}`))
+        : option,
       "multi-selector-option",
       {
         size,
         highlighted:
-          parts.highlighted === item.value ? "highlighted" : undefined,
+          parts.highlighted === item.value || isActionHighlighted
+            ? "highlighted"
+            : undefined,
         selected: isSelected ? "selected" : undefined,
         disabled: isDisabled ? "disabled" : undefined,
       },
@@ -556,12 +645,13 @@ const optionRow = <M>(
       styles.item,
       itemSizeStyles[size],
       selectorHighlight(parts, item.value),
+      isActionHighlighted && selectorListStyles.itemHighlighted,
       isDisabled && styles.itemDisabled,
     ],
   ).children(
-    !isEnd && checkbox,
-    withStyleX(elementOf(h, "span"), styles.itemLabel).children(item.label),
-    isEnd && checkbox,
+    isGrid
+      ? [withStyleX(option, styles.optionCell).children(content), actionCell()]
+      : content,
   );
 };
 
@@ -579,10 +669,14 @@ export const MultiSelector = <M>(
   const size = options.size ?? group?.size ?? "md";
   const variant = options.variant ?? "input";
   const isInput = variant === "input";
-  const hasSearch = options.hasSearch === true;
+  const actioned = actionedValues(options.options);
+  const hasSearch = options.hasSearch === true || actioned.length > 0;
   const { invalid, ...props } = options.props;
   const { isRequired } = resolveOptionality(options);
   const items = kitItemsOf(options.options);
+  const actions = new Map(
+    optionsOf(options.options).map(({ value, action }) => [value, action]),
+  );
   const labels = new Map(items.map(({ value, label }) => [value, label]));
   const selected = [props.value ?? []].flat().map((value) => ({
     value,
@@ -602,7 +696,8 @@ export const MultiSelector = <M>(
       alignItemWithTrigger: false,
       hasSearch,
       hasClear: options.hasClear === true,
-      isDefaultOpen: false,
+      isDefaultOpen: options.isDefaultOpen === true,
+      actioned,
     },
     onEmit: everyEvent(options.onEmit),
     view: (parts) =>
@@ -647,7 +742,15 @@ export const MultiSelector = <M>(
               selectorRows(h, parts, {
                 name: "multi-selector",
                 listed: options.options,
-                row: (item) => optionRow(h, options, parts, chosen, item),
+                row: (item) =>
+                  optionRow(
+                    h,
+                    options,
+                    parts,
+                    chosen,
+                    item,
+                    actions.get(item.value),
+                  ),
                 emptyText: options.emptyText ?? "No options",
                 emptySearchText: options.emptySearchText ?? "No results found",
                 isLoading: options.isLoading === true,

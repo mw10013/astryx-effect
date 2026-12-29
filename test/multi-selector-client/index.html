@@ -41,6 +41,8 @@
       const Message = UiSchema.TaggedEnum({
         Picked: { value: Combobox.ComboboxValue },
         ChangedText: { text: Schema.String },
+        ChangedOpen: { open: Schema.Boolean },
+        PressedAction: { value: Schema.String },
       });
 
       const Page = Html.component({
@@ -48,12 +50,17 @@
         model: Schema.Struct({
           tags: Combobox.ComboboxValue,
           text: Schema.String,
+          log: Schema.Array(Schema.String),
         }),
         message: Message,
       }).make({
-        init: () => ({ tags: [], text: "" }),
+        init: () => ({ tags: [], text: "", log: [] }),
         update: {
           Picked: ($, { value }) => $.evolve({ tags: () => value }),
+          ChangedOpen: ($, { open }) =>
+            $.evolve({ log: (log) => [...log, open ? "open" : "closed"] }),
+          PressedAction: ($, { value }) =>
+            $.evolve({ log: (log) => [...log, `edit ${value}`] }),
           ChangedText: ($, { text }) => $.evolve({ text: () => text }),
         },
         view: (h, model) => {
@@ -73,6 +80,14 @@
                   Message.ChangedText({ text: inputValue }),
               },
             });
+          if (location.hash === "#open")
+            return MultiSelector(h, {
+              label: "Open tags",
+              options: OPTIONS,
+              isDefaultOpen: true,
+              props: { value: model.tags },
+              onEmit: { Picked: ({ value }) => Message.Picked({ value }) },
+            });
           return h.div.children(
             h.form.children(
               selector("Tags", false, { name: "tags" }),
@@ -81,6 +96,31 @@
             selector("Ghost tags", true, {}, "ghost"),
             selector("Read-only tags", false, { readOnly: true }),
             selector("Read-only searched tags", true, { readOnly: true }),
+            MultiSelector(h, {
+              key: "actions",
+              label: "Editable tags",
+              options: [
+                {
+                  value: "sale",
+                  label: "Sale",
+                  action: { label: "Edit Sale", icon: "wrench" },
+                },
+                { value: "new", label: "New arrival" },
+                {
+                  value: "rare",
+                  label: "Rare",
+                  disabled: true,
+                  action: { label: "Edit Rare", icon: "wrench" },
+                },
+              ],
+              props: { value: model.tags },
+              onEmit: {
+                Picked: ({ value }) => Message.Picked({ value }),
+                ChangedOpen: ({ open }) => Message.ChangedOpen({ open }),
+                PressedAction: ({ value }) => Message.PressedAction({ value }),
+              },
+            }),
+            h.output.attr("id", "log").children(`log=${model.log.join(",")}`),
             h.output
               .attr("id", "tags")
               .children(`tags=${model.tags.join(",")}`),

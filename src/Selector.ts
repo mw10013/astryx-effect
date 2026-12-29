@@ -438,7 +438,10 @@ export interface SelectorOptions<M> extends SelectorLookProps<M> {
     readonly items: readonly SelectorListed<SelectorOptionData>[];
     readonly invalid?: boolean | undefined;
   };
-  /** The kit's `Picked`, and with `hasSearch` its `RequestedInputValue`. */
+  /**
+   * The kit's `Picked`, with `hasSearch` its `RequestedInputValue`, and
+   * `ChangedOpen` as the list opens and closes.
+   */
   readonly onEmit?: SelectorOnEmit<M> | undefined;
   /** The kit's error part while `props.invalid`; "Invalid value", hidden, when left out. */
   readonly error?: string | undefined;
