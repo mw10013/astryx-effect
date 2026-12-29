@@ -100,6 +100,11 @@ export const cases: readonly Case[] = [
     width: 960,
     node: panelRoom(megaMenu({ featured: FEATURED })),
     state: { pointer: { x: 60, y: 24 }, opensPopover: true },
+    expectedDiff: {
+      reason:
+        "Linux Chromium rasterizes a few glyph edges differently in the popup",
+      linuxMaxPixels: 36,
+    },
   },
   {
     // Descriptions long enough for the panel's widest, a whole 960px, since
@@ -114,6 +119,11 @@ export const cases: readonly Case[] = [
       300,
     ),
     state: { pointer: { x: 550, y: 24 }, opensPopover: true },
+    expectedDiff: {
+      reason:
+        "Linux Chromium rounds the centered popup text at a fractional pixel",
+      linuxMaxPixels: 469,
+    },
   },
   {
     id: "top-nav-mega-menu-item-focus-visible",

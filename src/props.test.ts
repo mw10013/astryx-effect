@@ -403,7 +403,7 @@ const PORTS = [
     file: "TopNavItem.ts",
     args: "unknown",
     // Astryx's item reads its TopNav's render mode from context.
-    unlisted: ["xstyle", "renderMode"],
+    unlisted: ["xstyle", "renderMode", "onPress"],
   },
   {
     name: "TopNav",
@@ -659,8 +659,23 @@ const PORTS = [
     file: "ResizeHandle.ts",
     lookProps: "ResizeHandleLookProps",
     args: "unknown",
+    unlisted: ["aria-controls"],
   },
   { name: "AppShell", file: "AppShell.ts", args: "unknown" },
+  {
+    name: "MobileNav",
+    file: "MobileNav.ts",
+    args: "unknown",
+    lookProps: "MobileNavLookProps",
+    narrowed: { side: "'start' | 'end'" },
+    unlisted: ["data-testid"],
+  },
+  {
+    name: "MobileNavToggle",
+    file: "MobileNavToggle.ts",
+    args: "unknown",
+    unlisted: ["trigger", "xstyle", "data-testid"],
+  },
   {
     name: "SideNav",
     file: "SideNav.ts",
@@ -788,7 +803,7 @@ const PORTS = [
     file: "TopNavMegaMenuItem.ts",
     args: "unknown",
     // Astryx's item reads its panel from context.
-    unlisted: ["xstyle", "panel"],
+    unlisted: ["xstyle", "panel", "onPress"],
   },
   {
     name: "TopNavMegaMenuFeaturedCard",

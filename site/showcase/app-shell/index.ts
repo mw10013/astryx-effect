@@ -6,6 +6,19 @@ export const showcase: ShowcasePage = {
     "The page's frame: a skip link, a header for the top nav and announcements, a side nav, and the main region. This site is drawn in one.",
   examples: [
     {
+      id: "custom-mobile-navigation",
+      title: "Custom mobile navigation",
+      description:
+        "At widths below 1024px, the menu in the main region opens a drawer with its own heading and links.",
+      file: "AppShellCustomMobileNav",
+    },
+    {
+      id: "focus-mode",
+      title: "Focus mode",
+      description: "Hide both navigation regions while keeping them mounted.",
+      file: "AppShellFocusMode",
+    },
+    {
       id: "top-nav",
       title: "Top nav",
       description:

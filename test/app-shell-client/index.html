@@ -13,6 +13,8 @@
       import * as UiSchema from "effect/ui/UiSchema";
 
       import { AppShell } from "../../src/AppShell.ts";
+      import { MobileNav } from "../../src/MobileNav.ts";
+      import { MobileNavToggle } from "../../src/MobileNavToggle.ts";
       import { SideNav } from "../../src/SideNav.ts";
       import { SideNavItem } from "../../src/SideNavItem.ts";
       import { TopNav } from "../../src/TopNav.ts";
@@ -28,16 +30,21 @@
         RequestedOpenNav: {},
         RequestedCloseNav: {},
         PickedPage: {},
+        ToggleFocus: {},
       });
       const Shell = Html.component({
         name: "Shell",
-        model: Schema.Struct({ isNavOpen: Schema.Boolean }),
+        model: Schema.Struct({
+          isNavOpen: Schema.Boolean,
+          isFocused: Schema.Boolean,
+        }),
         message: ShellMessage,
       }).make({
-        init: () => ({ isNavOpen: false }),
+        init: () => ({ isNavOpen: false, isFocused: false }),
         update: {
           RequestedOpenNav: ($) => $.evolve({ isNavOpen: true }),
           RequestedCloseNav: ($) => $.evolve({ isNavOpen: false }),
+          ToggleFocus: ($) => $.evolve({ isFocused: !$.model.isFocused }),
           PickedPage: ($) => $.evolve({ isNavOpen: false }),
         },
         view: (h, model) => {
@@ -46,7 +53,30 @@
             renderMode?.startsWith("drawer")
               ? undefined
               : h.div.children("Acme");
+          const nav = {
+            props: { open: model.isNavOpen },
+            onEmit: {
+              RequestedOpen: () => ShellMessage.RequestedOpenNav(),
+              RequestedClose: () => ShellMessage.RequestedCloseNav(),
+            },
+          };
+          if (search.has("standalone"))
+            return MobileNav(h, {
+              ...nav,
+              onEmit: {
+                ...nav.onEmit,
+                Settled: () => undefined,
+                Snapped: () => undefined,
+              },
+              side: "start",
+              width: 260,
+              header: "Teams",
+              children: h.a.attr("href", "#eng").children("Engineering"),
+              renderTrigger: (trigger) =>
+                MobileNavToggle(h, { trigger, label: "Choose a team" }),
+            });
           return AppShell(h, {
+            hiddenRegions: model.isFocused ? ["topNav", "sideNav"] : [],
             topNav:
               form === "content"
                 ? bar("default")
@@ -64,7 +94,15 @@
                           }).on("click", ShellMessage.PickedPage()),
                           endContent: "ada@example.com",
                         })
-                    : undefined,
+                    : form === "action"
+                      ? TopNav(h, {
+                          heading: "Acme",
+                          endContent: TopNavItem(h, {
+                            label: "Focus mode",
+                            onPress: ShellMessage.ToggleFocus(),
+                          }),
+                        })
+                      : undefined,
             sideNav: hasSideNav
               ? (renderMode) =>
                   SideNav(h, {
@@ -75,14 +113,28 @@
                     }),
                   })
               : undefined,
-            mobileNav: {
-              props: { open: model.isNavOpen },
-              onEmit: {
-                RequestedOpen: () => ShellMessage.RequestedOpenNav(),
-                RequestedClose: () => ShellMessage.RequestedCloseNav(),
-              },
-            },
-            children: "Main",
+            mobileNav: search.has("custom")
+              ? {
+                  ...nav,
+                  breakpoint: 900,
+                  hasToggle: search.has("defaultToggle"),
+                  header: "Workspace",
+                  content: h.a.attr("href", "#files").children("Shared files"),
+                  renderMain: search.has("defaultToggle")
+                    ? undefined
+                    : (trigger, children) =>
+                        h.div.children(
+                          children,
+                          MobileNavToggle(h, {
+                            trigger,
+                            label: "Open workspace",
+                          }),
+                        ),
+                }
+              : nav,
+            children: h.button
+              .on("click", ShellMessage.ToggleFocus())
+              .children("Main"),
           });
         },
       });

@@ -445,6 +445,12 @@ export const cases: readonly Case[] = [
     node: sideNav({ width: 320 }, ...rows()),
   },
   {
+    id: "side-nav-resize-handle-hover",
+    width: 400,
+    node: sideNav({ width: 320 }, ...rows()),
+    state: { pointer: { x: 312, y: 64 } },
+  },
+  {
     id: "side-nav-resizable-collapsed",
     width: 400,
     node: sideNav({ width: 320, isCollapsed: true }, ...rows()),

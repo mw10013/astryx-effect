@@ -7,8 +7,7 @@
  * With the mega menu's `panel` it closes the panel on a pick, and draws as a
  * drawer row in `AppShell`'s phone drawer.
  *
- * Left out: an item with no `href`, which Astryx draws as a button or as
- * plain text; the touch press.
+ * Actions use a native button. Left out: an inert tile and the touch press.
  */
 
 import { navItemStyles } from "@astryxdesign/core/NavItem/navItemStyles.stylex";
@@ -39,6 +38,12 @@ import type { TopNavMegaMenuPanel } from "./TopNavMegaMenu.ts";
 
 // Copied from Astryx 0.7.35 `TopNav/TopNavMegaMenuItem.tsx`.
 const styles = stylex.create({
+  button: {
+    appearance: "none",
+    borderWidth: 0,
+    textAlign: "start",
+    backgroundColor: "transparent",
+  },
   desktop: {
     display: "flex",
     alignItems: "flex-start",
@@ -124,7 +129,8 @@ const styles = stylex.create({
 
 export interface TopNavMegaMenuItemProps<M, R = never> {
   readonly title: string;
-  readonly href: string;
+  readonly href?: string | undefined;
+  readonly onPress?: M | undefined;
   /** A line below the title. */
   readonly description?: string | undefined;
   /** Drawn in the tile before the title, typically an `Icon`. */
@@ -145,60 +151,85 @@ export const TopNavMegaMenuItemOmittedProps = {
   },
   onClick: {
     rule: "kit-owns-it",
-    reason: "A click handler goes on the returned builder.",
+    reason: "Actions take onPress. Link handlers can use the returned builder.",
   },
 } satisfies OmittedProps;
 
-/** A link in a mega menu's panel. Returns the `<a>`'s builder. */
-export const TopNavMegaMenuItem = <M, R = never>(
+export function TopNavMegaMenuItem<M, R = never>(
+  h: Html.H<M>,
+  props: TopNavMegaMenuItemProps<M, R> & {
+    readonly onPress: M;
+    readonly href?: undefined;
+  },
+): ElementOf<M, "button", R>;
+export function TopNavMegaMenuItem<M, R = never>(
+  h: Html.H<M>,
+  props: TopNavMegaMenuItemProps<M, R> & { readonly href: string },
+): ElementOf<M, "a", R>;
+export function TopNavMegaMenuItem<M, R = never>(
   h: Html.H<M>,
   props: TopNavMegaMenuItemProps<M, R>,
-): ElementOf<M, "a", R> => {
+): ElementOf<M, "a", R> | ElementOf<M, "button", R>;
+export function TopNavMegaMenuItem<M, R = never>(
+  h: Html.H<M>,
+  props: TopNavMegaMenuItemProps<M, R>,
+): ElementOf<M, "a", R> | ElementOf<M, "button", R> {
   const { panel } = props;
   const isDrawerRow = panel?.renderMode === "drawer-content";
-  const base = elementOf(h, "a").attr("href", props.href);
-  const link =
-    panel?.link?.({
-      element: base,
-      closeOnClick: props.hasCloseOnSelect !== false,
-    }) ?? base;
   const hasDescription =
     props.description !== undefined && props.description !== "";
-  return withStyleX(
-    withThemeProps(link, "top-nav-mega-menu-item", {
-      mode: isDrawerRow ? "drawer" : undefined,
-    }),
-    [
-      focusOutlineStyles.focusVisible,
-      isDrawerRow ? navItemStyles.item : styles.desktop,
-      interactionOverlayStyles.backgroundColor,
-      isDrawerRow && styles.drawerItem,
-      props.xstyle,
-    ],
-  ).children(
-    isRenderable(props.icon)
-      ? withStyleX(
-          elementOf(h, "div"),
-          isDrawerRow ? styles.drawerItemIcon : styles.desktopIcon,
-        ).children(props.icon)
-      : null,
+  const look = <T extends "a" | "button">(element: ElementOf<M, T>) =>
     withStyleX(
-      elementOf(h, "div"),
-      isDrawerRow ? styles.drawerItemContent : styles.desktopContent,
+      withThemeProps(element, "top-nav-mega-menu-item", {
+        mode: isDrawerRow ? "drawer" : undefined,
+      }),
+      [
+        element.tag === "button" && styles.button,
+        focusOutlineStyles.focusVisible,
+        isDrawerRow ? navItemStyles.item : styles.desktop,
+        interactionOverlayStyles.backgroundColor,
+        isDrawerRow && styles.drawerItem,
+        props.xstyle,
+      ],
     ).children(
-      isDrawerRow
-        ? props.title
-        : withStyleX(elementOf(h, "span"), styles.desktopTitle).children(
-            props.title,
-          ),
-      hasDescription
+      isRenderable(props.icon)
         ? withStyleX(
-            elementOf(h, "span"),
-            isDrawerRow
-              ? styles.drawerItemDescription
-              : styles.desktopDescription,
-          ).children(props.description)
+            elementOf(h, "div"),
+            isDrawerRow ? styles.drawerItemIcon : styles.desktopIcon,
+          ).children(props.icon)
         : null,
-    ),
+      withStyleX(
+        elementOf(h, "div"),
+        isDrawerRow ? styles.drawerItemContent : styles.desktopContent,
+      ).children(
+        isDrawerRow
+          ? props.title
+          : withStyleX(elementOf(h, "span"), styles.desktopTitle).children(
+              props.title,
+            ),
+        hasDescription
+          ? withStyleX(
+              elementOf(h, "span"),
+              isDrawerRow
+                ? styles.drawerItemDescription
+                : styles.desktopDescription,
+            ).children(props.description)
+          : null,
+      ),
+    );
+  if (props.href !== undefined || props.onPress === undefined) {
+    const link = elementOf(h, "a").attr("href", props.href);
+    return look(
+      panel?.link?.({
+        element: link,
+        closeOnClick: props.hasCloseOnSelect !== false,
+      }) ?? link,
+    );
+  }
+  const button = h.button.attr("type", "button").on("click", props.onPress);
+  return look(
+    props.hasCloseOnSelect === false
+      ? button
+      : (panel?.action?.(button) ?? button),
   );
-};
+}

@@ -84,3 +84,36 @@ describe("TopNavMegaMenu", () => {
     assert.strictEqual(await page.getByRole("button").count(), 0);
   }, 60_000);
 });
+
+it("notifies the app when the popup or inline drawer section opens and closes", async () => {
+  for (const mode of ["default", "drawer-content"]) {
+    const { page, shop } = await openPage(`?renderMode=${mode}`);
+    await shop.press("Enter");
+    await page.getByText("Shop: open", { exact: true }).waitFor();
+    await shop.press("Enter");
+    await page.getByText("Shop: closed", { exact: true }).waitFor();
+  }
+}, 60_000);
+
+it("dispatches native actions and returns focus after closing the panel", async () => {
+  const { page, shop, shopPanel } = await openPage();
+  for (const [index, input] of ["Enter", "Space", "pointer"].entries()) {
+    await shop.press("Enter");
+    const action = shopPanel.getByRole("button", { name: "Run action" });
+    await (input === "pointer" ? action.click() : action.press(input));
+    await page
+      .getByText(`Actions: ${String(index + 1)}`, { exact: true })
+      .waitFor();
+    await shopPanel.waitFor({ state: "hidden" });
+    await page.waitForFunction(
+      () => document.activeElement?.textContent === "Shop",
+    );
+  }
+  await shop.press("Enter");
+  await shopPanel.getByRole("button", { name: "Open settings" }).press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Action settings" });
+  await dialog.waitFor();
+  await page.waitForFunction(
+    () => document.activeElement?.textContent === "Done",
+  );
+}, 60_000);
