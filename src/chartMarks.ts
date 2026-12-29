@@ -18,8 +18,10 @@
  * `formatValue` takes a `ValueFormat` from `chartFormat.ts`, where Astryx
  * takes a function. Left out: function-valued `color` (`ColorAccessor`), and
  * the development warnings for a `series` that names no such mark.
- * `streamGL` receives samples in Chart's `data` prop in place of the React
- * `handleRef`. Heatmap values are presented in the chart's data table.
+ * `streamGL` takes samples via Chart's `data` instead of Astryx's `handleRef`.
+ * The chart's data table includes the heatmap's x, y, and value keys.
+ * Overlapping dots paint in series order and hit ties pick the last painted,
+ * including when a static WebGL dot follows an interactive one.
  */
 
 import * as Schema from "effect/Schema";
@@ -104,7 +106,6 @@ export type DotGLInteractiveMark = typeof DotGLInteractiveMark.Type;
 
 export const HeatmapGLMark = Schema.TaggedStruct("heatmapGL", {
   key: Schema.String,
-  xKey: Schema.String,
   yKey: Schema.String,
   colorRange: Schema.Array(ChartColor),
   domain: Schema.optional(Schema.Tuple([Schema.Number, Schema.Number])),
@@ -143,6 +144,15 @@ const ReferenceLineStyle = {
   bandOpacity: Schema.optional(Schema.Number),
 };
 
+/** A reference at one x category or a range of categories or numbers. */
+const VerticalReferenceLineMark = Schema.TaggedStruct("referenceLine", {
+  x: Schema.Union([Schema.Number, Schema.String]),
+  x2: Schema.optional(Schema.Union([Schema.Number, Schema.String])),
+  y: Schema.optional(Schema.Never),
+  y2: Schema.optional(Schema.Never),
+  ...ReferenceLineStyle,
+});
+
 /**
  * A line across the plot at fixed values, or a shaded range between two. An
  * automatic axis range widens to include its values.
@@ -156,17 +166,7 @@ export const ReferenceLineMark = Schema.Union([
     x2: Schema.optional(Schema.Never),
     ...ReferenceLineStyle,
   }),
-  /**
-   * Vertical, at `x`, or a range from `x` to `x2`: a number on a numeric x
-   * axis, a category on a categorical one, where a range covers both whole.
-   */
-  Schema.TaggedStruct("referenceLine", {
-    x: Schema.Union([Schema.Number, Schema.String]),
-    x2: Schema.optional(Schema.Union([Schema.Number, Schema.String])),
-    y: Schema.optional(Schema.Never),
-    y2: Schema.optional(Schema.Never),
-    ...ReferenceLineStyle,
-  }),
+  VerticalReferenceLineMark,
 ]);
 export type ReferenceLineMark = typeof ReferenceLineMark.Type;
 
@@ -219,16 +219,16 @@ export const BandMark = Schema.Union([
 export type BandMark = typeof BandMark.Type;
 
 /** A mark that draws a series' values, with a palette slot and a legend item. */
-export const PrimaryMark = Schema.Union([
+const CartesianPrimaryMark = Schema.Union([
   LineMark,
   AreaMark,
   BarMark,
   DotMark,
   DotGLMark,
   DotGLInteractiveMark,
-  HeatmapGLMark,
   StreamGLMark,
 ]);
+export const PrimaryMark = Schema.Union([CartesianPrimaryMark, HeatmapGLMark]);
 export type PrimaryMark = typeof PrimaryMark.Type;
 
 /** An annotation beside the series: Astryx's `UTILITY_MARK_TYPES`. */
@@ -239,7 +239,12 @@ export const UtilityMark = Schema.Union([
 ]);
 export type UtilityMark = typeof UtilityMark.Type;
 
-export const Mark = Schema.Union([PrimaryMark, UtilityMark]);
+export const CartesianMark = Schema.Union([CartesianPrimaryMark, UtilityMark]);
+export const Mark = Schema.Union([CartesianMark, HeatmapGLMark]);
+export const HeatmapChartMark = Schema.Union([
+  HeatmapGLMark,
+  VerticalReferenceLineMark,
+]);
 export type Mark = typeof Mark.Type;
 
 export const isPrimaryMark = (mark: Mark): mark is PrimaryMark =>

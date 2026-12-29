@@ -1141,7 +1141,6 @@ export const cases: readonly Case[] = [
       height: 200,
       series: [
         heatmapGL({
-          xKey: "hour",
           yKey: "team",
           valueKey: "count",
           colorRange: ["#e3eaff", "#233e95"],

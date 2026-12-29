@@ -1,8 +1,18 @@
 import { assert, describe, it } from "@effect/vitest";
 
-import { packVertices, streamVertices } from "./chartGLGeometry.ts";
-import { layout } from "./chartLayout.ts";
-import { heatmapGL } from "./chartMarks.ts";
+import {
+  packVertices,
+  streamSamples,
+  streamVertices,
+} from "./chartGLGeometry.ts";
+import { eligibleDots, layout, pickPoint } from "./chartLayout.ts";
+import {
+  dotGL,
+  dotGLInteractive,
+  heatmapGL,
+  line,
+  streamGL,
+} from "./chartMarks.ts";
 
 describe("WebGL mark geometry", () => {
   it("tiles numeric category keys beneath their band centers", () => {
@@ -17,7 +27,6 @@ describe("WebGL mark geometry", () => {
         ],
         series: [
           heatmapGL({
-            xKey: "day",
             yKey: "shift",
             valueKey: "count",
             colorRange: ["#000", "#fff"],
@@ -33,8 +42,8 @@ describe("WebGL mark geometry", () => {
     assert.deepEqual(
       plot.series[0]?._tag === "heatmapGL" && plot.series[0].cells,
       [
-        { x: 1, y: 1, width: 48, height: 38, intensity: 0 },
-        { x: 51, y: 41, width: 48, height: 38, intensity: 1 },
+        { index: 0, x: 1, y: 1, width: 48, height: 38, intensity: 0 },
+        { index: 1, x: 51, y: 41, width: 48, height: 38, intensity: 1 },
       ],
     );
   });
@@ -43,7 +52,7 @@ describe("WebGL mark geometry", () => {
     const vertices = packVertices(
       {
         _tag: "cells",
-        cells: [{ x: 1, y: 2, width: 3, height: 4, intensity: 0.75 }],
+        cells: [{ index: 0, x: 1, y: 2, width: 3, height: 4, intensity: 0.75 }],
       },
       [
         [0, 0, 0, 1],
@@ -62,17 +71,96 @@ describe("WebGL mark geometry", () => {
     );
   });
 
-  it("packs only retained stream segments with positive width and leaves gaps", () => {
-    const points = [4, 2, 2, NaN, 6].map((y, index) => ({
+  it("keeps the latest finite samples and their original indices", () => {
+    const points = [4, 2, NaN, 2, NaN].map((y, index) => ({
       x: index,
       y,
       y0: 0,
     }));
+    const samples = streamSamples(points, 2);
+    assert.deepEqual(samples, [1, 3]);
     assert.deepEqual(
-      streamVertices(points, 1, 4),
-      [1, 4, 1, 0, 2, 4, 2, 4, 1, 0, 2, 0],
+      streamVertices(points, samples, 4),
+      [1, 4, 1, 0, 3, 4, 3, 4, 1, 0, 3, 0],
     );
-    assert.deepEqual(streamVertices(points, 2, 4), []);
-    assert.deepEqual(streamVertices(points, 0, 0), []);
+    assert.deepEqual(streamVertices(points, [3], 4), []);
+    assert.deepEqual(streamVertices(points, samples, 0), []);
+  });
+
+  it("keeps a numeric stream scale when rows lack finite samples", () => {
+    const plot = layout(
+      {
+        xKey: "x",
+        data: [
+          { x: 1, value: 2 },
+          { x: null, value: 9 },
+          { x: 3, value: 4 },
+          { x: 4, value: 6 },
+          { x: 5, value: NaN },
+        ],
+        series: [streamGL({ bufferSize: 2 })],
+      },
+      300,
+    );
+    assert.strictEqual(plot.x._tag, "linear");
+    const stream = plot.series[0];
+    assert.deepEqual(stream?._tag === "streamGL" ? stream.samples : [], [2, 3]);
+  });
+
+  it("rejects incompatible y scales even for callers without Chart's types", () => {
+    const heat = heatmapGL({
+      yKey: "shift",
+      valueKey: "count",
+      colorRange: ["#fff"],
+    });
+    assert.throws(
+      () =>
+        layout(
+          {
+            xKey: "day",
+            data: [],
+            series: [heat, line("rate")],
+          },
+          100,
+        ),
+      /heatmapGL \(count\) and line \(rate\)/u,
+    );
+    assert.throws(
+      () =>
+        layout(
+          {
+            xKey: "day",
+            data: [],
+            series: [heat, { ...heat, key: "total", yKey: "team" }],
+          },
+          100,
+        ),
+      /heatmapGL \(count\) and heatmapGL \(total\)/u,
+    );
+  });
+
+  it("picks the last painted mark at coincident WebGL dots", () => {
+    const plot = layout(
+      {
+        xKey: "x",
+        data: [{ x: 1, a: 1, b: 1 }],
+        series: [dotGLInteractive("a"), dotGL("b")],
+      },
+      400,
+    );
+    const dots = eligibleDots(plot);
+    const point = dots[0];
+    assert.isDefined(point);
+    if (point === undefined) return;
+    assert.deepEqual(
+      pickPoint(dots, [], {
+        x: point.x,
+        y: point.y,
+        pointerType: "mouse",
+        buttons: 0,
+        pressure: 0,
+      }),
+      { index: 0, series: 1, mode: "point" },
+    );
   });
 });

@@ -21,9 +21,9 @@ export const ChartGLHeatmap = <M>(h: Html.H<M>) =>
       height: 220,
       data: TICKETS,
       xKey: "day",
+      tooltip: true,
       series: [
         heatmapGL({
-          xKey: "day",
           yKey: "shift",
           valueKey: "tickets",
           colorRange: ["#dbeafe", "#60a5fa", "#1e3a8a"],

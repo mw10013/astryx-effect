@@ -108,7 +108,7 @@ const AstryxChart = lazy(async () => {
       slot += 1;
       const { key } = mark;
       if (mark._tag === "heatmapGL")
-        return charts.heatmapGL({ ...mark, valueKey: key });
+        return charts.heatmapGL({ ...mark, xKey, valueKey: key });
       if (mark._tag === "streamGL")
         return charts.streamGL({
           ...mark,

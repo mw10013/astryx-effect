@@ -32,13 +32,15 @@ import {
 } from "./ChartAxis.ts";
 import { formatValueText, ValueFormat } from "./chartFormat.ts";
 import { ChartGL } from "./ChartGL.ts";
-import { streamVertices } from "./chartGLGeometry.ts";
+import { HeatmapCell, streamVertices } from "./chartGLGeometry.ts";
+import { chartGLSummary } from "./chartGLSummary.ts";
 import { ChartGrid, ChartGridProps } from "./ChartGrid.ts";
 import {
   type AnnotationBadge,
   BADGE_HEIGHT,
   badgeBounds,
   badgeX,
+  chartCells,
   ChartDomain,
   ChartMarginInput,
   ChartRow,
@@ -65,7 +67,11 @@ import {
   isSideLegend,
   legendItems,
 } from "./ChartLegend.ts";
-import { isPrimaryMark, Mark } from "./chartMarks.ts";
+import {
+  CartesianMark,
+  HeatmapChartMark,
+  isPrimaryMark,
+} from "./chartMarks.ts";
 import {
   ChartTooltipCard,
   ChartTooltipMarks,
@@ -97,7 +103,10 @@ export const ChartProps = Schema.Struct({
    */
   xKey: Schema.String,
   /** The marks, drawn in order against the shared scales. */
-  series: Schema.Array(Mark),
+  series: Schema.Union([
+    Schema.Array(CartesianMark),
+    Schema.Array(HeatmapChartMark),
+  ]),
   /** Height in pixels. Not finite or negative is 0. Default 300. */
   height: Schema.optional(Schema.Number),
   /** The plot's inset, merged over 24, 24, 32 and 48 from the top. */
@@ -205,6 +214,7 @@ const ChartMessage = UiSchema.TaggedEnum({
   Hovered: { target: ChartTarget },
   /** The pointer left the plot, or, in point mode, every dot's reach. */
   Left: {},
+  ChangedGLAvailability: { series: Schema.Int, available: Schema.Boolean },
   /** A key the focused chart acts on. */
   PressedKey: { key: ChartKey },
   /** Focus left the chart. */
@@ -229,7 +239,7 @@ const Measured = {
 const isShown = (text: string | undefined): text is string =>
   text !== undefined && text !== "";
 
-const plotOf = (
+const layoutOf = (
   props: ChartProps,
   measured: Schema.Struct.Type<typeof Measured>,
 ) => {
@@ -246,6 +256,65 @@ const plotOf = (
   );
 };
 
+type ChartMeasurement = Schema.Struct.Type<typeof Measured>;
+
+const geometryOf = (props: ChartProps, measurement: ChartMeasurement) => {
+  const plot = layoutOf(props, measurement);
+  const dots = eligibleDots(plot);
+  const columns = hoverColumns(plot);
+  const cells = chartCells(plot);
+  return {
+    plot,
+    dots,
+    columns,
+    cells,
+    targets: chartTargets(plot, dots, columns, cells),
+  };
+};
+
+const geometryCache = new WeakMap<
+  ChartProps["data"],
+  WeakMap<
+    ChartProps["series"],
+    {
+      readonly inputs: readonly unknown[];
+      readonly geometry: ReturnType<typeof geometryOf>;
+    }
+  >
+>();
+
+const chartGeometry = (props: ChartProps, measurement: ChartMeasurement) => {
+  const inputs = [
+    props.xKey,
+    props.height,
+    props.margin,
+    props.yBaseline,
+    props.yDomain,
+    props.xDomain,
+    props.axes,
+    isShown(props.title),
+    typeof props.legend === "object" && props.legend.position === "start",
+    measurement.width,
+    measurement.leftAxisWidth,
+    measurement.metrics.fontSize,
+    measurement.metrics.lineHeight,
+  ];
+  let bySeries = geometryCache.get(props.data);
+  if (bySeries === undefined) {
+    bySeries = new WeakMap();
+    geometryCache.set(props.data, bySeries);
+  }
+  const known = bySeries.get(props.series);
+  if (
+    known?.inputs.every((value, index) => Object.is(value, inputs[index])) ===
+    true
+  )
+    return known.geometry;
+  const geometry = geometryOf(props, measurement);
+  bySeries.set(props.series, { inputs, geometry });
+  return geometry;
+};
+
 /** The `key` of the series at `series` when it is a dot, as a picked dot's is. */
 const dotKey = (plot: Layout, series: number) => {
   const laidOut = plot.series[series];
@@ -256,22 +325,29 @@ const dotKey = (plot: Layout, series: number) => {
  * `active` while the chart still draws its point, and `null` once a change
  * to its data or marks took the point away.
  */
-const currentActive = (plot: Layout, active: ChartActive | null) =>
-  active !== null &&
-  (active.mode === "point"
-    ? chartTargets(plot).filter(({ mode }) => mode === "point")
-    : hoverColumns(plot)
-  ).some(
-    ({ index, series }) => index === active.index && series === active.series,
-  )
-    ? active
-    : null;
+const currentActive = (
+  { targets, columns }: ReturnType<typeof geometryOf>,
+  active: ChartActive | null,
+) => {
+  if (active === null) return null;
+  const exists =
+    active.mode === "row"
+      ? columns.some(
+          ({ index, series }) =>
+            index === active.index && series === active.series,
+        )
+      : targets.some((target) => isSameTarget(target, active));
+  return exists ? active : null;
+};
 
 const sharedActive = (
-  plot: Layout,
+  { columns, targets, plot }: ReturnType<typeof geometryOf>,
   index: number | null | undefined,
 ): ChartTarget | null => {
-  const column = hoverColumns(plot).find((one) => one.index === index);
+  if (index === null || index === undefined) return null;
+  if (plot.yBand !== undefined)
+    return targets.find((target) => target.index === index) ?? null;
+  const column = columns.find((one) => one.index === index);
   return column === undefined
     ? null
     : { index: column.index, series: column.series, mode: "row" };
@@ -299,6 +375,11 @@ const PointerArgs = Schema.Struct({
       y: Schema.Number,
       radius: Schema.Number,
     }),
+  ),
+  cells: Schema.optional(
+    Schema.Array(
+      HeatmapCell.mapFields((fields) => ({ ...fields, series: Schema.Int })),
+    ),
   ),
   columns: Schema.Array(
     Schema.Struct({
@@ -394,7 +475,7 @@ const stepPointer = (
 ): readonly [PointerState, readonly PointerPick[]] => {
   if (step.type === "args") return [{ ...state, args: step.args }, []];
   if (step.type === "pointerleave") return [state, [hovered(null)]];
-  const { plotWidth, plotHeight, dots, columns } = state.args;
+  const { plotWidth, plotHeight, dots, columns, cells } = state.args;
   const input: PointerInput = {
     x: step.fx * plotWidth,
     y: step.fy * plotHeight,
@@ -402,15 +483,25 @@ const stepPointer = (
     buttons: step.buttons,
     pressure: step.pressure,
   };
+  const pick = (at: PointerInput): ChartTarget | null => {
+    if (cells === undefined) return pickPoint(dots, columns, at);
+    const cell = cells.findLast(
+      ({ x, y, width, height }) =>
+        at.x >= x && at.x < x + width && at.y >= y && at.y < y + height,
+    );
+    return cell === undefined
+      ? null
+      : { index: cell.index, series: cell.series, mode: "cell" };
+  };
   if (step.type === "pointerup") return [{ ...state, up: input }, []];
   if (step.type === "click") {
     const down = state.down ?? input;
     const { x, y } = state.up ?? input;
-    const pick = (at: PointerInput) =>
-      pickPoint(dots, columns, at) ?? rowAt(columns, at.x);
-    const target = pick({ ...down, x, y });
+    const press = (at: PointerInput) =>
+      pick(at) ?? (cells === undefined ? rowAt(columns, at.x) : null);
+    const target = press({ ...down, x, y });
     const consumed = { ...state, down: undefined, up: undefined };
-    return isSameTarget(pick(down), target)
+    return isSameTarget(press(down), target)
       ? [consumed, [{ _tag: "Pressed", target }]]
       : [consumed, []];
   }
@@ -418,7 +509,7 @@ const stepPointer = (
     step.type === "pointerdown"
       ? { ...state, down: input, up: undefined }
       : state,
-    [hovered(pickPoint(dots, columns, input))],
+    [hovered(pick(input))],
   ];
 };
 
@@ -493,7 +584,7 @@ const accessibleLabel = (props: ChartProps) => {
   const series = props.series.filter(isPrimaryMark);
   const heatmap = series.find((mark) => mark._tag === "heatmapGL");
   const dimensions =
-    heatmap === undefined ? props.xKey : `${heatmap.xKey} and ${heatmap.yKey}`;
+    heatmap === undefined ? props.xKey : `${props.xKey} and ${heatmap.yKey}`;
   return (
     props.title ??
     (series.length === 0
@@ -513,7 +604,7 @@ const dataTable = <M>(h: Html.H<M>, props: ChartProps, label: string) => {
     if (!formats.has(mark.key)) formats.set(mark.key, mark.formatValue);
   const heatmaps = props.series.filter((mark) => mark._tag === "heatmapGL");
   const data = props.data;
-  const xKey = heatmaps[0]?.xKey ?? props.xKey;
+  const xKey = props.xKey;
   for (const { yKey } of heatmaps)
     if (yKey !== xKey && !formats.has(yKey)) formats.set(yKey, undefined);
   const keys = [...formats.keys()].filter(
@@ -849,16 +940,18 @@ const bandMark = <M>(h: Html.H<M>, series: SeriesOf<"band">) =>
         stroke: "none",
       });
 
-/** One series in Astryx's markup: its own `<g>`, in a `<g>` per series. */
-const glMark = <M>(
-  h: Html.H<M>,
+const glMark = (
+  h: Html.H<typeof ChartMessage.Type>,
   plot: Layout,
   series: SeriesOf<"dot" | "heatmapGL" | "streamGL">,
+  index: number,
 ) => {
-  if (plot.width === null) return undefined;
-  const { mark, color } = series;
+  if (plot.width === null || plot.plotWidth <= 0 || plot.plotHeight <= 0)
+    return undefined;
+  const { color } = series;
   const dimensions = { width: plot.plotWidth, height: plot.plotHeight };
-  const label = mark.label ?? mark.key;
+  const onAvailability = (available: boolean) =>
+    ChartMessage.ChangedGLAvailability({ series: index, available });
   if (series._tag === "heatmapGL")
     return ChartGL(
       h,
@@ -869,7 +962,7 @@ const glMark = <M>(
           series.mark.colorRange.length > 0 ? series.mark.colorRange : [color],
         opacity: 1,
       },
-      label,
+      onAvailability,
     );
   if (series._tag === "streamGL") {
     const { lineWidth } = series.mark;
@@ -881,14 +974,14 @@ const glMark = <M>(
           _tag: "stream",
           vertices: streamVertices(
             series.points,
-            series.firstSample,
+            series.samples,
             Number.isFinite(lineWidth) ? (lineWidth ?? 2) : 2,
           ),
         },
         colors: [color],
         opacity: unitOr(series.mark.opacity, 1),
       },
-      label,
+      onAvailability,
     );
   }
   return ChartGL(
@@ -903,12 +996,12 @@ const glMark = <M>(
       colors: [color],
       opacity: unitOr(series.mark.opacity, DOT_OPACITY),
     },
-    label,
+    onAvailability,
   );
 };
 
 const seriesMark =
-  <M>(h: Html.H<M>, plot: Layout) =>
+  (h: Html.H<typeof ChartMessage.Type>, plot: Layout) =>
   (series: SeriesLayout, index: number) =>
     h.g.children(
       Match.valueTags(series, {
@@ -918,14 +1011,43 @@ const seriesMark =
         dot: (dot) =>
           dot.mark._tag === "dot"
             ? dotMark(h, plot, dot)
-            : glMark(h, plot, dot),
-        heatmapGL: (cells) => glMark(h, plot, cells),
-        streamGL: (stream) => glMark(h, plot, stream),
+            : glMark(h, plot, dot, index),
+        heatmapGL: (cells) => glMark(h, plot, cells, index),
+        streamGL: (stream) => glMark(h, plot, stream, index),
         referenceLine: (reference) => referenceLineMark(h, plot, reference),
         errorBar: (errorBar) => errorBarMark(h, plot, errorBar),
         band: (band) => bandMark(h, band),
       }),
     );
+
+const fallbackSummary = (
+  h: Html.H<typeof ChartMessage.Type>,
+  data: ChartProps["data"],
+  series: Extract<
+    SeriesLayout,
+    { readonly _tag: "dot" | "streamGL" | "heatmapGL" }
+  >,
+  xKey: string,
+  categorical: boolean,
+) =>
+  h.p.children(
+    chartGLSummary(
+      series._tag === "streamGL"
+        ? series.samples.flatMap((index) => {
+            const row = data[index];
+            return row === undefined ? [] : [row];
+          })
+        : data,
+      series.mark,
+      xKey,
+      categorical,
+    ),
+  );
+
+const markLayer = (h: Html.H<typeof ChartMessage.Type>, plot: Layout) =>
+  plotLayer(h, plot, "hidden").children(
+    ...plot.series.map(seriesMark(h, plot)),
+  );
 
 /**
  * A chart of `data` with Astryx's look: one series per mark, against one x
@@ -939,6 +1061,7 @@ export const Chart = Html.component({
     active: Schema.NullOr(ChartActive),
     /** The keyboard's last step as the live region reads it. */
     announcement: Schema.String,
+    failedGL: Schema.Array(Schema.Int),
   }),
   message: ChartMessage,
   events: ChartEvents,
@@ -950,6 +1073,7 @@ export const Chart = Html.component({
     ...UNMEASURED_TEXT,
     active: null,
     announcement: "",
+    failedGL: [],
   }),
   update: {
     MeasuredWidth: ($, { width }) => $.evolve({ width: () => width }),
@@ -958,6 +1082,15 @@ export const Chart = Html.component({
       metrics.fontSize > 0 ? $.evolve({ metrics: () => metrics }) : $.model,
     MeasuredLeftAxis: ($, { width }) =>
       $.evolve({ leftAxisWidth: () => width }),
+    ChangedGLAvailability: ($, { series, available }) =>
+      $.evolve({
+        failedGL: (failed) =>
+          available
+            ? failed.filter((index) => index !== series)
+            : failed.includes(series)
+              ? failed
+              : [...failed, series],
+      }),
     Hovered: ($, { target }) =>
       $.evolve({
         active: () => ({ ...target, by: "pointer" as const }),
@@ -967,8 +1100,9 @@ export const Chart = Html.component({
         ...activeChange($.model.active, null),
       ),
     PressedKey: ($, { key }) => {
-      const plot = plotOf($.props, $.model);
-      const active = currentActive(plot, $.model.active);
+      const geometry = chartGeometry($.props, $.model);
+      const { plot, targets } = geometry;
+      const active = currentActive(geometry, $.model.active);
       if (key === "Escape")
         return $.model.active?.by === "keyboard"
           ? $.evolve({ active: () => null }).emit(
@@ -983,7 +1117,6 @@ export const Chart = Html.component({
           active.mode === "point" ? dotKey(plot, active.series) : undefined;
         return $.emit(ChartEvents.PressedPoint({ index, x, series }));
       }
-      const targets = chartTargets(plot);
       const position = ListNavigation.target(key, {
         at: targets.findIndex((target) => isSameTarget(target, active)),
         last: targets.length - 1,
@@ -1010,7 +1143,8 @@ export const Chart = Html.component({
   view: (own, model) => {
     const h = scoped(own);
     const { props } = h;
-    const plot = plotOf(props, model);
+    const geometry = chartGeometry(props, model);
+    const { plot, dots, columns, cells, targets } = geometry;
     const axes = props.axes ?? [];
     const wantsTooltip =
       props.tooltip ??
@@ -1022,11 +1156,11 @@ export const Chart = Html.component({
           ? undefined
           : wantsTooltip;
     const ownActive =
-      tooltip === undefined ? null : currentActive(plot, model.active);
+      tooltip === undefined ? null : currentActive(geometry, model.active);
     const active =
       tooltip === undefined
         ? null
-        : (ownActive ?? sharedActive(plot, props.activeIndex));
+        : (ownActive ?? sharedActive(geometry, props.activeIndex));
     const pressable = props.isPointPressable === true;
     const axisLines = axes.flatMap((axis) => {
       const axisLine = ChartAxisLine(h, plot, axis);
@@ -1051,7 +1185,6 @@ export const Chart = Html.component({
           });
     const columnLayer = plotLayer(h, plot, "hidden");
     const xOf = (index: number) => props.data[index]?.[props.xKey] ?? null;
-    const columns = hoverColumns(plot);
     const barHits = pressable
       ? plot.series.flatMap((series) =>
           series._tag === "bar"
@@ -1149,7 +1282,8 @@ export const Chart = Html.component({
           TrackPointer({
             plotWidth: plot.plotWidth,
             plotHeight: plot.plotHeight,
-            dots: eligibleDots(plot),
+            dots,
+            cells: plot.yBand === undefined ? undefined : cells,
             columns,
           }).pipe(
             Mount.map(({ _tag, target }) => {
@@ -1173,7 +1307,7 @@ export const Chart = Html.component({
     const pointColumns =
       tooltip === undefined && !pressable
         ? undefined
-        : isPointMode(plot)
+        : isPointMode(plot) || plot.yBand !== undefined
           ? pointerCapture()
           : rowColumns();
     const onKey = ({ key, alt, ctrl, meta }: Html.KeyPayload) => {
@@ -1210,7 +1344,7 @@ export const Chart = Html.component({
         overflow: "visible",
       });
     const svg = (
-      tooltip === undefined || chartTargets(plot).length === 0
+      tooltip === undefined || targets.length === 0
         ? image
         : image
             .attr("tabindex", "0")
@@ -1229,9 +1363,7 @@ export const Chart = Html.component({
             : plotLayer(h, plot, "visible").children(
                 ...ChartGrid(h, plot, props.grid),
               ),
-          plotLayer(h, plot, "hidden").children(
-            ...plot.series.map(seriesMark(h, plot)),
-          ),
+          h.lazy(markLayer, plot),
           ...(plot.width === null
             ? plot.series.map((series) =>
                 series._tag === "referenceLine" && series.badge !== undefined
@@ -1310,6 +1442,24 @@ export const Chart = Html.component({
       tooltip === undefined || active === null
         ? undefined
         : ChartTooltipCard(h, plot, props, active, tooltip),
+      ...(plot.plotWidth <= 0 || plot.plotHeight <= 0
+        ? []
+        : plot.series.flatMap((series, index) => {
+            if (!model.failedGL.includes(index)) return [];
+            return series._tag === "streamGL" ||
+              series._tag === "heatmapGL" ||
+              (series._tag === "dot" && series.mark._tag !== "dot")
+              ? [
+                  h.lazy(
+                    fallbackSummary,
+                    props.data,
+                    series,
+                    props.xKey,
+                    plot.x._tag === "band",
+                  ),
+                ]
+              : [];
+          })),
       dataTable(h, props, label),
     );
   },

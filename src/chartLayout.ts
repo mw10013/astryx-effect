@@ -46,7 +46,11 @@ import * as Schema from "effect/Schema";
 import type { ChartAxisProps } from "./ChartAxis.ts";
 import { DEFAULT_SERIES_COLOR, seriesColors } from "./chartColors.ts";
 import { formatValueText } from "./chartFormat.ts";
-import { type HeatmapCell, heatmapCells } from "./chartGLGeometry.ts";
+import {
+  type HeatmapCell,
+  heatmapCells,
+  streamSamples,
+} from "./chartGLGeometry.ts";
 import { safeTickCount } from "./ChartGrid.ts";
 import {
   type CategoryLabelPlan,
@@ -253,7 +257,7 @@ export type SeriesLayout =
       readonly mark: StreamGLMark;
       readonly points: readonly ChartPoint[];
       readonly color: string;
-      readonly firstSample: number;
+      readonly samples: readonly number[];
     }
   | {
       readonly _tag: "referenceLine";
@@ -492,7 +496,7 @@ const bandScale = (
  * widens, so the scale never collapses onto one pixel.
  */
 const finiteExtent = (
-  values: readonly number[],
+  values: readonly ChartValue[],
   seed: readonly [number, number] = [
     Number.POSITIVE_INFINITY,
     Number.NEGATIVE_INFINITY,
@@ -500,7 +504,7 @@ const finiteExtent = (
 ): [number, number] => {
   let [lo, hi] = seed;
   for (const value of values) {
-    if (Number.isFinite(value)) {
+    if (typeof value === "number" && Number.isFinite(value)) {
       lo = Math.min(lo, value);
       hi = Math.max(hi, value);
     }
@@ -581,10 +585,14 @@ const xScaleOf = (
   isMeasured: boolean,
   heatmap: HeatmapGLMark | undefined,
 ): XScale => {
-  const values = input.data.map((row) => row[heatmap?.xKey ?? input.xKey]);
+  const values = input.data.map((row) => row[input.xKey]);
   if (heatmap !== undefined) return bandScale(values.map(String), plotWidth, 0);
+  const primary = input.series.filter(isPrimaryMark);
+  const streams =
+    primary.length > 0 && primary.every((mark) => mark._tag === "streamGL");
   const isNumeric =
-    values.length > 0 && values.every((value) => typeof value === "number");
+    streams ||
+    (values.length > 0 && values.every((value) => typeof value === "number"));
   const isCategorical = values.some(
     (value) => typeof value === "string" && Number.isNaN(Number(value)),
   );
@@ -594,7 +602,7 @@ const xScaleOf = (
     ? Math.min(plotWidth / 2, Math.max(0, ...input.series.map(xOverhang)))
     : 0;
   const range = [inset, plotWidth - inset] as const;
-  if (isFiniteDomain(input.xDomain) && !isCategorical)
+  if (isFiniteDomain(input.xDomain) && (streams || !isCategorical))
     return linearScale(input.xDomain, range);
   if (isNumeric)
     return linearScale(
@@ -938,6 +946,19 @@ export const layout = (
       ? Math.max(margin[edge], height * HORIZONTAL_EDGE_SHARE)
       : margin[edge];
   const heatmap = series.find((mark) => mark._tag === "heatmapGL");
+  if (heatmap !== undefined) {
+    const incompatible = series.find((mark) =>
+      mark._tag === "heatmapGL"
+        ? mark.yKey !== heatmap.yKey
+        : mark._tag !== "referenceLine" || mark.y !== undefined,
+    );
+    if (incompatible !== undefined) {
+      const name = "key" in incompatible ? incompatible.key : incompatible._tag;
+      throw new Error(
+        `Chart marks heatmapGL (${heatmap.key}) and ${incompatible._tag} (${name}) cannot share a y axis.`,
+      );
+    }
+  }
   const alignedAxis =
     heatmap === undefined
       ? alignedAxisOf(
@@ -1114,16 +1135,11 @@ export const layout = (
         points: [],
         cells:
           x._tag === "band" && yBand !== undefined
-            ? heatmapCells(data, mark, x, yBand)
+            ? heatmapCells(data, mark, xKey, x, yBand)
             : [],
       };
     }
     if (mark._tag === "streamGL") {
-      const firstSample = Math.max(
-        0,
-        data.length -
-          Math.max(0, Math.floor(finiteOr(mark.bufferSize ?? 500, 500))),
-      );
       const points =
         x._tag === "linear"
           ? pointsOf(mark, (row) => {
@@ -1131,7 +1147,16 @@ export const layout = (
               return isFiniteNumber(value) ? x.at(value) : Number.NaN;
             })
           : [];
-      return { _tag: "streamGL", mark, color, firstSample, points };
+      return {
+        _tag: "streamGL",
+        mark,
+        color,
+        points,
+        samples: streamSamples(
+          points,
+          Math.max(0, Math.floor(finiteOr(mark.bufferSize ?? 500, 500))),
+        ),
+      };
     }
     const points = pointsOf(mark, xAtRow);
     const radius = dotRadius(mark);
@@ -1273,11 +1298,17 @@ export interface HoverColumn {
 export const hoverColumns = (plot: Layout): readonly HoverColumn[] => {
   const hits = plot.series
     .flatMap((series, s) =>
-      series.points.flatMap((point, index) =>
-        series._tag === "streamGL" && index < series.firstSample
-          ? []
-          : [{ index, series: s, x: point.x }],
-      ),
+      series._tag === "streamGL"
+        ? series.samples.map((index) => ({
+            index,
+            series: s,
+            x: series.points[index]?.x ?? NaN,
+          }))
+        : series.points.map((point, index) => ({
+            index,
+            series: s,
+            x: point.x,
+          })),
     )
     .filter((hit) => Number.isFinite(hit.x))
     .toSorted((a, b) => a.x - b.x);
@@ -1298,7 +1329,7 @@ export const hoverColumns = (plot: Layout): readonly HoverColumn[] => {
 export const ChartTarget = Schema.Struct({
   index: Schema.Int,
   series: Schema.Int,
-  mode: Schema.Literals(["row", "point"]),
+  mode: Schema.Literals(["row", "point", "cell"]),
 });
 export type ChartTarget = typeof ChartTarget.Type;
 
@@ -1419,13 +1450,26 @@ export const pickPoint = (
  * pointer can pick, by x and then paint order, and otherwise each hover
  * column's point, left to right.
  */
-export const chartTargets = (plot: Layout): readonly ChartTarget[] =>
-  isPointMode(plot)
-    ? eligibleDots(plot)
+export const chartCells = (plot: Layout) =>
+  plot.series.flatMap((series, index) =>
+    series._tag === "heatmapGL"
+      ? series.cells.map((cell) => ({ ...cell, series: index }))
+      : [],
+  );
+
+export const chartTargets = (
+  plot: Layout,
+  dots = eligibleDots(plot),
+  columns = hoverColumns(plot),
+  cells = chartCells(plot),
+): readonly ChartTarget[] => {
+  if (plot.yBand !== undefined)
+    return cells
+      .toSorted((a, b) => a.y - b.y || a.x - b.x)
+      .map(({ index, series }) => ({ index, series, mode: "cell" }));
+  return isPointMode(plot)
+    ? dots
         .toSorted((a, b) => a.x - b.x)
         .map(({ index, series }) => ({ index, series, mode: "point" }))
-    : hoverColumns(plot).map(({ index, series }) => ({
-        index,
-        series,
-        mode: "row",
-      }));
+    : columns.map(({ index, series }) => ({ index, series, mode: "row" }));
+};

@@ -1,9 +1,7 @@
-/** A scoped WebGL canvas in the chart's SVG mark layer. */
-
 import * as Effect from "effect/Effect";
+import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import * as Component from "effect/ui/Component";
 import type * as Html from "effect/ui/html/Html";
 import * as Mount from "effect/ui/Mount";
 
@@ -67,11 +65,16 @@ const createResources = (gl: WebGLRenderingContext) => {
 const customProperty = (color: string) =>
   /^var\(\s*(?<token>--[\w-]+)\s*\)$/u.exec(color)?.groups?.token;
 
-const mountCanvas = (canvas: HTMLCanvasElement, initial: Surface) => {
-  const fallback = canvas.nextElementSibling;
+const mountCanvas = (
+  canvas: HTMLCanvasElement,
+  initial: Surface,
+  changed: (available: boolean) => void,
+) => {
   const ready = (available: boolean) => {
-    if (fallback instanceof HTMLElement) fallback.hidden = available;
-    canvas.dataset.webgl = available ? "ready" : "unavailable";
+    const status = available ? "ready" : "unavailable";
+    if (canvas.dataset.webgl === status) return;
+    canvas.dataset.webgl = status;
+    changed(available);
   };
   const gl = canvas.getContext("webgl", { premultipliedAlpha: true });
   if (gl === null) {
@@ -87,7 +90,7 @@ const mountCanvas = (canvas: HTMLCanvasElement, initial: Surface) => {
   const context = pixel.getContext("2d", { willReadFrequently: true });
   const resolveColor = (color: string, themeColor: string): RGBA => {
     if (context === null) return [0, 0, 0, 1];
-    // Resolve CSS on the canvas so local custom properties and color-scheme win.
+    // The probe inherits the chart's custom properties and color-scheme.
     const token = customProperty(color);
     probe.style.color = "";
     probe.style.color =
@@ -219,31 +222,37 @@ const mountCanvas = (canvas: HTMLCanvasElement, initial: Surface) => {
   };
 };
 
-const DrawChartGL = Mount.make(
+const DrawChartGL = Mount.makeStream(
   "DrawChartGL",
   { args: Surface },
   (canvas: HTMLCanvasElement, args, changes) =>
-    Effect.acquireUseRelease(
-      Effect.sync(() => mountCanvas(canvas, args)),
-      (mounted) =>
-        mounted === undefined
-          ? Effect.void
-          : Stream.runForEach(changes, (next) =>
-              Effect.sync(() => {
-                mounted.update(next);
-              }),
-            ),
-      (mounted) =>
-        Effect.sync(() => {
-          mounted?.dispose();
-        }),
-    ).pipe(Effect.as(Component.noop)),
+    Stream.callback<boolean>((queue) =>
+      Effect.gen(function* () {
+        const mounted = yield* Effect.acquireRelease(
+          Effect.sync(() =>
+            mountCanvas(canvas, args, (available) => {
+              Queue.offerUnsafe(queue, available);
+            }),
+          ),
+          (mounted) =>
+            Effect.sync(() => {
+              mounted?.dispose();
+            }),
+        );
+        if (mounted === undefined) return;
+        yield* Stream.runForEach(changes, (next) =>
+          Effect.sync(() => {
+            mounted.update(next);
+          }),
+        );
+      }),
+    ),
 );
 
 export const ChartGL = <M>(
   h: Html.H<M>,
   surface: SurfaceProps,
-  label: string,
+  onAvailability: (available: boolean) => M,
 ) => {
   const theme = themeOf(h);
   const themeColors = surface.colors.map((color) => {
@@ -267,16 +276,10 @@ export const ChartGL = <M>(
           position: "absolute",
           inset: "0",
         })
-        .onMount(DrawChartGL({ ...surface, themeColors })),
-      h.div
-        .attr("xmlns", "http://www.w3.org/1999/xhtml")
-        .attr("hidden", "")
-        .style({
-          position: "relative",
-          padding: "4px",
-          color: "var(--color-text-primary)",
-          backgroundColor: "var(--color-background-surface)",
-        })
-        .children(`${label} cannot be drawn because WebGL is unavailable.`),
+        .onMount(
+          DrawChartGL({ ...surface, themeColors }).pipe(
+            Mount.map(onAvailability),
+          ),
+        ),
     );
 };

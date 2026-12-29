@@ -1,25 +1,24 @@
-/** Geometry for Chart's WebGL marks, in CSS pixels. */
-
 import * as Schema from "effect/Schema";
 
 import type { BandScale, ChartPoint, ChartRow } from "./chartLayout.ts";
 import type { HeatmapGLMark } from "./chartMarks.ts";
 
 const XY = Schema.Struct({ x: Schema.Number, y: Schema.Number });
-const Cell = Schema.Struct({
+export const HeatmapCell = Schema.Struct({
+  index: Schema.Int,
   ...XY.fields,
   width: Schema.Number,
   height: Schema.Number,
   intensity: Schema.Number,
 });
-export type HeatmapCell = typeof Cell.Type;
+export type HeatmapCell = typeof HeatmapCell.Type;
 
 export const GLGeometry = Schema.Union([
   Schema.TaggedStruct("dots", {
     points: Schema.Array(XY),
     diameter: Schema.Number,
   }),
-  Schema.TaggedStruct("cells", { cells: Schema.Array(Cell) }),
+  Schema.TaggedStruct("cells", { cells: Schema.Array(HeatmapCell) }),
   Schema.TaggedStruct("stream", { vertices: Schema.Array(Schema.Number) }),
 ]);
 export type GLGeometry = typeof GLGeometry.Type;
@@ -27,6 +26,7 @@ export type GLGeometry = typeof GLGeometry.Type;
 export const heatmapCells = (
   data: readonly ChartRow[],
   mark: HeatmapGLMark,
+  xKey: string,
   x: BandScale,
   y: BandScale,
 ): readonly HeatmapCell[] => {
@@ -50,14 +50,15 @@ export const heatmapCells = (
   const width = x.step - gap;
   const height = y.step - gap;
   if (width <= 0 || height <= 0) return [];
-  return data.flatMap((row) => {
-    const left = x.at(String(row[mark.xKey]));
+  return data.flatMap((row, index) => {
+    const left = x.at(String(row[xKey]));
     const top = y.at(String(row[mark.yKey]));
     if (left === undefined || top === undefined) return [];
     const raw = row[mark.key];
     const value = typeof raw === "number" && Number.isFinite(raw) ? raw : 0;
     return [
       {
+        index,
         x: left + (x.bandwidth - width) / 2,
         y: top + (y.bandwidth - height) / 2,
         width,
@@ -68,16 +69,37 @@ export const heatmapCells = (
   });
 };
 
+export const streamSamples = (
+  points: readonly ChartPoint[],
+  limit: number,
+): readonly number[] => {
+  const samples: number[] = [];
+  for (
+    let index = points.length - 1;
+    index >= 0 && samples.length < limit;
+    index--
+  ) {
+    const point = points[index];
+    if (
+      point !== undefined &&
+      Number.isFinite(point.x) &&
+      Number.isFinite(point.y)
+    )
+      samples.push(index);
+  }
+  return samples.toReversed();
+};
+
 export const streamVertices = (
   points: readonly ChartPoint[],
-  firstSample: number,
+  samples: readonly number[],
   lineWidth: number,
 ): readonly number[] => {
   if (!(lineWidth > 0)) return [];
   const vertices: number[] = [];
-  for (let index = firstSample + 1; index < points.length; index++) {
-    const before = points[index - 1];
-    const after = points[index];
+  for (let index = 1; index < samples.length; index++) {
+    const before = points[samples[index - 1] ?? -1];
+    const after = points[samples[index] ?? -1];
     if (before === undefined || after === undefined) continue;
     const dx = after.x - before.x;
     const dy = after.y - before.y;

@@ -96,6 +96,7 @@
                     key: "heatmap",
                     props: {
                       title: "Incidents",
+                      tooltip: true,
                       xKey: "day",
                       height: 130,
                       data: [
@@ -107,7 +108,6 @@
                       axes: [{ position: "bottom" }, { position: "left" }],
                       series: [
                         heatmapGL({
-                          xKey: "day",
                           yKey: "team",
                           valueKey: "count",
                           colorRange: ["#f00000", "#0000f0"],
@@ -139,7 +139,26 @@
           ),
       });
 
-      mount(ChartGL);
+      const isLarge = location.search === "?benchmark";
+      const benchmarkData = isLarge
+        ? Array.from({ length: 100_000 }, (_, x) => ({ x, load: x % 100 }))
+        : [];
+      const Benchmark = Html.component({
+        name: "Benchmark",
+        model: Schema.Number,
+      }).make({
+        init: () => 0,
+        view: (h) =>
+          Chart(h, {
+            props: {
+              xKey: "x",
+              data: benchmarkData,
+              series: [dotGLInteractive("load")],
+            },
+          }),
+      });
+      if (isLarge) mount(Benchmark);
+      else mount(ChartGL);
     </script>
   </body>
 </html>
