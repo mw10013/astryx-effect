@@ -8,7 +8,11 @@
  * The kit has no tree, so the port owns which rows are expanded, starting
  * from each item's `isExpanded`, and the one row in the tab order.
  *
- * Left out: the animated layout, the touch presentation, and typeahead.
+ * Typing goes to the next visible row whose label starts with the text, by the
+ * kit's `Typeahead`, which folds case but not accents. A text field in a row
+ * keeps all its keys.
+ *
+ * Left out: the animated layout and the touch presentation.
  */
 
 import {
@@ -25,7 +29,6 @@ import * as stylex from "@stylexjs/stylex";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
 import type * as Types from "effect/Types";
 import * as Command from "effect/ui/Command";
 import * as Component from "effect/ui/Component";
@@ -33,11 +36,13 @@ import * as Html from "effect/ui/html/Html";
 import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as KitButton from "effect/ui/kit/Button";
 import * as ListNavigation from "effect/ui/kit/ListNavigation";
+import * as Typeahead from "effect/ui/kit/Typeahead";
 import * as Mount from "effect/ui/Mount";
 import * as Renderer from "effect/ui/Renderer";
 import * as UiSchema from "effect/ui/UiSchema";
-import type * as View from "effect/ui/View";
+import * as View from "effect/ui/View";
 
+import { ReadDirection } from "./focusMounts.ts";
 import { stretchedStyles } from "./focusOwner.ts";
 import { Icon } from "./Icon.ts";
 import { indicatorOf } from "./indicators.ts";
@@ -380,6 +385,7 @@ export const TreeListOmittedProps = {
 
 const Row = Schema.Struct({
   id: Schema.String,
+  typeaheadText: Schema.String,
   parent: Schema.NullOr(Schema.String),
   isFolder: Schema.Boolean,
   isExpanded: Schema.Boolean,
@@ -389,6 +395,9 @@ const Row = Schema.Struct({
 });
 type Row = typeof Row.Type;
 
+const textOf = <M, R>(label: View.Input<M, R>) =>
+  View.children<M>([label]).map(View.textOf).join("").trim();
+
 const rowsOf = <M, R>(
   items: readonly TreeListItemData<M, R>[],
   parent: string | null = null,
@@ -396,6 +405,7 @@ const rowsOf = <M, R>(
   items.flatMap((item) => [
     {
       id: item.id,
+      typeaheadText: textOf(item.label),
       parent,
       isFolder: isFolder(item),
       isExpanded: item.isExpanded === true,
@@ -414,6 +424,7 @@ const TreeModel = Schema.Struct({
   active: Schema.NullOr(Schema.String),
   hasFocus: Schema.Boolean,
   isRtl: Schema.Boolean,
+  typeahead: Typeahead.State,
 });
 type TreeModel = typeof TreeModel.Type;
 
@@ -421,6 +432,8 @@ const TreeMessage = UiSchema.TaggedEnum({
   Toggled: { id: Schema.String },
   ChangedRows: {},
   PressedKey: { id: Schema.String, key: Schema.String },
+  TypedText: { id: Schema.String, key: Schema.String },
+  StoppedTyping: {},
   FocusedRow: { id: Schema.String },
   LeftTree: {},
   FoundDirection: { isRtl: Schema.Boolean },
@@ -484,16 +497,6 @@ const ClickAction = Command.make(
     ),
 );
 
-const ReadDirection = Mount.makeStream(
-  "AstryxTreeList.ReadDirection",
-  {},
-  (tree: HTMLElement) =>
-    Stream.fromEventListener<FocusEvent>(tree, "focusin").pipe(
-      Stream.map(() => getComputedStyle(tree).direction === "rtl"),
-      Stream.changes,
-    ),
-);
-
 const TREE_KEYS = new Set(["ArrowLeft", "ArrowRight", "Enter", " "]);
 
 const HeldTree = Html.component({
@@ -508,6 +511,7 @@ const HeldTree = Html.component({
     active: null,
     hasFocus: false,
     isRtl: false,
+    typeahead: Typeahead.initial,
   }),
   onPropsChange: () => TreeMessage.ChangedRows(),
   update: ($, message) => {
@@ -543,6 +547,27 @@ const HeldTree = Html.component({
         const row = rows.find((candidate) => candidate.id === id);
         return row === undefined ? model : toggle(row);
       },
+      TypedText: ({ id, key }) => {
+        const visible = visibleRows(rows, model.expandedOverrides);
+        const { state, index } = Typeahead.step(
+          model.typeahead,
+          key,
+          visible.map(({ typeaheadText, isDisabled }) => ({
+            label: typeaheadText,
+            disabled: isDisabled,
+          })),
+          visible.findIndex((row) => row.id === id),
+        );
+        const next = $.set({ ...model, typeahead: state }).run(
+          Typeahead.waitReset(TreeMessage.StoppedTyping),
+        );
+        const found = visible[index];
+        return found === undefined ? next : next.run(focusOn(found));
+      },
+      StoppedTyping: () => ({
+        ...model,
+        typeahead: Typeahead.reset(model.typeahead),
+      }),
       PressedKey: ({ id, key }) => {
         const row = rows.find((candidate) => candidate.id === id);
         if (row === undefined) return model;
@@ -608,15 +633,20 @@ const HeldTree = Html.component({
           .on(
             "keydown",
             (event) =>
-              ListNavigation.isKey(event) ||
-              (TREE_KEYS.has(event.key) &&
-                !event.composing &&
-                !event.alt &&
-                !event.ctrl &&
-                !event.meta &&
-                !event.shift)
-                ? TreeMessage.PressedKey({ id, key: event.key })
-                : undefined,
+              event.editable
+                ? undefined
+                : Typeahead.isPrintable(event) &&
+                    (event.key !== " " || Typeahead.isTyping(model.typeahead))
+                  ? TreeMessage.TypedText({ id, key: event.key })
+                  : ListNavigation.isKey(event) ||
+                      (TREE_KEYS.has(event.key) &&
+                        !event.composing &&
+                        !event.alt &&
+                        !event.ctrl &&
+                        !event.meta &&
+                        !event.shift)
+                    ? TreeMessage.PressedKey({ id, key: event.key })
+                    : undefined,
             { preventDefault: true },
           ),
       ),

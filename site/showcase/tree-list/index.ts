@@ -9,7 +9,7 @@ export const showcase: ShowcasePage = {
       id: "files",
       title: "File tree",
       description:
-        "Items nest in children, and isExpanded opens a folder at first. Press a file to select it, or use the arrow keys, Home, End and Enter.",
+        "Items nest in children, and isExpanded opens a folder at first. Press a file to select it, or use the arrow keys, Home, End and Enter. Typing a name moves to it.",
       file: "TreeListFiles",
     },
     {

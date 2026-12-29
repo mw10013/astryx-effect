@@ -48,6 +48,7 @@ export const SortableGroupColumns = Html.component({
         h,
         {
           density: "compact",
+          handleRevealBehavior: "adaptive",
           lists: LISTS.map(({ id, name }) => ({
             id,
             name,

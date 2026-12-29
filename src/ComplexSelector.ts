@@ -442,7 +442,17 @@ const hiddenHint = <M>(h: Html.H<M>, id: string, text: string) =>
     .attr("id", id)
     .children(text);
 
-const field = <M, R>(
+export const selectorPopoverProps = {
+  align: "start",
+  sideOffset: 4,
+  collisionPadding: LAYER_GUTTER,
+} as const;
+
+/**
+ * The field and its popup, for a port that holds the kit's `Popover` itself
+ * and anchors it to `boxId`.
+ */
+export const complexSelectorField = <M, R>(
   h: Html.H<M>,
   popover: KitParts,
   options: ComplexSelectorOptions<M, R>,
@@ -607,9 +617,7 @@ export const ComplexSelector = <M, R = never>(
   return KitPopover.Popover(h, {
     key: options.key,
     props: {
-      align: "start",
-      sideOffset: 4,
-      collisionPadding: LAYER_GUTTER,
+      ...selectorPopoverProps,
       ...(renderTrigger === undefined && { anchor: boxId }),
       ...props,
       open: props.open && disabled !== true,
@@ -617,7 +625,7 @@ export const ComplexSelector = <M, R = never>(
     onEmit: options.onEmit,
     view: (popover) =>
       renderTrigger === undefined
-        ? field(h, popover, options, boxId)
+        ? complexSelectorField(h, popover, options, boxId)
         : ownTrigger(h, popover, options, renderTrigger),
   });
 };

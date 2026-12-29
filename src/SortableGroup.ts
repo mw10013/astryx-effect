@@ -32,6 +32,7 @@ import { listElement, type ListFrame } from "./List.ts";
 import {
   announceInEnglish,
   nameOf,
+  sortableFrame,
   type SortableLookProps,
   sortablePreview,
   type SortableRow,
@@ -159,11 +160,13 @@ export const SortableGroup = <M, R = never, L = never>(
                 ...props,
                 xstyle: [
                   styles.list,
-                  list.rows.length === 0 && [
-                    styles.empty,
-                    emptyHeights[props.density ?? "balanced"],
-                  ],
-                  props.xstyle,
+                  list.rows.length === 0
+                    ? [
+                        styles.empty,
+                        emptyHeights[props.density ?? "balanced"],
+                        props.xstyle,
+                      ]
+                    : sortableFrame(props, props).xstyle,
                 ],
               },
               { isBoxed: true },

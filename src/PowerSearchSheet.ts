@@ -54,7 +54,6 @@ import {
   wrapperStyles,
 } from "./fieldParts.ts";
 import { TakeFocus, TrackFocus } from "./focusMounts.ts";
-import type { Glyph } from "./glyph.ts";
 import { Heading } from "./Heading.ts";
 import { Icon } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
@@ -67,6 +66,7 @@ import {
 } from "./internal.ts";
 import { Layout, LayoutContent, LayoutFooter } from "./Layout.ts";
 import { List } from "./List.ts";
+import { PLUS } from "./plusGlyph.ts";
 import {
   defaultOperatorOf,
   findField,
@@ -282,22 +282,6 @@ const styles = stylex.create({
     transform: { default: null, ':is([dir="rtl"] *)': "scaleX(-1)" },
   },
 });
-
-// Copied from Astryx 0.7.35 `PowerSearch/PowerSearchBottomSheet.tsx`.
-const PLUS: Glyph = {
-  attrs: {
-    viewBox: "0 0 24 24",
-    fill: "none",
-    stroke: "currentColor",
-    "stroke-width": "1.5",
-    "stroke-linecap": "round",
-    "stroke-linejoin": "round",
-  },
-  nodes: [
-    ["path", { d: "M5 12h14" }],
-    ["path", { d: "M12 5v14" }],
-  ],
-};
 
 const SEARCHABLE_FIELD_COUNT = 8;
 

@@ -6,10 +6,9 @@
  * is Astryx 0.7.35's reorderable `List`, whose styles are copied, since Astryx
  * keeps them private. It hangs on the data attributes the kit writes.
  *
- * Left out: the hint anchored to the handle, the handle that shows only on
- * hover (`revealBehavior: "adaptive"`), the glide of the rows after a drop,
- * a finger's larger hit band, and a row's `swipe`, since the kit's row is an
- * element, not a component.
+ * Left out: the hint anchored to the handle, the glide of the rows after a
+ * drop, a finger's larger hit band, and a row's `swipe`, since the kit's row
+ * is an element, not a component.
  */
 
 import {
@@ -28,22 +27,25 @@ import type * as KitSortableGroup from "effect/ui/kit/SortableGroup";
 import type * as KitSortableList from "effect/ui/kit/SortableList";
 import * as View from "effect/ui/View";
 
+import { containerReveal } from "./containerReveal.ts";
 import { Icon } from "./Icon.ts";
 import { elementOf, isRenderable, withStyleX } from "./internal.ts";
 import { listElement, type ListFrame, listSettings } from "./List.ts";
 import { ListItem, type ListItemProps } from "./ListItem.ts";
+import { reorderHandle } from "./reorderHandle.stylex.ts";
 import { VisuallyHidden } from "./VisuallyHidden.ts";
 
-// The sizes of Astryx 0.7.35 `internal/reorderHandle.stylex.ts`.
-const GRIP = "1rem";
-const TARGET_REACH = "max(4px, (24px - 1rem) / 2)";
-const TOUCH_REACH = "calc((44px - 1rem) / 2)";
+const GRIP = reorderHandle.grip;
+const TARGET_REACH = reorderHandle.targetReach;
+const TOUCH_REACH = reorderHandle.touchReach;
 const INSET = "var(--_item-inset-inline, 0px)";
 const EDGE_GUARD = `max(0px, calc(${TARGET_REACH} - ${INSET}))`;
 const TOUCH_EDGE_GUARD = `max(0px, calc(${TOUCH_REACH} - ${INSET}))`;
 const COARSE = "@media (pointer: coarse)";
 const FORCED_COLORS = "@media (forced-colors: active)";
 const PRESSED = ':is([aria-pressed="true"])';
+const HANG = `calc(${GRIP} + ${TARGET_REACH})`;
+const HANG_GIVE_BACK = `calc(${TARGET_REACH} - ${spacingVars["--spacing-2"]})`;
 
 // Copied from Astryx 0.7.35 `List/ListReorderHandle.tsx`.
 const handleStyles = stylex.create({
@@ -107,8 +109,34 @@ const handleStyles = stylex.create({
     marginInlineStart: { default: EDGE_GUARD, [COARSE]: TOUCH_EDGE_GUARD },
     zIndex: 1,
   },
+  hangAtStart: {
+    marginInlineStart: {
+      default: `calc(-1 * ${HANG})`,
+      [COARSE]: TOUCH_EDGE_GUARD,
+    },
+    marginInlineEnd: { default: HANG_GIVE_BACK, [COARSE]: 0 },
+    zIndex: 1,
+  },
+  hangAtEnd: {
+    marginInlineStart: { default: HANG_GIVE_BACK, [COARSE]: "auto" },
+    marginInlineEnd: {
+      default: `calc(-1 * ${HANG})`,
+      [COARSE]: TOUCH_EDGE_GUARD,
+    },
+  },
+  reveal: {
+    opacity: {
+      default: "var(--_reveal-opacity, 1)",
+      [PRESSED]: 1,
+      ":disabled": "calc(0.5 * var(--_reveal-opacity, 1))",
+    },
+  },
   dimmed: {
     opacity: { default: 1, ":disabled": 0.5 },
+  },
+  // A disabled row dims its whole end slot.
+  undimmed: {
+    opacity: 1,
   },
   afterContent: {
     marginInlineStart: "auto",
@@ -121,6 +149,63 @@ const handleStyles = stylex.create({
     marginBlockStart: `calc((${typeScaleVars["--text-body-leading"]} - ${GRIP}) / 2)`,
   },
 });
+
+const GUTTER = `calc(${HANG} + ${TARGET_REACH})`;
+const PADDED_ROOM = `calc(${GUTTER} - ${spacingVars["--spacing-2"]})`;
+const SPACIOUS_ROOM = `calc(${GUTTER} - ${spacingVars["--spacing-3"]})`;
+const START_PADDING = "var(--container-padding-inline-start, 0px)";
+const END_PADDING = "var(--container-padding-inline-end, 0px)";
+
+// Copied from Astryx 0.7.35 `List/ListReorderHandle.tsx`: the room beside the
+// rows for a handle that hangs, taken from the container's padding first.
+const gutterStyles = {
+  start: stylex.create({
+    padded: {
+      marginInlineStart: {
+        default: `calc(-1 * min(${PADDED_ROOM}, ${START_PADDING}))`,
+        [COARSE]: 0,
+      },
+      paddingInlineStart: { default: PADDED_ROOM, [COARSE]: 0 },
+    },
+    spacious: {
+      marginInlineStart: {
+        default: `calc(-1 * min(${SPACIOUS_ROOM}, ${START_PADDING}))`,
+        [COARSE]: 0,
+      },
+      paddingInlineStart: { default: SPACIOUS_ROOM, [COARSE]: 0 },
+    },
+    flush: {
+      marginInlineStart: {
+        default: `calc(-1 * min(${GUTTER}, ${START_PADDING}))`,
+        [COARSE]: 0,
+      },
+      paddingInlineStart: { default: GUTTER, [COARSE]: 0 },
+    },
+  }),
+  end: stylex.create({
+    padded: {
+      marginInlineEnd: {
+        default: `calc(-1 * min(${PADDED_ROOM}, ${END_PADDING}))`,
+        [COARSE]: 0,
+      },
+      paddingInlineEnd: { default: PADDED_ROOM, [COARSE]: 0 },
+    },
+    spacious: {
+      marginInlineEnd: {
+        default: `calc(-1 * min(${SPACIOUS_ROOM}, ${END_PADDING}))`,
+        [COARSE]: 0,
+      },
+      paddingInlineEnd: { default: SPACIOUS_ROOM, [COARSE]: 0 },
+    },
+    flush: {
+      marginInlineEnd: {
+        default: `calc(-1 * min(${GUTTER}, ${END_PADDING}))`,
+        [COARSE]: 0,
+      },
+      paddingInlineEnd: { default: GUTTER, [COARSE]: 0 },
+    },
+  }),
+};
 
 const LINE = 2;
 const MOVING_OPACITY = 0.6;
@@ -174,6 +259,9 @@ const rowStyles = stylex.create({
   },
 });
 
+/** The dragged row's dimming and the insertion line; the caller sets the line's offset. */
+export const sortableRowStyle = rowStyles.row;
+
 const previewStyles = stylex.create({
   copy: {
     padding: 0,
@@ -189,6 +277,7 @@ const previewStyles = stylex.create({
 });
 
 export type SortableHandlePlacement = "start" | "end";
+export type SortableHandleRevealBehavior = "always" | "adaptive";
 
 /**
  * One row: `ListItem`'s props, the `id` the kit reports, and the `name` its
@@ -206,6 +295,11 @@ export type SortableRow<M, R = never> = Omit<ListItemProps<M, R>, "label"> & {
 export interface SortableLookProps {
   /** `end` by default. */
   readonly handlePlacement?: SortableHandlePlacement | undefined;
+  /**
+   * `adaptive` shows a handle while its row is hovered or holds the focus, and
+   * always where the primary pointer is a finger. `always` by default.
+   */
+  readonly handleRevealBehavior?: SortableHandleRevealBehavior | undefined;
   /** The handle's accessible name; `Reorder <name>` by default. */
   readonly handleLabel?: ((name: string) => string) | undefined;
 }
@@ -218,29 +312,60 @@ type SortableParts = Pick<
   "handle" | "item" | "preview" | "status"
 >;
 
-const drawHandle = <M, R>(
-  h: Html.H<M>,
-  row: SortableRow<M, R>,
+/**
+ * Whether the handles sit outside their rows' content. After a marker, or in
+ * rows that reach the container's padding edge, there is no room for that.
+ */
+const handleHangs = (frame: ListFrame, look: SortableLookProps) => {
+  const { edge, listStyle } = listSettings(frame);
+  return (
+    look.handleRevealBehavior === "adaptive" &&
+    edge !== "outset" &&
+    edge !== "bleed" &&
+    !(look.handlePlacement === "start" && listStyle !== "none")
+  );
+};
+
+/** `frame` with the room its list keeps for handles that hang. */
+export const sortableFrame = <F extends ListFrame>(
+  frame: F,
   look: SortableLookProps,
-) => {
-  const isAtStart = look.handlePlacement === "start";
-  const placement = isAtStart
-    ? "start"
-    : isRenderable(row.endContent)
-      ? "end-slot"
-      : "end";
-  const isInEndSlot = placement === "end-slot";
-  const label = look.handleLabel ?? ((name) => `Reorder ${name}`);
-  const element = withStyleX(elementOf(h, "button"), [
+): F => {
+  if (!handleHangs(frame, look)) return frame;
+  const { edge, density } = listSettings(frame);
+  const room =
+    edge === "flush" ? "flush" : density === "spacious" ? "spacious" : "padded";
+  return {
+    ...frame,
+    xstyle: [gutterStyles[look.handlePlacement ?? "end"][room], frame.xstyle],
+  };
+};
+
+/** The grip, for a kit `handle` part, in the look of its place. */
+export const handleButton = <M>(
+  h: Html.H<M>,
+  label: string,
+  place: {
+    readonly isAtStart: boolean;
+    readonly isAdaptive: boolean;
+    readonly hangs: boolean;
+  },
+  xstyle?: stylex.StyleXStyles,
+) =>
+  withStyleX(elementOf(h, "button"), [
     focusOutlineStyles.focusVisible,
     handleStyles.handle,
-    !(isInEndSlot && row.isDisabled === true) && handleStyles.dimmed,
-    isAtStart ? handleStyles.start : handleStyles.end,
-    placement === "end" && handleStyles.afterContent,
-    !isInEndSlot && row.align === "start" && handleStyles.alignStart,
-    !isInEndSlot && row.align === "first-line" && handleStyles.alignFirstLine,
+    place.isAdaptive ? handleStyles.reveal : handleStyles.dimmed,
+    place.isAtStart
+      ? place.hangs
+        ? handleStyles.hangAtStart
+        : handleStyles.start
+      : place.hangs
+        ? handleStyles.hangAtEnd
+        : handleStyles.end,
+    xstyle,
   ])
-    .attr("aria-label", label(nameOf(row)))
+    .attr("aria-label", label)
     .children(
       Icon(h, {
         icon: "drag",
@@ -249,6 +374,34 @@ const drawHandle = <M, R>(
         xstyle: handleStyles.grip,
       }),
     );
+
+const drawHandle = <M, R>(
+  h: Html.H<M>,
+  row: SortableRow<M, R>,
+  frame: ListFrame,
+  look: SortableLookProps,
+) => {
+  const isAtStart = look.handlePlacement === "start";
+  const isAdaptive = look.handleRevealBehavior === "adaptive";
+  const hangs = handleHangs(frame, look);
+  const placement = isAtStart
+    ? "start"
+    : !isAdaptive && isRenderable(row.endContent)
+      ? "end-slot"
+      : "end";
+  const isInEndSlot = placement === "end-slot";
+  const label = look.handleLabel ?? ((name) => `Reorder ${name}`);
+  const element = handleButton(
+    h,
+    label(nameOf(row)),
+    { isAtStart, isAdaptive, hangs },
+    [
+      isInEndSlot && row.isDisabled === true && handleStyles.undimmed,
+      placement === "end" && !hangs && handleStyles.afterContent,
+      !isInEndSlot && row.align === "start" && handleStyles.alignStart,
+      !isInEndSlot && row.align === "first-line" && handleStyles.alignFirstLine,
+    ],
+  );
   return { element, placement } as const;
 };
 
@@ -261,7 +414,7 @@ export const sortableRows = <M, R>(
 ) => {
   const settings = listSettings(frame);
   return rows.map((row) => {
-    const { element, placement } = drawHandle(h, row, look);
+    const { element, placement } = drawHandle(h, row, frame, look);
     const handle = parts.handle({ element, id: row.id });
     return parts.item({
       element: withStyleX(
@@ -272,6 +425,7 @@ export const sortableRows = <M, R>(
         [
           rowStyles.row,
           settings.hasDividers ? rowStyles.lineOnDivider : rowStyles.lineInGap,
+          look.handleRevealBehavior === "adaptive" && containerReveal(),
         ],
       ),
       id: row.id,
@@ -323,14 +477,17 @@ export const sortablePreview = <M, R>(
         previewStyles.rounded,
     ],
   };
-  const { element, placement } = drawHandle(h, copiedRow, look);
+  const { element, placement } = drawHandle(h, copiedRow, frame, look);
   return parts
     .preview(listElement(h, copy, { isBoxed: true }).attr("inert", ""))
     ?.children(
-      ListItem<M, R>(h, copiedRow, listSettings(copy), {
-        control: element,
-        placement,
-      }),
+      withStyleX(
+        ListItem<M, R>(h, copiedRow, listSettings(copy), {
+          control: element,
+          placement,
+        }),
+        containerReveal({ forceState: "active" }),
+      ),
     );
 };
 

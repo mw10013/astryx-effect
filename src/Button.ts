@@ -605,6 +605,12 @@ export const buttonWithContent = <M>(
   });
 };
 
+/** For `forward`: `Button` writes its own `aria-busy`, so this goes on after it. */
+export const afterButtonLook =
+  (attrs: Readonly<Record<string, string | undefined>>) =>
+  <M>(node: ElementOf<M, "button">) =>
+    node.attrs(attrs);
+
 /** The Astryx props `Button` and `IconButton` both leave out. */
 export const buttonActionOmissions = {
   clickAction: {

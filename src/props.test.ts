@@ -855,6 +855,34 @@ const PORTS = [
     // Astryx's `tooltip`, left out on purpose (#146).
     narrowed: { statusVariant: "'attached' | 'detached'" },
   },
+  {
+    name: "ListInput",
+    file: "ListInput.ts",
+    lookProps: "ListInputLookProps",
+    args: "unknown, unknown",
+    unlisted: ["handlePlacement", "handleRevealBehavior"],
+  },
+  {
+    name: "TransferList",
+    file: "TransferList.ts",
+    lookProps: "TransferListLookProps",
+    args: "unknown",
+    unlisted: ["handlePlacement", "handleRevealBehavior", "announce"],
+  },
+  {
+    name: "TransferListSelector",
+    file: "TransferListSelector.ts",
+    lookProps: "TransferListSelectorLookProps",
+    args: "unknown",
+    unlisted: [
+      "formLayout",
+      "handlePlacement",
+      "handleRevealBehavior",
+      "announce",
+    ],
+    // Astryx's `tooltip`, left out on purpose (#146).
+    narrowed: { statusVariant: "'attached' | 'detached'" },
+  },
   { name: "InfoTip", file: "InfoTip.ts", lookProps: "InfoTipLookProps" },
   {
     name: "Drawer",

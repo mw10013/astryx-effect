@@ -1,0 +1,225 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>ListInput</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Effect from "effect/Effect";
+      import * as Schema from "effect/Schema";
+      import * as Command from "effect/ui/Command";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { Button } from "../../src/Button.ts";
+      import { ListInput } from "../../src/ListInput.ts";
+      import { TextInput } from "../../src/TextInput.ts";
+      import { mount } from "../mount.ts";
+
+      const mode = location.hash.slice(1);
+      const Guest = Schema.Struct({
+        id: Schema.String,
+        name: Schema.String,
+        email: Schema.String,
+      });
+      const PageMessage = UiSchema.TaggedEnum({
+        AddedGuest: {},
+        SavedGuest: {},
+        PressedLater: { at: Schema.Literals(["first", "last"]) },
+        CameLater: { at: Schema.Literals(["first", "last"]) },
+        RemovedGuest: { key: Schema.String },
+        ReorderedGuests: { from: Schema.Number, to: Schema.Number },
+        EditedGuest: {
+          id: Schema.String,
+          field: Schema.Literals(["name", "email"]),
+          value: Schema.String,
+        },
+      });
+      const Save = Command.make("Save", {}, () => Effect.sleep(500));
+
+      const Page = Html.component({
+        name: "Page",
+        model: Schema.Struct({
+          guests: Schema.Array(Guest),
+          next: Schema.Number,
+          isSaving: Schema.Boolean,
+        }),
+        message: PageMessage,
+      }).make({
+        init: () => ({
+          guests: ["Ada", "Alan", "Grace"].map((name) => ({
+            id: name.toLowerCase(),
+            name,
+            email: "",
+          })),
+          next: 1,
+          isSaving: false,
+        }),
+        update: ($, message) => {
+          const add = $.evolve({
+            guests: (guests) => [
+              ...guests,
+              { id: `new-${String($.model.next)}`, name: "", email: "" },
+            ],
+            next: (next) => next + 1,
+            isSaving: false,
+          });
+          return PageMessage.match(message, {
+            AddedGuest: () =>
+              mode === "refuse"
+                ? $.model
+                : mode === "saves"
+                  ? $.evolve({ isSaving: true }).run(
+                      Command.map(Save.make({}), () =>
+                        PageMessage.SavedGuest(),
+                      ),
+                    )
+                  : mode === "slow"
+                    ? $.run(
+                        Command.map(Save.make({}), () =>
+                          PageMessage.SavedGuest(),
+                        ),
+                      )
+                    : add,
+            PressedLater: ({ at }) =>
+              $.run(
+                Command.map(Save.make({}), () => PageMessage.CameLater({ at })),
+              ),
+            CameLater: ({ at }) => {
+              const other = { id: "other", name: "Other", email: "" };
+              return $.evolve({
+                guests: (guests) =>
+                  at === "first" ? [other, ...guests] : [...guests, other],
+              });
+            },
+            SavedGuest: () => add,
+            RemovedGuest: ({ key }) =>
+              $.evolve({
+                guests: (guests) => guests.filter(({ id }) => id !== key),
+              }),
+            ReorderedGuests: ({ from, to }) =>
+              $.evolve({
+                guests: (guests) => {
+                  const next = [...guests];
+                  next.splice(to, 0, ...next.splice(from, 1));
+                  return next;
+                },
+              }),
+            EditedGuest: ({ id, field, value }) =>
+              $.evolve({
+                guests: (guests) =>
+                  guests.map((guest) =>
+                    guest.id === id ? { ...guest, [field]: value } : guest,
+                  ),
+              }),
+          });
+        },
+        view: (h, model) => {
+          const input =
+            (field) =>
+            ({ item, key, label, isLabelHidden, isDisabled }) =>
+              TextInput(h, {
+                key,
+                label,
+                isLabelHidden,
+                status:
+                  mode === "two"
+                    ? { type: "warning", message: `Check ${item.name}` }
+                    : undefined,
+                props: {
+                  value: item[field],
+                  disabled: isDisabled,
+                  invalid: field === "name" && item.name === "?",
+                },
+                error: "Enter a name",
+                onUpdate: ({ value }) =>
+                  PageMessage.EditedGuest({ id: item.id, field, value }),
+              });
+          const list = ListInput(h, {
+            label: "Guests",
+            description: "Everyone on the invitation.",
+            itemName: "guest",
+            value: model.guests,
+            getItemKey: ({ id }) => id,
+            getItemStatus: ({ name }) =>
+              name === "Alan"
+                ? { type: "warning", message: "Alan has not replied." }
+                : undefined,
+            columns: [
+              { key: "name", header: "Name", renderInput: input("name") },
+              { key: "email", header: "Email", renderInput: input("email") },
+            ],
+            maxItems: mode === "tall" ? undefined : 5,
+            isLoading: model.isSaving,
+            handlePlacement: mode === "start" ? "start" : "end",
+            props: {
+              reorderable: true,
+              disabled: mode === "disabled",
+              invalid: model.guests.length === 0,
+            },
+            error: "Add at least one guest",
+            onEmit: {
+              Added: () => PageMessage.AddedGuest(),
+              Removed: ({ key }) => PageMessage.RemovedGuest({ key }),
+              Reordered: ({ from, to }) =>
+                PageMessage.ReorderedGuests({ from, to }),
+            },
+          });
+          return h.div.children(
+            mode === "tall"
+              ? h.div.attr("style", "padding-top: 500px").children(list)
+              : list,
+            Button(h, { label: "Elsewhere" }),
+            ["first", "last"].map((at) =>
+              Button(h, {
+                label: `Later ${at}`,
+                onPress: PageMessage.PressedLater({ at }),
+              }),
+            ),
+            mode === "two" &&
+              ListInput(h, {
+                key: "hosts",
+                label: "Hosts",
+                itemName: "host",
+                value: model.guests,
+                getItemKey: ({ id }) => id,
+                getItemStatus: ({ name }) =>
+                  name === "Alan"
+                    ? { type: "error", message: "Alan can't host." }
+                    : undefined,
+                columns: [
+                  {
+                    key: "name",
+                    header: "Host name",
+                    renderInput: ({ item, key, label, isLabelHidden }) =>
+                      TextInput(h, {
+                        key,
+                        label,
+                        isLabelHidden,
+                        props: { value: item.name },
+                        status: {
+                          type: "warning",
+                          message: `Ask ${item.name}`,
+                        },
+                      }),
+                  },
+                ],
+              }),
+            h.output
+              .attr("id", "guests")
+              .children(
+                model.guests.map(({ name }) => name || "(new)").join(" "),
+              ),
+            mode === "tall" && h.div.attr("style", "height: 2000px"),
+          );
+        },
+      });
+      mount(Page);
+    </script>
+  </body>
+</html>

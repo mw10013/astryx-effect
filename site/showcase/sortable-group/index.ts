@@ -16,7 +16,7 @@ export const showcase: ShowcasePage = {
       id: "columns",
       title: "Shown and hidden",
       description:
-        "Two lists in one card, one above the other, with compact rows.",
+        "Two lists in one card, one above the other, with compact rows. handleRevealBehavior adaptive shows a handle while its row is hovered or holds the focus.",
       file: "SortableGroupColumns",
     },
   ],

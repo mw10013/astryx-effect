@@ -54,7 +54,13 @@ describe("TreeList", () => {
     await press(page, "Home", "src");
     await press(page, "ArrowLeft", "src");
     await row(page, "App").waitFor({ state: "detached" });
-    assert.strictEqual(await page.locator("[tabindex='0']").count(), 1);
+    assert.strictEqual(
+      await page
+        .getByRole("tree", { name: "Files" })
+        .locator("[tabindex='0']")
+        .count(),
+      1,
+    );
   }, 60_000);
 
   it("leaves a control in a row its own keys and clicks", async () => {
@@ -82,5 +88,42 @@ describe("TreeList", () => {
       });
     await hasFocus(page, "src");
     await press(page, "ArrowDown", "docs");
+  }, 60_000);
+
+  it("goes to the visible row that typed text starts", async () => {
+    const page = await open();
+    await press(page, "Tab", "src");
+    await press(page, "r", "Readme");
+    await press(page, "Home", "src");
+    await press(page, "ArrowRight", "src");
+    await row(page, "App").waitFor();
+    // The kit forgets typed text after 750 ms.
+    await page.waitForTimeout(800);
+    await press(page, "l", "Link");
+    await page.waitForTimeout(800);
+    await press(page, "a", "App");
+    await page.waitForTimeout(800);
+    await page.keyboard.press(" ");
+    await isLogged(page, "App");
+  }, 60_000);
+
+  it("leaves a text field in a label its keys", async () => {
+    const page = await open();
+    const rename = page.getByRole("textbox", { name: "Rename" });
+    await rename.click();
+    await page.keyboard.type("report x");
+    await page.keyboard.press("Home");
+    await page.keyboard.type("a");
+    assert.strictEqual(await rename.inputValue(), "areport x");
+  }, 60_000);
+
+  it("takes a space in typed text as part of the name", async () => {
+    const page = await open();
+    await press(page, "Tab", "src");
+    await press(page, "Tab", "My notes");
+    await page.keyboard.type("my");
+    await page.keyboard.type(" p");
+    await hasFocus(page, "My photos");
+    assert.strictEqual(await page.locator("output").textContent(), "");
   }, 60_000);
 });

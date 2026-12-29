@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-/** Mounts that read and take focus. */
+/** Mounts that read and take focus, and one that reads the direction. */
 
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
@@ -23,6 +23,43 @@ export const focusMoves = (element: HTMLElement) =>
   );
 
 export const TrackFocus = Mount.makeStream("Astryx.TrackFocus", {}, focusMoves);
+
+/**
+ * Each time the user takes focus out of the element. Focus is also lost when
+ * its control is removed or disabled, and while another window has it: those
+ * don't count.
+ */
+export const TrackLeaving = Mount.makeStream(
+  "Astryx.TrackLeaving",
+  {},
+  (element: HTMLElement) =>
+    Stream.fromEventListener<FocusEvent>(element, "focusout").pipe(
+      // A removed control is still connected as its event fires.
+      Stream.debounce(0),
+      Stream.filter(
+        ({ target }) =>
+          target instanceof Element &&
+          target.isConnected &&
+          !target.matches(":disabled") &&
+          !element.contains(element.ownerDocument.activeElement),
+      ),
+      Stream.map(() => undefined),
+    ),
+);
+
+/** Whether the element is right to left, on mount and as focus enters. */
+export const ReadDirection = Mount.makeStream(
+  "Astryx.ReadDirection",
+  {},
+  (element: HTMLElement) =>
+    Stream.concat(
+      Stream.succeed(undefined),
+      Stream.fromEventListener<FocusEvent>(element, "focusin"),
+    ).pipe(
+      Stream.map(() => getComputedStyle(element).direction === "rtl"),
+      Stream.changes,
+    ),
+);
 
 export const TakeFocus = Mount.make(
   "Astryx.TakeFocus",
