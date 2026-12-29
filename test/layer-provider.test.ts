@@ -173,24 +173,26 @@ describe("LayerProvider", () => {
     }, 60_000);
   }
 
-  for (const port of [
-    "Popover",
-    "HoverCard",
-    "Tooltip",
-    "DropdownMenu",
-    "DropdownMenu's submenu",
-    "ContextMenu",
-    "Selector",
-    "MultiSelector",
-    "ComplexSelector",
-    "Typeahead",
-    "Tokenizer",
-    "Autocomplete",
-    "DateInput",
+  // At each `offset` the popup covers a bar when the caller's padding wins.
+  for (const [port, offset] of [
+    ["Popover", "170px"],
+    ["HoverCard", "100px"],
+    ["Tooltip", "100px"],
+    ["DropdownMenu", "100px"],
+    ["DropdownMenu's submenu", "160px"],
+    ["ContextMenu", "100px"],
+    ["Selector", "100px"],
+    ["MultiSelector", "100px"],
+    ["ComplexSelector", "170px"],
+    ["Typeahead", "100px"],
+    ["Tokenizer", "100px"],
+    ["Autocomplete", "100px"],
+    ["DateInput", "100px"],
   ] as const)
     it(`adds the bars to the padding a caller gives ${port}`, async () => {
       const page = await open("ltr", {
         port,
+        offset,
         end: "62px",
         inset: "css",
         flush: "",
