@@ -58,6 +58,7 @@ const styles = stylex.create({
     // From the accent to the error color as the volume goes from 0.2 to 0.3.
     backgroundColor: {
       default: `color-mix(in srgb, ${colorVars["--color-accent"]}, ${colorVars["--color-error"]} clamp(0%, (var(--_dictation-volume, 0) - 0.2) * 1000%, 100%))`,
+      "@media (prefers-reduced-motion: reduce)": colorVars["--color-accent"],
       [FORCED_COLORS]: "CanvasText",
     },
     transformOrigin: "center",
@@ -72,7 +73,10 @@ const styles = stylex.create({
   barMd: { width: "2.5px" },
   // A quiet voice, a level under 0.2, uses all of the height.
   level: (level: string) => ({
-    transform: `scaleY(calc(0.08 + 0.92 * min(1, sqrt(${level} / 0.2))))`,
+    transform: {
+      default: `scaleY(calc(0.08 + 0.92 * min(1, sqrt(${level} / 0.2))))`,
+      "@media (prefers-reduced-motion: reduce)": "scaleY(0.6)",
+    },
   }),
 });
 

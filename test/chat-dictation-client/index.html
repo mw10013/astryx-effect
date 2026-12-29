@@ -66,6 +66,12 @@
         : Recognizer;
 
       const audio = new AudioContext();
+      globalThis.AudioContext = class extends AudioContext {
+        constructor() {
+          super();
+          globalThis.meterAudio = this;
+        }
+      };
       const tone = audio.createOscillator();
       const gain = audio.createGain();
       const microphone = audio.createMediaStreamDestination();
@@ -161,6 +167,18 @@
             button("Replace", Message.PressedReplace()),
             button("Cancel", Message.PressedCancel()),
             button("Leave", Message.PressedLeave()),
+            options.has("second") &&
+              ChatDictationButton(h, {
+                key: "other",
+                label: "Other microphone",
+                onEmit: {
+                  Started: () => undefined,
+                  Dictated: () => undefined,
+                  ChangedSpeaking: () => undefined,
+                  Failed: () => undefined,
+                  Ended: () => undefined,
+                },
+              }),
             ChatComposer(h, {
               key: "composer",
               editorRef,

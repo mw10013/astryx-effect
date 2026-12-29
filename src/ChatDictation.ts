@@ -99,12 +99,15 @@ export const ControlChatDictation = Command.make(
     }),
 );
 
-const Stop = Command.make("ChatDictation.Stop", {}, () =>
-  Effect.gen(function* () {
-    const speech = yield* SpeechRecognition;
-    yield* speech.stop;
-    return Component.noop;
-  }),
+const Stop = Command.make(
+  "ChatDictation.Stop",
+  { args: { session: Schema.String } },
+  ({ session }) =>
+    Effect.gen(function* () {
+      const speech = yield* SpeechRecognition;
+      yield* speech.stop(session);
+      return Component.noop;
+    }),
 );
 
 const PlaySound = Command.make(
@@ -126,12 +129,12 @@ const FRAME = "16 millis";
  */
 const ShowLevels = Mount.make(
   "ChatDictation.ShowLevels",
-  {},
-  (element: HTMLElement) =>
+  { args: { session: Schema.String } },
+  (element: HTMLElement, { session }) =>
     Effect.gen(function* () {
       const speech = yield* SpeechRecognition;
       yield* Effect.forkScoped(
-        speech.levels.pipe(
+        speech.levels(session).pipe(
           Effect.tap(({ volume, bands }) =>
             Effect.sync(() => {
               element.style.setProperty("--_dictation-volume", String(volume));
@@ -156,7 +159,7 @@ const listen = (options: SpeechOptions) =>
       const speech = yield* SpeechRecognition;
       let volumes: readonly number[] = [];
       yield* Effect.forkScoped(
-        speech.levels.pipe(
+        speech.levels(options.session).pipe(
           Effect.tap(({ volume }) =>
             Effect.sync(() => {
               volumes = [...volumes, volume].slice(-LOUDNESS_READS);
@@ -239,7 +242,8 @@ export const ChatDictation = Html.component({
       if (session === null) return $.model;
       if (action === "cancel" || phase === "starting")
         return end(ChatWords.Cancelled());
-      return $.evolve({ phase: "stopping" }).run(Stop.make());
+      if (phase === "stopping") return $.model;
+      return $.evolve({ phase: "stopping" }).run(Stop.make({ session }));
     };
     switch (message._tag) {
       case "FoundSupport": {
@@ -251,7 +255,7 @@ export const ChatDictation = Html.component({
       }
       case "Pressed": {
         if (session === null) return act("start");
-        return act(phase === "listening" ? "stop" : "cancel");
+        return act("stop");
       }
       case "Controlled": {
         return act(message.action);
@@ -308,6 +312,7 @@ export const ChatDictation = Html.component({
     session !== null &&
       Subscription.make("listen", session, () =>
         listen({
+          session,
           lang: props.lang ?? LOCALE,
           isContinuous: props.isContinuous ?? true,
           hasInterimResults: props.hasInterimResults ?? true,
@@ -331,6 +336,10 @@ export const ChatDictation = Html.component({
         .ref(Button)
         .attr("type", "button")
         .disabled(isSupported !== true)
+        .attr(
+          "aria-disabled",
+          session !== null && phase === "stopping" ? "true" : undefined,
+        )
         // Keeps focus in the text box, and so a phone's keyboard up.
         .on("mousedown", () => undefined, { preventDefault: "always" })
         .on("click", ChatDictationMessage.Pressed())
@@ -343,7 +352,11 @@ export const ChatDictation = Html.component({
     meter: p.part("span", (b) =>
       b
         .attr("aria-hidden", "true")
-        .onMount(ShowLevels().pipe(Mount.map(() => Component.noop))),
+        .onMount(
+          ShowLevels({ session: session ?? "" }).pipe(
+            Mount.map(() => Component.noop),
+          ),
+        ),
     ),
   }),
 });

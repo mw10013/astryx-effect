@@ -237,10 +237,16 @@ export const moveRange = (
   to: ChatDraft,
   range: ChatDraftRange,
 ): ChatDraftRange | undefined => {
-  const start = moveOffset(from, to, range.start);
-  const moved = { start, end: start + range.end - range.start };
-  return isSameDraft(sliceDraft(from, range), sliceDraft(to, moved))
-    ? moved
+  const before = unitsOf(from);
+  const after = unitsOf(to);
+  const delta = after.length - before.length;
+  if (before.slice(0, range.end).every((unit, index) => unit === after[index]))
+    return range;
+  if (range.start + delta < 0) return undefined;
+  return before
+    .slice(range.start)
+    .every((unit, index) => unit === after[range.start + delta + index])
+    ? { start: range.start + delta, end: range.end + delta }
     : undefined;
 };
 

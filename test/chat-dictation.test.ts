@@ -14,6 +14,7 @@ interface Recognizer {
 declare global {
   var recognizers: readonly Recognizer[];
   var microphone: MediaStream;
+  var meterAudio: AudioContext;
   var speak: () => void;
   var shout: (isLoud: boolean) => void;
 }
@@ -383,5 +384,107 @@ it("drops words heard while composing once the app writes a draft", async () => 
   await hear(0, "store 14", true);
   await hear(1, "sales");
   await drafted("other sales");
+  await close();
+}, 45_000);
+for (const action of ["cancel", "withdraw"])
+  it(`restores selected text on ${action}`, async () => {
+    const { page, editor, listen, hear, drafted, say, close } =
+      await open("text=original");
+    await editor.selectText();
+    await listen();
+    await hear(0, "new");
+    await drafted("new");
+    if (action === "cancel")
+      await page.getByRole("button", { name: "Cancel" }).click();
+    else {
+      await say("result", { results: [] });
+      await say("end");
+    }
+    await drafted("original");
+    await close();
+  }, 45_000);
+
+for (const before of [true, false])
+  it(`separates speech from typing ${before ? "before" : "after"} it`, async () => {
+    const { page, editor, listen, hear, drafted, interim, close } =
+      await open();
+    await editor.click();
+    await listen();
+    await hear(0, "cat");
+    await drafted("cat");
+    await page.keyboard.press(before ? "Home" : "End");
+    await page.keyboard.type("!");
+    await drafted(before ? "!cat" : "cat!");
+    assert.strictEqual(await interim(), "cat");
+    await hear(0, "cats", true);
+    await drafted(before ? "! cats " : "cats !");
+    await page.keyboard.press("ControlOrMeta+z");
+    await drafted("!");
+    await page.keyboard.press("ControlOrMeta+z");
+    await drafted("");
+    await close();
+  }, 45_000);
+
+it("keeps focus and interim words on a repeated stop", async () => {
+  const { stop, listen, hear, drafted, say, close } = await open();
+  await listen();
+  await hear(0, "hello");
+  await drafted("hello");
+  await stop.press("Enter");
+  await stop.press("Enter");
+  assert.strictEqual(await stop.count(), 1);
+  assert.isTrue(await stop.isDisabled());
+  assert.isTrue(await stop.evaluate((e) => e === document.activeElement));
+  await say("end");
+  await drafted("hello");
+  await close();
+}, 45_000);
+
+it("keeps the meter still with reduced motion", async () => {
+  const { page, listen, close } = await open("", { reducedMotion: "reduce" });
+  await listen();
+  const bars = page.locator('[style*="--_dictation-volume"]');
+  await bars.waitFor();
+  const style = () =>
+    bars
+      .locator("span")
+      .first()
+      .evaluate((e) => [
+        getComputedStyle(e).transform,
+        getComputedStyle(e).backgroundColor,
+      ]);
+  const quiet = await style();
+  await bars
+    .locator("span")
+    .first()
+    .evaluate((e) => {
+      e.style.setProperty("--_dictation-band-0", "1");
+      e.style.setProperty("--_dictation-volume", "1");
+    });
+  assert.deepStrictEqual(await style(), quiet);
+  await close();
+}, 45_000);
+
+it("closes the meter audio context when listening ends", async () => {
+  const { page, listen, say, logged, close } = await open();
+  await listen();
+  await page.waitForFunction(() => globalThis.meterAudio?.state === "running");
+  await say("end");
+  await logged("ended");
+  assert.strictEqual(
+    await page.evaluate(() => globalThis.meterAudio.state),
+    "closed",
+  );
+  await close();
+}, 45_000);
+
+it("ends the previous listener when another button starts", async () => {
+  const { page, listen, logged, start, calls, close } = await open("second");
+  await listen();
+  await page.getByRole("button", { name: "Other microphone" }).click();
+  await page.waitForFunction(() => globalThis.recognizers.length === 2);
+  assert.deepStrictEqual(await calls(), [["start", "abort"], ["start"]]);
+  await logged("ended");
+  await start.waitFor();
   await close();
 }, 45_000);

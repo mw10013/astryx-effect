@@ -41,6 +41,7 @@ export const SpeechEvent = UiSchema.TaggedEnum({
 export type SpeechEvent = typeof SpeechEvent.Type;
 
 export interface SpeechOptions {
+  readonly session: string;
   readonly lang: string;
   /** Whether it goes on listening after a pause. */
   readonly isContinuous: boolean;
@@ -50,11 +51,11 @@ export interface SpeechOptions {
 
 export interface SpeechRecognition {
   readonly isSupported: Effect.Effect<boolean>;
-  /** Listens until it ends or fails. Interrupting it drops what it heard. */
+  /** Starting a new browser session ends the previous stream with its last words. */
   readonly listen: (options: SpeechOptions) => Stream.Stream<SpeechEvent>;
   /** Ends `listen` once it has reported the words heard so far. */
-  readonly stop: Effect.Effect<void>;
-  readonly levels: Effect.Effect<SoundLevels>;
+  readonly stop: (session: string) => Effect.Effect<void>;
+  readonly levels: (session: string) => Effect.Effect<SoundLevels>;
   readonly playSound: (sound: "start" | "stop") => Effect.Effect<void>;
 }
 
@@ -132,18 +133,18 @@ const playPlop = (audio: AudioContext, frequency: number, delay: number) => {
   gain.connect(audio.destination);
   oscillator.start(at);
   oscillator.stop(at + length);
+  return oscillator;
 };
 
 const makeBrowser = (): SpeechRecognition => {
-  let running: Recognizer | undefined;
-  let meter: SoundMeter | undefined;
-  let sharedAudio: AudioContext | undefined;
-
-  const audioContext = () => {
-    sharedAudio ??= new AudioContext();
-    if (sharedAudio.state === "suspended") void sharedAudio.resume();
-    return sharedAudio;
-  };
+  let running:
+    | {
+        readonly session: string;
+        readonly recognizer: Recognizer;
+        readonly close: () => void;
+        meter?: SoundMeter;
+      }
+    | undefined;
 
   const start = (
     options: SpeechOptions,
@@ -162,7 +163,16 @@ const makeBrowser = (): SpeechRecognition => {
     recognizer.continuous = options.isContinuous;
     recognizer.interimResults = options.hasInterimResults;
     let settled = 0;
-    let ownMeter: SoundMeter | undefined;
+    let hadInterim = false;
+    let audio: AudioContext | undefined;
+    const close = () => {
+      if (signal.aborted) return;
+      controller.abort();
+      recognizer.abort();
+      void audio?.close();
+      running = undefined;
+      Queue.endUnsafe(queue);
+    };
     const send = (event: SpeechEvent) => {
       Queue.offerUnsafe(queue, event);
     };
@@ -175,10 +185,13 @@ const makeBrowser = (): SpeechRecognition => {
     on("start", () => {
       send(SpeechEvent.Started());
       // Without levels the words still come, so a failure here is not told.
-      void measureSound(audioContext, signal).then(
+      const openAudio = () => {
+        audio = new AudioContext();
+        return audio;
+      };
+      void measureSound(openAudio, signal).then(
         (measured) => {
-          ownMeter = measured;
-          meter = measured;
+          if (running?.recognizer === recognizer) running.meter = measured;
         },
         () => undefined,
       );
@@ -190,7 +203,8 @@ const makeBrowser = (): SpeechRecognition => {
       send(SpeechEvent.ChangedSpeaking({ isSpeaking: false }));
     });
     on("result", ({ results }) => {
-      const read = readResults([...results], settled);
+      const read = readResults([...results], settled, hadInterim);
+      hadInterim = results.length > read.settled;
       ({ settled } = read);
       for (const heard of read.heard) send(SpeechEvent.Heard(heard));
     });
@@ -203,14 +217,10 @@ const makeBrowser = (): SpeechRecognition => {
     on("end", () => {
       Queue.endUnsafe(queue);
     });
-    running = recognizer;
+    running?.close();
+    running = { session: options.session, recognizer, close };
     recognizer.start();
-    return () => {
-      controller.abort();
-      recognizer.abort();
-      if (running === recognizer) running = undefined;
-      if (meter === ownMeter) meter = undefined;
-    };
+    return close;
   };
 
   return {
@@ -222,16 +232,24 @@ const makeBrowser = (): SpeechRecognition => {
           (close) => Effect.sync(close),
         ),
       ),
-    stop: Effect.sync(() => running?.stop()),
-    levels: Effect.sync(() => meter?.() ?? SILENCE),
+    stop: (session) =>
+      Effect.sync(() => {
+        if (running?.session === session) running.recognizer.stop();
+      }),
+    levels: (session) =>
+      Effect.sync(() =>
+        running?.session === session ? (running.meter?.() ?? SILENCE) : SILENCE,
+      ),
     playSound: (sound) =>
       Effect.sync(() => {
         // Astryx plays none on iOS.
         if (/iPad|iPhone|iPod/u.test(navigator.userAgent)) return;
-        const audio = audioContext();
+        const audio = new AudioContext();
         const [first, second] = sound === "start" ? [392, 523] : [523, 392];
         playPlop(audio, first, 0);
-        playPlop(audio, second, 0.07);
+        playPlop(audio, second, 0.07).addEventListener("ended", () => {
+          void audio.close();
+        });
       }),
   };
 };

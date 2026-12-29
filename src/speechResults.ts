@@ -20,6 +20,7 @@ export interface HeardWords {
 export const readResults = (
   results: readonly SpeechResult[],
   settled: number,
+  hadInterim = false,
 ): { readonly settled: number; readonly heard: readonly HeardWords[] } => {
   const textOf = (result: SpeechResult) => result[0]?.transcript ?? "";
   const rest = results.slice(settled);
@@ -35,7 +36,7 @@ export const readResults = (
         text: textOf(result),
         isFinal: true,
       })),
-      ...(interim === ""
+      ...(interim === "" && !(hadInterim && next === settled)
         ? []
         : [{ utterance: next, text: interim, isFinal: false }]),
     ],
