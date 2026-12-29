@@ -73,11 +73,6 @@ const tabList = (
   ).map((tab) => ({ component: "Tab", props: tab, children: [] })),
 });
 
-const SCROLL_AFFORDANCES = {
-  reason:
-    "Astryx fades the strip's end and draws a scroll button over it, measured in React; the port leaves out both",
-} as const;
-
 export const cases: readonly Case[] = [
   ...TAB_LIST_SIZES.map((size) => ({
     id: `tab-list-${size}`,
@@ -157,7 +152,6 @@ export const cases: readonly Case[] = [
       { value: "left", label: "A · alicia-orig-002" },
       { value: "right", label: "B · clogs-001" },
     ),
-    expectedDiff: SCROLL_AFFORDANCES,
   },
   ...STATES.map((pseudo) => ({
     // Focus lands on the selected tab, the strip's one tab stop; a pointer

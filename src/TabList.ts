@@ -14,11 +14,9 @@
  * kit's `list`, inside Astryx's `div`, and each tab a `<button>`. The tabs
  * are the third argument, where Astryx takes `Tab` children.
  *
- * Left out: the edge fades and the scroll buttons of a strip wider than its
- * tabs, and its scrolling the focused tab into view, which Astryx measures
- * in React; a strip that overflows still scrolls. The navigation pattern,
- * a `<nav>` of `aria-current` tabs and link tabs; the arrow-key hint; the
- * touch press.
+ * With `role="navigation"`, the kit's NavigationLinks marks the link matching
+ * `props.value` with `aria-current="page"`. Disabled links omit `href`.
+ * Left out: the arrow-key hint and touch press.
  */
 
 import { EDGE_COMP_ATTR } from "@astryxdesign/core/Layout/edgeCompensation.stylex";
@@ -30,6 +28,7 @@ import {
   focusVars,
   fontWeightVars,
   radiusVars,
+  shadowVars,
   sizeVars,
   spacingVars,
   typeScaleVars,
@@ -37,13 +36,23 @@ import {
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
 import * as stylex from "@stylexjs/stylex";
+import * as Effect from "effect/Effect";
+import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
-import type * as Html from "effect/ui/html/Html";
+import * as Stream from "effect/Stream";
+import * as Command from "effect/ui/Command";
+import * as Html from "effect/ui/html/Html";
+import * as KitNavigationLinks from "effect/ui/kit/NavigationLinks";
 import * as Tabs from "effect/ui/kit/Tabs";
+import * as Mount from "effect/ui/Mount";
+import * as Renderer from "effect/ui/Renderer";
+import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
+import { Icon } from "./Icon.ts";
 import {
   elementOf,
+  type ElementOf,
   isRenderable,
   type OmittedProps,
   withStyleX,
@@ -66,6 +75,7 @@ export type TabListEdge =
 export interface TabListLookProps {
   /** The tablist's name; Astryx's "Tabs" by default. */
   readonly "aria-label"?: string | undefined;
+  readonly role?: "tablist" | "navigation" | undefined;
   /** `md` by default, for every tab. */
   readonly size?: TabListSize | undefined;
   /** `hug` sizes each tab to its label; `fill` shares the strip's width. */
@@ -95,16 +105,17 @@ export interface TabListBehaviorProps<M, V extends string> extends Pick<
 }
 
 export type TabListProps<M, V extends string = string> = TabListLookProps &
-  TabListBehaviorProps<M, V>;
+  TabListBehaviorProps<M, V> & { readonly role?: "tablist" | undefined };
+
+export type TabNavigationProps<V extends string = string> = TabListLookProps & {
+  readonly key?: string | undefined;
+  readonly role: "navigation";
+  readonly props: { readonly value: V };
+};
 
 export const TabListOmittedProps = {
   value: { rule: "kit-owns-it", reason: "The kit's `props.value`." },
   onChange: { rule: "kit-owns-it", reason: "The kit's `Selected` event." },
-  role: {
-    rule: "kit-owns-it",
-    reason:
-      "The kit's `list` is always a `tablist`; Astryx's navigation pattern is left out.",
-  },
   children: {
     rule: "react-runtime",
     reason: "`Tab` elements; the tabs are the third argument.",
@@ -119,6 +130,8 @@ export const TabListOmittedProps = {
 export interface TabLookProps<M> {
   /** The tab's text, or its `aria-label` when `isLabelHidden`. */
   readonly label: string;
+  /** The destination of an enabled tab in navigation mode. */
+  readonly href?: string | undefined;
   readonly isLabelHidden?: boolean | undefined;
   /** Drawn before the label. */
   readonly icon?: View.Content<M> | undefined;
@@ -140,10 +153,6 @@ export const TabOmittedProps = {
     rule: "kit-owns-it",
     reason:
       "The kit's `root` points each tab at the `panel` drawn for its value.",
-  },
-  href: {
-    rule: "out-of-scope",
-    reason: "A link tab, which only Astryx's navigation pattern draws.",
   },
   as: {
     rule: "react-runtime",
@@ -185,6 +194,58 @@ const listStyles = stylex.create({
     minWidth: 0,
     alignSelf: "flex-start",
   },
+  linkList: {
+    display: "flex",
+    gap: "inherit",
+    listStyleType: "none",
+    padding: 0,
+    margin: 0,
+    flexGrow: 1,
+  },
+  linkItem: {
+    display: "flex",
+    "--_tab-inset-inline-start": spacingVars["--spacing-3"],
+    "--_tab-inset-inline-end": spacingVars["--spacing-3"],
+  },
+  rtl: { transform: { default: null, ':is([dir="rtl"] *)': "scaleX(-1)" } },
+  fadeStart: {
+    maskImage: {
+      default: `linear-gradient(to right, transparent ${BLEED}, black ${SCROLL_EDGE_INSET})`,
+      ':is([dir="rtl"] *)': `linear-gradient(to left, transparent ${BLEED}, black ${SCROLL_EDGE_INSET})`,
+    },
+  },
+  fadeEnd: {
+    maskImage: {
+      default: `linear-gradient(to left, transparent ${BLEED}, black ${SCROLL_EDGE_INSET})`,
+      ':is([dir="rtl"] *)': `linear-gradient(to right, transparent ${BLEED}, black ${SCROLL_EDGE_INSET})`,
+    },
+  },
+  fadeBoth: {
+    maskImage: `linear-gradient(to right, transparent ${BLEED}, black ${SCROLL_EDGE_INSET}, black calc(100% - ${SCROLL_EDGE_INSET}), transparent calc(100% - ${BLEED}))`,
+  },
+  arrow: {
+    position: "absolute",
+    insetBlockStart: 0,
+    zIndex: 1,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 0,
+    borderWidth: 0,
+    borderStyle: "none",
+    borderRadius: radiusVars["--radius-full"],
+    backgroundColor: colorVars["--color-background-popover"],
+    boxShadow: shadowVars["--shadow-low"],
+    color: {
+      default: colorVars["--color-text-secondary"],
+      ":hover": {
+        "@media (hover: hover)": colorVars["--color-text-primary"],
+      },
+    },
+    cursor: "pointer",
+  },
+  arrowStart: { insetInlineStart: "calc(-1 * var(--_tab-reach-start))" },
+  arrowEnd: { insetInlineEnd: "calc(-1 * var(--_tab-reach-end))" },
   stripScroll: {
     overflowX: "auto",
     overflowY: "hidden",
@@ -325,40 +386,385 @@ const sizeStyles = stylex.create({
   lg: { minHeight: sizeVars["--size-element-lg"] },
 });
 
+const arrowSizeStyles = stylex.create({
+  sm: {
+    width: sizeVars["--size-element-sm"],
+    height: sizeVars["--size-element-sm"],
+  },
+  md: {
+    width: sizeVars["--size-element-md"],
+    height: sizeVars["--size-element-md"],
+  },
+  lg: {
+    width: sizeVars["--size-element-lg"],
+    height: sizeVars["--size-element-lg"],
+  },
+});
+
 const iconSizeStyles = stylex.create({
   sm: { width: "14px", height: "14px" },
   md: { width: "16px", height: "16px" },
   lg: { width: "18px", height: "18px" },
 });
 
-/**
- * Creates a tab strip over the values `options.value` decodes, as the kit's
- * `makeTabs`. Create it once at module level.
- *
- * Tab reaches the selected tab, the arrow keys move focus between the tabs,
- * and a click or Space or Enter selects one, which emits the kit's
- * `Selected`.
- *
- * The result carries the kit component it draws as `Tabs`. A `Scene`
- * of the caller, where that component is a leaf, sends its events with
- * `childEmit(<made>.Tabs, key, event)`.
- */
+const Edge = Schema.Literals(["start", "end"]);
+type Edge = typeof Edge.Type;
+const Overflow = Schema.Struct({ start: Schema.Boolean, end: Schema.Boolean });
+type Overflow = typeof Overflow.Type;
+const ScrollMessage = UiSchema.TaggedEnum({
+  Measured: Overflow.fields,
+  Paged: { edge: Edge },
+});
+const Frame = Html.ref("AstryxTabFrame", "div");
+const viewportOf = (frame: HTMLElement) =>
+  frame.querySelector<HTMLDivElement>(":scope > [data-tab-viewport]");
+const TrackOverflow = Mount.makeStream(
+  "AstryxTabStrip.TrackOverflow",
+  {},
+  (frame: HTMLDivElement) => {
+    const strip = viewportOf(frame);
+    if (strip === null) return Stream.empty;
+    return Stream.callback<Overflow>((queue) =>
+      Effect.acquireRelease(
+        Effect.sync(() => {
+          const listen = new AbortController();
+          const measure = () => {
+            const offset = Math.abs(strip.scrollLeft);
+            Queue.offerUnsafe(queue, {
+              start: offset > 1,
+              end: strip.scrollWidth - strip.clientWidth - offset > 1,
+            });
+          };
+          const reveal = (tab: Element | null) => {
+            if (tab === null || strip.scrollWidth <= strip.clientWidth + 1)
+              return;
+            const box = strip.getBoundingClientRect();
+            const target = tab.getBoundingClientRect();
+            const style = getComputedStyle(strip);
+            const leftInset =
+              Number(style.scrollPaddingLeft.replace("px", "")) || 0;
+            const rightInset =
+              Number(style.scrollPaddingRight.replace("px", "")) || 0;
+            const pastStart = target.left - (box.left + leftInset);
+            const pastEnd = target.right - (box.right - rightInset);
+            const delta =
+              target.width > box.width - leftInset - rightInset
+                ? style.direction === "rtl"
+                  ? pastEnd
+                  : pastStart
+                : pastEnd > 0
+                  ? pastEnd
+                  : Math.min(0, pastStart);
+            if (delta !== 0)
+              strip.scrollBy({ left: delta, behavior: "instant" });
+          };
+          const visit = () => {
+            reveal(
+              strip.querySelector(
+                '[aria-selected="true"], [aria-current="page"]',
+              ),
+            );
+            measure();
+          };
+          const resize = new ResizeObserver(visit);
+          const watch = () => {
+            resize.disconnect();
+            resize.observe(strip);
+            for (const tab of strip.querySelectorAll("[data-tab-value]"))
+              resize.observe(tab);
+            visit();
+          };
+          const mutation = new MutationObserver(watch);
+          mutation.observe(strip, {
+            subtree: true,
+            childList: true,
+            attributeFilter: ["aria-selected", "aria-current"],
+          });
+          strip.addEventListener("scroll", measure, {
+            passive: true,
+            signal: listen.signal,
+          });
+          strip.addEventListener(
+            "focusin",
+            (event) => {
+              if (event.target instanceof Element)
+                reveal(event.target.closest("[data-tab-value]"));
+            },
+            { signal: listen.signal },
+          );
+          watch();
+          return { listen, resize, mutation };
+        }),
+        ({ listen, resize, mutation }) =>
+          Effect.sync(() => {
+            listen.abort();
+            resize.disconnect();
+            mutation.disconnect();
+          }),
+      ),
+    );
+  },
+);
+
+const PageStrip = Command.make(
+  "AstryxTabStrip.Page",
+  { args: { edge: Edge, frame: Renderer.Ref } },
+  ({ edge, frame }) =>
+    Effect.gen(function* () {
+      const result = yield* Renderer.Refs.use((refs) => refs.lookup(frame));
+      if (result._tag !== "Some" || !(result.value instanceof HTMLElement))
+        return;
+      const node = viewportOf(result.value);
+      if (node === null) return;
+      const sign = getComputedStyle(node).direction === "rtl" ? -1 : 1;
+      node.scrollBy({
+        left: (edge === "start" ? -1 : 1) * sign * node.clientWidth * 0.8,
+      });
+    }),
+);
+
+const HeldOverflow = Html.component({
+  name: "AstryxTabStripOverflow",
+  props: Schema.Struct({ frameKey: Schema.String }),
+  model: Overflow,
+  message: ScrollMessage,
+  restore: false,
+}).make({
+  init: () => ({ start: false, end: false }),
+  update: {
+    Measured: ($, { start, end }) =>
+      start === $.model.start && end === $.model.end
+        ? $.model
+        : $.evolve({ start, end }),
+    Paged: ($, { edge }) =>
+      $.run(
+        PageStrip.make({ edge, frame: Frame.at($.props.frameKey) }).pipe(
+          Command.asNoop,
+        ),
+      ),
+  },
+  parts: (p, model) => ({
+    ...model,
+    frame: p.part("div", (b) =>
+      b
+        .ref(Frame.at(p.props.frameKey))
+        .onMount(
+          TrackOverflow().pipe(
+            Mount.map((edges) => ScrollMessage.Measured(edges)),
+          ),
+        ),
+    ),
+    page: p.part("button", (b, edge: Edge) =>
+      b
+        .on("mousedown", () => undefined, { preventDefault: "always" })
+        .on("click", ScrollMessage.Paged({ edge })),
+    ),
+  }),
+});
+
+const drawTab = <M, T extends "a" | "button">(
+  h: Html.H<M>,
+  element: ElementOf<M, T>,
+  tab: TabProps<M>,
+  size: TabListSize,
+  isFill: boolean,
+  isSelected: boolean,
+) => {
+  const isDisabled = tab.disabled === true;
+  const isLabelHidden = tab.isLabelHidden === true;
+  const icon =
+    isSelected && isRenderable(tab.selectedIcon) ? tab.selectedIcon : tab.icon;
+  const stop = withStyleX(element, [
+    focusOutlineStyles.focusVisible,
+    tabStyles.base,
+    element.tag === "button" && tabEdgeStop.stop,
+    sizeStyles[size],
+    isSelected && tabStyles.selected,
+    isFill ? tabStyles.fill : tabStyles.hug,
+    !isDisabled && tabScope,
+    !isDisabled && interactionOverlayStyles.pressedAlpha,
+    tabFocusRing.inside,
+    tab.xstyle,
+  ])
+    .attr("aria-label", isLabelHidden ? tab.label : undefined)
+    .attr("data-tab-value", tab.value)
+    .attr(EDGE_COMP_ATTR, "");
+  return withThemeProps(stop, "tab", {
+    selected: isSelected ? "selected" : undefined,
+    disabled: isDisabled ? "disabled" : undefined,
+  }).children(
+    withStyleX(elementOf(h, "span"), [
+      tabStyles.hoverBg,
+      sizeStyles[size],
+    ]).attr("aria-hidden", "true"),
+    isRenderable(icon)
+      ? withStyleX(elementOf(h, "span"), [
+          tabStyles.icon,
+          iconSizeStyles[size],
+        ]).children(icon)
+      : null,
+    !isLabelHidden && tab.label !== ""
+      ? withStyleX(elementOf(h, "span"), tabStyles.labelContainer).children(
+          withStyleX(elementOf(h, "span"), tabStyles.labelText).children(
+            tab.label,
+          ),
+          withStyleX(elementOf(h, "span"), tabStyles.labelSizer)
+            .attr("aria-hidden", "true")
+            .children(tab.label),
+        )
+      : null,
+    isRenderable(tab.endContent)
+      ? withStyleX(elementOf(h, "span"), tabStyles.endContentWrapper).children(
+          tab.endContent,
+        )
+      : null,
+    withStyleX(
+      withThemeProps(elementOf(h, "span"), "tab-indicator", {
+        selected: isSelected ? "selected" : undefined,
+      }),
+      [
+        tabStyles.indicator,
+        isSelected
+          ? tabStyles.indicatorSelected
+          : tabStyles.indicatorUnselected,
+      ],
+    ),
+  );
+};
+
+const drawStrip = <M>(
+  h: Html.H<M>,
+  props: TabListLookProps & { readonly key?: string | undefined },
+  strip: (element: ElementOf<M, "div">) => View.Input<M>,
+) => {
+  const size = props.size ?? "md";
+  const isFill = props.layout === "fill";
+  const edge = props.edge ?? "padded";
+  const isOutset = !isFill && edge.startsWith("outset");
+  const frame = () =>
+    withStyleX(withThemeProps(elementOf(h, "div"), "tab-list", { size }), [
+      listStyles.nav,
+      tabListEdge.root,
+      isFill && listStyles.fill,
+      props.hasDivider === true && listStyles.divider,
+      edge === "bleed" && tabListEdge.bleed,
+      isOutset && edge !== "outsetEnd" && tabListEdge.outsetStart,
+      isOutset && edge !== "outsetStart" && tabListEdge.outsetEnd,
+      props.xstyle,
+    ]).attr(EDGE_COMP_ATTR, "");
+  const viewport = (overflow?: Overflow) =>
+    withStyleX(withThemeProps(elementOf(h, "div"), "tab-strip", {}), [
+      listStyles.strip,
+      tabListEdge.strip,
+      overflow !== undefined && listStyles.stripScroll,
+      overflow?.start &&
+        (overflow.end ? listStyles.fadeBoth : listStyles.fadeStart),
+      overflow?.end && !overflow.start && listStyles.fadeEnd,
+    ]).attr("data-tab-viewport", "");
+  if (props.overflow === "visible") return frame().children(strip(viewport()));
+  return HeldOverflow(h, {
+    key: props.key,
+    props: { frameKey: h.id("tab-frame", props.key) },
+    view: (parts) =>
+      parts.frame(frame()).children(
+        strip(viewport(parts)),
+        (["start", "end"] as const).map(
+          (edge) =>
+            parts[edge] &&
+            parts
+              .page(
+                withStyleX(
+                  withThemeProps(
+                    elementOf(h, "button"),
+                    "tab-scroll-button",
+                    {},
+                  ),
+                  [
+                    listStyles.arrow,
+                    edge === "start"
+                      ? listStyles.arrowStart
+                      : listStyles.arrowEnd,
+                    focusOutlineStyles.focusVisible,
+                    arrowSizeStyles[size],
+                  ],
+                )
+                  .attr("type", "button")
+                  .attr("tabindex", "-1")
+                  .attr("aria-hidden", "true")
+                  .attr("data-tab-scroll", edge),
+                edge,
+              )
+              .children(
+                Icon(h, {
+                  icon: edge === "start" ? "chevronLeft" : "chevronRight",
+                  size: "sm",
+                  color: "inherit",
+                  xstyle: listStyles.rtl,
+                }),
+              ),
+        ),
+      ),
+  });
+};
+
+/** Creates a tab strip with a codec for the kit's Tabs values. */
 export const makeTabList = <V extends string>(options: {
   readonly value: Schema.Codec<V, string>;
 }) => {
   const KitTabs = Tabs.makeTabs(options);
   const view = <M>(
     h: Html.H<M>,
-    props: TabListProps<M, V>,
+    props: TabListProps<M, V> | TabNavigationProps<V>,
     tabs: readonly TabProps<M, V>[],
   ) => {
     const size = props.size ?? "md";
     const isFill = props.layout === "fill";
-    const hasScroll = props.overflow !== "visible";
-    const edge = props.edge ?? "padded";
-    const isOutset = !isFill && edge.startsWith("outset");
-    const outsetStart = isOutset && edge !== "outsetEnd";
-    const outsetEnd = isOutset && edge !== "outsetStart";
+    const label = props["aria-label"] ?? "Tabs";
+    if (props.role === "navigation") {
+      return KitNavigationLinks.NavigationLinks(h, {
+        key: props.key,
+        view: (kit) =>
+          kit
+            .root(elementOf(h, "nav"))
+            .attr("aria-label", label)
+            .children(
+              drawStrip(h, props, (element) =>
+                element.children(
+                  kit
+                    .list(withStyleX(elementOf(h, "ul"), listStyles.linkList))
+                    .children(
+                      tabs.map((tab) => {
+                        const selected = tab.value === props.props.value;
+                        const link = kit.link({
+                          element: elementOf(h, "a")
+                            .attr("href", tab.disabled ? undefined : tab.href)
+                            .attr("role", tab.disabled ? "link" : undefined)
+                            .attr(
+                              "aria-disabled",
+                              tab.disabled ? "true" : undefined,
+                            ),
+                          active: selected,
+                        });
+                        return kit
+                          .item(
+                            withStyleX(elementOf(h, "li"), [
+                              listStyles.linkItem,
+                              tabEdgeStop.stop,
+                              isFill && tabStyles.fill,
+                            ]),
+                          )
+                          .key(tab.value)
+                          .attr("data-tab-value", tab.value)
+                          .children(
+                            drawTab(h, link, tab, size, isFill, selected),
+                          );
+                      }),
+                    ),
+                ),
+              ),
+            ),
+      });
+    }
     return KitTabs(h, {
       key: props.key,
       props: {
@@ -367,111 +773,30 @@ export const makeTabList = <V extends string>(options: {
       },
       onEmit: props.onEmit,
       view: (kit) =>
-        withStyleX(withThemeProps(elementOf(h, "div"), "tab-list", { size }), [
-          listStyles.nav,
-          tabListEdge.root,
-          isFill && listStyles.fill,
-          props.hasDivider === true && listStyles.divider,
-          edge === "bleed" && tabListEdge.bleed,
-          outsetStart && tabListEdge.outsetStart,
-          outsetEnd && tabListEdge.outsetEnd,
-          props.xstyle,
-        ])
-          .attr(EDGE_COMP_ATTR, "")
-          .children(
-            kit
-              .list(
-                withStyleX(
-                  withThemeProps(elementOf(h, "div"), "tab-strip", {}),
-                  [
-                    listStyles.strip,
-                    tabListEdge.strip,
-                    hasScroll && listStyles.stripScroll,
-                  ],
-                ),
-              )
-              .attr("aria-label", props["aria-label"] ?? "Tabs")
-              .children(
-                tabs.map((tab) => {
-                  const isSelected = tab.value === props.props.value;
-                  const isDisabled = tab.disabled === true;
-                  const isLabelHidden = tab.isLabelHidden === true;
-                  const icon =
-                    isSelected && isRenderable(tab.selectedIcon)
-                      ? tab.selectedIcon
-                      : tab.icon;
-                  const button = withStyleX(elementOf(h, "button"), [
-                    focusOutlineStyles.focusVisible,
-                    tabStyles.base,
-                    tabEdgeStop.stop,
-                    sizeStyles[size],
-                    isSelected && tabStyles.selected,
-                    isFill ? tabStyles.fill : tabStyles.hug,
-                    !isDisabled && tabScope,
-                    !isDisabled && interactionOverlayStyles.pressedAlpha,
-                    tabFocusRing.inside,
-                    tab.xstyle,
-                  ])
-                    .attr("aria-label", isLabelHidden ? tab.label : undefined)
-                    .attr("data-tab-value", tab.value)
-                    .attr(EDGE_COMP_ATTR, "");
-                  return withThemeProps(
-                    kit.tab({ element: button, value: tab.value }),
-                    "tab",
-                    {
-                      selected: isSelected ? "selected" : undefined,
-                      disabled: isDisabled ? "disabled" : undefined,
-                    },
-                  ).children(
-                    withStyleX(elementOf(h, "span"), [
-                      tabStyles.hoverBg,
-                      sizeStyles[size],
-                    ]).attr("aria-hidden", "true"),
-                    isRenderable(icon)
-                      ? withStyleX(elementOf(h, "span"), [
-                          tabStyles.icon,
-                          iconSizeStyles[size],
-                        ]).children(icon)
-                      : null,
-                    !isLabelHidden && tab.label !== ""
-                      ? withStyleX(
-                          elementOf(h, "span"),
-                          tabStyles.labelContainer,
-                        ).children(
-                          withStyleX(
-                            elementOf(h, "span"),
-                            tabStyles.labelText,
-                          ).children(tab.label),
-                          withStyleX(elementOf(h, "span"), tabStyles.labelSizer)
-                            .attr("aria-hidden", "true")
-                            .children(tab.label),
-                        )
-                      : null,
-                    isRenderable(tab.endContent)
-                      ? withStyleX(
-                          elementOf(h, "span"),
-                          tabStyles.endContentWrapper,
-                        ).children(tab.endContent)
-                      : null,
-                    withStyleX(
-                      withThemeProps(elementOf(h, "span"), "tab-indicator", {
-                        selected: isSelected ? "selected" : undefined,
-                      }),
-                      [
-                        tabStyles.indicator,
-                        isSelected
-                          ? tabStyles.indicatorSelected
-                          : tabStyles.indicatorUnselected,
-                      ],
-                    ),
-                  );
+        drawStrip(h, props, (element) =>
+          kit
+            .list(element)
+            .attr("aria-label", label)
+            .children(
+              tabs.map((tab) =>
+                kit.tab({
+                  element: drawTab(
+                    h,
+                    elementOf(h, "button"),
+                    tab,
+                    size,
+                    isFill,
+                    tab.value === props.props.value,
+                  ),
+                  value: tab.value,
                 }),
               ),
-          ),
+            ),
+        ),
     });
   };
   return Object.assign(view, { Tabs: KitTabs });
 };
 
-/** A tab strip over string values, as the kit's `Tabs`. */
+/** A tab strip with string values. */
 export const TabList = makeTabList({ value: Schema.String });
