@@ -125,7 +125,7 @@ export const tooltipRows = (
 ): readonly ChartTooltipRow[] =>
   plot.series.flatMap((series, s) => {
     if (!isPrimarySeries(series)) return [];
-    if (target.mode === "point" && s !== target.series) return [];
+    if (target.mode !== "row" && s !== target.series) return [];
     const { mark, color } = series;
     return [
       {
@@ -207,6 +207,13 @@ const pointMarks = <M>(
   ];
 };
 
+const pickedCell = (plot: Layout, target: ChartTarget) => {
+  const series = plot.series[target.series];
+  return series?._tag === "heatmapGL"
+    ? series.cells.find(({ index }) => index === target.index)
+    : undefined;
+};
+
 /**
  * What the active point draws in `Chart`'s tooltip layer above the axes, in
  * plot units: for a row, the hover indicator, the hover dots and the card's
@@ -221,6 +228,22 @@ export const ChartTooltipMarks = <M>(
   props: ChartTooltipProps,
 ) => {
   if (target.mode === "point") return pointMarks(h, plot, target, props);
+  if (target.mode === "cell") {
+    const cell = pickedCell(plot, target);
+    return cell === undefined
+      ? []
+      : [
+          h.rect.id(tooltipAnchorId(h, target)).attrs({
+            x: String(cell.x),
+            y: String(cell.y),
+            width: String(cell.width),
+            height: String(cell.height),
+            fill: "none",
+            stroke: props.hoverIndicator === false ? "none" : "currentColor",
+            "pointer-events": "none",
+          }),
+        ];
+  }
   const row = input.data[target.index];
   const xValue = row?.[input.xKey];
   const isMeasured = plot.width !== null;
@@ -333,7 +356,7 @@ export const placeTooltipArgs = (
   scope?: Scope,
 ) => {
   const { side, avoid } = PLACEMENTS[placement];
-  const align = mode === "point" ? "center" : PLACEMENTS[placement].align;
+  const align = mode === "row" ? PLACEMENTS[placement].align : "center";
   return Positioning.trackArgs(
     {
       side,
@@ -364,6 +387,30 @@ interface CardInput {
  */
 const cardContent = (plot: Layout, input: CardInput, target: ChartTarget) => {
   const row = input.data[target.index];
+  if (target.mode === "cell") {
+    const series = plot.series[target.series];
+    if (
+      row === undefined ||
+      series?._tag !== "heatmapGL" ||
+      pickedCell(plot, target) === undefined
+    )
+      return undefined;
+    const raw = row[series.mark.key];
+    const value = typeof raw === "number" && Number.isFinite(raw) ? raw : 0;
+    return {
+      heading: `${formatValueText(row[series.mark.yKey], undefined)}, ${formatValueText(row[input.xKey], input.formatXValue)}`,
+      rows: [
+        {
+          key: series.mark.key,
+          label: series.mark.label ?? series.mark.key,
+          color: series.color,
+          tag: series.mark._tag,
+          text: formatValueText(value, series.mark.formatValue),
+        },
+      ],
+      isLabelled: true,
+    };
+  }
   const isDrawnPoint =
     target.mode === "point"
       ? pickedDot(plot, target) !== undefined

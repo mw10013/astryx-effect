@@ -64,13 +64,18 @@ export const ChartGrid = <M>(
       y2: String(y2),
       "vector-effect": width === null ? "non-scaling-stroke" : undefined,
     });
-  const horizontal =
+  const yBand = layout.yBand;
+  const horizontalAt =
     props.horizontal === false
       ? []
-      : y
-          .ticks(count)
-          .filter((tick) => tick !== 0)
-          .map((tick) => gridLine(0, plotWidth, y.at(tick), y.at(tick)));
+      : yBand === undefined
+        ? y
+            .ticks(count)
+            .filter((tick) => tick !== 0)
+            .map((tick) => y.at(tick))
+        : yBand.domain.map(
+            (value) => (yBand.at(value) ?? 0) + yBand.bandwidth / 2,
+          );
   const verticalAt =
     props.vertical === true
       ? x._tag === "band"
@@ -78,7 +83,7 @@ export const ChartGrid = <M>(
         : x.ticks(count).map((tick) => x.at(tick))
       : [];
   return [
-    ...horizontal,
+    ...horizontalAt.map((pos) => gridLine(0, plotWidth, pos, pos)),
     ...verticalAt.map((pos) => gridLine(pos, pos, 0, plotHeight)),
   ];
 };

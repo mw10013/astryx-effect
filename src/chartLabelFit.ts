@@ -8,7 +8,7 @@
  * keep enough characters, rotated labels, then thinned vertical ones. Text
  * widths are estimates, so a layout gives the same plan from the same props.
  *
- * Left out: the side axes' plan, since this chart has no category y axis, and
+ * Left out: fitting category labels on the side axes, and
  * the fallbacks for a browser without `Intl.Segmenter`.
  */
 

@@ -22,6 +22,10 @@ declare module "astryx-charts-source" {
   export const area: MarkFactory;
   export const bar: MarkFactory;
   export const dot: MarkFactory;
+  export const dotGL: MarkFactory;
+  export const dotGLInteractive: MarkFactory;
+  export const heatmapGL: UtilityMarkFactory;
+  export const streamGL: UtilityMarkFactory;
   export const referenceLine: UtilityMarkFactory;
   export const errorBar: UtilityMarkFactory;
   export const band: UtilityMarkFactory;

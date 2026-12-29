@@ -138,14 +138,12 @@ export const axisTicks = (
   const count = safeTickCount(props.tickCount);
   const scale = horizontal && x._tag === "linear" ? x : y;
   const plan = layout.labelPlans.get(props);
-  const categories: readonly ChartTick[] | undefined =
-    horizontal && x._tag === "band"
-      ? x.domain.map((value) => ({
-          key: value,
-          offset: (x.at(value) ?? 0) + x.bandwidth / 2,
-          lines: [tickText(value, props)],
-        }))
-      : undefined;
+  const band = horizontal ? (x._tag === "band" ? x : undefined) : layout.yBand;
+  const categories = band?.domain.map((value): ChartTick => ({
+    key: value,
+    offset: (band.at(value) ?? 0) + band.bandwidth / 2,
+    lines: [tickText(value, props)],
+  }));
   if (plan !== undefined && categories !== undefined)
     return plan.labels.flatMap(({ index, lines }) => {
       const tick = categories[index];
@@ -201,7 +199,10 @@ export const ChartAxisLine = <M>(
     return undefined;
   const { y, plotWidth, plotHeight, width } = layout;
   const [lo, hi] = y.domain;
-  const zero = position === "bottom" && lo < 0 && hi > 0 ? y.at(0) : plotHeight;
+  const zero =
+    position === "bottom" && layout.yBand === undefined && lo < 0 && hi > 0
+      ? y.at(0)
+      : plotHeight;
   const at = {
     top: [0, plotWidth, 0, 0],
     bottom: [0, plotWidth, zero, zero],
