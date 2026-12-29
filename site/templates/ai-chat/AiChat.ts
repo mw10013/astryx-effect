@@ -368,48 +368,49 @@ export const AiChat = Html.component({
       .onMount(
         ReadPanelWidth().pipe(Mount.map((width) => Message.Resized({ width }))),
       )
-      .onMount(
-        HtmlMount.Size().pipe(
-          Mount.map(({ width }) => Message.Screen({ width })),
-        ),
-      )
       .children(
         VisuallyHidden(h, { as: "h1" }).children("Chat"),
-        HStack(h, { height: "100%", gap: 0 }).children(
-          VStack(h, {
-            height: "100%",
-            paddingInlineEnd: m.panel && !m.mobile ? 2 : 0,
-          })
-            .style({ flex: "1", minWidth: "0" })
-            .children(
-              ChatLayout(
-                h,
-                { density: "spacious", composer: composer(h, m) },
-                conversation(h, Message.Show({ open: true })),
-              ),
+        HStack(h, { height: "100%", gap: 0 })
+          .onMount(
+            HtmlMount.Size().pipe(
+              Mount.map(({ width }) => Message.Screen({ width })),
             ),
-          m.panel &&
-            !m.mobile && [
-              ResizeHandle(h, {
-                key: "artifact",
-                label: "Resize artifact panel",
-                isReversed: true,
-                hasDivider: true,
-                pillPlacement: "start",
-                resizable: {
-                  size: Math.min(m.width, m.limit),
-                  minSize: 480,
-                  maxSize: m.limit,
-                },
-                onEmit: {
-                  Resized: ({ size }) => Message.Resized({ width: size }),
-                  Committed: ({ size }) => Message.Committed({ width: size }),
-                  Toggled: () => undefined,
-                },
-              }),
-              documentPanel(h, m),
-            ],
-        ),
+          )
+          .children(
+            VStack(h, {
+              height: "100%",
+              paddingInlineEnd: m.panel && !m.mobile ? 2 : 0,
+            })
+              .style({ flex: "1", minWidth: "0" })
+              .children(
+                ChatLayout(
+                  h,
+                  { density: "spacious", composer: composer(h, m) },
+                  conversation(h, Message.Show({ open: true })),
+                ),
+              ),
+            m.panel &&
+              !m.mobile && [
+                ResizeHandle(h, {
+                  key: "artifact",
+                  label: "Resize artifact panel",
+                  isReversed: true,
+                  hasDivider: true,
+                  pillPlacement: "start",
+                  resizable: {
+                    size: Math.min(m.width, m.limit),
+                    minSize: 480,
+                    maxSize: m.limit,
+                  },
+                  onEmit: {
+                    Resized: ({ size }) => Message.Resized({ width: size }),
+                    Committed: ({ size }) => Message.Committed({ width: size }),
+                    Toggled: () => undefined,
+                  },
+                }),
+                documentPanel(h, m),
+              ],
+          ),
         Dialog(
           h,
           {
