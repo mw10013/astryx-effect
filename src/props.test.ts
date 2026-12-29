@@ -381,6 +381,12 @@ const PORTS = [
     args: "unknown",
   },
   {
+    name: "LayerProvider",
+    file: "LayerProvider.ts",
+    unlisted: ["key", "view"],
+    args: "unknown",
+  },
+  {
     name: "SyntaxTheme",
     file: "SyntaxTheme.ts",
     unlisted: ["key", "view"],

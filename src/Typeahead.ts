@@ -50,7 +50,7 @@ import { Icon } from "./Icon.ts";
 import type { InputGroupMember } from "./inputGroupMember.ts";
 import {
   elementOf,
-  LAYER_GUTTER,
+  layerGutter,
   type OmittedProps,
   sharedOmissions,
   withStyleX,
@@ -59,6 +59,7 @@ import {
 import { layerViewportInset } from "./layerViewportInset.stylex.ts";
 import { LOCALE } from "./locale.ts";
 import { popoverPositionerStyles, popoverStyles } from "./Popover.ts";
+import { scopeOf } from "./scope.ts";
 import {
   everySearchEvent,
   pickedLabel,
@@ -779,10 +780,10 @@ export const Typeahead = <M>(h: Html.H<M>, options: TypeaheadOptions<M>) => {
         props: {
           align: "start",
           sideOffset: 4,
-          collisionPadding: LAYER_GUTTER,
           limit: 10,
           autoHighlight: true,
           ...props,
+          collisionPadding: layerGutter(scopeOf(h), props.collisionPadding),
           disabled: field.isDisabled,
           required: props.required ?? field.isRequired,
           openingQuery: options.openingQuery,

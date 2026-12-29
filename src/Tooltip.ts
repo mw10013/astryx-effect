@@ -38,12 +38,13 @@ import {
   classOf,
   cssSize,
   elementOf,
-  LAYER_GUTTER,
+  layerGutter,
   type OmittedProps,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
 import { POPOVER_ENTRANCE, popoverPositionerStyles } from "./Popover.ts";
+import { scopeOf } from "./scope.ts";
 import { wholePixelPositioner } from "./wholePixelPositioner.ts";
 
 export { TooltipProvider } from "effect/ui/kit/Tooltip";
@@ -206,8 +207,11 @@ export const Tooltip = <M, R = never>(
     key: options.key,
     props: {
       sideOffset: TOOLTIP_GAP,
-      collisionPadding: LAYER_GUTTER,
       ...options.props,
+      collisionPadding: layerGutter(
+        scopeOf(h),
+        options.props?.collisionPadding,
+      ),
       isDefaultOpen: options.isDefaultOpen,
       touchTrigger: options.touchTrigger,
       hasHoverIndication: options.hasHoverIndication,

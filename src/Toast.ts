@@ -21,8 +21,7 @@
  * per-toast timer pauses, and the remaining time a pause keeps; the hosting
  * into an open modal's outlet; the fallback viewport `useToast` mounts
  * without a provider; `collisionBehavior: "ignore"`; `onHide` per toast; a
- * node as `body`, since the kit's toast holds text; `LayerProvider`'s inset
- * and the viewport's `inset`.
+ * node as `body`, since the kit's toast holds text.
  */
 
 import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
@@ -55,6 +54,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { layerInsetStyle } from "./layerInset.ts";
 import { mediaSurface } from "./mediaSurface.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 
@@ -408,12 +408,24 @@ const POSITIONS = {
   topStart: viewportStyles.topStart,
 } as const satisfies Record<ToastPosition, unknown>;
 
+export interface ToastInset {
+  readonly top?: number | undefined;
+  readonly bottom?: number | undefined;
+  readonly start?: number | undefined;
+  readonly end?: number | undefined;
+}
+
 /** The props of the viewport that holds the app's toasts. */
 export interface ToastViewportProps<M, R = never> {
   /** The corner the stack sits in, `bottomEnd` by default. */
   readonly position?: ToastPosition | undefined;
   /** How many toasts show at once, 5 by default. */
   readonly maxVisible?: number | undefined;
+  /**
+   * Pixels from the viewport's edges, on each edge set here in place of the
+   * `inset` of the `LayerProvider` around it.
+   */
+  readonly inset?: ToastInset | undefined;
   /**
    * `true` by default: the viewport is a popover in the top layer. `false`
    * draws it in place, inside the caller's own top-layer element.
@@ -468,13 +480,22 @@ export const ToastViewport = <M, R = never>(
         props.view(),
         toastProvider
           .viewport(
-            withStyleX(elementOf(h, "div"), [
-              layerTextReset.reset,
-              layerStructureReset.reset,
-              viewportStyles.viewport,
-              viewportStyles.viewportInlineSpan,
-              POSITIONS[position],
-            ]),
+            withStyleX(
+              elementOf(h, "div"),
+              [
+                layerTextReset.reset,
+                layerStructureReset.reset,
+                viewportStyles.viewport,
+                viewportStyles.viewportInlineSpan,
+                POSITIONS[position],
+              ],
+              layerInsetStyle({
+                blockStart: props.inset?.top,
+                blockEnd: props.inset?.bottom,
+                inlineStart: props.inset?.start,
+                inlineEnd: props.inset?.end,
+              }),
+            ),
           )
           .children(
             // The kit lists the newest first; Astryx's column ends with it.

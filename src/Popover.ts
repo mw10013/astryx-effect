@@ -33,12 +33,13 @@ import type * as View from "effect/ui/View";
 import {
   cssSize,
   elementOf,
-  LAYER_GUTTER,
+  layerGutter,
   type OmittedProps,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
 import { layerViewportInset } from "./layerViewportInset.stylex.ts";
+import { scopeOf } from "./scope.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 
 // Copied from Astryx 0.7.35: `anchorWrapper` from `Popover/Popover.tsx`, the
@@ -197,8 +198,8 @@ export const Popover = <M, R = never>(
     props: {
       align: "start",
       sideOffset: 4,
-      collisionPadding: LAYER_GUTTER,
       ...options.props,
+      collisionPadding: layerGutter(scopeOf(h), options.props.collisionPadding),
     },
     onEmit: options.onEmit,
     view: (popover) =>

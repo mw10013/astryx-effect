@@ -37,9 +37,11 @@ import { HStack } from "./HStack.ts";
 import {
   classOf,
   elementOf,
+  layerGutter,
   type OmittedProps,
   withStyleX,
 } from "./internal.ts";
+import { type Scope, scopeOf } from "./scope.ts";
 import { Text } from "./Text.ts";
 import { VStack } from "./VStack.ts";
 
@@ -328,6 +330,7 @@ export const placeTooltipArgs = (
   anchorId: string,
   placement: ChartTooltipPlacement = "auto",
   mode: ChartTarget["mode"] = "row",
+  scope?: Scope,
 ) => {
   const { side, avoid } = PLACEMENTS[placement];
   const align = mode === "point" ? "center" : PLACEMENTS[placement].align;
@@ -336,7 +339,7 @@ export const placeTooltipArgs = (
       side,
       align,
       sideOffset: GAP,
-      collisionPadding: GAP,
+      collisionPadding: layerGutter(scope, GAP),
       collisionAvoidance: {
         side: avoid,
         align: "shift",
@@ -410,6 +413,7 @@ export const ChartTooltipCard = <M>(
     tooltipAnchorId(h, target),
     props.placement,
     target.mode,
+    scopeOf(h),
   );
   const [only] = rows;
   return withStyleX(elementOf(h, "div"), [

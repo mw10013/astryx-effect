@@ -45,13 +45,14 @@ import type { IconName, NamespacedIconName } from "./icons.ts";
 import {
   cssSize,
   elementOf,
-  LAYER_GUTTER,
+  layerGutter,
   type OmittedProps,
   type Styled,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
 import { popoverPositionerStyles, popoverStyles } from "./Popover.ts";
+import { scopeOf } from "./scope.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 import { Text } from "./Text.ts";
 
@@ -370,7 +371,7 @@ export const headingMenu = <M, R>(
     props: {
       side: "bottom",
       align: "start",
-      collisionPadding: LAYER_GUTTER,
+      collisionPadding: layerGutter(scopeOf(h)),
       openOnHover: true,
       delay: options.hoverDelay,
       closeDelay: menu.closeDelay ?? 200,

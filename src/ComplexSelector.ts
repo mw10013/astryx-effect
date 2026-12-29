@@ -58,7 +58,7 @@ import type { IconName } from "./icons.ts";
 import {
   elementOf,
   type ElementOf,
-  LAYER_GUTTER,
+  layerGutter,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -72,6 +72,7 @@ import {
   type PopoverTrigger,
 } from "./Popover.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
+import { scopeOf } from "./scope.ts";
 import { Spinner } from "./Spinner.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 import { Tooltip, type TooltipTrigger } from "./Tooltip.ts";
@@ -442,10 +443,9 @@ const hiddenHint = <M>(h: Html.H<M>, id: string, text: string) =>
     .attr("id", id)
     .children(text);
 
-export const selectorPopoverProps = {
+export const SELECTOR_POPOVER_PROPS = {
   align: "start",
   sideOffset: 4,
-  collisionPadding: LAYER_GUTTER,
 } as const;
 
 /**
@@ -617,9 +617,10 @@ export const ComplexSelector = <M, R = never>(
   return KitPopover.Popover(h, {
     key: options.key,
     props: {
-      ...selectorPopoverProps,
+      ...SELECTOR_POPOVER_PROPS,
       ...(renderTrigger === undefined && { anchor: boxId }),
       ...props,
+      collisionPadding: layerGutter(scopeOf(h), props.collisionPadding),
       open: props.open && disabled !== true,
     },
     onEmit: options.onEmit,

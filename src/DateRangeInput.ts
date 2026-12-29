@@ -62,7 +62,7 @@ import {
 import { Icon } from "./Icon.ts";
 import {
   elementOf,
-  LAYER_GUTTER,
+  layerGutter,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -74,6 +74,7 @@ import {
   popoverPositionerStyles,
   popoverStyles,
 } from "./Popover.ts";
+import { scopeReads } from "./scope.ts";
 import { Spinner } from "./Spinner.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 import { inputRowSizeStyles } from "./TextInput.ts";
@@ -251,6 +252,7 @@ const HeldDateRangeInput = Html.component({
   model: Schema.Struct({ open: Schema.Boolean, month: Schema.DateTimeUtc }),
   message: DateRangeInputMessage,
   events: DateRangeInputEvents,
+  reads: scopeReads,
   restore: false,
 }).make({
   init: ({ props }) => ({ open: false, month: openingMonth(props) }),
@@ -275,7 +277,7 @@ const HeldDateRangeInput = Html.component({
         open: model.open,
         side: "bottom",
         align: "start",
-        collisionPadding: LAYER_GUTTER,
+        collisionPadding: layerGutter(p.reads.scope),
         anchor: anchorId,
       },
       onEmit: {

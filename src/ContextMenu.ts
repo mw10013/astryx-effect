@@ -36,7 +36,7 @@ import {
   cssSize,
   type ElementOf,
   elementOf,
-  LAYER_GUTTER,
+  layerGutter,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -49,6 +49,7 @@ import {
   type MenuSize,
 } from "./menuRows.ts";
 import { popoverPositionerStyles } from "./Popover.ts";
+import { scopeOf } from "./scope.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 
 export type ContextMenuSize = MenuSize;
@@ -172,7 +173,10 @@ export const ContextMenu = <M, R = never>(
 ): View.Child<M, Types.NoInfer<R>> =>
   KitContextMenu.ContextMenu(h, {
     key: props.key,
-    props: { collisionPadding: LAYER_GUTTER, ...props.props },
+    props: {
+      ...props.props,
+      collisionPadding: layerGutter(scopeOf(h), props.props.collisionPadding),
+    },
     onEmit: props.onEmit,
     view: (menu) =>
       withStyleX(elementOf(h, "div"), styles.wrapperContents).children(

@@ -25,13 +25,24 @@ export interface Scope {
   readonly scheme: "light" | "dark";
   /** The nearest `SyntaxTheme`'s theme, if any. */
   readonly syntaxTheme: SyntaxThemeDefinition | undefined;
+  /** The nearest `LayerProvider`'s `inset`, in pixels, if any. */
+  readonly layerInset: EdgePixels | undefined;
 }
+
+export const EdgePixels = Schema.Struct({
+  top: Schema.Number,
+  right: Schema.Number,
+  bottom: Schema.Number,
+  left: Schema.Number,
+});
+export type EdgePixels = typeof EdgePixels.Type;
 
 const DEFAULT_SCOPE: Scope = {
   theme: undefined,
   mode: "system",
   scheme: "light",
   syntaxTheme: undefined,
+  layerInset: undefined,
 };
 
 const FIELDS = [
@@ -39,6 +50,7 @@ const FIELDS = [
   "mode",
   "scheme",
   "syntaxTheme",
+  "layerInset",
 ] as const satisfies readonly (keyof Scope)[];
 
 class NextScopes {

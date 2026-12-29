@@ -56,7 +56,7 @@ import { Icon } from "./Icon.ts";
 import {
   elementOf,
   isRenderable,
-  LAYER_GUTTER,
+  layerGutter,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -64,6 +64,7 @@ import {
 import { layerViewportInset } from "./layerViewportInset.stylex.ts";
 import { popoverPositionerStyles } from "./Popover.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
+import { scopeOf } from "./scope.ts";
 import type { TopNavRenderMode } from "./TopNav.ts";
 
 const TRANSITIONING = ":is([data-starting-style],[data-ending-style])";
@@ -397,9 +398,9 @@ const popupMenu = <M, R>(h: Html.H<M>, props: TopNavMegaMenuProps<M, R>) =>
       side: "bottom",
       align: props.align ?? "start",
       anchor: props.anchor,
-      collisionPadding: LAYER_GUTTER,
+      collisionPadding: layerGutter(scopeOf(h)),
       collisionAvoidance: {
-        side: "none",
+        side: scopeOf(h).layerInset === undefined ? "none" : "flip",
         align: "shift",
         fallbackAxisSide: "none",
       },

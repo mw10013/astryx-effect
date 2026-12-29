@@ -3,6 +3,9 @@ import type { SizeValue } from "@astryxdesign/core/utils";
 import * as stylex from "@stylexjs/stylex";
 import type * as Types from "effect/Types";
 import type * as Html from "effect/ui/html/Html";
+import type * as Positioning from "effect/ui/kit/Positioning";
+
+import type { Scope } from "./scope.ts";
 
 /**
  * The builder `h[tag].class(...)` returns, as `h.div.class(...)` does. `R` is
@@ -175,9 +178,29 @@ export const sharedOmissions = {
 } as const satisfies OmittedProps;
 
 /**
- * Astryx keeps an anchored layer `--spacing-4` from the viewport's edges, 16px
- * at the default root size, and flips it where it would end inside that gutter
- * (`Layer/layerViewportInset.stylex.ts`). The kit's `collisionPadding` is that
- * gutter in pixels; the kit's own is 5.
+ * A popup's `collisionPadding`: `own`, plus the `inset` of the nearest
+ * `LayerProvider`. The default 16px comes from Astryx's `--spacing-4` viewport
+ * gutter. A port whose caller can set `collisionPadding` passes that as `own`,
+ * after it spreads the caller's props.
  */
-export const LAYER_GUTTER = 16;
+export const layerGutter = (
+  scope: Scope | undefined,
+  own: Positioning.CollisionPadding = 16,
+): Positioning.CollisionPadding => {
+  const inset = scope?.layerInset;
+  if (inset === undefined) return own;
+  const {
+    top = 0,
+    right = 0,
+    bottom = 0,
+    left = 0,
+  } = typeof own === "number"
+    ? { top: own, right: own, bottom: own, left: own }
+    : own;
+  return {
+    top: top + inset.top,
+    right: right + inset.right,
+    bottom: bottom + inset.bottom,
+    left: left + inset.left,
+  };
+};

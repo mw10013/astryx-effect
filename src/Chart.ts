@@ -79,6 +79,7 @@ import {
   withStyleX,
 } from "./internal.ts";
 import { LOCALE } from "./locale.ts";
+import { scoped, scopeReads } from "./scope.ts";
 import { Text } from "./Text.ts";
 import { cutTextDirection } from "./textDirection.ts";
 import { VisuallyHidden } from "./VisuallyHidden.ts";
@@ -867,6 +868,7 @@ export const Chart = Html.component({
   }),
   message: ChartMessage,
   events: ChartEvents,
+  reads: scopeReads,
   restore: false,
 }).make({
   init: () => ({
@@ -931,7 +933,8 @@ export const Chart = Html.component({
     ClickedPoint: ($, { index, x, series }) =>
       $.emit(ChartEvents.PressedPoint({ index, x, series })),
   },
-  view: (h, model) => {
+  view: (own, model) => {
+    const h = scoped(own);
     const { props } = h;
     const plot = plotOf(props, model);
     const axes = props.axes ?? [];
