@@ -50,6 +50,7 @@ const PORTS = [
   { name: "Heading", file: "Heading.ts", unlisted: ["key"] },
   { name: "Center", file: "Center.ts" },
   { name: "AspectRatio", file: "AspectRatio.ts" },
+  { name: "Overlay", file: "Overlay.ts", args: "unknown" },
   {
     name: "Carousel",
     file: "Carousel.ts",

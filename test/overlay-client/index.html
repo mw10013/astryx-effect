@@ -1,0 +1,82 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Overlay</title>
+    <style>
+      .overlay-host {
+        width: 240px;
+      }
+
+      .overlay-base {
+        background: lightblue;
+        border-radius: 12px;
+        height: 120px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import { Overlay, withOverlay } from "#astryx-effect/Overlay.ts";
+
+      import { mount } from "../mount.ts";
+
+      const mode = new URLSearchParams(location.search).get("mode");
+      const isControlled = mode === "controlled";
+      const Message = UiSchema.TaggedEnum({ Toggled: {}, OpenedPreview: {} });
+
+      const Fixture = Html.component({
+        name: "OverlayFixture",
+        model: Schema.Struct({ open: Schema.Boolean, picked: Schema.Boolean }),
+        message: Message,
+      }).make({
+        init: () => ({ open: false, picked: false }),
+        update: {
+          Toggled: ($) => $.evolve({ open: !$.model.open }),
+          OpenedPreview: ($) => $.evolve({ picked: true }),
+        },
+        view: (h, model) => {
+          const props = {
+            showOn: mode === "focus" ? "focus" : "hover-or-focus",
+            isOpen: isControlled ? model.open : undefined,
+            align: "center",
+            content: h.button
+              .attr("type", "button")
+              .on("click", Message.OpenedPreview())
+              .children("Open preview"),
+          };
+          const base = h.div.class("overlay-base").children("Project photo");
+          return h.div.children(
+            h.button
+              .attr("type", "button")
+              .on("click", Message.Toggled())
+              .children("Toggle overlay"),
+            mode === "focus"
+              ? withOverlay(
+                  h,
+                  h.section
+                    .attr("id", "project")
+                    .class("overlay-host")
+                    .children(base),
+                  props,
+                )
+              : Overlay(h, { ...props, children: base })
+                  .attr("id", "project")
+                  .class("overlay-host"),
+            h.output.children(model.picked ? "Preview opened" : "Ready"),
+          );
+        },
+      });
+
+      mount(Fixture);
+    </script>
+  </body>
+</html>
