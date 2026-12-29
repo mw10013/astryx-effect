@@ -91,6 +91,12 @@ const styles = stylex.create({
     },
     transitionTimingFunction: easeVars["--ease-standard"],
   },
+  fullWidthOnMobile: {
+    width: {
+      default: null,
+      [`@media (max-width: ${String(MOBILE_BREAKPOINT)}px)`]: "100dvw",
+    },
+  },
   end: {
     "--_drawer-offscreen": {
       default: "100%",
@@ -163,6 +169,10 @@ export interface DrawerLookProps {
    * leaves 56px of the page in sight.
    */
   readonly width?: number | string | undefined;
+  /** Covers the viewport at phone widths. */
+  readonly experimental?:
+    | { readonly isFullWidthOnMobile?: boolean | undefined }
+    | undefined;
   /** The padding inside the drawer, on the spacing scale; the theme's when left out. */
   readonly padding?: SpacingStep | undefined;
   /** StyleX styles merged after the drawer's own. */
@@ -194,11 +204,6 @@ export const DrawerOmittedProps = {
     rule: "kit-owns-it",
     reason:
       "The kit's `props.disablePointerDismissal`; the caller refuses an `escape-key` close.",
-  },
-  experimental: {
-    rule: "out-of-scope",
-    reason:
-      "`isFullWidthOnMobile` is experimental, and Astryx may change or drop it in a patch.",
   },
 } satisfies OmittedProps;
 
@@ -233,6 +238,8 @@ export const Drawer = <M, R = never>(
                   layerTextReset.reset,
                   layerStructureReset.reset,
                   styles.dialog,
+                  props.experimental?.isFullWidthOnMobile === true &&
+                    styles.fullWidthOnMobile,
                   overlayPaddingReset.reset,
                   side === "start" ? styles.start : styles.end,
                   styles.slide,

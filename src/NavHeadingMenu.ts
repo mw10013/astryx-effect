@@ -348,10 +348,11 @@ export interface HeadingMenuOptions<M, R> {
    * Places the panel against the heading, the trigger. Its margin on the side
    * facing the heading goes in `--_panel-overlap`, so a flip keeps it there.
    */
-  readonly panelStyle: stylex.StyleXStyles;
+  readonly panelStyle?: stylex.StyleXStyles | undefined;
   /** Draws the heading, the menu's trigger, with the kit's `trigger` part. */
   readonly trigger: (trigger: HeldParts["trigger"]) => View.Content<M, R>;
   /** The heading the panel repeats above the rows, inside a button. */
+  readonly closeLabel?: string | undefined;
   readonly heading: readonly (View.Content<M, R> | null)[];
 }
 
@@ -421,6 +422,7 @@ export const headingMenu = <M, R>(
                   panelStyles.heading,
                 ])
                   .attr("type", "button")
+                  .attr("aria-label", options.closeLabel)
                   .children(...options.heading),
                 withStyleX(
                   held.popup(elementOf(h, "div")),

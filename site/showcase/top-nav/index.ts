@@ -6,6 +6,13 @@ export const showcase: ShowcasePage = {
     "A navigation landmark across the top of an app: a TopNavHeading, TopNavItems after it and controls at the end. It wraps its end to a second line when the row runs out.",
   examples: [
     {
+      id: "heading-links",
+      title: "Linked heading",
+      description:
+        "Follow the links on each line or open the menu from its own button.",
+      file: "TopNavHeadingLinks",
+    },
+    {
       id: "bar",
       title: "Heading, items and end content",
       description:

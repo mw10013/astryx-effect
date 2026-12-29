@@ -1,0 +1,56 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Nav heading links</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+
+      import { SideNavHeading } from "../../src/SideNavHeading.ts";
+      import { TopNavHeading } from "../../src/TopNavHeading.ts";
+      import { mount } from "../mount.ts";
+
+      const Headings = Html.component({
+        name: "Headings",
+        model: Schema.Null,
+        message: Schema.Never,
+      }).make({
+        init: () => null,
+        update: ($) => $.model,
+        view: (h) =>
+          h.div.children(
+            h.section.attr("aria-label", "Top heading").children(
+              TopNavHeading(h, {
+                heading: "Analytics",
+                headingHref: "#analytics",
+                superheading: "Suite",
+                superheadingHref: "#suite",
+                subheading: "Reports",
+                subheadingHref: "#reports",
+                menu: { items: [{ label: "Dashboard", href: "#dashboard" }] },
+              }),
+            ),
+            h.section.attr("aria-label", "Side heading").children(
+              SideNavHeading(h, {
+                heading: "People",
+                headingHref: "#people",
+                superheading: "Directory",
+                superheadingHref: "#directory",
+                subheading: "Teams",
+                subheadingHref: "#teams",
+                menu: {
+                  closeOnClick: true,
+                  items: [{ label: "Groups", href: "#groups" }],
+                },
+              }),
+            ),
+          ),
+      });
+      mount(Headings);
+    </script>
+  </body>
+</html>

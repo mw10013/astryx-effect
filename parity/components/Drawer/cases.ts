@@ -9,7 +9,10 @@ import type { Case, ExpectedDiff, Node } from "#parity/cases.ts";
 export interface DrawerProps {
   /** Always `true`: a drawer draws in the top layer, alone on its page. */
   readonly isModal: true;
-  readonly drawer: Pick<PortDrawerProps<never>, "side" | "width" | "padding">;
+  readonly drawer: Pick<
+    PortDrawerProps<never>,
+    "side" | "width" | "padding" | "experimental"
+  >;
   /** `false` draws no scrim: the kit's `modal: false`. */
   readonly hasScrim?: boolean | undefined;
   /** `hasClose` draws the close button, Astryx's `onOpenChange`. */
@@ -96,5 +99,11 @@ export const cases: readonly Case[] = [
     width: 360,
     viewport: 360,
     node: drawer(),
+  },
+  {
+    id: "drawer-phone-full-width",
+    width: 360,
+    viewport: 360,
+    node: drawer({ drawer: { experimental: { isFullWidthOnMobile: true } } }),
   },
 ];

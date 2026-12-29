@@ -60,6 +60,9 @@
               h,
               {
                 key: "details",
+                experimental: {
+                  isFullWidthOnMobile: location.search.includes("full"),
+                },
                 props: { open: model.details },
                 onEmit: onEmit(Message.ClosedDetails()),
               },

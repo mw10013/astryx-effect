@@ -49,6 +49,6 @@ export const renderers: Renderers = {
     };
     return menu === undefined
       ? SideNavHeading(h, { ...look, headingHref })
-      : SideNavHeading(h, { ...look, menu: menu.props });
+      : SideNavHeading(h, { ...look, headingHref, menu: menu.props });
   },
 };
