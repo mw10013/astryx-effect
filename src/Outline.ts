@@ -16,10 +16,10 @@
  * Astryx moves it to the heading. A `scroll-margin-top` on the headings keeps
  * them clear of a fixed header, and the spy reads it too.
  *
- * Left out: `parseOutlineFromMarkdown`, `useOutlineFromMarkdown` and
- * `useOutlineFromDOM`, since `items` is data the caller passes; the smooth
- * scroll, which is the page's `scroll-behavior`; Space on a link; the touch
- * press.
+ * The caller can derive its items with `parseOutlineFromMarkdown` or apply
+ * `ObserveOutline` to a DOM container and hold the emitted items in its Model.
+ * CSS `scroll-behavior` controls smooth scrolling. Space remains a browser
+ * scroll key on links. The touch press is left out.
  */
 
 import {
@@ -34,9 +34,13 @@ import {
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
 import * as stylex from "@stylexjs/stylex";
+import * as Effect from "effect/Effect";
+import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Html from "effect/ui/html/Html";
+import type * as Markdown from "effect/ui/html/Markdown";
+import * as MarkdownParser from "effect/ui/html/MarkdownParser";
 import * as KitNavigationLinks from "effect/ui/kit/NavigationLinks";
 import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
@@ -48,6 +52,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { inlineText, markdownPlaces } from "./markdownPlaces.ts";
 import { cutTextDirection, truncatedTextStyles } from "./textDirection.ts";
 
 // Copied from Astryx 0.7.35 `Outline/Outline.tsx`.
@@ -297,16 +302,82 @@ const SpiedLinks = Html.component({
     }),
 });
 
-export interface OutlineItem {
-  /** The `id` of the heading the link goes to. */
-  readonly id: string;
-  readonly label: string;
-  /** The heading's level, from 1 to 6, which indents the link. */
-  readonly level: number;
-}
+export const OutlineItem = Schema.Struct({
+  /** The id of the heading the link goes to. */
+  id: Schema.String,
+  label: Schema.String,
+  /** The heading's level, from 1 to 6. */
+  level: Schema.Number,
+});
+export type OutlineItem = typeof OutlineItem.Type;
+
+/** Uses the same heading IDs and inline text as Markdown. Pass the rendered document when it was parsed with custom options. */
+export const parseOutlineFromMarkdown = (
+  source: string | Markdown.Document,
+): readonly OutlineItem[] => {
+  const document =
+    typeof source === "string"
+      ? MarkdownParser.parseMarkdownLenient(source).document
+      : source;
+  return Array.from(markdownPlaces(document).headingIds, ([heading, id]) => ({
+    id,
+    label: inlineText(heading.content),
+    level: heading.level,
+  }));
+};
+
+const readHeadings = (root: HTMLElement): readonly OutlineItem[] =>
+  Array.from(
+    root.querySelectorAll("h1[id],h2[id],h3[id],h4[id],h5[id],h6[id]"),
+    (heading) => ({
+      id: heading.id,
+      label: (heading.textContent ?? "").trim(),
+      level: Number(heading.tagName.slice(1)),
+    }),
+  ).filter(({ id, label }) => id !== "" && label !== "");
+
+const sameHeadings = (
+  left: readonly OutlineItem[],
+  right: readonly OutlineItem[],
+) =>
+  left.length === right.length &&
+  left.every(({ id, label, level }, index) => {
+    const other = right[index];
+    return other?.id === id && other.label === label && other.level === level;
+  });
+
+/** Emits headings with nonempty IDs and text on mount and when the heading list changes. */
+export const ObserveOutline = Mount.makeStream(
+  "Outline.ObserveOutline",
+  {},
+  (root: HTMLElement) =>
+    Stream.callback<readonly OutlineItem[]>((queue) =>
+      Effect.acquireRelease(
+        Effect.sync(() => {
+          const report = () => {
+            Queue.offerUnsafe(queue, readHeadings(root));
+          };
+          const observer = new MutationObserver(report);
+          observer.observe(root, {
+            childList: true,
+            subtree: true,
+            characterData: true,
+            attributes: true,
+            attributeFilter: ["id"],
+          });
+          report();
+          return observer;
+        }),
+        (observer) =>
+          Effect.sync(() => {
+            observer.disconnect();
+          }),
+      ),
+    ).pipe(Stream.changesWith(sameHeadings)),
+);
 
 /** The props that draw the outline, with Astryx's names and values. */
-export interface OutlineLookProps {
+export interface OutlineLookProps<M = never> {
   /** The headings, in the order they are on the page. */
   readonly items: readonly OutlineItem[];
   /**
@@ -314,6 +385,8 @@ export interface OutlineLookProps {
    * emits `ChangedActive`.
    */
   readonly activeId?: string | undefined;
+  /** Called on unmodified link activation without preventing navigation. */
+  readonly onNavigateStart?: ((id: string) => M | undefined) | undefined;
   /** Names the landmark, `Table of contents` by default. */
   readonly label?: string | undefined;
   readonly density?: "default" | "compact" | undefined;
@@ -321,25 +394,31 @@ export interface OutlineLookProps {
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
 
-export type OutlineProps<M> = OutlineLookProps &
+export type OutlineProps<M> = OutlineLookProps<M> &
   Pick<
     View.Child.Options<never, typeof OutlineEvents.Type, M>,
     "key" | "onEmit"
   >;
-
-const NAVIGATE_REASON = "The link is the browser's to follow.";
 
 export const OutlineOmittedProps = {
   onActiveIdChange: {
     rule: "kit-owns-it",
     reason: "The `ChangedActive` event.",
   },
-  onNavigateStart: { rule: "out-of-scope", reason: NAVIGATE_REASON },
-  onNavigateEnd: { rule: "out-of-scope", reason: NAVIGATE_REASON },
-  hasScrollOnClick: { rule: "out-of-scope", reason: NAVIGATE_REASON },
+  onNavigateEnd: {
+    rule: "out-of-scope",
+    reason:
+      "Native fragment navigation and the router own scrolling, so Outline cannot pair a completion with each activation.",
+  },
+  hasScrollOnClick: {
+    rule: "out-of-scope",
+    reason:
+      "Keeping the fragment updated while suppressing its scroll needs a router policy.",
+  },
   offset: {
     rule: "out-of-scope",
-    reason: "The headings' `scroll-margin-top`, which the spy reads.",
+    reason:
+      "Set scroll-padding-top on the scroll container for fixed header clearance. The browser and the spy also read each heading's scroll-margin-top.",
   },
   scrollContainerRef: {
     rule: "react-runtime",
@@ -352,7 +431,7 @@ export const Outline = <M>(
   h: Html.H<M>,
   props: OutlineProps<M>,
 ): View.Child<M> => {
-  const { items, density = "default" } = props;
+  const { items, density = "default", onNavigateStart } = props;
   return SpiedLinks(h, {
     key: props.key,
     props: { ids: items.map(({ id }) => id) },
@@ -371,12 +450,24 @@ export const Outline = <M>(
               items.map(({ id, label, level }) => {
                 const isActive = id === activeId;
                 const dir = cutTextDirection(label);
+                const anchor = elementOf(h, "a");
+                const element =
+                  onNavigateStart === undefined
+                    ? anchor
+                    : anchor.on(
+                        "click",
+                        ({ button, alt, ctrl, meta, shift }) =>
+                          button === 0 && !alt && !ctrl && !meta && !shift
+                            ? onNavigateStart(id)
+                            : undefined,
+                        { preventDefault: false },
+                      );
                 return withStyleX(item(elementOf(h, "li")), [styles.item])
                   .key(id)
                   .children(
                     withStyleX(
                       withThemeProps(
-                        link({ element: elementOf(h, "a"), active: isActive }),
+                        link({ element, active: isActive }),
                         "outline-item",
                         { active: isActive ? "active" : undefined, level },
                       ),
@@ -389,7 +480,7 @@ export const Outline = <M>(
                         focusOutlineStyles.focusVisible,
                       ],
                     )
-                      .attr("href", `#${id}`)
+                      .attr("href", `#${encodeURIComponent(id)}`)
                       .attr("aria-current", isActive ? "location" : undefined)
                       .children(
                         withStyleX(elementOf(h, "span"), [
