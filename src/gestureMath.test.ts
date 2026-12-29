@@ -1,8 +1,8 @@
 import { assert, describe, it } from "@effect/vitest";
 
 import {
-  confirmedTravel,
-  confirmTravel,
+  confirmedRest,
+  confirmThreshold,
   isClaimed,
   resolveSnapPoint,
   type Sample,
@@ -25,7 +25,7 @@ describe("isClaimed", () => {
 
 const samplesOf = (...points: readonly (readonly [number, number])[]) =>
   points.reduce<readonly Sample[]>(
-    (samples, [time, x]) => withSample(samples, { time, x, y: 0 }),
+    (samples, [timeMs, x]) => withSample(samples, { timeMs, x, y: 0 }),
     [],
   );
 
@@ -73,8 +73,8 @@ describe("resolveSnapPoint", () => {
   });
 
   it("passes no more points than maxSteps, in either direction", () => {
-    assert.strictEqual(land(-290, 0, { from: 0, maxSteps: 1 }), 2);
-    const back = { start: -300, from: 1, maxSteps: 1 };
+    assert.strictEqual(land(-290, 0, { fromIndex: 0, maxSteps: 1 }), 2);
+    const back = { start: -300, fromIndex: 1, maxSteps: 1 };
     assert.strictEqual(land(-5, 0, back), 2);
   });
 });
@@ -114,7 +114,7 @@ describe("swipeRelease", () => {
   });
 
   it("confirms well past the open actions, before the row's far edge", () => {
-    assert.strictEqual(confirmedTravel(sizes), 371);
-    assert.closeTo(confirmTravel(sizes), 302.49, 0.01);
+    assert.strictEqual(confirmedRest(sizes), 371);
+    assert.closeTo(confirmThreshold(sizes), 302.49, 0.01);
   });
 });

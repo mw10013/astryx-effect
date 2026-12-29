@@ -11,6 +11,7 @@ import { List } from "astryx-effect/List.ts";
 import {
   dragStyles,
   SnapPointsEvent,
+  snapStartStyle,
   TrackSnapPoints,
 } from "astryx-effect/SnapPoints.ts";
 import { Text } from "astryx-effect/Text.ts";
@@ -81,6 +82,7 @@ export const GesturesPanel = Html.component({
   },
   view: (h, { index }) => {
     const frame = stylex.props(styles.frame);
+    const stops = { axis: "y", snapPoints: SNAP_POINTS, index } as const;
     const panel = stylex.props(styles.panel, dragStyles.moves);
     return h.div.class(frame.className).children(
       VStack(h, { gap: 1, xstyle: styles.line }).children(
@@ -89,12 +91,11 @@ export const GesturesPanel = Html.component({
       ),
       h.div
         .class(panel.className)
+        .style(snapStartStyle(stops))
         .onMount(
-          TrackSnapPoints({
-            axis: "y",
-            snapPoints: SNAP_POINTS,
-            index,
-          }).pipe(Mount.map((event) => PanelMessage.Dragged({ event }))),
+          TrackSnapPoints(stops).pipe(
+            Mount.map((event) => PanelMessage.Dragged({ event })),
+          ),
         )
         .children(
           VStack(h, { gap: 2 }).children(

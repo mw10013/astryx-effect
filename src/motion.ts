@@ -27,7 +27,7 @@ export interface Moving {
 }
 
 /** A motion: where it is, `seconds` after it started. */
-export type Motion = (seconds: number) => Moving;
+type Motion = (seconds: number) => Moving;
 
 export const springMotion = (
   { response, dampingRatio }: Spring,
@@ -62,9 +62,9 @@ export const springMotion = (
   };
 };
 
-// `UIScrollView.DecelerationRate.normal`, the part of the speed that a
-// millisecond keeps, as Astryx 0.7.35 `motion/decay.ts` has it.
-const FRICTION = -1000 * Math.log(0.998);
+// Astryx 0.7.35 `motion/decay.ts`.
+const SPEED_KEPT_PER_MS = 0.998;
+const FRICTION = -1000 * Math.log(SPEED_KEPT_PER_MS);
 
 export interface Bounds {
   readonly min?: number | undefined;
@@ -107,7 +107,7 @@ export interface Play {
   readonly tolerance?: number | undefined;
 }
 
-export interface Mover<K extends string> {
+interface Mover<K extends string> {
   /** Puts these values here at once and ends their motions. */
   readonly set: (values: Readonly<Partial<Record<K, number>>>) => void;
   /** Starts these motions. `onSettle` runs once nothing moves any more. */
@@ -121,7 +121,7 @@ export interface Mover<K extends string> {
   readonly stop: () => void;
 }
 
-export interface PlayOptions {
+interface PlayOptions {
   /** Per second; what it moves at by default. */
   readonly velocity?: number | undefined;
   readonly tolerance?: number | undefined;

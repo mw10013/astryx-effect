@@ -3,8 +3,8 @@
 /**
  * What a drag decides: which way it goes, how fast it was let go, which snap
  * point it lands on and what a swiped row does. The numbers are Astryx
- * 0.7.35's `motion/uikit/gestures.ts` and `motion/uikit/swipeActions.ts`, and
- * the rules its `VelocityTracker`, `resolveSnapPoint` and `useSwipeAction`.
+ * 0.7.35's `motion/uikit/gestures.ts`, `sheet.ts` and `swipeActions.ts`, and the
+ * rules its `VelocityTracker`, `resolveSnapPoint` and `useSwipeAction`.
  */
 
 /** Pixels, from the left and the top. */
@@ -29,9 +29,8 @@ export const isClaimed = (
   return axis === "both" || axis === (along >= across ? "x" : "y");
 };
 
-/** Where the pointer was, and when, in milliseconds. */
 export interface Sample extends Point {
-  readonly time: number;
+  readonly timeMs: number;
 }
 
 /** Adds one sample, and keeps the three a velocity needs. */
@@ -41,9 +40,9 @@ export const withSample = (
 ): readonly Sample[] => {
   const last = samples.at(-1);
   if (last !== undefined) {
-    if (next.time < last.time) return samples;
+    if (next.timeMs < last.timeMs) return samples;
     if (next.x === last.x && next.y === last.y) return samples;
-    if (next.time === last.time) return [...samples.slice(0, -1), next];
+    if (next.timeMs === last.timeMs) return [...samples.slice(0, -1), next];
   }
   return [...samples.slice(-2), next];
 };
@@ -51,8 +50,14 @@ export const withSample = (
 const STILL_MS = 40;
 const NEWEST_WEIGHT = 0.2;
 
-/** Pixels per second when the pointer lifts at `time`; 0 after it held still. */
-export const velocityAt = (samples: readonly Sample[], time: number): Point => {
+/**
+ * Pixels per second at `timeMs`; 0 after a pause or with fewer than three
+ * samples.
+ */
+export const velocityAt = (
+  samples: readonly Sample[],
+  timeMs: number,
+): Point => {
   const last = samples.at(-1);
   const middle = samples.at(-2);
   const first = samples.at(-3);
@@ -60,19 +65,20 @@ export const velocityAt = (samples: readonly Sample[], time: number): Point => {
     last === undefined ||
     middle === undefined ||
     first === undefined ||
-    time - last.time > STILL_MS
+    timeMs - last.timeMs > STILL_MS
   )
     return { x: 0, y: 0 };
   const along = (axis: "x" | "y") => {
-    const newest = (last[axis] - middle[axis]) / (last.time - middle.time);
-    const previous = (middle[axis] - first[axis]) / (middle.time - first.time);
+    const newest = (last[axis] - middle[axis]) / (last.timeMs - middle.timeMs);
+    const previous =
+      (middle[axis] - first[axis]) / (middle.timeMs - first.timeMs);
     return 1000 * (NEWEST_WEIGHT * newest + (1 - NEWEST_WEIGHT) * previous);
   };
   return { x: along("x"), y: along("y") };
 };
 
 /** The speed, in pixels per second, from which a release is a flick. */
-export const FLICK_VELOCITY = 1008;
+const FLICK_VELOCITY = 1008;
 
 const nearest = (points: readonly number[], position: number): number =>
   points.reduce(
@@ -114,7 +120,7 @@ export const resolveSnapPoint = ({
   velocity,
   start,
   flickVelocity = FLICK_VELOCITY,
-  from,
+  fromIndex,
   maxSteps,
 }: {
   /** In any order. */
@@ -123,8 +129,7 @@ export const resolveSnapPoint = ({
   readonly velocity: number;
   readonly start: number;
   readonly flickVelocity?: number | undefined;
-  /** The index `maxSteps` counts from, in positions along the axis. */
-  readonly from?: number | undefined;
+  readonly fromIndex?: number | undefined;
   readonly maxSteps?: number | undefined;
 }): number => {
   const isReturning =
@@ -139,20 +144,20 @@ export const resolveSnapPoint = ({
     ahead !== undefined && (at(ahead) - at(near)) * Math.sign(velocity) > 0
       ? ahead
       : near;
-  if (from === undefined || maxSteps === undefined) return landing;
+  if (fromIndex === undefined || maxSteps === undefined) return landing;
   const order = snapPoints
     .map((_, index) => index)
     .toSorted((a, b) => at(a) - at(b));
-  const first = Math.max(order.indexOf(from), 0);
+  const first = Math.max(order.indexOf(fromIndex), 0);
   const last = order.indexOf(landing);
   const steps = Math.min(Math.max(last - first, -maxSteps), maxSteps);
   return order[first + steps] ?? landing;
 };
 
-export type SwipeBehavior = "reveal" | "commit";
+type SwipeBehavior = "reveal" | "commit";
 
 /** A side's sizes, in pixels. Distances run from rest toward that side open. */
-export interface SwipeSizes {
+interface SwipeSizes {
   /** All of the side's actions. */
   readonly open: number;
   readonly row: number;
@@ -163,15 +168,12 @@ const CONFIRM_FRACTION = 0.69;
 const OPEN_FRACTION = 0.5;
 const SWIPE_VELOCITY = 48;
 
-/** Where the row's edge rests while a full swipe is confirmed. */
-export const confirmedTravel = ({ open, row }: SwipeSizes): number =>
+export const confirmedRest = ({ open, row }: SwipeSizes): number =>
   Math.max(open, row - CONFIRM_INSET);
 
-/** How far the finger drags the row to confirm a full swipe. */
-export const confirmTravel = (sizes: SwipeSizes): number =>
-  sizes.open + (confirmedTravel(sizes) - sizes.open) * CONFIRM_FRACTION;
+export const confirmThreshold = (sizes: SwipeSizes): number =>
+  sizes.open + (confirmedRest(sizes) - sizes.open) * CONFIRM_FRACTION;
 
-/** What a row does when the finger lets it go. */
 export const swipeRelease = ({
   travel,
   velocity,
@@ -183,7 +185,6 @@ export const swipeRelease = ({
   readonly travel: number;
   readonly velocity: number;
   readonly isConfirmed: boolean;
-  /** Whether it was confirmed at any time in this drag. */
   readonly wasConfirmed: boolean;
   readonly behavior: SwipeBehavior;
   readonly open: number;

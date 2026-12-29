@@ -13,26 +13,34 @@
  * | `panel` | `<div>`: a child of `root`, holds one side's actions |
  * | `action` | `<button>`: in its side's `panel`, the outermost last |
  *
- * `root` gets `--_item-swipe-travel` in pixels, to the right, and `panel` the
- * sizes that `itemSwipe.ts` places the actions with.
+ * `root` gets `--_item-swipe-travel` (pixels, to the right) and
+ * `--_item-swipe-confirm` (0 to 1); `panel` gets its sizes.
  *
  * - A finger or a pen slides the row, not a mouse. A short drag springs back,
  *   and one past half of the actions stays open.
  * - A full swipe performs the outermost action. With two or more on a side it
  *   does so only from the row open on that side.
- * - `behavior: "commit"` never stays open: only the full swipe acts.
- * - A press elsewhere, a scroll from the row, Escape and an action close it.
+ * - `behavior: "commit"`: a swipe never leaves the row open; it performs or
+ *   springs back. Focus still opens it.
+ * - An action with `hasRemoval` slides the row out first, however it was
+ *   chosen, and is sent once. The row then stays out, inert.
+ * - A press elsewhere, a scroll of what the row is in, Escape and an action
+ *   close it.
  * - Every action is a button in the page's tab order all the time. Focus on
  *   one opens its side, for a keyboard and a screen reader, and focus that
  *   leaves it closes it.
  *
  * A mouse alone does not reach the actions: put them in the row's menu too. In
- * a `Drawer` that itself swipes sideways, set `data-swipe-ignore` on the row.
+ * a `Drawer` that itself swipes sideways, set `data-swipe-ignore` on an element
+ * around the row or the whole list, or the drawer takes the drags that a row
+ * leaves, such as to a side with no actions.
  *
  * Differs from Astryx, which keeps a closed row's actions from the keyboard.
  *
- * Left out: a trackpad's two-finger swipe, which nothing tells from a scroll
- * before it moved the page.
+ * Left out: a trackpad's two-finger swipe. A browser reports it as a mouse
+ * wheel's `wheel` events, with no contact and no lift, so Astryx infers the
+ * device from the deprecated `wheelDelta` and the lift from shrinking deltas,
+ * and a wrong guess here would delete a row.
  */
 
 import * as Schema from "effect/Schema";
@@ -42,27 +50,17 @@ import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import {
+  enabledAction,
   RowSwipeEvent,
   SWIPE_ACTION_ATTR,
   SWIPE_PANEL_ATTR,
+  SwipeActionsAction,
+  SwipeRow,
   SwipeSide,
   TrackRowSwipe,
 } from "./rowSwipe.ts";
 
-export { SwipeSide } from "./rowSwipe.ts";
-
-export const SwipeActionsAction = Schema.Struct({
-  /** Unique in the row. */
-  id: Schema.String,
-  /** Keeps its tab stop and cannot act. */
-  isDisabled: Schema.optional(Schema.Boolean),
-  /**
-   * The action removes the row. After a full swipe the row then stays out:
-   * remove it, or draw it again under another key.
-   */
-  hasRemoval: Schema.optional(Schema.Boolean),
-});
-export type SwipeActionsAction = typeof SwipeActionsAction.Type;
+export { SwipeActionsAction, SwipeSide } from "./rowSwipe.ts";
 
 export const SwipeActionsProps = Schema.Struct({
   /** On the side the row's text starts from, the outermost last. */
@@ -84,79 +82,96 @@ const SwipeActionsMessage = UiSchema.TaggedEnum({
   FocusedPanel: { side: SwipeSide },
   Pressed: { id: Schema.String },
   Dismissed: {},
+  ChangedActions: {},
 });
 
-const sideArgs = (actions: readonly SwipeActionsAction[] | undefined) => {
-  const outermost = actions?.at(-1);
-  if (actions === undefined || outermost === undefined) return undefined;
-  return {
-    ids: actions.map(({ id }) => id),
-    canPerform: outermost.isDisabled !== true,
-    hasRemoval: outermost.hasRemoval === true,
-  };
+const { Closed, Open, Leaving, Removed } = SwipeRow;
+
+const isChosen = ({ _tag }: SwipeRow) =>
+  _tag === "Leaving" || _tag === "Removed";
+
+/** `row`, or closed when `props` no longer have the actions it is there for. */
+const withActions = (props: SwipeActionsProps, row: SwipeRow): SwipeRow => {
+  const isBacked =
+    row._tag === "Open"
+      ? (props[row.side] ?? []).length > 0
+      : row._tag !== "Leaving" ||
+        enabledAction(props[row.side] ?? [], row.id) !== undefined;
+  return isBacked ? row : Closed();
 };
 
-const actionWith = (props: SwipeActionsProps, id: string) =>
-  [...(props.leading ?? []), ...(props.trailing ?? [])].find(
-    (action) => action.id === id,
+const sideWith = (
+  props: SwipeActionsProps,
+  id: string,
+): SwipeSide | undefined =>
+  SwipeSide.literals.find(
+    (side) => enabledAction(props[side] ?? [], id) !== undefined,
   );
 
 export const SwipeActions = Html.component({
   name: "AstryxSwipeActions",
   props: SwipeActionsProps,
-  model: Schema.Struct({ open: Schema.UndefinedOr(SwipeSide) }),
+  model: Schema.Struct({ row: SwipeRow }),
   message: SwipeActionsMessage,
   events: SwipeActionsEvents,
   restore: false,
 }).make({
-  init: () => ({ open: undefined }),
+  init: () => ({ row: Closed() }),
+  onPropsChange: () => SwipeActionsMessage.ChangedActions(),
   update: {
+    ChangedActions: ($) => $.set({ row: withActions($.props, $.model.row) }),
     Swiped: ($, { event }) => {
+      const { props, model } = $;
       switch (event._tag) {
         case "Opened": {
-          return $.set({ open: event.side });
+          return $.set({ row: withActions(props, Open({ side: event.side })) });
         }
         case "Closed": {
-          return $.set({ open: undefined });
+          return $.set({ row: Closed() });
         }
-        case "Performed": {
-          const id = $.props[event.side]?.at(-1)?.id;
-          const closed = $.set({ open: undefined });
-          return id === undefined
-            ? closed
-            : closed.emit(SwipeActionsEvents.Activated({ id }));
+        case "Chosen": {
+          const { side, id } = event;
+          return $.set({ row: withActions(props, Leaving({ side, id })) });
+        }
+        case "SlidOut": {
+          const { side, id } = event;
+          const action = enabledAction(props[side] ?? [], id);
+          if (action === undefined || model.row._tag !== "Leaving")
+            return $.set({ row: Closed() });
+          return $.set({
+            row: action.hasRemoval === true ? Removed({ side }) : Closed(),
+          }).emit(SwipeActionsEvents.Activated({ id }));
         }
       }
     },
-    FocusedPanel: ($, { side }) => $.set({ open: side }),
+    FocusedPanel: ($, { side }) =>
+      isChosen($.model.row) ? $.model : $.set({ row: Open({ side }) }),
     Pressed: ($, { id }) => {
-      const action = actionWith($.props, id);
-      if (action === undefined || action.isDisabled === true) return $.model;
-      const activated = SwipeActionsEvents.Activated({ id });
-      return action.hasRemoval === true
-        ? $.emit(activated)
-        : $.set({ open: undefined }).emit(activated);
+      const side = sideWith($.props, id);
+      if (side === undefined || isChosen($.model.row)) return $.model;
+      const action = enabledAction($.props[side] ?? [], id);
+      return action?.hasRemoval === true
+        ? $.set({ row: Leaving({ side, id }) })
+        : $.set({ row: Closed() }).emit(SwipeActionsEvents.Activated({ id }));
     },
-    Dismissed: ($) => $.set({ open: undefined }),
+    Dismissed: ($) =>
+      isChosen($.model.row) ? $.model : $.set({ row: Closed() }),
   },
   parts: (p, model) => {
-    const open =
-      model.open !== undefined && sideArgs(p.props[model.open]) !== undefined
-        ? model.open
-        : undefined;
+    const { row } = model;
+    const { behavior = "reveal", leading = [], trailing = [] } = p.props;
     const panelId = (side: SwipeSide) => p.id("panel", side);
     return {
       /** The side whose actions show. */
-      open,
+      open: row._tag === "Closed" ? undefined : row.side,
       root: p.part(["div", "li", "span", "article", "section"], (b) =>
-        b.onMount(
-          TrackRowSwipe({
-            open,
-            behavior: p.props.behavior ?? "reveal",
-            leading: sideArgs(p.props.leading),
-            trailing: sideArgs(p.props.trailing),
-          }).pipe(Mount.map((event) => SwipeActionsMessage.Swiped({ event }))),
-        ),
+        b
+          .attr("inert", row._tag === "Removed" ? "" : undefined)
+          .onMount(
+            TrackRowSwipe({ row, behavior, leading, trailing }).pipe(
+              Mount.map((event) => SwipeActionsMessage.Swiped({ event })),
+            ),
+          ),
       ),
       cover: p.part("div", (b) =>
         b
@@ -183,7 +198,11 @@ export const SwipeActions = Html.component({
           .attr(SWIPE_ACTION_ATTR, id)
           .attr(
             "aria-disabled",
-            actionWith(p.props, id)?.isDisabled === true ? "true" : undefined,
+            [...leading, ...trailing].some(
+              (action) => action.id === id && action.isDisabled === true,
+            )
+              ? "true"
+              : undefined,
           )
           .on("click", SwipeActionsMessage.Pressed({ id })),
       ),

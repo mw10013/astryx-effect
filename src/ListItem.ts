@@ -38,7 +38,6 @@ import {
   type ItemEdgeControl,
   type ItemProps,
   itemRow,
-  type Unswiped,
 } from "./Item.ts";
 import { swipedRow, type SwipeOptions } from "./itemSwipe.ts";
 
@@ -195,10 +194,16 @@ export interface ListItemLookProps<M, R = never> {
   readonly isDisabled?: boolean | undefined;
   /** Fills the row and marks it `aria-current="true"`. */
   readonly isSelected?: boolean | undefined;
-  /** Actions a finger's swipe shows beside the row. A disabled row has none. */
-  readonly swipe?: SwipeOptions<M, R> | undefined;
   /** StyleX styles merged after the row's own. */
   readonly xstyle?: stylex.StyleXStyles | undefined;
+}
+
+export interface SwipedListItemLookProps<
+  M,
+  R = never,
+> extends ListItemLookProps<M, R> {
+  /** Actions a finger's swipe shows beside the row. A disabled row has none. */
+  readonly swipe: SwipeOptions<M, R>;
 }
 
 export interface ListItemProps<M, R = never> extends ListItemLookProps<M, R> {
@@ -216,7 +221,7 @@ export const ListItemOmittedProps = {
 
 const listRow = <M, R>(
   h: Html.H<M>,
-  { swipe: _swipe, ...props }: ListItemProps<M, R>,
+  props: ListItemProps<M, R>,
   list: ListSettings,
   handle: ItemEdgeControl<M, R> | undefined,
 ): ElementOf<M, "li", R> => {
@@ -266,28 +271,31 @@ const listRow = <M, R>(
 /**
  * One row of a `List` with Astryx's look. `list` is the list's settings,
  * which `List` passes; without it, the row draws as Astryx's does outside a
- * list. Returns the `<li>` builder, its content already drawn. With `swipe`
- * the row is a component, `SwipeActions`, under the swipe's `key`.
+ * list. Returns the `<li>` builder, its content already drawn. With `swipe`,
+ * returns a component keyed by `swipe.key`.
  */
 export function ListItem<M, R = never>(
   h: Html.H<M>,
-  props: Unswiped<ListItemProps<M, R>>,
+  props: ListItemProps<M, R> & SwipedListItemLookProps<M, R>,
+  list?: ListSettings,
+): View.Child<M, Types.NoInfer<R>>;
+export function ListItem<M, R = never>(
+  h: Html.H<M>,
+  props: ListItemProps<M, R>,
   list?: ListSettings,
   handle?: ItemEdgeControl<M, R>,
 ): ElementOf<M, "li", R>;
 export function ListItem<M, R = never>(
   h: Html.H<M>,
-  props: ListItemProps<M, R>,
-  list?: ListSettings,
-): ElementOf<M, "li", R> | View.Child<M, Types.NoInfer<R>>;
-export function ListItem<M, R = never>(
-  h: Html.H<M>,
-  props: ListItemProps<M, R>,
+  {
+    swipe,
+    ...props
+  }: ListItemProps<M, R> & Partial<SwipedListItemLookProps<M, R>>,
   list: ListSettings = NO_LIST,
   handle?: ItemEdgeControl<M, R>,
 ): ElementOf<M, "li", R> | View.Child<M, Types.NoInfer<R>> {
   const row = listRow(h, props, list, handle);
-  return props.swipe === undefined
+  return swipe === undefined
     ? row
-    : swipedRow(h, props.swipe, { isDisabled: props.isDisabled === true }, row);
+    : swipedRow(h, swipe, { isDisabled: props.isDisabled === true }, row);
 }

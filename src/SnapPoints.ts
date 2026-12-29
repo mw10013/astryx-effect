@@ -5,21 +5,22 @@
  *
  * `TrackSnapPoints` moves the surface itself, by `dragStyles.moves`, so a drag
  * sends no message per frame: `Started`, then `Released` with the `index` it
- * goes to or `Cancelled`, then `Settled`. Keep that `index`. Any other `index`
- * springs the surface there, which is also how a key or a button moves it:
- * give one to whoever cannot drag.
+ * goes to or `Cancelled`, then `Settled`. Always keep that `index`: the surface
+ * rests there whatever `index` says. Any other `index` springs the surface
+ * there, which is also how a key or a button moves it: give one to whoever
+ * cannot drag.
  *
  * - The nearest point wins; a flick goes on to the next one in its direction,
  *   and a drag let go on its way back returns to where it began.
  * - `maxSteps` keeps one drag from going past that many points, 1 for pages.
  * - Points that change under a resting surface move it at once.
+ * - A drag goes on past the outermost points, and springs back to them.
  * - Under reduced motion every move is a jump.
+ * - `.style(snapStartStyle(args))` on the same element puts server-rendered
+ *   HTML at `index` before the mount runs.
  *
- * Differs from Astryx: a snap point is a position, not a size to resolve, and
- * the surface stops at the outermost points instead of stretching past them.
  * `resolveSnapPoint` in `gestureMath.ts` is the choice alone, for a mount that
- * scrolls instead. `trackSnapPoints` is this mount's stream, to merge with
- * another.
+ * scrolls.
  */
 
 import * as Schema from "effect/Schema";
@@ -27,7 +28,7 @@ import * as Stream from "effect/Stream";
 import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 
-import { writeDragPosition } from "./dragPosition.ts";
+import { dragStartStyle, writeDragPosition } from "./dragPosition.ts";
 import { type Point, resolveSnapPoint } from "./gestureMath.ts";
 import { gestureStream } from "./gestureStream.ts";
 import {
@@ -65,10 +66,18 @@ export const SnapPointsEvent = UiSchema.TaggedEnum({
   Released: { index: Schema.Number },
   /** At rest, after a release, a cancel or a new `index`. */
   Settled: { index: Schema.Number },
-  /** The browser took the pointer. The surface goes back to `index`. */
+  /** The drag was cut short. The surface goes back to `index`. */
   Cancelled: {},
 });
 export type SnapPointsEvent = typeof SnapPointsEvent.Type;
+
+const snapPointAt = (
+  { snapPoints }: Pick<TrackSnapPointsArgs, "snapPoints">,
+  index: number,
+): number =>
+  snapPoints[clampTo(index, { min: 0, max: snapPoints.length - 1 })] ?? 0;
+const alongAxis = (axis: "x" | "y", at: number): Point =>
+  axis === "x" ? { x: at, y: 0 } : { x: 0, y: at };
 
 const startSnapPoints = (
   node: HTMLElement,
@@ -81,16 +90,10 @@ const startSnapPoints = (
   let origin = 0;
   let isDragging = false;
 
-  const pointAt = (index: number): number =>
-    args.snapPoints[
-      clampTo(index, { min: 0, max: args.snapPoints.length - 1 })
-    ] ?? 0;
+  const pointAt = (index: number) => snapPointAt(args, index);
   const along = ({ x, y }: Point) => (args.axis === "x" ? x : y);
   const mover = makeMover(window, { at: pointAt(goal) }, ({ at }) => {
-    writeDragPosition(
-      node,
-      args.axis === "x" ? { x: at, y: 0 } : { x: 0, y: at },
-    );
+    writeDragPosition(node, alongAxis(args.axis, at));
   });
   const goTo = (index: number, spring: Spring, velocity?: number) => {
     goal = index;
@@ -101,25 +104,20 @@ const startSnapPoints = (
 
   mover.set({ at: pointAt(goal) });
   const follower = followPan(node, args, {
-    onPress: () => {
-      origin = mover.at("at").position;
-      mover.stop();
-    },
-    onPass: () => {
-      if (origin !== pointAt(goal)) goTo(goal, RELEASE_SPRING);
+    onPress: mover.stop,
+    onNoDrag: () => {
+      const isResting = mover.at("at").position === pointAt(goal);
+      if (!mover.isMoving() && !isResting) goTo(goal, RELEASE_SPRING);
     },
     onStart: () => {
       isDragging = true;
+      origin = mover.at("at").position;
+      mover.stop();
       send(SnapPointsEvent.Started());
-      return true;
+      return "take";
     },
     onMove: (moved) => {
-      mover.set({
-        at: clampTo(origin + along(moved), {
-          min: Math.min(...args.snapPoints),
-          max: Math.max(...args.snapPoints),
-        }),
-      });
+      mover.set({ at: origin + along(moved) });
     },
     onEnd: (release) => {
       isDragging = false;
@@ -130,7 +128,7 @@ const startSnapPoints = (
         velocity,
         start: origin,
         flickVelocity: args.flickVelocity,
-        from: goal,
+        fromIndex: goal,
         maxSteps: args.maxSteps,
       });
       send(SnapPointsEvent.Released({ index }));
@@ -161,6 +159,11 @@ const startSnapPoints = (
     },
   };
 };
+
+/** The inline style that draws the surface at `index` with no script. */
+export const snapStartStyle = (
+  args: Pick<TrackSnapPointsArgs, "axis" | "snapPoints" | "index">,
+) => dragStartStyle(alongAxis(args.axis, snapPointAt(args, args.index)));
 
 /** The stream of `TrackSnapPoints`, to merge in a mount of your own. */
 export const trackSnapPoints = (

@@ -5,20 +5,23 @@
  *
  * `TrackPan` moves the surface itself, by `dragStyles.moves`, so a drag sends
  * no message per frame: `Started`, then `Released` or `Cancelled`, then
- * `Settled` once it rests. Keep `Released`'s `rest` as `position`. Any other
- * `position` moves the surface there, which is also how a key or a button pans
- * it: give one to whoever cannot drag.
+ * `Settled` once it rests. Always keep `Released`'s `rest` as `position`: the
+ * surface rests there whatever `position` says, so limit a drag by `min` and
+ * `max`, or keep `rest` and then move the surface back. Any other `position`
+ * moves it there, which is also how a key or a button pans it: give one to
+ * whoever cannot drag.
  *
  * - `axis` leaves the other axis to the page's own scrolling.
  * - `release` says what follows: `rest` stays there, `coast` goes on with the
  *   pointer's speed until friction stops it, `return` goes back.
- * - A press stops a surface that is still moving.
+ * - A press stops a surface that is still moving, and sends `Released` without
+ *   `Started`.
  * - Under reduced motion there is no coast, and every move is a jump.
- * - What `followPan` in `panGesture.ts` says of who owns a pointer holds here.
+ * - `.style(panStartStyle(args))` on the same element puts server-rendered HTML
+ *   at `position` before the mount runs.
  *
- * Differs from Astryx: no callback per move; `makeMover` and `followPan` are
- * what a mount of your own draws a move with. An element takes one mount;
- * `trackPan` is this one's stream, to merge with another.
+ * Differs from Astryx: no callback per move. For one, build a mount from
+ * `followPan` and `makeMover`.
  *
  * Left out: the pinch, the wheel, and the gesture arena's `require` and
  * `simultaneous`.
@@ -29,7 +32,7 @@ import * as Stream from "effect/Stream";
 import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 
-import { writeDragPosition } from "./dragPosition.ts";
+import { dragStartStyle, writeDragPosition } from "./dragPosition.ts";
 import type { Point } from "./gestureMath.ts";
 import { gestureStream } from "./gestureStream.ts";
 import {
@@ -76,7 +79,7 @@ export const PanEvent = UiSchema.TaggedEnum({
   Released: { at: PanPoint, velocity: PanPoint, rest: PanPoint },
   /** At rest, after a release, a cancel or a new `position`. */
   Settled: { at: PanPoint },
-  /** The browser took the pointer. The surface goes back to `position`. */
+  /** The drag was cut short. The surface goes back to `position`. */
   Cancelled: {},
 });
 export type PanEvent = typeof PanEvent.Type;
@@ -142,12 +145,9 @@ const startPan = (
     node,
     { axis: args.axis ?? "both", isDisabled: args.isDisabled },
     {
-      onPress: () => {
-        origin = at();
-        mover.stop();
-      },
-      onPass: () => {
-        if (isSame(at(), goal)) return;
+      onPress: mover.stop,
+      onNoDrag: () => {
+        if (mover.isMoving() || isSame(at(), goal)) return;
         if (args.release === "return") {
           goTo(goal);
           return;
@@ -164,8 +164,10 @@ const startPan = (
       },
       onStart: () => {
         isDragging = true;
+        origin = at();
+        mover.stop();
         send(PanEvent.Started());
-        return true;
+        return "take";
       },
       onMove: (delta) => {
         const moved = allowed(delta);
@@ -221,6 +223,10 @@ const startPan = (
     },
   };
 };
+
+/** The inline style that draws the surface at `position` with no script. */
+export const panStartStyle = ({ position }: Pick<TrackPanArgs, "position">) =>
+  dragStartStyle(position);
 
 /** The stream of `TrackPan`, to merge in a mount of your own. */
 export const trackPan = (

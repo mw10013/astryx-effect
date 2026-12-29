@@ -35,8 +35,7 @@ const TRAVEL = "var(--_item-swipe-travel, 0px)";
 const CONFIRM = "var(--_item-swipe-confirm, 0)";
 const SIGN = "var(--_item-swipe-sign, 1)";
 const ENTRIES_X = `calc(var(--_item-swipe-pin, 0px) - ${SIGN} * min(${SIGN} * ${TRAVEL}, var(--_item-swipe-open, 0px)))`;
-// 1 as soon as a full swipe starts to confirm.
-const COVERED = `min(1, 1000 * ${CONFIRM})`;
+const IS_CONFIRMING = `min(1, 1000 * ${CONFIRM})`;
 
 // Copied from Astryx 0.7.35 `Swipe/swipeHost.stylex.ts` and
 // `Swipe/SwipeActionsLayer.tsx`. Astryx draws the covered actions from React
@@ -76,7 +75,7 @@ const styles = stylex.create({
       position: "absolute",
       inset: 0,
       zIndex: -1,
-      opacity: COVERED,
+      opacity: IS_CONFIRMING,
       pointerEvents: "none",
     },
   },
@@ -113,13 +112,13 @@ const styles = stylex.create({
     fontWeight: fontWeightVars["--font-weight-medium"],
     lineHeight: typeScaleVars["--text-supporting-leading"],
     whiteSpace: "nowrap",
-    // Not Astryx's: the panel clips a ring outside the button, and inside it
-    // the ring's own color is that of an accent fill.
+    // Not Astryx's: the panel clips an outer ring, and an accent ring vanishes
+    // on an accent fill.
     outlineOffset: { default: null, ":focus-visible": "-4px" },
     outlineColor: { default: null, ":focus-visible": "currentColor" },
   },
   innerAction: {
-    opacity: `calc(1 - ${COVERED})`,
+    opacity: `calc(1 - ${IS_CONFIRMING})`,
   },
   disabledAction: {
     filter: "opacity(0.5)",
@@ -154,7 +153,6 @@ const styles = stylex.create({
 
 const FORCED_COLORS = "@media (forced-colors: active)";
 
-// Copied from Astryx 0.7.35 `Swipe/SwipeActionsLayer.tsx`.
 const variantStyles = stylex.create({
   neutral: {
     backgroundColor: colorVars["--color-neutral"],
@@ -173,7 +171,6 @@ const variantStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.35 `Swipe/SwipeActionsLayer.tsx`.
 const trackFillStyles = stylex.create({
   neutral: { "::before": { backgroundColor: colorVars["--color-neutral"] } },
   accent: { "::before": { backgroundColor: colorVars["--color-accent"] } },
@@ -182,7 +179,6 @@ const trackFillStyles = stylex.create({
 
 export type SwipeActionVariant = "neutral" | "accent" | "destructive";
 
-/** One action beside a row. */
 export interface SwipeAction<M, R = never> extends SwipeActionsAction {
   readonly label: string;
   /** Drawn above the label. */

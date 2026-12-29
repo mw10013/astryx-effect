@@ -11,8 +11,8 @@ import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import {
-  confirmedTravel,
-  confirmTravel,
+  confirmedRest,
+  confirmThreshold,
   type Point,
   swipeRelease,
 } from "./gestureMath.ts";
@@ -26,35 +26,57 @@ export const SWIPE_ACTION_ATTR = "data-swipe-action";
 export const SwipeSide = Schema.Literals(["leading", "trailing"]);
 export type SwipeSide = typeof SwipeSide.Type;
 
-const SwipeSideArgs = Schema.Struct({
-  /** The side's actions, the outermost last. */
-  ids: Schema.Array(Schema.String),
-  /** Whether a full swipe performs the outermost action. */
-  canPerform: Schema.Boolean,
-  /** Whether the row then stays out, for the app to remove. */
-  hasRemoval: Schema.Boolean,
+export const SwipeActionsAction = Schema.Struct({
+  /** Unique in the row. */
+  id: Schema.String,
+  /** Keeps its tab stop and cannot act. */
+  isDisabled: Schema.optional(Schema.Boolean),
+  /**
+   * The action removes the row. The row slides out, sends the action and stays
+   * out: remove it, or draw it again under another key.
+   */
+  hasRemoval: Schema.optional(Schema.Boolean),
 });
+export type SwipeActionsAction = typeof SwipeActionsAction.Type;
 
-export const TrackRowSwipeArgs = Schema.Struct({
-  open: Schema.UndefinedOr(SwipeSide),
-  behavior: Schema.Literals(["reveal", "commit"]),
-  leading: Schema.UndefinedOr(SwipeSideArgs),
-  trailing: Schema.UndefinedOr(SwipeSideArgs),
+/** Where a row is, and which action it is there for. */
+export const SwipeRow = UiSchema.TaggedEnum({
+  Closed: {},
+  Open: { side: SwipeSide },
+  /** Sliding out for an action, which is sent once the row is out. */
+  Leaving: { side: SwipeSide, id: Schema.String },
+  /** Out, with its removal sent. */
+  Removed: { side: SwipeSide },
 });
-export type TrackRowSwipeArgs = typeof TrackRowSwipeArgs.Type;
+export type SwipeRow = typeof SwipeRow.Type;
+
+const TrackRowSwipeArgs = Schema.Struct({
+  row: SwipeRow,
+  behavior: Schema.Literals(["reveal", "commit"]),
+  /** The outermost last, as in `trailing`. */
+  leading: Schema.Array(SwipeActionsAction),
+  trailing: Schema.Array(SwipeActionsAction),
+});
+type TrackRowSwipeArgs = typeof TrackRowSwipeArgs.Type;
 
 export const RowSwipeEvent = UiSchema.TaggedEnum({
   Opened: { side: SwipeSide },
   Closed: {},
-  /** A full swipe slid the row out. */
-  Performed: { side: SwipeSide },
+  /** A full swipe was let go for this action. */
+  Chosen: { side: SwipeSide, id: Schema.String },
+  SlidOut: { side: SwipeSide, id: Schema.String },
 });
-export type RowSwipeEvent = typeof RowSwipeEvent.Type;
+type RowSwipeEvent = typeof RowSwipeEvent.Type;
 
-const CLAIM = 8;
+export const enabledAction = (
+  actions: readonly SwipeActionsAction[],
+  id: string,
+): SwipeActionsAction | undefined =>
+  actions.find((action) => action.id === id && action.isDisabled !== true);
+
 // Past the row's far edge, so no line of the row is left there.
-const SLIDE_OUT_PAST = 24;
-// `UISwipeActionsConfiguration`'s, in Astryx 0.7.35 `motion/uikit/swipeActions.ts`.
+const SLIDE_OUT_OVERSHOOT = 24;
+// Astryx 0.7.35 `swipeActions.settle`.
 const SPRING: Spring = { response: (2 * Math.PI) / 10, dampingRatio: 1 };
 
 const FOCUSABLE =
@@ -71,6 +93,11 @@ interface Shown {
   readonly row: number;
 }
 
+const idsOf = (actions: readonly SwipeActionsAction[]) =>
+  actions.map(({ id }) => id).join(",");
+const openSide = (row: SwipeRow) =>
+  row._tag === "Open" ? row.side : undefined;
+
 const startRowSwipe = (
   node: HTMLElement,
   initial: TrackRowSwipeArgs,
@@ -86,16 +113,27 @@ const startRowSwipe = (
   let isDragging = false;
   let isConfirmed = false;
   let wasConfirmed = false;
-  let canPerform = false;
-  let leaving: SwipeSide | undefined;
+  let leaving: { readonly side: SwipeSide; readonly id: string } | undefined;
 
   const panelOf = (side: SwipeSide) =>
     node.querySelector<HTMLElement>(`:scope > [${SWIPE_PANEL_ATTR}="${side}"]`);
+  const actionsIn = (side: SwipeSide) => [
+    ...(panelOf(side)?.querySelectorAll<HTMLElement>(
+      `[${SWIPE_ACTION_ATTR}]`,
+    ) ?? []),
+  ];
+  const widthsOf = (side: SwipeSide) =>
+    actionsIn(side).map((action) => action.getBoundingClientRect().width);
+  const openWidthOf = (widths: readonly number[]) =>
+    widths.reduce((sum, width) => sum + width, 0);
+  const hasFocusedAction = () =>
+    document.activeElement?.closest(`[${SWIPE_PANEL_ATTR}]`)?.parentElement ===
+    node;
 
   const travelOf = (travel: number, confirm: number): number =>
     shown === undefined || !isDragging
       ? travel
-      : travel + confirm * Math.max(0, confirmedTravel(shown) - travel);
+      : travel + confirm * Math.max(0, confirmedRest(shown) - travel);
 
   const mover = makeMover(
     window,
@@ -105,16 +143,19 @@ const startRowSwipe = (
       const moved = Math.max(0, travelOf(travel, confirm));
       node.style.setProperty(TRAVEL, `${String(shown.sign * moved)}px`);
       node.style.setProperty(CONFIRM, String(confirm));
-      if (leaving !== undefined && moved >= shown.row) perform(leaving);
+      if (leaving !== undefined && moved >= shown.row) finishLeaving(leaving);
     },
   );
 
+  const sizes = new window.ResizeObserver(() => {
+    if (shown === undefined || goal !== shown.side || isDragging) return;
+    if (Math.abs(openWidthOf(widthsOf(goal)) - shown.open) > 0.1) open(goal);
+  });
+
   const show = (side: SwipeSide) => {
     const panel = panelOf(side);
-    const widths = [
-      ...(panel?.querySelectorAll<HTMLElement>(`[${SWIPE_ACTION_ATTR}]`) ?? []),
-    ].map((action) => action.getBoundingClientRect().width);
-    const open = widths.reduce((sum, width) => sum + width, 0);
+    const widths = widthsOf(side);
+    const open = openWidthOf(widths);
     const isRtl = window.getComputedStyle(node).direction === "rtl";
     const sign = (side === "leading") === isRtl ? -1 : 1;
     shown = { side, sign, open, row: node.offsetWidth };
@@ -126,28 +167,38 @@ const startRowSwipe = (
     };
     for (const [name, value] of Object.entries(geometry))
       panel?.style.setProperty(name, value);
+    sizes.disconnect();
+    for (const action of actionsIn(side)) sizes.observe(action);
   };
   const hide = () => {
     shown = undefined;
+    sizes.disconnect();
     node.style.removeProperty(TRAVEL);
     node.style.removeProperty(CONFIRM);
   };
 
-  /** Focus does not stay on an action the row covers. */
-  const leavePanel = () => {
-    const { activeElement } = document;
-    const panel = activeElement?.closest(`[${SWIPE_PANEL_ATTR}]`);
-    if (panel?.parentElement !== node) return;
+  const moveFocusToRow = () => {
+    if (!hasFocusedAction()) return;
     const own = [...node.querySelectorAll<HTMLElement>(FOCUSABLE)].find(
       (element) => element.closest(`[${SWIPE_PANEL_ATTR}]`) === null,
     );
-    if (own === undefined) node.tabIndex = -1;
+    if (own === undefined && !node.hasAttribute("tabindex")) {
+      node.tabIndex = -1;
+      node.addEventListener(
+        "blur",
+        () => {
+          node.removeAttribute("tabindex");
+        },
+        { once: true },
+      );
+    }
     (own ?? node).focus({ preventScroll: true });
   };
 
   const close = (velocity?: number) => {
     goal = undefined;
-    leavePanel();
+    leaving = undefined;
+    moveFocusToRow();
     mover.play(
       {
         travel: springTo(0, SPRING, { velocity }),
@@ -165,18 +216,24 @@ const startRowSwipe = (
       confirm: springTo(0, SPRING, { tolerance: 0.001 }),
     });
   };
-  const slideOut = (side: SwipeSide, { row }: Shown, velocity: number) => {
+  const slideOut = (side: SwipeSide, id: string, velocity?: number) => {
+    if (shown?.side !== side) {
+      mover.set({ travel: 0, confirm: 0 });
+      show(side);
+    }
     goal = "out";
-    leaving = side;
+    leaving = { side, id };
     mover.play({
-      travel: springTo(row + SLIDE_OUT_PAST, SPRING, { velocity }),
+      travel: springTo((shown?.row ?? 0) + SLIDE_OUT_OVERSHOOT, SPRING, {
+        velocity,
+      }),
       confirm: springTo(1, SPRING, { tolerance: 0.001 }),
     });
   };
-  const perform = (side: SwipeSide) => {
+  const finishLeaving = ({ side, id }: { side: SwipeSide; id: string }) => {
     leaving = undefined;
-    send(RowSwipeEvent.Performed({ side }));
-    if (args[side]?.hasRemoval !== true) close();
+    send(RowSwipeEvent.SlidOut({ side, id }));
+    if (enabledAction(args[side], id)?.hasRemoval !== true) close();
   };
   const resume = () => {
     if (goal === "out") return;
@@ -185,8 +242,9 @@ const startRowSwipe = (
     } else open(goal);
   };
   const closeAndSend = (velocity?: number) => {
+    const wasOpen = goal !== undefined;
     close(velocity);
-    if (args.open !== undefined) send(RowSwipeEvent.Closed());
+    if (wasOpen) send(RowSwipeEvent.Closed());
   };
 
   const sideFor = ({ x }: Point): SwipeSide | undefined => {
@@ -194,11 +252,19 @@ const startRowSwipe = (
       return shown.side;
     const isRtl = window.getComputedStyle(node).direction === "rtl";
     const side = x > 0 === isRtl ? "trailing" : "leading";
-    return args[side] === undefined ? undefined : side;
+    return args[side].length === 0 ? undefined : side;
   };
 
-  /** The row stays where the finger and a confirmed swipe have it. */
-  const endDrag = (): number => {
+  /** What a full swipe acts with now. */
+  const outermostOf = (side: SwipeSide): SwipeActionsAction | undefined => {
+    const actions = args[side];
+    const outermost = actions.at(-1);
+    const canPerform =
+      outermost?.isDisabled !== true && (actions.length < 2 || goal === side);
+    return canPerform ? outermost : undefined;
+  };
+
+  const endDragAtShownTravel = (): number => {
     const travel = travelOf(
       mover.at("travel").position,
       mover.at("confirm").position,
@@ -210,37 +276,24 @@ const startRowSwipe = (
 
   const follower = followPan(
     node,
-    { axis: "x", distance: CLAIM, pointers: ["touch", "pen"] },
+    { axis: "x", pointers: ["touch", "pen"] },
     {
       onPress: () => {
         if (goal !== "out") mover.stop();
       },
-      onPass: (isTap) => {
-        const { activeElement } = document;
-        const isFocused =
-          activeElement?.closest(`[${SWIPE_PANEL_ATTR}]`)?.parentElement ===
-          node;
-        // As in UIKit, a scroll closes the row it starts on.
-        const isOpen = goal !== undefined && goal !== "out";
-        if (isOpen && !isTap && !isFocused) closeAndSend();
-        else resume();
-      },
+      onNoDrag: resume,
       onStart: (direction) => {
-        if (goal === "out") return false;
+        if (goal === "out") return "leave";
         const side = sideFor(direction);
-        if (side === undefined) return false;
+        if (side === undefined) return "leave";
         origin = mover.at("travel").position;
         mover.set({ confirm: 0 });
         show(side);
-        const actions = args[side];
-        canPerform =
-          actions?.canPerform === true &&
-          (actions.ids.length < 2 || goal === side);
         claimed = direction.x;
         isDragging = true;
         isConfirmed = false;
         wasConfirmed = false;
-        return true;
+        return "take";
       },
       onMove: ({ x }) => {
         if (shown === undefined) return;
@@ -248,7 +301,9 @@ const startRowSwipe = (
           min: 0,
           max: shown.row,
         });
-        const confirms = canPerform && travel >= confirmTravel(shown);
+        const confirms =
+          travel >= confirmThreshold(shown) &&
+          outermostOf(shown.side) !== undefined;
         mover.set({ travel });
         if (confirms === isConfirmed) return;
         isConfirmed = confirms;
@@ -261,51 +316,75 @@ const startRowSwipe = (
         if (shown === undefined) return;
         const { side, sign } = shown;
         const velocity = sign * release.velocity.x;
-        const travel = endDrag();
+        const outermost = outermostOf(side);
         const next = swipeRelease({
-          travel,
+          travel: endDragAtShownTravel(),
           velocity,
-          isConfirmed,
+          isConfirmed: isConfirmed && outermost !== undefined,
           wasConfirmed,
           behavior: args.behavior,
           open: shown.open,
         });
-        if (next === "perform") slideOut(side, shown, Math.max(0, velocity));
-        else if (next === "close") closeAndSend(velocity);
-        else {
+        if (next === "perform" && outermost !== undefined) {
+          const { id } = outermost;
+          send(RowSwipeEvent.Chosen({ side, id }));
+          slideOut(side, id, Math.max(0, velocity));
+        } else if (next === "open" && args[side].length > 0) {
           open(side, velocity);
           send(RowSwipeEvent.Opened({ side }));
-        }
+        } else closeAndSend(velocity);
       },
       onCancel: () => {
-        endDrag();
+        endDragAtShownTravel();
         resume();
       },
     },
   );
 
   const listening = new AbortController();
+  const { signal } = listening;
+  const isOpen = () => goal !== undefined && goal !== "out";
   document.addEventListener(
     "pointerdown",
     (event) => {
-      if (goal === undefined || goal === "out") return;
-      if (!event.composedPath().includes(node)) closeAndSend();
+      if (isOpen() && !event.composedPath().includes(node)) closeAndSend();
     },
-    { signal: listening.signal },
+    { signal },
   );
-  if (initial.open !== undefined) open(initial.open);
+  document.addEventListener(
+    "scroll",
+    ({ target }) => {
+      const movesRow = target instanceof window.Node && target.contains(node);
+      // With an action focused, the browser may be scrolling to show it.
+      if (isOpen() && movesRow && !hasFocusedAction()) closeAndSend();
+    },
+    // A scroll does not bubble.
+    { signal, capture: true, passive: true },
+  );
+  const initialSide = openSide(initial.row);
+  if (initialSide !== undefined) open(initialSide);
 
   return {
     update: (next: TrackRowSwipeArgs) => {
       const last = args;
       args = next;
-      if (goal === "out") return;
-      const isAsked = next.open !== last.open && next.open !== goal;
-      if (isAsked) goal = next.open;
+      if (goal === "out") {
+        if (last.row._tag === "Leaving" && next.row._tag === "Closed") close();
+        return;
+      }
+      if (next.row._tag === "Leaving") {
+        const { side, id } = next.row;
+        // A swipe slides out by itself; only a pressed removal starts here.
+        if (enabledAction(next[side], id)?.hasRemoval === true)
+          slideOut(side, id);
+        return;
+      }
+      const side = openSide(next.row);
+      const isAsked = side !== openSide(last.row) && side !== goal;
+      if (isAsked) goal = side;
       if (isDragging) return;
       const isChanged =
-        goal !== undefined &&
-        next[goal]?.ids.join(",") !== last[goal]?.ids.join(",");
+        goal !== undefined && idsOf(next[goal]) !== idsOf(last[goal]);
       if (isAsked || isChanged) resume();
     },
     stop: () => {

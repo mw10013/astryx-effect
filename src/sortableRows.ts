@@ -194,10 +194,7 @@ export type SortableHandlePlacement = "start" | "end";
  * One row: `ListItem`'s props, the `id` the kit reports, and the `name` its
  * handle and the announcements say. A `label` that is a string is the name.
  */
-export type SortableRow<M, R = never> = Omit<
-  ListItemProps<M, R>,
-  "label" | "swipe"
-> & {
+export type SortableRow<M, R = never> = Omit<ListItemProps<M, R>, "label"> & {
   /** Unique in the list, or in the whole group. */
   readonly id: string;
 } & (

@@ -31,6 +31,11 @@ const boxOf = async (page: Page, id: string) => {
   if (box === null) throw new Error(`no #${id}`);
   return box;
 };
+/** Presses a button as code does, while a finger is down. */
+const press = (page: Page, name: string) =>
+  page.getByText(name, { exact: true }).evaluate((node) => {
+    (node as HTMLElement).click();
+  });
 const settled = async (page: Page, count = 1) => {
   await page.waitForFunction(
     (expected) =>
@@ -88,6 +93,44 @@ describe("TrackLongPress", () => {
     },
     TIMEOUT,
   );
+
+  it(
+    "ends with the finger's lift when the report replaces what it pressed",
+    async () => {
+      const { page, touch } = await open("part=press&swap");
+      await touch.down([30, 15]);
+      await page.waitForTimeout(650);
+      await page.getByText("Other").waitFor();
+      await touch.up();
+      const after = await page.locator("#press").evaluate((node) => ({
+        userSelect: getComputedStyle(node).userSelect,
+        hasMenu: node.dispatchEvent(
+          new MouseEvent("contextmenu", { bubbles: true, cancelable: true }),
+        ),
+      }));
+      assert.deepStrictEqual(after, { userSelect: "auto", hasMenu: true });
+      assert.lengthOf(await logOf(page), 1);
+    },
+    TIMEOUT,
+  );
+});
+
+describe("the start styles", () => {
+  it(
+    "draw a surface where its mount would, with no mount",
+    async () => {
+      const { page } = await open("part=start");
+      const pan = await boxOf(page, "pan");
+      assert.deepStrictEqual([pan.x, pan.y], [30, 10]);
+      assert.strictEqual((await boxOf(page, "snap")).x, 120);
+      assert.strictEqual((await boxOf(page, "animate")).x, 200);
+      const opacity = await page
+        .locator("#animate")
+        .evaluate((node) => getComputedStyle(node).opacity);
+      assert.strictEqual(opacity, "0");
+    },
+    TIMEOUT,
+  );
 });
 
 describe("TrackPan", () => {
@@ -97,8 +140,9 @@ describe("TrackPan", () => {
       const { page, touch } = await open("part=pan");
       const before = await boxOf(page, "pan");
       await touch.drag([150, 100], [210, 180]);
+      await settled(page);
       const after = await boxOf(page, "pan");
-      // Without the 20 pixels that told the drag from a tap.
+      // Claimed at the second step, 12 and 16 pixels in.
       assert.closeTo(after.x - before.x, 48, 1);
       assert.closeTo(after.y - before.y, 64, 1);
       assert.deepStrictEqual(await tagsOf(page), [
@@ -262,15 +306,55 @@ describe("TrackPan", () => {
     async () => {
       const { page, touch } = await open("part=nested");
       await touch.drag([50, 30], [150, 30]);
+      await settled(page);
       assert.deepStrictEqual(
         (await logOf(page)).map((line) => line.split(" ")[0]),
         ["inner", "inner", "inner"],
       );
       await touch.drag([150, 30], [150, 130]);
+      await settled(page, 2);
       assert.deepStrictEqual(
         (await logOf(page)).slice(3).map((line) => line.split(" ")[0]),
         ["outer", "outer", "outer"],
       );
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "makes no click of a mouse's drag, on the surface or around it",
+    async () => {
+      for (const [query, name] of [
+        ["part=clicks", "Surface"],
+        ["part=clicks&around", "Around"],
+      ] as const) {
+        const { page } = await open(query, { hasTouch: false });
+        const { x, y } = await boxOf(page, "pan");
+        await page.mouse.move(x + 20, y + 20);
+        await page.mouse.down();
+        await page.mouse.move(x + 90, y + 20, { steps: 8 });
+        await page.mouse.up();
+        await settled(page);
+        assert.notInclude((await logOf(page)).join("\n"), "click");
+        await page.locator("#pan").click();
+        await page.waitForTimeout(100);
+        assert.strictEqual((await logOf(page)).at(-1), `click ${name}`);
+      }
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "drags on from a position that changed under the finger",
+    async () => {
+      const { page, touch } = await open("part=pan&axis=x");
+      const { x } = await boxOf(page, "pan");
+      await touch.down([50, 150]);
+      await press(page, "Right");
+      await settled(page);
+      await touch.move([50, 150], [100, 150], { steps: 5 });
+      assert.closeTo((await boxOf(page, "pan")).x - x, 90, 1);
+      await touch.up();
     },
     TIMEOUT,
   );
@@ -323,6 +407,63 @@ describe("TrackSnapPoints", () => {
       await page.getByText("Taller").click();
       await page.waitForTimeout(50);
       assert.strictEqual((await boxOf(page, "snap")).y, y - 320);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "drags on from an index that changed under the finger",
+    async () => {
+      const { page, touch } = await open("part=snap");
+      const { y } = await boxOf(page, "snap");
+      await touch.down([100, y + 50]);
+      await press(page, "Last");
+      await settled(page);
+      await touch.move([100, y + 50], [100, y + 100], { steps: 5 });
+      assert.closeTo((await boxOf(page, "snap")).y - y, -260, 1);
+      await touch.up();
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "follows a finger past its last point, and springs back",
+    async () => {
+      const { page, touch } = await open("part=snap");
+      const { y } = await boxOf(page, "snap");
+      await touch.down([100, y + 50]);
+      await touch.move([100, y + 50], [100, y + 130], { steps: 8 });
+      assert.closeTo((await boxOf(page, "snap")).y - y, 70, 1);
+      await page.waitForTimeout(80);
+      await touch.up();
+      await settled(page);
+      assert.strictEqual((await boxOf(page, "snap")).y, y);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "leaves a drag to a scroller inside that can go that way",
+    async () => {
+      const { page, touch } = await open("part=snap&scroller");
+      const { y } = await boxOf(page, "snap");
+      const scrollTop = () =>
+        page.locator("#scroller").evaluate((node) => node.scrollTop);
+      await touch.drag([100, y + 150], [100, y + 50]);
+      await page.waitForTimeout(100);
+      assert.isAbove(await scrollTop(), 50);
+      assert.strictEqual((await boxOf(page, "snap")).y, y);
+      assert.deepStrictEqual(await logOf(page), []);
+      await page.locator("#scroller").evaluate((node) => {
+        node.scrollTop = 0;
+      });
+      await touch.down([100, y + 50]);
+      await touch.move([100, y + 50], [100, y + 130], { steps: 20 });
+      assert.isAbove((await boxOf(page, "snap")).y - y, 60);
+      await page.waitForTimeout(80);
+      await touch.up();
+      await settled(page);
+      assert.notInclude(await tagsOf(page), "Cancelled");
     },
     TIMEOUT,
   );

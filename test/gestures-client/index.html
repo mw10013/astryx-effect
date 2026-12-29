@@ -30,10 +30,17 @@
       import "@astryxdesign/core/reset.css";
       import "@astryxdesign/core/astryx.css";
       import * as stylex from "@stylexjs/stylex";
-      import { AnimateTo } from "astryx-effect/Animate.ts";
+      import { animateStartStyle, AnimateTo } from "astryx-effect/Animate.ts";
       import { TrackLongPress } from "astryx-effect/LongPress.ts";
-      import { dragStyles, TrackPan } from "astryx-effect/Pan.ts";
-      import { TrackSnapPoints } from "astryx-effect/SnapPoints.ts";
+      import {
+        dragStyles,
+        panStartStyle,
+        TrackPan,
+      } from "astryx-effect/Pan.ts";
+      import {
+        snapStartStyle,
+        TrackSnapPoints,
+      } from "astryx-effect/SnapPoints.ts";
       import * as Schema from "effect/Schema";
       import * as Html from "effect/ui/html/Html";
       import * as Mount from "effect/ui/Mount";
@@ -49,6 +56,8 @@
         ? { x: Number(query.get("max")) }
         : undefined;
       const moves = stylex.props(dragStyles.moves).className;
+
+      const SNAPS = ({ tall }) => [0, -100, tall ? -320 : -300];
 
       const Message = UiSchema.TaggedEnum({
         Heard: { name: Schema.String, event: Schema.Any },
@@ -114,7 +123,13 @@
                 .class("box")
                 .attr("id", "press")
                 .onMount(TrackLongPress({}).pipe(heard("press")))
-                .children(button("Card")),
+                .children(
+                  button(
+                    model.log.length > 0 && query.has("swap")
+                      ? "Other"
+                      : "Card",
+                  ).key(String(model.log.length > 0 && query.has("swap"))),
+                ),
             pan: () => [
               button("Right"),
               h.div
@@ -141,23 +156,66 @@
                     .attr("id", "inner")
                     .onMount(pan("inner", { axis: "x" })),
                 ),
+            clicks: () =>
+              h.div.on("click", Message.Pressed({ name: "Around" })).children(
+                h.button
+                  .class("box", moves)
+                  .attr("id", "pan")
+                  .on(
+                    "click",
+                    query.has("around")
+                      ? undefined
+                      : Message.Pressed({ name: "Surface" }),
+                  )
+                  .onMount(pan("pan", { position: model.position })),
+              ),
+            start: () => [
+              h.div
+                .class("inner", moves)
+                .attr("id", "pan")
+                .style(panStartStyle({ position: { x: 30, y: 10 } })),
+              h.div
+                .class("inner", moves)
+                .attr("id", "snap")
+                .style(
+                  snapStartStyle({ axis: "x", snapPoints: [0, 120], index: 1 }),
+                ),
+              h.div
+                .class("inner")
+                .attr("id", "animate")
+                .style(animateStartStyle({ opacity: 0, x: 200 })),
+            ],
             snap: () => [
               button("Last"),
               button("Taller"),
               h.div
                 .class("box", moves)
                 .attr("id", "snap")
-                .style({ "margin-top": "350px" })
+                .style({
+                  "margin-top": "350px",
+                  ...snapStartStyle({
+                    axis: "y",
+                    snapPoints: SNAPS(model),
+                    index: model.index,
+                  }),
+                })
                 .onMount(
                   TrackSnapPoints({
                     axis: "y",
-                    snapPoints: [0, -100, model.tall ? -320 : -300],
+                    snapPoints: SNAPS(model),
                     index: model.index,
                     flickVelocity: query.has("flick")
                       ? Number(query.get("flick"))
                       : undefined,
                     maxSteps: query.has("one") ? 1 : undefined,
                   }).pipe(heard("snap")),
+                )
+                .children(
+                  query.has("scroller") &&
+                    h.div
+                      .attr("id", "scroller")
+                      .style({ height: "200px", "overflow-y": "auto" })
+                      .children(h.div.style({ height: "600px" })),
                 ),
             ],
             animate: () => [

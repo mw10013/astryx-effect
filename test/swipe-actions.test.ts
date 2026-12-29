@@ -47,6 +47,13 @@ const logOf = async (page: Page) => {
   const text = (await page.locator("#log").textContent()) ?? "";
   return text.split("\n").filter(Boolean);
 };
+/** Changes the rows as the app would, with no press that closes one. */
+const toggle = (page: Page, flag: string) =>
+  page.getByRole("button", { name: flag, exact: true }).evaluate((node) => {
+    (node as HTMLElement).click();
+  });
+const xOf = async (page: Page, id: string) =>
+  (await page.locator(`#${id}`).boundingBox())?.x ?? 0;
 const middle = async (page: Page, name: string, row = 0) => {
   const box = await action(page, name, row).boundingBox();
   if (box === null) throw new Error(`no ${name}`);
@@ -308,11 +315,186 @@ describe("a row's swipe actions", () => {
       const { page, swipe } = await open();
       await swipe(0, 300, 200);
       const before = await offset(page);
-      await page.getByText("Elsewhere").evaluate((node) => {
-        (node as HTMLElement).click();
-      });
+      await toggle(page, "more");
       await page.waitForTimeout(200);
       assert.isBelow(await offset(page), before - 70);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "performs only the action it was let go for, while that can act",
+    async () => {
+      const { page, touch, swipe } = await open();
+      const y = await middleOf(page, 0);
+      await touch.down([60, y]);
+      await touch.move([60, y], [380, y]);
+      await toggle(page, "no-read");
+      await page.waitForTimeout(80);
+      await touch.up();
+      assert.strictEqual(await offset(page), 0);
+
+      await swipe(0, 380, 200);
+      await offset(page);
+      await touch.down([380, y]);
+      await touch.move([380, y], [10, y]);
+      await page.waitForTimeout(80);
+      await page.evaluate(() => {
+        const remove = [...document.querySelectorAll("button")].find(
+          ({ textContent }) => textContent === "no-delete",
+        );
+        document.addEventListener("pointerup", () => remove?.click(), {
+          once: true,
+        });
+      });
+      await touch.up();
+      await page.waitForTimeout(500);
+      assert.strictEqual(await offset(page), 0);
+      assert.deepStrictEqual(await logOf(page), []);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "sends a removal once, and holds the row out of reach",
+    async () => {
+      const { page, touch, swipe } = await open("keep");
+      await swipe(0, 300, 200);
+      await offset(page);
+      const remove = await middle(page, "Delete");
+      await touch.tap(remove);
+      await touch.tap(remove);
+      await page.waitForTimeout(600);
+      assert.isAtMost(await offset(page), -WIDTH);
+      assert.deepStrictEqual(await logOf(page), ["delete One"]);
+
+      await swipe(1, 380, 200);
+      await offset(page, 1);
+      await swipe(1, 380, 10);
+      await page.waitForTimeout(600);
+      for (const name of ["Delete", "Flag"]) {
+        const button = rows(page).nth(1).locator("button", { hasText: name });
+        await button.focus();
+        assert.isFalse(
+          await button.evaluate((node) => node === document.activeElement),
+        );
+        await page.keyboard.press("Enter");
+      }
+      await page.waitForTimeout(100);
+      assert.isAtMost(await offset(page, 1), -WIDTH);
+      assert.deepStrictEqual(await logOf(page), ["delete One", "delete Two"]);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "stays closed when the actions of an open side come back",
+    async () => {
+      const { page, swipe } = await open();
+      await swipe(0, 300, 200);
+      assert.isBelow(await offset(page), -100);
+      await toggle(page, "off");
+      await page.waitForTimeout(100);
+      assert.strictEqual(await offset(page), 0);
+      await toggle(page, "off");
+      await page.waitForTimeout(100);
+      assert.strictEqual(await offset(page), 0);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "makes room for an action that grows while it is open",
+    async () => {
+      const { page, swipe } = await open();
+      await swipe(0, 300, 200);
+      const before = await offset(page);
+      await toggle(page, "long");
+      await page.waitForTimeout(200);
+      assert.isBelow(await offset(page), before - 10);
+      const remove = await action(page, "Delete").boundingBox();
+      assert.closeTo((remove?.x ?? 0) + (remove?.width ?? 0), WIDTH, 0.5);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "closes on a wheel's scroll, unless an action has the focus",
+    async () => {
+      const { page, swipe } = await open();
+      await swipe(0, 300, 200);
+      assert.isBelow(await offset(page), -100);
+      await page.mouse.move(100, 500);
+      await page.mouse.wheel(0, 20);
+      await page.waitForTimeout(100);
+      assert.strictEqual(await offset(page), 0);
+      await action(page, "Flag").focus();
+      assert.isBelow(await offset(page), -100);
+      const top = await page.evaluate(() => window.scrollY);
+      await page.mouse.wheel(0, 100);
+      await page.waitForFunction((before) => window.scrollY > before, top);
+      assert.isBelow(await offset(page), -100);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "takes back the tab stop that a row with nothing to press got",
+    async () => {
+      const { page } = await open("static");
+      const row = rows(page).nth(1);
+      await action(page, "Read", 1).focus();
+      await offset(page, 1);
+      await page.keyboard.press("Escape");
+      assert.strictEqual(await row.getAttribute("tabindex"), "-1");
+      await page.keyboard.press("Tab");
+      assert.isNull(await row.getAttribute("tabindex"));
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "leaves a drag to a scroller inside that can go that way",
+    async () => {
+      const { page, touch } = await open("inside");
+      const scroller = page.locator("#scroller");
+      const x = await xOf(page, "scroller");
+      const box = await scroller.boundingBox();
+      const y = (box?.y ?? 0) + 10;
+      let furthest = 0;
+      await touch.down([x + 150, y]);
+      for (let at = x + 150; at > x + 30; at -= 10) {
+        await touch.move([at, y], [at - 10, y], { steps: 1 });
+        furthest = Math.max(furthest, x - (await xOf(page, "scroller")));
+      }
+      await page.waitForTimeout(80);
+      await touch.up();
+      await page.waitForTimeout(500);
+      assert.strictEqual(furthest, 0);
+      assert.isAbove(await scroller.evaluate((node) => node.scrollLeft), 50);
+
+      await scroller.evaluate((node) => {
+        node.scrollLeft = 0;
+      });
+      await touch.drag([x + 30, y], [x + 130, y]);
+      await page.waitForTimeout(500);
+      assert.isAbove((await xOf(page, "scroller")) - x, 70);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "leaves a drag to a pan inside, however slow",
+    async () => {
+      const { page, touch } = await open("inside");
+      const x = await xOf(page, "scroller");
+      const box = await page.locator("#inner").boundingBox();
+      const at = [(box?.x ?? 0) + 20, (box?.y ?? 0) + 10] as const;
+      await touch.down(at);
+      await touch.move(at, [at[0] + 60, at[1]], { steps: 30 });
+      assert.strictEqual(await xOf(page, "scroller"), x);
+      await touch.up();
+      assert.deepStrictEqual(await logOf(page), ["pan inner"]);
     },
     TIMEOUT,
   );

@@ -2,11 +2,12 @@
  * Astryx's `useAnimator` and `createAnimator`, after Astryx 0.7.35, as a mount:
  * springs an element to where its args say, over its layout place.
  *
- * `AnimateTo` holds a target, not a call: change `x` in the Model and the
- * element springs there from wherever it is, keeping the speed it has. It
- * reports `Settled` once nothing moves. `from` is where a new element starts;
- * without it, the element starts at its target. Under reduced motion every
- * change is a jump.
+ * Change a target in the Model and the element springs there from where it is,
+ * keeping its speed. `from` is where a new element starts. Reduced motion jumps.
+ *
+ * In server-rendered HTML the element is drawn as if it had no mount. Where that
+ * is not how it starts, add `.style(animateStartStyle(values))` with the values
+ * it starts at, the same ones at every render: the mount writes over them.
  *
  * It writes `translate`, `scale`, `rotate` and `opacity` inline, so a
  * `transform` stays the element's own. A layout does not follow them.
@@ -121,6 +122,17 @@ const given = (target: AnimatedValues) =>
     return value === undefined ? [] : [[name, value] as const];
   });
 
+const styleOf = (at: Record<Name, number>) => ({
+  translate: `${String(at.x)}px ${String(at.y)}px`,
+  scale: String(at.scale),
+  rotate: `${String(at.rotate)}deg`,
+  opacity: String(at.opacity),
+});
+
+/** The inline style that draws an element at these values with no script. */
+export const animateStartStyle = (values: AnimatedValues) =>
+  styleOf(targetOf(values));
+
 /** Moves one element, which it leaves where it is when stopped. */
 export const makeAnimator = (
   node: HTMLElement,
@@ -128,10 +140,7 @@ export const makeAnimator = (
 ): Animator => {
   const window = node.ownerDocument.defaultView ?? globalThis.window;
   const mover = makeMover(window, targetOf(start), (at) => {
-    node.style.translate = `${String(at.x)}px ${String(at.y)}px`;
-    node.style.scale = String(at.scale);
-    node.style.rotate = `${String(at.rotate)}deg`;
-    node.style.opacity = String(at.opacity);
+    Object.assign(node.style, styleOf(at));
   });
   return {
     animate: (target, { spring = CHANGE_SPRING, velocity, onSettle } = {}) => {

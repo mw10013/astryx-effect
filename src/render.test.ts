@@ -33,8 +33,10 @@ import { type BuiltInIconName, Icon, type IconProps } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
 import type { NamespacedIconName } from "./icons.ts";
 import { InputGroup } from "./InputGroup.ts";
+import { Item, type ItemProps } from "./Item.ts";
 import { Layout } from "./Layout.ts";
 import { List } from "./List.ts";
+import { ListItem, type ListItemProps } from "./ListItem.ts";
 import { Markdown } from "./Markdown.ts";
 import { MetadataList } from "./MetadataList.ts";
 import { MultiSelector } from "./MultiSelector.ts";
@@ -1322,4 +1324,25 @@ describe("Markdown", () => {
       assert.notInclude(html, "<img");
     }),
   );
+});
+
+describe("a row that may swipe", () => {
+  it("is a builder for props that name no swipe", () => {
+    const rows = (h: Html.H<never>, props: ItemProps<never>) =>
+      Item(h, props).attr("data-row", "");
+    const listRows = (h: Html.H<never>, props: ListItemProps<never>) =>
+      ListItem(h, props).attr("data-row", "");
+    expectTypeOf<ReturnType<typeof Item<never>>>().toEqualTypeOf<
+      ReturnType<typeof rows>
+    >();
+    expectTypeOf<ReturnType<typeof ListItem<never>>>().toEqualTypeOf<
+      ReturnType<typeof listRows>
+    >();
+  });
+
+  it("is a component with a swipe", () => {
+    const row = (h: Html.H<never>) =>
+      Item(h, { label: "Mail", swipe: { key: "mail" } });
+    expectTypeOf<ReturnType<typeof row>>().not.toHaveProperty("attr");
+  });
 });

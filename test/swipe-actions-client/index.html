@@ -21,8 +21,11 @@
       import "@astryxdesign/core/astryx.css";
       import { Item } from "astryx-effect/Item.ts";
       import { List } from "astryx-effect/List.ts";
+      import { TrackPan } from "astryx-effect/Pan.ts";
       import * as Schema from "effect/Schema";
+      import * as Component from "effect/ui/Component";
       import * as Html from "effect/ui/html/Html";
+      import * as Mount from "effect/ui/Mount";
       import * as UiSchema from "effect/ui/UiSchema";
 
       import { mount } from "../mount.ts";
@@ -34,7 +37,7 @@
 
       const Message = UiSchema.TaggedEnum({
         Acted: { act: Schema.String, id: Schema.String },
-        Changed: {},
+        Changed: { flag: Schema.String },
       });
 
       const Page = Html.component({
@@ -42,21 +45,30 @@
         model: Schema.Struct({
           log: Schema.Array(Schema.String),
           rows: Schema.Array(Schema.String),
-          extra: Schema.Boolean,
+          flags: Schema.Array(Schema.String),
         }),
         message: Message,
       }).make({
-        init: () => ({ log: [], rows: ["One", "Two", "Three"], extra: false }),
+        init: () => ({ log: [], rows: ["One", "Two", "Three"], flags: [] }),
         update: {
           Acted: ($, { act, id }) =>
             $.evolve({
               log: (log) => [...log, `${act} ${id}`],
               rows: (rows) =>
-                act === "delete" ? rows.filter((row) => row !== id) : rows,
+                act === "delete" && !query.has("keep")
+                  ? rows.filter((row) => row !== id)
+                  : rows,
             }),
-          Changed: ($) => $.evolve({ extra: () => true }),
+          Changed: ($, { flag }) =>
+            $.evolve({
+              flags: (flags) =>
+                flags.includes(flag)
+                  ? flags.filter((other) => other !== flag)
+                  : [...flags, flag],
+            }),
         },
         view: (h, model) => {
+          const has = (flag) => model.flags.includes(flag);
           const swipe = (id) => ({
             key: id,
             behavior,
@@ -64,11 +76,12 @@
               {
                 id: "read",
                 label: "Read",
+                isDisabled: has("no-read"),
                 onActivate: Message.Acted({ act: "read", id }),
               },
             ],
             trailing: [
-              ...(model.extra
+              ...(has("more")
                 ? [
                     {
                       id: "more",
@@ -80,18 +93,22 @@
                 : []),
               {
                 id: "flag",
-                label: "Flag",
+                label: has("long") ? "Flag for later" : "Flag",
                 variant: "neutral",
                 isDisabled: id === "Three",
                 onActivate: Message.Acted({ act: "flag", id }),
               },
-              {
-                id: "delete",
-                label: "Delete",
-                variant: "destructive",
-                hasRemoval: true,
-                onActivate: Message.Acted({ act: "delete", id }),
-              },
+              ...(has("no-delete")
+                ? []
+                : [
+                    {
+                      id: "delete",
+                      label: "Delete",
+                      variant: "destructive",
+                      hasRemoval: true,
+                      onActivate: Message.Acted({ act: "delete", id }),
+                    },
+                  ]),
             ],
           });
           return h.div.children(
@@ -101,6 +118,7 @@
               model.rows.map((id) => ({
                 label: `Row ${id}`,
                 description: "Its description",
+                isDisabled: has("off"),
                 onPress: isStatic
                   ? undefined
                   : Message.Acted({ act: "open", id }),
@@ -113,7 +131,29 @@
               onPress: Message.Acted({ act: "open", id: "Off" }),
               swipe: swipe("Off"),
             }),
-            h.button.on("click", Message.Changed()).children("Elsewhere"),
+            query.has("inside") &&
+              Item(h, {
+                label: h.div
+                  .attr("id", "scroller")
+                  .style({ width: "200px", "overflow-x": "auto" })
+                  .children(h.div.style({ width: "400px", height: "40px" })),
+                startContent: h.div
+                  .attr("id", "inner")
+                  .style({ width: "100px", height: "40px" })
+                  .onMount(
+                    TrackPan({ axis: "x", position: { x: 0, y: 0 } }).pipe(
+                      Mount.map((event) =>
+                        event._tag === "Started"
+                          ? Message.Acted({ act: "pan", id: "inner" })
+                          : Component.noop,
+                      ),
+                    ),
+                  ),
+                swipe: swipe("Inside"),
+              }),
+            ["more", "no-read", "no-delete", "long", "off"].map((flag) =>
+              h.button.on("click", Message.Changed({ flag })).children(flag),
+            ),
             h.div.attr("id", "log").children(model.log.join("\n")),
           );
         },

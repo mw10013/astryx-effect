@@ -2,8 +2,7 @@ import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 
-/** A gesture at work on an element, which `stop` leaves as it was. */
-export interface Gesture<Args> {
+interface Gesture<Args> {
   readonly update: (args: Args) => void;
   readonly stop: () => void;
 }

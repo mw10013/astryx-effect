@@ -16,7 +16,7 @@ export const showcase: ShowcasePage = {
       id: "snap-points",
       title: "Snap points",
       description:
-        "TrackSnapPoints always rests on one of its points. Drag the panel up, or flick it to the next height. Its button sets the index instead.",
+        "TrackSnapPoints always rests on one of its points. Drag the panel up, or flick it to the next height. Its button sets the index instead. snapStartStyle puts it at its index in server-rendered HTML.",
       file: "GesturesPanel",
     },
     {
@@ -30,7 +30,7 @@ export const showcase: ShowcasePage = {
       id: "animate",
       title: "Spring to a value",
       description:
-        "AnimateTo springs its element to the values in the Model. Pick another stop on the way and it turns around with the speed it has.",
+        "AnimateTo springs its element to the values in the Model. Pick another stop on the way and it turns around with the speed it has. makeAnimator does the same by hand, in the body of a mount of your own.",
       file: "GesturesStops",
     },
   ],

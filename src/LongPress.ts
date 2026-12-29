@@ -12,8 +12,7 @@
  * A keyboard and most screen readers have no long press: give what it does a
  * button too.
  *
- * Left out: starting a press by hand from a point, for which a mount of your
- * own takes `trackLongPress`; and `claimsPress`.
+ * Left out: starting a press by hand, and `claimsPress`.
  */
 
 import * as Schema from "effect/Schema";
@@ -37,14 +36,16 @@ interface Hold {
   readonly id: number;
   readonly from: Point;
   readonly timer: number;
+  /** What the finger is on, which its touch events go to even once removed. */
+  readonly target: EventTarget;
   readonly listeners: AbortController;
 }
 
-const HELD_STYLE = {
-  userSelect: "none",
-  webkitUserSelect: "none",
-  webkitTouchCallout: "none",
-};
+const HELD_STYLES = [
+  "user-select",
+  "-webkit-user-select",
+  "-webkit-touch-callout",
+];
 
 const startLongPress = (
   node: HTMLElement,
@@ -55,13 +56,18 @@ const startLongPress = (
   const window = document.defaultView ?? globalThis.window;
   let args = initial;
   let hold: Hold | undefined;
-  let fired: Hold | undefined;
-  const before = Object.fromEntries(
-    Object.keys(HELD_STYLE).map((name) => [
-      name,
-      node.style[name as "userSelect"],
-    ]),
+  let fired:
+    | { readonly id: number; readonly lift: AbortController }
+    | undefined;
+  const before = HELD_STYLES.map(
+    (name) => [name, node.style.getPropertyValue(name)] as const,
   );
+  const holdStyle = () => {
+    for (const name of HELD_STYLES) node.style.setProperty(name, "none");
+  };
+  const releaseStyle = () => {
+    for (const [name, value] of before) node.style.setProperty(name, value);
+  };
   const gesture = new AbortController();
   const { signal } = gesture;
 
@@ -70,21 +76,35 @@ const startLongPress = (
     window.clearTimeout(hold.timer);
     hold.listeners.abort();
     hold = undefined;
-    Object.assign(node.style, before);
+    releaseStyle();
   };
   const fire = () => {
     const held = hold;
     drop();
     if (held === undefined || !claimPointer(held.id, gesture)) return;
-    fired = held;
-    Object.assign(node.style, HELD_STYLE);
+    const lift = new AbortController();
+    fired = { id: held.id, lift };
+    holdStyle();
+    held.target.addEventListener(
+      "touchend",
+      (event) => {
+        // A canceled `touchend` makes no click.
+        if (event.cancelable) event.preventDefault();
+        finish();
+      },
+      { signal: lift.signal, passive: false },
+    );
+    held.target.addEventListener("touchcancel", finish, {
+      signal: lift.signal,
+    });
     send(held.from);
   };
   const finish = () => {
     if (fired === undefined) return;
     releasePointer(fired.id, gesture);
+    fired.lift.abort();
     fired = undefined;
-    Object.assign(node.style, before);
+    releaseStyle();
   };
 
   const down = (event: PointerEvent) => {
@@ -103,11 +123,12 @@ const startLongPress = (
     hold = {
       id,
       from: { x, y },
+      target: event.composedPath()[0] ?? node,
       timer: window.setTimeout(fire, Math.max(0, delay - waited)),
       listeners,
     };
-    Object.assign(node.style, HELD_STYLE);
-    // The main thread can be too busy to run the timer before the finger acts.
+    holdStyle();
+    // A busy main thread can run the timer late.
     const listen = (type: "pointermove" | "pointerup", ends: boolean) => {
       document.addEventListener(
         type,
@@ -147,18 +168,6 @@ const startLongPress = (
     },
     { signal },
   );
-  // Canceling the lift is what keeps the browser from making a click of it.
-  node.addEventListener(
-    "touchend",
-    (event) => {
-      if (fired === undefined) return;
-      if (event.cancelable) event.preventDefault();
-      finish();
-    },
-    { signal, passive: false },
-  );
-  node.addEventListener("touchcancel", finish, { signal });
-
   return {
     update: (next: TrackLongPressArgs) => {
       args = next;

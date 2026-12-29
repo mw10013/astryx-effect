@@ -83,7 +83,7 @@ const PORTS = [
   {
     name: "Item",
     file: "Item.ts",
-    lookProps: "ItemLookProps",
+    lookProps: "SwipedItemLookProps",
     args: "unknown, 'div' | 'li' | 'span'",
   },
   { name: "Outline", file: "Outline.ts", lookProps: "OutlineLookProps" },
@@ -135,7 +135,7 @@ const PORTS = [
   {
     name: "ListItem",
     file: "ListItem.ts",
-    lookProps: "ListItemLookProps",
+    lookProps: "SwipedListItemLookProps",
     args: "unknown",
     unlisted: ["xstyle"],
   },

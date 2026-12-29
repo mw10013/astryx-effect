@@ -3,12 +3,15 @@
  * and ends. The pan, snap point and row swipe mounts are made of it, and a
  * mount of your own can be: run it in the body and `stop` it in the release.
  *
- * - A drag is claimed once it went `distance` along `axis`. One that went the
+ * - A drag is claimed once it went 10 pixels along `axis`. One that went the
  *   other way first is left to the page, which scrolls, or to an element
  *   around this one.
  * - A pointer drags one element. Of two that would claim it at once, the inner
  *   one does.
+ * - A scroller inside that can scroll the way a finger moves keeps the drag.
+ *   For a sheet over scrolling content, use `BottomSheet`.
  * - A press on a text field, or inside `data-swipe-ignore`, starts none.
+ * - The lift that ends a drag presses nothing, on the element or around it.
  * - A second finger, a canceled pointer or a lost window cancels it.
  */
 
@@ -21,22 +24,19 @@ import {
   withSample,
 } from "./gestureMath.ts";
 
-export type PanPointer = "mouse" | "pen" | "touch";
+type PanPointer = "mouse" | "pen" | "touch";
 
-export interface PanOptions {
+interface PanOptions {
   readonly axis: DragAxis;
-  /** How far a drag goes before it is claimed; 10 pixels by default. */
-  readonly distance?: number | undefined;
   /** Every pointer by default. */
   readonly pointers?: readonly PanPointer[] | undefined;
   readonly isDisabled?: boolean | undefined;
 }
 
-export interface PanHandlers {
+interface PanHandlers {
   /** A pointer is down that may become a drag. */
   readonly onPress?: (() => void) | undefined;
-  /** The drag is claimed. `false` leaves it to others after all. */
-  readonly onStart: (direction: Point) => boolean | undefined;
+  readonly onStart: (direction: Point) => "take" | "leave";
   /** How far it went since it was claimed. */
   readonly onMove: (moved: Point) => void;
   readonly onEnd: (release: {
@@ -44,16 +44,16 @@ export interface PanHandlers {
     readonly velocity: Point;
   }) => void;
   readonly onCancel: () => void;
-  /** There was no drag: the pointer went up, `isTap`, or it is not ours. */
-  readonly onPass?: ((isTap: boolean) => void) | undefined;
+  /** The press ended, or went to someone else, without a drag. */
+  readonly onNoDrag?: (() => void) | undefined;
 }
 
-export interface PanFollower {
+interface PanFollower {
   readonly update: (options: PanOptions) => void;
   readonly stop: () => void;
 }
 
-export const CLAIM_DISTANCE = 10;
+const CLAIM_DISTANCE = 10;
 
 const IGNORED =
   "input, textarea, select, [contenteditable]:not([contenteditable='false']), [data-swipe-ignore]";
@@ -86,9 +86,45 @@ const isIgnored = (event: PointerEvent, node: HTMLElement): boolean => {
   return false;
 };
 
+const scrollsAlong = (
+  element: Element,
+  axis: "x" | "y",
+  finger: number,
+): boolean => {
+  const style = getComputedStyle(element);
+  const overflow = axis === "x" ? style.overflowX : style.overflowY;
+  if (overflow !== "auto" && overflow !== "scroll") return false;
+  const room =
+    axis === "x"
+      ? element.scrollWidth - element.clientWidth
+      : element.scrollHeight - element.clientHeight;
+  const at = axis === "x" ? element.scrollLeft : element.scrollTop;
+  const isRtl = axis === "x" && style.direction === "rtl";
+  const [least, most] = isRtl ? [-room, 0] : [0, room];
+  // The scroll position can stop a fraction of a pixel short of its end.
+  return finger > 0 ? at > least + 1 : at < most - 1;
+};
+
+/** Whether something between `target` and `node` scrolls as the finger moves. */
+const hasScrollerFor = (
+  { x, y }: Point,
+  target: EventTarget | null,
+  node: HTMLElement,
+): boolean => {
+  const [axis, finger] =
+    Math.abs(x) >= Math.abs(y) ? (["x", x] as const) : (["y", y] as const);
+  let element = target instanceof Element ? target : null;
+  while (element !== null && element !== node) {
+    if (scrollsAlong(element, axis, finger)) return true;
+    element = element.parentElement;
+  }
+  return false;
+};
+
 interface Press {
   readonly id: number;
   readonly from: Point;
+  readonly target: EventTarget | null;
   samples: readonly Sample[];
   /** Where the drag was claimed. */
   start: Point | undefined;
@@ -106,9 +142,11 @@ export const followPan = (
   handlers: PanHandlers,
 ): PanFollower => {
   const { ownerDocument: document } = node;
+  const { documentElement: root } = document;
   const window = document.defaultView;
   let options = initial;
   let press: Press | undefined;
+  let rootCursor = "";
   const listening = new AbortController();
   const inline = {
     touchAction: node.style.touchAction,
@@ -131,6 +169,7 @@ export const followPan = (
     if (press === undefined) return undefined;
     const dropped = press;
     press = undefined;
+    if (dropped.start !== undefined) root.style.cursor = rootCursor;
     dropped.listeners.abort();
     releasePointer(dropped.id, listening);
     return dropped;
@@ -138,7 +177,7 @@ export const followPan = (
   const cancel = () => {
     const dropped = drop();
     if (dropped === undefined) return;
-    if (dropped.start === undefined) handlers.onPass?.(false);
+    if (dropped.start === undefined) handlers.onNoDrag?.();
     else handlers.onCancel();
   };
 
@@ -149,28 +188,33 @@ export const followPan = (
       return;
     }
     const at: Point = { x: event.clientX, y: event.clientY };
-    press.samples = withSample(press.samples, { ...at, time: event.timeStamp });
+    press.samples = withSample(press.samples, {
+      ...at,
+      timeMs: event.timeStamp,
+    });
     if (press.start !== undefined) {
       handlers.onMove(between(press.start, at));
       return;
     }
     const direction = between(press.from, at);
-    const claimed = isClaimed(
-      direction,
-      options.axis,
-      options.distance ?? CLAIM_DISTANCE,
-    );
+    const claimed = isClaimed(direction, options.axis, CLAIM_DISTANCE);
     if (claimed === undefined) return;
-    if (!claimed || !claimPointer(press.id, listening)) {
-      cancel();
-      return;
-    }
-    if (handlers.onStart(direction) === false) {
+    const isTaken =
+      claimed &&
+      (event.pointerType === "mouse" ||
+        !hasScrollerFor(direction, press.target, node)) &&
+      claimPointer(press.id, listening) &&
+      handlers.onStart(direction) === "take";
+    if (!isTaken) {
       cancel();
       return;
     }
     press.start = at;
-    node.setPointerCapture(press.id);
+    // The lift's click goes to what holds the pointer. The page's root has none
+    // of the app's controls around it, and draws the cursor meanwhile.
+    rootCursor = root.style.cursor;
+    root.style.cursor = getComputedStyle(node).cursor;
+    root.setPointerCapture(press.id);
   };
 
   const lift = (event: PointerEvent) => {
@@ -179,7 +223,7 @@ export const followPan = (
     const { samples, start } = press;
     drop();
     if (start === undefined) {
-      handlers.onPass?.(true);
+      handlers.onNoDrag?.();
       return;
     }
     handlers.onEnd({
@@ -204,7 +248,8 @@ export const followPan = (
     press = {
       id: event.pointerId,
       from,
-      samples: [{ ...from, time: event.timeStamp }],
+      target: event.target,
+      samples: [{ ...from, timeMs: event.timeStamp }],
       start: undefined,
       listeners,
     };
@@ -214,11 +259,11 @@ export const followPan = (
     document.addEventListener("pointermove", move, { signal });
     document.addEventListener("pointerup", lift, { signal });
     document.addEventListener("pointercancel", isThis(cancel), { signal });
-    node.addEventListener(
+    root.addEventListener(
       "lostpointercapture",
       // A child's own capture ends as the drag takes the pointer from it.
       (other) => {
-        if (other.target === node && other.pointerId === event.pointerId)
+        if (other.target === root && other.pointerId === event.pointerId)
           cancel();
       },
       { signal },
@@ -235,6 +280,16 @@ export const followPan = (
   };
 
   node.addEventListener("pointerdown", down, { signal: listening.signal });
+  // Inside a scroller that is at its end, the element's `touch-action` does not
+  // count, and the browser would cancel the pointer to scroll what is around.
+  node.addEventListener(
+    "touchmove",
+    (event) => {
+      if (press?.start !== undefined && event.cancelable)
+        event.preventDefault();
+    },
+    { signal: listening.signal, passive: false },
+  );
   // The browser's own drag of a link or an image cancels the pointer.
   node.addEventListener(
     "dragstart",

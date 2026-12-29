@@ -30,7 +30,7 @@ export const showcase: ShowcasePage = {
       id: "swipe",
       title: "Swipe to act",
       description:
-        "behavior commit never stays open: a finger slides the row all the way, or it springs back. A row outside a List needs a box that clips it.",
+        "With behavior commit a swipe never leaves the row open: it goes all the way, or springs back. A row outside a List needs a box that clips it.",
       file: "ItemSwipe",
     },
   ],
