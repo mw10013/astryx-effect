@@ -691,6 +691,7 @@ export const ChatEditor = Html.component({
         align: "start",
         sideOffset: 4,
         collisionPadding: layerGutter(p.reads.scope),
+        sticky: p.reads.scope?.layerInset !== undefined,
         positionMethod: "fixed",
       },
       { side: "top", anchorSelector: `[id="${anchorId}"]` },
@@ -831,6 +832,7 @@ export const ChatEditor = Html.component({
         align: "start",
         sideOffset: 4,
         collisionPadding: layerGutter(p.reads.scope),
+        sticky: p.reads.scope?.layerInset !== undefined,
       },
       onEmit: {
         RequestedOpen: () => undefined,

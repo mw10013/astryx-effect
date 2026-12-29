@@ -23,12 +23,13 @@ import { Button } from "./Button.ts";
 import {
   complexSelectorField,
   type ComplexSelectorLookProps,
-  selectorPopoverProps,
+  SELECTOR_POPOVER_PROPS,
 } from "./ComplexSelector.ts";
 import { HStack } from "./HStack.ts";
 import {
   cssSize,
   elementOf,
+  layerGutter,
   type OmittedProps,
   withStyleX,
 } from "./internal.ts";
@@ -155,7 +156,8 @@ const HeldTransferListSelector = Html.component({
     const boxId = p.id("box");
     return p.child(KitPopover.Popover, {
       props: {
-        ...selectorPopoverProps(p.reads.scope),
+        ...SELECTOR_POPOVER_PROPS,
+        collisionPadding: layerGutter(p.reads.scope),
         ...(side !== undefined && { side }),
         ...(align !== undefined && { align }),
         anchor: boxId,

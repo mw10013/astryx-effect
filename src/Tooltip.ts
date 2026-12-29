@@ -207,8 +207,11 @@ export const Tooltip = <M, R = never>(
     key: options.key,
     props: {
       sideOffset: TOOLTIP_GAP,
-      collisionPadding: layerGutter(scopeOf(h)),
       ...options.props,
+      collisionPadding: layerGutter(
+        scopeOf(h),
+        options.props?.collisionPadding,
+      ),
       isDefaultOpen: options.isDefaultOpen,
       touchTrigger: options.touchTrigger,
       hasHoverIndication: options.hasHoverIndication,

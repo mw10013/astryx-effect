@@ -3,22 +3,37 @@ import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
+import { Check as CheckSvg } from "lucide-static";
 
 import { Autocomplete } from "#astryx-effect/Autocomplete.ts";
 import { Chart } from "#astryx-effect/Chart.ts";
 import { bar } from "#astryx-effect/chartMarks.ts";
+import {
+  ChatComposer,
+  ChatDraft,
+  ChatSuggestions,
+  emptyDraft,
+} from "#astryx-effect/ChatComposer.ts";
 import { ComplexSelector } from "#astryx-effect/ComplexSelector.ts";
 import { ContextMenu } from "#astryx-effect/ContextMenu.ts";
 import { DateInput } from "#astryx-effect/DateInput.ts";
 import { DateRangeInput } from "#astryx-effect/DateRangeInput.ts";
 import { DropdownMenu } from "#astryx-effect/DropdownMenu.ts";
+import { svg } from "#astryx-effect/glyph.ts";
 import { Heading } from "#astryx-effect/Heading.ts";
 import { HoverCard } from "#astryx-effect/HoverCard.ts";
 import { InfoTip } from "#astryx-effect/InfoTip.ts";
 import { LayerProvider } from "#astryx-effect/LayerProvider.ts";
 import { MultiSelector } from "#astryx-effect/MultiSelector.ts";
 import { Popover } from "#astryx-effect/Popover.ts";
+import {
+  createPowerSearchConfig,
+  PowerSearch,
+} from "#astryx-effect/PowerSearch.ts";
+import { scoped, scopeReads } from "#astryx-effect/scope.ts";
 import { Selector } from "#astryx-effect/Selector.ts";
+import { SideNavHeading } from "#astryx-effect/SideNavHeading.ts";
+import { SideNavItem } from "#astryx-effect/SideNavItem.ts";
 import { pixel, Table } from "#astryx-effect/Table.ts";
 import { TabMenu } from "#astryx-effect/TabMenu.ts";
 import { Timestamp } from "#astryx-effect/Timestamp.ts";
@@ -29,6 +44,8 @@ import {
 } from "#astryx-effect/Toast.ts";
 import { Tokenizer } from "#astryx-effect/Tokenizer.ts";
 import { Tooltip } from "#astryx-effect/Tooltip.ts";
+import { TopNavMegaMenu } from "#astryx-effect/TopNavMegaMenu.ts";
+import { TopNavMegaMenuItem } from "#astryx-effect/TopNavMegaMenuItem.ts";
 import { TopNavMenu } from "#astryx-effect/TopNavMenu.ts";
 import { TransferListSelector } from "#astryx-effect/TransferListSelector.ts";
 import { Typeahead } from "#astryx-effect/Typeahead.ts";
@@ -45,6 +62,19 @@ const ITEMS = [
 ];
 const LONG_TEXT = "The median of twelve runs on the build machine";
 const DAY = DateTime.makeUnsafe("2026-12-04T00:00:00Z");
+
+const POWER_SEARCH = createPowerSearchConfig(
+  [
+    { key: "customer", type: "string", label: "Customer" },
+    { key: "quote", type: "number", label: "Quote" },
+  ],
+  "Jobs",
+);
+
+const CHECK = svg(CheckSvg);
+
+/** What a caller passes that would undo the inset. */
+const flush = query.has("flush") ? { collisionPadding: 0 } : {};
 
 const onOpen = {
   RequestedOpen: () => AppMessage.Opened(),
@@ -71,12 +101,64 @@ const table = (h: H) =>
     }),
   );
 
+const ChatMessage = UiSchema.TaggedEnum({
+  Edited: { draft: ChatDraft, revision: Schema.Number },
+  Queried: { id: Schema.Number },
+});
+
+const Chat = Html.component({
+  name: "Chat",
+  model: Schema.Struct({
+    draft: ChatDraft,
+    revision: Schema.Number,
+    suggestions: Schema.UndefinedOr(ChatSuggestions),
+  }),
+  message: ChatMessage,
+  reads: scopeReads,
+}).make({
+  init: () => ({ draft: emptyDraft, revision: 0, suggestions: undefined }),
+  update: {
+    Edited: ($, { draft, revision }) => $.evolve({ draft, revision }),
+    Queried: ($, { id }) =>
+      $.evolve({
+        suggestions: {
+          id,
+          items: ITEMS.map(({ value, label }) => ({
+            id: value,
+            label,
+            insertion: value,
+          })),
+        },
+      }),
+  },
+  view: (own, model) => {
+    const h = scoped(own);
+    return h.div.style({ width: "280px" }).children(
+      ChatComposer(h, {
+        label: "Question",
+        props: { ...model, triggers: [{ character: "@", label: "People" }] },
+        onEmit: {
+          Edited: ({ draft, revision }) =>
+            ChatMessage.Edited({ draft, revision }),
+          Queried: ({ id }) => ChatMessage.Queried({ id }),
+          Submitted: () => undefined,
+          Stopped: () => undefined,
+          AddedFiles: () => undefined,
+          RejectedFiles: () => undefined,
+          PastedText: () => undefined,
+          AcceptedSuggestion: () => undefined,
+        },
+      }),
+    );
+  },
+});
+
 const PORTS: Record<string, (h: H, open: boolean) => View.Input<AppMessage>> = {
   Popover: (h, open) =>
     Popover(h, {
       label: "Prompts",
       content: h.div.style({ width: "200px", height: "100px" }),
-      props: { open },
+      props: { open, ...flush },
       onEmit: onOpen,
       view: (popover) =>
         popover.trigger({ element: h.button }).children("Open"),
@@ -84,13 +166,14 @@ const PORTS: Record<string, (h: H, open: boolean) => View.Input<AppMessage>> = {
   HoverCard: (h, open) =>
     HoverCard(h, {
       content: LONG_TEXT,
-      props: { open },
+      props: { open, ...flush },
       onEmit: onOpen,
       view: (card) => card.trigger().attr("href", "#ada").children("Ada"),
     }),
   Tooltip: (h) =>
     Tooltip(h, {
       content: LONG_TEXT,
+      props: flush,
       view: ({ trigger }) => trigger(h.button).children("42 ms"),
     }),
   InfoTip: (h) => InfoTip(h, { content: LONG_TEXT }),
@@ -105,7 +188,7 @@ const PORTS: Record<string, (h: H, open: boolean) => View.Input<AppMessage>> = {
   Timestamp: (h) => Timestamp(h, { value: DAY, format: "relative" }),
   DropdownMenu: (h, open) =>
     DropdownMenu(h, {
-      props: { open, items: ITEMS },
+      props: { open, items: ITEMS, ...flush },
       onEmit: onMenu,
       items: ITEMS.map(({ value }) => ({ value })),
       button: { label: "Actions" },
@@ -113,7 +196,7 @@ const PORTS: Record<string, (h: H, open: boolean) => View.Input<AppMessage>> = {
   ContextMenu: (h, open) =>
     ContextMenu(h, {
       label: "View",
-      props: { open, items: ITEMS },
+      props: { open, items: ITEMS, ...flush },
       onEmit: onMenu,
       items: ITEMS.map(({ value }) => ({ value })),
       children: h.p("Right-click"),
@@ -134,15 +217,27 @@ const PORTS: Record<string, (h: H, open: boolean) => View.Input<AppMessage>> = {
       })),
     }),
   Selector: (h) =>
-    Selector(h, { label: "Person", props: { items: ITEMS, value: null } }),
+    Selector(h, {
+      label: "Person",
+      props: {
+        items: ITEMS,
+        value: "ada",
+        ...flush,
+        ...(query.has("flush") && { alignItemWithTrigger: true }),
+      },
+    }),
   MultiSelector: (h) =>
-    MultiSelector(h, { label: "People", options: ITEMS, props: { value: [] } }),
+    MultiSelector(h, {
+      label: "People",
+      options: ITEMS,
+      props: { value: [], ...flush },
+    }),
   ComplexSelector: (h, open) =>
     ComplexSelector(h, {
       label: "Dates",
       triggerLabel: "Last 7 days",
       content: h.div.style({ width: "240px", height: "80px" }),
-      props: { open },
+      props: { open, ...flush },
       onEmit: onOpen,
     }),
   TransferListSelector: (h) =>
@@ -152,17 +247,79 @@ const PORTS: Record<string, (h: H, open: boolean) => View.Input<AppMessage>> = {
       props: { value: [] },
     }),
   Typeahead: (h) =>
-    Typeahead(h, { label: "Person", props: { items: ITEMS, value: null } }),
+    Typeahead(h, {
+      label: "Person",
+      props: { items: ITEMS, value: null, ...flush },
+    }),
   Tokenizer: (h) =>
-    Tokenizer(h, { label: "People", props: { items: ITEMS, value: [] } }),
+    Tokenizer(h, {
+      label: "People",
+      props: { items: ITEMS, value: [], ...flush },
+    }),
   Autocomplete: (h) =>
-    Autocomplete(h, { label: "Name", props: { items: ITEMS, value: "" } }),
+    Autocomplete(h, {
+      label: "Name",
+      props: { items: ITEMS, value: "", ...flush },
+    }),
   DateInput: (h) =>
-    DateInput(h, { label: "Departure", props: { value: DAY, today: DAY } }),
+    DateInput(h, {
+      label: "Departure",
+      props: { value: DAY, today: DAY, ...flush },
+    }),
   DateRangeInput: (h) =>
     DateRangeInput(h, { label: "Sprint", props: { value: null, today: DAY } }),
   "Table's menu": (h) => table(h),
   "Table's cut text": (h) => table(h),
+  "DropdownMenu's submenu": (h, open) =>
+    DropdownMenu(h, {
+      props: { open, items: [{ value: "share", label: "Share" }] },
+      onEmit: onMenu,
+      items: [
+        {
+          type: "submenu",
+          value: "share",
+          props: { open: true, items: ITEMS, ...flush },
+          onEmit: { ...onMenu, RequestedClose: () => undefined },
+          items: ITEMS.map(({ value }) => ({ value })),
+        },
+      ],
+      button: { label: "Actions" },
+    }),
+  NavHeadingMenu: (h) =>
+    SideNavHeading(h, {
+      heading: "Acme",
+      menu: { items: ITEMS.map(({ label }) => ({ label, href: "#ada" })) },
+    }),
+  SideNavItem: (h) =>
+    SideNavItem(h, {
+      label: "People",
+      icon: CHECK,
+      isNavCollapsed: true,
+      children: ITEMS.map(({ label }) =>
+        SideNavItem(h, { label, href: "#ada" }),
+      ),
+    }),
+  TopNavMegaMenu: (h) =>
+    TopNavMegaMenu(h, {
+      label: "People",
+      items: (panel) =>
+        ITEMS.map(({ value, label }) =>
+          TopNavMegaMenuItem(h, {
+            title: value,
+            description: label,
+            href: "#ada",
+            panel,
+          }),
+        ),
+    }),
+  PowerSearch: (h) =>
+    PowerSearch(h, {
+      config: POWER_SEARCH.config,
+      label: "Jobs",
+      props: { filters: [] },
+      onEmit: { Changed: () => undefined },
+    }),
+  ChatComposer: (h) => Chat(h, {}),
   Chart: (h) =>
     h.div.style({ width: "240px" }).children(
       Chart(h, {
@@ -252,7 +409,7 @@ export const App = Html.component({
               ? "inset-inline-start"
               : "inset-inline-end"]:
               query.get("inline") === "start"
-                ? "125px"
+                ? (query.get("start") ?? "125px")
                 : (query.get("end") ?? "65px"),
           })
           .children(PORTS[query.get("port") ?? ""]?.(inner, open));

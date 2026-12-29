@@ -1,5 +1,3 @@
-/** The custom properties that carry a `LayerInset` to the CSS that reads it. */
-
 import * as Schema from "effect/Schema";
 
 const Length = Schema.optional(Schema.Union([Schema.Number, Schema.String]));

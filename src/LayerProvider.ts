@@ -1,25 +1,22 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Astryx's `LayerProvider`, ported from Astryx 0.7.35 `Layer/LayerProvider.tsx`:
- * the room that bars floating over the viewport's edges take, which popups and
- * toasts then keep clear of.
+ * Astryx's viewport inset provider for popups and toasts.
  *
- * Content is `view: (h) => …`, because the `h` it is given carries the inset to
- * the popups. Put a `ToastViewport` inside it.
- *
- * It draws a `display: contents` element, where Astryx draws none: the CSS
- * lengths are read there, once for all popups. A popup open in the first render
- * moves clear once they are read.
- *
- * A provider inside another keeps the outer inset on the edges it leaves out,
- * where Astryx's drops them.
- *
- * Inside an inset, a `Selector`'s list opens beside its trigger, not over it:
- * the kit has no gutter to set for a list over the value.
+ * Unlike Astryx's:
+ * - It draws elements around the content, so keep it outside a list or a
+ *   container styled by direct-child selectors.
+ * - The lengths are measured once, there, for all popups, and a percentage
+ *   counts as none.
+ * - An inner provider keeps the outer inset on the edges it leaves out.
+ * - A `Selector`'s list opens beside its trigger, not over it.
+ * - Toasts need a `ToastViewport` inside it.
+ * - An app's own component inside it needs `reads: scopeReads`.
  */
 
 import * as stylex from "@stylexjs/stylex";
+import * as Effect from "effect/Effect";
+import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Html from "effect/ui/html/Html";
@@ -28,22 +25,35 @@ import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
 import { elementOf, type OmittedProps, withStyleX } from "./internal.ts";
-import { LayerInset, layerInsetStyle } from "./layerInset.ts";
-import { readsOfLook } from "./pageLook.ts";
+import { type LayerInset, layerInsetStyle } from "./layerInset.ts";
 import { EdgePixels, ScopeProvider } from "./scope.ts";
 
 export type { LayerInset } from "./layerInset.ts";
 
 const styles = stylex.create({
-  // The padding draws nothing. The browser resolves it to pixels, and to left
-  // and right by the direction of the text.
-  root: {
+  contents: { display: "contents" },
+  // `display: contents` lets us read computed padding without adding a layout
+  // box.
+  lengths: {
     display: "contents",
     paddingBlockStart: "var(--astryx-layer-inset-block-start, 0px)",
     paddingBlockEnd: "var(--astryx-layer-inset-block-end, 0px)",
     paddingInlineStart: "var(--astryx-layer-inset-inline-start, 0px)",
     paddingInlineEnd: "var(--astryx-layer-inset-inline-end, 0px)",
   },
+  box: {
+    boxSizing: "content-box",
+    position: "fixed",
+    top: 0,
+    left: 0,
+    width: 0,
+    height: 0,
+    visibility: "hidden",
+    // A scaled box is measured unscaled, and gives nothing to scroll to.
+    transform: "scale(0)",
+  },
+  topLeft: { paddingTop: "inherit", paddingLeft: "inherit" },
+  bottomRight: { paddingBottom: "inherit", paddingRight: "inherit" },
 });
 
 const isNone = ({ top, right, bottom, left }: EdgePixels) =>
@@ -53,37 +63,42 @@ const LayerProviderMessage = UiSchema.TaggedEnum({
   MeasuredInset: { edges: EdgePixels },
 });
 
-/** A percentage, which stays one here, counts as none. */
+/** Computed padding on `display: contents` retains percentages. */
 const pixelsOf = (length: string): number =>
   Number(length.replace("px", "")) || 0;
 
 const MeasureInset = Mount.makeStream(
   "LayerProvider.MeasureInset",
-  { args: { inset: LayerInset } },
-  (root: HTMLElement, _args, changes) => {
-    const read = (): EdgePixels => {
-      const style = getComputedStyle(root);
-      return {
-        top: pixelsOf(style.paddingTop),
-        right: pixelsOf(style.paddingRight),
-        bottom: pixelsOf(style.paddingBottom),
-        left: pixelsOf(style.paddingLeft),
-      };
-    };
-    return readsOfLook(root, read).pipe(
-      Stream.merge(
-        Stream.merge(changes, Stream.fromEventListener(window, "resize")).pipe(
-          Stream.map(read),
-        ),
+  {},
+  (lengths: HTMLElement) =>
+    Stream.callback<EdgePixels>((queue) =>
+      Effect.acquireRelease(
+        Effect.sync(() => {
+          const measure = () => {
+            const style = getComputedStyle(lengths);
+            Queue.offerUnsafe(queue, {
+              top: pixelsOf(style.paddingTop),
+              right: pixelsOf(style.paddingRight),
+              bottom: pixelsOf(style.paddingBottom),
+              left: pixelsOf(style.paddingLeft),
+            });
+          };
+          const sizes = new ResizeObserver(measure);
+          for (const box of lengths.children)
+            sizes.observe(box, { box: "border-box" });
+          measure();
+          return sizes;
+        }),
+        (sizes) =>
+          Effect.sync(() => {
+            sizes.disconnect();
+          }),
       ),
-      Stream.changes,
-    );
-  },
+    ).pipe(Stream.changes),
 );
 
 const HeldLayerProvider = Html.component({
   name: "AstryxLayerProvider",
-  props: Schema.Struct({ inset: LayerInset }),
   model: Schema.Struct({ edges: Schema.NullOr(EdgePixels) }),
   message: LayerProviderMessage,
   restore: false,
@@ -92,20 +107,21 @@ const HeldLayerProvider = Html.component({
   update: (_$, { edges }) => ({ edges }),
   parts: (p, { edges }) => ({
     edges,
-    root: p.part("div", (b) =>
-      b.onMount(
-        MeasureInset({ inset: p.props.inset }).pipe(
-          Mount.map((read) =>
-            LayerProviderMessage.MeasuredInset({ edges: read }),
+    lengths: p.part("div", (b) =>
+      b
+        .attr("aria-hidden", "true")
+        .onMount(
+          MeasureInset().pipe(
+            Mount.map((read) =>
+              LayerProviderMessage.MeasuredInset({ edges: read }),
+            ),
           ),
         ),
-      ),
     ),
   }),
 });
 
 export interface LayerProviderProps<M, R = never> {
-  /** Tells two `LayerProvider`s in one view apart. */
   readonly key?: string | undefined;
   /**
    * The room a bar floating over each viewport edge takes, in pixels or as a
@@ -130,18 +146,16 @@ export const LayerProviderOmittedProps = {
   },
 } satisfies OmittedProps;
 
-/** Draws `view` with its popups and toasts clear of `inset`. */
 export const LayerProvider = <M, R = never>(
   h: Html.H<M>,
   { key, inset = {}, view }: LayerProviderProps<M, R>,
 ) =>
   HeldLayerProvider(h, {
     ...(key === undefined ? {} : { key }),
-    props: { inset },
-    view: ({ root, edges }) =>
+    view: ({ lengths, edges }) =>
       withStyleX(
-        root(elementOf(h, "div")),
-        [styles.root],
+        elementOf(h, "div"),
+        styles.contents,
         layerInsetStyle(inset),
       ).children(
         ScopeProvider(h, {
@@ -151,5 +165,9 @@ export const LayerProvider = <M, R = never>(
               : { layerInset: isNone(edges) ? undefined : edges },
           view,
         }),
+        withStyleX(lengths(elementOf(h, "div")), styles.lengths).children(
+          withStyleX(elementOf(h, "div"), [styles.box, styles.topLeft]),
+          withStyleX(elementOf(h, "div"), [styles.box, styles.bottomRight]),
+        ),
       ),
   });

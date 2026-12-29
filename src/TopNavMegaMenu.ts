@@ -400,7 +400,7 @@ const popupMenu = <M, R>(h: Html.H<M>, props: TopNavMegaMenuProps<M, R>) =>
       anchor: props.anchor,
       collisionPadding: layerGutter(scopeOf(h)),
       collisionAvoidance: {
-        side: "none",
+        side: scopeOf(h).layerInset === undefined ? "none" : "flip",
         align: "shift",
         fallbackAxisSide: "none",
       },

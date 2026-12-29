@@ -29,7 +29,7 @@ Citations are paths from the root of the Effect checkout at commit `41ae3ce37fa4
 - A `make…` factory creates a new component at each call. Call it once, at module level. `packages/effect/src/ui/kit/Select.ts:1356-1358`
 - A view function returns its decorated root builder, so the caller can chain attributes and children onto it. `ai-docs/src/90_ui/01_basics/60_view-functions.ts:16-20`
 - A port component that draws a glyph, an indicator or a popup lists `reads: scopeReads` and draws with `scoped(h)`. Without it, the parts it draws miss the `Theme` and the `LayerProvider` around it. `src/scope.ts`
-- A popup's `collisionPadding` is `layerGutter(scopeOf(h))`, which adds the `LayerProvider`'s inset to Astryx's gutter. `src/internal.ts`
+- A popup's `collisionPadding` is `layerGutter(scopeOf(h))`, which adds the `LayerProvider`'s inset to Astryx's gutter. Where callers can set it, pass theirs as the second argument, after the spread of their props. `src/internal.ts`
 - To keep the kit's call shape, write a headless component that returns `p.child(Kit, …)`, and decorate the parts with `p.part(base, decorate)`. It has a `null` Model and emits the kit's events unchanged. `ai-docs/src/90_ui/11_kit/20_styled-wrappers.ts:60-88`
 
   ```ts

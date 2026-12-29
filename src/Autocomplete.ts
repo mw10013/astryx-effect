@@ -136,9 +136,9 @@ export const Autocomplete = <M>(
         props: {
           align: "start",
           sideOffset: 4,
-          collisionPadding: layerGutter(scopeOf(h)),
           limit: 10,
           ...props,
+          collisionPadding: layerGutter(scopeOf(h), props.collisionPadding),
           disabled: field.isDisabled,
           required: props.required ?? field.isRequired,
         },

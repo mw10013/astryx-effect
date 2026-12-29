@@ -271,8 +271,8 @@ export const dropdownMenuOfSize = <M, R = never>(
       align: "start",
       // Astryx's `offset`, `--spacing-1`.
       sideOffset: 4,
-      collisionPadding: layerGutter(scopeOf(h)),
       ...menuPanelProps(props.props, props),
+      collisionPadding: layerGutter(scopeOf(h), props.props.collisionPadding),
     },
     onEmit: props.onEmit,
     view: (menu) => {

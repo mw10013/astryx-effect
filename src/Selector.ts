@@ -11,8 +11,8 @@
  * The behavior is the kit's, as `effect/ui/kit/Select` and
  * `effect/ui/kit/Combobox` document it. The port holds only whether the list
  * shows and the search's text, and grants the kit's requests for both.
- * Without a search the list opens over the trigger, unless `props.side` or
- * `props.alignItemWithTrigger` puts it beside.
+ * Without a search the list opens over the trigger, unless `props.side`,
+ * `props.alignItemWithTrigger` or a `LayerProvider`'s inset puts it beside.
  *
  * The kit's trigger is Astryx's bordered box, which in Astryx is a `<div>`
  * that opens the list around a borderless `<button>`. Unlike Astryx's, a
@@ -362,6 +362,7 @@ export type SelectorItem = SelectorListedItem<SelectorOptionData>;
 export const SelectorProps = Schema.Struct({
   ...selectorPropsFields,
   placeholder: KitSelect.SelectProps.fields.placeholder,
+  /** Has no effect inside a `LayerProvider`'s inset, where the list opens beside the trigger. */
   alignItemWithTrigger: KitSelect.SelectProps.fields.alignItemWithTrigger,
 });
 export type SelectorProps = typeof SelectorProps.Type;
@@ -849,12 +850,8 @@ export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
   const byValue = new Map(optionsOf(items).map((item) => [item.value, item]));
   const picked =
     typeof props.value === "string" ? byValue.get(props.value) : undefined;
-  // Over the value, the kit keeps its own gaps to the viewport's edges.
   const canOverlayValue =
-    props.side === undefined &&
-    renderTrigger === undefined &&
-    byValue.size > 0 &&
-    scopeOf(h).layerInset === undefined;
+    props.side === undefined && renderTrigger === undefined && byValue.size > 0;
   return HeldSelector(h, {
     key: options.key,
     props: {
@@ -862,9 +859,13 @@ export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
       // Astryx's offset, `--spacing-1`, and gutter. An empty list, which has
       // no option to lay over the value, opens against the trigger.
       sideOffset: byValue.size === 0 && options.hasSearch !== true ? 0 : 4,
-      collisionPadding: layerGutter(scopeOf(h)),
-      alignItemWithTrigger: canOverlayValue,
       ...props,
+      collisionPadding: layerGutter(scopeOf(h), props.collisionPadding),
+      // The kit uses CSS margins for over-trigger placement and applies
+      // `collisionPadding` beside the trigger.
+      alignItemWithTrigger:
+        scopeOf(h).layerInset === undefined &&
+        (props.alignItemWithTrigger ?? canOverlayValue),
       placeholder: placeholderOf(options),
       items: kitItemsOf(items),
       disabled: props.disabled === true || group?.isDisabled === true,

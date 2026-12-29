@@ -780,10 +780,10 @@ export const Typeahead = <M>(h: Html.H<M>, options: TypeaheadOptions<M>) => {
         props: {
           align: "start",
           sideOffset: 4,
-          collisionPadding: layerGutter(scopeOf(h)),
           limit: 10,
           autoHighlight: true,
           ...props,
+          collisionPadding: layerGutter(scopeOf(h), props.collisionPadding),
           disabled: field.isDisabled,
           required: props.required ?? field.isRequired,
           openingQuery: options.openingQuery,

@@ -200,8 +200,11 @@ export const HoverCard = <M, R = never>(
     props: {
       side: "top",
       sideOffset: 4,
-      collisionPadding: layerGutter(scopeOf(h)),
       ...options.props,
+      collisionPadding: layerGutter(
+        scopeOf(h),
+        options.props?.collisionPadding,
+      ),
     },
     onEmit: options.onEmit,
     view: (previewCard) =>

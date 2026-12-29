@@ -639,8 +639,8 @@ const submenuRow = <M>(
     props: {
       // Astryx's `offset`, `--spacing-1`.
       sideOffset: 4,
-      collisionPadding: layerGutter(scopeOf(h)),
       ...menuPanelProps(data.props, data),
+      collisionPadding: layerGutter(scopeOf(h), data.props.collisionPadding),
       parentItem: item.value,
     },
     onEmit: data.onEmit,

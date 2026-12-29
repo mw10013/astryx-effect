@@ -29,7 +29,6 @@ export interface Scope {
   readonly layerInset: EdgePixels | undefined;
 }
 
-/** Pixels from each edge of the viewport. */
 export const EdgePixels = Schema.Struct({
   top: Schema.Number,
   right: Schema.Number,

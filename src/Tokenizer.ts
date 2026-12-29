@@ -553,10 +553,10 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
             props: {
               align: "start",
               sideOffset: 4,
-              collisionPadding: layerGutter(scopeOf(h)),
               limit: 10,
               autoHighlight: true,
               ...props,
+              collisionPadding: layerGutter(scopeOf(h), props.collisionPadding),
               multiple: true,
               disabled: isDisabled,
               required: props.required ?? isRequired,

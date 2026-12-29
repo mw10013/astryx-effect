@@ -173,7 +173,10 @@ export const ContextMenu = <M, R = never>(
 ): View.Child<M, Types.NoInfer<R>> =>
   KitContextMenu.ContextMenu(h, {
     key: props.key,
-    props: { collisionPadding: layerGutter(scopeOf(h)), ...props.props },
+    props: {
+      ...props.props,
+      collisionPadding: layerGutter(scopeOf(h), props.props.collisionPadding),
+    },
     onEmit: props.onEmit,
     view: (menu) =>
       withStyleX(elementOf(h, "div"), styles.wrapperContents).children(

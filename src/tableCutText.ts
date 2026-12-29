@@ -161,14 +161,17 @@ const PlaceTip = Mount.make(
   (tip: HTMLElement, { cut: { left, right, top, bottom }, inset }) =>
     Effect.sync(() => {
       const leftEdge = EDGE + (inset?.left ?? 0);
+      const topEdge = EDGE + (inset?.top ?? 0);
       const rightEdge = window.innerWidth - EDGE - (inset?.right ?? 0);
+      const bottomEdge = window.innerHeight - EDGE - (inset?.bottom ?? 0);
       tip.showPopover();
       const box = tip.getBoundingClientRect();
       const isRtl = getComputedStyle(tip).direction === "rtl";
       const start = isRtl ? right - box.width : left;
       const above = top - TOOLTIP_GAP - box.height;
+      const beside = above >= topEdge ? above : bottom + TOOLTIP_GAP;
       tip.style.left = `${String(Math.max(leftEdge, Math.min(start, rightEdge - box.width)))}px`;
-      tip.style.top = `${String(above >= EDGE + (inset?.top ?? 0) ? above : bottom + TOOLTIP_GAP)}px`;
+      tip.style.top = `${String(Math.max(topEdge, Math.min(beside, bottomEdge - box.height)))}px`;
     }).pipe(Effect.as(Component.noop)),
 );
 

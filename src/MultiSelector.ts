@@ -691,8 +691,8 @@ export const MultiSelector = <M>(
     props: {
       align: "start",
       sideOffset: 4,
-      collisionPadding: layerGutter(scopeOf(h)),
       ...props,
+      collisionPadding: layerGutter(scopeOf(h), props.collisionPadding),
       disabled: props.disabled === true || group?.isDisabled === true,
       required: props.required ?? isRequired,
       items,

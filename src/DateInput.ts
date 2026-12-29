@@ -175,8 +175,8 @@ export const HeldDateInput = Html.component({
     };
     return p.child(KitDatePicker.DatePicker, {
       props: {
-        collisionPadding: layerGutter(p.reads.scope),
         ...shown,
+        collisionPadding: layerGutter(p.reads.scope, props.collisionPadding),
         open: model.open,
         locale: LOCALE,
         firstDayOfWeek: props.firstDayOfWeek ?? 0,
