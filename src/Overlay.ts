@@ -288,7 +288,7 @@ const addOverlayContent = <M, T extends Html.ContainerTag, R = never>(
   );
 };
 
-/** The host's border radius clips the scrim. */
+/** The host's radius clips the scrim. Keep base content below the scrim in the host's stacking order. */
 export const withOverlay = <M, T extends Html.ContainerTag, R = never>(
   h: Html.H<M>,
   host: ElementOf<M, T, R>,
