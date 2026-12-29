@@ -24,7 +24,7 @@
  * `followPan` and `makeMover`.
  *
  * Left out: the pinch, the wheel, and the gesture arena's `require` and
- * `simultaneous`.
+ * `simultaneous`, which are internals that Astryx does not document.
  */
 
 import * as Schema from "effect/Schema";
