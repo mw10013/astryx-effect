@@ -16,6 +16,7 @@ import {
   area,
   band,
   bar,
+  candlestick,
   dot,
   dotGL,
   dotGLInteractive,
@@ -24,6 +25,7 @@ import {
   line,
   referenceLine,
   streamGL,
+  trendLine,
 } from "#astryx-effect/chartMarks.ts";
 import type { Case, Node } from "#parity/cases.ts";
 import { WHOLE_PIXEL_POPUP } from "#parity/shared/cases.ts";
@@ -192,7 +194,42 @@ const AXES = [
   { position: "left" },
 ] as const satisfies ChartProps["axes"];
 
+const QUOTES = [
+  { day: "Mon", open: 23, high: 27, low: 22, close: 26, average: 24 },
+  { day: "Tue", open: 26, high: 28, low: 21, close: 23, average: null },
+  { day: "Wed", open: 23, high: 26, low: 22, close: 25, average: 25 },
+  { day: "Thu", open: 25, high: 29, low: 24, close: 28, average: 26 },
+];
+
 export const cases: readonly Case[] = [
+  {
+    id: "chart-candlestick",
+    width: 600,
+    node: chart({
+      data: QUOTES,
+      xKey: "day",
+      series: [
+        candlestick({ open: "open", high: "high", low: "low", close: "close" }),
+      ],
+      axes: [{ position: "left" }, { position: "bottom" }],
+      grid: {},
+      yDomain: [20, 30],
+      height: 240,
+    }),
+  },
+  {
+    id: "chart-trend-line",
+    width: 600,
+    node: chart({
+      data: QUOTES,
+      xKey: "day",
+      series: [dot("close"), trendLine("average", { label: "Trend" })],
+      axes: [{ position: "left" }, { position: "bottom" }],
+      grid: {},
+      yDomain: [20, 30],
+      height: 240,
+    }),
+  },
   ...[600, 577].map((width) => ({
     id: `chart-line-${String(width)}`,
     width,

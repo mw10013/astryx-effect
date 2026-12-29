@@ -221,6 +221,30 @@ export const BandMark = Schema.Union([
 ]);
 export type BandMark = typeof BandMark.Type;
 
+export const CandlestickMark = Schema.TaggedStruct("candlestick", {
+  key: Schema.String,
+  open: Schema.String,
+  high: Schema.String,
+  low: Schema.String,
+  close: Schema.String,
+  upColor: Schema.optional(ChartColor),
+  downColor: Schema.optional(ChartColor),
+  formatValue: Schema.optional(ValueFormat),
+  label: Schema.optional(Schema.String),
+  color: Schema.optional(Schema.Never),
+});
+export type CandlestickMark = typeof CandlestickMark.Type;
+
+export const TrendLineMark = Schema.TaggedStruct("trendLine", {
+  key: Schema.String,
+  color: Schema.optional(ChartColor),
+  curve: Schema.optional(Curve),
+  strokeWidth: Schema.optional(Schema.Number),
+  strokeDasharray: Schema.optional(Schema.String),
+  label: Schema.optional(Schema.String),
+});
+export type TrendLineMark = typeof TrendLineMark.Type;
+
 const CartesianPrimaryMark = Schema.Union([
   LineMark,
   AreaMark,
@@ -229,6 +253,7 @@ const CartesianPrimaryMark = Schema.Union([
   DotGLMark,
   DotGLInteractiveMark,
   StreamGLMark,
+  CandlestickMark,
 ]);
 /** A mark that draws a series' values, with a palette slot and a legend item. */
 export const PrimaryMark = Schema.Union([CartesianPrimaryMark, HeatmapGLMark]);
@@ -239,6 +264,7 @@ export const UtilityMark = Schema.Union([
   ReferenceLineMark,
   ErrorBarMark,
   BandMark,
+  TrendLineMark,
 ]);
 export type UtilityMark = typeof UtilityMark.Type;
 
@@ -258,7 +284,8 @@ export const isPrimaryMark = (mark: Mark): mark is PrimaryMark =>
   mark._tag === "dotGL" ||
   mark._tag === "dotGLInteractive" ||
   mark._tag === "heatmapGL" ||
-  mark._tag === "streamGL";
+  mark._tag === "streamGL" ||
+  mark._tag === "candlestick";
 
 type Options<M extends PrimaryMark> = Omit<M, "_tag" | "key">;
 
@@ -359,3 +386,23 @@ export const band = (options: UtilityOptions<BandMark>): BandMark => ({
   _tag: "band",
   ...options,
 });
+
+/** Draws each complete open, high, low and close row as a candle. */
+export const candlestick = (
+  options: Omit<CandlestickMark, "_tag" | "key" | "color">,
+): CandlestickMark => ({
+  ...options,
+  _tag: "candlestick",
+  key: `ohlc-${options.close}`,
+});
+
+/** A dashed trend through the supplied values, joining across missing rows. */
+export const trendLine = (
+  key: string,
+  options: Omit<TrendLineMark, "_tag" | "key"> = {},
+): TrendLineMark => ({ ...options, _tag: "trendLine", key });
+
+export const primaryDataKeys = (mark: PrimaryMark): readonly string[] =>
+  mark._tag === "candlestick"
+    ? [mark.open, mark.high, mark.low, mark.close]
+    : [mark.key];

@@ -123,10 +123,18 @@ export const tooltipRows = (
   row: ChartRow,
   target: ChartTarget,
 ): readonly ChartTooltipRow[] =>
-  plot.series.flatMap((series, s) => {
+  plot.series.flatMap<ChartTooltipRow>((series, s) => {
     if (!isPrimarySeries(series)) return [];
     if (target.mode !== "row" && s !== target.series) return [];
     const { mark, color } = series;
+    if (mark._tag === "candlestick")
+      return [mark.open, mark.high, mark.low, mark.close].map((key) => ({
+        key,
+        label: key,
+        color,
+        tag: mark._tag,
+        text: formatValueText(row[key], mark.formatValue),
+      }));
     return [
       {
         key: mark.key,
@@ -419,7 +427,9 @@ const cardContent = (plot: Layout, input: CardInput, target: ChartTarget) => {
   return {
     heading: formatValueText(row[input.xKey], input.formatXValue),
     rows: tooltipRows(plot, row, target),
-    isLabelled: plot.series.filter(isPrimarySeries).length > 1,
+    isLabelled:
+      plot.series.filter(isPrimarySeries).length > 1 ||
+      plot.series.some((series) => series._tag === "candlestick"),
   };
 };
 

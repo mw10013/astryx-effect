@@ -62,6 +62,7 @@ import {
   type AreaMark,
   type BandMark,
   type BarMark,
+  type CandlestickMark,
   type Curve,
   type DotGLInteractiveMark,
   type DotGLMark,
@@ -71,9 +72,11 @@ import {
   isPrimaryMark,
   type LineMark,
   type Mark,
+  primaryDataKeys,
   type PrimaryMark,
   type ReferenceLineMark,
   type StreamGLMark,
+  type TrendLineMark,
   type UtilityMark,
 } from "./chartMarks.ts";
 
@@ -203,6 +206,15 @@ export interface AnnotationBadge {
   readonly text: string;
 }
 
+export interface Candle {
+  readonly x: number;
+  readonly highY: number;
+  readonly lowY: number;
+  readonly bodyY: number;
+  readonly bodyHeight: number;
+  readonly color: string;
+}
+
 /**
  * One series laid out, tagged by its mark: a point per row of `data`, in
  * order, its color, its own or a palette slot, and the mark's geometry.
@@ -258,6 +270,23 @@ export type SeriesLayout =
       readonly points: readonly ChartPoint[];
       readonly color: string;
       readonly samples: readonly number[];
+    }
+  | {
+      readonly _tag: "candlestick";
+      readonly mark: CandlestickMark;
+      readonly points: readonly ChartPoint[];
+      readonly color: string;
+      readonly candles: readonly Candle[];
+      readonly bodyWidth: number;
+    }
+  | {
+      readonly _tag: "trendLine";
+      readonly mark: TrendLineMark;
+      readonly points: readonly ChartPoint[];
+      readonly color: string;
+      readonly path: string;
+      readonly strokeWidth: number;
+      readonly badge: AnnotationBadge | undefined;
     }
   | {
       readonly _tag: "referenceLine";
@@ -576,7 +605,7 @@ const dataKeysOf = (mark: Mark): readonly string[] => {
   if (mark._tag === "errorBar") return [mark.high, mark.low];
   if (mark._tag === "band") return [mark.upper, mark.lower];
   if (mark._tag === "heatmapGL") return [];
-  return [mark.key];
+  return isPrimaryMark(mark) ? primaryDataKeys(mark) : [mark.key];
 };
 
 const xScaleOf = (
@@ -625,9 +654,7 @@ const yDomainOf = (
     hi = Math.max(hi, value);
   };
   // A stack spans every running total of its layers, from 0.
-  const stacked = new Set<string>();
   for (const keys of stacks.values()) {
-    for (const key of keys) stacked.add(key);
     for (const row of input.data) {
       let total = 0;
       include(total);
@@ -640,16 +667,15 @@ const yDomainOf = (
       }
     }
   }
-  const keys = new Set(input.series.flatMap(dataKeysOf));
+  const keys = new Set(
+    input.series.flatMap((mark) =>
+      stackOf(mark) === undefined ? dataKeysOf(mark) : [],
+    ),
+  );
   for (const row of input.data)
     for (const key of keys) {
       const value = row[key];
-      if (
-        !stacked.has(key) &&
-        typeof value === "number" &&
-        Number.isFinite(value)
-      )
-        include(value);
+      if (typeof value === "number" && Number.isFinite(value)) include(value);
     }
   if (!Number.isFinite(lo) || !Number.isFinite(hi)) [lo, hi] = [0, 1];
   if (lo === hi) {
@@ -1052,6 +1078,56 @@ export const layout = (
     mark: PrimaryMark,
     color: string,
   ): PrimarySeriesLayout => {
+    if (mark._tag === "candlestick") {
+      const up = mark.upColor ?? colorVars["--color-success"];
+      const down = mark.downColor ?? colorVars["--color-error"];
+      const points = data.map((row): ChartPoint => ({
+        x: xAtRow(row),
+        y: y.at(valueOf(row, mark.close)),
+        y0: y.at(0),
+      }));
+      const sorted = points
+        .map(({ x }) => x)
+        .filter(Number.isFinite)
+        .toSorted((a, b) => a - b);
+      let gap = Number.POSITIVE_INFINITY;
+      for (const [i, value] of sorted.entries()) {
+        const prior = sorted[i - 1];
+        if (prior !== undefined && value > prior)
+          gap = Math.min(gap, value - prior);
+      }
+      const slot =
+        x._tag === "band"
+          ? x.bandwidth
+          : Number.isFinite(gap)
+            ? gap
+            : Math.min(plotWidth, 40);
+      return {
+        _tag: "candlestick",
+        mark,
+        points,
+        color,
+        bodyWidth: Math.max(width === null ? 0 : 1, slot * 0.6),
+        candles: data.flatMap((row, i): Candle[] => {
+          const px = points[i]?.x ?? Number.NaN;
+          const open = valueOf(row, mark.open);
+          const high = valueOf(row, mark.high);
+          const low = valueOf(row, mark.low);
+          const close = valueOf(row, mark.close);
+          if (![px, open, high, low, close].every(Number.isFinite)) return [];
+          return [
+            {
+              x: px,
+              highY: y.at(high),
+              lowY: y.at(low),
+              bodyY: Math.min(y.at(open), y.at(close)),
+              bodyHeight: Math.max(1, Math.abs(y.at(open) - y.at(close))),
+              color: close >= open ? up : down,
+            },
+          ];
+        }),
+      };
+    }
     if (mark._tag === "line") {
       const points = pointsOf(mark, xAtRow);
       return {
@@ -1197,6 +1273,52 @@ export const layout = (
     }));
 
   const utilityLayout = (mark: UtilityMark): SeriesLayout => {
+    if (mark._tag === "trendLine") {
+      const points = data
+        .map((row): ChartPoint => ({
+          x: xAtRow(row),
+          y: y.at(valueOf(row, mark.key)),
+          y0: y.at(0),
+        }))
+        .filter(isDrawn);
+      const strokeWidth = Math.max(0, finiteOr(mark.strokeWidth ?? 1.5, 1.5));
+      const text = mark.label;
+      const badgeWidth = labelWidth(text);
+      const anchor =
+        text &&
+        strokeWidth > 0 &&
+        points.length > 1 &&
+        width !== null &&
+        badgeWidth + 2 * BADGE_INSET <= plotWidth &&
+        BADGE_HEIGHT <= plotHeight
+          ? points.findLast(
+              ({ x, y }) =>
+                x >= 0 && x <= plotWidth && y >= 0 && y <= plotHeight,
+            )
+          : undefined;
+      return {
+        _tag: "trendLine",
+        mark,
+        points: [],
+        color: mark.color ?? colorVars["--color-text-secondary"],
+        path: linePath(points, mark.curve ?? "linear"),
+        strokeWidth,
+        badge:
+          anchor === undefined || text === undefined
+            ? undefined
+            : {
+                anchor: anchor.x,
+                shift: -badgeWidth,
+                topY: clamp(
+                  anchor.y - BADGE_HEIGHT - 4,
+                  0,
+                  plotHeight - BADGE_HEIGHT,
+                ),
+                width: badgeWidth,
+                text,
+              },
+      };
+    }
     if (mark._tag === "referenceLine")
       return {
         _tag: "referenceLine",
