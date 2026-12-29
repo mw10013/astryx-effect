@@ -51,7 +51,7 @@ it("keeps the document width after reloading", async () => {
   await page.waitForFunction(
     () =>
       document
-        .querySelector('[role="separator"]')
+        .querySelector('[role="separator"][aria-label="Resize artifact panel"]')
         ?.getAttribute("aria-valuenow") === "650",
   );
 }, 60_000);
