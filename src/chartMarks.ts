@@ -19,9 +19,9 @@
  * takes a function. Left out: function-valued `color` (`ColorAccessor`), and
  * the development warnings for a `series` that names no such mark.
  * `streamGL` takes samples via Chart's `data` instead of Astryx's `handleRef`.
- * The chart's data table includes the heatmap's x, y, and value keys.
- * Overlapping dots paint in series order and hit ties pick the last painted,
- * including when a static WebGL dot follows an interactive one.
+ * `heatmapGL` uses Chart's `xKey`, where Astryx's takes its own.
+ * Overlapping dots paint and pick in series order, where Astryx draws `dotGL`
+ * above every other mark.
  */
 
 import * as Schema from "effect/Schema";
@@ -144,7 +144,10 @@ const ReferenceLineStyle = {
   bandOpacity: Schema.optional(Schema.Number),
 };
 
-/** A reference at one x category or a range of categories or numbers. */
+/**
+ * Vertical, at `x`, or a range from `x` to `x2`: a number on a numeric x axis,
+ * a category on a categorical one, where a range covers both whole.
+ */
 const VerticalReferenceLineMark = Schema.TaggedStruct("referenceLine", {
   x: Schema.Union([Schema.Number, Schema.String]),
   x2: Schema.optional(Schema.Union([Schema.Number, Schema.String])),
@@ -218,7 +221,6 @@ export const BandMark = Schema.Union([
 ]);
 export type BandMark = typeof BandMark.Type;
 
-/** A mark that draws a series' values, with a palette slot and a legend item. */
 const CartesianPrimaryMark = Schema.Union([
   LineMark,
   AreaMark,
@@ -228,6 +230,7 @@ const CartesianPrimaryMark = Schema.Union([
   DotGLInteractiveMark,
   StreamGLMark,
 ]);
+/** A mark that draws a series' values, with a palette slot and a legend item. */
 export const PrimaryMark = Schema.Union([CartesianPrimaryMark, HeatmapGLMark]);
 export type PrimaryMark = typeof PrimaryMark.Type;
 

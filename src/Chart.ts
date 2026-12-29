@@ -594,9 +594,9 @@ const accessibleLabel = (props: ChartProps) => {
 };
 
 /**
- * The data as a table for assistive technology: the x and a column per
- * primary series key, in the first of its series' formats, while it holds at
- * most `MAX_TABLE_POINTS` values.
+ * The data as a table for assistive technology: the x, a heatmap's
+ * `yKey`, and a column per primary series key in the first of its series'
+ * formats, while it holds at most `MAX_TABLE_POINTS` values.
  */
 const dataTable = <M>(h: Html.H<M>, props: ChartProps, label: string) => {
   const formats = new Map<string, ValueFormat | undefined>();
