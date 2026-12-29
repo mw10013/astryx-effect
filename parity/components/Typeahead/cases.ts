@@ -156,7 +156,6 @@ export const cases: readonly Case[] = [
     },
   })),
   ...TYPEAHEAD_SIZES.map((size) => ({
-    // Icons, descriptions, and groups after the ungrouped item.
     id: `typeahead-open-items-${size}`,
     width: W,
     node: vstack(

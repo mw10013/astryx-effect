@@ -11,13 +11,10 @@
  * holds `open`. The port holds the search text, which starts empty each time
  * the palette opens.
  *
- * While an answer is late, the last rows that fit the text stay and can be
- * picked, as Astryx's optimistic search has it.
- *
- * Differs: with a `value`, the picked row is marked and not highlighted when
- * the palette opens, since the kit moves an inline list's highlight only by
- * key, pointer and typing. Left out: the palette's parts are not exported
- * alone.
+ * While an answer is late, the last rows that fit the text can be picked, as in
+ * Astryx. Differs: a `value`'s row is marked but not highlighted on opening;
+ * the kit highlights an inline list only by key, pointer or typing. Left out:
+ * the palette's parts as exports.
  */
 
 import {
@@ -48,11 +45,7 @@ import {
 } from "./internal.ts";
 import { Kbd } from "./Kbd.ts";
 import { Layout, LayoutContent, LayoutFooter, LayoutHeader } from "./Layout.ts";
-import {
-  type Search,
-  SearchCombobox,
-  type SearchItem,
-} from "./searchCombobox.ts";
+import { type CommandSearch, SearchCombobox } from "./searchCombobox.ts";
 import { resultCount, SEARCHING, searchSpinner } from "./Typeahead.ts";
 import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
@@ -209,7 +202,7 @@ const footerStyles = stylex.create({
   },
 });
 
-export { SearchAnswer } from "./searchCombobox.ts";
+export { CommandAnswer as CommandPaletteAnswer } from "./searchCombobox.ts";
 
 export interface CommandPaletteItem {
   /** What `Picked` carries. Unique among the items. */
@@ -259,8 +252,8 @@ export interface CommandPaletteOptions<
   readonly props: KitDialog.DialogProps;
   /** The commands, which the text filters by label; `search` replaces them. */
   readonly items?: readonly CommandPaletteItem[] | undefined;
-  /** Turns on a search the app answers; see `searchCombobox.ts`. */
-  readonly search?: Search | undefined;
+  /** A search the app answers: set `answer` on each `Queried`. */
+  readonly search?: CommandSearch | undefined;
   readonly onEmit: {
     /** The kit `Dialog`'s: Escape or a press outside. */
     readonly RequestedClose: (
@@ -340,7 +333,7 @@ const searchField = <M>(
 const commandRow = <M>(
   h: Html.H<M>,
   combobox: PaletteParts<M>,
-  item: SearchItem,
+  item: PaletteParts<M>["listed"][number],
   value: string | null | undefined,
 ) => {
   const isHighlighted = combobox.highlighted === item.value;
@@ -392,7 +385,7 @@ const emptyTextOf = <M>(
     case "untyped": {
       return options.emptyBootstrapText ?? "Type to search";
     }
-    case "none": {
+    case "settled": {
       return options.emptySearchText ?? "No results";
     }
   }
@@ -469,7 +462,7 @@ const results = <M>(
       combobox.status(elementOf(h, "div").key("status")),
       visuallyHiddenStyles.visuallyHidden,
     ).children(
-      combobox.note === "none" && count > 0 ? resultCount(count) : undefined,
+      combobox.note === "settled" && count > 0 ? resultCount(count) : undefined,
     ),
   ];
 };
@@ -514,7 +507,7 @@ export const CommandPalette = <M, R = never>(
           value: options.value,
           items: options.items ?? [],
           search: options.search,
-          openingQuery: "",
+          isShown: options.props.open,
           ungrouped: "last",
         },
         onEmit: {

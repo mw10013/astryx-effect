@@ -36,6 +36,7 @@ describe("a search the app answers", () => {
     await field.click();
     await outputHas(page, "one", "asked=[]");
     await page.waitForTimeout(300);
+    assert.strictEqual(await field.getAttribute("aria-expanded"), "false");
     assert.isFalse(
       await page.locator(".astryx-typeahead-popup").first().isVisible(),
     );
@@ -123,7 +124,7 @@ describe("a search the app answers", () => {
 
   it("in a palette, invites typing, keeps the rows that still fit pickable, and marks the picked one", async () => {
     const page = await open();
-    const trigger = page.getByRole("button", { name: "Go to" });
+    const trigger = page.getByRole("button", { name: "Go to", exact: true });
     await trigger.click();
     await said(page, "Type to search").waitFor();
     await outputHas(page, "palette", "asked=[]");
@@ -148,4 +149,127 @@ describe("a search the app answers", () => {
     await page.getByRole("dialog").waitFor({ state: "detached" });
     assert.include(await output(page, "palette"), "value=lagos ");
   }, 60_000);
+
+  for (const [name, section] of [
+    ["City", "one"],
+    ["Cities", "many"],
+  ] as const) {
+    for (const leaving of ["Escape", "a blur"] as const) {
+      it(`shows no spinner in ${name} once ${leaving} closes it with a question unanswered`, async () => {
+        const page = await open();
+        const field = page.getByRole("combobox", { name, exact: true });
+        const spinner = page.locator(".astryx-spinner");
+        await field.focus();
+        await page.keyboard.type("a");
+        await outputHas(page, section, "[a]");
+        await (leaving === "Escape"
+          ? page.keyboard.press("Escape")
+          : field.blur());
+        await outputHas(page, section, "opens=true,false");
+        await page.waitForTimeout(400);
+        assert.isNull(await field.getAttribute("aria-busy"));
+        assert.strictEqual(await spinner.count(), 0);
+      }, 60_000);
+    }
+
+    it(`keeps the text of ${name} and submits nothing on Enter while a question waits`, async () => {
+      const page = await open();
+      const field = page.getByRole("combobox", { name, exact: true });
+      await field.focus();
+      await page.keyboard.type("a");
+      await page.keyboard.press("Enter");
+      await outputHas(page, section, "[a]");
+      await page.keyboard.press("Enter");
+      await page.waitForTimeout(100);
+      assert.strictEqual(await field.inputValue(), "a");
+      await page.getByRole("option", { name: "Aarhus" }).waitFor();
+      assert.include(await output(page, section), "submits=0 ");
+      await page.keyboard.press("Enter");
+      await outputHas(page, section, "value=aarhus");
+
+      await field.fill("zz");
+      await said(page, "No ").waitFor();
+      await page.keyboard.press("Enter");
+      await outputHas(page, section, "submits=1 ");
+    }, 60_000);
+  }
+
+  it("keeps the last empty or failed text until the next state", async () => {
+    const page = await open();
+    const field = page.getByRole("combobox", { name: "City", exact: true });
+    const popup = page.locator(".astryx-typeahead-popup").first();
+    await field.focus();
+    for (const [first, text] of [
+      ["zz", "No such city"],
+      ["fail", "The city list is down"],
+    ] as const) {
+      await field.fill(first);
+      await said(page, text).waitFor();
+      await field.fill("zzz");
+      const seen = await popup.evaluate(async (node) => {
+        const states = new Set<string>();
+        const end = performance.now() + 600;
+        while (performance.now() < end) {
+          states.add(
+            getComputedStyle(node).visibility === "visible"
+              ? (node.querySelector(".astryx-typeahead-empty-state")
+                  ?.textContent ?? "")
+              : "hidden",
+          );
+          await new Promise(requestAnimationFrame);
+        }
+        return [...states];
+      });
+      assert.deepStrictEqual(seen, [text, "Searching…"]);
+      await said(page, "No such city").waitFor();
+    }
+  }, 60_000);
+
+  it("in a palette that stays mounted, asks as it opens, each time, with empty text", async () => {
+    const page = await open();
+    const trigger = page.getByRole("button", { name: "Go to and stay" });
+    const search = page.getByRole("combobox", { name: "Search commands" });
+    await page.waitForTimeout(300);
+    assert.include(await output(page, "mounted"), "asked= ");
+    await trigger.click();
+    await outputHas(page, "mounted", "asked=[] ");
+    await page.keyboard.type("lah");
+    await outputHas(page, "mounted", "asked=[][lah] ");
+    await page.keyboard.press("Escape");
+    await search.waitFor({ state: "hidden" });
+    await trigger.click();
+    await outputHas(page, "mounted", "asked=[][lah][] ");
+    assert.strictEqual(await search.inputValue(), "");
+  }, 60_000);
+
+  for (const [name, trigger] of [
+    ["mounted", "Go to and stay"],
+    ["plain", "Pick and stay"],
+  ] as const) {
+    it(`keeps the text and rows of the ${name} palette after a pick, and asks nothing`, async () => {
+      const page = await open();
+      const search = page.getByRole("combobox", { name: "Search commands" });
+      const rows = () => page.getByRole("option").allTextContents();
+      await page.getByRole("button", { name: trigger, exact: true }).click();
+      await search.waitFor();
+      await page.keyboard.type("la");
+      await page.getByRole("option", { name: "Aarhus" }).waitFor({
+        state: "detached",
+      });
+      await page.getByRole("option", { name: "Lahore" }).waitFor();
+      const asked = name === "plain" ? "asked= " : "asked=[][la] ";
+      await page.getByRole("option", { name: "Lahore" }).click();
+      await outputHas(page, name, `${asked}value=lahore`);
+      assert.strictEqual(await search.inputValue(), "la");
+      assert.deepStrictEqual(await rows(), ["Lagos", "Lahore"]);
+
+      await page.keyboard.type("g");
+      await page.keyboard.press("Enter");
+      await outputHas(page, name, "value=lagos");
+      await page.waitForTimeout(400);
+      assert.strictEqual(await search.inputValue(), "lag");
+      assert.deepStrictEqual(await rows(), ["Lagos"]);
+      assert.include(await output(page, name), asked);
+    }, 60_000);
+  }
 });

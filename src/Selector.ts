@@ -843,6 +843,7 @@ export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
   const { renderTrigger, inputGroup: group } = options;
   const size = options.size ?? group?.size ?? "md";
   const { invalid, items, placeholder: _placeholder, ...props } = options.props;
+  const { onEmit } = options;
   const { isRequired } = resolveOptionality(options);
   const byValue = new Map(optionsOf(items).map((item) => [item.value, item]));
   const picked =
@@ -867,7 +868,11 @@ export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
       hasClear: options.hasClear === true,
       isDefaultOpen: options.isDefaultOpen === true,
     },
-    onEmit: everyEvent(options.onEmit),
+    onEmit:
+      typeof onEmit === "function"
+        ? (event) =>
+            event._tag === "PressedAction" ? undefined : onEmit(event)
+        : everyEvent(onEmit),
     view: (parts) =>
       renderTrigger === undefined
         ? TextField(h, {

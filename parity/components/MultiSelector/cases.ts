@@ -223,8 +223,7 @@ export const cases: readonly Case[] = [
     },
   },
   ...SIZES.map((size) => ({
-    // Buttons beside options, one of them disabled. Enter would close the
-    // kit's searched list again as it is let go, with nothing selected.
+    // Enter's keyup would close the list, with nothing highlighted.
     id: `multiselector-open-actions-${size}`,
     width: W,
     ...open(

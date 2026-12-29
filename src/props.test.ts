@@ -79,6 +79,7 @@ const PORTS = [
     file: "OverflowList.ts",
     lookProps: "OverflowListLookProps",
     args: "unknown",
+    unlisted: ["keepsUsedItems"],
   },
   {
     name: "Item",

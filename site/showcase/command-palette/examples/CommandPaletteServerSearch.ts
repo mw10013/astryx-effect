@@ -1,5 +1,8 @@
 import { Button } from "astryx-effect/Button.ts";
-import { CommandPalette, SearchAnswer } from "astryx-effect/CommandPalette.ts";
+import {
+  CommandPalette,
+  CommandPaletteAnswer,
+} from "astryx-effect/CommandPalette.ts";
 import { HStack } from "astryx-effect/HStack.ts";
 import { Text } from "astryx-effect/Text.ts";
 import * as Effect from "effect/Effect";
@@ -20,11 +23,11 @@ const CommandPaletteServerSearchMessage = UiSchema.TaggedEnum({
   OpenedPalette: {},
   ClosedPalette: {},
   AskedForBranches: { id: Schema.Number, query: Schema.String },
-  FoundBranches: { answer: SearchAnswer },
+  FoundBranches: { answer: CommandPaletteAnswer },
   PickedBranch: { value: Schema.String },
 });
 
-/** Stands in for a server; it wants some text before it searches. */
+/** Stands in for a server. */
 const FindBranches = Command.make(
   "CommandPaletteServerSearch.FindBranches",
   { args: { id: Schema.Number, query: Schema.String } },
@@ -50,7 +53,7 @@ export const CommandPaletteServerSearch = Html.component({
   model: Schema.Struct({
     open: Schema.Boolean,
     branch: Schema.String,
-    answer: Schema.optional(SearchAnswer),
+    answer: Schema.optional(CommandPaletteAnswer),
   }),
   message: CommandPaletteServerSearchMessage,
 }).make({

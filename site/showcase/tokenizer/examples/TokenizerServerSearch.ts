@@ -24,7 +24,7 @@ const TokenizerServerSearchMessage = UiSchema.TaggedEnum({
   PickedPeople: { value: Combobox.ComboboxValue },
 });
 
-/** Stands in for a server; an empty query finds nothing. */
+/** Stands in for a server. */
 const FindPeople = Command.make(
   "TokenizerServerSearch.FindPeople",
   { args: { id: Schema.Number, query: Schema.String } },

@@ -304,11 +304,10 @@ const surfaceStyles = stylex.create({
 export const TypeaheadProps = Schema.Struct(searchPropsFields);
 export type TypeaheadProps = typeof TypeaheadProps.Type;
 
-/** What the field emits; see `searchCombobox.ts` for `Queried`. */
+/** What the field emits. */
 export { SearchEvents as TypeaheadEvents } from "./searchCombobox.ts";
 export { SearchAnswer, type SearchItem } from "./searchCombobox.ts";
 
-/** What a list has around it, such as a heading or a hint. */
 export interface TypeaheadMenu<M> {
   readonly header?: View.Input<M>;
   readonly footer?: View.Input<M>;
@@ -332,8 +331,8 @@ export interface TypeaheadLookProps<M> extends FieldLookProps {
   /** Draws an item in the list in place of its label. */
   readonly renderItem?: ((item: SearchItem) => View.Input<M>) | undefined;
   /**
-   * Text above and below the list, where Astryx's `menu` draws around it. The
-   * keyboard reaches only the list's items, so it holds no controls.
+   * Text above and below the list. Put no controls in it: the arrow keys reach
+   * only the list's items.
    */
   readonly menu?: TypeaheadMenu<M> | undefined;
   /** The text the field first shows, with its matches, in place of the value's. */
@@ -431,7 +430,6 @@ type ComboboxParts<M> = Parameters<
 
 const COUNT = new Intl.NumberFormat(LOCALE);
 
-/** The spoken count of what the text found, as Astryx says it. */
 export const resultCount = (count: number) =>
   `${COUNT.format(count)} ${count === 1 ? "result" : "results"}`;
 
@@ -460,6 +458,37 @@ export const typeaheadItem = <M>(
     ),
   );
 
+type SearchedParts<M> = Pick<ComboboxParts<M>, "items"> &
+  Partial<
+    Pick<
+      ComboboxParts<M>,
+      "listed" | "query" | "isBusy" | "note" | "error" | "isAppSearch"
+    >
+  >;
+
+const emptyTextOf = <M>(
+  { note, error, isAppSearch }: SearchedParts<M>,
+  emptySearchText: string | undefined,
+) => {
+  if (note === "failed") return error;
+  if (note === "searching") return SEARCHING;
+  if (note === "blank" || (note === "untyped" && isAppSearch === true))
+    return undefined;
+  return emptySearchText ?? "No results found";
+};
+
+/** Whether an open list has a row or a text to show. */
+export const hasPopupContent = <M>(
+  combobox: SearchedParts<M>,
+  {
+    emptySearchText,
+    menu,
+  }: Pick<TypeaheadLookProps<M>, "emptySearchText" | "menu">,
+) =>
+  combobox.items.length > 0 ||
+  menu !== undefined ||
+  emptyTextOf(combobox, emptySearchText) !== undefined;
+
 /**
  * Astryx's `BaseTypeahead` popup, which `Tokenizer` draws too: the matches
  * under the field and their group headings, a check on each selected one, and
@@ -472,7 +501,6 @@ export const typeaheadPopup = <M>(
     | "positioner"
     | "popup"
     | "list"
-    | "items"
     | "groups"
     | "group"
     | "groupLabel"
@@ -482,12 +510,7 @@ export const typeaheadPopup = <M>(
     | "empty"
     | "status"
   > &
-    Partial<
-      Pick<
-        ComboboxParts<M>,
-        "listed" | "query" | "isBusy" | "note" | "error" | "isAppSearch"
-      >
-    >,
+    SearchedParts<M>,
   options: Pick<
     TypeaheadLookProps<M>,
     "emptySearchText" | "renderItem" | "menu"
@@ -499,20 +522,9 @@ export const typeaheadPopup = <M>(
 ) => {
   const { size, menuWidth } = options;
   const selected = new Set(combobox.selectedItems.map(({ value }) => value));
-  const { note = "none", isAppSearch = false } = combobox;
   const count = combobox.items.length;
   const byValue = new Map(combobox.listed?.map((item) => [item.value, item]));
-  const emptyText =
-    note === "failed"
-      ? combobox.error
-      : note === "searching"
-        ? SEARCHING
-        : note === "blank" || (note === "untyped" && isAppSearch)
-          ? undefined
-          : (options.emptySearchText ?? "No results found");
-  // Nothing to show yet: the list is open to the kit and unseen.
-  const isUnseen =
-    count === 0 && emptyText === undefined && options.menu === undefined;
+  const emptyText = emptyTextOf(combobox, options.emptySearchText);
   const row = (kitItem: KitCombobox.ComboboxItem) => {
     const item: SearchItem = byValue.get(kitItem.value) ?? kitItem;
     const isSelected = selected.has(item.value);
@@ -619,7 +631,7 @@ export const typeaheadPopup = <M>(
               `min(${String(menuWidth)}px, ${layerViewportInset.maxInlineSizeFallback})`,
             ),
           layerAnimations.below,
-          isUnseen && surfaceStyles.unseen,
+          !hasPopupContent(combobox, options) && surfaceStyles.unseen,
         ],
       ).children(
         options.menu?.header,
@@ -629,7 +641,9 @@ export const typeaheadPopup = <M>(
           combobox.status(elementOf(h, "div")),
           visuallyHiddenStyles.visuallyHidden,
         ).children(
-          note === "none" && combobox.query !== undefined && count > 0
+          (combobox.note ?? "settled") === "settled" &&
+            combobox.query !== undefined &&
+            count > 0
             ? resultCount(count)
             : undefined,
         ),
@@ -637,7 +651,7 @@ export const typeaheadPopup = <M>(
     );
 };
 
-/** The spinner in a field whose search is late; the list says so in words. */
+/** Hidden from screen readers; the list says it is searching. */
 export const searchSpinner = <M>(h: Html.H<M>) =>
   Spinner(h, { size: "sm" }).attr("aria-hidden", "true");
 
@@ -648,7 +662,10 @@ export const searchSpinner = <M>(h: Html.H<M>) =>
 export const typeaheadBox = <M>(
   h: Html.H<M>,
   combobox: Parameters<typeof typeaheadPopup<M>>[1] &
-    Pick<ComboboxParts<M>, "inputGroup" | "input" | "clear" | "readOnly">,
+    Pick<
+      ComboboxParts<M>,
+      "inputGroup" | "input" | "clear" | "open" | "readOnly"
+    >,
   field: FieldControl,
   options: Pick<
     TypeaheadLookProps<M>,
@@ -706,7 +723,13 @@ export const typeaheadBox = <M>(
         .attr("autofocus", options.hasAutoFocus === true ? "" : undefined)
         .attr("aria-label", field.name)
         .attr("aria-describedby", field.describedBy)
-        .attr("aria-busy", isBusy ? "true" : undefined),
+        .attr("aria-busy", isBusy ? "true" : undefined)
+        .attr(
+          "aria-expanded",
+          combobox.open && hasPopupContent(combobox, options)
+            ? "true"
+            : "false",
+        ),
       // After the input: drawn before it, a token that comes or
       // goes makes the renderer rebuild the kit's input wrapper.
       tokenLabel !== "" &&
@@ -763,7 +786,6 @@ export const Typeahead = <M>(h: Html.H<M>, options: TypeaheadOptions<M>) => {
           disabled: field.isDisabled,
           required: props.required ?? field.isRequired,
           openingQuery: options.openingQuery,
-          isDefaultOpen: options.openingQuery !== undefined,
           ungrouped: "first",
         },
         onEmit: everySearchEvent(options.onEmit),

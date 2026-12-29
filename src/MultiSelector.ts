@@ -71,11 +71,12 @@ import { popoverPositionerStyles, popoverStyles } from "./Popover.ts";
 import { SearchIcon } from "./searchCombobox.ts";
 import {
   actionedValues,
-  actionValue,
+  actionItemValue,
   everyEvent,
   type HeldSelectorParts,
   kitItemsOf,
   makeHeldSelector,
+  type MultiSelectorEvent,
   optionsOf,
   selectorBoxStyles,
   selectorHighlight,
@@ -347,10 +348,10 @@ export const MultiSelectorProps = Schema.Struct(selectorPropsFields);
 export type MultiSelectorProps = typeof MultiSelectorProps.Type;
 
 /**
- * The kit's `Picked`, with `hasSearch` its `RequestedInputValue`,
+ * The kit's `Picked`, with a search row its `RequestedInputValue`,
  * `ChangedOpen` as the list opens and closes, and `PressedAction`.
  */
-export { SelectorEvents as MultiSelectorEvents } from "./selectorParts.ts";
+export { MultiSelectorEvents } from "./selectorParts.ts";
 
 const HeldMultiSelector = makeHeldSelector("AstryxMultiSelector", true);
 
@@ -377,7 +378,10 @@ export interface MultiSelectorLookProps extends FieldLookProps {
     | undefined;
   /** The most badges drawn before "+N"; 3 by default. */
   readonly maxBadges?: number | undefined;
-  /** A search field at the top of the list, which filters it. */
+  /**
+   * A search field at the top of the list, which filters it. Always on when an
+   * option has an `action`.
+   */
   readonly hasSearch?: boolean | undefined;
   /** The search field's placeholder; "Search…" by default. */
   readonly searchPlaceholder?: string | undefined;
@@ -408,10 +412,10 @@ export interface MultiSelectorOptions<M> extends MultiSelectorLookProps {
     readonly invalid?: boolean | undefined;
   };
   /**
-   * The kit's `Picked`, with `hasSearch` its `RequestedInputValue`,
+   * The kit's `Picked`, with a search row its `RequestedInputValue`,
    * `ChangedOpen` as the list opens and closes, and `PressedAction`.
    */
-  readonly onEmit?: SelectorOnEmit<M> | undefined;
+  readonly onEmit?: SelectorOnEmit<M, MultiSelectorEvent> | undefined;
   /** The kit's error part while `props.invalid`; "Invalid value", hidden, when left out. */
   readonly error?: string | undefined;
   /**
@@ -588,9 +592,7 @@ const optionRow = <M>(
       }),
     );
   const { row, isGrid } = parts;
-  const own = parts.actions.find(
-    ({ value }) => value === actionValue(item.value),
-  );
+  const own = parts.actions.get(actionItemValue(item.value));
   const isActionHighlighted =
     own !== undefined && parts.highlighted === own.value;
   const option = parts.item({

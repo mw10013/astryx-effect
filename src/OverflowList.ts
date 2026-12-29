@@ -16,11 +16,11 @@
  * only once its box is mounted.
  *
  * The item last pressed or focused hides last, so one that grows with its value
- * stays under the hand that changed it, and its popup stays open. Items used
- * before it stay until the width changes, so a press moves nothing. An item
- * wider than the list hides by its place, as each does in Astryx. When the
- * items fit again while the indicator has the focus, the first of them that
- * comes back takes it.
+ * stays under the hand that changed it, and its popup stays open; not with
+ * `keepsUsedItems: false`, the port's own prop. Items used before it stay until
+ * the width changes, so a press moves nothing. An item wider than the list
+ * hides by its place, as each does in Astryx. When the items fit again while
+ * the indicator has the focus, the first of them that comes back takes it.
  *
  * Left out: `child` on a hidden item, which is named by its `value`; the
  * height cap on a list whose `minVisibleItems` need more than `maxRows`.
@@ -97,6 +97,7 @@ const Options = Schema.Struct({
   collapseFrom: Schema.Literals(["start", "end"]),
   behavior: Schema.Literals(["observeSelf", "observeParent"]),
   values: Schema.Array(Schema.String),
+  keepsUsedItems: Schema.Boolean,
   hasIndicator: Schema.Boolean,
 });
 
@@ -307,6 +308,7 @@ const foldOf = (
     };
   };
   const fold = foldIn(placed);
+  if (!options.keepsUsedItems) return fold;
   const kept = model.used.filter(
     (value) =>
       placed.includes(value) &&
@@ -460,6 +462,8 @@ export interface OverflowListLookProps<M, R = never> {
    * for a list as wide as its items.
    */
   readonly behavior?: "observeSelf" | "observeParent" | undefined;
+  /** Whether the item last pressed or focused hides last; true by default. */
+  readonly keepsUsedItems?: boolean | undefined;
   /**
    * Draws the indicator for the hidden items, given their values in order. It
    * is measured before any item hides, invisible and given every value.
@@ -513,6 +517,7 @@ export const OverflowList = <M, R = never>(
       collapseFrom,
       behavior,
       values,
+      keepsUsedItems: props.keepsUsedItems ?? true,
       hasIndicator: overflowRenderer !== undefined,
     },
     onEmit: props.onEmit,

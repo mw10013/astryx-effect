@@ -88,7 +88,7 @@ describe("Tokenizer", () => {
     ["unfocusedInline", true],
     ["unfocusedLayer", false],
   ] as const) {
-    it(`with ${name}, folds the tokens past one row until focus comes`, async () => {
+    it(`with ${name}, folds the tokens past one row until focus comes, and a press that brings it lands on its button`, async () => {
       const page = await open();
       const { input, box, tokens } = fieldOf(page, name);
       const more = box.getByText("+3 more");
@@ -109,7 +109,7 @@ describe("Tokenizer", () => {
       assert.isFalse(await more.isVisible());
       assert.isAbove(await height(), foldedHeight);
       assert.strictEqual((await top()) > foldedTop, movesWhatIsBelow);
-      // In the layer the ancestor that clips can't cut it.
+      // The ancestor's `overflow: hidden` must not clip it.
       const isOnTop = await last.evaluate((token) => {
         const { left, top: y, height: h } = token.getBoundingClientRect();
         return token.contains(document.elementFromPoint(left + 8, y + h / 2));
@@ -125,7 +125,17 @@ describe("Tokenizer", () => {
       assert.strictEqual(await height(), foldedHeight);
       assert.strictEqual(await top(), foldedTop);
 
-      // A press that brings focus lands on the button it was on.
+      await input.focus();
+      await page.keyboard.press("ArrowLeft");
+      const focused = page.locator(":focus");
+      await focused.filter({ hasText: "Dublin" }).waitFor();
+      await focused.blur();
+      await more.waitFor();
+      assert.deepStrictEqual(
+        await tokens.filter({ visible: true }).allTextContents(),
+        ["Amsterdam"],
+      );
+
       await box.getByRole("button", { name: "Remove Amsterdam" }).click();
       await tokens.filter({ hasText: "Amsterdam" }).waitFor({
         state: "detached",

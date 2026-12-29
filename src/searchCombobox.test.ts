@@ -14,9 +14,10 @@ const asked = (
   query: string,
   answer: SearchAnswer | null = null,
 ) => ({
-  unsent: null,
+  unsentQuery: null,
   asked: { id, query },
   answer,
+  answeredQuery: answer === null ? null : query,
   isSlow: true,
 });
 const found = { id: 2, items: [paris, parma] };
@@ -30,6 +31,7 @@ describe("takeAnswer", () => {
     expect(takeAnswer(waiting, answer)).toStrictEqual({
       ...waiting,
       answer,
+      answeredQuery: "parm",
       isSlow: false,
     });
   });
@@ -43,7 +45,7 @@ describe("takeAnswer", () => {
     const state = takeAnswer(waiting, partial);
     expect(resultsOf(state, undefined)).toMatchObject({
       rows: [parma],
-      isStale: false,
+      isHeldBack: false,
       isBusy: true,
     });
   });
@@ -54,20 +56,21 @@ describe("resultsOf", () => {
     const waiting = asked(3, "parm", found);
     expect(resultsOf(waiting, undefined)).toMatchObject({
       rows: [paris, parma],
-      isStale: true,
+      isHeldBack: true,
     });
     expect(resultsOf(waiting, " PARM")).toMatchObject({
       rows: [parma],
-      isStale: false,
+      isHeldBack: false,
     });
   });
 
   it.each([
     ["blank", { ...asked(1, "x"), isSlow: false }],
     ["searching", asked(1, "x")],
+    ["settled", { ...asked(2, "x", { id: 1, items: [] }), isSlow: false }],
     ["failed", asked(1, "x", { id: 1, error: "Down" })],
     ["untyped", asked(1, "", { id: 1, items: [] })],
-    ["none", asked(1, "x", { id: 1, items: [] })],
+    ["settled", asked(1, "x", { id: 1, items: [] })],
   ])("calls an empty list %s", (note, state) => {
     expect(resultsOf(state, undefined).note).toBe(note);
   });

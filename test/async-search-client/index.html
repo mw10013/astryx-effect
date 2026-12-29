@@ -31,8 +31,8 @@
         ["lahore", "Lahore", "Pakistan"],
       ].map(([value, label, description]) => ({ value, label, description }));
 
-      // The first letter alone is the slow question, so its answer comes last.
-      const DELAYS = { a: 900, ab: 100, l: 600, lag: 800, fail: 50 };
+      // `a` is answered after `ab`.
+      const DELAYS = { a: 900, ab: 100, l: 600, lag: 800, fail: 50, zzz: 900 };
 
       const Message = UiSchema.TaggedEnum({
         Queried: { id: Schema.Number, query: Schema.String },
@@ -40,6 +40,8 @@
         Picked: { value: Combobox.ComboboxValue },
         ChangedOpen: { open: Schema.Boolean },
         ToggledPalette: {},
+        PickedAndStayed: { value: Combobox.ComboboxValue },
+        Submitted: {},
       });
 
       const Find = Command.make(
@@ -74,6 +76,7 @@
             value: Combobox.ComboboxValue,
             opens: Schema.Array(Schema.Boolean),
             isPaletteOpen: Schema.Boolean,
+            submits: Schema.Number,
           }),
           message: Message,
         }).make({
@@ -82,6 +85,7 @@
             value: multiple ? [] : null,
             opens: [],
             isPaletteOpen: false,
+            submits: 0,
           }),
           update: {
             Queried: ($, { id, query }) =>
@@ -93,13 +97,17 @@
               $.evolve({ value: () => value, isPaletteOpen: false }),
             ChangedOpen: ($, { open }) =>
               $.evolve({ opens: (opens) => [...opens, open] }),
+            PickedAndStayed: ($, { value }) => $.evolve({ value: () => value }),
+            Submitted: ($) => $.evolve({ submits: (count) => count + 1 }),
             ToggledPalette: ($) => $.evolve({ isPaletteOpen: (open) => !open }),
           },
           view: (h, model) =>
             h.section.children(
-              draw(h, model),
+              h.form
+                .on("submit", () => Message.Submitted())
+                .children(draw(h, model)),
               h.output.children(
-                `${name}: asked=${model.asked.map((query) => `[${query}]`).join("")} value=${[model.value ?? []].flat().join(",")} opens=${model.opens.join(",")}`,
+                `${name}: submits=${model.submits} asked=${model.asked.map((query) => `[${query}]`).join("")} value=${[model.value ?? []].flat().join(",")} opens=${model.opens.join(",")}`,
               ),
             ),
         });
@@ -128,23 +136,42 @@
           onEmit,
         }),
       );
-      const Commands = picker("palette", false, (h, model) =>
-        h.div.children(
-          h.button
-            .attr("type", "button")
-            .on("click", Message.ToggledPalette())
-            .children("Go to"),
-          CommandPalette(h, {
-            props: { open: model.isPaletteOpen },
-            value: model.value,
-            search: { answer: model.answer },
-            onEmit: {
-              ...onEmit,
-              RequestedClose: () => Message.ToggledPalette(),
-            },
-          }),
-        ),
-      );
+      const palette = (name, opener, options) =>
+        picker(name, false, (h, model) =>
+          h.div.children(
+            h.button
+              .attr("type", "button")
+              .on("click", Message.ToggledPalette())
+              .children(opener),
+            CommandPalette(h, {
+              value: model.value,
+              onEmit: {
+                ...onEmit,
+                RequestedClose: () => Message.ToggledPalette(),
+              },
+              ...options(model),
+            }),
+          ),
+        );
+      const Commands = palette("palette", "Go to", (model) => ({
+        props: { open: model.isPaletteOpen },
+        search: { answer: model.answer },
+      }));
+      const staying = {
+        ...onEmit,
+        RequestedClose: () => Message.ToggledPalette(),
+        Picked: ({ value }) => Message.PickedAndStayed({ value }),
+      };
+      const Mounted = palette("mounted", "Go to and stay", (model) => ({
+        props: { open: model.isPaletteOpen, keepMounted: true },
+        search: { answer: model.answer },
+        onEmit: staying,
+      }));
+      const Plain = palette("plain", "Pick and stay", (model) => ({
+        props: { open: model.isPaletteOpen },
+        items: CITIES.map(({ value, label }) => ({ value, label })),
+        onEmit: staying,
+      }));
 
       mount(
         Html.component({
@@ -155,7 +182,13 @@
           init: () => ({}),
           update: ($) => $.model,
           view: (h) =>
-            h.main.children(One(h, {}), Many(h, {}), Commands(h, {})),
+            h.main.children(
+              One(h, {}),
+              Many(h, {}),
+              Commands(h, {}),
+              Mounted(h, {}),
+              Plain(h, {}),
+            ),
         }),
       );
     </script>

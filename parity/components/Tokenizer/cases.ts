@@ -175,7 +175,6 @@ export const cases: readonly Case[] = [
       props: { value: TAGS.map(({ value }) => value) },
     } as const;
     const id = `tokenizer-${tokenOverflowBehavior}`;
-    // What Astryx's stand-in for the unfocused field leaves out.
     const expectedDiff =
       tokenOverflowBehavior === "unfocusedLayer"
         ? {
