@@ -273,6 +273,7 @@ export interface ResizeHandleLookProps<M, R = never> {
   readonly pillPlacement?: PillPlacement | undefined;
   /** Names the separator, "Resize handle" by default. */
   readonly label?: string | undefined;
+  readonly "aria-controls"?: string | undefined;
   /** Drawn in place of the pill. */
   readonly children?: View.Input<M, R>;
   /** StyleX styles merged after the handle's own. */
@@ -350,6 +351,7 @@ export const ResizeHandle = <M, R = never>(
         ],
       )
         .attr("aria-label", props.label ?? "Resize handle")
+        .attr("aria-controls", props["aria-controls"])
         .children(
           withStyleX(elementOf(h, "div").key("hit-area"), [
             styles.hitArea,

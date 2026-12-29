@@ -6,6 +6,13 @@ export const showcase: ShowcasePage = {
     "A side navigation landmark of SideNavItem rows, grouped in SideNavSections under a SideNavHeading, with the current page filled in neutral. It collapses to an icon rail and resizes by its edge.",
   examples: [
     {
+      id: "resizable",
+      title: "Resizable sidebar",
+      description:
+        "Drag to resize. Release close to the start edge to collapse. The app saves the committed width locally.",
+      file: "SideNavResizable",
+    },
+    {
       id: "heading-links",
       title: "Linked heading",
       description:

@@ -21,8 +21,7 @@
  * `id` of that `TopNav`, and `align` the slot the menu is in; without `anchor`
  * the panel opens from the trigger.
  *
- * Left out: focus moving into the panel on a keyboard open, and back to the
- * trigger after a pick.
+ * Link picks follow the link without moving focus back to the trigger.
  */
 
 import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
@@ -41,13 +40,17 @@ import {
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
 import * as stylex from "@stylexjs/stylex";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import type * as Types from "effect/Types";
+import * as Command from "effect/ui/Command";
 import * as Html from "effect/ui/html/Html";
 import * as KitCollapsible from "effect/ui/kit/Collapsible";
 import * as KitNavigationMenu from "effect/ui/kit/NavigationMenu";
 import * as Mount from "effect/ui/Mount";
+import * as Renderer from "effect/ui/Renderer";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
@@ -225,9 +228,43 @@ const ONLY_ITEM = "panel";
 
 const PORTAL_ATTRIBUTE = "data-top-nav-mega-menu";
 
+const Trigger = Html.ref("TopNavMegaMenu.trigger", "button");
+const Panel = Html.ref("TopNavMegaMenu.panel", "div");
+const RestoreActionFocus = Command.make(
+  "TopNavMegaMenu.RestoreActionFocus",
+  { args: { focusKey: Schema.String } },
+  ({ focusKey }) =>
+    Effect.gen(function* () {
+      const refs = yield* Renderer.Refs;
+      const trigger = yield* refs.lookup(Trigger.at(focusKey));
+      const panel = yield* refs.lookup(Panel.at(focusKey));
+      if (Option.isNone(trigger)) return;
+      const node = trigger.value;
+      const document = node.ownerDocument;
+      const window = document.defaultView;
+      if (window === null) return;
+      yield* Effect.promise(
+        () =>
+          new Promise<void>((resolve) => {
+            window.requestAnimationFrame(() => {
+              resolve();
+            });
+          }),
+      );
+      const active = document.activeElement;
+      if (
+        active === document.body ||
+        (Option.isSome(panel) && panel.value.contains(active))
+      ) {
+        node.focus({ preventScroll: true });
+      }
+    }),
+);
+
 const MegaMenuMessage = UiSchema.TaggedEnum({
   RequestedOpenMegaMenu: {},
   RequestedCloseMegaMenu: {},
+  PressedAction: {},
   OpenedAnotherMegaMenu: {},
 });
 
@@ -257,18 +294,46 @@ const AnotherOpens = Mount.makeStream(
 const { value: _value, ...menuPropsFields } =
   KitNavigationMenu.NavigationMenuProps.fields;
 
+const OpenEvents = UiSchema.TaggedEnum({
+  ChangedOpen: { open: Schema.Boolean },
+});
+
 const HeldMegaMenu = Html.component({
   name: "AstryxTopNavMegaMenu",
-  props: Schema.Struct(menuPropsFields),
+  props: Schema.Struct({ ...menuPropsFields, focusKey: Schema.String }),
   model: Schema.Struct({ open: Schema.Boolean }),
   message: MegaMenuMessage,
+  events: OpenEvents,
   restore: false,
 }).make({
   init: () => ({ open: false }),
   update: {
-    RequestedOpenMegaMenu: ($) => $.evolve({ open: true }),
-    RequestedCloseMegaMenu: ($) => $.evolve({ open: false }),
-    OpenedAnotherMegaMenu: ($) => $.evolve({ open: false }),
+    PressedAction: ($) =>
+      $.model.open
+        ? $.evolve({ open: false })
+            .emit(OpenEvents.ChangedOpen({ open: false }))
+            .run(
+              RestoreActionFocus.make({ focusKey: $.props.focusKey }).pipe(
+                Command.asNoop,
+              ),
+            )
+        : $.model,
+    RequestedOpenMegaMenu: ($) =>
+      $.model.open
+        ? $.model
+        : $.evolve({ open: true }).emit(OpenEvents.ChangedOpen({ open: true })),
+    RequestedCloseMegaMenu: ($) =>
+      $.model.open
+        ? $.evolve({ open: false }).emit(
+            OpenEvents.ChangedOpen({ open: false }),
+          )
+        : $.model,
+    OpenedAnotherMegaMenu: ($) =>
+      $.model.open
+        ? $.evolve({ open: false }).emit(
+            OpenEvents.ChangedOpen({ open: false }),
+          )
+        : $.model,
   },
   parts: (p, model) =>
     p.child(KitNavigationMenu.NavigationMenu, {
@@ -280,6 +345,15 @@ const HeldMegaMenu = Html.component({
       },
       parts: (menu) => ({
         ...menu,
+        focusTrigger: p.part("button", (button) =>
+          button.ref(Trigger.at(p.props.focusKey)),
+        ),
+        popup: p.part(menu.popup, (panel) =>
+          panel.ref(Panel.at(p.props.focusKey)),
+        ),
+        action: p.part("button", (button) =>
+          button.on("click", MegaMenuMessage.PressedAction()),
+        ),
         portal: p.part(menu.portal, (b) =>
           b.onMount(
             AnotherOpens().pipe(
@@ -299,10 +373,14 @@ const HeldDrawerMenu = Html.component({
   name: "AstryxTopNavMegaMenuDrawer",
   model: Schema.Struct({ open: Schema.Boolean }),
   message: DrawerMenuMessage,
+  events: OpenEvents,
   restore: false,
 }).make({
   init: () => ({ open: false }),
-  update: ($, { open }) => $.evolve({ open: () => open }),
+  update: ($, { open }) =>
+    open === $.model.open
+      ? $.model
+      : $.evolve({ open }).emit(OpenEvents.ChangedOpen({ open })),
   parts: (p, model) =>
     p.child(KitCollapsible.Collapsible, {
       props: { open: model.open },
@@ -324,6 +402,7 @@ export interface TopNavMegaMenuPanel {
   readonly renderMode: "default" | "drawer-content";
   /** The kit's `link` part, which closes the popup on a press. */
   readonly link?: MenuParts["link"] | undefined;
+  readonly action?: View.Part<"button", []> | undefined;
 }
 
 /** A slot's content, or a function of the panel that draws it. */
@@ -346,6 +425,7 @@ export interface TopNavMegaMenuLookProps<M, R = never> {
   readonly delay?: number | undefined;
   /** Milliseconds after the pointer leaves before it closes; 250. */
   readonly hideDelay?: number | undefined;
+  readonly onOpenChange?: ((open: boolean) => M | undefined) | undefined;
   /** Its `TopNav`'s render mode. */
   readonly renderMode?: TopNavRenderMode | undefined;
   /** StyleX styles merged after the trigger's own. */
@@ -364,12 +444,7 @@ export interface TopNavMegaMenuProps<
   readonly align?: "start" | "center" | "end" | undefined;
 }
 
-export const TopNavMegaMenuOmittedProps = {
-  onOpenChange: {
-    rule: "out-of-scope",
-    reason: "The menu holds its own open state, and no caller follows it.",
-  },
-} satisfies OmittedProps;
+export const TopNavMegaMenuOmittedProps = {} satisfies OmittedProps;
 
 /**
  * A nav item that opens a panel of links below it, on hover or a press.
@@ -391,10 +466,13 @@ const slot = <M, R>(
 ): View.Input<M, R> =>
   typeof content === "function" ? content(panel) : content;
 
-const popupMenu = <M, R>(h: Html.H<M>, props: TopNavMegaMenuProps<M, R>) =>
-  HeldMegaMenu(h, {
+const popupMenu = <M, R>(h: Html.H<M>, props: TopNavMegaMenuProps<M, R>) => {
+  const focusKey = h.id("mega-menu", props.key ?? props.label);
+  return HeldMegaMenu(h, {
     key: props.key ?? props.label,
+    onEmit: { ChangedOpen: ({ open }) => props.onOpenChange?.(open) },
     props: {
+      focusKey,
       side: "bottom",
       align: props.align ?? "start",
       anchor: props.anchor,
@@ -408,7 +486,11 @@ const popupMenu = <M, R>(h: Html.H<M>, props: TopNavMegaMenuProps<M, R>) =>
       closeDelay: props.hideDelay ?? 250,
     },
     view: (menu) => {
-      const panel = { renderMode: "default", link: menu.link } as const;
+      const panel = {
+        renderMode: "default",
+        link: menu.link,
+        action: menu.action,
+      } as const;
       const items = slot(props.items, panel);
       const featured = slot(props.featured, panel);
       // The `TopNav` around it is the landmark, and a list of one is no list.
@@ -427,7 +509,7 @@ const popupMenu = <M, R>(h: Html.H<M>, props: TopNavMegaMenuProps<M, R>) =>
                   withStyleX(
                     withThemeProps(
                       menu.trigger({
-                        element: elementOf(h, "button"),
+                        element: menu.focusTrigger(elementOf(h, "button")),
                         value: ONLY_ITEM,
                       }),
                       "top-nav-mega-menu",
@@ -485,10 +567,12 @@ const popupMenu = <M, R>(h: Html.H<M>, props: TopNavMegaMenuProps<M, R>) =>
         );
     },
   });
+};
 
 const drawerMenu = <M, R>(h: Html.H<M>, props: TopNavMegaMenuProps<M, R>) =>
   HeldDrawerMenu(h, {
     key: props.key ?? props.label,
+    onEmit: { ChangedOpen: ({ open }) => props.onOpenChange?.(open) },
     view: (collapsible) => {
       const panel = { renderMode: "drawer-content" } as const;
       const featured = slot(props.featured, panel);

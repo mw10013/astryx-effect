@@ -6,6 +6,13 @@ export const showcase: ShowcasePage = {
     "A top nav item that opens a wide panel of links on hover or a press, with TopNavMegaMenuItems and a TopNavMegaMenuFeaturedCard.",
   examples: [
     {
+      id: "actions",
+      title: "Panel actions",
+      file: "TopNavMegaMenuActions",
+      description:
+        "Select a button to run an action and close the panel. The current open state is reported to the app.",
+    },
+    {
       id: "products",
       title: "Links and a featured card",
       description:

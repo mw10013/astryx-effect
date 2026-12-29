@@ -26,24 +26,18 @@
  * `drawer-content`, the top content, items and footer without the nav's
  * frame, for the drawer's body.
  *
- * Left out: the rail's motion and its focus moves; the resize handle's pill,
- * its saved width and its drag-to-collapse; the small size `footerIcons`
- * hands its icon buttons, which the caller sets on each.
+ * Left out: the rail's motion and its focus moves. The caller sets the size
+ * on each button in `footerIcons`.
  */
 
 import {
-  colorVars,
   durationVars,
   easeVars,
   focusVars,
   spacingVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
-import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import * as stylex from "@stylexjs/stylex";
-import * as Effect from "effect/Effect";
-import * as Stream from "effect/Stream";
 import type * as Html from "effect/ui/html/Html";
-import * as Mount from "effect/ui/Mount";
 import type * as View from "effect/ui/View";
 
 import { Icon } from "./Icon.ts";
@@ -56,6 +50,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
+import { ResizeHandle } from "./ResizeHandle.ts";
 import { sideNavMarker } from "./sideNavMarker.stylex.ts";
 
 // Copied from Astryx 0.7.35 `SideNav/SideNav.tsx`.
@@ -213,118 +208,6 @@ const collapseButtonStyles = stylex.create({
   },
 });
 
-// Copied from Astryx 0.7.35 `Resizable/ResizeHandle.tsx` at
-// `position="overlay"`: a 16px grab zone over the nav's end edge. Its pill is
-// left out; a 1px line shows on hover and focus instead.
-const handleStyles = stylex.create({
-  handle: {
-    position: "absolute",
-    zIndex: 2,
-    insetInlineEnd: 0,
-    top: 0,
-    bottom: 0,
-    width: "var(--resize-handle-hit-area, 16px)",
-    display: "flex",
-    justifyContent: "flex-end",
-    cursor: "col-resize",
-    touchAction: "none",
-    userSelect: "none",
-  },
-  line: {
-    width: 1,
-    height: "100%",
-    backgroundColor: {
-      default: "transparent",
-      ":is(:hover > *)": colorVars["--color-border-emphasized"],
-      ":is(:focus-visible > *)": colorVars["--color-border-emphasized"],
-    },
-    transitionProperty: "background-color",
-    transitionDuration: durationVars["--duration-fast"],
-    transitionTimingFunction: easeVars["--ease-standard"],
-  },
-});
-
-// Copied from Astryx 0.7.35 `Resizable/resizeGesture.ts`.
-const KEYBOARD_STEP = 10;
-const KEYBOARD_LARGE_STEP = 50;
-
-/**
- * Follows a drag on the resize handle, and the arrow keys, Home and End on
- * it, as the nav's next width in pixels, measured from its start edge. Home
- * and End give -Infinity and Infinity, which the nav clamps to its range.
- */
-const ResizeSideNav = Mount.makeStream(
-  "SideNav.Resize",
-  {},
-  (handle: HTMLElement) => {
-    const nav = handle.parentElement?.firstElementChild ?? handle;
-    const isRtl = () => getComputedStyle(handle).direction === "rtl";
-    const navWidth = () => nav.getBoundingClientRect().width;
-    const grab = Stream.fromEventListener<PointerEvent>(
-      handle,
-      "pointerdown",
-    ).pipe(
-      Stream.tap((event) =>
-        Effect.sync(() => {
-          event.preventDefault();
-          handle.setPointerCapture(event.pointerId);
-          handle.focus();
-        }),
-      ),
-      Stream.drain,
-    );
-    const drag = Stream.fromEventListener<PointerEvent>(
-      handle,
-      "pointermove",
-    ).pipe(
-      Stream.filter((event) => handle.hasPointerCapture(event.pointerId)),
-      Stream.map((event) => {
-        const box = nav.getBoundingClientRect();
-        return isRtl() ? box.right - event.clientX : event.clientX - box.left;
-      }),
-    );
-    const keyWidth = (event: KeyboardEvent) => {
-      if (event.altKey || event.ctrlKey || event.metaKey) return undefined;
-      const step = event.shiftKey ? KEYBOARD_LARGE_STEP : KEYBOARD_STEP;
-      const grow = isRtl() ? -step : step;
-      switch (event.key) {
-        case "ArrowRight": {
-          return navWidth() + grow;
-        }
-        case "ArrowLeft": {
-          return navWidth() - grow;
-        }
-        case "Home": {
-          return Number.NEGATIVE_INFINITY;
-        }
-        case "End": {
-          return Number.POSITIVE_INFINITY;
-        }
-        default: {
-          return undefined;
-        }
-      }
-    };
-    const keys = Stream.fromEventListener<KeyboardEvent>(
-      handle,
-      "keydown",
-    ).pipe(
-      Stream.map((event) => ({ event, width: keyWidth(event) })),
-      Stream.filter(
-        (key): key is { event: KeyboardEvent; width: number } =>
-          key.width !== undefined,
-      ),
-      Stream.tap(({ event }) =>
-        Effect.sync(() => {
-          event.preventDefault();
-        }),
-      ),
-      Stream.map(({ width }) => width),
-    );
-    return Stream.mergeAll([grab, drag, keys], { concurrency: "unbounded" });
-  },
-);
-
 /**
  * Where an `AppShell` draws the nav: `default`, the whole nav; `topbar`, the
  * phone bar's header and footer icons; `drawer-header`, the drawer's header;
@@ -380,6 +263,8 @@ export interface SideNavResizable<M> {
   readonly maxWidth?: number | undefined;
   /** The message a drag or key sends with the next width, in range. */
   readonly onWidthChange: (width: number) => M;
+  /** Sent on release or a keyboard resize. Store the width here if it should survive reload. */
+  readonly onWidthCommit?: ((width: number) => M) | undefined;
 }
 
 export const SideNavOmittedProps = {
@@ -523,32 +408,30 @@ export const SideNav = <M, R = never>(
         : null,
     );
   if (resizable === undefined) return nav;
-  const minWidth = resizable.minWidth ?? 180;
-  const maxWidth = resizable.maxWidth ?? 480;
-  const clamp = (width: number) =>
-    Math.round(Math.min(maxWidth, Math.max(minWidth, width)));
   return withStyleX(elementOf(h, "div"), [styles.resizableContainer]).children(
     nav,
     isCollapsed
       ? null
-      : withStyleX(elementOf(h, "div"), [
-          focusOutlineStyles.focusVisible,
-          handleStyles.handle,
-          styles.resizableHandle,
-        ])
-          .attr("role", "separator")
-          .attr("tabindex", "0")
-          .attr("aria-label", "Resize sidebar")
-          .attr("aria-controls", navId)
-          .attr("aria-orientation", "vertical")
-          .attr("aria-valuenow", String(clamp(resizable.width)))
-          .attr("aria-valuemin", String(minWidth))
-          .attr("aria-valuemax", String(maxWidth))
-          .onMount(
-            ResizeSideNav().pipe(
-              Mount.map((width) => resizable.onWidthChange(clamp(width))),
-            ),
-          )
-          .children(withStyleX(elementOf(h, "span"), [handleStyles.line])),
+      : ResizeHandle(h, {
+          label: "Resize sidebar",
+          "aria-controls": navId,
+          position: "overlay",
+          pillPlacement: "end",
+          isAlwaysVisible: false,
+          xstyle: styles.resizableHandle,
+          resizable: {
+            size: resizable.width,
+            minSize: resizable.minWidth ?? 180,
+            maxSize: resizable.maxWidth ?? 480,
+            collapsible: collapsible !== undefined,
+            collapsedSize: 160,
+          },
+          onEmit: {
+            Resized: ({ size }) => resizable.onWidthChange(size),
+            Committed: ({ size }) => resizable.onWidthCommit?.(size),
+            Toggled: ({ collapsed }) =>
+              collapsible?.onCollapsedChange(collapsed),
+          },
+        }),
   );
 };

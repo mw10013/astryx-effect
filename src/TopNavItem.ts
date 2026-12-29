@@ -2,14 +2,14 @@
 
 /**
  * Astryx's `TopNavItem` as it draws in a top bar, ported from Astryx 0.7.35
- * `TopNav/TopNavItem.tsx` to an Effect UI view function: an `<a>` in the
+ * `TopNav/TopNavItem.tsx` to an Effect UI view function with the
  * secondary text color, the overlay on hover, and the selected page filled in
  * neutral. Its styles are copied, since Astryx keeps them private; the focus
  * ring and the overlay are Astryx's exported ones. The disabled look is
  * copied from the exported `NavItem/navItemStyles.stylex.ts`, so it sits in
  * the same layer as the color it replaces.
  *
- * A disabled item keeps its tab stop as a link without `href`, as Astryx's
+ * A disabled link keeps its tab stop without `href`, as Astryx's
  * does. A click handler goes on the returned builder. `children` draws in the
  * label's place, as Astryx's does, such as a `Text` that clamps a long email
  * to one line; `label` still names an icon-only item.
@@ -19,8 +19,8 @@
  * exported `NavItem/navItemStyles.stylex.ts` look, as Astryx's item reads
  * its `TopNav`'s drawer mode from context.
  *
- * Left out: the action mode, where Astryx's item with `onClick` and no
- * `href` acts as a button, since this one stays a link; the touch press.
+ * With `onPress` and no `href`, the item is a native action button.
+ * Left out: the touch press.
  */
 
 import {
@@ -73,6 +73,12 @@ const styles = stylex.create({
     transitionDuration: durationVars["--duration-fast"],
     transitionTimingFunction: easeVars["--ease-standard"],
   },
+  action: {
+    appearance: "none",
+    borderWidth: 0,
+    textAlign: "start",
+    backgroundColor: "transparent",
+  },
   selected: {
     color: colorVars["--color-text-primary"],
     fontWeight: fontWeightVars["--font-weight-semibold"],
@@ -106,6 +112,7 @@ export interface TopNavItemProps<M, R = never> {
   /** The visible text, or the `aria-label` when `isIconOnly`. */
   readonly label: string;
   readonly href?: string | undefined;
+  readonly onPress?: M | undefined;
   /** The current page: filled in neutral, with `aria-current="page"`. */
   readonly isSelected?: boolean | undefined;
   /** A link without `href` that keeps its tab stop. */
@@ -133,7 +140,7 @@ export const TopNavItemOmittedProps = {
   onClick: {
     rule: "kit-owns-it",
     reason:
-      "A click handler goes on the returned builder; the item stays a link.",
+      "The action message is onPress. Link handlers can use the returned builder.",
   },
   target: {
     rule: "kit-owns-it",
@@ -150,45 +157,69 @@ export const TopNavItemOmittedProps = {
   },
 } satisfies OmittedProps;
 
-/** A top bar's link with Astryx's look. Returns the `<a>`'s builder. */
-export const TopNavItem = <M, R = never>(
+export function TopNavItem<M, R = never>(
+  h: Html.H<M>,
+  props: TopNavItemProps<M, R> &
+    ({ readonly href: string } | { readonly onPress?: undefined }),
+): ElementOf<M, "a", R>;
+export function TopNavItem<M, R = never>(
   h: Html.H<M>,
   props: TopNavItemProps<M, R>,
-): ElementOf<M, "a", R> => {
+): ElementOf<M, "a", R> | ElementOf<M, "button", R>;
+export function TopNavItem<M, R = never>(
+  h: Html.H<M>,
+  props: TopNavItemProps<M, R>,
+): ElementOf<M, "a", R> | ElementOf<M, "button", R> {
   const isSelected = props.isSelected === true;
   const isDisabled = props.isDisabled === true;
   const isIconOnly = props.isIconOnly === true;
   const isDrawerRow = props.renderMode === "drawer-content";
-  return withStyleX(
-    withThemeProps(elementOf(h, "a"), "top-nav-item", {
-      mode: isDrawerRow ? "drawer" : undefined,
-      selected: isSelected ? "selected" : undefined,
-    }),
-    isDrawerRow
-      ? [
-          focusOutlineStyles.focusVisible,
-          navItemStyles.item,
-          interactionOverlayStyles.backgroundColor,
-          navItemStyles[props.size ?? "md"],
-          isSelected && navItemStyles.selected,
-          isDisabled && navItemStyles.disabled,
-          props.xstyle,
-        ]
-      : [
-          focusOutlineStyles.focusVisible,
-          styles.base,
-          interactionOverlayStyles.backgroundColor,
-          isSelected && styles.selected,
-          isDisabled && styles.disabled,
-          isIconOnly && styles.iconOnly,
-          props.xstyle,
-        ],
-  )
-    .attr("href", isDisabled ? undefined : props.href)
-    .attr("aria-label", isIconOnly ? props.label : undefined)
-    .attr("aria-current", isSelected ? "page" : undefined)
-    .attr("role", isDisabled ? "link" : undefined)
-    .attr("aria-disabled", isDisabled ? "true" : undefined)
-    .attr("tabindex", isDisabled ? "0" : undefined)
-    .children(props.icon, isIconOnly ? null : (props.children ?? props.label));
-};
+  const dress = <T extends "a" | "button">(element: ElementOf<M, T>) =>
+    withStyleX(
+      withThemeProps(element, "top-nav-item", {
+        mode: isDrawerRow ? "drawer" : undefined,
+        selected: isSelected ? "selected" : undefined,
+      }),
+      isDrawerRow
+        ? [
+            element.tag === "button" && styles.action,
+            focusOutlineStyles.focusVisible,
+            navItemStyles.item,
+            interactionOverlayStyles.backgroundColor,
+            navItemStyles[props.size ?? "md"],
+            isSelected && navItemStyles.selected,
+            isDisabled && navItemStyles.disabled,
+            props.xstyle,
+          ]
+        : [
+            element.tag === "button" && styles.action,
+            focusOutlineStyles.focusVisible,
+            styles.base,
+            interactionOverlayStyles.backgroundColor,
+            isSelected && styles.selected,
+            isDisabled && styles.disabled,
+            isIconOnly && styles.iconOnly,
+            props.xstyle,
+          ],
+    )
+      .attr("aria-label", isIconOnly ? props.label : undefined)
+      .attr("aria-current", isSelected ? "page" : undefined)
+      .children(
+        props.icon,
+        isIconOnly ? null : (props.children ?? props.label),
+      );
+  return props.href === undefined && props.onPress !== undefined
+    ? dress(
+        h.button
+          .attr("type", "button")
+          .disabled(isDisabled)
+          .on("click", props.onPress),
+      )
+    : dress(
+        elementOf(h, "a")
+          .attr("href", isDisabled ? undefined : props.href)
+          .attr("role", isDisabled ? "link" : undefined)
+          .attr("aria-disabled", isDisabled ? "true" : undefined)
+          .attr("tabindex", isDisabled ? "0" : undefined),
+      );
+}

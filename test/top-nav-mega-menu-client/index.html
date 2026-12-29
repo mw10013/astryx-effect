@@ -12,6 +12,7 @@
       import * as Html from "effect/ui/html/Html";
       import * as UiSchema from "effect/ui/UiSchema";
 
+      import { Dialog } from "../../src/Dialog.ts";
       import { TopNav } from "../../src/TopNav.ts";
       import { TopNavMegaMenu } from "../../src/TopNavMegaMenu.ts";
       import { TopNavMegaMenuFeaturedCard } from "../../src/TopNavMegaMenuFeaturedCard.ts";
@@ -21,38 +22,85 @@
       const renderMode =
         new URLSearchParams(location.search).get("renderMode") ?? "default";
 
+      const Message = UiSchema.TaggedEnum({
+        RunAction: {},
+        SetDialog: { open: Schema.Boolean },
+        Changed: { label: Schema.String, open: Schema.Boolean },
+      });
       const Nav = Html.component({
         name: "Nav",
-        model: Schema.Struct({}),
-        message: UiSchema.TaggedEnum({ Pressed: {} }),
+        model: Schema.Struct({
+          log: Schema.String,
+          count: Schema.Number,
+          dialog: Schema.Boolean,
+        }),
+        message: Message,
       }).make({
-        init: () => ({}),
-        update: ($) => $.model,
-        view: (h) => {
+        init: () => ({ log: "", count: 0, dialog: false }),
+        update: {
+          Changed: ($, { label, open }) =>
+            $.evolve({ log: `${label}: ${open ? "open" : "closed"}` }),
+          RunAction: ($) => $.evolve({ count: $.model.count + 1 }),
+          SetDialog: ($, { open }) => $.evolve({ dialog: open }),
+        },
+        view: (h, model) => {
           const navId = h.id("nav");
-          return TopNav(h, {
-            id: navId,
-            renderMode,
-            startContent: [
-              ["Shop", "Womenswear", "Shop the edit"],
-              ["Brands", "Aether", "Discover the label"],
-            ].map(([label, title, linkLabel]) =>
-              TopNavMegaMenu(h, {
-                label,
-                anchor: navId,
-                renderMode,
-                items: (panel) =>
-                  TopNavMegaMenuItem(h, { panel, title, href: "#item" }),
-                featured: (panel) =>
-                  TopNavMegaMenuFeaturedCard(h, {
-                    panel,
-                    title: "Featured",
-                    linkLabel,
-                    linkHref: "#featured",
-                  }),
-              }),
+          return h.div.children(
+            h.output.children(model.log),
+            h.p.children(`Actions: ${model.count}`),
+            Dialog(
+              h,
+              {
+                key: "action-dialog",
+                props: { open: model.dialog },
+                onEmit: {
+                  RequestedOpen: () => undefined,
+                  RequestedClose: () => Message.SetDialog({ open: false }),
+                  Settled: () => undefined,
+                },
+              },
+              (d) =>
+                h.div.children(
+                  d.title(h.h2).children("Action settings"),
+                  d.close(h.button).children("Done"),
+                ),
             ),
-          });
+            TopNav(h, {
+              id: navId,
+              renderMode,
+              startContent: [
+                ["Shop", "Womenswear", "Shop the edit"],
+                ["Brands", "Aether", "Discover the label"],
+              ].map(([label, title, linkLabel]) =>
+                TopNavMegaMenu(h, {
+                  label,
+                  anchor: navId,
+                  onOpenChange: (open) => Message.Changed({ label, open }),
+                  renderMode,
+                  items: (panel) => [
+                    TopNavMegaMenuItem(h, { panel, title, href: "#item" }),
+                    TopNavMegaMenuItem(h, {
+                      panel,
+                      title: "Run action",
+                      onPress: Message.RunAction(),
+                    }),
+                    TopNavMegaMenuItem(h, {
+                      panel,
+                      title: "Open settings",
+                      onPress: Message.SetDialog({ open: true }),
+                    }),
+                  ],
+                  featured: (panel) =>
+                    TopNavMegaMenuFeaturedCard(h, {
+                      panel,
+                      title: "Featured",
+                      linkLabel,
+                      linkHref: "#featured",
+                    }),
+                }),
+              ),
+            }),
+          );
         },
       });
       mount(Nav);
