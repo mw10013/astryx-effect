@@ -1,0 +1,70 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Carousel</title>
+    <style>
+      .stacked-card {
+        position: relative;
+        z-index: 1;
+      }
+    </style>
+  </head>
+  <body>
+    <form id="mounted"></form>
+    <script type="module">
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+
+      import { Card } from "#astryx-effect/Card.ts";
+      import { Carousel } from "#astryx-effect/Carousel.ts";
+      import { VStack } from "#astryx-effect/VStack.ts";
+
+      import { mount } from "../mount.ts";
+
+      const query = new URLSearchParams(location.search);
+      if (query.has("rtl")) document.documentElement.dir = "rtl";
+      document.forms[0].addEventListener("submit", (event) => {
+        event.preventDefault();
+        event.currentTarget.dataset.submitted = "";
+      });
+
+      const Fixture = Html.component({
+        name: "CarouselFixture",
+        model: Schema.Void,
+        message: Schema.Never,
+      }).make({
+        init: () => undefined,
+        update: ($) => $.model,
+        view: (h) =>
+          VStack(h, { maxWidth: 310 }).children(
+            Carousel(h, {
+              label: "Release milestones",
+              hasLoop: query.has("loop"),
+              hasEdgeFade: !query.has("stacking"),
+              hasSnap: true,
+              gap: query.has("gap") ? 0 : 1,
+              children: (query.has("gap")
+                ? ["Alpha", "Beta"]
+                : query.has("fits")
+                  ? ["Alpha"]
+                  : ["Alpha", "Beta", "Preview", "Stable"]
+              ).map((label) => ({
+                key: label,
+                content: Card(h, {
+                  width: query.has("gap") ? 150 : 175,
+                  padding: 3,
+                })
+                  .class(query.has("stacking") ? "stacked-card" : "")
+                  .children(label),
+              })),
+            }),
+          ),
+      });
+      mount(Fixture);
+    </script>
+  </body>
+</html>

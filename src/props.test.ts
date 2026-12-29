@@ -51,6 +51,13 @@ const PORTS = [
   { name: "Center", file: "Center.ts" },
   { name: "AspectRatio", file: "AspectRatio.ts" },
   {
+    name: "Carousel",
+    file: "Carousel.ts",
+    lookProps: "CarouselLookProps",
+    args: "never",
+    unlisted: ["key", "data-testid"],
+  },
+  {
     name: "ScrollableArea",
     file: "ScrollableArea.ts",
     lookProps: "ScrollableAreaLookProps",
