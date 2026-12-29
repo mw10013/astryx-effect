@@ -211,7 +211,9 @@ describe("Chart WebGL", () => {
   it("waits for positive plot area before acquiring WebGL", async () => {
     const page = await newPage({ viewport: { width: 60, height: 700 } });
     await page.goto("/");
-    await page.getByRole("img", { name: "Service load" }).waitFor();
+    await page
+      .getByRole("img", { name: "Service load" })
+      .waitFor({ state: "attached" });
     await page.evaluate(
       () =>
         new Promise((resolve) => {

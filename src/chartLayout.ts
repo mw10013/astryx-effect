@@ -1445,11 +1445,6 @@ export const pickPoint = (
     : { index: picked.index, series: picked.series, mode: "point" };
 };
 
-/**
- * The points the keyboard steps through, in order: in point mode each dot the
- * pointer can pick, by x and then paint order, and otherwise each hover
- * column's point, left to right.
- */
 export const chartCells = (plot: Layout) =>
   plot.series.flatMap((series, index) =>
     series._tag === "heatmapGL"
@@ -1457,6 +1452,11 @@ export const chartCells = (plot: Layout) =>
       : [],
   );
 
+/**
+ * The points the keyboard steps through, in order: in point mode each dot the
+ * pointer can pick, by x and then paint order; a heatmap's cells, row by row;
+ * and otherwise each hover column's point, left to right.
+ */
 export const chartTargets = (
   plot: Layout,
   dots = eligibleDots(plot),
