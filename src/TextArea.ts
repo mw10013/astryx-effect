@@ -23,6 +23,7 @@ import {
   typographyVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
+import * as Iterable from "effect/Iterable";
 import type * as Html from "effect/ui/html/Html";
 import type * as Field from "effect/ui/kit/Field";
 
@@ -35,15 +36,25 @@ import {
   withTextEntry,
   wrapperStyles,
 } from "./fieldParts.ts";
+import type { Glyph } from "./glyph.ts";
+import { Icon } from "./Icon.ts";
+import type { IconName } from "./icons.ts";
 import {
   elementOf,
   type OmittedProps,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { LOCALE } from "./locale.ts";
 import { Spinner } from "./Spinner.ts";
+import { VisuallyHidden } from "./VisuallyHidden.ts";
 
 export type TextAreaSize = "sm" | "md" | "lg";
+
+const GRAPHEMES = new Intl.Segmenter(LOCALE, { granularity: "grapheme" });
+const NUMBER = new Intl.NumberFormat(LOCALE);
+const COUNTER_SPACE = spacingVars["--spacing-7"];
+const COUNTER_TEXT_END = `calc(var(--_textarea-inline-padding) + ${spacingVars["--spacing-2"]})`;
 
 const COARSE = "@media (pointer: coarse)";
 // iOS WebKit alone implements `-webkit-touch-callout`, so the 16px floor
@@ -103,6 +114,51 @@ const styles = stylex.create({
   textareaWithStatus: {
     paddingInlineEnd: `calc(var(--_textarea-inline-padding) + ${spacingVars["--spacing-6"]})`,
   },
+  textareaWithStartIcon: {
+    paddingInlineStart: `calc(var(--_textarea-inline-padding) + ${spacingVars["--spacing-6"]})`,
+  },
+  textareaWithCounter: {
+    paddingBottom: COUNTER_SPACE,
+    scrollPaddingBlockEnd: COUNTER_SPACE,
+    paddingInlineEnd: COUNTER_TEXT_END,
+  },
+  wrapperWithCounter: {
+    "::before": {
+      content: '""',
+      position: "absolute",
+      insetInlineStart: 0,
+      insetInlineEnd: COUNTER_TEXT_END,
+      bottom: 0,
+      boxSizing: "content-box",
+      height: COUNTER_SPACE,
+      paddingBlockEnd: "inherit",
+      backgroundColor: "inherit",
+      borderEndStartRadius: "inherit",
+    },
+  },
+  startIcon: {
+    position: "absolute",
+    top: spacingVars["--spacing-2"],
+    insetInlineStart: "var(--_textarea-inline-padding)",
+    pointerEvents: "none",
+    display: "flex",
+  },
+  counter: {
+    position: "absolute",
+    bottom: spacingVars["--spacing-1"],
+    insetInlineEnd: COUNTER_TEXT_END,
+    pointerEvents: "none",
+    display: "flex",
+    alignItems: "center",
+    gap: spacingVars["--spacing-1"],
+    fontFamily: typographyVars["--font-family-body"],
+    fontSize: typeScaleVars["--text-supporting-size"],
+    lineHeight: typeScaleVars["--text-supporting-leading"],
+    color: colorVars["--color-text-secondary"],
+  },
+  counterError: {
+    color: colorVars["--color-text-error"],
+  },
   endSlot: {
     position: "absolute",
     top: spacingVars["--spacing-2"],
@@ -137,6 +193,8 @@ export interface TextAreaLookProps extends FieldLookProps, TextEntryLookProps {
   readonly placeholder?: string | undefined;
   /** The native `rows`, 3 by default. */
   readonly rows?: number | undefined;
+  readonly startIcon?: Glyph | IconName | undefined;
+  readonly maxLength?: number | undefined;
   /** The native `maxlength`, in UTF-16 code units. */
   readonly htmlMaxLength?: number | undefined;
   /** The native `spellcheck`; left out, the browser decides. */
@@ -192,11 +250,6 @@ export const TextAreaOmittedProps = {
     reason:
       "An async handler whose promise drives the pending state; `onUpdate` sends a message.",
   },
-  maxLength: {
-    rule: "out-of-scope",
-    reason:
-      "The character counter and its live announcements; `htmlMaxLength` caps the text.",
-  },
   onPaste: {
     rule: "kit-owns-it",
     reason: "A paste handler goes on the caller's `element`.",
@@ -212,10 +265,6 @@ export const TextAreaOmittedProps = {
   ref: {
     rule: "react-runtime",
     reason: "A React ref; `Html.ref` goes on the caller's `element`.",
-  },
-  startIcon: {
-    rule: "out-of-scope",
-    reason: "The icon inside the field, before the text.",
   },
   containerClassName: {
     rule: "kit-owns-it",
@@ -245,6 +294,16 @@ const flag = (on: boolean) => (on ? "" : undefined);
  */
 export const TextArea = <M>(h: Html.H<M>, props: TextAreaProps<M>) => {
   const areaSize = props.size ?? "md";
+  const { maxLength } = props;
+  const count =
+    maxLength === undefined
+      ? 0
+      : Iterable.size(GRAPHEMES.segment(props.props.value));
+  const counterId =
+    maxLength === undefined
+      ? undefined
+      : h.id("text-area-counter", props.key ?? props.label);
+  const over = maxLength !== undefined && count > maxLength;
   const isReadOnly = props.isReadOnly === true;
   return TextField(h, {
     id: "text-area",
@@ -262,7 +321,7 @@ export const TextArea = <M>(h: Html.H<M>, props: TextAreaProps<M>) => {
       describedBy,
     }) => {
       const hasIcon = status !== undefined && isAttached;
-      const textarea = control(
+      const field = control(
         withTextEntry(
           withStyleX(
             withThemeProps(
@@ -275,6 +334,8 @@ export const TextArea = <M>(h: Html.H<M>, props: TextAreaProps<M>) => {
               styles.textareaStretch,
               sizeStyles[areaSize],
               isDisabled && styles.textareaDisabled,
+              props.startIcon !== undefined && styles.textareaWithStartIcon,
+              maxLength !== undefined && styles.textareaWithCounter,
               (hasIcon || props.isLoading) && styles.textareaWithStatus,
               hasIcon && props.isLoading && styles.textareaWithBusyStatus,
             ],
@@ -290,8 +351,13 @@ export const TextArea = <M>(h: Html.H<M>, props: TextAreaProps<M>) => {
           .attr("readonly", flag(isReadOnly))
           .attr("aria-busy", props.isLoading ? "true" : undefined)
           .attr("required", flag(isRequired))
-          .attr("aria-describedby", describedBy),
+          .attr(
+            "aria-describedby",
+            [describedBy, counterId].filter(Boolean).join(" ") || undefined,
+          ),
       ).value(props.props.value);
+      const textarea =
+        over && !isDisabled ? field.attr("aria-invalid", "true") : field;
       return withStyleX(
         withThemeProps(elementOf(h, "div"), "text-area", {
           size: areaSize,
@@ -304,11 +370,16 @@ export const TextArea = <M>(h: Html.H<M>, props: TextAreaProps<M>) => {
           wrapperStyles.textField,
           styles.wrapper,
           styles.stretch,
+          maxLength !== undefined && styles.wrapperWithCounter,
           isDisabled && wrapperStyles.disabled,
           statusBoxStyles(status, isDisabled),
           props.controlXstyle,
         ],
       ).children(
+        props.startIcon !== undefined &&
+          withStyleX(elementOf(h, "span"), styles.startIcon).children(
+            Icon(h, { icon: props.startIcon, size: "sm", color: "secondary" }),
+          ),
         props.onUpdate === undefined
           ? textarea
           : textarea.on("input", props.onUpdate),
@@ -318,6 +389,26 @@ export const TextArea = <M>(h: Html.H<M>, props: TextAreaProps<M>) => {
               Spinner(h, { size: "sm" }).attr("aria-hidden", "true"),
             attachedStatusIcon(h, status, isAttached),
           ),
+        maxLength !== undefined &&
+          withStyleX(
+            withThemeProps(elementOf(h, "div"), "text-area-counter", {}),
+            [styles.counter, over && styles.counterError],
+          )
+            .attr("id", counterId)
+            .children(
+              over && Icon(h, { icon: "warning", size: "sm" }),
+              `${NUMBER.format(count)}/${NUMBER.format(maxLength)}`,
+            ),
+        maxLength !== undefined &&
+          VisuallyHidden(h)
+            .attr("role", "status")
+            .children(
+              over
+                ? "Character limit exceeded"
+                : count >= maxLength * 0.8
+                  ? "Near the character limit"
+                  : "",
+            ),
       );
     },
   });

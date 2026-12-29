@@ -11,8 +11,9 @@
  * check, with `props.invalid` and `error`. The clear button sends the same
  * `Picked`, with null.
  *
- * Left out: a click or ArrowDown in the input opening the popover; the
- * popover's hidden close button; the bottom sheet and the native picker under
+ * ArrowDown opens the calendar and moves focus to a day. Pointer presses in
+ * the input keep the caret there for editing.
+ * Left out: the popover's hidden close button; the bottom sheet and the native picker under
  * a finger; calendar systems other than Gregorian; `statusVariant:
  * 'tooltip'`, which hides the status message behind hover and focus; use
  * `attached` or `detached` (#146).
@@ -98,6 +99,11 @@ const styles = stylex.create({
     minWidth: 180,
   },
 });
+
+export const pickerButtonStyles = [
+  focusOutlineStyles.focusVisible,
+  styles.iconButton,
+] as const;
 
 const {
   open: _open,
@@ -192,7 +198,18 @@ export const HeldDateInput = Html.component({
       },
       parts: (picker) => ({
         ...picker,
-        input: p.part(picker.input, (b) => b.ref(Input)),
+        input: p.part(picker.input, (b) => {
+          const input = b.ref(Input);
+          if (picker.disabled || picker.open) return input;
+          return input.on(
+            "keydown",
+            ({ key, composing, ctrl, meta, shift }) =>
+              key === "ArrowDown" && !composing && !ctrl && !meta && !shift
+                ? DateInputMessage.RequestedOpenDateInput()
+                : undefined,
+            { preventDefault: true },
+          );
+        }),
         clear: p.part("button", (b) =>
           b
             .attr("tabindex", "-1")
@@ -344,8 +361,7 @@ export const dateSegment = <M>(
     .attr("id", options.anchor)
     .children(
       withStyleX(picker.trigger(elementOf(h, "button")), [
-        focusOutlineStyles.focusVisible,
-        styles.iconButton,
+        pickerButtonStyles,
         isOff && styles.iconButtonDisabled,
       ])
         .attr("aria-label", picker.open ? "Close calendar" : "Open calendar")

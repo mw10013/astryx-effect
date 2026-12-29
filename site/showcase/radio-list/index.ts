@@ -9,7 +9,7 @@ export const showcase: ShowcasePage = {
       id: "plan",
       title: "Pick one",
       description:
-        "A click on a radio or its row's text, or the arrow keys, picks it; a disabled row is skipped.",
+        "Click a plan or use the arrow keys to pick it. With isClearable, click the selected plan or press Space on it to clear it.",
       file: "RadioListPlan",
     },
     {

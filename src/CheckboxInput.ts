@@ -8,10 +8,9 @@
  * The behavior is the kit's, as `effect/ui/kit/Checkbox` and
  * `effect/ui/kit/Field` document it.
  *
- * Left out: the touch presentation (the
- * hit band, the press paint, the long-press hold); a click on the description
- * toggling the box; the disabled message's tooltip, which is a `title` on the
- * row instead.
+ * Left out: the touch presentation (the hit band, the press paint, the
+ * long-press hold); the disabled message's tooltip, which is a `title` on
+ * the row instead.
  */
 
 import {

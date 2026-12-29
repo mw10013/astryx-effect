@@ -17,7 +17,7 @@
 
       const Message = UiSchema.TaggedEnum({
         Picked: { names: Schema.Array(Schema.String) },
-        Rejected: { names: Schema.Array(Schema.String) },
+        Rejected: { names: Schema.Array(Schema.String), reason: Schema.String },
         Cleared: {},
       });
 
@@ -32,9 +32,12 @@
         init: () => ({ names: [], error: null }),
         update: {
           Picked: ($, { names }) => ({ names, error: null }),
-          Rejected: ($, { names }) =>
+          Rejected: ($, { names, reason }) =>
             $.evolve({
-              error: () => `${names.join(", ")} is not an accepted file type`,
+              error: () =>
+                reason === "too-many-files"
+                  ? `Too many files: ${names.join(", ")}`
+                  : `${names.join(", ")} is not an accepted file type`,
             }),
           Cleared: () => ({ names: [], error: null }),
         },
@@ -42,14 +45,18 @@
           const onEmit = {
             Picked: ({ files }) =>
               Message.Picked({ names: files.map((file) => file.name) }),
-            Rejected: ({ files }) =>
-              Message.Rejected({ names: files.map((file) => file.name) }),
+            Rejected: ({ files, reason }) =>
+              Message.Rejected({
+                reason,
+                names: files.map((file) => file.name),
+              }),
           };
           return h.div.style({ width: "320px" }).children(
             FileInput(h, {
               key: "pdfs",
               label: "Documents",
               mode: "dropzone",
+              maxFiles: 2,
               props: {
                 accept: [".pdf"],
                 multiple: true,

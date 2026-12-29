@@ -42,6 +42,25 @@ export const cases: readonly Case[] = [
     width: W,
     node: textArea({ isLoading: true }),
   },
+  {
+    id: "text-area-start-icon",
+    width: W,
+    node: textArea({ startIcon: "info" }),
+  },
+  {
+    id: "text-area-counter",
+    width: W,
+    node: textArea({ maxLength: 2000, size: "lg" }),
+  },
+  {
+    id: "text-area-counter-over",
+    width: W,
+    node: textArea({
+      maxLength: 5,
+      startIcon: "info",
+      status: { type: "warning", message: "Check the length" },
+    }),
+  },
   ...TEXT_AREA_SIZES.map((size) => ({
     id: `text-area-size-${size}`,
     width: W,

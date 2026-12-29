@@ -11,6 +11,7 @@ describe("TimeInput", () => {
     const output = page.locator("output");
     await output.waitFor();
     const input = page.getByRole("textbox", { name: "Start time" });
+    await page.locator("input[autofocus]:focus").waitFor();
     assert.strictEqual(await output.textContent(), "time=09:00");
     assert.strictEqual(await input.inputValue(), "9:00 AM");
 

@@ -9,7 +9,7 @@ export const showcase: ShowcasePage = {
       id: "meeting",
       title: "Controlled, with opening hours",
       description:
-        "The field commits any time you type. The app keeps it, checks it against 8 AM to 6 PM, and shows its own error.",
+        "hasAutoFocus requests focus when the field appears. The app checks the committed time against its opening hours, 8 AM to 6 PM.",
       file: "TimeInputMeeting",
     },
     {

@@ -3,13 +3,13 @@ import type { ShowcasePage } from "#site/showcase.ts";
 export const showcase: ShowcasePage = {
   name: "DateTimeInput",
   description:
-    "A labelled date and time field whose value lives in your model: pick or type the day, and type the time. Your app joins the two.",
+    "A labelled date and time field whose value lives in your model: pick or type the day, and type or pick a time. Your app joins the two.",
   examples: [
     {
       id: "meeting",
       title: "Controlled, joined by the app",
       description:
-        "The field hands over a day and a time, and the app's update joins them into one start. The app also checks the time against 8 AM to 6 PM, and shows its own error.",
+        "Open the clock for half-hour options with timeOptionInterval, or type any time. The app joins the day and time and checks that the meeting starts between 8 AM and 6 PM.",
       file: "DateTimeInputMeeting",
     },
     {

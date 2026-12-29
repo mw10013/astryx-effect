@@ -47,6 +47,11 @@
             DateTimeInput(h, {
               label: "Starts",
               hasClear: true,
+              timeOptionInterval: new URLSearchParams(location.search).has(
+                "options",
+              )
+                ? 30
+                : undefined,
               width: 480,
               props: {
                 date: {

@@ -27,8 +27,8 @@
  * A control handed its `InputGroup` as `inputGroup` draws no field: the
  * group's field is its field, and the control draws only its box.
  *
- * Left out: the message box's entry animation; a click on the wrapper or the
- * description focusing the control.
+ * Left out: the message box's entry animation; a click on the wrapper
+ * focusing the control.
  */
 
 import {
@@ -518,6 +518,8 @@ const labelStyles = stylex.create({
     lineHeight: typeScaleVars["--text-supporting-leading"],
     color: colorVars["--color-text-secondary"],
   },
+  descriptionTarget: { position: "relative" },
+  descriptionLabel: { position: "absolute", inset: 0, cursor: "pointer" },
   description: {
     fontFamily: typographyVars["--font-family-body"],
     fontSize: typeScaleVars["--text-supporting-size"],
@@ -770,30 +772,43 @@ export const fieldLabel = <M>(
             xstyle: isLabelHidden ? labelStyles.infoTipHidden : undefined,
           }),
         );
-  return look.description === undefined
-    ? label
-    : withStyleX(elementOf(h, "div"), [
-        labelStyles.labelGroup,
-        options.groupXstyle,
-        isLabelHidden && labelStyles.labelGroupHidden,
-      ]).children(
-        label,
-        field
-          .description(
-            isLabelHidden
-              ? withStyleX(elementOf(h, "span"), [
-                  labelStyles.description,
-                  options.descriptionXstyle,
-                  visuallyHiddenStyles.visuallyHidden,
-                ])
-              : Text(h, {
-                  type: "supporting",
-                  xstyle: options.descriptionXstyle,
-                }),
-          )
-          .attrs(overrideId(options.descriptionId))
-          .children(look.description),
-      );
+  if (look.description === undefined) return label;
+  const target =
+    !options.isDisabled && !isLabelHidden && options.element.tag === "label"
+      ? View.build(options.element, []).attrs["for"]
+      : undefined;
+  return withStyleX(elementOf(h, "div"), [
+    labelStyles.labelGroup,
+    options.groupXstyle,
+    isLabelHidden && labelStyles.labelGroupHidden,
+  ]).children(
+    label,
+    field
+      .description(
+        isLabelHidden
+          ? withStyleX(elementOf(h, "span"), [
+              labelStyles.description,
+              options.descriptionXstyle,
+              visuallyHiddenStyles.visuallyHidden,
+            ])
+          : Text(h, {
+              type: "supporting",
+              xstyle: [
+                options.descriptionXstyle,
+                target !== undefined && labelStyles.descriptionTarget,
+              ],
+            }),
+      )
+      .attrs(overrideId(options.descriptionId))
+      .children(
+        look.description,
+        // A second label with text would also name the control.
+        target !== undefined &&
+          withStyleX(elementOf(h, "label"), labelStyles.descriptionLabel).attrs(
+            { for: target, "aria-hidden": "true" },
+          ),
+      ),
+  );
 };
 
 export const statusBox = <M>(

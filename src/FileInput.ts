@@ -28,7 +28,8 @@ import {
   typographyVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
-import type * as Html from "effect/ui/html/Html";
+import * as Schema from "effect/Schema";
+import * as Html from "effect/ui/html/Html";
 import type * as Field from "effect/ui/kit/Field";
 import * as KitFileDrop from "effect/ui/kit/FileDrop";
 import type * as View from "effect/ui/View";
@@ -250,6 +251,7 @@ export interface FileInputLookProps extends FieldLookProps {
   readonly size?: FileInputSize | undefined;
   /** Shown while no file is chosen; "Choose file" or "Choose files". */
   readonly placeholder?: string | undefined;
+  readonly maxFiles?: number | undefined;
   /** Draws a spinner and turns picking off, as an upload runs. */
   readonly isLoading?: boolean | undefined;
 }
@@ -294,11 +296,6 @@ export const FileInputOmittedProps = {
     reason: "`FileDrop`'s `props.multiple`.",
   },
   maxSize: { rule: "kit-owns-it", reason: "`FileDrop`'s `props.maxSize`." },
-  maxFiles: {
-    rule: "out-of-scope",
-    reason:
-      "The kit has no count limit; the caller's `Picked` handler caps it.",
-  },
   isDisabled: {
     rule: "kit-owns-it",
     reason: "`FileDrop`'s and `Field`'s `props.disabled`.",
@@ -320,6 +317,49 @@ export const FileInputOmittedProps = {
     reason: "`controlXstyle` takes StyleX styles.",
   },
 } satisfies OmittedProps;
+
+const FileBatch = Html.component({
+  name: "AstryxFileBatch",
+  props: Schema.Struct({
+    ...KitFileDrop.FileDropProps.fields,
+    maxFiles: Schema.optional(Schema.Number),
+  }),
+  model: Schema.Null,
+  message: KitFileDrop.FileDropEvents,
+  events: KitFileDrop.FileDropEvents,
+  restore: false,
+}).make({
+  init: () => null,
+  update: ($, event) => {
+    const { maxFiles, multiple } = $.props;
+    if (
+      event._tag === "Rejected" ||
+      !multiple ||
+      maxFiles === undefined ||
+      event.files.length <= maxFiles
+    )
+      return $.emit(event);
+    const limit = Math.max(0, Math.trunc(maxFiles));
+    const rejected = KitFileDrop.FileDropEvents.Rejected({
+      reason: "too-many-files",
+      files: event.files.slice(limit),
+    });
+    return limit === 0
+      ? $.emit(rejected)
+      : $.emit(
+          KitFileDrop.FileDropEvents.Picked({
+            files: event.files.slice(0, limit),
+          }),
+          rejected,
+        );
+  },
+  parts: (p) =>
+    p.child(KitFileDrop.FileDrop, {
+      props: p.props,
+      onEmit: (event) => event,
+      parts: (parts) => parts,
+    }),
+});
 
 const FileInputFocus = makeClearFocus("AstryxFileInput");
 
@@ -354,8 +394,12 @@ export const FileInput = <M>(h: Html.H<M>, props: FileInputProps<M>) => {
         error: props.error,
         describesRequired: true,
         control: ({ control, status, isAttached, isDisabled, describedBy }) =>
-          KitFileDrop.FileDrop(h, {
-            props: { ...props.props, disabled: isDisabled || isLoading },
+          FileBatch(h, {
+            props: {
+              ...props.props,
+              maxFiles: props.maxFiles,
+              disabled: isDisabled || isLoading,
+            },
             onEmit: props.onEmit,
             view: (fileDrop) => {
               const statusIcon = attachedStatusIcon(h, status, isAttached);
