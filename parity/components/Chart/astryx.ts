@@ -1,6 +1,7 @@
 import * as Match from "effect/Match";
 import { createElement, Fragment, lazy, Suspense } from "react";
 
+import type { ChartProps } from "#astryx-effect/Chart.ts";
 import { seriesColors } from "#astryx-effect/chartColors.ts";
 import type { ValueFormat } from "#astryx-effect/chartFormat.ts";
 import { isPrimaryMark, type Mark } from "#astryx-effect/chartMarks.ts";
@@ -90,7 +91,11 @@ const AstryxChart = lazy(async () => {
    * definition made for the mark it names in the same array, so Astryx links
    * the two by identity as its own callers do.
    */
-  const defsOf = (series: readonly Mark[]) => {
+  const defsOf = (
+    series: readonly Mark[],
+    data: ChartProps["data"],
+    xKey: string,
+  ) => {
     // Astryx reads its palette from the theme object, which the marker page
     // leaves out, so there each series takes its slot's variable.
     const palette = seriesColors(
@@ -101,7 +106,30 @@ const AstryxChart = lazy(async () => {
       if (!isPrimaryMark(mark)) return undefined;
       const color = ICONS === "marker" ? palette[slot] : mark.color;
       slot += 1;
-      const { _tag, key, formatValue, ...options } = mark;
+      const { key } = mark;
+      if (mark._tag === "heatmapGL")
+        return charts.heatmapGL({ ...mark, valueKey: key });
+      if (mark._tag === "streamGL")
+        return charts.streamGL({
+          ...mark,
+          color,
+          handleRef: (
+            handle: {
+              push: (x: number, y: number) => void;
+              clear: () => void;
+            } | null,
+          ) => {
+            if (handle === null) return;
+            handle.clear();
+            for (const row of data) {
+              const x = row[xKey];
+              const y = row[key];
+              if (typeof x === "number" && typeof y === "number")
+                handle.push(x, y);
+            }
+          },
+        });
+      const { _tag, formatValue, ...options } = mark;
       return charts[_tag](key, {
         ...options,
         color,
@@ -136,7 +164,7 @@ const AstryxChart = lazy(async () => {
       return createElement(charts.Chart, {
         ...props,
         formatXValue: formatOf(formatXValue),
-        series: defsOf(series),
+        series: defsOf(series, props.data, props.xKey),
         grid:
           grid === undefined
             ? undefined

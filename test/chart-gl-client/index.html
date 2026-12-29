@@ -1,0 +1,145 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>WebGL charts</title>
+    <style>
+      :root {
+        --plot-dot: #ed210a;
+      }
+      [data-theme="dark"] {
+        --plot-dot: #18b450;
+      }
+      [data-astryx-theme="alternate"] {
+        --plot-dot: #2159eb;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import "@astryxdesign/core/astryx.css";
+      import { Chart } from "../../src/Chart.ts";
+      import {
+        dotGL,
+        dotGLInteractive,
+        heatmapGL,
+        streamGL,
+      } from "../../src/chartMarks.ts";
+      import { mount } from "../mount.ts";
+
+      const Message = UiSchema.TaggedEnum({
+        Toggle: {},
+        AddSample: {},
+        PressedPoint: { x: Schema.Number },
+      });
+      const data = [
+        { x: 0, load: 5 },
+        { x: 1, load: 5 },
+        { x: 2, load: 5 },
+      ];
+      const ChartGL = Html.component({
+        name: "ChartGLFixture",
+        model: Schema.Struct({
+          shown: Schema.Boolean,
+          pressed: Schema.Number,
+          sample: Schema.Number,
+        }),
+        message: Message,
+      }).make({
+        init: () => ({ shown: true, pressed: -1, sample: 5 }),
+        update: {
+          Toggle: ($) => $.evolve({ shown: (shown) => !shown }),
+          AddSample: ($) => $.evolve({ sample: () => 8 }),
+          PressedPoint: ($, { x }) => $.evolve({ pressed: () => x }),
+        },
+        view: (h, model) =>
+          h.div.children(
+            h.button.on("click", Message.Toggle()).children("Toggle charts"),
+            h.button.on("click", Message.AddSample()).children("Add sample"),
+            h.output.children(String(model.pressed)),
+            model.shown
+              ? h.div.id("charts").children(
+                  Chart(h, {
+                    key: "dots",
+                    props: {
+                      title: "Service load",
+                      xKey: "x",
+                      data,
+                      height: 130,
+                      xDomain: [-1, 3],
+                      yDomain: [0, 10],
+                      isPointPressable: true,
+                      series: [
+                        dotGLInteractive("load", {
+                          color: "var(--plot-dot)",
+                          size: 16,
+                          opacity: 1,
+                        }),
+                        dotGL("load", { size: 4, opacity: 0 }),
+                      ],
+                    },
+                    onEmit: {
+                      ChangedActive: () => undefined,
+                      PressedPoint: ({ x }) =>
+                        typeof x === "number"
+                          ? Message.PressedPoint({ x })
+                          : undefined,
+                    },
+                  }),
+                  Chart(h, {
+                    key: "heatmap",
+                    props: {
+                      title: "Incidents",
+                      xKey: "day",
+                      height: 130,
+                      data: [
+                        { day: "Mon", team: "API", count: 0 },
+                        { day: "Tue", team: "API", count: 10 },
+                        { day: "Mon", team: "Web", count: 10 },
+                        { day: "Tue", team: "Web", count: 0 },
+                      ],
+                      axes: [{ position: "bottom" }, { position: "left" }],
+                      series: [
+                        heatmapGL({
+                          xKey: "day",
+                          yKey: "team",
+                          valueKey: "count",
+                          colorRange: ["#f00000", "#0000f0"],
+                        }),
+                      ],
+                    },
+                  }),
+                  Chart(h, {
+                    key: "stream",
+                    props: {
+                      title: "Streaming load",
+                      xKey: "x",
+                      height: 130,
+                      xDomain: [0, 2],
+                      yDomain: [0, 10],
+                      data: [...data.slice(0, 2), { x: 2, load: model.sample }],
+                      series: [
+                        streamGL({
+                          key: "load",
+                          bufferSize: 2,
+                          lineWidth: 6,
+                          color: "#ff00ff",
+                        }),
+                      ],
+                    },
+                  }),
+                )
+              : undefined,
+          ),
+      });
+
+      mount(ChartGL);
+    </script>
+  </body>
+</html>

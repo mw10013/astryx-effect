@@ -25,9 +25,6 @@
  * The inset of an edge with category labels grows to hold them, as in
  * `labelRoom.ts`. Its store exists because Astryx's axes render after the
  * chart lays out; here the layout plans the labels itself.
- *
- * Left out: the categorical y band scale (`yBandKey`), which only the
- * heatmap uses.
  */
 
 import { colorVars } from "@astryxdesign/core/theme/tokens.stylex";
@@ -49,6 +46,7 @@ import * as Schema from "effect/Schema";
 import type { ChartAxisProps } from "./ChartAxis.ts";
 import { DEFAULT_SERIES_COLOR, seriesColors } from "./chartColors.ts";
 import { formatValueText } from "./chartFormat.ts";
+import { type HeatmapCell, heatmapCells } from "./chartGLGeometry.ts";
 import { safeTickCount } from "./ChartGrid.ts";
 import {
   type CategoryLabelPlan,
@@ -61,13 +59,17 @@ import {
   type BandMark,
   type BarMark,
   type Curve,
+  type DotGLInteractiveMark,
+  type DotGLMark,
   type DotMark,
   type ErrorBarMark,
+  type HeatmapGLMark,
   isPrimaryMark,
   type LineMark,
   type Mark,
   type PrimaryMark,
   type ReferenceLineMark,
+  type StreamGLMark,
   type UtilityMark,
 } from "./chartMarks.ts";
 
@@ -234,10 +236,24 @@ export type SeriesLayout =
     }
   | {
       readonly _tag: "dot";
-      readonly mark: DotMark;
+      readonly mark: DotMark | DotGLMark | DotGLInteractiveMark;
       readonly points: readonly ChartPoint[];
       readonly color: string;
       readonly radius: number;
+    }
+  | {
+      readonly _tag: "heatmapGL";
+      readonly mark: HeatmapGLMark;
+      readonly points: readonly ChartPoint[];
+      readonly color: string;
+      readonly cells: readonly HeatmapCell[];
+    }
+  | {
+      readonly _tag: "streamGL";
+      readonly mark: StreamGLMark;
+      readonly points: readonly ChartPoint[];
+      readonly color: string;
+      readonly firstSample: number;
     }
   | {
       readonly _tag: "referenceLine";
@@ -293,6 +309,7 @@ export interface Layout {
   readonly plotHeight: number;
   readonly x: XScale;
   readonly y: LinearScale;
+  readonly yBand?: BandScale;
   readonly series: readonly SeriesLayout[];
   readonly labelMetrics: LabelMetrics;
   readonly labelPlans: ReadonlyMap<ChartAxisProps, CategoryLabelPlan>;
@@ -505,8 +522,13 @@ const isStackable = (
 const stackOf = (mark: Mark) =>
   isStackable(mark) && mark.stack !== "" ? mark.stack : undefined;
 
-const dotRadius = (mark: DotMark) =>
-  Math.max(0, finiteOr(mark.radius ?? DEFAULT_DOT_RADIUS, DEFAULT_DOT_RADIUS));
+const dotRadius = (mark: DotMark | DotGLMark | DotGLInteractiveMark) =>
+  mark._tag === "dot"
+    ? Math.max(
+        0,
+        finiteOr(mark.radius ?? DEFAULT_DOT_RADIUS, DEFAULT_DOT_RADIUS),
+      )
+    : Math.max(0, finiteOr(mark.size ?? 6, 6)) / 2;
 
 /** How far a mark draws past its x, so the linear range insets by it. */
 const xOverhang = (mark: Mark) => {
@@ -549,6 +571,7 @@ const dataKeysOf = (mark: Mark): readonly string[] => {
   if (mark._tag === "referenceLine") return [];
   if (mark._tag === "errorBar") return [mark.high, mark.low];
   if (mark._tag === "band") return [mark.upper, mark.lower];
+  if (mark._tag === "heatmapGL") return [];
   return [mark.key];
 };
 
@@ -556,8 +579,10 @@ const xScaleOf = (
   input: LayoutInput,
   plotWidth: number,
   isMeasured: boolean,
+  heatmap: HeatmapGLMark | undefined,
 ): XScale => {
-  const values = input.data.map((row) => row[input.xKey]);
+  const values = input.data.map((row) => row[heatmap?.xKey ?? input.xKey]);
+  if (heatmap !== undefined) return bandScale(values.map(String), plotWidth, 0);
   const isNumeric =
     values.length > 0 && values.every((value) => typeof value === "number");
   const isCategorical = values.some(
@@ -912,11 +937,15 @@ export const layout = (
     axes.some(({ position }) => position === edge)
       ? Math.max(margin[edge], height * HORIZONTAL_EDGE_SHARE)
       : margin[edge];
-  const alignedAxis = alignedAxisOf(
-    input,
-    domain,
-    height - roomCap("top") - roomCap("bottom"),
-  );
+  const heatmap = series.find((mark) => mark._tag === "heatmapGL");
+  const alignedAxis =
+    heatmap === undefined
+      ? alignedAxisOf(
+          input,
+          domain,
+          height - roomCap("top") - roomCap("bottom"),
+        )
+      : undefined;
   if (alignedAxis !== undefined && leftAxisWidth !== null && width !== null) {
     margin.left = Math.min(
       leftAxisWidth,
@@ -927,7 +956,7 @@ export const layout = (
     width === null
       ? 1
       : Math.max(0, finiteOr(width - margin.left - margin.right, 0));
-  const x = xScaleOf(input, plotWidth, width !== null);
+  const x = xScaleOf(input, plotWidth, width !== null, heatmap);
 
   const labelPlans = new Map<ChartAxisProps, CategoryLabelPlan>();
   if (x._tag === "band" && width !== null)
@@ -958,6 +987,14 @@ export const layout = (
     finiteOr(height - margin.top - margin.bottom, 0),
   );
   const y = linearScale(domain, [plotHeight, 0]);
+  const yBand =
+    heatmap === undefined
+      ? undefined
+      : bandScale(
+          data.map((row) => String(row[heatmap.yKey])),
+          plotHeight,
+          0,
+        );
 
   const layers = new Map<string, readonly (readonly [number, number])[]>();
   for (const keys of stacks.values())
@@ -1069,6 +1106,33 @@ export const layout = (
             : [],
       };
     }
+    if (mark._tag === "heatmapGL") {
+      return {
+        _tag: "heatmapGL",
+        mark,
+        color,
+        points: [],
+        cells:
+          x._tag === "band" && yBand !== undefined
+            ? heatmapCells(data, mark, x, yBand)
+            : [],
+      };
+    }
+    if (mark._tag === "streamGL") {
+      const firstSample = Math.max(
+        0,
+        data.length -
+          Math.max(0, Math.floor(finiteOr(mark.bufferSize ?? 500, 500))),
+      );
+      const points =
+        x._tag === "linear"
+          ? pointsOf(mark, (row) => {
+              const value = row[xKey];
+              return isFiniteNumber(value) ? x.at(value) : Number.NaN;
+            })
+          : [];
+      return { _tag: "streamGL", mark, color, firstSample, points };
+    }
     const points = pointsOf(mark, xAtRow);
     const radius = dotRadius(mark);
     return {
@@ -1077,7 +1141,9 @@ export const layout = (
       color,
       radius,
       points:
-        mark.dodge === true && width !== null ? dodge(points, radius) : points,
+        mark._tag === "dot" && mark.dodge === true && width !== null
+          ? dodge(points, radius)
+          : points,
     };
   };
 
@@ -1153,6 +1219,7 @@ export const layout = (
     plotHeight,
     x,
     y,
+    ...(yBand === undefined ? {} : { yBand }),
     labelMetrics: metrics,
     labelPlans,
     alignedAxis,
@@ -1206,7 +1273,11 @@ export interface HoverColumn {
 export const hoverColumns = (plot: Layout): readonly HoverColumn[] => {
   const hits = plot.series
     .flatMap((series, s) =>
-      series.points.map((point, index) => ({ index, series: s, x: point.x })),
+      series.points.flatMap((point, index) =>
+        series._tag === "streamGL" && index < series.firstSample
+          ? []
+          : [{ index, series: s, x: point.x }],
+      ),
     )
     .filter((hit) => Number.isFinite(hit.x))
     .toSorted((a, b) => a.x - b.x);

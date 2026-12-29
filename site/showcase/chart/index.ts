@@ -41,6 +41,27 @@ export const showcase: ShowcasePage = {
       file: "ChartDots",
     },
     {
+      id: "webgl-scatter",
+      title: "WebGL scatter plot",
+      description:
+        "`dotGL` draws a series on the GPU. `dotGLInteractive` also enables the chart's tooltip by default. Hover a point or focus the chart and use the arrow keys to hear its value.",
+      file: "ChartGLScatter",
+    },
+    {
+      id: "webgl-heatmap",
+      title: "WebGL heatmap",
+      description:
+        "`heatmapGL` gives each day and shift a band. A cell's value selects a color between the stops in `colorRange`. The data table includes the day, shift, and counts.",
+      file: "ChartGLHeatmap",
+    },
+    {
+      id: "webgl-stream",
+      title: "WebGL rolling window",
+      description:
+        "`streamGL` draws the last `bufferSize` samples from the chart's data. Add a sample to move the window. The axes stay fixed while the data fits within their explicit domains.",
+      file: "ChartGLStream",
+    },
+    {
       id: "utility-marks",
       title: "Reference lines, error bars and bands",
       description:

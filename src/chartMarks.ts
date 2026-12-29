@@ -3,8 +3,8 @@
 /**
  * Astryx's mark factories, from `@astryxdesign/charts` 0.7.35-canary.gdc97b22
  * `marks/line.tsx`, `marks/area.tsx`, `marks/bar.tsx`, `marks/dot.tsx`,
- * `marks/referenceLine.tsx`, `marks/errorBar.tsx`, `marks/band.tsx` and
- * `marks/follow.ts`, as data. Astryx's `line('revenue')` returns a
+ * the WebGL marks, `marks/referenceLine.tsx`, `marks/errorBar.tsx`,
+ * `marks/band.tsx` and `marks/follow.ts`, as data. Astryx's `line('revenue')` returns a
  * `SeriesDef` that resolves and renders itself; here it returns a tagged
  * struct, and `chartLayout.ts` resolves every mark in one pass. The options
  * keep Astryx's names and defaults, which `chartLayout.ts` applies.
@@ -18,6 +18,8 @@
  * `formatValue` takes a `ValueFormat` from `chartFormat.ts`, where Astryx
  * takes a function. Left out: function-valued `color` (`ColorAccessor`), and
  * the development warnings for a `series` that names no such mark.
+ * `streamGL` receives samples in Chart's `data` prop in place of the React
+ * `handleRef`. Heatmap values are presented in the chart's data table.
  */
 
 import * as Schema from "effect/Schema";
@@ -81,6 +83,48 @@ export const DotMark = Schema.TaggedStruct("dot", {
   formatValue: Schema.optional(ValueFormat),
 });
 export type DotMark = typeof DotMark.Type;
+
+const DotGLFields = {
+  key: Schema.String,
+  color: Schema.optional(ChartColor),
+  size: Schema.optional(Schema.Number),
+  opacity: Schema.optional(Schema.Number),
+  label: Schema.optional(Schema.String),
+  formatValue: Schema.optional(ValueFormat),
+};
+
+export const DotGLMark = Schema.TaggedStruct("dotGL", DotGLFields);
+export type DotGLMark = typeof DotGLMark.Type;
+
+export const DotGLInteractiveMark = Schema.TaggedStruct(
+  "dotGLInteractive",
+  DotGLFields,
+);
+export type DotGLInteractiveMark = typeof DotGLInteractiveMark.Type;
+
+export const HeatmapGLMark = Schema.TaggedStruct("heatmapGL", {
+  key: Schema.String,
+  xKey: Schema.String,
+  yKey: Schema.String,
+  colorRange: Schema.Array(ChartColor),
+  domain: Schema.optional(Schema.Tuple([Schema.Number, Schema.Number])),
+  cellGap: Schema.optional(Schema.Number),
+  color: Schema.optional(ChartColor),
+  label: Schema.optional(Schema.String),
+  formatValue: Schema.optional(ValueFormat),
+});
+export type HeatmapGLMark = typeof HeatmapGLMark.Type;
+
+export const StreamGLMark = Schema.TaggedStruct("streamGL", {
+  key: Schema.String,
+  color: Schema.optional(ChartColor),
+  bufferSize: Schema.optional(Schema.Number),
+  lineWidth: Schema.optional(Schema.Number),
+  opacity: Schema.optional(Schema.Number),
+  label: Schema.optional(Schema.String),
+  formatValue: Schema.optional(ValueFormat),
+});
+export type StreamGLMark = typeof StreamGLMark.Type;
 
 const ReferenceLineStyle = {
   /** Default `var(--color-border-emphasized)`. */
@@ -175,7 +219,16 @@ export const BandMark = Schema.Union([
 export type BandMark = typeof BandMark.Type;
 
 /** A mark that draws a series' values, with a palette slot and a legend item. */
-export const PrimaryMark = Schema.Union([LineMark, AreaMark, BarMark, DotMark]);
+export const PrimaryMark = Schema.Union([
+  LineMark,
+  AreaMark,
+  BarMark,
+  DotMark,
+  DotGLMark,
+  DotGLInteractiveMark,
+  HeatmapGLMark,
+  StreamGLMark,
+]);
 export type PrimaryMark = typeof PrimaryMark.Type;
 
 /** An annotation beside the series: Astryx's `UTILITY_MARK_TYPES`. */
@@ -193,7 +246,11 @@ export const isPrimaryMark = (mark: Mark): mark is PrimaryMark =>
   mark._tag === "line" ||
   mark._tag === "area" ||
   mark._tag === "bar" ||
-  mark._tag === "dot";
+  mark._tag === "dot" ||
+  mark._tag === "dotGL" ||
+  mark._tag === "dotGLInteractive" ||
+  mark._tag === "heatmapGL" ||
+  mark._tag === "streamGL";
 
 type Options<M extends PrimaryMark> = Omit<M, "_tag" | "key">;
 
@@ -231,6 +288,44 @@ export const bar = (key: string, options: Options<BarMark> = {}): BarMark => ({
 /** A dot per row of `key`'s values: Astryx's `dot(dataKey, options)`. */
 export const dot = (key: string, options: Options<DotMark> = {}): DotMark => ({
   _tag: "dot",
+  key,
+  ...options,
+});
+
+/** A WebGL dot per row, sized by diameter in CSS pixels. */
+export const dotGL = (
+  key: string,
+  options: Options<DotGLMark> = {},
+): DotGLMark => ({ _tag: "dotGL", key, ...options });
+
+/** WebGL dots with the chart's point tooltip enabled by default. */
+export const dotGLInteractive = (
+  key: string,
+  options: Options<DotGLInteractiveMark> = {},
+): DotGLInteractiveMark => ({ _tag: "dotGLInteractive", key, ...options });
+
+/** A WebGL cell per row, colored by its `valueKey` against the ramp. */
+export const heatmapGL = ({
+  valueKey,
+  ...options
+}: Omit<Options<HeatmapGLMark>, "color"> & {
+  readonly valueKey: string;
+}): HeatmapGLMark => ({
+  _tag: "heatmapGL",
+  key: valueKey,
+  ...options,
+  color: options.colorRange.at(-1),
+});
+
+/**
+ * A WebGL line through the most recent rows (500 by default). Supply new
+ * samples through Chart's `data` prop in arrival order, with numeric x.
+ */
+export const streamGL = ({
+  key = "value",
+  ...options
+}: Options<StreamGLMark> & { readonly key?: string } = {}): StreamGLMark => ({
+  _tag: "streamGL",
   key,
   ...options,
 });

@@ -31,6 +31,8 @@ import {
   ChartLabelProbe,
 } from "./ChartAxis.ts";
 import { formatValueText, ValueFormat } from "./chartFormat.ts";
+import { ChartGL } from "./ChartGL.ts";
+import { streamVertices } from "./chartGLGeometry.ts";
 import { ChartGrid, ChartGridProps } from "./ChartGrid.ts";
 import {
   type AnnotationBadge,
@@ -111,7 +113,8 @@ export const ChartProps = Schema.Struct({
   axes: Schema.optional(Schema.Array(ChartAxisProps)),
   /**
    * The active point's values in a card, with a crosshair, and the chart
-   * focusable to step through its points by keyboard. Default `false`.
+   * focusable to step through its points by keyboard. Defaults to true for
+   * a chart with `dotGLInteractive` and false otherwise.
    */
   tooltip: Schema.optional(Schema.Union([Schema.Boolean, ChartTooltipProps])),
   /**
@@ -488,11 +491,14 @@ const lineList = new Intl.ListFormat(LOCALE, {
 
 const accessibleLabel = (props: ChartProps) => {
   const series = props.series.filter(isPrimaryMark);
+  const heatmap = series.find((mark) => mark._tag === "heatmapGL");
+  const dimensions =
+    heatmap === undefined ? props.xKey : `${heatmap.xKey} and ${heatmap.yKey}`;
   return (
     props.title ??
     (series.length === 0
       ? "Chart"
-      : `Chart of ${lineList.format(series.map((mark) => mark.label ?? mark.key))} by ${props.xKey}`)
+      : `Chart of ${lineList.format(series.map((mark) => mark.label ?? mark.key))} by ${dimensions}`)
   );
 };
 
@@ -505,8 +511,14 @@ const dataTable = <M>(h: Html.H<M>, props: ChartProps, label: string) => {
   const formats = new Map<string, ValueFormat | undefined>();
   for (const mark of props.series.filter(isPrimaryMark))
     if (!formats.has(mark.key)) formats.set(mark.key, mark.formatValue);
-  const keys = [...formats.keys()];
-  const { data, xKey } = props;
+  const heatmaps = props.series.filter((mark) => mark._tag === "heatmapGL");
+  const data = props.data;
+  const xKey = heatmaps[0]?.xKey ?? props.xKey;
+  for (const { yKey } of heatmaps)
+    if (yKey !== xKey && !formats.has(yKey)) formats.set(yKey, undefined);
+  const keys = [...formats.keys()].filter(
+    (key) => heatmaps.length === 0 || key !== xKey,
+  );
   if (
     data.length === 0 ||
     keys.length === 0 ||
@@ -838,6 +850,63 @@ const bandMark = <M>(h: Html.H<M>, series: SeriesOf<"band">) =>
       });
 
 /** One series in Astryx's markup: its own `<g>`, in a `<g>` per series. */
+const glMark = <M>(
+  h: Html.H<M>,
+  plot: Layout,
+  series: SeriesOf<"dot" | "heatmapGL" | "streamGL">,
+) => {
+  if (plot.width === null) return undefined;
+  const { mark, color } = series;
+  const dimensions = { width: plot.plotWidth, height: plot.plotHeight };
+  const label = mark.label ?? mark.key;
+  if (series._tag === "heatmapGL")
+    return ChartGL(
+      h,
+      {
+        ...dimensions,
+        geometry: { _tag: "cells", cells: series.cells },
+        colors:
+          series.mark.colorRange.length > 0 ? series.mark.colorRange : [color],
+        opacity: 1,
+      },
+      label,
+    );
+  if (series._tag === "streamGL") {
+    const { lineWidth } = series.mark;
+    return ChartGL(
+      h,
+      {
+        ...dimensions,
+        geometry: {
+          _tag: "stream",
+          vertices: streamVertices(
+            series.points,
+            series.firstSample,
+            Number.isFinite(lineWidth) ? (lineWidth ?? 2) : 2,
+          ),
+        },
+        colors: [color],
+        opacity: unitOr(series.mark.opacity, 1),
+      },
+      label,
+    );
+  }
+  return ChartGL(
+    h,
+    {
+      ...dimensions,
+      geometry: {
+        _tag: "dots",
+        points: series.points.filter(isDrawn),
+        diameter: series.radius * 2,
+      },
+      colors: [color],
+      opacity: unitOr(series.mark.opacity, DOT_OPACITY),
+    },
+    label,
+  );
+};
+
 const seriesMark =
   <M>(h: Html.H<M>, plot: Layout) =>
   (series: SeriesLayout, index: number) =>
@@ -846,7 +915,12 @@ const seriesMark =
         line: (line) => lineMark(h, plot, line),
         area: (area) => areaMark(h, plot, area, index),
         bar: (bar) => barMark(h, bar),
-        dot: (dot) => dotMark(h, plot, dot),
+        dot: (dot) =>
+          dot.mark._tag === "dot"
+            ? dotMark(h, plot, dot)
+            : glMark(h, plot, dot),
+        heatmapGL: (cells) => glMark(h, plot, cells),
+        streamGL: (stream) => glMark(h, plot, stream),
         referenceLine: (reference) => referenceLineMark(h, plot, reference),
         errorBar: (errorBar) => errorBarMark(h, plot, errorBar),
         band: (band) => bandMark(h, band),
@@ -938,12 +1012,15 @@ export const Chart = Html.component({
     const { props } = h;
     const plot = plotOf(props, model);
     const axes = props.axes ?? [];
+    const wantsTooltip =
+      props.tooltip ??
+      props.series.some((mark) => mark._tag === "dotGLInteractive");
     const tooltip =
-      props.tooltip === true
+      wantsTooltip === true
         ? {}
-        : props.tooltip === false
+        : wantsTooltip === false
           ? undefined
-          : props.tooltip;
+          : wantsTooltip;
     const ownActive =
       tooltip === undefined ? null : currentActive(plot, model.active);
     const active =

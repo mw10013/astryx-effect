@@ -17,9 +17,13 @@ import {
   band,
   bar,
   dot,
+  dotGL,
+  dotGLInteractive,
   errorBar,
+  heatmapGL,
   line,
   referenceLine,
+  streamGL,
 } from "#astryx-effect/chartMarks.ts";
 import type { Case, Node } from "#parity/cases.ts";
 import { WHOLE_PIXEL_POPUP } from "#parity/shared/cases.ts";
@@ -1094,5 +1098,86 @@ export const cases: readonly Case[] = [
       tooltip: true,
     }),
     state: { pointer: { x: 250, y: 150 }, opensPopover: true },
+  },
+  {
+    id: "chart-gl-dots",
+    width: 480,
+    node: chart({
+      xKey: "week",
+      data: WEEKS,
+      xDomain: [0, 11],
+      yDomain: [0, 90],
+      height: 200,
+      series: [dotGL("visits", { color: "#137b78", size: 12, opacity: 0.6 })],
+    }),
+  },
+  {
+    id: "chart-gl-interactive-dots",
+    width: 480,
+    node: chart({
+      xKey: "week",
+      data: WEEKS,
+      xDomain: [0, 11],
+      yDomain: [0, 90],
+      height: 200,
+      series: [dotGLInteractive("signups", { color: "#6946ae", size: 8 })],
+    }),
+    expectedDiff: {
+      reason:
+        "Interactive dots use the requested opacity with premultiplied alpha. Astryx's blend applies the alpha again and darkens the points.",
+    },
+  },
+  {
+    id: "chart-gl-heatmap",
+    width: 480,
+    node: chart({
+      xKey: "hour",
+      data: [
+        { hour: "AM", team: "API", count: 1 },
+        { hour: "PM", team: "API", count: 8 },
+        { hour: "AM", team: "Web", count: 4 },
+        { hour: "PM", team: "Web", count: 12 },
+      ],
+      height: 200,
+      series: [
+        heatmapGL({
+          xKey: "hour",
+          yKey: "team",
+          valueKey: "count",
+          colorRange: ["#e3eaff", "#233e95"],
+          domain: [0, 12],
+          cellGap: 3,
+        }),
+      ],
+    }),
+  },
+  {
+    id: "chart-gl-stream",
+    width: 480,
+    expectedDiff: {
+      reason:
+        "Stream stroke width is in CSS pixels. Astryx draws a native GL line in supersampled buffer pixels.",
+    },
+    node: chart({
+      xKey: "second",
+      data: [
+        { second: 0, load: 20 },
+        { second: 1, load: 30 },
+        { second: 2, load: 30 },
+        { second: 3, load: 30 },
+      ],
+      height: 200,
+      xDomain: [0, 4],
+      yDomain: [0, 90],
+      series: [
+        streamGL({
+          key: "load",
+          color: "#198754",
+          lineWidth: 1,
+          opacity: 0.7,
+          bufferSize: 3,
+        }),
+      ],
+    }),
   },
 ];
