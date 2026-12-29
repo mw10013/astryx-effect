@@ -58,6 +58,7 @@ export const DateTimeInputMeeting = Html.component({
           ? "Nothing stored"
           : `Stored as ${DateTime.formatIso(model.start)}`,
       hasClear: true,
+      timeOptionInterval: 30,
       width: 440,
       props: {
         date: {

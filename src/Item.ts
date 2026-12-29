@@ -16,7 +16,7 @@
  * included. A `Button` or `CheckboxInput` in the end slot is positioned and
  * drawn later, so it keeps its own press, though the row paints as pressed
  * under it. Any other control in a slot, such as a `Link` or one at the start,
- * loses its clicks to the row. With `href`, they sit in an invisible `<a>`. A
+ * loses its clicks to the row. With `href`, the link stretches under both slots. A
  * selected row's `aria-current="true"` goes on that button or link, or on the
  * row without one. A disabled row's button or link keeps its tab stop, with
  * `aria-disabled`, as Astryx's does.
@@ -236,11 +236,11 @@ export interface ItemLookProps<M, T extends ItemElement = "div", R = never> {
   readonly as?: T | undefined;
   /** Before the start slot, such as a list's bullet. */
   readonly marker?: View.Input<M, R> | undefined;
-  /** Before the label, such as an icon or an avatar. A control here gets no clicks in a row with `onPress` or `href`. */
+  /** Before the label, such as an icon or an avatar. A control here gets no clicks in a row with `onPress`. */
   readonly startContent?: View.Input<M, R> | undefined;
   /** Below the label; a string stays on one line unless `descriptionLines` says otherwise. */
   readonly description?: View.Input<M, R> | undefined;
-  /** After the label, such as a badge or a button. In a row with `onPress` or `href`, a `Button` or `CheckboxInput` keeps its clicks, and a `Link` does not. */
+  /** After the label, such as a badge or a button. In a row with `onPress`, a `Button` or `CheckboxInput` keeps its clicks, and a `Link` does not. */
   readonly endContent?: View.Input<M, R> | undefined;
   /** How the slots sit against the label; `center` by default. */
   readonly align?: ItemAlign | undefined;
@@ -319,7 +319,17 @@ const truncated = (content: unknown, lines: number | undefined) =>
       ? itemStyles.singleTruncate
       : [itemStyles.multiTruncate, itemStyles.lineClamp(lines)];
 
-const pressAreaStyles = stylex.create({
+export const pressAreaStyles = stylex.create({
+  interactiveSlot: {
+    position: {
+      default: null,
+      ":has(a, button, input, select, textarea, [tabindex])": "relative",
+    },
+    zIndex: {
+      default: null,
+      ":has(a, button, input, select, textarea, [tabindex])": 1,
+    },
+  },
   wholeRow: {
     "::after": {
       content: '""',
@@ -399,7 +409,10 @@ export const itemRow = <M, T extends ItemElement = "div", R = never>(
         onPress: props.onPress,
       })
     : isLink
-      ? withStyleX(elementOf(h, "a"), actionStyles)
+      ? withStyleX(elementOf(h, "a"), [
+          ...actionStyles,
+          pressAreaStyles.wholeRow,
+        ])
           .attr("href", isDisabled ? undefined : props.href)
           .attr("target", isDisabled ? undefined : props.target)
           .attr("rel", isDisabled ? undefined : relFor(props.target, props.rel))
@@ -419,12 +432,14 @@ export const itemRow = <M, T extends ItemElement = "div", R = never>(
     isRenderable(props.startContent) &&
       span([
         itemStyles.startContent,
+        isLink && pressAreaStyles.interactiveSlot,
         isFirstLine && itemStyles.firstLineSlot,
       ]).children(props.startContent),
     main.key("main"),
     isRenderable(props.endContent) &&
       span([
         itemStyles.endContent,
+        isLink && pressAreaStyles.interactiveSlot,
         isFirstLine && itemStyles.firstLineSlot,
         isDisabled && itemStyles.disabledContent,
       ]).children(

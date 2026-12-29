@@ -15,7 +15,13 @@
       import "@astryxdesign/core/reset.css";
       import "@astryxdesign/core/astryx.css";
       import { Button } from "../../src/Button.ts";
+      import { CheckboxInput } from "../../src/CheckboxInput.ts";
+      import { CheckboxList } from "../../src/CheckboxList.ts";
+      import { Field } from "../../src/Field.ts";
       import { Item } from "../../src/Item.ts";
+      import { List } from "../../src/List.ts";
+      import { Switch } from "../../src/Switch.ts";
+      import { TextInput } from "../../src/TextInput.ts";
       import { mount } from "../mount.ts";
 
       const ItemsMessage = UiSchema.TaggedEnum({
@@ -31,6 +37,68 @@
         update: ($, { what }) => $.evolve({ log: (log) => [...log, what] }),
         view: (h, model) =>
           h.div.children(
+            List(h, { label: "People" }, [
+              {
+                label: "Profile",
+                href: "#profile",
+                endContent: h.a.attr("href", "#settings").children("Settings"),
+              },
+              { label: "Unavailable", href: "#unavailable", isDisabled: true },
+            ]),
+            Field(
+              h,
+              {
+                key: "name",
+                label: "Name",
+                description: "Shown publicly",
+                inputID: "name",
+              },
+              h.input.attr("id", "name"),
+            ),
+            TextInput(h, {
+              key: "city",
+              label: "City",
+              description: "Where you live",
+              props: { value: "" },
+            }),
+            CheckboxInput(h, {
+              key: "digest",
+              label: "Digest",
+              description: "Once a week",
+              props: { checked: model.log.includes("digest") },
+              onEmit: {
+                Toggled: () => ItemsMessage.Pressed({ what: "digest" }),
+              },
+            }),
+            Switch(h, {
+              key: "alerts",
+              label: "Alerts",
+              description: "Real-time notices",
+              props: { checked: model.log.includes("alerts") },
+              onToggle: () => ItemsMessage.Pressed({ what: "alerts" }),
+            }),
+            CheckboxList(
+              h,
+              {
+                key: "channels",
+                label: "Channels",
+                props: { value: model.log.includes("sms") ? ["sms"] : [] },
+                onEmit: {
+                  Updated: () => ItemsMessage.Pressed({ what: "sms" }),
+                },
+              },
+              [
+                {
+                  label: "SMS",
+                  value: "sms",
+                  endContent: Button(h, {
+                    label: "Manage",
+                    onPress: ItemsMessage.Pressed({ what: "manage" }),
+                  }),
+                },
+                { label: "Pager", value: "pager", disabled: true },
+              ],
+            ),
             ...["Ada", "Grace"].map((name) =>
               Item(h, {
                 label: name,

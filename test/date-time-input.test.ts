@@ -27,6 +27,22 @@ describe("DateTimeInput", () => {
     };
   };
 
+  it("offers half-hour presets and accepts a typed time between them", async () => {
+    const { page, output, time } = await open("?options");
+    const clock = page.getByRole("combobox", { name: "Choose Starts time" });
+    await clock.press("Enter");
+    const list = page.getByRole("listbox");
+    await list.waitFor();
+    assert.strictEqual(await list.getByRole("option").count(), 48);
+    await list.getByRole("option", { name: "2:30 PM", exact: true }).click();
+    await list.waitFor({ state: "hidden" });
+    assert.strictEqual(await output.textContent(), "date=none time=14:30");
+    assert.strictEqual(await time.inputValue(), "2:30 PM");
+    await time.fill("2:37 pm");
+    await time.press("Enter");
+    assert.strictEqual(await output.textContent(), "date=none time=14:37");
+  }, 60_000);
+
   it("hands over a typed time, a typed day and a day from the calendar, clears both, and lets clicks through its closed popover", async () => {
     const { page, output, dialog, date, time, toggle, clear } = await open();
     await time.fill("2:30 pm");

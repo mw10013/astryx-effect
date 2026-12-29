@@ -4,12 +4,12 @@ import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
 
 const RadioListPlanMessage = UiSchema.TaggedEnum({
-  PickedPlan: { value: Schema.String },
+  PickedPlan: { value: Schema.NullOr(Schema.String) },
 });
 
 export const RadioListPlan = Html.component({
   name: "RadioListPlan",
-  model: Schema.Struct({ plan: Schema.String }),
+  model: Schema.Struct({ plan: Schema.NullOr(Schema.String) }),
   message: RadioListPlanMessage,
 }).make({
   init: () => ({ plan: "team" }),
@@ -21,6 +21,8 @@ export const RadioListPlan = Html.component({
         label: "Plan",
         description: "Billed monthly; change it at any time",
         width: 320,
+        isClearable: true,
+        onClear: RadioListPlanMessage.PickedPlan({ value: null }),
         props: { value: model.plan, name: "plan" },
         onEmit: {
           Picked: ({ value }) => RadioListPlanMessage.PickedPlan({ value }),

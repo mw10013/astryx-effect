@@ -73,6 +73,11 @@ const OPEN: CaseState = {
 };
 
 export const cases: readonly Case[] = [
+  {
+    id: "date-time-input-time-options",
+    width: WIDE,
+    node: dateTimeInput({ timeOptionInterval: 30 }),
+  },
   ...SIZES.map((size) => ({
     id: `date-time-input-size-${size}`,
     width: WIDE,

@@ -8,9 +8,6 @@
  * Astryx's row reads its list's `density`, `hasDividers`, `edge` and
  * `listStyle` from a React context; here `List` passes them as the third
  * argument, and `SortableList` passes the reorder handle as the fourth.
- *
- * Left out, beside what `Item` leaves out: a click on a link row's padding or
- * end slot, which follows only from its text here.
  */
 
 import type { ItemAlign } from "@astryxdesign/core/Item";

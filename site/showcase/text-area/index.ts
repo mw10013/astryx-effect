@@ -9,7 +9,7 @@ export const showcase: ShowcasePage = {
       id: "prompt",
       title: "Controlled",
       description:
-        "Every edit updates the model, and the description counts its characters against the limit.",
+        "startIcon marks the beginning of the prompt. maxLength counts characters and warns when you go over. Use htmlMaxLength to stop entry at a native UTF-16 limit.",
       file: "TextAreaPrompt",
     },
     {

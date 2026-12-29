@@ -34,6 +34,7 @@ export const TimeInputMeeting = Html.component({
       description:
         model.time === null ? "No time yet" : `Stored as ${model.time}`,
       hasClear: true,
+      hasAutoFocus: true,
       width: 240,
       props: { value: model.time, invalid: error !== undefined },
       error,

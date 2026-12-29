@@ -16,7 +16,7 @@ export const showcase: ShowcasePage = {
       id: "dropzone",
       title: "Drop zone",
       description:
-        "Several images, dropped or picked, listed by name, with a button that clears them.",
+        "maxFiles applies to each drop or pick. The first three accepted photos replace the previous selection. Additional photos trigger a rejection.",
       file: "FileInputDropzone",
     },
   ],

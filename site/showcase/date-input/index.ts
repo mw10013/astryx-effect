@@ -9,7 +9,7 @@ export const showcase: ShowcasePage = {
       id: "trip",
       title: "Controlled",
       description:
-        "Type a date and press Enter, or open the calendar; days before today can't be picked, and clearing the field shows the error.",
+        "Press ArrowDown to open the calendar. Click or tab into the input to type a date, then press Enter. Days before today are unavailable.",
       file: "DateInputTrip",
     },
     {

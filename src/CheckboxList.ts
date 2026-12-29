@@ -11,10 +11,10 @@
  * with `parent` is the kit's parent checkbox, where Astryx takes a standalone
  * item's `isChecked` and `onCheck`.
  *
- * Left out: `aria-label` on an item, whose label names it; the touch press paint and hit band; a click on the row's padding or
- * `endContent` toggling it; a required group's native validity, so
- * `isRequired` only marks the label; the disabled message's tooltip, which is
- * a `title` on the group instead.
+ * Left out: `aria-label` on an item, whose label names it; the touch press
+ * paint and hit band; a required group's native validity, so `isRequired`
+ * only marks the label; the disabled message's tooltip, which is a `title`
+ * on the group instead.
  */
 
 import {
@@ -49,6 +49,7 @@ import {
   type ItemAlign,
   type ItemDensity,
   itemStyles,
+  pressAreaStyles,
 } from "./Item.ts";
 
 export type CheckboxListDensity = ItemDensity;
@@ -89,6 +90,7 @@ const rowStyles = stylex.create({
   label: {
     display: "contents",
     cursor: "inherit",
+    "::before": { content: '""', position: "absolute", inset: 0 },
   },
   // `CheckboxListItem`'s checked row.
   selected: {
@@ -287,6 +289,7 @@ const listItem = <M, R>(
           ),
           withStyleX(elementOf(h, "span"), [
             itemStyles.content,
+            pressAreaStyles.interactiveSlot,
             checkbox.disabled && itemStyles.disabledContent,
           ]).children(
             withStyleX(elementOf(h, "span"), [
@@ -308,6 +311,7 @@ const listItem = <M, R>(
         item.endContent !== undefined &&
           withStyleX(elementOf(h, "span"), [
             itemStyles.endContent,
+            pressAreaStyles.interactiveSlot,
             isFirstLine && itemStyles.firstLineSlot,
             checkbox.disabled && itemStyles.disabledContent,
           ]).children(item.endContent),
@@ -318,7 +322,7 @@ const listItem = <M, R>(
 
 /**
  * A labelled group of checkboxes with Astryx's look, over the kit's
- * `CheckboxGroup`. A click on a row's checkbox, label or description, or
+ * `CheckboxGroup`. A click anywhere on a row outside another control, or
  * Space on the focused checkbox, toggles it, and the group emits `Updated`
  * with the values to store. The items are the third argument, where Astryx
  * takes `CheckboxListItem` children.

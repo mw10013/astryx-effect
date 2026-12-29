@@ -287,6 +287,7 @@ export interface RadioListLookProps extends Omit<
 > {
   readonly labelTooltip?: string | undefined;
 
+  readonly isClearable?: boolean | undefined;
   /** `vertical` by default. */
   readonly orientation?: RadioListOrientation | undefined;
   /** The radios' size, `md` by default. */
@@ -309,6 +310,8 @@ export interface RadioListBehaviorProps<M, V extends string> extends Pick<
    */
   readonly props: Omit<RadioGroup.RadioGroupProps<V>, "items" | "required"> &
     Pick<Field.FieldProps, "invalid">;
+  /** Message sent when a clearable, selected radio is activated. Set props.value to null to clear it. */
+  readonly onClear?: M | undefined;
   /** The kit's error part while `props.invalid`; "Invalid value", hidden, when left out. */
   readonly error?: string | undefined;
 }
@@ -323,10 +326,6 @@ export const RadioListOmittedProps = {
   },
   value: { rule: "kit-owns-it", reason: "The kit's `props.value`." },
   onChange: { rule: "kit-owns-it", reason: "The kit's `Picked` event." },
-  isClearable: {
-    rule: "out-of-scope",
-    reason: "A second press that clears the pick, which the kit does not send.",
-  },
   isDisabled: { rule: "kit-owns-it", reason: "The kit's `props.disabled`." },
   htmlName: { rule: "kit-owns-it", reason: "The kit's `props.name`." },
   containerClassName: {
@@ -463,8 +462,17 @@ export const makeRadioList = <V extends string>(options: {
                         .filter((part) => part !== undefined)
                         .join(" ") || undefined,
                     );
+                  const canClear =
+                    props.isClearable === true &&
+                    isChecked &&
+                    !isItemDisabled &&
+                    !props.props.readOnly &&
+                    !item.readOnly;
                   const control = radioGroup.radio({
-                    element: radio,
+                    element:
+                      canClear && props.onClear !== undefined
+                        ? radio.on("click", props.onClear)
+                        : radio,
                     value: item.value,
                   });
                   const look = {

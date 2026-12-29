@@ -8,8 +8,7 @@
  * `effect/ui/kit/Field` document it.
  *
  * Left out: the touch presentation (the lifted thumb that a finger drags, the
- * cross-fade, the 44 px hit area); the announcement when loading starts; a
- * click on the description toggling the switch.
+ * cross-fade, the 44 px hit area); the announcement when loading starts.
  */
 
 import {

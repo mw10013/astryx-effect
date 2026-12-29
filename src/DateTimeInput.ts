@@ -12,10 +12,12 @@
  * check, with `props.invalid` and `error`. The clear button sends `Cleared`,
  * which the app answers by emptying both.
  *
- * Left out: the preset-time list; the bottom sheet and the native pickers
+ * The clock opens a Selector for presets, leaving the typed field editable.
+ * Left out: the bottom sheet and the native pickers
  * under a finger; calendar systems other than Gregorian.
  */
 
+import type { DateTimeInputTimeOptionInterval } from "@astryxdesign/core/DateTimeInput";
 import { spacingVars } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
@@ -30,6 +32,7 @@ import {
   dateSegment,
   fieldEnd,
   HeldDateInput,
+  pickerButtonStyles,
 } from "./DateInput.ts";
 import {
   type FieldLookProps,
@@ -46,8 +49,10 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { LOCALE } from "./locale.ts";
+import { Selector } from "./Selector.ts";
 import { inputRowSizeStyles, textInputStyles } from "./TextInput.ts";
 import { timeSegment } from "./TimeInput.ts";
+import { timeOptions } from "./timeOptions.ts";
 
 export type DateTimeInputSize = "sm" | "md" | "lg";
 
@@ -84,6 +89,7 @@ export interface DateTimeInputLookProps
   readonly labelTooltip?: string | undefined;
   readonly disabledMessage?: string | undefined;
 
+  readonly timeOptionInterval?: DateTimeInputTimeOptionInterval | undefined;
   /** `md` by default. */
   readonly size?: DateTimeInputSize | undefined;
   /** The date input's text while it is empty; "Select a date" by default. */
@@ -174,11 +180,6 @@ export const DateTimeInputOmittedProps = {
     rule: "kit-owns-it",
     reason: "No entry error arises; see `onEntryErrorChange`.",
   },
-  timeOptionInterval: {
-    rule: "out-of-scope",
-    reason:
-      "A list of preset times under the time input, which no caller in the app shows.",
-  },
   calendar: {
     rule: "out-of-scope",
     reason: "The port draws Gregorian months only.",
@@ -238,6 +239,12 @@ export const DateTimeInput = <M>(
   const size = options.size ?? "md";
   const { date, time, invalid, ...props } = options.props;
   const isLoading = options.isLoading === true;
+  const interval = options.timeOptionInterval;
+  const timeLabel = options.timeLabel ?? `${options.label} time`;
+  const anchor =
+    interval === undefined
+      ? undefined
+      : h.id("time-options", options.key ?? options.label);
   const { isRequired } = resolveOptionality(options);
   const shared = {
     disabled: props.disabled === true || isLoading,
@@ -312,6 +319,46 @@ export const DateTimeInput = <M>(
                   ],
                 }),
                 timeSegment(h, {
+                  anchor,
+                  renderClock:
+                    interval === undefined
+                      ? undefined
+                      : (icon) => {
+                          const items = timeOptions(interval, time);
+                          return Selector(h, {
+                            key: options.key,
+                            label: `Choose ${timeLabel}`,
+                            size,
+                            props: {
+                              items,
+                              value: items.some(
+                                (item) => item.value === time.value,
+                              )
+                                ? time.value
+                                : null,
+                              disabled: isOff || timeField.readOnly,
+                              anchor,
+                              side: "bottom",
+                            },
+                            onEmit: {
+                              Picked: ({ value }) =>
+                                typeof value === "string"
+                                  ? options.onEmit?.Committed(
+                                      KitTimeField.TimeFieldEvents.Committed({
+                                        time: KitTimeField.TimeOfDay.make(
+                                          value,
+                                        ),
+                                      }),
+                                    )
+                                  : undefined,
+                            },
+                            renderTrigger: ({ trigger }) =>
+                              withStyleX(
+                                trigger(h.button),
+                                pickerButtonStyles,
+                              ).children(icon),
+                          });
+                        },
                   theme: {
                     segment: "date-time-input-time-segment",
                     clockIcon: "date-time-input-clock-icon",
@@ -328,10 +375,7 @@ export const DateTimeInput = <M>(
                         ? timeField.pattern
                         : (options.timePlaceholder ?? "Select a time"),
                     )
-                    .attr(
-                      "aria-label",
-                      options.timeLabel ?? `${options.label} time`,
-                    )
+                    .attr("aria-label", timeLabel)
                     .attr("aria-describedby", describedBy),
                   trailing: [],
                 }),

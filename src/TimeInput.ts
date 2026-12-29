@@ -69,6 +69,7 @@ export interface TimeInputLookProps extends FieldLookProps {
   readonly size?: TimeInputSize | undefined;
   /** The input's text while it is empty; "Select a time" by default. */
   readonly placeholder?: string | undefined;
+  readonly hasAutoFocus?: boolean | undefined;
   /** The button that clears a value. */
   readonly hasClear?: boolean | undefined;
   /** A spinner in the field, which disables it. */
@@ -145,11 +146,6 @@ export const TimeInputOmittedProps = {
     rule: "out-of-scope",
     reason: "Deprecated for `presentation`.",
   },
-  hasAutoFocus: {
-    rule: "out-of-scope",
-    reason:
-      "Focus on mount, which no caller in the app asks for; the kit's `TimeField` takes no autofocus.",
-  },
   containerClassName: {
     rule: "kit-owns-it",
     reason: "`containerXstyle` takes StyleX styles.",
@@ -173,6 +169,10 @@ export const timeSegment = <M>(
   h: Html.H<M>,
   options: {
     readonly input: View.Input<M>;
+    readonly anchor?: string | undefined;
+    readonly renderClock?:
+      | ((icon: View.Content<M>) => View.Input<M>)
+      | undefined;
     readonly trailing: readonly (View.Input<M> | false)[];
     readonly theme: {
       readonly segment: string;
@@ -183,18 +183,20 @@ export const timeSegment = <M>(
   },
 ) => {
   const clock = Icon(h, { icon: "clock", size: "sm", color: "secondary" });
+  const icon =
+    options.theme.clockIcon === undefined
+      ? clock
+      : withThemeProps(clock, options.theme.clockIcon, {});
   return withStyleX(
     withThemeProps(
-      elementOf(h, "div"),
+      elementOf(h, "div").attr("id", options.anchor),
       options.theme.segment,
       options.theme.props,
     ),
     options.xstyle,
   ).children(
     withStyleX(elementOf(h, "div"), styles.icon).children(
-      options.theme.clockIcon === undefined
-        ? clock
-        : withThemeProps(clock, options.theme.clockIcon, {}),
+      options.renderClock === undefined ? icon : options.renderClock(icon),
     ),
     options.input,
     ...options.trailing,
@@ -271,6 +273,10 @@ export const TimeInput = <M>(h: Html.H<M>, options: TimeInputOptions<M>) => {
                   textInputStyles.input,
                   isOff && textInputStyles.inputDisabled,
                 ])
+                  .attr(
+                    "autofocus",
+                    options.hasAutoFocus === true && !isOff ? "" : undefined,
+                  )
                   .attr("placeholder", isFocused ? time.pattern : placeholder)
                   .attr("aria-label", name)
                   .attr("aria-describedby", describedBy),

@@ -1,0 +1,55 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>RadioList</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import { RadioList } from "../../src/RadioList.ts";
+      import { mount } from "../mount.ts";
+
+      const query = new URLSearchParams(location.search);
+      const Message = UiSchema.TaggedEnum({
+        PickedPlan: { value: Schema.NullOr(Schema.String) },
+      });
+
+      mount(
+        Html.component({
+          name: "Plans",
+          model: Schema.Struct({ plan: Schema.NullOr(Schema.String) }),
+          message: Message,
+        }).make({
+          init: () => ({ plan: "team" }),
+          update: ($, { value }) => $.evolve({ plan: () => value }),
+          view: (h, model) =>
+            RadioList(
+              h,
+              {
+                label: "Plan",
+                isClearable: !query.has("fixed"),
+                props: {
+                  name: "plan",
+                  value: model.plan,
+                  readOnly: query.has("readonly"),
+                },
+                onClear: Message.PickedPlan({ value: null }),
+                onEmit: {
+                  Picked: ({ value }) => Message.PickedPlan({ value }),
+                },
+              },
+              [
+                { label: "Free", value: "free" },
+                { label: "Team", value: "team", readOnly: query.has("locked") },
+              ],
+            ),
+        }),
+      );
+    </script>
+  </body>
+</html>

@@ -36,3 +36,60 @@ describe("Item", () => {
     );
   }, 60_000);
 });
+
+it("stretches list links under row padding but leaves sibling links independent", async () => {
+  const page = await newPage();
+  await page.goto("/");
+  await page.getByRole("link", { name: "Settings" }).click();
+  await page.waitForURL("**/#settings");
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: "Profile" })
+    .click({ position: { x: 3, y: 3 } });
+  await page.waitForURL("**/#profile");
+  assert.isNull(
+    await page.getByRole("link", { name: "Unavailable" }).getAttribute("href"),
+  );
+}, 60_000);
+
+it("presses checkbox row padding without hijacking a nested action", async () => {
+  const page = await newPage();
+  await page.goto("/");
+  await page.getByRole("button", { name: "Manage" }).click();
+  const sms = page.getByRole("checkbox", { name: "SMS" });
+  assert.isFalse(await sms.isChecked());
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: "SMS" })
+    .click({ position: { x: 3, y: 3 } });
+  assert.isTrue(await sms.isChecked());
+  assert.isTrue(
+    await page.getByRole("checkbox", { name: "Pager" }).isDisabled(),
+  );
+}, 60_000);
+
+it("activates single controls from descriptions without changing their names", async () => {
+  const page = await newPage();
+  await page.goto("/");
+  for (const [name, description] of [
+    ["Name", "Shown publicly"],
+    ["City", "Where you live"],
+  ] as const) {
+    await page.getByText(description, { exact: true }).click();
+    assert.isTrue(
+      await page
+        .getByRole("textbox", { name, exact: true })
+        .evaluate((node) => node === document.activeElement),
+    );
+  }
+  await page.getByText("Once a week", { exact: true }).click();
+  assert.isTrue(
+    await page
+      .getByRole("checkbox", { name: "Digest", exact: true })
+      .isChecked(),
+  );
+  await page.getByText("Real-time notices", { exact: true }).click();
+  assert.isTrue(
+    await page.getByRole("switch", { name: "Alerts", exact: true }).isChecked(),
+  );
+}, 60_000);

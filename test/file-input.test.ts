@@ -29,6 +29,23 @@ const drag = (page: Page, names: readonly string[], drop: boolean) =>
   );
 
 describe("FileInput", () => {
+  it("accepts a limited batch and rejects just the overflow", async () => {
+    const page = await newPage();
+    await page.goto("/");
+    await page.getByText("Choose files").waitFor();
+    await drag(page, ["a.pdf", "b.pdf", "c.pdf"], true);
+    await page.getByText("Too many files: c.pdf").waitFor();
+    const trigger = page.getByRole("button", {
+      name: "Documents, a.pdf, b.pdf",
+    });
+    assert.strictEqual(await trigger.getAttribute("aria-invalid"), "true");
+    assert.strictEqual(
+      await page.locator("output").textContent(),
+      "a.pdf|b.pdf",
+    );
+    await page.close();
+  }, 60_000);
+
   it("picks on a click on its box, takes dropped files, shows them and clears them with focus back on the box", async () => {
     const page = await newPage();
     await page.goto("/");

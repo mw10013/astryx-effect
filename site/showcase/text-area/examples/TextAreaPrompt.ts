@@ -21,9 +21,9 @@ export const TextAreaPrompt = Html.component({
   view: (h, model) =>
     TextArea(h, {
       label: "Prompt",
-      description: `${String(model.prompt.length)} of ${String(MAX_LENGTH)} characters`,
+      startIcon: "info",
       rows: 4,
-      htmlMaxLength: MAX_LENGTH,
+      maxLength: MAX_LENGTH,
       width: 360,
       props: { value: model.prompt },
       onUpdate: ({ value }) => TextAreaPromptMessage.ChangedPrompt({ value }),

@@ -31,9 +31,25 @@ describe("DateInput", () => {
     };
   };
 
+  it("opens on ArrowDown or Alt+ArrowDown and keeps pointer editing working", async () => {
+    const { page, dialog, input, focusOn } = await open();
+    await input.click();
+    await input.press("ControlOrMeta+a");
+    await input.pressSequentially("6/18/2025");
+    assert.strictEqual(await input.inputValue(), "6/18/2025");
+    await input.press("Shift+ArrowDown");
+    assert.isFalse(await dialog.isVisible());
+    for (const action of ["ArrowDown", "Alt+ArrowDown"]) {
+      await input.press(action);
+      await focusOn("Wednesday, June 18, 2025");
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "hidden" });
+    }
+  }, 60_000);
+
   it("takes a typed date, one picked from the calendar, and clears", async () => {
     const { page, output, dialog, input, toggle, clear, day } = await open();
-    await page.getByText("Start date", { exact: true }).click();
+    await input.focus();
     await page.keyboard.press("ControlOrMeta+a");
     await page.keyboard.type("6/20/2025");
     await page.keyboard.press("Enter");
