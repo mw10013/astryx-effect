@@ -64,3 +64,15 @@ describe("Drawer", () => {
     await drawer.waitFor({ state: "detached" });
   }, 60_000);
 });
+
+it("can fill the width on a phone", async () => {
+  const page = await newPage({ viewport: { width: 390, height: 844 } });
+  await page.goto("/?full");
+  await page.getByRole("button", { name: "Show details" }).click();
+  const drawer = page.getByRole("dialog", { name: "Ada Lovelace" });
+  await drawer.waitFor();
+  assert.equal(
+    await drawer.evaluate((element) => element.getBoundingClientRect().width),
+    390,
+  );
+}, 60_000);

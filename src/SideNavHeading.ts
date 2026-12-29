@@ -18,19 +18,8 @@
  * heading then returns a `display: contents` box around the tooltip, which a
  * click on the link bubbles to.
  *
- * With `menu` the whole heading opens a `NavHeadingMenu`, as Astryx's does
- * without hrefs: the heading is the kit menu's trigger, a button named
- * `<heading>, Open menu`, or the heading alone on the rail, with Astryx's
- * chevron after the heading. The open panel covers the heading and repeats
- * it; on the rail it opens below the icon. Picking a row leaves the menu
- * open, as Astryx's expanded heading does.
- *
- * Left out: the links on its lines, and a menu beside `headingHref` (see
- * `SideNavHeadingOmittedProps`); the tooltip of a rail heading with neither
- * `headingHref` nor `menu`, whose icon is no `<button>` or `<a href>` for the
- * kit's trigger; the touch press;
- * the chevron as a button of its own inside the heading, since the kit's
- * trigger is the whole heading; a rail menu that closes on a pick.
+ * A heading with links and a menu uses a separate chevron trigger.
+ * The panel anchors to that trigger. Without links the whole heading opens the menu.
  */
 
 import { colorVars, spacingVars } from "@astryxdesign/core/theme/tokens.stylex";
@@ -244,6 +233,8 @@ interface SideNavHeadingCommonProps<M, R> {
   readonly superheading?: string | undefined;
   /** A line below the heading. */
   readonly subheading?: string | undefined;
+  readonly superheadingHref?: string | undefined;
+  readonly subheadingHref?: string | undefined;
   /** At the heading's end, after the text. */
   readonly headerEndContent?: View.Input<M, R>;
   /**
@@ -254,33 +245,15 @@ interface SideNavHeadingCommonProps<M, R> {
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
 
-/** A heading that is a link, or one that opens a menu, never both. */
-export type SideNavHeadingProps<M, R = never> = SideNavHeadingCommonProps<
+export interface SideNavHeadingProps<
   M,
-  R
-> &
-  (
-    | {
-        /** Makes the whole heading a link. */
-        readonly headingHref?: string | undefined;
-        readonly menu?: undefined;
-      }
-    | {
-        readonly headingHref?: undefined;
-        /** The rows the whole heading opens, a `NavHeadingMenu`. */
-        readonly menu: NavHeadingMenuProps<M, R>;
-      }
-  );
+  R = never,
+> extends SideNavHeadingCommonProps<M, R> {
+  readonly headingHref?: string | undefined;
+  readonly menu?: NavHeadingMenuProps<M, R> | undefined;
+}
 
 export const SideNavHeadingOmittedProps = {
-  superheadingHref: {
-    rule: "out-of-scope",
-    reason: "A link on the line above, beside a heading that is not one link.",
-  },
-  subheadingHref: {
-    rule: "out-of-scope",
-    reason: "A link on the line below, beside a heading that is not one link.",
-  },
   as: {
     rule: "react-runtime",
     reason:
@@ -315,7 +288,68 @@ export const SideNavHeading = <M, R = never>(
       icon === null && railStyles.withoutIcon,
       props.xstyle,
     ]);
-  if (props.menu !== undefined)
+  const hasLineLinks =
+    props.superheadingHref !== undefined || props.subheadingHref !== undefined;
+  const hasLinks = hasLineLinks || props.headingHref !== undefined;
+  const linkedIcon =
+    icon !== null && props.headingHref !== undefined
+      ? withStyleX(elementOf(h, "a"), [
+          styles.icon,
+          focusOutlineStyles.focusVisible,
+        ])
+          .attr("href", props.headingHref)
+          .attr("aria-label", props.heading)
+          .children(props.icon)
+      : icon;
+  const collapsed = props.isNavCollapsed === true;
+  if (props.menu !== undefined && hasLinks && !collapsed) {
+    return headingMenu<M, R>(h, {
+      key: keyOf(props),
+      menu: props.menu,
+      hoverDelay: 150,
+      defaultCloseOnClick: false,
+      trigger: (trigger) =>
+        root("div", [styles.root]).children(
+          linkedIcon,
+          navHeadingText(
+            h,
+            props,
+            styles.textContainer,
+            withStyleX(trigger({ element: elementOf(h, "button") }), [
+              styles.chevron,
+              navHeadingStyles.interactive,
+              focusOutlineStyles.focusVisible,
+            ])
+              .attr(
+                "aria-label",
+                props.heading ? `${props.heading}, Open menu` : "Open menu",
+              )
+              .children(
+                Icon(h, {
+                  icon: "chevronDown",
+                  size: "sm",
+                  color: "inherit",
+                  xstyle: styles.chevronGlyph,
+                }),
+              ),
+            "menu",
+          ),
+          endContent,
+        ),
+      heading: [icon, navHeadingText(h, props, menuStyles.panelText, null)],
+    });
+  }
+  if (hasLineLinks && !collapsed) {
+    return root("div", [styles.root]).children(
+      linkedIcon,
+      navHeadingText(h, props, styles.textContainer, null, "lines"),
+      endContent,
+    );
+  }
+  if (
+    props.menu !== undefined &&
+    (!collapsed || props.headingHref === undefined)
+  )
     return menuHeading(h, props, props.menu, icon, endContent);
   if (props.headingHref === undefined)
     return root("div", [styles.root]).children(icon, text, endContent);

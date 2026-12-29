@@ -22,6 +22,6 @@ export const renderers: Renderers = {
     };
     return menu === undefined
       ? TopNavHeading(h, { ...look, headingHref })
-      : TopNavHeading(h, { ...look, menu: menu.props });
+      : TopNavHeading(h, { ...look, headingHref, menu: menu.props });
   },
 };

@@ -9,7 +9,7 @@ export const showcase: ShowcasePage = {
       id: "row-details",
       title: "Row details",
       description:
-        "Each row's Details button opens the drawer on that member. Escape, the scrim and the close button ask to close, and focus returns to the button that opened it.",
+        "Each Details button opens the drawer on that member. On a phone the drawer fills the width. Escape, the scrim and the close button ask to close, and focus returns to the button that opened it.",
       file: "DrawerRowDetails",
     },
     {

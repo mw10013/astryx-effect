@@ -113,6 +113,45 @@ const open = (target: string) =>
   }) as const satisfies CaseState;
 
 export const cases: readonly Case[] = [
+  {
+    id: "top-nav-heading-links",
+    width: 440,
+    node: {
+      component: "TopNavHeading",
+      props: {
+        heading: "Analytics",
+        headingHref: "#analytics",
+        superheading: "Acme Suite",
+        superheadingHref: "#suite",
+        subheading: "Weekly reports",
+        subheadingHref: "#reports",
+        logo: navIcon,
+      },
+      children: [],
+    },
+  },
+  {
+    id: "top-nav-heading-links-and-menu",
+    width: 440,
+    node: {
+      component: "TopNavHeading",
+      props: {
+        heading: "Analytics",
+        headingHref: "#analytics",
+        superheading: "Acme Suite",
+        superheadingHref: "#suite",
+        subheading: "Weekly reports",
+        subheadingHref: "#reports",
+        logo: navIcon,
+        menu: {
+          component: "NavHeadingMenu",
+          props: { items: [{ label: "Dashboard", href: "#dashboard" }] },
+          children: [],
+        },
+      },
+      children: [],
+    },
+  },
   { id: "top-nav-heading", width: 320, node: heading() },
   {
     id: "top-nav-heading-lines",

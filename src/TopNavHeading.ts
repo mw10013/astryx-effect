@@ -7,17 +7,8 @@
  * line below it, and end content. The styles are copied, since Astryx keeps
  * them private.
  *
- * With `headingHref` the whole heading is a link; a logo alone, without
- * `heading`, is named by `logoLabel`. With `menu` the whole heading opens a
- * `NavHeadingMenu`, as Astryx's does without hrefs: the heading is the kit
- * menu's trigger, a button named `<heading>, Open menu`, with Astryx's
- * chevron after the heading. The open panel covers the heading and repeats
- * it, and picking a row closes it.
- *
- * Left out: the links on its lines, a menu beside `headingHref`, and a
- * router's link component (see `TopNavHeadingOmittedProps`); the chevron as
- * a button of its own inside the heading, since the kit's trigger is the
- * whole heading; the drawer look inside a mobile `TopNav`.
+ * A heading with links and a menu uses a separate chevron trigger.
+ * The panel anchors to that trigger. Without links the whole heading opens the menu.
  */
 
 import { colorVars, spacingVars } from "@astryxdesign/core/theme/tokens.stylex";
@@ -63,6 +54,12 @@ const styles = stylex.create({
   },
   columnsText: {
     gridTemplateColumns: "minmax(0, 1fr)",
+  },
+  columnsWithLogoAndLinks: {
+    gridTemplateColumns: "auto minmax(min-content, 1fr)",
+  },
+  columnsWithLinks: {
+    gridTemplateColumns: "minmax(min-content, 1fr)",
   },
   columnsWithLogoAndMenu: {
     gridTemplateColumns: `auto minmax(calc(${spacingVars["--spacing-7"]} + ${spacingVars["--spacing-1"]}), 1fr)`,
@@ -125,35 +122,22 @@ interface TopNavHeadingCommonProps<M, R> {
   readonly superheading?: string | undefined;
   /** A line below the heading. */
   readonly subheading?: string | undefined;
+  readonly superheadingHref?: string | undefined;
+  readonly subheadingHref?: string | undefined;
   /** At the heading's end, after the text. */
   readonly headerEndContent?: View.Input<M, R>;
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
 
-/** A heading that is a link, or one that opens a menu, never both. */
-export type TopNavHeadingProps<M, R = never> = TopNavHeadingCommonProps<M, R> &
-  (
-    | {
-        /** Makes the whole heading a link. */
-        readonly headingHref?: string | undefined;
-        readonly menu?: undefined;
-      }
-    | {
-        readonly headingHref?: undefined;
-        /** The rows the whole heading opens, a `NavHeadingMenu`. */
-        readonly menu: NavHeadingMenuProps<M, R>;
-      }
-  );
+export interface TopNavHeadingProps<
+  M,
+  R = never,
+> extends TopNavHeadingCommonProps<M, R> {
+  readonly headingHref?: string | undefined;
+  readonly menu?: NavHeadingMenuProps<M, R> | undefined;
+}
 
 export const TopNavHeadingOmittedProps = {
-  superheadingHref: {
-    rule: "out-of-scope",
-    reason: "A link on the line above, beside a heading that is not one link.",
-  },
-  subheadingHref: {
-    rule: "out-of-scope",
-    reason: "A link on the line below, beside a heading that is not one link.",
-  },
   as: {
     rule: "react-runtime",
     reason:
@@ -188,12 +172,80 @@ export const TopNavHeading = <M, R = never>(
       look,
       props.xstyle,
     ]);
+  const hasLineLinks =
+    props.superheadingHref !== undefined || props.subheadingHref !== undefined;
+  const hasLinks = hasLineLinks || props.headingHref !== undefined;
+  const linkedLogo =
+    hasLogo && props.headingHref !== undefined
+      ? withStyleX(elementOf(h, "a"), [
+          styles.logo,
+          focusOutlineStyles.focusVisible,
+        ])
+          .attr("href", props.headingHref)
+          .attr("aria-label", props.logoLabel ?? props.heading)
+          .children(props.logo)
+      : logo;
+  if (props.menu !== undefined && hasLinks) {
+    return headingMenu<M, R>(h, {
+      menu: props.menu,
+      closeLabel:
+        hasHeading || props.superheading || props.subheading
+          ? undefined
+          : "Close menu",
+      hoverDelay: 0,
+      defaultCloseOnClick: true,
+      trigger: (trigger) =>
+        root(elementOf(h, "div"), [
+          hasLogo ? styles.columnsWithLogoAndMenu : styles.columnsWithMenu,
+        ]).children(
+          linkedLogo,
+          navHeadingText(
+            h,
+            props,
+            styles.textContainer,
+            withStyleX(trigger({ element: elementOf(h, "button") }), [
+              styles.chevron,
+              navHeadingStyles.interactive,
+              focusOutlineStyles.focusVisible,
+            ])
+              .attr(
+                "aria-label",
+                props.heading ? `${props.heading}, Open menu` : "Open menu",
+              )
+              .children(
+                Icon(h, {
+                  icon: "chevronDown",
+                  size: "sm",
+                  color: "inherit",
+                  xstyle: styles.chevronGlyph,
+                }),
+              ),
+            "menu",
+          ),
+          endContent,
+        ),
+      heading: [logo, navHeadingText(h, props, styles.textContainer, null)],
+    });
+  }
+  if (hasLineLinks) {
+    return root(elementOf(h, "div"), [
+      hasLogo ? styles.columnsWithLogoAndLinks : styles.columnsWithLinks,
+    ]).children(
+      linkedLogo,
+      navHeadingText(h, props, styles.textContainer, null, "lines"),
+      endContent,
+    );
+  }
   if (props.menu !== undefined) {
     const label = hasHeading
       ? `${props.heading ?? ""}, Open menu`
       : "Open menu";
     return headingMenu<M, R>(h, {
       menu: props.menu,
+      closeLabel:
+        hasHeading || props.superheading || props.subheading
+          ? undefined
+          : "Close menu",
       hoverDelay: 0,
       defaultCloseOnClick: true,
       panelStyle: styles.popoverOverlap,

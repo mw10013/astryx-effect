@@ -6,6 +6,13 @@ export const showcase: ShowcasePage = {
     "A side navigation landmark of SideNavItem rows, grouped in SideNavSections under a SideNavHeading, with the current page filled in neutral. It collapses to an icon rail and resizes by its edge.",
   examples: [
     {
+      id: "heading-links",
+      title: "Linked heading",
+      description:
+        "Follow the links on each line or open the menu from its own button.",
+      file: "SideNavHeadingLinks",
+    },
+    {
       id: "pages",
       title: "Pages",
       description:

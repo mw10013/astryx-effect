@@ -171,6 +171,45 @@ const railNav = (props: SideNavProps) =>
   );
 
 export const cases: readonly Case[] = [
+  {
+    id: "side-nav-heading-links",
+    width: 440,
+    node: {
+      component: "SideNavHeading",
+      props: {
+        heading: "Analytics",
+        headingHref: "#analytics",
+        superheading: "Acme Suite",
+        superheadingHref: "#suite",
+        subheading: "Weekly reports",
+        subheadingHref: "#reports",
+        icon: navIcon,
+      },
+      children: [],
+    },
+  },
+  {
+    id: "side-nav-heading-links-and-menu",
+    width: 440,
+    node: {
+      component: "SideNavHeading",
+      props: {
+        heading: "Analytics",
+        headingHref: "#analytics",
+        superheading: "Acme Suite",
+        superheadingHref: "#suite",
+        subheading: "Weekly reports",
+        subheadingHref: "#reports",
+        icon: navIcon,
+        menu: {
+          component: "NavHeadingMenu",
+          props: { items: [{ label: "Dashboard", href: "#dashboard" }] },
+          children: [],
+        },
+      },
+      children: [],
+    },
+  },
   { id: "side-nav-item", width: W, node: item() },
   { id: "side-nav-item-selected", width: W, node: item({ isSelected: true }) },
   { id: "side-nav-item-disabled", width: W, node: item({ isDisabled: true }) },

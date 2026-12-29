@@ -76,6 +76,7 @@ export const DrawerRowDetails = Html.component({
         h,
         {
           width: 360,
+          experimental: { isFullWidthOnMobile: true },
           props: { open: model.open },
           onEmit: {
             RequestedOpen: () => undefined,

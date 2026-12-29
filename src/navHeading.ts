@@ -7,11 +7,13 @@ import {
   spacingVars,
   typeScaleVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
+import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
 
 import { elementOf, withStyleX } from "./internal.ts";
+import { Link } from "./Link.ts";
 
 // Copied from Astryx 0.7.35 `SideNav/SideNavHeading.tsx` and
 // `TopNav/TopNavHeading.tsx`, which hold the same rules.
@@ -90,22 +92,42 @@ export const navHeadingText = <M, R = never>(
     readonly heading?: string | undefined;
     readonly superheading?: string | undefined;
     readonly subheading?: string | undefined;
+    readonly headingHref?: string | undefined;
+    readonly superheadingHref?: string | undefined;
+    readonly subheadingHref?: string | undefined;
   },
   textStyle: stylex.StyleXStyles,
   chevron: View.Content<M, R> | null,
+  links?: "lines" | "menu",
 ) => {
-  const line = (style: stylex.StyleXStyles, text: string | undefined) =>
-    text === undefined || text === ""
-      ? null
-      : withStyleX(elementOf(h, "span"), [style]).children(text);
+  const line = (part: "superheading" | "heading" | "subheading") => {
+    const text = props[part];
+    if (text === undefined || text === "") return null;
+    const style = navHeadingStyles[part];
+    const href = props[`${part}Href`];
+    if (links === undefined || href === undefined)
+      return withStyleX(elementOf(h, "span"), [style]).children(text);
+    if (part === "heading" && links === "menu")
+      return withStyleX(elementOf(h, "a"), [
+        style,
+        focusOutlineStyles.focusVisible,
+      ])
+        .attr("href", href)
+        .children(text);
+    return Link(
+      h,
+      part === "heading"
+        ? { href, color: "primary", weight: "semibold" }
+        : { href, color: "secondary", size: "xsm" },
+      text,
+    );
+  };
   return withStyleX(elementOf(h, "span"), [textStyle]).children(
-    line(navHeadingStyles.superheading, props.superheading),
+    line("superheading"),
     withStyleX(elementOf(h, "span"), [navHeadingStyles.headingRow]).children(
-      withStyleX(elementOf(h, "span"), [navHeadingStyles.heading]).children(
-        props.heading ?? "",
-      ),
+      line("heading"),
       chevron,
     ),
-    line(navHeadingStyles.subheading, props.subheading),
+    line("subheading"),
   );
 };
