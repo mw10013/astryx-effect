@@ -222,7 +222,13 @@ const KeepFocus = Mount.makeStream(
     Stream.callback<never>(() =>
       Effect.gen(function* () {
         let { collapsed } = args;
-        let held: HTMLElement | null = null;
+        const around = nav.parentElement;
+        const { activeElement } = nav.ownerDocument;
+        // Focus can reach a server-drawn nav before this mount starts.
+        let held =
+          around?.contains(activeElement) === true
+            ? (activeElement as HTMLElement)
+            : null;
         const isShown = (element: HTMLElement) =>
           element.isConnected && element.checkVisibility();
         const onFocusIn = (event: Event) => {
@@ -234,9 +240,12 @@ const KeepFocus = Mount.makeStream(
             held = null;
             return;
           }
-          // The browser can report this while it is still removing `left`.
+          // The browser can report this while it is still removing `left`, and
+          // a collapse has marked the nav by the time the microtask runs.
           queueMicrotask(() => {
-            if (held === left && isShown(left)) held = null;
+            const byCollapse =
+              Object.hasOwn(nav.dataset, "collapsed") && !isShown(left);
+            if (held === left && !byCollapse) held = null;
           });
         };
         const moveFocus = () => {
@@ -269,7 +278,6 @@ const KeepFocus = Mount.makeStream(
           Effect.sync(() => {
             const listening = new AbortController();
             const { signal } = listening;
-            const around = nav.parentElement;
             around?.addEventListener("focusin", onFocusIn, { signal });
             around?.addEventListener("focusout", onFocusOut, { signal });
             return listening;

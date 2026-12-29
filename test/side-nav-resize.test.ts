@@ -95,6 +95,19 @@ it("leaves focus alone when the handle did not hold it", async () => {
   await expand.waitFor();
   await page.waitForTimeout(200);
   assert.equal(await focused(page), "page");
+
+  await expand.click();
+  await resize.waitFor();
+  await page.evaluate(() => {
+    const gone = document.createElement("button");
+    document.querySelector("nav")?.append(gone);
+    gone.focus();
+    gone.remove();
+  });
+  await resize.dblclick();
+  await expand.waitFor();
+  await page.waitForTimeout(200);
+  assert.equal(await focused(page), "page");
 }, 60_000);
 
 it("without a collapse button, moves focus to the first row the rail keeps", async () => {
