@@ -12,7 +12,7 @@ const releases = [
 ] as const;
 
 export const CarouselReleases = <M>(h: Html.H<M>) =>
-  VStack(h, { maxWidth: 480 }).children(
+  VStack(h, { width: "100%", maxWidth: 480 }).children(
     Carousel(h, {
       label: "Release milestones",
       gap: 2,
