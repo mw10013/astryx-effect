@@ -13,6 +13,13 @@ export const showcase: ShowcasePage = {
       file: "MultiSelectorTags",
     },
     {
+      id: "actions",
+      title: "Buttons beside options",
+      description:
+        "An option's `action` draws a button at the end of its row, and a press emits `PressedAction`. ArrowRight reaches it from the option, and Enter presses it.",
+      file: "MultiSelectorActions",
+    },
+    {
       id: "select-all",
       title: "Select all",
       description: "The app's own button selects every option in its update.",

@@ -13,6 +13,8 @@
       import * as Combobox from "effect/ui/kit/Combobox";
       import * as UiSchema from "effect/ui/UiSchema";
 
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
       import { Tokenizer } from "../../src/Tokenizer.ts";
       import { mount } from "../mount.ts";
 
@@ -22,8 +24,13 @@
         { value: "gift", label: "Gift idea" },
       ];
 
+      const CITIES = ["Amsterdam", "Barcelona", "Copenhagen", "Dublin"].map(
+        (label) => ({ value: label.toLowerCase(), label }),
+      );
+
       const Message = UiSchema.TaggedEnum({
         Picked: { value: Combobox.ComboboxValue },
+        PickedCities: { value: Combobox.ComboboxValue },
         PickedReadOnly: { value: Combobox.ComboboxValue },
         ChangedText: { text: Schema.String },
       });
@@ -33,13 +40,20 @@
         model: Schema.Struct({
           tags: Combobox.ComboboxValue,
           readOnly: Combobox.ComboboxValue,
+          cities: Combobox.ComboboxValue,
           text: Schema.String,
         }),
         message: Message,
       }).make({
-        init: () => ({ tags: [], readOnly: ["sale", "gift"], text: "" }),
+        init: () => ({
+          tags: [],
+          readOnly: ["sale", "gift"],
+          cities: CITIES.map(({ value }) => value),
+          text: "",
+        }),
         update: {
           Picked: ($, { value }) => $.evolve({ tags: () => value }),
+          PickedCities: ($, { value }) => $.evolve({ cities: () => value }),
           PickedReadOnly: ($, { value }) => $.evolve({ readOnly: () => value }),
           ChangedText: ($, { text }) => $.evolve({ text: () => text }),
         },
@@ -65,9 +79,32 @@
               props: { items: TAGS, value: model.readOnly, readOnly: true },
               onEmit: {
                 Picked: ({ value }) => Message.PickedReadOnly({ value }),
-                RequestedInputValue: () => undefined,
               },
             }),
+            ...["unfocusedInline", "unfocusedLayer"].map(
+              (tokenOverflowBehavior) =>
+                h.div
+                  .key(tokenOverflowBehavior)
+                  .attr("style", "width: 240px; overflow: hidden")
+                  .children(
+                    Tokenizer(h, {
+                      key: tokenOverflowBehavior,
+                      label: tokenOverflowBehavior,
+                      tokenOverflowBehavior,
+                      props: {
+                        items: CITIES,
+                        value: model.cities,
+                        openOnInputClick: false,
+                      },
+                      onEmit: {
+                        Picked: ({ value }) => Message.PickedCities({ value }),
+                      },
+                    }),
+                    h.p
+                      .attr("id", `below-${tokenOverflowBehavior}`)
+                      .children("Below"),
+                  ),
+            ),
             h.output
               .attr("id", "tags")
               .children(`tags=${model.tags.join(",")}`),

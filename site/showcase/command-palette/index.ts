@@ -19,5 +19,12 @@ export const showcase: ShowcasePage = {
         "group lists commands under a heading, and shortcut shows a command's own keys. A disabled command can't be picked.",
       file: "CommandPaletteGroups",
     },
+    {
+      id: "server-search",
+      title: "Picking one of a server's items",
+      description:
+        "The app answers each `Queried` in `search`. While an answer is late, the rows that still fit the text stay and can be picked. `value` marks the picked row.",
+      file: "CommandPaletteServerSearch",
+    },
   ],
 };

@@ -1,0 +1,196 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Async search</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Effect from "effect/Effect";
+      import * as Schema from "effect/Schema";
+      import * as Command from "effect/ui/Command";
+      import * as Html from "effect/ui/html/Html";
+      import * as Combobox from "effect/ui/kit/Combobox";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { CommandPalette } from "../../src/CommandPalette.ts";
+      import { SearchAnswer } from "../../src/searchCombobox.ts";
+      import { Tokenizer } from "../../src/Tokenizer.ts";
+      import { Typeahead } from "../../src/Typeahead.ts";
+      import { mount } from "../mount.ts";
+
+      const CITIES = [
+        ["aarhus", "Aarhus", "Denmark"],
+        ["abidjan", "Abidjan", "Ivory Coast"],
+        ["abuja", "Abuja", "Nigeria"],
+        ["lagos", "Lagos", "Nigeria"],
+        ["lahore", "Lahore", "Pakistan"],
+      ].map(([value, label, description]) => ({ value, label, description }));
+
+      // `a` is answered after `ab`.
+      const DELAYS = { a: 900, ab: 100, l: 600, lag: 800, fail: 50, zzz: 900 };
+
+      const Message = UiSchema.TaggedEnum({
+        Queried: { id: Schema.Number, query: Schema.String },
+        Answered: { answer: SearchAnswer },
+        Picked: { value: Combobox.ComboboxValue },
+        ChangedOpen: { open: Schema.Boolean },
+        ToggledPalette: {},
+        PickedAndStayed: { value: Combobox.ComboboxValue },
+        Submitted: {},
+      });
+
+      const Find = Command.make(
+        "Page.Find",
+        { args: { id: Schema.Number, query: Schema.String } },
+        ({ id, query }) =>
+          Effect.as(
+            Effect.sleep(DELAYS[query] ?? 20),
+            Message.Answered({
+              answer:
+                query === "fail"
+                  ? { id, error: "The city list is down" }
+                  : {
+                      id,
+                      items:
+                        query === ""
+                          ? []
+                          : CITIES.filter(({ label }) =>
+                              label.toLowerCase().startsWith(query),
+                            ),
+                    },
+            }),
+          ),
+      );
+
+      const picker = (name, multiple, draw) =>
+        Html.component({
+          name,
+          model: Schema.Struct({
+            asked: Schema.Array(Schema.String),
+            answer: Schema.optional(SearchAnswer),
+            value: Combobox.ComboboxValue,
+            opens: Schema.Array(Schema.Boolean),
+            isPaletteOpen: Schema.Boolean,
+            submits: Schema.Number,
+          }),
+          message: Message,
+        }).make({
+          init: () => ({
+            asked: [],
+            value: multiple ? [] : null,
+            opens: [],
+            isPaletteOpen: false,
+            submits: 0,
+          }),
+          update: {
+            Queried: ($, { id, query }) =>
+              $.evolve({ asked: (asked) => [...asked, query] }).run(
+                Find.make({ id, query }),
+              ),
+            Answered: ($, { answer }) => $.evolve({ answer: () => answer }),
+            Picked: ($, { value }) =>
+              $.evolve({ value: () => value, isPaletteOpen: false }),
+            ChangedOpen: ($, { open }) =>
+              $.evolve({ opens: (opens) => [...opens, open] }),
+            PickedAndStayed: ($, { value }) => $.evolve({ value: () => value }),
+            Submitted: ($) => $.evolve({ submits: (count) => count + 1 }),
+            ToggledPalette: ($) => $.evolve({ isPaletteOpen: (open) => !open }),
+          },
+          view: (h, model) =>
+            h.section.children(
+              h.form
+                .on("submit", () => Message.Submitted())
+                .children(draw(h, model)),
+              h.output.children(
+                `${name}: submits=${model.submits} asked=${model.asked.map((query) => `[${query}]`).join("")} value=${[model.value ?? []].flat().join(",")} opens=${model.opens.join(",")}`,
+              ),
+            ),
+        });
+
+      const onEmit = {
+        Picked: ({ value }) => Message.Picked({ value }),
+        RequestedInputValue: () => undefined,
+        Queried: ({ id, query }) => Message.Queried({ id, query }),
+        ChangedOpen: ({ open }) => Message.ChangedOpen({ open }),
+      };
+      const picks = (value) =>
+        CITIES.filter((city) => [value ?? []].flat().includes(city.value));
+
+      const One = picker("one", false, (h, { answer, value }) =>
+        Typeahead(h, {
+          label: "City",
+          emptySearchText: "No such city",
+          props: { items: picks(value), value, search: { answer } },
+          onEmit,
+        }),
+      );
+      const Many = picker("many", true, (h, { answer, value }) =>
+        Tokenizer(h, {
+          label: "Cities",
+          props: { items: picks(value), value, search: { answer } },
+          onEmit,
+        }),
+      );
+      const palette = (name, opener, options) =>
+        picker(name, false, (h, model) =>
+          h.div.children(
+            h.button
+              .attr("type", "button")
+              .on("click", Message.ToggledPalette())
+              .children(opener),
+            CommandPalette(h, {
+              value: model.value,
+              onEmit: {
+                ...onEmit,
+                RequestedClose: () => Message.ToggledPalette(),
+              },
+              ...options(model),
+            }),
+          ),
+        );
+      const Commands = palette("palette", "Go to", (model) => ({
+        props: { open: model.isPaletteOpen },
+        search: { answer: model.answer },
+      }));
+      const staying = {
+        ...onEmit,
+        RequestedClose: () => Message.ToggledPalette(),
+        Picked: ({ value }) => Message.PickedAndStayed({ value }),
+      };
+      const Mounted = palette("mounted", "Go to and stay", (model) => ({
+        props: { open: model.isPaletteOpen, keepMounted: true },
+        search: { answer: model.answer },
+        onEmit: staying,
+      }));
+      const Plain = palette("plain", "Pick and stay", (model) => ({
+        props: { open: model.isPaletteOpen },
+        items: CITIES.map(({ value, label }) => ({ value, label })),
+        onEmit: staying,
+      }));
+
+      mount(
+        Html.component({
+          name: "Page",
+          model: Schema.Struct({}),
+          message: UiSchema.TaggedEnum({ Nothing: {} }),
+        }).make({
+          init: () => ({}),
+          update: ($) => $.model,
+          view: (h) =>
+            h.main.children(
+              One(h, {}),
+              Many(h, {}),
+              Commands(h, {}),
+              Mounted(h, {}),
+              Plain(h, {}),
+            ),
+        }),
+      );
+    </script>
+  </body>
+</html>

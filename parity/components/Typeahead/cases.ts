@@ -1,4 +1,4 @@
-import { Search as SearchSvg } from "lucide-static";
+import { Search as SearchSvg, User as UserSvg } from "lucide-static";
 
 import { svg } from "#astryx-effect/glyph.ts";
 import type {
@@ -37,6 +37,18 @@ const SETTINGS = [
     value: "two-factor",
     label: "Two-Factor Authentication, for every sign-in",
   },
+];
+const PEOPLE: TypeaheadProps["props"]["items"] = [
+  {
+    value: "ada",
+    label: "Ada",
+    group: "Design",
+    icon: svg(UserSvg),
+    description: "Leads the type team and the marketing site's redesign",
+  },
+  { value: "alan", label: "Alan", group: "Research", description: "Away" },
+  { value: "all", label: "All", icon: svg(UserSvg) },
+  { value: "grace", label: "Grace", group: "Design", disabled: true },
 ];
 const typeahead = ({ props, ...look }: TypeaheadCase = {}): Node => ({
   component: "Typeahead",
@@ -141,6 +153,20 @@ export const cases: readonly Case[] = [
       target: "Setting",
       opensPopover: true,
       key,
+    },
+  })),
+  ...TYPEAHEAD_SIZES.map((size) => ({
+    id: `typeahead-open-items-${size}`,
+    width: W,
+    node: vstack(
+      { padding: 10, hAlign: "start" },
+      typeahead({ size, props: { items: PEOPLE } }),
+    ),
+    state: {
+      pseudo: "focus-visible" as const,
+      target: "Setting",
+      opensPopover: true,
+      key: "a",
     },
   })),
   ...STATES.map((pseudo) => ({

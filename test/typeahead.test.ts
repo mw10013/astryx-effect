@@ -74,4 +74,39 @@ describe("Typeahead", () => {
       await field.evaluate((input) => input === document.activeElement),
     );
   }, 60_000);
+
+  it("lists ungrouped items, then each group once, with icons, descriptions and text around the list", async () => {
+    const page = await open();
+    const field = page.getByRole("combobox", { name: "Grouped city" });
+    await field.click();
+    const list = page.getByRole("listbox");
+    await list.waitFor();
+    assert.deepStrictEqual(await list.getByRole("option").allTextContents(), [
+      "Remote",
+      "Paris",
+      "LondonTwo floors",
+      "San Francisco",
+    ]);
+    const europe = list.getByRole("group", { name: "Europe" });
+    assert.strictEqual(await europe.getByRole("option").count(), 2);
+    const london = europe.getByRole("option", { name: "London" });
+    assert.strictEqual(await london.locator("svg").count(), 1);
+    assert.strictEqual(await london.getAttribute("aria-disabled"), "true");
+    await page.getByText("Offices", { exact: true }).waitFor();
+    await page.getByText("Closed offices are dimmed").waitFor();
+    assert.strictEqual(await list.getByText("Offices").count(), 0);
+
+    await london.click({ force: true });
+    await page.keyboard.type("remo");
+    await page.getByRole("status").getByText("1 result").waitFor();
+    assert.strictEqual(
+      await page.locator("output").textContent(),
+      "picked=none",
+    );
+    await page.keyboard.press("Enter");
+    assert.strictEqual(
+      await page.locator("output").textContent(),
+      "picked=home",
+    );
+  }, 60_000);
 });

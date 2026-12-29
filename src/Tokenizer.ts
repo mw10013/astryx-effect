@@ -6,23 +6,28 @@
  * `Tokenizer/Tokenizer.tsx`. Each pick is a `Token`, and the input and the
  * list are `Typeahead`'s.
  *
- * The behavior is the kit's, as `effect/ui/kit/Combobox` documents it. The
- * port holds only whether the list shows, the input's text, which it passes
- * on, and the width of `endContent`, which the tokens keep clear of.
+ * The behavior is the kit's, as `effect/ui/kit/Combobox` documents it, and
+ * `searchCombobox.ts` holds the rest.
  *
- * Left out: async and debounced search; `tokenOverflowBehavior`; the bottom
- * sheet; `statusVariant: 'tooltip'`, which
- * hides the status message behind hover and focus; use `attached` or
- * `detached` (#146).
+ * Differs: `unfocusedLayer` moves the one field into the top layer, where
+ * Astryx draws a second. Unfocused, it keeps its placeholder and clear button.
+ *
+ * Left out: the bottom sheet; `statusVariant: 'tooltip'`, which hides the
+ * status message behind hover and focus; use `attached` or `detached` (#146).
  */
 
-import { sizeVars, spacingVars } from "@astryxdesign/core/theme/tokens.stylex";
+import {
+  colorVars,
+  sizeVars,
+  spacingVars,
+  typeScaleVars,
+} from "@astryxdesign/core/theme/tokens.stylex";
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import * as stylex from "@stylexjs/stylex";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlMount from "effect/ui/html/HtmlMount";
-import * as KitCombobox from "effect/ui/kit/Combobox";
+import type * as KitCombobox from "effect/ui/kit/Combobox";
 import type * as Input from "effect/ui/kit/Input";
 import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
@@ -37,6 +42,7 @@ import {
   TextField,
   wrapperStyles,
 } from "./fieldParts.ts";
+import { TrackFocus } from "./focusMounts.ts";
 import type { Glyph } from "./glyph.ts";
 import { Icon } from "./Icon.ts";
 import type { IconName } from "./icons.ts";
@@ -50,8 +56,23 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { LOCALE } from "./locale.ts";
+import { OverflowList } from "./OverflowList.ts";
+import {
+  everySearchEvent,
+  SearchCombobox,
+  type SearchItem,
+  type SearchOnEmit,
+  searchPropsFields,
+} from "./searchCombobox.ts";
 import { Token, type TokenProps } from "./Token.ts";
-import { typeaheadInputStyles, typeaheadPopup } from "./Typeahead.ts";
+import {
+  hasPopupContent,
+  searchSpinner,
+  typeaheadInputStyles,
+  type TypeaheadMenu,
+  typeaheadPopup,
+} from "./Typeahead.ts";
 
 export type TokenizerSize = "sm" | "md" | "lg";
 export type TokenizerStatusType = FieldStatusType;
@@ -61,12 +82,11 @@ const TOKEN_ROW_INSET = `calc(${spacingVars["--spacing-1"]} - 1px)`;
 const END_LANE_RESERVE_VAR = "--_tokenizer-end-lane-reserve";
 const INPUT_TEXT_INSET = `calc(${spacingVars["--spacing-2"]} - ${spacingVars["--spacing-1"]} + 1px)`;
 const INPUT_CARET_ROOM = "2px";
-// Beside tokens Astryx keeps room for its search spinner, which this port
-// doesn't draw.
+const LAYER_ANCHOR = "--_tokenizer";
+// Beside tokens Astryx keeps room for its search spinner.
 const SPINNER_WIDTH = "14px";
 
-// Copied from Astryx 0.7.35 `Tokenizer/Tokenizer.tsx`. `endContent`,
-// `spinnerRoom` and `chips` are the port's.
+// Copied from Astryx 0.7.35 `Tokenizer/Tokenizer.tsx`.
 const styles = stylex.create({
   wrapper: {
     position: "relative",
@@ -107,14 +127,6 @@ const styles = stylex.create({
     gap: spacingVars["--spacing-2"],
     flexShrink: 0,
     zIndex: 1,
-  },
-  endContent: {
-    display: "flex",
-    alignItems: "center",
-    gap: spacingVars["--spacing-2"],
-  },
-  spinnerRoom: {
-    width: SPINNER_WIDTH,
   },
   inputCompact: {
     position: "relative",
@@ -185,9 +197,81 @@ const styles = stylex.create({
   inGroupEndSectionWithTokens: {
     marginInlineEnd: `calc(${END_LANE_INSET} - ${TOKEN_ROW_INSET})`,
   },
+  truncatedWrapper: {
+    flexWrap: "nowrap",
+    overflow: "hidden",
+  },
+  inGroupTrackContentTruncated: {
+    width: "100%",
+  },
+  overflowText: {
+    flexShrink: 0,
+    whiteSpace: "nowrap",
+    fontSize: typeScaleVars["--text-supporting-size"],
+    lineHeight: typeScaleVars["--text-supporting-leading"],
+    color: colorVars["--color-text-secondary"],
+    paddingInline: spacingVars["--spacing-1"],
+  },
+});
+
+const portStyles = stylex.create({
+  endContent: {
+    display: "flex",
+    alignItems: "center",
+    gap: spacingVars["--spacing-2"],
+  },
+  spinnerRoom: {
+    width: SPINNER_WIDTH,
+  },
   chips: {
     display: "contents",
   },
+  // The row the "+N more" is fitted to.
+  truncatedChips: {
+    display: "flex",
+    alignItems: "center",
+    flex: "1 1 0",
+    minWidth: 0,
+  },
+  unfoldedList: {
+    display: "contents",
+  },
+  inputTruncated: {
+    width: 0,
+    minWidth: 0,
+    flex: "0 0 0",
+    padding: 0,
+    opacity: 0,
+    position: "absolute",
+  },
+  layerSpace: {
+    width: "100%",
+    minWidth: 0,
+    anchorName: LAYER_ANCHOR,
+    anchorScope: LAYER_ANCHOR,
+  },
+  // Undoes the browser's `[popover]` margin, inset and width.
+  layer: {
+    margin: 0,
+    inset: "auto",
+    width: "100%",
+  },
+  layerExpanded: {
+    position: "fixed",
+    positionAnchor: LAYER_ANCHOR,
+    top: "anchor(top)",
+    left: "anchor(left)",
+    width: "anchor-size(width)",
+    height: "auto",
+    overflow: "visible",
+  },
+});
+
+// Copied from Astryx 0.7.35 `Tokenizer/Tokenizer.tsx`.
+const truncatedSizeStyles = stylex.create({
+  sm: { height: sizeVars["--size-element-sm"] },
+  md: { height: sizeVars["--size-element-md"] },
+  lg: { height: sizeVars["--size-element-lg"] },
 });
 
 // Copied from Astryx 0.7.35 `Tokenizer/Tokenizer.tsx`.
@@ -216,118 +300,70 @@ const endSectionSizeStyles = stylex.create({
 const CLEAR_WIDTH = "20px";
 const STATUS_ICON_WIDTH = "1.25rem";
 
-const {
-  multiple: _multiple,
-  open: _open,
-  inputValue: _inputValue,
-  ...propsFields
-} = KitCombobox.ComboboxProps.fields;
+const { multiple: _multiple, ...propsFields } = searchPropsFields;
 
 /**
  * The kit's `ComboboxProps` without `multiple`, which is always on, and
- * `open` and `inputValue`, which the field holds.
+ * `open` and `inputValue`, which the field holds. An item takes an `icon` and
+ * a `description` too, and `search` turns on a search the app answers.
  */
 export const TokenizerProps = Schema.Struct(propsFields);
 export type TokenizerProps = typeof TokenizerProps.Type;
 
-/** What the field emits: the kit's `Picked` and `RequestedInputValue`. */
-export const TokenizerEvents = UiSchema.TaggedEnum({
-  Picked: {
-    value: KitCombobox.ComboboxValue,
-    reason: KitCombobox.ComboboxChangeReason,
-  },
-  RequestedInputValue: {
-    inputValue: Schema.String,
-    reason: KitCombobox.ComboboxChangeReason,
-  },
-});
+/** What the field emits. */
+export { SearchEvents as TokenizerEvents } from "./searchCombobox.ts";
+export { SearchAnswer, type SearchItem } from "./searchCombobox.ts";
+
+export type TokenizerOverflowBehavior =
+  | "none"
+  | "unfocusedInline"
+  | "unfocusedLayer";
 
 const TokenizerMessage = UiSchema.TaggedEnum({
-  RequestedOpenTokenizer: {},
-  RequestedCloseTokenizer: {},
-  PickedTokenizer: {
-    value: KitCombobox.ComboboxValue,
-    reason: KitCombobox.ComboboxChangeReason,
-  },
-  RequestedInputValueTokenizer: {
-    inputValue: Schema.String,
-    reason: KitCombobox.ComboboxChangeReason,
-  },
-  MeasuredEndContentTokenizer: { width: Schema.Number },
+  MeasuredEndContent: { width: Schema.Number },
+  MovedFocus: { isInside: Schema.Boolean },
 });
 
 const HeldTokenizer = Html.component({
   name: "AstryxTokenizer",
-  props: Schema.Struct({
-    ...propsFields,
-    openingQuery: Schema.optional(Schema.String),
-  }),
   model: Schema.Struct({
-    open: Schema.Boolean,
-    inputValue: Schema.String,
     endContentWidth: Schema.Number,
+    hasFocus: Schema.Boolean,
   }),
   message: TokenizerMessage,
-  events: TokenizerEvents,
   restore: false,
 }).make({
-  init: ({ props: { openingQuery = "" } }) => ({
-    open: openingQuery !== "",
-    inputValue: openingQuery,
-    endContentWidth: 0,
-  }),
+  init: () => ({ endContentWidth: 0, hasFocus: false }),
   update: {
-    RequestedOpenTokenizer: ($) => $.evolve({ open: true }),
-    RequestedCloseTokenizer: ($) => $.evolve({ open: false }),
-    PickedTokenizer: ($, { value, reason }) =>
-      $.emit(TokenizerEvents.Picked({ value, reason })),
-    RequestedInputValueTokenizer: ($, { inputValue, reason }) =>
-      $.evolve({ inputValue }).emit(
-        TokenizerEvents.RequestedInputValue({ inputValue, reason }),
-      ),
-    MeasuredEndContentTokenizer: ($, { width }) =>
-      $.evolve({ endContentWidth: width }),
+    MeasuredEndContent: ($, { width }) => $.evolve({ endContentWidth: width }),
+    MovedFocus: ($, { isInside }) => $.evolve({ hasFocus: isInside }),
   },
-  parts: (p, model) => {
-    const { openingQuery: _openingQuery, ...props } = p.props;
-    return p.child(KitCombobox.Combobox, {
-      props: {
-        ...props,
-        multiple: true,
-        open: model.open,
-        inputValue: model.inputValue,
-      },
-      onEmit: {
-        RequestedOpen: () => TokenizerMessage.RequestedOpenTokenizer(),
-        RequestedClose: () => TokenizerMessage.RequestedCloseTokenizer(),
-        Picked: ({ value, reason }) =>
-          TokenizerMessage.PickedTokenizer({ value, reason }),
-        RequestedInputValue: ({ inputValue, reason }) =>
-          TokenizerMessage.RequestedInputValueTokenizer({ inputValue, reason }),
-        Highlighted: () => undefined,
-        Settled: () => undefined,
-      },
-      parts: (combobox) => ({
-        ...combobox,
-        endContentWidth: model.endContentWidth,
-        endContent: p.part("div", (b) =>
-          // The box's own press would open the list.
-          b
-            .on("mousedown", () => undefined)
-            .onMount(
-              HtmlMount.Size().pipe(
-                Mount.map(({ width }) =>
-                  TokenizerMessage.MeasuredEndContentTokenizer({ width }),
-                ),
-              ),
-            ),
+  parts: (p, model) => ({
+    hasFocus: model.hasFocus,
+    box: p.part("div", (b) =>
+      b.onMount(
+        TrackFocus().pipe(
+          Mount.map((isInside) => TokenizerMessage.MovedFocus({ isInside })),
         ),
-      }),
-    });
-  },
+      ),
+    ),
+    endContentWidth: model.endContentWidth,
+    endContent: p.part("div", (b) =>
+      // The box's own press would open the list.
+      b
+        .on("mousedown", () => undefined)
+        .onMount(
+          HtmlMount.Size().pipe(
+            Mount.map(({ width }) =>
+              TokenizerMessage.MeasuredEndContent({ width }),
+            ),
+          ),
+        ),
+    ),
+  }),
 });
 
-type HeldOptions<M> = Parameters<typeof HeldTokenizer<M>>[1];
+const COUNT = new Intl.NumberFormat(LOCALE);
 
 /** The props that draw the field, with Astryx's names and values. */
 export interface TokenizerLookProps<M> extends FieldLookProps {
@@ -354,9 +390,18 @@ export interface TokenizerLookProps<M> extends FieldLookProps {
   /** The text the field first shows, with its matches. */
   readonly openingQuery?: string | undefined;
   /** Draws an item in the list in place of its label. */
-  readonly renderItem?:
-    | ((item: KitCombobox.ComboboxItem) => View.Input<M>)
-    | undefined;
+  readonly renderItem?: ((item: SearchItem) => View.Input<M>) | undefined;
+  /**
+   * Text above and below the list. Put no controls in it: the arrow keys reach
+   * only the list's items.
+   */
+  readonly menu?: TypeaheadMenu<M> | undefined;
+  /**
+   * Folds the tokens past one row behind "+N more" until focus; `none`, the
+   * default, wraps them. Focus unfolds them in place, or over what is below
+   * with `unfocusedLayer`. In an `InputGroup` both unfold in place.
+   */
+  readonly tokenOverflowBehavior?: TokenizerOverflowBehavior | undefined;
   /**
    * Draws a pick in place of its plain `Token`, such as one with a `color`.
    * `token` is the props of that plain one, its remove button included.
@@ -376,8 +421,11 @@ export interface TokenizerOptions<M> extends TokenizerLookProps<M> {
   readonly props: TokenizerProps & { readonly invalid?: boolean | undefined };
   /** The caller's `h.input`, to stack a part on it. */
   readonly element?: Input.InputElement<M> | undefined;
-  /** The kit's `Picked` and `RequestedInputValue`. */
-  readonly onEmit?: HeldOptions<M>["onEmit"];
+  /**
+   * The kit's `Picked` and `RequestedInputValue`, `ChangedOpen` as the list
+   * opens and closes, and with `props.search` the `Queried` to answer.
+   */
+  readonly onEmit?: SearchOnEmit<M> | undefined;
   /** The kit's error part while `props.invalid`; "Invalid value", hidden, when left out. */
   readonly error?: string | undefined;
   /**
@@ -393,7 +441,7 @@ export const TokenizerOmittedProps = {
   searchSource: {
     rule: "kit-owns-it",
     reason:
-      "The kit's `props.items`, which its `contains` matcher filters; an app that searches a server replaces them on `RequestedInputValue`.",
+      "The kit's `props.items`, which its `contains` matcher filters, or `props.search`, which the app answers; props hold no functions.",
   },
   value: { rule: "kit-owns-it", reason: "The kit's `props.value`." },
   onChange: { rule: "kit-owns-it", reason: "The kit's `Picked`." },
@@ -412,7 +460,8 @@ export const TokenizerOmittedProps = {
   },
   minQueryLength: {
     rule: "kit-owns-it",
-    reason: "The kit opens the list at any length of text.",
+    reason:
+      "The kit opens the list at any length of text; the app answers a short `Queried` with no items.",
   },
   maxMenuItems: { rule: "kit-owns-it", reason: "The kit's `props.limit`." },
   maxEntries: {
@@ -430,30 +479,18 @@ export const TokenizerOmittedProps = {
     reason: "The kit's and `Field`'s `props.disabled`.",
   },
   htmlName: { rule: "kit-owns-it", reason: "The kit's `props.name`." },
-  menu: {
-    rule: "react-runtime",
-    reason:
-      "A React render function around the list, or a dialog in its place.",
-  },
   handleRef: sharedOmissions.ref,
   debounceMs: {
-    rule: "out-of-scope",
-    reason:
-      "The delay before an async search; the app debounces its own fetch on `RequestedInputValue`.",
-  },
-  tokenOverflowBehavior: {
-    rule: "out-of-scope",
-    reason:
-      "Summarizing tokens that overflow measures the row; the tokens wrap.",
+    rule: "kit-owns-it",
+    reason: "`props.search.debounceMs`, beside the search it delays.",
   },
   presentation: {
     rule: "out-of-scope",
     reason: "The bottom sheet; the kit's popup is the one presentation.",
   },
   onOpenChange: {
-    rule: "out-of-scope",
-    reason:
-      "Whether the list shows is the field's own; no caller in the app reads it.",
+    rule: "kit-owns-it",
+    reason: "The `ChangedOpen` event.",
   },
   onFocus: { rule: "kit-owns-it", reason: "The kit's `Field` tracks focus." },
   onBlur: { rule: "kit-owns-it", reason: "The kit's `Field` tracks focus." },
@@ -510,159 +547,244 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
     }) =>
       HeldTokenizer(h, {
         key: options.key,
-        props: {
-          align: "start",
-          sideOffset: 4,
-          collisionPadding: LAYER_GUTTER,
-          limit: 10,
-          autoHighlight: true,
-          ...props,
-          disabled: isDisabled,
-          required: props.required ?? isRequired,
-          openingQuery: options.openingQuery,
-        },
-        onEmit: options.onEmit,
-        view: (combobox) => {
-          const { selectedItems } = combobox;
-          const hasTokens = selectedItems.length > 0;
-          const isLocked = isDisabled || combobox.readOnly;
-          const clear =
-            options.hasClear === true && !isLocked
-              ? combobox.clear({ element: elementOf(h, "button") })
-              : undefined;
-          const statusIcon = attachedStatusIcon(h, status, isAttached);
-          const hasSpinnerRoom = hasTokens && !isDisabled;
-          const hasEndContent = isRenderable(options.endContent);
-          const lane = [
-            hasSpinnerRoom && SPINNER_WIDTH,
-            hasEndContent && `${String(combobox.endContentWidth)}px`,
-            clear !== undefined && CLEAR_WIDTH,
-            statusIcon !== false && STATUS_ICON_WIDTH,
-          ].filter((width) => width !== false);
-          // Astryx measures the lane; only `endContent` has no fixed width.
-          const reserve =
-            lane.length === 0
-              ? undefined
-              : `calc(${END_LANE_INSET} + ${lane.join(" + ")} + ${String(lane.length - 1)} * ${spacingVars["--spacing-2"]})`;
-          const tokens = selectedItems.map((item) => {
-            const token: TokenProps<M> = {
-              label: item.label,
-              size,
-              isDisabled,
-              removeElement: isLocked
-                ? undefined
-                : combobox.chipRemove({
-                    element: elementOf(h, "button"),
+        view: (held) =>
+          SearchCombobox(h, {
+            props: {
+              align: "start",
+              sideOffset: 4,
+              collisionPadding: LAYER_GUTTER,
+              limit: 10,
+              autoHighlight: true,
+              ...props,
+              multiple: true,
+              disabled: isDisabled,
+              required: props.required ?? isRequired,
+              openingQuery:
+                options.openingQuery === "" ? undefined : options.openingQuery,
+              ungrouped: "first",
+            },
+            onEmit: everySearchEvent(options.onEmit),
+            view: (combobox) => {
+              const { selectedItems, isBusy } = combobox;
+              const hasTokens = selectedItems.length > 0;
+              const overflow = options.tokenOverflowBehavior ?? "none";
+              const isLayer = overflow === "unfocusedLayer" && !isInGroup;
+              const isTruncated =
+                overflow !== "none" && hasTokens && !held.hasFocus;
+              const isLocked = isDisabled || combobox.readOnly;
+              const clear =
+                options.hasClear === true && !isLocked
+                  ? combobox.clear({ element: elementOf(h, "button") })
+                  : undefined;
+              const statusIcon = attachedStatusIcon(h, status, isAttached);
+              const hasSpinnerRoom =
+                hasTokens && !isDisabled && !(isLayer && isTruncated);
+              const hasEndContent = isRenderable(options.endContent);
+              const lane = [
+                (hasSpinnerRoom || isBusy) && SPINNER_WIDTH,
+                hasEndContent && `${String(held.endContentWidth)}px`,
+                clear !== undefined && CLEAR_WIDTH,
+                statusIcon !== false && STATUS_ICON_WIDTH,
+              ].filter((width) => width !== false);
+              // Astryx measures the lane; only `endContent` has no fixed width.
+              const reserve =
+                lane.length === 0
+                  ? undefined
+                  : `calc(${END_LANE_INSET} + ${lane.join(" + ")} + ${String(lane.length - 1)} * ${spacingVars["--spacing-2"]})`;
+              const tokenOf = (item: KitCombobox.ComboboxItem) => {
+                const token: TokenProps<M> = {
+                  label: item.label,
+                  size,
+                  isDisabled,
+                  removeElement: isLocked
+                    ? undefined
+                    : combobox.chipRemove({
+                        element: elementOf(h, "button"),
+                        value: item.value,
+                      }),
+                };
+                return withStyleX(
+                  combobox.chip({
+                    element: elementOf(h, "div"),
                     value: item.value,
                   }),
-            };
-            return withStyleX(
-              combobox.chip({
-                element: elementOf(h, "div"),
-                value: item.value,
-              }),
-              [styles.token, focusOutlineStyles.focusVisible],
-            ).children(
-              options.renderToken === undefined
-                ? Token(h, token)
-                : options.renderToken(item, token),
-            );
-          });
-          const input = withStyleX(
-            combobox.input(control(options.element ?? h.input)),
-            [
-              typeaheadInputStyles.input,
-              isDisabled && typeaheadInputStyles.disabled,
-              hasTokens
-                ? isInGroup
-                  ? styles.inGroupInput
-                  : styles.inputCompact
-                : styles.inputReserve,
-            ],
-          )
-            // A space keeps `:placeholder-shown` beside tokens, as Astryx's.
-            .attr("placeholder", hasTokens ? " " : props.placeholder)
-            .attr("enterkeyhint", "search")
-            .attr("autofocus", options.hasAutoFocus === true ? "" : undefined)
-            .attr("aria-label", name)
-            .attr("aria-describedby", describedBy);
-          const row = [
-            options.startIcon !== undefined &&
-              withStyleX(
-                elementOf(h, "span"),
-                hasTokens && styles.startIconWithTokens,
-              ).children(
-                Icon(h, {
-                  icon: options.startIcon,
-                  size: "sm",
-                  color: "secondary",
-                }),
-              ),
-            withStyleX(combobox.chips(elementOf(h, "div")), styles.chips)
-              .attr("aria-label", options.label)
-              .children(...tokens, input),
-          ];
-          return withStyleX(
-            withThemeProps(
-              combobox.inputGroup(elementOf(h, "div")),
-              "tokenizer",
-              {
-                size,
-                status,
-                disabled: isDisabled ? "disabled" : undefined,
-              },
-            ),
-            [
-              wrapperStyles.base,
-              wrapperStyles.textField,
-              styles.wrapper,
-              hasTokens && styles.wrapperWithTokens,
-              sizeStyles[size],
-              isDisabled && wrapperStyles.disabled,
-              statusBoxStyles(status, isDisabled),
-              isInGroup && styles.inGroupWrapper,
-              boxXstyle,
-              options.controlXstyle,
-            ],
-            reserve === undefined || isInGroup
-              ? {}
-              : { [END_LANE_RESERVE_VAR]: reserve },
-          )
-            .attr("aria-label", options.label)
-            .children(
-              isInGroup
-                ? withStyleX(elementOf(h, "div"), styles.inGroupTrack).children(
-                    withStyleX(
-                      elementOf(h, "div"),
-                      styles.inGroupTrackContent,
-                    ).children(...row),
-                  )
-                : row,
-              lane.length > 0 &&
-                withStyleX(elementOf(h, "div"), [
-                  styles.endSection,
-                  endSectionSizeStyles[size],
-                  isInGroup && styles.inGroupEndSection,
-                  isInGroup && hasTokens && styles.inGroupEndSectionWithTokens,
-                ]).children(
-                  hasSpinnerRoom &&
-                    withStyleX(elementOf(h, "span"), styles.spinnerRoom),
-                  hasEndContent &&
-                    withStyleX(
-                      combobox.endContent(elementOf(h, "div")),
-                      styles.endContent,
-                    ).children(options.endContent),
-                  clear !== undefined && clearButton(h, "Clear all", clear),
-                  statusIcon,
+                  [styles.token, focusOutlineStyles.focusVisible],
+                ).children(
+                  options.renderToken === undefined
+                    ? Token(h, token)
+                    : options.renderToken(item, token),
+                );
+              };
+              const tokens =
+                overflow === "none"
+                  ? selectedItems.map(tokenOf)
+                  : [
+                      // One list in both states, so no token remounts.
+                      OverflowList(
+                        h,
+                        {
+                          key: `${options.key ?? options.label}-tokens`,
+                          gap: 1,
+                          behavior: "observeParent",
+                          keepsUsedItems: false,
+                          minVisibleItems: isTruncated
+                            ? 0
+                            : selectedItems.length,
+                          overflowRenderer: (hidden) =>
+                            withStyleX(
+                              elementOf(h, "span"),
+                              styles.overflowText,
+                            ).children(`+${COUNT.format(hidden.length)} more`),
+                          xstyle: isTruncated
+                            ? undefined
+                            : portStyles.unfoldedList,
+                        },
+                        selectedItems.map((item) => ({
+                          value: item.value,
+                          content: tokenOf(item),
+                        })),
+                      ),
+                    ];
+              const input = withStyleX(
+                combobox.input(control(options.element ?? h.input)),
+                [
+                  typeaheadInputStyles.input,
+                  isDisabled && typeaheadInputStyles.disabled,
+                  isTruncated
+                    ? portStyles.inputTruncated
+                    : hasTokens
+                      ? isInGroup
+                        ? styles.inGroupInput
+                        : styles.inputCompact
+                      : styles.inputReserve,
+                ],
+              )
+                // A space keeps `:placeholder-shown` beside tokens, as Astryx's.
+                .attr("placeholder", hasTokens ? " " : props.placeholder)
+                .attr("enterkeyhint", "search")
+                .attr(
+                  "autofocus",
+                  options.hasAutoFocus === true ? "" : undefined,
+                )
+                .attr("aria-label", name)
+                .attr("aria-describedby", describedBy)
+                .attr("aria-busy", isBusy ? "true" : undefined)
+                .attr(
+                  "aria-expanded",
+                  combobox.open && hasPopupContent(combobox, options)
+                    ? "true"
+                    : "false",
+                );
+              const row = [
+                options.startIcon !== undefined &&
+                  withStyleX(
+                    elementOf(h, "span"),
+                    hasTokens && styles.startIconWithTokens,
+                  ).children(
+                    Icon(h, {
+                      icon: options.startIcon,
+                      size: "sm",
+                      color: "secondary",
+                    }),
+                  ),
+                withStyleX(
+                  combobox.chips(elementOf(h, "div")),
+                  isTruncated ? portStyles.truncatedChips : portStyles.chips,
+                )
+                  .attr("aria-label", options.label)
+                  .children(...tokens, input),
+              ];
+              const element = held.box(elementOf(h, "div"));
+              const isExpandedLayer = isLayer && held.hasFocus;
+              const box = withStyleX(
+                withThemeProps(
+                  combobox.inputGroup(
+                    isLayer
+                      ? element.popover("manual", isExpandedLayer)
+                      : element,
+                  ),
+                  "tokenizer",
+                  {
+                    size,
+                    status,
+                    disabled: isDisabled ? "disabled" : undefined,
+                  },
                 ),
-              typeaheadPopup(h, combobox, {
-                size,
-                emptySearchText: options.emptySearchText,
-                menuWidth: options.menuWidth,
-                renderItem: options.renderItem,
-              }),
-            );
-        },
+                [
+                  wrapperStyles.base,
+                  wrapperStyles.textField,
+                  styles.wrapper,
+                  hasTokens && styles.wrapperWithTokens,
+                  sizeStyles[size],
+                  isDisabled && wrapperStyles.disabled,
+                  statusBoxStyles(status, isDisabled),
+                  isInGroup && styles.inGroupWrapper,
+                  isTruncated && [
+                    styles.truncatedWrapper,
+                    truncatedSizeStyles[size],
+                  ],
+                  isLayer && portStyles.layer,
+                  isExpandedLayer && portStyles.layerExpanded,
+                  boxXstyle,
+                  options.controlXstyle,
+                ],
+                reserve === undefined || isInGroup
+                  ? {}
+                  : { [END_LANE_RESERVE_VAR]: reserve },
+              )
+                .attr("aria-label", options.label)
+                .children(
+                  isInGroup
+                    ? withStyleX(
+                        elementOf(h, "div"),
+                        styles.inGroupTrack,
+                      ).children(
+                        withStyleX(elementOf(h, "div"), [
+                          styles.inGroupTrackContent,
+                          isTruncated && styles.inGroupTrackContentTruncated,
+                        ]).children(...row),
+                      )
+                    : row,
+                  lane.length > 0 &&
+                    withStyleX(elementOf(h, "div"), [
+                      styles.endSection,
+                      endSectionSizeStyles[size],
+                      isInGroup && styles.inGroupEndSection,
+                      isInGroup &&
+                        hasTokens &&
+                        styles.inGroupEndSectionWithTokens,
+                    ]).children(
+                      isBusy
+                        ? searchSpinner(h)
+                        : hasSpinnerRoom &&
+                            withStyleX(
+                              elementOf(h, "span"),
+                              portStyles.spinnerRoom,
+                            ),
+                      hasEndContent &&
+                        withStyleX(
+                          held.endContent(elementOf(h, "div")),
+                          portStyles.endContent,
+                        ).children(options.endContent),
+                      clear !== undefined && clearButton(h, "Clear all", clear),
+                      statusIcon,
+                    ),
+                  typeaheadPopup(h, combobox, {
+                    size,
+                    emptySearchText: options.emptySearchText,
+                    menuWidth: options.menuWidth,
+                    renderItem: options.renderItem,
+                    menu: options.menu,
+                  }),
+                );
+              return isLayer
+                ? withStyleX(elementOf(h, "div"), [
+                    portStyles.layerSpace,
+                    truncatedSizeStyles[size],
+                  ]).children(box)
+                : box;
+            },
+          }),
       }),
   });
 };

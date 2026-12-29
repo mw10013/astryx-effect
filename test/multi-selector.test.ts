@@ -97,6 +97,10 @@ describe("MultiSelector", () => {
       .getByRole("status")
       .filter({ hasText: "No results found" })
       .waitFor();
+    await page.getByRole("button", { name: "Clear Search options" }).click();
+    await outputIs(page, "text=");
+    assert.isTrue(await isFocused(search));
+    await outputIs(page, "tags=gift");
 
     await page.keyboard.press("Escape");
     await list.waitFor({ state: "hidden" });
@@ -133,5 +137,84 @@ describe("MultiSelector", () => {
     await fieldOf(page, "Tags").clear.waitFor();
     for (const name of ["Read-only tags", "Read-only searched tags"])
       assert.strictEqual(await fieldOf(page, name).clear.count(), 0);
+  }, 60_000);
+
+  it("reaches an option's action by key and by press, a disabled option's too, and picks nothing with it", async () => {
+    const page = await open();
+    const { trigger } = fieldOf(page, "Editable tags");
+    const grid = page.getByRole("grid");
+    const search = page.getByRole("combobox", { name: "Search options" });
+    const activeCell = async () => {
+      const id = await search.getAttribute("aria-activedescendant");
+      return page.locator(`[id="${id ?? ""}"]`);
+    };
+
+    await trigger.focus();
+    await page.keyboard.press("ArrowDown");
+    await grid.waitFor();
+    await outputIs(page, "log=open");
+    const rows = grid.getByRole("row");
+    assert.strictEqual(await rows.count(), 3);
+    assert.strictEqual(await rows.nth(1).getByRole("gridcell").count(), 2);
+    const saleCell = rows.first().getByRole("gridcell").first();
+    await saleCell.click();
+    await outputIs(page, "tags=sale");
+    assert.strictEqual(await saleCell.getAttribute("aria-selected"), "true");
+
+    await page.keyboard.type("sa");
+    await page.getByRole("status").getByText("1 result").waitFor();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowRight");
+    const action = await activeCell();
+    assert.strictEqual(await action.getAttribute("role"), "gridcell");
+    assert.isNull(await action.getAttribute("aria-selected"));
+    assert.strictEqual(
+      await action.getByRole("button", { name: "Edit Sale" }).count(),
+      1,
+    );
+    assert.strictEqual(
+      await action.evaluate((cell) => getComputedStyle(cell).outlineStyle),
+      "solid",
+    );
+    assert.isTrue(await isFocused(search));
+    await page.keyboard.press("Enter");
+    await outputIs(page, "log=open,edit sale");
+    await outputIs(page, "tags=sale");
+    assert.strictEqual(await search.inputValue(), "");
+    assert.isTrue(await grid.isVisible());
+
+    await grid.getByRole("button", { name: "Edit Rare" }).click();
+    await outputIs(page, "log=open,edit sale,edit rare");
+    await rows.filter({ hasText: "New arrival" }).click();
+    await outputIs(page, "tags=sale,new");
+
+    await page.keyboard.press("Escape");
+    await grid.waitFor({ state: "hidden" });
+    await outputIs(page, "log=open,edit sale,edit rare,closed");
+    assert.isTrue(await isFocused(trigger));
+  }, 60_000);
+
+  it("on a phone, presses an action by touch", async () => {
+    const page = await newPage({
+      hasTouch: true,
+      isMobile: true,
+      viewport: { width: 390, height: 844 },
+    });
+    await page.goto("/");
+    await fieldOf(page, "Editable tags").trigger.tap();
+    await page
+      .getByRole("grid")
+      .getByRole("button", { name: "Edit Sale" })
+      .tap();
+    await outputIs(page, "log=open,edit sale");
+    await outputIs(page, "tags=");
+  }, 60_000);
+
+  it("shows its list from the start", async () => {
+    const page = await newPage();
+    await page.goto("/#open");
+    const sale = page.getByRole("option", { name: "Sale", exact: true });
+    await sale.click();
+    assert.strictEqual(await sale.getAttribute("aria-selected"), "true");
   }, 60_000);
 });

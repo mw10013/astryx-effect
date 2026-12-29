@@ -60,6 +60,31 @@
               label: "Read-only city",
               props: { items: CITIES, value: "par", readOnly: true },
             }),
+            Typeahead(h, {
+              key: "grouped",
+              label: "Grouped city",
+              menu: {
+                header: h.p.children("Offices"),
+                footer: h.p.children("Closed offices are dimmed"),
+              },
+              props: {
+                items: [
+                  { value: "par", label: "Paris", group: "Europe" },
+                  { value: "sfo", label: "San Francisco", group: "America" },
+                  {
+                    value: "lon",
+                    label: "London",
+                    group: "Europe",
+                    icon: "search",
+                    description: "Two floors",
+                    disabled: true,
+                  },
+                  { value: "home", label: "Remote" },
+                ],
+                value: model.city,
+              },
+              onEmit: { Picked: ({ value }) => Message.Picked({ value }) },
+            }),
             h.output.children(`picked=${model.city ?? "none"}`),
           ),
       });

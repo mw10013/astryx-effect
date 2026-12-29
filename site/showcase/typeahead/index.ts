@@ -13,6 +13,20 @@ export const showcase: ShowcasePage = {
       file: "TypeaheadPick",
     },
     {
+      id: "server-search",
+      title: "Search on a server",
+      description:
+        "`props.search` turns off the field's own filter. `Queried` carries an `id` and the text once typing rests, and the app answers with that `id`; an answer to an older question changes nothing. Until the answer comes, the last matches stay but can't be picked. Type \"offline\" for a failed search.",
+      file: "TypeaheadServerSearch",
+    },
+    {
+      id: "people",
+      title: "Icons, descriptions and groups",
+      description:
+        "Items without a group come first. `menu` puts text above or below the list, and `ChangedOpen` says when the list opens and closes.",
+      file: "TypeaheadPeople",
+    },
+    {
       id: "sizes",
       title: "Sizes",
       description: "Small, medium and large.",
