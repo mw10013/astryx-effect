@@ -34,7 +34,8 @@ import { ChatInsertion } from "./chatInsertion.ts";
 import type { ChatToken } from "./chatToken.ts";
 import { ChatTrigger } from "./chatTriggers.ts";
 import { ChatWords } from "./chatWords.ts";
-import { LAYER_GUTTER } from "./internal.ts";
+import { layerGutter } from "./internal.ts";
+import { scopeReads } from "./scope.ts";
 
 export const ChatSuggestion = Schema.Struct({
   id: Schema.String,
@@ -495,6 +496,7 @@ export const ChatEditor = Html.component({
   model: ChatEditorModel,
   message: ChatEditorMessage,
   events: ChatEditorEvents,
+  reads: scopeReads,
   restore: false,
 }).make({
   init: () => ({
@@ -688,7 +690,7 @@ export const ChatEditor = Html.component({
         side: "top",
         align: "start",
         sideOffset: 4,
-        collisionPadding: LAYER_GUTTER,
+        collisionPadding: layerGutter(p.reads.scope),
         positionMethod: "fixed",
       },
       { side: "top", anchorSelector: `[id="${anchorId}"]` },
@@ -828,7 +830,7 @@ export const ChatEditor = Html.component({
         side: "top",
         align: "start",
         sideOffset: 4,
-        collisionPadding: LAYER_GUTTER,
+        collisionPadding: layerGutter(p.reads.scope),
       },
       onEmit: {
         RequestedOpen: () => undefined,

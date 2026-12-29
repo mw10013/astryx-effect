@@ -50,7 +50,7 @@ import {
   cssSize,
   elementOf,
   isRenderable,
-  LAYER_GUTTER,
+  layerGutter,
   type OmittedProps,
   relFor,
   type Styled,
@@ -68,6 +68,7 @@ import {
 } from "./menuPanel.ts";
 import { popoverPositionerStyles } from "./Popover.ts";
 import { RadioIndicator } from "./RadioList.ts";
+import { scopeOf } from "./scope.ts";
 import { Spinner } from "./Spinner.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 import { VisuallyHidden } from "./VisuallyHidden.ts";
@@ -638,7 +639,7 @@ const submenuRow = <M>(
     props: {
       // Astryx's `offset`, `--spacing-1`.
       sideOffset: 4,
-      collisionPadding: LAYER_GUTTER,
+      collisionPadding: layerGutter(scopeOf(h)),
       ...menuPanelProps(data.props, data),
       parentItem: item.value,
     },

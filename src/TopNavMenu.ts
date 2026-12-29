@@ -36,13 +36,14 @@ import { Icon } from "./Icon.ts";
 import type { IconName, NamespacedIconName } from "./icons.ts";
 import {
   elementOf,
-  LAYER_GUTTER,
+  layerGutter,
   type OmittedProps,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
 import { popoverPositionerStyles, popoverStyles } from "./Popover.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
+import { scopeOf } from "./scope.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 
 // Copied from Astryx 0.7.35 `TopNav/TopNavMenu.tsx`.
@@ -263,7 +264,7 @@ export const TopNavMenu = <M>(h: Html.H<M>, props: TopNavMenuProps<M>) =>
       align: "start",
       // Astryx's `offset`, `--spacing-1`.
       sideOffset: 4,
-      collisionPadding: LAYER_GUTTER,
+      collisionPadding: layerGutter(scopeOf(h)),
       openOnHover: true,
       delay: props.delay ?? 150,
       closeDelay: props.closeDelay ?? 200,

@@ -50,7 +50,7 @@ import type { InputGroupMember } from "./inputGroupMember.ts";
 import {
   elementOf,
   isRenderable,
-  LAYER_GUTTER,
+  layerGutter,
   type OmittedProps,
   sharedOmissions,
   withStyleX,
@@ -58,6 +58,7 @@ import {
 } from "./internal.ts";
 import { LOCALE } from "./locale.ts";
 import { OverflowList } from "./OverflowList.ts";
+import { scopeOf } from "./scope.ts";
 import {
   everySearchEvent,
   SearchCombobox,
@@ -552,7 +553,7 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
             props: {
               align: "start",
               sideOffset: 4,
-              collisionPadding: LAYER_GUTTER,
+              collisionPadding: layerGutter(scopeOf(h)),
               limit: 10,
               autoHighlight: true,
               ...props,

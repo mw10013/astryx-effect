@@ -38,7 +38,7 @@ import type { Glyph } from "./glyph.ts";
 import { Icon } from "./Icon.ts";
 import {
   elementOf,
-  LAYER_GUTTER,
+  layerGutter,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -49,6 +49,7 @@ import {
   popoverStyles,
 } from "./Popover.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
+import { scopeOf } from "./scope.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 import { tabEdgeStop, tabFocusRing } from "./tabEdge.ts";
 import type { TabListSize } from "./TabList.ts";
@@ -327,7 +328,7 @@ export const TabMenu = <M, V extends string>(
     props: {
       side: "bottom",
       align: "start",
-      collisionPadding: LAYER_GUTTER,
+      collisionPadding: layerGutter(scopeOf(h)),
       items: props.options.map(({ value, label }) => ({
         value,
         label,

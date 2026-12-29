@@ -19,7 +19,8 @@ import * as KitTooltip from "effect/ui/kit/Tooltip";
 import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 
-import { elementOf, LAYER_GUTTER, withStyleX } from "./internal.ts";
+import { elementOf, layerGutter, withStyleX } from "./internal.ts";
+import { scopeReads } from "./scope.ts";
 import { TOOLTIP_GAP, tooltipLayer } from "./Tooltip.ts";
 
 const styles = stylex.create({
@@ -171,6 +172,7 @@ export const TruncateTooltip = Html.component({
     ),
   }),
   message: TruncateTooltipMessage,
+  reads: scopeReads,
   restore: false,
 }).make({
   init: () => ({ shown: null }),
@@ -193,7 +195,7 @@ export const TruncateTooltip = Html.component({
               anchor: shown.anchor,
               side: h.props.side,
               sideOffset: TOOLTIP_GAP,
-              collisionPadding: LAYER_GUTTER,
+              collisionPadding: layerGutter(h.reads.scope),
               disableHoverablePopup: true,
             },
             onEmit: {

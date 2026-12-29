@@ -18,6 +18,7 @@ import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { elementOf, withStyleX, withThemeProps } from "./internal.ts";
+import { EdgePixels, scopeReads } from "./scope.ts";
 import { TOOLTIP_GAP, tooltipSurface } from "./Tooltip.ts";
 
 export const CUT_TEXT = "data-table-cut-text";
@@ -156,16 +157,18 @@ const FindCutText = Mount.makeStream(
 
 const PlaceTip = Mount.make(
   "AstryxTable.PlaceTip",
-  { args: CutText.fields },
-  (tip: HTMLElement, { left, right, top, bottom }) =>
+  { args: { cut: CutText, inset: Schema.optional(EdgePixels) } },
+  (tip: HTMLElement, { cut: { left, right, top, bottom }, inset }) =>
     Effect.sync(() => {
+      const leftEdge = EDGE + (inset?.left ?? 0);
+      const rightEdge = window.innerWidth - EDGE - (inset?.right ?? 0);
       tip.showPopover();
       const box = tip.getBoundingClientRect();
       const isRtl = getComputedStyle(tip).direction === "rtl";
       const start = isRtl ? right - box.width : left;
       const above = top - TOOLTIP_GAP - box.height;
-      tip.style.left = `${String(Math.max(EDGE, Math.min(start, window.innerWidth - EDGE - box.width)))}px`;
-      tip.style.top = `${String(above >= EDGE ? above : bottom + TOOLTIP_GAP)}px`;
+      tip.style.left = `${String(Math.max(leftEdge, Math.min(start, rightEdge - box.width)))}px`;
+      tip.style.top = `${String(above >= EDGE + (inset?.top ?? 0) ? above : bottom + TOOLTIP_GAP)}px`;
     }).pipe(Effect.as(Component.noop)),
 );
 
@@ -173,6 +176,7 @@ export const CutTextTip = Html.component({
   name: "AstryxTableCutText",
   model: Schema.Struct({ cut: Schema.NullOr(CutText) }),
   message: CutTextMessage,
+  reads: scopeReads,
   restore: false,
 }).make({
   init: () => ({ cut: null }),
@@ -191,7 +195,7 @@ export const CutTextTip = Html.component({
           .key(`${cut.text}-${String(cut.left)}-${String(cut.top)}`)
           .attr("popover", "manual")
           .attr("aria-hidden", "true")
-          .onMount(PlaceTip(cut))
+          .onMount(PlaceTip({ cut, inset: h.reads.scope?.layerInset }))
           .children(cut.text),
     ),
 });

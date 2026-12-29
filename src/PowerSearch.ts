@@ -39,7 +39,7 @@ import type { IconName } from "./icons.ts";
 import {
   elementOf,
   isRenderable,
-  LAYER_GUTTER,
+  layerGutter,
   type OmittedProps,
   sharedOmissions,
   withStyleX,
@@ -75,7 +75,7 @@ import {
 import { PowerSearchSheet } from "./PowerSearchSheet.ts";
 import type { Suggestion } from "./powerSearchSuggestions.ts";
 import { PowerSearchToken } from "./PowerSearchToken.ts";
-import { scoped, scopeReads } from "./scope.ts";
+import { scoped, scopeOf, scopeReads } from "./scope.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 import { Tokenizer } from "./Tokenizer.ts";
 import { typeaheadItem } from "./Typeahead.ts";
@@ -543,7 +543,7 @@ const HeldPowerSearch = Html.component({
         side: "bottom",
         align: "start",
         sideOffset: 4,
-        collisionPadding: LAYER_GUTTER,
+        collisionPadding: layerGutter(scopeOf(h)),
         initialFocus: EditorOverride !== undefined || editingType === "nested",
       },
       onEmit: {

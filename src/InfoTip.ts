@@ -41,10 +41,11 @@ import * as UiSchema from "effect/ui/UiSchema";
 import { Icon, type IconSize } from "./Icon.ts";
 import {
   elementOf,
-  LAYER_GUTTER,
+  layerGutter,
   type OmittedProps,
   withStyleX,
 } from "./internal.ts";
+import { scopeReads } from "./scope.ts";
 import { TOOLTIP_GAP, tooltipLayer } from "./Tooltip.ts";
 
 // Copied from Astryx 0.7.35 `InfoTip/InfoTip.tsx`. `wrapper` draws nothing,
@@ -98,6 +99,7 @@ const HeldInfoTip = Html.component({
   name: "AstryxInfoTip",
   model: Schema.Struct({ shown: Schema.Boolean, pinned: Schema.Boolean }),
   message: InfoTipMessage,
+  reads: scopeReads,
   restore: false,
 }).make({
   init: () => ({ shown: false, pinned: false }),
@@ -114,7 +116,7 @@ const HeldInfoTip = Html.component({
         closeOnClick: false,
         describesTrigger: true,
         sideOffset: TOOLTIP_GAP,
-        collisionPadding: LAYER_GUTTER,
+        collisionPadding: layerGutter(p.reads.scope),
         ...(model.pinned && { closeDelay: PINNED_CLOSE_DELAY }),
       },
       onEmit: {

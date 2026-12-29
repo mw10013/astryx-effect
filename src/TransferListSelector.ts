@@ -33,6 +33,7 @@ import {
   withStyleX,
 } from "./internal.ts";
 import { layerViewportInset } from "./layerViewportInset.stylex.ts";
+import { scopeReads } from "./scope.ts";
 import {
   drawTransferList,
   HeldTransferList,
@@ -120,6 +121,7 @@ const HeldTransferListSelector = Html.component({
   }),
   message: SelectorMessage,
   events: TransferListEvents,
+  reads: scopeReads,
   restore: false,
 }).make({
   init: () => ({ open: false, draft: null }),
@@ -153,7 +155,7 @@ const HeldTransferListSelector = Html.component({
     const boxId = p.id("box");
     return p.child(KitPopover.Popover, {
       props: {
-        ...selectorPopoverProps,
+        ...selectorPopoverProps(p.reads.scope),
         ...(side !== undefined && { side }),
         ...(align !== undefined && { align }),
         anchor: boxId,

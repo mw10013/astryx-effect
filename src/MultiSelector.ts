@@ -60,7 +60,7 @@ import type { IconName } from "./icons.ts";
 import type { InputGroupMember } from "./inputGroupMember.ts";
 import {
   elementOf,
-  LAYER_GUTTER,
+  layerGutter,
   type OmittedProps,
   sharedOmissions,
   withStyleX,
@@ -68,6 +68,7 @@ import {
 } from "./internal.ts";
 import { LOCALE } from "./locale.ts";
 import { popoverPositionerStyles, popoverStyles } from "./Popover.ts";
+import { scopeOf } from "./scope.ts";
 import { SearchIcon } from "./searchCombobox.ts";
 import {
   actionedValues,
@@ -690,7 +691,7 @@ export const MultiSelector = <M>(
     props: {
       align: "start",
       sideOffset: 4,
-      collisionPadding: LAYER_GUTTER,
+      collisionPadding: layerGutter(scopeOf(h)),
       ...props,
       disabled: props.disabled === true || group?.isDisabled === true,
       required: props.required ?? isRequired,

@@ -19,8 +19,9 @@ import * as UiSchema from "effect/ui/UiSchema";
 
 import { TextField } from "./fieldParts.ts";
 import type { InputGroupMember } from "./inputGroupMember.ts";
-import { LAYER_GUTTER } from "./internal.ts";
+import { layerGutter } from "./internal.ts";
 import { LOCALE } from "./locale.ts";
+import { scopeOf } from "./scope.ts";
 import { typeaheadBox, type TypeaheadLookProps } from "./Typeahead.ts";
 
 /**
@@ -135,7 +136,7 @@ export const Autocomplete = <M>(
         props: {
           align: "start",
           sideOffset: 4,
-          collisionPadding: LAYER_GUTTER,
+          collisionPadding: layerGutter(scopeOf(h)),
           limit: 10,
           ...props,
           disabled: field.isDisabled,

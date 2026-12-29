@@ -69,13 +69,14 @@ import { Icon } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
 import {
   elementOf,
-  LAYER_GUTTER,
+  layerGutter,
   type OmittedProps,
   relFor,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
 import { LOCALE } from "./locale.ts";
+import { scopeReads } from "./scope.ts";
 import {
   Text,
   type TextColor,
@@ -590,6 +591,7 @@ const HeldTimestamp = Html.component({
     copy: Schema.Struct({ row: Schema.Number, status: CopyStatus }),
   }),
   message: TimestampMessage,
+  reads: scopeReads,
   restore: false,
 }).make({
   init: () => ({
@@ -641,7 +643,7 @@ const HeldTimestamp = Html.component({
         open: model.open,
         side: "top",
         sideOffset: 4,
-        collisionPadding: LAYER_GUTTER,
+        collisionPadding: layerGutter(p.reads.scope),
       },
       onEmit: {
         RequestedOpen: () => TimestampMessage.RequestedOpenCard(),

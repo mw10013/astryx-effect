@@ -73,7 +73,7 @@ import type { InputGroupMember } from "./inputGroupMember.ts";
 import {
   elementOf,
   type ElementOf,
-  LAYER_GUTTER,
+  layerGutter,
   type OmittedProps,
   sharedOmissions,
   withStyleX,
@@ -81,6 +81,7 @@ import {
 } from "./internal.ts";
 import { Item } from "./Item.ts";
 import { popoverPositionerStyles, popoverStyles } from "./Popover.ts";
+import { scopeOf } from "./scope.ts";
 import {
   everyEvent,
   type HeldSelectorParts,
@@ -848,8 +849,12 @@ export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
   const byValue = new Map(optionsOf(items).map((item) => [item.value, item]));
   const picked =
     typeof props.value === "string" ? byValue.get(props.value) : undefined;
+  // Over the value, the kit keeps its own gaps to the viewport's edges.
   const canOverlayValue =
-    props.side === undefined && renderTrigger === undefined && byValue.size > 0;
+    props.side === undefined &&
+    renderTrigger === undefined &&
+    byValue.size > 0 &&
+    scopeOf(h).layerInset === undefined;
   return HeldSelector(h, {
     key: options.key,
     props: {
@@ -857,7 +862,7 @@ export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
       // Astryx's offset, `--spacing-1`, and gutter. An empty list, which has
       // no option to lay over the value, opens against the trigger.
       sideOffset: byValue.size === 0 && options.hasSearch !== true ? 0 : 4,
-      collisionPadding: LAYER_GUTTER,
+      collisionPadding: layerGutter(scopeOf(h)),
       alignItemWithTrigger: canOverlayValue,
       ...props,
       placeholder: placeholderOf(options),

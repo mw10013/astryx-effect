@@ -52,7 +52,7 @@ import { Icon } from "./Icon.ts";
 import type { InputGroupMember } from "./inputGroupMember.ts";
 import {
   elementOf,
-  LAYER_GUTTER,
+  layerGutter,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -63,6 +63,7 @@ import {
   popoverPositionerStyles,
   popoverStyles,
 } from "./Popover.ts";
+import { scopeReads } from "./scope.ts";
 import { Spinner } from "./Spinner.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 import { inputRowSizeStyles, textInputStyles } from "./TextInput.ts";
@@ -150,6 +151,7 @@ export const HeldDateInput = Html.component({
   model: Schema.Struct({ open: Schema.Boolean, month: Schema.DateTimeUtc }),
   message: DateInputMessage,
   events: DateInputEvents,
+  reads: scopeReads,
   restore: false,
 }).make({
   init: ({ props }) => ({ open: false, month: monthOf(props) }),
@@ -173,7 +175,7 @@ export const HeldDateInput = Html.component({
     };
     return p.child(KitDatePicker.DatePicker, {
       props: {
-        collisionPadding: LAYER_GUTTER,
+        collisionPadding: layerGutter(p.reads.scope),
         ...shown,
         open: model.open,
         locale: LOCALE,

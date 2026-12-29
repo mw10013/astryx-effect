@@ -17,8 +17,12 @@ import type * as View from "effect/ui/View";
 import { contextMenuLayer } from "./ContextMenu.ts";
 import type { Glyph } from "./glyph.ts";
 import type { IconName, NamespacedIconName } from "./icons.ts";
-import type { ElementOf } from "./internal.ts";
+import { type ElementOf, layerGutter } from "./internal.ts";
 import type { DropdownMenuOption } from "./menuRows.ts";
+import { scopeReads } from "./scope.ts";
+
+/** The gutter the kit keeps when it is given none. */
+const KIT_GUTTER = 5;
 
 /** One action of a heading's or a row's context menu. */
 export interface TableContextAction<M> {
@@ -58,6 +62,7 @@ const HeldMenu = Html.component({
   model: Schema.Struct({ isOpen: Schema.Boolean }),
   message: MenuMessage,
   events: UiSchema.TaggedEnum({ Picked: { value: Schema.String } }),
+  reads: scopeReads,
   restore: false,
 }).make({
   init: () => ({ isOpen: false }),
@@ -76,6 +81,7 @@ const HeldMenu = Html.component({
         open: isOpen,
         items: p.props.items,
         anchor: p.props.anchor ?? undefined,
+        collisionPadding: layerGutter(p.reads.scope, KIT_GUTTER),
       },
       onEmit: {
         RequestedOpen: () => MenuMessage.Opened(),

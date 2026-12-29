@@ -35,7 +35,7 @@ import {
   cssSize,
   type ElementOf,
   elementOf,
-  LAYER_GUTTER,
+  layerGutter,
   type OmittedProps,
   withStyleX,
   withThemeProps,
@@ -57,6 +57,7 @@ import {
   popoverPositionerStyles,
   popoverStyles,
 } from "./Popover.ts";
+import { scopeOf } from "./scope.ts";
 
 export type {
   DropdownMenuCheckboxItemData,
@@ -270,7 +271,7 @@ export const dropdownMenuOfSize = <M, R = never>(
       align: "start",
       // Astryx's `offset`, `--spacing-1`.
       sideOffset: 4,
-      collisionPadding: LAYER_GUTTER,
+      collisionPadding: layerGutter(scopeOf(h)),
       ...menuPanelProps(props.props, props),
     },
     onEmit: props.onEmit,

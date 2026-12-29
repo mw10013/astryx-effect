@@ -55,13 +55,14 @@ import {
   elementOf,
   type ElementOf,
   isRenderable,
-  LAYER_GUTTER,
+  layerGutter,
   type OmittedProps,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
 import { popoverStyles } from "./Popover.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
+import { scopeReads } from "./scope.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 import { Tooltip } from "./Tooltip.ts";
 
@@ -348,6 +349,7 @@ const Flyout = Html.component({
   name: "SideNavItemFlyout",
   model: Schema.Struct({ open: Schema.Boolean }),
   message: FlyoutMessage,
+  reads: scopeReads,
   restore: false,
 }).make({
   init: () => ({ open: false }),
@@ -362,7 +364,7 @@ const Flyout = Html.component({
         side: "inline-end",
         align: "start",
         sideOffset: 4,
-        collisionPadding: LAYER_GUTTER,
+        collisionPadding: layerGutter(p.reads.scope),
       },
       onEmit: {
         RequestedOpen: () => FlyoutMessage.RequestedOpenFlyout(),

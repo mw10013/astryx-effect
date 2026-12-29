@@ -142,6 +142,19 @@ Theme(h, {
 - A text type, text color, icon variant or indicator a theme adds is declared as in Astryx, by augmenting `CustomTextTypes`, `TextColorMap`, `IconVariantMap` or `IndicatorMap`.
 - `MediaTheme` draws content over a photo or a colored surface, and `SyntaxTheme` sets the colors of the code inside it. Both take `view` too.
 
+## Bars over the viewport's edges
+
+An app that floats a bar over an edge of the viewport says so once, and popups and toasts keep clear of it:
+
+```ts
+LayerProvider(h, {
+  inset: { blockEnd: "var(--player-height)" },
+  view: (h) => ToastViewport(h, { view: () => page(h) }),
+});
+```
+
+Numbers are pixels and strings are CSS lengths. As in a `Theme`, content is drawn with the `h` it is given, and your own component inside draws its popups with `scoped(h)`.
+
 ## Internationalization
 
 The ports draw Astryx's English defaults and take no locale provider. A string a consumer rewords is one of Astryx's flat per-string props, such as `closeButtonLabel` or `emptySearchText`, ported as each component is touched. Formatting and collation use `LOCALE` from `src/locale.ts`, which is `en`, never the host's locale, so the server and the browser render the same text. A messages registry like `registerIcons`, reading Astryx's catalogs in `@astryxdesign/core/locales`, and a pseudo-locale parity pass wait until a consumer needs a second language.

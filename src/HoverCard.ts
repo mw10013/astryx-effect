@@ -31,13 +31,14 @@ import type * as View from "effect/ui/View";
 import {
   elementOf,
   type ElementOf,
-  LAYER_GUTTER,
+  layerGutter,
   type OmittedProps,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
 import { layerViewportInset } from "./layerViewportInset.stylex.ts";
 import { POPOVER_ENTRANCE } from "./Popover.ts";
+import { scopeOf } from "./scope.ts";
 import { wholePixelPositioner } from "./wholePixelPositioner.ts";
 
 // Copied from Astryx 0.7.35: `wrapperContents`, `wrapperInline` and
@@ -199,7 +200,7 @@ export const HoverCard = <M, R = never>(
     props: {
       side: "top",
       sideOffset: 4,
-      collisionPadding: LAYER_GUTTER,
+      collisionPadding: layerGutter(scopeOf(h)),
       ...options.props,
     },
     onEmit: options.onEmit,
