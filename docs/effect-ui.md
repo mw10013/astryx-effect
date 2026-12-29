@@ -197,6 +197,7 @@ These come from the 52 issues of the overnight run and its undone pull requests.
 | NumberInput                                     | Types 90 where the limit is 50 and presses Enter. The field shows 90, and 50 is stored and sent.                                                                | #282                | Kit, documented                                                 |
 | DropdownMenu submenu with a filter field        | Presses Escape in the field. The whole menu closes, not only the submenu.                                                                                       | #418                | Kit                                                             |
 | DropdownMenu with a filter field                | Types a text that only a submenu's row in a group matches. The group does not show, though the arrow keys reach the row.                                        | #420                | Kit                                                             |
+| Tokenizer, Typeahead with `search`              | Moves to a row, and an answer comes without it. Nothing is highlighted, and Enter submits the form.                                                             | #432                | Kit                                                             |
 
 The other 22 issues are dropped. They are rare sequences, sub-second timing, a prop that the app changes during use, problems in the docs site's examples, or effects of the overnight code itself.
 
