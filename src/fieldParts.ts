@@ -775,7 +775,7 @@ export const fieldLabel = <M>(
   if (look.description === undefined) return label;
   const target =
     !options.isDisabled && !isLabelHidden && options.element.tag === "label"
-      ? View.build(options.element, []).attrs["for"]
+      ? View.build(options.element, []).attrs.for
       : undefined;
   return withStyleX(elementOf(h, "div"), [
     labelStyles.labelGroup,

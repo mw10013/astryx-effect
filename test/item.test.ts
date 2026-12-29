@@ -50,7 +50,7 @@ it("stretches list links under row padding but leaves sibling links independent"
   assert.isNull(
     await page.getByRole("link", { name: "Unavailable" }).getAttribute("href"),
   );
-}, 60000);
+}, 60_000);
 
 it("presses checkbox row padding without hijacking a nested action", async () => {
   const page = await newPage();
@@ -66,7 +66,7 @@ it("presses checkbox row padding without hijacking a nested action", async () =>
   assert.isTrue(
     await page.getByRole("checkbox", { name: "Pager" }).isDisabled(),
   );
-}, 60000);
+}, 60_000);
 
 it("activates single controls from descriptions without changing their names", async () => {
   const page = await newPage();
@@ -92,4 +92,4 @@ it("activates single controls from descriptions without changing their names", a
   assert.isTrue(
     await page.getByRole("switch", { name: "Alerts", exact: true }).isChecked(),
   );
-}, 60000);
+}, 60_000);
