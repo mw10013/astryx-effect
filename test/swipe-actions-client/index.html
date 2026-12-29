@@ -1,0 +1,189 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Swipe actions</title>
+    <style>
+      body {
+        margin: 0;
+        height: 3000px;
+      }
+      #log {
+        white-space: pre;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { Dialog } from "astryx-effect/Dialog.ts";
+      import { Drawer } from "astryx-effect/Drawer.ts";
+      import { Item } from "astryx-effect/Item.ts";
+      import { List } from "astryx-effect/List.ts";
+      import { TrackPan } from "astryx-effect/Pan.ts";
+      import * as Schema from "effect/Schema";
+      import * as Component from "effect/ui/Component";
+      import * as Html from "effect/ui/html/Html";
+      import * as Mount from "effect/ui/Mount";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import { mount } from "../mount.ts";
+
+      const query = new URLSearchParams(location.search);
+      if (query.has("rtl")) document.documentElement.dir = "rtl";
+      const behavior = query.get("behavior") ?? undefined;
+      const isStatic = query.has("static");
+
+      const Message = UiSchema.TaggedEnum({
+        Acted: { act: Schema.String, id: Schema.String },
+        Changed: { flag: Schema.String },
+      });
+
+      const Page = Html.component({
+        name: "Page",
+        model: Schema.Struct({
+          log: Schema.Array(Schema.String),
+          rows: Schema.Array(Schema.String),
+          flags: Schema.Array(Schema.String),
+        }),
+        message: Message,
+      }).make({
+        init: () => ({ log: [], rows: ["One", "Two", "Three"], flags: [] }),
+        update: {
+          Acted: ($, { act, id }) =>
+            $.evolve({
+              log: (log) => [...log, `${act} ${id}`],
+              rows: (rows) =>
+                act === "delete" && !query.has("keep")
+                  ? rows.filter((row) => row !== id)
+                  : rows,
+            }),
+          Changed: ($, { flag }) =>
+            $.evolve({
+              flags: (flags) =>
+                flags.includes(flag)
+                  ? flags.filter((other) => other !== flag)
+                  : [...flags, flag],
+            }),
+        },
+        view: (h, model) => {
+          const has = (flag) => model.flags.includes(flag);
+          const swipe = (id) => ({
+            key: id,
+            behavior,
+            leading: [
+              {
+                id: "read",
+                label: "Read",
+                isDisabled: has("no-read"),
+                onActivate: Message.Acted({ act: "read", id }),
+              },
+            ],
+            trailing: [
+              ...(has("more")
+                ? [
+                    {
+                      id: "more",
+                      label: "More",
+                      variant: "neutral",
+                      onActivate: Message.Acted({ act: "more", id }),
+                    },
+                  ]
+                : []),
+              {
+                id: "flag",
+                label: has("long") ? "Flag for later" : "Flag",
+                variant: "neutral",
+                isDisabled: id === "Three",
+                onActivate: Message.Acted({ act: "flag", id }),
+              },
+              ...(has("no-delete")
+                ? []
+                : [
+                    {
+                      id: "delete",
+                      label: "Delete",
+                      variant: "destructive",
+                      hasRemoval: true,
+                      onActivate: Message.Acted({ act: "delete", id }),
+                    },
+                  ]),
+            ],
+          });
+          const layer = query.get("in");
+          const within = (rows) => {
+            const emit = {
+              RequestedOpen: () => undefined,
+              RequestedClose: () =>
+                Message.Acted({ act: "close", id: "layer" }),
+              Settled: () => undefined,
+              Snapped: () => undefined,
+            };
+            const args = {
+              key: "layer",
+              label: "Layer",
+              props: { open: true },
+              onEmit: emit,
+            };
+            return layer === "dialog"
+              ? Dialog(h, args, () => rows)
+              : layer === "drawer"
+                ? Drawer(h, { ...args, side: "end" }, () => rows)
+                : rows;
+          };
+          return h.div.children(
+            within(
+              List(
+                h,
+                { hasDividers: true },
+                model.rows.map((id) => ({
+                  label: `Row ${id}`,
+                  description: "Its description",
+                  isDisabled: has("off"),
+                  onPress: isStatic
+                    ? undefined
+                    : Message.Acted({ act: "open", id }),
+                  swipe: swipe(id),
+                })),
+              ),
+            ),
+            Item(h, {
+              label: "Row Off",
+              isDisabled: true,
+              onPress: Message.Acted({ act: "open", id: "Off" }),
+              swipe: swipe("Off"),
+            }),
+            query.has("inside") &&
+              Item(h, {
+                label: h.div
+                  .attr("id", "scroller")
+                  .style({ width: "200px", "overflow-x": "auto" })
+                  .children(h.div.style({ width: "400px", height: "40px" })),
+                startContent: h.div
+                  .attr("id", "inner")
+                  .style({ width: "100px", height: "40px" })
+                  .onMount(
+                    TrackPan({ axis: "x", position: { x: 0, y: 0 } }).pipe(
+                      Mount.map((event) =>
+                        event._tag === "Started"
+                          ? Message.Acted({ act: "pan", id: "inner" })
+                          : Component.noop,
+                      ),
+                    ),
+                  ),
+                swipe: swipe("Inside"),
+              }),
+            ["more", "no-read", "no-delete", "long", "off"].map((flag) =>
+              h.button.on("click", Message.Changed({ flag })).children(flag),
+            ),
+            h.div.attr("id", "log").children(model.log.join("\n")),
+          );
+        },
+      });
+      mount(Page);
+    </script>
+  </body>
+</html>

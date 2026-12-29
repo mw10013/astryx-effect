@@ -33,8 +33,10 @@ import { type BuiltInIconName, Icon, type IconProps } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
 import type { NamespacedIconName } from "./icons.ts";
 import { InputGroup } from "./InputGroup.ts";
+import { Item, type ItemProps } from "./Item.ts";
 import { Layout } from "./Layout.ts";
-import { List } from "./List.ts";
+import { List, type ListRowProps } from "./List.ts";
+import { ListItem, type ListItemProps } from "./ListItem.ts";
 import { Markdown } from "./Markdown.ts";
 import { MetadataList } from "./MetadataList.ts";
 import { MultiSelector } from "./MultiSelector.ts";
@@ -46,6 +48,7 @@ import { SideNav, type SideNavRenderMode } from "./SideNav.ts";
 import { SideNavHeading } from "./SideNavHeading.ts";
 import { SideNavItem } from "./SideNavItem.ts";
 import { Slider } from "./Slider.ts";
+import type { SortableRow } from "./SortableList.ts";
 import { Spinner, type SpinnerProps } from "./Spinner.ts";
 import { Stack } from "./Stack.ts";
 import { sortTableData, Table, type TableSortState } from "./Table.ts";
@@ -59,6 +62,7 @@ import { Toolbar } from "./Toolbar.ts";
 import { TopNav } from "./TopNav.ts";
 import { TopNavHeading } from "./TopNavHeading.ts";
 import { TopNavItem } from "./TopNavItem.ts";
+import type { VirtualList } from "./VirtualList.ts";
 
 // The components' `h`, outside a component.
 const h = Html.tags as unknown as Html.H<never>;
@@ -1322,4 +1326,45 @@ describe("Markdown", () => {
       assert.notInclude(html, "<img");
     }),
   );
+});
+
+describe("a row that may swipe", () => {
+  it("is a builder for props that name no swipe", () => {
+    const rows = (h: Html.H<never>, props: ItemProps<never>) =>
+      Item(h, props).attr("data-row", "");
+    const listRows = (h: Html.H<never>, props: ListItemProps<never>) =>
+      ListItem(h, props).attr("data-row", "");
+    expectTypeOf<ReturnType<typeof Item<never>>>().toEqualTypeOf<
+      ReturnType<typeof rows>
+    >();
+    expectTypeOf<ReturnType<typeof ListItem<never>>>().toEqualTypeOf<
+      ReturnType<typeof listRows>
+    >();
+  });
+
+  it("takes no row that may swipe where a builder is drawn", () => {
+    type May = ListRowProps<never>;
+    expectTypeOf<May>().not.toExtend<
+      ReturnType<Parameters<typeof VirtualList<never>>[2]>
+    >();
+    expectTypeOf<
+      May & { readonly id: string; readonly label: string }
+    >().not.toExtend<SortableRow<never>>();
+    const rows = (
+      h: Html.H<never>,
+      item: ItemProps<never> & Pick<May, "swipe">,
+    ) => [
+      // @ts-expect-error It would be a component when the row has a swipe.
+      () => ListItem(h, item),
+      // @ts-expect-error It would be a component when the row has a swipe.
+      () => Item(h, item),
+    ];
+    assert.isFunction(rows);
+  });
+
+  it("is a component with a swipe", () => {
+    const row = (h: Html.H<never>) =>
+      Item(h, { label: "Mail", swipe: { key: "mail" } });
+    expectTypeOf<ReturnType<typeof row>>().not.toHaveProperty("attr");
+  });
 });

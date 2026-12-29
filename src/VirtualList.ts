@@ -6,6 +6,9 @@
  * The behavior is the kit's, as `effect/ui/kit/VirtualList` documents it, and
  * so are `key`, `props` and `onEmit`. It measures the rows, so
  * `props.itemSize` is only a first guess at their height.
+ *
+ * Left out: a row's `swipe`, since the kit's row is an element, not a
+ * component.
  */
 
 import { borderVars, focusVars } from "@astryxdesign/core/theme/tokens.stylex";
@@ -63,7 +66,7 @@ export interface VirtualListProps<M> extends Pick<
 export const VirtualList = <M, R = never>(
   h: Html.H<M>,
   props: VirtualListProps<M>,
-  row: (index: number) => ListItemProps<M, R>,
+  row: (index: number) => ListItemProps<M, R> & { readonly swipe?: undefined },
 ): View.Child<M, Types.NoInfer<R>> => {
   const density = props.density ?? "balanced";
   const hasDividers = props.hasDividers === true;

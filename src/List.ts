@@ -26,6 +26,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import type { SwipeOptions } from "./itemSwipe.ts";
 import {
   type ListDensity,
   type ListEdge,
@@ -239,6 +240,11 @@ export const listHeader = <M, R>(
   };
 };
 
+/** One row: `ListItem`'s props, and a `swipe` for some or all of the rows. */
+export type ListRowProps<M, R = never> = ListItemProps<M, R> & {
+  readonly swipe?: SwipeOptions<M, R> | undefined;
+};
+
 /**
  * A list of rows with Astryx's look. Returns the list's builder, or, with a
  * `header`, the box holding the header and the list.
@@ -246,14 +252,20 @@ export const listHeader = <M, R>(
 export const List = <M, R = never>(
   h: Html.H<M>,
   props: ListProps<M, R>,
-  items: readonly ListItemProps<M, R>[],
+  items: readonly ListRowProps<M, R>[],
 ): ElementOf<M, "ol" | "ul", R> | ElementOf<M, "div", R> => {
   const settings = listSettings(props);
   const { header, label, labelledBy } = listHeader(h, props);
   const list = listElement(h, props, { isBoxed: header !== undefined })
     .attr("aria-label", label)
     .attr("aria-labelledby", labelledBy)
-    .children(items.map((item) => ListItem(h, item, settings)));
+    .children(
+      items.map(({ swipe, ...item }) =>
+        swipe === undefined
+          ? ListItem(h, item, settings)
+          : ListItem(h, { ...item, swipe }, settings),
+      ),
+    );
   return header === undefined
     ? list
     : listBox(h, props, { hasHeader: true }).children(header, list);

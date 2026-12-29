@@ -8,7 +8,8 @@
  *
  * Left out: the hint anchored to the handle, the handle that shows only on
  * hover (`revealBehavior: "adaptive"`), the glide of the rows after a drop,
- * and a finger's larger hit band.
+ * a finger's larger hit band, and a row's `swipe`, since the kit's row is an
+ * element, not a component.
  */
 
 import {
@@ -196,6 +197,7 @@ export type SortableHandlePlacement = "start" | "end";
 export type SortableRow<M, R = never> = Omit<ListItemProps<M, R>, "label"> & {
   /** Unique in the list, or in the whole group. */
   readonly id: string;
+  readonly swipe?: undefined;
 } & (
     | { readonly label: string; readonly name?: string | undefined }
     | { readonly label: View.Input<M, R>; readonly name: string }
