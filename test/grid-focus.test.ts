@@ -77,6 +77,17 @@ describe("GridFocus", () => {
     ]);
   }, 60_000);
 
+  it("forgets a move past the edge that brought no other page", async () => {
+    const page = await open("/?refuse");
+    await press(page, [
+      ["Tab", "before"],
+      ["Tab", "1-1"],
+      ["Control+End", "1-10"],
+      ["ArrowRight", "1-10"],
+      ["Enter", "1-9"],
+    ]);
+  }, 60_000);
+
   it("keeps focus on a cell that a press disables", async () => {
     const page = await open();
     await page.getByRole("button", { name: "1-6" }).click();

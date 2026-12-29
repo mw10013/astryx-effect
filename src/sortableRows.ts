@@ -259,7 +259,7 @@ const rowStyles = stylex.create({
   },
 });
 
-/** Dims a dragged row, and draws the line; the caller says how far off it is. */
+/** The dragged row's dimming and the insertion line; the caller sets the line's offset. */
 export const sortableRowStyle = rowStyles.row;
 
 const previewStyles = stylex.create({

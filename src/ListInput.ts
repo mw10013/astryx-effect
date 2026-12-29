@@ -10,9 +10,14 @@
  * The caller owns the records. `renderInput` draws a record's fields with the
  * caller's own messages, so an edit never passes through the list. `Added`,
  * `Removed` and `Reordered` ask for a change, and the caller applies or refuses
- * it. Once `value` shows the change, the list says it and moves the focus: to
- * the new record's first field, or to the Remove button now in the removed
- * one's place, or else to Add. Focus the user has moved meanwhile stays put.
+ * it. Once `value` shows an added or removed record, the list says so and moves
+ * the focus: to the new record's first field, or to the Remove button now in
+ * the removed one's place, or else to Add. Focus the user has moved meanwhile
+ * stays put.
+ *
+ * `Removed` names its record. `Added` can't, since the caller makes the record,
+ * so a record after all the old ones is its answer. A request the caller has
+ * not answered when the focus leaves the list is dropped.
  *
  * A pointer that presses Add finds it in the same place afterwards: the page
  * scrolls by what the new record takes.
@@ -47,11 +52,12 @@ import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as KitSortableList from "effect/ui/kit/SortableList";
+import * as Mount from "effect/ui/Mount";
 import * as Renderer from "effect/ui/Renderer";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
-import { Button } from "./Button.ts";
+import { afterButtonLook, Button } from "./Button.ts";
 import { containerReveal, revealedContent } from "./containerReveal.ts";
 import { EmptyState } from "./EmptyState.ts";
 import {
@@ -60,6 +66,7 @@ import {
   TextField,
 } from "./fieldParts.ts";
 import { FieldStatus } from "./FieldStatus.ts";
+import { TrackLeaving } from "./focusMounts.ts";
 import { Icon } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
 import {
@@ -170,7 +177,8 @@ const styles = stylex.create({
       },
     },
   },
-  // Not Astryx's `end`: a message below a field must not move the controls.
+  // Not Astryx's `end` and `center`, here and below: a message below a field
+  // must not move the controls.
   row: {
     display: "grid",
     alignItems: "start",
@@ -300,7 +308,7 @@ const trackOf = (width: ColumnWidth | undefined) =>
     : `minmax(${String(width?.minWidth ?? 140)}px, ${String(width?.value ?? 1)}fr)`;
 
 export const ListInputEvents = UiSchema.TaggedEnum({
-  /** The user pressed Add; the caller appends a record, or refuses. */
+  /** The user pressed Add; the caller puts a record last, or refuses. */
   Added: {},
   /** The user pressed a record's Remove. */
   Removed: { key: Schema.String, index: Schema.Number },
@@ -318,13 +326,16 @@ const behaviorFields = {
   reorderable: Schema.optional(Schema.Boolean),
 };
 
-/** The props that change what the list does. */
 export const ListInputBehaviorProps = Schema.Struct(behaviorFields);
 export type ListInputBehaviorProps = typeof ListInputBehaviorProps.Type;
 
 const News = Schema.Struct({
-  kind: Schema.Literals(["Added", "Removed"]),
-  position: Schema.Number,
+  changes: Schema.Array(
+    Schema.Struct({
+      kind: Schema.Literals(["Added", "Removed"]),
+      position: Schema.Number,
+    }),
+  ),
   /** Tells two alike apart, so a screen reader hears the second. */
   id: Schema.Number,
 });
@@ -333,10 +344,11 @@ const ListInputMessage = UiSchema.TaggedEnum({
   PressedDownAdd: {},
   MeasuredAdd: { top: Schema.NullOr(Schema.Number) },
   PressedAdd: { isPointer: Schema.Boolean },
-  PaintedAfterAdd: {},
+  StoppedKeepingAdd: {},
   PressedRemove: { key: Schema.String },
   ReorderedRecords: { from: Schema.Number, to: Schema.Number },
   ChangedKeys: { previous: Schema.Array(Schema.String) },
+  LeftList: {},
 });
 
 const Add = Html.ref("AstryxListInputAdd", "button");
@@ -392,18 +404,16 @@ const HeldListInput = Html.component({
     maxItems: Schema.optional(Schema.Number),
   }),
   model: Schema.Struct({
-    /** What the caller was asked for and has not answered. */
-    pending: Schema.NullOr(
-      Schema.Union([
-        Schema.TaggedStruct("Add", {
-          /** Where to keep the button, until the next paint. */
-          top: Schema.NullOr(Schema.Number),
-        }),
-        Schema.TaggedStruct("Remove", {
-          key: Schema.String,
-          index: Schema.Number,
-        }),
-      ]),
+    /** The records the caller was asked for and has not added. */
+    adds: Schema.Number,
+    /** The keys of the records it was asked to remove, and has not. */
+    removing: Schema.Array(Schema.String),
+    /** The last press of Add, until the next paint. */
+    justPressed: Schema.NullOr(
+      Schema.Struct({
+        /** Where to keep the button. */
+        top: Schema.NullOr(Schema.Number),
+      }),
     ),
     /** Where a pointer last went down on Add. */
     pressedTop: Schema.NullOr(Schema.Number),
@@ -413,7 +423,13 @@ const HeldListInput = Html.component({
   events: ListInputEvents,
   restore: false,
 }).make({
-  init: () => ({ pending: null, pressedTop: null, news: null }),
+  init: () => ({
+    adds: 0,
+    removing: [],
+    justPressed: null,
+    pressedTop: null,
+    news: null,
+  }),
   onPropsChange: ({ keys }, previous) =>
     keys.length === previous.keys.length &&
     keys.every((key, index) => key === previous.keys[index])
@@ -425,15 +441,6 @@ const HeldListInput = Html.component({
     const isOff = props.disabled === true || props.busy;
     const isFull =
       props.maxItems !== undefined && keys.length >= props.maxItems;
-    const saying = (kind: "Added" | "Removed", index: number) =>
-      $.evolve({
-        pending: null,
-        news: (last) => ({
-          kind,
-          position: index + 1,
-          id: (last?.id ?? 0) + 1,
-        }),
-      });
     return ListInputMessage.match(message, {
       PressedDownAdd: () =>
         $.run(
@@ -448,58 +455,71 @@ const HeldListInput = Html.component({
         isOff || isFull
           ? model
           : $.evolve({
-              pending: () => ({
-                _tag: "Add" as const,
-                top: isPointer ? model.pressedTop : null,
-              }),
+              adds: (adds) => adds + 1,
+              justPressed: () => ({ top: isPointer ? model.pressedTop : null }),
             })
               .run(
-                // A record that comes later finds the page scrolled elsewhere.
                 HtmlCommand.waitForPaint(() =>
-                  ListInputMessage.PaintedAfterAdd(),
+                  ListInputMessage.StoppedKeepingAdd(),
                 ),
               )
               .emit(ListInputEvents.Added()),
-      PaintedAfterAdd: () =>
-        $.evolve({
-          pending: (pending) =>
-            pending?._tag === "Add" ? { ...pending, top: null } : pending,
-        }),
+      StoppedKeepingAdd: () => $.evolve({ justPressed: null }),
       PressedRemove: ({ key }) => {
         const index = keys.indexOf(key);
         return isOff || index === -1
           ? model
           : $.evolve({
-              pending: () => ({ _tag: "Remove" as const, key, index }),
+              removing: (removing) => [
+                ...removing.filter((other) => other !== key),
+                key,
+              ],
             }).emit(ListInputEvents.Removed({ key, index }));
       },
       ReorderedRecords: ({ from, to }) =>
         isOff ? model : $.emit(ListInputEvents.Reordered({ from, to })),
       ChangedKeys: ({ previous }) => {
-        const { pending } = model;
-        if (pending === null) return model;
-        if (pending._tag === "Add") {
-          const index = keys.findIndex((key) => !previous.includes(key));
-          const key = keys[index];
-          return key === undefined
-            ? model
-            : saying("Added", index).run(
-                ShowAdded.make({
-                  record: Fields.at(key),
-                  add: Add,
-                  addTop: pending.top,
-                }),
-              );
-        }
-        if (keys.includes(pending.key)) return model;
-        const next = keys[Math.min(pending.index, keys.length - 1)];
-        return saying("Removed", pending.index).run(
+        const { adds, removing, justPressed } = model;
+        const start = keys.findLastIndex((key) => previous.includes(key)) + 1;
+        const added = keys.slice(start, start + adds);
+        const removed = removing.filter((key) => !keys.includes(key));
+        const changes = [
+          ...removed.map((key) => ({
+            kind: "Removed" as const,
+            position: previous.indexOf(key) + 1,
+          })),
+          ...added.map((_key, index) => ({
+            kind: "Added" as const,
+            position: start + index + 1,
+          })),
+        ];
+        if (changes.length === 0) return model;
+        const next = $.evolve({
+          // An answer at once is to the last press: the ones before were refused.
+          adds:
+            added.length > 0 && justPressed !== null ? 0 : adds - added.length,
+          removing: () => removing.filter((key) => keys.includes(key)),
+          news: (last) => ({ changes, id: (last?.id ?? 0) + 1 }),
+        });
+        const record = added.at(-1);
+        if (record !== undefined)
+          return next.run(
+            ShowAdded.make({
+              record: Fields.at(record),
+              add: Add,
+              addTop: justPressed?.top ?? null,
+            }),
+          );
+        const place = Math.max(...removed.map((key) => previous.indexOf(key)));
+        const neighbor = keys[Math.min(place, keys.length - 1)];
+        return next.run(
           FocusAfterRemove.make({
-            next: next === undefined ? Add : Remove.at(next),
+            next: neighbor === undefined ? Add : Remove.at(neighbor),
             add: Add,
           }),
         );
       },
+      LeftList: () => $.evolve({ adds: 0, removing: [] }),
     });
   },
   parts: (p, model) => {
@@ -512,14 +532,23 @@ const HeldListInput = Html.component({
       parts: (sortable) => ({
         sortable,
         news: model.news,
+        fieldKey: (key: string, column: string) =>
+          p.id("field", `${key}/${column}`),
+        itemStatusId: (key: string) => p.id("item-status", key),
+        group: p.part("div", (b) =>
+          // A field may handle `focusout`, which would then not get here.
+          b.onMount(
+            TrackLeaving().pipe(Mount.map(() => ListInputMessage.LeftList())),
+          ),
+        ),
         fields: p.part("div", (b, key: string) => b.ref(Fields.at(key))),
         add: p.part("button", (b) =>
           b
             .ref(Add)
             .attr("type", "button")
             .disabled(disabled === true || isFull)
-            .forward((node) =>
-              node.attr("aria-disabled", busy ? "true" : undefined),
+            .forward(
+              afterButtonLook({ "aria-disabled": busy ? "true" : undefined }),
             )
             .on("pointerdown", ListInputMessage.PressedDownAdd())
             .on("click", ({ clickCount }) =>
@@ -593,7 +622,10 @@ export interface ListInputLookProps<T, M, R = never> extends Omit<
   readonly maxItems?: number | undefined;
   /** `end` by default, beside Remove. */
   readonly handlePlacement?: SortableHandlePlacement | undefined;
-  /** `adaptive` by default, as Remove is. */
+  /**
+   * `adaptive` by default; `always` with the handle at the end keeps Remove
+   * shown too.
+   */
   readonly handleRevealBehavior?: SortableHandleRevealBehavior | undefined;
 }
 
@@ -696,7 +728,7 @@ const drawRecords = <T, M, R>(
     const content = column.renderInput({
       item,
       index,
-      key: `${key}/${column.key}`,
+      key: list.fieldKey(key, column.key),
       label:
         index === 0 ? header : `${header}, ${place} of ${String(value.length)}`,
       isLabelHidden: true,
@@ -739,11 +771,13 @@ const drawRecords = <T, M, R>(
     const key = props.getItemKey(item);
     const place = `${itemName} ${String(index + 1)}`;
     const status = props.getItemStatus?.(item, index);
-    const statusId = h.id("list-input-item-status", key);
+    const statusId = list.itemStatusId(key);
     const element = withStyleX(elementOf(h, "li"), [
       styles.item,
       isReorderable && [sortableRowStyle, styles.movable],
-    ]).attr("aria-describedby", status === undefined ? undefined : statusId);
+    ])
+      .attr("aria-describedby", status === undefined ? undefined : statusId)
+      .attr("aria-invalid", status?.type === "error" ? "true" : undefined);
     const row = isReorderable
       ? sortable.item({ element, id: key })
       : element.key(key);
@@ -838,13 +872,17 @@ export const ListInput = <T, M, R = never>(
             .attr("role", "list")
             .attr("aria-label", props.label);
           return withStyleX(
-            withThemeProps(group(elementOf(h, "div")), "list-input", {
-              state: isLoading
-                ? "loading"
-                : isDisabled
-                  ? "disabled"
-                  : undefined,
-            }),
+            withThemeProps(
+              list.group(group(elementOf(h, "div"))),
+              "list-input",
+              {
+                state: isLoading
+                  ? "loading"
+                  : isDisabled
+                    ? "disabled"
+                    : undefined,
+              },
+            ),
             [
               styles.group,
               isAtStart &&
@@ -891,7 +929,12 @@ export const ListInput = <T, M, R = never>(
                     elementOf(h, "span")
                       .key(String(news.id))
                       .children(
-                        `${news.kind} ${itemName} ${String(news.position)}.`,
+                        news.changes
+                          .map(
+                            ({ kind, position }) =>
+                              `${kind} ${itemName} ${String(position)}.`,
+                          )
+                          .join(" "),
                       ),
                 ),
               isReorderable &&

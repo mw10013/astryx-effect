@@ -18,6 +18,7 @@
       import { mount } from "../mount.ts";
 
       const COLUMNS = 4;
+      const isRefusing = new URLSearchParams(location.search).has("refuse");
       const PagesMessage = UiSchema.TaggedEnum({
         Turned: { by: Schema.Number },
         Closed: { id: Schema.String },
@@ -27,20 +28,24 @@
         model: Schema.Struct({
           page: Schema.Number,
           closed: Schema.Array(Schema.String),
+          removed: Schema.Array(Schema.String),
         }),
         message: PagesMessage,
       }).make({
-        init: () => ({ page: 1, closed: ["1-2"] }),
+        init: () => ({ page: 1, closed: ["1-2"], removed: [] }),
         update: {
-          Turned: ($, { by }) => $.evolve({ page: (page) => page + by }),
+          Turned: ($, { by }) =>
+            isRefusing ? $.model : $.evolve({ page: (page) => page + by }),
           Closed: ($, { id }) =>
-            $.evolve({ closed: (closed) => [...closed, id] }),
+            isRefusing
+              ? $.evolve({ removed: (removed) => [...removed, id] })
+              : $.evolve({ closed: (closed) => [...closed, id] }),
         },
         view: (h, model) => {
           const cells = Array.from({ length: 10 }, (_, index) => {
             const id = `${model.page}-${index + 1}`;
             return { id, disabled: model.closed.includes(id) };
-          });
+          }).filter(({ id }) => !model.removed.includes(id));
           return GridFocus(h, {
             props: { cells, columns: COLUMNS, hasPageKeys: true },
             onEmit: {

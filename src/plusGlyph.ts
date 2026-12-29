@@ -1,6 +1,6 @@
 import type { Glyph } from "./glyph.ts";
 
-/** The plus Astryx draws outside its icon registry, which has none. */
+/** Astryx's plus, which its icon registry lacks. */
 export const PLUS: Glyph = {
   attrs: {
     viewBox: "0 0 24 24",

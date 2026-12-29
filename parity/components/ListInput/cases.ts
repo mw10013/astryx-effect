@@ -15,9 +15,7 @@ type ListInputCaseProps = Omit<
   "value" | "getItemKey" | "columns" | "getItemStatus" | "xstyle"
 > & {
   readonly value: readonly Guest[];
-  /** A pixel-wide first column and a weighted second one. */
   readonly isSized?: boolean;
-  /** The status of the second guest. */
   readonly itemStatus?: {
     readonly type: "error" | "warning";
     readonly message: string;

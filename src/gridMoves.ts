@@ -11,9 +11,7 @@ export interface GridCell {
 /** A move past the first or last cell the keys can reach. */
 export interface PassedEdge {
   readonly edge: "before" | "after";
-  /** The column the move would land in, from 0. */
   readonly column: number;
-  /** `cell` for a move along the row, `row` for one up or down. */
   readonly by: "cell" | "row";
 }
 

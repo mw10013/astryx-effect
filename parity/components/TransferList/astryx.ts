@@ -3,9 +3,7 @@ import { createElement } from "react";
 
 import type { Renderers } from "#parity/astryx.ts";
 import { loose } from "#parity/shared/astryx.ts";
-
-// oxlint-disable-next-line no-restricted-imports -- Astryx exports it only from its root, which loads every component and times out test/parity-cases.test.ts on a busy machine
-import { createReorderable } from "../../../node_modules/@astryxdesign/core/dist/reorderable/createReorderable.js";
+import { createReorderable } from "#parity/shared/reorderable.ts";
 
 const noop = () => undefined;
 

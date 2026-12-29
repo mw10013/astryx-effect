@@ -442,7 +442,6 @@ const hiddenHint = <M>(h: Html.H<M>, id: string, text: string) =>
     .attr("id", id)
     .children(text);
 
-/** The kit `Popover`'s props every selector sets. */
 export const selectorPopoverProps = {
   align: "start",
   sideOffset: 4,

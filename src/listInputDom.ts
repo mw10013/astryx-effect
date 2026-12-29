@@ -2,7 +2,6 @@
 
 /** Where a `ListInput` puts the focus and the page after a record changes. */
 
-/** Marks what holds a record's reorder handle, which is no field. */
 export const RECORD_HANDLE_ATTR = "data-astryx-record-handle";
 
 const FOCUSABLE =

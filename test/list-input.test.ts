@@ -218,8 +218,78 @@ describe("ListInput", () => {
     await page.keyboard.press("Enter");
     await button(page, "Elsewhere").focus();
     await guestsAre(page, "Ada Alan Grace (new) (new)");
-    await says(page, "Added guest 5.");
+    await page.waitForTimeout(300);
+    assert.strictEqual(await page.getByText("Added guest 5.").count(), 0);
     await hasFocus(page, button(page, "Elsewhere"));
+  }, 60_000);
+
+  it("says each change a slow caller makes", async () => {
+    const page = await open("#slow");
+    const heard = await page.evaluateHandle(() => {
+      const texts: string[] = [];
+      for (const status of document.querySelectorAll('[role="status"]'))
+        new MutationObserver(() => {
+          texts.push(status.textContent);
+        }).observe(status, { childList: true, subtree: true });
+      return texts;
+    });
+    const add = button(page, "Add guest");
+    await add.focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await button(page, "Remove guest 1").focus();
+    await page.keyboard.press("Enter");
+    await guestsAre(page, "Alan Grace");
+    await guestsAre(page, "Alan Grace (new) (new)");
+    await says(page, "Added guest 4.");
+    assert.deepStrictEqual(await heard.jsonValue(), [
+      "Removed guest 1.",
+      "Added guest 3.",
+      "Added guest 4.",
+    ]);
+  }, 60_000);
+
+  it("takes no other record for the answer to a refused Add", async () => {
+    const page = await open("#refuse");
+    const add = button(page, "Add guest");
+    await button(page, "Later first").click();
+    await add.focus();
+    await page.keyboard.press("Enter");
+    await guestsAre(page, "Other Ada Alan Grace");
+    await page.waitForTimeout(300);
+    assert.strictEqual(await page.getByText("Added guest").count(), 0);
+    await hasFocus(page, add);
+
+    const left = await open("#refuse");
+    await button(left, "Add guest").click();
+    await button(left, "Later last").click();
+    await guestsAre(left, "Ada Alan Grace Other");
+    await left.waitForTimeout(300);
+    assert.strictEqual(await left.getByText("Added guest").count(), 0);
+    await hasFocus(left, button(left, "Later last"));
+  }, 60_000);
+
+  it("keeps two lists with the same keys apart", async () => {
+    const page = await open("#two");
+    const ids = await page.evaluate(() =>
+      Array.from(document.querySelectorAll("[id]"), ({ id }) => id),
+    );
+    assert.strictEqual(new Set(ids).size, ids.length);
+    const described = (locator: ReturnType<typeof button>) =>
+      locator.evaluate((element) =>
+        (element.getAttribute("aria-describedby") ?? "")
+          .split(" ")
+          .map((id) => document.querySelector(`[id="${id}"]`)?.textContent)
+          .join(" "),
+      );
+    const alan = page
+      .getByRole("group", { name: "Hosts" })
+      .getByRole("listitem")
+      .nth(1);
+    assert.strictEqual(await described(alan), "Alan can't host.");
+    assert.strictEqual(await alan.getAttribute("aria-invalid"), "true");
+    assert.strictEqual(await described(field(page, "Host name")), "Ask Ada");
+    assert.strictEqual(await described(field(page, "Name")), "Check Ada");
   }, 60_000);
 
   it("changes and says nothing when refused or disabled", async () => {

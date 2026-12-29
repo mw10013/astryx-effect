@@ -30,6 +30,8 @@
       const PageMessage = UiSchema.TaggedEnum({
         AddedGuest: {},
         SavedGuest: {},
+        PressedLater: { at: Schema.Literals(["first", "last"]) },
+        CameLater: { at: Schema.Literals(["first", "last"]) },
         RemovedGuest: { key: Schema.String },
         ReorderedGuests: { from: Schema.Number, to: Schema.Number },
         EditedGuest: {
@@ -77,7 +79,24 @@
                         PageMessage.SavedGuest(),
                       ),
                     )
-                  : add,
+                  : mode === "slow"
+                    ? $.run(
+                        Command.map(Save.make({}), () =>
+                          PageMessage.SavedGuest(),
+                        ),
+                      )
+                    : add,
+            PressedLater: ({ at }) =>
+              $.run(
+                Command.map(Save.make({}), () => PageMessage.CameLater({ at })),
+              ),
+            CameLater: ({ at }) => {
+              const other = { id: "other", name: "Other", email: "" };
+              return $.evolve({
+                guests: (guests) =>
+                  at === "first" ? [other, ...guests] : [...guests, other],
+              });
+            },
             SavedGuest: () => add,
             RemovedGuest: ({ key }) =>
               $.evolve({
@@ -108,6 +127,10 @@
                 key,
                 label,
                 isLabelHidden,
+                status:
+                  mode === "two"
+                    ? { type: "warning", message: `Check ${item.name}` }
+                    : undefined,
                 props: {
                   value: item[field],
                   disabled: isDisabled,
@@ -152,6 +175,41 @@
               ? h.div.attr("style", "padding-top: 500px").children(list)
               : list,
             Button(h, { label: "Elsewhere" }),
+            ["first", "last"].map((at) =>
+              Button(h, {
+                label: `Later ${at}`,
+                onPress: PageMessage.PressedLater({ at }),
+              }),
+            ),
+            mode === "two" &&
+              ListInput(h, {
+                key: "hosts",
+                label: "Hosts",
+                itemName: "host",
+                value: model.guests,
+                getItemKey: ({ id }) => id,
+                getItemStatus: ({ name }) =>
+                  name === "Alan"
+                    ? { type: "error", message: "Alan can't host." }
+                    : undefined,
+                columns: [
+                  {
+                    key: "name",
+                    header: "Host name",
+                    renderInput: ({ item, key, label, isLabelHidden }) =>
+                      TextInput(h, {
+                        key,
+                        label,
+                        isLabelHidden,
+                        props: { value: item.name },
+                        status: {
+                          type: "warning",
+                          message: `Ask ${item.name}`,
+                        },
+                      }),
+                  },
+                ],
+              }),
             h.output
               .attr("id", "guests")
               .children(

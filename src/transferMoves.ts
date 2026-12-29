@@ -75,7 +75,7 @@ export const transferPanels = <A extends TransferItem>(
     group.push(option);
   }
   return {
-    selected: value.flatMap((item) => byValue.get(item) ?? []),
+    selected: [...selected].flatMap((item) => byValue.get(item) ?? []),
     available: [...groups]
       .map(([heading, items]) => ({ heading, options: items }))
       .filter((group) => group.options.length > 0),
@@ -106,7 +106,7 @@ export const reordered = (
   order.splice(to, 0, ...order.splice(from, 1));
   const isShown = new Set(shown);
   const next = order.values();
-  return value.map((item) =>
+  return [...new Set(value)].map((item) =>
     isShown.has(item) ? (next.next().value ?? item) : item,
   );
 };
@@ -117,7 +117,6 @@ export const sameValues = (a: readonly string[], b: readonly string[]) =>
 const counted = (count: number) =>
   `${String(count)} ${count === 1 ? "item" : "items"}`;
 
-/** The English sentence for what the list did. */
 export const transferNewsInEnglish = (news: TransferListNews): string =>
   TransferListNews.match(news, {
     Added: ({ label, count }) => `${label} added. ${counted(count)} selected.`,

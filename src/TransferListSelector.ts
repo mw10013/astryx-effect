@@ -124,12 +124,15 @@ const HeldTransferListSelector = Html.component({
 }).make({
   init: () => ({ open: false, draft: null }),
   onPropsChange: (props, previous) =>
-    props.isStaged === previous.isStaged &&
-    sameValues(props.list.value, previous.list.value)
-      ? undefined
-      : SelectorMessage.ChangedApplied(),
+    props.list.disabled === true && previous.list.disabled !== true
+      ? SelectorMessage.RequestedCloseSelector()
+      : props.isStaged === previous.isStaged &&
+          sameValues(props.list.value, previous.list.value)
+        ? undefined
+        : SelectorMessage.ChangedApplied(),
   update: {
-    RequestedOpenSelector: ($) => $.evolve({ open: true }),
+    RequestedOpenSelector: ($) =>
+      $.evolve({ open: $.props.list.disabled !== true }),
     RequestedCloseSelector: ($) => $.set({ open: false, draft: null }),
     ChangedApplied: ($) => $.evolve({ draft: null }),
     UpdatedList: ($, { value }) =>
@@ -148,14 +151,13 @@ const HeldTransferListSelector = Html.component({
   parts: (p, model) => {
     const { list, side, align } = p.props;
     const boxId = p.id("box");
-    const isOpen = model.open && list.disabled !== true;
     return p.child(KitPopover.Popover, {
       props: {
         ...selectorPopoverProps,
         ...(side !== undefined && { side }),
         ...(align !== undefined && { align }),
         anchor: boxId,
-        open: isOpen,
+        open: model.open,
       },
       onEmit: {
         RequestedOpen: () => SelectorMessage.RequestedOpenSelector(),
@@ -167,7 +169,7 @@ const HeldTransferListSelector = Html.component({
           props: {
             ...list,
             value: model.draft ?? list.value,
-            isHidden: !isOpen,
+            isHidden: !model.open,
           },
           onEmit: ({ value }) => SelectorMessage.UpdatedList({ value }),
           parts: (transferList) => ({

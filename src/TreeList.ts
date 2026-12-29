@@ -9,7 +9,8 @@
  * from each item's `isExpanded`, and the one row in the tab order.
  *
  * Typing goes to the next visible row whose label starts with the text, by the
- * kit's `Typeahead`, which folds case but not accents.
+ * kit's `Typeahead`, which folds case but not accents. A text field in a row
+ * keeps all its keys.
  *
  * Left out: the animated layout and the touch presentation.
  */
@@ -384,8 +385,7 @@ export const TreeListOmittedProps = {
 
 const Row = Schema.Struct({
   id: Schema.String,
-  /** The label's text, which typing finds. */
-  text: Schema.String,
+  typeaheadText: Schema.String,
   parent: Schema.NullOr(Schema.String),
   isFolder: Schema.Boolean,
   isExpanded: Schema.Boolean,
@@ -405,7 +405,7 @@ const rowsOf = <M, R>(
   items.flatMap((item) => [
     {
       id: item.id,
-      text: textOf(item.label),
+      typeaheadText: textOf(item.label),
       parent,
       isFolder: isFolder(item),
       isExpanded: item.isExpanded === true,
@@ -552,8 +552,8 @@ const HeldTree = Html.component({
         const { state, index } = Typeahead.step(
           model.typeahead,
           key,
-          visible.map(({ text, isDisabled }) => ({
-            label: text,
+          visible.map(({ typeaheadText, isDisabled }) => ({
+            label: typeaheadText,
             disabled: isDisabled,
           })),
           visible.findIndex((row) => row.id === id),
@@ -633,18 +633,20 @@ const HeldTree = Html.component({
           .on(
             "keydown",
             (event) =>
-              Typeahead.isPrintable(event) &&
-              (event.key !== " " || Typeahead.isTyping(model.typeahead))
-                ? TreeMessage.TypedText({ id, key: event.key })
-                : ListNavigation.isKey(event) ||
-                    (TREE_KEYS.has(event.key) &&
-                      !event.composing &&
-                      !event.alt &&
-                      !event.ctrl &&
-                      !event.meta &&
-                      !event.shift)
-                  ? TreeMessage.PressedKey({ id, key: event.key })
-                  : undefined,
+              event.editable
+                ? undefined
+                : Typeahead.isPrintable(event) &&
+                    (event.key !== " " || Typeahead.isTyping(model.typeahead))
+                  ? TreeMessage.TypedText({ id, key: event.key })
+                  : ListNavigation.isKey(event) ||
+                      (TREE_KEYS.has(event.key) &&
+                        !event.composing &&
+                        !event.alt &&
+                        !event.ctrl &&
+                        !event.meta &&
+                        !event.shift)
+                    ? TreeMessage.PressedKey({ id, key: event.key })
+                    : undefined,
             { preventDefault: true },
           ),
       ),

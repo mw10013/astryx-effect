@@ -29,14 +29,14 @@
  * A move past the first or last cell emits `PassedEdge`. The caller may answer
  * with other cells, such as the next page: when the focused cell is gone, focus
  * enters the new ones from the side the move left by, or else stays in its
- * place. So cells of different pages need different ids.
+ * place. So cells of different pages need different ids. While a page loads, keep
+ * the old cells: with none at all, the focus is lost.
  *
  * For a table of data or dates, `VirtualGrid`, `Table` and `Calendar` have
  * their own keys.
  *
- * Left out of `useGridFocus`: the selectors and callbacks that find cells in
- * the document, since `cells` lists them, and `focusCell`, `focusFirst` and
- * `focusLast`.
+ * Left out of `useGridFocus`: its selectors and cell callbacks, since `cells`
+ * lists the cells, and `focusCell`, `focusFirst` and `focusLast`.
  */
 
 import * as Schema from "effect/Schema";
@@ -47,6 +47,7 @@ import * as ListNavigation from "effect/ui/kit/ListNavigation";
 import * as Mount from "effect/ui/Mount";
 import * as Renderer from "effect/ui/Renderer";
 import * as UiSchema from "effect/ui/UiSchema";
+import * as View from "effect/ui/View";
 
 import { ReadDirection } from "./focusMounts.ts";
 import { type GridCell, gridLanding, gridMove } from "./gridMoves.ts";
@@ -97,7 +98,7 @@ const GridFocusMessage = UiSchema.TaggedEnum({
   },
   FocusedCell: { id: Schema.String },
   LeftGrid: {},
-  ChangedCells: {},
+  ChangedCells: { isNewPage: Schema.Boolean },
   FoundDirection: { isRtl: Schema.Boolean },
 });
 
@@ -144,7 +145,12 @@ export const GridFocus = Html.component({
     hasFocus: false,
     isRtl: false,
   }),
-  onPropsChange: () => GridFocusMessage.ChangedCells(),
+  onPropsChange: ({ cells }, previous) => {
+    const ids = new Set(cells.map(({ id }) => id));
+    return GridFocusMessage.ChangedCells({
+      isNewPage: !previous.cells.some(({ id }) => ids.has(id)),
+    });
+  },
   update: {
     FocusedCell: ($, { id }) =>
       $.evolve({
@@ -174,22 +180,24 @@ export const GridFocus = Html.component({
         isRtl: $.model.isRtl,
         whole,
       });
-      if (move === undefined) return $.model;
+      const next = $.evolve({ passed: null });
+      if (move === undefined) return next;
       if (typeof move === "object") {
         return $.evolve({ passed: move }).emit(
           GridFocusEvents.PassedEdge(move),
         );
       }
       const target = cells[move];
-      return target === undefined ? $.model : $.run(focusOn(target));
+      return target === undefined ? next : next.run(focusOn(target));
     },
-    ChangedCells: ($) => {
+    ChangedCells: ($, { isNewPage }) => {
       const { active, at, passed, hasFocus } = $.model;
       const { cells, columns } = $.props;
       const index = cells.findIndex(({ id }) => id === active);
       if (index !== -1) return $.evolve({ at: index });
       if (!hasFocus) return $.model;
-      const target = cells[gridLanding(cells, columns, at, passed) ?? -1];
+      const target =
+        cells[gridLanding(cells, columns, at, isNewPage ? passed : null) ?? -1];
       return target === undefined ? $.model : $.run(focusOn(target));
     },
   },
@@ -204,6 +212,27 @@ export const GridFocus = Html.component({
     const disabled = new Set(
       cells.filter((cell) => cell.disabled === true).map(({ id }) => id),
     );
+    const keys = p.part(["button", "a", "div", "td"], (b, id: string) =>
+      b
+        .attr("tabindex", id === tabStop ? "0" : "-1")
+        .attr("aria-disabled", disabled.has(id) ? "true" : undefined)
+        .on("focusin", GridFocusMessage.FocusedCell({ id }))
+        .on(
+          "keydown",
+          (event) =>
+            isGridKey(event, hasPageKeys)
+              ? GridFocusMessage.PressedGridKey({
+                  id,
+                  key: event.key,
+                  shift: event.shift,
+                  whole: event.ctrl || event.meta,
+                })
+              : undefined,
+          { preventDefault: true },
+        ),
+    );
+    // No typed ref fits all four tags, and only a part with tags types its events.
+    const focusTarget = p.part((b, id: string) => b.ref(Item.at(id)));
     return {
       /** Around every row; the caller names it with `aria-label`. */
       grid: p.part(["div", "table"], (b) =>
@@ -221,25 +250,12 @@ export const GridFocus = Html.component({
       row: p.part(["div", "tr"], (b) => b.attr("role", "row")),
       cell: p.part(["div", "td"], (b) => b.attr("role", "gridcell")),
       /** What takes focus for a cell: a control in it, or the cell itself. */
-      item: p.part(["button", "a", "div", "td"], (b, id: string) =>
-        b
-          .attr("tabindex", id === tabStop ? "0" : "-1")
-          .attr("aria-disabled", disabled.has(id) ? "true" : undefined)
-          .ref(Item.at(id) as never)
-          .on("focusin", GridFocusMessage.FocusedCell({ id }))
-          .on(
-            "keydown",
-            (event) =>
-              isGridKey(event, hasPageKeys)
-                ? GridFocusMessage.PressedGridKey({
-                    id,
-                    key: event.key,
-                    shift: event.shift,
-                    whole: event.ctrl || event.meta,
-                  })
-                : undefined,
-            { preventDefault: true },
-          ),
+      item: View.wrapPart(
+        keys,
+        <B extends View.PartTarget<"button" | "a" | "div" | "td">>(
+          element: B,
+          id: string,
+        ): ReturnType<B["attr"]> => focusTarget(keys(element, id), id),
       ),
     };
   },

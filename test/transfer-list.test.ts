@@ -95,6 +95,19 @@ describe("TransferList", () => {
     await hasFocus(page, "Add Email");
   }, 60_000);
 
+  it("counts what the caller applied", async () => {
+    const page = await open("#capped");
+    await button(page, "Add Email").click();
+    await isValue(page, "list", "name email");
+    await says(page, "Email added. 2 items selected.");
+  }, 60_000);
+
+  it("draws a value that repeats an option once", async () => {
+    const page = await open("#repeated");
+    assert.strictEqual(await button(page, "Remove Name").count(), 1);
+    await button(page, "Reorder Status").waitFor();
+  }, 60_000);
+
   it("refuses moves while busy, on buttons that keep focus", async () => {
     const page = await open("#busy");
     const add = button(page, "Add Email");
@@ -189,6 +202,30 @@ describe("TransferListSelector", () => {
     await page.waitForFunction(
       () => document.activeElement?.textContent === "2 selected",
     );
+  }, 60_000);
+
+  it("stays closed, without its draft, after it was disabled", async () => {
+    const page = await open();
+    const toggle = button(page, "Toggle later");
+    await toggle.click();
+    await trigger(page, "staged").click();
+    await popup(page).getByRole("button", { name: "Add Email" }).click();
+    await popup(page).getByRole("button", { name: "Remove Email" }).waitFor();
+    await popup(page).waitFor({ state: "detached" });
+
+    await toggle.click();
+    const search = page.getByRole("searchbox", { name: "Search Columns" });
+    await search.focus();
+    await page
+      .locator('[aria-disabled="true"], :disabled', { hasText: "2 selected" })
+      .first()
+      .waitFor({ state: "detached" });
+    await page.waitForTimeout(300);
+    await page.keyboard.type("def");
+    assert.strictEqual(await search.inputValue(), "def");
+    assert.strictEqual(await popup(page).count(), 0);
+    await trigger(page, "staged").click();
+    await popup(page).getByRole("button", { name: "Add Email" }).waitFor();
   }, 60_000);
 
   it("drops the draft and the search when it closes", async () => {

@@ -97,7 +97,7 @@ describe("TreeList", () => {
     await press(page, "Home", "src");
     await press(page, "ArrowRight", "src");
     await row(page, "App").waitFor();
-    // The typed text lasts 750 ms. "Locked" is disabled.
+    // The kit forgets typed text after 750 ms.
     await page.waitForTimeout(800);
     await press(page, "l", "Link");
     await page.waitForTimeout(800);
@@ -105,6 +105,16 @@ describe("TreeList", () => {
     await page.waitForTimeout(800);
     await page.keyboard.press(" ");
     await isLogged(page, "App");
+  }, 60_000);
+
+  it("leaves a text field in a label its keys", async () => {
+    const page = await open();
+    const rename = page.getByRole("textbox", { name: "Rename" });
+    await rename.click();
+    await page.keyboard.type("report x");
+    await page.keyboard.press("Home");
+    await page.keyboard.type("a");
+    assert.strictEqual(await rename.inputValue(), "areport x");
   }, 60_000);
 
   it("takes a space in typed text as part of the name", async () => {

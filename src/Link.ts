@@ -267,9 +267,8 @@ export const Link = <M, R = never>(
 };
 
 /**
- * The link's look on `element`, a `<button>` that acts in place, as Astryx's
- * `Link` with `onClick` and no `href`. `element` carries its own press and its
- * `aria-disabled`.
+ * Astryx's `Link` with `onClick` and no `href`: the look, on a `<button>` that
+ * carries its own press and `aria-disabled`.
  */
 export const linkButton = <M>(
   h: Html.H<M>,

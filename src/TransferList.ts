@@ -8,8 +8,8 @@
  *
  * The kit has no transfer list, so the port owns the search text, the focus
  * after a move and the news of it. The caller owns the value: it applies what
- * `Updated` brings, or refuses it by keeping the value it has. The news is
- * said only once the value shows the change.
+ * `Updated` brings, or refuses it by keeping the value it has. A move between
+ * the sides is said only once the value shows it.
  *
  * With `props.reorderable`, the selected list is the kit's `SortableList`, as
  * the port `SortableList` draws it. A search pauses the reordering, since a row
@@ -20,6 +20,9 @@
  * panel.
  *
  * A search matches a part of the label, description or group, in any case.
+ *
+ * While the list is disabled, the search field and the handles leave the tab
+ * order, where Astryx's stay in it and a handle says why in a tooltip.
  */
 
 import {
@@ -41,6 +44,7 @@ import * as KitSortableList from "effect/ui/kit/SortableList";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
+import { afterButtonLook } from "./Button.ts";
 import { Icon } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
 import {
@@ -233,9 +237,9 @@ export const TransferListEvents = UiSchema.TaggedEnum({
 export type TransferListEvents = typeof TransferListEvents.Type;
 
 const behaviorFields = {
-  /** The selected options, in order. */
+  /** The selected options, each once, in order. */
   value: Schema.Array(Schema.String),
-  /** Keeps every control focusable and lets none act. */
+  /** Lets nothing act; the transfer buttons stay focusable. */
   disabled: Schema.optional(Schema.Boolean),
   /** A change is being saved: the buttons wait, without the disabled look. */
   busy: Schema.optional(Schema.Boolean),
@@ -243,7 +247,6 @@ const behaviorFields = {
   reorderable: Schema.optional(Schema.Boolean),
 };
 
-/** The props that change what the list does. */
 export const TransferListBehaviorProps = Schema.Struct(behaviorFields);
 export type TransferListBehaviorProps = typeof TransferListBehaviorProps.Type;
 
@@ -266,6 +269,26 @@ const Transfer = Html.ref("AstryxTransferListTransfer", "button");
 
 const focusOn = (ref: Parameters<typeof HtmlCommand.Focus.make>[0]["ref"]) =>
   HtmlCommand.Focus.make({ ref }).pipe(Command.asNoop);
+
+const newsOf = (
+  {
+    moved,
+    isAdd,
+    label,
+  }: {
+    readonly moved: readonly string[];
+    readonly isAdd: boolean;
+    readonly label: string | null;
+  },
+  count: number,
+): TransferListNews => {
+  if (label === null) {
+    const news = isAdd ? TransferListNews.AddedAll : TransferListNews.Cleared;
+    return news({ count: moved.length });
+  }
+  const news = isAdd ? TransferListNews.Added : TransferListNews.Removed;
+  return news({ label, count });
+};
 
 const initial = { query: "", pending: null, news: null, focused: null };
 
@@ -291,10 +314,10 @@ export const HeldTransferList = Html.component({
     /** What the caller was asked for and has not answered. */
     pending: Schema.NullOr(
       Schema.Struct({
-        from: Schema.Array(Schema.String),
         moved: Schema.Array(Schema.String),
         isAdd: Schema.Boolean,
-        news: TransferListNews,
+        /** Of one option, where Add all and Clear move several. */
+        label: Schema.NullOr(Schema.String),
       }),
     ),
     news: Schema.NullOr(TransferListNews),
@@ -340,13 +363,11 @@ export const HeldTransferList = Html.component({
       const next = isAdd
         ? [...value, item]
         : value.filter((candidate) => candidate !== item);
-      const news = isAdd ? TransferListNews.Added : TransferListNews.Removed;
       return $.evolve({
         pending: () => ({
-          from: value,
           moved: [item],
           isAdd,
-          news: news({ label: option.label, count: next.length }),
+          label: option.label,
         }),
       }).emit(TransferListEvents.Updated({ value: next }));
     },
@@ -364,13 +385,11 @@ export const HeldTransferList = Html.component({
           .map((option) => option.value),
       );
       if (moving.size === 0) return $.model;
-      const news = isAdd ? TransferListNews.AddedAll : TransferListNews.Cleared;
       return $.evolve({
         pending: () => ({
-          from: value,
           moved: [...moving],
           isAdd,
-          news: news({ count: moving.size }),
+          label: null,
         }),
       }).emit(
         TransferListEvents.Updated({
@@ -409,7 +428,7 @@ export const HeldTransferList = Html.component({
         ) === true;
       const next = $.evolve({
         pending: null,
-        news: (news) => (isDone ? pending.news : news),
+        news: (news) => (isDone ? newsOf(pending, value.length) : news),
       });
       if (focused === null || isHidden === true) return next;
       const { side } = focused;
@@ -441,7 +460,6 @@ export const HeldTransferList = Html.component({
       movable(transferPanels(options, value, ""), side).some(
         (option) => item === undefined || option.value === item,
       );
-    /** After the button's look, which writes an `aria-busy` of its own. */
     const waits = (canMove: boolean) =>
       ({
         "aria-disabled": canMove && busy !== true ? undefined : "true",
@@ -484,7 +502,7 @@ export const HeldTransferList = Html.component({
         transfer: p.part("button", (b, item: string, side: TransferSide) =>
           b
             .attr("type", "button")
-            .forward((node) => node.attrs(waits(canAct(side, item))))
+            .forward(afterButtonLook(waits(canAct(side, item))))
             .ref(Transfer.at(item))
             .on(
               "focus",
@@ -499,7 +517,7 @@ export const HeldTransferList = Html.component({
         all: p.part("button", (b, side: TransferSide) =>
           b
             .attr("type", "button")
-            .forward((node) => node.attrs(waits(canAct(side))))
+            .forward(afterButtonLook(waits(canAct(side))))
             .on("click", TransferListMessage.PressedAll({ side })),
         ),
       }),
@@ -522,7 +540,7 @@ export interface TransferListOption {
   readonly group?: string | undefined;
   /** Keeps the option on its side. */
   readonly isTransferDisabled?: boolean | undefined;
-  /** Why it stays, in a tooltip on its button. */
+  /** Why it stays, in a tooltip on its button; not shown while the list is disabled. */
   readonly disabledMessage?: string | undefined;
 }
 
@@ -549,9 +567,9 @@ export interface TransferListLookProps<M, R = never> extends Omit<
   readonly searchLabel?: string | undefined;
   /** "Search…" by default. */
   readonly searchPlaceholder?: string | undefined;
-  /** A button that adds every available option. */
+  /** A button that adds every available option that can move, also those a search hides. */
   readonly hasSelectAll?: boolean | undefined;
-  /** A button that removes every selected option. */
+  /** A button that removes every selected option that can move, also those a search hides. */
   readonly hasClear?: boolean | undefined;
   /** Draws a row's content in place of its label. */
   readonly renderOption?:
@@ -596,7 +614,6 @@ const transferButton = <M>(
   xstyle,
 });
 
-/** What the caller's `options` are to the held list, which draws nothing. */
 export const transferOptions = (options: readonly TransferListOption[]) =>
   options.map(({ value, label, group, description, isTransferDisabled }) => ({
     value,
@@ -606,7 +623,6 @@ export const transferOptions = (options: readonly TransferListOption[]) =>
     isTransferDisabled,
   }));
 
-/** Draws the list from its parts, for `TransferList` and its selector. */
 export const drawTransferList = <M, R>(
   h: Html.H<M>,
   list: TransferListParts,
@@ -623,8 +639,7 @@ export const drawTransferList = <M, R>(
   const isAdaptive = look.handleRevealBehavior === "adaptive";
   const isAtStart = look.handlePlacement === "start";
   const hangRoom = isAtStart ? styles.hangRoomAtStart : styles.hangRoomAtEnd;
-  // The room a handle takes stays while a search hides the handles.
-  const handleRoom =
+  const reservedHandleRoom =
     props.reorderable === true &&
     (isAdaptive ? hangRoom : isAtStart && styles.clearsShownHandleAtStart);
 
@@ -696,7 +711,7 @@ export const drawTransferList = <M, R>(
                   isDisabled,
                   xstyle: [
                     styles.item,
-                    handleRoom,
+                    reservedHandleRoom,
                     isDisabled && styles.disabledItem,
                   ],
                 },
@@ -825,7 +840,7 @@ export const drawTransferList = <M, R>(
       .children(
         withStyleX(elementOf(h, "div"), [
           styles.panelHeader,
-          side === "selected" && handleRoom,
+          side === "selected" && reservedHandleRoom,
         ]).children(
           Text(h, { type: "label", color: "secondary" })
             .id(headingId)
