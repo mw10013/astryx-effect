@@ -1,0 +1,29 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Timer</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+
+      import { TimerFormats } from "#site/showcase/timer/examples/TimerFormats.ts";
+
+      import { mount } from "../mount.ts";
+
+      const Fixture = Html.component({
+        name: "TimerFixture",
+        model: Schema.Void,
+        message: Schema.Never,
+      }).make({
+        init: () => undefined,
+        update: ($) => $.model,
+        view: TimerFormats,
+      });
+      mount(Fixture);
+    </script>
+  </body>
+</html>
