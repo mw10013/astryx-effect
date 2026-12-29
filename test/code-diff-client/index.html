@@ -1,0 +1,20 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Code diff</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { CodeDiffReview } from "#site/showcase/code-diff/examples/CodeDiffReview.ts";
+
+      import { mount } from "../mount.ts";
+
+      mount(CodeDiffReview);
+    </script>
+  </body>
+</html>
