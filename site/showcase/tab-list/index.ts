@@ -3,8 +3,15 @@ import type { ShowcasePage } from "#site/showcase.ts";
 export const showcase: ShowcasePage = {
   name: "TabList",
   description:
-    "A strip of tabs that selects one value, moved through with the arrow keys.",
+    "A strip of tabs that selects one pane or links to pages, with arrow-key navigation.",
   examples: [
+    {
+      id: "navigation",
+      title: "Link to pages",
+      description:
+        "Navigation tabs mark the current page. A narrow strip scrolls to uncover the other links.",
+      file: "TabListNavigation",
+    },
     {
       id: "panels",
       title: "Switching panes",
