@@ -90,6 +90,7 @@ export {
   ChatSuggestions,
   FocusChatComposer,
   InsertIntoChatComposer,
+  WriteToChatComposer,
 } from "./chatEditor.ts";
 export { ChatInsertion } from "./chatInsertion.ts";
 export { ChatToken } from "./chatToken.ts";
@@ -132,6 +133,11 @@ const styles = stylex.create({
     fontFamily: typographyVars["--font-family-body"],
     color: colorVars["--color-text-primary"],
     caretColor: colorVars["--color-accent"],
+    // Dictated words that may still change. Astryx slants them too, which a
+    // highlight cannot.
+    "::highlight(astryx-chat-interim)": {
+      color: colorVars["--color-text-secondary"],
+    },
     paddingInline: spacingVars["--spacing-1"],
   },
   maxHeight: (height: string) => ({ maxHeight: height }),

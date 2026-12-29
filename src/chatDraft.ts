@@ -231,6 +231,25 @@ export const moveOffset = (
     : Math.min(offset, after.length);
 };
 
+/** Where `range` of `from` is in `to`, if the same text is still there. */
+export const moveRange = (
+  from: ChatDraft,
+  to: ChatDraft,
+  range: ChatDraftRange,
+): ChatDraftRange | undefined => {
+  const before = unitsOf(from);
+  const after = unitsOf(to);
+  const delta = after.length - before.length;
+  if (before.slice(0, range.end).every((unit, index) => unit === after[index]))
+    return range;
+  if (range.start + delta < 0) return undefined;
+  return before
+    .slice(range.start)
+    .every((unit, index) => unit === after[range.start + delta + index])
+    ? { start: range.start + delta, end: range.end + delta }
+    : undefined;
+};
+
 /** `prefix-N`, with the first `N` that no id in `taken` has. */
 export const freshId = (prefix: string, taken: ReadonlySet<string>): string => {
   let next = 1;

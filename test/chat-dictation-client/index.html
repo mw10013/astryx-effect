@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Chat dictation</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import {
+        ChatComposer,
+        ChatDraft,
+        emptyDraft,
+        fromText,
+        serialize,
+        WriteToChatComposer,
+      } from "astryx-effect/ChatComposer.ts";
+      import {
+        ChatDictationButton,
+        ChatWords,
+        ControlChatDictation,
+      } from "astryx-effect/ChatDictationButton.ts";
+      import { SpeechRecognition } from "astryx-effect/SpeechRecognition.ts";
+      import * as Effect from "effect/Effect";
+      import * as Layer from "effect/Layer";
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import { mount } from "../mount.ts";
+
+      const options = new URLSearchParams(location.search);
+
+      // The browser's recognizer, but the test says what it hears.
+      class Recognizer extends EventTarget {
+        results = [];
+        calls = [];
+        start() {
+          this.calls.push("start");
+          globalThis.recognizers.push(this);
+        }
+        stop() {
+          this.calls.push("stop");
+        }
+        abort() {
+          this.calls.push("abort");
+        }
+        say(type, fields = {}) {
+          this.dispatchEvent(Object.assign(new Event(type), fields));
+        }
+        hear(index, transcript, isFinal) {
+          this.results = [
+            ...this.results.slice(0, index),
+            { isFinal, length: 1, 0: { transcript } },
+          ];
+          this.say("result", { results: this.results });
+        }
+      }
+      globalThis.recognizers = [];
+      delete globalThis.SpeechRecognition;
+      globalThis.webkitSpeechRecognition = options.has("unsupported")
+        ? undefined
+        : Recognizer;
+
+      const audio = new AudioContext();
+      globalThis.AudioContext = class extends AudioContext {
+        constructor() {
+          super();
+          globalThis.meterAudio = this;
+        }
+      };
+      const tone = audio.createOscillator();
+      const gain = audio.createGain();
+      const microphone = audio.createMediaStreamDestination();
+      tone.frequency.value = 600;
+      gain.gain.value = 0;
+      tone.connect(gain).connect(microphone);
+      tone.start();
+      const crowd = audio.createBufferSource();
+      crowd.buffer = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+      const samples = crowd.buffer.getChannelData(0);
+      for (let at = 0; at < samples.length; at += 1)
+        samples[at] = Math.random() * 2 - 1;
+      crowd.loop = true;
+      const crowdGain = audio.createGain();
+      crowdGain.gain.value = 0;
+      crowd.connect(crowdGain).connect(microphone);
+      crowd.start();
+      globalThis.shout = (isLoud) => {
+        crowdGain.gain.value = isLoud ? 1 : 0;
+      };
+      globalThis.microphone = microphone.stream;
+      globalThis.speak = () => {
+        gain.gain.value = 0.8;
+      };
+      navigator.mediaDevices.getUserMedia = async () => {
+        await audio.resume();
+        return microphone.stream;
+      };
+
+      const Message = UiSchema.TaggedEnum({
+        Edited: { draft: ChatDraft, revision: Schema.Number },
+        Submitted: { text: Schema.String },
+        Dictated: { words: ChatWords },
+        Noted: { note: Schema.String },
+        PressedReplace: {},
+        PressedCancel: {},
+        PressedLeave: {},
+      });
+
+      const editorRef = Html.ref("Page.composer", "div");
+      const buttonRef = Html.ref("Page.dictation", "button");
+
+      const Page = Html.component({
+        name: "Page",
+        model: Schema.Struct({
+          draft: ChatDraft,
+          revision: Schema.Number,
+          chat: Schema.Number,
+          log: Schema.Array(Schema.String),
+        }),
+        message: Message,
+      }).make({
+        init: ($) => {
+          const model = {
+            draft: fromText(options.get("text") ?? ""),
+            revision: 0,
+            chat: 1,
+            log: [],
+          };
+          return options.has("early")
+            ? $.set(model).run(
+                ControlChatDictation.make({ ref: buttonRef, action: "start" }),
+              )
+            : model;
+        },
+        update: {
+          Edited: ($, { draft, revision }) => $.evolve({ draft, revision }),
+          Submitted: ($, { text }) =>
+            $.evolve({
+              ...(options.has("keep") ? {} : { draft: emptyDraft }),
+              log: (log) => [...log, `sent ${JSON.stringify(text)}`],
+            }),
+          Dictated: ($, { words }) =>
+            $.run(WriteToChatComposer.make({ ref: editorRef, words })),
+          Noted: ($, { note }) => $.evolve({ log: (log) => [...log, note] }),
+          PressedReplace: ($) => $.evolve({ draft: fromText("other") }),
+          PressedCancel: ($) =>
+            $.run(
+              ControlChatDictation.make({ ref: buttonRef, action: "cancel" }),
+            ),
+          PressedLeave: ($) => $.evolve({ chat: 2, draft: emptyDraft }),
+        },
+        view: (h, model) => {
+          const button = (label, message) =>
+            h.button.on("click", message).children(label);
+          return h.div.style({ "max-width": "420px" }).children(
+            h.div
+              .attr("data-testid", "draft")
+              .children(JSON.stringify(serialize(model.draft))),
+            h.ol
+              .attr("data-testid", "log")
+              .children(model.log.map((line) => h.li.children(line))),
+            button("Replace", Message.PressedReplace()),
+            button("Cancel", Message.PressedCancel()),
+            button("Leave", Message.PressedLeave()),
+            options.has("second") &&
+              ChatDictationButton(h, {
+                key: "other",
+                label: "Other microphone",
+                onEmit: {
+                  Started: () => undefined,
+                  Dictated: () => undefined,
+                  ChangedSpeaking: () => undefined,
+                  Failed: () => undefined,
+                  Ended: () => undefined,
+                },
+              }),
+            ChatComposer(h, {
+              key: "composer",
+              editorRef,
+              label: "Message",
+              props: { draft: model.draft, revision: model.revision },
+              sendActions: ChatDictationButton(h, {
+                key: `chat-${model.chat}`,
+                buttonRef,
+                isHiddenWhenUnsupported: !options.has("shown"),
+                onEmit: {
+                  Started: () => Message.Noted({ note: "started" }),
+                  Dictated: ({ words }) => Message.Dictated({ words }),
+                  ChangedSpeaking: ({ isSpeaking }) =>
+                    Message.Noted({ note: `speaking ${isSpeaking}` }),
+                  Failed: ({ error, message }) =>
+                    Message.Noted({ note: `${error}: ${message}` }),
+                  Ended: () => Message.Noted({ note: "ended" }),
+                },
+              }),
+              onEmit: {
+                Edited: ({ draft, revision }) =>
+                  Message.Edited({ draft, revision }),
+                Submitted: ({ text }) => Message.Submitted({ text }),
+                Queried: () => undefined,
+                Stopped: () => undefined,
+                AddedFiles: () => undefined,
+                RejectedFiles: () => undefined,
+                PastedText: () => undefined,
+                AcceptedSuggestion: () => undefined,
+              },
+            }),
+          );
+        },
+      });
+      const browser = SpeechRecognition.defaultValue();
+      mount(
+        Page,
+        Layer.succeed(SpeechRecognition, {
+          ...browser,
+          isSupported: options.has("slow")
+            ? Effect.delay(browser.isSupported, "300 millis")
+            : browser.isSupported,
+        }),
+      );
+    </script>
+  </body>
+</html>

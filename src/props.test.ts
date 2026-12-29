@@ -363,6 +363,11 @@ const PORTS = [
     args: "unknown",
   },
   {
+    name: "ChatDictationButton",
+    file: "ChatDictationButton.ts",
+    lookProps: "ChatDictationButtonLookProps",
+  },
+  {
     name: "Theme",
     file: "Theme.ts",
     unlisted: ["key", "view"],

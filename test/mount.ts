@@ -16,11 +16,12 @@ export const mount = <Model, Msg, Events, V extends View.Elements>(
     V
   > &
     BrowserHost.HtmlRoot<V>,
+  services: Layer.Layer<never> = Layer.empty,
 ) => {
   const container = document.querySelector("#mounted");
   if (container === null) throw new Error("no #mounted");
   BrowserHost.mount(component, {}, container, {
     head: false,
     key: "page",
-  }).pipe(Layer.launch, Effect.runFork);
+  }).pipe(Layer.provide(services), Layer.launch, Effect.runFork);
 };

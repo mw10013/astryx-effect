@@ -415,3 +415,22 @@ export const rectAt = (root: HTMLElement, offset: number): DOMRect => {
   const isOnLastLine = offset > 0 && lastChild instanceof HTMLBRElement;
   return (isOnLastLine ? lastChild : root).getBoundingClientRect();
 };
+
+/** Styled by `::highlight()` in `ChatComposerInput`. */
+const INTERIM_HIGHLIGHT = "astryx-chat-interim";
+
+/** Marks the words dictation may still change, without a node for them. */
+export const markInterim = (
+  root: HTMLElement,
+  range: ChatDraftRange | undefined,
+) => {
+  if (!("highlights" in CSS)) return;
+  if (range === undefined) {
+    CSS.highlights.delete(INTERIM_HIGHLIGHT);
+    return;
+  }
+  const marked = root.ownerDocument.createRange();
+  marked.setStart(...placeOf(root, range.start));
+  marked.setEnd(...placeOf(root, range.end));
+  CSS.highlights.set(INTERIM_HIGHLIGHT, new Highlight(marked));
+};
