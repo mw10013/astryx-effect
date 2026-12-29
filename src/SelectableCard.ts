@@ -9,8 +9,7 @@
  * control is, so the card's text cannot be selected.
  *
  * Left out: the touch and held-Space press that Astryx's press controller
- * paints; `SelectableCardGroup`, which makes the checkbox and its indicator a
- * radio.
+ * paints, and the editable label field.
  */
 
 import { stableClassName } from "@astryxdesign/core/naming";
@@ -41,6 +40,7 @@ import {
   type OmittedProps,
   withStyleX,
 } from "./internal.ts";
+import { RadioIndicator } from "./RadioList.ts";
 
 const FORCED_COLORS = "@media (forced-colors: active)";
 const REDUCED = "@media (prefers-reduced-motion: reduce)";
@@ -220,13 +220,83 @@ export const SelectableCardOmittedProps = {
   isDisabled: { rule: "kit-owns-it", reason: "The kit's `props.disabled`." },
   labelField: {
     rule: "out-of-scope",
-    reason: "A text input in the label's place that picks the card.",
+    reason: "The editable label needs a separate input and card focus pattern.",
   },
   value: {
-    rule: "out-of-scope",
-    reason: "The card's value in a `SelectableCardGroup`, which is left out.",
+    rule: "kit-owns-it",
+    reason: "Set value on the item passed to SelectableCardGroup.",
   },
 } satisfies OmittedProps;
+
+export const selectableCardControl = <M>(h: Html.H<M>, label: string) =>
+  withStyleX(elementOf(h, "button"), stretchedStyles.control)
+    .attr("aria-label", label)
+    .attr(FOCUS_OWNER, "");
+
+export const drawSelectableCard = <M, R>(
+  h: Html.H<M>,
+  props: SelectableCardLookProps<M>,
+  control: View.Input<M, R>,
+  {
+    kind,
+    isSelected,
+    isDisabled,
+  }: {
+    readonly kind: "checkbox" | "radio";
+    readonly isSelected: boolean;
+    readonly isDisabled: boolean;
+  },
+  children?: View.Input<M, R>,
+) => {
+  const variant = props.variant ?? "default";
+  const state = isSelected ? "checked" : "unchecked";
+  const indicator =
+    props.renderIndicator === undefined
+      ? (
+          indicatorOf(h, kind) ??
+          (kind === "radio" ? RadioIndicator : CheckboxIndicator)
+        )(h, {
+          state,
+          isDisabled,
+        })
+      : props.renderIndicator({ state, isDisabled });
+  return Card(h, {
+    width: props.width,
+    height: props.height,
+    maxWidth: props.maxWidth,
+    padding: props.padding,
+    variant,
+    elevation: props.elevation,
+    // Astryx's literal-valued styles fall outside `StyleXStyles`.
+    xstyle: [
+      focusOwnerStyles.focusWithinOwner,
+      stretchedStyles.card,
+      styles.interactive,
+      isSelected && (selectedStyles[variant] ?? styles.selectedUnknown),
+      !isDisabled && stretchedStyles.overlay,
+      isSelected && styles.selectedForcedColors,
+      isSelected && isDisabled && styles.selectedForcedColorsLayer,
+      isDisabled && styles.disabled,
+      props.xstyle,
+    ] as unknown as stylex.StyleXStyles,
+  })
+    .class(stableClassName("selectable-card"))
+    .attrs({
+      "data-selected": isSelected ? "true" : "false",
+      ...(isDisabled ? { "data-disabled": "disabled" } : {}),
+    })
+    .children(
+      control,
+      isRenderable(indicator)
+        ? withStyleX(elementOf(h, "div"), styles.withIndicator).children(
+            withStyleX(elementOf(h, "span"), styles.indicator)
+              .attr("aria-hidden", "true")
+              .children(indicator),
+            withStyleX(elementOf(h, "div"), styles.content).children(children),
+          )
+        : children,
+    );
+};
 
 /** A card that toggles between selected and not, inside the kit's `Checkbox`. */
 export const SelectableCard = <M, R = never>(
@@ -238,59 +308,16 @@ export const SelectableCard = <M, R = never>(
     key: props.key,
     props: props.props,
     onEmit: props.onEmit,
-    view: (checkbox) => {
-      const variant = props.variant ?? "default";
-      const isSelected = checkbox.checked;
-      const isDisabled = checkbox.disabled;
-      const state = isSelected ? "checked" : "unchecked";
-      const indicator =
-        props.renderIndicator === undefined
-          ? (indicatorOf(h, "checkbox") ?? CheckboxIndicator)(h, {
-              state,
-              isDisabled,
-            })
-          : props.renderIndicator({ state, isDisabled });
-      return Card(h, {
-        width: props.width,
-        height: props.height,
-        maxWidth: props.maxWidth,
-        padding: props.padding,
-        variant,
-        elevation: props.elevation,
-        // Astryx's literal-valued styles fall outside `StyleXStyles`.
-        xstyle: [
-          focusOwnerStyles.focusWithinOwner,
-          stretchedStyles.card,
-          styles.interactive,
-          isSelected && (selectedStyles[variant] ?? styles.selectedUnknown),
-          !isDisabled && stretchedStyles.overlay,
-          isSelected && styles.selectedForcedColors,
-          isSelected && isDisabled && styles.selectedForcedColorsLayer,
-          isDisabled && styles.disabled,
-          props.xstyle,
-        ] as unknown as stylex.StyleXStyles,
-      })
-        .class(stableClassName("selectable-card"))
-        .attrs({
-          "data-selected": isSelected ? "true" : "false",
-          ...(isDisabled ? { "data-disabled": "disabled" } : {}),
-        })
-        .children(
-          checkbox.root(
-            withStyleX(elementOf(h, "button"), stretchedStyles.control)
-              .attr("aria-label", props.label)
-              .attr(FOCUS_OWNER, ""),
-          ),
-          isRenderable(indicator)
-            ? withStyleX(elementOf(h, "div"), styles.withIndicator).children(
-                withStyleX(elementOf(h, "span"), styles.indicator)
-                  .attr("aria-hidden", "true")
-                  .children(indicator),
-                withStyleX(elementOf(h, "div"), styles.content).children(
-                  children,
-                ),
-              )
-            : children,
-        );
-    },
+    view: (checkbox) =>
+      drawSelectableCard(
+        h,
+        props,
+        checkbox.root(selectableCardControl(h, props.label)),
+        {
+          kind: "checkbox",
+          isSelected: checkbox.checked,
+          isDisabled: checkbox.disabled,
+        },
+        children,
+      ),
   });

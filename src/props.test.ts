@@ -186,6 +186,11 @@ const PORTS = [
     lookProps: "ClickableCardLookProps",
   },
   {
+    name: "SelectableCardGroup",
+    file: "SelectableCardGroup.ts",
+    lookProps: "SelectableCardGroupLookProps",
+  },
+  {
     name: "SelectableCard",
     file: "SelectableCard.ts",
     lookProps: "SelectableCardLookProps",
