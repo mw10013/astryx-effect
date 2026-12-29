@@ -6,10 +6,10 @@
  * language), the code in a scrolling viewport, and Copy. Highlighting is
  * Astryx's own: `tokenize` from `@astryxdesign/core/CodeBlock` with its
  * built-in grammars, or a language value such as
- * `@astryxdesign/core/CodeBlock/languages/graphql`. The tokens are spans, as
- * Astryx's `highlightMode="spans"` draws them, so the highlighted code is in
- * the server-rendered HTML. The styles are copied, since Astryx keeps them
- * private.
+ * `@astryxdesign/core/CodeBlock/languages/graphql`. Synchronous highlighting
+ * renders token spans in the server HTML. Long blocks with a key and string
+ * language render plain text until highlighting finishes. The styles are
+ * copied, since Astryx keeps them private.
  *
  * Copy is the caller's, as a kit component's state is: `onCopyPress` is the
  * message it sends, the caller answers with `$.run(CopyCode.make({ code }))`
@@ -17,15 +17,18 @@
  * `copyStatus`.
  *
  * Left out: `highlightMode`'s CSS Custom Highlight ranges (always spans); the
- * asynchronous tokenizing of long code (always synchronous); the
- * `content-visibility` chunks of a code over 100 lines; collapsing; the
  * viewport's measured tab stop (a browser that makes scrollers focusable
  * still reaches it, with Astryx's ring); Copy's "Copy
  * code" tooltip and its screen reader announcement; the syntax fallback
  * colors Astryx injects when a theme sets none.
  */
 
-import { type CodeLanguage, tokenize } from "@astryxdesign/core/CodeBlock";
+import {
+  type CodeLanguage,
+  SYNC_TOKENIZE_THRESHOLD,
+  tokenize,
+  tokenizeAsync,
+} from "@astryxdesign/core/CodeBlock";
 import {
   type SyntaxThemeDefinition,
   syntaxThemeStyle,
@@ -47,7 +50,11 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Command from "effect/ui/Command";
-import type * as Html from "effect/ui/html/Html";
+import type * as Component from "effect/ui/Component";
+import * as Html from "effect/ui/html/Html";
+import * as KitCollapsible from "effect/ui/kit/Collapsible";
+import * as Subscription from "effect/ui/Subscription";
+import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
 import { Icon } from "./Icon.ts";
@@ -108,6 +115,25 @@ const styles = stylex.create({
     backgroundColor: "var(--color-syntax-background)",
     overflow: "hidden",
   },
+  disclosure: { display: "contents" },
+  collapseTrigger: { cursor: "pointer", userSelect: "none" },
+  collapseChevron: {
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+    width: 14,
+    height: 14,
+    marginInlineEnd: spacingVars["--spacing-1"],
+    overflow: "hidden",
+    color: "var(--color-syntax-comment)",
+    transform: { default: null, ":dir(rtl)": "scaleX(-1)" },
+  },
+  chevronExpanded: { transform: "rotate(90deg)" },
+  chunk: { contentVisibility: "auto" },
+  chunkSize: (lines: number) => ({
+    containIntrinsicBlockSize: `auto calc(${String(lines)} * ${typeScaleVars["--text-code-leading"]})`,
+  }),
   viewport: {
     minHeight: 0,
   },
@@ -341,6 +367,10 @@ export type CodeBlockCopyStatus = "idle" | "copied" | "failed";
 
 export interface CodeBlockProps<M, R = never> {
   readonly code: string;
+  /** Distinguishes sibling disclosures and enables async highlighting of long blocks. */
+  readonly key?: string | undefined;
+  readonly isCollapsible?: boolean | undefined;
+  readonly collapsibleThreshold?: number | undefined;
   /** A built-in identifier such as `typescript`, or a language value. `plaintext` by default. */
   readonly language?: string | CodeLanguage | undefined;
   /** A filename or label in the header. */
@@ -402,14 +432,6 @@ export const CodeBlockOmittedProps = {
     rule: "out-of-scope",
     reason:
       "The tokens are always spans, so they are in the server-rendered HTML.",
-  },
-  isCollapsible: {
-    rule: "out-of-scope",
-    reason: "The header toggle that collapses the code, with its own state.",
-  },
-  collapsibleThreshold: {
-    rule: "out-of-scope",
-    reason: "Belongs to `isCollapsible`.",
   },
 } satisfies OmittedProps;
 
@@ -544,6 +566,83 @@ const COPY_GLYPHS = {
   failed: "close",
 } as const satisfies Record<CodeBlockCopyStatus, string>;
 
+const TokenRequest = Schema.Struct({
+  source: Schema.String,
+  language: Schema.String,
+});
+const TokenResult = Schema.Struct({
+  ...TokenRequest.fields,
+  tokens: Schema.Array(
+    Schema.Array(
+      Schema.Struct({
+        type: Schema.String,
+        start: Schema.Number,
+        end: Schema.Number,
+      }),
+    ),
+  ),
+});
+const TokenMessage = UiSchema.TaggedEnum({ Tokenized: TokenResult.fields });
+
+const AsyncTokens = Html.component({
+  name: "AstryxCodeTokens",
+  props: TokenRequest,
+  model: Schema.NullOr(TokenResult),
+  message: TokenMessage,
+  restore: false,
+}).make({
+  init: () => null,
+  update: (_, { source, language, tokens }) => ({ source, language, tokens }),
+  subscriptions: ({ props }) => [
+    Subscription.make(
+      "tokenize",
+      [props.source, props.language] as const,
+      ([source, language]) =>
+        Stream.fromEffect(
+          Effect.tryPromise((signal) =>
+            tokenizeAsync(source, language, signal),
+          ).pipe(
+            Effect.orElseSucceed(() => []),
+            Effect.map((tokens) =>
+              TokenMessage.Tokenized({ source, language, tokens }),
+            ),
+          ),
+        ),
+    ),
+  ],
+  parts: (p, model) => ({
+    tokens:
+      model?.source === p.props.source && model.language === p.props.language
+        ? model.tokens
+        : [],
+  }),
+});
+
+const DisclosureMessage = UiSchema.TaggedEnum({
+  Toggled: { open: Schema.Boolean },
+});
+
+const CodeDisclosure = Html.component({
+  name: "AstryxCodeDisclosure",
+  model: Schema.Struct({ open: Schema.Boolean }),
+  message: DisclosureMessage,
+  restore: false,
+}).make({
+  init: () => ({ open: true }),
+  update: ($, { open }) => $.evolve({ open }),
+  parts: (p, model) =>
+    p.child(KitCollapsible.Collapsible, {
+      props: { open: model.open, keepMounted: true },
+      onEmit: {
+        Toggled: ({ open }) => DisclosureMessage.Toggled({ open }),
+        Settled: () => undefined,
+      },
+      parts: (parts) => ({ ...parts, open: model.open }),
+    }),
+});
+
+type DisclosureParts = Component.Headless.Parts<typeof CodeDisclosure>;
+
 /** Highlighted, read-only code with Astryx's look. Returns the `<pre>`'s builder. */
 export const CodeBlock = <M, R = never>(
   h: Html.H<M>,
@@ -561,14 +660,11 @@ export const CodeBlock = <M, R = never>(
       ? Math.floor(props.startLineNumber)
       : 1;
   const lines = codeLines(splitLines(props.code), isDiff, start);
-  const tokenLines = tokenize(
-    isDiff
-      ? lines
-          .map((line) => (line.kind === "header" ? "" : line.content))
-          .join("\n")
-      : props.code,
-    language,
-  );
+  const tokenSource = isDiff
+    ? lines
+        .map((line) => (line.kind === "header" ? "" : line.content))
+        .join("\n")
+    : props.code;
   const highlighted = new Set(props.highlightLines);
   const languageName = typeof language === "string" ? language : language.name;
   const languageAttr =
@@ -612,37 +708,31 @@ export const CodeBlock = <M, R = never>(
   const span = (styled: stylex.StyleXArray<unknown>) =>
     withStyleX(elementOf(h, "span"), styled);
 
-  const lineContent = (line: CodeLine, index: number) => {
-    const code = span(styles.lineContent)
-      .attr("dir", "auto")
-      .children(
-        ...(line.kind === "header"
-          ? [line.content === "" ? "​" : line.content]
-          : tokenSpans(h, line.content, tokenLines[index] ?? [])),
-      );
-    return line.glyph === undefined
-      ? [code]
-      : [
-          span([
-            styles.diffMarker,
-            hasLineNumbers && styles.diffMarkerNumbered,
-            line.kind === "added" && styles.diffMarkerAdded,
-            line.kind === "removed" && styles.diffMarkerRemoved,
-          ])
-            .attr("data-diff-marker", "")
-            .children(line.glyph === "" ? " " : line.glyph),
-          code,
-        ];
-  };
+  const drawCode = (tokenLines: readonly (readonly Token[])[]) => {
+    const lineContent = (line: CodeLine, index: number) => {
+      const code = span(styles.lineContent)
+        .attr("dir", "auto")
+        .children(
+          ...(line.kind === "header"
+            ? [line.content === "" ? "​" : line.content]
+            : tokenSpans(h, line.content, tokenLines[index] ?? [])),
+        );
+      return line.glyph === undefined
+        ? [code]
+        : [
+            span([
+              styles.diffMarker,
+              hasLineNumbers && styles.diffMarkerNumbered,
+              line.kind === "added" && styles.diffMarkerAdded,
+              line.kind === "removed" && styles.diffMarkerRemoved,
+            ])
+              .attr("data-diff-marker", "")
+              .children(line.glyph === "" ? " " : line.glyph),
+            code,
+          ];
+    };
 
-  const code = withStyleX(elementOf(h, "code"), [
-    styles.code,
-    sizeStyle,
-    props.isWrapped === true && styles.codeWrapped,
-    hasLineNumbers && styles.codeNumbered,
-    hasLineNumbers && dynamicStyles.gutterWidth(digits),
-  ]).children(
-    ...lines.map((line, index) =>
+    const rows = lines.map((line, index) =>
       div([
         styles.line,
         hasLineNumbers && styles.lineNumbered,
@@ -656,8 +746,35 @@ export const CodeBlock = <M, R = never>(
         .attrs({ "data-line": String(line.number) })
         .attr("data-diff", line.kind === "context" ? undefined : line.kind)
         .children(...lineContent(line, index)),
-    ),
-  );
+    );
+    const chunks =
+      rows.length < 100
+        ? rows
+        : Array.from({ length: Math.ceil(rows.length / 20) }, (_, index) => {
+            const group = rows.slice(index * 20, (index + 1) * 20);
+            return div([
+              props.isWrapped && styles.chunk,
+              props.isWrapped && styles.chunkSize(group.length),
+            ]).children(group);
+          });
+    return withStyleX(elementOf(h, "code"), [
+      styles.code,
+      sizeStyle,
+      props.isWrapped === true && styles.codeWrapped,
+      hasLineNumbers && styles.codeNumbered,
+      hasLineNumbers && dynamicStyles.gutterWidth(digits),
+    ]).children(chunks);
+  };
+  const code =
+    props.key !== undefined &&
+    typeof language === "string" &&
+    tokenSource.length > SYNC_TOKENIZE_THRESHOLD
+      ? AsyncTokens(h, {
+          key: props.key,
+          props: { source: tokenSource, language },
+          view: ({ tokens }) => drawCode(tokens),
+        })
+      : drawCode(tokenize(tokenSource, language));
 
   const syntaxColors =
     props.syntaxTheme === undefined ? {} : syntaxThemeStyle(props.syntaxTheme);
@@ -682,33 +799,59 @@ export const CodeBlock = <M, R = never>(
       ]).children(code),
     );
 
-  const header = withThemeProps(
-    div([
-      styles.headerRow,
-      hasLineNumbers ? styles.headerWithDivider : styles.headerCompact,
-    ]),
-    "code-block-header",
-    { size, language: languageAttr, container },
-  ).children(
-    div(styles.header).children(
-      withThemeProps(span(styles.headerTitle), "code-block-title", {
-        size,
-        language: languageAttr,
-      }).children(
-        // Astryx draws the title, the dash and the language as three text
-        // nodes, each laid out from a whole layout unit. A view merges
-        // adjacent text, so the dash is a span of its own, which starts the
-        // language where Astryx's starts and draws its glyphs alike.
-        props.title,
-        props.title !== undefined &&
-          languageLabel !== undefined &&
-          elementOf(h, "span").children(" — "),
-        languageLabel,
+  const header = (disclosure?: DisclosureParts) =>
+    withThemeProps(
+      div([
+        styles.headerRow,
+        hasLineNumbers ? styles.headerWithDivider : styles.headerCompact,
+      ]),
+      "code-block-header",
+      { size, language: languageAttr, container },
+    ).children(
+      (disclosure === undefined
+        ? div(styles.header)
+        : disclosure
+            .trigger(
+              withStyleX(elementOf(h, "button"), [
+                styles.header,
+                styles.collapseTrigger,
+                focusOutlineStyles.focusVisible,
+              ]),
+            )
+            .attr(
+              "aria-label",
+              !props.title?.trim() && !languageLabel ? "Code" : undefined,
+            )
+      ).children(
+        withThemeProps(span(styles.headerTitle), "code-block-title", {
+          size,
+          language: languageAttr,
+        }).children(
+          disclosure !== undefined &&
+            span(styles.collapseChevron).children(
+              Icon(h, {
+                icon: "chevronRight",
+                size: "xsm",
+                color: "inherit",
+                xstyle: disclosure.open ? styles.chevronExpanded : undefined,
+              }),
+            ),
+          props.title,
+          // A separate dash span preserves Astryx’s label alignment.
+          props.title !== undefined &&
+            languageLabel !== undefined &&
+            elementOf(h, "span").children(" — "),
+          languageLabel,
+        ),
       ),
-    ),
-    hasControls && div(styles.headerControls).children(props.endContent, copy),
-  );
+      hasControls &&
+        div(styles.headerControls).children(props.endContent, copy),
+    );
 
+  const canCollapse =
+    showHeader &&
+    props.isCollapsible === true &&
+    lines.length >= (props.collapsibleThreshold ?? 10);
   return withStyleX(
     withThemeProps(elementOf(h, "pre"), "code-block", {
       size,
@@ -731,8 +874,16 @@ export const CodeBlock = <M, R = never>(
   )
     .attr("data-astryx-syntax-theme", props.syntaxTheme?.name)
     .children(
-      showHeader && header,
-      viewport,
+      canCollapse
+        ? CodeDisclosure<M, R>(h, {
+            key: props.key,
+            view: (disclosure) =>
+              div(styles.disclosure).children(
+                header(disclosure),
+                disclosure.panel(viewport),
+              ),
+          })
+        : [showHeader && header(), viewport],
       hasControls &&
         !showHeader &&
         div([

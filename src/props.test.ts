@@ -275,7 +275,7 @@ const PORTS = [
     name: "CodeBlock",
     file: "CodeBlock.ts",
     args: "unknown",
-    unlisted: ["onCopyPress", "copyStatus"],
+    unlisted: ["onCopyPress", "copyStatus", "key"],
   },
   { name: "Icon", file: "Icon.ts" },
   // Astryx's `xstyle` is in `BaseProps`, which most chat pages leave out.
