@@ -1,0 +1,88 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>TransferList</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { TransferList } from "../../src/TransferList.ts";
+      import { TransferListSelector } from "../../src/TransferListSelector.ts";
+      import { mount } from "../mount.ts";
+
+      const OPTIONS = [
+        {
+          value: "name",
+          label: "Name",
+          isTransferDisabled: true,
+          disabledMessage: "Every table shows the name",
+        },
+        { value: "email", label: "Email" },
+        { value: "status", label: "Status", description: "Active or away" },
+        { value: "phone", label: "Phone", group: "Contact" },
+        { value: "city", label: "City", group: "Contact" },
+      ];
+
+      const PageMessage = UiSchema.TaggedEnum({
+        UpdatedList: { value: Schema.Array(Schema.String) },
+        UpdatedSelector: { value: Schema.Array(Schema.String) },
+      });
+      const isRefusing = location.hash === "#refuse";
+      const isBusy = location.hash === "#busy";
+      const Page = Html.component({
+        name: "Page",
+        model: Schema.Struct({
+          list: Schema.Array(Schema.String),
+          selector: Schema.Array(Schema.String),
+        }),
+        message: PageMessage,
+      }).make({
+        init: () => ({
+          list: ["name", "status"],
+          selector: ["name", "status"],
+        }),
+        update: {
+          UpdatedList: ($, { value }) =>
+            isRefusing ? $.model : $.evolve({ list: () => value }),
+          UpdatedSelector: ($, { value }) =>
+            $.evolve({ selector: () => value }),
+        },
+        view: (h, model) =>
+          h.div.children(
+            TransferList(h, {
+              label: "Columns",
+              description: "Shown in this order.",
+              options: OPTIONS,
+              hasSearch: true,
+              hasClear: true,
+              hasSelectAll: true,
+              props: { value: model.list, reorderable: true, busy: isBusy },
+              onEmit: ({ value }) => PageMessage.UpdatedList({ value }),
+            }),
+            h.output.attr("id", "list").children(model.list.join(" ")),
+            ["immediate", "staged"].map((commitBehavior) =>
+              TransferListSelector(h, {
+                key: commitBehavior,
+                label: commitBehavior,
+                options: OPTIONS,
+                hasSearch: true,
+                commitBehavior,
+                props: { value: model.selector, reorderable: true },
+                onEmit: ({ value }) => PageMessage.UpdatedSelector({ value }),
+              }),
+            ),
+            h.output.attr("id", "selector").children(model.selector.join(" ")),
+          ),
+      });
+      mount(Page);
+    </script>
+  </body>
+</html>

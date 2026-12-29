@@ -26,5 +26,12 @@ export const showcase: ShowcasePage = {
         "With onPress the row's body is a button, so only its handle drags it. edge bleed takes the dividers to the card's edges.",
       file: "SortableListCard",
     },
+    {
+      id: "adaptive",
+      title: "Handles that show on hover",
+      description:
+        "handleRevealBehavior adaptive hides a handle until its row is hovered or holds the focus. On a touch screen, handles always show.",
+      file: "SortableListAdaptive",
+    },
   ],
 };

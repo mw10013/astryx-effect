@@ -26,6 +26,8 @@
         Moved: { from: Place, to: Place },
       });
 
+      const handleRevealBehavior = location.hash.slice(1) || undefined;
+
       const Page = Html.component({
         name: "Page",
         model: Schema.Struct({
@@ -59,6 +61,7 @@
               h,
               {
                 label: "Fruit",
+                handleRevealBehavior,
                 onEmit: ({ from, to }) => Message.Reordered({ from, to }),
               },
               model.fruit.map((name) => ({
@@ -76,6 +79,7 @@
             SortableGroup(
               h,
               {
+                handleRevealBehavior,
                 lists: ["todo", "done"].map((id) => ({
                   id,
                   name: id,

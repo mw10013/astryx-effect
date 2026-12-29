@@ -11,9 +11,8 @@
  * While a row is dragged, its copy follows the pointer. The copy leaves out a
  * slot that holds a component, since one view can't draw a component twice.
  *
- * Left out: the hint anchored to the handle, the handle that shows only on
- * hover, and the rows' glide to their places after a drop. The kit's
- * `orientation`, since Astryx's list is vertical.
+ * Left out: the hint anchored to the handle and the rows' glide to their places
+ * after a drop. The kit's `orientation`, since Astryx's list is vertical.
  */
 
 import type * as Types from "effect/Types";
@@ -25,6 +24,7 @@ import { listBox, listElement, listHeader, type ListProps } from "./List.ts";
 import {
   announceInEnglish,
   nameOf,
+  sortableFrame,
   type SortableLookProps,
   sortablePreview,
   type SortableRow,
@@ -32,7 +32,11 @@ import {
   sortableStatus,
 } from "./sortableRows.ts";
 
-export type { SortableHandlePlacement, SortableRow } from "./sortableRows.ts";
+export type {
+  SortableHandlePlacement,
+  SortableHandleRevealBehavior,
+  SortableRow,
+} from "./sortableRows.ts";
 
 /** What happened last, with the moved row's `name`. */
 export interface SortableListNews
@@ -82,7 +86,7 @@ export const SortableList = <M, R = never>(
       return listBox(h, props, { hasHeader: header !== undefined }).children(
         header,
         sortable
-          .list(listElement(h, props, { isBoxed: true }))
+          .list(listElement(h, sortableFrame(props, props), { isBoxed: true }))
           .attr("aria-label", label ?? props.label)
           .attr("aria-labelledby", labelledBy)
           .children(sortableRows(h, sortable, props, props, rows)),

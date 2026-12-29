@@ -25,6 +25,66 @@ const pressHandle = async (page: Page, name: string, keys: string[]) => {
   for (const key of ["Enter", ...keys]) await page.keyboard.press(key);
 };
 
+const waitForOpacity = (page: Page, name: string, opacity: string) =>
+  page.waitForFunction(
+    ([label, expected]) => {
+      const button = document.querySelector(`[aria-label="Reorder ${label}"]`);
+      return button !== null && getComputedStyle(button).opacity === expected;
+    },
+    [name, opacity] as const,
+    { timeout: 5000 },
+  );
+
+describe("the handle that shows on hover", () => {
+  for (const [list, first, second] of [
+    ["SortableList", "Apple", "Banana"],
+    ["SortableGroup", "Write", "Test"],
+  ] as const) {
+    it(`shows for the row under the pointer or with focus: ${list}`, async () => {
+      const page = await newPage();
+      await page.goto("/#adaptive");
+      await waitForOpacity(page, first, "0");
+      await page.getByText(first, { exact: true }).hover();
+      await waitForOpacity(page, first, "1");
+      await waitForOpacity(page, second, "0");
+      await page.mouse.move(0, 0);
+      await waitForOpacity(page, first, "0");
+
+      await handle(page, first).focus();
+      await waitForOpacity(page, first, "1");
+      await page.keyboard.press("Tab");
+      await waitForOpacity(page, first, "0");
+    }, 60_000);
+  }
+
+  it("shows for every row under a finger, inside the list", async () => {
+    const page = await newPage({ hasTouch: true, isMobile: true });
+    await page.goto("/#adaptive");
+    await waitForOpacity(page, "Apple", "1");
+    await waitForOpacity(page, "Test", "1");
+    const list = await page.getByRole("list", { name: "Fruit" }).boundingBox();
+    const grip = await handle(page, "Apple").boundingBox();
+    assert.isNotNull(list);
+    assert.isNotNull(grip);
+    assert.isAtMost(grip.x + grip.width, list.x + list.width);
+  }, 60_000);
+
+  it("shows on the copy that follows the pointer", async () => {
+    const page = await newPage();
+    await page.goto("/#adaptive");
+    const { x, y } = await centerOf(page.getByText("Apple", { exact: true }));
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + 60, { steps: 5 });
+    const grip = page.locator("[popover][inert] [aria-label='Reorder Apple']");
+    await grip.waitFor();
+    assert.strictEqual(
+      await grip.evaluate((node) => getComputedStyle(node).opacity),
+      "1",
+    );
+  }, 60_000);
+});
+
 describe("SortableList", () => {
   it("reorders by dragging a row and by its handle's keys", async () => {
     const page = await newPage();

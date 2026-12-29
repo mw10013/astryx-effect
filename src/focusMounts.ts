@@ -24,6 +24,20 @@ export const focusMoves = (element: HTMLElement) =>
 
 export const TrackFocus = Mount.makeStream("Astryx.TrackFocus", {}, focusMoves);
 
+/** Whether the element's text runs from right to left, at first and as focus enters it. */
+export const ReadDirection = Mount.makeStream(
+  "Astryx.ReadDirection",
+  {},
+  (element: HTMLElement) =>
+    Stream.concat(
+      Stream.succeed(undefined),
+      Stream.fromEventListener<FocusEvent>(element, "focusin"),
+    ).pipe(
+      Stream.map(() => getComputedStyle(element).direction === "rtl"),
+      Stream.changes,
+    ),
+);
+
 export const TakeFocus = Mount.make(
   "Astryx.TakeFocus",
   {},

@@ -10,14 +10,19 @@ import { createReorderable } from "../../../node_modules/@astryxdesign/core/dist
 const noop = () => undefined;
 
 export const renderers: Renderers = {
-  SortableList: ({ props: { rows, handlePlacement, ...props } }) =>
+  SortableList: ({
+    props: { rows, handlePlacement, handleRevealBehavior, ...props },
+  }) =>
     createElement(
       loose(List),
       {
         ...props,
         reorderable: createReorderable({
           onReorder: noop,
-          handle: { placement: handlePlacement ?? "end" },
+          handle: {
+            placement: handlePlacement ?? "end",
+            revealBehavior: handleRevealBehavior ?? "always",
+          },
         }),
       },
       ...rows.map((row) =>

@@ -1,5 +1,6 @@
 import type {
   SortableHandlePlacement,
+  SortableHandleRevealBehavior,
   SortableListLookProps,
 } from "#astryx-effect/SortableList.ts";
 import type { Case, Node } from "#parity/cases.ts";
@@ -19,6 +20,7 @@ type SortableListProps = Pick<
 > & {
   readonly header?: string | undefined;
   readonly handlePlacement?: SortableHandlePlacement | undefined;
+  readonly handleRevealBehavior?: SortableHandleRevealBehavior | undefined;
   readonly rows: readonly Row[];
 };
 
@@ -60,6 +62,11 @@ const ALIGNED: readonly Row[] = (["start", "first-line"] as const).flatMap(
   ],
 );
 
+const adaptive = (props: Partial<SortableListProps> = {}) =>
+  list({ handleRevealBehavior: "adaptive", ...props });
+
+const HOVERED_ROW = { pseudo: "hover", target: "Reorder Drafts" } as const;
+
 export const cases: readonly Case[] = [
   ...(["compact", "balanced", "spacious"] as const).map((density) => ({
     id: `sortable-list-density-${density}`,
@@ -97,5 +104,34 @@ export const cases: readonly Case[] = [
     width: W,
     node: list(),
     state: { pseudo, target: "Reorder Drafts" },
+  })),
+  { id: "sortable-list-adaptive", width: W, node: adaptive() },
+  ...STATES.map((pseudo) => ({
+    id: `sortable-list-adaptive-${pseudo}`,
+    width: W,
+    node: adaptive(),
+    state: { pseudo, target: "Reorder Drafts" },
+  })),
+  {
+    id: "sortable-list-adaptive-start",
+    width: W,
+    node: adaptive({ handlePlacement: "start", density: "spacious" }),
+    state: HOVERED_ROW,
+  },
+  {
+    id: "sortable-list-adaptive-start-decimal",
+    width: W,
+    node: adaptive({ handlePlacement: "start", listStyle: "decimal" }),
+    state: HOVERED_ROW,
+  },
+  ...(["padded", "flush", "outset", "bleed"] as const).map((edge) => ({
+    id: `sortable-list-adaptive-edge-${edge}`,
+    width: W,
+    node: {
+      component: "Card",
+      props: {},
+      children: [adaptive({ edge })],
+    } satisfies Node,
+    state: HOVERED_ROW,
   })),
 ];

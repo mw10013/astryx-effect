@@ -32,6 +32,7 @@ import type * as View from "effect/ui/View";
 
 import { Icon } from "./Icon.ts";
 import {
+  type ElementOf,
   elementOf,
   type OmittedProps,
   relFor,
@@ -87,6 +88,14 @@ const styles = stylex.create({
   },
   hasUnderline: {
     textDecoration: "underline",
+  },
+  buttonReset: {
+    backgroundColor: "transparent",
+    borderStyle: "none",
+    padding: 0,
+    textAlign: "inherit",
+    pointerEvents: "auto",
+    position: "relative",
   },
   disabled: {
     cursor: "default",
@@ -254,5 +263,30 @@ export const Link = <M, R = never>(
         elementOf(h, "span"),
         visuallyHiddenStyles.visuallyHidden,
       ).children(props.newTabLabel ?? NEW_TAB_LABEL),
+  );
+};
+
+/**
+ * The link's look on `element`, a `<button>` that acts in place, as Astryx's
+ * `Link` with `onClick` and no `href`. `element` carries its own press and its
+ * `aria-disabled`.
+ */
+export const linkButton = <M>(
+  h: Html.H<M>,
+  element: ElementOf<M, "button">,
+  props: Pick<LinkProps, "isDisabled" | "xstyle">,
+  label: string,
+): ElementOf<M, "button"> => {
+  const isDisabled = props.isDisabled === true;
+  return withStyleX(withThemeProps(element, "link", { color: "accent" }), [
+    focusOutlineStyles.focusVisible,
+    styles.base,
+    styles.buttonReset,
+    linkColorStyles.accent,
+    !isDisabled && interactionOverlayStyles.pressedBackgroundColor,
+    isDisabled && styles.disabled,
+    props.xstyle,
+  ]).children(
+    Text(h, { color: "inherit", xstyle: styles.label }).children(label),
   );
 };

@@ -1,0 +1,92 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>GridFocus</title>
+  </head>
+  <body>
+    <button>before</button>
+    <div id="mounted"></div>
+    <button>after</button>
+    <script type="module">
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import { GridFocus } from "../../src/GridFocus.ts";
+      import { mount } from "../mount.ts";
+
+      const COLUMNS = 4;
+      const PagesMessage = UiSchema.TaggedEnum({
+        Turned: { by: Schema.Number },
+        Closed: { id: Schema.String },
+      });
+      const Pages = Html.component({
+        name: "Pages",
+        model: Schema.Struct({
+          page: Schema.Number,
+          closed: Schema.Array(Schema.String),
+        }),
+        message: PagesMessage,
+      }).make({
+        init: () => ({ page: 1, closed: ["1-2"] }),
+        update: {
+          Turned: ($, { by }) => $.evolve({ page: (page) => page + by }),
+          Closed: ($, { id }) =>
+            $.evolve({ closed: (closed) => [...closed, id] }),
+        },
+        view: (h, model) => {
+          const cells = Array.from({ length: 10 }, (_, index) => {
+            const id = `${model.page}-${index + 1}`;
+            return { id, disabled: model.closed.includes(id) };
+          });
+          return GridFocus(h, {
+            props: { cells, columns: COLUMNS, hasPageKeys: true },
+            onEmit: {
+              PassedEdge: ({ edge }) =>
+                PagesMessage.Turned({ by: edge === "after" ? 1 : -1 }),
+              PressedPage: ({ direction, shift }) =>
+                PagesMessage.Turned({
+                  by: (direction === "next" ? 1 : -1) * (shift ? 10 : 1),
+                }),
+            },
+            view: (grid) =>
+              grid
+                .grid(
+                  h.div
+                    .attr("aria-label", "Seats")
+                    .attr(
+                      "dir",
+                      new URLSearchParams(location.search).get("dir"),
+                    ),
+                )
+                .children(
+                  [0, 4, 8].map((start) =>
+                    grid
+                      .row(h.div)
+                      .children(
+                        cells
+                          .slice(start, start + COLUMNS)
+                          .map(({ id }) =>
+                            grid
+                              .cell(h.div.key(id))
+                              .children(
+                                grid.item(
+                                  h.button
+                                    .on("click", PagesMessage.Closed({ id }))
+                                    .children(id),
+                                  id,
+                                ),
+                              ),
+                          ),
+                      ),
+                  ),
+                ),
+          });
+        },
+      });
+      mount(Pages);
+    </script>
+  </body>
+</html>

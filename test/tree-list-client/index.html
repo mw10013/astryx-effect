@@ -67,6 +67,15 @@
                   },
                 ],
               }),
+              TreeList(h, {
+                key: "mine",
+                "aria-label": "Mine",
+                items: ["My notes", "My photos"].map((label) => ({
+                  id: label,
+                  label: h.b.children(label),
+                  onPress: FilesMessage.Pressed({ name: label }),
+                })),
+              }),
               h.output.children(model.log.join(" ")),
             ),
       });
