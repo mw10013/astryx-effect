@@ -10,10 +10,16 @@
     <script type="module">
       import * as Schema from "effect/Schema";
       import * as Html from "effect/ui/html/Html";
+      import * as Mount from "effect/ui/Mount";
+      import * as UiSchema from "effect/ui/UiSchema";
 
       import "@astryxdesign/core/reset.css";
       import "@astryxdesign/core/astryx.css";
-      import { Outline } from "../../src/Outline.ts";
+      import {
+        ObserveOutline,
+        Outline,
+        OutlineItem,
+      } from "../../src/Outline.ts";
       import { mount } from "../mount.ts";
 
       const isBoxed = location.search === "?boxed";
@@ -57,7 +63,51 @@
               ),
           ),
       });
-      mount(Guide);
+      const ObservedMessage = UiSchema.TaggedEnum({
+        Read: { items: Schema.Array(OutlineItem) },
+        Add: {},
+        Navigate: { id: Schema.String },
+      });
+      const Observed = Html.component({
+        name: "Observed",
+        model: Schema.Struct({
+          items: Schema.Array(OutlineItem),
+          added: Schema.Boolean,
+          destination: Schema.String,
+        }),
+        message: ObservedMessage,
+      }).make({
+        init: () => ({ items: [], added: false, destination: "" }),
+        update: {
+          Read: ($, { items }) => $.evolve({ items }),
+          Add: ($) => $.evolve({ added: true }),
+          Navigate: ($, { id }) => $.evolve({ destination: id }),
+        },
+        view: (h, { items, added, destination }) =>
+          h.div.children(
+            Outline(h, {
+              items,
+              onNavigateStart: (id) => ObservedMessage.Navigate({ id }),
+            }),
+            h.output.children(destination),
+            h.button.on("click", ObservedMessage.Add()).children("Add section"),
+            h.article
+              .onMount(
+                ObserveOutline().pipe(
+                  Mount.map((items) => ObservedMessage.Read({ items })),
+                ),
+              )
+              .children(
+                h.h2
+                  .attr("id", added ? "updates" : "news")
+                  .children(added ? "Updates" : "News"),
+                h.h2.children("Untargetable"),
+                added &&
+                  h.h3.attr("id", "follow-up%20notes").children("Follow-up"),
+              ),
+          ),
+      });
+      mount(location.search === "?observe" ? Observed : Guide);
     </script>
   </body>
 </html>

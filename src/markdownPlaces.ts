@@ -225,12 +225,19 @@ export const markdownPlaces = (
   readBlocks(document.blocks, 0);
 
   const slugs = new Map<string, number>();
+  const usedIds = new Set<string>();
   for (const block of document.blocks) {
     if (block._tag !== "Heading") continue;
     const slug = slugify(inlineText(block.content)) || "section";
-    const count = slugs.get(slug) ?? 0;
+    let count = slugs.get(slug) ?? 0;
+    let id = count === 0 ? slug : `${slug}-${String(count)}`;
+    while (usedIds.has(id)) {
+      count += 1;
+      id = `${slug}-${String(count)}`;
+    }
     slugs.set(slug, count + 1);
-    headingIds.set(block, count === 0 ? slug : `${slug}-${String(count)}`);
+    usedIds.add(id);
+    headingIds.set(block, id);
   }
 
   return {

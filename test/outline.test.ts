@@ -53,3 +53,29 @@ describe("Outline", () => {
     60_000,
   );
 });
+
+it("reads and follows headings as the content changes", async () => {
+  const page = await newPage();
+  await page.goto("/?observe");
+  const outline = page.getByRole("navigation", { name: "Table of contents" });
+  const news = outline.getByRole("link", { name: "News" });
+  await news.waitFor();
+  assert.equal(
+    await outline.getByRole("link", { name: "Untargetable" }).count(),
+    0,
+  );
+  await page.getByRole("button", { name: "Add section" }).click();
+  const followUp = outline.getByRole("link", { name: "Follow-up" });
+  await followUp.waitFor();
+  await news.waitFor({ state: "detached" });
+  assert.equal(
+    await outline.getByRole("link", { name: "Updates" }).getAttribute("href"),
+    "#updates",
+  );
+  await isReading(page, "updates");
+  await followUp.press("Enter");
+  await page.waitForFunction(
+    () => document.querySelector("output")?.textContent === "follow-up%20notes",
+  );
+  await page.locator('[id="follow-up%20notes"]:target').waitFor();
+}, 60_000);

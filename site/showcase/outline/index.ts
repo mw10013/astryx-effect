@@ -6,6 +6,13 @@ export const showcase: ShowcasePage = {
     "A page's table of contents, which marks the section being read.",
   examples: [
     {
+      id: "markdown",
+      title: "From Markdown",
+      description:
+        "The outline and the article use the same heading IDs, including repeated headings.",
+      file: "OutlineMarkdown",
+    },
+    {
       id: "scroll-spy",
       title: "Beside a scrolling article",
       description:
