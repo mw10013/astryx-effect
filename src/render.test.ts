@@ -1350,7 +1350,10 @@ describe("a row that may swipe", () => {
     expectTypeOf<
       May & { readonly id: string; readonly label: string }
     >().not.toExtend<SortableRow<never>>();
-    const rows = (h: Html.H<never>, item: May) => [
+    const rows = (
+      h: Html.H<never>,
+      item: ItemProps<never> & Pick<May, "swipe">,
+    ) => [
       // @ts-expect-error It would be a component when the row has a swipe.
       () => ListItem(h, item),
       // @ts-expect-error It would be a component when the row has a swipe.
