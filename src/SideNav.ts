@@ -26,8 +26,8 @@
  * `drawer-content`, the top content, items and footer without the nav's
  * frame, for the drawer's body.
  *
- * Left out: the rail's motion and its focus moves. The caller sets the size
- * on each button in `footerIcons`.
+ * Left out: the rail's motion, and without `resizable` its focus moves. The
+ * caller sets the size on each button in `footerIcons`.
  */
 
 import {
@@ -37,7 +37,11 @@ import {
   spacingVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import type * as Html from "effect/ui/html/Html";
+import * as Mount from "effect/ui/Mount";
 import type * as View from "effect/ui/View";
 
 import { Icon } from "./Icon.ts";
@@ -207,6 +211,84 @@ const collapseButtonStyles = stylex.create({
     transform: { default: null, ':is([dir="rtl"] *)': "scaleX(-1)" },
   },
 });
+
+const controlName = (control: Element) =>
+  control.getAttribute("aria-label") ?? control.textContent;
+
+const KeepFocus = Mount.makeStream(
+  "SideNav.KeepFocus",
+  { args: { collapsed: Schema.Boolean } },
+  (nav: HTMLElement, args, changes) =>
+    Stream.callback<never>(() =>
+      Effect.gen(function* () {
+        let { collapsed } = args;
+        let held: HTMLElement | null = null;
+        const isShown = (element: HTMLElement) =>
+          element.isConnected && element.checkVisibility();
+        const onFocusIn = (event: Event) => {
+          held = event.target as HTMLElement;
+        };
+        const onFocusOut = (event: FocusEvent) => {
+          const left = event.target as HTMLElement;
+          if (event.relatedTarget !== null) {
+            held = null;
+            return;
+          }
+          // The browser can report this while it is still removing `left`.
+          queueMicrotask(() => {
+            if (held === left && isShown(left)) held = null;
+          });
+        };
+        const moveFocus = () => {
+          const lost = held;
+          const { activeElement, body } = nav.ownerDocument;
+          if (
+            lost === null ||
+            isShown(lost) ||
+            (activeElement !== body && activeElement !== lost)
+          ) {
+            return;
+          }
+          const shown = [
+            ...nav.querySelectorAll<HTMLElement>("a[href], button, [tabindex]"),
+          ].filter(isShown);
+          const sameName = shown.find(
+            (it) => controlName(it) === controlName(lost),
+          );
+          const collapseButton = nav.querySelector<HTMLElement>(
+            `[aria-controls="${CSS.escape(nav.id)}"]`,
+          );
+          const firstRow = shown.find(
+            (it) => it.closest(".astryx-side-nav-item") !== null,
+          );
+          const target = sameName ?? collapseButton ?? firstRow;
+          target?.focus();
+        };
+
+        yield* Effect.acquireRelease(
+          Effect.sync(() => {
+            const listening = new AbortController();
+            const { signal } = listening;
+            const around = nav.parentElement;
+            around?.addEventListener("focusin", onFocusIn, { signal });
+            around?.addEventListener("focusout", onFocusOut, { signal });
+            return listening;
+          }),
+          (listening) =>
+            Effect.sync(() => {
+              listening.abort();
+            }),
+        );
+        yield* Stream.runForEach(changes, (next) =>
+          Effect.sync(() => {
+            const collapses = next.collapsed && !collapsed;
+            ({ collapsed } = next);
+            if (collapses) moveFocus();
+          }),
+        ).pipe(Effect.forkScoped);
+      }),
+    ),
+);
 
 /**
  * Where an `AppShell` draws the nav: `default`, the whole nav; `topbar`, the
@@ -409,7 +491,7 @@ export const SideNav = <M, R = never>(
     );
   if (resizable === undefined) return nav;
   return withStyleX(elementOf(h, "div"), [styles.resizableContainer]).children(
-    nav,
+    nav.onMount(KeepFocus({ collapsed: isCollapsed })),
     isCollapsed
       ? null
       : ResizeHandle(h, {
