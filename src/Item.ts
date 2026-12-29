@@ -486,14 +486,14 @@ export function Item<M, T extends ItemElement = "div", R = never>(
 ): View.Child<M, Types.NoInfer<R>>;
 export function Item<M, T extends ItemElement = "div", R = never>(
   h: Html.H<M>,
-  props: ItemProps<M, T, R>,
+  props: ItemProps<M, T, R> & { readonly swipe?: undefined },
 ): ElementOf<M, T, R>;
 export function Item<M, T extends ItemElement = "div", R = never>(
   h: Html.H<M>,
   {
     swipe,
     ...props
-  }: ItemProps<M, T, R> & Partial<SwipedItemLookProps<M, T, R>>,
+  }: ItemProps<M, T, R> & { readonly swipe?: SwipeOptions<M, R> | undefined },
 ): ElementOf<M, T, R> | View.Child<M, Types.NoInfer<R>> {
   const row = itemRow(h, props, { hasMarkerColumn: false });
   return swipe === undefined

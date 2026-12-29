@@ -31,12 +31,14 @@
       import "@astryxdesign/core/astryx.css";
       import * as stylex from "@stylexjs/stylex";
       import { animateStartStyle, AnimateTo } from "astryx-effect/Animate.ts";
+      import { Dialog } from "astryx-effect/Dialog.ts";
       import { TrackLongPress } from "astryx-effect/LongPress.ts";
       import {
         dragStyles,
         panStartStyle,
         TrackPan,
       } from "astryx-effect/Pan.ts";
+      import { Slider } from "astryx-effect/Slider.ts";
       import {
         snapStartStyle,
         TrackSnapPoints,
@@ -62,6 +64,7 @@
       const Message = UiSchema.TaggedEnum({
         Heard: { name: Schema.String, event: Schema.Any },
         Pressed: { name: Schema.String },
+        Slid: { value: Schema.Number },
       });
       const heard = (name) =>
         Mount.map((event) => Message.Heard({ name, event }));
@@ -97,6 +100,7 @@
                   ? event.index
                   : index,
             }),
+          Slid: ($, { value }) => $.evolve({ x: () => value }),
           Pressed: ($, { name }) => {
             switch (name) {
               case "Right":
@@ -117,7 +121,48 @@
             h.button.on("click", Message.Pressed({ name })).children(name);
           const pan = (name, args) =>
             TrackPan({ position: { x: 0, y: 0 }, ...args }).pipe(heard(name));
+          const inLayer = (content) =>
+            query.has("dialog")
+              ? Dialog(
+                  h,
+                  {
+                    key: "layer",
+                    label: "Layer",
+                    props: { open: true },
+                    onEmit: {
+                      RequestedOpen: () => undefined,
+                      RequestedClose: () => undefined,
+                      Settled: () => undefined,
+                    },
+                  },
+                  () => h.div.children(content),
+                )
+              : content;
           const parts = {
+            two: () =>
+              ["one", "other"].map((name) =>
+                h.div
+                  .class("box", moves)
+                  .attr("id", name)
+                  .style({ cursor: "grab" })
+                  .onMount(pan(name, {})),
+              ),
+            slider: () =>
+              h.div
+                .class("box", moves)
+                .attr("id", "pan")
+                .onMount(pan("pan", { position: model.position }))
+                .children(
+                  Slider(h, {
+                    label: "Volume",
+                    width: 220,
+                    props: { value: model.x, max: 100 },
+                    onEmit: {
+                      Moved: ({ value }) => Message.Slid({ value }),
+                      Committed: () => undefined,
+                    },
+                  }),
+                ),
             press: () =>
               h.div
                 .class("box")
@@ -232,7 +277,7 @@
             ],
           };
           return h.div.children(
-            parts[part](),
+            inLayer(parts[part]()),
             h.div.attr("id", "log").children(model.log.join("\n")),
           );
         },

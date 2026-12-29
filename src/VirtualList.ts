@@ -66,7 +66,7 @@ export interface VirtualListProps<M> extends Pick<
 export const VirtualList = <M, R = never>(
   h: Html.H<M>,
   props: VirtualListProps<M>,
-  row: (index: number) => ListItemProps<M, R>,
+  row: (index: number) => ListItemProps<M, R> & { readonly swipe?: undefined },
 ): View.Child<M, Types.NoInfer<R>> => {
   const density = props.density ?? "balanced";
   const hasDividers = props.hasDividers === true;

@@ -19,6 +19,8 @@
     <script type="module">
       import "@astryxdesign/core/reset.css";
       import "@astryxdesign/core/astryx.css";
+      import { Dialog } from "astryx-effect/Dialog.ts";
+      import { Drawer } from "astryx-effect/Drawer.ts";
       import { Item } from "astryx-effect/Item.ts";
       import { List } from "astryx-effect/List.ts";
       import { TrackPan } from "astryx-effect/Pan.ts";
@@ -111,19 +113,42 @@
                   ]),
             ],
           });
+          const layer = query.get("in");
+          const within = (rows) => {
+            const emit = {
+              RequestedOpen: () => undefined,
+              RequestedClose: () =>
+                Message.Acted({ act: "close", id: "layer" }),
+              Settled: () => undefined,
+              Snapped: () => undefined,
+            };
+            const args = {
+              key: "layer",
+              label: "Layer",
+              props: { open: true },
+              onEmit: emit,
+            };
+            return layer === "dialog"
+              ? Dialog(h, args, () => rows)
+              : layer === "drawer"
+                ? Drawer(h, { ...args, side: "end" }, () => rows)
+                : rows;
+          };
           return h.div.children(
-            List(
-              h,
-              { hasDividers: true },
-              model.rows.map((id) => ({
-                label: `Row ${id}`,
-                description: "Its description",
-                isDisabled: has("off"),
-                onPress: isStatic
-                  ? undefined
-                  : Message.Acted({ act: "open", id }),
-                swipe: swipe(id),
-              })),
+            within(
+              List(
+                h,
+                { hasDividers: true },
+                model.rows.map((id) => ({
+                  label: `Row ${id}`,
+                  description: "Its description",
+                  isDisabled: has("off"),
+                  onPress: isStatic
+                    ? undefined
+                    : Message.Acted({ act: "open", id }),
+                  swipe: swipe(id),
+                })),
+              ),
             ),
             Item(h, {
               label: "Row Off",

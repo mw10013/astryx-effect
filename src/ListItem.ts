@@ -281,7 +281,7 @@ export function ListItem<M, R = never>(
 ): View.Child<M, Types.NoInfer<R>>;
 export function ListItem<M, R = never>(
   h: Html.H<M>,
-  props: ListItemProps<M, R>,
+  props: ListItemProps<M, R> & { readonly swipe?: undefined },
   list?: ListSettings,
   handle?: ItemEdgeControl<M, R>,
 ): ElementOf<M, "li", R>;
@@ -290,7 +290,7 @@ export function ListItem<M, R = never>(
   {
     swipe,
     ...props
-  }: ListItemProps<M, R> & Partial<SwipedListItemLookProps<M, R>>,
+  }: ListItemProps<M, R> & { readonly swipe?: SwipeOptions<M, R> | undefined },
   list: ListSettings = NO_LIST,
   handle?: ItemEdgeControl<M, R>,
 ): ElementOf<M, "li", R> | View.Child<M, Types.NoInfer<R>> {

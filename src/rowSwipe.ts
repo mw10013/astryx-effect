@@ -148,6 +148,13 @@ const startRowSwipe = (
   );
 
   const sizes = new window.ResizeObserver(() => {
+    if (goal === "out" && shown !== undefined) {
+      const row = node.offsetWidth;
+      if (row === shown.row) return;
+      shown = { ...shown, row };
+      mover.set({ travel: row + SLIDE_OUT_OVERSHOOT });
+      return;
+    }
     if (shown === undefined || goal !== shown.side || isDragging) return;
     if (Math.abs(openWidthOf(widthsOf(goal)) - shown.open) > 0.1) open(goal);
   });
@@ -168,6 +175,7 @@ const startRowSwipe = (
     for (const [name, value] of Object.entries(geometry))
       panel?.style.setProperty(name, value);
     sizes.disconnect();
+    sizes.observe(node);
     for (const action of actionsIn(side)) sizes.observe(action);
   };
   const hide = () => {

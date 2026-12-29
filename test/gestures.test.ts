@@ -358,6 +358,80 @@ describe("TrackPan", () => {
     },
     TIMEOUT,
   );
+
+  it(
+    "makes no click of a finger's drag that is as short as a tap",
+    async () => {
+      const { page, touch } = await open("part=clicks");
+      await touch.down([100, 100]);
+      await touch.move([100, 100], [112, 100], { steps: 1 });
+      await touch.up();
+      await settled(page);
+      await page.waitForTimeout(400);
+      assert.deepStrictEqual(await tagsOf(page), [
+        "Started",
+        "Released",
+        "Settled",
+      ]);
+      await touch.tap([100, 100]);
+      await page.waitForTimeout(400);
+      assert.strictEqual((await logOf(page)).at(-1), "click Surface");
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "leaves a slider inside to the finger",
+    async () => {
+      const { page, touch } = await open("part=slider");
+      const { x } = await boxOf(page, "pan");
+      const slider = page.getByRole("slider");
+      const box = await page.locator(".astryx-slider-thumb").boundingBox();
+      const at = [
+        (box?.x ?? 0) + (box?.width ?? 0) / 2,
+        (box?.y ?? 0) + (box?.height ?? 0) / 2,
+      ] as const;
+      await touch.drag(at, [at[0] + 110, at[1]]);
+      assert.isAbove(Number(await slider.inputValue()), 40);
+      assert.strictEqual((await boxOf(page, "pan")).x, x);
+      assert.deepStrictEqual(await logOf(page), []);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "gives the page its cursor back after two drags at once",
+    async () => {
+      const { page, touch } = await open("part=two");
+      const cursor = () =>
+        page.evaluate(() => document.documentElement.style.cursor);
+      await touch.down([100, 100]);
+      await touch.move([100, 100], [130, 100]);
+      await page.mouse.move(100, 300);
+      await page.mouse.down();
+      await page.mouse.move(130, 300, { steps: 4 });
+      assert.strictEqual(await cursor(), "grab");
+      await touch.up();
+      await page.mouse.up();
+      await settled(page, 2);
+      assert.strictEqual(await cursor(), "");
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "ends its drag in a dialog",
+    async () => {
+      const { page, touch } = await open("part=pan&dialog");
+      await page.waitForTimeout(600);
+      const { x, y } = await boxOf(page, "pan");
+      await touch.drag([x + 60, y + 120], [x + 120, y + 120]);
+      await settled(page);
+      assert.notInclude(await tagsOf(page), "Cancelled");
+      assert.isAbove((await boxOf(page, "pan")).x - x, 40);
+    },
+    TIMEOUT,
+  );
 });
 
 describe("TrackSnapPoints", () => {
@@ -464,6 +538,19 @@ describe("TrackSnapPoints", () => {
       await touch.up();
       await settled(page);
       assert.notInclude(await tagsOf(page), "Cancelled");
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "ends its drag in a dialog",
+    async () => {
+      const { page, touch } = await open("part=snap&dialog");
+      await page.waitForTimeout(600);
+      const { x, y } = await boxOf(page, "snap");
+      await touch.drag([x + 100, y + 150], [x + 100, y + 60]);
+      await settled(page);
+      assert.strictEqual((await boxOf(page, "snap")).y, y - 100);
     },
     TIMEOUT,
   );

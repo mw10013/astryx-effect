@@ -10,7 +10,9 @@
  *   one does.
  * - A scroller inside that can scroll the way a finger moves keeps the drag.
  *   For a sheet over scrolling content, use `BottomSheet`.
- * - A press on a text field, or inside `data-swipe-ignore`, starts none.
+ * - A press on a text field or a slider, or inside `data-swipe-ignore`, starts
+ *   none. `data-swipe-ignore="x"` or `"y"` ignores only drags along that axis.
+ * - In a `Drawer`, set `data-swipe-ignore` on this element, or both move.
  * - The lift that ends a drag presses nothing, on the element or around it.
  * - A second finger, a canceled pointer or a lost window cancels it.
  */
@@ -55,8 +57,14 @@ interface PanFollower {
 
 const CLAIM_DISTANCE = 10;
 
-const IGNORED =
-  "input, textarea, select, [contenteditable]:not([contenteditable='false']), [data-swipe-ignore]";
+const IGNORED = [
+  "input",
+  "textarea",
+  "select",
+  "[contenteditable]:not([contenteditable='false'])",
+  "[role='group'][data-orientation]:has(input[type='range'])",
+  "[data-swipe-ignore]:not([data-swipe-ignore='x'], [data-swipe-ignore='y'])",
+].join(",");
 
 const TOUCH_ACTION: Readonly<Record<DragAxis, string>> = {
   x: "pan-y pinch-zoom",
@@ -78,13 +86,18 @@ export const releasePointer = (pointerId: number, gesture: object) => {
   if (owners.get(pointerId) === gesture) owners.delete(pointerId);
 };
 
-const isIgnored = (event: PointerEvent, node: HTMLElement): boolean => {
-  for (const target of event.composedPath()) {
-    if (target === node) return false;
-    if (target instanceof Element && target.matches(IGNORED)) return true;
-  }
-  return false;
+/** Whether something between `target` and `node` matches. */
+const isInside = (
+  target: EventTarget | null,
+  node: HTMLElement,
+  selector: string,
+): boolean => {
+  const match = target instanceof Element ? target.closest(selector) : null;
+  return match !== null && match !== node && node.contains(match);
 };
+
+const longerAxis = ({ x, y }: Point): "x" | "y" =>
+  Math.abs(x) >= Math.abs(y) ? "x" : "y";
 
 const scrollsAlong = (
   element: Element,
@@ -107,18 +120,39 @@ const scrollsAlong = (
 
 /** Whether something between `target` and `node` scrolls as the finger moves. */
 const hasScrollerFor = (
-  { x, y }: Point,
+  direction: Point,
   target: EventTarget | null,
   node: HTMLElement,
 ): boolean => {
-  const [axis, finger] =
-    Math.abs(x) >= Math.abs(y) ? (["x", x] as const) : (["y", y] as const);
+  const axis = longerAxis(direction);
   let element = target instanceof Element ? target : null;
   while (element !== null && element !== node) {
-    if (scrollsAlong(element, axis, finger)) return true;
+    if (scrollsAlong(element, axis, direction[axis])) return true;
     element = element.parentElement;
   }
   return false;
+};
+
+interface HeldRoot {
+  count: number;
+  readonly cursor: string;
+}
+const heldRoots = new Map<HTMLElement, HeldRoot>();
+
+/** Gives the page a cursor until as many drags have let go as took hold. */
+const holdCursor = (root: HTMLElement, cursor: string) => {
+  const held = heldRoots.get(root) ?? { count: 0, cursor: root.style.cursor };
+  held.count += 1;
+  heldRoots.set(root, held);
+  root.style.cursor = cursor;
+};
+const releaseCursor = (root: HTMLElement) => {
+  const held = heldRoots.get(root);
+  if (held === undefined) return;
+  held.count -= 1;
+  if (held.count > 0) return;
+  heldRoots.delete(root);
+  root.style.cursor = held.cursor;
 };
 
 interface Press {
@@ -146,7 +180,7 @@ export const followPan = (
   const window = document.defaultView;
   let options = initial;
   let press: Press | undefined;
-  let rootCursor = "";
+  let hasDragged = false;
   const listening = new AbortController();
   const inline = {
     touchAction: node.style.touchAction,
@@ -169,7 +203,7 @@ export const followPan = (
     if (press === undefined) return undefined;
     const dropped = press;
     press = undefined;
-    if (dropped.start !== undefined) root.style.cursor = rootCursor;
+    if (dropped.start !== undefined) releaseCursor(root);
     dropped.listeners.abort();
     releasePointer(dropped.id, listening);
     return dropped;
@@ -201,6 +235,11 @@ export const followPan = (
     if (claimed === undefined) return;
     const isTaken =
       claimed &&
+      !isInside(
+        press.target,
+        node,
+        `[data-swipe-ignore="${longerAxis(direction)}"]`,
+      ) &&
       (event.pointerType === "mouse" ||
         !hasScrollerFor(direction, press.target, node)) &&
       claimPointer(press.id, listening) &&
@@ -210,10 +249,10 @@ export const followPan = (
       return;
     }
     press.start = at;
+    hasDragged = true;
     // The lift's click goes to what holds the pointer. The page's root has none
     // of the app's controls around it, and draws the cursor meanwhile.
-    rootCursor = root.style.cursor;
-    root.style.cursor = getComputedStyle(node).cursor;
+    holdCursor(root, getComputedStyle(node).cursor);
     root.setPointerCapture(press.id);
   };
 
@@ -233,13 +272,14 @@ export const followPan = (
   };
 
   const down = (event: PointerEvent) => {
+    if (event.isPrimary) hasDragged = false;
     if (
       press !== undefined ||
       options.isDisabled === true ||
       event.button !== 0 ||
       !event.isPrimary ||
       !takes(event.pointerType) ||
-      isIgnored(event, node)
+      isInside(event.target, node, IGNORED)
     )
       return;
     const from: Point = { x: event.clientX, y: event.clientY };
@@ -257,7 +297,9 @@ export const followPan = (
       if (other.pointerId === event.pointerId) run();
     };
     document.addEventListener("pointermove", move, { signal });
-    document.addEventListener("pointerup", lift, { signal });
+    // A modal around the element stops a `pointerup` outside it, and the root,
+    // which holds the pointer, is.
+    window?.addEventListener("pointerup", lift, { signal, capture: true });
     document.addEventListener("pointercancel", isThis(cancel), { signal });
     root.addEventListener(
       "lostpointercapture",
@@ -287,6 +329,14 @@ export const followPan = (
     (event) => {
       if (press?.start !== undefined && event.cancelable)
         event.preventDefault();
+    },
+    { signal: listening.signal, passive: false },
+  );
+  // The browser takes a drag of a few pixels for a tap, and would click.
+  node.addEventListener(
+    "touchend",
+    (event) => {
+      if (hasDragged && event.cancelable) event.preventDefault();
     },
     { signal: listening.signal, passive: false },
   );

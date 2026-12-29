@@ -30,10 +30,10 @@
  *   one opens its side, for a keyboard and a screen reader, and focus that
  *   leaves it closes it.
  *
- * A mouse alone does not reach the actions: put them in the row's menu too. In
- * a `Drawer` that itself swipes sideways, set `data-swipe-ignore` on an element
- * around the row or the whole list, or the drawer takes the drags that a row
- * leaves, such as to a side with no actions.
+ * A mouse alone does not reach the actions: put them in the row's menu too.
+ *
+ * A row with actions has `data-swipe-ignore="x"`, so a `Drawer` or a pan around
+ * it takes no sideways drag that starts on it.
  *
  * Differs from Astryx, which keeps a closed row's actions from the keyboard.
  *
@@ -166,6 +166,10 @@ export const SwipeActions = Html.component({
       open: row._tag === "Closed" ? undefined : row.side,
       root: p.part(["div", "li", "span", "article", "section"], (b) =>
         b
+          .attr(
+            "data-swipe-ignore",
+            leading.length + trailing.length > 0 ? "x" : undefined,
+          )
           .attr("inert", row._tag === "Removed" ? "" : undefined)
           .onMount(
             TrackRowSwipe({ row, behavior, leading, trailing }).pipe(
