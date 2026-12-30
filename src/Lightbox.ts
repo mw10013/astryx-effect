@@ -357,8 +357,6 @@ const ZOOM_LABEL = "Zoom";
 const ZOOMED_IN = "Zoomed in, use arrow keys to pan";
 const ZOOMED_OUT = "Zoomed out";
 
-// TrackSwipe owns horizontal paging for every pointer. Match its axis lock,
-// but only let a single finger pull a fitted photo down.
 const TrackDismiss = Mount.makeStream(
   "Lightbox.TrackDismiss",
   { args: { enabled: Schema.Boolean } },
