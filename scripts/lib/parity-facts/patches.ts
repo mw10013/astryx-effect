@@ -140,7 +140,6 @@ const patchesOf = (mask: Uint8Array, width: number) => {
   return patches;
 };
 
-/** Both pictures as raw pixels on one size. */
 const decodeBoth = Effect.fnUntraced(function* (astryx: Buffer, port: Buffer) {
   const [first, second] = yield* Effect.all([
     decode("the Astryx picture", astryx),
@@ -161,11 +160,9 @@ export const findPatches = Effect.fn("Patches.findPatches")(function* (
   return patchesOf(differing(a, b), a.width);
 });
 
-/** How far inside and outside a box's edges `matchesAlong` looks. */
 const INSIDE = 4;
 const OUTSIDE = 8;
 
-/** Whether the point is near an edge of the box, away from its corners. */
 const isAlong = ({ rect, corner }: Rim, point: Point) => {
   if (
     !contains(grow(rect, OUTSIDE), point) ||
@@ -181,11 +178,6 @@ const isAlong = ({ rect, corner }: Rim, point: Point) => {
   );
 };
 
-/**
- * Whether the two pictures show the same pixels along the edges of the boxes,
- * with no slack from the pixels around each. A box with no pixel to look at
- * doesn't match.
- */
 export const matchesAlong = Effect.fn("Patches.matchesAlong")(function* (
   astryx: Buffer,
   port: Buffer,
@@ -214,10 +206,6 @@ export const matchesAlong = Effect.fn("Patches.matchesAlong")(function* (
   return rims.every((rim) => looked.has(rim));
 });
 
-/**
- * `explain`'s `matches` for two pictures: which differences look the same along
- * their boxes' edges. A case with a patch drops none, so nothing is read then.
- */
 export const matcherOf = Effect.fnUntraced(function* (
   astryx: Buffer,
   port: Buffer,
@@ -253,7 +241,6 @@ export const explain = ({
   readonly port: Painted;
   readonly differences: readonly Difference[];
   readonly patches: readonly Patch[];
-  /** Whether `matchesAlong` holds for a difference's `rims`. */
   readonly matches: (rims: readonly Rim[]) => boolean;
 }) => {
   const kept =

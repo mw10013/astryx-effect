@@ -28,7 +28,6 @@ export interface Outline {
   readonly color: Color;
 }
 
-/** Stands for a color in `BoxGradient.written`. */
 export const COLOR_MARK = "§";
 
 export interface BoxGradient {

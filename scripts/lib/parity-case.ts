@@ -1,4 +1,3 @@
-/** One case, from its two pages to its lines in the summary. */
 import path from "node:path";
 
 import * as Cause from "effect/Cause";

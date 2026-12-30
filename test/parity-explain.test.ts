@@ -6,7 +6,6 @@ import type { Painted, Text } from "#scripts/lib/parity-facts/facts.ts";
 import { rectOf } from "#scripts/lib/parity-facts/geometry.ts";
 import { explain, type Patch } from "#scripts/lib/parity-facts/patches.ts";
 
-/** One 200×20 text at 0,0, on a page that draws nothing else. */
 const painted = (decoration?: Text["decoration"]): Painted => {
   const rect = rectOf(0, 0, 200, 20);
   const text: Text = {

@@ -41,7 +41,6 @@ const shadowOf = ({ shadow }: Box) =>
 const rimsOf = (a: Box, b: Box): readonly Rim[] =>
   [a, b].map((box) => ({ rect: box.clipped, corner: Math.max(...box.radius) }));
 
-/** `delta`, which `explain` may drop when one side draws none of it. */
 const edgeDelta = (
   change: "border" | "outline" | "shadow",
   [a, b]: readonly [Box, Box],
@@ -51,7 +50,6 @@ const edgeDelta = (
   ...((mine === "none" || theirs === "none") && { rims: rimsOf(a, b) }),
 });
 
-/** A box's fill as written: its gradients, or the flat color. */
 const fillOf = ({ fill, gradients }: Box) =>
   gradients.length === 0
     ? hex(fill)
