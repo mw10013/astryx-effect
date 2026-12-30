@@ -37,6 +37,33 @@ const boxOf = async (locator: Locator): Promise<Box> => {
 };
 
 describe("Chart active point", () => {
+  it("skips excluded dots and cells when navigating by keyboard", async () => {
+    const page = await newPage();
+    await page.goto("/");
+    for (const [name, prefix] of [
+      ["selected-dots", ""],
+      ["selected-cells", "API, "],
+    ] as const) {
+      const chart = page.locator(`[data-chart="${name}"]`);
+      await chart.locator("svg[tabindex]").focus();
+      const step = async (key: string, announcement: string) => {
+        await page.keyboard.press(key);
+        const live = chart.locator('[aria-live="polite"]');
+        assert.strictEqual(
+          await settle(
+            page,
+            () => live.textContent(),
+            (text) => text === prefix + announcement,
+          ),
+          prefix + announcement,
+        );
+      };
+      await step("ArrowRight", "1, b 6");
+      await step("ArrowRight", "2, b 3");
+      await step("ArrowLeft", "1, b 6");
+    }
+  });
+
   it("steps by keyboard with a focus ring, announces each step, picks dots in point mode and keeps row hover elsewhere", async () => {
     const page = await newPage();
     await page.goto("/");

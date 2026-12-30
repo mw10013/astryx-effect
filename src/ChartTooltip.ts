@@ -105,18 +105,34 @@ const HOVER_DOT_STROKE = 2;
 const BAND_PAD = 8;
 
 /** Props can cross a serialization boundary, so match by value after identity. */
+const selectedSeries = (
+  plot: Layout,
+  marks: NonNullable<ChartTooltipProps["series"]>,
+) =>
+  marks.flatMap((mark) => {
+    const match =
+      plot.series.find((s) => s.mark === mark) ??
+      plot.series.find((s) => Equal.equals(s.mark, mark));
+    return match === undefined ? [] : [match];
+  });
+
+export const keyboardTargets = (
+  plot: Layout,
+  targets: readonly ChartTarget[],
+  marks: ChartTooltipProps["series"],
+) => {
+  if (marks === undefined || targets[0]?.mode === "row") return targets;
+  const selected = new Set(selectedSeries(plot, marks));
+  return targets.filter((target) => selected.has(plot.series[target.series]));
+};
+
 const shownSeries = (
   plot: Layout,
   target: ChartTarget,
   marks: ChartTooltipProps["series"],
 ) => {
   if (marks === undefined) return plot.series;
-  const shown = marks.flatMap((mark) => {
-    const match =
-      plot.series.find((s) => s.mark === mark) ??
-      plot.series.find((s) => Equal.equals(s.mark, mark));
-    return match === undefined ? [] : [match];
-  });
+  const shown = selectedSeries(plot, marks);
   if (target.mode === "row") return shown;
   const picked = plot.series[target.series];
   return picked !== undefined && shown.includes(picked) ? [picked] : undefined;
