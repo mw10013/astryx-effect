@@ -28,7 +28,10 @@ import {
 } from "@astryxdesign/core/theme/tokens.stylex";
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import * as stylex from "@stylexjs/stylex";
+import * as Effect from "effect/Effect";
+import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as KitDialog from "effect/ui/kit/Dialog";
@@ -194,6 +197,14 @@ const styles = stylex.create({
     maxBlockSize: `calc(60dvh - ${spacingVars["--spacing-3"]} - env(safe-area-inset-bottom, 0px))`,
     overflowY: "auto",
     touchAction: "pan-y pinch-zoom",
+  },
+  captionLessPlace: {
+    display: "inline-block",
+    visibility: "hidden",
+    marginInlineStart: spacingVars["--spacing-1"],
+    "::before": { content: '"less"' },
+  },
+  captionScrolling: {
     paddingInlineEnd: `calc(${spacingVars["--spacing-3"]} + 4ch + ${spacingVars["--spacing-1"]})`,
   },
   captionTogglePlace: {
@@ -343,7 +354,26 @@ const ZOOM_LABEL = "Zoom";
 const ZOOMED_IN = "Zoomed in, use arrow keys to pan";
 const ZOOMED_OUT = "Zoomed out";
 
+const TrackCaptionScroll = Mount.makeStream(
+  "Lightbox.TrackCaptionScroll",
+  {},
+  (text: HTMLElement) =>
+    Stream.callback<boolean>((queue) =>
+      Effect.acquireRelease(
+        Effect.sync(() => {
+          const resize = new ResizeObserver(() => {
+            Queue.offerUnsafe(queue, text.scrollHeight > text.clientHeight + 1);
+          });
+          resize.observe(text);
+          return resize;
+        }),
+        (resize) => Effect.sync(() => resize.disconnect()),
+      ),
+    ).pipe(Stream.changes),
+);
+
 const CaptionMessage = UiSchema.TaggedEnum({
+  ScrollChanged: { scrolling: Schema.Boolean },
   Measured: { cut: Schema.Boolean },
   Toggled: {},
   Reset: {},
@@ -356,18 +386,23 @@ const Caption = Html.component({
     id: Schema.String,
     open: Schema.Boolean,
   }),
-  model: Schema.Struct({ cut: Schema.Boolean, expanded: Schema.Boolean }),
+  model: Schema.Struct({
+    cut: Schema.Boolean,
+    expanded: Schema.Boolean,
+    scrolling: Schema.Boolean,
+  }),
   message: CaptionMessage,
   restore: false,
 }).make({
-  init: () => ({ cut: false, expanded: false }),
+  init: () => ({ cut: false, expanded: false, scrolling: false }),
   onPropsChange: () => CaptionMessage.Reset(),
   update: {
-    Reset: ($) => $.evolve({ expanded: false }),
-    Measured: ($, { cut }) => ($.model.expanded ? $.model : $.evolve({ cut })),
-    Toggled: ($) => $.evolve({ expanded: !$.model.expanded }),
+    Reset: ($) => $.evolve({ expanded: false, scrolling: false }),
+    Measured: ($, { cut }) => $.evolve({ cut }),
+    ScrollChanged: ($, { scrolling }) => $.evolve({ scrolling }),
+    Toggled: ($) => $.evolve({ expanded: !$.model.expanded, scrolling: false }),
   },
-  view: (h, { cut, expanded }) => {
+  view: (h, { cut, expanded, scrolling }) => {
     const id = h.id("full-caption");
     return withStyleX(elementOf(h, "div"), [
       styles.captionBand,
@@ -390,13 +425,22 @@ const Caption = Html.component({
                 styles.caption,
                 styles.captionClamped,
                 expanded && styles.captionTextOpen,
+                scrolling && styles.captionScrolling,
               ],
             })
               .attr("id", h.props.id)
               .onMount(
-                TrackTruncation().pipe(
-                  Mount.map((value) => CaptionMessage.Measured({ cut: value })),
-                ),
+                expanded
+                  ? TrackCaptionScroll().pipe(
+                      Mount.map((scrolling) =>
+                        CaptionMessage.ScrollChanged({ scrolling }),
+                      ),
+                    )
+                  : TrackTruncation().pipe(
+                      Mount.map((value) =>
+                        CaptionMessage.Measured({ cut: value }),
+                      ),
+                    ),
               )
               .children(
                 h.div(
@@ -407,6 +451,12 @@ const Caption = Html.component({
                       styles.captionTogglePlace,
                     ).attr("aria-hidden", "true"),
                   h.props.text,
+                  expanded &&
+                    !scrolling &&
+                    withStyleX(
+                      elementOf(h, "span"),
+                      styles.captionLessPlace,
+                    ).attr("aria-hidden", "true"),
                 ),
               ),
             cut &&
