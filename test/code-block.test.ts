@@ -27,9 +27,9 @@ it("updates the mounted live region after copying code", async () => {
     .waitFor();
 }, 60_000);
 
-it("updates and removes only its own ranges while other code stays highlighted", async () => {
+it("hydrates from spans and updates only its own ranges while other code stays highlighted", async () => {
   const page = await newPage();
-  await page.goto("/?ranges");
+  await page.goto("/?hydrate-ranges");
   const keywords = async (expected: readonly string[]) =>
     page.waitForFunction((expected) => {
       const ranges = CSS.highlights.get("astryx-code-keyword");
@@ -43,6 +43,10 @@ it("updates and removes only its own ranges while other code stays highlighted",
     }, expected);
 
   await keywords(["const", "return"]);
+  assert.equal(
+    await page.locator("#mounted").getAttribute("data-served-spans"),
+    "2",
+  );
   const code = page.locator('[data-demo="first"] code');
   assert.strictEqual(await code.textContent(), "const alpha = 1;");
   assert.equal(await code.locator(".astryx-token-keyword").count(), 0);

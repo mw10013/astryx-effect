@@ -9,8 +9,12 @@
     <script type="module">
       import "@astryxdesign/core/reset.css";
       import "@astryxdesign/core/astryx.css";
+      import * as Effect from "effect/Effect";
+      import * as Layer from "effect/Layer";
       import * as Schema from "effect/Schema";
       import * as Html from "effect/ui/html/Html";
+      import * as HtmlHydrate from "effect/ui/html/HtmlHydrate";
+      import * as HtmlServer from "effect/ui/html/HtmlServer";
 
       import { CodeBlock } from "#astryx-effect/CodeBlock.ts";
       import { CodeBlockCopy } from "#site/showcase/code-block/examples/CodeBlockCopy.ts";
@@ -84,13 +88,33 @@
           ),
       });
 
-      mount(
-        location.search === "?ranges"
-          ? Ranges
-          : location.search === "?copy"
-            ? CodeBlockCopy
-            : Fixture,
-      );
+      if (location.search === "?hydrate-ranges") {
+        const Highlight = window.Highlight;
+        window.Highlight = undefined;
+        const { html, state } = await Effect.runPromise(
+          HtmlServer.renderToHtml(Ranges, {}),
+        );
+        window.Highlight = Highlight;
+        const container = document.querySelector("#mounted");
+        container.innerHTML = html;
+        container.dataset.servedSpans = String(
+          container.querySelectorAll(".astryx-token-keyword").length,
+        );
+        HtmlHydrate.hydrate(
+          Ranges,
+          {},
+          container,
+          JSON.parse(HtmlServer.serializeState(state)),
+        ).pipe(Layer.launch, Effect.runFork);
+      } else {
+        mount(
+          location.search === "?ranges"
+            ? Ranges
+            : location.search === "?copy"
+              ? CodeBlockCopy
+              : Fixture,
+        );
+      }
     </script>
   </body>
 </html>
