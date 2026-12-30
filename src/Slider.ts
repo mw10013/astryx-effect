@@ -9,7 +9,7 @@
  * control's padding, which insets the thumb's travel by half a thumb.
  *
  * Left out: UISlider's touch tracking, its larger touch targets, coast and
- * tap-to-set; the tooltip's entrance animation.
+ * tap-to-set.
  */
 
 import {
@@ -41,6 +41,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { reducedMotionTransform } from "./reducedMotion.stylex.ts";
 
 export type SliderValueDisplay = "tooltip" | "text" | "none";
 
@@ -320,6 +321,9 @@ const styles = stylex.create({
   },
 });
 
+const TOOLTIP_STEP = `calc(${spacingVars["--spacing-1"]} * ${reducedMotionTransform.factor})`;
+const TOOLTIP_SCALE = `scale(calc(1 - 0.05 * ${reducedMotionTransform.factor}))`;
+
 // The value tooltip's surface, copied from Astryx 0.7.35
 // `Tooltip/useTooltip.tsx`, placed as Astryx's `above` and `start`
 // placements place it, a spacing step from the thumb. A zero-size flex box
@@ -332,19 +336,50 @@ const tooltipStyles = stylex.create({
     justifyContent: "center",
     alignItems: "center",
     pointerEvents: "none",
+    opacity: { default: 0, ":is(:hover > *)": 1 },
+    transform: {
+      default: "var(--_slider-tooltip-start)",
+      ":is(:hover > *)": "none",
+      "@media (prefers-reduced-motion: reduce)": "none",
+    },
+    transitionProperty: "opacity, transform, display",
+    transitionDuration: {
+      default: `${durationVars["--duration-fast-max"]}, calc(${durationVars["--duration-fast-max"]} * ${reducedMotionTransform.factor}), ${durationVars["--duration-fast-max"]}`,
+      "@media (prefers-reduced-motion: reduce)": "200ms, 0s, 200ms",
+    },
+    transitionBehavior: "allow-discrete",
+    transitionTimingFunction: {
+      default: easeVars["--ease-standard"],
+      "@media (prefers-reduced-motion: reduce)":
+        "cubic-bezier(0.42, 0, 0.58, 1)",
+    },
+    "@starting-style": {
+      opacity: 0,
+      transform: {
+        default: "var(--_slider-tooltip-start)",
+        "@media (prefers-reduced-motion: reduce)": "none",
+      },
+    },
   },
   above: {
     bottom: `calc(100% + ${spacingVars["--spacing-1"]})`,
     left: "50%",
     width: 0,
+    "--_slider-tooltip-start": `translateY(${TOOLTIP_STEP}) ${TOOLTIP_SCALE}`,
   },
   start: {
     insetInlineEnd: `calc(100% + ${spacingVars["--spacing-1"]})`,
     top: "50%",
     height: 0,
+    "--_slider-tooltip-start": {
+      default: `translateX(${TOOLTIP_STEP}) ${TOOLTIP_SCALE}`,
+      ":dir(rtl)": `translateX(calc(-1 * ${TOOLTIP_STEP})) ${TOOLTIP_SCALE}`,
+    },
   },
   shown: {
     display: "flex",
+    opacity: 1,
+    transform: "none",
   },
   bubble: {
     whiteSpace: "nowrap",

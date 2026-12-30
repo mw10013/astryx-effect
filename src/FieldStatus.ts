@@ -9,8 +9,7 @@
  * otherwise, as the fields' own message boxes are. Astryx's box has no role:
  * it speaks through live regions that stay on the page.
  *
- * Left out: the entry animation; the direction marks around a message on a
- * right-to-left page.
+ * Left out: the direction marks around a message on a right-to-left page.
  */
 
 import type * as stylex from "@stylexjs/stylex";

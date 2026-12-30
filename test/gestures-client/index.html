@@ -32,6 +32,7 @@
       import * as stylex from "@stylexjs/stylex";
       import { animateStartStyle, AnimateTo } from "astryx-effect/Animate.ts";
       import { Dialog } from "astryx-effect/Dialog.ts";
+      import { FieldStatus } from "astryx-effect/FieldStatus.ts";
       import { TrackLongPress } from "astryx-effect/LongPress.ts";
       import {
         dragStyles,
@@ -139,6 +140,14 @@
                 )
               : content;
           const parts = {
+            "field-status": () => [
+              button("Validate"),
+              (model.log.length > 0 || query.has("initial")) &&
+                FieldStatus(h, {
+                  type: "error",
+                  message: "Enter a valid value",
+                }),
+            ],
             two: () =>
               ["one", "other"].map((name) =>
                 h.div
@@ -156,6 +165,12 @@
                   Slider(h, {
                     label: "Volume",
                     width: 220,
+                    ...(query.has("wide-value")
+                      ? {
+                          formatValue: (value) =>
+                            `${value} ${"volume".repeat(80)}`,
+                        }
+                      : {}),
                     props: { value: model.x, max: 100 },
                     onEmit: {
                       Moved: ({ value }) => Message.Slid({ value }),
