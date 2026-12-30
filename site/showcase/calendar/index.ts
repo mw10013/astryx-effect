@@ -33,5 +33,12 @@ export const showcase: ShowcasePage = {
         "The date picker uses French formatting and labels. In the Arabic calendar, Left moves to the next day.",
       file: "CalendarLocales",
     },
+    {
+      id: "persian",
+      title: "Persian calendar",
+      description:
+        'With props.calendar set to "persian", the grid shows Persian months and the app still receives UTC dates.',
+      file: "CalendarPersian",
+    },
   ],
 };
