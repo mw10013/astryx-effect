@@ -41,6 +41,7 @@ import {
   unavailableDays,
 } from "./Calendar.ts";
 import { clearButton } from "./clearButton.ts";
+import { dateMessagesOf } from "./dateMessages.ts";
 import {
   attachedStatusIcon,
   type FieldLookProps,
@@ -59,7 +60,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { LOCALE } from "./locale.ts";
+import { localeIn } from "./locale.ts";
 import { NativeDate } from "./nativeDateTime.ts";
 import {
   POPOVER_ENTRANCE,
@@ -215,7 +216,7 @@ export const HeldDateInput = Html.component({
           ...shown,
           collisionPadding: layerGutter(p.reads.scope, props.collisionPadding),
           open: sheet === undefined && model.open,
-          locale: LOCALE,
+          locale: localeIn(p.reads.scope),
           firstDayOfWeek: props.firstDayOfWeek ?? 0,
           unavailable: unavailableDays(shown, dateConstraints),
           anchor: anchorId,
@@ -299,7 +300,7 @@ export interface DateInputLookProps
 
   /** `md` by default. */
   readonly size?: DateInputSize | undefined;
-  /** The input's text while it is empty; "Select a date" by default. */
+  /** The input's text while it is empty. Defaults to a localized prompt. */
   readonly placeholder?: string | undefined;
   /** The button that clears a value. */
   readonly hasClear?: boolean | undefined;
@@ -409,6 +410,7 @@ export const dateSegment = <M>(
   },
 ) => {
   const { picker, isOff, theme } = options;
+  const messages = dateMessagesOf(h);
   return withStyleX(
     withThemeProps(elementOf(h, "div"), theme.segment, theme.props),
     options.xstyle,
@@ -419,7 +421,10 @@ export const dateSegment = <M>(
         pickerButtonStyles,
         isOff && styles.iconButtonDisabled,
       ])
-        .attr("aria-label", picker.open ? "Close calendar" : "Open calendar")
+        .attr(
+          "aria-label",
+          picker.open ? messages.calendarClose : messages.calendarOpen,
+        )
         .children(
           withThemeProps(
             Icon(h, { icon: "calendar", size: "sm", color: "secondary" }),
@@ -465,12 +470,16 @@ export const datePopover = <M>(
               POPOVER_ENTRANCE[picker.side],
             ],
           )
-            .attr("aria-label", "Choose date")
+            .attr("aria-label", dateMessagesOf(h).dateDialog)
             .children(drawCalendar(h, picker)),
         )
     : bottomSheetView(
         h,
-        { label: "Choose date", props: { open: picker.open }, height: "hug" },
+        {
+          label: dateMessagesOf(h).dateDialog,
+          props: { open: picker.open },
+          height: "hug",
+        },
         picker.sheet,
         () => drawCalendar(h, picker),
       );
@@ -567,7 +576,10 @@ const dateInput = <M>(
                 isOff && textInputStyles.inputDisabled,
               ])
                 .attr("id", picker.inputId)
-                .attr("placeholder", options.placeholder ?? "Select a date")
+                .attr(
+                  "placeholder",
+                  options.placeholder ?? dateMessagesOf(h).datePlaceholder,
+                )
                 .attr("aria-label", name)
                 .attr("aria-describedby", describedBy),
               trailing: [

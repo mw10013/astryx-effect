@@ -37,6 +37,7 @@ import * as KitRangeCalendar from "effect/ui/kit/RangeCalendar";
 import type * as View from "effect/ui/View";
 
 import { Button } from "./Button.ts";
+import { dateMessagesOf } from "./dateMessages.ts";
 import { Icon } from "./Icon.ts";
 import {
   elementOf,
@@ -44,7 +45,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { LOCALE } from "./locale.ts";
+import { localeOf } from "./locale.ts";
 import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
 export type CalendarMode = "single" | "range";
@@ -453,6 +454,7 @@ export const drawCalendar = <M>(
   initialFocus?: View.Part<string, []>,
 ) => {
   const { anchor } = calendar;
+  const messages = dateMessagesOf(h);
   const isPreviewing = anchor !== undefined && anchor !== null;
   const hasOutsideDays = look.hasOutsideDays !== false;
   const hasWeekNumbers = look.hasWeekNumbers === true;
@@ -468,7 +470,7 @@ export const drawCalendar = <M>(
   const dayFocus = isAtBound(next) ? opening : undefined;
   const navButton = (element: typeof previous, nav: "prev" | "next") =>
     Button(h, {
-      label: nav === "prev" ? "Previous month" : "Next month",
+      label: nav === "prev" ? messages.previousMonth : messages.nextMonth,
       variant: "ghost",
       isIconOnly: true,
       icon: withStyleX(elementOf(h, "span"), [
@@ -598,7 +600,7 @@ export const drawCalendar = <M>(
                     withStyleX(elementOf(h, "th"), monthGridStyles.weekNumber)
                       .attr("role", "rowheader")
                       .attr("scope", "row")
-                      .children(isoWeek(week).toLocaleString(LOCALE)),
+                      .children(isoWeek(week).toLocaleString(localeOf(h))),
                   ...week.map(dayCell),
                 ),
             ),
@@ -633,7 +635,7 @@ export const drawCalendar = <M>(
 export const Calendar = <M>(h: Html.H<M>, options: CalendarProps<M>) => {
   const grid = {
     firstDayOfWeek: options.props.firstDayOfWeek ?? 0,
-    locale: LOCALE,
+    locale: localeOf(h),
     unavailable: unavailableDays(options.props, options.dateConstraints),
   };
   return options.mode === "range"

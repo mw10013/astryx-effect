@@ -26,5 +26,12 @@ export const showcase: ShowcasePage = {
         "Each month gets only its own rows and days, and weekends can't be picked.",
       file: "CalendarOptions",
     },
+    {
+      id: "locales",
+      title: "French and Arabic",
+      description:
+        "The date picker uses French formatting and labels. In the Arabic calendar, Left moves to the next day.",
+      file: "CalendarLocales",
+    },
   ],
 };

@@ -7,7 +7,7 @@
 import { definePlugin, defineRule } from "vite-plus/lint/plugins";
 
 const LOCALE_FIX =
-  "Pass `LOCALE` from src/locale.ts: the host's locale differs between the server and the browser, so the two would render different text (#95).";
+  "Pass an explicit locale from `localeOf`, `localeIn` or `LOCALE` in src/locale.ts so the server and browser render the same text (#95).";
 
 /** The methods that read the host's locale when no locale is passed, and the index of their locale argument. */
 const LOCALE_METHODS: ReadonlyMap<string, number> = new Map([
@@ -39,25 +39,25 @@ const isIdentifier = (node: Node | undefined, name?: string) =>
   node?.type === "Identifier" &&
   (name === undefined || (node as Identifier).name === name);
 
-const isLocale = (node: Node | undefined) => isIdentifier(node, "LOCALE");
+const isLocale = (node: Node | undefined) =>
+  isIdentifier(node, "LOCALE") ||
+  isIdentifier(node, "locale") ||
+  (node?.type === "CallExpression" &&
+    (isIdentifier((node as CallLike).callee, "localeOf") ||
+      isIdentifier((node as CallLike).callee, "localeIn")));
 
 const member = (node: Node) =>
   node.type === "MemberExpression" && !(node as MemberExpression).computed
     ? (node as MemberExpression)
     : undefined;
 
-/**
- * A port formats and collates in `LOCALE`, never the host's locale (`undefined`)
- * or a locale of its own (`"en"`): `new Intl.Collator(LOCALE, …)`,
- * `a.localeCompare(b, LOCALE)`.
- */
 const locale = defineRule({
   meta: {
     type: "problem",
-    docs: { description: "Format and collate text in LOCALE." },
+    docs: { description: "Format and collate text with an explicit locale." },
     messages: {
-      intl: `\`new Intl.{{name}}\` takes \`LOCALE\` as its first argument. ${LOCALE_FIX}`,
-      method: `\`{{name}}\` takes \`LOCALE\` as its locale argument. ${LOCALE_FIX}`,
+      intl: `\`new Intl.{{name}}\` needs an explicit locale. ${LOCALE_FIX}`,
+      method: `\`{{name}}\` needs an explicit locale. ${LOCALE_FIX}`,
     },
   },
   create: (context) => ({
