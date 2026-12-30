@@ -59,7 +59,7 @@
             DateRangeInput(h, {
               label: "Trip dates",
               width: 280,
-              presets: max
+              presets: boundedMax
                 ? undefined
                 : [
                     {
@@ -76,9 +76,9 @@
                 readOnly: query.has("readonly"),
                 today: day(weekdaysOnly ? "2025-05-20" : "2025-06-20"),
                 ...(weekdaysOnly && { min: day("2025-06-01") }),
-                ...(max && {
+                ...(boundedMax && {
                   min: day("2025-06-01"),
-                  max: day(max),
+                  max: day(boundedMax),
                   months: 1,
                 }),
               },

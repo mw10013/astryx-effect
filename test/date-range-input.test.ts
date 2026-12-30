@@ -63,7 +63,7 @@ describe("DateRangeInput", () => {
       ["2025-06-30", "Friday, June 20, 2025"],
       ["2025-07-31", "Next month"],
     ] as const) {
-      const { field, focusOn } = await open(`?max=${max}`);
+      const { field, focusOn } = await open(`?bounded-max=${max}`);
       await field.press("Enter");
       await focusOn(control);
     }
