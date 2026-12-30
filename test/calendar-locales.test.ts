@@ -72,4 +72,10 @@ it("follows Persian months and constraints while committing UTC range dates", as
     .locator("output")
     .getByText("2026-04-20 – 2026-04-22")
     .waitFor();
+  await calendar.getByRole("button", { name: "ماه قبل" }).click();
+  await start.click();
+  await status.getByText(/تاریخ شروع.*فروردین ۳۱/u).waitFor();
+  await calendar.getByRole("button", { name: "ماه بعد" }).click();
+  await nextMonth.getByRole("button", { name: /اردیبهشت ۲,/u }).click();
+  await status.getByText(/بازهٔ انتخاب‌شده.*فروردین ۳۱.*اردیبهشت ۲/u).waitFor();
 }, 60_000);

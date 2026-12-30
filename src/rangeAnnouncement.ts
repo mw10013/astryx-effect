@@ -19,6 +19,9 @@ const State = Schema.Struct({
   opened: Schema.String,
   anchor: Schema.optional(Notice),
   value: Schema.optional(Notice),
+  picked: Schema.optional(
+    Schema.Struct({ ...Notice.fields, occasion: Schema.Number }),
+  ),
   canceled: Schema.String,
   cleared: Schema.String,
 });
@@ -27,7 +30,15 @@ type State = typeof State.Type;
 const changedMessage = (previous: State | undefined, next: State) => {
   if (next.open === true && previous?.open !== true) return next.opened;
   if (previous === undefined || next.open === false) return undefined;
+  if (
+    next.picked !== undefined &&
+    previous.picked?.occasion !== next.picked.occasion
+  ) {
+    return next.picked.message;
+  }
   if (previous.value?.key !== next.value?.key) {
+    if (next.value !== undefined && next.value.key === next.picked?.key)
+      return undefined;
     return next.value?.message ?? next.cleared;
   }
   if (previous.anchor?.key !== next.anchor?.key) {
@@ -46,6 +57,9 @@ const SpeakRange = Mount.make(
         Stream.mapAccum(
           (): State | undefined => undefined,
           (previous, next) => {
+            if (previous?.open === true && next.open === false) {
+              return [next, [undefined]];
+            }
             const message = changedMessage(previous, next);
             return [next, message === undefined ? [] : [message]];
           },
@@ -54,18 +68,25 @@ const SpeakRange = Mount.make(
     ),
 );
 
+interface Dates {
+  readonly start: DateTime.DateTime;
+  readonly end: DateTime.DateTime;
+}
+
 export const RangeAnnouncement = <M>(
   h: Html.H<M>,
   {
     open,
     anchor = null,
     value = null,
+    picked = null,
     calendar = "gregory",
   }: {
     readonly open?: boolean | undefined;
     readonly anchor?: DateTime.DateTime | null | undefined;
-    readonly value?:
-      | { readonly start: DateTime.DateTime; readonly end: DateTime.DateTime }
+    readonly value?: Dates | null | undefined;
+    readonly picked?:
+      | (Dates & { readonly occasion: number })
       | null
       | undefined;
     readonly calendar?: "gregory" | "persian" | undefined;
@@ -77,18 +98,20 @@ export const RangeAnnouncement = <M>(
     dateStyle: "full",
     timeZone: "UTC",
   });
-  const range =
-    value === null
-      ? undefined
-      : DateTime.isGreaterThan(value.start, value.end)
-        ? {
-            start: DateTime.removeTime(value.end),
-            end: DateTime.removeTime(value.start),
-          }
-        : {
-            start: DateTime.removeTime(value.start),
-            end: DateTime.removeTime(value.end),
-          };
+  const selectionNotice = (dates: Dates) => {
+    const first = DateTime.removeTime(dates.start);
+    const last = DateTime.removeTime(dates.end);
+    const ordered = DateTime.isGreaterThan(first, last)
+      ? ([last, first] as const)
+      : ([first, last] as const);
+    const [start, end] = ordered;
+    return {
+      key: `${DateTime.formatIsoDateUtc(start)}/${DateTime.formatIsoDateUtc(end)}`,
+      message: messages.rangeSelected
+        .replace("{start}", DateTime.formatIntl(start, format))
+        .replace("{end}", DateTime.formatIntl(end, format)),
+    };
+  };
   return VisuallyHidden(h)
     .attrs({ role: "status", "aria-atomic": "true" })
     .onMount(
@@ -105,15 +128,11 @@ export const RangeAnnouncement = <M>(
                   DateTime.formatIntl(anchor, format),
                 ),
               },
-        value:
-          range === undefined
+        value: value === null ? undefined : selectionNotice(value),
+        picked:
+          picked === null
             ? undefined
-            : {
-                key: `${DateTime.formatIsoDateUtc(range.start)}/${DateTime.formatIsoDateUtc(range.end)}`,
-                message: messages.rangeSelected
-                  .replace("{start}", DateTime.formatIntl(range.start, format))
-                  .replace("{end}", DateTime.formatIntl(range.end, format)),
-              },
+            : { ...selectionNotice(picked), occasion: picked.occasion },
         canceled: messages.rangeCanceled,
         cleared: messages.rangeCleared,
       }),

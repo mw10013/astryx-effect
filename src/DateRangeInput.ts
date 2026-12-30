@@ -267,6 +267,9 @@ const HeldDateRangeInput = Html.component({
     open: Schema.Boolean,
     month: Schema.DateTimeUtc,
     opens: Schema.Number,
+    picked: Schema.NullOr(
+      Schema.Struct({ ...Range.fields, occasion: Schema.Number }),
+    ),
   }),
   message: DateRangeInputMessage,
   events: DateRangeInputEvents,
@@ -276,12 +279,21 @@ const HeldDateRangeInput = Html.component({
   },
   restore: false,
 }).make({
-  init: ({ props }) => ({ open: false, month: openingMonth(props), opens: 0 }),
+  init: ({ props }) => ({
+    open: false,
+    month: openingMonth(props),
+    opens: 0,
+    picked: null,
+  }),
   update: {
     PickedDateRangeInput: ($, { range }) => {
-      const next = $.evolve({ open: false }).emit(
-        DateRangeInputEvents.Picked({ range }),
-      );
+      const next = $.evolve({
+        open: false,
+        picked: (previous) => ({
+          ...range,
+          occasion: (previous?.occasion ?? 0) + 1,
+        }),
+      }).emit(DateRangeInputEvents.Picked({ range }));
       return $.props.tracksPresentation
         ? next.send(PresentationKey, presentationOpenChanged(false))
         : next;
@@ -355,6 +367,7 @@ const HeldDateRangeInput = Html.component({
             parts: (calendar) => ({
               ...popover,
               open: model.open,
+              picked: model.picked,
               sheet,
               close: sheet?.close ?? popover.close,
               trigger:
@@ -711,7 +724,7 @@ const dateRangeInput = <M>(
                   Spinner(h, { size: "sm" }).attr("aria-hidden", "true"),
                 attachedStatusIcon(h, status, isAttached),
               ),
-            RangeAnnouncement(h, { value: props.value }),
+            RangeAnnouncement(h, { value: props.value, picked: field.picked }),
             field.sheet === undefined
               ? field.portal(elementOf(h, "div"))?.children(
                   field
