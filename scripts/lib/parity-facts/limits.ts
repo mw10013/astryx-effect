@@ -10,6 +10,8 @@ export const LIMITS = {
   stroke: 0.5,
   /** In px. */
   fontSize: 0.25,
+  /** Each length in a stroke's dash pattern, in px. */
+  dash: 0.3,
   /** A pixel's slack on flat color, in levels of 255, in the picture check. */
   patchLevels: 8,
   /** Its extra slack, as a share of the color range of the 3×3 pixels around it. */
