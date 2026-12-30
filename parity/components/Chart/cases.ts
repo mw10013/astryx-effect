@@ -584,7 +584,6 @@ export const cases: readonly Case[] = [
       tooltip: { series: [line("cost")] },
     }),
     state: { pointer: { x: 190, y: 150 }, opensPopover: true },
-    expectedDiff: WHOLE_PIXEL_POPUP,
   },
   ...[600, 577].map((width) => ({
     id: `chart-tooltip-line-${String(width)}`,
