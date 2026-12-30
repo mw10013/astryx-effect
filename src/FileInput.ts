@@ -8,8 +8,7 @@
  * `effect/ui/kit/Field` document it. The drop target and the trigger are one
  * button, stretched over the box, with the clear button beside it.
  *
- * Left out: the announcements Astryx makes on a pick and while busy; the
- * "Clear" tooltip on the clear button; `statusVariant: 'tooltip'`, which hides the status message
+ * Left out: the "Clear" tooltip on the clear button; `statusVariant: 'tooltip'`, which hides the status message
  * behind hover and focus (#146); Astryx's own rejection messages, which are
  * the caller's to word.
  */
@@ -36,6 +35,7 @@ import * as KitFileDrop from "effect/ui/kit/FileDrop";
 import * as Mount from "effect/ui/Mount";
 import type * as View from "effect/ui/View";
 
+import { Announcement } from "./Announcement.ts";
 import { clearButton } from "./clearButton.ts";
 import { makeClearFocus } from "./clearFocus.ts";
 import {
@@ -426,6 +426,16 @@ export const FileInput = <M>(h: Html.H<M>, props: FileInputProps<M>) => {
   const names = props.fileNames ?? files.map((file) => file.name);
   const hasFiles = names.length > 0;
   const fileNames = names.join(", ");
+  const message =
+    props.props.invalid || props.error !== undefined
+      ? undefined
+      : hasFiles
+        ? names.length === 1
+          ? `1 file selected: ${fileNames}`
+          : `${String(names.length)} files selected`
+        : isLoading
+          ? "Loading"
+          : undefined;
   const placeholder =
     props.placeholder ??
     (props.props.multiple === true ? "Choose files" : "Choose file");
@@ -548,6 +558,7 @@ export const FileInput = <M>(h: Html.H<M>, props: FileInputProps<M>) => {
                   .attr("aria-describedby", describedBy)
                   .children(...content),
                 clear,
+                Announcement(h, { message }),
                 props.props.name &&
                   h.input
                     .attrs({

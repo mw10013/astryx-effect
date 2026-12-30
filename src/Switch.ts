@@ -8,7 +8,7 @@
  * `effect/ui/kit/Field` document it.
  *
  * Left out: the touch presentation (the lifted thumb that a finger drags, the
- * cross-fade, the 44 px hit area); the announcement when loading starts.
+ * cross-fade, the 44 px hit area).
  */
 
 import {
@@ -25,6 +25,7 @@ import type * as Html from "effect/ui/html/Html";
 import * as Field from "effect/ui/kit/Field";
 import * as KitSwitch from "effect/ui/kit/Switch";
 
+import { Announcement } from "./Announcement.ts";
 import {
   disabledHelp,
   fieldLabel,
@@ -412,7 +413,10 @@ export const Switch = <M>(h: Html.H<M>, props: SwitchProps<M>) => {
                   isOn ? thumbOnSizeStyles[size] : thumbOffSizeStyles[size],
                   isOn ? styles.thumbOn : styles.thumbOff,
                 ],
-              ).children(isLoading && Spinner(h, { size: "sm" })),
+              ).children(
+                isLoading &&
+                  Spinner(h, { size: "sm" }).attr("aria-hidden", "true"),
+              ),
             ),
       });
       const control = withStyleX(
@@ -455,6 +459,7 @@ export const Switch = <M>(h: Html.H<M>, props: SwitchProps<M>) => {
           ),
           box,
           help.tooltip,
+          Announcement(h, { message: isLoading ? "Loading" : undefined }),
         );
     },
   });

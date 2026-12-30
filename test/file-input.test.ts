@@ -112,6 +112,8 @@ describe("FileInput", () => {
     await page.goto("/");
     const zone = page.locator(".astryx-file-input").first();
     await zone.getByText("Choose files").waitFor();
+    const region = zone.getByRole("status");
+    assert.equal(await region.textContent(), "");
 
     const [chooser] = await Promise.all([
       page.waitForEvent("filechooser"),
@@ -131,6 +133,7 @@ describe("FileInput", () => {
       },
     ]);
     await zone.getByText("a.pdf, b.pdf").waitFor();
+    await region.getByText("2 files selected", { exact: true }).waitFor();
     assert.strictEqual(
       await page
         .getByRole("button", { name: "Documents, a.pdf, b.pdf" })
@@ -152,7 +155,8 @@ describe("FileInput", () => {
     await drag(page, ["c.pdf"], false);
     await zone.getByText("Drop files here").waitFor();
     await drag(page, ["c.pdf"], true);
-    await zone.getByText("c.pdf").waitFor();
+    await zone.getByText("c.pdf", { exact: true }).waitFor();
+    await region.getByText("1 file selected: c.pdf", { exact: true }).waitFor();
 
     // A file `accept` refuses marks the field invalid with the message.
     await drag(page, ["notes.txt"], true);

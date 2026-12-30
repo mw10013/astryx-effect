@@ -13,6 +13,7 @@
       import * as Html from "effect/ui/html/Html";
 
       import { CodeBlock } from "#astryx-effect/CodeBlock.ts";
+      import { CodeBlockCopy } from "#site/showcase/code-block/examples/CodeBlockCopy.ts";
 
       import { mount } from "../mount.ts";
 
@@ -54,7 +55,7 @@
             }),
           ),
       });
-      mount(Fixture);
+      mount(location.search === "?copy" ? CodeBlockCopy : Fixture);
     </script>
   </body>
 </html>
