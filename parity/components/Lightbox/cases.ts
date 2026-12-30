@@ -1,5 +1,5 @@
 import type { LightboxMedia } from "#astryx-effect/Lightbox.ts";
-import type { Case, ExpectedDiff } from "#parity/cases.ts";
+import type { Case } from "#parity/cases.ts";
 
 /**
  * A lightbox opened from its "Open lightbox" button. Parity's modal cases are
@@ -60,21 +60,6 @@ const open = (focus: string) =>
     focusInside: focus,
   }) as const;
 
-const NO_MORE_LINK = {
-  reason:
-    'The port leaves out the caption\'s "more" link, so a caption past two lines ends in an ellipsis alone',
-  differences: {
-    darwin: [
-      'text "band\'s two lines. A caption long enough ": words, "band\'s two lines. A caption long enough to pass the band\'s two lines. A caption long" in the port',
-      'text "more": only Astryx draws it',
-    ],
-    linux: [
-      'text "band\'s two lines. A caption long enough ": words, "band\'s two lines. A caption long enough to pass the band\'s two lines. A caption long enough" in the port',
-      'text "more": only Astryx draws it',
-    ],
-  },
-} as const satisfies ExpectedDiff;
-
 const lightbox = (id: string, props: LightboxProps, focus: string): Case => ({
   id,
   width: BOX_WIDTH,
@@ -90,14 +75,16 @@ export const cases: readonly Case[] = [
     { media: { ...LANDSCAPE, caption: CAPTION } },
     "Close",
   ),
-  {
-    ...lightbox(
-      "lightbox-caption-long",
-      { media: { ...LANDSCAPE, caption: LONG_CAPTION } },
-      "Close",
-    ),
-    expectedDiff: NO_MORE_LINK,
-  },
+  lightbox(
+    "lightbox-caption-long",
+    { media: { ...LANDSCAPE, caption: LONG_CAPTION } },
+    "Close",
+  ),
+  lightbox(
+    "lightbox-caption-more-focus",
+    { media: { ...LANDSCAPE, caption: LONG_CAPTION } },
+    "more",
+  ),
   // The first item: Previous is disabled, so Next takes the focus.
   lightbox("lightbox-gallery-first", { media: GALLERY, index: 0 }, "Next"),
   lightbox(

@@ -10,7 +10,12 @@ import { DESERT, DUSK, MEADOW } from "./pictures.ts";
 const PHOTOS: readonly LightboxMedia[] = [
   { src: DUSK, alt: "A dark hill at dusk", caption: "Dusk over the ridge" },
   { src: MEADOW, alt: "A green hill" },
-  { src: DESERT, alt: "A red dune", caption: "The dunes at noon" },
+  {
+    src: DESERT,
+    alt: "A red dune",
+    caption:
+      "The dunes at noon. A thin line of footprints crosses the ridge from the left, then disappears behind the crest. By late afternoon the wind will have covered the tracks and moved the ridge a little farther east.",
+  },
 ];
 
 const LightboxGalleryMessage = UiSchema.TaggedEnum({

@@ -12,8 +12,7 @@
  * Left out: a zoomed photo's coast and its give past an edge, and paging from
  * that edge; the pager's slide between photos and the
  * neighbours drawn beside the current one; the drag down to close on touch;
- * the caption's "more" link, so a caption stops at two lines; the arrow keys'
- * mirroring under right-to-left.
+ * the arrow keys' mirroring under right-to-left.
  */
 
 import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
@@ -29,11 +28,13 @@ import {
 } from "@astryxdesign/core/theme/tokens.stylex";
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import * as stylex from "@stylexjs/stylex";
+import * as Schema from "effect/Schema";
 import * as Component from "effect/ui/Component";
-import type * as Html from "effect/ui/html/Html";
+import * as Html from "effect/ui/html/Html";
 import * as KitDialog from "effect/ui/kit/Dialog";
 import * as Swipe from "effect/ui/kit/Swipe";
 import * as Mount from "effect/ui/Mount";
+import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
 import type { ButtonBehaviorProps } from "./Button.ts";
@@ -47,8 +48,9 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { LightboxZoom, type ZoomTransform } from "./lightboxZoom.ts";
+import { linkButton } from "./Link.ts";
 import { mediaSurface } from "./mediaSurface.ts";
-import { Text } from "./Text.ts";
+import { Text, TrackTruncation } from "./Text.ts";
 import { VisuallyHidden } from "./VisuallyHidden.ts";
 
 export type LightboxMediaType = "image" | "video";
@@ -178,6 +180,34 @@ const styles = stylex.create({
     display: "flex",
     minWidth: 0,
     maxWidth: "100%",
+  },
+  captionOpen: {
+    position: "absolute",
+    insetInline: 0,
+    insetBlockEnd: 0,
+    justifyContent: "center",
+    maxWidth: "none",
+    paddingBlockEnd: `calc(${spacingVars["--spacing-3"]} + env(safe-area-inset-bottom, 0px))`,
+    backgroundColor: CAPTION_BACKING,
+  },
+  captionTextOpen: {
+    maxBlockSize: `calc(60dvh - ${spacingVars["--spacing-3"]} - env(safe-area-inset-bottom, 0px))`,
+    overflowY: "auto",
+    touchAction: "pan-y pinch-zoom",
+    paddingInlineEnd: `calc(${spacingVars["--spacing-3"]} + 4ch + ${spacingVars["--spacing-1"]})`,
+  },
+  captionTogglePlace: {
+    float: { default: "right", ':is([dir="rtl"] *)': "left" },
+    marginInlineStart: spacingVars["--spacing-1"],
+    visibility: "hidden",
+    blockSize: "2lh",
+    shapeOutside: "inset(calc(100% - 1lh + 0.5px) 0 0 0)",
+    "::before": { content: '"more"' },
+  },
+  captionToggle: {
+    position: "absolute",
+    insetInlineEnd: spacingVars["--spacing-3"],
+    insetBlockEnd: 0,
   },
   captionBody: {
     position: "relative",
@@ -312,6 +342,94 @@ const VIEWER_LABEL = "Media viewer";
 const ZOOM_LABEL = "Zoom";
 const ZOOMED_IN = "Zoomed in, use arrow keys to pan";
 const ZOOMED_OUT = "Zoomed out";
+
+const CaptionMessage = UiSchema.TaggedEnum({
+  Measured: { cut: Schema.Boolean },
+  Toggled: {},
+  Reset: {},
+});
+
+const Caption = Html.component({
+  name: "AstryxLightboxCaption",
+  props: Schema.Struct({
+    text: Schema.String,
+    id: Schema.String,
+    open: Schema.Boolean,
+  }),
+  model: Schema.Struct({ cut: Schema.Boolean, expanded: Schema.Boolean }),
+  message: CaptionMessage,
+  restore: false,
+}).make({
+  init: () => ({ cut: false, expanded: false }),
+  onPropsChange: () => CaptionMessage.Reset(),
+  update: {
+    Reset: ($) => $.evolve({ expanded: false }),
+    Measured: ($, { cut }) => ($.model.expanded ? $.model : $.evolve({ cut })),
+    Toggled: ($) => $.evolve({ expanded: !$.model.expanded }),
+  },
+  view: (h, { cut, expanded }) => {
+    const id = h.id("full-caption");
+    return withStyleX(elementOf(h, "div"), [
+      styles.captionBand,
+      expanded && styles.captionBandBare,
+    ]).children(
+      withStyleX(elementOf(h, "div"), [
+        styles.captionInBand,
+        expanded && styles.captionOpen,
+      ])
+        .attr("id", id)
+        .attr("data-lightbox-caption", "")
+        .children(
+          withStyleX(elementOf(h, "div"), styles.captionBody).children(
+            Text(h, {
+              as: "div",
+              type: "body",
+              maxLines: expanded ? 0 : 2,
+              hasTruncateTooltip: false,
+              xstyle: [
+                styles.caption,
+                styles.captionClamped,
+                expanded && styles.captionTextOpen,
+              ],
+            })
+              .attr("id", h.props.id)
+              .onMount(
+                TrackTruncation().pipe(
+                  Mount.map((value) => CaptionMessage.Measured({ cut: value })),
+                ),
+              )
+              .children(
+                h.div(
+                  cut &&
+                    !expanded &&
+                    withStyleX(
+                      elementOf(h, "span"),
+                      styles.captionTogglePlace,
+                    ).attr("aria-hidden", "true"),
+                  h.props.text,
+                ),
+              ),
+            cut &&
+              linkButton(
+                h,
+                elementOf(h, "button")
+                  .attr("type", "button")
+                  .attr("aria-expanded", expanded ? "true" : "false")
+                  .attr("aria-controls", id)
+                  .on("click", () => CaptionMessage.Toggled()),
+                {
+                  color: "inherit",
+                  type: "inherit",
+                  hasUnderline: true,
+                  xstyle: styles.captionToggle,
+                },
+                expanded ? "less" : "more",
+              ),
+          ),
+        ),
+    );
+  },
+});
 
 type ZoomParts<M> = Parameters<
   NonNullable<Parameters<typeof LightboxZoom<M>>[1]["view"]>
@@ -470,6 +588,7 @@ export const Lightbox = <M>(h: Html.H<M>, props: LightboxProps<M>) => {
           item.caption === undefined || item.caption === ""
             ? undefined
             : item.caption;
+        const captionId = h.id("lightbox-caption", props.key);
         const isZoomed = zoom?.isZoomed === true;
         const photoZoom = isZoomable ? zoom : undefined;
         const box = withStyleX(elementOf(h, "div"), [
@@ -492,6 +611,10 @@ export const Lightbox = <M>(h: Html.H<M>, props: LightboxProps<M>) => {
                 props.xstyle,
               ],
             ),
+          )
+          .attr(
+            "aria-describedby",
+            caption === undefined ? undefined : captionId,
           )
           .attr("aria-label", item.alt === "" ? VIEWER_LABEL : item.alt)
           .on("keydown", (key) => (isZoomed ? undefined : onKey(key)), {
@@ -535,35 +658,19 @@ export const Lightbox = <M>(h: Html.H<M>, props: LightboxProps<M>) => {
                               media(item, photoZoom),
                             ),
                             hasCaptionBand &&
-                              withStyleX(elementOf(h, "div"), [
-                                styles.captionBand,
-                                caption === undefined && styles.captionBandBare,
-                              ]).children(
-                                caption !== undefined &&
-                                  withStyleX(
-                                    elementOf(h, "div"),
-                                    styles.captionInBand,
-                                  ).children(
-                                    withStyleX(
-                                      elementOf(h, "div"),
-                                      styles.captionBody,
-                                    ).children(
-                                      dialog
-                                        .description(
-                                          Text(h, {
-                                            as: "p",
-                                            type: "body",
-                                            maxLines: 2,
-                                            xstyle: [
-                                              styles.caption,
-                                              styles.captionClamped,
-                                            ],
-                                          }),
-                                        )
-                                        .children(caption),
-                                    ),
-                                  ),
-                              ),
+                              (caption === undefined
+                                ? withStyleX(elementOf(h, "div"), [
+                                    styles.captionBand,
+                                    styles.captionBandBare,
+                                  ])
+                                : Caption(h, {
+                                    key: String(index),
+                                    props: {
+                                      text: caption,
+                                      id: captionId,
+                                      open: props.props.open,
+                                    },
+                                  })),
                           ),
                         zoom !== undefined &&
                           withStyleX(zoom.button(elementOf(h, "button")), [
