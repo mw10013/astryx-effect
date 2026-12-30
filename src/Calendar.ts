@@ -44,7 +44,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { LOCALE, localeOf } from "./locale.ts";
+import { calendarOf, LOCALE, localeOf } from "./locale.ts";
 import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
 export type CalendarMode = "single" | "range";
@@ -639,12 +639,18 @@ export const drawCalendar = <M>(
  * month.
  */
 export const Calendar = <M>(h: Html.H<M>, options: CalendarProps<M>) => {
+  const calendar =
+    options.props.calendar ??
+    (calendarOf(h) === "persian" ? "persian" : "gregory");
   const grid = {
+    calendar,
     firstDayOfWeek:
-      options.props.firstDayOfWeek ??
-      (options.props.calendar === "persian" ? undefined : 0),
+      options.props.firstDayOfWeek ?? (calendar === "persian" ? undefined : 0),
     locale: localeOf(h),
-    unavailable: unavailableDays(options.props, options.dateConstraints),
+    unavailable: unavailableDays(
+      { ...options.props, calendar },
+      options.dateConstraints,
+    ),
   };
   return options.mode === "range"
     ? KitRangeCalendar.RangeCalendar(h, {

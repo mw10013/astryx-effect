@@ -40,5 +40,12 @@ export const showcase: ShowcasePage = {
         "tooltipEntries puts its rows in the hover card, on any format: one instant in several zones and formats, each row copyable with isCopyable. A linked timestamp opens it from the link.",
       file: "TimestampHoverCard",
     },
+    {
+      id: "locales",
+      title: "French and Persian",
+      description:
+        "The French timestamp shows relative time. In the Persian scope, the display date uses the Persian calendar and system_date keeps its ISO form.",
+      file: "TimestampLocales",
+    },
   ],
 };

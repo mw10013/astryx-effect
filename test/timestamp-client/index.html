@@ -14,6 +14,8 @@
 
       import "@astryxdesign/core/reset.css";
       import "@astryxdesign/core/astryx.css";
+      import { TimestampLocales } from "#site/showcase/timestamp/examples/TimestampLocales.ts";
+
       import { Button } from "../../src/Button.ts";
       import { Timestamp } from "../../src/Timestamp.ts";
       import { mount } from "../mount.ts";
@@ -31,14 +33,16 @@
         view: (h) =>
           h.div.attr("style", "padding: 120px 40px").children(
             Button(h, { label: "Before" }),
-            h.p(
-              "Edited ",
-              Timestamp(h, {
-                value: VALUE,
-                format: "relative",
-                now: DateTime.add(DateTime.makeUnsafe(VALUE), { hours: 2 }),
-              }),
-            ),
+            location.search === "?locales"
+              ? TimestampLocales(h)
+              : h.p(
+                  "Edited ",
+                  Timestamp(h, {
+                    value: VALUE,
+                    format: "relative",
+                    now: DateTime.add(DateTime.makeUnsafe(VALUE), { hours: 2 }),
+                  }),
+                ),
           ),
       });
       mount(Timestamps);

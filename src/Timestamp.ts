@@ -6,7 +6,8 @@
  * `Timestamp/tooltipEntries.ts`: an instant written as text in a `Text`, a
  * `<time>` with an ISO `datetime`, inside a link when `href` is set. The
  * formats, the option bags and the styles are copied, since Astryx keeps
- * them private. Text is formatted in `LOCALE`, in the Gregorian calendar.
+ * them private. Relative text uses the scoped locale. Localized dates also
+ * use the scoped calendar. The system and epoch formats have fixed shapes.
  *
  * A relative format, and `auto`, count from a reference instant. `now` gives
  * it. Without `now`, as in Astryx, the page first shows the full date and
@@ -37,9 +38,8 @@
  * millisecond delays stay, as does its opening only on focus that shows a
  * ring; Astryx's 1.5 seconds
  * of copied feedback, where `CopyCode` keeps two. The pause of a live
- * refresh while the time names the focused control; calendars other than
- * Gregorian; the check that `href` is a safe URL, which `Link` leaves out
- * too.
+ * refresh while the time names the focused control; the check that `href`
+ * is a safe URL, which `Link` leaves out too.
  */
 
 import {
@@ -76,7 +76,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { LOCALE } from "./locale.ts";
+import { calendarOf, directionFor, localeOf } from "./locale.ts";
 import { scopeReads } from "./scope.ts";
 import {
   Text,
@@ -253,12 +253,18 @@ interface ZoneOptions {
   readonly timeZone?: string | undefined;
   readonly isTimezoneShown?: boolean | undefined;
   readonly timeZoneName?: "short" | "long" | undefined;
+  readonly calendar?: Intl.DateTimeFormatOptions["calendar"];
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
+const isSystemFormat = (format: TimestampFormat | InstantFormat) =>
+  format.startsWith("system_") || format === "unix_seconds";
+const textDirection = (h: object, format: TimestampFormat | InstantFormat) =>
+  isSystemFormat(format) ? "ltr" : directionFor(localeOf(h));
 
 /** Astryx's `formatInstant`: one instant in one fixed format. */
 const formatInstant = (
+  h: object,
   instant: DateTime.Utc,
   format: InstantFormat,
   zone: ZoneOptions,
@@ -289,8 +295,9 @@ const formatInstant = (
       : zone.isTimezoneShown === true && NAMES_ZONE.has(format)
         ? "short"
         : undefined;
-  return new Intl.DateTimeFormat(LOCALE, {
+  return new Intl.DateTimeFormat(localeOf(h), {
     ...INSTANT_OPTIONS[format as keyof typeof INSTANT_OPTIONS],
+    calendar: zone.calendar ?? calendarOf(h),
     timeZone: zone.timeZone,
     timeZoneName,
   }).format(DateTime.toDate(instant));
@@ -327,6 +334,7 @@ const monthsBetween = (a: DateTime.Utc, b: DateTime.Utc) => {
 
 /** Astryx's `formatRelativeTime`: "2 hours ago" (`long`) or "2h ago" (`narrow`). */
 const formatRelative = (
+  h: object,
   instant: DateTime.Utc,
   now: DateTime.Utc,
   style: "long" | "narrow",
@@ -338,7 +346,7 @@ const formatRelative = (
     unit: Intl.RelativeTimeFormatUnit,
     numeric: "always" | "auto" = "always",
   ) =>
-    new Intl.RelativeTimeFormat(LOCALE, { numeric, style }).format(
+    new Intl.RelativeTimeFormat(localeOf(h), { numeric, style }).format(
       diff < 0 ? count : -count,
       unit,
     );
@@ -381,8 +389,12 @@ const resolveZone = (timezoneID: string | undefined): string | undefined =>
       );
 
 /** The long name of the zone an instant is written in, "Coordinated Universal Time". */
-const zoneName = (instant: DateTime.Utc, timeZone: string | undefined) =>
-  new Intl.DateTimeFormat(LOCALE, { timeZoneName: "long", timeZone })
+const zoneName = (
+  h: object,
+  instant: DateTime.Utc,
+  timeZone: string | undefined,
+) =>
+  new Intl.DateTimeFormat(localeOf(h), { timeZoneName: "long", timeZone })
     .formatToParts(DateTime.toDate(instant))
     .find((part) => part.type === "timeZoneName")?.value ?? "";
 
@@ -401,6 +413,7 @@ export interface TimestampTooltipEntry {
 interface CardLine {
   readonly label: string | undefined;
   readonly value: string;
+  readonly direction: "ltr" | "rtl";
   /** Names a row without a label, out of sight. */
   readonly zoneName: string;
   readonly isCopyable: boolean;
@@ -411,6 +424,7 @@ interface CardLine {
  * when the card shows several zones or the entry names one.
  */
 const cardLines = (
+  h: object,
   instant: DateTime.Utc,
   entries: readonly TimestampTooltipEntry[] | undefined,
   timezoneID: string | undefined,
@@ -419,8 +433,9 @@ const cardLines = (
     return [
       {
         label: undefined,
-        value: formatInstant(instant, "full", {}),
-        zoneName: zoneName(instant, undefined),
+        value: formatInstant(h, instant, "full", {}),
+        direction: textDirection(h, "full"),
+        zoneName: zoneName(h, instant, undefined),
         isCopyable: true,
       },
     ];
@@ -436,13 +451,15 @@ const cardLines = (
   );
   return entries.map((entry, index) => {
     const timeZone = zones[index];
+    const format = entry.format ?? "full";
     return {
       label: entry.label,
-      value: formatInstant(instant, entry.format ?? "full", {
+      value: formatInstant(h, instant, format, {
         timeZone,
         isTimezoneShown: keys.size > 1 || timeZone !== undefined,
       }),
-      zoneName: zoneName(instant, timeZone),
+      direction: textDirection(h, format),
+      zoneName: zoneName(h, instant, timeZone),
       isCopyable: entry.isCopyable === true,
     };
   });
@@ -481,6 +498,7 @@ interface Written {
 }
 
 const write = (
+  h: object,
   instant: DateTime.Utc,
   props: TimestampProps,
   now: Option.Option<DateTime.Utc>,
@@ -493,16 +511,17 @@ const write = (
     props.autoThreshold ?? DEFAULT_AUTO_THRESHOLD,
   );
   if (!isRelative(format)) {
-    // Until the clock is read, the date and time in UTC, with its zone.
+    // Until the clock is read, the Gregorian date and time in UTC.
     const isPending = Option.isNone(diff) && countsFromNow(requested);
     return {
       format,
       label: undefined,
       text: formatInstant(
+        h,
         instant,
         format,
         isPending
-          ? { timeZone: "UTC", isTimezoneShown: true }
+          ? { calendar: "gregory", timeZone: "UTC", isTimezoneShown: true }
           : {
               timeZone: resolveZone(props.timezoneID),
               isTimezoneShown: props.isTimezoneShown,
@@ -511,12 +530,13 @@ const write = (
     };
   }
   const text = formatRelative(
+    h,
     instant,
     Option.getOrElse(now, () => instant),
     format === "relative" ? "long" : "narrow",
   );
   // The spoken name spells the zone out, in the reader's own zone.
-  const date = formatInstant(instant, "full", { timeZoneName: "long" });
+  const date = formatInstant(h, instant, "full", { timeZoneName: "long" });
   return { format, text, label: `${text}, ${date}` };
 };
 
@@ -738,7 +758,7 @@ const cardContent = <M>(
         : cardStyles.valueOnly,
   ]).children(
     ...lines.map((line, row) => {
-      const value = h.span(line.value).attr("dir", "ltr");
+      const value = h.span(line.value).attr("dir", line.direction);
       const hiddenName = VisuallyHidden(h).children(line.zoneName);
       return withStyleX(elementOf(h, "div"), cardStyles.row).children(
         hasLabels
@@ -786,7 +806,7 @@ const draw = <M>(
   const now = Option.orElse(Option.fromNullishOr(props.now), () =>
     Option.flatMap(held, (parts) => parts.now),
   );
-  const written = write(instant, props, now);
+  const written = write(h, instant, props, now);
   const entries =
     props.tooltipEntries !== undefined && props.tooltipEntries.length > 0
       ? props.tooltipEntries
@@ -800,7 +820,7 @@ const draw = <M>(
   const time = withStyleX(elementOf(h, "time"), styles.time)
     .attr("datetime", DateTime.formatIso(instant))
     .attr("aria-label", written.label)
-    .attr("dir", "ltr")
+    .attr("dir", textDirection(h, written.format))
     .children(written.text);
   const link =
     props.href === undefined
@@ -844,7 +864,11 @@ const draw = <M>(
         hoverCardSurface(
           h,
           parts.card,
-          cardContent(h, parts, cardLines(instant, entries, props.timezoneID)),
+          cardContent(
+            h,
+            parts,
+            cardLines(h, instant, entries, props.timezoneID),
+          ),
         ),
       ),
   });
