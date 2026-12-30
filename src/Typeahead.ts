@@ -517,6 +517,7 @@ export const typeaheadPopup = <M>(
     "emptySearchText" | "renderItem" | "menu"
   > & {
     readonly size: TypeaheadSize;
+    readonly inline?: boolean | undefined;
     /** Pixels; the list is never narrower than the field. */
     readonly menuWidth?: number | undefined;
   },
@@ -608,6 +609,8 @@ export const typeaheadPopup = <M>(
         count === 0 && emptyText !== undefined && baseStyles.emptyState,
       ).children(emptyText),
     );
+  if (options.inline === true)
+    return h.div(options.menu?.header, list, options.menu?.footer);
   return combobox
     .positioner(
       withStyleX(elementOf(h, "div").key("popup"), [

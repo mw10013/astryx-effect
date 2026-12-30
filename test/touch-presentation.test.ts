@@ -169,6 +169,53 @@ describe("Touch presentation", () => {
     );
   }, 30_000);
 
+  it("keeps picked choices and tokens with their fields after using phone sheets", async () => {
+    const page = await newPage({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+    });
+    page.setDefaultTimeout(6000);
+    await page.goto("/");
+    const chooser = page.getByRole("button", { name: "Choices", exact: true });
+    await chooser.tap();
+    const choices = page.getByRole("dialog", { name: "Choices", exact: true });
+    await choices.getByRole("checkbox", { name: "Pear" }).check();
+    await page.keyboard.press("Escape");
+    await choices.waitFor({ state: "hidden" });
+
+    const tokenizer = page.getByRole("button", { name: "Tokens", exact: true });
+    await tokenizer.tap();
+    const tokens = page.getByRole("dialog", { name: "Tokens", exact: true });
+    await tokens.getByRole("combobox").fill("Pea");
+    await tokens.getByRole("option", { name: "Pear" }).tap();
+    await page.keyboard.press("Escape");
+    await tokens.waitFor({ state: "hidden" });
+    assert.deepEqual(
+      await page.locator("form").evaluate((form: HTMLFormElement) => ({
+        choices: new FormData(form).getAll("choices"),
+        tokens: new FormData(form).getAll("tokens"),
+      })),
+      { choices: ["apple", "pear"], tokens: ["apple", "pear"] },
+    );
+    await page.getByRole("button", { name: /Remove Pear/u }).waitFor();
+  }, 30_000);
+
+  it("filters a searchable multi-selector inside its sheet", async () => {
+    const page = await newPage({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+    });
+    page.setDefaultTimeout(6000);
+    await page.goto("/?search-choices");
+    await page.getByRole("button", { name: "Choices", exact: true }).tap();
+    const dialog = page.getByRole("dialog", { name: "Choices", exact: true });
+    await dialog.getByRole("combobox").fill("Pea");
+    await dialog
+      .getByRole("option", { name: "Apple", exact: true })
+      .waitFor({ state: "hidden" });
+    await dialog.getByRole("option", { name: "Pear", exact: true }).tap();
+  }, 30_000);
+
   it("keeps the anchored surfaces at 390px with a mouse", async () => {
     const page = await newPage({ viewport: { width: 390, height: 844 } });
     await page.goto("/");

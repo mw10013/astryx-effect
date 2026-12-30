@@ -5,8 +5,10 @@ import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { DropdownMenu } from "#astryx-effect/DropdownMenu.ts";
+import { MultiSelector } from "#astryx-effect/MultiSelector.ts";
 import { Popover } from "#astryx-effect/Popover.ts";
 import { Selector } from "#astryx-effect/Selector.ts";
+import { Tokenizer } from "#astryx-effect/Tokenizer.ts";
 import { mount } from "#test/mount.ts";
 
 const Message = UiSchema.TaggedEnum({
@@ -16,6 +18,8 @@ const Message = UiSchema.TaggedEnum({
   Queried: { query: Schema.String },
   Checked: { checked: Schema.Boolean },
   Picked: { value: Schema.NullOr(Schema.String) },
+  Choices: { values: Schema.Array(Schema.String) },
+  Tokens: { values: Schema.Array(Schema.String) },
 });
 
 const items = [
@@ -31,6 +35,8 @@ const Page = Html.component({
     query: Schema.String,
     checked: Schema.Boolean,
     value: Schema.NullOr(Schema.String),
+    choices: Schema.Array(Schema.String),
+    tokens: Schema.Array(Schema.String),
   }),
   message: Message,
 }).make({
@@ -39,6 +45,8 @@ const Page = Html.component({
     menu: false,
     submenu: false,
     value: "apple",
+    choices: ["apple"],
+    tokens: ["apple"],
     query: "",
     checked: false,
   }),
@@ -50,6 +58,8 @@ const Page = Html.component({
     Queried: ($, { query }) => $.evolve({ query }),
     Checked: ($, { checked }) => $.evolve({ checked }),
     Picked: ($, { value }) => $.evolve({ value }),
+    Choices: ($, { values }) => $.evolve({ choices: values }),
+    Tokens: ($, { values }) => $.evolve({ tokens: values }),
   },
   view: (h, model) =>
     h.main.children(
@@ -136,6 +146,34 @@ const Page = Html.component({
           }),
         ),
       ),
+      MultiSelector(h, {
+        key: "choices",
+        label: "Choices",
+        presentation: "auto",
+        options: items,
+        hasSearch: location.search === "?search-choices",
+        props: { value: model.choices, form: "fruit-form", name: "choices" },
+        onEmit: {
+          Picked: ({ value }) =>
+            Message.Choices({ values: [value ?? []].flat() }),
+        },
+      }),
+      Tokenizer(h, {
+        key: "tokens",
+        label: "Tokens",
+        presentation: "auto",
+        props: {
+          value: model.tokens,
+          items,
+          placeholder: "Add fruit",
+          form: "fruit-form",
+          name: "tokens",
+        },
+        onEmit: {
+          Picked: ({ value }) =>
+            Message.Tokens({ values: [value ?? []].flat() }),
+        },
+      }),
       Selector(h, {
         key: "required",
         label: "Required fruit",
