@@ -5,7 +5,7 @@
  * kit's `Positioning` places, with the look of `@astryxdesign/charts`
  * 0.7.35-canary.gdc97b22 `ChartTooltip.tsx` and `tooltip.ts`.
  *
- * Left out: `render`, a function.
+ * Use `makeChart` in Chart.ts for a custom tooltip body.
  */
 
 import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
@@ -23,11 +23,13 @@ import * as Component from "effect/ui/Component";
 import type * as Html from "effect/ui/html/Html";
 import * as Positioning from "effect/ui/kit/Positioning";
 import * as Mount from "effect/ui/Mount";
+import type * as View from "effect/ui/View";
 
 import { formatValueText, type ValueFormat } from "./chartFormat.ts";
 import {
   type ChartRow,
   type ChartTarget,
+  type ChartValue,
   isDrawn,
   isPrimarySeries,
   type Layout,
@@ -73,7 +75,7 @@ export type ChartTooltipProps = typeof ChartTooltipProps.Type;
 export const ChartTooltipOmittedProps = {
   render: {
     rule: "react-runtime",
-    reason: "A function returning React content; props here are data.",
+    reason: "makeChart takes an Effect UI view outside the serializable props.",
   },
 } as const satisfies OmittedProps;
 
@@ -501,6 +503,15 @@ export const tooltipText = (
       ].join(", ");
 };
 
+/** Return null to hide the card while keeping the active marks. */
+export type ChartTooltipRender = <M>(
+  h: Html.H<M>,
+  x: ChartValue | undefined,
+  rows: readonly (ChartTooltipRow & {
+    readonly value: ChartValue | undefined;
+  })[],
+) => View.Input<M>;
+
 /**
  * The card for the active point: its x as a heading, then each series'
  * swatch, label and value, or with one series its value alone. A manual
@@ -513,17 +524,48 @@ export const ChartTooltipCard = <M>(
   input: CardInput,
   target: ChartTarget,
   props: ChartTooltipProps,
+  render?: ChartTooltipRender,
 ) => {
   const content = cardContent(plot, input, target, props.series);
   if (content === undefined) return undefined;
   const { heading, rows, isLabelled } = content;
+  const [only] = rows;
+  const datum = input.data[target.index];
+  const body =
+    render === undefined
+      ? VStack(h, { gap: 2 }).children(
+          Text(h, { type: "body", weight: "semibold" }).children(heading),
+          only !== undefined && rows.length === 1 && !isLabelled
+            ? Text(h, { type: "supporting" }).children(only.text)
+            : VStack(h, { gap: 2 }).children(
+                ...rows.map((line) =>
+                  HStack(h, { gap: 2, vAlign: "center" }).children(
+                    ChartSwatch(h, {
+                      color: line.color,
+                      variant: swatchVariantFor(line.tag),
+                    }),
+                    Text(h, { type: "supporting" }).children(line.label),
+                    Text(h, {
+                      type: "supporting",
+                      weight: "semibold",
+                    }).children(line.text),
+                  ),
+                ),
+              ),
+        )
+      : render(
+          h,
+          datum?.[input.xKey],
+          rows.map((row) => ({ ...row, value: datum?.[row.key] })),
+        );
+  if (body === null || body === undefined || body === false) return undefined;
   const args = placeTooltipArgs(
     tooltipAnchorId(h, target),
     props.placement,
     target.mode,
     scopeOf(h),
   );
-  const [only] = rows;
+
   return withStyleX(elementOf(h, "div"), [
     layerTextReset.reset,
     overlayPaddingReset.reset,
@@ -534,30 +576,5 @@ export const ChartTooltipCard = <M>(
     .onMount(
       Positioning.TrackPosition(args).pipe(Mount.map(() => Component.noop)),
     )
-    .children(
-      elementOf(h, "div")
-        .attr("role", "tooltip")
-        .children(
-          VStack(h, { gap: 2 }).children(
-            Text(h, { type: "body", weight: "semibold" }).children(heading),
-            only !== undefined && rows.length === 1 && !isLabelled
-              ? Text(h, { type: "supporting" }).children(only.text)
-              : VStack(h, { gap: 2 }).children(
-                  ...rows.map((line) =>
-                    HStack(h, { gap: 2, vAlign: "center" }).children(
-                      ChartSwatch(h, {
-                        color: line.color,
-                        variant: swatchVariantFor(line.tag),
-                      }),
-                      Text(h, { type: "supporting" }).children(line.label),
-                      Text(h, {
-                        type: "supporting",
-                        weight: "semibold",
-                      }).children(line.text),
-                    ),
-                  ),
-                ),
-          ),
-        ),
-    );
+    .children(elementOf(h, "div").attr("role", "tooltip").children(body));
 };

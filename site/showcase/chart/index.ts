@@ -20,6 +20,13 @@ export const showcase: ShowcasePage = {
       file: "ChartLines",
     },
     {
+      id: "profit",
+      title: "Custom tooltip",
+      description:
+        "Hover a month to see profit. Define the chart once with `makeChart`. Its view receives the raw x value and each visible series’ raw `value` and formatted `text`. Return `null` to hide the card. Keyboard announcements still read the series values.",
+      file: "ChartProfit",
+    },
+    {
       id: "curves",
       title: "Curves, dots and gaps",
       description:

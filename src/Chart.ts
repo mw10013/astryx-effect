@@ -79,6 +79,7 @@ import {
   ChartTooltipCard,
   ChartTooltipMarks,
   ChartTooltipProps,
+  type ChartTooltipRender,
   keyboardTargets,
   tooltipText,
 } from "./ChartTooltip.ts";
@@ -1130,447 +1131,456 @@ const markLayer = (h: Html.H<typeof ChartMessage.Type>, plot: Layout) =>
     ...plot.series.map(seriesMark(h, plot)),
   );
 
+/** Define once at module scope. Enable the card with the usual tooltip prop. */
+export function makeChart(name: string, renderTooltip?: ChartTooltipRender) {
+  return Html.component({
+    name,
+    props: ChartProps,
+    model: Schema.Struct({
+      ...Measured,
+      geometryKey: Schema.Struct({}),
+      active: Schema.NullOr(ChartActive),
+      /** The keyboard's last step as the live region reads it. */
+      announcement: Schema.String,
+      failedGL: Schema.Array(Schema.Int),
+    }),
+    message: ChartMessage,
+    events: ChartEvents,
+    reads: scopeReads,
+    restore: false,
+  }).make({
+    init: () => ({
+      width: null,
+      ...UNMEASURED_TEXT,
+      geometryKey: {},
+      active: null,
+      announcement: "",
+      failedGL: [],
+    }),
+    update: {
+      MeasuredWidth: ($, { width }) => $.evolve({ width: () => width }),
+      // A chart that isn't displayed, as in a closed tab, reports 0.
+      MeasuredLabelType: ($, metrics) =>
+        metrics.fontSize > 0 ? $.evolve({ metrics: () => metrics }) : $.model,
+      MeasuredLeftAxis: ($, { width }) =>
+        $.evolve({ leftAxisWidth: () => width }),
+      ChangedGLAvailability: ($, { series, available }) =>
+        $.evolve({
+          failedGL: (failed) =>
+            available
+              ? failed.filter((index) => index !== series)
+              : failed.includes(series)
+                ? failed
+                : [...failed, series],
+        }),
+      Hovered: ($, { target }) =>
+        $.evolve({
+          active: () => ({ ...target, by: "pointer" as const }),
+        }).emit(...activeChange($.model.active, target)),
+      Left: ($) =>
+        $.evolve({ active: () => null }).emit(
+          ...activeChange($.model.active, null),
+        ),
+      PressedKey: ($, { key }) => {
+        const geometry = chartGeometry($.model.geometryKey, $.props, $.model);
+        const { plot, keyboard: targets } = geometry;
+        const active = currentActive(geometry, $.model.active);
+        if (key === "Escape")
+          return $.model.active?.by === "keyboard"
+            ? $.evolve({ active: () => null }).emit(
+                ...activeChange($.model.active, null),
+              )
+            : $.model;
+        if (key === "Enter") {
+          if (active === null) return $.model;
+          const { index } = active;
+          const x = $.props.data[index]?.[$.props.xKey] ?? null;
+          const series =
+            active.mode === "point" ? dotKey(plot, active.series) : undefined;
+          return $.emit(ChartEvents.PressedPoint({ index, x, series }));
+        }
+        const position = ListNavigation.target(key, {
+          at: targets.findIndex((target) => isSameTarget(target, active)),
+          last: targets.length - 1,
+          orientation: "horizontal",
+          loop: "none",
+        });
+        const target = position === undefined ? undefined : targets[position];
+        return target === undefined
+          ? $.model
+          : $.evolve({
+              active: () => ({ ...target, by: "keyboard" as const }),
+              announcement: () => tooltipText(plot, $.props, target),
+            }).emit(...activeChange($.model.active, target));
+      },
+      Blurred: ($) =>
+        $.model.active?.by === "keyboard"
+          ? $.evolve({ active: () => null }).emit(
+              ...activeChange($.model.active, null),
+            )
+          : $.model,
+      ClickedPoint: ($, { index, x, series }) =>
+        $.emit(ChartEvents.PressedPoint({ index, x, series })),
+    },
+    view: (own, model) => {
+      const h = scoped(own);
+      const { props } = h;
+      const geometry = chartGeometry(model.geometryKey, props, model);
+      const { plot, dots, columns, cellHits, keyboard: targets } = geometry;
+      const axes = props.axes ?? [];
+      const wantsTooltip =
+        props.tooltip ??
+        props.series.some((mark) => mark._tag === "dotGLInteractive");
+      const tooltip =
+        wantsTooltip === true
+          ? {}
+          : wantsTooltip === false
+            ? undefined
+            : wantsTooltip;
+      const ownActive =
+        tooltip === undefined ? null : currentActive(geometry, model.active);
+      const active =
+        tooltip === undefined
+          ? null
+          : (ownActive ?? sharedActive(geometry, props.activeIndex));
+      const pressable = props.isPointPressable === true;
+      const axisLines = axes.flatMap((axis) => {
+        const axisLine = ChartAxisLine(h, plot, axis);
+        return axisLine === undefined ? [] : [axisLine];
+      });
+      const label = accessibleLabel(props);
+      const descriptionId = h.id("chart-description");
+      const titleDescriptions = [
+        { title: props.bottomAxisTitle, edge: "Bottom" },
+        { title: props.leftAxisTitle, edge: "Left" },
+      ].flatMap(({ title, edge }) =>
+        title?.trim()
+          ? [
+              {
+                id: h.id("chart-axis-title", edge),
+                text: `${edge} axis: ${title}`,
+              },
+            ]
+          : [],
+      );
+      const subtitle = isShown(props.subtitle) ? props.subtitle : undefined;
+      const legend =
+        props.legend === true
+          ? {}
+          : props.legend === false
+            ? undefined
+            : props.legend;
+      const legendPosition = legend?.position ?? "bottom";
+      const legendView =
+        legend === undefined
+          ? undefined
+          : ChartLegend(h, {
+              ...legend,
+              items: legend.items ?? legendItems(plot.series),
+            });
+      const columnLayer = plotLayer(h, plot, "hidden");
+      const xOf = (index: number) => props.data[index]?.[props.xKey] ?? null;
+      const barHits = pressable
+        ? plot.series.flatMap((series) =>
+            series._tag === "bar"
+              ? series.bars.flatMap(({ index }) => {
+                  const point = series.points[index];
+                  if (point === undefined) return [];
+                  const left = point.x - series.barWidth / 2;
+                  const right = point.x + series.barWidth / 2;
+                  return columns.flatMap((column) => {
+                    const x0 = Math.max(left, column.x0);
+                    const x1 = Math.min(right, column.x1);
+                    if (x1 <= x0) return [];
+                    const hit = h.rect
+                      .attrs({
+                        x: String(x0),
+                        y: String(Math.min(point.y, point.y0)),
+                        width: String(x1 - x0),
+                        height: String(Math.abs(point.y0 - point.y)),
+                        fill: "transparent",
+                      })
+                      .class(classOf(styles.pressableColumn))
+                      .on(
+                        "click",
+                        ChartMessage.ClickedPoint({
+                          index,
+                          x: xOf(index),
+                          series: series.mark.key,
+                        }),
+                      );
+                    return tooltip === undefined
+                      ? [hit]
+                      : [
+                          hit.on(
+                            "pointerenter",
+                            ChartMessage.Hovered({
+                              target: {
+                                index: column.index,
+                                series: column.series,
+                                mode: "row",
+                              },
+                            }),
+                          ),
+                        ];
+                  });
+                })
+              : [],
+          )
+        : [];
+      const rowColumns = () =>
+        (tooltip === undefined
+          ? columnLayer
+          : columnLayer.on("pointerleave", ChartMessage.Left())
+        ).children(
+          ...columns.map(({ index, series, x0, x1 }) => {
+            const column = h.rect.attrs({
+              x: String(x0),
+              y: "0",
+              width: String(x1 - x0),
+              height: String(plot.plotHeight),
+              fill: "transparent",
+            });
+            const hoverable =
+              tooltip === undefined
+                ? column
+                : column.on(
+                    "pointerenter",
+                    ChartMessage.Hovered({
+                      target: { index, series, mode: "row" },
+                    }),
+                  );
+            return pressable
+              ? hoverable
+                  .class(classOf(styles.pressableColumn))
+                  .on(
+                    "click",
+                    ChartMessage.ClickedPoint({ index, x: xOf(index) }),
+                  )
+              : hoverable;
+          }),
+          barHits.length === 0 ? undefined : h.g.children(...barHits),
+        );
+      const capture = h.rect.attrs({
+        x: "0",
+        y: "0",
+        width: String(plot.plotWidth),
+        height: String(plot.plotHeight),
+        fill: "transparent",
+      });
+      const pointerCapture = () =>
+        columnLayer.children(
+          (pressable
+            ? capture.class(classOf(styles.pressableColumn))
+            : capture
+          ).onMount(
+            TrackPointer({
+              plotWidth: plot.plotWidth,
+              plotHeight: plot.plotHeight,
+              dots,
+              cells: cellHits,
+              columns,
+            }).pipe(
+              Mount.map(({ _tag, target }) => {
+                if (_tag === "Hovered") {
+                  if (tooltip === undefined) return Component.noop;
+                  return target === null
+                    ? ChartMessage.Left()
+                    : ChartMessage.Hovered({ target });
+                }
+                if (!pressable || target === null) return Component.noop;
+                const { index, series, mode } = target;
+                return ChartMessage.ClickedPoint({
+                  index,
+                  x: xOf(index),
+                  series: mode === "point" ? dotKey(plot, series) : undefined,
+                });
+              }),
+            ),
+          ),
+        );
+      const pointColumns =
+        tooltip === undefined && !pressable
+          ? undefined
+          : isPointMode(plot) || plot.yBand !== undefined
+            ? pointerCapture()
+            : rowColumns();
+      const onKey = ({ key, alt, ctrl, meta }: Html.KeyPayload) => {
+        if (alt || ctrl || meta || !Schema.is(ChartKey)(key)) return undefined;
+        if (key === "Escape" && model.active?.by !== "keyboard")
+          return undefined;
+        if (key === "Enter" && (!pressable || ownActive === null))
+          return undefined;
+        return ChartMessage.PressedKey({ key });
+      };
+      const measure = HtmlMount.Size().pipe(
+        Mount.map(({ width }) => ChartMessage.MeasuredWidth({ width })),
+      );
+      const measureLabelType = HtmlMount.Size().pipe(
+        Mount.map(({ width, height }) =>
+          ChartMessage.MeasuredLabelType({
+            fontSize: width,
+            lineHeight: height,
+          }),
+        ),
+      );
+      const measureLeftAxis = HtmlMount.Size().pipe(
+        Mount.map(({ width }) => ChartMessage.MeasuredLeftAxis({ width })),
+      );
+      // Chrome paints an `<svg>` from a whole pixel, so the fraction of an
+      // inset measured from text goes on the plot inside it.
+      const start = Math.floor(plot.margin.left);
+      const image = h.svg
+        .attrs({
+          role: "img",
+          height: String(plot.height),
+          "aria-label": label,
+          "aria-describedby":
+            [
+              ...(subtitle === undefined ? [] : [descriptionId]),
+              ...titleDescriptions.map(({ id }) => id),
+            ].join(" ") || undefined,
+        })
+        .style({
+          width: `calc(100% - ${String(start + plot.margin.right)}px)`,
+          marginLeft: `${String(start)}px`,
+          overflow: "visible",
+        });
+      const svg = (
+        tooltip === undefined || targets.length === 0
+          ? image
+          : image
+              .attr("tabindex", "0")
+              .class(classOf(focusOutlineStyles.focusVisible))
+              .on("keydown", onKey, { preventDefault: true })
+              .on("blur", ChartMessage.Blurred())
+      ).children(
+        h.g
+          .attr(
+            "transform",
+            `translate(${String(plot.margin.left - start)},${String(plot.margin.top)})`,
+          )
+          .children(
+            props.grid === undefined
+              ? undefined
+              : plotLayer(h, plot, "visible").children(
+                  ...ChartGrid(h, plot, props.grid),
+                ),
+            h.lazy(markLayer, plot),
+            ...(plot.width === null
+              ? plot.series.map((series) =>
+                  series._tag === "referenceLine" && series.badge !== undefined
+                    ? annotationBadge(h, plot, series.badge, series.color)
+                    : undefined,
+                )
+              : []),
+            axisLines.length === 0
+              ? undefined
+              : plotLayer(h, plot, "visible").children(...axisLines),
+            plot.x._tag === "band" && axes.length > 0
+              ? ChartLabelProbe(h).onMount(measureLabelType)
+              : undefined,
+            ...axes.map((axis) =>
+              axis === plot.alignedAxis
+                ? ChartAxis(h, plot, axis).onMount(measureLeftAxis)
+                : ChartAxis(h, plot, axis),
+            ),
+            ...chartAxisTitles(h, plot, {
+              bottom: props.bottomAxisTitle,
+              left: props.leftAxisTitle,
+            }),
+            pointColumns,
+            tooltip === undefined || active === null
+              ? undefined
+              : plotLayer(h, plot, "visible").children(
+                  ...ChartTooltipMarks(h, plot, props, active, tooltip),
+                ),
+          ),
+      );
+      const sideLegend = legend !== undefined && isSideLegend(legend.position);
+      const container = withStyleX(elementOf(h, "div"), [
+        styles.container,
+        props.xstyle,
+      ]);
+      return (sideLegend ? container : container.onMount(measure)).children(
+        isShown(props.title) || subtitle !== undefined
+          ? withStyleX(elementOf(h, "div"), styles.title).children(
+              isShown(props.title)
+                ? Text(h, {
+                    type: "body",
+                    weight: "semibold",
+                    display: "block",
+                  }).children(
+                    h.span
+                      .attr("dir", cutTextDirection(props.title))
+                      .children(props.title),
+                  )
+                : undefined,
+              subtitle === undefined
+                ? undefined
+                : Text(h, { type: "supporting", display: "block" })
+                    .id(descriptionId)
+                    .children(
+                      h.span
+                        .attr("dir", cutTextDirection(subtitle))
+                        .children(subtitle),
+                    ),
+            )
+          : undefined,
+        legend === undefined
+          ? svg
+          : sideLegend
+            ? HStack(h, { gap: 4 }).children(
+                legendPosition === "start" ? legendView : undefined,
+                withStyleX(elementOf(h, "div"), styles.chartArea)
+                  .onMount(measure)
+                  .children(svg),
+                legendPosition === "end" ? legendView : undefined,
+              )
+            : VStack(h, { gap: 4 }).children(
+                legendPosition === "top" ? legendView : undefined,
+                svg,
+                legendPosition === "bottom" ? legendView : undefined,
+              ),
+        tooltip === undefined
+          ? undefined
+          : VisuallyHidden(h, { as: "div" })
+              .attr("aria-live", "polite")
+              .children(
+                ownActive?.by === "keyboard" ? model.announcement : undefined,
+              ),
+        tooltip === undefined || active === null
+          ? undefined
+          : ChartTooltipCard(h, plot, props, active, tooltip, renderTooltip),
+        ...(plot.plotWidth <= 0 || plot.plotHeight <= 0
+          ? []
+          : plot.series.flatMap((series, index) => {
+              if (!model.failedGL.includes(index)) return [];
+              return series._tag === "streamGL" ||
+                series._tag === "heatmapGL" ||
+                (series._tag === "dot" && series.mark._tag !== "dot")
+                ? [
+                    h.lazy(
+                      fallbackSummary,
+                      props.data,
+                      series,
+                      props.xKey,
+                      plot.x._tag === "band",
+                    ),
+                  ]
+                : [];
+            })),
+        ...titleDescriptions.map(({ id, text }) =>
+          VisuallyHidden(h, { as: "div" }).attr("id", id).children(text),
+        ),
+        dataTable(h, props, label),
+      );
+    },
+  });
+}
+
 /**
  * A chart of `data` with Astryx's look: one series per mark, against one x
  * scale (a band for categories, linear for numbers) and one y scale.
  */
-export const Chart = Html.component({
-  name: "AstryxChart",
-  props: ChartProps,
-  model: Schema.Struct({
-    ...Measured,
-    geometryKey: Schema.Struct({}),
-    active: Schema.NullOr(ChartActive),
-    /** The keyboard's last step as the live region reads it. */
-    announcement: Schema.String,
-    failedGL: Schema.Array(Schema.Int),
-  }),
-  message: ChartMessage,
-  events: ChartEvents,
-  reads: scopeReads,
-  restore: false,
-}).make({
-  init: () => ({
-    width: null,
-    ...UNMEASURED_TEXT,
-    geometryKey: {},
-    active: null,
-    announcement: "",
-    failedGL: [],
-  }),
-  update: {
-    MeasuredWidth: ($, { width }) => $.evolve({ width: () => width }),
-    // A chart that isn't displayed, as in a closed tab, reports 0.
-    MeasuredLabelType: ($, metrics) =>
-      metrics.fontSize > 0 ? $.evolve({ metrics: () => metrics }) : $.model,
-    MeasuredLeftAxis: ($, { width }) =>
-      $.evolve({ leftAxisWidth: () => width }),
-    ChangedGLAvailability: ($, { series, available }) =>
-      $.evolve({
-        failedGL: (failed) =>
-          available
-            ? failed.filter((index) => index !== series)
-            : failed.includes(series)
-              ? failed
-              : [...failed, series],
-      }),
-    Hovered: ($, { target }) =>
-      $.evolve({
-        active: () => ({ ...target, by: "pointer" as const }),
-      }).emit(...activeChange($.model.active, target)),
-    Left: ($) =>
-      $.evolve({ active: () => null }).emit(
-        ...activeChange($.model.active, null),
-      ),
-    PressedKey: ($, { key }) => {
-      const geometry = chartGeometry($.model.geometryKey, $.props, $.model);
-      const { plot, keyboard: targets } = geometry;
-      const active = currentActive(geometry, $.model.active);
-      if (key === "Escape")
-        return $.model.active?.by === "keyboard"
-          ? $.evolve({ active: () => null }).emit(
-              ...activeChange($.model.active, null),
-            )
-          : $.model;
-      if (key === "Enter") {
-        if (active === null) return $.model;
-        const { index } = active;
-        const x = $.props.data[index]?.[$.props.xKey] ?? null;
-        const series =
-          active.mode === "point" ? dotKey(plot, active.series) : undefined;
-        return $.emit(ChartEvents.PressedPoint({ index, x, series }));
-      }
-      const position = ListNavigation.target(key, {
-        at: targets.findIndex((target) => isSameTarget(target, active)),
-        last: targets.length - 1,
-        orientation: "horizontal",
-        loop: "none",
-      });
-      const target = position === undefined ? undefined : targets[position];
-      return target === undefined
-        ? $.model
-        : $.evolve({
-            active: () => ({ ...target, by: "keyboard" as const }),
-            announcement: () => tooltipText(plot, $.props, target),
-          }).emit(...activeChange($.model.active, target));
-    },
-    Blurred: ($) =>
-      $.model.active?.by === "keyboard"
-        ? $.evolve({ active: () => null }).emit(
-            ...activeChange($.model.active, null),
-          )
-        : $.model,
-    ClickedPoint: ($, { index, x, series }) =>
-      $.emit(ChartEvents.PressedPoint({ index, x, series })),
-  },
-  view: (own, model) => {
-    const h = scoped(own);
-    const { props } = h;
-    const geometry = chartGeometry(model.geometryKey, props, model);
-    const { plot, dots, columns, cellHits, keyboard: targets } = geometry;
-    const axes = props.axes ?? [];
-    const wantsTooltip =
-      props.tooltip ??
-      props.series.some((mark) => mark._tag === "dotGLInteractive");
-    const tooltip =
-      wantsTooltip === true
-        ? {}
-        : wantsTooltip === false
-          ? undefined
-          : wantsTooltip;
-    const ownActive =
-      tooltip === undefined ? null : currentActive(geometry, model.active);
-    const active =
-      tooltip === undefined
-        ? null
-        : (ownActive ?? sharedActive(geometry, props.activeIndex));
-    const pressable = props.isPointPressable === true;
-    const axisLines = axes.flatMap((axis) => {
-      const axisLine = ChartAxisLine(h, plot, axis);
-      return axisLine === undefined ? [] : [axisLine];
-    });
-    const label = accessibleLabel(props);
-    const descriptionId = h.id("chart-description");
-    const titleDescriptions = [
-      { title: props.bottomAxisTitle, edge: "Bottom" },
-      { title: props.leftAxisTitle, edge: "Left" },
-    ].flatMap(({ title, edge }) =>
-      title?.trim()
-        ? [
-            {
-              id: h.id("chart-axis-title", edge),
-              text: `${edge} axis: ${title}`,
-            },
-          ]
-        : [],
-    );
-    const subtitle = isShown(props.subtitle) ? props.subtitle : undefined;
-    const legend =
-      props.legend === true
-        ? {}
-        : props.legend === false
-          ? undefined
-          : props.legend;
-    const legendPosition = legend?.position ?? "bottom";
-    const legendView =
-      legend === undefined
-        ? undefined
-        : ChartLegend(h, {
-            ...legend,
-            items: legend.items ?? legendItems(plot.series),
-          });
-    const columnLayer = plotLayer(h, plot, "hidden");
-    const xOf = (index: number) => props.data[index]?.[props.xKey] ?? null;
-    const barHits = pressable
-      ? plot.series.flatMap((series) =>
-          series._tag === "bar"
-            ? series.bars.flatMap(({ index }) => {
-                const point = series.points[index];
-                if (point === undefined) return [];
-                const left = point.x - series.barWidth / 2;
-                const right = point.x + series.barWidth / 2;
-                return columns.flatMap((column) => {
-                  const x0 = Math.max(left, column.x0);
-                  const x1 = Math.min(right, column.x1);
-                  if (x1 <= x0) return [];
-                  const hit = h.rect
-                    .attrs({
-                      x: String(x0),
-                      y: String(Math.min(point.y, point.y0)),
-                      width: String(x1 - x0),
-                      height: String(Math.abs(point.y0 - point.y)),
-                      fill: "transparent",
-                    })
-                    .class(classOf(styles.pressableColumn))
-                    .on(
-                      "click",
-                      ChartMessage.ClickedPoint({
-                        index,
-                        x: xOf(index),
-                        series: series.mark.key,
-                      }),
-                    );
-                  return tooltip === undefined
-                    ? [hit]
-                    : [
-                        hit.on(
-                          "pointerenter",
-                          ChartMessage.Hovered({
-                            target: {
-                              index: column.index,
-                              series: column.series,
-                              mode: "row",
-                            },
-                          }),
-                        ),
-                      ];
-                });
-              })
-            : [],
-        )
-      : [];
-    const rowColumns = () =>
-      (tooltip === undefined
-        ? columnLayer
-        : columnLayer.on("pointerleave", ChartMessage.Left())
-      ).children(
-        ...columns.map(({ index, series, x0, x1 }) => {
-          const column = h.rect.attrs({
-            x: String(x0),
-            y: "0",
-            width: String(x1 - x0),
-            height: String(plot.plotHeight),
-            fill: "transparent",
-          });
-          const hoverable =
-            tooltip === undefined
-              ? column
-              : column.on(
-                  "pointerenter",
-                  ChartMessage.Hovered({
-                    target: { index, series, mode: "row" },
-                  }),
-                );
-          return pressable
-            ? hoverable
-                .class(classOf(styles.pressableColumn))
-                .on(
-                  "click",
-                  ChartMessage.ClickedPoint({ index, x: xOf(index) }),
-                )
-            : hoverable;
-        }),
-        barHits.length === 0 ? undefined : h.g.children(...barHits),
-      );
-    const capture = h.rect.attrs({
-      x: "0",
-      y: "0",
-      width: String(plot.plotWidth),
-      height: String(plot.plotHeight),
-      fill: "transparent",
-    });
-    const pointerCapture = () =>
-      columnLayer.children(
-        (pressable
-          ? capture.class(classOf(styles.pressableColumn))
-          : capture
-        ).onMount(
-          TrackPointer({
-            plotWidth: plot.plotWidth,
-            plotHeight: plot.plotHeight,
-            dots,
-            cells: cellHits,
-            columns,
-          }).pipe(
-            Mount.map(({ _tag, target }) => {
-              if (_tag === "Hovered") {
-                if (tooltip === undefined) return Component.noop;
-                return target === null
-                  ? ChartMessage.Left()
-                  : ChartMessage.Hovered({ target });
-              }
-              if (!pressable || target === null) return Component.noop;
-              const { index, series, mode } = target;
-              return ChartMessage.ClickedPoint({
-                index,
-                x: xOf(index),
-                series: mode === "point" ? dotKey(plot, series) : undefined,
-              });
-            }),
-          ),
-        ),
-      );
-    const pointColumns =
-      tooltip === undefined && !pressable
-        ? undefined
-        : isPointMode(plot) || plot.yBand !== undefined
-          ? pointerCapture()
-          : rowColumns();
-    const onKey = ({ key, alt, ctrl, meta }: Html.KeyPayload) => {
-      if (alt || ctrl || meta || !Schema.is(ChartKey)(key)) return undefined;
-      if (key === "Escape" && model.active?.by !== "keyboard") return undefined;
-      if (key === "Enter" && (!pressable || ownActive === null))
-        return undefined;
-      return ChartMessage.PressedKey({ key });
-    };
-    const measure = HtmlMount.Size().pipe(
-      Mount.map(({ width }) => ChartMessage.MeasuredWidth({ width })),
-    );
-    const measureLabelType = HtmlMount.Size().pipe(
-      Mount.map(({ width, height }) =>
-        ChartMessage.MeasuredLabelType({ fontSize: width, lineHeight: height }),
-      ),
-    );
-    const measureLeftAxis = HtmlMount.Size().pipe(
-      Mount.map(({ width }) => ChartMessage.MeasuredLeftAxis({ width })),
-    );
-    // Chrome paints an `<svg>` from a whole pixel, so the fraction of an
-    // inset measured from text goes on the plot inside it.
-    const start = Math.floor(plot.margin.left);
-    const image = h.svg
-      .attrs({
-        role: "img",
-        height: String(plot.height),
-        "aria-label": label,
-        "aria-describedby":
-          [
-            ...(subtitle === undefined ? [] : [descriptionId]),
-            ...titleDescriptions.map(({ id }) => id),
-          ].join(" ") || undefined,
-      })
-      .style({
-        width: `calc(100% - ${String(start + plot.margin.right)}px)`,
-        marginLeft: `${String(start)}px`,
-        overflow: "visible",
-      });
-    const svg = (
-      tooltip === undefined || targets.length === 0
-        ? image
-        : image
-            .attr("tabindex", "0")
-            .class(classOf(focusOutlineStyles.focusVisible))
-            .on("keydown", onKey, { preventDefault: true })
-            .on("blur", ChartMessage.Blurred())
-    ).children(
-      h.g
-        .attr(
-          "transform",
-          `translate(${String(plot.margin.left - start)},${String(plot.margin.top)})`,
-        )
-        .children(
-          props.grid === undefined
-            ? undefined
-            : plotLayer(h, plot, "visible").children(
-                ...ChartGrid(h, plot, props.grid),
-              ),
-          h.lazy(markLayer, plot),
-          ...(plot.width === null
-            ? plot.series.map((series) =>
-                series._tag === "referenceLine" && series.badge !== undefined
-                  ? annotationBadge(h, plot, series.badge, series.color)
-                  : undefined,
-              )
-            : []),
-          axisLines.length === 0
-            ? undefined
-            : plotLayer(h, plot, "visible").children(...axisLines),
-          plot.x._tag === "band" && axes.length > 0
-            ? ChartLabelProbe(h).onMount(measureLabelType)
-            : undefined,
-          ...axes.map((axis) =>
-            axis === plot.alignedAxis
-              ? ChartAxis(h, plot, axis).onMount(measureLeftAxis)
-              : ChartAxis(h, plot, axis),
-          ),
-          ...chartAxisTitles(h, plot, {
-            bottom: props.bottomAxisTitle,
-            left: props.leftAxisTitle,
-          }),
-          pointColumns,
-          tooltip === undefined || active === null
-            ? undefined
-            : plotLayer(h, plot, "visible").children(
-                ...ChartTooltipMarks(h, plot, props, active, tooltip),
-              ),
-        ),
-    );
-    const sideLegend = legend !== undefined && isSideLegend(legend.position);
-    const container = withStyleX(elementOf(h, "div"), [
-      styles.container,
-      props.xstyle,
-    ]);
-    return (sideLegend ? container : container.onMount(measure)).children(
-      isShown(props.title) || subtitle !== undefined
-        ? withStyleX(elementOf(h, "div"), styles.title).children(
-            isShown(props.title)
-              ? Text(h, {
-                  type: "body",
-                  weight: "semibold",
-                  display: "block",
-                }).children(
-                  h.span
-                    .attr("dir", cutTextDirection(props.title))
-                    .children(props.title),
-                )
-              : undefined,
-            subtitle === undefined
-              ? undefined
-              : Text(h, { type: "supporting", display: "block" })
-                  .id(descriptionId)
-                  .children(
-                    h.span
-                      .attr("dir", cutTextDirection(subtitle))
-                      .children(subtitle),
-                  ),
-          )
-        : undefined,
-      legend === undefined
-        ? svg
-        : sideLegend
-          ? HStack(h, { gap: 4 }).children(
-              legendPosition === "start" ? legendView : undefined,
-              withStyleX(elementOf(h, "div"), styles.chartArea)
-                .onMount(measure)
-                .children(svg),
-              legendPosition === "end" ? legendView : undefined,
-            )
-          : VStack(h, { gap: 4 }).children(
-              legendPosition === "top" ? legendView : undefined,
-              svg,
-              legendPosition === "bottom" ? legendView : undefined,
-            ),
-      tooltip === undefined
-        ? undefined
-        : VisuallyHidden(h, { as: "div" })
-            .attr("aria-live", "polite")
-            .children(
-              ownActive?.by === "keyboard" ? model.announcement : undefined,
-            ),
-      tooltip === undefined || active === null
-        ? undefined
-        : ChartTooltipCard(h, plot, props, active, tooltip),
-      ...(plot.plotWidth <= 0 || plot.plotHeight <= 0
-        ? []
-        : plot.series.flatMap((series, index) => {
-            if (!model.failedGL.includes(index)) return [];
-            return series._tag === "streamGL" ||
-              series._tag === "heatmapGL" ||
-              (series._tag === "dot" && series.mark._tag !== "dot")
-              ? [
-                  h.lazy(
-                    fallbackSummary,
-                    props.data,
-                    series,
-                    props.xKey,
-                    plot.x._tag === "band",
-                  ),
-                ]
-              : [];
-          })),
-      ...titleDescriptions.map(({ id, text }) =>
-        VisuallyHidden(h, { as: "div" }).attr("id", id).children(text),
-      ),
-      dataTable(h, props, label),
-    );
-  },
-});
+export const Chart = makeChart("AstryxChart");

@@ -9,7 +9,7 @@ import * as HtmlScene from "effect/ui/html/testing/HtmlScene";
 import * as Positioning from "effect/ui/kit/Positioning";
 import * as Locator from "effect/ui/testing/Locator";
 
-import { Chart, ChartEvents, type ChartProps } from "./Chart.ts";
+import { Chart, ChartEvents, type ChartProps, makeChart } from "./Chart.ts";
 import { axisTicks, type ChartAxisProps } from "./ChartAxis.ts";
 import { compactNumber, currency, shortDate } from "./chartFormat.ts";
 import { hoverColumns, layout } from "./chartLayout.ts";
@@ -74,6 +74,43 @@ const placed = (s: HtmlScene.Steps<typeof Chart>) => {
 };
 
 describe("Chart on the server, before a width is measured", () => {
+  it.effect("gives custom cards the raw x and ordered, formatted values", () =>
+    Effect.gen(function* () {
+      const Custom = makeChart("TestChart", (h, x, rows) =>
+        x === "Feb"
+          ? null
+          : h.strong.children(
+              `${String(x)} ${rows.map((r) => [r.label, r.value, r.text].join("/")).join(", ")}`,
+            ),
+      );
+      const cost = line("cost", {
+        label: "Cost",
+        formatValue: currency(),
+      });
+      const revenue = line("revenue");
+      const props = {
+        ...PROPS,
+        series: [revenue, cost],
+        tooltip: { series: [cost, revenue] },
+      };
+      const render = (activeIndex: number) =>
+        HtmlServer.renderToHtml(Custom, { ...props, activeIndex });
+      assert.include((yield* render(0)).html, "Jan Cost/5/$5, revenue/12/12");
+      const hidden = (yield* render(1)).html;
+      assert.notInclude(hidden, 'role="tooltip"');
+      const disabled = yield* HtmlServer.renderToHtml(Custom, {
+        ...props,
+        activeIndex: 0,
+        tooltip: false,
+      });
+      assert.notInclude(disabled.html, 'role="tooltip"');
+      assert.isAbove(
+        tags(hidden, "path").length,
+        tags(disabled.html, "path").length,
+      );
+    }),
+  );
+
   it.effect(
     "is a named image as wide as the plot, the margins outside it",
     () =>
