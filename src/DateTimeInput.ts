@@ -48,6 +48,7 @@ import {
   monthOf,
   pickerButtonStyles,
 } from "./DateInput.ts";
+import { dateMessagesOf } from "./dateMessages.ts";
 import {
   type FieldLookProps,
   type FieldStatusType,
@@ -62,7 +63,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { LOCALE } from "./locale.ts";
+import { LOCALE, localeIn, localeOf } from "./locale.ts";
 import { NativeDate, nativeTime } from "./nativeDateTime.ts";
 import {
   type NativePicker,
@@ -71,9 +72,10 @@ import {
   PresentationKey,
   presentationOpenChanged,
 } from "./popupPresentation.ts";
+import { scopeReads } from "./scope.ts";
 import { Selector } from "./Selector.ts";
 import { inputRowSizeStyles, textInputStyles } from "./TextInput.ts";
-import { timeSegment } from "./TimeInput.ts";
+import { sheetTimeLabel, timeSegment } from "./TimeInput.ts";
 import { timeOptions } from "./timeOptions.ts";
 import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
@@ -122,9 +124,9 @@ export interface DateTimeInputLookProps
   readonly timeOptionInterval?: DateTimeInputTimeOptionInterval | undefined;
   /** `md` by default. */
   readonly size?: DateTimeInputSize | undefined;
-  /** The date input's text while it is empty; "Select a date" by default. */
+  /** The date input's text while it is empty. Defaults to a localized prompt. */
   readonly placeholder?: string | undefined;
-  /** The time input's text while it is empty; "Select a time" by default. */
+  /** The time input's text while it is empty. Defaults to a localized prompt. */
   readonly timePlaceholder?: string | undefined;
   /** The time input's name; the label and " time" by default. */
   readonly timeLabel?: string | undefined;
@@ -291,7 +293,7 @@ const dateTimeInput = <M>(
           ...shared,
           ...(props.name !== undefined && { name: undefined }),
           form: props.form ?? time.form,
-          locale: LOCALE,
+          locale: localeOf(h),
         },
         onEmit: options.onEmit && { Committed: options.onEmit.Committed },
         view: (timeField) =>
@@ -336,7 +338,10 @@ const dateTimeInput = <M>(
                   },
                   xstyle: segmentStyles(size, status, isOff),
                   input: withStyleX(picker.input(member(h.input)), inputXstyle)
-                    .attr("placeholder", options.placeholder ?? "Select a date")
+                    .attr(
+                      "placeholder",
+                      options.placeholder ?? dateMessagesOf(h).datePlaceholder,
+                    )
                     .attr("aria-label", options.label)
                     .attr("aria-describedby", describedBy),
                   trailing: [
@@ -409,7 +414,8 @@ const dateTimeInput = <M>(
                       "placeholder",
                       isFocused
                         ? timeField.pattern
-                        : (options.timePlaceholder ?? "Select a time"),
+                        : (options.timePlaceholder ??
+                            dateMessagesOf(h).timePlaceholder),
                     )
                     .attr("aria-label", timeLabel)
                     .attr("aria-describedby", describedBy),
@@ -564,7 +570,10 @@ const SheetDateTime = Html.component({
   }),
   events: DateTimeSheetEvents,
   message: DateTimeSheetMessage,
-  reads: { presentation: { provider: PresentationKey, optional: true } },
+  reads: {
+    ...scopeReads,
+    presentation: { provider: PresentationKey, optional: true },
+  },
   restore: false,
 }).make({
   init: ({ props }) => ({
@@ -634,7 +643,7 @@ const SheetDateTime = Html.component({
             ...p.props.date,
             value: model.draft.date,
             month: model.month,
-            locale: LOCALE,
+            locale: localeIn(p.reads.scope),
             unavailable: unavailableDays(
               { month: model.month, months: p.props.date.months },
               p.props.dateConstraints,
@@ -652,7 +661,7 @@ const SheetDateTime = Html.component({
                 value: model.draft.time,
                 name: undefined,
                 form: "",
-                locale: LOCALE,
+                locale: localeIn(p.reads.scope),
               },
               onEmit: {
                 Committed: ({ time }) =>
@@ -691,6 +700,22 @@ const sheetDateTimeInput = <M>(
   const timeLabel = options.timeLabel ?? `${label} time`;
   const date =
     props.date.value === null ? null : DateTime.removeTime(props.date.value);
+  const locale = localeOf(h);
+  const dateLabel =
+    date === null
+      ? (options.placeholder ?? dateMessagesOf(h).datePlaceholder)
+      : locale === LOCALE
+        ? DateTime.formatIsoDateUtc(date)
+        : DateTime.formatIntl(
+            date,
+            new Intl.DateTimeFormat(locale, {
+              calendar: "gregory",
+              timeZone: "UTC",
+              year: "numeric",
+              month: "numeric",
+              day: "numeric",
+            }),
+          );
   const xstyle = segmentStyles(options.size ?? "md", undefined, disabled);
   return SheetDateTime(h, {
     key: options.key,
@@ -762,11 +787,11 @@ const sheetDateTimeInput = <M>(
             }),
             xstyle,
           ).children(
-            date === null
-              ? (options.placeholder ?? "Select a date")
-              : DateTime.formatIsoDateUtc(date),
+            dateLabel,
             " ",
-            props.time.value ?? options.timePlaceholder ?? "Select a time",
+            props.time.value === null
+              ? (options.timePlaceholder ?? dateMessagesOf(h).timePlaceholder)
+              : sheetTimeLabel(locale, props.time.value, props.time),
           ),
           dateTimeClear(h, options),
           bottomSheetView(

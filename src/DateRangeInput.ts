@@ -55,6 +55,7 @@ import {
 } from "./Calendar.ts";
 import { clearButton } from "./clearButton.ts";
 import { monthOf } from "./DateInput.ts";
+import { dateMessagesOf } from "./dateMessages.ts";
 import {
   attachedStatusIcon,
   type FieldLookProps,
@@ -72,7 +73,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { layerViewportInset } from "./layerViewportInset.stylex.ts";
-import { LOCALE } from "./locale.ts";
+import { localeIn, localeOf } from "./locale.ts";
 import {
   POPOVER_ENTRANCE,
   popoverPositionerStyles,
@@ -339,7 +340,7 @@ const HeldDateRangeInput = Html.component({
             props: {
               ...shown,
               firstDayOfWeek: props.firstDayOfWeek ?? 0,
-              locale: LOCALE,
+              locale: localeIn(p.reads.scope),
               unavailable: unavailableDays(shown, dateConstraints),
             },
             onEmit: {
@@ -420,7 +421,7 @@ export interface DateRangeInputLookProps
 
   /** `md` by default. */
   readonly size?: DateRangeInputSize | undefined;
-  /** The button's text while there is no range; "Select date range" by default. */
+  /** The button's text while there is no range. Defaults to a localized prompt. */
   readonly placeholder?: string | undefined;
   /** The button that clears a range; `true` by default. */
   readonly hasClear?: boolean | undefined;
@@ -502,29 +503,24 @@ export const DateRangeInputOmittedProps = {
   },
 } satisfies OmittedProps;
 
-const SHORT = new Intl.DateTimeFormat(LOCALE, {
-  month: "short",
-  day: "numeric",
-  timeZone: "UTC",
-});
-const SHORT_WITH_YEAR = new Intl.DateTimeFormat(LOCALE, {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
 /** Astryx's `formatRangeDisplay`: the year shows unless both ends are this year. */
 const formatRange = (
   range: { readonly start: DateTime.DateTime; readonly end: DateTime.DateTime },
   today: DateTime.DateTime,
+  locale: string,
 ) => {
   const start = DateTime.removeTime(range.start);
   const end = DateTime.removeTime(range.end);
   const years = [start, end, today].map((date) =>
     DateTime.getPart(date, "year"),
   );
-  const format = new Set(years).size === 1 ? SHORT : SHORT_WITH_YEAR;
+  const format = new Intl.DateTimeFormat(locale, {
+    calendar: "gregory",
+    month: "short",
+    day: "numeric",
+    year: new Set(years).size === 1 ? undefined : "numeric",
+    timeZone: "UTC",
+  });
   return `${DateTime.formatIntl(start, format)} – ${DateTime.formatIntl(end, format)}`;
 };
 
@@ -548,9 +544,11 @@ const dateRangeInput = <M>(
   const { invalid, ...props } = options.props;
   const isLoading = options.isLoading === true;
   const disabled = props.disabled === true || isLoading;
-  const placeholder = options.placeholder ?? "Select date range";
+  const placeholder = options.placeholder ?? dateMessagesOf(h).rangePlaceholder;
   const text =
-    props.value === null ? "" : formatRange(props.value, props.today);
+    props.value === null
+      ? ""
+      : formatRange(props.value, props.today, localeOf(h));
   const picked = (range: typeof Range.Type) =>
     options.onEmit?.Picked(DateRangeInputEvents.Picked({ range }));
   return HeldDateRangeInput(h, {
@@ -596,7 +594,7 @@ const dateRangeInput = <M>(
                   styles.presetSidebar,
                 )
                   .attr("role", "group")
-                  .attr("aria-label", "Preset date ranges")
+                  .attr("aria-label", dateMessagesOf(h).rangePresets)
                   .children(
                     ...presets.map((preset) => {
                       const isPresetOff = isOff || props.readOnly === true;
@@ -734,14 +732,14 @@ const dateRangeInput = <M>(
                           POPOVER_ENTRANCE[field.side],
                         ],
                       )
-                        .attr("aria-label", "Choose date range")
+                        .attr("aria-label", dateMessagesOf(h).rangeDialog)
                         .children(calendar),
                     ),
                 )
               : bottomSheetView(
                   h,
                   {
-                    label: "Choose date range",
+                    label: dateMessagesOf(h).rangeDialog,
                     props: { open: field.open },
                     height: "hug",
                   },

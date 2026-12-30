@@ -28,6 +28,7 @@ import { Button } from "./Button.ts";
 import { clearButton } from "./clearButton.ts";
 import { makeClearFocus } from "./clearFocus.ts";
 import { fieldEnd } from "./DateInput.ts";
+import { dateMessagesOf } from "./dateMessages.ts";
 import {
   type FieldLookProps,
   type FieldStatusType,
@@ -44,7 +45,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { LOCALE } from "./locale.ts";
+import { LOCALE, localeIn, localeOf } from "./locale.ts";
 import { nativeTime } from "./nativeDateTime.ts";
 import {
   type NativePicker,
@@ -53,6 +54,7 @@ import {
   PresentationKey,
   presentationOpenChanged,
 } from "./popupPresentation.ts";
+import { scopeReads } from "./scope.ts";
 import { Spinner } from "./Spinner.ts";
 import { inputRowSizeStyles, textInputStyles } from "./TextInput.ts";
 import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
@@ -85,7 +87,7 @@ export interface TimeInputLookProps extends FieldLookProps {
 
   /** `md` by default. */
   readonly size?: TimeInputSize | undefined;
-  /** The input's text while it is empty; "Select a time" by default. */
+  /** The input's text while it is empty. Defaults to a localized prompt. */
   readonly placeholder?: string | undefined;
   readonly hasAutoFocus?: boolean | undefined;
   /** The button that clears a value. */
@@ -214,6 +216,18 @@ export const timeSegment = <M>(
 
 const TimeInputFocus = makeClearFocus("AstryxTimeInput");
 
+export const sheetTimeLabel = (
+  locale: string,
+  time: KitTimeField.TimeOfDay,
+  {
+    hourCycle,
+    seconds,
+  }: Pick<KitTimeField.TimeFieldProps, "hourCycle" | "seconds">,
+) =>
+  locale === LOCALE
+    ? time
+    : KitTimeField.formatTimeOfDay(time, { locale, hourCycle, seconds });
+
 /**
  * A labelled time field with Astryx's look, over the kit's `TimeField`: the
  * label, the description when there is one, the bordered box with the clock
@@ -226,7 +240,7 @@ const typedTimeInput = <M>(h: Html.H<M>, options: TimeInputOptions<M>) => {
   const { invalid, ...props } = options.props;
   const isLoading = options.isLoading === true;
   const { isRequired } = resolveOptionality(options);
-  const placeholder = options.placeholder ?? "Select a time";
+  const placeholder = options.placeholder ?? dateMessagesOf(h).timePlaceholder;
   return TimeInputFocus(h, {
     key: options.key,
     view: (focus) =>
@@ -236,7 +250,7 @@ const typedTimeInput = <M>(h: Html.H<M>, options: TimeInputOptions<M>) => {
           disabled:
             props.disabled === true || group?.isDisabled === true || isLoading,
           required: props.required ?? isRequired,
-          locale: LOCALE,
+          locale: localeOf(h),
         },
         onEmit: options.onEmit,
         view: (time) =>
@@ -338,7 +352,10 @@ const SheetTime = Html.component({
   }),
   message: SheetTimeMessage,
   events: KitTimeField.TimeFieldEvents,
-  reads: { presentation: { provider: PresentationKey, optional: true } },
+  reads: {
+    ...scopeReads,
+    presentation: { provider: PresentationKey, optional: true },
+  },
   restore: false,
 }).make({
   init: ({ props }) => ({ open: false, draft: props.value }),
@@ -386,7 +403,7 @@ const SheetTime = Html.component({
             name: undefined,
             form: "",
             required: false,
-            locale: LOCALE,
+            locale: localeIn(p.reads.scope),
           },
           onEmit: {
             Committed: ({ time }) => SheetTimeMessage.Changed({ time }),
@@ -464,7 +481,9 @@ const alternateTimeInput = <M>(
                   }),
                   inputStyle,
                 ).children(
-                  props.value ?? options.placeholder ?? "Select a time",
+                  props.value === null
+                    ? (options.placeholder ?? dateMessagesOf(h).timePlaceholder)
+                    : sheetTimeLabel(localeOf(h), props.value, props),
                 ),
                 (props.name !== undefined || required) &&
                   withStyleX(

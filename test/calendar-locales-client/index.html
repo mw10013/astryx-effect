@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Calendar locales</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as DateTime from "effect/DateTime";
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+
+      import { DateInput } from "#astryx-effect/DateInput.ts";
+      import { InternationalizationProvider } from "#astryx-effect/InternationalizationProvider.ts";
+      import { CalendarLocales } from "#site/showcase/calendar/examples/CalendarLocales.ts";
+
+      import { mount } from "../mount.ts";
+
+      const day = DateTime.makeUnsafe("2026-08-10T00:00:00Z");
+      const FallbackLocale = Html.component({
+        name: "FallbackLocale",
+        model: Schema.Void,
+        message: Schema.Never,
+      }).make({
+        init: () => undefined,
+        update: ($) => $.model,
+        view: (h) =>
+          InternationalizationProvider(h, {
+            locale: "zz-ZZ",
+            view: (h) =>
+              DateInput(h, {
+                label: "Departure",
+                props: { value: day, today: day },
+              }),
+          }),
+      });
+      mount(location.search === "?fallback" ? FallbackLocale : CalendarLocales);
+    </script>
+  </body>
+</html>
