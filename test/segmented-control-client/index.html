@@ -1,0 +1,48 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Segmented control</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { SegmentedControl } from "../../src/SegmentedControl.ts";
+      import { mount } from "../mount.ts";
+
+      const Message = UiSchema.TaggedEnum({ Picked: { value: Schema.String } });
+      mount(
+        Html.component({
+          name: "Page",
+          model: Schema.Struct({ value: Schema.String }),
+          message: Message,
+        }).make({
+          init: () => ({ value: "day" }),
+          update: ($, { value }) => $.evolve({ value: () => value }),
+          view: (h, model) =>
+            SegmentedControl(
+              h,
+              {
+                label: "Period",
+                layout: location.search === "?fill" ? "fill" : "hug",
+                props: { value: model.value },
+                onEmit: { Picked: ({ value }) => Message.Picked({ value }) },
+              },
+              [
+                { value: "day", label: "Day" },
+                { value: "week", label: "Week", disabled: true },
+                { value: "month", label: "Last month" },
+                { value: "year", label: "Year", readOnly: true },
+              ],
+            ),
+        }),
+      );
+    </script>
+  </body>
+</html>

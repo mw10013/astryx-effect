@@ -12,9 +12,9 @@
  * and `readOnly`, are the kit's, as `effect/ui/kit/RadioGroup` documents
  * them. The look props keep Astryx's names.
  *
- * Left out: the sliding selection and the drag that carries it across the
- * segments; the touch press feedback and wider touch target; the arrow-key
- * hint. `disabledMessage` is a `title` on the group, not a tooltip: the
+ * Left out: dragging the selection across segments; touch press feedback,
+ * the touch spring, wider touch targets and the arrow-key hint.
+ * `disabledMessage` is a `title` on the group, not a tooltip: the
  * kit's `Tooltip` triggers only on a button or a link, and a disabled
  * group's segments take no focus.
  */
@@ -33,9 +33,13 @@ import {
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
 import * as stylex from "@stylexjs/stylex";
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+import * as Component from "effect/ui/Component";
 import type * as Html from "effect/ui/html/Html";
 import * as RadioGroup from "effect/ui/kit/RadioGroup";
+import * as Mount from "effect/ui/Mount";
 import type * as View from "effect/ui/View";
 
 import {
@@ -114,6 +118,9 @@ export const SegmentedControlItemOmittedProps = {
     reason: "The kit's `RadioGroupItem` `disabled`.",
   },
 } satisfies OmittedProps;
+
+const CONCENTRIC_RADIUS =
+  "max(0px, calc(var(--_segmented-control-radius) - var(--_segmented-control-padding)))";
 
 // Copied from Astryx 0.7.35 `SegmentedControl/SegmentedControl.tsx`.
 const controlStyles = stylex.create({
@@ -195,6 +202,19 @@ const itemStyles = stylex.create({
       "@media (forced-colors: active)": "HighlightText",
     },
     fontWeight: fontWeightVars["--font-weight-semibold"],
+  },
+  lens: {
+    position: "absolute",
+    zIndex: -1,
+    pointerEvents: "none",
+    forcedColorAdjust: "none",
+    borderRadius: CONCENTRIC_RADIUS,
+    transitionProperty: "left, width",
+    transitionDuration: {
+      default: durationVars["--duration-fast"],
+      "@media (prefers-reduced-motion: reduce)": "0s",
+    },
+    transitionTimingFunction: easeVars["--ease-standard"],
     backgroundColor: {
       default: colorVars["--color-background-surface"],
       "@media (forced-colors: active)": "Highlight",
@@ -226,9 +246,6 @@ const itemStyles = stylex.create({
   },
 });
 
-const CONCENTRIC_RADIUS =
-  "max(0px, calc(var(--_segmented-control-radius) - var(--_segmented-control-padding)))";
-
 // Copied from Astryx 0.7.35 `SegmentedControl/SegmentedControlItem.tsx`.
 const itemSizeStyles = stylex.create({
   sm: {
@@ -257,6 +274,66 @@ const iconSizeStyles = stylex.create({
   lg: { width: "18px", height: "18px" },
 });
 
+const layoutPixel = (value: number) => Math.round(value * 64) / 64;
+
+const placeLens = (lens: HTMLSpanElement) => {
+  const track = lens.parentElement;
+  const selected = track?.querySelector(
+    ':scope > [role="radio"][aria-checked="true"]',
+  );
+  if (!track || !selected) return;
+  const origin = track.getBoundingClientRect();
+  const box = selected.getBoundingClientRect();
+  if (!box.width || !box.height) return;
+  const style = getComputedStyle(selected);
+  const width = layoutPixel(Number.parseFloat(style.width));
+  const height = layoutPixel(Number.parseFloat(style.height));
+  const left = ((box.left - origin.left) * width) / box.width;
+  const top = ((box.top - origin.top) * height) / box.height;
+  lens.style.left = `${String(layoutPixel(left) - track.clientLeft)}px`;
+  lens.style.top = `${String(layoutPixel(top) - track.clientTop)}px`;
+  lens.style.width = `${String(width)}px`;
+  lens.style.height = `${String(height)}px`;
+};
+
+// In hug layout a sibling changing width also moves the selected radio.
+const SlideSelection = Mount.make(
+  "SegmentedControl.SlideSelection",
+  { args: { index: Schema.Number, count: Schema.Number }, paint: placeLens },
+  (lens: HTMLSpanElement, _args, changes) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const resize = yield* Effect.acquireRelease(
+          Effect.sync(
+            () =>
+              new ResizeObserver(() => {
+                placeLens(lens);
+              }),
+          ),
+          (observer) =>
+            Effect.sync(() => {
+              observer.disconnect();
+            }),
+        );
+        yield* Stream.runForEach(changes, () =>
+          Effect.sync(() => {
+            const track = lens.parentElement;
+            if (!track) return;
+            placeLens(lens);
+            resize.disconnect();
+            resize.observe(track);
+            for (const radio of track.querySelectorAll(
+              ':scope > [role="radio"]',
+            )) {
+              resize.observe(radio);
+            }
+          }),
+        );
+        return Component.noop;
+      }),
+    ),
+);
+
 /**
  * Makes a segmented control whose value and `Picked` event use the supplied
  * string-valued schema, over the kit's `makeRadioGroup`. Make it once at
@@ -282,6 +359,7 @@ export const makeSegmentedControl = <V extends string>(options: {
     items: readonly SegmentedControlItemProps<M, V>[],
   ) => {
     const size = props.size ?? "md";
+    const index = items.findIndex((item) => item.value === props.props.value);
     const isFill = props.layout === "fill";
     const isDisabled = props.props.disabled === true;
     return Group(h, {
@@ -353,6 +431,19 @@ export const makeSegmentedControl = <V extends string>(options: {
                   ).children(item.label),
               );
             }),
+            index !== -1 &&
+              withThemeProps(
+                withStyleX(elementOf(h, "span"), itemStyles.lens),
+                "segmented-control-item",
+                { selected: "selected" },
+              )
+                .attr("aria-hidden", "true")
+                .onMount(
+                  SlideSelection({
+                    index,
+                    count: items.length,
+                  }),
+                ),
           ),
     });
   };
