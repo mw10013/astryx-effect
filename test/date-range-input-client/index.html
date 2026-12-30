@@ -27,8 +27,7 @@
       const query = new URLSearchParams(location.search);
       const weekdaysOnly = query.has("weekdays");
 
-      // `?max=`: June is `min`, one month shows, and no preset comes first.
-      const max = query.get("max");
+      const boundedMax = query.get("bounded-max");
 
       const newYork = (iso) =>
         DateTime.makeZonedUnsafe(iso, { timeZone: "America/New_York" });
@@ -48,7 +47,7 @@
       }).make({
         init: () => ({
           range:
-            weekdaysOnly || max
+            weekdaysOnly || boundedMax
               ? null
               : { start: day("2025-08-05"), end: day("2025-08-07") },
         }),
