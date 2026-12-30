@@ -194,6 +194,28 @@ describe("a search the app answers", () => {
     }, 60_000);
   }
 
+  for (const [name, section] of [
+    ["City", "one"],
+    ["Cities", "many"],
+  ] as const) {
+    it(`picks in ${name} on Enter once an answer drops the highlighted row`, async () => {
+      const page = await open();
+      const field = page.getByRole("combobox", { name, exact: true });
+      await field.focus();
+      await page.keyboard.type("la");
+      const lahore = page.getByRole("option", { name: "Lahore" });
+      await lahore.waitFor();
+      await page.keyboard.type("g");
+      await outputHas(page, section, "[lag]");
+      await page.keyboard.press("ArrowDown");
+      assert.deepStrictEqual(await highlighted(page), ["LahorePakistan"]);
+      await lahore.waitFor({ state: "detached" });
+      await page.keyboard.press("Enter");
+      await outputHas(page, section, "value=lagos");
+      assert.include(await output(page, section), "submits=0 ");
+    }, 60_000);
+  }
+
   it("keeps the last empty or failed text until the next state", async () => {
     const page = await open();
     const field = page.getByRole("combobox", { name: "City", exact: true });

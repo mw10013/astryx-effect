@@ -58,6 +58,17 @@ describe("DateRangeInput", () => {
     await dialog.waitFor({ state: "hidden", timeout: 2000 });
   }, 60_000);
 
+  it("opens on a control that works while Previous month is at `min`", async () => {
+    for (const [max, control] of [
+      ["2025-06-30", "Friday, June 20, 2025"],
+      ["2025-07-31", "Next month"],
+    ] as const) {
+      const { field, focusOn } = await open(`?max=${max}`);
+      await field.press("Enter");
+      await focusOn(control);
+    }
+  }, 60_000);
+
   it("moves focus to the field's button when the keyboard clears it", async () => {
     const { clear, focusOn } = await open();
     await clear.press("Enter");

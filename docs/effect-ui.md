@@ -2,7 +2,7 @@
 
 A port puts Astryx's look on a headless component from Effect UI's kit. The kit owns behavior. This page is the reference that every port is written and judged against.
 
-Citations are paths from the root of the Effect checkout at commit `41ae3ce37fa43400c9ec758dfaaaa07ee7708e82` (Effect 4.2.2). To find the checkout, run `vp dlx --config.minimum-release-age-exclude=@mw10013/rigging -s --package @mw10013/rigging@latest rigging refs path effect`. It prints `packages/effect`, two folders below the root. Paths that start with `src/` are in this repo.
+Citations are paths from the root of the Effect checkout at commit `b14c5049771a8e414342ed4fc1695066fe9554fc` (Effect 4.2.3). To find the checkout, run `vp dlx --config.minimum-release-age-exclude=@mw10013/rigging -s --package @mw10013/rigging@latest rigging refs path effect`. It prints `packages/effect`, two folders below the root. Paths that start with `src/` are in this repo.
 
 ## Patterns
 
@@ -56,7 +56,7 @@ Citations are paths from the root of the Effect checkout at commit `41ae3ce37fa4
 - Type a function that draws children as `View.Children<M, R>`, as `FormLayout` and `InputGroup` do. An option annotated as plain `View.Children<M>` loses the services. `packages/effect/src/ui/View.ts:474-475`, `src/FormLayout.ts`
 - Effect's guide uses `C extends View.Children<M> = []` instead, which infers a different service for each child. It is safe only if no child leaves its own `R` to be inferred. A `Link`, a `Table` or the kit's `Button` with no service content becomes `any` there, and `any` hides a missing service. `ai-docs/src/90_ui/01_basics/60_view-functions.ts:23-32`
 - Declare a port's result with `ElementOf`, or with `View.Child<M, Types.NoInfer<R>>` around a kit component. Otherwise a port with no service content gets `unknown` in an array literal of children, and the app does not compile. Ports that do not declare it, such as `Link` and `Layout`, and the kit's own `Button`, still do this. Pass those as separate arguments. TypeScript's own `NoInfer` does not work, because it seals a union of services. `packages/effect/src/Types.ts:596`, `src/internal.ts`
-- Let an optional part decide when it draws, as in `dialog.portal(h.div)?.children(…)`. Do not test `open`: a dialog that is closing, or kept mounted, still draws. `packages/effect/src/ui/kit/Dialog.ts:30-34`, `packages/effect/src/ui/kit/Dialog.ts:1530`
+- Let an optional part decide when it draws, as in `dialog.portal(h.div)?.children(…)`. Do not test `open`: a dialog that is closing, or kept mounted, still draws. `packages/effect/src/ui/kit/Dialog.ts:30-34`, `packages/effect/src/ui/kit/Dialog.ts:1541`
 - Draw the rows that the kit hands back, such as `combobox.items`, and look up richer content by id. `packages/effect/src/ui/kit/Combobox.ts:13-14`, `packages/effect/src/ui/Component.ts:1691-1693`
 
 ### Ids and keys
@@ -72,7 +72,7 @@ Citations are paths from the root of the Effect checkout at commit `41ae3ce37fa4
 - A part also removes the attributes that its state leaves out. Attributes that it does not manage stay the consumer's. `packages/effect/src/ui/kit/Field.ts:321-329`, `packages/effect/test/ui/Headless.test.ts:380`
 - An attribute chained after a part replaces the part's attribute, and the consumer answers for the result. Leave the control's `id` to `Field`, because the label points at it. `packages/effect/src/ui/kit/Field.ts:331-333`
 - `Button`, `Input` and `Switch` write their own attributes when the element is built, so theirs win even over later ones. `packages/effect/src/ui/kit/Button.ts:141-147`, `packages/effect/src/ui/kit/Input.ts:119-128`, `packages/effect/src/ui/kit/Switch.ts:231-238`
-- Each module lists the attributes that its parts write. `Dialog`'s list is one example. `packages/effect/src/ui/kit/Dialog.ts:1402-1420`
+- Each module lists the attributes that its parts write. `Dialog`'s list is one example. `packages/effect/src/ui/kit/Dialog.ts:1413-1431`
 - A part cannot set an element's `key`, and a `decorate` function cannot apply another part. `packages/effect/src/ui/View.ts:1181-1186`
 
 ### Handlers
@@ -96,7 +96,7 @@ Citations are paths from the root of the Effect checkout at commit `41ae3ce37fa4
 
 ### Styling
 
-- `.class` adds to the classes, and `.style` replaces the whole inline style. Merge the declarations first, as `withStyleX` does, and call `.style` once. `packages/effect/src/ui/html/Html.ts:1162-1166`, `packages/effect/src/ui/html/Html.ts:1211-1212`
+- `.class` adds to the classes, and `.style` replaces the whole inline style. Merge the declarations first, as `withStyleX` does, and call `.style` once. `packages/effect/src/ui/html/Html.ts:1170-1174`, `packages/effect/src/ui/html/Html.ts:1219-1220`
 - Style state from the data attributes that the parts write. Do not change classes with the Model. `ai-docs/src/90_ui/11_kit/20_styled-wrappers.ts:90-98`
 - Most state attributes are present with an empty value or absent. A few, such as `data-side`, hold a value. Each module lists its own. `packages/effect/src/ui/kit/Select.ts:71-91`
 - Write enter and exit transitions on the popup with `data-starting-style` and `data-ending-style`. The kit waits for the popup's own transitions before it closes, and `holdExit` covers an exit that it cannot see. `packages/effect/src/ui/kit/Dialog.ts:62-70`
@@ -105,7 +105,7 @@ Citations are paths from the root of the Effect checkout at commit `41ae3ce37fa4
 
 ### Focus
 
-- `Dialog` moves focus in when it opens, and back to the trigger when it closes. `initialFocus` and `finalFocus` change the targets. `packages/effect/src/ui/kit/Dialog.ts:81-95`
+- `Dialog` moves focus in when it opens, and back to the trigger when it closes. `initialFocus` and `finalFocus` change the targets. `packages/effect/src/ui/kit/Dialog.ts:81-96`
 - If the focused element disappears inside a dialog, the dialog moves focus to its popup. `packages/effect/src/ui/kit/Dialog.ts:87`
 - For a button that turns off while it has focus, pass `focusableWhenDisabled`. It then uses `aria-disabled` and stays in the tab order. `packages/effect/src/ui/kit/Button.ts:26-28`, `packages/effect/src/ui/kit/Button.ts:35-38`
 - Changing `required` on a `Switch` or `Checkbox` rebuilds the button and loses its focus. `packages/effect/src/ui/kit/Switch.ts:16-18`, `packages/effect/src/ui/kit/Checkbox.ts:24-27`
@@ -114,10 +114,10 @@ Citations are paths from the root of the Effect checkout at commit `41ae3ce37fa4
 
 ### Dismissal and nested overlays
 
-- Open layers share one stack. Only the topmost layer that accepts a reason gets the request, and a refused request does not go to the layer below. `packages/effect/src/ui/kit/Dismissal.ts:2-19`
-- An open `Tooltip`, `PreviewCard`, `NavigationMenu` or root `Menu` takes Escape before the dialog around it. These join the stack for Escape only. `packages/effect/src/ui/kit/Dismissal.ts:13-15`
-- A layer ignores an Escape that something already cancelled. `packages/effect/src/ui/kit/Dismissal.ts:23-24`
-- `modal` decides whether a press outside a list closes only the list. It is true by default for `Select` and `Menu`, and false for `Combobox`. `packages/effect/src/ui/kit/Select.ts:422-424`, `packages/effect/src/ui/kit/Menu.ts:512-515`, `packages/effect/src/ui/kit/Combobox.ts:508-511`
+- Open layers share one stack. Only the topmost layer that accepts a reason gets the request, and a refused request does not go to the layer below. `packages/effect/src/ui/kit/Dismissal.ts:2-21`
+- An open `Tooltip`, `PreviewCard`, `NavigationMenu` or root `Menu` takes Escape before the dialog around it. An open `Autocomplete`, `Combobox`, `DatePicker`, `Menu`, `NavigationMenu`, `PreviewCard` or `Select` takes an outside press the same way, so one press closes the popup and leaves the dialog. `packages/effect/src/ui/kit/Dismissal.ts:13-17`
+- A layer ignores an Escape that something already cancelled. `packages/effect/src/ui/kit/Dismissal.ts:25-26`
+- `modal` decides whether a press outside a list closes only the list. It is true by default for `Select` and `Menu`, and false for `Combobox`. `packages/effect/src/ui/kit/Select.ts:422-424`, `packages/effect/src/ui/kit/Menu.ts:512-515`, `packages/effect/src/ui/kit/Combobox.ts:509-512`
 - A custom layer joins the stack with `Dismissal.TrackDismissal`. It still handles its own focus. `packages/effect/src/ui/kit/Dismissal.ts:2-5`
 
 ### Forms
@@ -125,11 +125,11 @@ Citations are paths from the root of the Effect checkout at commit `41ae3ce37fa4
 - Pass `name` to the kit component. It draws a hidden input that holds the value, and the visible input has no `name`. A disabled field submits nothing. `packages/effect/src/ui/kit/TimeField.ts:69-71`, `packages/effect/src/ui/kit/NumberField.ts:130-135`
 - `Form` does not validate. It writes `novalidate`, sends `Submitted`, and then focuses the first control with `aria-invalid="true"`. `packages/effect/src/ui/kit/Form.ts:31-35`, `packages/effect/src/ui/kit/Form.ts:42-51`
 - `Button` has `type="button"` by default. Pass `type: "submit"` for a submit button. `packages/effect/src/ui/kit/Button.ts:46-48`
-- In a `Combobox` with nothing highlighted, Enter closes the list and also submits the form. With `autoHighlight`, typing highlights the first match, so Enter picks it. `packages/effect/src/ui/kit/Combobox.ts:126-128`, `packages/effect/src/ui/kit/Combobox.ts:481-482`
+- In a `Combobox` with nothing highlighted, Enter closes the list and also submits the form. With `autoHighlight`, typing highlights the first match, so Enter picks it. `packages/effect/src/ui/kit/Combobox.ts:126-128`, `packages/effect/src/ui/kit/Combobox.ts:481-483`
 - In a `Combobox`, Space picks the highlighted item while the input is empty. Escape on a closed one clears the text and the value. `packages/effect/src/ui/kit/Combobox.ts:128-130`
 - `NumberField` keeps the value within `min` and `max` while it shows the text as typed, unless `allowOutOfRange` is set. `packages/effect/src/ui/kit/NumberField.ts:123-126`
 - In a `TimeField`, Enter commits the text. Text that does not parse stays in the input and commits nothing. `packages/effect/src/ui/kit/TimeField.ts:55-57`
-- Disabled means the control ignores the user. Read-only means the user can focus and browse but cannot change the value. A read-only `Combobox`, `Select` or `DatePicker` still opens. `ai-docs/src/90_ui/05_state/10_who-owns-the-state.ts:51-54`, `packages/effect/src/ui/kit/Combobox.ts:499-500`, `packages/effect/src/ui/kit/Select.ts:418-419`, `packages/effect/src/ui/kit/DatePicker.ts:205-206`
+- Disabled means the control ignores the user. Read-only means the user can focus and browse but cannot change the value. A read-only `Combobox`, `Select` or `DatePicker` still opens. `ai-docs/src/90_ui/05_state/10_who-owns-the-state.ts:51-54`, `packages/effect/src/ui/kit/Combobox.ts:500-501`, `packages/effect/src/ui/kit/Select.ts:418-419`, `packages/effect/src/ui/kit/DatePicker.ts:205-206`
 
 ### What the kit leaves out
 
@@ -149,7 +149,7 @@ Citations are paths from the root of the Effect checkout at commit `41ae3ce37fa4
 - Write mostly Stories for `update` and Scenes for the view, and a few Plays for the mounted tree. `ai-docs/src/90_ui/10_testing/index.md:6-8`
 - The headless component's own tests cover its keyboard and highlight. Do not repeat them in a wrapper. `ai-docs/src/90_ui/10_testing/70_headless.ts:22-24`
 - A Scene of a wrapper does not run the kit's `update`. Use a Play to test each event that the port maps and each prop that it passes back. `ai-docs/src/90_ui/10_testing/70_headless.ts:37-40`
-- A Play on `TestHost` has no real document and does not run mounts, so an open `Dialog` there does not handle Escape or most outside presses. Test those, and layout, in a real browser. `packages/effect/src/ui/testing/TestHost.ts:5-8`, `packages/effect/src/ui/kit/Dialog.ts:1422-1425`
+- A Play on `TestHost` has no real document and does not run mounts, so an open `Dialog` there does not handle Escape or most outside presses. Test those, and layout, in a real browser. `packages/effect/src/ui/testing/TestHost.ts:5-8`, `packages/effect/src/ui/kit/Dialog.ts:1433-1436`
 
 ### Before adding code to a port
 
@@ -182,28 +182,23 @@ The kit has no table, so `src/tableBehavior.ts` is a headless component in the k
 
 These come from the 52 issues of the overnight run and its undone pull requests. "Kit" means that it shows in the kit alone, and "documented" means that the kit's JSDoc describes it.
 
-| Component                                       | What a user does and sees                                                                                                                                       | Issue               | Origin                                                          |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | --------------------------------------------------------------- |
-| Selector, MultiSelector with search             | Presses Enter on the empty, closed selector. The list does not stay open.                                                                                       | #224, #331          | Kit                                                             |
-| DateRangeInput                                  | Picks one day, or a range shorter than the app wants. The field accepts it.                                                                                     | #231                | The app's rule, shown with `props.invalid` and `error`          |
-| DateInput                                       | Types a date that the calendar shows as unavailable. The field accepts it.                                                                                      | #235                | Kit, documented                                                 |
-| MultiSelector, Tokenizer, Typeahead             | Types text and presses Enter with no row highlighted. The list closes and the form around it submits.                                                           | #243, #249, #256    | Kit, documented                                                 |
-| Date and time inputs                            | Types an out-of-range date, or an unreadable date or time, and submits. The form sends the old value.                                                           | #251, #261, #265    | Kit, documented                                                 |
-| Calendar popup                                  | Presses Next until the last month. The button turns off and focus goes to the page.                                                                             | #252, #332          | Kit                                                             |
-| MultiSelector, Tokenizer, Typeahead             | Types over the text in the field. The first letter can be lost, so "Lon" becomes "on". In MultiSelector and Tokenizer, only if the app does not store the text. | #258, #334          | Kit. Fixed in Effect-TS/effect#12307, which 4.2.2 does not have |
-| Selector, MultiSelector with search             | Types a space first in the empty search. The highlighted row is picked or removed.                                                                              | #262                | Kit, documented                                                 |
-| Tokenizer, Typeahead                            | Presses a key in a read-only field. The list opens, though nothing can be picked.                                                                               | #266                | Kit, documented                                                 |
-| Tokenizer, Typeahead                            | Presses Escape in a dialog with the list closed. The picks are erased and the dialog stays open.                                                                | #271                | Kit, documented                                                 |
-| Selector, MultiSelector, Typeahead or DateInput | Presses outside an open list or calendar in a dialog. Both the popup and the dialog close.                                                                      | #273, #333, PR #302 | Kit. In a selector, with search; `modal: true` closes the list  |
-| NumberInput                                     | Types 90 where the limit is 50 and presses Enter. The field shows 90, and 50 is stored and sent.                                                                | #282                | Kit, documented                                                 |
-| DropdownMenu submenu with a filter field        | Presses Escape in the field. The whole menu closes, not only the submenu.                                                                                       | #418                | Kit                                                             |
-| DropdownMenu with a filter field                | Types a text that only a submenu's row in a group matches. The group does not show, though the arrow keys reach the row.                                        | #420                | Kit                                                             |
-| Tokenizer, Typeahead with `search`              | Moves to a row, and an answer comes without it. Nothing is highlighted, and Enter submits the form.                                                             | #432                | Kit                                                             |
+| Component                                | What a user does and sees                                                                                                | Issue            | Origin                                                 |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ---------------- | ------------------------------------------------------ |
+| DateRangeInput                           | Picks one day, or a range shorter than the app wants. The field accepts it.                                              | #231             | The app's rule, shown with `props.invalid` and `error` |
+| DateInput                                | Types a date that the calendar shows as unavailable. The field accepts it.                                               | #235             | Kit, documented                                        |
+| MultiSelector, Tokenizer, Typeahead      | Types text and presses Enter with no row highlighted. The list closes and the form around it submits.                    | #243, #249, #256 | Kit, documented                                        |
+| Date and time inputs                     | Types an out-of-range date, or an unreadable date or time, and submits. The form sends the old value.                    | #251, #261, #265 | Kit, documented                                        |
+| Selector, MultiSelector with search      | Types a space first in the empty search. The highlighted row is picked or removed.                                       | #262             | Kit, documented                                        |
+| Tokenizer, Typeahead                     | Presses a key in a read-only field. The list opens, though nothing can be picked.                                        | #266             | Kit, documented                                        |
+| Tokenizer, Typeahead                     | Presses Escape in a dialog with the list closed. The picks are erased and the dialog stays open.                         | #271             | Kit, documented                                        |
+| NumberInput                              | Types 90 where the limit is 50 and presses Enter. The field shows 90, and 50 is stored and sent.                         | #282             | Kit, documented                                        |
+| DropdownMenu submenu with a filter field | Presses Escape in the field. The whole menu closes, not only the submenu.                                                | #418             | Kit                                                    |
+| DropdownMenu with a filter field         | Types a text that only a submenu's row in a group matches. The group does not show, though the arrow keys reach the row. | #420             | Kit                                                    |
 
 The other 22 issues are dropped. They are rare sequences, sub-second timing, a prop that the app changes during use, problems in the docs site's examples, or effects of the overnight code itself.
 
 ## Waiting on the kit
 
 - `NavHeadingMenu`'s 300ms hover pause stays (`src/NavHeadingMenu.ts:260-323`). Without it, WebKit reopens the menu under a still pointer after Escape every time. Chromium does so every time if a click opened the menu, and only sometimes if hover did. The kit's `Menu` alone does it too, if its popup covers the trigger: always in WebKit, and in Chromium only if the popup also fades out. If the popup sits beside the trigger, neither browser reopens it.
-- `NavHeadingMenu` and `menuRows.ts` still remove `href` from a disabled link. The kit cancels only its click (`packages/effect/src/ui/kit/Menu.ts:3585-3589`), and in Chromium a middle click opens the page.
+- `NavHeadingMenu` and `menuRows.ts` still remove `href` from a disabled link. The kit cancels only its click (`packages/effect/src/ui/kit/Menu.ts:3628-3632`), and in Chromium a middle click opens the page.
 - `DateInput` shows the month it will open on while its calendar is closed (`src/DateInput.ts:183-188`). The kit's `DatePicker` alone loses focus to the page if `open` and `month` change together.

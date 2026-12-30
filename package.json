@@ -48,7 +48,7 @@
     "@stylexjs/stylex": "0.19.2",
     "d3-array": "3.2.4",
     "d3-shape": "3.2.0",
-    "effect": "4.2.2"
+    "effect": "4.2.3"
   },
   "devDependencies": {
     "@alchemy.run/cloudflare": "2.0.0-beta.88",
@@ -56,9 +56,9 @@
     "@astryxdesign/charts": "0.7.35-canary.gdc97b22",
     "@astryxdesign/cli": "0.7.35",
     "@astryxdesign/theme-neutral": "0.7.35",
-    "@effect/platform-node": "4.2.2",
-    "@effect/ui-devtools": "4.2.2",
-    "@effect/vitest": "4.2.2",
+    "@effect/platform-node": "4.2.3",
+    "@effect/ui-devtools": "4.2.3",
+    "@effect/vitest": "4.2.3",
     "@mw10013/rigging": "catalog:",
     "@stylexjs/unplugin": "0.19.2",
     "@types/d3-array": "3.2.2",

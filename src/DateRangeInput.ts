@@ -648,9 +648,12 @@ export const DateRangeInput = <M>(
                                 ).children(preset.label);
                               }),
                             ),
-                        drawCalendar(h, field.calendar, {
-                          xstyle: presets.length > 0 && styles.calendarPane,
-                        }),
+                        drawCalendar(
+                          h,
+                          field.calendar,
+                          { xstyle: presets.length > 0 && styles.calendarPane },
+                          presets.length > 0 ? undefined : field.initialFocus,
+                        ),
                       ),
                     ),
                   ),

@@ -229,31 +229,9 @@ $B --raw run-code 'async (page) => {
 
 ## Gotchas
 
-- **Observed bug (Effect 4.2.2): Enter does not open an empty selector that has search.** With nothing selected in "Categories", Enter on the trigger opens the list on keydown and closes it on keyup. Space, ArrowDown and a click open it and it stays open. "Fabrics", without search, stays open on Enter. The recipe below returns `["true","false","true"]`: `aria-expanded` with Enter down, after Enter up, and after ArrowDown. Inspect shows a `ReleasedInputKey` with `"key": "Enter"`, the source `keyup` and `"active": null` on `Combobox[]`, which causes `RequestedCloseMultiSelector`. Focus moved to the search field between the keydown and the keyup, and the kit closes on an Enter keyup with nothing highlighted (`ReleasedInputKey` in `node_modules/effect/src/ui/kit/internal/combobox.ts`). With a selection, the first selected row is highlighted, so it stays open.
-
-```sh
-$B --raw run-code 'async (page) => {
-  await page.reload();
-  const trigger = page.getByRole("combobox", { name: "Categories", exact: true });
-  const search = page.getByRole("combobox", { name: "Search options", exact: true });
-  const inSearch = () => page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Search options");
-  await page.getByRole("button", { name: "Clear all Categories", exact: true }).click();
-  await trigger.focus();
-  await page.keyboard.down("Enter");
-  await inSearch();
-  const down = await trigger.getAttribute("aria-expanded");
-  await page.keyboard.up("Enter");
-  await search.waitFor({ state: "hidden" });
-  const up = await trigger.getAttribute("aria-expanded");
-  await page.keyboard.press("ArrowDown");
-  await inSearch();
-  return [down, up, await trigger.getAttribute("aria-expanded")];
-}'
-```
-
 - The badges are not removable on their own. Backspace and Delete on the trigger, and Backspace in an empty search field, remove nothing. The kit's Backspace needs drawn chips, and the port draws badges. To remove one pick by keyboard, toggle its row.
 - Escape on a closed trigger does nothing. It doesn't clear the picks, unlike Typeahead.
 - With search, focus stays in `combobox "Search options"` and the highlight is `aria-activedescendant`. Without search, focus is on the option itself. Opening highlights or focuses the first selected row, or without search and with no picks, the first row.
 - Escape drops the query, so the list reopens unfiltered.
-- In a dialog, a press outside an open list closes only the list without search, where the kit's `modal` is true by default. With search it closes the dialog too, unless the app passes `modal: true`.
+- In a dialog, a press outside an open list closes only the list, with or without search.
 - The behavior comes from the kit's `Combobox` with search and `Select` without (`node_modules/effect/src/ui/kit/Combobox.ts` and `Select.ts`, whose JSDoc documents it). The port is `src/MultiSelector.ts`. A bug in one kit part doesn't show in the other, so check both "Categories" and "Fabrics".
