@@ -159,3 +159,50 @@ it("drags from a replacement radio at the same selected index", async () => {
     timeout: 3000,
   });
 }, 20_000);
+
+it("shows the arrow hint once on keyboard entry after pointer use", async () => {
+  const page = await newPage();
+  await page.goto("/");
+  const day = page.getByRole("radio", { name: "Day" });
+  const hint = page.locator('[role="radiogroup"] > :popover-open');
+  await day.click();
+  assert.equal(await hint.count(), 0);
+  await page.getByRole("button", { name: "Replace" }).focus();
+  await page.keyboard.press("Tab");
+  await hint.waitFor({ timeout: 3000 });
+  assert.deepStrictEqual(await hint.locator("kbd").allTextContents(), [
+    "←",
+    "→",
+    "↑",
+    "↓",
+  ]);
+  assert.equal(await hint.getAttribute("aria-hidden"), "true");
+  await page.keyboard.press("ArrowRight");
+  await page
+    .locator('[role="radio"][aria-checked=true]')
+    .filter({ hasText: "Last month" })
+    .waitFor();
+  assert.equal(await hint.count(), 0);
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  assert.equal(await hint.count(), 0);
+}, 20_000);
+
+for (const key of ["Escape", "Shift+Tab"]) {
+  it(`dismisses the keyboard hint on ${key} without picking`, async () => {
+    const page = await newPage();
+    await page.goto("/");
+    await page.getByRole("button", { name: "Replace" }).focus();
+    await page.keyboard.press("Tab");
+    const hint = page.locator('[role="radiogroup"] > :popover-open');
+    await hint.waitFor({ timeout: 3000 });
+    await page.keyboard.press(key);
+    assert.equal(await hint.count(), 0);
+    assert.equal(
+      await page
+        .getByRole("radio", { name: "Day" })
+        .getAttribute("aria-checked"),
+      "true",
+    );
+  }, 20_000);
+}
