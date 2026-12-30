@@ -26,6 +26,22 @@ describe("Dialog", () => {
     await dialog.waitFor({ state: "detached" });
   }, 60_000);
 
+  it("dismisses the segmented control hint before the dialog on Escape", async () => {
+    const page = await open("/?initialFocus=textarea");
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("textbox", { name: "Notes" }).press("Tab");
+    const hint = dialog.locator('[role="radiogroup"] > :popover-open');
+    await hint.waitFor();
+    await page.keyboard.press("Escape");
+    assert.equal(await hint.count(), 0);
+    assert.isTrue(
+      await dialog.evaluate((popup) => popup.hasAttribute("data-open")),
+    );
+    assert.equal(await dialog.locator('[role="radio"]:focus').count(), 1);
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached" });
+  }, 60_000);
+
   it.each([
     ["TextInput", "input", "Name"],
     ["TextArea", "textarea", "Notes"],

@@ -377,8 +377,10 @@ const KeyboardHint = Mount.make(
       group.addEventListener(
         "keydown",
         (event) => {
-          if (event.key === "Escape" || event.key.startsWith("Arrow"))
+          if (event.key === "Escape" && hint.matches(":popover-open")) {
+            event.preventDefault();
             dismiss();
+          } else if (event.key.startsWith("Arrow")) dismiss();
         },
         { signal, capture: true },
       );
