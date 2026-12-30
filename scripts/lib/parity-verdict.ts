@@ -68,11 +68,18 @@ export interface Declared {
 export const declarationFor = (
   { expectedDiff }: Declared,
   platform: NodeJS.Platform,
-) =>
-  expectedDiff !== null &&
-  (expectedDiff.on === undefined || expectedDiff.on === platform)
-    ? expectedDiff
-    : undefined;
+) => {
+  if (expectedDiff === null) return undefined;
+  const { differences, on } = expectedDiff;
+  if (on !== undefined && on !== platform) return undefined;
+  return {
+    ...expectedDiff,
+    differences:
+      "linux" in differences
+        ? differences[platform === "linux" ? "linux" : "darwin"]
+        : differences,
+  };
+};
 
 export const judge = ({
   item,

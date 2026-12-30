@@ -139,6 +139,27 @@ describe("judge", () => {
     assert.deepStrictEqual(messages(item, compared()), []);
   });
 
+  it("reads only the running system's list", () => {
+    const other = 'text "Save": color, #000000 in Astryx, #00ff00 in the port';
+    const item = {
+      expectedDiff: {
+        reason: "kept",
+        differences: { darwin: [KEY], linux: [other] } as const,
+      },
+    };
+    assert.deepStrictEqual(
+      messages(item, compared({ differences: [RED] })),
+      [],
+    );
+    assert.deepStrictEqual(
+      messages(item, compared({ differences: [difference("#00ff00")] })),
+      [`${other}, at 4,4`, `declared, but it no longer occurs: ${KEY}`],
+    );
+    assert.deepStrictEqual(messages(item, compared()), [
+      `declared, but it no longer occurs: ${KEY}`,
+    ]);
+  });
+
   it("fails a case that draws nothing when a side draws", () => {
     assert.deepStrictEqual(
       messages(

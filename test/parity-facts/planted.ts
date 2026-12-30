@@ -11,6 +11,7 @@ import {
   card,
   chart,
   CHECK,
+  covered,
   indented,
   input,
   joined,
@@ -19,6 +20,7 @@ import {
   pair,
   type Pair,
   panel,
+  pastList,
   popover,
   slider,
   stroked,
@@ -383,5 +385,13 @@ export const PLANTED: readonly Planted[] = [
       { direction: "column", second: "" },
       { direction: "column", second: "border-top:0;padding-top:8px" },
     ),
+  ),
+  planted(
+    ["selector: only Astryx draws it"],
+    pair("no ring on a covered field", covered(""), "outline:solid", ""),
+  ),
+  planted(
+    ["selector: shadow"],
+    pair("a ring 1px past a list", pastList, "#f1f1f1", "#5aa0f8"),
   ),
 ];

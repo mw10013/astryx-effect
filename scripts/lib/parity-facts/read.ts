@@ -81,18 +81,35 @@ const cornersOf = ({ clipped, radius, rounds }: RawBox): Radii => {
   return [topLeft, topRight, bottomRight, bottomLeft];
 };
 
+/**
+ * How far to grow a box before asking whether later layers cover it.
+ * `sampleGrid` looks 1px inside the rect it gets, so a ring or shadow outside
+ * the box is looked at 0.5px out, and one inside its edge 0.5px in: the middle
+ * of a 1px ring. On the edge itself, a cover half a pixel wider on one side
+ * would hide the box there alone.
+ */
+const rimOf = (group: readonly RawBox[]) => {
+  const isOutside = group.some(
+    ({ outline, shadow }) =>
+      shadow.some(({ inset }) => !inset) ||
+      (outline !== undefined && outline.width + outline.offset > 0),
+  );
+  if (isOutside) return 1.5;
+  const isInside = group.some(
+    ({ outline, shadow }) => outline !== undefined || shadow.length > 0,
+  );
+  return isInside ? 0.5 : 0;
+};
+
 const boxFact = (
   painting: Painting,
   group: readonly [RawBox, ...RawBox[]],
 ): Box | undefined => {
   const [first] = group;
   const lastOf = last(group) ?? first;
-  const rim = group.some(
-    (box) => box.outline !== undefined || box.shadow.length > 0,
-  )
-    ? 1
-    : 0;
-  if (coverage(painting, grow(first.clipped, rim), lastOf.order) === 1) {
+  if (
+    coverage(painting, grow(first.clipped, rimOf(group)), lastOf.order) === 1
+  ) {
     return undefined;
   }
   const middle = centerOf(first.clipped);

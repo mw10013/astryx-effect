@@ -201,6 +201,18 @@ export const cases: readonly Case[] = [
             "drawing in icon path and more: place",
           ],
         ),
+        ...(tokenOverflowBehavior === "unfocusedInline" && {
+          expectedDiff: {
+            reason:
+              "Astryx fits the tokens to the whole field, so the start icon pushes the count off its end; the port fits them to the room beside the icon, so one token fewer shows and the count says one more. With the Mac's fonts both show the same tokens",
+            differences: [
+              'text "Gift idea": words, "+4 more" in the port',
+              'text "+3 more": only Astryx draws it',
+              'token "Gift idea": only Astryx draws it',
+            ],
+            on: "linux" as const,
+          },
+        }),
       },
       {
         id: `${id}-fits`,

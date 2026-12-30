@@ -49,6 +49,8 @@ export const PointerState = Schema.Struct({
 });
 export type PointerState = typeof PointerState.Type;
 
+const Keys = Schema.NonEmptyArray(Schema.NonEmptyString);
+
 /**
  * The differences between the two sides that a user can see and the port
  * keeps. `differences` holds the key of each, one entry for each time it
@@ -56,16 +58,24 @@ export type PointerState = typeof PointerState.Type;
  * difference that no entry covers, and on an entry that covers none.
  * `maxPatchPixels` goes with a `pictures differ` entry and only with one: the
  * pixels of the patches the pictures show, with room to spare. `on` keeps the
- * declaration to one system, for a difference only its fonts show.
+ * declaration to one system, for a difference only its fonts show. A case that
+ * keeps one behavior on both, with other keys in each system's fonts, lists
+ * each system's keys, and a run reads its own list.
  */
 export const ExpectedDiff = Schema.Struct({
   reason: Schema.NonEmptyString,
-  differences: Schema.NonEmptyArray(Schema.NonEmptyString),
+  differences: Schema.Union([
+    Keys,
+    Schema.Struct({ darwin: Keys, linux: Keys }),
+  ]),
   maxPatchPixels: Schema.optional(Schema.Number),
   on: Schema.optional(Schema.Literals(["darwin", "linux"])),
 }).check(
   Schema.makeFilter(({ differences, maxPatchPixels }) =>
-    differences.some((key) => key.endsWith(": pictures differ")) ===
+    ("linux" in differences
+      ? [...differences.darwin, ...differences.linux]
+      : differences
+    ).some((key) => key.endsWith(": pictures differ")) ===
     (maxPatchPixels !== undefined)
       ? undefined
       : "maxPatchPixels goes with a `pictures differ` entry, and only with one",

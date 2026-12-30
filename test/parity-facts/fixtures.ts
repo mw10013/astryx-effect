@@ -151,6 +151,17 @@ const touching = (shift: number) =>
 const squared = (rule: string) =>
   `<div class="astryx-card" style="box-sizing:border-box;width:160px;height:48px;${rule}">Card title</div>`;
 
+/** A field 172.5px wide under a list that opened over it. */
+export const covered = (list: string) => (ring: string) =>
+  `<div class="astryx-selector" style="position:absolute;left:16px;top:60px;width:172.5px;height:32px;background:#262626;${ring}"></div>
+  <div class="astryx-popover" style="position:absolute;left:16px;top:40px;width:172.5px;height:80px;background:#1b1b1b;${list}">Saved prompts</div>`;
+
+const INSET_RING = "box-shadow:inset 0 0 0 1px";
+
+/** The list leaves the field's left 1px, its ring, in sight. */
+export const pastList = (color: string) =>
+  covered("left:17px")(`${INSET_RING} ${color}`);
+
 export const HARMLESS: readonly Pair[] = [
   pair(
     "a button moved 0.3px",
@@ -219,5 +230,19 @@ export const HARMLESS: readonly Pair[] = [
     squared,
     "border-radius:10px;box-shadow:0 0 0 2px #878787",
     "border-radius:10px;outline:2px solid #878787",
+  ),
+  pair(
+    "a list 0.5px wider than the field it covers",
+    (width: number) =>
+      covered(`width:${String(width)}px`)(`${INSET_RING} #525252`),
+    172.5,
+    173,
+  ),
+  pair(
+    "a list 0.5px wider than the ringed field it covers",
+    (width: number) =>
+      covered(`width:${String(width)}px`)("outline:2px solid #f1f1f1"),
+    172.5,
+    173,
   ),
 ];

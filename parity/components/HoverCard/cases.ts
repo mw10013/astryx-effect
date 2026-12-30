@@ -92,11 +92,18 @@ export const cases: readonly Case[] = [
     state: OPEN,
     expectedDiff: {
       reason:
-        "Astryx narrows the card to the room on its side; the kit keeps its width and opens on the other side",
-      differences: [
-        'hover-card "Saved by Ada": only Astryx draws it',
-        'hover-card "Saved by Ada Lovelace": only the port draws it',
-      ],
+        "Astryx keeps the card on its side, narrowed to the room there; the kit keeps its width and opens on the other side when less than 16px would be left to the page's edge. With Linux's fonts the card fits on one line, and its width, rounded up to an even pixel, leaves just under that",
+      differences: {
+        darwin: [
+          'hover-card "Saved by Ada": only Astryx draws it',
+          'hover-card "Saved by Ada Lovelace": only the port draws it',
+        ],
+        linux: [
+          'hover-card "Saved by Ada Lovelace": only Astryx draws it',
+          'hover-card "Saved by Ada Lovelace": only the port draws it',
+          'text "Saved by Ada Lovelace": place',
+        ],
+      },
     },
   },
   ...(["center", "end"] as const).map((align): Case => ({
