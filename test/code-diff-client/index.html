@@ -10,11 +10,48 @@
     <script type="module">
       import "@astryxdesign/core/reset.css";
       import "@astryxdesign/core/astryx.css";
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+
+      import { CodeDiff } from "#astryx-effect/CodeDiff.ts";
+      import { CodeDiffLarge } from "#site/showcase/code-diff/examples/CodeDiffLarge.ts";
       import { CodeDiffReview } from "#site/showcase/code-diff/examples/CodeDiffReview.ts";
 
       import { mount } from "../mount.ts";
 
-      mount(CodeDiffReview);
+      const source = {
+        before: null,
+        after: Array.from(
+          { length: 2001 },
+          (_, index) => `line ${String(index + 1)}`,
+        ).join("\n"),
+      };
+      const LargeDiff = Html.component({
+        name: "LargeDiffFixture",
+        model: Schema.Void,
+        message: Schema.Never,
+      }).make({
+        init: () => undefined,
+        update: ($) => $.model,
+        view: (h) => {
+          if (location.search === "?large") return CodeDiffLarge(h);
+          if (location.search.endsWith("siblings")) {
+            const keyed = location.search === "?keyed-siblings";
+            return h.div.children(
+              CodeDiff(h, { source, key: keyed ? "first" : undefined }),
+              CodeDiff(h, { source, key: keyed ? "second" : undefined }),
+            );
+          }
+          return CodeDiff(h, {
+            key: "annotated",
+            source,
+            viewMode: "split",
+            renderLineAnnotation: ({ lineNumber }) =>
+              lineNumber === 1 ? "Review note" : undefined,
+          });
+        },
+      });
+      mount(location.search === "" ? CodeDiffReview : LargeDiff);
     </script>
   </body>
 </html>
