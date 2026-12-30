@@ -15,14 +15,17 @@
       import * as UiSchema from "effect/ui/UiSchema";
 
       import { ContextMenu } from "../../src/ContextMenu.ts";
+      import { MoreMenu } from "../../src/MoreMenu.ts";
       import { mount } from "../mount.ts";
 
       const Message = UiSchema.TaggedEnum({
         RequestedOpen: {},
         RequestedClose: {},
+        Settled: { open: Schema.Boolean },
       });
 
-      const max = new URLSearchParams(location.search).get("max");
+      const params = new URLSearchParams(location.search);
+      const max = params.get("max");
       const menuMaxHeight = max === null ? undefined : Number(max);
 
       const items = Array.from({ length: 20 }, (_, i) => ({
@@ -32,28 +35,48 @@
 
       const Page = Html.component({
         name: "Page",
-        model: Schema.Struct({ open: Schema.Boolean }),
+        model: Schema.Struct({
+          open: Schema.Boolean,
+          settledClosed: Schema.Boolean,
+        }),
         message: Message,
       }).make({
-        init: () => ({ open: false }),
+        init: () => ({ open: false, settledClosed: false }),
         update: {
           RequestedOpen: ($) => $.evolve({ open: () => true }),
           RequestedClose: ($) => $.evolve({ open: () => false }),
+          Settled: ($, { open }) => $.evolve({ settledClosed: !open }),
         },
-        view: (h, model) =>
-          ContextMenu(h, {
-            props: { open: model.open, items },
-            onEmit: {
-              RequestedOpen: () => Message.RequestedOpen(),
-              RequestedClose: () => Message.RequestedClose(),
-              Picked: () => undefined,
-              Highlighted: () => undefined,
-              Settled: () => undefined,
-            },
-            label: "Actions",
-            menuMaxHeight,
-            children: h.div.attr("style", "height: 3000px").children("Area"),
-          }),
+        view: (h, model) => {
+          const props = { open: model.open, items };
+          const onEmit = {
+            RequestedOpen: () => Message.RequestedOpen(),
+            RequestedClose: () => Message.RequestedClose(),
+            Picked: () => undefined,
+            Highlighted: () => undefined,
+            Settled: ({ open }) => Message.Settled({ open }),
+          };
+          return h.div
+            .attr("data-settled-closed", String(model.settledClosed))
+            .children(
+              params.has("more")
+                ? MoreMenu(h, {
+                    presentation: "auto",
+                    props,
+                    onEmit: { ...onEmit, RequestedQuery: () => undefined },
+                  })
+                : ContextMenu(h, {
+                    presentation: params.has("auto") ? "auto" : undefined,
+                    props,
+                    onEmit,
+                    label: "Actions",
+                    menuMaxHeight,
+                    children: h.div
+                      .attr("style", "height: 3000px")
+                      .children("Area"),
+                  }),
+            );
+        },
       });
       mount(Page);
     </script>

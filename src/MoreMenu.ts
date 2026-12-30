@@ -13,7 +13,7 @@
  * trigger's `size`, as Astryx sizes them. As in Astryx, `xstyle` and the
  * `astryx-more-menu` class go on the menu.
  *
- * Left out: the bottom sheet, and the trigger's host `data-*` attributes.
+ * Left out: the trigger's host `data-*` attributes.
  */
 
 import type * as stylex from "@stylexjs/stylex";
@@ -39,6 +39,8 @@ import { Tooltip } from "./Tooltip.ts";
 
 /** The props that draw the menu and its trigger, with Astryx's names. */
 export interface MoreMenuLookProps<M> {
+  /** The presentation policy forwarded to `DropdownMenu`. */
+  readonly presentation?: DropdownMenuProps<M>["presentation"];
   /** The rows in order, with dividers; every kit item in order when left out. */
   readonly items?: DropdownMenuProps<M>["items"];
   /** The trigger's accessible name and tooltip; `More options` by default. */
@@ -69,10 +71,6 @@ export const MoreMenuOmittedProps = {
   },
   placement: { rule: "kit-owns-it", reason: "The kit's `props.side`." },
   alignment: { rule: "kit-owns-it", reason: "The kit's `props.align`." },
-  presentation: {
-    rule: "out-of-scope",
-    reason: "The bottom sheet; the kit's popup is the one presentation.",
-  },
   isMenuOpen: { rule: "kit-owns-it", reason: "The kit's `props.open`." },
   onOpenChange: {
     rule: "kit-owns-it",
@@ -94,6 +92,8 @@ export const MoreMenu = <M>(h: Html.H<M>, props: MoreMenuProps<M>) => {
       dropdownMenuOfSize(
         h,
         {
+          presentation: props.presentation,
+          button: { label },
           props: props.props,
           onEmit: props.onEmit,
           items: props.items,

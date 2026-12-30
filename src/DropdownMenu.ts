@@ -32,7 +32,7 @@ import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as KitDrawer from "effect/ui/kit/Drawer";
 import * as KitMenu from "effect/ui/kit/Menu";
 import * as UiSchema from "effect/ui/UiSchema";
-import type * as View from "effect/ui/View";
+import * as View from "effect/ui/View";
 
 import { bottomSheetView, sheetButtonTrigger } from "./BottomSheet.ts";
 import { Button, type ButtonLookProps } from "./Button.ts";
@@ -68,7 +68,13 @@ import {
   popoverPositionerStyles,
   popoverStyles,
 } from "./Popover.ts";
-import { popupPresentation, type Presentation } from "./popupPresentation.ts";
+import {
+  popupPresentation,
+  type Presentation,
+  PresentationKey,
+  presentationSheetClosed,
+  type PresentationTrigger,
+} from "./popupPresentation.ts";
 import { scopeOf } from "./scope.ts";
 
 export type {
@@ -274,6 +280,7 @@ const anchoredDropdown = <M, R = never>(
   h: Html.H<M>,
   props: DropdownMenuProps<M, R>,
   size: MenuSize,
+  focusTrigger?: PresentationTrigger,
 ): View.Child<M, Types.NoInfer<R>> =>
   KitMenu.Menu(h, {
     key: props.key,
@@ -307,6 +314,17 @@ const anchoredDropdown = <M, R = never>(
         "dropdown-menu",
         { presentation: "popover" },
       );
+      const trigger =
+        focusTrigger === undefined
+          ? menu.trigger
+          : View.wrapPart(
+              menu.trigger,
+              <B extends View.PartTarget<"button">>({
+                element,
+                ...opts
+              }: { readonly element: B } & KitMenu.MenuTriggerOptions) =>
+                menu.trigger({ ...opts, element: focusTrigger(element) as B }),
+            );
       const listXstyle = [styles.dropdown, maxHeight];
       const { rows, pinned } = menuPanelRows(
         h,
@@ -317,8 +335,8 @@ const anchoredDropdown = <M, R = never>(
       );
       return withStyleX(elementOf(h, "div"), styles.wrapperContents).children(
         props.renderTrigger === undefined
-          ? builtInTrigger(h, props, menu)
-          : props.renderTrigger({ trigger: menu.trigger, open: menu.open }),
+          ? builtInTrigger(h, props, { ...menu, trigger })
+          : props.renderTrigger({ trigger, open: menu.open }),
         menu
           .positioner(
             withStyleX(elementOf(h, "div"), [
@@ -389,12 +407,14 @@ const DrawerMenu = Html.component({
   props: Schema.Struct({
     ...KitDrawer.DrawerProps.fields,
     openSubmenus: Schema.Array(Schema.Array(Schema.String)),
+    tracksPresentation: Schema.Boolean,
   }),
   model: Schema.Struct({
     path: Schema.Array(Schema.String),
     focus: Schema.NullOr(Schema.String),
   }),
   message: MenuSheetMessage,
+  reads: { presentation: { provider: PresentationKey, optional: true } },
   events: MenuSheetEvents,
   restore: false,
 }).make({
@@ -433,13 +453,12 @@ const DrawerMenu = Html.component({
         }),
       );
     },
-    Settled: ($, { open }) =>
-      $.emit(
-        MenuSheetEvents.MenuEvent({
-          path: [],
-          event: KitMenu.MenuEvents.Settled({ open }),
-        }),
-      ),
+    Settled: ($, { open }) => {
+      const next = $.emit(pageEvent([], KitMenu.MenuEvents.Settled({ open })));
+      return !open && $.props.tracksPresentation
+        ? next.send(PresentationKey, presentationSheetClosed())
+        : next;
+    },
     Entered: ($, { value }) => {
       const path = [...openPath($.model.path, $.props.openSubmenus), value];
       const step = $.set({ path, focus: null }).emit(
@@ -584,9 +603,13 @@ export const drawerDropdown = <M, R>(
   h: Html.H<M>,
   options: DropdownMenuProps<M, R>,
   size: MenuSize,
+  tracksPresentation = false,
 ): View.Child<M, Types.NoInfer<R>> => {
   const drawerProps = {
     open: options.props.open,
+    id: options.props.id,
+    finalFocus: options.props.finalFocus,
+    holdExit: options.props.holdExit,
     triggerId: options.props.triggerId,
     swipeDirection: "down" as const,
     virtualKeyboard: true,
@@ -596,6 +619,7 @@ export const drawerDropdown = <M, R>(
     key: options.key,
     props: {
       ...drawerProps,
+      tracksPresentation,
       openSubmenus: openSubmenus([
         ...(options.items ?? []),
         ...(options.footerItems ?? []),
@@ -787,9 +811,13 @@ export const drawerDropdown = <M, R>(
         { props: drawerProps, label, height: "hug" },
         sheet,
         () =>
-          withThemeProps(elementOf(h, "div"), "dropdown-menu", {
-            presentation: "bottom-sheet",
-          })
+          withThemeProps(
+            options.element ?? elementOf(h, "div"),
+            "dropdown-menu",
+            {
+              presentation: "bottom-sheet",
+            },
+          )
             .style({ display: "flex", flexDirection: "column" })
             .children(
               path.length > 0 &&
@@ -851,9 +879,14 @@ export const dropdownMenuOfSize = <M, R = never>(
     : popupPresentation<M, R>(
         h,
         props.key,
-        { presentation: props.presentation, open: props.props.open },
-        (surface) =>
+        {
+          presentation: props.presentation,
+          open: props.props.open,
+          waitForSheet: true,
+          restoreButtonFocus: props.props.finalFocus !== false,
+        },
+        (surface, _initiallyOpen, trigger) =>
           surface === "sheet"
-            ? drawerDropdown(h, props, size)
-            : anchoredDropdown(h, props, size),
+            ? drawerDropdown(h, props, size, true)
+            : anchoredDropdown(h, props, size, trigger),
       );
