@@ -357,8 +357,17 @@ describe("Filtered jobs", () => {
   }, 60_000);
 
   it("keeps a filter in place while it is used, on a bar with no room to spare", async () => {
-    const page = await open(1280);
-    await page.getByRole("button", { name: /Quote filter/u }).click();
+    // The narrowest bar that still draws the Quote filter. Its width moves
+    // with the platform's fonts, so it's found here.
+    let width = 1200;
+    const page = await open(width);
+    const quote = page.getByRole("button", { name: /Quote filter/u });
+    while ((await quote.count()) === 0 && width < 1440) {
+      width += 4;
+      await page.setViewportSize({ width, height: 900 });
+      await page.waitForTimeout(100);
+    }
+    await quote.click();
     const thumb = page.getByRole("slider").first();
     await thumb.focus();
     await page.keyboard.press("ArrowRight");
