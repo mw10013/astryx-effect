@@ -825,24 +825,35 @@ const areaMark = <M>(
   );
 };
 
+const pointColor = (series: SeriesOf<"bar" | "dot">, index: number) => {
+  const { color } = series.mark;
+  if (typeof color === "string") return series.color;
+  const paint = color?.[index];
+  return paint === undefined || paint.trim() === "" ? series.color : paint;
+};
+
 const barMark = <M>(h: Html.H<M>, series: SeriesOf<"bar">) =>
   h.g
     .attr("opacity", String(unitOr(series.mark.opacity, 1)))
     .children(
-      ...series.bars.map(({ d }) => h.path.attrs({ d, fill: series.color })),
+      ...series.bars.map(({ d, index }) =>
+        h.path.attrs({ d, fill: pointColor(series, index) }),
+      ),
     );
 
 const dotMark = <M>(h: Html.H<M>, plot: Layout, series: SeriesOf<"dot">) => {
   const opacity = String(unitOr(series.mark.opacity, DOT_OPACITY));
   return h.g.children(
-    ...series.points
-      .filter(isDrawn)
-      .map((at) =>
-        point(h, plot, at, series.radius, series.color).attr(
-          "opacity",
-          opacity,
-        ),
-      ),
+    ...series.points.flatMap((at, index) =>
+      isDrawn(at)
+        ? [
+            point(h, plot, at, series.radius, pointColor(series, index)).attr(
+              "opacity",
+              opacity,
+            ),
+          ]
+        : [],
+    ),
   );
 };
 

@@ -47,11 +47,11 @@ export const DEFAULT_SERIES_COLOR: string = colorVars["--color-accent"];
  * the series without one, so adding a colored series moves no other color.
  */
 export const seriesColors = (
-  colors: readonly (string | undefined)[],
+  colors: readonly (string | readonly string[] | undefined)[],
 ): readonly string[] => {
   let slot = 0;
   return colors.map((color) => {
-    if (color === undefined) {
+    if (typeof color !== "string") {
       const next =
         CATEGORICAL[slot % CATEGORICAL.length] ?? DEFAULT_SERIES_COLOR;
       slot += 1;

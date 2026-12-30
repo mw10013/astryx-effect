@@ -19,7 +19,17 @@ export const ChartDots = <M>(h: Html.H<M>) =>
     props: {
       data: RATINGS,
       xKey: "release",
-      series: [dot("score", { dodge: true, radius: 5 })],
+      series: [
+        dot("score", {
+          dodge: true,
+          radius: 5,
+          color: RATINGS.map(({ score }) =>
+            score < 4
+              ? "var(--color-data-categorical-orange)"
+              : "var(--color-data-categorical-blue)",
+          ),
+        }),
+      ],
       height: 220,
       yDomain: [0, 6],
       grid: {},

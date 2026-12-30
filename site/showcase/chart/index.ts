@@ -51,7 +51,7 @@ export const showcase: ShowcasePage = {
       id: "dots",
       title: "Dots",
       description:
-        "A `dot` per row. `dodge` spreads the dots of one series that land on the same x side by side, so equal values stay countable. With `tooltip`, a chart of dots alone shows the one dot under a mouse, the nearest within its radius plus 8px, and the arrow keys step from dot to dot.",
+        "Scores below four appear in orange. For `dot` and `bar`, pass `data.map(...)` as `color` to choose a color per row. Blank or missing entries use the series palette color. `dodge` spreads the dots of one series that land on the same x side by side, so equal values stay countable. With `tooltip`, a chart of dots alone shows the one dot under a mouse, the nearest within its radius plus 8px, and the arrow keys step from dot to dot.",
       file: "ChartDots",
     },
     {

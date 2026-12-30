@@ -105,7 +105,13 @@ const AstryxChart = lazy(async () => {
     let slot = 0;
     const primary = series.map((mark) => {
       if (!isPrimaryMark(mark)) return undefined;
-      const color = ICONS === "marker" ? palette[slot] : mark.color;
+      const paint = mark.color;
+      const color =
+        typeof paint === "object"
+          ? (_row: unknown, index: number) => paint[index]
+          : ICONS === "marker"
+            ? palette[slot]
+            : paint;
       slot += 1;
       if (mark._tag === "candlestick")
         return charts.candlestick({
