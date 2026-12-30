@@ -118,6 +118,28 @@ describe("DateRangeInput", () => {
     );
   }, 60_000);
 
+  it("announces a preset that restores a cleared calendar selection", async () => {
+    const { page, field, clear, day, preset, output } = await open();
+    const status = page.getByRole("status");
+    const selected = status.getByText(
+      "Selected range: Saturday, June 14, 2025 to Friday, June 20, 2025.",
+    );
+    await clear.click();
+    await field.click();
+    await day("Saturday, June 14, 2025").click();
+    await day("Friday, June 20, 2025").click();
+    await selected.waitFor();
+    await clear.click();
+    await status.getByText("Date range cleared.").waitFor();
+    await field.click();
+    await preset.click();
+    assert.strictEqual(
+      await output.textContent(),
+      "range=2025-06-14..2025-06-20",
+    );
+    await selected.waitFor({ timeout: 2000 });
+  }, 60_000);
+
   it("draws no clear button and turns presets off while read-only", async () => {
     const { field, clear, preset } = await open("?readonly");
     assert.strictEqual(await field.textContent(), "Aug 5 – Aug 7");

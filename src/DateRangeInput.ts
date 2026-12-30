@@ -316,9 +316,9 @@ const HeldDateRangeInput = Html.component({
     },
     RequestedMonthDateRangeInput: ($, { month }) => $.evolve({ month }),
     PressedClearDateRangeInput: ($) =>
-      $.emit(DateRangeInputEvents.Picked({ range: null })).run(
-        HtmlCommand.Focus.make({ ref: Trigger }).pipe(Command.asNoop),
-      ),
+      $.evolve({ picked: null })
+        .emit(DateRangeInputEvents.Picked({ range: null }))
+        .run(HtmlCommand.Focus.make({ ref: Trigger }).pipe(Command.asNoop)),
   },
   parts: (p, model) => {
     const anchorId = p.id("anchor");
