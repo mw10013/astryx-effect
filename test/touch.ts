@@ -32,9 +32,29 @@ export const touchOf = async (page: Page) => {
     await page.waitForTimeout(80);
     await up();
   };
+  const flick = async (from: At, to: At, steps: number) => {
+    const start = await page.evaluate(
+      () => performance.timeOrigin + performance.now(),
+    );
+    for (let step = 0; step <= steps + 1; step += 1) {
+      const end = step > steps;
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: end ? "touchEnd" : step === 0 ? "touchStart" : "touchMove",
+        timestamp: (start + (step - steps - 1) * 16) / 1000,
+        touchPoints: end
+          ? []
+          : [
+              {
+                x: from[0] + ((to[0] - from[0]) * step) / steps,
+                y: from[1] + ((to[1] - from[1]) * step) / steps,
+              },
+            ],
+      });
+    }
+  };
   const tap = async (at: At) => {
     await down(at);
     await up();
   };
-  return { down, move, up, cancel, drag, tap };
+  return { down, move, up, cancel, drag, flick, tap };
 };
