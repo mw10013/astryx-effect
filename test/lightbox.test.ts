@@ -1,6 +1,7 @@
 import { assert, it } from "@effect/vitest";
 
 import { clientPages } from "./browser.ts";
+import { touchOf } from "./touch.ts";
 
 const newPage = clientPages("lightbox");
 
@@ -133,4 +134,52 @@ it("reserves a column for less only while the expanded text scrolls", async () =
     normal,
     { timeout: 3000 },
   );
+}, 60_000);
+
+it("pulls a fitted photo down to close, without taking a horizontal swipe", async () => {
+  const page = await newPage({
+    hasTouch: true,
+    viewport: { width: 390, height: 800 },
+    reducedMotion: "reduce",
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "A green hill" }).click();
+  const dialog = page.getByRole("dialog");
+  const photo = dialog.locator("img");
+  await photo.waitFor();
+  const touch = await touchOf(page);
+  const start = [195, 360] as const;
+  const end = [195, 500] as const;
+  const top = () => photo.evaluate((node) => node.getBoundingClientRect().top);
+  const before = await top();
+  await touch.down(start);
+  await touch.move(start, end);
+  assert.isAbove(await top(), before + 100);
+  await touch.cancel();
+  assert.closeTo(await top(), before, 1);
+  await touch.drag(start, [195, 380]);
+  assert.closeTo(await top(), before, 1);
+  await page.mouse.move(...start);
+  await page.mouse.down();
+  await page.mouse.move(...end, { steps: 5 });
+  await page.mouse.up();
+  assert.closeTo(await top(), before, 1);
+  const zoom = dialog.getByRole("button", { name: "Zoom", exact: true });
+  await zoom.focus();
+  await page.keyboard.press("Enter");
+  await page
+    .locator('[aria-label="Zoom"][aria-pressed="true"]')
+    .waitFor({ timeout: 3000 });
+  await touch.drag(start, end);
+  assert.equal(await zoom.getAttribute("aria-pressed"), "true");
+  await page.keyboard.press("0");
+  await page
+    .locator('[aria-label="Zoom"][aria-pressed="false"]')
+    .waitFor({ timeout: 3000 });
+  await touch.drag(start, [45, 410]);
+  await dialog
+    .getByRole("img", { name: "A red dune" })
+    .waitFor({ timeout: 3000 });
+  await touch.drag(start, end);
+  await dialog.waitFor({ state: "detached", timeout: 3000 });
 }, 60_000);
