@@ -29,6 +29,8 @@ declare module "astryx-charts-source" {
   export const referenceLine: UtilityMarkFactory;
   export const errorBar: UtilityMarkFactory;
   export const band: UtilityMarkFactory;
+  export const candlestick: UtilityMarkFactory;
+  export const trendLine: MarkFactory;
   export const follow: (series: unknown) => unknown;
   export const ChartLegend: Loose;
   export const ChartSwatch: Loose;

@@ -71,6 +71,7 @@ import {
   CartesianMark,
   HeatmapChartMark,
   isPrimaryMark,
+  primaryDataKeys,
 } from "./chartMarks.ts";
 import {
   ChartTooltipCard,
@@ -601,7 +602,8 @@ const accessibleLabel = (props: ChartProps) => {
 const dataTable = <M>(h: Html.H<M>, props: ChartProps, label: string) => {
   const formats = new Map<string, ValueFormat | undefined>();
   for (const mark of props.series.filter(isPrimaryMark))
-    if (!formats.has(mark.key)) formats.set(mark.key, mark.formatValue);
+    for (const key of primaryDataKeys(mark))
+      if (!formats.has(key)) formats.set(key, mark.formatValue);
   const heatmaps = props.series.filter((mark) => mark._tag === "heatmapGL");
   const data = props.data;
   const xKey = props.xKey;
@@ -864,6 +866,41 @@ const annotationBadge = <M>(
   );
 };
 
+const candlestickMark = <M>(
+  h: Html.H<M>,
+  plot: Layout,
+  series: SeriesOf<"candlestick">,
+) =>
+  h.g.children(
+    ...series.candles.map(({ x, highY, lowY, bodyY, bodyHeight, color }) =>
+      h.g.children(
+        segment(h, plot, { x1: x, y1: highY, x2: x, y2: lowY }, color, 1),
+        h.rect.attrs({
+          x: String(x - series.bodyWidth / 2),
+          y: String(bodyY),
+          width: String(series.bodyWidth),
+          height: String(bodyHeight),
+          fill: color,
+        }),
+      ),
+    ),
+  );
+
+const trendLineMark = <M>(
+  h: Html.H<M>,
+  plot: Layout,
+  series: SeriesOf<"trendLine">,
+) =>
+  h.g.children(
+    stroke(h, plot, series.path, series.color, series.strokeWidth).attr(
+      "stroke-dasharray",
+      series.mark.strokeDasharray ?? "6 3",
+    ),
+    series.badge === undefined
+      ? undefined
+      : annotationBadge(h, plot, series.badge, series.color),
+  );
+
 const referenceLineMark = <M>(
   h: Html.H<M>,
   plot: Layout,
@@ -1014,6 +1051,8 @@ const seriesMark =
             : glMark(h, plot, dot, index),
         heatmapGL: (cells) => glMark(h, plot, cells, index),
         streamGL: (stream) => glMark(h, plot, stream, index),
+        candlestick: (candle) => candlestickMark(h, plot, candle),
+        trendLine: (trend) => trendLineMark(h, plot, trend),
         referenceLine: (reference) => referenceLineMark(h, plot, reference),
         errorBar: (errorBar) => errorBarMark(h, plot, errorBar),
         band: (band) => bandMark(h, band),

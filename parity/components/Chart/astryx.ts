@@ -106,6 +106,11 @@ const AstryxChart = lazy(async () => {
       if (!isPrimaryMark(mark)) return undefined;
       const color = ICONS === "marker" ? palette[slot] : mark.color;
       slot += 1;
+      if (mark._tag === "candlestick")
+        return charts.candlestick({
+          ...mark,
+          formatValue: formatOf(mark.formatValue),
+        });
       const { key } = mark;
       if (mark._tag === "heatmapGL")
         return charts.heatmapGL({ ...mark, xKey, valueKey: key });
@@ -148,6 +153,7 @@ const AstryxChart = lazy(async () => {
     };
     return series.map((mark, i) => {
       if (isPrimaryMark(mark)) return primary[i];
+      if (mark._tag === "trendLine") return charts.trendLine(mark.key, mark);
       const { _tag, ...options } = mark;
       if (_tag === "referenceLine") return charts.referenceLine(options);
       if (_tag === "errorBar")

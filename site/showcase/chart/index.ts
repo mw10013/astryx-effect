@@ -6,6 +6,13 @@ export const showcase: ShowcasePage = {
     "Marks drawn against one x and one y scale, with a grid behind them and axes on any edge. The server's HTML is already the chart: x is laid out in fractions of the plot until the chart measures its width, then in Astryx's pixels.",
   examples: [
     {
+      id: "candlesticks",
+      title: "Candlesticks and trend lines",
+      description:
+        "Candles show each session’s price range. The dashed three-session average joins the sessions with enough data to compute it.",
+      file: "ChartCandlesticks",
+    },
+    {
       id: "lines",
       title: "Lines over categories",
       description:
