@@ -240,7 +240,7 @@ export const cases: readonly Case[] = [
     ),
     expectedDiff: {
       reason:
-        "Astryx leaves a read-only field focusable, with a ring; the port disables it",
+        "Both editors disable the field. Astryx uses aria-disabled and keeps the focus ring. The kit's Input uses native disabled, so the field skips focus.",
       differences: [
         'text-input "roof": border color, #878787 in Astryx, #373737 in the port',
         'text-input "roof": shadow, inset 0 0 0 2 #181818 in Astryx, none in the port',

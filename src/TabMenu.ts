@@ -102,6 +102,7 @@ const styles = stylex.create({
     isolation: "isolate",
     flexShrink: 0,
     display: "inline-flex",
+    alignSelf: "flex-start",
     alignItems: "center",
     justifyContent: "center",
     gap: spacingVars["--spacing-1"],

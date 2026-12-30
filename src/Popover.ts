@@ -273,8 +273,8 @@ export const Popover = <M, R = never>(
             {
               key: options.key,
               label: options.label ?? "Popover",
-              height: "hug",
-              padding: options.padding,
+              height: "tall",
+              padding: options.padding ?? 3,
               xstyle: options.xstyle,
               props: options.props,
               onEmit: {
