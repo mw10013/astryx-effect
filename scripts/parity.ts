@@ -279,27 +279,6 @@ const twoFrames = (page: Page) =>
   );
 
 /**
- * Notes which popovers and modals are open, and returns the wait for one more.
- * A case drawn earlier on the page can leave one open in its hidden box, so
- * waiting for any would end before this case's opens.
- */
-const watchOpening = async (page: Page) => {
-  const before = await page.evaluateHandle(
-    () => new Set(document.querySelectorAll(":popover-open, :modal")),
-  );
-  return async () => {
-    await page.waitForFunction(
-      (open) =>
-        [...document.querySelectorAll(":popover-open, :modal")].some(
-          (element) => !open.has(element),
-        ),
-      before,
-    );
-    await before.dispose();
-  };
-};
-
-/**
  * Puts a case's state on its target and returns the step that takes it off.
  * Focus comes from a key press then `focus()`, which Chromium shows as
  * `:focus-visible`, and two frames for the ring to paint: a screenshot taken
@@ -333,12 +312,14 @@ const applyState = async (
         element.scrollIntoView({ block: "center" });
       });
     }
-    const opened =
-      state.opensPopover === true ? await watchOpening(page) : undefined;
     await target.focus();
     if (state.key !== undefined) await page.keyboard.press(state.key);
     if (state.rightClick === true) await target.click({ button: "right" });
-    await opened?.();
+    if (state.opensPopover === true) {
+      await page.waitForFunction(
+        () => document.querySelector(":popover-open, :modal") !== null,
+      );
+    }
     if (state.focusInside !== undefined) {
       await page.keyboard.press("Shift");
       await control(page, state.focusInside).focus();
@@ -417,11 +398,11 @@ const rest = async (page: Page, box: Locator, state: PointerState) => {
   if (bounds === null) throw new Error("no box to point at");
   const x = bounds.x + state.pointer.x;
   const y = bounds.y + state.pointer.y;
-  const opened =
-    state.opensPopover === true ? await watchOpening(page) : undefined;
   await page.mouse.move(x, y);
-  if (opened !== undefined) {
-    await opened();
+  if (state.opensPopover === true) {
+    await page.waitForFunction(
+      () => document.querySelector(":popover-open, :modal") !== null,
+    );
     await twoFrames(page);
     await page.mouse.move(x + 1, y);
     await page.mouse.move(x, y);
@@ -448,8 +429,8 @@ const isolate = (page: Page, id: string) =>
 
 /**
  * Waits for every finite animation and transition to finish, has each open
- * popover paint afresh where it now sits, and waits two frames for the case to
- * lay out and paint. A popover keeps the raster it got where it first painted,
+ * popover paint afresh where it now sits, drops each `will-change` hint, and
+ * waits two frames for the case to lay out and paint. A popover keeps the raster it got where it first painted,
  * so one moved into place after opening drew its text a fraction of a pixel
  * apart from run to run.
  */
@@ -476,8 +457,8 @@ const settle = (page: Page) =>
         )
         .map((animation) => animation.finished.catch(() => undefined)),
     );
-    // A modal dialog isn't repainted above: an element with `will-change`
-    // keeps the raster it got while it slid in until the hint goes.
+    // Chromium keeps the raster of an element with `will-change: transform`
+    // while it moves, and draws it afresh once the hint goes.
     for (const layer of document.querySelectorAll<HTMLElement>("*")) {
       if (getComputedStyle(layer).willChange !== "auto") {
         layer.style.willChange = "auto";
