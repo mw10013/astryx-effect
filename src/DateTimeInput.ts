@@ -13,25 +13,39 @@
  * which the app answers by emptying both.
  *
  * The clock opens a Selector for presets, leaving the typed field editable.
- * Left out: the bottom sheet and the native pickers
- * under a finger; calendar systems other than Gregorian.
+ * The calendar uses Gregorian months.
  */
 
 import type { DateTimeInputTimeOptionInterval } from "@astryxdesign/core/DateTimeInput";
 import { spacingVars } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
-import type * as Html from "effect/ui/html/Html";
+import * as DateTime from "effect/DateTime";
+import * as Schema from "effect/Schema";
+import * as Command from "effect/ui/Command";
+import * as Html from "effect/ui/html/Html";
+import * as HtmlCommand from "effect/ui/html/HtmlCommand";
+import * as KitCalendar from "effect/ui/kit/Calendar";
+import * as KitDrawer from "effect/ui/kit/Drawer";
 import * as KitTimeField from "effect/ui/kit/TimeField";
+import * as UiSchema from "effect/ui/UiSchema";
 
-import type { CalendarLookProps } from "./Calendar.ts";
+import { bottomSheetView, sheetButtonTrigger } from "./BottomSheet.ts";
+import { Button } from "./Button.ts";
+import {
+  type CalendarLookProps,
+  DateConstraints,
+  drawCalendar,
+  unavailableDays,
+} from "./Calendar.ts";
 import { clearButton } from "./clearButton.ts";
 import {
   type DateInputEvents,
-  type DateInputProps,
+  DateInputProps,
   datePopover,
   dateSegment,
   fieldEnd,
   HeldDateInput,
+  monthOf,
   pickerButtonStyles,
 } from "./DateInput.ts";
 import {
@@ -49,10 +63,19 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { LOCALE } from "./locale.ts";
+import { NativeDate, nativeTime } from "./nativeDateTime.ts";
+import {
+  type NativePicker,
+  popupPresentation,
+  type Presentation,
+  PresentationKey,
+  presentationOpenChanged,
+} from "./popupPresentation.ts";
 import { Selector } from "./Selector.ts";
 import { inputRowSizeStyles, textInputStyles } from "./TextInput.ts";
 import { timeSegment } from "./TimeInput.ts";
 import { timeOptions } from "./timeOptions.ts";
+import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
 export type DateTimeInputSize = "sm" | "md" | "lg";
 
@@ -74,6 +97,9 @@ const styles = stylex.create({
 type SharedProp = "disabled" | "readOnly" | "required";
 
 export interface DateTimeInputProps extends Pick<DateInputProps, SharedProp> {
+  /** The form's single local date-time entry. */
+  readonly name?: string | undefined;
+  readonly form?: string | undefined;
   /** The kit's `DatePicker` props, as `DateInput` takes them. */
   readonly date: Omit<DateInputProps, SharedProp>;
   /** The kit's `TimeField` props, `locale` aside. */
@@ -86,6 +112,10 @@ export interface DateTimeInputLookProps
   extends
     Omit<FieldLookProps, "statusVariant">,
     Pick<CalendarLookProps, "dateConstraints"> {
+  /** Auto opens the date and time picker in a sheet on compact touch screens. The default is popover. */
+  readonly presentation?: Presentation | undefined;
+  /** Uses the browser's date and time controls on touch devices or on every device. */
+  readonly nativePicker?: NativePicker | undefined;
   readonly labelTooltip?: string | undefined;
   readonly disabledMessage?: string | undefined;
 
@@ -184,15 +214,6 @@ export const DateTimeInputOmittedProps = {
     rule: "out-of-scope",
     reason: "The port draws Gregorian months only.",
   },
-  presentation: {
-    rule: "out-of-scope",
-    reason:
-      "The bottom sheet and the native pickers under a finger; the popover is the one presentation.",
-  },
-  nativePicker: {
-    rule: "out-of-scope",
-    reason: "Deprecated for `presentation`.",
-  },
   containerClassName: {
     rule: "kit-owns-it",
     reason: "`containerXstyle` takes StyleX styles.",
@@ -232,9 +253,10 @@ const segmentStyles = (
  * the message box below them, and the calendar in a popover. The field keeps
  * whether its popover shows, so a view that draws several gives each a `key`.
  */
-export const DateTimeInput = <M>(
+const dateTimeInput = <M>(
   h: Html.H<M>,
   options: DateTimeInputOptions<M>,
+  tracksPresentation?: boolean,
 ) => {
   const size = options.size ?? "md";
   const { date, time, invalid, ...props } = options.props;
@@ -253,11 +275,24 @@ export const DateTimeInput = <M>(
   };
   return HeldDateInput(h, {
     key: options.key,
-    props: { ...date, ...shared, dateConstraints: options.dateConstraints },
+    props: {
+      ...date,
+      ...shared,
+      ...(props.name !== undefined && { name: undefined }),
+      form: props.form ?? date.form,
+      dateConstraints: options.dateConstraints,
+      tracksPresentation,
+    },
     onEmit: options.onEmit && { Picked: options.onEmit.Picked },
     view: (picker) =>
       KitTimeField.TimeField(h, {
-        props: { ...time, ...shared, locale: LOCALE },
+        props: {
+          ...time,
+          ...shared,
+          ...(props.name !== undefined && { name: undefined }),
+          form: props.form ?? time.form,
+          locale: LOCALE,
+        },
         onEmit: options.onEmit && { Committed: options.onEmit.Committed },
         view: (timeField) =>
           TextField(h, {
@@ -289,6 +324,7 @@ export const DateTimeInput = <M>(
                 }),
                 [styles.row, options.controlXstyle],
               ).children(
+                combinedFormValue(h, options),
                 dateSegment(h, {
                   picker,
                   anchor: picker.anchorId,
@@ -385,4 +421,395 @@ export const DateTimeInput = <M>(
           }),
       }),
   });
+};
+
+const combinedFormValue = <M>(
+  h: Html.H<M>,
+  { props, isLoading }: DateTimeInputOptions<M>,
+) =>
+  props.name !== undefined &&
+  h.input
+    .attrs({
+      type: "hidden",
+      name: props.name,
+      form: props.form,
+      value:
+        props.date.value === null || props.time.value === null
+          ? ""
+          : `${DateTime.formatIsoDateUtc(DateTime.removeTime(props.date.value))}T${props.time.value}`,
+    })
+    .disabled(props.disabled === true || isLoading === true);
+
+const dateTimeClear = <M>(h: Html.H<M>, options: DateTimeInputOptions<M>) =>
+  options.hasClear === true &&
+  options.props.disabled !== true &&
+  options.props.readOnly !== true &&
+  options.isLoading !== true &&
+  (options.props.date.value !== null || options.props.time.value !== null)
+    ? clearButton(
+        h,
+        `Clear ${options.label}`,
+        h.button
+          .attr("type", "button")
+          .on("click", () => options.onEmit?.Cleared()),
+      )
+    : undefined;
+
+const nativeDateTimeInput = <M>(
+  h: Html.H<M>,
+  options: DateTimeInputOptions<M>,
+) => {
+  const { props, label } = options;
+  const { date, time } = props;
+  const disabled = props.disabled === true || options.isLoading === true;
+  const shared = {
+    disabled,
+    required: props.required ?? resolveOptionality(options).isRequired,
+    readOnly: props.readOnly,
+  };
+  const xstyle = [
+    wrapperStyles.base,
+    wrapperStyles.textField,
+    textInputStyles.input,
+    inputRowSizeStyles[options.size ?? "md"],
+  ];
+  return NativeDate(h, {
+    key: options.key,
+    props: {
+      ...date,
+      ...shared,
+      name: props.name === undefined ? date.name : undefined,
+      form: props.form ?? date.form,
+      value: date.value === null ? null : DateTime.removeTime(date.value),
+      min: date.min === undefined ? undefined : DateTime.removeTime(date.min),
+      max: date.max === undefined ? undefined : DateTime.removeTime(date.max),
+      dateConstraints: options.dateConstraints,
+    },
+    onEmit: options.onEmit && { Picked: options.onEmit.Picked },
+    view: ({ invalid, input }) =>
+      TextField(h, {
+        id: "native-date-time",
+        key: options.key,
+        look: options,
+        props: { disabled, invalid: invalid || props.invalid === true },
+        error:
+          options.error ?? (invalid ? "Choose an available date" : undefined),
+        isGroup: true,
+        control: (field) =>
+          withStyleX(field.group(h.div), [
+            styles.row,
+            options.controlXstyle,
+          ]).children(
+            withStyleX(input(field.member(h.input)), xstyle).attrs({
+              "aria-label": label,
+              "aria-describedby": field.describedBy,
+            }),
+            withStyleX(
+              field.member(
+                nativeTime(
+                  h,
+                  {
+                    ...time,
+                    ...shared,
+                    form: props.form ?? time.form,
+                    name: props.name === undefined ? time.name : undefined,
+                  },
+                  options.onEmit?.Committed,
+                ),
+              ),
+              xstyle,
+            ).attrs({
+              "aria-label": options.timeLabel ?? `${label} time`,
+              "aria-describedby": field.describedBy,
+            }),
+            combinedFormValue(h, options),
+            dateTimeClear(h, options),
+          ),
+      }),
+  });
+};
+
+const DateTimeDraft = Schema.Struct({
+  date: Schema.NullOr(Schema.DateTimeUtc),
+  time: KitTimeField.TimeFieldProps.fields.value,
+});
+const DateTimeSheetMessage = UiSchema.TaggedEnum({
+  Opened: {},
+  Closed: {},
+  Picked: { date: Schema.DateTimeUtc },
+  Committed: { time: KitTimeField.TimeFieldProps.fields.value },
+  ChangedMonth: { month: Schema.DateTimeUtc },
+  Accepted: {},
+  FocusedFormControl: {},
+});
+const DateTimeSheetEvents = UiSchema.TaggedEnum({
+  Picked: { date: Schema.NullOr(Schema.DateTimeUtc) },
+  Committed: { time: KitTimeField.TimeFieldProps.fields.value },
+});
+
+const SheetDateTimeTrigger = Html.ref("AstryxDateTimeSheet.trigger", "button");
+
+const SheetDateTime = Html.component({
+  name: "AstryxDateTimeSheet",
+  props: Schema.Struct({
+    date: DateInputProps,
+    time: KitTimeField.TimeFieldProps,
+    dateConstraints: Schema.optional(DateConstraints),
+    draft: DateTimeDraft,
+  }),
+  model: Schema.Struct({
+    open: Schema.Boolean,
+    month: Schema.DateTimeUtc,
+    draft: DateTimeDraft,
+  }),
+  events: DateTimeSheetEvents,
+  message: DateTimeSheetMessage,
+  reads: { presentation: { provider: PresentationKey, optional: true } },
+  restore: false,
+}).make({
+  init: ({ props }) => ({
+    open: false,
+    month: monthOf(props.date),
+    draft: props.draft,
+  }),
+  update: {
+    Opened: ($) =>
+      $.set({
+        open: true,
+        month: monthOf($.props.date),
+        draft: $.props.draft,
+      }).send(PresentationKey, presentationOpenChanged(true)),
+    Closed: ($) =>
+      $.evolve({ open: false }).send(
+        PresentationKey,
+        presentationOpenChanged(false),
+      ),
+    Picked: ($, { date }) => $.evolve({ draft: { ...$.model.draft, date } }),
+    Committed: ($, { time }) => $.evolve({ draft: { ...$.model.draft, time } }),
+    ChangedMonth: ($, { month }) => $.evolve({ month }),
+    FocusedFormControl: ($) =>
+      $.run(
+        HtmlCommand.Focus.make({ ref: SheetDateTimeTrigger }).pipe(
+          Command.asNoop,
+        ),
+      ),
+    Accepted: ($) => {
+      const { date, time } = $.model.draft;
+      if ($.props.date.required && (date === null || time === null))
+        return $.model;
+      const closed = $.evolve({ open: false }).send(
+        PresentationKey,
+        presentationOpenChanged(false),
+      );
+      if ($.props.date.readOnly === true) return closed;
+      const before = $.props.draft.date;
+      const sameDate =
+        before === null || date === null
+          ? before === date
+          : DateTime.Equivalence(before, date);
+      const picked = sameDate
+        ? closed
+        : closed.emit(DateTimeSheetEvents.Picked({ date }));
+      return $.props.draft.time === time
+        ? picked
+        : picked.emit(DateTimeSheetEvents.Committed({ time }));
+    },
+  },
+  parts: (p, model) =>
+    p.child(KitDrawer.Drawer, {
+      props: {
+        open: model.open,
+        swipeDirection: "down",
+        virtualKeyboard: true,
+      },
+      onEmit: {
+        RequestedOpen: () => DateTimeSheetMessage.Opened(),
+        RequestedClose: () => DateTimeSheetMessage.Closed(),
+        Settled: () => undefined,
+        Snapped: () => undefined,
+      },
+      parts: (sheet) =>
+        p.child(KitCalendar.Calendar, {
+          props: {
+            ...p.props.date,
+            value: model.draft.date,
+            month: model.month,
+            locale: LOCALE,
+            unavailable: unavailableDays(
+              { month: model.month, months: p.props.date.months },
+              p.props.dateConstraints,
+            ),
+          },
+          onEmit: {
+            Picked: ({ date }) => DateTimeSheetMessage.Picked({ date }),
+            RequestedMonth: ({ month }) =>
+              DateTimeSheetMessage.ChangedMonth({ month }),
+          },
+          parts: (calendar) =>
+            p.child(KitTimeField.TimeField, {
+              props: {
+                ...p.props.time,
+                value: model.draft.time,
+                name: undefined,
+                form: "",
+                locale: LOCALE,
+              },
+              onEmit: {
+                Committed: ({ time }) =>
+                  DateTimeSheetMessage.Committed({ time }),
+              },
+              parts: (time) => ({
+                open: model.open,
+                sheet,
+                calendar,
+                time,
+                trigger: p.part(sheet.trigger, (b) =>
+                  b.ref(SheetDateTimeTrigger),
+                ),
+                formControl: p.part("input", (b) =>
+                  b.on("focus", DateTimeSheetMessage.FocusedFormControl()),
+                ),
+                done: p.part("button", (b) =>
+                  b
+                    .attr("type", "button")
+                    .on("click", DateTimeSheetMessage.Accepted()),
+                ),
+              }),
+            }),
+        }),
+    }),
+});
+
+const sheetDateTimeInput = <M>(
+  h: Html.H<M>,
+  options: DateTimeInputOptions<M>,
+) => {
+  const { props, label } = options;
+  const disabled = props.disabled === true || options.isLoading === true;
+  const required = props.required ?? resolveOptionality(options).isRequired;
+  const shared = { disabled, readOnly: props.readOnly, required };
+  const timeLabel = options.timeLabel ?? `${label} time`;
+  const date =
+    props.date.value === null ? null : DateTime.removeTime(props.date.value);
+  const xstyle = segmentStyles(options.size ?? "md", undefined, disabled);
+  return SheetDateTime(h, {
+    key: options.key,
+    props: {
+      date: { ...props.date, ...shared },
+      time: { ...props.time, ...shared },
+      draft: { date, time: props.time.value },
+      dateConstraints: options.dateConstraints,
+    },
+    onEmit: options.onEmit,
+    view: ({ sheet, open, calendar, time, done, trigger, formControl }) =>
+      TextField(h, {
+        id: "sheet-date-time",
+        key: options.key,
+        look: options,
+        props: { disabled, invalid: props.invalid },
+        error: options.error,
+        control: (field) => [
+          combinedFormValue(h, options),
+          ...(props.name === undefined
+            ? [
+                {
+                  ...props.date,
+                  value: date === null ? "" : DateTime.formatIsoDateUtc(date),
+                },
+                { ...props.time, value: props.time.value ?? "" },
+              ]
+            : [
+                {
+                  form: props.form,
+                  name: undefined,
+                  value:
+                    date === null || props.time.value === null
+                      ? ""
+                      : "selected",
+                },
+              ]
+          ).map(
+            ({ name, form, value }, index) =>
+              (required || name !== undefined) &&
+              withStyleX(
+                formControl(h.input)
+                  .key(String(index))
+                  .attrs({
+                    type: required ? "text" : "hidden",
+                    name,
+                    "aria-hidden": "true",
+                    tabindex: "-1",
+                    required: required ? "" : undefined,
+                    form,
+                    readonly: props.readOnly === true ? "" : undefined,
+                  })
+                  .disabled(disabled)
+                  .value(value),
+                visuallyHiddenStyles.visuallyHidden,
+              ),
+          ),
+          withStyleX(
+            sheetButtonTrigger(
+              trigger,
+              disabled,
+            )({
+              element: field.control(
+                h.button.attrs({
+                  "aria-label": field.name ?? label,
+                  "aria-describedby": field.describedBy,
+                }),
+              ),
+            }),
+            xstyle,
+          ).children(
+            date === null
+              ? (options.placeholder ?? "Select a date")
+              : DateTime.formatIsoDateUtc(date),
+            " ",
+            props.time.value ?? options.timePlaceholder ?? "Select a time",
+          ),
+          dateTimeClear(h, options),
+          bottomSheetView(
+            h,
+            { label, height: "capped", props: { open } },
+            sheet,
+            () => [
+              drawCalendar(h, calendar),
+              withStyleX(time.input(h.input), [
+                textInputStyles.input,
+                xstyle,
+              ]).attrs({ "aria-label": timeLabel, placeholder: time.pattern }),
+              Button(h, {
+                label: "Done",
+                element: done(h.button),
+              }),
+            ],
+          ),
+        ],
+      }),
+  });
+};
+
+export const DateTimeInput = <M>(
+  h: Html.H<M>,
+  options: DateTimeInputOptions<M>,
+) => {
+  const presentation = options.presentation ?? "popover";
+  const { nativePicker } = options;
+  if (
+    presentation === "popover" &&
+    (nativePicker === undefined || nativePicker === "never")
+  )
+    return dateTimeInput(h, options);
+  return popupPresentation(
+    h,
+    options.key,
+    { presentation, nativePicker },
+    (surface) =>
+      surface === "native"
+        ? nativeDateTimeInput(h, options)
+        : surface === "sheet"
+          ? sheetDateTimeInput(h, options)
+          : dateTimeInput(h, options, true),
+  );
 };

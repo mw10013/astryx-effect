@@ -759,7 +759,10 @@ const PORTS = [
     unlisted: ["formLayout"],
     // Astryx's `tooltip` hides the status message behind hover and focus;
     // left out on purpose (#146).
-    narrowed: { statusVariant: "'attached' | 'detached'" },
+    narrowed: {
+      presentation: PRESENTATIONS,
+      statusVariant: "'attached' | 'detached'",
+    },
   },
   {
     name: "DateRangeInput",
@@ -768,7 +771,10 @@ const PORTS = [
     unlisted: ["formLayout"],
     // Astryx's `tooltip` hides the status message behind hover and focus;
     // left out on purpose (#146).
-    narrowed: { statusVariant: "'attached' | 'detached'" },
+    narrowed: {
+      presentation: PRESENTATIONS,
+      statusVariant: "'attached' | 'detached'",
+    },
   },
   {
     name: "TimeInput",
@@ -777,13 +783,17 @@ const PORTS = [
     unlisted: ["formLayout"],
     // Astryx's `tooltip` hides the status message behind hover and focus;
     // left out on purpose (#146).
-    narrowed: { statusVariant: "'attached' | 'detached'" },
+    narrowed: {
+      presentation: PRESENTATIONS,
+      statusVariant: "'attached' | 'detached'",
+    },
   },
   {
     name: "DateTimeInput",
     file: "DateTimeInput.ts",
     lookProps: "DateTimeInputLookProps",
     unlisted: ["formLayout"],
+    narrowed: { presentation: PRESENTATIONS },
   },
   {
     name: "NumberInput",

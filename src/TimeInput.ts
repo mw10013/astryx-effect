@@ -10,16 +10,21 @@
  * check the time and set `props.invalid` and `error`. The clear button sends
  * the same `Committed`, with null.
  *
- * Left out: the bottom sheet and the native picker under a finger;
- * `statusVariant: 'tooltip'`, which hides the status message behind hover and
- * focus; use `attached` or `detached` (#146).
+ * Use `attached` or `detached` for field status (#146).
  */
 
 import * as stylex from "@stylexjs/stylex";
-import type * as Html from "effect/ui/html/Html";
+import * as Schema from "effect/Schema";
+import * as Command from "effect/ui/Command";
+import * as Html from "effect/ui/html/Html";
+import * as HtmlCommand from "effect/ui/html/HtmlCommand";
+import * as KitDrawer from "effect/ui/kit/Drawer";
 import * as KitTimeField from "effect/ui/kit/TimeField";
+import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
+import { bottomSheetView, sheetButtonTrigger } from "./BottomSheet.ts";
+import { Button } from "./Button.ts";
 import { clearButton } from "./clearButton.ts";
 import { makeClearFocus } from "./clearFocus.ts";
 import { fieldEnd } from "./DateInput.ts";
@@ -40,8 +45,17 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { LOCALE } from "./locale.ts";
+import { nativeTime } from "./nativeDateTime.ts";
+import {
+  type NativePicker,
+  popupPresentation,
+  type Presentation,
+  PresentationKey,
+  presentationOpenChanged,
+} from "./popupPresentation.ts";
 import { Spinner } from "./Spinner.ts";
 import { inputRowSizeStyles, textInputStyles } from "./TextInput.ts";
+import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
 export type TimeInputSize = "sm" | "md" | "lg";
 export type TimeInputStatusType = FieldStatusType;
@@ -62,6 +76,10 @@ const styles = stylex.create({
 
 /** The props that draw the field, with Astryx's names and values. */
 export interface TimeInputLookProps extends FieldLookProps {
+  /** Auto opens a time sheet on compact touch screens. The default is the typed field. */
+  readonly presentation?: Presentation | undefined;
+  /** Uses the browser time control on touch devices or on every device. */
+  readonly nativePicker?: NativePicker | undefined;
   readonly labelTooltip?: string | undefined;
   readonly disabledMessage?: string | undefined;
 
@@ -137,15 +155,6 @@ export const TimeInputOmittedProps = {
     rule: "kit-owns-it",
     reason: "No entry error arises; see `onEntryErrorChange`.",
   },
-  presentation: {
-    rule: "out-of-scope",
-    reason:
-      "The bottom sheet and the native picker under a finger; the typed field is the one presentation.",
-  },
-  nativePicker: {
-    rule: "out-of-scope",
-    reason: "Deprecated for `presentation`.",
-  },
   containerClassName: {
     rule: "kit-owns-it",
     reason: "`containerXstyle` takes StyleX styles.",
@@ -211,7 +220,7 @@ const TimeInputFocus = makeClearFocus("AstryxTimeInput");
  * glyph and the typed time, and the message box. The kit keeps the text being
  * typed, so a view that draws several gives each a `key`.
  */
-export const TimeInput = <M>(h: Html.H<M>, options: TimeInputOptions<M>) => {
+const typedTimeInput = <M>(h: Html.H<M>, options: TimeInputOptions<M>) => {
   const group = options.inputGroup;
   const size = options.size ?? group?.size ?? "md";
   const { invalid, ...props } = options.props;
@@ -309,4 +318,206 @@ export const TimeInput = <M>(h: Html.H<M>, options: TimeInputOptions<M>) => {
           }),
       }),
   });
+};
+
+const SheetTimeMessage = UiSchema.TaggedEnum({
+  Opened: {},
+  Closed: {},
+  Changed: { time: KitTimeField.TimeFieldProps.fields.value },
+  Accepted: {},
+  FocusedFormControl: {},
+});
+const SheetTimeTrigger = Html.ref("AstryxTimeSheet.trigger", "button");
+
+const SheetTime = Html.component({
+  name: "AstryxTimeSheet",
+  props: KitTimeField.TimeFieldProps,
+  model: Schema.Struct({
+    open: Schema.Boolean,
+    draft: KitTimeField.TimeFieldProps.fields.value,
+  }),
+  message: SheetTimeMessage,
+  events: KitTimeField.TimeFieldEvents,
+  reads: { presentation: { provider: PresentationKey, optional: true } },
+  restore: false,
+}).make({
+  init: ({ props }) => ({ open: false, draft: props.value }),
+  update: {
+    Opened: ($) =>
+      $.set({ open: true, draft: $.props.value }).send(
+        PresentationKey,
+        presentationOpenChanged(true),
+      ),
+    Closed: ($) =>
+      $.evolve({ open: false }).send(
+        PresentationKey,
+        presentationOpenChanged(false),
+      ),
+    Changed: ($, { time }) => $.evolve({ draft: time }),
+    Accepted: ($) => {
+      const time = $.model.draft;
+      const next = $.evolve({ open: false }).send(
+        PresentationKey,
+        presentationOpenChanged(false),
+      );
+      return time === $.props.value
+        ? next
+        : next.emit(KitTimeField.TimeFieldEvents.Committed({ time }));
+    },
+    FocusedFormControl: ($) =>
+      $.run(
+        HtmlCommand.Focus.make({ ref: SheetTimeTrigger }).pipe(Command.asNoop),
+      ),
+  },
+  parts: (p, { open, draft }) =>
+    p.child(KitDrawer.Drawer, {
+      props: { open, swipeDirection: "down", virtualKeyboard: true },
+      onEmit: {
+        RequestedOpen: () => SheetTimeMessage.Opened(),
+        RequestedClose: () => SheetTimeMessage.Closed(),
+        Settled: () => undefined,
+        Snapped: () => undefined,
+      },
+      parts: (sheet) =>
+        p.child(KitTimeField.TimeField, {
+          props: {
+            ...p.props,
+            value: draft,
+            name: undefined,
+            form: "",
+            required: false,
+            locale: LOCALE,
+          },
+          onEmit: {
+            Committed: ({ time }) => SheetTimeMessage.Changed({ time }),
+          },
+          parts: (time) => ({
+            open,
+            sheet,
+            time,
+            trigger: p.part(sheet.trigger, (b) => b.ref(SheetTimeTrigger)),
+            formControl: p.part("input", (b) =>
+              b.on("focus", SheetTimeMessage.FocusedFormControl()),
+            ),
+            done: p.part("button", (b) =>
+              b.attr("type", "button").on("click", SheetTimeMessage.Accepted()),
+            ),
+          }),
+        }),
+    }),
+});
+
+const alternateTimeInput = <M>(
+  h: Html.H<M>,
+  options: TimeInputOptions<M>,
+  native: boolean,
+) => {
+  const { props, inputGroup } = options;
+  const size = options.size ?? inputGroup?.size ?? "md";
+  const disabled =
+    props.disabled === true ||
+    inputGroup?.isDisabled === true ||
+    options.isLoading === true;
+  const required = props.required ?? resolveOptionality(options).isRequired;
+  const inputStyle = [
+    wrapperStyles.base,
+    wrapperStyles.textField,
+    textInputStyles.input,
+    inputRowSizeStyles[size],
+    options.controlXstyle,
+  ];
+  return TextField(h, {
+    id: "time-input",
+    key: options.key,
+    look: options,
+    props: { disabled, invalid: props.invalid },
+    error: options.error,
+    inputGroup,
+    control: (field) =>
+      native
+        ? withStyleX(
+            field.control(
+              nativeTime(
+                h,
+                { ...props, disabled, required },
+                options.onEmit?.Committed,
+              ),
+            ),
+            inputStyle,
+          ).attr("aria-describedby", field.describedBy)
+        : SheetTime(h, {
+            props: { ...props, disabled, required },
+            onEmit: options.onEmit,
+            view: ({ open, sheet, trigger, formControl, time, done }) =>
+              h.div.children(
+                withStyleX(
+                  sheetButtonTrigger(
+                    trigger,
+                    disabled || props.readOnly === true,
+                  )({
+                    element: field.member(
+                      h.button.attrs({
+                        "aria-label": field.name ?? options.label,
+                        "aria-describedby": field.describedBy,
+                      }),
+                    ),
+                  }),
+                  inputStyle,
+                ).children(
+                  props.value ?? options.placeholder ?? "Select a time",
+                ),
+                (props.name !== undefined || required) &&
+                  withStyleX(
+                    formControl(h.input)
+                      .attrs({
+                        type: "text",
+                        "aria-hidden": "true",
+                        tabindex: "-1",
+                        required: required ? "" : undefined,
+                        name: props.name,
+                        form: props.form,
+                        readonly: props.readOnly === true ? "" : undefined,
+                      })
+                      .disabled(disabled)
+                      .value(props.value ?? ""),
+                    visuallyHiddenStyles.visuallyHidden,
+                  ),
+                bottomSheetView(
+                  h,
+                  { label: options.label, props: { open }, height: "hug" },
+                  sheet,
+                  () =>
+                    h.div.children(
+                      withStyleX(
+                        sheet.initialFocus(time.input(h.input)),
+                        inputStyle,
+                      ).attrs({
+                        "aria-label": options.label,
+                        placeholder: time.pattern,
+                      }),
+                      Button(h, { label: "Done", element: done(h.button) }),
+                    ),
+                ),
+              ),
+          }),
+  });
+};
+
+export const TimeInput = <M>(h: Html.H<M>, options: TimeInputOptions<M>) => {
+  const presentation = options.presentation ?? "popover";
+  const { nativePicker } = options;
+  if (
+    presentation === "popover" &&
+    (nativePicker === undefined || nativePicker === "never")
+  )
+    return typedTimeInput(h, options);
+  return popupPresentation(
+    h,
+    options.key,
+    { presentation, nativePicker },
+    (surface) =>
+      surface === "popover"
+        ? typedTimeInput(h, options)
+        : alternateTimeInput(h, options, surface === "native"),
+  );
 };

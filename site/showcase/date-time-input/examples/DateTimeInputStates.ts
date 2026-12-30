@@ -42,6 +42,7 @@ export const DateTimeInputStates = Html.component({
     VStack(h, { gap: 4, hAlign: "start" }).children(
       DateTimeInput(h, {
         key: "launch",
+        presentation: "auto",
         label: "Launch",
         size: "sm",
         width: 300,

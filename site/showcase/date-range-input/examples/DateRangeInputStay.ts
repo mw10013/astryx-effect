@@ -32,6 +32,7 @@ export const DateRangeInputStay = Html.component({
   view: (h, model) => {
     const error = model.range === null ? undefined : errorOf(model.range);
     return DateRangeInput(h, {
+      presentation: "auto",
       label: "Stay",
       description:
         model.range === null
