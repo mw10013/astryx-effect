@@ -3,7 +3,7 @@ import { Archive as ArchiveSvg, Settings as SettingsSvg } from "lucide-static";
 import { type Glyph, svg } from "#astryx-effect/glyph.ts";
 import type { TabListSize } from "#astryx-effect/TabList.ts";
 import type { Case, CaseState, Node } from "#parity/cases.ts";
-import { STATES, vstack, WHOLE_PIXEL_POPUP } from "#parity/shared/cases.ts";
+import { ARROW_KEY_HINT, STATES, vstack } from "#parity/shared/cases.ts";
 
 const Archive = svg(ArchiveSvg);
 const Settings = svg(SettingsSvg);
@@ -66,8 +66,10 @@ const open = (target: string): CaseState => ({
   key: "Enter",
 });
 
-const ARROW_KEY_HINT =
-  "Astryx shows its arrow-key hint popover on first keyboard focus in the strip; the kit's Tabs has no hint, and the port takes the kit's behavior as it is";
+const HINT = {
+  reason: ARROW_KEY_HINT,
+  differences: ['tab-list div "←": only Astryx draws it'],
+} as const;
 
 export const cases: readonly Case[] = [
   { id: "tab-menu", width: 400, node: tabMenu() },
@@ -88,7 +90,12 @@ export const cases: readonly Case[] = [
     node: tabMenu({ hasDivider: true, value: "archive" }),
     expectedDiff: {
       reason:
-        "Astryx drops the trigger's indicator onto a `hasDivider` strip's rail, an offset the strip sets for its own children; the port's trigger sits after the strip, so its indicator sits on its own bottom edge",
+        "Astryx puts the trigger inside a `hasDivider` strip, above the strip's padding and rail, and drops its indicator onto the rail. The port's trigger sits after the strip, so the rail ends before it and its indicator sits on its own bottom edge. It is also stretched over the strip's padding and rail, so its label and chevron sit 2.5px lower, a possible port bug.",
+      differences: [
+        "line of tab-list: size",
+        "drawing in icon path and more: place",
+        "line of tab-indicator: place",
+      ],
     },
   },
   {
@@ -96,14 +103,14 @@ export const cases: readonly Case[] = [
     width: 400,
     node: tabMenu(),
     state: open("More"),
-    expectedDiff: WHOLE_PIXEL_POPUP,
+    expectedDiff: HINT,
   },
   {
     id: "tab-menu-open-selected",
     width: 400,
     node: tabMenu({ value: "archive" }),
     state: open("Archive"),
-    expectedDiff: WHOLE_PIXEL_POPUP,
+    expectedDiff: HINT,
   },
   {
     id: "tab-menu-open-icons",
@@ -115,7 +122,7 @@ export const cases: readonly Case[] = [
       ],
     }),
     state: open("More"),
-    expectedDiff: WHOLE_PIXEL_POPUP,
+    expectedDiff: HINT,
   },
   ...STATES.filter((pseudo) => pseudo !== "focus-visible").map((pseudo) => ({
     id: `tab-menu-${pseudo}`,
@@ -128,6 +135,6 @@ export const cases: readonly Case[] = [
     width: 400,
     node: tabMenu(),
     state: { pseudo: "focus-visible", target: "More" },
-    expectedDiff: { reason: ARROW_KEY_HINT },
+    expectedDiff: HINT,
   },
 ];

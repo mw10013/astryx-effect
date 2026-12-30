@@ -54,7 +54,12 @@ export const cases: readonly Case[] = [
     state: { pseudo: "focus-visible", target: "Dismiss notification" },
   },
   // The card as it leaves, before the viewport drops it.
-  { id: "toast-exiting", width: 440, node: toast({ isExiting: true }) },
+  {
+    id: "toast-exiting",
+    width: 440,
+    node: toast({ isExiting: true }),
+    drawsNothing: true,
+  },
   // A long message wraps; the close button stays on the first line.
   { id: "toast-long", width: 440, node: toast({ body: LONG }) },
   // Narrower than the card's 400px: the card shrinks with its box.

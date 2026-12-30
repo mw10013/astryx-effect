@@ -1,5 +1,5 @@
 import type { Case, CaseState, Node } from "#parity/cases.ts";
-import { vstack, W, WHOLE_PIXEL_POPUP } from "#parity/shared/cases.ts";
+import { vstack, W } from "#parity/shared/cases.ts";
 
 /**
  * A hover card around a text trigger. Astryx's text trigger is a `<span>`
@@ -78,28 +78,39 @@ export const cases: readonly Case[] = [
     width: W,
     node: hoverCard(open({ side: "bottom", align: "start" })),
     state: OPEN,
-    expectedDiff: WHOLE_PIXEL_POPUP,
   },
   {
     id: "hover-card-end",
     width: 480,
     node: hoverCard(open({ side: "inline-end" })),
     state: OPEN,
-    expectedDiff: WHOLE_PIXEL_POPUP,
   },
   {
     id: "hover-card-start",
     width: 480,
     node: hoverCard(open({ side: "inline-start" })),
     state: OPEN,
-    expectedDiff: WHOLE_PIXEL_POPUP,
+    expectedDiff: {
+      reason:
+        "Astryx keeps the card on its side, narrowed to the room there; the kit keeps its width and opens on the other side when less than 16px would be left to the page's edge. With Linux's fonts the card fits on one line, and its width, rounded up to an even pixel, leaves just under that",
+      differences: {
+        darwin: [
+          'hover-card "Saved by Ada": only Astryx draws it',
+          'hover-card "Saved by Ada Lovelace": only the port draws it',
+        ],
+        linux: [
+          'hover-card "Saved by Ada Lovelace": only Astryx draws it',
+          'hover-card "Saved by Ada Lovelace": only the port draws it',
+          'text "Saved by Ada Lovelace": place',
+        ],
+      },
+    },
   },
   ...(["center", "end"] as const).map((align): Case => ({
     id: `hover-card-below-${align}`,
     width: W,
     node: hoverCard(open({ side: "bottom", align })),
     state: OPEN,
-    ...(align === "end" && { expectedDiff: WHOLE_PIXEL_POPUP }),
   })),
   {
     // Room above the trigger within Astryx's 16px gutter from the viewport's

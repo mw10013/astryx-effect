@@ -13,13 +13,7 @@ import type {
   TextInputStatusType,
   TextInputStatusVariant,
 } from "#astryx-effect/TextInput.ts";
-import type {
-  Child,
-  ExpectedDiff,
-  Node,
-  NodeOf,
-  PseudoState,
-} from "#parity/cases.ts";
+import type { Child, Node, NodeOf, PseudoState } from "#parity/cases.ts";
 
 /** The width most cases draw in, in pixels. */
 export const W = 320;
@@ -146,10 +140,8 @@ export const ACTIONS = [
   { value: "trash", label: "Move to Trash", variant: "destructive" },
 ] as const satisfies readonly MenuOption[];
 
-export const WHOLE_PIXEL_POPUP = {
-  reason:
-    "The kit sets a popup's `left` and `top` on whole device pixels; Astryx leaves it at the fraction of a pixel it computes, so the popup's 1px border and text sit up to half a pixel apart",
-} as const satisfies ExpectedDiff;
+export const ARROW_KEY_HINT =
+  "Astryx shows its arrow-key hint popover on first keyboard focus in the strip; the kit's Tabs has no hint, and the port takes the kit's behavior as it is";
 
 export const TODAY = "2026-01-01";
 export const calendarRoom = (child: Node): Node =>

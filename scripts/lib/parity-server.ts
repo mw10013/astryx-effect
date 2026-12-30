@@ -112,7 +112,14 @@ export const parityBuild = (outDir: string) =>
           configFile: CONFIG,
           logLevel: "error",
           build: { outDir },
-          preview: { port: 0, host: "127.0.0.1" },
+          preview: {
+            port: 0,
+            host: "127.0.0.1",
+            // Vite's `no-cache` has every load ask again for each chunk, and
+            // each case loads its own page. The build stays as it is while
+            // this server lives.
+            headers: { "Cache-Control": "max-age=3600" },
+          },
         });
         return { server, graph };
       },

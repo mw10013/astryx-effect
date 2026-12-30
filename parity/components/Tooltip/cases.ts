@@ -1,9 +1,5 @@
 import type { Case, Node, NodeOf } from "#parity/cases.ts";
-import {
-  LONG_TOOLTIP,
-  vstack,
-  WHOLE_PIXEL_POPUP,
-} from "#parity/shared/cases.ts";
+import { LONG_TOOLTIP, vstack } from "#parity/shared/cases.ts";
 
 /**
  * A tooltip around a button, which the case opens with keyboard focus on the
@@ -84,22 +80,13 @@ const focusCases: readonly Case[] = (
         ] as const,
     ),
     // Beside the button, where Astryx lands half a pixel off the grid.
-    [
-      "tooltip-side-start",
-      tooltip({ side: "inline-start", align: "center" }),
-      WHOLE_PIXEL_POPUP,
-    ],
-    [
-      "tooltip-side-end",
-      tooltip({ side: "inline-end", align: "center" }),
-      WHOLE_PIXEL_POPUP,
-    ],
-  ] satisfies readonly (readonly [string, Node, typeof WHOLE_PIXEL_POPUP?])[]
-).map(([id, node, expectedDiff]) => ({
+    ["tooltip-side-start", tooltip({ side: "inline-start", align: "center" })],
+    ["tooltip-side-end", tooltip({ side: "inline-end", align: "center" })],
+  ] satisfies readonly (readonly [string, Node])[]
+).map(([id, node]) => ({
   id,
   width: 400,
   node,
-  ...(expectedDiff === undefined ? {} : { expectedDiff }),
   state: {
     pseudo: "focus-visible" as const,
     target: "Trash",
@@ -125,6 +112,10 @@ export const cases: readonly Case[] = [
     expectedDiff: {
       reason:
         "Out of room at its end alignment, Astryx narrows the tooltip to the room left, wraps its text and flips it below; the kit keeps its width and flips its alignment to the start, above",
+      differences: [
+        'tooltip "Move to": only Astryx draws it',
+        'tooltip "Move to Trash": only the port draws it',
+      ],
     },
   },
   {

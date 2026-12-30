@@ -152,9 +152,5 @@ export const cases: readonly Case[] = [
     width: CARD_WIDTH,
     node: withCard([{ timezoneID: "UTC", isCopyable: true }]),
     state: { ...OPEN, focusInside: `Copy ${UTC_ROW}` },
-    expectedDiff: {
-      reason:
-        "The kit sets the copy button's tooltip's `left` and `top` on whole device pixels; Astryx leaves it at the fraction of a pixel it computes, so the tooltip's text sits up to half a pixel apart",
-    },
   },
 ];

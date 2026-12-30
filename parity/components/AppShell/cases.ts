@@ -250,6 +250,7 @@ export const cases: readonly Case[] = [
     expectedDiff: {
       reason:
         "the kit's Drawer focuses its close button as it opens, where Astryx's focuses the drawer, so the port draws that button's focus ring",
+      differences: ["button: only the port draws it"],
     },
   },
   {

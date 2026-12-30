@@ -62,6 +62,8 @@ export interface Case {
   readonly node: Node;
   readonly state?: CaseState | PointerState | undefined;
   readonly expectedDiff?: ExpectedDiff | undefined;
+  /** Neither side draws anything, as for a button that is hidden. */
+  readonly drawsNothing?: true | undefined;
 }
 
 /** The component folder a globbed `./components/<Name>/<file>` path is in. */

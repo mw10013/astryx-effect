@@ -155,6 +155,7 @@ export const cases: readonly Case[] = [
     ...(pseudo === "focus-visible" && {
       expectedDiff: {
         reason: 'The port leaves out the clear button\'s "Clear" tooltip',
+        differences: ['tooltip "Clear": only Astryx draws it'],
       },
     }),
   })),

@@ -55,6 +55,7 @@ const drawer = (props: Partial<DrawerProps> = {}): Node => ({
 const CLOSE_TOOLTIP = {
   reason:
     "The kit's drawer focuses the close button on open, and the kit's tooltip opens on keyboard-visible focus; Astryx focuses the content area",
+  differences: ['tooltip "Close": only the port draws it'],
 } as const satisfies ExpectedDiff;
 
 // Each case is an open drawer, drawn alone on its page.

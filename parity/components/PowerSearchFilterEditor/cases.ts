@@ -3,7 +3,7 @@ import type {
   OperatorValue,
 } from "#astryx-effect/powerSearchConfig.ts";
 import type { PowerSearchEditorProps as PortEditorProps } from "#astryx-effect/PowerSearchFilterEditor.ts";
-import type { Case, Node } from "#parity/cases.ts";
+import type { Case, ExpectedDiff, Node } from "#parity/cases.ts";
 
 type EditorProps = Omit<
   PortEditorProps<never>,
@@ -121,9 +121,65 @@ const KINDS: readonly (readonly [string, OperatorValue, FilterValue])[] = [
   ],
 ];
 
-const NUMERIC_TEXT = {
-  reason:
-    "The kit's DateField shows the locale's numeric date, 03/09/2026, where Astryx's field shows its long format, March 9, 2026",
+const FIELD_FOCUS =
+  "Astryx focuses the calendar button first; the port focuses the text field, so that a person can type at once";
+const NUMERIC_AND_FOCUS = `The kit's DateField shows the locale's numeric date, 03/09/2026, where Astryx's field shows its long format, March 9, 2026. ${FIELD_FOCUS}`;
+
+const DECLARED: Readonly<Record<string, ExpectedDiff>> = {
+  date: {
+    reason: NUMERIC_AND_FOCUS,
+    differences: [
+      'text "March 9, 2026": words, "03/09/2026" in the port',
+      "date-input button: only Astryx draws it",
+    ],
+  },
+  "date-empty": {
+    reason: FIELD_FOCUS,
+    differences: ["date-input button: only Astryx draws it"],
+  },
+  "date-time": {
+    reason: NUMERIC_AND_FOCUS,
+    differences: [
+      'text "March 9, 2026": words, "03/09/2026" in the port',
+      "date-input button: only Astryx draws it",
+    ],
+  },
+  "date-time-empty": {
+    reason: FIELD_FOCUS,
+    differences: ["date-input button: only Astryx draws it"],
+  },
+  "date-range": {
+    reason: FIELD_FOCUS,
+    differences: ["date-range-input button: only Astryx draws it"],
+  },
+  "date-range-empty": {
+    reason: FIELD_FOCUS,
+    differences: ["date-range-input button: only Astryx draws it"],
+  },
+  "enum-list-empty": {
+    reason:
+      "Astryx's list opens on focus; the kit's opens on a press or a key. While Astryx's list is open, it covers the Cancel and Apply buttons' labels.",
+    differences: [
+      'popover "Open": only Astryx draws it',
+      'text "Cancel": only the port draws it',
+      'text "Apply": only the port draws it',
+    ],
+  },
+  "string-search": {
+    reason:
+      "Astryx shows the current value as a token; the kit's combobox shows it as text",
+    differences: [
+      'text "Ann": font size, 12px in Astryx, 14px in the port',
+      'text "Ann": font weight, 500 in Astryx, 400 in the port',
+      'token "Ann": only Astryx draws it',
+      'text "Ann": place',
+    ],
+  },
+  "time-empty": {
+    reason:
+      "The kit's pattern, hh:mm am, is the focused empty time box's hint, where Astryx's is e.g., 2:30 PM",
+    differences: ['text "e.g., 2:30 PM": words, "hh:mm am" in the port'],
+  },
 };
 
 export const cases: readonly Case[] = [
@@ -132,13 +188,13 @@ export const cases: readonly Case[] = [
       id: `power-search-filter-editor-${kind}-empty`,
       width: W,
       node: editor(operator),
+      expectedDiff: DECLARED[`${kind}-empty`],
     },
     {
       id: `power-search-filter-editor-${kind}`,
       width: W,
       node: editor(operator, value),
-      expectedDiff:
-        kind === "date" || kind === "date-time" ? NUMERIC_TEXT : undefined,
+      expectedDiff: DECLARED[kind],
     },
   ]),
   {
@@ -182,5 +238,13 @@ export const cases: readonly Case[] = [
         isReadOnly: true,
       },
     ),
+    expectedDiff: {
+      reason:
+        "Astryx leaves a read-only field focusable, with a ring; the port disables it",
+      differences: [
+        'text-input "roof": border color, #878787 in Astryx, #373737 in the port',
+        'text-input "roof": shadow, inset 0 0 0 2 #181818 in Astryx, none in the port',
+      ],
+    },
   },
 ];

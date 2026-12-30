@@ -8,7 +8,7 @@ import type {
   TabLookProps,
 } from "#astryx-effect/TabList.ts";
 import type { Case, Node, NodeOf } from "#parity/cases.ts";
-import { ringRoom, STATES, W } from "#parity/shared/cases.ts";
+import { ARROW_KEY_HINT, ringRoom, STATES, W } from "#parity/shared/cases.ts";
 
 const Compass = svg(CompassSvg);
 const Folder = svg(FolderSvg);
@@ -163,5 +163,11 @@ export const cases: readonly Case[] = [
       pseudo,
       target: pseudo === "focus-visible" ? "A · stash" : "B · review",
     },
+    ...(pseudo === "focus-visible" && {
+      expectedDiff: {
+        reason: ARROW_KEY_HINT,
+        differences: ['tab-list div "←": only Astryx draws it'],
+      },
+    }),
   })),
 ];

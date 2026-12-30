@@ -220,6 +220,7 @@ export const cases: readonly Case[] = [
     expectedDiff: {
       reason:
         "The kit's combobox highlights the first selected option when its list opens; Astryx's highlights no row until a key moves it",
+      differences: ['multi-selector-option "Wool": only the port draws it'],
     },
   },
   ...SIZES.map((size) => ({
@@ -247,10 +248,5 @@ export const cases: readonly Case[] = [
     id: "multiselector-open-empty",
     width: W,
     ...open(multiSelector({ options: [], props: { value: [] } })),
-    expectedDiff: {
-      reason:
-        "The kit sets a popup's width to whole pixels; Astryx leaves its fraction, so with Linux's fonts the centered text sits 0.05px apart",
-      linuxMaxPixels: 8,
-    },
   },
 ];

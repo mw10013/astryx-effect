@@ -295,7 +295,8 @@ const MORE_KIND_FILTERS: TableFilterState = {
 const GROUPED_DIGITS = {
   reason:
     "The kit groups a number's digits, 4,830, where Astryx's input shows 4830",
-};
+  differences: ['text "4830": words, "4,830" in the port'],
+} as const;
 
 const filtered = (props: Partial<TableProps> = {}): Node =>
   table({ data: PAGES, columns: FILTER_COLUMNS, filters: {}, ...props });
@@ -484,6 +485,7 @@ const pagingCases: readonly Case[] = [
     expectedDiff: {
       reason:
         "Astryx puts a handle on the table's own end edge too, which moves nothing; the port has one only between columns",
+      differences: ["line of table-header-cell ::after: only Astryx draws it"],
     },
   },
   { id: "table-pages", width: 480, node: people({ pages: PAGE }) },
@@ -628,6 +630,10 @@ const featureCases: readonly Case[] = [
     expectedDiff: {
       reason:
         "Astryx clips a tree column's long text with no sign of it; the port ends it with an ellipsis, as in every other column",
+      differences: [
+        'text "A long line of text that runs well past ": size',
+        'text "A long line of text that runs well past ": size',
+      ],
     },
   },
   {
@@ -658,6 +664,26 @@ const featureCases: readonly Case[] = [
       expansion: { expandedKeys: ["ada"] },
       density,
     }),
+    ...(density === "spacious" && {
+      expectedDiff: {
+        reason:
+          'Astryx pads the last cell more, as in `table-expansion-end-aligned`. With the Mac\'s fonts that breaks "Compilers" onto a second line, and the rows below move down',
+        differences: [
+          'text "Compiler": words, "Compilers" in the port',
+          'text "Compiler": words, "Compilers" in the port',
+          'text "s": only Astryx draws it',
+          'text "s": only Astryx draws it',
+          "drawing in icon path: only Astryx draws it",
+          "drawing in icon path: only Astryx draws it",
+          "drawing in icon path: only the port draws it",
+          "drawing in icon path: only the port draws it",
+          "line of table-cell and more: place",
+          "drawing in icon path and more: place",
+          'text "Edsger Dijkstra" and more: place',
+        ],
+        on: "darwin" as const,
+      },
+    }),
   })),
   ...DIVIDERS.map((dividers) => ({
     id: `table-expansion-dividers-${dividers}`,
@@ -675,6 +701,7 @@ const featureCases: readonly Case[] = [
     expectedDiff: {
       reason:
         "Astryx pads the last cell of a row that opens twice, so its text leaves the heading's edge; the port keeps the two in line",
+      differences: ['text "4" and more: place'],
     },
   },
   {
@@ -1331,6 +1358,7 @@ export const cases: readonly Case[] = [
     expectedDiff: {
       reason:
         "The kit's DateField shows the locale's numeric date, 03/09/2026, where Astryx's field shows its long format, March 9, 2026",
+      differences: ['text "March 9, 2026": words, "03/09/2026" in the port'],
     },
   },
   {

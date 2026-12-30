@@ -63,6 +63,16 @@ const open = (focus: string) =>
 const NO_MORE_LINK = {
   reason:
     'The port leaves out the caption\'s "more" link, so a caption past two lines ends in an ellipsis alone',
+  differences: {
+    darwin: [
+      'text "band\'s two lines. A caption long enough ": words, "band\'s two lines. A caption long enough to pass the band\'s two lines. A caption long" in the port',
+      'text "more": only Astryx draws it',
+    ],
+    linux: [
+      'text "band\'s two lines. A caption long enough ": words, "band\'s two lines. A caption long enough to pass the band\'s two lines. A caption long enough" in the port',
+      'text "more": only Astryx draws it',
+    ],
+  },
 } as const satisfies ExpectedDiff;
 
 const lightbox = (id: string, props: LightboxProps, focus: string): Case => ({

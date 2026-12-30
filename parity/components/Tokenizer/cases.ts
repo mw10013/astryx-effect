@@ -7,7 +7,7 @@ import type {
   TokenizerOverflowBehavior,
   TokenizerSize,
 } from "#astryx-effect/Tokenizer.ts";
-import type { Case, Node } from "#parity/cases.ts";
+import type { Case, ExpectedDiff, Node } from "#parity/cases.ts";
 import { ringRoom, STATES, vstack, W } from "#parity/shared/cases.ts";
 
 const Search = svg(SearchSvg);
@@ -175,13 +175,13 @@ export const cases: readonly Case[] = [
       props: { value: TAGS.map(({ value }) => value) },
     } as const;
     const id = `tokenizer-${tokenOverflowBehavior}`;
-    const expectedDiff =
+    const unfocusedLayer = (
+      reason: string,
+      differences: ExpectedDiff["differences"],
+    ) =>
       tokenOverflowBehavior === "unfocusedLayer"
-        ? {
-            reason:
-              "The port keeps the placeholder text and the clear button while focus is outside; Astryx draws them only in the focused field's layer",
-          }
-        : undefined;
+        ? { expectedDiff: { reason, differences } }
+        : {};
     return [
       ...SIZES.map((size) => ({
         id: `${id}-${size}`,
@@ -192,10 +192,27 @@ export const cases: readonly Case[] = [
         id: `${id}-icon`,
         width: W,
         node: tokenizer({ ...overflowing, startIcon: Search }),
-        expectedDiff: {
-          reason:
-            "Astryx fits the tokens to the whole field, so the start icon pushes the count off its end; the port fits them to the room beside the icon",
-        },
+        ...unfocusedLayer(
+          "Astryx fits the tokens to the whole field, so the start icon pushes the count off its end; the port fits them to the room beside the icon, so one token fewer shows and the count says one more. Astryx's folded copy also leaves out the start icon's 5px inset, which its open field has; the port draws one field, with the inset.",
+          [
+            'text "Gift idea": words, "+4 more" in the port',
+            'text "+3 more": only Astryx draws it',
+            'token "Gift idea": only Astryx draws it',
+            "drawing in icon path and more: place",
+          ],
+        ),
+        ...(tokenOverflowBehavior === "unfocusedInline" && {
+          expectedDiff: {
+            reason:
+              "Astryx fits the tokens to the whole field, so the start icon pushes the count off its end; the port fits them to the room beside the icon, so one token fewer shows and the count says one more. With the Mac's fonts both show the same tokens",
+            differences: [
+              'text "Gift idea": words, "+4 more" in the port',
+              'text "+3 more": only Astryx draws it',
+              'token "Gift idea": only Astryx draws it',
+            ],
+            on: "linux" as const,
+          },
+        }),
       },
       {
         id: `${id}-fits`,
@@ -214,13 +231,24 @@ export const cases: readonly Case[] = [
         id: `${id}-empty`,
         width: W,
         node: tokenizer({ tokenOverflowBehavior, props: { value: [] } }),
-        expectedDiff,
+        ...unfocusedLayer(
+          "The port keeps the placeholder text and the clear button while focus is outside; Astryx draws them only in the focused field's layer",
+          ['text "Add tags...": only the port draws it'],
+        ),
       },
       {
         id: `${id}-clear`,
         width: W,
         node: tokenizer({ ...overflowing, hasClear: true }),
-        expectedDiff,
+        ...unfocusedLayer(
+          "The port keeps the clear button while focus is outside; Astryx draws it only in the focused field's layer. The button takes room, so one token fewer shows and the count says one more.",
+          [
+            'text "Gift idea": words, "+4 more" in the port',
+            'text "+3 more": only Astryx draws it',
+            'token "Gift idea": only Astryx draws it',
+            "drawing in icon path: only the port draws it",
+          ],
+        ),
       },
     ];
   }),
