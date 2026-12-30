@@ -12,9 +12,6 @@
  * trigger's content, `children` the panel's. A disabled trigger is natively
  * `disabled`, as the kit makes it, where Astryx keeps it focusable with
  * `aria-disabled`.
- *
- * Left out: the open and close animation; the panel is in the page only while
- * open, as the kit draws it, where Astryx hides it with `display: none`.
  */
 
 import {
@@ -49,6 +46,16 @@ import {
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 
 export type CollapsibleChevronPosition = "start" | "end";
+
+const openPanel = stylex.keyframes({
+  from: { height: 0, overflow: "hidden" },
+  to: { height: "var(--collapsible-panel-height)", overflow: "hidden" },
+});
+
+const closePanel = stylex.keyframes({
+  from: { height: "var(--collapsible-panel-height)", overflow: "hidden" },
+  to: { height: 0, overflow: "hidden" },
+});
 
 // Copied from Astryx 0.7.35 `Collapsible/Collapsible.tsx`.
 const styles = stylex.create({
@@ -120,12 +127,27 @@ const styles = stylex.create({
     },
   },
   content: {
-    paddingBlockStart: spacingVars["--spacing-1"],
     fontFamily: typographyVars["--font-family-body"],
     fontSize: typeScaleVars["--text-body-size"],
     fontWeight: typeScaleVars["--text-body-weight"],
     lineHeight: typeScaleVars["--text-body-leading"],
     color: colorVars["--color-text-primary"],
+    animationName: {
+      default: openPanel,
+      ":is([data-ending-style])": closePanel,
+    },
+    animationDuration: {
+      default: `calc(${durationVars["--duration-medium-min"]} * ${reducedMotionTransform.factor})`,
+      "@media (prefers-reduced-motion: reduce)": "0s",
+    },
+    animationFillMode: {
+      default: "none",
+      ":is([data-ending-style])": "forwards",
+    },
+    animationTimingFunction: easeVars["--ease-standard"],
+  },
+  contentSpacing: {
+    paddingBlockStart: spacingVars["--spacing-1"],
   },
   divided: {
     borderBlockStartWidth: {
@@ -276,10 +298,15 @@ export const drawCollapsible = <M, R>(
               density,
               open: isOpen ? "open" : undefined,
             }),
-            [styles.content, density !== undefined && contentDensity[density]],
+            styles.content,
           ),
         )
-        ?.children(h.div(look.children)) ?? null,
+        ?.children(
+          withStyleX(elementOf(h, "div"), [
+            styles.contentSpacing,
+            density !== undefined && contentDensity[density],
+          ]).children(look.children),
+        ) ?? null,
     );
 };
 

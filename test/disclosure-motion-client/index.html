@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Disclosure motion</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { CollapsibleToggle } from "#site/showcase/collapsible/examples/CollapsibleToggle.ts";
+
+      import { mount } from "../mount.ts";
+
+      mount(CollapsibleToggle);
+    </script>
+  </body>
+</html>
