@@ -80,11 +80,9 @@ export const cases: readonly Case[] = [
     state: OPEN_POPOVER,
     expectedDiff: {
       reason:
-        "Two possible port bugs. Astryx opens the sheet at its tall height, 92% of the screen; the port's sheet is only as tall as its content, so it starts lower. The port also pads the sheet 16px, the sheet's own default, where Astryx pads it 12px, the popover's default, so the text sits 4px further in.",
+        "On keyboard open Astryx outlines the sheet body. With no tab stop inside, the kit focuses the popup instead.",
       differences: [
-        'bottom-sheet "Saved prompts show here.": only Astryx draws it',
-        'bottom-sheet "Saved prompts show here.": only the port draws it',
-        'text "Saved prompts show here.": place',
+        'bottom-sheet div "Saved prompts show here.": only Astryx draws it',
       ],
     },
   },
