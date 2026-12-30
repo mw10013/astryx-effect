@@ -111,12 +111,12 @@ vp test run > .verify/$RUN/test-all.log 2>&1; echo "exit $?"                    
 ## Parity
 
 ```sh
-vp run parity --only typeahead > .verify/$RUN/parity.log 2>&1; echo "exit $?"   # about 20 s for one component; the whole run, about a minute
+vp run parity --only typeahead > .verify/$RUN/parity.log 2>&1; echo "exit $?"   # about 20 s for one component; every case, about 12 minutes on a 12-core Mac
 cp .parity/summary.md .verify/$RUN/parity-summary.md
 ```
 
-- Exit 0 means every case matched or differed only as its `expectedDiff` says. The summary lists the expected differences with their reasons.
-- `.parity/` is overwritten by each run. Screenshots are `.parity/<neutral|marker>/<astryx|effect>/<case>.png`. Copy out the ones you cite.
+- Exit 0 means every case matched or differed only as its `expectedDiff` lists. The summary lists the declared differences with their reasons, and for each failing case what differs and the keys to declare if the port keeps it.
+- `.parity/` is overwritten by each run. Only failing cases leave screenshots, as `.parity/<neutral|marker>/<case>.<astryx|effect>.png`. Copy out the ones you cite.
 - Cases live in `parity/components/<Name>/cases.ts`. `--only` takes a component (`FormLayout`) or the start of a case id (`form-layout-`), in any case, or a comma-separated list of them, and fails listing the components when a name matches none. Check several components in one run (`--only Typeahead,Tokenizer`), not one run each. With no flag, `vp run parity` draws the cases the branch's changes reach, and `--all` draws every case. `vp run parity:gallery` shows every case live.
 
 ## Evidence
