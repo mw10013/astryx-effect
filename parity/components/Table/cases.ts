@@ -658,6 +658,14 @@ const featureCases: readonly Case[] = [
       expansion: { expandedKeys: ["ada"] },
       density,
     }),
+    // The padding of `table-expansion-end-aligned`: at this density it leaves
+    // Astryx's last column too narrow for "Compilers" in some fonts.
+    ...(density === "spacious" && {
+      expectedDiff: {
+        reason:
+          "Astryx pads the last cell of a row that opens twice, so it breaks a word the port keeps whole",
+      },
+    }),
   })),
   ...DIVIDERS.map((dividers) => ({
     id: `table-expansion-dividers-${dividers}`,
