@@ -193,7 +193,7 @@ export const cases: readonly Case[] = [
         width: W,
         node: tokenizer({ ...overflowing, startIcon: Search }),
         ...unfocusedLayer(
-          "Astryx fits the tokens to the whole field, so the start icon pushes the count off its end; the port fits them to the room beside the icon",
+          "Astryx fits the tokens to the whole field, so the start icon pushes the count off its end; the port fits them to the room beside the icon, so one token fewer shows and the count says one more. Astryx's folded copy also leaves out the start icon's 5px inset, which its open field has; the port draws one field, with the inset.",
           [
             'text "Gift idea": words, "+4 more" in the port',
             'text "+3 more": only Astryx draws it',
@@ -229,7 +229,7 @@ export const cases: readonly Case[] = [
         width: W,
         node: tokenizer({ ...overflowing, hasClear: true }),
         ...unfocusedLayer(
-          "The port keeps the placeholder text and the clear button while focus is outside; Astryx draws them only in the focused field's layer",
+          "The port keeps the clear button while focus is outside; Astryx draws it only in the focused field's layer. The button takes room, so one token fewer shows and the count says one more.",
           [
             'text "Gift idea": words, "+4 more" in the port',
             'text "+3 more": only Astryx draws it',

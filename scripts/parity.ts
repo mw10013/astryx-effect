@@ -54,7 +54,7 @@ import { decodeCases } from "#parity/wire.ts";
 
 import { reportFailure } from "./lib/cli.ts";
 import { compare, keyOf } from "./lib/parity-facts/compare.ts";
-import { explain, findPatches } from "./lib/parity-facts/patches.ts";
+import { explain, findPatches, matcherOf } from "./lib/parity-facts/patches.ts";
 import { read } from "./lib/parity-facts/read.ts";
 import {
   type Icons,
@@ -160,6 +160,12 @@ const compareCase = Effect.fnUntraced(function* (
     drawn.astryx.picture,
     drawn.effect.picture,
   );
+  const matches = yield* matcherOf(
+    drawn.astryx.picture,
+    drawn.effect.picture,
+    differences,
+    patches,
+  );
   return Outcome.Compared({
     compared,
     drawn: {
@@ -171,6 +177,7 @@ const compareCase = Effect.fnUntraced(function* (
       port: painted.effect,
       differences,
       patches,
+      matches,
     }),
     pageErrors: SIDES.flatMap((side) =>
       drawn[side].errors.map((message) => ({ side, message })),
@@ -196,6 +203,11 @@ const drawCase = Effect.fn("Parity.drawCase")(function* (tabs: Tabs, job: Job) {
   return { outcome, pictures } satisfies Drawn;
 });
 
+/**
+ * One worker takes cases until none are left. After a case it couldn't compare
+ * it takes new tabs, since the old ones may be stuck. The case isn't tried
+ * again: a second try would hide a page that isn't ready.
+ */
 const work = Effect.fn("Parity.work")(function* (
   browser: Browser,
   base: URL,
@@ -272,7 +284,7 @@ const report = Effect.fn("Parity.report")(function* (
     return { ...result, failure: undefined, detail: [] } satisfies Report;
   }
 
-  const shown: string[] = [];
+  const shown: Record<Icons, string[]> = { neutral: [], marker: [] };
   for (const icons of ICONS) {
     for (const side of SIDES) {
       const picture = drawn[icons].pictures[side];
@@ -281,7 +293,7 @@ const report = Effect.fn("Parity.report")(function* (
       const file = path.join(directory, `${item.id}.${side}.png`);
       yield* fs.makeDirectory(directory, { recursive: true });
       yield* fs.writeFile(file, picture);
-      shown.push(path.relative(ROOT, file));
+      shown[icons].push(path.relative(ROOT, file));
     }
   }
   const { marker } = drawn;
@@ -294,6 +306,10 @@ const report = Effect.fn("Parity.report")(function* (
       ? [`  cause: ${stackOf(failure.cause).replaceAll("\n", "\n    ")}`]
       : [],
   );
+  const set: Icons = failures.every(isMarkerOnly) ? "marker" : "neutral";
+  const pair = [set, ...ICONS]
+    .map((icons) => shown[icons])
+    .find((files) => files.length > 0);
   const keys =
     failures.some(Failure.$is("Undeclared")) &&
     outcomes.every(Outcome.$is("Compared"))
@@ -310,9 +326,7 @@ const report = Effect.fn("Parity.report")(function* (
         (failure) =>
           `  ${describeFailure(failure)}${isMarkerOnly(failure) ? " (marker icons)" : ""}`,
       ),
-      ...(shown.length > 0
-        ? [`  pictures: ${shown.slice(0, 2).join(" ")}`]
-        : []),
+      ...(pair === undefined ? [] : [`  pictures: ${pair.join(" ")}`]),
     ],
     detail: [...causes, ...keys],
   } satisfies Report;

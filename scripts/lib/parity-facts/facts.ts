@@ -24,7 +24,16 @@ export interface Shadow {
 export interface Outline {
   readonly width: number;
   readonly offset: number;
+  readonly style: string;
   readonly color: Color;
+}
+
+/** Stands for a color in `BoxGradient.written`. */
+export const COLOR_MARK = "§";
+
+export interface BoxGradient {
+  readonly written: string;
+  readonly colors: readonly Color[];
 }
 
 export interface Box extends Placed {
@@ -32,6 +41,7 @@ export interface Box extends Placed {
   readonly radius: Radii;
   readonly fill: Color;
   readonly image: string;
+  readonly gradients: readonly BoxGradient[];
   readonly border: Border | undefined;
   readonly shadow: readonly Shadow[];
   readonly outline: Outline | undefined;
@@ -39,6 +49,7 @@ export interface Box extends Placed {
 
 export interface Line extends Placed {
   readonly kind: "line";
+  readonly style: string;
   readonly fill: Color;
 }
 

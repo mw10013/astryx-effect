@@ -101,6 +101,7 @@ const isOneStyle = (texts: readonly Text[]) => {
       first !== undefined &&
       text.size === first.size &&
       text.weight === first.weight &&
+      text.italic === first.italic &&
       text.decoration?.line === first.decoration?.line &&
       String(text.decoration?.color) === String(first.decoration?.color) &&
       distance(text.fill, first.fill) < LIMITS.color,

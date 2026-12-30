@@ -105,6 +105,26 @@ const bars = (isOver: boolean) => {
   return `<svg width="200" height="100">${isOver ? boxes + grid : grid + boxes}</svg>`;
 };
 
+const indented = (left: number) =>
+  `<div style="padding-left:${String(left)}px">Hello</div>`;
+
+const block = (width: number) =>
+  `<div class="astryx-card" style="width:${String(width)}px;height:20px;background:#525252"></div>`;
+
+const worded = (words: string) => `<div>${words}</div>`;
+
+const stroked = (attributes: string) =>
+  `<svg width="200" height="60"><path d="M10 30 L190 30" fill="none" stroke="#5aa0f8" ${attributes}/></svg>`;
+
+const panel = (rule: string) =>
+  `<div class="astryx-card" style="box-sizing:border-box;width:160px;height:48px;padding:12px;background:#262626;${rule}">Card title</div>`;
+
+const underlined = (rule: string) =>
+  `<a style="color:#99c8ff;text-decoration:underline;font-size:16px;${rule}">the guide</a>`;
+
+const bar = (image: string) =>
+  `<div class="astryx-card" style="width:120px;height:3px;background:${image}"></div>`;
+
 export const PLANTED: readonly Planted[] = [
   planted(
     ['text "Action failed" and more: place'],
@@ -238,6 +258,157 @@ export const PLANTED: readonly Planted[] = [
     ["drawing in line: pictures differ"],
     pair("grid lines over a chart's bars", bars, false, true),
   ),
+  planted(
+    ['text "Hello": place'],
+    pair("text 1px to the right", indented, 0, 1),
+  ),
+  planted(["card: size"], pair("a box 1px wider", block, 80, 81)),
+  planted(
+    ['text "Active": font weight'],
+    pair(
+      "text of weight 500",
+      (weight: number) => badge(`font-weight:${String(weight)}`),
+      400,
+      500,
+    ),
+  ),
+  planted(
+    ["drawing in path: stroke width"],
+    pair(
+      "a chart line 3px wide",
+      stroked,
+      'stroke-width="2"',
+      'stroke-width="3"',
+    ),
+  ),
+  planted(
+    ["drawing in path: dashes"],
+    pair(
+      "a chart line with longer dashes",
+      stroked,
+      'stroke-width="2" stroke-dasharray="4 4"',
+      'stroke-width="2" stroke-dasharray="6 4"',
+    ),
+  ),
+  planted(
+    ['text "Hello world": words', 'text "world": only the port draws it'],
+    pair("one italic word", worded, "Hello world", "Hello <i>world</i>"),
+  ),
+  planted(
+    ['text "Hello world": italic'],
+    pair("a line in italic", worded, "Hello world", "<i>Hello world</i>"),
+  ),
+  planted(
+    ['card "Card title": border style'],
+    pair(
+      "a 1px border dashed",
+      panel,
+      "border:1px solid #878787",
+      "border:1px dashed #878787",
+    ),
+  ),
+  planted(
+    ["line of card: border style"],
+    pair(
+      "a 1px bottom border dashed",
+      panel,
+      "border-bottom:1px solid #878787",
+      "border-bottom:1px dashed #878787",
+    ),
+  ),
+  planted(
+    ['card "Card title": outline'],
+    pair(
+      "a 1px outline dashed",
+      panel,
+      "outline:1px solid #878787",
+      "outline:1px dashed #878787",
+    ),
+  ),
+  planted(
+    ['button "Save changes": outline'],
+    pair(
+      "a focus ring 3px wide",
+      (width: number) =>
+        button(`outline:${String(width)}px solid #f1f1f1;outline-offset:1px`),
+      2,
+      3,
+    ),
+  ),
+  planted(
+    ['button "Save changes": outline'],
+    pair(
+      "a focus ring 2px out",
+      (offset: number) =>
+        button(`outline:2px solid #f1f1f1;outline-offset:${String(offset)}px`),
+      1,
+      2,
+    ),
+  ),
+  planted(
+    ['card "Card title": shadow'],
+    pair(
+      "a shadow ring spread 2px",
+      panel,
+      "box-shadow:0 0 0 1px #878787",
+      "box-shadow:0 0 0 2px #878787",
+    ),
+  ),
+  planted(
+    ['card "Card title": border'],
+    pair(
+      "a border 2px wide",
+      panel,
+      "border:1px solid #878787",
+      "border:2px solid #878787;padding:11px",
+    ),
+  ),
+  planted(
+    ['card "Card title": border', 'card "Card title": outline'],
+    pair(
+      "a 2px inset outline for a 1px border",
+      panel,
+      "border:1px solid #878787",
+      "outline:2px solid #878787;outline-offset:-2px;padding:13px",
+    ),
+  ),
+  planted(
+    ["card: fill"],
+    pair(
+      "an underline drawn as a gradient in another color",
+      (color: string) =>
+        `<div class="astryx-card" style="width:120px;height:20px;background:linear-gradient(${color}, ${color}88) 0 100% / 100% 1px no-repeat"></div>`,
+      "#99c8ff",
+      "#f85a5a",
+    ),
+  ),
+  planted(
+    ["card: fill"],
+    pair(
+      "a dashed bar drawn flat",
+      bar,
+      "repeating-linear-gradient(90deg, #99c8ff 0 2px, transparent 2px 4px)",
+      "#99c8ff",
+    ),
+  ),
+  planted(
+    ['text "the guide": decoration'],
+    pair(
+      "an underline 2px thick",
+      underlined,
+      "text-decoration-thickness:1px",
+      "text-decoration-thickness:2px",
+    ),
+  ),
+  planted(
+    ['text "the guide": decoration'],
+    pair(
+      "an underline 2px off",
+      underlined,
+      "text-underline-offset:1px",
+      "text-underline-offset:2px",
+    ),
+  ),
 ];
 
 const swatch = (color: string) =>
@@ -316,5 +487,17 @@ export const HARMLESS: readonly Pair[] = [
     squared,
     "padding:12px;border:1px solid #525252",
     "padding:13px;outline:1px solid #525252;outline-offset:-1px",
+  ),
+  pair(
+    "a rounded border drawn as an inset outline",
+    squared,
+    "border-radius:10px;padding:12px;border:1px solid #525252",
+    "border-radius:10px;padding:13px;outline:1px solid #525252;outline-offset:-1px",
+  ),
+  pair(
+    "a ring drawn as a shadow and as an outline",
+    squared,
+    "border-radius:10px;box-shadow:0 0 0 2px #878787",
+    "border-radius:10px;outline:2px solid #878787",
   ),
 ];

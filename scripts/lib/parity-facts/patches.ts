@@ -3,7 +3,7 @@ import * as Schema from "effect/Schema";
 import sharp from "sharp";
 
 import { type Difference, nameOf } from "./compare.ts";
-import { at } from "./delta.ts";
+import { at, type Rim } from "./delta.ts";
 import type { Fact, Painted, Text } from "./facts.ts";
 import {
   centerOf,
@@ -12,6 +12,7 @@ import {
   grow,
   heightOf,
   isWithin,
+  type Point,
   type Rect,
   rectOf,
   widthOf,
@@ -139,29 +140,97 @@ const patchesOf = (mask: Uint8Array, width: number) => {
   return patches;
 };
 
-export const findPatches = Effect.fn("Patches.findPatches")(function* (
-  astryx: Buffer,
-  port: Buffer,
-): Effect.fn.Return<readonly Patch[], PngReadError> {
-  if (astryx.equals(port)) return [];
+/** Both pictures as raw pixels on one size. */
+const decodeBoth = Effect.fnUntraced(function* (astryx: Buffer, port: Buffer) {
   const [first, second] = yield* Effect.all([
     decode("the Astryx picture", astryx),
     decode("the port's picture", port),
   ]);
   const width = Math.max(first.width, second.width);
   const height = Math.max(first.height, second.height);
-  const a = padded(first, width, height);
-  const b = padded(second, width, height);
-  if (a.data.equals(b.data)) return [];
-  return patchesOf(differing(a, b), width);
+  return [padded(first, width, height), padded(second, width, height)] as const;
 });
 
-const WRITTEN_TWO_WAYS = new Set([
-  "border",
-  "border style",
-  "outline",
-  "shadow",
-]);
+export const findPatches = Effect.fn("Patches.findPatches")(function* (
+  astryx: Buffer,
+  port: Buffer,
+): Effect.fn.Return<readonly Patch[], PngReadError> {
+  if (astryx.equals(port)) return [];
+  const [a, b] = yield* decodeBoth(astryx, port);
+  if (a.data.equals(b.data)) return [];
+  return patchesOf(differing(a, b), a.width);
+});
+
+/** How far inside and outside a box's edges `matchesAlong` looks. */
+const INSIDE = 4;
+const OUTSIDE = 8;
+
+/** Whether the point is near an edge of the box, away from its corners. */
+const isAlong = ({ rect, corner }: Rim, point: Point) => {
+  if (
+    !contains(grow(rect, OUTSIDE), point) ||
+    contains(grow(rect, -INSIDE), point)
+  ) {
+    return false;
+  }
+  const { x, y } = point;
+  const reach = corner + 2;
+  return (
+    (x > rect.left + reach && x < rect.right - reach) ||
+    (y > rect.top + reach && y < rect.bottom - reach)
+  );
+};
+
+/**
+ * Whether the two pictures show the same pixels along the edges of the boxes,
+ * with no slack from the pixels around each. With no pixel to look at, they
+ * don't.
+ */
+export const matchesAlong = Effect.fn("Patches.matchesAlong")(function* (
+  astryx: Buffer,
+  port: Buffer,
+  rims: readonly Rim[],
+): Effect.fn.Return<boolean, PngReadError> {
+  if (astryx.equals(port)) return true;
+  const [a, b] = yield* decodeBoth(astryx, port);
+  let looked = false;
+  for (let pixel = 0; pixel < a.width * a.height; pixel += 1) {
+    const point = {
+      x: (pixel % a.width) + 0.5,
+      y: Math.floor(pixel / a.width) + 0.5,
+    };
+    if (!rims.some((rim) => isAlong(rim, point))) continue;
+    looked = true;
+    const isApart = [0, 1, 2].some(
+      (channel) =>
+        Math.abs(
+          (a.data[pixel * 3 + channel] ?? 0) -
+            (b.data[pixel * 3 + channel] ?? 0),
+        ) > LIMITS.patchLevels,
+    );
+    if (isApart) return false;
+  }
+  return looked;
+});
+
+/**
+ * `explain`'s `matches` for two pictures: which differences look the same along
+ * their boxes' edges. A case with a patch drops none, so nothing is read then.
+ */
+export const matcherOf = Effect.fnUntraced(function* (
+  astryx: Buffer,
+  port: Buffer,
+  differences: readonly Difference[],
+  patches: readonly Patch[],
+) {
+  const matched = yield* Effect.filter(
+    differences.flatMap(({ rims }) =>
+      patches.length === 0 && rims !== undefined ? [rims] : [],
+    ),
+    (rims) => matchesAlong(astryx, port, rims),
+  );
+  return (rims: readonly Rim[]) => matched.includes(rims);
+});
 
 const factAt = (astryx: Painted, port: Painted, rect: Rect) => {
   const middle = centerOf(rect);
@@ -177,15 +246,18 @@ export const explain = ({
   port,
   differences,
   patches,
+  matches,
 }: {
   readonly astryx: Painted;
   readonly port: Painted;
   readonly differences: readonly Difference[];
   readonly patches: readonly Patch[];
+  /** Whether `matchesAlong` holds for a difference's `rims`. */
+  readonly matches: (rims: readonly Rim[]) => boolean;
 }) => {
   const kept =
     patches.length === 0
-      ? differences.filter(({ change }) => !WRITTEN_TWO_WAYS.has(change))
+      ? differences.filter(({ rims }) => rims === undefined || !matches(rims))
       : differences;
   const named = kept.flatMap(({ area }) => area);
   const agreed = astryx.facts.filter(

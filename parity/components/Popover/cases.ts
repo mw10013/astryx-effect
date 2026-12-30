@@ -80,7 +80,7 @@ export const cases: readonly Case[] = [
     state: OPEN_POPOVER,
     expectedDiff: {
       reason:
-        "The kit Drawer uses its own modal focus and the port's BottomSheet surface.",
+        "Two possible port bugs. Astryx opens the sheet at its tall height, 92% of the screen; the port's sheet is only as tall as its content, so it starts lower. The port also pads the sheet 16px, the sheet's own default, where Astryx pads it 12px, the popover's default, so the text sits 4px further in.",
       differences: [
         'bottom-sheet "Saved prompts show here.": only Astryx draws it',
         'bottom-sheet "Saved prompts show here.": only the port draws it',

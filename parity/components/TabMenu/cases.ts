@@ -90,7 +90,7 @@ export const cases: readonly Case[] = [
     node: tabMenu({ hasDivider: true, value: "archive" }),
     expectedDiff: {
       reason:
-        "Astryx drops the trigger's indicator onto a `hasDivider` strip's rail, an offset the strip sets for its own children; the port's trigger sits after the strip, so its indicator sits on its own bottom edge",
+        "Astryx puts the trigger inside a `hasDivider` strip, above the strip's padding and rail, and drops its indicator onto the rail. The port's trigger sits after the strip, so the rail ends before it and its indicator sits on its own bottom edge. It is also stretched over the strip's padding and rail, so its label and chevron sit 2.5px lower, a possible port bug.",
       differences: [
         "line of tab-list: size",
         "drawing in icon path and more: place",

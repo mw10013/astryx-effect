@@ -8,7 +8,7 @@ export type Color = readonly [
 export const TRANSPARENT: Color = [0, 0, 0, 0];
 
 export const COLOR_PATTERN =
-  /(?:rgba?|oklab|oklch|color)\([^()]*\)|transparent/gu;
+  /(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([^()]*\)|transparent/gu;
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 

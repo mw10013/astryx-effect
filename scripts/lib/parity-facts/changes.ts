@@ -106,7 +106,13 @@ const lineResult = (sides: Sides, a: Line, b: Line): PairResult => {
   const place = placeOf(sides, a, b);
   return {
     ...place,
-    deltas: [...place.deltas, ...colorDelta("color", a.fill, b.fill)],
+    deltas: [
+      ...place.deltas,
+      ...colorDelta("color", a.fill, b.fill),
+      ...(a.style === b.style
+        ? []
+        : [delta("border style", both(a.style, b.style))]),
+    ],
   };
 };
 

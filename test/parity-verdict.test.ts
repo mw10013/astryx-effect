@@ -82,6 +82,16 @@ describe("judge", () => {
     );
   });
 
+  it("fails another difference beside the declared one", () => {
+    assert.deepStrictEqual(
+      messages(
+        { expectedDiff: { reason: "kept", differences: [KEY] as const } },
+        compared({ differences: [RED, difference("#00ff00")] }),
+      ),
+      ['text "Save": color, #000000 in Astryx, #00ff00 in the port, at 4,4'],
+    );
+  });
+
   it("lists once a difference that both icon sets show", () => {
     assert.deepStrictEqual(messages({}, compared({ differences: [RED] })), [
       `${KEY}, at 4,4`,

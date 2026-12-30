@@ -4,6 +4,7 @@ import { type Color, over, parseColor, TRANSPARENT } from "./color.ts";
 import { documentOf, pixels } from "./document.ts";
 import type {
   Border,
+  BoxGradient,
   Decoration,
   Drawing,
   Gradient,
@@ -42,6 +43,7 @@ export interface RawBox {
   readonly radius: Radii;
   readonly rounds: readonly Round[];
   readonly image: string;
+  readonly gradient: BoxGradient | undefined;
   readonly border: Border | undefined;
   readonly shadow: readonly Shadow[];
   readonly outline: Outline | undefined;
@@ -53,6 +55,7 @@ export interface RawLine {
   readonly name: string;
   readonly order: number;
   readonly beneath: number;
+  readonly style: string;
   readonly color: Color;
 }
 

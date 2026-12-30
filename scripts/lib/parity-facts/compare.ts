@@ -1,4 +1,3 @@
-import { comparePair } from "./changes.ts";
 /**
  * A failure is a difference you can put in one sentence: this thing is drawn on
  * one side only, or both sides draw it but its place, size, text, color,
@@ -9,8 +8,16 @@ import { comparePair } from "./changes.ts";
  * `compare` lists the differences between what the two sides draw; `patches.ts`
  * adds the one the pictures show and the facts don't explain.
  */
+import { comparePair } from "./changes.ts";
 import { toHex } from "./color.ts";
-import { at, type Change, looksAlike, type Move, tenth } from "./delta.ts";
+import {
+  at,
+  type Change,
+  looksAlike,
+  type Move,
+  type Rim,
+  tenth,
+} from "./delta.ts";
 import type { Fact, Painted, Text } from "./facts.ts";
 import { encloses, type Rect } from "./geometry.ts";
 import { LIMITS } from "./limits.ts";
@@ -30,6 +37,7 @@ export interface Difference {
   readonly values: string;
   readonly where: string;
   readonly area: readonly Rect[];
+  readonly rims?: readonly Rim[];
 }
 
 export const keyOf = ({ thing, change, values }: Difference) =>
@@ -169,7 +177,13 @@ const merged = (differences: readonly Difference[]): readonly Difference[] => {
       message,
       known === undefined
         ? difference
-        : { ...known, area: [...known.area, ...difference.area] },
+        : {
+            ...known,
+            area: [...known.area, ...difference.area],
+            ...(known.rims && {
+              rims: [...known.rims, ...(difference.rims ?? [])],
+            }),
+          },
     );
   }
   return [...found.values()];

@@ -153,6 +153,7 @@ const boxFact = (
     radius: cornersOf(first),
     fill,
     image: image.join(" "),
+    gradients: group.flatMap((box) => box.gradient ?? []),
     border:
       border === undefined || borderContrast < 0.004
         ? undefined
@@ -179,6 +180,7 @@ const joinLines = (
         clipped: line.clipped,
         name: line.name,
         order: line.order,
+        style: line.style,
         fill: over(line.color, back),
         contrast: stands(line.color, back),
       };
@@ -191,7 +193,8 @@ const joinLines = (
     .toSorted((a, b) => a.rect.top - b.rect.top || a.rect.left - b.rect.left);
   const close = (a: number, b: number) => Math.abs(a - b) < 0.3;
   const continues = (to: Line, line: Line) => {
-    if (distance(to.fill, line.fill) >= 0.01) return false;
+    if (to.style !== line.style || distance(to.fill, line.fill) >= 0.01)
+      return false;
     const flat = widthOf(line.rect) > heightOf(line.rect);
     const along =
       close(to.rect.top, line.rect.top) &&

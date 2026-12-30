@@ -100,6 +100,10 @@ export const environment = (
       }
     }
     const line = css("text-decoration-line");
+    const setTo = (
+      name: "text-decoration-thickness" | "text-underline-offset",
+      suffix: string,
+    ) => (css(name) === "auto" ? [] : [`${css(name)} ${suffix}`]);
     const found: Under = {
       ...under,
       clip,
@@ -109,7 +113,12 @@ export const environment = (
         line === "none"
           ? under.decoration
           : {
-              line: `${line} ${css("text-decoration-style")}`,
+              line: [
+                line,
+                css("text-decoration-style"),
+                ...setTo("text-decoration-thickness", "thick"),
+                ...setTo("text-underline-offset", "off"),
+              ].join(" "),
               color: css("text-decoration-color"),
             },
     };

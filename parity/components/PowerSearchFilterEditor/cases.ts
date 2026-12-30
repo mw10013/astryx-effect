@@ -157,7 +157,8 @@ const DECLARED: Readonly<Record<string, ExpectedDiff>> = {
     differences: ["date-range-input button: only Astryx draws it"],
   },
   "enum-list-empty": {
-    reason: "Astryx's list opens on focus; the kit's opens on a press or a key",
+    reason:
+      "Astryx's list opens on focus; the kit's opens on a press or a key. While Astryx's list is open, it covers the Cancel and Apply buttons' labels.",
     differences: [
       'popover "Open": only Astryx draws it',
       'text "Cancel": only the port draws it',

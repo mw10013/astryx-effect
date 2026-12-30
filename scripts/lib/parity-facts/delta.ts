@@ -38,7 +38,13 @@ export type Change =
   | "image source"
   | "pictures differ";
 
+export interface Rim {
+  readonly rect: Rect;
+  readonly corner: number;
+}
+
 export interface Delta {
+  readonly rims?: readonly Rim[];
   readonly change: Change;
   readonly values: string;
   readonly where: string;

@@ -3,7 +3,11 @@ import * as Effect from "effect/Effect";
 import { type Browser, type CDPSession, chromium, type Page } from "playwright";
 
 import { compare, keyOf } from "#scripts/lib/parity-facts/compare.ts";
-import { explain, findPatches } from "#scripts/lib/parity-facts/patches.ts";
+import {
+  explain,
+  findPatches,
+  matcherOf,
+} from "#scripts/lib/parity-facts/patches.ts";
 import { read } from "#scripts/lib/parity-facts/read.ts";
 import { capture } from "#scripts/lib/parity-facts/snapshot.ts";
 import { Failure, judge, Outcome } from "#scripts/lib/parity-verdict.ts";
@@ -48,6 +52,12 @@ const differencesOf = Effect.fnUntraced(function* ({ astryx, port }: Pair) {
   const theirs = yield* look(tabs.port, port);
   const { compared, differences } = compare(mine.painted, theirs.painted);
   const patches = yield* findPatches(mine.picture, theirs.picture);
+  const matches = yield* matcherOf(
+    mine.picture,
+    theirs.picture,
+    differences,
+    patches,
+  );
   const outcome = Outcome.Compared({
     compared,
     drawn: {
@@ -59,6 +69,7 @@ const differencesOf = Effect.fnUntraced(function* ({ astryx, port }: Pair) {
       port: theirs.painted,
       differences,
       patches,
+      matches,
     }),
     pageErrors: [],
     unread: [],
@@ -118,5 +129,13 @@ it.effect("lists a color syntax it can't read", () =>
     const content = `<!doctype html><body style="margin:0"><div style="width:40px;height:40px;background:lab(50% 40 59)"></div></body>`;
     const { painted } = yield* look(tabs.astryx, content);
     assert.deepStrictEqual(painted.unread, ["lab(50 40 59)"]);
+  }),
+);
+
+it.effect("lists a gradient it can't read", () =>
+  Effect.gen(function* () {
+    const content = `<!doctype html><body style="margin:0"><div style="width:40px;height:40px;background:linear-gradient(lab(50% 40 59), lab(70% 40 59))"></div></body>`;
+    const { painted } = yield* look(tabs.astryx, content);
+    assert.deepStrictEqual(painted.unread, ["lab(50 40 59)", "lab(70 40 59)"]);
   }),
 );

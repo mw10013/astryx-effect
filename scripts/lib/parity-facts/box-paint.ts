@@ -1,7 +1,13 @@
 import { radiiOf, type Under } from "./clips.ts";
 import { type Color, COLOR_PATTERN, over } from "./color.ts";
 import { pixels, type Style } from "./document.ts";
-import type { Border, Outline, Shadow } from "./facts.ts";
+import {
+  type Border,
+  type BoxGradient,
+  COLOR_MARK,
+  type Outline,
+  type Shadow,
+} from "./facts.ts";
 import {
   EVERYWHERE,
   heightOf,
@@ -82,6 +88,7 @@ const paintBackdrop = (
       radius: SQUARE,
       rounds: [],
       image: "",
+      gradient: undefined,
       border: undefined,
       shadow: [],
       outline: undefined,
@@ -111,6 +118,7 @@ export const paintBox = (
   const radius = radiiOf(css, rect);
 
   let image = "";
+  let gradient: BoxGradient | undefined;
   let flats = [color(css("background-color"))];
   const background = css("background-image");
   if (background !== "none") {
@@ -129,6 +137,15 @@ export const paintBox = (
       flats.push(first);
     } else if (stops.some((stop) => stop[3] > 0)) {
       image = "gradient";
+      gradient = {
+        written: [
+          background.replaceAll(COLOR_PATTERN, COLOR_MARK),
+          css("background-size"),
+          css("background-position"),
+          css("background-repeat"),
+        ].join(" "),
+        colors: stops.map(fade),
+      };
       const [red, green, blue, alpha] = [0, 1, 2, 3].map(
         (channel) =>
           stops.reduce((sum, stop) => sum + (stop[channel] ?? 0), 0) /
@@ -140,6 +157,7 @@ export const paintBox = (
   if (css("background-clip") === "text") {
     flats = [];
     image = "";
+    gradient = undefined;
   }
   if (!isEmpty(clipped)) {
     const area =
@@ -219,6 +237,7 @@ export const paintBox = (
         name,
         order,
         beneath: order + 0.1,
+        style: border.style,
         color: border.color,
       });
     });
@@ -233,6 +252,7 @@ export const paintBox = (
       ? {
           width: pixels(css("outline-width")),
           offset: pixels(css("outline-offset")),
+          style: css("outline-style"),
           color: fade(outlineColor),
         }
       : undefined;
@@ -265,6 +285,7 @@ export const paintBox = (
       name,
       order,
       beneath: order - 0.2,
+      style: "solid",
       color: fade(stacked),
     });
     return painted;
@@ -277,6 +298,7 @@ export const paintBox = (
     radius,
     rounds: under.rounds,
     image,
+    gradient,
     border: isAllRound ? top : undefined,
     shadow,
     outline,
