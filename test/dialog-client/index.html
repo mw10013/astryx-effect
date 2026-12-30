@@ -13,6 +13,7 @@
       import * as UiSchema from "effect/ui/UiSchema";
 
       import { Dialog, DialogHeader } from "../../src/Dialog.ts";
+      import { SegmentedControl } from "../../src/SegmentedControl.ts";
       import { TextArea } from "../../src/TextArea.ts";
       import { TextInput } from "../../src/TextInput.ts";
       import { mount } from "../mount.ts";
@@ -68,6 +69,14 @@
                       ? dialog.initialFocus(h.textarea)
                       : undefined,
                 }),
+                SegmentedControl(
+                  h,
+                  { label: "Period", props: { value: "day" } },
+                  [
+                    { value: "day", label: "Day" },
+                    { value: "month", label: "Month" },
+                  ],
+                ),
               ],
             ),
           ),
