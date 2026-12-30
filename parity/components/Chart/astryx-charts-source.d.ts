@@ -16,6 +16,7 @@ declare module "astryx-charts-source" {
   ) => string | undefined;
 
   export const Chart: Loose;
+  export const ChartTooltip: Loose;
   export const ChartAxis: Loose;
   export const ChartGrid: Loose;
   export const line: MarkFactory;

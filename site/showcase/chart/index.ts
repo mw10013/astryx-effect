@@ -16,7 +16,7 @@ export const showcase: ShowcasePage = {
       id: "lines",
       title: "Lines over categories",
       description:
-        "Each `line()` takes the next color of the categorical palette. Categories put x on a band scale, each value at its band's center; `grid` and `axes` take `ChartGrid`'s and `ChartAxis`'s props. With `tooltip`, hovering shows the nearest row's values, and once the chart has focus the arrow keys, Home and End step through the rows; the chart holds the active row itself.",
+        "Revenue draws first. Hover a month to see Cost first in the card. `tooltip.series` reuses the chart marks in the order you want to read them. Focus the chart and use the arrow keys, Home or End to explore the months.",
       file: "ChartLines",
     },
     {

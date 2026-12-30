@@ -11,15 +11,18 @@ const REVENUE = [
   { month: "Jun", revenue: 74, cost: 41 },
 ];
 
+const revenue = line("revenue", { label: "Revenue" });
+const cost = line("cost", { label: "Cost" });
+
 export const ChartLines = <M>(h: Html.H<M>) =>
   Chart(h, {
     props: {
       data: REVENUE,
       xKey: "month",
-      series: [line("revenue"), line("cost")],
+      series: [revenue, cost],
       height: 260,
       grid: {},
       axes: [{ position: "bottom" }, { position: "left" }],
-      tooltip: true,
+      tooltip: { series: [cost, revenue] },
     },
   });

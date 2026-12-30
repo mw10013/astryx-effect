@@ -5,7 +5,7 @@
  * kit's `Positioning` places, with the look of `@astryxdesign/charts`
  * 0.7.35-canary.gdc97b22 `ChartTooltip.tsx` and `tooltip.ts`.
  *
- * Left out: `render`, a function, and `series`, which `Chart` passes.
+ * Left out: `render`, a function.
  */
 
 import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
@@ -17,6 +17,7 @@ import {
   spacingVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
+import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";
 import * as Component from "effect/ui/Component";
 import type * as Html from "effect/ui/html/Html";
@@ -31,7 +32,7 @@ import {
   isPrimarySeries,
   type Layout,
 } from "./chartLayout.ts";
-import type { PrimaryMark } from "./chartMarks.ts";
+import { Mark, type PrimaryMark } from "./chartMarks.ts";
 import { ChartSwatch, swatchVariantFor } from "./ChartSwatch.ts";
 import { HStack } from "./HStack.ts";
 import {
@@ -54,6 +55,8 @@ export const ChartTooltipPlacement = Schema.Literals([
 export type ChartTooltipPlacement = typeof ChartTooltipPlacement.Type;
 
 export const ChartTooltipProps = Schema.Struct({
+  /** Chart marks to show, in card order. Defaults to all chart marks. */
+  series: Schema.optional(Schema.Array(Mark)),
   /** A crosshair, or a column over bars, at the hovered row. Default `true`. */
   hoverIndicator: Schema.optional(Schema.Boolean),
   /** A ring on each series' point at the hovered row, bars aside. Default `true`. */
@@ -68,10 +71,6 @@ export const ChartTooltipProps = Schema.Struct({
 export type ChartTooltipProps = typeof ChartTooltipProps.Type;
 
 export const ChartTooltipOmittedProps = {
-  series: {
-    rule: "out-of-scope",
-    reason: "`Chart` passes its own series; the tooltip is its `tooltip` prop.",
-  },
   render: {
     rule: "react-runtime",
     reason: "A function returning React content; props here are data.",
@@ -105,6 +104,24 @@ const HOVER_DOT_RADIUS = 4;
 const HOVER_DOT_STROKE = 2;
 const BAND_PAD = 8;
 
+/** Props can cross a serialization boundary, so match by value after identity. */
+const shownSeries = (
+  plot: Layout,
+  target: ChartTarget,
+  marks: ChartTooltipProps["series"],
+) => {
+  if (marks === undefined) return plot.series;
+  const shown = marks.flatMap((mark) => {
+    const match =
+      plot.series.find((s) => s.mark === mark) ??
+      plot.series.find((s) => Equal.equals(s.mark, mark));
+    return match === undefined ? [] : [match];
+  });
+  if (target.mode === "row") return shown;
+  const picked = plot.series[target.series];
+  return picked !== undefined && shown.includes(picked) ? [picked] : undefined;
+};
+
 /** One series' line in the card. */
 export interface ChartTooltipRow {
   readonly key: string;
@@ -122,10 +139,12 @@ export const tooltipRows = (
   plot: Layout,
   row: ChartRow,
   target: ChartTarget,
+  shown = plot.series,
 ): readonly ChartTooltipRow[] =>
-  plot.series.flatMap<ChartTooltipRow>((series, s) => {
+  shown.flatMap<ChartTooltipRow>((series) => {
     if (!isPrimarySeries(series)) return [];
-    if (target.mode !== "row" && s !== target.series) return [];
+    if (target.mode !== "row" && series !== plot.series[target.series])
+      return [];
     const { mark, color } = series;
     if (mark._tag === "candlestick")
       return [mark.open, mark.high, mark.low, mark.close].map((key) => ({
@@ -235,6 +254,8 @@ export const ChartTooltipMarks = <M>(
   target: ChartTarget,
   props: ChartTooltipProps,
 ) => {
+  const shown = shownSeries(plot, target, props.series);
+  if (shown === undefined) return [];
   if (target.mode === "point") return pointMarks(h, plot, target, props);
   if (target.mode === "cell") {
     const cell = pickedCell(plot, target);
@@ -259,7 +280,7 @@ export const ChartTooltipMarks = <M>(
   const indicator = (() => {
     if (props.hoverIndicator === false || row === undefined) return undefined;
     if (xValue === null || xValue === undefined) return undefined;
-    if (x._tag === "band" && plot.series.some(({ _tag }) => _tag === "bar")) {
+    if (x._tag === "band" && shown.some(({ _tag }) => _tag === "bar")) {
       const start = x.at(String(xValue)) ?? 0;
       // A pad in pixels has no meaning in fractions of the plot.
       const pad = isMeasured ? BAND_PAD : 0;
@@ -294,7 +315,7 @@ export const ChartTooltipMarks = <M>(
   const dots =
     props.showHoverDots === false || row === undefined
       ? []
-      : plot.series.flatMap((series): readonly HoverDot<M>[] => {
+      : shown.flatMap((series): readonly HoverDot<M>[] => {
           const point = series.points[target.index];
           if (
             !isPrimarySeries(series) ||
@@ -385,6 +406,7 @@ export const placeTooltipArgs = (
 interface CardInput {
   readonly data: readonly ChartRow[];
   readonly xKey: string;
+  readonly tooltip?: boolean | ChartTooltipProps | undefined;
   readonly formatXValue?: ValueFormat | undefined;
 }
 
@@ -393,8 +415,16 @@ interface CardInput {
  * lines, each labelled when the chart has more than one primary series.
  * `undefined` when the point is not drawn.
  */
-const cardContent = (plot: Layout, input: CardInput, target: ChartTarget) => {
+const cardContent = (
+  plot: Layout,
+  input: CardInput,
+  target: ChartTarget,
+  marks: ChartTooltipProps["series"],
+) => {
   const row = input.data[target.index];
+  const shown = shownSeries(plot, target, marks);
+  if (shown === undefined) return undefined;
+  const labels = target.mode === "point" ? plot.series : shown;
   if (target.mode === "cell") {
     const series = plot.series[target.series];
     if (
@@ -426,10 +456,10 @@ const cardContent = (plot: Layout, input: CardInput, target: ChartTarget) => {
   if (row === undefined || !isDrawnPoint) return undefined;
   return {
     heading: formatValueText(row[input.xKey], input.formatXValue),
-    rows: tooltipRows(plot, row, target),
+    rows: tooltipRows(plot, row, target, shown),
     isLabelled:
-      plot.series.filter(isPrimarySeries).length > 1 ||
-      plot.series.some((series) => series._tag === "candlestick"),
+      labels.filter(isPrimarySeries).length > 1 ||
+      labels.some((series) => series._tag === "candlestick"),
   };
 };
 
@@ -439,7 +469,12 @@ export const tooltipText = (
   input: CardInput,
   target: ChartTarget,
 ) => {
-  const content = cardContent(plot, input, target);
+  const content = cardContent(
+    plot,
+    input,
+    target,
+    typeof input.tooltip === "object" ? input.tooltip.series : undefined,
+  );
   return content === undefined
     ? ""
     : [
@@ -463,7 +498,7 @@ export const ChartTooltipCard = <M>(
   target: ChartTarget,
   props: ChartTooltipProps,
 ) => {
-  const content = cardContent(plot, input, target);
+  const content = cardContent(plot, input, target, props.series);
   if (content === undefined) return undefined;
   const { heading, rows, isLabelled } = content;
   const args = placeTooltipArgs(

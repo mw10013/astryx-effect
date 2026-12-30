@@ -22,7 +22,7 @@ import {
   line,
   referenceLine,
 } from "./chartMarks.ts";
-import { placeTooltipArgs } from "./ChartTooltip.ts";
+import { placeTooltipArgs, tooltipText } from "./ChartTooltip.ts";
 
 const styles = stylex.create({
   chart: { minWidth: "300px" },
@@ -419,6 +419,55 @@ describe("Chart hover", () => {
           .emitted(ChartEvents.ChangedActive({ index: null }))
           .expect(card)
           .toBeAbsent();
+      }),
+  );
+
+  it("announces selected rows in order and skips excluded point picks", () => {
+    const revenue = dot("revenue");
+    const cost = dot("cost");
+    const props = {
+      ...PROPS,
+      series: [revenue, cost],
+      tooltip: { series: [cost, revenue] },
+    };
+    const plot = layout(props, 600);
+    const target = { index: 0, series: 0 } as const;
+    assert.strictEqual(
+      tooltipText(plot, props, { ...target, mode: "row" }),
+      "Jan, cost 5, revenue 12",
+    );
+    const selected = { ...props, tooltip: { series: [cost] } };
+    assert.strictEqual(
+      tooltipText(plot, selected, { ...target, mode: "point" }),
+      "",
+    );
+    assert.strictEqual(
+      tooltipText(plot, selected, { index: 0, series: 1, mode: "point" }),
+      "Jan, cost 5",
+    );
+  });
+
+  it.effect(
+    "shows only the selected mark when two marks read the same key",
+    () =>
+      Effect.gen(function* () {
+        const props: ChartProps = {
+          ...PROPS,
+          series: [
+            bar("revenue"),
+            line("revenue", { formatValue: currency("€") }),
+          ],
+          tooltip: {
+            series: [line("revenue", { formatValue: currency("€") })],
+          },
+        };
+        const s = yield* HtmlScene.make(Chart, props);
+        expectSizeMounts(s)
+          .fire(column(props, 0), "pointerenter")
+          .emitted(ChartEvents.ChangedActive({ index: 0 }))
+          .expect(card)
+          .toHaveText(/^Jan\s*€12$/u);
+        placed(s);
       }),
   );
 
