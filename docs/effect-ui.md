@@ -117,7 +117,7 @@ Citations are paths from the root of the Effect checkout at commit `b14c5049771a
 - Open layers share one stack. Only the topmost layer that accepts a reason gets the request, and a refused request does not go to the layer below. `packages/effect/src/ui/kit/Dismissal.ts:2-21`
 - An open `Tooltip`, `PreviewCard`, `NavigationMenu` or root `Menu` takes Escape before the dialog around it. An open `Autocomplete`, `Combobox`, `DatePicker`, `Menu`, `NavigationMenu`, `PreviewCard` or `Select` takes an outside press the same way, so one press closes the popup and leaves the dialog. `packages/effect/src/ui/kit/Dismissal.ts:13-17`
 - A layer ignores an Escape that something already cancelled. `packages/effect/src/ui/kit/Dismissal.ts:25-26`
-- `modal` decides whether a press outside a list closes only the list. It is true by default for `Select` and `Menu`, and false for `Combobox`. `packages/effect/src/ui/kit/Select.ts:422-424`, `packages/effect/src/ui/kit/Menu.ts:512-515`, `packages/effect/src/ui/kit/Combobox.ts:509-512`
+- `modal` decides whether a press outside a list closes only the list. It is true by default for `Select` and `Menu`, and false for `Combobox`. A dialog around the list stays open either way. `packages/effect/src/ui/kit/Select.ts:422-424`, `packages/effect/src/ui/kit/Menu.ts:512-515`, `packages/effect/src/ui/kit/Combobox.ts:509-512`
 - A custom layer joins the stack with `Dismissal.TrackDismissal`. It still handles its own focus. `packages/effect/src/ui/kit/Dismissal.ts:2-5`
 
 ### Forms

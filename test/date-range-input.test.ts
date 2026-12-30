@@ -67,6 +67,10 @@ describe("DateRangeInput", () => {
       await field.press("Enter");
       await focusOn(control);
     }
+    // Read-only turns the presets off, so none of them comes first.
+    const { field, focusOn } = await open("?weekdays&readonly");
+    await field.press("Enter");
+    await focusOn("Next month");
   }, 60_000);
 
   it("moves focus to the field's button when the keyboard clears it", async () => {

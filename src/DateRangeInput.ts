@@ -652,7 +652,10 @@ export const DateRangeInput = <M>(
                           h,
                           field.calendar,
                           { xstyle: presets.length > 0 && styles.calendarPane },
-                          presets.length > 0 ? undefined : field.initialFocus,
+                          // Presets come first, and read-only turns them off.
+                          presets.length > 0 && props.readOnly !== true
+                            ? undefined
+                            : field.initialFocus,
                         ),
                       ),
                     ),
