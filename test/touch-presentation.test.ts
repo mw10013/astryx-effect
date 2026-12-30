@@ -127,23 +127,40 @@ describe("Touch presentation", () => {
     });
   }, 60_000);
 
-  it("allows a submenu sheet under an anchored menu", async () => {
-    const page = await newPage({
-      viewport: { width: 390, height: 844 },
-      hasTouch: true,
-    });
-    page.setDefaultTimeout(6000);
-    await page.goto("/?submenu-sheet");
-    await page.getByRole("button", { name: "Actions" }).tap();
-    await page.getByRole("menuitem", { name: "Export" }).tap();
-    const submenu = page.getByRole("dialog", { name: "Export" });
-    await submenu.getByRole("button", { name: "CSV" }).waitFor();
-    await page.waitForFunction(
-      () => document.activeElement?.closest(".astryx-bottom-sheet") !== null,
-    );
-    await page.keyboard.press("Escape");
-    await submenu.waitFor({ state: "hidden" });
-  }, 30_000);
+  it.each([
+    { width: 390, hasTouch: true },
+    { width: 1280, hasTouch: false },
+  ])(
+    "Escape dismisses a submenu sheet before its anchored parent at $width px",
+    async ({ width, hasTouch }) => {
+      const page = await newPage({
+        viewport: { width, height: 844 },
+        hasTouch,
+      });
+      page.setDefaultTimeout(6000);
+      await page.goto("/?submenu-sheet");
+      const press = hasTouch ? "tap" : "click";
+      await page.getByRole("button", { name: "Actions" })[press]();
+      const exportRow = page.getByRole("menuitem", { name: "Export" });
+      await exportRow[press]();
+      const submenu = page.getByRole("dialog", { name: "Export" });
+      await submenu.getByRole("button", { name: "CSV" }).waitFor();
+      await page.waitForFunction(
+        () =>
+          document.activeElement !== null &&
+          document.activeElement.closest(".astryx-bottom-sheet") !== null,
+      );
+      await page.keyboard.press("Escape");
+      await submenu.waitFor({ state: "hidden" });
+      await exportRow.waitFor();
+      assert.isTrue(
+        await exportRow.evaluate((row) => row === document.activeElement),
+      );
+      await page.keyboard.press("Escape");
+      await exportRow.waitFor({ state: "hidden" });
+    },
+    30_000,
+  );
 
   it("honors an external form and dismisses the default-open list once", async () => {
     const page = await newPage({

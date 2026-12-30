@@ -707,15 +707,24 @@ const submenuRow = <M>(
             .attr("role", "status")
             .children(data.hasSpinner && "Loading"),
         data.presentation === "sheet"
-          ? drawerDropdown(
-              h,
-              {
-                ...data,
-                button: { label: item.label },
-                renderTrigger: () => null,
-              },
-              size,
-            )
+          ? elementOf(h, "div")
+              // BrowserHost dispatches only the innermost handler. The kit's Drawer still receives the DOM event.
+              .on("keydown", () => undefined)
+              .children(
+                drawerDropdown(
+                  h,
+                  {
+                    ...data,
+                    props: {
+                      ...data.props,
+                      triggerId: data.props.triggerId ?? row.elementAttrs.id,
+                    },
+                    button: { label: item.label },
+                    renderTrigger: () => null,
+                  },
+                  size,
+                ),
+              )
           : submenu
               .positioner(
                 withStyleX(elementOf(h, "div"), [
