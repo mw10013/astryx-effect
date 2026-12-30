@@ -12,8 +12,8 @@
  * and `readOnly`, are the kit's, as `effect/ui/kit/RadioGroup` documents
  * them. The look props keep Astryx's names.
  *
- * Left out: dragging the selection across segments; touch press feedback,
- * the touch spring, wider touch targets and the arrow-key hint.
+ * Left out: touch press feedback, the touch spring, wider touch targets
+ * and the arrow-key hint.
  * `disabledMessage` is a `title` on the group, not a tooltip: the
  * kit's `Tooltip` triggers only on a button or a link, and a disabled
  * group's segments take no focus.
@@ -48,6 +48,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { followPan } from "./panGesture.ts";
 
 export type SegmentedControlSize = "sm" | "md" | "lg";
 export type SegmentedControlLayout = "hug" | "fill";
@@ -209,7 +210,7 @@ const itemStyles = stylex.create({
     pointerEvents: "none",
     forcedColorAdjust: "none",
     borderRadius: CONCENTRIC_RADIUS,
-    transitionProperty: "left, width",
+    transitionProperty: "left, width, translate",
     transitionDuration: {
       default: durationVars["--duration-fast"],
       "@media (prefers-reduced-motion: reduce)": "0s",
@@ -296,13 +297,83 @@ const placeLens = (lens: HTMLSpanElement) => {
   lens.style.height = `${String(height)}px`;
 };
 
+const dragSelection = (
+  lens: HTMLSpanElement,
+  selected: HTMLButtonElement,
+  radios: readonly HTMLButtonElement[],
+) => {
+  let start = 0;
+  const restore = () => {
+    lens.style.transitionProperty = "";
+    lens.style.translate = "";
+  };
+
+  const move = (x: number) => {
+    const box = selected.getBoundingClientRect();
+    const centers = radios.map((radio) => {
+      const rect = radio.getBoundingClientRect();
+      return rect.left + rect.width / 2;
+    });
+    const center = Math.max(
+      Math.min(...centers),
+      Math.min(x, Math.max(...centers)),
+    );
+    const scale =
+      Number.parseFloat(getComputedStyle(selected).width) / box.width;
+    lens.style.translate = `${String((center - box.left - box.width / 2) * scale)}px`;
+  };
+  return followPan(
+    selected,
+    { axis: "x" },
+    {
+      onStart: (direction, from) => {
+        start = from.x + direction.x;
+        lens.style.transitionProperty = "none";
+        move(start);
+        return "take";
+      },
+      onMove: ({ x }) => move(start + x),
+      onCancel: restore,
+      onEnd: ({ moved }) => {
+        const x = start + moved.x;
+        const distance = (radio: HTMLButtonElement) => {
+          const box = radio.getBoundingClientRect();
+          return Math.max(box.left - x, x - box.right, 0);
+        };
+        const target = radios.reduce(
+          (nearest, radio) =>
+            distance(radio) < distance(nearest) ? radio : nearest,
+          selected,
+        );
+        restore();
+        if (
+          target === selected ||
+          target.disabled ||
+          target.hasAttribute("data-readonly")
+        )
+          return;
+        target.focus({ preventScroll: true });
+        target.click();
+      },
+    },
+  );
+};
+
 // In hug layout a sibling changing width also moves the selected radio.
 const SlideSelection = Mount.make(
   "SegmentedControl.SlideSelection",
-  { args: { index: Schema.Number, count: Schema.Number }, paint: placeLens },
+  {
+    args: {
+      index: Schema.Number,
+      count: Schema.Number,
+      draggable: Schema.Boolean,
+    },
+    paint: placeLens,
+  },
   (lens: HTMLSpanElement, _args, changes) =>
     Effect.scoped(
       Effect.gen(function* () {
+        let drag: ReturnType<typeof followPan> | undefined;
         const resize = yield* Effect.acquireRelease(
           Effect.sync(
             () =>
@@ -312,19 +383,31 @@ const SlideSelection = Mount.make(
           ),
           (observer) =>
             Effect.sync(() => {
+              drag?.stop();
               observer.disconnect();
             }),
         );
-        yield* Stream.runForEach(changes, () =>
+        yield* Stream.runForEach(changes, ({ index, draggable }) =>
           Effect.sync(() => {
             const track = lens.parentElement;
             if (!track) return;
+            drag?.stop();
+            lens.style.transitionProperty = "";
+            lens.style.translate = "";
+            const radios = Array.from(
+              track.querySelectorAll<HTMLButtonElement>(
+                ':scope > [role="radio"]',
+              ),
+            );
+            const selected = radios[index];
+            drag =
+              draggable && selected
+                ? dragSelection(lens, selected, radios)
+                : undefined;
             placeLens(lens);
             resize.disconnect();
             resize.observe(track);
-            for (const radio of track.querySelectorAll(
-              ':scope > [role="radio"]',
-            )) {
+            for (const radio of radios) {
               resize.observe(radio);
             }
           }),
@@ -341,8 +424,9 @@ const SlideSelection = Mount.make(
  *
  * The control draws the kit's `RadioGroup`, as Astryx draws a radiogroup:
  * Tab reaches the selected segment, the arrow keys move to the next segment
- * and pick it, wrapping at the ends, and a click picks. Each pick emits the
- * kit's `Picked`. The items are the third argument, where Astryx takes
+ * and pick it, wrapping at the ends. Click a segment or drag the checked
+ * segment to pick on release. Each pick emits the kit's `Picked`. The items
+ * are the third argument, where Astryx takes
  * `SegmentedControlItem` children.
  *
  * The result carries the kit component it draws as `RadioGroup`. A `Scene`
@@ -442,6 +526,11 @@ export const makeSegmentedControl = <V extends string>(options: {
                   SlideSelection({
                     index,
                     count: items.length,
+                    draggable:
+                      !isDisabled &&
+                      !props.props.readOnly &&
+                      !items[index]?.disabled &&
+                      !items[index]?.readOnly,
                   }),
                 ),
           ),

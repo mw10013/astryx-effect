@@ -9,7 +9,7 @@ export const showcase: ShowcasePage = {
       id: "view",
       title: "Pick",
       description:
-        "A click or the arrow keys pick a segment, and the model holds the value.",
+        "Click a segment, drag the selection, or use the arrow keys.",
       file: "SegmentedControlView",
     },
     {

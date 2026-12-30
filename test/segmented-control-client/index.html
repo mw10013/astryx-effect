@@ -31,7 +31,11 @@
               {
                 label: "Period",
                 layout: location.search === "?fill" ? "fill" : "hug",
-                props: { value: model.value },
+                props: {
+                  value: model.value,
+                  disabled: location.search === "?disabled",
+                  readOnly: location.search === "?readonly",
+                },
                 onEmit: { Picked: ({ value }) => Message.Picked({ value }) },
               },
               [
