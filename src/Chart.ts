@@ -17,6 +17,7 @@ import * as Match from "effect/Match";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as Struct from "effect/Struct";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlMount from "effect/ui/html/HtmlMount";
@@ -282,48 +283,68 @@ const geometryOf = (props: ChartProps, measurement: ChartMeasurement) => {
   };
 };
 
+const geometryFields = [
+  "xKey",
+  "height",
+  "margin",
+  "yBaseline",
+  "yDomain",
+  "xDomain",
+  "axes",
+  "bottomAxisTitle",
+  "leftAxisTitle",
+  "series",
+  "data",
+] as const;
+
+const GeometryInputs = Schema.Struct({
+  ...Struct.pick(ChartProps.fields, geometryFields),
+  ...Measured,
+  hasTitle: Schema.Boolean,
+  hasStartLegend: Schema.Boolean,
+});
+const sameGeometryInputs = Schema.toEquivalence(GeometryInputs);
 const geometryCache = new WeakMap<
-  ChartProps["data"],
-  WeakMap<
-    ChartProps["series"],
-    {
-      readonly inputs: readonly unknown[];
-      readonly geometry: ReturnType<typeof geometryOf>;
-    }
-  >
+  object,
+  {
+    readonly inputs: typeof GeometryInputs.Type;
+    readonly geometry: ReturnType<typeof geometryOf>;
+  }
 >();
 
-const chartGeometry = (props: ChartProps, measurement: ChartMeasurement) => {
-  const inputs = [
-    props.xKey,
-    props.height,
-    props.margin,
-    props.yBaseline,
-    props.yDomain,
-    props.xDomain,
-    props.axes,
-    props.bottomAxisTitle,
-    props.leftAxisTitle,
-    isShown(props.title),
-    typeof props.legend === "object" && props.legend.position === "start",
-    measurement.width,
-    measurement.leftAxisWidth,
-    measurement.metrics.fontSize,
-    measurement.metrics.lineHeight,
-  ];
-  let bySeries = geometryCache.get(props.data);
-  if (bySeries === undefined) {
-    bySeries = new WeakMap();
-    geometryCache.set(props.data, bySeries);
-  }
-  const known = bySeries.get(props.series);
+export const chartGeometry = (
+  cacheKey: object,
+  props: ChartProps,
+  measurement: ChartMeasurement,
+) => {
+  const inputs = {
+    ...Struct.pick(props, geometryFields),
+    width: measurement.width,
+    metrics: measurement.metrics,
+    leftAxisWidth: measurement.leftAxisWidth,
+    hasTitle: isShown(props.title),
+    hasStartLegend:
+      typeof props.legend === "object" && props.legend.position === "start",
+  };
+  const known = geometryCache.get(cacheKey);
   if (
-    known?.inputs.every((value, index) => Object.is(value, inputs[index])) ===
-    true
-  )
+    known !== undefined &&
+    (known.inputs.axes === inputs.axes ||
+      inputs.axes?.every(
+        (axis, index) => axis === known.inputs.axes?.[index],
+      )) &&
+    sameGeometryInputs(known.inputs, inputs)
+  ) {
+    if (
+      known.inputs.data !== inputs.data ||
+      known.inputs.series !== inputs.series
+    ) {
+      geometryCache.set(cacheKey, { inputs, geometry: known.geometry });
+    }
     return known.geometry;
+  }
   const geometry = geometryOf(props, measurement);
-  bySeries.set(props.series, { inputs, geometry });
+  geometryCache.set(cacheKey, { inputs, geometry });
   return geometry;
 };
 
@@ -1108,6 +1129,7 @@ export const Chart = Html.component({
   props: ChartProps,
   model: Schema.Struct({
     ...Measured,
+    geometryKey: Schema.Struct({}),
     active: Schema.NullOr(ChartActive),
     /** The keyboard's last step as the live region reads it. */
     announcement: Schema.String,
@@ -1121,6 +1143,7 @@ export const Chart = Html.component({
   init: () => ({
     width: null,
     ...UNMEASURED_TEXT,
+    geometryKey: {},
     active: null,
     announcement: "",
     failedGL: [],
@@ -1150,7 +1173,7 @@ export const Chart = Html.component({
         ...activeChange($.model.active, null),
       ),
     PressedKey: ($, { key }) => {
-      const geometry = chartGeometry($.props, $.model);
+      const geometry = chartGeometry($.model.geometryKey, $.props, $.model);
       const { plot, targets } = geometry;
       const active = currentActive(geometry, $.model.active);
       if (key === "Escape")
@@ -1193,7 +1216,7 @@ export const Chart = Html.component({
   view: (own, model) => {
     const h = scoped(own);
     const { props } = h;
-    const geometry = chartGeometry(props, model);
+    const geometry = chartGeometry(model.geometryKey, props, model);
     const { plot, dots, columns, cellHits, targets } = geometry;
     const axes = props.axes ?? [];
     const wantsTooltip =
