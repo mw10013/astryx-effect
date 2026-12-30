@@ -111,12 +111,11 @@ it("puts back what the app refuses, and takes what the app writes", async () => 
   await editor.click();
   await page.keyboard.type("abcdefg");
   await drafted("abcde");
-  assert.strictEqual(await editor.textContent(), "abcde");
+  await editor.filter({ hasText: /^abcde$/u }).waitFor({ timeout: 3000 });
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.type("X");
   await drafted("abcde");
-  await page.waitForTimeout(100);
-  assert.strictEqual(await editor.textContent(), "abcde");
+  await editor.filter({ hasText: /^abcde$/u }).waitFor({ timeout: 3000 });
   await page.keyboard.press("Backspace");
   await drafted("abce");
   await press("Replace");
@@ -284,6 +283,7 @@ it("suggests at a trigger, and puts in a token by keyboard", async () => {
       const option = document.querySelector(`[id="${id ?? ""}"]`);
       return (
         option?.textContent === label &&
+        option.getAttribute("aria-disabled") !== "true" &&
         option.getAttribute("aria-selected") === "true"
       );
     }, name);
@@ -300,7 +300,7 @@ it("suggests at a trigger, and puts in a token by keyboard", async () => {
   await list.waitFor({ state: "detached" });
   assert.isNull(await editor.getAttribute("aria-activedescendant"));
   await page.keyboard.type("/rem");
-  await page.getByRole("option", { name: "remind" }).waitFor();
+  await active("remind");
   await page.keyboard.press("Tab");
   await drafted("ask @Ana Ruiz /remind ");
   assert.isFalse((await lines()).some((line) => line.startsWith("sent")));
@@ -642,8 +642,25 @@ it("takes text at the start of a line that begins with a token", async () => {
   await page.keyboard.press("Backspace");
   await page.keyboard.press("Backspace");
   await drafted("a\n@ana b");
+  const coalesced = await page.evaluateHandle(() => {
+    document.dispatchEvent(new Event("selectionchange"));
+    const controller = new AbortController();
+    document.addEventListener(
+      "selectionchange",
+      (event) => event.stopImmediatePropagation(),
+      {
+        capture: true,
+        signal: controller.signal,
+      },
+    );
+    return controller;
+  });
   await page.keyboard.press(LINE_END);
   await page.keyboard.press(LINE_START);
+  await coalesced.evaluate((controller) => {
+    controller.abort();
+    document.dispatchEvent(new Event("selectionchange"));
+  });
   const { compose: write, commit } = await compose(page);
   await write("に");
   await commit("日");

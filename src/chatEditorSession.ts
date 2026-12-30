@@ -770,6 +770,7 @@ export class ChatEditorSession {
   private onKeyDown(event: KeyboardEvent) {
     if (this.settings.isDisabled) return;
     this.takeSelection();
+    this.lineStartSide = lineStartSide(this.root);
     const { ctrlKey, metaKey } = event;
     const action = this.actionFor({
       key: event.key,
