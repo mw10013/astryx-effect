@@ -123,6 +123,9 @@ export const cases: readonly Case[] = [
     expectedDiff: {
       reason:
         "Astryx's token is a button whose box clips the label before its ellipsis; the port's token is static, so its label ellipsizes",
+      differences: [
+        'text "Two-Factor Authentication, for every sig": cut, cut (clip) in Astryx, cut (ellipsis) in the port',
+      ],
     },
   },
   ...TYPEAHEAD_SIZES.map((size) => ({

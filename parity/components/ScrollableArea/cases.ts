@@ -47,6 +47,7 @@ const LABEL = "Activity history";
 const DRAWN_SCROLLBAR = {
   reason:
     "The kit hides the native scrollbar and the port draws a thumb for it; Astryx keeps the native one, which the parity browser hides.",
+  differences: ["scrollable-area div: only the port draws it"],
 } as const;
 
 export const cases: readonly Case[] = [

@@ -26,7 +26,7 @@ const button = (id: string, props: ButtonProps, state?: CaseState): Case => ({
 export const cases: readonly Case[] = [
   button("icon", { isVisible: true }),
   button("label", { isVisible: true, label: "New messages" }),
-  button("hidden", { isVisible: false }),
+  { ...button("hidden", { isVisible: false }), drawsNothing: true },
   ...STATES.map((pseudo) =>
     button(
       pseudo,

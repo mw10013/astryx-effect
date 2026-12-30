@@ -50,16 +50,27 @@ export const PointerState = Schema.Struct({
 export type PointerState = typeof PointerState.Type;
 
 /**
- * A difference between the two sides that a user can see, on every machine,
- * and the port keeps: `scripts/parity.ts` reports the case with its reason,
- * and notes it when the two sides match, so a declaration that outlives its
- * difference shows. `linuxMaxPixels` is for one only Linux's fonts show: it expects up to that
- * many differing pixels there, and nothing on any other platform.
+ * The differences between the two sides that a user can see and the port
+ * keeps. `differences` holds the key of each, one entry for each time it
+ * occurs, and `scripts/parity.ts` prints them ready to copy. A case fails on a
+ * difference that no entry covers, and on an entry that covers none.
+ * `maxPatchPixels` goes with a `pictures differ` entry and only with one: the
+ * pixels of the patches the pictures show, with room to spare. `on` keeps the
+ * declaration to one system, for a difference only its fonts show.
  */
 export const ExpectedDiff = Schema.Struct({
-  reason: Schema.String,
-  linuxMaxPixels: Schema.optional(Schema.Number),
-});
+  reason: Schema.NonEmptyString,
+  differences: Schema.NonEmptyArray(Schema.NonEmptyString),
+  maxPatchPixels: Schema.optional(Schema.Number),
+  on: Schema.optional(Schema.Literals(["darwin", "linux"])),
+}).check(
+  Schema.makeFilter(({ differences, maxPatchPixels }) =>
+    differences.some((key) => key.endsWith(": pictures differ")) ===
+    (maxPatchPixels !== undefined)
+      ? undefined
+      : "maxPatchPixels goes with a `pictures differ` entry, and only with one",
+  ),
+);
 export type ExpectedDiff = typeof ExpectedDiff.Type;
 
 export const decodeState = Schema.decodeUnknownEffect(
@@ -73,6 +84,7 @@ export const decodeCases = Schema.decodeUnknownEffect(
         isModal: Schema.Boolean,
         viewport: Schema.NullOr(Schema.Number),
         expectedDiff: Schema.NullOr(ExpectedDiff),
+        drawsNothing: Schema.Boolean,
         folders: Schema.Array(Schema.String),
       }),
     ),

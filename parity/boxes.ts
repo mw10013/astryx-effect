@@ -16,8 +16,8 @@ export const isModal = ({ node }: Case) =>
  * as `data-state`, its JSON, for the script to apply. Both pages build the
  * boxes with this same DOM code, so only the case inside differs between them.
  * `<html data-cases>` lists every case for the script: its id, whether it is
- * modal, its viewport width, its expected difference, and the folders whose
- * code draws it.
+ * modal, its viewport width, its expected difference, whether it draws
+ * nothing, and the folders whose code draws it.
  *
  * With `?cases=<id>,<id>`, the page draws those cases; without, it draws
  * every case but the modal ones.
@@ -34,6 +34,7 @@ export const boxes = (
       isModal: isModal(item),
       viewport: item.viewport ?? null,
       expectedDiff: item.expectedDiff ?? null,
+      drawsNothing: item.drawsNothing === true,
       folders: drawnBy(item, kindFolders),
     })),
   );

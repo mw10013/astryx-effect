@@ -273,20 +273,13 @@ export const openCase = Effect.fn("ParityPage.openCase")(function* (
     url.searchParams.set("icons", icons);
     url.searchParams.set("cases", id);
     await page.goto(url.href);
-    if (isModal) {
-      // A modal dialog draws in the top layer, so its box stays empty.
-      await page.waitForFunction(
-        () => document.querySelector(":modal") !== null,
-      );
-      await page.getByRole("dialog").first().waitFor();
-    } else {
-      await page.waitForFunction(
-        (only) =>
-          (document.querySelector(`[data-case="${only}"]`)?.childNodes.length ??
-            0) > 0,
-        id,
-      );
-    }
+    await page.waitForFunction(
+      (only) =>
+        (document.querySelector(`[data-case="${only}"]`)?.childNodes.length ??
+          0) > 0,
+      id,
+    );
+    if (isModal) await page.getByRole("dialog").first().waitFor();
     await page.evaluate(async () => {
       await document.fonts.ready;
     });

@@ -225,6 +225,7 @@ export const cases: readonly Case[] = [
       pseudo === "focus-visible"
         ? {
             reason: "Astryx's list opens on focus; the kit's on a press or key",
+            differences: ['popover "Progress": only Astryx draws it'] as const,
           }
         : undefined,
   })),
@@ -245,6 +246,7 @@ export const cases: readonly Case[] = [
     expectedDiff: {
       reason:
         "Astryx's list opens on focus, so the key goes on to its second row; it opens the kit's list at the first",
+      differences: ['typeahead-option "Tags": size'],
     },
   },
   {
@@ -272,6 +274,7 @@ export const cases: readonly Case[] = [
     expectedDiff: {
       reason:
         "Astryx's list, which opens on focus, stays open behind the editor",
+      differences: ['popover "Progress": only Astryx draws it'],
     },
   },
   ...SIZES.flatMap((size) => [

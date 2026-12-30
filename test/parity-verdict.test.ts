@@ -45,7 +45,7 @@ describe("judge", () => {
   it("passes a case whose declared key covers its difference", () => {
     assert.deepStrictEqual(
       messages(
-        { expectedDiff: { differences: [KEY] } },
+        { expectedDiff: { reason: "kept", differences: [KEY] as const } },
         compared({ differences: [RED] }),
       ),
       [],
@@ -55,7 +55,7 @@ describe("judge", () => {
   it("fails the same thing and change in another color", () => {
     assert.deepStrictEqual(
       messages(
-        { expectedDiff: { differences: [KEY] } },
+        { expectedDiff: { reason: "kept", differences: [KEY] as const } },
         compared({ differences: [difference("#00ff00")] }),
       ),
       [
@@ -68,14 +68,14 @@ describe("judge", () => {
   it("fails a second difference with a key listed once", () => {
     assert.deepStrictEqual(
       messages(
-        { expectedDiff: { differences: [KEY] } },
+        { expectedDiff: { reason: "kept", differences: [KEY] as const } },
         compared({ differences: [RED, RED] }),
       ),
       [`${KEY}, at 4,4`],
     );
     assert.deepStrictEqual(
       messages(
-        { expectedDiff: { differences: [KEY, KEY] } },
+        { expectedDiff: { reason: "kept", differences: [KEY, KEY] as const } },
         compared({ differences: [RED, RED] }),
       ),
       [],
@@ -91,7 +91,7 @@ describe("judge", () => {
   it("uses a declared key that either icon set shows", () => {
     assert.deepStrictEqual(
       messages(
-        { expectedDiff: { differences: [KEY] } },
+        { expectedDiff: { reason: "kept", differences: [KEY] as const } },
         compared(),
         compared({ differences: [RED] }),
       ),
@@ -101,7 +101,11 @@ describe("judge", () => {
 
   it("fails a patch over the declared pixels", () => {
     const item = {
-      expectedDiff: { differences: [KEY], maxPatchPixels: 100 },
+      expectedDiff: {
+        reason: "kept",
+        differences: [KEY] as const,
+        maxPatchPixels: 100,
+      },
     };
     const patch = (patchPixels: number) =>
       compared({ differences: [RED], patchPixels });
@@ -113,7 +117,11 @@ describe("judge", () => {
 
   it("covers nothing, and can't be gone, on another system", () => {
     const item = {
-      expectedDiff: { differences: [KEY], on: "linux" as const },
+      expectedDiff: {
+        reason: "kept",
+        differences: [KEY] as const,
+        on: "linux" as const,
+      },
     };
     assert.deepStrictEqual(messages(item, compared({ differences: [RED] })), [
       `${KEY}, at 4,4`,
@@ -140,7 +148,7 @@ describe("judge", () => {
   it("never covers a page that wasn't reached, erred or wasn't read", () => {
     assert.deepStrictEqual(
       messages(
-        { expectedDiff: { differences: [KEY] } },
+        { expectedDiff: { reason: "kept", differences: [KEY] as const } },
         Outcome.NotReached({ side: "effect", step: "quiet", cause: "x" }),
         compared({
           differences: [RED],
@@ -151,8 +159,31 @@ describe("judge", () => {
       [
         "effect never reached its state: quiet",
         "astryx: page error: boom",
-        "effect draws something the check can't read: lab(1 2 3)",
+        "effect: could not read the color lab(1 2 3)",
       ],
     );
+  });
+
+  it("never covers a case the check broke on", () => {
+    assert.deepStrictEqual(
+      messages(
+        { expectedDiff: { reason: "kept", differences: [KEY] as const } },
+        Outcome.CheckBroke({ cause: "boom" }),
+      ),
+      ["the check broke: boom"],
+    );
+  });
+
+  it("calls no entry gone when an icon set wasn't compared", () => {
+    const item = {
+      expectedDiff: { reason: "kept", differences: [KEY] as const },
+    };
+    for (const outcome of [
+      Outcome.NotReached({ side: "effect", step: "load", cause: "x" }),
+      Outcome.CheckBroke({ cause: "x" }),
+    ]) {
+      assert.strictEqual(messages(item, outcome, compared()).length, 1);
+      assert.strictEqual(messages(item, compared(), outcome).length, 1);
+    }
   });
 });

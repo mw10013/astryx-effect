@@ -48,7 +48,12 @@ const OPEN = {
 } as const;
 const AT_POINTER = {
   reason:
-    "The kit places a menu opened at the pointer 2px after it and 5px above it (its `alignOffset` and `sideOffset`), so the first row sits under the pointer, and highlights no row until the pointer moves; Astryx puts the corner at the pointer and highlights the row under it. Shifted by (2, -6) the rows below the first match pixel for pixel",
+    "The kit places a menu opened at the pointer 2px after it and 5px above it (its `alignOffset` and `sideOffset`), so the first row sits under the pointer, and highlights no row until the pointer moves; Astryx puts the corner at the pointer and highlights the first row, which then lies under it, and its trigger's fill differs while the menu is open. Shifted by (2, -6) the rows below the first match pixel for pixel",
+  differences: [
+    'button "Folder": fill, #343434 in Astryx, #2a2a2a in the port',
+    'item "Rename": only Astryx draws it',
+    'context-menu "Rename" and more: place',
+  ],
 } as const;
 
 export const cases: readonly Case[] = [

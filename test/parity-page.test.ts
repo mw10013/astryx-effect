@@ -12,7 +12,7 @@ beforeAll(async () => {
 }, 60_000);
 
 /** Opens one case on a page that is `body`, and returns its tab. */
-const open = Effect.fnUntraced(function* (body: string) {
+const open = Effect.fnUntraced(function* (body: string, isModal?: boolean) {
   const tab = yield* openTab(browser, new URL("http://parity.test/"));
   yield* Effect.promise(() =>
     tab.page.route("**/*", (route) =>
@@ -24,33 +24,36 @@ const open = Effect.fnUntraced(function* (body: string) {
   );
   yield* openCase(tab, "effect", "neutral", {
     id: "x",
-    isModal: false,
+    isModal: isModal === true,
     viewport: null,
   });
   return tab;
 });
 
-it.effect("moves the pointer after a handler that attaches late", () =>
-  Effect.gen(function* () {
-    // The box draws in one frame and its handler attaches in the next, as a
-    // chart's does.
-    const { page } = yield* open(`
-      <div data-case="x" data-state='{"pointer":{"x":10,"y":10}}'
-        style="width:100px;height:100px"></div>
-      <script>
-        const box = document.querySelector("[data-case]");
-        requestAnimationFrame(() => {
-          box.textContent = "chart";
+it.effect(
+  "moves the pointer after a handler that attaches late",
+  () =>
+    Effect.gen(function* () {
+      // Each of the page's frames takes 250 ms, far longer than the calls
+      // between the load and the pointer's move, so only waiting for frames
+      // is enough.
+      const { page } = yield* open(`
+        <div data-case="x" data-state='{"pointer":{"x":10,"y":10}}'
+          style="width:100px;height:100px">chart</div>
+        <script>
+          window.requestAnimationFrame = (run) =>
+            setTimeout(() => run(performance.now()), 250);
+          const box = document.querySelector("[data-case]");
           requestAnimationFrame(() => {
             box.addEventListener("pointermove", () => box.dataset.moved = "");
           });
-        });
-      </script>`);
-    const moved = yield* Effect.promise(() =>
-      page.locator("[data-moved]").count(),
-    );
-    assert.strictEqual(moved, 1);
-  }),
+        </script>`);
+      const moved = yield* Effect.promise(() =>
+        page.locator("[data-moved]").count(),
+      );
+      assert.strictEqual(moved, 1);
+    }),
+  { timeout: 15_000 },
 );
 
 it.effect(
@@ -71,5 +74,21 @@ it.effect(
         "effect never reached its state: open popover",
       );
     }),
+  { timeout: 15_000 },
+);
+
+it.effect(
+  "reaches a modal case whose dialog is a popover",
+  () =>
+    // As the port draws one: nothing on the page matches `:modal`.
+    open(
+      `<div data-case="x">
+        <div id="d" popover="manual">
+          <div role="dialog" aria-modal="true">Title</div>
+        </div>
+      </div>
+      <script>document.querySelector("#d").showPopover();</script>`,
+      true,
+    ),
   { timeout: 15_000 },
 );

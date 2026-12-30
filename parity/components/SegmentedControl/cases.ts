@@ -142,6 +142,7 @@ export const cases: readonly Case[] = [
       expectedDiff: {
         reason:
           "Astryx shows its arrow-key hint popover on first keyboard focus; the kit's RadioGroup has no hint, and the port takes the kit's behavior as it is",
+        differences: ['segmented-control div "←": only Astryx draws it'],
       },
     }),
   })),

@@ -98,6 +98,7 @@ export const cases: readonly Case[] = [
       expectedDiff: {
         reason:
           "Astryx shows its arrow-key hint popover under a focused toolbar; the port leaves the hint out",
+        differences: ['toolbar div "←": only Astryx draws it'],
       },
     }),
   })),

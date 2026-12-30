@@ -204,6 +204,9 @@ export const cases: readonly Case[] = [
         expectedDiff: {
           reason:
             "Astryx keeps focus on the trigger, so its ring shows past the list; the kit moves focus to the option",
+          differences: [
+            'selector "This folder\'s prompt": only Astryx draws it',
+          ],
         },
       }),
     },
@@ -286,11 +289,6 @@ export const cases: readonly Case[] = [
     id: "selector-open-empty",
     width: W,
     ...open(selector({ props: { items: [], value: null } })),
-    expectedDiff: {
-      reason:
-        "The kit sets a popup's width to whole pixels; Astryx leaves its fraction, so with Linux's fonts the centered text sits 0.05px apart",
-      linuxMaxPixels: 8,
-    },
   },
   ...STATES.map((pseudo) => ({
     id: `selector-${pseudo}`,

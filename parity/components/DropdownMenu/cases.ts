@@ -390,6 +390,11 @@ export const cases: readonly Case[] = [
     expectedDiff: {
       reason:
         "The kit keeps focus in a menu's filter field and highlights no row until a key moves; Astryx's field is a control beside the menu, and the menu focuses its first row",
+      differences: [
+        'text-input "Filter labels": border color, #525252 in Astryx, #f1f1f1 in the port',
+        'text-input "Filter labels": shadow, none in Astryx, inset 0 0 0 2 #262626 in the port',
+        'item "Label 1": outline, 2px #f1f1f1 -2px out in Astryx, none in the port',
+      ],
     },
   },
   {

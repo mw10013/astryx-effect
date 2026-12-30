@@ -4,6 +4,8 @@
  */
 import * as Data from "effect/Data";
 
+import type { ExpectedDiff } from "#parity/wire.ts";
+
 import { type Difference, keyOf, messageOf } from "./parity-facts/compare.ts";
 import type { Side, Step } from "./parity-page.ts";
 
@@ -14,6 +16,8 @@ export type Outcome = Data.TaggedEnum<{
     readonly step: Step;
     readonly cause: unknown;
   };
+  /** The check threw while it compared the case. */
+  CheckBroke: { readonly cause: unknown };
   Compared: {
     readonly compared: number;
     /** The facts each side draws. */
@@ -33,12 +37,13 @@ export type Outcome = Data.TaggedEnum<{
 export const Outcome = Data.taggedEnum<Outcome>();
 
 export type Failure = Data.TaggedEnum<{
-  // The first three can't be declared away.
+  // The first four can't be declared away.
   NotReached: {
     readonly side: Side;
     readonly step: Step;
     readonly cause: unknown;
   };
+  CheckBroke: { readonly cause: unknown };
   PageError: { readonly side: Side; readonly message: string };
   Unread: { readonly side: Side; readonly what: string };
   Undeclared: { readonly difference: Difference };
@@ -52,9 +57,9 @@ export const Failure = Data.taggedEnum<Failure>();
 
 export const describeFailure = Failure.$match({
   NotReached: ({ side, step }) => `${side} never reached its state: ${step}`,
+  CheckBroke: ({ cause }) => `the check broke: ${String(cause)}`,
   PageError: ({ side, message }) => `${side}: page error: ${message}`,
-  Unread: ({ side, what }) =>
-    `${side} draws something the check can't read: ${what}`,
+  Unread: ({ side, what }) => `${side}: could not read the color ${what}`,
   Undeclared: ({ difference }) => messageOf(difference),
   PatchGrew: ({ pixels, most }) =>
     `the patch grew: ${String(pixels)} pixels, over the declared ${String(most)}`,
@@ -66,16 +71,22 @@ export const describeFailure = Failure.$match({
 
 /** What a case declares of itself. */
 export interface Declared {
-  readonly expectedDiff: {
-    readonly differences: readonly string[];
-    readonly maxPatchPixels?: number | undefined;
-    readonly on?: "darwin" | "linux" | undefined;
-  } | null;
+  readonly expectedDiff: ExpectedDiff | null;
   readonly drawsNothing?: boolean | undefined;
 }
 
+/** The case's declaration, if it counts on this system. */
+export const declarationFor = (
+  { expectedDiff }: Declared,
+  platform: NodeJS.Platform,
+) =>
+  expectedDiff !== null &&
+  (expectedDiff.on === undefined || expectedDiff.on === platform)
+    ? expectedDiff
+    : undefined;
+
 export const judge = ({
-  item: { expectedDiff, drawsNothing },
+  item,
   platform,
   neutral,
   marker,
@@ -85,11 +96,8 @@ export const judge = ({
   readonly neutral: Outcome;
   readonly marker: Outcome;
 }): readonly Failure[] => {
-  const declared =
-    expectedDiff !== null &&
-    (expectedDiff.on === undefined || expectedDiff.on === platform)
-      ? expectedDiff
-      : undefined;
+  const declared = declarationFor(item, platform);
+  const { drawsNothing } = item;
   const entries = Map.groupBy(declared?.differences ?? [], (key) => key);
   /** How often either icon set used each key. */
   const used = new Map<string, number>();
@@ -97,6 +105,9 @@ export const judge = ({
   const judgeOne = Outcome.$match({
     NotReached: ({ side, step, cause }): readonly Failure[] => [
       Failure.NotReached({ side, step, cause }),
+    ],
+    CheckBroke: ({ cause }): readonly Failure[] => [
+      Failure.CheckBroke({ cause }),
     ],
     Compared: (outcome): readonly Failure[] => {
       const taken = new Map<string, number>();
@@ -137,10 +148,14 @@ export const judge = ({
     const same = listed.get(describeFailure(failure));
     return same === undefined || same.pop() === undefined;
   });
-  const gone = [...entries].flatMap(([key, { length }]) =>
-    Array.from({ length: length - (used.get(key) ?? 0) }, () =>
-      Failure.Gone({ key }),
-    ),
-  );
+  // "No longer occurs" is a claim about both icon sets.
+  const gone =
+    Outcome.$is("Compared")(neutral) && Outcome.$is("Compared")(marker)
+      ? [...entries].flatMap(([key, { length }]) =>
+          Array.from({ length: length - (used.get(key) ?? 0) }, () =>
+            Failure.Gone({ key }),
+          ),
+        )
+      : [];
   return [...first, ...second, ...gone];
 };

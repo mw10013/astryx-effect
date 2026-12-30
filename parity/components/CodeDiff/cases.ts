@@ -40,11 +40,6 @@ export const cases: readonly Case[] = [
     id: "code-diff-unified",
     width: 490,
     node: codeDiff(),
-    expectedDiff: {
-      reason:
-        "Linux Chromium rasterizes glyph edges differently in the unified row grid",
-      linuxMaxPixels: 51,
-    },
   },
   {
     id: "code-diff-split",

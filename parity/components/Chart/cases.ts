@@ -28,7 +28,6 @@ import {
   trendLine,
 } from "#astryx-effect/chartMarks.ts";
 import type { Case, Node } from "#parity/cases.ts";
-import { WHOLE_PIXEL_POPUP } from "#parity/shared/cases.ts";
 
 declare module "#parity/cases.ts" {
   interface NodeRegistry {
@@ -586,7 +585,6 @@ export const cases: readonly Case[] = [
       tooltip: true,
     }),
     state: { pointer: { x: 190, y: 150 }, opensPopover: true },
-    expectedDiff: WHOLE_PIXEL_POPUP,
   })),
   {
     id: "chart-tooltip-bars-grouped",
@@ -602,7 +600,6 @@ export const cases: readonly Case[] = [
       tooltip: true,
     }),
     state: { pointer: { x: 290, y: 200 }, opensPopover: true },
-    expectedDiff: WHOLE_PIXEL_POPUP,
   },
   {
     id: "chart-tooltip-area-linear",
@@ -618,7 +615,6 @@ export const cases: readonly Case[] = [
       tooltip: true,
     }),
     state: { pointer: { x: 160, y: 120 }, opensPopover: true },
-    expectedDiff: WHOLE_PIXEL_POPUP,
   },
   {
     id: "chart-tooltip-single-gap",
@@ -633,7 +629,6 @@ export const cases: readonly Case[] = [
       tooltip: true,
     }),
     state: { pointer: { x: 190, y: 150 }, opensPopover: true },
-    expectedDiff: WHOLE_PIXEL_POPUP,
   },
   {
     id: "chart-tooltip-dots-options",
@@ -646,7 +641,6 @@ export const cases: readonly Case[] = [
       tooltip: { hoverIndicator: false, placement: "left" },
     }),
     state: { pointer: { x: 420, y: 150 }, opensPopover: true },
-    expectedDiff: WHOLE_PIXEL_POPUP,
   },
   {
     id: "chart-tooltip-top-no-dots",
@@ -661,7 +655,6 @@ export const cases: readonly Case[] = [
       tooltip: { placement: "top", showHoverDots: false },
     }),
     state: { pointer: { x: 300, y: 250 }, opensPopover: true },
-    expectedDiff: WHOLE_PIXEL_POPUP,
   },
   {
     id: "chart-tooltip-flip",
@@ -687,7 +680,6 @@ export const cases: readonly Case[] = [
       tooltip: true,
     }),
     state: { pointer: { x: 274, y: 244 }, opensPopover: true },
-    expectedDiff: WHOLE_PIXEL_POPUP,
   },
   {
     id: "chart-tooltip-point-multi",
@@ -700,7 +692,6 @@ export const cases: readonly Case[] = [
       tooltip: true,
     }),
     state: { pointer: { x: 188, y: 212 }, opensPopover: true },
-    expectedDiff: WHOLE_PIXEL_POPUP,
   },
   {
     id: "chart-tooltip-point-top",
@@ -715,7 +706,6 @@ export const cases: readonly Case[] = [
       tooltip: { placement: "top" },
     }),
     state: { pointer: { x: 358, y: 189 }, opensPopover: true },
-    expectedDiff: WHOLE_PIXEL_POPUP,
   },
   ...[600, 577].map((width) => ({
     id: `chart-legend-bottom-${String(width)}`,
@@ -884,7 +874,6 @@ export const cases: readonly Case[] = [
       title: "Sales",
     }),
     state: { pointer: { x: 400, y: 200 }, opensPopover: true },
-    expectedDiff: WHOLE_PIXEL_POPUP,
   },
   {
     id: "chart-format-time-size",
@@ -915,7 +904,6 @@ export const cases: readonly Case[] = [
       tooltip: true,
     }),
     state: { pointer: { x: 400, y: 200 }, opensPopover: true },
-    expectedDiff: WHOLE_PIXEL_POPUP,
   },
   {
     id: "chart-format-number-tooltip",
@@ -946,7 +934,6 @@ export const cases: readonly Case[] = [
       tooltip: true,
     }),
     state: { pointer: { x: 400, y: 200 }, opensPopover: true },
-    expectedDiff: WHOLE_PIXEL_POPUP,
   },
   {
     id: "chart-tooltip-legend-start",
@@ -960,7 +947,6 @@ export const cases: readonly Case[] = [
       tooltip: true,
     }),
     state: { pointer: { x: 330, y: 150 }, opensPopover: true },
-    expectedDiff: WHOLE_PIXEL_POPUP,
   },
   {
     id: "chart-reference-line-y-labels",
@@ -1176,6 +1162,8 @@ export const cases: readonly Case[] = [
     expectedDiff: {
       reason:
         "Interactive dots use the requested opacity with premultiplied alpha. Astryx's blend applies the alpha again and darkens the points.",
+      differences: ["canvas: pictures differ"],
+      maxPatchPixels: 490,
     },
   },
   {
@@ -1207,6 +1195,8 @@ export const cases: readonly Case[] = [
     expectedDiff: {
       reason:
         "Stream stroke width is in CSS pixels. Astryx draws a native GL line in supersampled buffer pixels.",
+      differences: ["canvas: pictures differ"],
+      maxPatchPixels: 620,
     },
     node: chart({
       xKey: "second",

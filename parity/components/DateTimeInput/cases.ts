@@ -56,7 +56,8 @@ const SIZES = ["sm", "md", "lg"] as const;
 const NUMERIC_TEXT = {
   reason:
     "The kit's DateField shows the locale's numeric date, 6/18/2025, where Astryx's field shows its long format, June 18, 2025",
-};
+  differences: ['text "June 18, 2025": words, "06/18/2025" in the port'],
+} as const;
 
 const KIT_PATTERN_PLACEHOLDER = { timePlaceholder: "hh:mm am" } as const;
 
@@ -151,6 +152,7 @@ export const cases: readonly Case[] = [
     expectedDiff: {
       reason:
         "The kit's pattern, hh:mm am, is the focused empty time box's hint, where Astryx's is e.g., 2:30 PM",
+      differences: ['text "e.g., 2:30 PM": words, "hh:mm am" in the port'],
     },
   },
   {

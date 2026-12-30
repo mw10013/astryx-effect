@@ -81,6 +81,11 @@ export const cases: readonly Case[] = [
     expectedDiff: {
       reason:
         "The kit Drawer uses its own modal focus and the port's BottomSheet surface.",
+      differences: [
+        'bottom-sheet "Saved prompts show here.": only Astryx draws it',
+        'bottom-sheet "Saved prompts show here.": only the port draws it',
+        'text "Saved prompts show here.": place',
+      ],
     },
   },
   {

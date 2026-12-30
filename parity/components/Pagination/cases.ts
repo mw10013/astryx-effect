@@ -1,11 +1,6 @@
 import type { PaginationProps } from "#astryx-effect/Pagination.ts";
 import type { Case, Node } from "#parity/cases.ts";
-import {
-  ringRoom,
-  STATES,
-  vstack,
-  WHOLE_PIXEL_POPUP,
-} from "#parity/shared/cases.ts";
+import { ringRoom, STATES, vstack } from "#parity/shared/cases.ts";
 
 type PaginationCaseProps = Omit<
   PaginationProps<never>,
@@ -180,7 +175,6 @@ export const cases: readonly Case[] = [
         target: "Go to next page",
         opensPopover: pseudo === "focus-visible",
       },
-      ...(pseudo === "focus-visible" && { expectedDiff: WHOLE_PIXEL_POPUP }),
     },
     {
       id: `pagination-page-${pseudo}`,
