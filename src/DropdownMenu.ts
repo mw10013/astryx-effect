@@ -326,12 +326,15 @@ const anchoredDropdown = <M, R = never>(
                 menu.trigger({ ...opts, element: focusTrigger(element) as B }),
             );
       const listXstyle = [styles.dropdown, maxHeight];
+      const filter =
+        props.filterField === undefined ? undefined : menu.input(h.input);
       const { rows, pinned } = menuPanelRows(
         h,
         menu,
         menuPanelProps(props.props, props),
         props,
         size,
+        filter?.elementAttrs.id,
       );
       return withStyleX(elementOf(h, "div"), styles.wrapperContents).children(
         props.renderTrigger === undefined
@@ -351,6 +354,7 @@ const anchoredDropdown = <M, R = never>(
                     list: element,
                     listXstyle,
                     maxHeight,
+                    filter,
                     rows,
                     pinned,
                   })

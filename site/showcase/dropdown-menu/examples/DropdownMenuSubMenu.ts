@@ -15,6 +15,7 @@ const FOLDERS = [
 const DropdownMenuSubMenuMessage = UiSchema.TaggedEnum({
   RequestedMenu: { open: Schema.Boolean },
   RequestedFolders: { open: Schema.Boolean },
+  ToggledSheet: {},
   Picked: { value: Schema.String },
 });
 
@@ -23,14 +24,26 @@ export const DropdownMenuSubMenu = Html.component({
   model: Schema.Struct({
     open: Schema.Boolean,
     isFoldersOpen: Schema.Boolean,
+    forcedSheet: Schema.Boolean,
     picked: Schema.NullOr(Schema.String),
   }),
   message: DropdownMenuSubMenuMessage,
 }).make({
-  init: () => ({ open: false, isFoldersOpen: false, picked: null }),
+  init: () => ({
+    open: false,
+    isFoldersOpen: false,
+    forcedSheet: false,
+    picked: null,
+  }),
   update: {
     RequestedMenu: ($, { open }) => $.evolve({ open }),
     RequestedFolders: ($, { open }) => $.evolve({ isFoldersOpen: open }),
+    ToggledSheet: ($) =>
+      $.evolve({
+        open: false,
+        isFoldersOpen: false,
+        forcedSheet: !$.model.forcedSheet,
+      }),
     Picked: ($, { value }) => $.evolve({ picked: value }),
   },
   view: (h, model) => {
@@ -42,8 +55,13 @@ export const DropdownMenuSubMenu = Html.component({
       Settled: () => undefined,
     };
     return HStack(h, { gap: 3, vAlign: "center" }).children(
+      Button(h, {
+        label: model.forcedSheet ? "Use adaptive submenu" : "Use submenu sheet",
+        variant: "secondary",
+        onPress: DropdownMenuSubMenuMessage.ToggledSheet(),
+      }),
       DropdownMenu(h, {
-        presentation: "auto",
+        presentation: model.forcedSheet ? "popover" : "auto",
         props: {
           open: model.open,
           items: [
@@ -63,6 +81,7 @@ export const DropdownMenuSubMenu = Html.component({
           {
             type: "submenu",
             value: "move",
+            presentation: model.forcedSheet ? "sheet" : undefined,
             props: { open: model.isFoldersOpen, items: FOLDERS },
             onEmit: {
               ...events,

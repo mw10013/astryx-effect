@@ -78,9 +78,14 @@ const Page = Html.component({
       }),
       DropdownMenu(h, {
         key: "actions",
-        presentation: location.search === "?submenu-sheet" ? "popover" : "auto",
+        presentation: location.search.startsWith("?submenu-sheet")
+          ? "popover"
+          : "auto",
         button: { label: "Actions" },
-        filterField: { label: "Filter actions", query: model.query },
+        filterField:
+          location.search === "?submenu-sheet"
+            ? undefined
+            : { label: "Filter actions", query: model.query },
         footerItems: [{ value: "help", href: "#help" }],
         props: {
           open: model.menu,
@@ -95,12 +100,15 @@ const Page = Html.component({
         items: [
           {
             type: "submenu",
-            presentation:
-              location.search === "?submenu-sheet" ? "sheet" : undefined,
+            presentation: location.search.startsWith("?submenu-sheet")
+              ? "sheet"
+              : undefined,
             value: "export",
             label: "Export",
             props: {
               open: model.submenu,
+              closeParentOnEsc:
+                location.search === "?submenu-sheet-close-parent",
               items: [{ value: "csv", label: "CSV" }],
             },
             onEmit: (event) =>

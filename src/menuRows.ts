@@ -633,6 +633,7 @@ const submenuRow = <M>(
   item: KitMenu.MenuItem,
   data: DropdownMenuSubMenuData<M>,
   size: MenuSize,
+  parentFilterId?: string,
 ): View.Child<M> =>
   KitMenu.Menu(h, {
     key: item.value,
@@ -664,13 +665,22 @@ const submenuRow = <M>(
       const surface = withThemeProps(elementOf(h, "div"), "dropdown-menu", {
         presentation: "popover",
       });
+      const filter =
+        data.filterField === undefined ? undefined : submenu.input(h.input);
       const { rows, pinned } = menuPanelRows(
         h,
         submenu,
         menuPanelProps(data.props, data),
         data,
         size,
+        filter?.elementAttrs.id,
       );
+      const drawer = elementOf(h, "div");
+      // BrowserHost dispatches only the innermost handler. The kit's Drawer still receives the DOM event.
+      const submenuSheet =
+        data.props.closeParentOnEsc === true
+          ? drawer
+          : drawer.on("keydown", () => undefined);
       return withStyleX(
         elementOf(h, "div"),
         submenuStyles.wrapperContents,
@@ -707,14 +717,23 @@ const submenuRow = <M>(
             .attr("role", "status")
             .children(data.hasSpinner && "Loading"),
         data.presentation === "sheet"
-          ? drawerDropdown(
-              h,
-              {
-                ...data,
-                button: { label: item.label },
-                renderTrigger: () => null,
-              },
-              size,
+          ? submenuSheet.children(
+              drawerDropdown(
+                h,
+                {
+                  ...data,
+                  props: {
+                    ...data.props,
+                    triggerId:
+                      data.props.triggerId ??
+                      parentFilterId ??
+                      row.elementAttrs.id,
+                  },
+                  button: { label: item.label },
+                  renderTrigger: () => null,
+                },
+                size,
+              ),
             )
           : submenu
               .positioner(
@@ -735,6 +754,7 @@ const submenuRow = <M>(
                           data.menuDataTestId,
                         ),
                         listXstyle: submenuStyles.menu,
+                        filter,
                         rows,
                         pinned,
                       }),
@@ -777,6 +797,7 @@ export const menuRows = <M>(
   options: readonly DropdownMenuOption<M>[] | undefined,
   size: MenuSize,
   keyPrefix = "",
+  filterId?: string,
 ): View.Input<M> => {
   const byValue = new Map(items.map((item) => [item.value, item]));
   const choice = (
@@ -851,7 +872,7 @@ export const menuRows = <M>(
         const item = byValue.get(option.value);
         return item === undefined
           ? null
-          : submenuRow(h, menu, item, option, size);
+          : submenuRow(h, menu, item, option, size, filterId);
       }
     }
   };
@@ -902,6 +923,7 @@ export const menuPanelRows = <M>(
     readonly footerItems?: readonly DropdownMenuOption<M>[] | undefined;
   },
   size: MenuSize,
+  filterId?: string,
 ) => {
   const pinnedValues = new Set(valuesOf(footerItems));
   const isFiltering =
@@ -917,6 +939,7 @@ export const menuPanelRows = <M>(
       isFiltering ? keepRows(options, (option) => !isDivider(option)) : options,
       size,
       keyPrefix,
+      filterId,
     );
   return {
     rows: draw(
