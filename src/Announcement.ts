@@ -7,6 +7,25 @@ import * as Mount from "effect/ui/Mount";
 
 import { VisuallyHidden } from "./VisuallyHidden.ts";
 
+export const speakMessages = (
+  element: HTMLElement,
+  messages: Stream.Stream<string | undefined>,
+) =>
+  messages.pipe(
+    Stream.switchMap((message) =>
+      Stream.fromEffect(
+        Effect.gen(function* () {
+          element.textContent = "";
+          if (message === undefined || message === "") return;
+          yield* Effect.sleep("50 millis");
+          element.textContent = message;
+        }),
+      ),
+    ),
+    Stream.runDrain,
+    Effect.as(Component.noop),
+  );
+
 const Speak = Mount.make(
   "AstryxAnnouncement.Speak",
   {
@@ -16,20 +35,7 @@ const Speak = Mount.make(
     },
   },
   (element: HTMLElement, _args, changes) =>
-    changes.pipe(
-      Stream.switchMap(({ message }) =>
-        Stream.fromEffect(
-          Effect.gen(function* () {
-            element.textContent = "";
-            if (message === undefined || message === "") return;
-            yield* Effect.sleep("50 millis");
-            element.textContent = message;
-          }),
-        ),
-      ),
-      Stream.runDrain,
-      Effect.as(Component.noop),
-    ),
+    speakMessages(element, changes.pipe(Stream.map(({ message }) => message))),
 );
 
 /** A persistent live region. Change `occasion` to repeat the same message. */

@@ -33,9 +33,20 @@ describe("DateRangeInput", () => {
   it("picks a range in the calendar, and names the button with it", async () => {
     const { page, output, dialog, field, day } = await open();
     await page.getByText("Trip dates", { exact: true }).click();
+    const status = dialog.getByRole("status");
+    await status.getByText("Date range calendar opened.").waitFor();
     await day("Tuesday, August 19, 2025").click();
+    await status
+      .getByText("Start date Tuesday, August 19, 2025. Select an end date.")
+      .waitFor();
     await day("Sunday, August 10, 2025").click();
     await dialog.waitFor({ state: "hidden" });
+    await page
+      .getByRole("status")
+      .getByText(
+        "Selected range: Sunday, August 10, 2025 to Tuesday, August 19, 2025.",
+      )
+      .waitFor();
     assert.strictEqual(
       await output.textContent(),
       "range=2025-08-10..2025-08-19",
@@ -49,6 +60,7 @@ describe("DateRangeInput", () => {
   it("clears, opens on today's month with focus inside, and closes on Escape", async () => {
     const { page, output, dialog, field, clear, day, focusOn } = await open();
     await clear.click();
+    await page.getByRole("status").getByText("Date range cleared.").waitFor();
     assert.strictEqual(await output.textContent(), "range=none");
     assert.strictEqual(await clear.count(), 0);
     await field.click();

@@ -9,7 +9,7 @@
  * the app's: check the range `Picked` brings and show your own error.
  *
  * The kit supports Gregorian and Persian months through `props.calendar`.
- * Left out: screen-reader announcements for ranges and touch press feedback.
+ * Left out: touch press feedback.
  */
 
 import {
@@ -30,7 +30,7 @@ import * as Duration from "effect/Duration";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as SchemaGetter from "effect/SchemaGetter";
-import type * as Html from "effect/ui/html/Html";
+import * as Html from "effect/ui/html/Html";
 import * as KitCalendar from "effect/ui/kit/Calendar";
 import * as KitRangeCalendar from "effect/ui/kit/RangeCalendar";
 import type * as View from "effect/ui/View";
@@ -45,9 +45,46 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { calendarOf, LOCALE, localeOf } from "./locale.ts";
+import { RangeAnnouncement } from "./rangeAnnouncement.ts";
 import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
 export type CalendarMode = "single" | "range";
+
+const AnnouncingRange = Html.component({
+  name: "AstryxAnnouncingRange",
+  props: KitRangeCalendar.RangeCalendarProps,
+  model: Schema.Struct({
+    picked: Schema.NullOr(
+      Schema.Struct({
+        start: Schema.DateTimeUtc,
+        end: Schema.DateTimeUtc,
+        occasion: Schema.Number,
+      }),
+    ),
+  }),
+  message: KitRangeCalendar.RangeCalendarEvents,
+  events: KitRangeCalendar.RangeCalendarEvents,
+  restore: false,
+}).make({
+  init: () => ({ picked: null }),
+  update: {
+    Picked: ($, event) =>
+      $.evolve({
+        picked: (previous) => ({
+          start: event.start,
+          end: event.end,
+          occasion: (previous?.occasion ?? 0) + 1,
+        }),
+      }).emit(event),
+    RequestedMonth: ($, event) => $.emit(event),
+  },
+  parts: (p, { picked }) =>
+    p.child(KitRangeCalendar.RangeCalendar, {
+      props: p.props,
+      onEmit: (event) => event,
+      parts: (calendar) => ({ calendar, picked }),
+    }),
+});
 
 // Copied from Astryx 0.7.35 `Calendar/styles.ts`.
 const calendarStyles = stylex.create({
@@ -462,6 +499,7 @@ export const drawCalendar = <M>(
    * the tab day.
    */
   initialFocus?: View.Part<string, []>,
+  announcement?: View.Content<M>,
 ) => {
   const { anchor } = calendar;
   const messages = dateMessagesOf(h);
@@ -630,6 +668,7 @@ export const drawCalendar = <M>(
     withStyleX(elementOf(h, "div"), calendarStyles.monthsContainer).children(
       ...calendar.months.map(month),
     ),
+    announcement,
   );
 };
 
@@ -653,11 +692,23 @@ export const Calendar = <M>(h: Html.H<M>, options: CalendarProps<M>) => {
     ),
   };
   return options.mode === "range"
-    ? KitRangeCalendar.RangeCalendar(h, {
+    ? AnnouncingRange(h, {
         key: options.key,
         props: { ...options.props, ...grid },
         onEmit: options.onEmit,
-        view: (calendar) => drawCalendar(h, calendar, options),
+        view: (parts) =>
+          drawCalendar(
+            h,
+            parts.calendar,
+            options,
+            undefined,
+            RangeAnnouncement(h, {
+              anchor: parts.calendar.anchor,
+              value: options.props.value,
+              picked: parts.picked,
+              calendar,
+            }),
+          ),
       })
     : KitCalendar.Calendar(h, {
         key: options.key,

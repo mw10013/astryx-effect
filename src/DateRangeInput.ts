@@ -17,7 +17,7 @@
  * button out of the tab order.
  *
  * Left out: the popover's hidden close button; calendar systems other than
- * Gregorian; the announcement as the popover opens; `statusVariant:
+ * Gregorian; `statusVariant:
  * 'tooltip'`, which hides the status message behind hover and focus; use
  * `attached` or `detached` (#146).
  */
@@ -85,6 +85,7 @@ import {
   PresentationKey,
   presentationOpenChanged,
 } from "./popupPresentation.ts";
+import { RangeAnnouncement } from "./rangeAnnouncement.ts";
 import { scopeReads } from "./scope.ts";
 import { Spinner } from "./Spinner.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
@@ -266,6 +267,9 @@ const HeldDateRangeInput = Html.component({
     open: Schema.Boolean,
     month: Schema.DateTimeUtc,
     opens: Schema.Number,
+    picked: Schema.NullOr(
+      Schema.Struct({ ...Range.fields, occasion: Schema.Number }),
+    ),
   }),
   message: DateRangeInputMessage,
   events: DateRangeInputEvents,
@@ -275,12 +279,21 @@ const HeldDateRangeInput = Html.component({
   },
   restore: false,
 }).make({
-  init: ({ props }) => ({ open: false, month: openingMonth(props), opens: 0 }),
+  init: ({ props }) => ({
+    open: false,
+    month: openingMonth(props),
+    opens: 0,
+    picked: null,
+  }),
   update: {
     PickedDateRangeInput: ($, { range }) => {
-      const next = $.evolve({ open: false }).emit(
-        DateRangeInputEvents.Picked({ range }),
-      );
+      const next = $.evolve({
+        open: false,
+        picked: (previous) => ({
+          ...range,
+          occasion: (previous?.occasion ?? 0) + 1,
+        }),
+      }).emit(DateRangeInputEvents.Picked({ range }));
       return $.props.tracksPresentation
         ? next.send(PresentationKey, presentationOpenChanged(false))
         : next;
@@ -354,6 +367,7 @@ const HeldDateRangeInput = Html.component({
             parts: (calendar) => ({
               ...popover,
               open: model.open,
+              picked: model.picked,
               sheet,
               close: sheet?.close ?? popover.close,
               trigger:
@@ -583,6 +597,10 @@ const dateRangeInput = <M>(
             elementOf(h, "div"),
             styles.popoverScroll,
           ).children(
+            RangeAnnouncement(h, {
+              open: field.open,
+              anchor: field.calendar.anchor,
+            }),
             withStyleX(elementOf(h, "div"), styles.popoverLayout).children(
               presets.length > 0 &&
                 withStyleX(
@@ -706,6 +724,7 @@ const dateRangeInput = <M>(
                   Spinner(h, { size: "sm" }).attr("aria-hidden", "true"),
                 attachedStatusIcon(h, status, isAttached),
               ),
+            RangeAnnouncement(h, { value: props.value, picked: field.picked }),
             field.sheet === undefined
               ? field.portal(elementOf(h, "div"))?.children(
                   field
