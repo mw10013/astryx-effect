@@ -35,6 +35,7 @@ export const MoreMenuActions = Html.component({
   view: (h, model) =>
     HStack(h, { gap: 3, vAlign: "center" }).children(
       MoreMenu(h, {
+        presentation: "auto",
         props: { open: model.open, items: actions },
         onEmit: {
           RequestedOpen: () => MoreMenuActionsMessage.RequestedOpen(),

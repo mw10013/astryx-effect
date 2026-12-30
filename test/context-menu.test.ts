@@ -81,6 +81,74 @@ const withMenu = async (
 };
 
 describe("ContextMenu", () => {
+  it("opens the context sheet on a phone long press", async () => {
+    const page = await newPage({
+      viewport: PHONE,
+      hasTouch: true,
+      isMobile: true,
+    });
+    page.setDefaultTimeout(6000);
+    await page.goto("/?auto");
+    await page.getByText("Area").waitFor();
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: 100, y: 160 }],
+    });
+    const dialog = page.getByRole("dialog", { name: "Actions" });
+    await dialog.getByRole("button", { name: "Item 0", exact: true }).waitFor();
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await dialog.getByRole("button", { name: "Item 0", exact: true }).tap();
+    await dialog.waitFor({ state: "hidden" });
+  }, 30_000);
+
+  it("forwards MoreMenu's presentation to Drawer on touch and Menu with a mouse", async () => {
+    for (const hasTouch of [true, false]) {
+      const page = await newPage({ viewport: PHONE, hasTouch });
+      page.setDefaultTimeout(6000);
+      await page.goto("/?more");
+      const trigger = page.getByRole("button", { name: "More options" });
+      if (hasTouch) {
+        await trigger.tap();
+        await page
+          .getByRole("dialog", { name: "More options", exact: true })
+          .getByRole("button", { name: "Item 0", exact: true })
+          .tap();
+      } else {
+        await trigger.click();
+        await page
+          .getByRole("menuitem", { name: "Item 0", exact: true })
+          .click();
+      }
+      await page.close();
+    }
+  }, 30_000);
+
+  it("settles a resized MoreMenu sheet and returns focus to its trigger", async () => {
+    const page = await newPage({ viewport: PHONE, hasTouch: true });
+    page.setDefaultTimeout(6000);
+    await page.goto("/?more");
+    const trigger = page.getByRole("button", { name: "More options" });
+    await trigger.press("Enter");
+    const sheet = page.getByRole("dialog", {
+      name: "More options",
+      exact: true,
+    });
+    await sheet.getByRole("button", { name: "Item 0", exact: true }).waitFor();
+    await page.setViewportSize({ width: 1000, height: 800 });
+    await page.keyboard.press("Escape");
+    await page.locator('[data-settled-closed="true"]').waitFor();
+    await page.waitForFunction(
+      () =>
+        document.activeElement?.getAttribute("aria-label") === "More options",
+    );
+    await trigger.press("Enter");
+    await page.getByRole("menuitem", { name: "Item 0", exact: true }).waitFor();
+  }, 30_000);
+
   it.each([
     { cap: "its 300px cap", search: "", height: 300 },
     // The viewport less a 16px gutter at each end.

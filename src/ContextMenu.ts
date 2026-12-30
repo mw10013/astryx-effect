@@ -12,7 +12,7 @@
  * The kit's `trigger` part takes only a `<div>`, so `triggerAs: "span"` is an
  * inline `<div>`.
  *
- * Left out: the bottom sheet; the press model where a held finger drives the
+ * Left out: the press model where a held finger drives the
  * highlight.
  */
 
@@ -32,6 +32,7 @@ import type * as Html from "effect/ui/html/Html";
 import * as KitContextMenu from "effect/ui/kit/ContextMenu";
 import type * as View from "effect/ui/View";
 
+import { drawerDropdown } from "./DropdownMenu.ts";
 import {
   cssSize,
   type ElementOf,
@@ -49,6 +50,7 @@ import {
   type MenuSize,
 } from "./menuRows.ts";
 import { popoverPositionerStyles } from "./Popover.ts";
+import { popupPresentation, type Presentation } from "./popupPresentation.ts";
 import { scopeOf } from "./scope.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 
@@ -108,6 +110,8 @@ const styles = stylex.create({
 
 /** The props that draw the menu, with Astryx's names and values. */
 export interface ContextMenuLookProps<M, R = never> {
+  /** Auto opens a sheet on compact touch screens. The default is popover. */
+  readonly presentation?: Presentation | undefined;
   /** The area a right click or a long press opens the menu over. */
   readonly children: View.Input<M, R>;
   /** The rows in order, with dividers; every kit item in order when left out. */
@@ -156,28 +160,43 @@ export const ContextMenuOmittedProps = {
     rule: "kit-owns-it",
     reason: "The kit's `RequestedOpen` and `RequestedClose` events.",
   },
-  presentation: {
-    rule: "out-of-scope",
-    reason: "The bottom sheet; the kit's popup is the one presentation.",
-  },
   isDisabled: { rule: "kit-owns-it", reason: "The kit's `props.disabled`." },
 } satisfies OmittedProps;
 
-/**
- * The kit's `ContextMenu` with Astryx's look: the area, then the menu at
- * the pointer, both in a `display: contents` wrapper.
- */
-export const ContextMenu = <M, R = never>(
+const contextMenu = <M, R>(
   h: Html.H<M>,
   props: ContextMenuProps<M, R>,
-): View.Child<M, Types.NoInfer<R>> =>
-  KitContextMenu.ContextMenu(h, {
+  presentation: "popover" | "sheet",
+): View.Child<M, Types.NoInfer<R>> => {
+  const label = props.label ?? "Context menu";
+  const id = props.props.id ?? h.id("context-menu", props.key ?? label);
+  const onEmit = props.onEmit;
+  return KitContextMenu.ContextMenu<M, R>(h, {
     key: props.key,
     props: {
       ...props.props,
+      ...(presentation === "sheet" && { id }),
       collisionPadding: layerGutter(scopeOf(h), props.props.collisionPadding),
     },
-    onEmit: props.onEmit,
+    onEmit:
+      presentation === "popover"
+        ? props.onEmit
+        : (event) => {
+            if (event._tag === "Highlighted" || event._tag === "Settled")
+              return;
+            if (typeof onEmit === "function") return onEmit(event);
+            switch (event._tag) {
+              case "RequestedOpen": {
+                return onEmit?.RequestedOpen(event);
+              }
+              case "RequestedClose": {
+                return onEmit?.RequestedClose(event);
+              }
+              case "Picked": {
+                return onEmit?.Picked(event);
+              }
+            }
+          },
     view: (menu) =>
       withStyleX(elementOf(h, "div"), styles.wrapperContents).children(
         menu
@@ -189,13 +208,68 @@ export const ContextMenu = <M, R = never>(
             ]),
           )
           .children(props.children),
-        contextMenuLayer(h, menu, {
-          ...props,
-          rows: props.items,
-          items: props.props.items,
-        }),
+        presentation === "popover"
+          ? contextMenuLayer(h, menu, {
+              ...props,
+              rows: props.items,
+              items: props.props.items,
+            })
+          : drawerDropdown<M, R>(
+              h,
+              {
+                button: { label },
+                props: { ...props.props, id },
+                items: props.items,
+                element: withThemeProps(
+                  elementOf(h, "div"),
+                  "context-menu",
+                  {},
+                ),
+                renderTrigger: () => null,
+                onEmit: (event) => {
+                  if (event._tag === "RequestedQuery") return;
+                  if (typeof onEmit === "function") return onEmit(event);
+                  switch (event._tag) {
+                    case "RequestedOpen": {
+                      return onEmit?.RequestedOpen(event);
+                    }
+                    case "RequestedClose": {
+                      return onEmit?.RequestedClose(event);
+                    }
+                    case "Highlighted": {
+                      return onEmit?.Highlighted(event);
+                    }
+                    case "Picked": {
+                      return onEmit?.Picked(event);
+                    }
+                    case "Settled": {
+                      return onEmit?.Settled(event);
+                    }
+                  }
+                },
+              },
+              props.size ?? "md",
+              true,
+            ),
       ),
   });
+};
+
+export const ContextMenu = <M, R = never>(
+  h: Html.H<M>,
+  props: ContextMenuProps<M, R>,
+): View.Child<M, Types.NoInfer<R>> => {
+  const presentation = props.presentation ?? "popover";
+  return presentation === "popover"
+    ? contextMenu(h, props, "popover")
+    : popupPresentation(
+        h,
+        props.key,
+        { presentation, open: props.props.open, waitForSheet: true },
+        (surface) =>
+          contextMenu(h, props, surface === "sheet" ? "sheet" : "popover"),
+      );
+};
 
 /** The menu a `ContextMenu`'s trigger opens, for a port that draws its own. */
 export const contextMenuLayer = <M>(

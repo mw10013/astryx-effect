@@ -1,6 +1,8 @@
 import * as Schema from "effect/Schema";
+import * as Command from "effect/ui/Command";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
+import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as HtmlSubscription from "effect/ui/html/HtmlSubscription";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
@@ -19,6 +21,8 @@ const Props = Schema.Struct({
   nativePicker: Schema.optional(NativePicker),
   open: Schema.optional(Schema.Boolean),
   initiallyOpen: Schema.optional(Schema.Boolean),
+  waitForSheet: Schema.optional(Schema.Boolean),
+  restoreButtonFocus: Schema.optional(Schema.Boolean),
 });
 
 const Message = UiSchema.TaggedEnum({
@@ -26,17 +30,22 @@ const Message = UiSchema.TaggedEnum({
   ChangedCompactTouch: { matches: Schema.Boolean },
   ChangedOpen: { open: Schema.Boolean },
   ChangedProps: {},
+  SettledSheetClose: {},
 });
 
 export const PresentationKey = Component.sharedKey({
   name: "AstryxPopupPresentation",
   schema: Schema.Null,
   message: Message,
-  receives: ["ChangedOpen"],
+  receives: ["ChangedOpen", "SettledSheetClose"],
 });
 
 export const presentationOpenChanged = (open: boolean) =>
   Message.ChangedOpen({ open });
+
+export const presentationSheetClosed = Message.SettledSheetClose;
+
+const Trigger = Html.ref("AstryxPopupPresentation.trigger", "button");
 
 interface Media {
   readonly coarse: boolean;
@@ -64,6 +73,7 @@ const Presented = Html.component({
     coarse: Schema.Boolean,
     compactTouch: Schema.Boolean,
     mounted: Schema.Boolean,
+    waitingForSheet: Schema.Boolean,
     initiallyOpen: Schema.Boolean,
     open: Schema.Boolean,
     surface: Surface,
@@ -74,13 +84,14 @@ const Presented = Html.component({
     key: PresentationKey,
     value: () => null,
     schema: Schema.Null,
-    receives: ["ChangedOpen"],
+    receives: ["ChangedOpen", "SettledSheetClose"],
   },
 }).make({
   init: ({ props }) => ({
     coarse: false,
     compactTouch: false,
     mounted: false,
+    waitingForSheet: false,
     initiallyOpen: props.initiallyOpen === true,
     open: props.initiallyOpen === true,
     surface: "popover",
@@ -109,28 +120,56 @@ const Presented = Html.component({
       message._tag === "ChangedCoarse" ||
       message._tag === "ChangedCompactTouch";
     const open = message._tag === "ChangedOpen" ? message.open : model.open;
-    return {
+    const isOpen = $.props.open ?? open;
+    const waitingForSheet =
+      $.props.waitForSheet === true &&
+      model.surface === "sheet" &&
+      (isOpen ||
+        (model.waitingForSheet && message._tag !== "SettledSheetClose"));
+    const surface =
+      mounted && !isOpen && !waitingForSheet
+        ? surfaceFor($.props, media)
+        : model.surface;
+    const next = {
       ...media,
       mounted,
+      waitingForSheet,
       initiallyOpen: model.initiallyOpen && open,
       open,
-      surface:
-        mounted && !($.props.open ?? open)
-          ? surfaceFor($.props, media)
-          : model.surface,
+      surface,
     };
+    return message._tag === "SettledSheetClose" &&
+      model.surface !== surface &&
+      $.props.restoreButtonFocus === true
+      ? $.set(next).run(
+          HtmlCommand.Focus.make({ ref: Trigger }).pipe(Command.asNoop),
+        )
+      : next;
   },
-  parts: (_p, { surface, initiallyOpen }) => ({ surface, initiallyOpen }),
+  parts: (p, { surface, initiallyOpen }) => ({
+    surface,
+    initiallyOpen,
+    trigger: p.part("button", (button) => button.ref(Trigger)),
+  }),
 });
+
+export type PresentationTrigger = Component.Headless.Parts<
+  typeof Presented
+>["trigger"];
 
 export const popupPresentation = <M, R>(
   h: Html.H<M>,
   key: string | undefined,
   props: typeof Props.Type,
-  view: (surface: Surface, initiallyOpen: boolean) => View.Content<M, R>,
+  view: (
+    surface: Surface,
+    initiallyOpen: boolean,
+    trigger: PresentationTrigger,
+  ) => View.Content<M, R>,
 ) =>
   Presented(h, {
     key,
     props,
-    view: ({ surface, initiallyOpen }) => view(surface, initiallyOpen),
+    view: ({ surface, initiallyOpen, trigger }) =>
+      view(surface, initiallyOpen, trigger),
   });

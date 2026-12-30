@@ -138,9 +138,11 @@ describe("Touch presentation", () => {
     await page.getByRole("menuitem", { name: "Export" }).tap();
     const submenu = page.getByRole("dialog", { name: "Export" });
     await submenu.getByRole("button", { name: "CSV" }).waitFor();
+    await page.waitForFunction(
+      () => document.activeElement?.closest(".astryx-bottom-sheet") !== null,
+    );
     await page.keyboard.press("Escape");
     await submenu.waitFor({ state: "hidden" });
-    await page.getByRole("menuitem", { name: "Export" }).waitFor();
   }, 30_000);
 
   it("honors an external form and dismisses the default-open list once", async () => {

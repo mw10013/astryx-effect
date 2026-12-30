@@ -35,6 +35,7 @@ export const ContextMenuActions = Html.component({
   },
   view: (h, model) =>
     ContextMenu(h, {
+      presentation: "auto",
       label: "Folder actions",
       props: { open: model.open, items: actions },
       onEmit: {

@@ -623,6 +623,7 @@ const PORTS = [
     name: "ContextMenu",
     file: "ContextMenu.ts",
     lookProps: "ContextMenuLookProps",
+    narrowed: { presentation: PRESENTATIONS },
     args: "unknown",
     unlisted: ["element", "menuMaxHeight"],
   },
@@ -864,6 +865,7 @@ const PORTS = [
     name: "MoreMenu",
     file: "MoreMenu.ts",
     lookProps: "MoreMenuLookProps",
+    narrowed: { presentation: PRESENTATIONS },
     args: "unknown",
     // The caller's `h.button`, where Astryx takes DOM props.
     unlisted: ["triggerElement"],
