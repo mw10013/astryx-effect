@@ -35,7 +35,7 @@
  * `aria-controls`, `aria-haspopup` and `aria-expanded`, since the kit's
  * popup has no role, as `HoverCard` leaves them out; the kit's 600 and 300
  * millisecond delays stay, as does its opening only on focus that shows a
- * ring; the copy's announcement to a live region, and Astryx's 1.5 seconds
+ * ring; Astryx's 1.5 seconds
  * of copied feedback, where `CopyCode` keeps two. The pause of a live
  * refresh while the time names the focused control; calendars other than
  * Gregorian; the check that `href` is a safe URL, which `Link` leaves out
@@ -63,6 +63,7 @@ import * as PreviewCard from "effect/ui/kit/PreviewCard";
 import * as Subscription from "effect/ui/Subscription";
 import * as UiSchema from "effect/ui/UiSchema";
 
+import { Announcement } from "./Announcement.ts";
 import { CopyCode } from "./CodeBlock.ts";
 import { hoverCardSurface } from "./HoverCard.ts";
 import { Icon } from "./Icon.ts";
@@ -588,7 +589,11 @@ const HeldTimestamp = Html.component({
   model: Schema.Struct({
     now: Schema.Option(Schema.DateTimeUtc),
     open: Schema.Boolean,
-    copy: Schema.Struct({ row: Schema.Number, status: CopyStatus }),
+    copy: Schema.Struct({
+      row: Schema.Number,
+      status: CopyStatus,
+      occasion: Schema.Number,
+    }),
   }),
   message: TimestampMessage,
   reads: scopeReads,
@@ -597,7 +602,7 @@ const HeldTimestamp = Html.component({
   init: () => ({
     now: Option.none(),
     open: false,
-    copy: { row: 0, status: "idle" as const },
+    copy: { row: 0, status: "idle" as const, occasion: 0 },
   }),
   update: {
     ReadClock: ($, { now }) => $.evolve({ now: () => Option.some(now) }),
@@ -612,7 +617,7 @@ const HeldTimestamp = Html.component({
         ),
       ),
     ChangedCopyStatus: ($, { row, status }) =>
-      $.evolve({ copy: { row, status } }),
+      $.evolve({ copy: { row, status, occasion: $.model.copy.occasion + 1 } }),
   },
   subscriptions: ({ model, props }) => {
     if (!props.readsClock) return [];
@@ -829,6 +834,13 @@ const draw = <M>(
     onSome: (parts) =>
       withStyleX(elementOf(h, "span"), styles.wrapperContents).children(
         text,
+        Announcement(h, {
+          message:
+            parts.copy.status === "idle"
+              ? undefined
+              : COPY_TOOLTIPS[parts.copy.status],
+          occasion: parts.copy.occasion,
+        }),
         hoverCardSurface(
           h,
           parts.card,

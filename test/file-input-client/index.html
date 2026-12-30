@@ -19,6 +19,7 @@
         Picked: { files: Schema.Array(Schema.File) },
         Rejected: { names: Schema.Array(Schema.String), reason: Schema.String },
         Cleared: {},
+        ToggledUpload: {},
       });
 
       const Uploads = Html.component({
@@ -26,13 +27,15 @@
         model: Schema.Struct({
           files: Schema.Array(Schema.File),
           error: Schema.NullOr(Schema.String),
+          loading: Schema.Boolean,
         }),
         message: Message,
         restore: false,
       }).make({
-        init: () => ({ files: [], error: null }),
+        init: () => ({ files: [], error: null, loading: false }),
         update: {
-          Picked: ($, { files }) => ({ files, error: null }),
+          Picked: ($, { files }) =>
+            $.evolve({ files: () => files, error: null }),
           Rejected: ($, { names, reason }) =>
             $.evolve({
               error: () =>
@@ -40,7 +43,8 @@
                   ? `Too many files: ${names.join(", ")}`
                   : `${names.join(", ")} is not an accepted file type`,
             }),
-          Cleared: () => ({ files: [], error: null }),
+          Cleared: ($) => $.evolve({ files: () => [], error: null }),
+          ToggledUpload: ($) => $.evolve({ loading: !$.model.loading }),
         },
         view: (h, model) => {
           const onEmit = {
@@ -67,6 +71,7 @@
               key: "pdfs",
               label: "Documents",
               mode: "dropzone",
+              isLoading: model.loading,
               maxFiles: 2,
               props: {
                 name: "attachments",
@@ -80,6 +85,9 @@
               onEmit,
               onClear: Message.Cleared(),
             }),
+            h.button
+              .on("click", Message.ToggledUpload())
+              .children(model.loading ? "Finish upload" : "Start upload"),
             FileInput(h, {
               key: "locked",
               label: "Locked",

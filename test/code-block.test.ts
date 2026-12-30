@@ -4,6 +4,29 @@ import { clientPages } from "./browser.ts";
 
 const newPage = clientPages("code-block");
 
+it("updates the mounted live region after copying code", async () => {
+  const page = await newPage({
+    permissions: ["clipboard-read", "clipboard-write"],
+  });
+  await page.goto("/?copy");
+  const copy = page.getByRole("button", { name: "Copy code" });
+  await copy.waitFor();
+  const region = page.locator(".astryx-code-block").getByRole("status");
+  assert.equal(await region.textContent(), "");
+  await copy.click();
+  await region.getByText("Copied", { exact: true }).waitFor();
+  await region.evaluate((node) => {
+    new MutationObserver(() => {
+      if (node.textContent === "") node.dataset.reannounced = "";
+    }).observe(node, { childList: true });
+  });
+  await page.getByRole("button", { name: "Copied", exact: true }).click();
+  await page
+    .locator("[data-reannounced]")
+    .getByText("Copied", { exact: true })
+    .waitFor();
+}, 60_000);
+
 it("only adds a disclosure above the threshold and keeps long lines in chunks", async () => {
   const page = await newPage();
   await page.goto("/");

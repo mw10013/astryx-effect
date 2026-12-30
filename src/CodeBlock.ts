@@ -19,7 +19,7 @@
  * Left out: `highlightMode`'s CSS Custom Highlight ranges (always spans); the
  * viewport's measured tab stop (a browser that makes scrollers focusable
  * still reaches it, with Astryx's ring); Copy's "Copy
- * code" tooltip and its screen reader announcement; the syntax fallback
+ * code" tooltip; the syntax fallback
  * colors Astryx injects when a theme sets none.
  */
 
@@ -57,6 +57,7 @@ import * as Subscription from "effect/ui/Subscription";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
+import { Announcement } from "./Announcement.ts";
 import { Icon } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
 import {
@@ -390,6 +391,8 @@ export interface CodeBlockProps<M, R = never> {
   readonly onCopyPress?: M | undefined;
   /** What Copy shows, `idle` by default; the caller stores what `CopyCode` streams. */
   readonly copyStatus?: CodeBlockCopyStatus | undefined;
+  /** Change after another clipboard result to repeat the same announcement. */
+  readonly copyAnnouncementKey?: string | number | undefined;
   /** The caller's controls, before Copy. */
   readonly endContent?: View.Input<M, R>;
   /** Wraps long lines instead of scrolling them. */
@@ -890,5 +893,10 @@ export const CodeBlock = <M, R = never>(
           styles.cornerCluster,
           size === "sm" ? styles.cornerClusterSm : styles.cornerClusterMd,
         ]).children(props.endContent, copy),
+      hasCopyButton &&
+        Announcement(h, {
+          message: copyStatus === "idle" ? undefined : COPY_LABELS[copyStatus],
+          occasion: props.copyAnnouncementKey,
+        }),
     );
 };

@@ -112,6 +112,8 @@ describe("FileInput", () => {
     await page.goto("/");
     const zone = page.locator(".astryx-file-input").first();
     await zone.getByText("Choose files").waitFor();
+    const region = zone.getByRole("status");
+    assert.equal(await region.textContent(), "");
 
     const [chooser] = await Promise.all([
       page.waitForEvent("filechooser"),
@@ -131,9 +133,26 @@ describe("FileInput", () => {
       },
     ]);
     await zone.getByText("a.pdf, b.pdf").waitFor();
+    await region.getByText("2 files selected", { exact: true }).waitFor();
+    await region.evaluate((node) => {
+      new MutationObserver(() => {
+        if (node.textContent === "") node.dataset.reannounced = "";
+      }).observe(node, { childList: true });
+    });
+    await drag(page, ["d.pdf", "e.pdf"], true);
+    await region
+      .and(page.locator("[data-reannounced]"))
+      .getByText("2 files selected", { exact: true })
+      .waitFor();
+    await page.getByRole("button", { name: "Start upload" }).click();
+    await region.getByText("Loading", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Finish upload" }).click();
+    await region
+      .getByText("Loading", { exact: true })
+      .waitFor({ state: "hidden" });
     assert.strictEqual(
       await page
-        .getByRole("button", { name: "Documents, a.pdf, b.pdf" })
+        .getByRole("button", { name: "Documents, d.pdf, e.pdf" })
         .count(),
       1,
     );
@@ -152,7 +171,8 @@ describe("FileInput", () => {
     await drag(page, ["c.pdf"], false);
     await zone.getByText("Drop files here").waitFor();
     await drag(page, ["c.pdf"], true);
-    await zone.getByText("c.pdf").waitFor();
+    await zone.getByText("c.pdf", { exact: true }).waitFor();
+    await region.getByText("1 file selected: c.pdf", { exact: true }).waitFor();
 
     // A file `accept` refuses marks the field invalid with the message.
     await drag(page, ["notes.txt"], true);

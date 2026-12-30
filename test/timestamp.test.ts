@@ -15,6 +15,8 @@ describe("Timestamp", () => {
     await page.goto("/");
     const time = page.getByText("2 hours ago", { exact: true });
     await time.waitFor();
+    const region = page.getByRole("status");
+    assert.equal(await region.textContent(), "");
     const fullDate = page.getByText(FULL_DATE, { exact: true });
     assert.isFalse(await fullDate.isVisible());
 
@@ -40,6 +42,7 @@ describe("Timestamp", () => {
     assert.isTrue(await copy.evaluate((el) => el === document.activeElement));
     await page.keyboard.press("Enter");
     await page.getByRole("button", { name: "Copied" }).waitFor();
+    await region.getByText("Copied", { exact: true }).waitFor();
     assert.strictEqual(
       await page.evaluate(() => navigator.clipboard.readText()),
       FULL_DATE,

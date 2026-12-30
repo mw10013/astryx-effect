@@ -21,11 +21,17 @@ const CodeBlockCopyMessage = UiSchema.TaggedEnum({
 
 export const CodeBlockCopy = Html.component({
   name: "CodeBlockCopy",
-  model: Schema.Struct({ copyStatus: CopyStatus }),
+  model: Schema.Struct({
+    copyStatus: CopyStatus,
+    copyAnnouncementKey: Schema.Number,
+  }),
   message: CodeBlockCopyMessage,
   restore: false,
 }).make({
-  init: () => ({ copyStatus: "idle" as CodeBlockCopyStatus }),
+  init: () => ({
+    copyStatus: "idle" as CodeBlockCopyStatus,
+    copyAnnouncementKey: 0,
+  }),
   update: ($, message) =>
     message._tag === "PressedCopy"
       ? $.run(
@@ -35,7 +41,10 @@ export const CodeBlockCopy = Html.component({
             ),
           ),
         )
-      : $.evolve({ copyStatus: message.status }),
+      : $.evolve({
+          copyStatus: message.status,
+          copyAnnouncementKey: $.model.copyAnnouncementKey + 1,
+        }),
   view: (h, model) =>
     CodeBlock(h, {
       code: CODE,
@@ -43,5 +52,6 @@ export const CodeBlockCopy = Html.component({
       title: "program.ts",
       onCopyPress: CodeBlockCopyMessage.PressedCopy(),
       copyStatus: model.copyStatus,
+      copyAnnouncementKey: model.copyAnnouncementKey,
     }),
 });

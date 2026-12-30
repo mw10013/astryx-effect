@@ -277,7 +277,7 @@ const PORTS = [
     name: "CodeBlock",
     file: "CodeBlock.ts",
     args: "unknown",
-    unlisted: ["onCopyPress", "copyStatus", "key"],
+    unlisted: ["onCopyPress", "copyStatus", "copyAnnouncementKey", "key"],
   },
   {
     name: "Citation",
