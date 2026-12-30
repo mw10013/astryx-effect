@@ -52,10 +52,22 @@ it("follows Persian months and constraints while committing UTC range dates", as
     await firstMonth.getByRole("columnheader").first().getAttribute("abbr"),
     "شنبه",
   );
-  await firstMonth.getByRole("button", { name: /فروردین ۳۱,/u }).click();
+  const start = firstMonth.getByRole("button", { name: /فروردین ۳۱,/u });
+  const status = calendar.locator('[role="status"]');
+  await start.click();
+  await status.getByText(/تاریخ شروع.*فروردین ۳۱/u).waitFor();
+  await page.keyboard.press("Escape");
+  await status
+    .getByText("تاریخ شروع پاک شد. تاریخ شروع را انتخاب کنید.")
+    .waitFor();
+  await start.click();
   await calendar.getByRole("button", { name: "ماه بعد" }).click();
   const nextMonth = calendar.getByRole("grid", { name: /اردیبهشت/u });
   await nextMonth.getByRole("button", { name: /اردیبهشت ۲,/u }).click();
+  await calendar
+    .getByRole("status")
+    .getByText(/بازهٔ انتخاب‌شده.*فروردین ۳۱.*اردیبهشت ۲/u)
+    .waitFor();
   await calendar
     .locator("output")
     .getByText("2026-04-20 – 2026-04-22")

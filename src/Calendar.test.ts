@@ -31,7 +31,7 @@ const calendar = (mode: "single" | "range") =>
         props: { value: null, month, today: month },
       };
       return h.div(
-        h.output.children(days),
+        h.output.attr("aria-label", "Picked dates").children(days),
         mode === "single"
           ? Calendar(h, {
               ...shared,
@@ -64,7 +64,9 @@ describe("Calendar", () => {
         const press = (name: string) =>
           play.click(HtmlLocator.role("button", { name }));
         const shows = (text: string) =>
-          play.expect(HtmlLocator.role("status")).toHaveText(text);
+          play
+            .expect(HtmlLocator.role("status", { name: "Picked dates" }))
+            .toHaveText(text);
         yield* press("Wednesday, June 11, 2025");
         yield* shows("none");
         if (mode === "range") yield* press("Tuesday, June 10, 2025");

@@ -17,7 +17,7 @@
  * button out of the tab order.
  *
  * Left out: the popover's hidden close button; calendar systems other than
- * Gregorian; the announcement as the popover opens; `statusVariant:
+ * Gregorian; `statusVariant:
  * 'tooltip'`, which hides the status message behind hover and focus; use
  * `attached` or `detached` (#146).
  */
@@ -85,6 +85,7 @@ import {
   PresentationKey,
   presentationOpenChanged,
 } from "./popupPresentation.ts";
+import { RangeAnnouncement } from "./rangeAnnouncement.ts";
 import { scopeReads } from "./scope.ts";
 import { Spinner } from "./Spinner.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
@@ -583,6 +584,10 @@ const dateRangeInput = <M>(
             elementOf(h, "div"),
             styles.popoverScroll,
           ).children(
+            RangeAnnouncement(h, {
+              open: field.open,
+              anchor: field.calendar.anchor,
+            }),
             withStyleX(elementOf(h, "div"), styles.popoverLayout).children(
               presets.length > 0 &&
                 withStyleX(
@@ -706,6 +711,7 @@ const dateRangeInput = <M>(
                   Spinner(h, { size: "sm" }).attr("aria-hidden", "true"),
                 attachedStatusIcon(h, status, isAttached),
               ),
+            RangeAnnouncement(h, { value: props.value }),
             field.sheet === undefined
               ? field.portal(elementOf(h, "div"))?.children(
                   field

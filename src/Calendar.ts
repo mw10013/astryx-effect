@@ -9,7 +9,7 @@
  * the app's: check the range `Picked` brings and show your own error.
  *
  * The kit supports Gregorian and Persian months through `props.calendar`.
- * Left out: screen-reader announcements for ranges and touch press feedback.
+ * Left out: touch press feedback.
  */
 
 import {
@@ -45,6 +45,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { calendarOf, LOCALE, localeOf } from "./locale.ts";
+import { RangeAnnouncement } from "./rangeAnnouncement.ts";
 import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
 export type CalendarMode = "single" | "range";
@@ -462,6 +463,7 @@ export const drawCalendar = <M>(
    * the tab day.
    */
   initialFocus?: View.Part<string, []>,
+  announcement?: View.Content<M>,
 ) => {
   const { anchor } = calendar;
   const messages = dateMessagesOf(h);
@@ -630,6 +632,7 @@ export const drawCalendar = <M>(
     withStyleX(elementOf(h, "div"), calendarStyles.monthsContainer).children(
       ...calendar.months.map(month),
     ),
+    announcement,
   );
 };
 
@@ -657,7 +660,18 @@ export const Calendar = <M>(h: Html.H<M>, options: CalendarProps<M>) => {
         key: options.key,
         props: { ...options.props, ...grid },
         onEmit: options.onEmit,
-        view: (calendar) => drawCalendar(h, calendar, options),
+        view: (parts) =>
+          drawCalendar(
+            h,
+            parts,
+            options,
+            undefined,
+            RangeAnnouncement(h, {
+              anchor: parts.anchor,
+              value: options.props.value,
+              calendar,
+            }),
+          ),
       })
     : KitCalendar.Calendar(h, {
         key: options.key,

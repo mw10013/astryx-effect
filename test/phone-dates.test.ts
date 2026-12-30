@@ -88,14 +88,32 @@ describe("Phone date and time pickers", () => {
 
     await page.getByRole("button", { name: /^Stay:/u }).tap();
     const range = page.getByRole("dialog", { name: "Choose date range" });
+    await range
+      .getByRole("status")
+      .getByText("Date range calendar opened.")
+      .waitFor();
     await range.getByRole("button", { name: /June 10, 2026/u }).tap();
     await page.touchscreen.tap(12, 12);
     await range.waitFor({ state: "hidden" });
     await page.getByRole("button", { name: /^Stay:/u }).tap();
     assert.equal(await range.locator("[data-range-start]").count(), 0);
+    await range
+      .getByRole("status")
+      .getByText("Date range calendar opened.")
+      .waitFor();
     await range.getByRole("button", { name: /June 10, 2026/u }).tap();
+    await range
+      .getByRole("status")
+      .getByText("Start date Wednesday, June 10, 2026. Select an end date.")
+      .waitFor();
     await range.getByRole("button", { name: /June 13, 2026/u }).tap();
     await range.waitFor({ state: "hidden" });
+    await page
+      .getByRole("status")
+      .getByText(
+        "Selected range: Wednesday, June 10, 2026 to Saturday, June 13, 2026.",
+      )
+      .waitFor();
 
     const appointmentTrigger = page.getByRole("button", {
       name: "Appointment",
