@@ -39,6 +39,7 @@ it("expands a clipped caption in place and resets it on paging and reopening", a
   assert.equal(await caption.getByRole("button").count(), 0);
   await button("Next").click();
   await button("Next").click();
+  await page.locator('[data-lightbox-page="0"]').waitFor({ state: "detached" });
   await more.click();
   await button("Close").click();
   await button("A red dune").click();
@@ -234,4 +235,33 @@ it("drags the adjacent photos together and slides the chosen page into place", a
   });
   assert.closeTo(await left(), 0, 1);
   assert.equal(await dialog.locator("[data-lightbox-page]").count(), 2);
+}, 60_000);
+
+it("keeps the outgoing photo visible across two rapid advances", async () => {
+  const page = await newPage({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  await page.addStyleTag({
+    content: "[data-lightbox-page] { transition-duration: 10s !important }",
+  });
+  await page.getByRole("button", { name: "A dark hill at dusk" }).click();
+  const next = page.getByRole("button", { name: "Next", exact: true });
+  const first = page.locator('[data-lightbox-page="0"]');
+  await next.click();
+  await first.evaluate((node) => {
+    for (const animation of node.getAnimations()) animation.pause();
+  });
+  await next.click();
+  await page.locator('[data-lightbox-page="2"][data-current]').waitFor();
+  assert.isAbove(
+    await first
+      .locator("img")
+      .evaluate((node) => node.getBoundingClientRect().right),
+    0,
+  );
+  await page.locator("[data-lightbox-page]").evaluateAll((nodes) => {
+    for (const node of nodes) {
+      for (const animation of node.getAnimations()) animation.finish();
+    }
+  });
+  await first.waitFor({ state: "detached" });
 }, 60_000);

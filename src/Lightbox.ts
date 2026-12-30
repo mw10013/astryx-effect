@@ -33,6 +33,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
+import * as HtmlMount from "effect/ui/html/HtmlMount";
 import * as KitDialog from "effect/ui/kit/Dialog";
 import * as Swipe from "effect/ui/kit/Swipe";
 import * as Mount from "effect/ui/Mount";
@@ -367,6 +368,48 @@ const VIEWER_LABEL = "Media viewer";
 const ZOOM_LABEL = "Zoom";
 const ZOOMED_IN = "Zoomed in, use arrow keys to pan";
 const ZOOMED_OUT = "Zoomed out";
+
+const PagingMessage = UiSchema.TaggedEnum({
+  LeftPage: { index: Schema.Number },
+  Offscreen: { index: Schema.Number },
+  Closed: {},
+});
+
+const Paging = Html.component({
+  name: "AstryxLightboxPaging",
+  props: Schema.Struct({ index: Schema.Number, open: Schema.Boolean }),
+  model: Schema.Array(Schema.Number),
+  message: PagingMessage,
+  restore: false,
+}).make({
+  init: () => [],
+  onPropsChange: (props, previous) =>
+    props.open && previous.open
+      ? PagingMessage.LeftPage({ index: previous.index })
+      : PagingMessage.Closed(),
+  update: {
+    Closed: () => [],
+    LeftPage: ($, { index }) => [
+      ...$.model.filter((i) => i !== $.props.index && i !== index),
+      index,
+    ],
+    Offscreen: ($, { index }) => $.model.filter((i) => i !== index),
+  },
+  parts: (p, outgoing) => ({
+    outgoing,
+    page: p.part("div", (b, index: number) =>
+      Math.abs(index - p.props.index) <= 1
+        ? b
+        : b.onMount(
+            HtmlMount.OnScreen({}).pipe(
+              Mount.map((visible) =>
+                visible ? Component.noop : PagingMessage.Offscreen({ index }),
+              ),
+            ),
+          ),
+    ),
+  }),
+});
 
 const TrackPaging = Mount.makeStream(
   "Lightbox.TrackPaging",
@@ -780,7 +823,10 @@ export const Lightbox = <M>(h: Html.H<M>, props: LightboxProps<M>) => {
       ),
     );
 
-  const viewer = (zoom: ZoomParts<M> | undefined) =>
+  const dialogView = (
+    zoom: ZoomParts<M> | undefined,
+    paging: Parameters<NonNullable<Parameters<typeof Paging<M>>[1]["view"]>>[0],
+  ) =>
     KitDialog.Dialog(h, {
       key: props.key,
       props: props.props,
@@ -789,47 +835,55 @@ export const Lightbox = <M>(h: Html.H<M>, props: LightboxProps<M>) => {
         if (item === undefined) return h.div();
         const captionId = h.id("lightbox-caption", props.key);
         const isZoomed = zoom?.isZoomed === true;
-        const first = Math.max(0, index - 1);
-        const pages = items.slice(first, index + 2).map((one, offset) => {
-          const i = first + offset;
-          const current = i === index;
-          const photoZoom = current && isZoomable ? zoom : undefined;
-          const box = withStyleX(elementOf(h, "div"), [
-            styles.pageMedia,
-            photoZoom !== undefined && styles.zoomStage,
-          ]).attr("data-lightbox-page-media", "");
-          return withStyleX(
-            elementOf(h, "div"),
-            [styles.page, styles.slide, !current && styles.neighbour],
-            {
-              translate: `calc(${String(i - index)} * (100% + 40px)) 0`,
-            },
-          )
-            .key(`${String(i)}:${one.src}`)
-            .attr("data-lightbox-page", String(i))
-            .attr("data-current", current ? "" : undefined)
-            .attr("inert", current ? undefined : "")
-            .attr("aria-hidden", current ? undefined : "true")
-            .children(
-              (photoZoom?.stage(box) ?? box).children(
-                media(one, photoZoom, current),
-              ),
-              hasCaptionBand &&
-                (one.caption
-                  ? Caption(h, {
-                      key: String(i),
-                      props: {
-                        text: one.caption,
-                        id: current ? captionId : h.id("preview", String(i)),
-                        open: current && props.props.open,
-                      },
-                    })
-                  : withStyleX(elementOf(h, "div"), [
-                      styles.captionBand,
-                      styles.captionBandBare,
-                    ])),
-            );
-        });
+        const indices = new Set([
+          ...paging.outgoing,
+          index - 1,
+          index,
+          index + 1,
+        ]);
+        const pages = [...indices]
+          .filter((i) => i >= 0 && i < items.length)
+          .toSorted((a, b) => a - b)
+          .map((i) => {
+            const one = items[i];
+            const current = i === index;
+            const photoZoom = current && isZoomable ? zoom : undefined;
+            const box = withStyleX(elementOf(h, "div"), [
+              styles.pageMedia,
+              photoZoom !== undefined && styles.zoomStage,
+            ]).attr("data-lightbox-page-media", "");
+            return withStyleX(
+              paging.page(elementOf(h, "div"), i),
+              [styles.page, styles.slide, !current && styles.neighbour],
+              {
+                translate: `calc(${String(i - index)} * (100% + 40px)) 0`,
+              },
+            )
+              .key(`${String(i)}:${one.src}`)
+              .attr("data-lightbox-page", String(i))
+              .attr("data-current", current ? "" : undefined)
+              .attr("inert", current ? undefined : "")
+              .attr("aria-hidden", current ? undefined : "true")
+              .children(
+                (photoZoom?.stage(box) ?? box).children(
+                  media(one, photoZoom, current),
+                ),
+                hasCaptionBand &&
+                  (one.caption
+                    ? Caption(h, {
+                        key: String(i),
+                        props: {
+                          text: one.caption,
+                          id: current ? captionId : h.id("preview", String(i)),
+                          open: current && props.props.open,
+                        },
+                      })
+                    : withStyleX(elementOf(h, "div"), [
+                        styles.captionBand,
+                        styles.captionBandBare,
+                      ])),
+              );
+          });
         const popup = dialog
           .popup(
             withStyleX(
@@ -943,6 +997,12 @@ export const Lightbox = <M>(h: Html.H<M>, props: LightboxProps<M>) => {
           ),
         );
       },
+    });
+  const viewer = (zoom: ZoomParts<M> | undefined) =>
+    Paging(h, {
+      key: props.key,
+      props: { index, open: props.props.open },
+      view: (paging) => dialogView(zoom, paging),
     });
   return props.hasZoom === true
     ? LightboxZoom(h, {
