@@ -46,6 +46,101 @@ const settled = async (page: Page, count = 1) => {
   );
 };
 
+describe("FieldStatus and Slider motion", () => {
+  it(
+    "slides in an inserted status and fades the slider value in and out",
+    async () => {
+      const { page } = await open("part=field-status", { hasTouch: false });
+      await page.evaluate(() => {
+        document.addEventListener("animationend", (event) => {
+          if (event.target instanceof HTMLElement) {
+            event.target.dataset.motionFinished = "";
+          }
+        });
+      });
+      await page.getByRole("button", { name: "Validate" }).click();
+      await page.locator('[role="alert"][data-motion-finished]').waitFor();
+
+      await page.goto("/?part=slider");
+      const thumb = page.locator(".astryx-slider-thumb");
+      const value = thumb.locator('span[aria-hidden="true"]');
+      await value.waitFor({ state: "attached" });
+      await value.evaluate((element) => {
+        element.addEventListener("transitionend", (event) => {
+          if (
+            event instanceof TransitionEvent &&
+            event.propertyName === "opacity" &&
+            element instanceof HTMLElement
+          ) {
+            element.dataset.faded = getComputedStyle(element).opacity;
+          }
+        });
+      });
+      await thumb.hover();
+      await thumb.locator('[data-faded="1"] > span').waitFor();
+      await page.mouse.move(300, 250);
+      await thumb.locator('[data-faded="0"]').waitFor({ state: "attached" });
+      await value.locator("span").waitFor({ state: "hidden" });
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "keeps a status rendered with the initial view static",
+    async () => {
+      const { page } = await open("part=field-status&initial");
+      assert.strictEqual(
+        await page
+          .getByRole("alert")
+          .evaluate((node) => getComputedStyle(node).animationName),
+        "none",
+      );
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "keeps a long slider value from widening the page while closed",
+    async () => {
+      const { page } = await open("part=slider&wide-value");
+      const dimensions = await page.evaluate(() => [
+        document.documentElement.scrollWidth,
+        document.documentElement.clientWidth,
+      ]);
+      assert.strictEqual(dimensions[0], dimensions[1]);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "removes travel when the system requests reduced motion",
+    async () => {
+      const { page } = await open("part=field-status", {
+        hasTouch: false,
+        reducedMotion: "reduce",
+      });
+      await page.getByRole("button", { name: "Validate" }).click();
+      const status = page.getByRole("alert");
+      assert.strictEqual(
+        await status.evaluate((node) => getComputedStyle(node).animationName),
+        "none",
+      );
+      await page.goto("/?part=slider");
+      const thumb = page.locator(".astryx-slider-thumb");
+      await thumb.hover();
+      const value = thumb.locator('span[aria-hidden="true"]');
+      assert.deepStrictEqual(
+        await value.evaluate((node) => {
+          const style = getComputedStyle(node);
+          return [style.transitionDuration, style.transform];
+        }),
+        ["0.2s, 0s, 0.2s", "none"],
+      );
+    },
+    TIMEOUT,
+  );
+});
+
 describe("TrackLongPress", () => {
   it(
     "reports a held finger once, where it went down, and makes no click",
