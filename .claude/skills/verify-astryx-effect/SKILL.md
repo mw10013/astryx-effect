@@ -111,7 +111,7 @@ vp test run > .verify/$RUN/test-all.log 2>&1; echo "exit $?"                    
 ## Parity
 
 ```sh
-vp run parity --only typeahead > .verify/$RUN/parity.log 2>&1; echo "exit $?"   # about 20 s for one component; every case, 13 to 15 minutes on a 12-core Mac
+vp run parity --only typeahead > .verify/$RUN/parity.log 2>&1; echo "exit $?"   # about 20 s for one component; every case, 9 to 11 minutes on a 12-core Mac
 cp .parity/summary.md .verify/$RUN/parity-summary.md
 ```
 
