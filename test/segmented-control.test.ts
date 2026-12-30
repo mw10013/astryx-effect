@@ -144,3 +144,18 @@ for (const state of ["disabled", "readonly"]) {
     assert.equal(await day.getAttribute("aria-checked"), "true");
   }, 20_000);
 }
+
+it("drags from a replacement radio at the same selected index", async () => {
+  const page = await newPage({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Replace" }).click();
+  const today = page.getByRole("radio", { name: "Today" });
+  const month = page.getByRole("radio", { name: "Last month" });
+  await today.hover();
+  await page.mouse.down();
+  await month.hover();
+  await page.mouse.up();
+  await page.getByRole("radio", { name: "Last month", checked: true }).waitFor({
+    timeout: 3000,
+  });
+}, 20_000);

@@ -26,24 +26,31 @@
           init: () => ({ value: "day" }),
           update: ($, { value }) => $.evolve({ value: () => value }),
           view: (h, model) =>
-            SegmentedControl(
-              h,
-              {
-                label: "Period",
-                layout: location.search === "?fill" ? "fill" : "hug",
-                props: {
-                  value: model.value,
-                  disabled: location.search === "?disabled",
-                  readOnly: location.search === "?readonly",
+            h.div.children(
+              h.button
+                .on("click", Message.Picked({ value: "today" }))
+                .children("Replace"),
+              SegmentedControl(
+                h,
+                {
+                  label: "Period",
+                  layout: location.search === "?fill" ? "fill" : "hug",
+                  props: {
+                    value: model.value,
+                    disabled: location.search === "?disabled",
+                    readOnly: location.search === "?readonly",
+                  },
+                  onEmit: { Picked: ({ value }) => Message.Picked({ value }) },
                 },
-                onEmit: { Picked: ({ value }) => Message.Picked({ value }) },
-              },
-              [
-                { value: "day", label: "Day" },
-                { value: "week", label: "Week", disabled: true },
-                { value: "month", label: "Last month" },
-                { value: "year", label: "Year", readOnly: true },
-              ],
+                [
+                  model.value === "today"
+                    ? { value: "today", label: "Today" }
+                    : { value: "day", label: "Day" },
+                  { value: "week", label: "Week", disabled: true },
+                  { value: "month", label: "Last month" },
+                  { value: "year", label: "Year", readOnly: true },
+                ],
+              ),
             ),
         }),
       );

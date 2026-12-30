@@ -365,7 +365,7 @@ const SlideSelection = Mount.make(
   {
     args: {
       index: Schema.Number,
-      count: Schema.Number,
+      values: Schema.Array(Schema.String),
       draggable: Schema.Boolean,
     },
     paint: placeLens,
@@ -525,7 +525,7 @@ export const makeSegmentedControl = <V extends string>(options: {
                 .onMount(
                   SlideSelection({
                     index,
-                    count: items.length,
+                    values: items.map((item) => item.value),
                     draggable:
                       !isDisabled &&
                       !props.props.readOnly &&
