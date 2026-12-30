@@ -29,7 +29,7 @@
  * An option's `description` is text and its `icon` a glyph; `renderOption`
  * with a `SelectorOption` draws anything else.
  *
- * Left out: the bottom sheet; the announcement as `isLoading` starts;
+ * Left out: the announcement as `isLoading` starts;
  * `statusVariant: 'tooltip'`, which hides the status message behind hover and
  * focus; use `attached` or `detached` (#146).
  */
@@ -50,11 +50,16 @@ import {
 import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
 import * as stylex from "@stylexjs/stylex";
 import * as Schema from "effect/Schema";
-import type * as Html from "effect/ui/html/Html";
-import type * as KitCombobox from "effect/ui/kit/Combobox";
+import * as Command from "effect/ui/Command";
+import * as Html from "effect/ui/html/Html";
+import * as HtmlCommand from "effect/ui/html/HtmlCommand";
+import * as KitCombobox from "effect/ui/kit/Combobox";
+import * as KitDrawer from "effect/ui/kit/Drawer";
 import * as KitSelect from "effect/ui/kit/Select";
+import * as UiSchema from "effect/ui/UiSchema";
 import * as View from "effect/ui/View";
 
+import { bottomSheetView, sheetButtonTrigger } from "./BottomSheet.ts";
 import { clearButton } from "./clearButton.ts";
 import {
   type FieldControl,
@@ -81,6 +86,13 @@ import {
 } from "./internal.ts";
 import { Item } from "./Item.ts";
 import { popoverPositionerStyles, popoverStyles } from "./Popover.ts";
+import {
+  type NativePicker,
+  popupPresentation,
+  type Presentation,
+  PresentationKey,
+  presentationOpenChanged,
+} from "./popupPresentation.ts";
 import { scopeOf } from "./scope.ts";
 import {
   everyEvent,
@@ -89,6 +101,8 @@ import {
   makeHeldSelector,
   optionsOf,
   selectorBoxStyles,
+  type SelectorEvent,
+  SelectorEvents,
   selectorHighlight,
   selectorIndicator,
   type SelectorListed,
@@ -101,6 +115,7 @@ import {
   selectorSurfaceStyles,
 } from "./selectorParts.ts";
 import { Spinner } from "./Spinner.ts";
+import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
 export type SelectorSize = "sm" | "md" | "lg";
 export type SelectorVariant = "input" | "secondary" | "ghost";
@@ -383,6 +398,10 @@ export interface SelectorTriggerParts {
 
 /** The props that draw the field, with Astryx's names and values. */
 export interface SelectorLookProps<M> extends FieldLookProps {
+  /** Auto opens a sheet on compact touch screens. The default is popover. */
+  readonly presentation?: Presentation | undefined;
+  /** Use the browser select on touch devices or on every device. A custom trigger takes precedence. */
+  readonly nativePicker?: NativePicker | undefined;
   readonly labelTooltip?: string | undefined;
   readonly disabledMessage?: string | undefined;
 
@@ -480,10 +499,6 @@ export const SelectorOmittedProps = {
   htmlName: { rule: "kit-owns-it", reason: "The kit's `props.name`." },
   ref: sharedOmissions.ref,
   placement: { rule: "kit-owns-it", reason: "The kit's `props.side`." },
-  presentation: {
-    rule: "out-of-scope",
-    reason: "The bottom sheet; the kit's popup is the one presentation.",
-  },
   onClick: {
     rule: "kit-owns-it",
     reason: "The kit's trigger handles the press; the caller has `Picked`.",
@@ -692,7 +707,7 @@ const popupLayer = <M>(
 };
 
 const triggerWithFieldState = (
-  parts: HeldSelectorParts,
+  trigger: HeldSelectorParts["trigger"],
   state: {
     readonly label: string;
     readonly isLoading: boolean;
@@ -700,9 +715,9 @@ const triggerWithFieldState = (
   },
 ): HeldSelectorParts["trigger"] =>
   View.wrapPart(
-    parts.trigger,
+    trigger,
     <B extends View.PartTarget<"button">>(element: B): ReturnType<B["attr"]> =>
-      (parts.trigger(element) as unknown as ElementOf<never, "button">).forward(
+      (trigger(element) as unknown as ElementOf<never, "button">).forward(
         (node) =>
           node.attrs({
             "aria-label":
@@ -841,7 +856,11 @@ const box = <M>(
  * select keeps whether it is open, so a view that draws several gives each a
  * `key`.
  */
-export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
+const anchoredSelector = <M>(
+  h: Html.H<M>,
+  options: SelectorOptions<M>,
+  tracksPresentation?: boolean,
+) => {
   const { renderTrigger, inputGroup: group } = options;
   const size = options.size ?? group?.size ?? "md";
   const { invalid, items, placeholder: _placeholder, ...props } = options.props;
@@ -871,6 +890,7 @@ export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
       disabled: props.disabled === true || group?.isDisabled === true,
       required: props.required ?? isRequired,
       hasSearch: options.hasSearch === true,
+      tracksPresentation,
       hasClear: options.hasClear === true,
       isDefaultOpen: options.isDefaultOpen === true,
     },
@@ -909,7 +929,7 @@ export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
             renderTrigger({
               open: parts.open,
               selected: picked,
-              trigger: triggerWithFieldState(parts, {
+              trigger: triggerWithFieldState(parts.trigger, {
                 label: options.label,
                 isLoading: options.isLoading === true,
                 isInvalid: invalid === true,
@@ -918,4 +938,400 @@ export const Selector = <M>(h: Html.H<M>, options: SelectorOptions<M>) => {
             popupLayer(h, options, parts, byValue, size, options.label),
           ),
   });
+};
+
+const SheetMessage = UiSchema.TaggedEnum({
+  Opened: {},
+  Closed: {},
+  Picked: { value: Schema.NullOr(Schema.String) },
+  Searched: { event: SelectorEvents.cases.RequestedInputValue },
+  FocusedFormControl: {},
+  Cleared: {},
+  Autofilled: { value: Schema.String },
+});
+
+const SheetTrigger = Html.ref("AstryxSelectorSheet.trigger", "button");
+
+const SelectorSheet = Html.component({
+  name: "AstryxSelectorSheet",
+  props: Schema.Struct({
+    initiallyOpen: Schema.Boolean,
+    search: Schema.optional(
+      Schema.Struct({
+        ...selectorPropsFields,
+        items: Schema.Array(KitCombobox.ComboboxItem),
+        placeholder: KitSelect.SelectProps.fields.placeholder,
+      }),
+    ),
+  }),
+  model: Schema.Boolean,
+  message: SheetMessage,
+  reads: { presentation: { provider: PresentationKey, optional: true } },
+  events: SelectorEvents,
+  restore: false,
+}).make({
+  init: ({ props }) => props.initiallyOpen,
+  update: {
+    Opened: ($) =>
+      $.set(true)
+        .send(PresentationKey, presentationOpenChanged(true))
+        .emit(SelectorEvents.ChangedOpen({ open: true })),
+    Closed: ($) =>
+      $.set(false)
+        .send(PresentationKey, presentationOpenChanged(false))
+        .emit(SelectorEvents.ChangedOpen({ open: false })),
+    Picked: ($, { value }) =>
+      $.set(false)
+        .send(PresentationKey, presentationOpenChanged(false))
+        .emit(SelectorEvents.Picked({ value, reason: "item-press" }))
+        .emit(SelectorEvents.ChangedOpen({ open: false })),
+    Searched: ($, { event }) => $.emit(event),
+    Cleared: ($) =>
+      $.emit(SelectorEvents.Picked({ value: null, reason: "none" })).run(
+        HtmlCommand.Focus.make({ ref: SheetTrigger }).pipe(Command.asNoop),
+      ),
+    FocusedFormControl: ($) =>
+      $.run(HtmlCommand.Focus.make({ ref: SheetTrigger }).pipe(Command.asNoop)),
+    Autofilled: ($, { value }) =>
+      $.emit(
+        SelectorEvents.Picked({
+          value: value === "" ? null : value,
+          reason: "none",
+        }),
+      ),
+  },
+  parts: (p, open) =>
+    p.child(KitDrawer.Drawer, {
+      props: { open, swipeDirection: "down", virtualKeyboard: true },
+      onEmit: {
+        RequestedOpen: () => SheetMessage.Opened(),
+        RequestedClose: () => SheetMessage.Closed(),
+        Settled: () => undefined,
+        Snapped: () => undefined,
+      },
+      parts: (sheet) => {
+        const own = {
+          open,
+          sheet,
+          trigger: p.part(sheet.trigger, (b) => b.ref(SheetTrigger)),
+          clear: p.part("button", (b) => b.on("click", SheetMessage.Cleared())),
+          formControl: p.part("input", (b) =>
+            b
+              .on("focus", SheetMessage.FocusedFormControl())
+              .on("change", ({ value }) => SheetMessage.Autofilled({ value })),
+          ),
+          pick: p.part("button", (b, value: string) =>
+            b.on("click", SheetMessage.Picked({ value })),
+          ),
+        };
+        return p.props.search === undefined
+          ? { ...own, search: undefined }
+          : p.child(HeldSelector, {
+              props: {
+                ...p.props.search,
+                name: undefined,
+                hasSearch: true,
+                hasClear: false,
+                inline: true,
+                isDefaultOpen: false,
+              },
+              onEmit: {
+                Picked: ({ value }) =>
+                  typeof value === "string"
+                    ? SheetMessage.Picked({ value })
+                    : undefined,
+                RequestedInputValue: (event) =>
+                  SheetMessage.Searched({ event }),
+                ChangedOpen: () => undefined,
+                PressedAction: () => undefined,
+              },
+              parts: (search) => ({ ...own, search }),
+            });
+      },
+    }),
+});
+
+const selectorEvent = <M>(
+  options: SelectorOptions<M>,
+  event: SelectorEvent,
+) => {
+  const emit = options.onEmit;
+  if (typeof emit === "function") return emit(event);
+  switch (event._tag) {
+    case "Picked": {
+      return emit?.Picked(event);
+    }
+    case "ChangedOpen": {
+      return emit?.ChangedOpen?.(event);
+    }
+    case "RequestedInputValue": {
+      return emit?.RequestedInputValue?.(event);
+    }
+  }
+};
+
+const alternateSelector = <M>(
+  h: Html.H<M>,
+  options: SelectorOptions<M>,
+  native: boolean,
+) => {
+  const { props, inputGroup } = options;
+  const size = options.size ?? inputGroup?.size ?? "md";
+  const items = optionsOf(props.items);
+  const byValue = new Map(items.map((item) => [item.value, item]));
+  const value = typeof props.value === "string" ? props.value : null;
+  const selected = value === null ? undefined : byValue.get(value);
+  const disabled = props.disabled === true || inputGroup?.isDisabled === true;
+  const required = props.required ?? resolveOptionality(options).isRequired;
+  const controlStyles = [
+    wrapperStyles.base,
+    styles.box,
+    sizeStyles[size],
+    options.controlXstyle,
+  ];
+  const renderField = (control: (field: FieldControl) => View.Input<M>) =>
+    TextField(h, {
+      id: "selector",
+      key: options.key,
+      look: options,
+      props: { disabled, invalid: props.invalid },
+      error: options.error,
+      inputGroup,
+      label: native ? undefined : elementOf(h, "div"),
+      control,
+    });
+
+  if (native) {
+    return renderField((field) =>
+      withStyleX(field.control(elementOf(h, "select")), controlStyles)
+        .attrs({
+          "aria-label": field.name ?? options.label,
+          "aria-describedby": field.describedBy,
+          name: props.name,
+          form: props.form,
+          autocomplete: props.autoComplete,
+          disabled: disabled ? "" : undefined,
+          required: required ? "" : undefined,
+        })
+        .on("change", ({ value: picked }) =>
+          selectorEvent(
+            options,
+            SelectorEvents.Picked({
+              value: picked === "" && !byValue.has("") ? null : picked,
+              reason: "item-press",
+            }),
+          ),
+        )
+        .children(
+          !byValue.has("") &&
+            elementOf(h, "option")
+              .attrs({
+                value: "",
+                disabled: required ? "" : undefined,
+              })
+              .selected(selected === undefined)
+              .children(placeholderOf(options)),
+          items.map((item) =>
+            elementOf(h, "option")
+              .key(item.value)
+              .attrs({
+                value: item.value,
+                disabled: item.disabled === true ? "" : undefined,
+              })
+              .selected(item.value === (selected?.value ?? ""))
+              .children(item.label ?? item.value),
+          ),
+        ),
+    );
+  }
+
+  return SelectorSheet(h, {
+    key: options.key,
+    props: {
+      initiallyOpen:
+        options.isDefaultOpen === true && !disabled && props.readOnly !== true,
+      search: options.hasSearch
+        ? {
+            ...props,
+            items: kitItemsOf(props.items),
+            placeholder: placeholderOf(options),
+          }
+        : undefined,
+    },
+    onEmit: (event) => selectorEvent(options, event),
+    view: (state) =>
+      renderField((field) => [
+        (props.name !== undefined ||
+          required ||
+          props.autoComplete !== undefined) &&
+          withStyleX(
+            state.formControl(h.input),
+            visuallyHiddenStyles.visuallyHidden,
+          )
+            .attrs({
+              type: "text",
+              name: props.name,
+              form: props.form,
+              autocomplete: props.autoComplete,
+              required: required ? "" : undefined,
+              tabindex: "-1",
+              "aria-hidden": "true",
+            })
+            .value(value ?? "")
+            .disabled(disabled),
+        bottomSheetView(
+          h,
+          {
+            label: options.label,
+            height: options.hasSearch ? "capped" : "hug",
+            props: { open: state.open },
+          },
+          state.sheet,
+          () => {
+            const parts = state.search;
+            if (parts !== undefined) {
+              return selectorSearchPanel(h, parts, {
+                name: "selector",
+                placeholder: options.searchPlaceholder,
+                isLoading: options.isLoading === true,
+                rowXstyle: false,
+                list: parts
+                  .list(elementOf(h, "div").attr("aria-label", options.label))
+                  .children(
+                    selectorRows(h, parts, {
+                      name: "selector",
+                      listed: props.items,
+                      row: (item) =>
+                        optionRow(
+                          h,
+                          options,
+                          parts,
+                          size,
+                          byValue.get(item.value) ?? item,
+                        ),
+                      emptyText: options.emptyText ?? "No options",
+                      emptySearchText:
+                        options.emptySearchText ?? "No results found",
+                      isLoading: options.isLoading === true,
+                    }),
+                  ),
+              });
+            }
+            return items.length === 0
+              ? (options.emptyText ?? "No options")
+              : items.map((item) =>
+                  withStyleX(
+                    state.pick(
+                      elementOf(h, "button").attrs({
+                        type: "button",
+                        disabled:
+                          props.readOnly === true || item.disabled === true
+                            ? ""
+                            : undefined,
+                        "aria-pressed": value === item.value ? "true" : "false",
+                      }),
+                      item.value,
+                    ),
+                    [
+                      styles.item,
+                      itemSizeStyles[size],
+                      value === item.value && styles.itemSelected,
+                    ],
+                  )
+                    .key(item.value)
+                    .children(
+                      options.renderOption?.(item) ??
+                        SelectorOption(h, {
+                          label: item.label,
+                          description: item.description,
+                          icon: item.icon,
+                        }),
+                    ),
+                );
+          },
+          () =>
+            options.renderTrigger
+              ? options.renderTrigger({
+                  open: state.open,
+                  selected,
+                  trigger: triggerWithFieldState(
+                    View.wrapPart(
+                      state.trigger,
+                      <B extends View.PartTarget<"button">>(element: B) =>
+                        sheetButtonTrigger(
+                          state.trigger,
+                          disabled || options.isLoading === true,
+                        )({ element }),
+                    ),
+                    {
+                      label: options.label,
+                      isLoading: options.isLoading === true,
+                      isInvalid: props.invalid === true,
+                    },
+                  ),
+                })
+              : withStyleX(
+                  state.trigger(
+                    field.member(
+                      elementOf(h, "button").attrs({
+                        "aria-label": field.name ?? options.label,
+                        "aria-describedby": field.describedBy,
+                        disabled: disabled ? "" : undefined,
+                      }),
+                    ),
+                  ),
+                  controlStyles,
+                ).children(
+                  (selected && options.renderValue?.(selected)) ??
+                    selected?.label ??
+                    placeholderOf(options),
+                  selectorIndicator(h, {
+                    name: "selector",
+                    status: field.isAttached ? field.status : undefined,
+                    isReadOnly: props.readOnly === true,
+                    isOpen: state.open,
+                  }),
+                ),
+        ),
+        options.renderTrigger === undefined &&
+          options.hasClear === true &&
+          value !== null &&
+          !disabled &&
+          clearButton(h, `Clear ${options.label}`, state.clear(h.button)),
+      ]),
+  });
+};
+
+export const Selector = <M>(
+  h: Html.H<M>,
+  options: SelectorOptions<M>,
+): View.Content<M> => {
+  const nativePicker =
+    options.renderTrigger === undefined ? options.nativePicker : undefined;
+  const presentation = options.presentation ?? "popover";
+  if (
+    options.props.readOnly === true ||
+    (presentation === "popover" &&
+      (nativePicker === undefined || nativePicker === "never"))
+  ) {
+    return anchoredSelector(h, options);
+  }
+  return popupPresentation<M, never>(
+    h,
+    options.key,
+    {
+      presentation,
+      nativePicker,
+      initiallyOpen:
+        options.isDefaultOpen === true &&
+        options.props.disabled !== true &&
+        options.inputGroup?.isDisabled !== true,
+    },
+    (surface, isDefaultOpen) => {
+      const current = { ...options, isDefaultOpen };
+      return surface === "popover"
+        ? anchoredSelector(h, current, true)
+        : alternateSelector(h, current, surface === "native");
+    },
+  );
 };

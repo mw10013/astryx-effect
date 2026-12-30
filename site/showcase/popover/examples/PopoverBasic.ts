@@ -21,6 +21,7 @@ export const PopoverBasic = Html.component({
   },
   view: (h, model) =>
     Popover(h, {
+      presentation: "auto",
       label: "Prompt library",
       content: "Saved prompts show here.",
       props: { open: model.open },

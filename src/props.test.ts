@@ -37,6 +37,8 @@ const toolbarDimensions = [
   "paddingInlineEnd",
 ] as const;
 
+const PRESENTATIONS = "'auto' | 'popover' | 'sheet'";
+
 /**
  * Each port, its file, its props' type arguments (every tag its `as` takes,
  * or any message), props the port takes that the CLI leaves unlisted, and
@@ -534,10 +536,13 @@ const PORTS = [
     file: "Selector.ts",
     lookProps: "SelectorLookProps",
     args: "unknown",
-    unlisted: ["formLayout"],
+    unlisted: ["formLayout", "nativePicker"],
     // Astryx's `tooltip` hides the status message behind hover and focus;
     // left out on purpose (#146).
-    narrowed: { statusVariant: "'attached' | 'detached'" },
+    narrowed: {
+      presentation: PRESENTATIONS,
+      statusVariant: "'attached' | 'detached'",
+    },
   },
   {
     name: "SelectorOption",
@@ -571,6 +576,7 @@ const PORTS = [
     lookProps: "DropdownMenuLookProps",
     args: "unknown",
     unlisted: ["element", "filterField", "footerItems"],
+    narrowed: { presentation: PRESENTATIONS },
   },
   // A row names its kit item by `value`, which holds the label and state.
   {
@@ -599,6 +605,7 @@ const PORTS = [
     name: "DropdownMenuSubMenu",
     file: "menuRows.ts",
     lookProps: "DropdownMenuSubMenuData",
+    narrowed: { presentation: PRESENTATIONS },
     args: "unknown",
     unlisted: [
       "type",
@@ -663,6 +670,7 @@ const PORTS = [
     file: "Popover.ts",
     lookProps: "PopoverLookProps",
     args: "unknown",
+    narrowed: { presentation: PRESENTATIONS },
   },
   {
     name: "HoverCard",

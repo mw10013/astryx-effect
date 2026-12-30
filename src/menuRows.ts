@@ -42,6 +42,7 @@ import * as KitMenu from "effect/ui/kit/Menu";
 import type * as View from "effect/ui/View";
 
 import { CheckboxIndicator } from "./CheckboxInput.ts";
+import { drawerDropdown } from "./DropdownMenu.ts";
 import type { Glyph } from "./glyph.ts";
 import { Icon } from "./Icon.ts";
 import type { IconName, NamespacedIconName } from "./icons.ts";
@@ -67,6 +68,7 @@ import {
   type MenuPanelProps,
 } from "./menuPanel.ts";
 import { popoverPositionerStyles } from "./Popover.ts";
+import type { Presentation } from "./popupPresentation.ts";
 import { RadioIndicator } from "./RadioList.ts";
 import { scopeOf } from "./scope.ts";
 import { Spinner } from "./Spinner.ts";
@@ -142,10 +144,6 @@ export const DropdownMenuSubMenuOmittedProps = {
   },
   delay: { rule: "kit-owns-it", reason: "The kit's `props.delay`." },
   hideDelay: { rule: "kit-owns-it", reason: "The kit's `props.closeDelay`." },
-  presentation: {
-    rule: "out-of-scope",
-    reason: "The drill-in; the kit's flyout is the one presentation.",
-  },
   ref: { rule: "react-runtime", reason: "A React ref." },
 } satisfies OmittedProps;
 
@@ -216,6 +214,8 @@ export interface DropdownMenuSubMenuData<M = never>
       "props" | "onEmit"
     > {
   readonly type: "submenu";
+  /** Opens beside the row or shows the submenu in a sheet. Auto follows the parent. */
+  readonly presentation?: Presentation | undefined;
   /** The rows in order, with dividers; every kit item in order when left out. */
   readonly items?: readonly DropdownMenuOption<M>[] | undefined;
   /** The submenu's least width, `160px` by default. Numbers are pixels. */
@@ -449,7 +449,7 @@ const dividerStyles = stylex.create({
 });
 
 /** The row's icon, label, description and end content, in Item's cells. */
-const rowContent = <M>(
+export const rowContent = <M>(
   h: Html.H<M>,
   item: KitMenu.MenuItem,
   data: DropdownMenuItemData<M>,
@@ -557,7 +557,7 @@ const choiceRow = <M>(
   );
 };
 
-const actionLook = <B extends Styled<B>>(
+export const actionLook = <B extends Styled<B>>(
   element: B,
   size: MenuSize,
   state: {
@@ -642,6 +642,7 @@ const submenuRow = <M>(
       ...menuPanelProps(data.props, data),
       collisionPadding: layerGutter(scopeOf(h), data.props.collisionPadding),
       parentItem: item.value,
+      ...(data.presentation === "sheet" && { openOnHover: false }),
     },
     onEmit: data.onEmit,
     view: (submenu) => {
@@ -705,34 +706,46 @@ const submenuRow = <M>(
           VisuallyHidden(h, { as: "div" })
             .attr("role", "status")
             .children(data.hasSpinner && "Loading"),
-        submenu
-          .positioner(
-            withStyleX(elementOf(h, "div"), [
-              layerTextReset.reset,
-              popoverPositionerStyles.base,
-              data.menuWidth === undefined
-                ? submenuStyles.popover
-                : submenuStyles.popoverCustomWidth(cssSize(data.menuWidth)),
-            ]),
-          )
-          .children(
-            hasMenuPanel(data)
-              ? withStyleX(surface, surfaceLook).children(
-                  menuPanel(h, submenu, data, {
-                    list: elementOf<M, "div">(h, "div").attr(
-                      "data-testid",
-                      data.menuDataTestId,
-                    ),
-                    listXstyle: submenuStyles.menu,
-                    rows,
-                    pinned,
-                  }),
-                )
-              : submenu
-                  .popup(withStyleX(surface, [submenuStyles.menu, surfaceLook]))
-                  .attr("data-testid", data.menuDataTestId)
-                  .children(rows),
-          ),
+        data.presentation === "sheet"
+          ? drawerDropdown(
+              h,
+              {
+                ...data,
+                button: { label: item.label },
+                renderTrigger: () => null,
+              },
+              size,
+            )
+          : submenu
+              .positioner(
+                withStyleX(elementOf(h, "div"), [
+                  layerTextReset.reset,
+                  popoverPositionerStyles.base,
+                  data.menuWidth === undefined
+                    ? submenuStyles.popover
+                    : submenuStyles.popoverCustomWidth(cssSize(data.menuWidth)),
+                ]),
+              )
+              .children(
+                hasMenuPanel(data)
+                  ? withStyleX(surface, surfaceLook).children(
+                      menuPanel(h, submenu, data, {
+                        list: elementOf<M, "div">(h, "div").attr(
+                          "data-testid",
+                          data.menuDataTestId,
+                        ),
+                        listXstyle: submenuStyles.menu,
+                        rows,
+                        pinned,
+                      }),
+                    )
+                  : submenu
+                      .popup(
+                        withStyleX(surface, [submenuStyles.menu, surfaceLook]),
+                      )
+                      .attr("data-testid", data.menuDataTestId)
+                      .children(rows),
+              ),
       );
     },
   });

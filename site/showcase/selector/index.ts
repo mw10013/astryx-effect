@@ -6,6 +6,13 @@ export const showcase: ShowcasePage = {
     "A labelled select that opens a list of options and sends the one picked.",
   examples: [
     {
+      id: "native",
+      title: "Native picker",
+      description:
+        "Touch devices use their built-in picker for this form field.",
+      file: "SelectorNative",
+    },
+    {
       id: "theme",
       title: "Pick",
       description:

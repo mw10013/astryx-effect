@@ -9,9 +9,9 @@
  * `key`, `props` and `onEmit`. `button` draws the built-in `Button` trigger,
  * or `renderTrigger` one of the caller's own, and `items` lays the rows out,
  * each naming a kit item by its `value`; a `submenu` row opens a menu of its
- * own beside it.
+ * own beside it, or replaces the action list in a bottom sheet.
  *
- * Left out: the bottom sheet; the press model where a held finger drives the
+ * Left out: the press model where a held finger drives the
  * highlight.
  */
 
@@ -24,11 +24,17 @@ import {
   spacingVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
+import * as Schema from "effect/Schema";
 import type * as Types from "effect/Types";
-import type * as Html from "effect/ui/html/Html";
+import * as Command from "effect/ui/Command";
+import * as Html from "effect/ui/html/Html";
+import * as HtmlCommand from "effect/ui/html/HtmlCommand";
+import * as KitDrawer from "effect/ui/kit/Drawer";
 import * as KitMenu from "effect/ui/kit/Menu";
+import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
+import { bottomSheetView, sheetButtonTrigger } from "./BottomSheet.ts";
 import { Button, type ButtonLookProps } from "./Button.ts";
 import { Icon } from "./Icon.ts";
 import {
@@ -37,10 +43,12 @@ import {
   elementOf,
   layerGutter,
   type OmittedProps,
+  relFor,
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
 import { layerViewportInset } from "./layerViewportInset.stylex.ts";
+import { LOCALE } from "./locale.ts";
 import {
   hasMenuPanel,
   menuPanel,
@@ -48,15 +56,19 @@ import {
   type MenuPanelProps,
 } from "./menuPanel.ts";
 import {
+  actionLook,
   type DropdownMenuOption,
+  type DropdownMenuSubMenuData,
   menuPanelRows,
   type MenuSize,
+  rowContent,
 } from "./menuRows.ts";
 import {
   POPOVER_ENTRANCE,
   popoverPositionerStyles,
   popoverStyles,
 } from "./Popover.ts";
+import { popupPresentation, type Presentation } from "./popupPresentation.ts";
 import { scopeOf } from "./scope.ts";
 
 export type {
@@ -154,6 +166,8 @@ export interface DropdownMenuLookProps<M, R = never> extends MenuPanelProps<
   M,
   R
 > {
+  /** Auto opens a sheet on compact touch screens. The default is popover. */
+  readonly presentation?: Presentation | undefined;
   /** The built-in trigger; a `Button` labelled "Menu" when left out. */
   readonly button?: DropdownMenuButton<M> | undefined;
   /**
@@ -192,10 +206,6 @@ export type DropdownMenuProps<M, R = never> = DropdownMenuLookProps<M, R> &
   >;
 
 export const DropdownMenuOmittedProps = {
-  presentation: {
-    rule: "out-of-scope",
-    reason: "The bottom sheet; the kit's popup is the one presentation.",
-  },
   isMenuOpen: { rule: "kit-owns-it", reason: "The kit's `props.open`." },
   onOpenChange: {
     rule: "kit-owns-it",
@@ -260,7 +270,7 @@ export const DropdownMenu = <M, R = never>(
  * `DropdownMenu` with its rows at `size`, for a port whose menu takes a size,
  * such as `BreadcrumbItem`'s `menuSize` or a `Menubar`.
  */
-export const dropdownMenuOfSize = <M, R = never>(
+const anchoredDropdown = <M, R = never>(
   h: Html.H<M>,
   props: DropdownMenuProps<M, R>,
   size: MenuSize,
@@ -332,3 +342,518 @@ export const dropdownMenuOfSize = <M, R = never>(
       );
     },
   });
+
+const MenuSheetMessage = UiSchema.TaggedEnum({
+  Opened: { triggerId: Schema.NullOr(Schema.String) },
+  Closed: { reason: KitDrawer.DrawerDismissReason },
+  Settled: { open: Schema.Boolean },
+  Entered: { value: Schema.String },
+  Back: {},
+  SubmenusChanged: { previous: Schema.Array(Schema.Array(Schema.String)) },
+  ClosedRoot: {},
+  Queried: { query: Schema.String },
+  Picked: {
+    value: Schema.String,
+    checked: Schema.optional(Schema.Boolean),
+    close: Schema.Boolean,
+  },
+});
+const MenuSheetEvents = UiSchema.TaggedEnum({
+  MenuEvent: { event: KitMenu.MenuEvents, path: Schema.Array(Schema.String) },
+});
+const PageFocus = Html.ref("DropdownMenu.sheetPage", "button");
+
+const openPath = (
+  path: readonly string[],
+  open: readonly (readonly string[])[],
+) =>
+  path.slice(
+    0,
+    path.findLastIndex((_, index) =>
+      open.some(
+        (candidate) =>
+          candidate.length === index + 1 &&
+          candidate.every((value, part) => value === path[part]),
+      ),
+    ) + 1,
+  );
+
+const pageEvent = (path: readonly string[], event: KitMenu.MenuEvents) =>
+  MenuSheetEvents.MenuEvent({ path, event });
+
+const backEvent = (path: readonly string[], reason: KitMenu.MenuChangeReason) =>
+  pageEvent(path, KitMenu.MenuEvents.RequestedClose({ reason }));
+
+const DrawerMenu = Html.component({
+  name: "AstryxDrawerMenu",
+  props: Schema.Struct({
+    ...KitDrawer.DrawerProps.fields,
+    openSubmenus: Schema.Array(Schema.Array(Schema.String)),
+  }),
+  model: Schema.Struct({
+    path: Schema.Array(Schema.String),
+    focus: Schema.NullOr(Schema.String),
+  }),
+  message: MenuSheetMessage,
+  events: MenuSheetEvents,
+  restore: false,
+}).make({
+  init: () => ({ path: [], focus: null }),
+  onPropsChange: (props, previous) =>
+    !props.open && previous.open
+      ? MenuSheetMessage.ClosedRoot()
+      : MenuSheetMessage.SubmenusChanged({ previous: previous.openSubmenus }),
+  update: {
+    Opened: ($, { triggerId }) =>
+      $.set({ path: [], focus: null }).emit(
+        MenuSheetEvents.MenuEvent({
+          path: [],
+          event: KitMenu.MenuEvents.RequestedOpen({
+            triggerId,
+            reason: "trigger-press",
+          }),
+        }),
+      ),
+    Closed: ($, { reason }) => {
+      const path = openPath($.model.path, $.props.openSubmenus);
+      if (reason === "escape-key" && path.length > 0) {
+        return $.emit(backEvent(path, reason));
+      }
+      return $.emit(
+        MenuSheetEvents.MenuEvent({
+          path: [],
+          event: KitMenu.MenuEvents.RequestedClose({
+            reason:
+              reason === "swipe" ||
+              reason === "close-watcher" ||
+              reason === "close-press"
+                ? "none"
+                : reason,
+          }),
+        }),
+      );
+    },
+    Settled: ($, { open }) =>
+      $.emit(
+        MenuSheetEvents.MenuEvent({
+          path: [],
+          event: KitMenu.MenuEvents.Settled({ open }),
+        }),
+      ),
+    Entered: ($, { value }) => {
+      const path = [...openPath($.model.path, $.props.openSubmenus), value];
+      const step = $.set({ path, focus: null }).emit(
+        pageEvent(
+          path,
+          KitMenu.MenuEvents.RequestedOpen({
+            reason: "trigger-press",
+            triggerId: null,
+          }),
+        ),
+      );
+      return openPath(path, $.props.openSubmenus).length === path.length
+        ? step.run(
+            HtmlCommand.Focus.make({ ref: PageFocus }).pipe(Command.asNoop),
+          )
+        : step;
+    },
+    Back: ($) =>
+      $.emit(backEvent(openPath($.model.path, $.props.openSubmenus), "none")),
+    SubmenusChanged: ($, { previous }) => {
+      const before = openPath($.model.path, previous);
+      const path = openPath($.model.path, $.props.openSubmenus);
+      if (path.length === before.length) return $.model;
+      return $.set({
+        path,
+        focus:
+          before.length > path.length ? (before[path.length] ?? null) : null,
+      }).run(HtmlCommand.Focus.make({ ref: PageFocus }).pipe(Command.asNoop));
+    },
+    ClosedRoot: ($) => $.set({ path: [], focus: null }),
+    Queried: ($, { query }) =>
+      $.emit(
+        MenuSheetEvents.MenuEvent({
+          path: openPath($.model.path, $.props.openSubmenus),
+          event: KitMenu.MenuEvents.RequestedQuery({
+            query,
+            reason: "input-change",
+          }),
+        }),
+      ),
+    Picked: ($, { value, checked, close }) => {
+      const path = openPath($.model.path, $.props.openSubmenus);
+      const picked = $.emit(
+        pageEvent(path, KitMenu.MenuEvents.Picked({ value, checked })),
+      );
+      if (!close) return picked;
+      let step = picked;
+      for (let depth = path.length; depth >= 0; depth--) {
+        step = step.emit(backEvent(path.slice(0, depth), "item-press"));
+      }
+      return step;
+    },
+  },
+  parts: (p, model) =>
+    p.child(KitDrawer.Drawer, {
+      props: p.props,
+      onEmit: {
+        RequestedOpen: ({ triggerId }) =>
+          MenuSheetMessage.Opened({ triggerId }),
+        RequestedClose: ({ reason }) => MenuSheetMessage.Closed({ reason }),
+        Settled: ({ open }) => MenuSheetMessage.Settled({ open }),
+        Snapped: () => undefined,
+      },
+      parts: (sheet) => ({
+        sheet,
+        path: openPath(model.path, p.props.openSubmenus),
+        back: p.part("button", (b) =>
+          (model.focus === null ? b.ref(PageFocus) : b).on(
+            "click",
+            MenuSheetMessage.Back(),
+          ),
+        ),
+        drill: p.part("button", (b, value: string) =>
+          (model.focus === value ? b.ref(PageFocus) : b).on(
+            "click",
+            MenuSheetMessage.Entered({ value }),
+          ),
+        ),
+        filter: p.part("input", (b) =>
+          b.on("input", ({ value }) =>
+            MenuSheetMessage.Queried({ query: value }),
+          ),
+        ),
+        choice: p.part(
+          "input",
+          (b, value: string, checked: boolean, close: boolean) =>
+            b.on("change", MenuSheetMessage.Picked({ value, checked, close })),
+        ),
+        id: p.id("choice"),
+        pick: p.part(
+          ["button", "a"],
+          (b, value: string, checked: boolean | undefined, close: boolean) =>
+            b.on("click", MenuSheetMessage.Picked({ value, checked, close })),
+        ),
+      }),
+    }),
+});
+
+const subMenuAt = <M>(
+  options: DropdownMenuProps<M, unknown>,
+  path: readonly string[],
+) => {
+  const find = (
+    rows: readonly DropdownMenuOption<M>[],
+    value: string,
+  ): DropdownMenuSubMenuData<M> | undefined => {
+    for (const row of rows) {
+      if (!("type" in row)) continue;
+      if (row.type === "submenu" && row.value === value) return row;
+      if (row.type === "group") {
+        const child = find(row.items, value);
+        if (child !== undefined) return child;
+      }
+    }
+  };
+  let child: ReturnType<typeof find>;
+  let rows = [...(options.items ?? []), ...(options.footerItems ?? [])];
+  for (const value of path) {
+    child = find(rows, value);
+    if (child === undefined) return;
+    rows = [...(child.items ?? []), ...(child.footerItems ?? [])];
+  }
+  return child;
+};
+
+const openSubmenus = <M>(
+  rows: readonly DropdownMenuOption<M>[],
+  prefix: readonly string[] = [],
+): readonly (readonly string[])[] =>
+  rows.flatMap((row) => {
+    if (!("type" in row)) return [];
+    if (row.type === "group") return openSubmenus(row.items, prefix);
+    if (row.type !== "submenu" || !row.props.open) return [];
+    const path = [...prefix, row.value];
+    return [
+      path,
+      ...openSubmenus([...(row.items ?? []), ...(row.footerItems ?? [])], path),
+    ];
+  });
+
+export const drawerDropdown = <M, R>(
+  h: Html.H<M>,
+  options: DropdownMenuProps<M, R>,
+  size: MenuSize,
+): View.Child<M, Types.NoInfer<R>> => {
+  const drawerProps = {
+    open: options.props.open,
+    triggerId: options.props.triggerId,
+    swipeDirection: "down" as const,
+    virtualKeyboard: true,
+  };
+  const label = options.button?.label ?? "Menu";
+  return DrawerMenu<M, R>(h, {
+    key: options.key,
+    props: {
+      ...drawerProps,
+      openSubmenus: openSubmenus([
+        ...(options.items ?? []),
+        ...(options.footerItems ?? []),
+      ]),
+    },
+    onEmit: ({ event, path }) => {
+      const emit = (subMenuAt(options, path) ?? options).onEmit;
+      if (typeof emit === "function") return emit(event);
+      switch (event._tag) {
+        case "RequestedOpen": {
+          return emit?.RequestedOpen(event);
+        }
+        case "RequestedClose": {
+          return emit?.RequestedClose(event);
+        }
+        case "Picked": {
+          return emit?.Picked(event);
+        }
+        case "Highlighted": {
+          return emit?.Highlighted(event);
+        }
+        case "RequestedQuery": {
+          return emit?.RequestedQuery(event);
+        }
+        case "Settled": {
+          return emit?.Settled(event);
+        }
+      }
+    },
+    view: ({ sheet, path, back, drill, pick, filter, choice, id }) => {
+      const page = subMenuAt(options, path) ?? options;
+      const query = page.filterField?.query ?? page.props.query ?? "";
+      const mode =
+        page.props.filter === null ? null : (page.props.filter ?? "contains");
+      const matches =
+        mode === null || query === ""
+          ? page.props.items
+          : page.props.items.filter((item) =>
+              KitMenu.menuFilter({ locale: page.props.locale ?? LOCALE })[mode](
+                item.label,
+                query,
+              ),
+            );
+      const list = new Map(matches.map((item) => [item.value, item]));
+      const rows = (
+        items: readonly DropdownMenuOption<M>[],
+        prefix: string,
+        radioName?: string,
+      ): View.Children<M, never> =>
+        items.map((row, index) => {
+          const key = `${prefix}:${String(index)}`;
+          if ("type" in row) {
+            switch (row.type) {
+              case "divider": {
+                return h.hr.key(key);
+              }
+              case "content": {
+                return elementOf(h, "div").key(key).children(row.content);
+              }
+              case "group": {
+                const children = rows(row.items, key);
+                return children.some(Boolean)
+                  ? elementOf(h, "div").key(key).children(row.title, children)
+                  : null;
+              }
+              case "radio-group": {
+                const children = rows(row.items, key, `${id}-${key}`);
+                return children.some(Boolean)
+                  ? elementOf(h, "div")
+                      .key(key)
+                      .attrs({
+                        role: "group",
+                        "aria-label": row.label,
+                      })
+                      .children(children)
+                  : null;
+              }
+              case "checkbox":
+              case "submenu": {
+                break;
+              }
+            }
+          }
+          const item = list.get(row.value);
+          if (item === undefined) return null;
+          const isDisabled =
+            item.disabled === true ||
+            page.props.disabled === true ||
+            ("type" in row &&
+              row.type === "submenu" &&
+              row.props.disabled === true);
+          const hasLink = "href" in row && row.href !== undefined;
+          const look = {
+            isDisabled,
+            isLink: hasLink,
+            isDestructive: "variant" in row && row.variant === "destructive",
+            xstyle: row.xstyle,
+          };
+          const button = actionLook(
+            elementOf(h, "button").attr("type", "button").disabled(isDisabled),
+            size,
+            look,
+          );
+          if ("type" in row && row.type === "submenu") {
+            if (row.presentation === "popover") {
+              return anchoredDropdown(
+                h,
+                {
+                  ...row,
+                  key: item.value,
+                  hasChevron: false,
+                  props: {
+                    ...row.props,
+                    disabled: isDisabled || row.props.disabled === true,
+                  },
+                  renderTrigger: ({ trigger }) =>
+                    trigger({ element: button }).children(
+                      rowContent(h, item, {
+                        ...row,
+                        endContent: Icon(h, {
+                          icon: "chevronRight",
+                          size: "sm",
+                        }),
+                      }),
+                    ),
+                },
+                size,
+              );
+            }
+            return drill(button, item.value)
+              .key(item.value)
+              .children(
+                rowContent(h, item, {
+                  ...row,
+                  endContent: Icon(h, { icon: "chevronRight", size: "sm" }),
+                }),
+              );
+          }
+          const checked =
+            radioName === undefined
+              ? "type" in row && row.type === "checkbox"
+                ? !item.checked
+                : undefined
+              : true;
+          const close = row.hasCloseOnSelect ?? checked === undefined;
+          if (checked !== undefined) {
+            return actionLook(elementOf(h, "label"), size, look)
+              .key(item.value)
+              .children(
+                choice(
+                  h.input
+                    .attrs({
+                      type: radioName === undefined ? "checkbox" : "radio",
+                      name: radioName,
+                    })
+                    .disabled(isDisabled)
+                    .checked(item.checked === true),
+                  item.value,
+                  checked,
+                  close,
+                ),
+                rowContent(h, item, row),
+              );
+          }
+          if (hasLink && !isDisabled) {
+            return pick(
+              actionLook(elementOf(h, "a"), size, look).attrs({
+                href: row.href,
+                target: row.target,
+                rel: relFor(row.target, row.rel),
+              }),
+              item.value,
+              undefined,
+              close,
+            )
+              .key(item.value)
+              .children(rowContent(h, item, row));
+          }
+          return pick(button, item.value, undefined, close)
+            .key(item.value)
+            .children(rowContent(h, item, row));
+        });
+      const trigger: DropdownMenuTriggerParts = {
+        open: options.props.open,
+        trigger: sheetButtonTrigger(sheet.trigger, options.props.disabled),
+      };
+      return bottomSheetView(
+        h,
+        { props: drawerProps, label, height: "hug" },
+        sheet,
+        () =>
+          withThemeProps(elementOf(h, "div"), "dropdown-menu", {
+            presentation: "bottom-sheet",
+          })
+            .style({ display: "flex", flexDirection: "column" })
+            .children(
+              path.length > 0 &&
+                Button(h, {
+                  label: "Back",
+                  size,
+                  variant: "ghost",
+                  element: back(elementOf(h, "button")),
+                }),
+              path.length > 0 &&
+                "label" in page &&
+                elementOf(h, "div").children(page.label),
+              page.header,
+              page.filterField !== undefined &&
+                filter(
+                  h.input
+                    .attrs({
+                      type: "search",
+                      "aria-label": page.filterField.label,
+                      placeholder: page.filterField.placeholder,
+                      enterkeyhint: "search",
+                    })
+                    .value(query),
+                ),
+              page.filterField !== undefined &&
+                list.size === 0 &&
+                (page.filterField.emptyText ?? "No results found"),
+              rows(
+                page.items ??
+                  page.props.items
+                    .filter(
+                      ({ value }) =>
+                        !page.footerItems?.some(
+                          (row) => "value" in row && row.value === value,
+                        ),
+                    )
+                    .map(({ value }) => ({ value })),
+                "rows",
+              ),
+              page.footerItems !== undefined &&
+                rows(page.footerItems, "footer"),
+              page.footer,
+            ),
+        options.renderTrigger === undefined
+          ? () => builtInTrigger(h, options, trigger)
+          : () => options.renderTrigger?.(trigger),
+      );
+    },
+  });
+};
+
+export const dropdownMenuOfSize = <M, R = never>(
+  h: Html.H<M>,
+  props: DropdownMenuProps<M, R>,
+  size: MenuSize,
+): View.Child<M, Types.NoInfer<R>> =>
+  props.presentation === undefined || props.presentation === "popover"
+    ? anchoredDropdown(h, props, size)
+    : popupPresentation<M, R>(
+        h,
+        props.key,
+        { presentation: props.presentation, open: props.props.open },
+        (surface) =>
+          surface === "sheet"
+            ? drawerDropdown(h, props, size)
+            : anchoredDropdown(h, props, size),
+      );

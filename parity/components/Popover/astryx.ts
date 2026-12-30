@@ -6,10 +6,19 @@ import type { Renderers } from "#parity/astryx.ts";
 import { loose, toAstryxButtonProps } from "#parity/shared/astryx.ts";
 
 export const renderers: Renderers = {
-  Popover: ({ props: { button, content, ...look } }, render) =>
+  Popover: ({ props: { button, content, presentation, ...look } }, render) =>
     createElement(
       loose(Popover),
-      { ...look, content: render(content) },
+      {
+        ...look,
+        presentation:
+          presentation === "sheet"
+            ? "bottom-sheet"
+            : presentation === "auto"
+              ? "adaptive"
+              : presentation,
+        content: render(content),
+      },
       createElement(loose(Button), toAstryxButtonProps(button)),
     ),
 };

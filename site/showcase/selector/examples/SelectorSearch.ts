@@ -33,6 +33,7 @@ export const SelectorSearch = Html.component({
   update: ($, { value }) => $.evolve({ zone: () => value }),
   view: (h, model) =>
     Selector(h, {
+      presentation: "auto",
       label: "Time zone",
       hasSearch: true,
       searchPlaceholder: "Search cities",
