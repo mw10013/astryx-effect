@@ -429,8 +429,8 @@ const isolate = (page: Page, id: string) =>
 
 /**
  * Waits for every finite animation and transition to finish, has each open
- * popover paint afresh where it now sits, and waits two frames for the case to
- * lay out and paint. A popover keeps the raster it got where it first painted,
+ * popover paint afresh where it now sits, drops each `will-change` hint, and
+ * waits two frames for the case to lay out and paint. A popover keeps the raster it got where it first painted,
  * so one moved into place after opening drew its text a fraction of a pixel
  * apart from run to run.
  */
@@ -457,6 +457,13 @@ const settle = (page: Page) =>
         )
         .map((animation) => animation.finished.catch(() => undefined)),
     );
+    // Chromium keeps the raster of an element with `will-change: transform`
+    // while it moves, and draws it afresh once the hint goes.
+    for (const layer of document.querySelectorAll<HTMLElement>("*")) {
+      if (getComputedStyle(layer).willChange !== "auto") {
+        layer.style.willChange = "auto";
+      }
+    }
     for (const popover of document.querySelectorAll<HTMLElement>(
       ":popover-open",
     )) {

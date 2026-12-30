@@ -5,6 +5,13 @@ import { clientPages } from "./browser.ts";
 
 const newPage = clientPages("chat-composer");
 
+// On a Mac, Home and End scroll a text box and leave its caret where it was.
+const mac = process.platform === "darwin";
+const LINE_START = mac ? "Meta+ArrowLeft" : "Home";
+const LINE_END = mac ? "Meta+ArrowRight" : "End";
+const TEXT_START = mac ? "Meta+ArrowUp" : "Control+Home";
+const TEXT_END = mac ? "Meta+ArrowDown" : "Control+End";
+
 const open = async (query = "", options?: BrowserContextOptions) => {
   const page = await newPage(options);
   const errors: string[] = [];
@@ -231,7 +238,7 @@ it("sends with Enter, not with nothing to send, and recalls what was sent", asyn
   await logged('sent "second"');
   assert.strictEqual((await lines()).length, 2);
   await page.keyboard.type("half");
-  await page.keyboard.press("Home");
+  await page.keyboard.press(LINE_START);
   await page.keyboard.press("ArrowUp");
   await drafted("second");
   await page.keyboard.press("ArrowUp");
@@ -516,7 +523,7 @@ it("takes no text while disabled, and still stops an answer", async () => {
   await press("Toggle");
   await page.locator('[contenteditable="true"]').waitFor();
   await editor.click();
-  await page.keyboard.press("End");
+  await page.keyboard.press(LINE_END);
   await page.keyboard.type("ed");
   await drafted("drafted");
   await close();
@@ -623,7 +630,7 @@ it("copies nothing from the start of a line that begins with a token", async () 
 it("takes text at the start of a line that begins with a token", async () => {
   const { page, editor, press, drafted, close } = await open("text=ab");
   await editor.click();
-  await page.keyboard.press("Home");
+  await page.keyboard.press(LINE_START);
   await page.keyboard.press("ArrowRight");
   await press("Mention");
   await drafted("a@ana b");
@@ -635,8 +642,8 @@ it("takes text at the start of a line that begins with a token", async () => {
   await page.keyboard.press("Backspace");
   await page.keyboard.press("Backspace");
   await drafted("a\n@ana b");
-  await page.keyboard.press("End");
-  await page.keyboard.press("Home");
+  await page.keyboard.press(LINE_END);
+  await page.keyboard.press(LINE_START);
   const { compose: write, commit } = await compose(page);
   await write("に");
   await commit("日");
@@ -664,11 +671,11 @@ it("takes text at the start of a line that begins with a token", async () => {
 it("crosses the start of such a line with one press each way", async () => {
   const { page, editor, press, drafted, close } = await open("text=ab");
   await editor.click();
-  await page.keyboard.press("End");
+  await page.keyboard.press(LINE_END);
   await page.keyboard.press("Shift+Enter");
   await press("Mention");
   await drafted("ab\n@ana ");
-  await page.keyboard.press("Home");
+  await page.keyboard.press(LINE_START);
   await page.waitForTimeout(50);
   await page.keyboard.press("ArrowLeft");
   await page.waitForTimeout(50);
@@ -684,7 +691,7 @@ it("crosses the start of such a line with one press each way", async () => {
 it("changes nothing while disabled, but copies", async () => {
   const { page, editor, press, drafted, close } = await open("text=draft");
   await editor.click();
-  await page.keyboard.press("End");
+  await page.keyboard.press(LINE_END);
   await page.keyboard.type("s");
   await drafted("drafts");
   await press("Toggle");
@@ -773,7 +780,7 @@ it("undoes a composed word at once", async () => {
 it("puts dropped text where it was dropped", async () => {
   const { page, editor, drafted, close } = await open("text=hello world");
   await editor.click();
-  await page.keyboard.press("End");
+  await page.keyboard.press(LINE_END);
   const at = await editor.evaluate((node) => {
     const range = document.createRange();
     const text = node.firstChild;
@@ -799,8 +806,8 @@ it("keeps the caret on the line a token goes at the end of", async () => {
   await press("Lines");
   await drafted("ask \nthanks");
   await editor.click();
-  await page.keyboard.press("ControlOrMeta+Home");
-  await page.keyboard.press("End");
+  await page.keyboard.press(TEXT_START);
+  await page.keyboard.press(LINE_END);
   await page.keyboard.type("@ana");
   await page.getByRole("option", { name: "Ana Ruiz" }).click();
   await drafted("ask @Ana Ruiz \nthanks");
@@ -831,7 +838,7 @@ it("draws a token again when the app changes it, and keeps undo", async () => {
   await press("Uploading");
   await editor.getByText("uploading").waitFor();
   await editor.click();
-  await page.keyboard.press("End");
+  await page.keyboard.press(LINE_END);
   await page.keyboard.type("!");
   await drafted("see sales.csv now!");
   await page
@@ -1031,7 +1038,7 @@ for (const [name, options] of [
     await page.getByRole("button", { name: "Expand Attachments" }).click();
     await isInView(height);
     await editor.click();
-    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.press(TEXT_END);
     await page.keyboard.type(" @");
     const list = page.getByRole("listbox");
     await list.waitFor();
