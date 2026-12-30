@@ -69,6 +69,11 @@ export const cases: readonly Case[] = [
   },
   { id: "codeblock-typescript", width: WIDE, node: codeBlock() },
   {
+    id: "codeblock-highlight-ranges",
+    width: WIDE,
+    node: codeBlock({ highlightMode: "ranges", syntaxTheme: dracula }),
+  },
+  {
     id: "codeblock-plaintext",
     width: W,
     node: codeBlock({ code: "Plain text, no header", language: undefined }),

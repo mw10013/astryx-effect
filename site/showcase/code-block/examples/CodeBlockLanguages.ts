@@ -7,6 +7,7 @@ export const CodeBlockLanguages = <M>(h: Html.H<M>) =>
     CodeBlock(h, {
       code: '{\n  "name": "astryx-effect",\n  "private": true\n}',
       language: "json",
+      highlightMode: "ranges",
       size: "sm",
       width: "100%",
     }),
