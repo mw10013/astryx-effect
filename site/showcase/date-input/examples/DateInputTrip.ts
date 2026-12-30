@@ -19,6 +19,7 @@ export const DateInputTrip = Html.component({
   update: ($, { date }) => $.evolve({ date: () => date }),
   view: (h, model) =>
     DateInput(h, {
+      presentation: "auto",
       label: "Departure",
       description:
         model.date === null

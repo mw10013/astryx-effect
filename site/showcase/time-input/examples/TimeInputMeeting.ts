@@ -30,6 +30,8 @@ export const TimeInputMeeting = Html.component({
   view: (h, model) => {
     const error = errorOf(model.time);
     return TimeInput(h, {
+      presentation: "auto",
+      nativePicker: "touch",
       label: "Starts at",
       description:
         model.time === null ? "No time yet" : `Stored as ${model.time}`,

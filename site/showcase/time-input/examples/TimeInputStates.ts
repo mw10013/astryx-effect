@@ -22,6 +22,7 @@ export const TimeInputStates = Html.component({
     VStack(h, { gap: 4, hAlign: "start" }).children(
       TimeInput(h, {
         key: "launch",
+        presentation: "auto",
         label: "Launch",
         size: "sm",
         status: { type: "warning", message: "After hours" },

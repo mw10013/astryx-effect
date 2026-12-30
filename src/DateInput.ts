@@ -13,10 +13,8 @@
  *
  * ArrowDown opens the calendar and moves focus to a day. Pointer presses in
  * the input keep the caret there for editing.
- * Left out: the popover's hidden close button; the bottom sheet and the native picker under
- * a finger; calendar systems other than Gregorian; `statusVariant:
- * 'tooltip'`, which hides the status message behind hover and focus; use
- * `attached` or `detached` (#146).
+ * The calendar uses Gregorian months. Use `attached` or `detached` for
+ * field status (#146).
  */
 
 import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
@@ -27,12 +25,15 @@ import * as stylex from "@stylexjs/stylex";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import * as Command from "effect/ui/Command";
+import type * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlCommand from "effect/ui/html/HtmlCommand";
 import * as KitDatePicker from "effect/ui/kit/DatePicker";
+import * as KitDrawer from "effect/ui/kit/Drawer";
 import * as UiSchema from "effect/ui/UiSchema";
-import type * as View from "effect/ui/View";
+import * as View from "effect/ui/View";
 
+import { bottomSheetView, sheetButtonTrigger } from "./BottomSheet.ts";
 import {
   type CalendarLookProps,
   DateConstraints,
@@ -59,11 +60,19 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { LOCALE } from "./locale.ts";
+import { NativeDate } from "./nativeDateTime.ts";
 import {
   POPOVER_ENTRANCE,
   popoverPositionerStyles,
   popoverStyles,
 } from "./Popover.ts";
+import {
+  type NativePicker,
+  popupPresentation,
+  type Presentation,
+  PresentationKey,
+  presentationOpenChanged,
+} from "./popupPresentation.ts";
 import { scopeReads } from "./scope.ts";
 import { Spinner } from "./Spinner.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
@@ -152,73 +161,124 @@ export const HeldDateInput = Html.component({
   name: "AstryxDateInput",
   props: Schema.Struct({
     ...pickerFields,
+    sheet: Schema.optional(Schema.Boolean),
+    tracksPresentation: Schema.optional(Schema.Boolean),
     dateConstraints: Schema.optional(DateConstraints),
   }),
   model: Schema.Struct({ open: Schema.Boolean, month: Schema.DateTimeUtc }),
   message: DateInputMessage,
   events: DateInputEvents,
-  reads: scopeReads,
+  reads: {
+    ...scopeReads,
+    presentation: { provider: PresentationKey, optional: true },
+  },
   restore: false,
 }).make({
   init: ({ props }) => ({ open: false, month: monthOf(props) }),
   update: {
     PickedDateInput: ($, { date }) => $.emit(DateInputEvents.Picked({ date })),
-    RequestedOpenDateInput: ($) =>
-      $.evolve({ open: true, month: monthOf($.props) }),
-    RequestedCloseDateInput: ($) => $.evolve({ open: false }),
+    RequestedOpenDateInput: ($) => {
+      const next = $.evolve({ open: true, month: monthOf($.props) });
+      return $.props.tracksPresentation
+        ? next.send(PresentationKey, presentationOpenChanged(true))
+        : next;
+    },
+    RequestedCloseDateInput: ($) => {
+      const next = $.evolve({ open: false });
+      return $.props.tracksPresentation
+        ? next.send(PresentationKey, presentationOpenChanged(false))
+        : next;
+    },
     RequestedMonthDateInput: ($, { month }) => $.evolve({ month }),
     PressedClearDateInput: ($) =>
       $.run(HtmlCommand.Focus.make({ ref: Input }).pipe(Command.asNoop)),
   },
   parts: (p, model) => {
     const anchorId = p.id("anchor");
-    const { dateConstraints, ...props } = p.props;
+    const {
+      dateConstraints,
+      sheet: useSheet,
+      tracksPresentation: _tracksPresentation,
+      ...props
+    } = p.props;
     // Closed, it already shows the month it opens on: the kit's Calendar drops
     // focus when `open` and `month` change together.
     const shown = {
       ...props,
       month: model.open ? model.month : monthOf(props),
     };
-    return p.child(KitDatePicker.DatePicker, {
-      props: {
-        ...shown,
-        collisionPadding: layerGutter(p.reads.scope, props.collisionPadding),
-        open: model.open,
-        locale: LOCALE,
-        firstDayOfWeek: props.firstDayOfWeek ?? 0,
-        unavailable: unavailableDays(shown, dateConstraints),
-        anchor: anchorId,
-      },
-      onEmit: {
-        Picked: ({ date }) => DateInputMessage.PickedDateInput({ date }),
-        RequestedOpen: () => DateInputMessage.RequestedOpenDateInput(),
-        RequestedClose: () => DateInputMessage.RequestedCloseDateInput(),
-        RequestedMonth: ({ month }) =>
-          DateInputMessage.RequestedMonthDateInput({ month }),
-      },
-      parts: (picker) => ({
-        ...picker,
-        input: p.part(picker.input, (b) => {
-          const input = b.ref(Input);
-          if (picker.disabled || picker.open) return input;
-          return input.on(
-            "keydown",
-            ({ key, composing, ctrl, meta, shift }) =>
-              key === "ArrowDown" && !composing && !ctrl && !meta && !shift
-                ? DateInputMessage.RequestedOpenDateInput()
-                : undefined,
-            { preventDefault: true },
-          );
+    const datePicker = (
+      sheet?: Component.Headless.Parts<typeof KitDrawer.Drawer>,
+    ) =>
+      p.child(KitDatePicker.DatePicker, {
+        props: {
+          ...shown,
+          collisionPadding: layerGutter(p.reads.scope, props.collisionPadding),
+          open: sheet === undefined && model.open,
+          locale: LOCALE,
+          firstDayOfWeek: props.firstDayOfWeek ?? 0,
+          unavailable: unavailableDays(shown, dateConstraints),
+          anchor: anchorId,
+        },
+        onEmit: {
+          Picked: ({ date }) => DateInputMessage.PickedDateInput({ date }),
+          RequestedOpen: () => DateInputMessage.RequestedOpenDateInput(),
+          RequestedClose: () => DateInputMessage.RequestedCloseDateInput(),
+          RequestedMonth: ({ month }) =>
+            DateInputMessage.RequestedMonthDateInput({ month }),
+        },
+        parts: (picker) => ({
+          ...picker,
+          open: model.open,
+          sheet,
+          trigger:
+            sheet === undefined
+              ? picker.trigger
+              : View.wrapPart(
+                  sheet.trigger,
+                  <B extends View.PartTarget<"button">>(element: B) =>
+                    sheetButtonTrigger(
+                      sheet.trigger,
+                      picker.disabled,
+                    )({ element }),
+                ),
+          input: p.part(picker.input, (b) => {
+            const input = b.ref(Input);
+            if (picker.disabled || picker.open) return input;
+            return input.on(
+              "keydown",
+              ({ key, composing, ctrl, meta, shift }) =>
+                key === "ArrowDown" && !composing && !ctrl && !meta && !shift
+                  ? DateInputMessage.RequestedOpenDateInput()
+                  : undefined,
+              { preventDefault: true },
+            );
+          }),
+          clear: p.part("button", (b) =>
+            b
+              .attr("tabindex", "-1")
+              .on("click", DateInputMessage.PressedClearDateInput()),
+          ),
+          anchorId,
+          inputId: p.id("input"),
         }),
-        clear: p.part("button", (b) =>
-          b
-            .attr("tabindex", "-1")
-            .on("click", DateInputMessage.PressedClearDateInput()),
-        ),
-        anchorId,
-        inputId: p.id("input"),
-      }),
-    });
+      });
+    return useSheet === true
+      ? p.child(KitDrawer.Drawer, {
+          props: {
+            open: model.open,
+            swipeDirection: "down",
+            virtualKeyboard: true,
+          },
+          onEmit: {
+            RequestedOpen: () => DateInputMessage.RequestedOpenDateInput(),
+            RequestedClose: () => DateInputMessage.RequestedCloseDateInput(),
+            Settled: () => undefined,
+            Snapped: () => undefined,
+          },
+          parts: datePicker,
+        })
+      : datePicker();
   },
 });
 
@@ -230,6 +290,10 @@ export interface DateInputLookProps
       CalendarLookProps,
       "xstyle" | "hasOutsideDays" | "hasWeekNumbers" | "hasVariableRowCount"
     > {
+  /** Auto opens a calendar sheet on compact touch screens. The default is popover. */
+  readonly presentation?: Presentation | undefined;
+  /** Uses the browser date control on touch devices or on every device. */
+  readonly nativePicker?: NativePicker | undefined;
   readonly labelTooltip?: string | undefined;
   readonly disabledMessage?: string | undefined;
 
@@ -300,15 +364,6 @@ export const DateInputOmittedProps = {
   calendar: {
     rule: "out-of-scope",
     reason: "The port draws Gregorian months only.",
-  },
-  presentation: {
-    rule: "out-of-scope",
-    reason:
-      "The bottom sheet and the native picker under a finger; the popover is the one presentation.",
-  },
-  nativePicker: {
-    rule: "out-of-scope",
-    reason: "Deprecated for `presentation`.",
   },
   containerClassName: {
     rule: "kit-owns-it",
@@ -382,29 +437,43 @@ export const dateSegment = <M>(
  * mounted while closed, so a day that has focus as the popover closes hands
  * it back to the button.
  */
-export const datePopover = <M>(h: Html.H<M>, picker: DatePickerParts<M>) =>
-  picker
-    .positioner(
-      withStyleX(elementOf(h, "div"), [
-        layerTextReset.reset,
-        overlayPaddingReset.reset,
-        // Astryx's date popover sits on the field, with no gap.
-        popoverPositionerStyles.base,
-      ]),
-    )
-    .children(
-      withStyleX(
-        withThemeProps(picker.popup(elementOf(h, "div")), "popover", {}),
-        [
-          surfaceEdgeStyles.edgeWithFocusRing,
-          popoverStyles.contentWrapper,
-          popoverStyles.surface,
-          POPOVER_ENTRANCE[picker.side],
-        ],
-      )
-        .attr("aria-label", "Choose date")
-        .children(drawCalendar(h, picker)),
-    );
+export const datePopover = <M>(
+  h: Html.H<M>,
+  picker: DatePickerParts<M> & {
+    readonly sheet?:
+      | Component.Headless.Parts<typeof KitDrawer.Drawer>
+      | undefined;
+  },
+) =>
+  picker.sheet === undefined
+    ? picker
+        .positioner(
+          withStyleX(elementOf(h, "div"), [
+            layerTextReset.reset,
+            overlayPaddingReset.reset,
+            // Astryx's date popover sits on the field, with no gap.
+            popoverPositionerStyles.base,
+          ]),
+        )
+        .children(
+          withStyleX(
+            withThemeProps(picker.popup(elementOf(h, "div")), "popover", {}),
+            [
+              surfaceEdgeStyles.edgeWithFocusRing,
+              popoverStyles.contentWrapper,
+              popoverStyles.surface,
+              POPOVER_ENTRANCE[picker.side],
+            ],
+          )
+            .attr("aria-label", "Choose date")
+            .children(drawCalendar(h, picker)),
+        )
+    : bottomSheetView(
+        h,
+        { label: "Choose date", props: { open: picker.open }, height: "hug" },
+        picker.sheet,
+        () => drawCalendar(h, picker),
+      );
 
 /** The spinner and the attached status icon at the end of a field's box. */
 export const fieldEnd = <M>(
@@ -426,7 +495,12 @@ export const fieldEnd = <M>(
  * a popover. The field keeps whether its popover shows, so a view that draws
  * several gives each a `key`.
  */
-export const DateInput = <M>(h: Html.H<M>, options: DateInputOptions<M>) => {
+const dateInput = <M>(
+  h: Html.H<M>,
+  options: DateInputOptions<M>,
+  tracksPresentation?: boolean,
+  useSheet = false,
+) => {
   const group = options.inputGroup;
   const size = options.size ?? group?.size ?? "md";
   const { invalid, ...props } = options.props;
@@ -440,6 +514,8 @@ export const DateInput = <M>(h: Html.H<M>, options: DateInputOptions<M>) => {
         props.disabled === true || group?.isDisabled === true || isLoading,
       required: props.required ?? isRequired,
       dateConstraints: options.dateConstraints,
+      sheet: useSheet,
+      tracksPresentation,
     },
     onEmit: options.onEmit,
     view: (picker) =>
@@ -518,4 +594,63 @@ export const DateInput = <M>(h: Html.H<M>, options: DateInputOptions<M>) => {
         },
       }),
   });
+};
+
+const nativeDateInput = <M>(h: Html.H<M>, options: DateInputOptions<M>) => {
+  const { props, inputGroup } = options;
+  const size = options.size ?? inputGroup?.size ?? "md";
+  const disabled =
+    props.disabled === true ||
+    inputGroup?.isDisabled === true ||
+    options.isLoading === true;
+  return NativeDate(h, {
+    key: options.key,
+    props: {
+      ...props,
+      value: props.value === null ? null : DateTime.removeTime(props.value),
+      min: props.min === undefined ? undefined : DateTime.removeTime(props.min),
+      max: props.max === undefined ? undefined : DateTime.removeTime(props.max),
+      disabled,
+      required: props.required ?? resolveOptionality(options).isRequired,
+      dateConstraints: options.dateConstraints,
+    },
+    onEmit: options.onEmit,
+    view: ({ invalid, input }) =>
+      TextField(h, {
+        id: "native-date",
+        key: options.key,
+        look: options,
+        props: { disabled, invalid: invalid || props.invalid === true },
+        error:
+          options.error ?? (invalid ? "Choose an available date" : undefined),
+        inputGroup,
+        control: (field) =>
+          withStyleX(input(field.control(h.input)), [
+            wrapperStyles.base,
+            wrapperStyles.textField,
+            textInputStyles.input,
+            inputRowSizeStyles[size],
+            options.controlXstyle,
+          ]).attr("aria-describedby", field.describedBy),
+      }),
+  });
+};
+
+export const DateInput = <M>(h: Html.H<M>, options: DateInputOptions<M>) => {
+  const presentation = options.presentation ?? "popover";
+  const { nativePicker } = options;
+  if (
+    presentation === "popover" &&
+    (nativePicker === undefined || nativePicker === "never")
+  )
+    return dateInput(h, options);
+  return popupPresentation(
+    h,
+    options.key,
+    { presentation, nativePicker },
+    (surface) =>
+      surface === "native"
+        ? nativeDateInput(h, options)
+        : dateInput(h, options, true, surface === "sheet"),
+  );
 };

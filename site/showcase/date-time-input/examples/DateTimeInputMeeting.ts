@@ -52,6 +52,8 @@ export const DateTimeInputMeeting = Html.component({
   },
   view: (h, model) =>
     DateTimeInput(h, {
+      presentation: "auto",
+      nativePicker: "touch",
       label: "Meeting",
       description:
         model.start === null
