@@ -3,6 +3,7 @@
  * `h` it hands its content carries the scope, where Astryx uses React context.
  */
 
+import type { CalendarSystem } from "@astryxdesign/core/i18n";
 import type { SyntaxThemeDefinition } from "@astryxdesign/core/theme/syntax";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
@@ -29,6 +30,7 @@ export interface Scope {
   readonly layerInset: EdgePixels | undefined;
   readonly locale: string | undefined;
   readonly direction: "ltr" | "rtl" | undefined;
+  readonly calendar: CalendarSystem | undefined;
 }
 
 export const EdgePixels = Schema.Struct({
@@ -47,6 +49,7 @@ const DEFAULT_SCOPE: Scope = {
   layerInset: undefined,
   locale: undefined,
   direction: undefined,
+  calendar: undefined,
 };
 
 const FIELDS = [
@@ -57,6 +60,7 @@ const FIELDS = [
   "layerInset",
   "locale",
   "direction",
+  "calendar",
 ] as const satisfies readonly (keyof Scope)[];
 
 class NextScopes {

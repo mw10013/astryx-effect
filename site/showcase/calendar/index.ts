@@ -37,7 +37,7 @@ export const showcase: ShowcasePage = {
       id: "persian",
       title: "Persian calendar",
       description:
-        'With props.calendar set to "persian", the grid shows Persian months and the app still receives UTC dates.',
+        "The internationalization provider selects Persian months and the app still receives UTC dates.",
       file: "CalendarPersian",
     },
   ],

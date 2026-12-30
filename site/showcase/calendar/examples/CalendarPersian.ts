@@ -34,13 +34,13 @@ export const CalendarPersian = Html.component({
   view: (h, model) =>
     InternationalizationProvider(h, {
       locale: "fa-IR",
+      calendar: "persian",
       view: (h) =>
         VStack(h, { gap: 2, hAlign: "start" }).children(
           Calendar(h, {
             mode: "range",
             hasOutsideDays: false,
             props: {
-              calendar: "persian",
               month: model.month,
               today,
               value: model.value,

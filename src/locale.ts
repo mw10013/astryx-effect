@@ -15,6 +15,8 @@ export const localeOf = (h: object): string => localeIn(scopeOf(h));
 export const directionOf = (h: object): "ltr" | "rtl" =>
   scopeOf(h).direction ?? "ltr";
 
+export const calendarOf = (h: object) => scopeOf(h).calendar ?? "gregory";
+
 const RTL_SCRIPTS = new Set([
   "Adlm",
   "Arab",
