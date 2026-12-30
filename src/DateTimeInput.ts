@@ -63,7 +63,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { localeIn, localeOf } from "./locale.ts";
+import { LOCALE, localeIn, localeOf } from "./locale.ts";
 import { NativeDate, nativeTime } from "./nativeDateTime.ts";
 import {
   type NativePicker,
@@ -75,7 +75,7 @@ import {
 import { scopeReads } from "./scope.ts";
 import { Selector } from "./Selector.ts";
 import { inputRowSizeStyles, textInputStyles } from "./TextInput.ts";
-import { timeSegment } from "./TimeInput.ts";
+import { sheetTimeLabel, timeSegment } from "./TimeInput.ts";
 import { timeOptions } from "./timeOptions.ts";
 import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
@@ -700,6 +700,22 @@ const sheetDateTimeInput = <M>(
   const timeLabel = options.timeLabel ?? `${label} time`;
   const date =
     props.date.value === null ? null : DateTime.removeTime(props.date.value);
+  const locale = localeOf(h);
+  const dateLabel =
+    date === null
+      ? (options.placeholder ?? dateMessagesOf(h).datePlaceholder)
+      : locale === LOCALE
+        ? DateTime.formatIsoDateUtc(date)
+        : DateTime.formatIntl(
+            date,
+            new Intl.DateTimeFormat(locale, {
+              calendar: "gregory",
+              timeZone: "UTC",
+              year: "numeric",
+              month: "numeric",
+              day: "numeric",
+            }),
+          );
   const xstyle = segmentStyles(options.size ?? "md", undefined, disabled);
   return SheetDateTime(h, {
     key: options.key,
@@ -771,13 +787,11 @@ const sheetDateTimeInput = <M>(
             }),
             xstyle,
           ).children(
-            date === null
-              ? (options.placeholder ?? dateMessagesOf(h).datePlaceholder)
-              : DateTime.formatIsoDateUtc(date),
+            dateLabel,
             " ",
-            props.time.value ??
-              options.timePlaceholder ??
-              dateMessagesOf(h).timePlaceholder,
+            props.time.value === null
+              ? (options.timePlaceholder ?? dateMessagesOf(h).timePlaceholder)
+              : sheetTimeLabel(locale, props.time.value, props.time),
           ),
           dateTimeClear(h, options),
           bottomSheetView(

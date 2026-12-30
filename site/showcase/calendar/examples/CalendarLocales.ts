@@ -1,10 +1,12 @@
 import { Calendar } from "astryx-effect/Calendar.ts";
 import { DateInput } from "astryx-effect/DateInput.ts";
 import { InternationalizationProvider } from "astryx-effect/InternationalizationProvider.ts";
+import { TimeInput } from "astryx-effect/TimeInput.ts";
 import { VStack } from "astryx-effect/VStack.ts";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
+import * as KitTime from "effect/ui/kit/TimeField";
 import * as UiSchema from "effect/ui/UiSchema";
 
 const today = DateTime.makeUnsafe("2026-08-10T00:00:00Z");
@@ -46,13 +48,23 @@ export const CalendarLocales = Html.component({
         key: "arabic",
         locale: "ar-SA",
         view: (h) =>
-          Calendar(h, {
-            props: { value: model.calendarDay, month: model.month, today },
-            onEmit: {
-              Picked: ({ date }) => Message.PickedCalendarDay({ date }),
-              RequestedMonth: ({ month }) => Message.MovedMonth({ month }),
-            },
-          }),
+          VStack(h, { gap: 4 }).children(
+            Calendar(h, {
+              props: { value: model.calendarDay, month: model.month, today },
+              onEmit: {
+                Picked: ({ date }) => Message.PickedCalendarDay({ date }),
+                RequestedMonth: ({ month }) => Message.MovedMonth({ month }),
+              },
+            }),
+            TimeInput(h, {
+              label: "وقت المغادرة",
+              presentation: "sheet",
+              props: {
+                value: KitTime.TimeOfDay.make("13:30"),
+                hourCycle: "h23",
+              },
+            }),
+          ),
       }),
     ),
 });

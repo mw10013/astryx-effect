@@ -45,7 +45,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { localeIn, localeOf } from "./locale.ts";
+import { LOCALE, localeIn, localeOf } from "./locale.ts";
 import { nativeTime } from "./nativeDateTime.ts";
 import {
   type NativePicker,
@@ -215,6 +215,18 @@ export const timeSegment = <M>(
 };
 
 const TimeInputFocus = makeClearFocus("AstryxTimeInput");
+
+export const sheetTimeLabel = (
+  locale: string,
+  time: KitTimeField.TimeOfDay,
+  {
+    hourCycle,
+    seconds,
+  }: Pick<KitTimeField.TimeFieldProps, "hourCycle" | "seconds">,
+) =>
+  locale === LOCALE
+    ? time
+    : KitTimeField.formatTimeOfDay(time, { locale, hourCycle, seconds });
 
 /**
  * A labelled time field with Astryx's look, over the kit's `TimeField`: the
@@ -469,9 +481,9 @@ const alternateTimeInput = <M>(
                   }),
                   inputStyle,
                 ).children(
-                  props.value ??
-                    options.placeholder ??
-                    dateMessagesOf(h).timePlaceholder,
+                  props.value === null
+                    ? (options.placeholder ?? dateMessagesOf(h).timePlaceholder)
+                    : sheetTimeLabel(localeOf(h), props.value, props),
                 ),
                 (props.name !== undefined || required) &&
                   withStyleX(

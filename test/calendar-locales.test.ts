@@ -24,4 +24,16 @@ it("localizes a date field and follows Arabic calendar keyboard direction", asyn
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("Enter");
   await selected.getByText("١١", { exact: true }).waitFor();
+  await arabic
+    .getByRole("button", { name: "وقت المغادرة" })
+    .getByText("١٣:٣٠", { exact: true })
+    .waitFor();
+}, 60_000);
+
+it("falls back to English formatting for an unsupported locale", async () => {
+  const page = await newPage({ locale: "en-GB" });
+  await page.goto("/?fallback");
+  const input = page.getByRole("textbox", { name: "Departure" });
+  await input.waitFor();
+  assert.match(await input.inputValue(), /^0?8\/10\/2026$/u);
 }, 60_000);

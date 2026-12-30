@@ -2,7 +2,7 @@ import type * as Html from "effect/ui/html/Html";
 import * as KitDirection from "effect/ui/kit/DirectionProvider";
 import type * as View from "effect/ui/View";
 
-import { directionFor } from "./locale.ts";
+import { directionFor, LOCALE } from "./locale.ts";
 import { ScopeProvider } from "./scope.ts";
 
 export interface InternationalizationProviderProps<M, R = never> {
@@ -21,15 +21,23 @@ export const InternationalizationProvider = <M, R = never>(
     direction = directionFor(locale),
     view,
   }: InternationalizationProviderProps<M, R>,
-) =>
-  KitDirection.DirectionProvider(h, {
+) => {
+  const supportedLocale =
+    Intl.DateTimeFormat.supportedLocalesOf(locale)[0] ?? LOCALE;
+  return KitDirection.DirectionProvider(h, {
     key,
     props: { direction },
     view: () =>
       h.div
         .attrs({ lang: locale, dir: direction })
         .style({ display: "contents" })
-        .children(ScopeProvider(h, { patch: { locale, direction }, view })),
+        .children(
+          ScopeProvider(h, {
+            patch: { locale: supportedLocale, direction },
+            view,
+          }),
+        ),
   });
+};
 
 export { directionOf, localeOf } from "./locale.ts";
