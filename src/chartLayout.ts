@@ -132,8 +132,12 @@ export interface LayoutInput {
   readonly yDomain?: readonly [number, number] | undefined;
   readonly xDomain?: readonly [number, number] | undefined;
   readonly axes?: readonly ChartAxisProps[] | undefined;
+  readonly bottomAxisTitle?: string | undefined;
+  readonly leftAxisTitle?: string | undefined;
   readonly alignsLabelsWithHeading?: boolean | undefined;
 }
+
+export const AXIS_TITLE_ALLOWANCE = 24;
 
 export interface TextMeasure {
   readonly metrics: LabelMetrics;
@@ -922,6 +926,7 @@ const alignedAxisOf = (
   if (
     left === undefined ||
     input.alignsLabelsWithHeading !== true ||
+    input.leftAxisTitle?.trim() ||
     input.margin?.left !== undefined
   )
     return undefined;
@@ -985,12 +990,15 @@ export const layout = (
       );
     }
   }
+  const bottomAllowance = input.bottomAxisTitle?.trim()
+    ? AXIS_TITLE_ALLOWANCE
+    : 0;
   const alignedAxis =
     heatmap === undefined
       ? alignedAxisOf(
           input,
           domain,
-          height - roomCap("top") - roomCap("bottom"),
+          height - roomCap("top") - roomCap("bottom") - bottomAllowance,
         )
       : undefined;
   if (alignedAxis !== undefined && leftAxisWidth !== null && width !== null) {
@@ -999,6 +1007,7 @@ export const layout = (
       Math.max(margin.left, width * VERTICAL_EDGE_SHARE),
     );
   }
+  if (input.leftAxisTitle?.trim()) margin.left += AXIS_TITLE_ALLOWANCE;
   const plotWidth =
     width === null
       ? 1
@@ -1029,6 +1038,7 @@ export const layout = (
         Math.min(plan.room, roomCap(position)),
       );
     }
+  margin.bottom += bottomAllowance;
   const plotHeight = Math.max(
     0,
     finiteOr(height - margin.top - margin.bottom, 0),

@@ -83,6 +83,13 @@ export const showcase: ShowcasePage = {
       file: "ChartAxes",
     },
     {
+      id: "axis-titles",
+      title: "Axis titles and sequential colors",
+      description:
+        "`bottomAxisTitle` and `leftAxisTitle` name the scales. `sequentialChartColors` returns colors that follow the nearest theme. `getChartColors` resolves a specific theme and mode for uses that need concrete color values.",
+      file: "ChartAxisTitles",
+    },
+    {
       id: "legend-formats",
       title: "Legend, title and formats",
       description:

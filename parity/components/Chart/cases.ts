@@ -203,6 +203,20 @@ const QUOTES = [
 
 export const cases: readonly Case[] = [
   {
+    id: "chart-axis-titles",
+    width: 600,
+    node: chart({
+      data: MONTHS,
+      xKey: "month",
+      series: [line("revenue")],
+      axes: [{ position: "left" }, { position: "bottom" }],
+      grid: {},
+      bottomAxisTitle: "Reporting month",
+      leftAxisTitle: "Revenue",
+      height: 240,
+    }),
+  },
+  {
     id: "chart-candlestick",
     width: 600,
     node: chart({
