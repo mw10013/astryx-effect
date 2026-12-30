@@ -46,7 +46,6 @@ import {
   TextField,
   wrapperStyles,
 } from "./fieldParts.ts";
-import { TrackFocus } from "./focusMounts.ts";
 import type { Glyph } from "./glyph.ts";
 import { Icon } from "./Icon.ts";
 import type { IconName } from "./icons.ts";
@@ -348,11 +347,11 @@ const HeldTokenizer = Html.component({
   parts: (p, model) => ({
     hasFocus: model.hasFocus,
     box: p.part("div", (b) =>
-      b.onMount(
-        TrackFocus().pipe(
-          Mount.map((isInside) => TokenizerMessage.MovedFocus({ isInside })),
+      b
+        .on("focusin", TokenizerMessage.MovedFocus({ isInside: true }))
+        .on("focusout", ({ within }) =>
+          within ? undefined : TokenizerMessage.MovedFocus({ isInside: false }),
         ),
-      ),
     ),
     endContentWidth: model.endContentWidth,
     endContent: p.part("div", (b) =>

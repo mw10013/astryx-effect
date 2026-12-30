@@ -14,7 +14,6 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Html from "effect/ui/html/Html";
 import * as KitTimeField from "effect/ui/kit/TimeField";
-import * as Mount from "effect/ui/Mount";
 import * as Subscription from "effect/ui/Subscription";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
@@ -22,7 +21,6 @@ import type * as View from "effect/ui/View";
 import { Autocomplete } from "./Autocomplete.ts";
 import { Button } from "./Button.ts";
 import { DateInput } from "./DateInput.ts";
-import { TrackFocus } from "./focusMounts.ts";
 import { Icon } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
 import { elementOf, withStyleX } from "./internal.ts";
@@ -591,12 +589,11 @@ const TableFilterControl = Html.component({
     if (isInline)
       return withStyleX(elementOf(h, "div"), filterStyles.afterInline)
         .attr("data-table-filter", "")
-        .onMount(
-          TrackFocus().pipe(
-            Mount.map((isFocused) =>
-              TableFilterMessage.MovedFocus({ isFocused }),
-            ),
-          ),
+        .on("focusin", TableFilterMessage.MovedFocus({ isFocused: true }))
+        .on("focusout", ({ within }) =>
+          within
+            ? undefined
+            : TableFilterMessage.MovedFocus({ isFocused: false }),
         )
         .children(control);
     return withStyleX(elementOf(h, "div"), filterStyles.afterPopover).children(
