@@ -27,6 +27,60 @@ it("updates the mounted live region after copying code", async () => {
     .waitFor();
 }, 60_000);
 
+it("updates and removes only its own ranges while other code stays highlighted", async () => {
+  const page = await newPage();
+  await page.goto("/?ranges");
+  const keywords = async (expected: readonly string[]) =>
+    page.waitForFunction((expected) => {
+      const ranges = CSS.highlights.get("astryx-code-keyword");
+      const tokens = Array.from(ranges ?? [], (range) =>
+        range instanceof Range ? range.cloneContents().textContent : null,
+      );
+      return (
+        tokens.length === expected.length &&
+        expected.every((token) => tokens.includes(token))
+      );
+    }, expected);
+
+  await keywords(["const", "return"]);
+  const code = page.locator('[data-demo="first"] code');
+  assert.strictEqual(await code.textContent(), "const alpha = 1;");
+  assert.equal(await code.locator(".astryx-token-keyword").count(), 0);
+  assert.strictEqual(
+    await code.evaluate(
+      (node) =>
+        getComputedStyle(node, "::highlight(astryx-code-keyword)").color,
+    ),
+    "rgb(1, 2, 3)",
+  );
+  await page.getByRole("button", { name: "Change source" }).click();
+  await keywords(["let", "return"]);
+  await page.getByRole("button", { name: "Remove first" }).click();
+  await keywords(["return"]);
+}, 60_000);
+
+it("falls back to token spans if Custom Highlight is unavailable", async () => {
+  const page = await newPage();
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "Highlight", { value: undefined });
+  });
+  await page.goto("/?ranges");
+  await page.locator('[data-demo="first"] .astryx-token-keyword').waitFor();
+  await page.locator('[data-demo="second"] .astryx-token-keyword').waitFor();
+}, 60_000);
+
+it("applies asynchronously tokenized ranges through the last chunk of a long block", async () => {
+  const page = await newPage();
+  await page.goto("/?long-ranges");
+  await page.waitForFunction(() => {
+    const keywords = CSS.highlights.get("astryx-code-keyword");
+    return keywords?.size === 110;
+  });
+  const end = page.locator('[data-line="110"] [data-code-text]');
+  assert.include(await end.textContent(), "const release110");
+  assert.equal(await end.locator(".astryx-token-keyword").count(), 0);
+}, 60_000);
+
 it("only adds a disclosure above the threshold and keeps long lines in chunks", async () => {
   const page = await newPage();
   await page.goto("/");

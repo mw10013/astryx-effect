@@ -30,6 +30,8 @@
               key: "release-log",
               title: "Release log",
               language: "typescript",
+              highlightMode:
+                location.search === "?long-ranges" ? "ranges" : undefined,
               hasLanguageLabel: false,
               code: Array.from(
                 { length: 110 },
@@ -55,7 +57,40 @@
             }),
           ),
       });
-      mount(location.search === "?copy" ? CodeBlockCopy : Fixture);
+      const Ranges = Html.component({
+        name: "CodeBlockRangesFixture",
+        model: Schema.Literals(["first", "second", "removed"]),
+        message: Schema.Literals(["second", "removed"]),
+      }).make({
+        init: () => "first",
+        update: (_, next) => next,
+        view: (h, model) =>
+          h.div.children(
+            h.button.on("click", "second").children("Change source"),
+            h.button.on("click", "removed").children("Remove first"),
+            model !== "removed" &&
+              CodeBlock(h, {
+                code: model === "first" ? "const alpha = 1;" : "let alpha = 1;",
+                language: "typescript",
+                highlightMode: "ranges",
+              })
+                .attr("data-demo", "first")
+                .style({ "--color-syntax-keyword": "rgb(1, 2, 3)" }),
+            CodeBlock(h, {
+              code: "return 42;",
+              language: "typescript",
+              highlightMode: "auto",
+            }).attr("data-demo", "second"),
+          ),
+      });
+
+      mount(
+        location.search === "?ranges"
+          ? Ranges
+          : location.search === "?copy"
+            ? CodeBlockCopy
+            : Fixture,
+      );
     </script>
   </body>
 </html>

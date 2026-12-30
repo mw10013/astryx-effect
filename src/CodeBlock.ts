@@ -7,7 +7,8 @@
  * Astryx's own: `tokenize` from `@astryxdesign/core/CodeBlock` with its
  * built-in grammars, or a language value such as
  * `@astryxdesign/core/CodeBlock/languages/graphql`. Synchronous highlighting
- * renders token spans in the server HTML. Long blocks with a key and string
+ * renders token spans in the server HTML. A supported browser can draw
+ * Custom Highlight ranges when requested. Long blocks with a key and string
  * language render plain text until highlighting finishes. The styles are
  * copied, since Astryx keeps them private.
  *
@@ -16,8 +17,7 @@
  * mapped to its own message, and stores the status the Command streams in
  * `copyStatus`.
  *
- * Left out: `highlightMode`'s CSS Custom Highlight ranges (always spans); the
- * viewport's measured tab stop (a browser that makes scrollers focusable
+ * Left out: the viewport's measured tab stop (a browser that makes scrollers focusable
  * still reaches it, with Astryx's ring); Copy's "Copy
  * code" tooltip; the syntax fallback
  * colors Astryx injects when a theme sets none.
@@ -50,9 +50,10 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Command from "effect/ui/Command";
-import type * as Component from "effect/ui/Component";
+import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as KitCollapsible from "effect/ui/kit/Collapsible";
+import * as Mount from "effect/ui/Mount";
 import * as Subscription from "effect/ui/Subscription";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
@@ -357,11 +358,48 @@ const tokenStyles = stylex.create({
   variable: { color: "var(--color-syntax-variable)" },
 });
 
+const rangeStyles = stylex.create({
+  code: {
+    "::highlight(astryx-code-keyword)": {
+      color: "var(--color-syntax-keyword)",
+    },
+    "::highlight(astryx-code-string)": { color: "var(--color-syntax-string)" },
+    "::highlight(astryx-code-comment)": {
+      color: "var(--color-syntax-comment)",
+    },
+    "::highlight(astryx-code-number)": { color: "var(--color-syntax-number)" },
+    "::highlight(astryx-code-function)": {
+      color: "var(--color-syntax-function)",
+    },
+    "::highlight(astryx-code-type)": { color: "var(--color-syntax-type)" },
+    "::highlight(astryx-code-tag)": { color: "var(--color-syntax-tag)" },
+    "::highlight(astryx-code-attribute)": {
+      color: "var(--color-syntax-attribute)",
+    },
+    "::highlight(astryx-code-property)": {
+      color: "var(--color-syntax-property)",
+    },
+    "::highlight(astryx-code-operator)": {
+      color: "var(--color-syntax-operator)",
+    },
+    "::highlight(astryx-code-constant)": {
+      color: "var(--color-syntax-constant)",
+    },
+    "::highlight(astryx-code-punctuation)": {
+      color: "var(--color-syntax-punctuation)",
+    },
+    "::highlight(astryx-code-variable)": {
+      color: "var(--color-syntax-variable)",
+    },
+  },
+});
+
 const isTokenType = (type: string): type is keyof typeof tokenStyles =>
   Object.hasOwn(tokenStyles, type);
 
 export type CodeBlockSize = "sm" | "md";
 export type CodeBlockContainer = "card" | "section";
+export type CodeBlockHighlightMode = "auto" | "ranges" | "spans";
 
 /** What Copy shows: its copy glyph, the check after a copy, or the cross after a failed one. */
 export type CodeBlockCopyStatus = "idle" | "copied" | "failed";
@@ -374,6 +412,8 @@ export interface CodeBlockProps<M, R = never> {
   readonly collapsibleThreshold?: number | undefined;
   /** A built-in identifier such as `typescript`, or a language value. `plaintext` by default. */
   readonly language?: string | CodeLanguage | undefined;
+  /** Spans by default. `auto` selects ranges on supported browsers outside Safari. */
+  readonly highlightMode?: CodeBlockHighlightMode | undefined;
   /** A filename or label in the header. */
   readonly title?: string | undefined;
   /** The language in the header, `true` by default. */
@@ -430,11 +470,6 @@ export const CodeBlockOmittedProps = {
     rule: "out-of-scope",
     reason:
       "Deprecated; a language value made with `createCodeLanguage` takes the same function.",
-  },
-  highlightMode: {
-    rule: "out-of-scope",
-    reason:
-      "The tokens are always spans, so they are in the server-rendered HTML.",
   },
 } satisfies OmittedProps;
 
@@ -587,6 +622,94 @@ const TokenResult = Schema.Struct({
 });
 const TokenMessage = UiSchema.TaggedEnum({ Tokenized: TokenResult.fields });
 
+const prefersRanges = (mode: CodeBlockHighlightMode | undefined) =>
+  typeof window !== "undefined" &&
+  typeof window.Highlight === "function" &&
+  window.CSS?.highlights !== undefined &&
+  (mode === "ranges" ||
+    (mode === "auto" &&
+      !/^(?=.*Safari)(?!.*(?:Chrome|Chromium|Android))/u.test(
+        window.navigator.userAgent,
+      )));
+
+const ApplyTokenRanges = Mount.make(
+  "AstryxCodeBlock.ApplyTokenRanges",
+  { args: { source: Schema.String, tokens: TokenResult.fields.tokens } },
+  (code: HTMLElement, _args, changes) =>
+    changes.pipe(
+      Stream.switchMap(({ tokens }) =>
+        Stream.fromEffect(
+          Effect.scoped(
+            Effect.gen(function* () {
+              const view = code.ownerDocument.defaultView;
+              if (view === null || tokens.length === 0) return;
+              const registry = view.CSS.highlights;
+              const groups = new Map<
+                string,
+                { readonly highlight: Highlight; readonly ranges: Range[] }
+              >();
+              yield* Effect.addFinalizer(() =>
+                Effect.sync(() => {
+                  for (const [name, { highlight, ranges }] of groups) {
+                    for (const range of ranges) highlight.delete(range);
+                    if (
+                      highlight.size === 0 &&
+                      registry.get(name) === highlight
+                    ) {
+                      registry.delete(name);
+                    }
+                  }
+                }),
+              );
+
+              const frame = Effect.callback<undefined>((resume) => {
+                const id = view.requestAnimationFrame(() => {
+                  resume(Effect.succeed(undefined));
+                });
+                return Effect.sync(() => {
+                  view.cancelAnimationFrame(id);
+                });
+              });
+              yield* frame;
+              const lines = code.querySelectorAll("[data-code-text]");
+              for (let index = 0; index < lines.length; index++) {
+                if (index > 0 && index % 100 === 0) yield* frame;
+                const text = lines[index]?.firstChild;
+                if (!(text instanceof view.Text)) continue;
+                for (const token of tokens[index] ?? []) {
+                  const end = Math.min(token.end, text.length);
+                  if (
+                    !isTokenType(token.type) ||
+                    token.start < 0 ||
+                    token.start >= end
+                  )
+                    continue;
+                  const name = `astryx-code-${token.type}`;
+                  let group = groups.get(name);
+                  if (group === undefined) {
+                    const highlight =
+                      registry.get(name) ?? new view.Highlight();
+                    registry.set(name, highlight);
+                    group = { highlight, ranges: [] };
+                    groups.set(name, group);
+                  }
+                  const range = code.ownerDocument.createRange();
+                  range.setStart(text, token.start);
+                  range.setEnd(text, end);
+                  group.ranges.push(range);
+                  group.highlight.add(range);
+                }
+              }
+              return yield* Effect.never;
+            }),
+          ),
+        ),
+      ),
+      Stream.runDrain,
+      Effect.as(Component.noop),
+    ),
+);
+
 const AsyncTokens = Html.component({
   name: "AstryxCodeTokens",
   props: TokenRequest,
@@ -655,6 +778,7 @@ export const CodeBlock = <M, R = never>(
   const size = props.size ?? "md";
   const container = props.container ?? "card";
   const isDiff = props.isDiff ?? false;
+  const useRanges = !isDiff && prefersRanges(props.highlightMode);
   const hasLineNumbers = props.hasLineNumbers ?? false;
   const start =
     props.startLineNumber !== undefined &&
@@ -714,9 +838,10 @@ export const CodeBlock = <M, R = never>(
   const drawCode = (tokenLines: readonly (readonly Token[])[]) => {
     const lineContent = (line: CodeLine, index: number) => {
       const code = span(styles.lineContent)
+        .attr("data-code-text", useRanges ? "" : undefined)
         .attr("dir", "auto")
         .children(
-          ...(line.kind === "header"
+          ...(line.kind === "header" || useRanges
             ? [line.content === "" ? "​" : line.content]
             : tokenSpans(h, line.content, tokenLines[index] ?? [])),
         );
@@ -760,13 +885,19 @@ export const CodeBlock = <M, R = never>(
               props.isWrapped && styles.chunkSize(group.length),
             ]).children(group);
           });
-    return withStyleX(elementOf(h, "code"), [
+    const code = withStyleX(elementOf(h, "code"), [
       styles.code,
       sizeStyle,
       props.isWrapped === true && styles.codeWrapped,
       hasLineNumbers && styles.codeNumbered,
       hasLineNumbers && dynamicStyles.gutterWidth(digits),
+      useRanges && rangeStyles.code,
     ]).children(chunks);
+    return useRanges
+      ? code.onMount(
+          ApplyTokenRanges({ source: tokenSource, tokens: tokenLines }),
+        )
+      : code;
   };
   const code =
     props.key !== undefined &&
