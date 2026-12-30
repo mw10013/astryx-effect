@@ -11,7 +11,7 @@
  *
  * Left out: a zoomed photo's coast and its give past an edge, and paging from
  * that edge; the pager's slide between photos and the
- * neighbours drawn beside the current one; the drag down to close on touch;
+ * neighbours drawn beside the current one; the spring on release of a touch drag;
  * the arrow keys' mirroring under right-to-left.
  */
 
@@ -81,6 +81,7 @@ const styles = stylex.create({
     position: "fixed",
     inset: 0,
     backgroundColor: colorVars["--color-overlay"],
+    opacity: "var(--lightbox-backdrop, 1)",
     backdropFilter: "blur(2px)",
   },
   dialog: {
@@ -117,7 +118,7 @@ const styles = stylex.create({
     minHeight: 0,
     maxWidth: "100%",
     maxHeight: "100%",
-    overflow: "hidden",
+    overflow: "var(--lightbox-overflow, hidden)",
   },
   imageWrapper: {
     display: "flex",
@@ -128,7 +129,7 @@ const styles = stylex.create({
     flexShrink: 1,
     flexBasis: 0,
     position: "relative",
-    overflow: "hidden",
+    overflow: "var(--lightbox-overflow, hidden)",
     cursor: "default",
     userSelect: "none",
     minHeight: 0,
@@ -159,7 +160,7 @@ const styles = stylex.create({
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    overflow: "hidden",
+    overflow: "var(--lightbox-overflow, hidden)",
   },
   captionBand: {
     gridRow: "2",
@@ -232,6 +233,7 @@ const styles = stylex.create({
     minWidth: 0,
   },
   image: {
+    touchAction: "pinch-zoom",
     maxWidth: "100%",
     maxHeight: "100%",
     objectFit: "contain",
@@ -318,6 +320,7 @@ const styles = stylex.create({
     pointerEvents: "auto",
   },
   chromeLayer: {
+    opacity: "var(--lightbox-chrome, 1)",
     position: "absolute",
     inset: 0,
     zIndex: 2,
@@ -353,6 +356,108 @@ const VIEWER_LABEL = "Media viewer";
 const ZOOM_LABEL = "Zoom";
 const ZOOMED_IN = "Zoomed in, use arrow keys to pan";
 const ZOOMED_OUT = "Zoomed out";
+
+const TrackDismiss = Mount.makeStream(
+  "Lightbox.TrackDismiss",
+  { args: { enabled: Schema.Boolean } },
+  (photo: HTMLElement, _, changes) =>
+    Stream.switchMap(changes, ({ enabled }) =>
+      enabled ? trackDismiss(photo) : Stream.empty,
+    ),
+);
+
+const trackDismiss = (photo: HTMLElement) =>
+  Stream.callback<ReturnType<typeof KitDialog.DialogEvents.RequestedClose>>(
+    (queue) =>
+      Effect.acquireRelease(
+        Effect.sync(() => {
+          const controller = new AbortController();
+          const { signal } = controller;
+          const layer = photo.closest<HTMLElement>("[data-lightbox-layer]");
+          if (!layer) return controller;
+          let start: PointerEvent | undefined;
+          let dragging = false;
+          const reset = () => {
+            start = undefined;
+            if (!dragging) return;
+            dragging = false;
+            layer.style.removeProperty("--lightbox-overflow");
+            photo.style.removeProperty("translate");
+            photo.style.removeProperty("scale");
+            layer.style.removeProperty("--lightbox-backdrop");
+            layer.style.removeProperty("--lightbox-chrome");
+          };
+          window.addEventListener(
+            "pointerdown",
+            (event) => {
+              reset();
+              if (
+                event.target === photo &&
+                event.pointerType === "touch" &&
+                event.isPrimary
+              )
+                start = event;
+            },
+            { signal, capture: true },
+          );
+          window.addEventListener(
+            "pointermove",
+            (event) => {
+              if (event.pointerId !== start?.pointerId) return;
+              const x = event.clientX - start.clientX;
+              const y = event.clientY - start.clientY;
+              if (!dragging) {
+                if (Math.max(Math.abs(x), Math.abs(y)) < 6) return;
+                if (y <= Math.abs(x)) {
+                  reset();
+                  return;
+                }
+                dragging = true;
+                layer.style.setProperty("--lightbox-overflow", "visible");
+              }
+              // Astryx Lightbox/zoomStage.ts and motion/uikit/zoomMedia.ts.
+              const travel = Math.max(0, y);
+              const shrink = Math.min(1, 4.91e-6 * travel * travel);
+              photo.style.scale = String(1 - shrink);
+              photo.style.translate = `${String(x + (shrink * photo.offsetWidth) / 2)}px ${String(travel + (shrink * photo.offsetHeight) / 2)}px`;
+              layer.style.setProperty(
+                "--lightbox-backdrop",
+                String(Math.max(0, 1 - 1.35e-5 * travel * travel)),
+              );
+              layer.style.setProperty(
+                "--lightbox-chrome",
+                String(Math.max(0, Math.min(1, 1 - 0.00533 * (travel - 17.8)))),
+              );
+            },
+            { signal },
+          );
+          window.addEventListener(
+            "pointerup",
+            (event) => {
+              if (event.pointerId !== start?.pointerId) return;
+              const dismiss = dragging && event.clientY - start.clientY >= 40;
+              reset();
+              if (dismiss)
+                Queue.offerUnsafe(
+                  queue,
+                  KitDialog.DialogEvents.RequestedClose({
+                    reason: "close-press",
+                  }),
+                );
+            },
+            { signal },
+          );
+          window.addEventListener("pointercancel", reset, { signal });
+          window.addEventListener("blur", reset, { signal });
+          signal.addEventListener("abort", reset);
+          return controller;
+        }),
+        (controller) =>
+          Effect.sync(() => {
+            controller.abort();
+          }),
+      ),
+  );
 
 const TrackCaptionScroll = Mount.makeStream(
   "Lightbox.TrackCaptionScroll",
@@ -611,7 +716,19 @@ export const Lightbox = <M>(h: Html.H<M>, props: LightboxProps<M>) => {
         )
           .attr("src", one.src)
           .attr("alt", one.alt)
-          .attr("draggable", "false");
+          .attr("draggable", "false")
+          .onMount(
+            TrackDismiss({ enabled: props.props.open && !zoom?.isZoomed }).pipe(
+              Mount.map((event) => {
+                const { onEmit } = props;
+                return (
+                  (typeof onEmit === "function"
+                    ? onEmit(event)
+                    : onEmit?.RequestedClose(event)) ?? Component.noop
+                );
+              }),
+            ),
+          );
 
   const swipe = (isZoomed: boolean) =>
     Swipe.TrackSwipe({
@@ -671,7 +788,7 @@ export const Lightbox = <M>(h: Html.H<M>, props: LightboxProps<M>) => {
             preventDefault: true,
           });
         return h.div(
-          dialog.portal(h.div)?.children(
+          dialog.portal(h.div.attr("data-lightbox-layer", ""))?.children(
             dialog.backdrop(withStyleX(elementOf(h, "div"), styles.backdrop)),
             popup.children(
               mediaSurface(elementOf(h, "div"), "dark").children(
