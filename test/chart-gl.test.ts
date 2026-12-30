@@ -166,6 +166,12 @@ describe("Chart WebGL", () => {
       .getByRole("cell", { name: "5", exact: true })
       .first()
       .waitFor();
+    await page
+      .getByText(
+        "count cannot be drawn because WebGL is unavailable. 4 cells. Values range from 0 to 10.",
+        { exact: true },
+      )
+      .waitFor();
   });
 
   it("summarizes a large chart in reading order when WebGL is unavailable", async () => {
@@ -200,6 +206,21 @@ describe("Chart WebGL", () => {
     const card = page.getByRole("tooltip");
     await page.mouse.move(box.x + box.width / 4, box.y + box.height * 0.75);
     await card.filter({ hasText: /Web, Mon\s*count\s*10/u }).waitFor();
+    await heatmap.evaluate((canvas) => {
+      const capture = canvas
+        .closest("[role=img]")
+        ?.querySelector("svg rect[fill=transparent]");
+      const bounds = canvas.getBoundingClientRect();
+      capture?.dispatchEvent(
+        new PointerEvent("pointermove", {
+          pointerType: "mouse",
+          bubbles: true,
+          clientX: bounds.x + bounds.width / 2 - 0.25,
+          clientY: bounds.y + bounds.height / 4,
+        }),
+      );
+    });
+    await card.filter({ hasText: /API, Mon\s*count\s*0/u }).waitFor();
     await page.getByRole("img", { name: "Incidents" }).focus();
     await page.keyboard.press("Home");
     await card.filter({ hasText: /API, Mon\s*count\s*0/u }).waitFor();

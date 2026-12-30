@@ -261,11 +261,23 @@ const geometryOf = (props: ChartProps, measurement: ChartMeasurement) => {
   const dots = eligibleDots(plot);
   const columns = hoverColumns(plot);
   const cells = chartCells(plot);
+  const size =
+    plot.x._tag === "band" && plot.yBand !== undefined
+      ? { width: plot.x.step, height: plot.yBand.step }
+      : undefined;
   return {
     plot,
     dots,
     columns,
-    cells,
+    cellHits:
+      size === undefined
+        ? undefined
+        : cells.map((cell) => ({
+            ...cell,
+            x: cell.x - (size.width - cell.width) / 2,
+            y: cell.y - (size.height - cell.height) / 2,
+            ...size,
+          })),
     targets: chartTargets(plot, dots, columns, cells),
   };
 };
@@ -1182,7 +1194,7 @@ export const Chart = Html.component({
     const h = scoped(own);
     const { props } = h;
     const geometry = chartGeometry(props, model);
-    const { plot, dots, columns, cells, targets } = geometry;
+    const { plot, dots, columns, cellHits, targets } = geometry;
     const axes = props.axes ?? [];
     const wantsTooltip =
       props.tooltip ??
@@ -1334,7 +1346,7 @@ export const Chart = Html.component({
             plotWidth: plot.plotWidth,
             plotHeight: plot.plotHeight,
             dots,
-            cells: plot.yBand === undefined ? undefined : cells,
+            cells: cellHits,
             columns,
           }).pipe(
             Mount.map(({ _tag, target }) => {
