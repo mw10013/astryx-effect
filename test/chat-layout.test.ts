@@ -2,6 +2,7 @@ import { assert, expect, it } from "@effect/vitest";
 import type { BrowserContextOptions, Locator, Page } from "playwright";
 
 import { clientPages } from "./browser.ts";
+import { touchOf } from "./touch.ts";
 
 const newPage = clientPages("chat-layout");
 
@@ -178,27 +179,33 @@ it("stops for a finger, whose next drag down follows again", async () => {
   });
   await isAtEnd();
   await press("Stream");
-  const cdp = await page.context().newCDPSession(page);
-  const drag = async (distance: number) => {
-    const touch = (type: "touchStart" | "touchMove" | "touchEnd", y: number) =>
-      cdp.send("Input.dispatchTouchEvent", {
-        type,
-        touchPoints: type === "touchEnd" ? [] : [{ x: 60, y }],
-      });
-    const from = distance > 0 ? 200 : 400;
-    await touch("touchStart", from);
-    for (let step = 1; step <= 10; step += 1)
-      await touch("touchMove", from + (distance * step) / 10);
-    await touch("touchEnd", 0);
-  };
-  await drag(120);
-  await pause(page);
-  const { top } = await place();
-  await pause(page);
+  const touch = await touchOf(page);
+  const scroller = page.locator(SCROLLERS.layout);
+  const settled = await scroller.evaluateHandle((node) => ({
+    end: new Promise<void>((resolve) => {
+      node.addEventListener(
+        "touchend",
+        () => {
+          node.addEventListener("scrollend", () => resolve(), { once: true });
+        },
+        { once: true },
+      );
+    }),
+  }));
+  await touch.drag([60, 200], [60, 320]);
+  await settled.evaluate(({ end }) => end);
+  const { top, fromEnd } = await place();
+  assert.isAbove(fromEnd, 1);
+  await page.waitForFunction(
+    (height) =>
+      (document.querySelector(".astryx-chat-layout")?.scrollHeight ?? 0) >
+      height,
+    await scroller.evaluate((node) => node.scrollHeight),
+  );
   assert.approximately((await place()).top, top, 1);
   await press("Stop");
-  await drag(-300);
-  await drag(-300);
+  await touch.drag([60, 400], [60, 100]);
+  await touch.drag([60, 400], [60, 100]);
   await isAtEnd();
   const { top: end } = await place();
   await press("Append");

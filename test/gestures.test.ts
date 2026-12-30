@@ -269,9 +269,7 @@ describe("TrackPan", () => {
     async () => {
       const { page, touch } = await open("part=pan&release=coast");
       const { x } = await boxOf(page, "pan");
-      await touch.down([50, 100]);
-      await touch.move([50, 100], [170, 100], { steps: 8 });
-      await touch.up();
+      await touch.flick([50, 100], [170, 100], 8);
       await settled(page);
       const released = (await logOf(page)).find((line) =>
         line.includes("Released"),
@@ -284,16 +282,12 @@ describe("TrackPan", () => {
       assert.closeTo((await boxOf(page, "pan")).x - x, rest.x, 0.5);
 
       const second = await open("part=pan&release=coast&max=150");
-      await second.touch.down([50, 100]);
-      await second.touch.move([50, 100], [170, 100], { steps: 8 });
-      await second.touch.up();
+      await second.touch.flick([50, 100], [170, 100], 8);
       await settled(second.page);
       assert.strictEqual((await boxOf(second.page, "pan")).x, 150);
 
       const third = await open("part=pan&release=coast");
-      await third.touch.down([50, 100]);
-      await third.touch.move([50, 100], [170, 100], { steps: 8 });
-      await third.touch.up();
+      await third.touch.flick([50, 100], [170, 100], 8);
       await third.page.waitForTimeout(60);
       await third.touch.tap([200, 100]);
       const stopped = (await boxOf(third.page, "pan")).x;
@@ -538,9 +532,7 @@ describe("TrackSnapPoints", () => {
       await touch.drag([100, y + 150], [100, y + 80]);
       await settled(page);
       assert.strictEqual((await boxOf(page, "snap")).y, y - 100);
-      await touch.down([100, y]);
-      await touch.move([100, y], [100, y - 90], { steps: 3 });
-      await touch.up();
+      await touch.flick([100, y], [100, y - 90], 3);
       await settled(page, 2);
       assert.strictEqual((await boxOf(page, "snap")).y, y - 300);
       assert.deepStrictEqual(
