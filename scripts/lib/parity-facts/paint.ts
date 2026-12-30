@@ -217,7 +217,7 @@ export const paint = (
         const rect = rectOf(x, y, x + width, y + height);
         const { line, color: lineColor } = under.decoration;
         const decoration: Decoration | undefined =
-          line === "" ? undefined : { line, color: color(lineColor) };
+          line === "" ? undefined : { line, color: fade(color(lineColor)) };
         texts.push({
           rect,
           clipped: intersect(rect, under.clip),
@@ -295,6 +295,7 @@ export const paint = (
     }
     const { field } = found;
     if (field !== undefined) {
+      const [red, green, blue, alpha] = color(field.color);
       texts.push({
         rect: field.rect,
         clipped: intersect(field.rect, under.clip),
@@ -302,10 +303,10 @@ export const paint = (
         order,
         text: field.text,
         hangs: false,
-        color: fade(color(field.color)),
+        color: fade([red, green, blue, alpha * field.opacity]),
         size: pixels(field.size),
         weight: field.weight,
-        italic: false,
+        italic: field.italic,
         decoration: undefined,
         cutBy: "",
       });

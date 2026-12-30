@@ -39,7 +39,7 @@ const messages = (
     platform: "darwin",
     neutral,
     marker,
-  }).map(describeFailure);
+  }).failures.map(describeFailure);
 
 describe("judge", () => {
   it("passes a case whose declared key covers its difference", () => {
@@ -181,6 +181,31 @@ describe("judge", () => {
         Outcome.CheckBroke({ cause: "boom" }),
       ),
       ["the check broke: boom"],
+    );
+  });
+
+  it("says which failures only the marker set shows", () => {
+    const neutral = Outcome.CheckBroke({ cause: "boom" });
+    const marker = Outcome.NotReached({
+      side: "effect",
+      step: "load",
+      cause: "x",
+    });
+    const item = { expectedDiff: null };
+    const { failures, markerOnly } = judge({
+      item,
+      platform: "darwin",
+      neutral,
+      marker,
+    });
+    assert.deepStrictEqual(
+      failures.map((failure) => markerOnly.has(failure)),
+      [false, true],
+    );
+    assert.strictEqual(
+      judge({ item, platform: "darwin", neutral, marker: neutral }).markerOnly
+        .size,
+      0,
     );
   });
 

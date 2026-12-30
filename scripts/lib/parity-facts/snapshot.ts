@@ -99,6 +99,8 @@ export interface Extra {
     readonly rect: Rect;
     readonly size: string;
     readonly weight: string;
+    readonly italic: boolean;
+    readonly opacity: number;
   };
 }
 
@@ -243,9 +245,10 @@ const readExtras = (attribute: string) => {
     if (text === "") continue;
     // oxlint-disable-next-line unicorn/prefer-number-coercion -- "14px"
     const size = (value: string) => Number.parseFloat(value);
+    const shown = field.value === "" ? placeholder : style;
     const measure = document.createElement("canvas").getContext("2d");
     if (measure === null) continue;
-    measure.font = style.font;
+    measure.font = shown.font;
     const width = measure.measureText(text).width;
     const left =
       box.left + size(style.borderLeftWidth) + size(style.paddingLeft);
@@ -259,7 +262,7 @@ const readExtras = (attribute: string) => {
     ) {
       start = right - width;
     }
-    const lineHeight = size(style.fontSize) * 1.2;
+    const lineHeight = size(shown.fontSize) * 1.2;
     const top = box.top + size(style.borderTopWidth) + size(style.paddingTop);
     const bottom =
       box.bottom - size(style.borderBottomWidth) - size(style.paddingBottom);
@@ -269,7 +272,8 @@ const readExtras = (attribute: string) => {
     put(field, {
       field: {
         text,
-        color: field.value === "" ? placeholder.color : style.color,
+        color: shown.color,
+        opacity: field.value === "" ? Number(placeholder.opacity) : 1,
         rect: wraps
           ? {
               left: left + scrollX,
@@ -283,8 +287,9 @@ const readExtras = (attribute: string) => {
               right: Math.min(right, start + width) + scrollX,
               bottom: y + lineHeight + scrollY,
             },
-        size: style.fontSize,
-        weight: style.fontWeight,
+        size: shown.fontSize,
+        weight: shown.fontWeight,
+        italic: shown.fontStyle !== "normal",
       },
     });
   }

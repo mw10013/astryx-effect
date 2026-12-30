@@ -92,6 +92,10 @@ export const looksAlike = (astryx: Painted, port: Painted, rect: Rect) => {
   const { x, y } = centerOf(rect);
   const around: readonly Point[] = [
     ...sampleGrid(rect),
+    { x: rect.left - 0.5, y },
+    { x: rect.right + 0.5, y },
+    { x, y: rect.top - 0.5 },
+    { x, y: rect.bottom + 0.5 },
     { x: rect.left - 1.5, y },
     { x: rect.right + 1.5, y },
     { x, y: rect.top - 1.5 },

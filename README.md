@@ -34,7 +34,7 @@ The check doesn't catch:
 - Motion.
 - Text smoothing, on purpose.
 - The light theme and most shadows, because nearly every case draws in dark.
-- In a declared case: a listed thing that moves further or grows, more things that join a listed move, and anything new inside a box that is listed as drawn by one side only. Keys carry no sizes and no counts.
+- In a declared case: a listed thing that moves further or grows, more things that join a listed move, anything new inside a box that is listed as drawn by one side only, and any change that only the pictures judge, inside a listed thing or within 4px of it. Keys carry no sizes and no counts.
 - Anything no case draws.
 
 A component's cases live in its own folder, `parity/components/<Name>/` (`parity/cases.ts` says how), which the pages gather, so a port touches no shared file. Astryx's charts draw from the source that the `@astryxdesign/charts` canary package ships, since charts is published only as a canary, whose peer is the matching core canary.

@@ -79,7 +79,7 @@ const differencesOf = Effect.fnUntraced(function* ({ astryx, port }: Pair) {
     platform: process.platform,
     neutral: outcome,
     marker: outcome,
-  }).map((failure) => {
+  }).failures.map((failure) => {
     assert(Failure.$is("Undeclared")(failure), failure._tag);
     return failure.difference;
   });

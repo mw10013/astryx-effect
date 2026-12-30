@@ -84,7 +84,7 @@ export const judge = ({
   readonly platform: NodeJS.Platform;
   readonly neutral: Outcome;
   readonly marker: Outcome;
-}): readonly Failure[] => {
+}) => {
   const declared = declarationFor(item, platform);
   const { drawsNothing } = item;
   const entries = Map.groupBy(declared?.differences ?? [], (key) => key);
@@ -142,5 +142,8 @@ export const judge = ({
           ),
         )
       : [];
-  return [...first, ...second, ...gone];
+  return {
+    failures: [...first, ...second, ...gone],
+    markerOnly: new Set(second),
+  };
 };

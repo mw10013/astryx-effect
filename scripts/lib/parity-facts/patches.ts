@@ -183,8 +183,8 @@ const isAlong = ({ rect, corner }: Rim, point: Point) => {
 
 /**
  * Whether the two pictures show the same pixels along the edges of the boxes,
- * with no slack from the pixels around each. With no pixel to look at, they
- * don't.
+ * with no slack from the pixels around each. A box with no pixel to look at
+ * doesn't match.
  */
 export const matchesAlong = Effect.fn("Patches.matchesAlong")(function* (
   astryx: Buffer,
@@ -193,14 +193,15 @@ export const matchesAlong = Effect.fn("Patches.matchesAlong")(function* (
 ): Effect.fn.Return<boolean, PngReadError> {
   if (astryx.equals(port)) return true;
   const [a, b] = yield* decodeBoth(astryx, port);
-  let looked = false;
+  const looked = new Set<Rim>();
   for (let pixel = 0; pixel < a.width * a.height; pixel += 1) {
     const point = {
       x: (pixel % a.width) + 0.5,
       y: Math.floor(pixel / a.width) + 0.5,
     };
-    if (!rims.some((rim) => isAlong(rim, point))) continue;
-    looked = true;
+    const along = rims.filter((rim) => isAlong(rim, point));
+    if (along.length === 0) continue;
+    for (const rim of along) looked.add(rim);
     const isApart = [0, 1, 2].some(
       (channel) =>
         Math.abs(
@@ -210,7 +211,7 @@ export const matchesAlong = Effect.fn("Patches.matchesAlong")(function* (
     );
     if (isApart) return false;
   }
-  return looked;
+  return rims.every((rim) => looked.has(rim));
 });
 
 /**

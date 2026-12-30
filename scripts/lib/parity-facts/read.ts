@@ -239,8 +239,17 @@ const joinRuns = (
     const contrast = distance(fill, back);
     if (contrast < 0.01) continue;
     if (coverage(painting, raw.clipped, raw.order) === 1) continue;
-    const { color: _, ...fields } = raw;
-    const run: Text = { ...fields, kind: "text", fill, contrast };
+    const { color: _, decoration, ...fields } = raw;
+    const run: Text = {
+      ...fields,
+      decoration: decoration && {
+        ...decoration,
+        color: over(decoration.color, back),
+      },
+      kind: "text",
+      fill,
+      contrast,
+    };
     const previous = runs.at(-1);
     const gap =
       previous === undefined ? 0 : run.rect.left - previous.rect.right;

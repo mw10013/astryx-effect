@@ -120,8 +120,9 @@ const isSeen = (sides: Sides, fact: Fact) => {
     (fact.kind === "box" &&
       fact.outline === undefined &&
       fact.shadow.length === 0 &&
-      fact.image === "") ||
-    fact.kind === "line";
+      fact.image === "" &&
+      (fact.border === undefined || fact.border.style === "solid")) ||
+    (fact.kind === "line" && fact.style === "solid");
   return !(isPlain && looksAlike(sides.astryx, sides.port, fact.clipped));
 };
 

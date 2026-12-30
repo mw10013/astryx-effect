@@ -1,5 +1,4 @@
 import { boxDeltas } from "./box-changes.ts";
-import { over } from "./color.ts";
 import {
   at,
   both,
@@ -79,11 +78,7 @@ const textDeltas = (a: Text, b: Text): readonly Delta[] => {
     deltas.push(delta("decoration", both(mine, theirs)));
   } else if (a.decoration !== undefined && b.decoration !== undefined) {
     deltas.push(
-      ...colorDelta(
-        "decoration color",
-        over(a.decoration.color, a.fill),
-        over(b.decoration.color, b.fill),
-      ),
+      ...colorDelta("decoration color", a.decoration.color, b.decoration.color),
     );
   }
   deltas.push(...colorDelta("color", a.fill, b.fill));

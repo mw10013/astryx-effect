@@ -261,7 +261,7 @@ const report = Effect.fn("Parity.report")(function* (
   drawn: Readonly<Record<Icons, Drawn>>,
 ) {
   const fs = yield* FileSystem.FileSystem;
-  const failures = judge({
+  const { failures, markerOnly } = judge({
     item,
     platform: process.platform,
     neutral: drawn.neutral.outcome,
@@ -296,17 +296,14 @@ const report = Effect.fn("Parity.report")(function* (
       shown[icons].push(path.relative(ROOT, file));
     }
   }
-  const { marker } = drawn;
-  const isMarkerOnly = (failure: Failure) =>
-    failure._tag === "Undeclared" &&
-    marker.outcome._tag === "Compared" &&
-    marker.outcome.differences.includes(failure.difference);
   const causes = failures.flatMap((failure) =>
     failure._tag === "NotReached" || failure._tag === "CheckBroke"
       ? [`  cause: ${stackOf(failure.cause).replaceAll("\n", "\n    ")}`]
       : [],
   );
-  const set: Icons = failures.every(isMarkerOnly) ? "marker" : "neutral";
+  const set: Icons = failures.every((failure) => markerOnly.has(failure))
+    ? "marker"
+    : "neutral";
   const pair = [set, ...ICONS]
     .map((icons) => shown[icons])
     .find((files) => files.length > 0);
@@ -324,7 +321,7 @@ const report = Effect.fn("Parity.report")(function* (
       `${item.id}: FAIL`,
       ...failures.map(
         (failure) =>
-          `  ${describeFailure(failure)}${isMarkerOnly(failure) ? " (marker icons)" : ""}`,
+          `  ${describeFailure(failure)}${markerOnly.has(failure) ? " (marker icons)" : ""}`,
       ),
       ...(pair === undefined ? [] : [`  pictures: ${pair.join(" ")}`]),
     ],

@@ -87,20 +87,21 @@ const isSameGradients = (a: Box, b: Box) =>
   });
 
 const fillDeltas = (a: Box, b: Box): readonly Delta[] => {
-  if (a.image === "" && b.image === "") {
-    return colorDelta("fill", a.fill, b.fill);
+  const hasImage = a.image !== "" || b.image !== "";
+  if (hasImage && [a, b].some((box) => box.image.includes("url("))) return [];
+  if (hasImage && !isSameGradients(a, b)) {
+    return [delta("fill", both(fillOf(a), fillOf(b)))];
   }
-  return [a, b].some((box) => box.image.includes("url(")) ||
-    isSameGradients(a, b)
-    ? []
-    : [delta("fill", both(fillOf(a), fillOf(b)))];
+  return colorDelta("fill", a.fill, b.fill);
 };
 
 const borderDeltas = (sides: Sides, a: Box, b: Box): readonly Delta[] => {
   if (a.border === undefined && b.border === undefined) return [];
   if (a.border?.width !== b.border?.width) {
     const isOneSided = a.border === undefined || b.border === undefined;
-    return isOneSided && looksAlike(sides.astryx, sides.port, a.clipped)
+    return isOneSided &&
+      (a.border ?? b.border)?.style === "solid" &&
+      looksAlike(sides.astryx, sides.port, a.clipped)
       ? []
       : [edgeDelta("border", [a, b], [borderOf(a), borderOf(b)])];
   }

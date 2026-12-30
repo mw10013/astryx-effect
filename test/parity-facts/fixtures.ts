@@ -125,6 +125,13 @@ const underlined = (rule: string) =>
 const bar = (image: string) =>
   `<div class="astryx-card" style="width:120px;height:3px;background:${image}"></div>`;
 
+const swatch = (color: string) =>
+  `<div class="astryx-card" style="width:120px;height:40px;background:${color}"></div>
+  <svg width="120" height="60"><defs><linearGradient id="g"><stop offset="0%" stop-color="${color}"/><stop offset="100%" stop-color="#121212"/></linearGradient></defs><rect width="120" height="60" fill="url(#g)"/></svg>`;
+
+const input = (rule: string) =>
+  `<style>::placeholder{${rule}}</style><input class="astryx-card" placeholder="Search" style="box-sizing:border-box;width:160px;height:32px;border:0;background:#262626;color:#ffffff;font:14px Arial">`;
+
 export const PLANTED: readonly Planted[] = [
   planted(
     ['text "Action failed" and more: place'],
@@ -409,11 +416,52 @@ export const PLANTED: readonly Planted[] = [
       "text-underline-offset:2px",
     ),
   ),
+  planted(
+    ["line of card: only the port draws it"],
+    pair(
+      "one side of a border dashed",
+      panel,
+      "border:1px solid #878787",
+      "border:1px solid #878787;border-bottom-style:dashed",
+    ),
+  ),
+  planted(
+    ["line of card: only the port draws it"],
+    pair(
+      "a bottom border 1px thinner than the other sides",
+      panel,
+      "border:2px solid #878787",
+      "border:2px solid #878787;border-bottom-width:1px;padding-bottom:13px",
+    ),
+  ),
+  planted(
+    ['text "the guide": decoration color'],
+    pair(
+      "an underline at 80% of the text's color",
+      underlined,
+      "text-decoration-color:currentColor",
+      "text-decoration-color:rgb(153 200 255 / 0.8)",
+    ),
+  ),
+  planted(
+    ["card: fill"],
+    pair(
+      "a translucent gradient over another flat color",
+      (under: string) =>
+        swatch(`linear-gradient(90deg, #ffffff22, #ffffff00) ${under}`),
+      "#262626",
+      "#2e2e2e",
+    ),
+  ),
+  planted(
+    ['text "Search": italic'],
+    pair("a placeholder in italic", input, "", "font-style:italic"),
+  ),
+  planted(
+    ['text "Search": font weight'],
+    pair("a heavier placeholder", input, "", "font-weight:500"),
+  ),
 ];
-
-const swatch = (color: string) =>
-  `<div class="astryx-card" style="width:120px;height:40px;background:${color}"></div>
-  <svg width="120" height="60"><defs><linearGradient id="g"><stop offset="0%" stop-color="${color}"/><stop offset="100%" stop-color="#121212"/></linearGradient></defs><rect width="120" height="60" fill="url(#g)"/></svg>`;
 
 const cells = (isPerCell: boolean) => {
   const rule = "border-bottom:1px solid #525252";
