@@ -16,7 +16,7 @@
       import "@astryxdesign/core/astryx.css";
       import { Chart } from "../../src/Chart.ts";
       import { ChartValue } from "../../src/chartLayout.ts";
-      import { bar, dot, line } from "../../src/chartMarks.ts";
+      import { bar, dot, heatmapGL, line } from "../../src/chartMarks.ts";
       import { mount } from "../mount.ts";
 
       const PressMessage = UiSchema.TaggedEnum({
@@ -42,6 +42,13 @@
         ChangedActive: () => undefined,
         PressedPoint: (point) => PressMessage.Pressed({ chart, ...point }),
       });
+
+      const cell = (valueKey) =>
+        heatmapGL({
+          valueKey,
+          yKey: "team",
+          colorRange: ["#ffffff", "#000000"],
+        });
 
       const ActivePoint = Html.component({
         name: "ActivePoint",
@@ -182,6 +189,26 @@
                   tooltip: true,
                 },
               }),
+            ),
+            ...[
+              ["selected-dots", [dot("a"), dot("b")]],
+              ["selected-cells", [cell("a"), cell("b")]],
+            ].map(([key, series]) =>
+              h.div.attr("data-chart", key).children(
+                Chart(h, {
+                  key,
+                  props: {
+                    data: [
+                      { x: 1, team: "API", a: 2, b: 6 },
+                      { x: 2, team: "API", a: 4, b: 3 },
+                    ],
+                    xKey: "x",
+                    series,
+                    height: 160,
+                    tooltip: { series: [series[1]] },
+                  },
+                }),
+              ),
             ),
             h.output.children(model.pressed),
           ),

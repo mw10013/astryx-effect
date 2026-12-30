@@ -79,6 +79,7 @@ import {
   ChartTooltipCard,
   ChartTooltipMarks,
   ChartTooltipProps,
+  keyboardTargets,
   tooltipText,
 } from "./ChartTooltip.ts";
 import { HStack } from "./HStack.ts";
@@ -262,6 +263,7 @@ const geometryOf = (props: ChartProps, measurement: ChartMeasurement) => {
   const dots = eligibleDots(plot);
   const columns = hoverColumns(plot);
   const cells = chartCells(plot);
+  const targets = chartTargets(plot, dots, columns, cells);
   const size =
     plot.x._tag === "band" && plot.yBand !== undefined
       ? { width: plot.x.step, height: plot.yBand.step }
@@ -279,7 +281,12 @@ const geometryOf = (props: ChartProps, measurement: ChartMeasurement) => {
             y: cell.y - (size.height - cell.height) / 2,
             ...size,
           })),
-    targets: chartTargets(plot, dots, columns, cells),
+    targets,
+    keyboard: keyboardTargets(
+      plot,
+      targets,
+      typeof props.tooltip === "object" ? props.tooltip.series : undefined,
+    ),
   };
 };
 
@@ -300,6 +307,7 @@ const geometryFields = [
 const GeometryInputs = Schema.Struct({
   ...Struct.pick(ChartProps.fields, geometryFields),
   ...Measured,
+  tooltipSeries: ChartTooltipProps.fields.series,
   hasTitle: Schema.Boolean,
   hasStartLegend: Schema.Boolean,
 });
@@ -319,6 +327,8 @@ export const chartGeometry = (
 ) => {
   const inputs = {
     ...Struct.pick(props, geometryFields),
+    tooltipSeries:
+      typeof props.tooltip === "object" ? props.tooltip.series : undefined,
     width: measurement.width,
     metrics: measurement.metrics,
     leftAxisWidth: measurement.leftAxisWidth,
@@ -1174,7 +1184,7 @@ export const Chart = Html.component({
       ),
     PressedKey: ($, { key }) => {
       const geometry = chartGeometry($.model.geometryKey, $.props, $.model);
-      const { plot, targets } = geometry;
+      const { plot, keyboard: targets } = geometry;
       const active = currentActive(geometry, $.model.active);
       if (key === "Escape")
         return $.model.active?.by === "keyboard"
@@ -1217,7 +1227,7 @@ export const Chart = Html.component({
     const h = scoped(own);
     const { props } = h;
     const geometry = chartGeometry(model.geometryKey, props, model);
-    const { plot, dots, columns, cellHits, targets } = geometry;
+    const { plot, dots, columns, cellHits, keyboard: targets } = geometry;
     const axes = props.axes ?? [];
     const wantsTooltip =
       props.tooltip ??

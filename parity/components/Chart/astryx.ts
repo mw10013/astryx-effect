@@ -1,3 +1,4 @@
+import * as Equal from "effect/Equal";
 import * as Match from "effect/Match";
 import { createElement, Fragment, lazy, Suspense } from "react";
 
@@ -166,11 +167,25 @@ const AstryxChart = lazy(async () => {
   };
   return {
     default: ({ node }: { readonly node: NodeOf<"Chart"> }) => {
-      const { grid, axes, series, formatXValue, ...props } = node.props;
+      const { grid, axes, series, formatXValue, tooltip, ...props } =
+        node.props;
+      const defs = defsOf(series, props.data, props.xKey);
+      const custom = typeof tooltip === "object" ? tooltip.series : undefined;
       return createElement(charts.Chart, {
         ...props,
         formatXValue: formatOf(formatXValue),
-        series: defsOf(series, props.data, props.xKey),
+        series: defs,
+        tooltip: custom === undefined ? tooltip : false,
+        children:
+          custom === undefined
+            ? undefined
+            : createElement(charts.ChartTooltip, {
+                ...(typeof tooltip === "object" ? tooltip : {}),
+                series: custom.map(
+                  (mark) =>
+                    defs[series.findIndex((s) => Equal.equals(s, mark))],
+                ),
+              }),
         grid:
           grid === undefined
             ? undefined

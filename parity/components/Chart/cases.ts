@@ -573,6 +573,19 @@ export const cases: readonly Case[] = [
       axes: AXES,
     }),
   },
+  {
+    id: "chart-tooltip-selected-line",
+    width: 600,
+    node: chart({
+      data: MONTHS,
+      xKey: "month",
+      series: [bar("revenue"), line("cost")],
+      axes: AXES,
+      tooltip: { series: [line("cost")] },
+    }),
+    state: { pointer: { x: 190, y: 150 }, opensPopover: true },
+    expectedDiff: WHOLE_PIXEL_POPUP,
+  },
   ...[600, 577].map((width) => ({
     id: `chart-tooltip-line-${String(width)}`,
     width,
