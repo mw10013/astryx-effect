@@ -47,16 +47,6 @@ import { reducedMotionTransform } from "./reducedMotion.stylex";
 
 export type CollapsibleChevronPosition = "start" | "end";
 
-const openPanel = stylex.keyframes({
-  from: { height: 0, overflow: "hidden" },
-  to: { height: "var(--collapsible-panel-height)", overflow: "hidden" },
-});
-
-const closePanel = stylex.keyframes({
-  from: { height: "var(--collapsible-panel-height)", overflow: "hidden" },
-  to: { height: 0, overflow: "hidden" },
-});
-
 // Copied from Astryx 0.7.35 `Collapsible/Collapsible.tsx`.
 const styles = stylex.create({
   root: {
@@ -126,28 +116,26 @@ const styles = stylex.create({
       ':is([dir="rtl"] *)': "scaleX(-1) rotate(0deg)",
     },
   },
+  panel: {
+    height: {
+      default: "var(--collapsible-panel-height)",
+      ":is([data-starting-style], [data-ending-style])": 0,
+    },
+    overflow: { default: "clip", ":focus-within": "visible" },
+    transitionProperty: "height",
+    transitionDuration: {
+      default: `calc(${durationVars["--duration-medium-min"]} * ${reducedMotionTransform.factor})`,
+      "@media (prefers-reduced-motion: reduce)": "0s",
+    },
+    transitionTimingFunction: easeVars["--ease-standard"],
+  },
   content: {
+    paddingBlockStart: spacingVars["--spacing-1"],
     fontFamily: typographyVars["--font-family-body"],
     fontSize: typeScaleVars["--text-body-size"],
     fontWeight: typeScaleVars["--text-body-weight"],
     lineHeight: typeScaleVars["--text-body-leading"],
     color: colorVars["--color-text-primary"],
-    animationName: {
-      default: openPanel,
-      ":is([data-ending-style])": closePanel,
-    },
-    animationDuration: {
-      default: `calc(${durationVars["--duration-medium-min"]} * ${reducedMotionTransform.factor})`,
-      "@media (prefers-reduced-motion: reduce)": "0s",
-    },
-    animationFillMode: {
-      default: "none",
-      ":is([data-ending-style])": "forwards",
-    },
-    animationTimingFunction: easeVars["--ease-standard"],
-  },
-  contentSpacing: {
-    paddingBlockStart: spacingVars["--spacing-1"],
   },
   divided: {
     borderBlockStartWidth: {
@@ -291,22 +279,15 @@ export const drawCollapsible = <M, R>(
     )
     .children(
       look.header?.children(trigger) ?? trigger,
-      parts
-        .panel(
-          withStyleX(
-            withThemeProps(elementOf(h, "div"), "collapsible-content", {
-              density,
-              open: isOpen ? "open" : undefined,
-            }),
-            styles.content,
-          ),
-        )
-        ?.children(
-          withStyleX(elementOf(h, "div"), [
-            styles.contentSpacing,
-            density !== undefined && contentDensity[density],
-          ]).children(look.children),
-        ) ?? null,
+      parts.panel(withStyleX(elementOf(h, "div"), styles.panel))?.children(
+        withStyleX(
+          withThemeProps(elementOf(h, "div"), "collapsible-content", {
+            density,
+            open: isOpen ? "open" : undefined,
+          }),
+          [styles.content, density !== undefined && contentDensity[density]],
+        ).children(h.div(look.children)),
+      ) ?? null,
     );
 };
 

@@ -9,11 +9,16 @@
     <script type="module">
       import "@astryxdesign/core/reset.css";
       import "@astryxdesign/core/astryx.css";
+      import { CollapsibleGroupCards } from "#site/showcase/collapsible-group/examples/CollapsibleGroupCards.ts";
       import { CollapsibleToggle } from "#site/showcase/collapsible/examples/CollapsibleToggle.ts";
 
       import { mount } from "../mount.ts";
 
-      mount(CollapsibleToggle);
+      mount(
+        location.search === "?group"
+          ? CollapsibleGroupCards
+          : CollapsibleToggle,
+      );
     </script>
   </body>
 </html>
