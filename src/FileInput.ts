@@ -371,34 +371,42 @@ const FileBatch = Html.component({
 
 const FileInputFocus = makeClearFocus("AstryxFileInput");
 
-const WriteFiles = Mount.make(
-  "AstryxFileInput.WriteFiles",
-  { args: { files: Schema.Array(Schema.File) } },
+const SubmitFiles = Mount.make(
+  "AstryxFileInput.SubmitFiles",
+  {
+    args: {
+      name: Schema.String,
+      files: Schema.Array(
+        Schema.File.pipe(Schema.overrideToEquivalence(() => Object.is)),
+      ),
+    },
+  },
   (input: HTMLInputElement, args, changes) =>
     Effect.gen(function* () {
-      let files = args.files;
-      const write = () => {
-        const transfer = new DataTransfer();
-        for (const file of files) transfer.items.add(file);
-        input.files = transfer.files;
+      let current = args;
+      const appendFiles = (event: Event) => {
+        if (
+          !(event instanceof FormDataEvent) ||
+          event.target !== input.form ||
+          input.matches(":disabled")
+        )
+          return;
+        for (const file of current.files)
+          event.formData.append(current.name, file);
       };
-      const onReset = (event: Event) => {
-        if (event.target === input.form) queueMicrotask(write);
-      };
-      const document = input.ownerDocument;
+      const root = input.getRootNode();
       yield* Effect.acquireRelease(
         Effect.sync(() => {
-          document.addEventListener("reset", onReset, true);
+          root.addEventListener("formdata", appendFiles, true);
         }),
         () =>
           Effect.sync(() => {
-            document.removeEventListener("reset", onReset, true);
+            root.removeEventListener("formdata", appendFiles, true);
           }),
       );
-      yield* Stream.runForEach(changes, ({ files: next }) =>
+      yield* Stream.runForEach(changes, (next) =>
         Effect.sync(() => {
-          files = next;
-          write();
+          current = next;
         }),
       );
       return Component.noop;
@@ -540,17 +548,14 @@ export const FileInput = <M>(h: Html.H<M>, props: FileInputProps<M>) => {
                   .attr("aria-describedby", describedBy)
                   .children(...content),
                 clear,
-                props.props.name !== undefined &&
+                props.props.name &&
                   h.input
                     .attrs({
-                      type: "file",
-                      name: props.props.name,
+                      type: "hidden",
                       form: props.props.form,
-                      hidden: "",
-                      multiple: props.props.multiple ? "" : undefined,
                     })
                     .disabled(isDisabled)
-                    .onMount(WriteFiles({ files })),
+                    .onMount(SubmitFiles({ name: props.props.name, files })),
               );
             },
           }),

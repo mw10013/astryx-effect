@@ -59,7 +59,10 @@
                 method: "post",
                 enctype: "multipart/form-data",
               })
-              .children(h.button.attr("type", "submit").children("Submit")),
+              .children(
+                h.button.attr("type", "submit").children("Submit"),
+                h.button.attr("type", "reset").children("Reset"),
+              ),
             FileInput(h, {
               key: "pdfs",
               label: "Documents",

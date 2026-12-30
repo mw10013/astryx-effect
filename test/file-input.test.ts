@@ -6,13 +6,19 @@ import { clientPages } from "./browser.ts";
 const newPage = clientPages("file-input");
 
 /** Drags files named `names` over the zone, and drops them when `drop`. */
-const drag = (page: Page, names: readonly string[], drop: boolean) =>
+const drag = (
+  page: Page,
+  names: readonly string[],
+  drop: boolean,
+  content = "%PDF",
+) =>
   page.evaluate(
-    ({ names, drop }) => {
+    ({ names, drop, content }) => {
       const zone = document.querySelector(".astryx-file-input button");
       if (zone === null) throw new Error("no drop zone");
       const data = new DataTransfer();
-      for (const name of names) data.items.add(new File(["%PDF"], name));
+      for (const name of names)
+        data.items.add(new File([content], name, { lastModified: 0 }));
       const fire = (type: string) =>
         zone.dispatchEvent(
           new DragEvent(type, {
@@ -25,7 +31,7 @@ const drag = (page: Page, names: readonly string[], drop: boolean) =>
       fire("dragover");
       if (drop) fire("drop");
     },
-    { names, drop },
+    { names, drop, content },
   );
 
 describe("FileInput", () => {
@@ -48,17 +54,16 @@ describe("FileInput", () => {
       ["a.pdf", "%PDF"],
       ["b.pdf", "%PDF"],
     ]);
-    await page.locator("#upload").evaluate((form: HTMLFormElement) => {
-      form.reset();
-    });
+    await drag(page, ["a.pdf", "b.pdf"], true, "%NEW");
+    await page.getByRole("button", { name: "Reset" }).click();
     assert.deepEqual(await formFiles(), [
-      ["a.pdf", "%PDF"],
-      ["b.pdf", "%PDF"],
+      ["a.pdf", "%NEW"],
+      ["b.pdf", "%NEW"],
     ]);
 
     await page.getByRole("button", { name: "Clear Documents" }).click();
     await page.getByText("Choose files").waitFor();
-    assert.deepEqual(await formFiles(), [["", ""]]);
+    assert.deepEqual(await formFiles(), []);
 
     const [chooser] = await Promise.all([
       page.waitForEvent("filechooser"),
