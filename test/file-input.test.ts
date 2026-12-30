@@ -134,9 +134,25 @@ describe("FileInput", () => {
     ]);
     await zone.getByText("a.pdf, b.pdf").waitFor();
     await region.getByText("2 files selected", { exact: true }).waitFor();
+    await region.evaluate((node) => {
+      new MutationObserver(() => {
+        if (node.textContent === "") node.dataset.reannounced = "";
+      }).observe(node, { childList: true });
+    });
+    await drag(page, ["d.pdf", "e.pdf"], true);
+    await region
+      .and(page.locator("[data-reannounced]"))
+      .getByText("2 files selected", { exact: true })
+      .waitFor();
+    await page.getByRole("button", { name: "Start upload" }).click();
+    await region.getByText("Loading", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Finish upload" }).click();
+    await region
+      .getByText("Loading", { exact: true })
+      .waitFor({ state: "hidden" });
     assert.strictEqual(
       await page
-        .getByRole("button", { name: "Documents, a.pdf, b.pdf" })
+        .getByRole("button", { name: "Documents, d.pdf, e.pdf" })
         .count(),
       1,
     );

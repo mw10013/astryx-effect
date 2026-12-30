@@ -33,6 +33,7 @@ import * as Html from "effect/ui/html/Html";
 import type * as Field from "effect/ui/kit/Field";
 import * as KitFileDrop from "effect/ui/kit/FileDrop";
 import * as Mount from "effect/ui/Mount";
+import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
 import { Announcement } from "./Announcement.ts";
@@ -371,6 +372,55 @@ const FileBatch = Html.component({
 
 const FileInputFocus = makeClearFocus("AstryxFileInput");
 
+const FileNoticeMessage = UiSchema.TaggedEnum({
+  Changed: { message: Schema.optional(Schema.String) },
+});
+
+const FileNotice = Html.component({
+  name: "AstryxFileInput.Notice",
+  props: Schema.Struct({
+    names: Schema.Array(Schema.String),
+    loading: Schema.Boolean,
+    invalid: Schema.Boolean,
+  }),
+  model: Schema.Struct({
+    message: Schema.optional(Schema.String),
+    occasion: Schema.Number,
+  }),
+  message: FileNoticeMessage,
+  restore: false,
+}).make({
+  init: ({ props }) => ({
+    message: props.loading ? "Loading" : undefined,
+    occasion: 0,
+  }),
+  onPropsChange: (props, previous) => {
+    const { names, loading, invalid } = props;
+    const selectionChanged =
+      names.length !== previous.names.length ||
+      names.some((name, index) => name !== previous.names[index]);
+    if (
+      !selectionChanged &&
+      loading === previous.loading &&
+      invalid === previous.invalid
+    )
+      return;
+    if (invalid) return FileNoticeMessage.Changed({});
+    if (selectionChanged && names.length > 0)
+      return FileNoticeMessage.Changed({
+        message:
+          names.length === 1
+            ? `1 file selected: ${names[0]}`
+            : `${String(names.length)} files selected`,
+      });
+    return FileNoticeMessage.Changed({
+      message: loading && !previous.loading ? "Loading" : undefined,
+    });
+  },
+  update: ($, { message }) => ({ message, occasion: $.model.occasion + 1 }),
+  view: (h, model) => Announcement(h, model),
+});
+
 const SubmitFiles = Mount.make(
   "AstryxFileInput.SubmitFiles",
   {
@@ -426,16 +476,6 @@ export const FileInput = <M>(h: Html.H<M>, props: FileInputProps<M>) => {
   const names = props.fileNames ?? files.map((file) => file.name);
   const hasFiles = names.length > 0;
   const fileNames = names.join(", ");
-  const message =
-    props.props.invalid || props.error !== undefined
-      ? undefined
-      : hasFiles
-        ? names.length === 1
-          ? `1 file selected: ${fileNames}`
-          : `${String(names.length)} files selected`
-        : isLoading
-          ? "Loading"
-          : undefined;
   const placeholder =
     props.placeholder ??
     (props.props.multiple === true ? "Choose files" : "Choose file");
@@ -558,7 +598,14 @@ export const FileInput = <M>(h: Html.H<M>, props: FileInputProps<M>) => {
                   .attr("aria-describedby", describedBy)
                   .children(...content),
                 clear,
-                Announcement(h, { message }),
+                FileNotice(h, {
+                  props: {
+                    names,
+                    loading: isLoading,
+                    invalid:
+                      props.props.invalid === true || props.error !== undefined,
+                  },
+                }),
                 props.props.name &&
                   h.input
                     .attrs({

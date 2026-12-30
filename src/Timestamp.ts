@@ -589,7 +589,11 @@ const HeldTimestamp = Html.component({
   model: Schema.Struct({
     now: Schema.Option(Schema.DateTimeUtc),
     open: Schema.Boolean,
-    copy: Schema.Struct({ row: Schema.Number, status: CopyStatus }),
+    copy: Schema.Struct({
+      row: Schema.Number,
+      status: CopyStatus,
+      occasion: Schema.Number,
+    }),
   }),
   message: TimestampMessage,
   reads: scopeReads,
@@ -598,7 +602,7 @@ const HeldTimestamp = Html.component({
   init: () => ({
     now: Option.none(),
     open: false,
-    copy: { row: 0, status: "idle" as const },
+    copy: { row: 0, status: "idle" as const, occasion: 0 },
   }),
   update: {
     ReadClock: ($, { now }) => $.evolve({ now: () => Option.some(now) }),
@@ -613,7 +617,7 @@ const HeldTimestamp = Html.component({
         ),
       ),
     ChangedCopyStatus: ($, { row, status }) =>
-      $.evolve({ copy: { row, status } }),
+      $.evolve({ copy: { row, status, occasion: $.model.copy.occasion + 1 } }),
   },
   subscriptions: ({ model, props }) => {
     if (!props.readsClock) return [];
@@ -835,6 +839,7 @@ const draw = <M>(
             parts.copy.status === "idle"
               ? undefined
               : COPY_TOOLTIPS[parts.copy.status],
+          occasion: parts.copy.occasion,
         }),
         hoverCardSurface(
           h,

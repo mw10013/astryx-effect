@@ -391,6 +391,8 @@ export interface CodeBlockProps<M, R = never> {
   readonly onCopyPress?: M | undefined;
   /** What Copy shows, `idle` by default; the caller stores what `CopyCode` streams. */
   readonly copyStatus?: CodeBlockCopyStatus | undefined;
+  /** Change after another clipboard result to repeat the same announcement. */
+  readonly copyAnnouncementKey?: string | number | undefined;
   /** The caller's controls, before Copy. */
   readonly endContent?: View.Input<M, R>;
   /** Wraps long lines instead of scrolling them. */
@@ -894,6 +896,7 @@ export const CodeBlock = <M, R = never>(
       hasCopyButton &&
         Announcement(h, {
           message: copyStatus === "idle" ? undefined : COPY_LABELS[copyStatus],
+          occasion: props.copyAnnouncementKey,
         }),
     );
 };
