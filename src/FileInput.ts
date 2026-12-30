@@ -6,12 +6,10 @@
  *
  * The behavior is the kit's, as `effect/ui/kit/FileDrop` and
  * `effect/ui/kit/Field` document it. The drop target and the trigger are one
- * button, stretched over the box, with the clear button beside it. The caller
- * keeps the files, and passes their names back as `fileNames`.
+ * button, stretched over the box, with the clear button beside it.
  *
- * Left out: a form submits no files, since the kit draws no file input; the
- * announcements Astryx makes on a pick and while busy; the "Clear" tooltip on
- * the clear button; `statusVariant: 'tooltip'`, which hides the status message
+ * Left out: the announcements Astryx makes on a pick and while busy; the
+ * "Clear" tooltip on the clear button; `statusVariant: 'tooltip'`, which hides the status message
  * behind hover and focus (#146); Astryx's own rejection messages, which are
  * the caller's to word.
  */
@@ -28,10 +26,14 @@ import {
   typographyVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import type * as Field from "effect/ui/kit/Field";
 import * as KitFileDrop from "effect/ui/kit/FileDrop";
+import * as Mount from "effect/ui/Mount";
 import type * as View from "effect/ui/View";
 
 import { clearButton } from "./clearButton.ts";
@@ -258,8 +260,12 @@ export interface FileInputLookProps extends FieldLookProps {
 
 export interface FileInputBehaviorProps<M> {
   readonly key?: string | undefined;
-  /** The kit `FileDrop`'s props, and the `Field`'s `invalid`. */
-  readonly props: KitFileDrop.FileDropProps & Pick<Field.FieldProps, "invalid">;
+  /** The kit's picker and field props, plus native form association. */
+  readonly props: KitFileDrop.FileDropProps &
+    Pick<Field.FieldProps, "invalid"> & {
+      readonly name?: string | undefined;
+      readonly form?: string | undefined;
+    };
   readonly onEmit?: View.Child.Options<
     KitFileDrop.FileDropProps,
     KitFileDrop.FileDropEvents,
@@ -269,6 +275,8 @@ export interface FileInputBehaviorProps<M> {
   readonly error?: string | undefined;
   /** The chosen files' names, which the caller keeps from `Picked`. */
   readonly fileNames?: readonly string[] | undefined;
+  /** The chosen files, submitted under `props.name` in a multipart form. */
+  readonly files?: readonly File[] | undefined;
   /** Sent by the clear button, drawn while a file is chosen. */
   readonly onClear?: M | undefined;
 }
@@ -279,7 +287,7 @@ export const FileInputOmittedProps = {
   value: {
     rule: "kit-owns-it",
     reason:
-      "The caller keeps the `File`s from `Picked` and passes their names as `fileNames`.",
+      "The caller keeps the `File`s from `Picked` and passes them as `files`.",
   },
   onChange: {
     rule: "kit-owns-it",
@@ -363,6 +371,40 @@ const FileBatch = Html.component({
 
 const FileInputFocus = makeClearFocus("AstryxFileInput");
 
+const WriteFiles = Mount.make(
+  "AstryxFileInput.WriteFiles",
+  { args: { files: Schema.Array(Schema.File) } },
+  (input: HTMLInputElement, args, changes) =>
+    Effect.gen(function* () {
+      let files = args.files;
+      const write = () => {
+        const transfer = new DataTransfer();
+        for (const file of files) transfer.items.add(file);
+        input.files = transfer.files;
+      };
+      const onReset = (event: Event) => {
+        if (event.target === input.form) queueMicrotask(write);
+      };
+      const document = input.ownerDocument;
+      yield* Effect.acquireRelease(
+        Effect.sync(() => {
+          document.addEventListener("reset", onReset, true);
+        }),
+        () =>
+          Effect.sync(() => {
+            document.removeEventListener("reset", onReset, true);
+          }),
+      );
+      yield* Stream.runForEach(changes, ({ files: next }) =>
+        Effect.sync(() => {
+          files = next;
+          write();
+        }),
+      );
+      return Component.noop;
+    }).pipe(Effect.scoped),
+);
+
 /**
  * A labelled file picker with Astryx's look: a row, or a dashed drop zone
  * with `mode: "dropzone"`, over the kit's `FileDrop`.
@@ -372,7 +414,8 @@ export const FileInput = <M>(h: Html.H<M>, props: FileInputProps<M>) => {
   const isDropzone = mode === "dropzone";
   const size = props.size ?? "md";
   const isLoading = props.isLoading === true;
-  const names = props.fileNames ?? [];
+  const files = props.files ?? [];
+  const names = props.fileNames ?? files.map((file) => file.name);
   const hasFiles = names.length > 0;
   const fileNames = names.join(", ");
   const placeholder =
@@ -497,6 +540,17 @@ export const FileInput = <M>(h: Html.H<M>, props: FileInputProps<M>) => {
                   .attr("aria-describedby", describedBy)
                   .children(...content),
                 clear,
+                props.props.name !== undefined &&
+                  h.input
+                    .attrs({
+                      type: "file",
+                      name: props.props.name,
+                      form: props.props.form,
+                      hidden: "",
+                      multiple: props.props.multiple ? "" : undefined,
+                    })
+                    .disabled(isDisabled)
+                    .onMount(WriteFiles({ files })),
               );
             },
           }),

@@ -16,7 +16,7 @@
       import { mount } from "../mount.ts";
 
       const Message = UiSchema.TaggedEnum({
-        Picked: { names: Schema.Array(Schema.String) },
+        Picked: { files: Schema.Array(Schema.File) },
         Rejected: { names: Schema.Array(Schema.String), reason: Schema.String },
         Cleared: {},
       });
@@ -24,14 +24,15 @@
       const Uploads = Html.component({
         name: "Uploads",
         model: Schema.Struct({
-          names: Schema.Array(Schema.String),
+          files: Schema.Array(Schema.File),
           error: Schema.NullOr(Schema.String),
         }),
         message: Message,
+        restore: false,
       }).make({
-        init: () => ({ names: [], error: null }),
+        init: () => ({ files: [], error: null }),
         update: {
-          Picked: ($, { names }) => ({ names, error: null }),
+          Picked: ($, { files }) => ({ files, error: null }),
           Rejected: ($, { names, reason }) =>
             $.evolve({
               error: () =>
@@ -39,12 +40,11 @@
                   ? `Too many files: ${names.join(", ")}`
                   : `${names.join(", ")} is not an accepted file type`,
             }),
-          Cleared: () => ({ names: [], error: null }),
+          Cleared: () => ({ files: [], error: null }),
         },
         view: (h, model) => {
           const onEmit = {
-            Picked: ({ files }) =>
-              Message.Picked({ names: files.map((file) => file.name) }),
+            Picked: ({ files }) => Message.Picked({ files }),
             Rejected: ({ files, reason }) =>
               Message.Rejected({
                 reason,
@@ -52,18 +52,28 @@
               }),
           };
           return h.div.style({ width: "320px" }).children(
+            h.form
+              .attrs({
+                id: "upload",
+                action: "/upload",
+                method: "post",
+                enctype: "multipart/form-data",
+              })
+              .children(h.button.attr("type", "submit").children("Submit")),
             FileInput(h, {
               key: "pdfs",
               label: "Documents",
               mode: "dropzone",
               maxFiles: 2,
               props: {
+                name: "attachments",
+                form: "upload",
                 accept: [".pdf"],
                 multiple: true,
                 invalid: model.error !== null,
               },
               error: model.error ?? undefined,
-              fileNames: model.names,
+              files: model.files,
               onEmit,
               onClear: Message.Cleared(),
             }),
@@ -73,7 +83,7 @@
               props: { disabled: true },
               onEmit,
             }),
-            h.output.children(model.names.join("|")),
+            h.output.children(model.files.map((file) => file.name).join("|")),
           );
         },
       });

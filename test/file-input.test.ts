@@ -29,6 +29,62 @@ const drag = (page: Page, names: readonly string[], drop: boolean) =>
   );
 
 describe("FileInput", () => {
+  it("submits the controlled files in a native multipart form", async () => {
+    const page = await newPage();
+    await page.goto("/");
+    await page.getByText("Choose files").waitFor();
+    await drag(page, ["a.pdf", "b.pdf", "c.pdf"], true);
+    await page.getByText("a.pdf, b.pdf").waitFor();
+    const formFiles = () =>
+      page.locator("#upload").evaluate(async (form: HTMLFormElement) => {
+        const files = new FormData(form).getAll("attachments");
+        return Promise.all(
+          files.map(async (file) =>
+            file instanceof File ? [file.name, await file.text()] : file,
+          ),
+        );
+      });
+    assert.deepEqual(await formFiles(), [
+      ["a.pdf", "%PDF"],
+      ["b.pdf", "%PDF"],
+    ]);
+    await page.locator("#upload").evaluate((form: HTMLFormElement) => {
+      form.reset();
+    });
+    assert.deepEqual(await formFiles(), [
+      ["a.pdf", "%PDF"],
+      ["b.pdf", "%PDF"],
+    ]);
+
+    await page.getByRole("button", { name: "Clear Documents" }).click();
+    await page.getByText("Choose files").waitFor();
+    assert.deepEqual(await formFiles(), [["", ""]]);
+
+    const [chooser] = await Promise.all([
+      page.waitForEvent("filechooser"),
+      page.getByRole("button", { name: "Documents" }).click(),
+    ]);
+    await chooser.setFiles({
+      name: "resume.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-resume"),
+    });
+    await page.getByRole("button", { name: "Documents, resume.pdf" }).waitFor();
+    await page.route("**/upload", (route) =>
+      route.fulfill({ body: "Received" }),
+    );
+    const [submitted] = await Promise.all([
+      page.waitForRequest((request) => request.method() === "POST"),
+      page.getByRole("button", { name: "Submit" }).click(),
+    ]);
+    assert.match(submitted.headers()["content-type"], /^multipart\/form-data/u);
+    assert.include(
+      submitted.postData() ?? "",
+      'name="attachments"; filename="resume.pdf"',
+    );
+    assert.include(submitted.postData() ?? "", "%PDF-resume");
+  }, 60_000);
+
   it("accepts a limited batch and rejects just the overflow", async () => {
     const page = await newPage();
     await page.goto("/");
