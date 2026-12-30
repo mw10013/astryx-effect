@@ -1,5 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
+import * as stylex from "@stylexjs/stylex";
 import * as Effect from "effect/Effect";
+import * as HtmlHydrate from "effect/ui/html/HtmlHydrate";
 import * as HtmlMount from "effect/ui/html/HtmlMount";
 import * as HtmlServer from "effect/ui/html/HtmlServer";
 import * as HtmlLocator from "effect/ui/html/testing/HtmlLocator";
@@ -21,6 +23,10 @@ import {
   referenceLine,
 } from "./chartMarks.ts";
 import { placeTooltipArgs } from "./ChartTooltip.ts";
+
+const styles = stylex.create({
+  chart: { minWidth: "300px" },
+});
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"];
 const PROPS: ChartProps = {
@@ -84,6 +90,44 @@ describe("Chart on the server, before a width is measured", () => {
           /width:calc\(100% - 72px\);margin-left:48px;overflow:visible/u,
         );
       }),
+  );
+
+  it.effect(
+    "describes both axes and centers the bottom title before measurement",
+    () =>
+      Effect.gen(function* () {
+        const props = {
+          ...PROPS,
+          subtitle: "Orders received",
+          bottomAxisTitle: "Order month",
+          leftAxisTitle: "Order count",
+        };
+        const html = yield* serverHtml(props);
+        const [svg] = tags(html, "svg");
+        const descriptionIds =
+          attr(svg ?? "", "aria-describedby")?.split(" ") ?? [];
+        assert.lengthOf(descriptionIds, 3);
+        for (const id of descriptionIds) assert.include(html, `id="${id}"`);
+        assert.include(html, "Bottom axis: Order month");
+        assert.include(html, "Left axis: Order count");
+        assert.match(html, /<text[^>]*x="50%"[^>]*>Order month<\/text>/u);
+        const baseline = layout(PROPS, null);
+        const titled = layout(props, null);
+        assert.equal(titled.margin.left - baseline.margin.left, 24);
+        assert.equal(titled.margin.bottom - baseline.margin.bottom, 24);
+      }),
+  );
+
+  it.effect("round-trips a chart's root styles in hydration props", () =>
+    Effect.gen(function* () {
+      const { state } = yield* HtmlServer.renderToHtml(
+        Chart,
+        { ...PROPS, xstyle: [styles.chart, false] },
+        { includeProps: true },
+      );
+      const restored = yield* HtmlHydrate.decodeProps(Chart, state);
+      assert.deepEqual(restored.xstyle, [styles.chart, false]);
+    }),
   );
 
   it.effect(

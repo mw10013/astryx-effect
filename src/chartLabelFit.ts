@@ -92,7 +92,11 @@ const textWidth = (text: string, fontSize: number) =>
   segments(graphemes, text).reduce((em, unit) => em + characterEm(unit), 0) *
   fontSize;
 
-const shorten = (text: string, length: number, fontSize: number) => {
+export const fitChartLabel = (
+  text: string,
+  length: number,
+  fontSize: number,
+) => {
   if (textWidth(text, fontSize) <= length) return text;
   let kept = "";
   let width = characterEm(ELLIPSIS) * fontSize;
@@ -154,7 +158,7 @@ const fitLines = (
       rest = unit.text;
     }
     if (textWidth(rest, fontSize) > width) {
-      const cut = shorten(rest, width, fontSize);
+      const cut = fitChartLabel(rest, width, fontSize);
       return {
         lines: cut === undefined ? lines : [...lines, cut],
         isShortened: true,
@@ -248,7 +252,7 @@ const planRotated = (
   const across = AXIS_LABEL_GAP + halfLine * cos + EDGE_GAP * 2;
   const labels = kept.map(({ index, text, offset }) => {
     const reach = offset + options.insetStart - EDGE_GAP - halfLine * sin;
-    const line = shorten(
+    const line = fitChartLabel(
       text,
       Math.min(
         (options.roomCap - across) / sin,

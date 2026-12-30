@@ -30,6 +30,7 @@ import {
   ChartAxisProps,
   ChartLabelProbe,
 } from "./ChartAxis.ts";
+import { chartAxisTitles } from "./chartAxisTitle.ts";
 import { formatValueText, ValueFormat } from "./chartFormat.ts";
 import { ChartGL } from "./ChartGL.ts";
 import { HeatmapCell, streamVertices } from "./chartGLGeometry.ts";
@@ -145,6 +146,14 @@ export const ChartProps = Schema.Struct({
   title: Schema.optional(Schema.String),
   /** Text under the title, and the chart image's description. */
   subtitle: Schema.optional(Schema.String),
+  bottomAxisTitle: Schema.optional(Schema.String),
+  leftAxisTitle: Schema.optional(Schema.String),
+  xstyle: Schema.optional(
+    Schema.declare<stylex.StyleXStyles>(
+      (value): value is stylex.StyleXStyles =>
+        value === false || typeof value === "object",
+    ),
+  ),
 });
 export type ChartProps = typeof ChartProps.Type;
 
@@ -153,18 +162,6 @@ export const ChartOmittedProps = {
     rule: "react-runtime",
     reason:
       "React elements over the plot; `isPointPressable` and `ChartEvents` press a point.",
-  },
-  bottomAxisTitle: {
-    rule: "out-of-scope",
-    reason: "Say what an axis measures in `title` or `subtitle`.",
-  },
-  leftAxisTitle: {
-    rule: "out-of-scope",
-    reason: "Say what an axis measures in `title` or `subtitle`.",
-  },
-  xstyle: {
-    rule: "out-of-scope",
-    reason: "Props here are data; style the element around the chart.",
   },
   children: {
     rule: "react-runtime",
@@ -293,6 +290,8 @@ const chartGeometry = (props: ChartProps, measurement: ChartMeasurement) => {
     props.yDomain,
     props.xDomain,
     props.axes,
+    props.bottomAxisTitle,
+    props.leftAxisTitle,
     isShown(props.title),
     typeof props.legend === "object" && props.legend.position === "start",
     measurement.width,
@@ -1207,6 +1206,19 @@ export const Chart = Html.component({
     });
     const label = accessibleLabel(props);
     const descriptionId = h.id("chart-description");
+    const titleDescriptions = [
+      { title: props.bottomAxisTitle, edge: "Bottom" },
+      { title: props.leftAxisTitle, edge: "Left" },
+    ].flatMap(({ title, edge }) =>
+      title?.trim()
+        ? [
+            {
+              id: h.id("chart-axis-title", edge),
+              text: `${edge} axis: ${title}`,
+            },
+          ]
+        : [],
+    );
     const subtitle = isShown(props.subtitle) ? props.subtitle : undefined;
     const legend =
       props.legend === true
@@ -1375,7 +1387,11 @@ export const Chart = Html.component({
         role: "img",
         height: String(plot.height),
         "aria-label": label,
-        "aria-describedby": subtitle === undefined ? undefined : descriptionId,
+        "aria-describedby":
+          [
+            ...(subtitle === undefined ? [] : [descriptionId]),
+            ...titleDescriptions.map(({ id }) => id),
+          ].join(" ") || undefined,
       })
       .style({
         width: `calc(100% - ${String(start + plot.margin.right)}px)`,
@@ -1421,6 +1437,10 @@ export const Chart = Html.component({
               ? ChartAxis(h, plot, axis).onMount(measureLeftAxis)
               : ChartAxis(h, plot, axis),
           ),
+          ...chartAxisTitles(h, plot, {
+            bottom: props.bottomAxisTitle,
+            left: props.leftAxisTitle,
+          }),
           pointColumns,
           tooltip === undefined || active === null
             ? undefined
@@ -1430,7 +1450,10 @@ export const Chart = Html.component({
         ),
     );
     const sideLegend = legend !== undefined && isSideLegend(legend.position);
-    const container = withStyleX(elementOf(h, "div"), styles.container);
+    const container = withStyleX(elementOf(h, "div"), [
+      styles.container,
+      props.xstyle,
+    ]);
     return (sideLegend ? container : container.onMount(measure)).children(
       isShown(props.title) || subtitle !== undefined
         ? withStyleX(elementOf(h, "div"), styles.title).children(
@@ -1499,6 +1522,9 @@ export const Chart = Html.component({
                 ]
               : [];
           })),
+      ...titleDescriptions.map(({ id, text }) =>
+        VisuallyHidden(h, { as: "div" }).attr("id", id).children(text),
+      ),
       dataTable(h, props, label),
     );
   },
