@@ -273,19 +273,27 @@ export const Link = <M, R = never>(
 export const linkButton = <M>(
   h: Html.H<M>,
   element: ElementOf<M, "button">,
-  props: Pick<LinkProps, "isDisabled" | "xstyle">,
+  props: Pick<LinkProps, "isDisabled" | "xstyle" | "type" | "hasUnderline"> & {
+    readonly color?: "accent" | "inherit";
+  },
   label: string,
 ): ElementOf<M, "button"> => {
   const isDisabled = props.isDisabled === true;
-  return withStyleX(withThemeProps(element, "link", { color: "accent" }), [
+  const color = props.color ?? "accent";
+  return withStyleX(withThemeProps(element, "link", { color }), [
     focusOutlineStyles.focusVisible,
     styles.base,
     styles.buttonReset,
-    linkColorStyles.accent,
+    styleNamed(linkColorStyles, color),
+    props.hasUnderline && styles.hasUnderline,
     !isDisabled && interactionOverlayStyles.pressedBackgroundColor,
     isDisabled && styles.disabled,
     props.xstyle,
   ]).children(
-    Text(h, { color: "inherit", xstyle: styles.label }).children(label),
+    Text(h, {
+      type: props.type,
+      color: "inherit",
+      xstyle: styles.label,
+    }).children(label),
   );
 };
