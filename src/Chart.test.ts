@@ -387,6 +387,35 @@ describe("Chart's area, bar and dot marks on the server", () => {
       }),
   );
 
+  it.effect(
+    "keeps row colors aligned across gaps and falls back to each series palette slot",
+    () =>
+      Effect.gen(function* () {
+        const color = ["red", "green", "blue", "  "];
+        const html = yield* serverHtml({
+          data: [4, null, 2, 5, 3].map((value, i) => ({
+            month: String(i),
+            value,
+          })),
+          xKey: "month",
+          series: [bar("value", { color }), dot("value", { color })],
+        });
+        const paths = tags(html, "path");
+        const bars = paths.filter((path) => !attr(path, "d")?.endsWith("h0"));
+        const dots = paths.filter((path) => attr(path, "d")?.endsWith("h0"));
+        const blue = "var(--color-data-categorical-blue)";
+        const orange = "var(--color-data-categorical-orange)";
+        assert.deepStrictEqual(
+          bars.map((path) => attr(path, "fill")),
+          ["red", "blue", blue, blue],
+        );
+        assert.deepStrictEqual(
+          dots.map((path) => attr(path, "stroke")),
+          ["red", "blue", orange, orange],
+        );
+      }),
+  );
+
   it.effect("draws dots as round, translucent points that stay round", () =>
     Effect.gen(function* () {
       const html = yield* serverHtml(marks([dot("revenue", { radius: 5 })]));

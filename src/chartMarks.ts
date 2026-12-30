@@ -16,7 +16,8 @@
  * `bar` with that key for an error bar, the first `line` for a band.
  *
  * `formatValue` takes a `ValueFormat` from `chartFormat.ts`, where Astryx
- * takes a function. Left out: function-valued `color` (`ColorAccessor`), and
+ * takes a function. For bar and dot color accessors, pass the result of
+ * `data.map(accessor)` so the mark stays serializable. Left out:
  * the development warnings for a `series` that names no such mark.
  * `streamGL` takes samples via Chart's `data` instead of Astryx's `handleRef`.
  * `heatmapGL` uses Chart's `xKey`, where Astryx's takes its own.
@@ -61,9 +62,12 @@ export const AreaMark = Schema.TaggedStruct("area", {
 });
 export type AreaMark = typeof AreaMark.Type;
 
+/** One CSS color or one per input row. Blank or missing entries use the palette. */
+const PointColor = Schema.Union([ChartColor, Schema.Array(ChartColor)]);
+
 export const BarMark = Schema.TaggedStruct("bar", {
   key: Schema.String,
-  color: Schema.optional(ChartColor),
+  color: Schema.optional(PointColor),
   opacity: Schema.optional(Schema.Number),
   radius: Schema.optional(Schema.Number),
   stack: Schema.optional(Schema.String),
@@ -76,7 +80,7 @@ export type BarMark = typeof BarMark.Type;
 
 export const DotMark = Schema.TaggedStruct("dot", {
   key: Schema.String,
-  color: Schema.optional(ChartColor),
+  color: Schema.optional(PointColor),
   radius: Schema.optional(Schema.Number),
   opacity: Schema.optional(Schema.Number),
   dodge: Schema.optional(Schema.Boolean),

@@ -458,6 +458,25 @@ export const cases: readonly Case[] = [
       axes: AXES,
     }),
   },
+  {
+    id: "chart-datum-colors",
+    width: 600,
+    node: chart({
+      data: MONTHS,
+      xKey: "month",
+      series: [
+        bar("revenue", {
+          color: MONTHS.map((_, i) => (i % 2 === 0 ? "#597bd9" : "#88bbed")),
+        }),
+        dot("cost", {
+          color: MONTHS.map(({ cost }) =>
+            Number(cost) > 10 ? "#fa5533" : "#229955",
+          ),
+        }),
+      ],
+      axes: AXES,
+    }),
+  },
   ...[600, 577].map((width) => ({
     id: `chart-bar-${String(width)}`,
     width,

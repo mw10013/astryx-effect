@@ -6,6 +6,14 @@ import { Mark } from "./chartMarks.ts";
 const isMark = Schema.is(Mark);
 
 describe("chartMarks", () => {
+  it("accepts row colors only on SVG bars and dots", () => {
+    const options = { key: "sales", color: ["red", "green"] };
+    for (const _tag of ["bar", "dot"])
+      assert.isTrue(isMark({ _tag, ...options }));
+    for (const _tag of ["line", "area", "dotGL", "dotGLInteractive"])
+      assert.isFalse(isMark({ _tag, ...options }));
+  });
+
   it("takes a reference line on one axis, never both", () => {
     assert.isTrue(isMark({ _tag: "referenceLine", y: 10, y2: 20 }));
     assert.isTrue(isMark({ _tag: "referenceLine", x: "Mar", x2: 4 }));
