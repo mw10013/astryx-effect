@@ -76,7 +76,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { calendarOf, directionOf, localeOf } from "./locale.ts";
+import { calendarOf, directionFor, localeOf } from "./locale.ts";
 import { scopeReads } from "./scope.ts";
 import {
   Text,
@@ -253,13 +253,14 @@ interface ZoneOptions {
   readonly timeZone?: string | undefined;
   readonly isTimezoneShown?: boolean | undefined;
   readonly timeZoneName?: "short" | "long" | undefined;
+  readonly calendar?: Intl.DateTimeFormatOptions["calendar"];
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const isSystemFormat = (format: TimestampFormat | InstantFormat) =>
   format.startsWith("system_") || format === "unix_seconds";
 const textDirection = (h: object, format: TimestampFormat | InstantFormat) =>
-  isSystemFormat(format) ? "ltr" : directionOf(h);
+  isSystemFormat(format) ? "ltr" : directionFor(localeOf(h));
 
 /** Astryx's `formatInstant`: one instant in one fixed format. */
 const formatInstant = (
@@ -296,7 +297,7 @@ const formatInstant = (
         : undefined;
   return new Intl.DateTimeFormat(localeOf(h), {
     ...INSTANT_OPTIONS[format as keyof typeof INSTANT_OPTIONS],
-    calendar: calendarOf(h),
+    calendar: zone.calendar ?? calendarOf(h),
     timeZone: zone.timeZone,
     timeZoneName,
   }).format(DateTime.toDate(instant));
@@ -510,7 +511,7 @@ const write = (
     props.autoThreshold ?? DEFAULT_AUTO_THRESHOLD,
   );
   if (!isRelative(format)) {
-    // Until the clock is read, the date and time in UTC, with its zone.
+    // Until the clock is read, the Gregorian date and time in UTC.
     const isPending = Option.isNone(diff) && countsFromNow(requested);
     return {
       format,
@@ -520,7 +521,7 @@ const write = (
         instant,
         format,
         isPending
-          ? { timeZone: "UTC", isTimezoneShown: true }
+          ? { calendar: "gregory", timeZone: "UTC", isTimezoneShown: true }
           : {
               timeZone: resolveZone(props.timezoneID),
               isTimezoneShown: props.isTimezoneShown,

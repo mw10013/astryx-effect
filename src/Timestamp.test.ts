@@ -1,3 +1,4 @@
+import type { CalendarSystem } from "@astryxdesign/core/i18n";
 import { assert, describe, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -7,6 +8,9 @@ import * as Html from "effect/ui/html/Html";
 import * as HtmlServer from "effect/ui/html/HtmlServer";
 import * as TestHost from "effect/ui/testing/TestHost";
 
+import { renderView } from "#test/view.ts";
+
+import { InternationalizationProvider } from "./InternationalizationProvider.ts";
 import { Timestamp, type TimestampProps } from "./Timestamp.ts";
 
 const VALUE = "2026-02-19T17:00:00Z";
@@ -46,6 +50,47 @@ const serverText = (props: TimestampProps) => {
 };
 
 describe("Timestamp", () => {
+  it.effect(
+    "keeps the clock placeholder Gregorian and follows the language's text direction",
+    () =>
+      Effect.gen(function* () {
+        const html = yield* renderView((h) =>
+          InternationalizationProvider(h, {
+            locale: "fa-IR",
+            direction: "ltr",
+            calendar: "persian",
+            view: (h) =>
+              h.span(Timestamp(h, { value: VALUE, format: "relative" })),
+          }),
+        );
+        assert.include(html, 'lang="fa-IR" dir="ltr"');
+        assert.match(html, /<time[^>]*dir="rtl"[^>]*>[^<]*۲۰۲۶/u);
+        assert.notInclude(html, "۱۴۰۴");
+      }),
+  );
+
+  it.effect.each(["unknown", "bad_calendar"])(
+    "uses Gregorian formatting when a configured calendar is %s",
+    (calendar) =>
+      Effect.gen(function* () {
+        const html = yield* renderView((h) =>
+          InternationalizationProvider(h, {
+            locale: "fa-IR",
+            calendar: calendar as CalendarSystem,
+            view: (h) =>
+              h.span(
+                Timestamp(h, {
+                  value: VALUE,
+                  format: "date_long",
+                  timezoneID: "UTC",
+                }),
+              ),
+          }),
+        );
+        assert.match(html, /<time[^>]*>[^<]*۲۰۲۶/u);
+      }),
+  );
+
   it.effect(
     "draws the date and time in UTC on the server until the clock is read",
     () =>

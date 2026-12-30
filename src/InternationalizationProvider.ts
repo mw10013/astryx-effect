@@ -15,6 +15,22 @@ export interface InternationalizationProviderProps<M, R = never> {
   readonly view: (h: Html.H<M>) => View.Content<M, R>;
 }
 
+const supportedCalendars = Intl.supportedValuesOf?.("calendar");
+const resolveCalendar = (calendar: CalendarSystem): CalendarSystem => {
+  if (calendar === "gregory") return calendar;
+  if (supportedCalendars !== undefined) {
+    return supportedCalendars.includes(calendar) ? calendar : "gregory";
+  }
+  try {
+    return new Intl.DateTimeFormat(LOCALE, { calendar }).resolvedOptions()
+      .calendar === calendar
+      ? calendar
+      : "gregory";
+  } catch {
+    return "gregory";
+  }
+};
+
 /** Sets the region's language, formatting locale, calendar and keyboard direction. */
 export const InternationalizationProvider = <M, R = never>(
   h: Html.H<M>,
@@ -37,7 +53,11 @@ export const InternationalizationProvider = <M, R = never>(
         .style({ display: "contents" })
         .children(
           ScopeProvider(h, {
-            patch: { locale: supportedLocale, direction, calendar },
+            patch: {
+              locale: supportedLocale,
+              direction,
+              calendar: resolveCalendar(calendar),
+            },
             view,
           }),
         ),
