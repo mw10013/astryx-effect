@@ -19,6 +19,13 @@
 
       import { mount } from "../mount.ts";
 
+      const source = {
+        before: null,
+        after: Array.from(
+          { length: 2001 },
+          (_, index) => `line ${String(index + 1)}`,
+        ).join("\n"),
+      };
       const LargeDiff = Html.component({
         name: "LargeDiffFixture",
         model: Schema.Void,
@@ -26,21 +33,23 @@
       }).make({
         init: () => undefined,
         update: ($) => $.model,
-        view: (h) =>
-          location.search === "?large"
-            ? CodeDiffLarge(h)
-            : CodeDiff(h, {
-                source: {
-                  before: null,
-                  after: Array.from(
-                    { length: 2001 },
-                    (_, index) => `line ${String(index + 1)}`,
-                  ).join("\n"),
-                },
-                viewMode: "split",
-                renderLineAnnotation: ({ lineNumber }) =>
-                  lineNumber === 1 ? "Review note" : undefined,
-              }),
+        view: (h) => {
+          if (location.search === "?large") return CodeDiffLarge(h);
+          if (location.search.endsWith("siblings")) {
+            const keyed = location.search === "?keyed-siblings";
+            return h.div.children(
+              CodeDiff(h, { source, key: keyed ? "first" : undefined }),
+              CodeDiff(h, { source, key: keyed ? "second" : undefined }),
+            );
+          }
+          return CodeDiff(h, {
+            key: "annotated",
+            source,
+            viewMode: "split",
+            renderLineAnnotation: ({ lineNumber }) =>
+              lineNumber === 1 ? "Review note" : undefined,
+          });
+        },
       });
       mount(location.search === "" ? CodeDiffReview : LargeDiff);
     </script>

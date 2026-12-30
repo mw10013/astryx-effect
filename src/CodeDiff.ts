@@ -417,6 +417,7 @@ const styles = stylex.create({
 });
 
 export interface CodeDiffProps<M, R = never> {
+  /** Identifies a diff. Give pathless diffs a key to enable large-file folding. */
   readonly key?: string | undefined;
   readonly source: CodeDiffSource;
   readonly viewMode?: CodeDiffViewMode | undefined;
@@ -616,11 +617,15 @@ export const CodeDiff = <M, R = never>(
   const hasHeader = displayPath !== undefined || isRenderable(props.endContent);
   const options =
     typeof props.collapsible === "object" ? props.collapsible : undefined;
+  const key = props.key ?? displayPath;
   const changed = file.added + file.removed;
-  const large = changed > MAX_UNFOLDED_CHANGED_LINES;
+  const foldKey =
+    key === undefined || changed <= MAX_UNFOLDED_CHANGED_LINES
+      ? undefined
+      : `${key}:large`;
   const renderAnnotation = props.renderLineAnnotation;
   const hasAnnotation =
-    large &&
+    foldKey !== undefined &&
     renderAnnotation !== undefined &&
     file.hunks.some(({ lines }) =>
       lines.some((line) => {
@@ -988,18 +993,18 @@ export const CodeDiff = <M, R = never>(
   };
 
   const fileView = (disclosure?: DisclosureParts) =>
-    large
-      ? Disclosure(h, {
-          key: `${props.key ?? displayPath ?? "diff"}:large`,
+    foldKey === undefined
+      ? draw(disclosure)
+      : Disclosure(h, {
+          key: foldKey,
           props: { defaultOpen: hasAnnotation, open: undefined },
           view: (fold) => draw(disclosure, fold),
-        })
-      : draw(disclosure);
+        });
 
   return displayPath === undefined || props.collapsible === false
     ? fileView()
     : Disclosure(h, {
-        key: props.key ?? displayPath,
+        key,
         props: {
           defaultOpen: options?.defaultIsOpen ?? true,
           open: options?.isOpen,

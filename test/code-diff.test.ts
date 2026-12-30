@@ -20,9 +20,35 @@ it("folds large diffs until requested and keeps the toggle focused", async () =>
   const hide = page.getByRole("button", { name: "Hide full diff" });
   assert.equal(await hide.getAttribute("aria-expanded"), "true");
   assert.isTrue(await hide.evaluate((node) => node === document.activeElement));
+  const file = page.getByRole("button", { name: "feature-flags.txt" });
+  await file.press("Enter");
+  await full.waitFor({ state: "hidden" });
+  await file.press("Enter");
+  await hide.waitFor();
   await hide.press("Space");
   await full.waitFor({ state: "detached" });
   assert.isTrue(await show.evaluate((node) => node === document.activeElement));
+}, 60_000);
+
+it("keeps two keyed pathless large diffs independent", async () => {
+  const page = await newPage();
+  await page.goto("/?keyed-siblings");
+  const shows = page.getByRole("button", { name: "Show full diff" });
+  await shows.nth(1).waitFor();
+  await shows.first().press("Enter");
+  await page.getByRole("button", { name: "Hide full diff" }).waitFor();
+  assert.equal(await shows.count(), 1);
+  assert.equal(await page.getByRole("table").count(), 1);
+}, 60_000);
+
+it("renders sibling pathless diffs without keys", async () => {
+  const page = await newPage();
+  await page.goto("/?siblings");
+  await page.getByRole("table", { name: "Changes" }).nth(1).waitFor();
+  assert.equal(
+    await page.getByRole("button", { name: "Show full diff" }).count(),
+    0,
+  );
 }, 60_000);
 
 it("opens a large split diff that contains a review note", async () => {
