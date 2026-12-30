@@ -394,11 +394,15 @@ export const ShellNav = Html.component({
       $.evolve({ selectedFile: () => file, isNavOpen: false }),
     RequestedOpenMenu: ($, { menu }) => $.evolve({ openMenu: () => menu }),
     RequestedCloseMenu: ($) => $.evolve({ openMenu: () => null }),
-    PickedMenuItem: ($, { label }) =>
-      $.evolve({ openMenu: () => null, isNavOpen: false }).send(
-        ToastProvider,
-        demoToast("menu", `${label} would run`),
-      ),
+    PickedMenuItem: ($, { label }) => {
+      const closed = { openMenu: () => null, isNavOpen: false };
+      return label === "Command Palette"
+        ? $.evolve({ ...closed, isPaletteOpen: true })
+        : $.evolve(closed).send(
+            ToastProvider,
+            demoToast("menu", `${label} would run`),
+          );
+    },
     RequestedOpenPalette: ($) => $.evolve({ isPaletteOpen: true }),
     RequestedClosePalette: ($) => $.evolve({ isPaletteOpen: false }),
     PickedCommand: ($, { value }) => {
