@@ -10,11 +10,39 @@
     <script type="module">
       import "@astryxdesign/core/reset.css";
       import "@astryxdesign/core/astryx.css";
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+
+      import { CodeDiff } from "#astryx-effect/CodeDiff.ts";
+      import { CodeDiffLarge } from "#site/showcase/code-diff/examples/CodeDiffLarge.ts";
       import { CodeDiffReview } from "#site/showcase/code-diff/examples/CodeDiffReview.ts";
 
       import { mount } from "../mount.ts";
 
-      mount(CodeDiffReview);
+      const LargeDiff = Html.component({
+        name: "LargeDiffFixture",
+        model: Schema.Void,
+        message: Schema.Never,
+      }).make({
+        init: () => undefined,
+        update: ($) => $.model,
+        view: (h) =>
+          location.search === "?large"
+            ? CodeDiffLarge(h)
+            : CodeDiff(h, {
+                source: {
+                  before: null,
+                  after: Array.from(
+                    { length: 2001 },
+                    (_, index) => `line ${String(index + 1)}`,
+                  ).join("\n"),
+                },
+                viewMode: "split",
+                renderLineAnnotation: ({ lineNumber }) =>
+                  lineNumber === 1 ? "Review note" : undefined,
+              }),
+      });
+      mount(location.search === "" ? CodeDiffReview : LargeDiff);
     </script>
   </body>
 </html>

@@ -39,6 +39,7 @@ import * as KitCollapsible from "effect/ui/kit/Collapsible";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
+import { Button } from "./Button.ts";
 import {
   type DiffLine,
   inlineChanges,
@@ -56,6 +57,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { localeOf } from "./locale.ts";
 import { Token } from "./Token.ts";
 import { VisuallyHidden } from "./VisuallyHidden.ts";
 
@@ -69,8 +71,25 @@ export type {
 export { splitUnifiedDiff } from "@astryxdesign/core/CodeDiff";
 
 const TAB_SIZE = 2;
+const MAX_UNFOLDED_CHANGED_LINES = 2000;
 
 const styles = stylex.create({
+  fold: {
+    display: "flex",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: spacingVars["--spacing-3"],
+    paddingBlock: spacingVars["--spacing-2"],
+    paddingInline: spacingVars["--spacing-3"],
+    backgroundColor: "var(--color-syntax-diff-header)",
+    color: "var(--color-syntax-punctuation)",
+    fontFamily: typographyVars["--font-family-body"],
+    fontSize: typeScaleVars["--text-supporting-size"],
+    lineHeight: typeScaleVars["--text-supporting-leading"],
+    borderBlockEndWidth: borderVars["--border-width"],
+    borderBlockEndStyle: "solid",
+    borderBlockEndColor: colorVars["--color-border"],
+  },
   root: {
     display: "flex",
     flexDirection: "column",
@@ -597,8 +616,20 @@ export const CodeDiff = <M, R = never>(
   const hasHeader = displayPath !== undefined || isRenderable(props.endContent);
   const options =
     typeof props.collapsible === "object" ? props.collapsible : undefined;
+  const changed = file.added + file.removed;
+  const large = changed > MAX_UNFOLDED_CHANGED_LINES;
+  const renderAnnotation = props.renderLineAnnotation;
+  const hasAnnotation =
+    large &&
+    renderAnnotation !== undefined &&
+    file.hunks.some(({ lines }) =>
+      lines.some((line) => {
+        const ref = rowRef(line);
+        return ref !== undefined && isRenderable(renderAnnotation(ref));
+      }),
+    );
 
-  const draw = (disclosure?: DisclosureParts) => {
+  const draw = (disclosure?: DisclosureParts, fold?: DisclosureParts) => {
     const unwrapped = !isWrapped;
     const digits = file.hunks.reduce(
       (max, hunk) =>
@@ -779,7 +810,7 @@ export const CodeDiff = <M, R = never>(
     };
 
     const rows =
-      disclosure?.open === false
+      disclosure?.open === false || fold?.open === false
         ? []
         : file.hunks.flatMap(({ header, lines }, hunkIndex) => {
             const oldLines = lines.filter((line) => line.kind !== "added");
@@ -898,6 +929,21 @@ export const CodeDiff = <M, R = never>(
                 )
                 .children(rows),
             );
+    const content =
+      fold === undefined
+        ? body
+        : [
+            withStyleX(elementOf(h, "div"), styles.fold).children(
+              `Large change: ${new Intl.NumberFormat(localeOf(h)).format(changed)} lines`,
+              Button(h, {
+                label: fold.open ? "Hide full diff" : "Show full diff",
+                size: "sm",
+                variant: "secondary",
+                element: fold.trigger(h.button),
+              }),
+            ),
+            fold.panel(h.div)?.children(fold.open && body),
+          ];
     const root = withStyleX(
       withThemeProps(elementOf(h, "div"), "code-diff", { viewMode }),
       [styles.root, props.xstyle],
@@ -934,15 +980,24 @@ export const CodeDiff = <M, R = never>(
             ),
         ),
       disclosure === undefined
-        ? body
+        ? content
         : disclosure
             .panel(elementOf(h, "div"))
-            ?.children(disclosure.open && body),
+            ?.children(disclosure.open && content),
     );
   };
 
+  const fileView = (disclosure?: DisclosureParts) =>
+    large
+      ? Disclosure(h, {
+          key: `${props.key ?? displayPath ?? "diff"}:large`,
+          props: { defaultOpen: hasAnnotation, open: undefined },
+          view: (fold) => draw(disclosure, fold),
+        })
+      : draw(disclosure);
+
   return displayPath === undefined || props.collapsible === false
-    ? draw()
+    ? fileView()
     : Disclosure(h, {
         key: props.key ?? displayPath,
         props: {
@@ -950,6 +1005,6 @@ export const CodeDiff = <M, R = never>(
           open: options?.isOpen,
         },
         onEmit: { Toggled: ({ open }) => options?.onOpenChange?.(open) },
-        view: draw,
+        view: fileView,
       });
 };
