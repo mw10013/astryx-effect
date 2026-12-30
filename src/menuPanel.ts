@@ -167,13 +167,18 @@ const focusKeepingRegion = <M, R>(
         .children(content)
     : null;
 
-const filterBox = <M>(h: Html.H<M>, menu: KitParts, field: MenuFilterField) => {
+const filterBox = <M>(
+  h: Html.H<M>,
+  menu: KitParts,
+  field: MenuFilterField,
+  input: Html.H<M>["input"],
+) => {
   const clear = menu.clear(elementOf(h, "button"));
   return withStyleX(
     withThemeProps(elementOf(h, "div"), "text-input", { size: "md" }),
     [wrapperStyles.base, wrapperStyles.textField, inputRowSizeStyles.md],
   ).children(
-    withStyleX(menu.input(h.input), textInputStyles.input)
+    withStyleX(input, textInputStyles.input)
       .attr("aria-label", field.label)
       .attr("placeholder", field.placeholder)
       .attr("enterkeyhint", "search"),
@@ -192,12 +197,13 @@ export const menuPanel = <M, R>(
     readonly list: ElementOf<M, "div">;
     readonly listXstyle: stylex.StyleXStyles;
     readonly maxHeight?: stylex.StyleXStyles | undefined;
+    readonly filter?: Html.H<M>["input"] | undefined;
     readonly rows: View.Input<M>;
     readonly pinned: View.Input<M>;
   },
 ) => {
   const isSplit = hasFooterItems(props);
-  const hasField = props.filterField !== undefined;
+  const hasField = parts.filter !== undefined;
   const panel = elementOf<M, "div">(h, "div");
   return withStyleX(hasField ? menu.popup(panel) : panel, [
     styles.regionsFrame,
@@ -205,9 +211,10 @@ export const menuPanel = <M, R>(
   ]).children(
     focusKeepingRegion(h, "header", props.header),
     props.filterField !== undefined &&
+      parts.filter !== undefined &&
       withStyleX(elementOf(h, "div"), styles.region)
         .key("filter")
-        .children(filterBox(h, menu, props.filterField)),
+        .children(filterBox(h, menu, props.filterField, parts.filter)),
     props.filterField !== undefined &&
       menu
         .empty(withStyleX(elementOf(h, "div"), ownStyles.empty))

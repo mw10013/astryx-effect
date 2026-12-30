@@ -128,17 +128,20 @@ describe("Touch presentation", () => {
   }, 60_000);
 
   it.each([
-    { width: 390, hasTouch: true },
-    { width: 1280, hasTouch: false },
+    { width: 390, hasTouch: true, filtered: false },
+    { width: 1280, hasTouch: false, filtered: false },
+    { width: 1280, hasTouch: false, filtered: true },
   ])(
-    "Escape dismisses a submenu sheet before its anchored parent at $width px",
-    async ({ width, hasTouch }) => {
+    "Escape dismisses a submenu sheet before its anchored parent at $width px (filtered: $filtered)",
+    async ({ width, hasTouch, filtered }) => {
       const page = await newPage({
         viewport: { width, height: 844 },
         hasTouch,
       });
       page.setDefaultTimeout(6000);
-      await page.goto("/?submenu-sheet");
+      await page.goto(
+        filtered ? "/?submenu-sheet-filtered" : "/?submenu-sheet",
+      );
       const press = hasTouch ? "tap" : "click";
       await page.getByRole("button", { name: "Actions" })[press]();
       const exportRow = page.getByRole("menuitem", { name: "Export" });
@@ -153,14 +156,30 @@ describe("Touch presentation", () => {
       await page.keyboard.press("Escape");
       await submenu.waitFor({ state: "hidden" });
       await exportRow.waitFor();
+      const focus = filtered
+        ? page.getByRole("searchbox", { name: "Filter actions" })
+        : exportRow;
       assert.isTrue(
-        await exportRow.evaluate((row) => row === document.activeElement),
+        await focus.evaluate((element) => element === document.activeElement),
       );
       await page.keyboard.press("Escape");
       await exportRow.waitFor({ state: "hidden" });
     },
     30_000,
   );
+
+  it("Escape closes both menus when closeParentOnEsc is set", async () => {
+    const page = await newPage();
+    await page.goto("/?submenu-sheet-close-parent");
+    await page.getByRole("button", { name: "Actions" }).click();
+    const exportRow = page.getByRole("menuitem", { name: "Export" });
+    await exportRow.click();
+    const submenu = page.getByRole("dialog", { name: "Export" });
+    await submenu.getByRole("button", { name: "CSV" }).waitFor();
+    await page.keyboard.press("Escape");
+    await submenu.waitFor({ state: "hidden" });
+    await exportRow.waitFor({ state: "hidden" });
+  }, 30_000);
 
   it("honors an external form and dismisses the default-open list once", async () => {
     const page = await newPage({
