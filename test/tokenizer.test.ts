@@ -129,6 +129,17 @@ describe("Tokenizer", () => {
       await page.keyboard.press("ArrowLeft");
       const focused = page.locator(":focus");
       await focused.filter({ hasText: "Dublin" }).waitFor();
+      await focused.evaluate((chip: HTMLElement) => {
+        chip.blur();
+        chip.focus();
+      });
+      await page.evaluate(
+        () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          ),
+      );
+      assert.isTrue(await last.isVisible());
       await focused.blur();
       await more.waitFor();
       assert.deepStrictEqual(
