@@ -8,9 +8,8 @@
  * `effect/ui/kit/RangeCalendar` document it. A rule on a range's length is
  * the app's: check the range `Picked` brings and show your own error.
  *
- * Left out: the calendar systems other than Gregorian; the screen-reader
- * announcements of a range's start, end and clearing; the press feedback
- * under touch.
+ * The kit supports Gregorian and Persian months through `props.calendar`.
+ * Left out: screen-reader announcements for ranges and touch press feedback.
  */
 
 import {
@@ -45,7 +44,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { localeOf } from "./locale.ts";
+import { LOCALE, localeOf } from "./locale.ts";
 import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
 export type CalendarMode = "single" | "range";
@@ -339,17 +338,17 @@ export type CalendarGridParts<M> = Pick<
 };
 
 /**
- * The kit's `Calendar` props without `locale`, which is `LOCALE`, `calendar`,
- * which is Gregorian, and `unavailable`, which `dateConstraints` gives.
+ * The kit's calendar props without the scoped locale and the unavailable
+ * dates derived from `dateConstraints`.
  */
 export type CalendarKitProps = Omit<
   KitCalendar.CalendarProps,
-  "locale" | "calendar" | "unavailable"
+  "locale" | "unavailable"
 >;
 /** The kit's `RangeCalendar` props, without the ones `CalendarKitProps` drops. */
 export type RangeCalendarKitProps = Omit<
   KitRangeCalendar.RangeCalendarProps,
-  "locale" | "calendar" | "unavailable"
+  "locale" | "unavailable"
 >;
 
 /** One day picked, on the kit's `Calendar`. */
@@ -411,12 +410,17 @@ export const CalendarOmittedProps = {
       "The kit's `props.firstDayOfWeek`, Sunday unless it says otherwise.",
   },
   calendar: {
-    rule: "out-of-scope",
-    reason: "The port draws Gregorian months only.",
+    rule: "kit-owns-it",
+    reason: "The kit's `props.calendar` supports Gregorian and Persian months.",
   },
 } satisfies OmittedProps;
 
 const ROWS = 6;
+const persianDay = new Intl.DateTimeFormat(LOCALE, {
+  calendar: "persian",
+  day: "numeric",
+  timeZone: "UTC",
+});
 
 /**
  * The days `dateConstraints` refuses, for the kit's `unavailable`, among all
@@ -424,14 +428,20 @@ const ROWS = 6;
  * rows from the last one's start.
  */
 export const unavailableDays = (
-  { month, months = 1 }: Pick<CalendarKitProps, "month" | "months">,
+  {
+    month,
+    months = 1,
+    calendar,
+  }: Pick<CalendarKitProps, "month" | "months" | "calendar">,
   dateConstraints: CalendarLookProps["dateConstraints"] = [],
 ): readonly Day[] => {
   if (dateConstraints.length === 0) return [];
-  const first = addDays(
-    DateTime.startOf(DateTime.removeTime(month), "month"),
-    -6,
-  );
+  const day = DateTime.removeTime(month);
+  const monthStart =
+    calendar === "persian"
+      ? addDays(day, 1 - Number(DateTime.formatIntl(day, persianDay)))
+      : DateTime.startOf(day, "month");
+  const first = addDays(monthStart, -6);
   return Array.from({ length: 31 * (months - 1) + 6 + ROWS * 7 }, (_, index) =>
     addDays(first, index),
   ).filter((date) => dateConstraints.some((allows) => !allows(date)));
@@ -496,11 +506,6 @@ export const drawCalendar = <M>(
         element: withStyleX(elementOf(h, "td"), dayCellStyles.cell),
         date,
       });
-      const isOutside = !DateTime.Equivalence(
-        DateTime.startOf(date, "month"),
-        parts.month,
-      );
-      if (isOutside && !hasOutsideDays) return cell;
       const isPicked = !isPreviewing || DateTime.Equivalence(date, anchor);
       const day = parts.day({
         element: withStyleX(
@@ -515,6 +520,7 @@ export const drawCalendar = <M>(
         date,
       });
       const has = (name: string) => day.elementAttrs[name] !== undefined;
+      if (!hasOutsideDays && has("data-outside-month")) return cell;
       const isInRange = isPicked && has("data-in-range");
       const isEnd =
         isPicked &&
@@ -634,7 +640,9 @@ export const drawCalendar = <M>(
  */
 export const Calendar = <M>(h: Html.H<M>, options: CalendarProps<M>) => {
   const grid = {
-    firstDayOfWeek: options.props.firstDayOfWeek ?? 0,
+    firstDayOfWeek:
+      options.props.firstDayOfWeek ??
+      (options.props.calendar === "persian" ? undefined : 0),
     locale: localeOf(h),
     unavailable: unavailableDays(options.props, options.dateConstraints),
   };

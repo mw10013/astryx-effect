@@ -49,11 +49,26 @@ const messages = {
     rangePresets: "نطاقات تاريخ محدَّدة مسبقًا",
     timePlaceholder: "حدّد وقتًا",
   },
+  fa: {
+    previousMonth: "ماه قبل",
+    nextMonth: "ماه بعد",
+    datePlaceholder: "تاریخ را انتخاب کنید",
+    dateDialog: "انتخاب تاریخ",
+    calendarClose: "بستن تقویم",
+    calendarOpen: "باز کردن تقویم",
+    rangePlaceholder: "بازهٔ تاریخ را انتخاب کنید",
+    rangeDialog: "انتخاب بازهٔ تاریخ",
+    rangePresets: "بازه‌های از پیش تعیین‌شده",
+    timePlaceholder: "زمان را انتخاب کنید",
+  },
 };
 
 export const dateMessagesOf = (h: object) => {
   const [language] = localeOf(h).toLowerCase().split("-");
-  return language === "ar" || language === "es" || language === "fr"
+  return language === "ar" ||
+    language === "es" ||
+    language === "fa" ||
+    language === "fr"
     ? messages[language]
     : messages.en;
 };

@@ -37,3 +37,27 @@ it("falls back to English formatting for an unsupported locale", async () => {
   await input.waitFor();
   assert.match(await input.inputValue(), /^0?8\/10\/2026$/u);
 }, 60_000);
+
+it("follows Persian months and constraints while committing UTC range dates", async () => {
+  const page = await newPage();
+  await page.goto("/?persian");
+  const calendar = page.locator('[lang="fa-IR"][dir="rtl"]');
+  const firstMonth = calendar.getByRole("grid", {
+    name: /فروردین.*۱۴۰۵|۱۴۰۵.*فروردین/u,
+  });
+  await firstMonth.waitFor();
+  const blocked = firstMonth.getByRole("button", { name: /فروردین ۱,/u });
+  assert.isTrue(await blocked.isDisabled());
+  assert.include(
+    await firstMonth.getByRole("columnheader").first().getAttribute("abbr"),
+    "شنبه",
+  );
+  await firstMonth.getByRole("button", { name: /فروردین ۳۱,/u }).click();
+  await calendar.getByRole("button", { name: "ماه بعد" }).click();
+  const nextMonth = calendar.getByRole("grid", { name: /اردیبهشت/u });
+  await nextMonth.getByRole("button", { name: /اردیبهشت ۲,/u }).click();
+  await calendar
+    .locator("output")
+    .getByText("2026-04-20 – 2026-04-22")
+    .waitFor();
+}, 60_000);

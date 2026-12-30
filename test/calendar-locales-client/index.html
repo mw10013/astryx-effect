@@ -14,6 +14,7 @@
       import { DateInput } from "#astryx-effect/DateInput.ts";
       import { InternationalizationProvider } from "#astryx-effect/InternationalizationProvider.ts";
       import { CalendarLocales } from "#site/showcase/calendar/examples/CalendarLocales.ts";
+      import { CalendarPersian } from "#site/showcase/calendar/examples/CalendarPersian.ts";
 
       import { mount } from "../mount.ts";
 
@@ -35,7 +36,13 @@
               }),
           }),
       });
-      mount(location.search === "?fallback" ? FallbackLocale : CalendarLocales);
+      mount(
+        location.search === "?persian"
+          ? CalendarPersian
+          : location.search === "?fallback"
+            ? FallbackLocale
+            : CalendarLocales,
+      );
     </script>
   </body>
 </html>
