@@ -5,13 +5,12 @@
  * `Lightbox/Lightbox.tsx`.
  *
  * The behavior is the kit's, as `effect/ui/kit/Dialog` documents it, and the
- * swipe between photos is the kit's `TrackSwipe`. The caller holds `index`,
+ * swipe between photos is the kit's `trackSwipe`. The caller holds `index`,
  * and the port sends the next one from the buttons, the arrow keys and the
  * swipe. `hasZoom`'s zoom is `lightboxZoom.ts`'s.
  *
  * Left out: a zoomed photo's coast and its give past an edge, and paging from
- * that edge; the pager's slide between photos and the
- * neighbours drawn beside the current one; the spring on release of a touch drag;
+ * that edge; the spring on release of a touch drag;
  * the arrow keys' mirroring under right-to-left.
  */
 
@@ -34,6 +33,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
+import * as HtmlMount from "effect/ui/html/HtmlMount";
 import * as KitDialog from "effect/ui/kit/Dialog";
 import * as Swipe from "effect/ui/kit/Swipe";
 import * as Mount from "effect/ui/Mount";
@@ -141,7 +141,20 @@ const styles = stylex.create({
     gridTemplateColumns: "100%",
     gridTemplateRows: "minmax(0, 1fr) auto",
   },
-  // The swipe moves the page with the finger.
+  slide: {
+    transitionProperty: "translate",
+    transitionDuration: {
+      default: durationVars["--duration-medium"],
+      "@media (prefers-reduced-motion: reduce)": "0s",
+    },
+    transitionTimingFunction: easeVars["--ease-standard"],
+  },
+  drag: {
+    translate: "var(--swipe-movement-x, 0px) 0",
+  },
+  neighbour: {
+    opacity: "var(--lightbox-chrome, 1)",
+  },
   page: {
     position: "relative",
     gridColumn: "1",
@@ -150,8 +163,7 @@ const styles = stylex.create({
     gridTemplateColumns: "100%",
     gridTemplateRows: "subgrid",
     minHeight: 0,
-    willChange: "transform",
-    translate: "var(--swipe-movement-x, 0px) 0",
+    willChange: "translate",
   },
   pageMedia: {
     gridRow: "1",
@@ -356,6 +368,63 @@ const VIEWER_LABEL = "Media viewer";
 const ZOOM_LABEL = "Zoom";
 const ZOOMED_IN = "Zoomed in, use arrow keys to pan";
 const ZOOMED_OUT = "Zoomed out";
+
+const PagingMessage = UiSchema.TaggedEnum({
+  LeftPage: { index: Schema.Number },
+  Offscreen: { index: Schema.Number },
+  Closed: {},
+});
+
+const Paging = Html.component({
+  name: "AstryxLightboxPaging",
+  props: Schema.Struct({ index: Schema.Number, open: Schema.Boolean }),
+  model: Schema.Array(Schema.Number),
+  message: PagingMessage,
+  restore: false,
+}).make({
+  init: () => [],
+  onPropsChange: (props, previous) =>
+    props.open && previous.open
+      ? PagingMessage.LeftPage({ index: previous.index })
+      : PagingMessage.Closed(),
+  update: {
+    Closed: () => [],
+    LeftPage: ($, { index }) => [
+      ...$.model.filter((i) => i !== $.props.index && i !== index),
+      index,
+    ],
+    Offscreen: ($, { index }) => $.model.filter((i) => i !== index),
+  },
+  parts: (p, outgoing) => ({
+    outgoing,
+    page: p.part("div", (b, index: number) =>
+      Math.abs(index - p.props.index) <= 1
+        ? b
+        : b.onMount(
+            HtmlMount.OnScreen({}).pipe(
+              Mount.map((visible) =>
+                visible ? Component.noop : PagingMessage.Offscreen({ index }),
+              ),
+            ),
+          ),
+    ),
+  }),
+});
+
+const TrackPaging = Mount.makeStream(
+  "Lightbox.TrackPaging",
+  { args: Swipe.TrackSwipeArgs },
+  (track: HTMLElement, args, changes) =>
+    Swipe.trackSwipe(track, args, changes).pipe(
+      Stream.tap((event) =>
+        Effect.sync(() => {
+          // The kit leaves a dismissed surface offset. This track stays mounted.
+          if (event._tag === "Dismissed")
+            track.style.removeProperty("--swipe-movement-x");
+        }),
+      ),
+    ),
+);
 
 const TrackDismiss = Mount.makeStream(
   "Lightbox.TrackDismiss",
@@ -696,14 +765,22 @@ export const Lightbox = <M>(h: Html.H<M>, props: LightboxProps<M>) => {
 
   const isZoomable = props.hasZoom === true && item?.type !== "video";
 
-  const media = (one: LightboxMedia, zoom: ZoomParts<M> | undefined) =>
+  const media = (
+    one: LightboxMedia,
+    zoom: ZoomParts<M> | undefined,
+    current: boolean,
+  ) =>
     one.type === "video"
       ? withStyleX(elementOf(h, "video"), styles.video)
           .attr("src", one.src)
           .attr("aria-label", one.alt)
+          .key(current ? "playing" : "preview")
           .attr("controls", "")
-          .attr("autoplay", props.hasAutoPlay === true ? "" : undefined)
-          .attr("preload", "auto")
+          .attr(
+            "autoplay",
+            current && props.hasAutoPlay === true ? "" : undefined,
+          )
+          .attr("preload", current ? "auto" : "metadata")
       : withStyleX(
           h.img,
           [
@@ -715,10 +792,12 @@ export const Lightbox = <M>(h: Html.H<M>, props: LightboxProps<M>) => {
           zoom === undefined ? {} : { transform: transformOf(zoom.transform) },
         )
           .attr("src", one.src)
-          .attr("alt", one.alt)
+          .attr("alt", current ? one.alt : "")
           .attr("draggable", "false")
           .onMount(
-            TrackDismiss({ enabled: props.props.open && !zoom?.isZoomed }).pipe(
+            TrackDismiss({
+              enabled: current && props.props.open && !zoom?.isZoomed,
+            }).pipe(
               Mount.map((event) => {
                 const { onEmit } = props;
                 return (
@@ -731,7 +810,7 @@ export const Lightbox = <M>(h: Html.H<M>, props: LightboxProps<M>) => {
           );
 
   const swipe = (isZoomed: boolean) =>
-    Swipe.TrackSwipe({
+    TrackPaging({
       directions: [
         ...(canNext && !isZoomed ? (["left"] as const) : []),
         ...(canPrev && !isZoomed ? (["right"] as const) : []),
@@ -744,24 +823,67 @@ export const Lightbox = <M>(h: Html.H<M>, props: LightboxProps<M>) => {
       ),
     );
 
-  const viewer = (zoom: ZoomParts<M> | undefined) =>
+  const dialogView = (
+    zoom: ZoomParts<M> | undefined,
+    paging: Parameters<NonNullable<Parameters<typeof Paging<M>>[1]["view"]>>[0],
+  ) =>
     KitDialog.Dialog(h, {
       key: props.key,
       props: props.props,
       onEmit: props.onEmit,
       view: (dialog) => {
         if (item === undefined) return h.div();
-        const caption =
-          item.caption === undefined || item.caption === ""
-            ? undefined
-            : item.caption;
         const captionId = h.id("lightbox-caption", props.key);
         const isZoomed = zoom?.isZoomed === true;
-        const photoZoom = isZoomable ? zoom : undefined;
-        const box = withStyleX(elementOf(h, "div"), [
-          styles.pageMedia,
-          photoZoom !== undefined && styles.zoomStage,
+        const indices = new Set([
+          ...paging.outgoing,
+          index - 1,
+          index,
+          index + 1,
         ]);
+        const pages = [...indices]
+          .filter((i) => i >= 0 && i < items.length)
+          .toSorted((a, b) => a - b)
+          .map((i) => {
+            const one = items[i];
+            const current = i === index;
+            const photoZoom = current && isZoomable ? zoom : undefined;
+            const box = withStyleX(elementOf(h, "div"), [
+              styles.pageMedia,
+              photoZoom !== undefined && styles.zoomStage,
+            ]).attr("data-lightbox-page-media", "");
+            return withStyleX(
+              paging.page(elementOf(h, "div"), i),
+              [styles.page, styles.slide, !current && styles.neighbour],
+              {
+                translate: `calc(${String(i - index)} * (100% + 40px)) 0`,
+              },
+            )
+              .key(`${String(i)}:${one.src}`)
+              .attr("data-lightbox-page", String(i))
+              .attr("data-current", current ? "" : undefined)
+              .attr("inert", current ? undefined : "")
+              .attr("aria-hidden", current ? undefined : "true")
+              .children(
+                (photoZoom?.stage(box) ?? box).children(
+                  media(one, photoZoom, current),
+                ),
+                hasCaptionBand &&
+                  (one.caption
+                    ? Caption(h, {
+                        key: String(i),
+                        props: {
+                          text: one.caption,
+                          id: current ? captionId : h.id("preview", String(i)),
+                          open: current && props.props.open,
+                        },
+                      })
+                    : withStyleX(elementOf(h, "div"), [
+                        styles.captionBand,
+                        styles.captionBandBare,
+                      ])),
+              );
+          });
         const popup = dialog
           .popup(
             withStyleX(
@@ -779,10 +901,7 @@ export const Lightbox = <M>(h: Html.H<M>, props: LightboxProps<M>) => {
               ],
             ),
           )
-          .attr(
-            "aria-describedby",
-            caption === undefined ? undefined : captionId,
-          )
+          .attr("aria-describedby", item.caption ? captionId : undefined)
           .attr("aria-label", item.alt === "" ? VIEWER_LABEL : item.alt)
           .on("keydown", (key) => (isZoomed ? undefined : onKey(key)), {
             preventDefault: true,
@@ -816,36 +935,21 @@ export const Lightbox = <M>(h: Html.H<M>, props: LightboxProps<M>) => {
                       elementOf(h, "div"),
                       styles.imageWrapper,
                     ).children(
-                      withStyleX(elementOf(h, "div"), styles.track).children(
-                        withStyleX(elementOf(h, "div"), styles.page)
-                          .key(`${String(index)}:${item.src}`)
-                          .onMount(swipe(isZoomed))
-                          .children(
-                            (photoZoom?.stage(box) ?? box).children(
-                              media(item, photoZoom),
-                            ),
-                            hasCaptionBand &&
-                              (caption === undefined
-                                ? withStyleX(elementOf(h, "div"), [
-                                    styles.captionBand,
-                                    styles.captionBandBare,
-                                  ])
-                                : Caption(h, {
-                                    key: String(index),
-                                    props: {
-                                      text: caption,
-                                      id: captionId,
-                                      open: props.props.open,
-                                    },
-                                  })),
-                          ),
-                        zoom !== undefined &&
-                          withStyleX(zoom.button(elementOf(h, "button")), [
-                            styles.zoomButton,
-                            focusOutlineStyles.focusVisible,
-                            styles.zoomButtonFocusInset,
-                          ]).attr("aria-label", ZOOM_LABEL),
-                      ),
+                      withStyleX(elementOf(h, "div"), [
+                        styles.track,
+                        styles.drag,
+                        styles.slide,
+                      ])
+                        .onMount(swipe(isZoomed))
+                        .children(
+                          ...pages,
+                          zoom !== undefined &&
+                            withStyleX(zoom.button(elementOf(h, "button")), [
+                              styles.zoomButton,
+                              focusOutlineStyles.focusVisible,
+                              styles.zoomButtonFocusInset,
+                            ]).attr("aria-label", ZOOM_LABEL),
+                        ),
                     ),
                   ),
                   withStyleX(elementOf(h, "div"), styles.chromeLayer).children(
@@ -893,6 +997,12 @@ export const Lightbox = <M>(h: Html.H<M>, props: LightboxProps<M>) => {
           ),
         );
       },
+    });
+  const viewer = (zoom: ZoomParts<M> | undefined) =>
+    Paging(h, {
+      key: props.key,
+      props: { index, open: props.props.open },
+      view: (paging) => dialogView(zoom, paging),
     });
   return props.hasZoom === true
     ? LightboxZoom(h, {

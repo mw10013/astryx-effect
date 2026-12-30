@@ -12,7 +12,7 @@ it("expands a clipped caption in place and resets it on paging and reopening", a
     page.getByRole("button", { name, exact: true });
   const more = button("more");
   const less = button("less");
-  const caption = page.locator("[data-lightbox-caption]");
+  const caption = page.locator("[data-current] [data-lightbox-caption]");
   await button("A red dune").click();
   await more.waitFor();
   assert.equal(
@@ -39,6 +39,7 @@ it("expands a clipped caption in place and resets it on paging and reopening", a
   assert.equal(await caption.getByRole("button").count(), 0);
   await button("Next").click();
   await button("Next").click();
+  await page.locator('[data-lightbox-page="0"]').waitFor({ state: "detached" });
   await more.click();
   await button("Close").click();
   await button("A red dune").click();
@@ -56,7 +57,7 @@ it("remeasures the clamp after widening an expanded caption", async () => {
     content: "[data-lightbox-caption] [id] { font-size: 10px !important }",
   });
   await page.getByRole("button", { name: "A red dune" }).click();
-  const caption = page.locator("[data-lightbox-caption]");
+  const caption = page.locator("[data-current] [data-lightbox-caption]");
   await caption.getByRole("button", { name: "more" }).click();
   const less = caption.getByRole("button", { name: "less" });
   await less.waitFor();
@@ -78,7 +79,7 @@ it("reserves a column for less only while the expanded text scrolls", async () =
   });
   await page.goto("/");
   await page.getByRole("button", { name: "A red dune" }).click();
-  const caption = page.locator("[data-lightbox-caption]");
+  const caption = page.locator("[data-current] [data-lightbox-caption]");
   const text = caption.locator("[id]");
   const padding = () =>
     text.evaluate((node) =>
@@ -145,7 +146,7 @@ it("pulls a fitted photo down to close, without taking a horizontal swipe", asyn
   await page.goto("/");
   await page.getByRole("button", { name: "A green hill" }).click();
   const dialog = page.getByRole("dialog");
-  const photo = dialog.locator("img");
+  const photo = dialog.getByRole("img");
   await photo.waitFor();
   const touch = await touchOf(page);
   const start = [195, 360] as const;
@@ -182,4 +183,85 @@ it("pulls a fitted photo down to close, without taking a horizontal swipe", asyn
     .waitFor({ timeout: 3000 });
   await touch.drag(start, end);
   await dialog.waitFor({ state: "detached", timeout: 3000 });
+}, 60_000);
+
+it("drags the adjacent photos together and slides the chosen page into place", async () => {
+  const page = await newPage({
+    hasTouch: true,
+    viewport: { width: 390, height: 800 },
+    reducedMotion: "no-preference",
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "A green hill" }).click();
+  const dialog = page.getByRole("dialog");
+  const current = dialog.locator("[data-current]");
+  const dune = dialog.locator('[data-lightbox-page="2"]');
+  const left = () => dune.evaluate((node) => node.getBoundingClientRect().left);
+  await current.waitFor();
+  assert.equal(
+    await dialog.locator("[inert][aria-hidden=true] img").count(),
+    2,
+  );
+  const rest = await left();
+  const touch = await touchOf(page);
+  const start = [195, 360] as const;
+  await touch.down(start);
+  await touch.move(start, [45, 360]);
+  assert.isBelow(await left(), rest - 100);
+  assert.isBelow(await left(), 390);
+  const right = await current.evaluate(
+    (node) => node.getBoundingClientRect().right,
+  );
+  assert.closeTo((await left()) - right, 40, 1);
+  await touch.up();
+  await dialog.getByRole("img", { name: "A red dune" }).waitFor();
+  assert.isTrue(
+    await dune.evaluate((node) =>
+      node
+        .getAnimations()
+        .some(
+          (animation) =>
+            animation instanceof CSSTransition &&
+            animation.transitionProperty === "translate",
+        ),
+    ),
+  );
+  await dialog.evaluate(async (node) => {
+    await Promise.all(
+      node
+        .getAnimations({ subtree: true })
+        .map((animation) => animation.finished),
+    );
+  });
+  assert.closeTo(await left(), 0, 1);
+  assert.equal(await dialog.locator("[data-lightbox-page]").count(), 2);
+}, 60_000);
+
+it("keeps the outgoing photo visible across two rapid advances", async () => {
+  const page = await newPage({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  await page.addStyleTag({
+    content: "[data-lightbox-page] { transition-duration: 10s !important }",
+  });
+  await page.getByRole("button", { name: "A dark hill at dusk" }).click();
+  const next = page.getByRole("button", { name: "Next", exact: true });
+  const first = page.locator('[data-lightbox-page="0"]');
+  await next.click();
+  await first.evaluate((node) => {
+    for (const animation of node.getAnimations()) animation.pause();
+  });
+  await next.click();
+  await page.locator('[data-lightbox-page="2"][data-current]').waitFor();
+  assert.isAbove(
+    await first
+      .locator("img")
+      .evaluate((node) => node.getBoundingClientRect().right),
+    0,
+  );
+  await page.locator("[data-lightbox-page]").evaluateAll((nodes) => {
+    for (const node of nodes) {
+      for (const animation of node.getAnimations()) animation.finish();
+    }
+  });
+  await first.waitFor({ state: "detached" });
 }, 60_000);
