@@ -62,6 +62,7 @@ import { Announcement } from "./Announcement.ts";
 import { Icon } from "./Icon.ts";
 import { IconButton } from "./IconButton.ts";
 import {
+  classOf,
   cssSize,
   elementOf,
   type ElementOf,
@@ -412,7 +413,7 @@ export interface CodeBlockProps<M, R = never> {
   readonly collapsibleThreshold?: number | undefined;
   /** A built-in identifier such as `typescript`, or a language value. `plaintext` by default. */
   readonly language?: string | CodeLanguage | undefined;
-  /** Spans by default. `auto` selects ranges on supported browsers outside Safari. */
+  /** Spans by default. `auto` selects ranges on supported browsers outside WebKit. */
   readonly highlightMode?: CodeBlockHighlightMode | undefined;
   /** A filename or label in the header. */
   readonly title?: string | undefined;
@@ -622,41 +623,85 @@ const TokenResult = Schema.Struct({
 });
 const TokenMessage = UiSchema.TaggedEnum({ Tokenized: TokenResult.fields });
 
-const prefersRanges = (mode: CodeBlockHighlightMode | undefined) =>
-  typeof window !== "undefined" &&
-  typeof window.Highlight === "function" &&
-  window.CSS?.highlights !== undefined &&
+const prefersRanges = (
+  mode: CodeBlockHighlightMode | undefined,
+  view: Window & typeof globalThis,
+) =>
+  typeof view.Highlight === "function" &&
+  view.CSS?.highlights !== undefined &&
   (mode === "ranges" ||
     (mode === "auto" &&
-      !/^(?=.*Safari)(?!.*(?:Chrome|Chromium|Android))/u.test(
-        window.navigator.userAgent,
+      !/^(?=.*AppleWebKit)(?!.*(?:Chrome|Chromium|Android))/u.test(
+        view.navigator.userAgent,
       )));
+
+const drawFallbackTokens = (
+  raw: HTMLElement,
+  tokens: readonly Token[],
+  fallbacks: Map<HTMLElement, HTMLElement>,
+) => {
+  const text = raw.textContent ?? "";
+  const overlay = raw.ownerDocument.createElement("span");
+  let cursor = 0;
+  for (const token of tokens) {
+    const end = Math.min(token.end, text.length);
+    if (token.start < cursor || token.start >= end) continue;
+    overlay.append(text.slice(cursor, token.start));
+    const span = raw.ownerDocument.createElement("span");
+    span.className = [
+      `astryx-token-${token.type}`,
+      `xds-token-${token.type}`,
+      isTokenType(token.type) ? classOf(tokenStyles[token.type]) : undefined,
+    ].join(" ");
+    span.textContent = text.slice(token.start, end);
+    overlay.append(span);
+    cursor = end;
+  }
+  if (cursor === 0) return;
+  overlay.append(text.slice(cursor));
+  raw.after(overlay);
+  raw.hidden = true;
+  fallbacks.set(raw, overlay);
+};
 
 const ApplyTokenRanges = Mount.make(
   "AstryxCodeBlock.ApplyTokenRanges",
-  { args: { source: Schema.String, tokens: TokenResult.fields.tokens } },
+  {
+    args: {
+      source: Schema.String,
+      tokens: TokenResult.fields.tokens,
+      mode: Schema.Literals(["auto", "ranges", "spans"]),
+    },
+  },
   (code: HTMLElement, _args, changes) =>
     changes.pipe(
-      Stream.switchMap(({ tokens }) =>
+      Stream.switchMap(({ tokens, mode }) =>
         Stream.fromEffect(
           Effect.scoped(
             Effect.gen(function* () {
               const view = code.ownerDocument.defaultView;
               if (view === null || tokens.length === 0) return;
-              const registry = view.CSS.highlights;
+              const registry = prefersRanges(mode, view)
+                ? view.CSS.highlights
+                : undefined;
+              const fallbacks = new Map<HTMLElement, HTMLElement>();
               const groups = new Map<
                 string,
                 { readonly highlight: Highlight; readonly ranges: Range[] }
               >();
               yield* Effect.addFinalizer(() =>
                 Effect.sync(() => {
+                  for (const [raw, overlay] of fallbacks) {
+                    overlay.remove();
+                    raw.hidden = false;
+                  }
                   for (const [name, { highlight, ranges }] of groups) {
                     for (const range of ranges) highlight.delete(range);
                     if (
                       highlight.size === 0 &&
-                      registry.get(name) === highlight
+                      registry?.get(name) === highlight
                     ) {
-                      registry.delete(name);
+                      registry?.delete(name);
                     }
                   }
                 }),
@@ -671,10 +716,17 @@ const ApplyTokenRanges = Mount.make(
                 });
               });
               yield* frame;
-              const lines = code.querySelectorAll("[data-code-text]");
+              const lines =
+                code.querySelectorAll<HTMLElement>("[data-code-text]");
               for (let index = 0; index < lines.length; index++) {
                 if (index > 0 && index % 100 === 0) yield* frame;
-                const text = lines[index]?.firstChild;
+                const line = lines[index];
+                if (line === undefined) continue;
+                if (registry === undefined) {
+                  drawFallbackTokens(line, tokens[index] ?? [], fallbacks);
+                  continue;
+                }
+                const text = line.firstChild;
                 if (!(text instanceof view.Text)) continue;
                 for (const token of tokens[index] ?? []) {
                   const end = Math.min(token.end, text.length);
@@ -778,7 +830,11 @@ export const CodeBlock = <M, R = never>(
   const size = props.size ?? "md";
   const container = props.container ?? "card";
   const isDiff = props.isDiff ?? false;
-  const useRanges = !isDiff && prefersRanges(props.highlightMode);
+  const highlightMode = props.highlightMode ?? "spans";
+  const useRanges =
+    !isDiff &&
+    typeof window !== "undefined" &&
+    prefersRanges(highlightMode, window);
   const hasLineNumbers = props.hasLineNumbers ?? false;
   const start =
     props.startLineNumber !== undefined &&
@@ -838,12 +894,17 @@ export const CodeBlock = <M, R = never>(
   const drawCode = (tokenLines: readonly (readonly Token[])[]) => {
     const lineContent = (line: CodeLine, index: number) => {
       const code = span(styles.lineContent)
-        .attr("data-code-text", useRanges ? "" : undefined)
         .attr("dir", "auto")
         .children(
-          ...(line.kind === "header" || useRanges
-            ? [line.content === "" ? "​" : line.content]
-            : tokenSpans(h, line.content, tokenLines[index] ?? [])),
+          ...(useRanges
+            ? [
+                h.span
+                  .attr("data-code-text", "")
+                  .children(line.content === "" ? "​" : line.content),
+              ]
+            : line.kind === "header"
+              ? [line.content === "" ? "​" : line.content]
+              : tokenSpans(h, line.content, tokenLines[index] ?? [])),
         );
       return line.glyph === undefined
         ? [code]
@@ -895,7 +956,11 @@ export const CodeBlock = <M, R = never>(
     ]).children(chunks);
     return useRanges
       ? code.onMount(
-          ApplyTokenRanges({ source: tokenSource, tokens: tokenLines }),
+          ApplyTokenRanges({
+            source: tokenSource,
+            tokens: tokenLines,
+            mode: highlightMode,
+          }),
         )
       : code;
   };

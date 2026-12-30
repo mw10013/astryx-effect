@@ -12,6 +12,7 @@
       import * as Effect from "effect/Effect";
       import * as Layer from "effect/Layer";
       import * as Schema from "effect/Schema";
+      import * as BrowserHost from "effect/ui/html/BrowserHost";
       import * as Html from "effect/ui/html/Html";
       import * as HtmlHydrate from "effect/ui/html/HtmlHydrate";
       import * as HtmlServer from "effect/ui/html/HtmlServer";
@@ -88,7 +89,17 @@
           ),
       });
 
-      if (location.search === "?hydrate-ranges") {
+      if (location.search === "?iframe-ranges") {
+        const frame = document.createElement("iframe");
+        document.body.append(frame);
+        Object.defineProperty(frame.contentWindow, "Highlight", {
+          value: undefined,
+        });
+        BrowserHost.mount(Ranges, {}, frame.contentDocument.body, {
+          head: false,
+          key: "ranges",
+        }).pipe(Layer.launch, Effect.runFork);
+      } else if (location.search === "?hydrate-ranges") {
         const Highlight = window.Highlight;
         window.Highlight = undefined;
         const { html, state } = await Effect.runPromise(

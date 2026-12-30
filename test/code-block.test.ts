@@ -73,6 +73,27 @@ it("falls back to token spans if Custom Highlight is unavailable", async () => {
   await page.locator('[data-demo="second"] .astryx-token-keyword').waitFor();
 }, 60_000);
 
+it("uses span highlighting in an iframe without its own Highlight constructor", async () => {
+  const page = await newPage();
+  await page.goto("/?iframe-ranges");
+  const frame = page.frameLocator("iframe");
+  const token = frame.locator('[data-demo="first"] .astryx-token-keyword');
+  await token.getByText("const", { exact: true }).waitFor();
+  await frame.getByRole("button", { name: "Change source" }).click();
+  await token.getByText("let", { exact: true }).waitFor();
+  assert.equal(await token.count(), 1);
+}, 60_000);
+
+it("keeps auto mode on spans in embedded WebKit", async () => {
+  const page = await newPage({
+    userAgent:
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148",
+  });
+  await page.goto("/?ranges");
+  await page.locator('[data-demo="second"] .astryx-token-keyword').waitFor();
+  await page.locator('[data-demo="first"] [data-code-text]').first().waitFor();
+}, 60_000);
+
 it("applies asynchronously tokenized ranges through the last chunk of a long block", async () => {
   const page = await newPage();
   await page.goto("/?long-ranges");
