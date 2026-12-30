@@ -125,7 +125,6 @@ const FIELD_FOCUS =
   "Astryx focuses the calendar button first; the port focuses the text field, so that a person can type at once";
 const NUMERIC_AND_FOCUS = `The kit's DateField shows the locale's numeric date, 03/09/2026, where Astryx's field shows its long format, March 9, 2026. ${FIELD_FOCUS}`;
 
-/** The editors, by the end of their id, that open with a difference. */
 const DECLARED: Readonly<Record<string, ExpectedDiff>> = {
   date: {
     reason: NUMERIC_AND_FOCUS,

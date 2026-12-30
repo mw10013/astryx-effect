@@ -1,9 +1,3 @@
-/**
- * Small pages in pairs, an "Astryx" one and a "port" one. A planted pair
- * differs in one way a person sees; a harmless pair is one look written two
- * ways.
- */
-
 export interface Pair {
   readonly name: string;
   readonly astryx: string;
@@ -11,11 +5,9 @@ export interface Pair {
 }
 
 export interface Planted extends Pair {
-  /** `thing: change` of each difference the check must report, and no other. */
   readonly expected: readonly string[];
 }
 
-/** A dark page, as the parity pages draw. */
 const html = (body: string, css = "") => `<!doctype html>
 <html><head><meta charset="utf-8"><style>
 :root { color-scheme: dark; }
@@ -23,7 +15,6 @@ body { margin: 0; padding: 16px; background: #121212; color: #ffffff; font: 14px
 ${css}
 </style></head><body>${body}</body></html>`;
 
-/** A pair made by one template and two settings of it. */
 const pair = <A>(
   name: string,
   draw: (setting: A) => string,

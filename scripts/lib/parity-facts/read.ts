@@ -1,8 +1,3 @@
-/**
- * Turns a captured page into the list of facts it paints: boxes that share an
- * outline grouped into one, lines that continue one another joined, runs of
- * text on a line joined, and small drawings of one icon joined.
- */
 import { type Color, distance, over } from "./color.ts";
 import type {
   Box,
@@ -40,16 +35,13 @@ import {
 } from "./paint.ts";
 import type { Captured } from "./snapshot.ts";
 
-/** Zero-width characters are not words. */
 const ZERO_WIDTH = /[\u200B-\u200D\u2060\uFEFF]/gu;
 
 const last = <A>(items: readonly A[]) => items.at(-1);
 
-/** How far a color drawn over what is at `point` changes it. */
 const stands = (color: Color, under: Color) =>
   distance(over(color, under), under);
 
-/** Boxes with the same outline, whichever elements draw their parts. */
 const groupBoxes = (boxes: readonly RawBox[]) => {
   const groups: [RawBox, ...RawBox[]][] = [];
   for (const box of boxes) {
@@ -66,7 +58,6 @@ const groupBoxes = (boxes: readonly RawBox[]) => {
   return groups;
 };
 
-/** The corners a person sees: the box's own, or those of a rounded clip it fills to the corner. */
 const cornersOf = ({ clipped, radius, rounds }: RawBox): Radii => {
   const corners = [
     ["left", "top"],
@@ -117,7 +108,6 @@ const boxFact = (
   const beneath = (point: Point) => colorAt(painting, point, first.order - 0.2);
   const through = (point: Point) =>
     colorAt(painting, point, lastOf.order + 0.35);
-  /** Just outside the left edge, where a shadow or outline shows. */
   const edge = { x: first.clipped.left - 0.5, y: middle.y };
   const fill = through(spot);
   const own = Math.max(
@@ -175,7 +165,6 @@ const boxFact = (
   };
 };
 
-/** Lines that continue one another are one, whether a row draws it or each of its cells. */
 const joinLines = (
   painting: Painting,
   lines: readonly RawLine[],
@@ -231,7 +220,6 @@ const joinLines = (
   return joined;
 };
 
-/** Runs that continue one another on a line are one, however many elements hold them. */
 const joinRuns = (
   painting: Painting,
   texts: readonly RawText[],
@@ -303,7 +291,6 @@ const sameGradient = (a: Gradient | undefined, b: Gradient | undefined) =>
 const isSmall = ({ rect }: Drawing) =>
   widthOf(rect) < 48 && heightOf(rect) < 48;
 
-/** The small shapes of one icon are one drawing. */
 const joinDrawings = (
   painting: Painting,
   drawings: readonly RawDrawing[],

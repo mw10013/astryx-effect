@@ -1,8 +1,3 @@
-/**
- * The backstop for what the facts can't read: the two pictures are compared
- * with a rule that allows for smoothing, and a patch the facts don't explain
- * is a difference of its own.
- */
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import sharp from "sharp";
@@ -55,7 +50,6 @@ const decode = (file: string, png: Buffer) =>
     catch: (cause) => new PngReadError({ file, cause }),
   });
 
-/** The image at a larger size, the new pixels in the color of its first. */
 const padded = (image: Image, width: number, height: number): Image => {
   if (image.width === width && image.height === height) return image;
   const data = Buffer.alloc(width * height * 3);
@@ -71,10 +65,6 @@ const padded = (image: Image, width: number, height: number): Image => {
   return { data, width, height };
 };
 
-/**
- * Is `color`, at a pixel, outside what the 3×3 pixels around it on the other
- * page range over, by more than a flat color's slack and a share of the range?
- */
 const isOff = (other: Image, column: number, row: number, color: Buffer) => {
   const { data, width, height } = other;
   for (let channel = 0; channel < 3; channel += 1) {
@@ -96,7 +86,6 @@ const isOff = (other: Image, column: number, row: number, color: Buffer) => {
   return false;
 };
 
-/** Which pixels differ, from either page. */
 const differing = (a: Image, b: Image) => {
   const { width, height } = a;
   const mask = new Uint8Array(width * height);
@@ -113,14 +102,11 @@ const differing = (a: Image, b: Image) => {
   return mask;
 };
 
-/** Differing pixels at most 2px apart are one patch. */
 const NEAR = [-2, -1, 0, 1, 2] as const;
 
-/** The patches of the mask's differing pixels, those too small left out. */
 const patchesOf = (mask: Uint8Array, width: number) => {
   const height = mask.length / width;
   const patches: Patch[] = [];
-  /** Takes a differing pixel into the patch `found`, once. */
   const take = (column: number, row: number, found: number[]) => {
     if (column < 0 || row < 0 || column >= width || row >= height) return;
     const pixel = row * width + column;
@@ -129,12 +115,10 @@ const patchesOf = (mask: Uint8Array, width: number) => {
     found.push(pixel);
   };
   for (const [start, differs] of mask.entries()) {
-    // The mask empties as patches take their pixels, ahead of this walk.
     if (differs !== 1 || mask[start] !== 1) continue;
     const found = [start];
     mask[start] = 0;
     let area = rectOf(width, height, 0, 0);
-    // `take` grows the list, which this walk then reaches.
     for (const pixel of found) {
       const column = pixel % width;
       const row = Math.floor(pixel / width);
@@ -172,7 +156,6 @@ export const findPatches = Effect.fn("Patches.findPatches")(function* (
   return patchesOf(differing(a, b), width);
 });
 
-/** A page that looks the same may write these another way. */
 const WRITTEN_TWO_WAYS = new Set([
   "border",
   "border style",
@@ -180,7 +163,6 @@ const WRITTEN_TWO_WAYS = new Set([
   "shadow",
 ]);
 
-/** The smallest fact of either side at a point, give or take 2px. */
 const factAt = (astryx: Painted, port: Painted, rect: Rect) => {
   const middle = centerOf(rect);
   const size = ({ clipped }: Fact) => widthOf(clipped) * heightOf(clipped);
@@ -190,10 +172,6 @@ const factAt = (astryx: Painted, port: Painted, rect: Rect) => {
     .toSorted((a, b) => size(a.fact) - size(b.fact))[0];
 };
 
-/**
- * The differences the facts and the pictures give together, and the pixels of
- * the patches nothing explains.
- */
 export const explain = ({
   astryx,
   port,
@@ -210,7 +188,6 @@ export const explain = ({
       ? differences.filter(({ change }) => !WRITTEN_TWO_WAYS.has(change))
       : differences;
   const named = kept.flatMap(({ area }) => area);
-  // The facts agree on these texts' words, size, weight, color and place.
   const agreed = astryx.facts.filter(
     (fact): fact is Text =>
       fact.kind === "text" && !named.includes(fact.clipped),
@@ -219,7 +196,6 @@ export const explain = ({
     Math.min(widthOf(patch), heightOf(patch)) <= LIMITS.sliver &&
     agreed.some(
       ({ clipped, decoration }) =>
-        // A flat patch on an underline is the underline itself.
         (decoration === undefined || heightOf(patch) >= widthOf(patch)) &&
         encloses(grow(clipped, 1), patch),
     );

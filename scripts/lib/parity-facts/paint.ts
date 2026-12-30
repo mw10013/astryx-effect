@@ -1,8 +1,3 @@
-/**
- * What each node of a snapshot paints: its layers of color in paint order,
- * under its opacity and clips, and the pieces `read.ts` joins into facts. The
- * layers give the color at any point.
- */
 import { paintBox } from "./box-paint.ts";
 import { environment, paintRows, type Round } from "./clips.ts";
 import { type Color, over, parseColor, TRANSPARENT } from "./color.ts";
@@ -29,7 +24,6 @@ import {
 } from "./geometry.ts";
 import type { Captured, PaintServer } from "./snapshot.ts";
 
-/** One area of one color, clipped. A `hole` leaves the inside of a border out. */
 export interface Layer {
   readonly rect: Rect;
   readonly clip: Rect;
@@ -40,7 +34,6 @@ export interface Layer {
   readonly hole?: Rect | undefined;
 }
 
-/** A box's parts, from one element. */
 export interface RawBox {
   readonly rect: Rect;
   readonly clipped: Rect;
@@ -59,7 +52,6 @@ export interface RawLine {
   readonly clipped: Rect;
   readonly name: string;
   readonly order: number;
-  /** The paint order to look beneath for what it is drawn on. */
   readonly beneath: number;
   readonly color: Color;
 }
@@ -72,7 +64,6 @@ export type RawDrawing = Omit<
   Drawing,
   "kind" | "contrast" | "fill" | "stroke"
 > & {
-  /** The `svg` element it is in. */
   readonly svg: number;
   readonly fillColor: Color;
   readonly strokeColor: Color;
@@ -87,7 +78,6 @@ export interface RawPicture {
 }
 
 export interface Painting {
-  /** The color of the canvas under everything. */
   readonly base: Color;
   readonly layers: readonly Layer[];
   readonly boxes: readonly RawBox[];
@@ -106,7 +96,6 @@ const hits = (layer: Layer, point: Point) =>
   ) &&
   !(layer.hole !== undefined && contains(layer.hole, point));
 
-/** The color the layers up to a paint order make at a point. */
 export const colorAt = (
   { base, layers }: Pick<Painting, "base" | "layers">,
   point: Point,
@@ -121,7 +110,6 @@ export const colorAt = (
   return color;
 };
 
-/** The share of a rect that opaque layers painted later cover. */
 export const coverage = (
   { layers }: Pick<Painting, "layers">,
   rect: Rect,

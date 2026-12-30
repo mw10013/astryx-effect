@@ -1,5 +1,3 @@
-/** Rectangles and points on a page, in CSS pixels. */
-
 export interface Rect {
   readonly left: number;
   readonly top: number;
@@ -12,7 +10,6 @@ export interface Point {
   readonly y: number;
 }
 
-/** Corner radii: top left, top right, bottom right, bottom left. */
 export type Radii = readonly [number, number, number, number];
 
 export const SQUARE: Radii = [0, 0, 0, 0];
@@ -61,11 +58,9 @@ export const union = (a: Rect, b: Rect): Rect => ({
   bottom: Math.max(a.bottom, b.bottom),
 });
 
-/** Too thin to draw anything. */
 export const isEmpty = (rect: Rect) =>
   widthOf(rect) < 0.3 || heightOf(rect) < 0.3;
 
-/** Each edge of `a` within `by` of `b`'s. */
 export const isNear = (a: Rect, b: Rect, by: number) =>
   Math.abs(a.left - b.left) <= by &&
   Math.abs(a.top - b.top) <= by &&
@@ -75,14 +70,12 @@ export const isNear = (a: Rect, b: Rect, by: number) =>
 export const contains = (rect: Rect, { x, y }: Point) =>
   x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
 
-/** `inner` lies inside `outer`, give or take `slack`. */
 export const encloses = (outer: Rect, inner: Rect, slack = 0) =>
   inner.left >= outer.left - slack &&
   inner.top >= outer.top - slack &&
   inner.right <= outer.right + slack &&
   inner.bottom <= outer.bottom + slack;
 
-/** The two rects overlap or lie less than `by` apart. */
 export const isWithin = (a: Rect, b: Rect, by: number) =>
   a.left - by < b.right &&
   b.left - by < a.right &&
@@ -105,7 +98,6 @@ export const insideRounded = (rect: Rect, radii: Radii, point: Point) => {
   });
 };
 
-/** `count` × `count` points spread over `rect`, just inside its edges. */
 export const sampleGrid = (rect: Rect, count = 5): readonly Point[] => {
   const insetX = Math.min(1, widthOf(rect) / 4);
   const insetY = Math.min(1, heightOf(rect) / 4);
@@ -121,7 +113,6 @@ export const sampleGrid = (rect: Rect, count = 5): readonly Point[] => {
   }));
 };
 
-/** How far `point` is from the nearest segment of the polyline. */
 export const distanceToLine = (point: Point, line: readonly Point[]) => {
   let best = Number.POSITIVE_INFINITY;
   for (let index = 1; index < line.length; index += 1) {

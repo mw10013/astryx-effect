@@ -1,7 +1,3 @@
-/**
- * Opacity and clips, following containing blocks, and the order the nodes
- * paint in.
- */
 import { type Document, pixels, type Style } from "./document.ts";
 import {
   heightOf,
@@ -17,7 +13,6 @@ export interface Round {
   readonly radius: Radii;
 }
 
-/** What an element's contents are drawn under. */
 export interface Under {
   readonly opacity: number;
   readonly clip: Rect;

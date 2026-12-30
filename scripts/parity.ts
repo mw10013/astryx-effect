@@ -95,9 +95,9 @@ const WORKER_MB = 450;
 const RESERVED_MB = 2048;
 
 /**
- * Half the CPUs, since each worker draws two pages at once. On Linux, one per
- * CPU as far as the free memory holds: only Linux reports the memory a run
- * can take as free (`MemAvailable`); macOS reports free pages alone, far less.
+ * On Linux, one worker per CPU as far as the free memory holds: only Linux
+ * reports the memory a run can take as free (`MemAvailable`); macOS reports
+ * free pages alone, far less.
  */
 const defaultWorkers = () => {
   const cpus = os.availableParallelism();
@@ -106,10 +106,6 @@ const defaultWorkers = () => {
   return Math.max(1, Math.min(cpus, fits));
 };
 
-/**
- * How long the first page may take to list the cases: the Vite server
- * transforms every case's modules, which passes 30 s on a busy machine.
- */
 const PAGE_LOAD_MS = 120_000;
 
 /**
@@ -128,7 +124,6 @@ const listCases = async (page: Page, base: URL) => {
 
 type Listed = Effect.Success<ReturnType<typeof decodeCases>>[number];
 
-/** One case with one icon set. */
 interface Job {
   readonly item: Listed;
   readonly icons: Icons;
@@ -141,10 +136,6 @@ interface Drawn {
 
 type Tabs = Readonly<Record<Side, Tab>>;
 
-/**
- * Draws both sides of a case at once and compares what they paint, leaving in
- * `pictures` the two it took.
- */
 const compareCase = Effect.fnUntraced(function* (
   tabs: Tabs,
   { item, icons }: Job,
@@ -190,7 +181,6 @@ const compareCase = Effect.fnUntraced(function* (
   });
 });
 
-/** One case's outcome with one icon set: whatever goes wrong is its alone. */
 const drawCase = Effect.fn("Parity.drawCase")(function* (tabs: Tabs, job: Job) {
   const pictures: Partial<Record<Side, Buffer>> = {};
   const outcome = yield* compareCase(tabs, job, pictures).pipe(
@@ -206,12 +196,6 @@ const drawCase = Effect.fn("Parity.drawCase")(function* (tabs: Tabs, job: Job) {
   return { outcome, pictures } satisfies Drawn;
 });
 
-/**
- * One worker: two tabs, each in a context of its own, taking cases until none
- * are left. After a case it couldn't compare, it takes new tabs, since the old
- * ones may be stuck. The case is not tried again: a second try would hide a
- * page that isn't ready.
- */
 const work = Effect.fn("Parity.work")(function* (
   browser: Browser,
   base: URL,
@@ -233,7 +217,6 @@ const work = Effect.fn("Parity.work")(function* (
   }
 });
 
-/** The keys a declaration of the case would list, each as often as it needs. */
 const keysOf = (outcomes: readonly Outcome[]) => {
   const counts = new Map<string, number>();
   for (const outcome of outcomes) {
@@ -256,15 +239,11 @@ const stackOf = (cause: unknown) =>
 interface Report {
   readonly id: string;
   readonly compared: Readonly<Record<Icons, number | null>>;
-  /** The case's block in the output, when it fails. */
   readonly failure: readonly string[] | undefined;
-  /** What `summary.md` adds to a failing block. */
   readonly detail: readonly string[];
-  /** The case's reason, when its declaration covers a difference it shows. */
   readonly declared: string | undefined;
 }
 
-/** Judges one case and, when it fails, writes its pictures. */
 const report = Effect.fn("Parity.report")(function* (
   item: Listed,
   drawn: Readonly<Record<Icons, Drawn>>,
@@ -315,7 +294,6 @@ const report = Effect.fn("Parity.report")(function* (
       ? [`  cause: ${stackOf(failure.cause).replaceAll("\n", "\n    ")}`]
       : [],
   );
-  // With one icon set not compared, the list may lack a key.
   const keys =
     failures.some(Failure.$is("Undeclared")) &&
     outcomes.every(Outcome.$is("Compared"))
@@ -439,7 +417,6 @@ const run = Effect.fn("Parity.run")(function* (
   );
   const used = Math.max(1, Math.min(workers, queue.length));
   const reports: Report[] = [];
-  /** The cases with one icon set drawn and the other still to come. */
   const half = new Map<string, Partial<Record<Icons, Drawn>>>();
   const context = yield* Effect.context<FileSystem.FileSystem>();
   const finish = Effect.fnUntraced(function* (job: Job, drawn: Drawn) {

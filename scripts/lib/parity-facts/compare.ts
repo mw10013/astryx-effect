@@ -25,18 +25,13 @@ import {
 export type { Change } from "./delta.ts";
 
 export interface Difference {
-  /** `text "Clear"`, `button "Save changes"`, `drawing in icon path` */
   readonly thing: string;
   readonly change: Change;
-  /** `10px in Astryx, 6px in the port`, or empty. */
   readonly values: string;
-  /** Sizes, coordinates and counts, or empty. */
   readonly where: string;
-  /** Where it shows on either page. */
   readonly area: readonly Rect[];
 }
 
-/** What an `expectedDiff` names: the difference, without its sizes. */
 export const keyOf = ({ thing, change, values }: Difference) =>
   `${thing}: ${change}${values === "" ? "" : `, ${values}`}`;
 
@@ -45,7 +40,6 @@ export const messageOf = (difference: Difference) =>
 
 const quoted = (text: string) => `"${text.slice(0, 40)}"`;
 
-/** Names a fact, for a message and a key. */
 export const nameOf = (fact: Fact, { facts }: Painted) => {
   if (fact.kind === "text") return `text ${quoted(fact.text)}`;
   if (fact.kind === "drawing") return `drawing in ${fact.name}`;
@@ -84,7 +78,6 @@ const direction = ({ dx, dy }: Move) =>
     .filter(Boolean)
     .join(" and ");
 
-/** Things that moved by the same amount are one difference. */
 const moveDifferences = (moved: readonly Moved[]): readonly Difference[] => {
   const groups: [Moved, ...Moved[]][] = [];
   for (const one of moved.toSorted((a, b) => a.order - b.order)) {
@@ -113,7 +106,6 @@ const moveDifferences = (moved: readonly Moved[]): readonly Difference[] => {
   });
 };
 
-/** Does a fact one side alone draws show against the other's page? */
 const isSeen = (sides: Sides, fact: Fact) => {
   if (fact.contrast <= LIMITS.color) return false;
   const isPlain =
@@ -125,10 +117,6 @@ const isSeen = (sides: Sides, fact: Fact) => {
   return !(isPlain && looksAlike(sides.astryx, sides.port, fact.clipped));
 };
 
-/**
- * What one side alone draws. Everything it alone draws inside a box it alone
- * draws goes under the outermost such box.
- */
 const aloneDifferences = (
   sides: Sides,
   side: Side,
@@ -136,7 +124,6 @@ const aloneDifferences = (
 ): readonly Difference[] => {
   const painted = sides[side];
   const boxes = facts.filter((fact) => fact.kind === "box");
-  /** Of two boxes with one outline, the first painted holds the other. */
   const holds = (box: Fact, fact: Fact) =>
     box !== fact &&
     encloses(box.clipped, fact.clipped, LIMITS.place) &&
@@ -173,7 +160,6 @@ const aloneDifferences = (
   });
 };
 
-/** Two differences with the same message are one, with both areas. */
 const merged = (differences: readonly Difference[]): readonly Difference[] => {
   const found = new Map<string, Difference>();
   for (const difference of differences) {
@@ -193,10 +179,6 @@ const KINDS = ["text", "box", "line", "drawing", "picture"] as const;
 
 const isText = (fact: Fact) => fact.kind === "text";
 
-/**
- * Pairs the texts: the same words first, then one line cut into runs another
- * way, then what is left by where it stands, whose words differ.
- */
 const pairTexts = ({ astryx, port }: Sides) => {
   const mine = astryx.facts.filter(isText);
   const theirs = port.facts.filter(isText);

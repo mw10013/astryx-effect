@@ -66,7 +66,6 @@ const open = (target: string): CaseState => ({
   key: "Enter",
 });
 
-/** What focus on the strip shows in Astryx alone. */
 const HINT = {
   reason: ARROW_KEY_HINT,
   differences: ['tab-list div "←": only Astryx draws it'],

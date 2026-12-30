@@ -1,4 +1,3 @@
-/** The snapshot's columns, read by node. */
 import { rectOf } from "./geometry.ts";
 import {
   type Captured,
@@ -8,7 +7,6 @@ import {
   STYLES,
 } from "./snapshot.ts";
 
-/** CSS lengths carry their unit, which `Number` rejects. */
 export const pixels = (value: string) =>
   // oxlint-disable-next-line unicorn/prefer-number-coercion -- "12px"
   Number.parseFloat(value) || 0;
@@ -45,7 +43,6 @@ export const documentOf = ({ snapshot, extras }: Captured) => {
     return rectOf(x, y, x + width, y + height);
   };
   const bounds = (node: number) => boundsOfRow(rows.get(node) ?? -1);
-  /** The nearest ancestor that has a box. */
   const up = (node: number) => {
     let ancestor = parent(node);
     while (ancestor >= 0 && !rows.has(ancestor)) ancestor = parent(ancestor);
@@ -55,7 +52,6 @@ export const documentOf = ({ snapshot, extras }: Captured) => {
     const key = attributes(node)[EXTRA_ATTRIBUTE];
     return key === undefined ? {} : (extras[Number(key)] ?? {});
   };
-  /** `badge` or `avatar img`, from the nearest `astryx-*` class. */
   const label = (node: number) => {
     for (let at = node; at >= 0; at = parent(at)) {
       const found = attributes(at);

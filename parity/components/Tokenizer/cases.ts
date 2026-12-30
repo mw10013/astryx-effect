@@ -175,7 +175,6 @@ export const cases: readonly Case[] = [
       props: { value: TAGS.map(({ value }) => value) },
     } as const;
     const id = `tokenizer-${tokenOverflowBehavior}`;
-    /** The kit's layer differs only where the tokens fold while unfocused. */
     const unfocusedLayer = (
       reason: string,
       differences: ExpectedDiff["differences"],

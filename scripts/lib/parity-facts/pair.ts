@@ -1,4 +1,3 @@
-/** Which fact of one side is which fact of the other. */
 import { type Color, distance } from "./color.ts";
 import type { Fact, Text } from "./facts.ts";
 import { heightOf, type Rect, rectOf, widthOf } from "./geometry.ts";
@@ -10,10 +9,8 @@ export interface Pairing<A extends Fact> {
   readonly port: readonly A[];
 }
 
-/** How far apart two facts of one kind are; infinite when they can't be one. */
 type Price<A> = (astryx: A, port: A) => number;
 
-/** Pairs the cheapest first, each fact once. */
 export const pairUp = <A extends Fact>(
   astryx: readonly A[],
   port: readonly A[],
@@ -43,7 +40,6 @@ const edgesApart = (a: Rect, b: Rect) =>
   Math.abs(a.right - b.right) +
   Math.abs(a.bottom - b.bottom);
 
-/** How far apart two painted colors are, at a cost that outweighs a few px. */
 const paintApart = (a: Color | undefined, b: Color | undefined) => {
   if (a === undefined && b === undefined) return 0;
   if (a === undefined || b === undefined) return 10;
@@ -134,10 +130,6 @@ const joinedRun = (texts: readonly Text[]): Text | undefined => {
   };
 };
 
-/**
- * The same words on one line, cut into runs differently, are one run on each
- * side.
- */
 export const pairLines = ({
   pairs,
   astryx,
@@ -168,7 +160,6 @@ export const pairLines = ({
   return { pairs: found, astryx: left, port: right };
 };
 
-/** Texts left over, paired where one stands in the other's place. */
 export const pairByPlace = (astryx: readonly Text[], port: readonly Text[]) =>
   pairUp(astryx, port, (a, b) => {
     const apart =

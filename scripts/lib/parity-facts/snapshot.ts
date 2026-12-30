@@ -1,10 +1,4 @@
-/**
- * What the browser says a page paints: Chromium's layout and paint order
- * (CDP `DOMSnapshot`, which includes pseudo-elements), and what only a
- * script in the page can tell, such as an SVG path's outline on screen or the
- * text a field shows. Nothing else in the check talks to the browser about
- * what it draws.
- */
+/** CDP `DOMSnapshot` includes pseudo-elements. */
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import type { CDPSession, Page } from "playwright";
@@ -78,7 +72,6 @@ export const STYLES = [
 
 export type StyleName = (typeof STYLES)[number];
 
-/** A gradient or pattern as the page's computed styles write it. */
 export interface PaintServer {
   readonly element: string;
   readonly stops: readonly {
@@ -88,17 +81,12 @@ export interface PaintServer {
   }[];
 }
 
-/** An element's fact the snapshot can't say, keyed by the attribute below. */
 export interface Extra {
-  /** An SVG shape's outline, sampled, in page px; empty when it draws none. */
   points?: Point[];
   stroke?: number;
-  /** The gradient or pattern `fill` points to. */
   fill?: PaintServer | undefined;
   strokePaint?: PaintServer | undefined;
-  /** An SVG `clip-path`'s first shape, in page px. */
   clip?: Rect;
-  /** In the top layer. */
   top?: boolean;
   backdrop?: { readonly color: string; readonly opacity: number } | undefined;
   field?: {
@@ -110,7 +98,6 @@ export interface Extra {
   };
 }
 
-/** Marks an element of the page, so its snapshot node finds its `Extra`. */
 export const EXTRA_ATTRIBUTE = "data-parity-fact";
 
 /** Runs in the page, so it can use nothing outside its own body. */
@@ -274,7 +261,6 @@ const readExtras = (attribute: string) => {
       box.bottom - size(style.borderBottomWidth) - size(style.paddingBottom);
     const isTextArea = field.nodeName === "TEXTAREA";
     const y = isTextArea ? top : (top + bottom - lineHeight) / 2;
-    // A text area whose text wraps has its whole content box as its place.
     const wraps = isTextArea && width > right - left;
     put(field, {
       field: {
@@ -341,7 +327,6 @@ export const capture = Effect.fn("Snapshot.capture")(function* (
   return yield* Effect.tryPromise({
     try: async (): Promise<Captured> => {
       const viewport = page.viewportSize() ?? { width: 1280, height: 800 };
-      // The script marks the elements it reads, so it runs first.
       const extras = await page.evaluate(readExtras, EXTRA_ATTRIBUTE);
       const snapshot = await domSnapshot(cdp);
       return { ...extras, snapshot, viewport };

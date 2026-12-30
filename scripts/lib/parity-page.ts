@@ -1,8 +1,3 @@
-/**
- * Draws one case on one side's page: loads it, puts its state on it, waits
- * until the page is still, then reads what it paints and takes its picture.
- * Each case gets a fresh document, so none leaves anything for the next.
- */
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import type { Browser, CDPSession, Locator, Page } from "playwright";
@@ -18,7 +13,6 @@ export type Icons = "neutral" | "marker";
 /** The viewport a case's pages load at when it names none. */
 export const VIEWPORT = { width: 1280, height: 800 } as const;
 
-/** How long Astryx's hints and tooltips take to open after focus, and more. */
 const DELAY_MS = 900;
 const POPOVER_MS = 4000;
 const QUIET_MS = 6000;
@@ -66,7 +60,6 @@ export class StateNotReachedError extends Schema.TaggedError<StateNotReachedErro
   }
 }
 
-/** One side's page in a worker, and the errors its current case raised. */
 export interface Tab {
   readonly page: Page;
   readonly cdp: CDPSession;
@@ -74,7 +67,6 @@ export interface Tab {
   readonly errors: string[];
 }
 
-/** A tab in a browser context of its own, closed with its scope. */
 export const openTab = Effect.fn("ParityPage.openTab")(function* (
   browser: Browser,
   base: URL,
@@ -151,10 +143,9 @@ const popoverShows = (page: Page) =>
   );
 
 /**
- * Waits until no finite animation has run for three frames, then holds each
- * endless one a quarter of the way in, so both sides stop at one moment. A
- * popover that opens while a dialog slides in can flip sides once the dialog
- * lands, and replay its entrance on the new side.
+ * Waits until no finite animation has run for three frames. A popover that
+ * opens while a dialog slides in can flip sides once the dialog lands, and
+ * replay its entrance on the new side.
  */
 const quiet = async (page: Page) => {
   const isStill = await page.evaluate(async (limit) => {
@@ -243,7 +234,6 @@ const forcePseudo = async (
   );
 };
 
-/** The part of a listed case that drawing it takes. */
 export interface PageCase {
   readonly id: string;
   readonly isModal: boolean;

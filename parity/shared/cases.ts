@@ -140,7 +140,6 @@ export const ACTIONS = [
   { value: "trash", label: "Move to Trash", variant: "destructive" },
 ] as const satisfies readonly MenuOption[];
 
-/** Why a strip that takes keyboard focus differs, in the tab components. */
 export const ARROW_KEY_HINT =
   "Astryx shows its arrow-key hint popover on first keyboard focus in the strip; the kit's Tabs has no hint, and the port takes the kit's behavior as it is";
 

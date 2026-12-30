@@ -34,7 +34,6 @@ beforeAll(async () => {
   return () => browser.close();
 }, 30_000);
 
-/** One side as the check reads it: what it paints, then its picture. */
 const look = Effect.fnUntraced(function* (tab: Tab, content: string) {
   yield* Effect.promise(() => tab.page.setContent(content));
   const painted = read(yield* capture(tab.page, tab.cdp), {
@@ -44,7 +43,6 @@ const look = Effect.fnUntraced(function* (tab: Tab, content: string) {
   return { painted, picture };
 });
 
-/** The differences a pair's case would fail with. */
 const differencesOf = Effect.fnUntraced(function* ({ astryx, port }: Pair) {
   const mine = yield* look(tabs.astryx, astryx);
   const theirs = yield* look(tabs.port, port);
@@ -65,7 +63,6 @@ const differencesOf = Effect.fnUntraced(function* ({ astryx, port }: Pair) {
     pageErrors: [],
     unread: [],
   });
-  // A pair that read nothing fails here, as `NothingDrawn`.
   return judge({
     item: { expectedDiff: null },
     platform: process.platform,

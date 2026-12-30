@@ -1,8 +1,4 @@
 import { radiiOf, type Under } from "./clips.ts";
-/**
- * What an element's box paints: its backdrop, backgrounds, borders, shadows
- * and outline, as layers and the pieces of boxes and lines.
- */
 import { type Color, COLOR_PATTERN, over } from "./color.ts";
 import { pixels, type Style } from "./document.ts";
 import type { Border, Outline, Shadow } from "./facts.ts";
@@ -25,9 +21,7 @@ export interface Element {
   readonly under: Under;
   readonly name: string;
   readonly order: number;
-  /** Reads a color, noting a syntax it doesn't know. */
   readonly color: (css: string) => Color;
-  /** Under the element's opacity. */
   readonly fade: (color: Color) => Color;
 }
 
@@ -39,7 +33,6 @@ export interface BoxPaint {
 
 const SIDES = ["top", "right", "bottom", "left"] as const;
 
-/** A box shadow's lengths, color and `inset`. */
 const shadowsOf = (value: string, { color, fade }: Element) =>
   value === "none"
     ? []
@@ -62,7 +55,6 @@ const shadowsOf = (value: string, { color, fade }: Element) =>
             shade[3] > 0.01 && offsets.some((offset) => offset !== 0),
         );
 
-/** A modal or popover's backdrop, over the whole viewport. */
 const paintBackdrop = (
   { color, order }: Element,
   backdrop: Extra["backdrop"],
@@ -254,8 +246,6 @@ export const paintBox = (
   ) {
     return painted;
   }
-  // A clipped box still shows an outline or shadow outside its own rect, but
-  // nothing outside its clip.
   if (isEmpty(clipped)) return painted;
   if (
     isFilled &&
@@ -264,7 +254,6 @@ export const paintBox = (
     shadow.length === 0 &&
     image === ""
   ) {
-    // Translucent fills stacked into one color.
     const stacked = flats.reduce((below, above) => {
       if (below[3] === 0) return above;
       const [red, green, blue] = over(above, below);

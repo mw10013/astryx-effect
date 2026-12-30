@@ -1,4 +1,3 @@
-/** What differs between two drawings: paint, stroke, dashes and outline. */
 import { type Color, distance } from "./color.ts";
 import {
   at,
@@ -37,7 +36,6 @@ const isSameGradient = (a: Gradient, b: Gradient) =>
     );
   });
 
-/** A drawing's fill or stroke, which a gradient or a flat color paints. */
 const paintDeltas = (
   change: "fill" | "stroke",
   a: {
@@ -64,7 +62,6 @@ const paintDeltas = (
   return [delta(change, both(written(a), written(b)))];
 };
 
-/** `3px, 3px`, each length with its unit; `none` reads as no number. */
 const dashLengths = (dashes: string) =>
   dashes.split(", ").map((length) =>
     // oxlint-disable-next-line unicorn/prefer-number-coercion -- "3px"
@@ -83,7 +80,6 @@ const dashesDiffer = (a: string, b: string) => {
   );
 };
 
-/** The farthest any point of `from` strays from the outlines of `to`. */
 const strays = (
   from: readonly (readonly Point[])[],
   to: readonly (readonly Point[])[],

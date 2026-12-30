@@ -1,4 +1,3 @@
-/** The words a difference between a pair is written in. */
 import { type Color, distance, toHex } from "./color.ts";
 import type { Painted } from "./facts.ts";
 import {
@@ -41,13 +40,10 @@ export type Change =
 
 export interface Delta {
   readonly change: Change;
-  /** What is the same whatever the font or platform. */
   readonly values: string;
-  /** Sizes, coordinates and counts. */
   readonly where: string;
 }
 
-/** A thing that kept its size and stands somewhere else. */
 export interface Move {
   readonly dx: number;
   readonly dy: number;
@@ -60,11 +56,9 @@ export interface PairResult {
 
 export const tenth = (value: number) => String(Number(value.toFixed(1)));
 
-/** `34×17 at 212,27` */
 export const at = (rect: Rect) =>
   `${tenth(widthOf(rect))}×${tenth(heightOf(rect))} at ${tenth(rect.left)},${tenth(rect.top)}`;
 
-/** Both sides, as one sentence's values. */
 export const both = (astryx: string, port: string) =>
   `${astryx} in Astryx, ${port} in the port`;
 
@@ -88,10 +82,6 @@ export const colorDelta = (
   return same ? [] : [delta(change, both(hex(a), hex(b)))];
 };
 
-/**
- * Do the two pages show the same colors in and around this place, however they
- * layer them?
- */
 export const looksAlike = (astryx: Painted, port: Painted, rect: Rect) => {
   const { x, y } = centerOf(rect);
   const around: readonly Point[] = [

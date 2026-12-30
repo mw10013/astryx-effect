@@ -1,7 +1,3 @@
-/**
- * Whether a case passes: what its two icon sets showed, against what it
- * declares.
- */
 import * as Data from "effect/Data";
 
 import type { ExpectedDiff } from "#parity/wire.ts";
@@ -9,18 +5,15 @@ import type { ExpectedDiff } from "#parity/wire.ts";
 import { type Difference, keyOf, messageOf } from "./parity-facts/compare.ts";
 import type { Side, Step } from "./parity-page.ts";
 
-/** What one case showed with one icon set. */
 export type Outcome = Data.TaggedEnum<{
   NotReached: {
     readonly side: Side;
     readonly step: Step;
     readonly cause: unknown;
   };
-  /** The check threw while it compared the case. */
   CheckBroke: { readonly cause: unknown };
   Compared: {
     readonly compared: number;
-    /** The facts each side draws. */
     readonly drawn: Readonly<Record<Side, number>>;
     readonly differences: readonly Difference[];
     readonly patchPixels: number;
@@ -37,7 +30,6 @@ export type Outcome = Data.TaggedEnum<{
 export const Outcome = Data.taggedEnum<Outcome>();
 
 export type Failure = Data.TaggedEnum<{
-  // The first four can't be declared away.
   NotReached: {
     readonly side: Side;
     readonly step: Step;
@@ -48,7 +40,6 @@ export type Failure = Data.TaggedEnum<{
   Unread: { readonly side: Side; readonly what: string };
   Undeclared: { readonly difference: Difference };
   PatchGrew: { readonly pixels: number; readonly most: number };
-  /** Declared, but it no longer occurs. */
   Gone: { readonly key: string };
   NothingDrawn: object;
   SomethingDrawn: { readonly side: Side; readonly things: number };
@@ -69,13 +60,11 @@ export const describeFailure = Failure.$match({
     `${side} draws ${String(things)} thing${things === 1 ? "" : "s"} in a case that draws nothing`,
 });
 
-/** What a case declares of itself. */
 export interface Declared {
   readonly expectedDiff: ExpectedDiff | null;
   readonly drawsNothing?: boolean | undefined;
 }
 
-/** The case's declaration, if it counts on this system. */
 export const declarationFor = (
   { expectedDiff }: Declared,
   platform: NodeJS.Platform,
@@ -99,7 +88,6 @@ export const judge = ({
   const declared = declarationFor(item, platform);
   const { drawsNothing } = item;
   const entries = Map.groupBy(declared?.differences ?? [], (key) => key);
-  /** How often either icon set used each key. */
   const used = new Map<string, number>();
 
   const judgeOne = Outcome.$match({
@@ -141,14 +129,11 @@ export const judge = ({
   });
 
   const first = judgeOne(neutral);
-  // A failure both icon sets show is listed once, but a key that one set shows
-  // twice stays twice.
   const listed = Map.groupBy(first, describeFailure);
   const second = judgeOne(marker).filter((failure) => {
     const same = listed.get(describeFailure(failure));
     return same === undefined || same.pop() === undefined;
   });
-  // "No longer occurs" is a claim about both icon sets.
   const gone =
     Outcome.$is("Compared")(neutral) && Outcome.$is("Compared")(marker)
       ? [...entries].flatMap(([key, { length }]) =>

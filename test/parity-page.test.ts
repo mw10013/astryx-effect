@@ -11,7 +11,6 @@ beforeAll(async () => {
   return () => browser.close();
 }, 60_000);
 
-/** Opens one case on a page that is `body`, and returns its tab. */
 const open = Effect.fnUntraced(function* (body: string, isModal?: boolean) {
   const tab = yield* openTab(browser, new URL("http://parity.test/"));
   yield* Effect.promise(() =>
@@ -34,9 +33,6 @@ it.effect(
   "moves the pointer after a handler that attaches late",
   () =>
     Effect.gen(function* () {
-      // Each of the page's frames takes 250 ms, far longer than the calls
-      // between the load and the pointer's move, so only waiting for frames
-      // is enough.
       const { page } = yield* open(`
         <div data-case="x" data-state='{"pointer":{"x":10,"y":10}}'
           style="width:100px;height:100px">chart</div>

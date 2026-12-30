@@ -1,4 +1,3 @@
-/** What differs between two boxes: fill, corners, border, outline and shadow. */
 import { distance } from "./color.ts";
 import {
   both,

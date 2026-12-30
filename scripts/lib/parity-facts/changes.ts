@@ -1,4 +1,3 @@
-/** What differs between a fact of Astryx's side and its pair in the port's. */
 import { boxDeltas } from "./box-changes.ts";
 import { over } from "./color.ts";
 import {
@@ -17,7 +16,6 @@ import type { Fact, Line, Picture, Text } from "./facts.ts";
 import { heightOf, isNear, widthOf } from "./geometry.ts";
 import { LIMITS } from "./limits.ts";
 
-/** Where a pair stands apart: nothing, a change of size, or a move. */
 const placeOf = (
   sides: Sides,
   a: Fact,
@@ -123,7 +121,6 @@ const pictureResult = (sides: Sides, a: Picture, b: Picture): PairResult => {
   };
 };
 
-/** Every difference within one pair, of facts of one kind. */
 export const comparePair = (sides: Sides, a: Fact, b: Fact): PairResult => {
   if (a.kind === "text" && b.kind === "text") {
     const place = placeOf(

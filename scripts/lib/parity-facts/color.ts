@@ -1,9 +1,3 @@
-/**
- * The colors Chromium's computed styles come in, read into sRGB, and compared
- * the way a person sees them.
- */
-
-/** sRGB, each part 0 to 1. */
 export type Color = readonly [
   red: number,
   green: number,
@@ -13,7 +7,6 @@ export type Color = readonly [
 
 export const TRANSPARENT: Color = [0, 0, 0, 0];
 
-/** A color function or keyword inside a longer value, such as a shadow. */
 export const COLOR_PATTERN =
   /(?:rgba?|oklab|oklch|color)\([^()]*\)|transparent/gu;
 
@@ -63,7 +56,6 @@ const numbersIn = (value: string) =>
     return part.endsWith("%") ? Number(part.slice(0, -1)) / 100 : Number(part);
   });
 
-/** `undefined` for a syntax it doesn't know. */
 export const parseColor = (css: string): Color | undefined => {
   if (css === "transparent" || css === "none" || css === "") return TRANSPARENT;
   const parts = numbersIn(css.replace(/^color\(srgb /u, ""));
@@ -85,14 +77,12 @@ export const parseColor = (css: string): Color | undefined => {
   return undefined;
 };
 
-/** Distance in OKLab, not counting alpha. */
 export const distance = (a: Color, b: Color) => {
   const [l, m, s] = toOklab(a);
   const [otherL, otherM, otherS] = toOklab(b);
   return Math.hypot(l - otherL, m - otherM, s - otherS);
 };
 
-/** The opaque color of `top` drawn over `under`. */
 export const over = (top: Color, under: Color): Color => {
   const alpha = top[3];
   const mix = (above: number, below: number) =>
