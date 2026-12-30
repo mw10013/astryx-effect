@@ -630,9 +630,14 @@ const dateRangeInput = <M>(
                       ).children(preset.label);
                     }),
                   ),
-              drawCalendar(h, field.calendar, {
-                xstyle: presets.length > 0 && styles.calendarPane,
-              }),
+              drawCalendar(
+                h,
+                field.calendar,
+                { xstyle: presets.length > 0 && styles.calendarPane },
+                presets.length > 0 && props.readOnly !== true
+                  ? undefined
+                  : (field.sheet ?? field).initialFocus,
+              ),
             ),
           );
           return [
