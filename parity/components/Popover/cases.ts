@@ -74,6 +74,16 @@ export const cases: readonly Case[] = [
   { id: "popover-closed", width: W, node: popover() },
   { id: "popover-open", width: W, node: popover(), state: OPEN_POPOVER },
   {
+    id: "popover-sheet",
+    width: W,
+    node: popover({ presentation: "sheet" }),
+    state: OPEN_POPOVER,
+    expectedDiff: {
+      reason:
+        "The kit Drawer uses its own modal focus and the port's BottomSheet surface.",
+    },
+  },
+  {
     id: "popover-width-240",
     width: W,
     node: popover({ width: 240 }),

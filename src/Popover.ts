@@ -8,8 +8,8 @@
  * `content` as a function to name the popover with the kit's `title` part and
  * to draw its `description`, `close` and `initialFocus`.
  *
- * Left out: the bottom sheet under a finger and its grow-from-trigger motion;
- * the `none` role.
+ * A sheet uses the kit's Drawer parts. Left out: Astryx's grow-from-trigger
+ * motion and the `none` role.
  */
 
 import { layerAnimations } from "@astryxdesign/core/Layer/layerAnimations.stylex";
@@ -30,6 +30,7 @@ import type * as Html from "effect/ui/html/Html";
 import * as KitPopover from "effect/ui/kit/Popover";
 import type * as View from "effect/ui/View";
 
+import { BottomSheet, sheetButtonTrigger } from "./BottomSheet.ts";
 import {
   cssSize,
   elementOf,
@@ -39,6 +40,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { layerViewportInset } from "./layerViewportInset.stylex.ts";
+import { popupPresentation, type Presentation } from "./popupPresentation.ts";
 import { scopeOf } from "./scope.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 
@@ -152,6 +154,8 @@ export type PopoverContentParts = Pick<
 
 /** The props that draw the popover, with Astryx's names and values. */
 export interface PopoverLookProps<M, R = never> {
+  /** Auto opens a sheet on compact touch screens. The default is popover. */
+  readonly presentation?: Presentation | undefined;
   /** What the popover shows, or a function that draws it from the kit's parts. */
   readonly content:
     | View.Content<M, R>
@@ -189,7 +193,7 @@ export interface PopoverOptions<M, R = never>
  * trigger in Astryx's `inline-flex` box, and the popup follows it in the top
  * layer while it shows.
  */
-export const Popover = <M, R = never>(
+const anchoredPopover = <M, R = never>(
   h: Html.H<M>,
   options: PopoverOptions<M, R>,
 ): View.Child<M, Types.NoInfer<R>> =>
@@ -246,6 +250,71 @@ export const Popover = <M, R = never>(
       ),
   });
 
+export const Popover = <M, R = never>(
+  h: Html.H<M>,
+  options: PopoverOptions<M, R>,
+): View.Child<M, Types.NoInfer<R>> => {
+  if (
+    options.presentation === undefined ||
+    options.presentation === "popover"
+  ) {
+    return anchoredPopover(h, options);
+  }
+  const emit = options.onEmit;
+  return popupPresentation(
+    h,
+    options.key,
+    { presentation: options.presentation, open: options.props.open },
+    (surface) =>
+      surface === "popover"
+        ? anchoredPopover(h, options)
+        : BottomSheet(
+            h,
+            {
+              key: options.key,
+              label: options.label ?? "Popover",
+              height: "hug",
+              padding: options.padding,
+              xstyle: options.xstyle,
+              props: options.props,
+              onEmit: {
+                RequestedOpen: ({ triggerId }) => {
+                  const event = KitPopover.PopoverEvents.RequestedOpen({
+                    triggerId,
+                    reason: "trigger-press",
+                  });
+                  return typeof emit === "function"
+                    ? emit(event)
+                    : emit?.RequestedOpen(event);
+                },
+                RequestedClose: ({ reason }) => {
+                  const event = KitPopover.PopoverEvents.RequestedClose({
+                    reason: reason === "swipe" ? "close-press" : reason,
+                  });
+                  return typeof emit === "function"
+                    ? emit(event)
+                    : emit?.RequestedClose(event);
+                },
+                Settled: (event) =>
+                  typeof emit === "function"
+                    ? emit(event)
+                    : emit?.Settled(event),
+                Snapped: () => undefined,
+              },
+            },
+            (sheet) =>
+              typeof options.content === "function"
+                ? options.content(sheet)
+                : options.content,
+            (sheet) =>
+              options.view({
+                open: options.props.open,
+                trigger: sheetButtonTrigger(sheet.trigger),
+              }),
+          ),
+  );
+};
+
 export const PopoverOmittedProps = {
   children: {
     rule: "kit-owns-it",
@@ -290,9 +359,5 @@ export const PopoverOmittedProps = {
   hasEscapeDismiss: {
     rule: "kit-owns-it",
     reason: "The kit always asks to close on Escape.",
-  },
-  presentation: {
-    rule: "out-of-scope",
-    reason: "The bottom sheet under a finger; the popover is always anchored.",
   },
 } satisfies OmittedProps;

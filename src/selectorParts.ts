@@ -36,6 +36,10 @@ import { Icon } from "./Icon.ts";
 import { elementOf, withStyleX, withThemeProps } from "./internal.ts";
 import { layerViewportInset } from "./layerViewportInset.stylex.ts";
 import { LOCALE } from "./locale.ts";
+import {
+  PresentationKey,
+  presentationOpenChanged,
+} from "./popupPresentation.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
@@ -441,6 +445,8 @@ export const makeHeldSelector = (name: string, multiple: boolean) =>
       placeholder: KitSelect.SelectProps.fields.placeholder,
       alignItemWithTrigger: KitSelect.SelectProps.fields.alignItemWithTrigger,
       hasSearch: Schema.Boolean,
+      inline: Schema.optional(Schema.Boolean),
+      tracksPresentation: Schema.optional(Schema.Boolean),
       hasClear: Schema.Boolean,
       isDefaultOpen: Schema.Boolean,
       /** The options with an action; any at all makes the list a grid. */
@@ -452,6 +458,7 @@ export const makeHeldSelector = (name: string, multiple: boolean) =>
       isSearchKeyHighlight: Schema.Boolean,
     }),
     message: SelectorMessage,
+    reads: { presentation: { provider: PresentationKey, optional: true } },
     events: MultiSelectorEvents,
     restore: false,
   }).make({
@@ -461,18 +468,24 @@ export const makeHeldSelector = (name: string, multiple: boolean) =>
       isSearchKeyHighlight: false,
     }),
     update: {
-      RequestedOpenSelector: ($) =>
-        $.model.open
-          ? $.model
-          : $.evolve({ open: true }).emit(
-              MultiSelectorEvents.ChangedOpen({ open: true }),
-            ),
-      RequestedCloseSelector: ($) =>
-        $.model.open
-          ? $.evolve({ open: false }).emit(
-              MultiSelectorEvents.ChangedOpen({ open: false }),
-            )
-          : $.model,
+      RequestedOpenSelector: ($) => {
+        if ($.model.open) return $.model;
+        const step = $.evolve({ open: true }).emit(
+          MultiSelectorEvents.ChangedOpen({ open: true }),
+        );
+        return $.props.tracksPresentation
+          ? step.send(PresentationKey, presentationOpenChanged(true))
+          : step;
+      },
+      RequestedCloseSelector: ($) => {
+        if (!$.model.open) return $.model;
+        const step = $.evolve({ open: false }).emit(
+          MultiSelectorEvents.ChangedOpen({ open: false }),
+        );
+        return $.props.tracksPresentation
+          ? step.send(PresentationKey, presentationOpenChanged(false))
+          : step;
+      },
       PickedSelector: ($, { value, reason }) => {
         const pressed = $.props.actioned?.find((actioned) =>
           [value ?? []].flat().includes(actionItemValue(actioned)),
@@ -511,6 +524,8 @@ export const makeHeldSelector = (name: string, multiple: boolean) =>
     parts: (p, model) => {
       const {
         hasSearch,
+        inline,
+        tracksPresentation: _tracksPresentation,
         hasClear,
         isDefaultOpen: _isDefaultOpen,
         alignItemWithTrigger,
@@ -562,7 +577,8 @@ export const makeHeldSelector = (name: string, multiple: boolean) =>
               items: isGrid ? inRows(props.items, actioned) : props.items,
               grid: isGrid,
               inputValue: model.inputValue,
-              inputInPopup: true,
+              inline,
+              inputInPopup: inline !== true,
               autoHighlight,
               filter,
               locale: LOCALE,

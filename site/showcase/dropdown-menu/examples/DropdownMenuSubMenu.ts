@@ -43,6 +43,7 @@ export const DropdownMenuSubMenu = Html.component({
     };
     return HStack(h, { gap: 3, vAlign: "center" }).children(
       DropdownMenu(h, {
+        presentation: "auto",
         props: {
           open: model.open,
           items: [

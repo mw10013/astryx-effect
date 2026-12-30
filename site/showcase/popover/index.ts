@@ -9,7 +9,7 @@ export const showcase: ShowcasePage = {
       id: "basic",
       title: "Basic",
       description:
-        "A press, Enter or Space opens it below the trigger; Escape or a press outside closes it and focus returns to the trigger.",
+        "It opens as a bottom sheet on compact touch screens and anchors below the trigger elsewhere. Escape or a press outside closes it.",
       file: "PopoverBasic",
     },
     {

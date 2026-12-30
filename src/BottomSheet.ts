@@ -52,7 +52,7 @@ import * as Html from "effect/ui/html/Html";
 import * as KitDrawer from "effect/ui/kit/Drawer";
 import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
-import type * as View from "effect/ui/View";
+import * as View from "effect/ui/View";
 
 import { layerStructureReset, overlayContainer } from "./Dialog.ts";
 import {
@@ -450,106 +450,126 @@ export const BottomSheetOmittedProps = {
 export const BottomSheet = <M, R = never>(
   h: Html.H<M>,
   props: BottomSheetProps<M>,
-  view: (sheet: BottomSheetParts) => View.Content<M, R>,
+  view: (sheet: BottomSheetParts) => View.Input<M, R>,
+  trigger?: (sheet: BottomSheetParts) => View.Input<M, R>,
 ): View.Child<M, Types.NoInfer<R>> => {
-  const { height = "capped", label, padding, role = "dialog" } = props;
-  const hasScrim = props.props.modal !== false;
   return KitDrawer.Drawer(h, {
     key: props.key,
-    props: {
-      virtualKeyboard: true,
-      ...props.props,
-      swipeDirection: "down",
-    },
+    props: { virtualKeyboard: true, ...props.props, swipeDirection: "down" },
     onEmit: props.onEmit,
-    view: (sheet) => {
-      // Drawn here and not in `SheetBody`'s view, which runs after the popup
-      // has read the title that names it.
-      const portal = sheet.portal(h.div);
-      const content = portal && view(sheet);
-      return h.div(
-        portal?.children(
-          hasScrim &&
-            sheet.backdrop(
-              withStyleX(elementOf(h, "div"), [
-                styles.scrim,
-                props.props.snapPoints !== undefined && styles.scrimSnapping,
-              ]),
-            ),
-          sheet
-            .viewport(
-              withStyleX(elementOf(h, "div"), [
-                styles.viewport,
-                !hasScrim && styles.viewportNonModal,
-              ]),
-            )
-            .children(
-              sheet
-                .popup(
-                  withStyleX(
-                    withThemeProps(elementOf(h, "div"), "bottom-sheet", {}),
-                    [
-                      layerTextReset.reset,
-                      layerStructureReset.reset,
-                      styles.sheet,
-                      overlayPaddingReset.reset,
-                      height === "hug"
-                        ? styles.hug
-                        : styles.budget(
-                            HEIGHT_BUDGETS[height] ?? cssSize(height),
-                          ),
-                      props.xstyle,
-                    ],
-                  ).attr("aria-label", label),
-                )
-                .forward((popup) => popup.attr("role", role))
-                .children(
-                  withStyleX(
-                    withThemeProps(
-                      elementOf(h, "div"),
-                      "bottom-sheet-handle",
-                      {},
-                    ),
-                    styles.handleBar,
-                  ).attr("aria-hidden", "true"),
-                  SheetBody(h, {
-                    props: {
-                      label,
-                      open: props.props.open,
-                      takesFocus:
-                        (props.props.modal ?? true) === true ||
-                        props.props.initialFocus !== false,
-                    },
-                    view: ({ body }) =>
-                      body(
-                        sheet.content(
-                          withStyleX(elementOf(h, "div"), [
-                            focusOutlineStyles.focusVisible,
-                            styles.body,
-                          ]),
-                        ),
-                      ).children(
-                        withStyleX(elementOf(h, "div"), [
-                          styles.content,
-                          ...(padding === undefined
-                            ? container({ useThemeDefault: "bottom-sheet" })
-                            : [
-                                ...overlayContainer("drawer", padding),
-                                styles.pastGrabBar(PADDING[padding]),
-                              ]),
-                          styles.clearsGrabBar,
-                        ]).children(content),
-                        withStyleX(elementOf(h, "div"), styles.belowScreen),
-                      ),
-                  }),
-                ),
-            ),
-          withStyleX(elementOf(h, "div"), styles.edgeTint).attr(
-            "aria-hidden",
-            "true",
-          ),
-        ),
-      );
-    },
+    view: (sheet) => bottomSheetView(h, props, sheet, view, trigger),
   });
+};
+
+export const sheetButtonTrigger = (
+  trigger: BottomSheetParts["trigger"],
+  isDisabled = false,
+) =>
+  View.wrapPart(
+    trigger,
+    <B extends View.PartTarget<"button">>({
+      element,
+      disabled,
+    }: {
+      readonly element: B;
+      readonly disabled?: boolean | undefined;
+    }): ReturnType<B["attr"]> =>
+      trigger(
+        disabled === true || isDisabled
+          ? (element.attr("disabled", "") as B)
+          : element,
+      ),
+  );
+
+export const bottomSheetView = <M, R>(
+  h: Html.H<M>,
+  props: BottomSheetLookProps & { readonly props: KitDrawer.DrawerProps },
+  sheet: BottomSheetParts,
+  view: (sheet: BottomSheetParts) => View.Input<M, R>,
+  trigger?: (sheet: BottomSheetParts) => View.Input<M, R>,
+) => {
+  const { height = "capped", label, padding, role = "dialog" } = props;
+  const hasScrim = props.props.modal !== false;
+  // Drawn here and not in `SheetBody`'s view, which runs after the popup
+  // has read the title that names it.
+  const portal = sheet.portal(h.div);
+  const content = portal && view(sheet);
+  return h.div(
+    trigger?.(sheet),
+    portal?.children(
+      hasScrim &&
+        sheet.backdrop(
+          withStyleX(elementOf(h, "div"), [
+            styles.scrim,
+            props.props.snapPoints !== undefined && styles.scrimSnapping,
+          ]),
+        ),
+      sheet
+        .viewport(
+          withStyleX(elementOf(h, "div"), [
+            styles.viewport,
+            !hasScrim && styles.viewportNonModal,
+          ]),
+        )
+        .children(
+          sheet
+            .popup(
+              withStyleX(
+                withThemeProps(elementOf(h, "div"), "bottom-sheet", {}),
+                [
+                  layerTextReset.reset,
+                  layerStructureReset.reset,
+                  styles.sheet,
+                  overlayPaddingReset.reset,
+                  height === "hug"
+                    ? styles.hug
+                    : styles.budget(HEIGHT_BUDGETS[height] ?? cssSize(height)),
+                  props.xstyle,
+                ],
+              ).attr("aria-label", label),
+            )
+            .forward((popup) => popup.attr("role", role))
+            .children(
+              withStyleX(
+                withThemeProps(elementOf(h, "div"), "bottom-sheet-handle", {}),
+                styles.handleBar,
+              ).attr("aria-hidden", "true"),
+              SheetBody(h, {
+                props: {
+                  label,
+                  open: props.props.open,
+                  takesFocus:
+                    (props.props.modal ?? true) === true ||
+                    props.props.initialFocus !== false,
+                },
+                view: ({ body }) =>
+                  body(
+                    sheet.content(
+                      withStyleX(elementOf(h, "div"), [
+                        focusOutlineStyles.focusVisible,
+                        styles.body,
+                      ]),
+                    ),
+                  ).children(
+                    withStyleX(elementOf(h, "div"), [
+                      styles.content,
+                      ...(padding === undefined
+                        ? container({ useThemeDefault: "bottom-sheet" })
+                        : [
+                            ...overlayContainer("drawer", padding),
+                            styles.pastGrabBar(PADDING[padding]),
+                          ]),
+                      styles.clearsGrabBar,
+                    ]).children(content),
+                    withStyleX(elementOf(h, "div"), styles.belowScreen),
+                  ),
+              }),
+            ),
+        ),
+      withStyleX(elementOf(h, "div"), styles.edgeTint).attr(
+        "aria-hidden",
+        "true",
+      ),
+    ),
+  );
 };
