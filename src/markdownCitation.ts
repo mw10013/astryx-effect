@@ -54,6 +54,7 @@ const styles = stylex.create({
     maxWidth: "15em",
     overflow: "hidden",
   },
+  link: { cursor: "pointer" },
   labelWithIcon: {
     paddingInlineStart: spacingVars["--spacing-0-5"],
   },
@@ -148,6 +149,10 @@ const NOTE_REFERENCE = "doc-noteref" as string as Html.AriaRole;
 export const markdownCitation = <M, R = never>(
   h: Html.H<M>,
   { source, number, variant }: MarkdownCitationProps<M, R>,
+  look?: {
+    readonly xstyle?: stylex.StyleXStyles | undefined;
+    readonly "data-testid"?: string | undefined;
+  },
 ): ElementOf<M, "a" | "span", R> => {
   const title = source.title ?? String(number);
   const href =
@@ -162,13 +167,21 @@ export const markdownCitation = <M, R = never>(
       variant,
     }),
     variant === "number"
-      ? [styles.number, isLink && styles.numberHover]
+      ? [
+          styles.number,
+          isLink && styles.numberHover,
+          isLink && styles.link,
+          look?.xstyle,
+        ]
       : [
           styles.label,
           hasIcon && styles.labelWithIcon,
           isLink && styles.labelHover,
+          isLink && styles.link,
+          look?.xstyle,
         ],
   )
+    .attr("data-testid", look?.["data-testid"])
     .attr("role", isLink ? NOTE_REFERENCE : "group")
     .attr("aria-label", `Citation ${String(number)}: ${title}`)
     .attr("title", title)

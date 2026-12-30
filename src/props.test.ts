@@ -277,6 +277,18 @@ const PORTS = [
     args: "unknown",
     unlisted: ["onCopyPress", "copyStatus", "key"],
   },
+  {
+    name: "Citation",
+    file: "Citation.ts",
+    args: "unknown",
+    unlisted: ["xstyle", "data-testid"],
+  },
+  {
+    name: "CommentPin",
+    file: "CommentPin.ts",
+    lookProps: "CommentPinLookProps",
+  },
+  { name: "Timer", file: "Timer.ts", unlisted: ["key"] },
   { name: "CodeDiff", file: "CodeDiff.ts", args: "unknown", unlisted: ["key"] },
   { name: "Icon", file: "Icon.ts" },
   // Astryx's `xstyle` is in `BaseProps`, which most chat pages leave out.

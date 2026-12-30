@@ -1,0 +1,71 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Citations and comment pins</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import { Citation } from "#astryx-effect/Citation.ts";
+      import { CommentPin } from "#astryx-effect/CommentPin.ts";
+
+      import { mount } from "../mount.ts";
+
+      const participants = [
+        { id: "ada", name: "Ada Lovelace" },
+        { id: "grace", name: "Grace Hopper" },
+        { id: "alan", name: "Alan Turing" },
+        { id: "kat", name: "Katherine Johnson" },
+        { id: "ada", name: "Ada Lovelace" },
+      ];
+      const Message = UiSchema.TaggedEnum({ Pressed: {} });
+
+      const Fixture = Html.component({
+        name: "CitationPinFixture",
+        model: Schema.Struct({ presses: Schema.Number }),
+        message: Message,
+      }).make({
+        init: () => ({ presses: 0 }),
+        update: ($) => $.evolve({ presses: $.model.presses + 1 }),
+        view: (h, model) =>
+          h.div.children(
+            Citation(h, {
+              number: 1,
+              source: { title: "Release notes", url: "/templates" },
+            }),
+            Citation(h, {
+              number: 2,
+              variant: "number",
+              source: { title: "Invalid source", url: "java\tscript:void(0)" },
+            }),
+            CommentPin(h, {
+              key: "active",
+              label: "Open review threads",
+              participants,
+              threadCount: 4,
+              unreadCount: 2,
+              isDisabled: model.presses >= 2,
+              onPress: Message.Pressed(),
+            }),
+            CommentPin(h, {
+              key: "archive",
+              label: "Open review threads",
+              participants: [],
+              isDisabled: true,
+              onPress: Message.Pressed(),
+            }),
+            h.output.children(String(model.presses)),
+          ),
+      });
+
+      mount(Fixture);
+    </script>
+  </body>
+</html>
