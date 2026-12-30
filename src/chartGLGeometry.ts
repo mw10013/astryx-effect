@@ -1,6 +1,11 @@
 import * as Schema from "effect/Schema";
 
-import type { BandScale, ChartPoint, ChartRow } from "./chartLayout.ts";
+import type {
+  BandScale,
+  ChartPoint,
+  ChartRow,
+  ChartValue,
+} from "./chartLayout.ts";
 import type { HeatmapGLMark } from "./chartMarks.ts";
 
 const XY = Schema.Struct({ x: Schema.Number, y: Schema.Number });
@@ -23,6 +28,19 @@ export const GLGeometry = Schema.Union([
 ]);
 export type GLGeometry = typeof GLGeometry.Type;
 
+export const chartCategory = (value: ChartValue | undefined) =>
+  value === null || value === undefined ? undefined : String(value);
+
+export const heatmapCategories = (
+  row: ChartRow,
+  xKey: string,
+  yKey: string,
+) => {
+  const x = chartCategory(row[xKey]);
+  const y = chartCategory(row[yKey]);
+  return x === undefined || y === undefined ? undefined : { x, y };
+};
+
 export const heatmapCells = (
   data: readonly ChartRow[],
   mark: HeatmapGLMark,
@@ -33,6 +51,7 @@ export const heatmapCells = (
   let min = Infinity;
   let max = -Infinity;
   for (const row of data) {
+    if (heatmapCategories(row, xKey, mark.yKey) === undefined) continue;
     const value = row[mark.key];
     if (typeof value !== "number" || !Number.isFinite(value)) continue;
     min = Math.min(min, value);
@@ -51,8 +70,10 @@ export const heatmapCells = (
   const height = y.step - gap;
   if (width <= 0 || height <= 0) return [];
   return data.flatMap((row, index) => {
-    const left = x.at(String(row[xKey]));
-    const top = y.at(String(row[mark.yKey]));
+    const category = heatmapCategories(row, xKey, mark.yKey);
+    if (category === undefined) return [];
+    const left = x.at(category.x);
+    const top = y.at(category.y);
     if (left === undefined || top === undefined) return [];
     const raw = row[mark.key];
     const value = typeof raw === "number" && Number.isFinite(raw) ? raw : 0;

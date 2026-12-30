@@ -47,6 +47,7 @@ import type { ChartAxisProps } from "./ChartAxis.ts";
 import { DEFAULT_SERIES_COLOR, seriesColors } from "./chartColors.ts";
 import { formatValueText } from "./chartFormat.ts";
 import {
+  heatmapCategories,
   type HeatmapCell,
   heatmapCells,
   streamSamples,
@@ -616,10 +617,11 @@ const xScaleOf = (
   input: LayoutInput,
   plotWidth: number,
   isMeasured: boolean,
-  heatmap: HeatmapGLMark | undefined,
+  heatmapDomain: readonly string[] | undefined,
 ): XScale => {
+  if (heatmapDomain !== undefined)
+    return bandScale(heatmapDomain, plotWidth, 0);
   const values = input.data.map((row) => row[input.xKey]);
-  if (heatmap !== undefined) return bandScale(values.map(String), plotWidth, 0);
   const primary = input.series.filter(isPrimaryMark);
   const streams =
     primary.length > 0 && primary.every((mark) => mark._tag === "streamGL");
@@ -1012,7 +1014,19 @@ export const layout = (
     width === null
       ? 1
       : Math.max(0, finiteOr(width - margin.left - margin.right, 0));
-  const x = xScaleOf(input, plotWidth, width !== null, heatmap);
+  const bins =
+    heatmap === undefined
+      ? undefined
+      : data.flatMap((row) => {
+          const category = heatmapCategories(row, xKey, heatmap.yKey);
+          return category === undefined ? [] : [category];
+        });
+  const x = xScaleOf(
+    input,
+    plotWidth,
+    width !== null,
+    bins?.map((bin) => bin.x),
+  );
 
   const labelPlans = new Map<ChartAxisProps, CategoryLabelPlan>();
   if (x._tag === "band" && width !== null)
@@ -1045,10 +1059,10 @@ export const layout = (
   );
   const y = linearScale(domain, [plotHeight, 0]);
   const yBand =
-    heatmap === undefined
+    bins === undefined
       ? undefined
       : bandScale(
-          data.map((row) => String(row[heatmap.yKey])),
+          bins.map((bin) => bin.y),
           plotHeight,
           0,
         );

@@ -19,7 +19,7 @@ export const ChartGLHeatmap = <M>(h: Html.H<M>) =>
       subtitle: "Darker cells mark shifts with more tickets",
       margin: { left: 76 },
       height: 220,
-      data: TICKETS,
+      data: [...TICKETS, { day: null, shift: "Unscheduled", tickets: 2 }],
       xKey: "day",
       tooltip: true,
       series: [

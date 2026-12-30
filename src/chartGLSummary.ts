@@ -1,3 +1,4 @@
+import { chartCategory, heatmapCategories } from "./chartGLGeometry.ts";
 import type { ChartRow } from "./chartLayout.ts";
 import type { PrimaryMark } from "./chartMarks.ts";
 import { LOCALE } from "./locale.ts";
@@ -18,6 +19,13 @@ export const chartGLSummary = (
   const categories = new Set<string>();
   for (const row of data) {
     const x = row[xKey];
+    const category = categorical ? chartCategory(x) : undefined;
+    if (categorical && category === undefined) continue;
+    if (
+      mark._tag === "heatmapGL" &&
+      heatmapCategories(row, xKey, mark.yKey) === undefined
+    )
+      continue;
     const raw = row[mark.key];
     const y =
       typeof raw === "number" && Number.isFinite(raw)
@@ -38,8 +46,8 @@ export const chartGLSummary = (
     if (!categorical && typeof numeric === "number") {
       xMin = Math.min(xMin, numeric);
       xMax = Math.max(xMax, numeric);
-    } else {
-      categories.add(String(x));
+    } else if (category !== undefined) {
+      categories.add(category);
     }
   }
   const label = mark.label ?? mark.key;

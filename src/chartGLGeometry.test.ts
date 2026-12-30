@@ -5,6 +5,7 @@ import {
   streamSamples,
   streamVertices,
 } from "./chartGLGeometry.ts";
+import { chartGLSummary } from "./chartGLSummary.ts";
 import { eligibleDots, layout, pickPoint } from "./chartLayout.ts";
 import {
   dotGL,
@@ -24,6 +25,8 @@ describe("WebGL mark geometry", () => {
         data: [
           { day: 1, shift: "AM", count: -1 },
           { day: 2, shift: "PM", count: 12 },
+          { day: null, shift: "Unknown", count: 15 },
+          { day: "Wednesday", count: 16 },
         ],
         series: [
           heatmapGL({
@@ -45,6 +48,23 @@ describe("WebGL mark geometry", () => {
         { index: 0, x: 1, y: 1, width: 48, height: 38, intensity: 0 },
         { index: 1, x: 51, y: 41, width: 48, height: 38, intensity: 1 },
       ],
+    );
+  });
+
+  it("excludes missing categories from the WebGL text summary", () => {
+    assert.equal(
+      chartGLSummary(
+        [
+          { label: "API", load: 5 },
+          { label: "null", load: 7 },
+          { label: null, load: 80 },
+          { load: 90 },
+        ],
+        dotGL("load"),
+        "label",
+        true,
+      ),
+      "load cannot be drawn because WebGL is unavailable. 2 points. label: 2 categories. load: 5 to 7.",
     );
   });
 

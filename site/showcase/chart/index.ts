@@ -58,7 +58,7 @@ export const showcase: ShowcasePage = {
       id: "webgl-heatmap",
       title: "WebGL heatmap",
       description:
-        "`heatmapGL` gives each day and shift a band. A cell's value selects a color between the stops in `colorRange`. Hover a cell or step through the chart with the arrow keys to see its shift, day, and count.",
+        "`heatmapGL` gives each day and shift a band. Hover a cell or use the arrow keys to see its shift, day, and count. Records without a day or a shift are skipped.",
       file: "ChartGLHeatmap",
     },
     {
