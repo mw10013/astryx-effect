@@ -6,6 +6,7 @@ import { compare, keyOf } from "#scripts/lib/parity-facts/compare.ts";
 import { explain, findPatches } from "#scripts/lib/parity-facts/patches.ts";
 import { read } from "#scripts/lib/parity-facts/read.ts";
 import { capture } from "#scripts/lib/parity-facts/snapshot.ts";
+import { Failure, judge, Outcome } from "#scripts/lib/parity-verdict.ts";
 
 import { HARMLESS, type Pair, PLANTED } from "./parity-facts/fixtures.ts";
 
@@ -43,19 +44,37 @@ const look = Effect.fnUntraced(function* (tab: Tab, content: string) {
   return { painted, picture };
 });
 
+/** The differences a pair's case would fail with. */
 const differencesOf = Effect.fnUntraced(function* ({ astryx, port }: Pair) {
   const mine = yield* look(tabs.astryx, astryx);
   const theirs = yield* look(tabs.port, port);
   const { compared, differences } = compare(mine.painted, theirs.painted);
-  // A pair that read nothing would report nothing.
-  assert.isAbove(compared, 0);
   const patches = yield* findPatches(mine.picture, theirs.picture);
-  return explain({
-    astryx: mine.painted,
-    port: theirs.painted,
-    differences,
-    patches,
-  }).differences;
+  const outcome = Outcome.Compared({
+    compared,
+    drawn: {
+      astryx: mine.painted.facts.length,
+      effect: theirs.painted.facts.length,
+    },
+    ...explain({
+      astryx: mine.painted,
+      port: theirs.painted,
+      differences,
+      patches,
+    }),
+    pageErrors: [],
+    unread: [],
+  });
+  // A pair that read nothing fails here, as `NothingDrawn`.
+  return judge({
+    item: { expectedDiff: null },
+    platform: process.platform,
+    neutral: outcome,
+    marker: outcome,
+  }).map((failure) => {
+    assert(Failure.$is("Undeclared")(failure), failure._tag);
+    return failure.difference;
+  });
 });
 
 describe("a difference a person sees", () => {

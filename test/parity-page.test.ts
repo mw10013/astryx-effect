@@ -1,0 +1,75 @@
+import { assert, beforeAll, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
+import { type Browser, chromium } from "playwright";
+
+import { openCase, openTab } from "#scripts/lib/parity-page.ts";
+
+let browser: Browser;
+
+beforeAll(async () => {
+  browser = await chromium.launch();
+  return () => browser.close();
+}, 60_000);
+
+/** Opens one case on a page that is `body`, and returns its tab. */
+const open = Effect.fnUntraced(function* (body: string) {
+  const tab = yield* openTab(browser, new URL("http://parity.test/"));
+  yield* Effect.promise(() =>
+    tab.page.route("**/*", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: `<!doctype html><body>${body}</body>`,
+      }),
+    ),
+  );
+  yield* openCase(tab, "effect", "neutral", {
+    id: "x",
+    isModal: false,
+    viewport: null,
+  });
+  return tab;
+});
+
+it.effect("moves the pointer after a handler that attaches late", () =>
+  Effect.gen(function* () {
+    // The box draws in one frame and its handler attaches in the next, as a
+    // chart's does.
+    const { page } = yield* open(`
+      <div data-case="x" data-state='{"pointer":{"x":10,"y":10}}'
+        style="width:100px;height:100px"></div>
+      <script>
+        const box = document.querySelector("[data-case]");
+        requestAnimationFrame(() => {
+          box.textContent = "chart";
+          requestAnimationFrame(() => {
+            box.addEventListener("pointermove", () => box.dataset.moved = "");
+          });
+        });
+      </script>`);
+    const moved = yield* Effect.promise(() =>
+      page.locator("[data-moved]").count(),
+    );
+    assert.strictEqual(moved, 1);
+  }),
+);
+
+it.effect(
+  "says a popover that opens empty never showed",
+  () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(
+        open(`
+          <div data-case="x"
+            data-state='{"pseudo":"focus-visible","target":"Open","key":"Enter","opensPopover":true}'>
+            <button popovertarget="p">Open</button>
+          </div>
+          <div id="p" popover style="padding:0;border:0"></div>`),
+      );
+      assert.strictEqual(error._tag, "StateNotReachedError");
+      assert.strictEqual(
+        error.message,
+        "effect never reached its state: open popover",
+      );
+    }),
+  { timeout: 15_000 },
+);
