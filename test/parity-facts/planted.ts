@@ -13,6 +13,7 @@ import {
   CHECK,
   indented,
   input,
+  joined,
   labels,
   link,
   pair,
@@ -364,5 +365,23 @@ export const PLANTED: readonly Planted[] = [
   planted(
     ['text "Search": font weight'],
     pair("a heavier placeholder", input, "", "font-weight:500"),
+  ),
+  planted(
+    ['card "Two": border'],
+    pair(
+      "a joined box keeping its left border",
+      joined,
+      { direction: "row", second: "border-left:0;padding-left:13px" },
+      { direction: "row", second: "" },
+    ),
+  ),
+  planted(
+    ['card "Two": border'],
+    pair(
+      "a stacked box without its top border",
+      joined,
+      { direction: "column", second: "" },
+      { direction: "column", second: "border-top:0;padding-top:8px" },
+    ),
   ),
 ];

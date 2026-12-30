@@ -123,6 +123,18 @@ export const swatch = (color: string) =>
 export const input = (rule: string) =>
   `<style>::placeholder{${rule}}</style><input class="astryx-card" placeholder="Search" style="box-sizing:border-box;width:160px;height:32px;border:0;background:#262626;color:#ffffff;font:14px Arial">`;
 
+export const joined = ({
+  direction,
+  second,
+}: {
+  readonly direction: "row" | "column";
+  readonly second: string;
+}) => {
+  const card = (words: string, rule: string) =>
+    `<div class="astryx-card" style="box-sizing:border-box;width:100px;height:32px;padding:7px 12px;border:1px solid #525252;background:#262626;${rule}">${words}</div>`;
+  return `<div style="display:flex;flex-direction:${direction}">${card("One", "")}${card("Two", second)}</div>`;
+};
+
 const cells = (isPerCell: boolean) => {
   const rule = "border-bottom:1px solid #525252";
   const cell = (words: string) =>

@@ -29,7 +29,9 @@ It writes `summary.md`, `facts.json` (how many things each case compared) and th
 The check doesn't catch:
 
 - A change of 1px or less, or only a faint one, in what only the pictures judge: photos, canvases, masks, filters, CSS highlights, and what covers what. A photo dimmed by less than about 15% passes. So does a change in one of these at most 2px thick inside a text.
-- A piece of an icon that moves by less than a pixel.
+- A piece of an icon that moves by less than a pixel, or the round ends of a stroke up to 3px wide.
+- A border, outline or shadow that one side alone draws, when it is at most 8 levels of 255 from what the other side shows there.
+- The underline, letter spacing or `-webkit-text-fill-color` of an input's text.
 - A different font whose text has the same width.
 - Motion.
 - Text smoothing, on purpose.
