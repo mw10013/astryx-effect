@@ -12,9 +12,6 @@
  * trigger's content, `children` the panel's. A disabled trigger is natively
  * `disabled`, as the kit makes it, where Astryx keeps it focusable with
  * `aria-disabled`.
- *
- * Left out: the open and close animation; the panel is in the page only while
- * open, as the kit draws it, where Astryx hides it with `display: none`.
  */
 
 import {
@@ -118,6 +115,19 @@ const styles = stylex.create({
       default: "rotate(0deg)",
       ':is([dir="rtl"] *)': "scaleX(-1) rotate(0deg)",
     },
+  },
+  panel: {
+    height: {
+      default: "var(--collapsible-panel-height)",
+      ":is([data-starting-style], [data-ending-style])": 0,
+    },
+    overflow: { default: "clip", ":focus-within": "visible" },
+    transitionProperty: "height",
+    transitionDuration: {
+      default: `calc(${durationVars["--duration-medium-min"]} * ${reducedMotionTransform.factor})`,
+      "@media (prefers-reduced-motion: reduce)": "0s",
+    },
+    transitionTimingFunction: easeVars["--ease-standard"],
   },
   content: {
     paddingBlockStart: spacingVars["--spacing-1"],
@@ -269,17 +279,15 @@ export const drawCollapsible = <M, R>(
     )
     .children(
       look.header?.children(trigger) ?? trigger,
-      parts
-        .panel(
-          withStyleX(
-            withThemeProps(elementOf(h, "div"), "collapsible-content", {
-              density,
-              open: isOpen ? "open" : undefined,
-            }),
-            [styles.content, density !== undefined && contentDensity[density]],
-          ),
-        )
-        ?.children(h.div(look.children)) ?? null,
+      parts.panel(withStyleX(elementOf(h, "div"), styles.panel))?.children(
+        withStyleX(
+          withThemeProps(elementOf(h, "div"), "collapsible-content", {
+            density,
+            open: isOpen ? "open" : undefined,
+          }),
+          [styles.content, density !== undefined && contentDensity[density]],
+        ).children(h.div(look.children)),
+      ) ?? null,
     );
 };
 

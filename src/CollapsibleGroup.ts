@@ -15,8 +15,6 @@
  * Without dividers the group's `<div>` is `display: contents`, where Astryx
  * draws no element, so the items lay out in what the caller puts around them,
  * such as a `Card` each.
- *
- * Left out: the open and close animation.
  */
 
 import * as stylex from "@stylexjs/stylex";
