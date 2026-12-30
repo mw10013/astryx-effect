@@ -901,7 +901,10 @@ const PORTS = [
     unlisted: ["formLayout"],
     // Astryx's `tooltip` hides the status message behind hover and focus;
     // left out on purpose (#146).
-    narrowed: { statusVariant: "'attached' | 'detached'" },
+    narrowed: {
+      presentation: PRESENTATIONS,
+      statusVariant: "'attached' | 'detached'",
+    },
   },
   {
     name: "ComplexSelector",
@@ -970,7 +973,10 @@ const PORTS = [
     unlisted: ["formLayout", "openingQuery"],
     // Astryx's `tooltip` hides the status message behind hover and focus;
     // left out on purpose (#146).
-    narrowed: { statusVariant: "'attached' | 'detached'" },
+    narrowed: {
+      presentation: PRESENTATIONS,
+      statusVariant: "'attached' | 'detached'",
+    },
   },
   {
     name: "PowerSearch",

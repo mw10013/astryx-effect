@@ -555,7 +555,9 @@ export const makeHeldSelector = (name: string, multiple: boolean) =>
           value,
           reason,
         }: Parameters<typeof SelectorMessage.PickedSelector>[0]) =>
-          SelectorMessage.PickedSelector({ value, reason }),
+          inline === true && reason === "escape-key"
+            ? undefined
+            : SelectorMessage.PickedSelector({ value, reason }),
         Settled: () => undefined,
       };
       const own = {
@@ -586,10 +588,12 @@ export const makeHeldSelector = (name: string, multiple: boolean) =>
             onEmit: {
               ...onEmit,
               RequestedInputValue: ({ inputValue, reason }) =>
-                SelectorMessage.RequestedInputValueSelector({
-                  inputValue,
-                  reason,
-                }),
+                inline === true && reason === "escape-key"
+                  ? undefined
+                  : SelectorMessage.RequestedInputValueSelector({
+                      inputValue,
+                      reason,
+                    }),
               Highlighted: ({ reason }) =>
                 SelectorMessage.HighlightedSelector({ reason }),
             },

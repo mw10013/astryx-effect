@@ -54,6 +54,7 @@ export const MultiSelectorTags = Html.component({
   },
   view: (h, { categories, picked, text }) =>
     MultiSelector(h, {
+      presentation: "auto",
       label: "Categories",
       description:
         "Where the item is listed in the shop. Search for a new one to create it.",

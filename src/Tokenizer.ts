@@ -12,7 +12,7 @@
  * Differs: `unfocusedLayer` moves the one field into the top layer, where
  * Astryx draws a second. Unfocused, it keeps its placeholder and clear button.
  *
- * Left out: the bottom sheet; `statusVariant: 'tooltip'`, which hides the
+ * Left out: `statusVariant: 'tooltip'`, which hides the
  * status message behind hover and focus; use `attached` or `detached` (#146).
  */
 
@@ -25,6 +25,7 @@ import {
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import * as stylex from "@stylexjs/stylex";
 import * as Schema from "effect/Schema";
+import type * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlMount from "effect/ui/html/HtmlMount";
 import type * as KitCombobox from "effect/ui/kit/Combobox";
@@ -33,6 +34,9 @@ import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
+import { bottomSheetView, sheetButtonTrigger } from "./BottomSheet.ts";
+import { Button } from "./Button.ts";
+import { ChoiceDrawer, choiceForm } from "./choiceDrawer.ts";
 import { clearButton } from "./clearButton.ts";
 import {
   attachedStatusIcon,
@@ -58,6 +62,7 @@ import {
 } from "./internal.ts";
 import { LOCALE } from "./locale.ts";
 import { OverflowList } from "./OverflowList.ts";
+import { popupPresentation, type Presentation } from "./popupPresentation.ts";
 import { scopeOf } from "./scope.ts";
 import {
   everySearchEvent,
@@ -216,6 +221,7 @@ const styles = stylex.create({
 });
 
 const portStyles = stylex.create({
+  sheetInput: { width: "100%", minHeight: sizeVars["--size-element-md"] },
   endContent: {
     display: "flex",
     alignItems: "center",
@@ -368,6 +374,8 @@ const COUNT = new Intl.NumberFormat(LOCALE);
 
 /** The props that draw the field, with Astryx's names and values. */
 export interface TokenizerLookProps<M> extends FieldLookProps {
+  /** Auto opens a sheet on compact touch screens. The default is popover. */
+  readonly presentation?: Presentation | undefined;
   readonly labelTooltip?: string | undefined;
   readonly disabledMessage?: string | undefined;
 
@@ -485,10 +493,6 @@ export const TokenizerOmittedProps = {
     rule: "kit-owns-it",
     reason: "`props.search.debounceMs`, beside the search it delays.",
   },
-  presentation: {
-    rule: "out-of-scope",
-    reason: "The bottom sheet; the kit's popup is the one presentation.",
-  },
   onOpenChange: {
     rule: "kit-owns-it",
     reason: "The `ChangedOpen` event.",
@@ -517,13 +521,12 @@ export const TokenizerOmittedProps = {
   },
 } satisfies OmittedProps;
 
-/**
- * A labelled multi-select with Astryx's look: the label, the description
- * when there is one, the bordered box with a token per pick, the input and
- * the clear button, the message box, and the popup of matches. A view
- * that draws several gives each a `key`.
- */
-export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
+const tokenizer = <M>(
+  h: Html.H<M>,
+  options: TokenizerOptions<M>,
+  tracksPresentation?: boolean,
+  drawer?: Component.Headless.Parts<typeof ChoiceDrawer>,
+) => {
   const group = options.inputGroup;
   const isInGroup = group !== undefined;
   const size = options.size ?? group?.size ?? "md";
@@ -556,10 +559,19 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
               limit: 10,
               autoHighlight: true,
               ...props,
+              ...(drawer !== undefined && {
+                inline: true,
+                preserveOnEscape: true,
+                isShown: drawer.open,
+                form: undefined,
+                name: undefined,
+                autoComplete: undefined,
+              }),
+              tracksPresentation,
               collisionPadding: layerGutter(scopeOf(h), props.collisionPadding),
               multiple: true,
               disabled: isDisabled,
-              required: props.required ?? isRequired,
+              required: drawer === undefined && (props.required ?? isRequired),
               openingQuery:
                 options.openingQuery === "" ? undefined : options.openingQuery,
               ungrouped: "first",
@@ -651,13 +663,15 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
                 [
                   typeaheadInputStyles.input,
                   isDisabled && typeaheadInputStyles.disabled,
-                  isTruncated
-                    ? portStyles.inputTruncated
-                    : hasTokens
-                      ? isInGroup
-                        ? styles.inGroupInput
-                        : styles.inputCompact
-                      : styles.inputReserve,
+                  drawer === undefined
+                    ? isTruncated
+                      ? portStyles.inputTruncated
+                      : hasTokens
+                        ? isInGroup
+                          ? styles.inGroupInput
+                          : styles.inputCompact
+                        : styles.inputReserve
+                    : portStyles.sheetInput,
                 ],
               )
                 // A space keeps `:placeholder-shown` beside tokens, as Astryx's.
@@ -672,10 +686,38 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
                 .attr("aria-busy", isBusy ? "true" : undefined)
                 .attr(
                   "aria-expanded",
-                  combobox.open && hasPopupContent(combobox, options)
+                  drawer !== undefined ||
+                    (combobox.open && hasPopupContent(combobox, options))
                     ? "true"
                     : "false",
                 );
+              const trigger =
+                drawer === undefined
+                  ? input
+                  : withStyleX(
+                      sheetButtonTrigger(
+                        drawer.sheet.trigger,
+                        isLocked,
+                      )({
+                        element: control(
+                          h.button
+                            .attr("aria-label", name)
+                            .attr("aria-describedby", describedBy),
+                        ),
+                      }),
+                      [
+                        typeaheadInputStyles.input,
+                        hasTokens ? styles.inputCompact : styles.inputReserve,
+                      ],
+                    ).children(props.placeholder ?? "Add an option");
+              const resultOptions = {
+                size,
+                emptySearchText: options.emptySearchText,
+                menuWidth: options.menuWidth,
+                renderItem: options.renderItem,
+                menu: options.menu,
+                inline: drawer !== undefined,
+              };
               const row = [
                 options.startIcon !== undefined &&
                   withStyleX(
@@ -693,7 +735,7 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
                   isTruncated ? portStyles.truncatedChips : portStyles.chips,
                 )
                   .attr("aria-label", options.label)
-                  .children(...tokens, input),
+                  .children(...tokens, trigger),
               ];
               const element = held.box(elementOf(h, "div"));
               const isExpandedLayer = isLayer && held.hasFocus;
@@ -770,13 +812,35 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
                       clear !== undefined && clearButton(h, "Clear all", clear),
                       statusIcon,
                     ),
-                  typeaheadPopup(h, combobox, {
-                    size,
-                    emptySearchText: options.emptySearchText,
-                    menuWidth: options.menuWidth,
-                    renderItem: options.renderItem,
-                    menu: options.menu,
-                  }),
+                  drawer === undefined
+                    ? typeaheadPopup(h, combobox, resultOptions)
+                    : [
+                        ...choiceForm(
+                          h,
+                          selectedItems,
+                          props,
+                          isDisabled,
+                          props.required ?? isRequired,
+                          drawer.formControl,
+                        ),
+                        bottomSheetView(
+                          h,
+                          {
+                            label: options.label,
+                            props: { open: drawer.open },
+                            height: "capped",
+                          },
+                          drawer.sheet,
+                          (sheet) => [
+                            sheet.initialFocus(input),
+                            typeaheadPopup(h, combobox, resultOptions),
+                            Button(h, {
+                              label: "Done",
+                              element: sheet.close(h.button),
+                            }),
+                          ],
+                        ),
+                      ],
                 );
               return isLayer
                 ? withStyleX(elementOf(h, "div"), [
@@ -788,4 +852,40 @@ export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
           }),
       }),
   });
+};
+
+/**
+ * A labelled multi-select with Astryx's look: the label, the description
+ * when there is one, the bordered box with a token per pick, the input and
+ * the clear button, the message box, and the list of matches. A view
+ * that draws several gives each a `key`.
+ */
+export const Tokenizer = <M>(h: Html.H<M>, options: TokenizerOptions<M>) => {
+  const presentation = options.presentation ?? "popover";
+  if (presentation === "popover" || options.props.readOnly === true)
+    return tokenizer(h, options);
+  const initiallyOpen =
+    options.openingQuery !== undefined && options.openingQuery !== "";
+  const onEmit = everySearchEvent(options.onEmit);
+  return popupPresentation(
+    h,
+    options.key,
+    { presentation, initiallyOpen, waitForSheet: true },
+    (surface, keepOpeningQuery) => {
+      const current = {
+        ...options,
+        openingQuery: keepOpeningQuery ? options.openingQuery : undefined,
+      };
+      return surface === "sheet"
+        ? ChoiceDrawer(h, {
+            key: options.key,
+            onEmit: (event) =>
+              typeof onEmit === "function"
+                ? onEmit(event)
+                : onEmit?.ChangedOpen(event),
+            view: (drawer) => tokenizer(h, current, false, drawer),
+          })
+        : tokenizer(h, current, true);
+    },
+  );
 };

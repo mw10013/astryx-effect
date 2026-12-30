@@ -29,6 +29,10 @@ import * as UiSchema from "effect/ui/UiSchema";
 import type { Glyph } from "./glyph.ts";
 import type { IconName, NamespacedIconName } from "./icons.ts";
 import { LOCALE } from "./locale.ts";
+import {
+  PresentationKey,
+  presentationOpenChanged,
+} from "./popupPresentation.ts";
 
 export const SearchIcon = Schema.declare(
   (value): value is Glyph | IconName | NamespacedIconName =>
@@ -334,6 +338,8 @@ export const pickedLabel = (props: {
     : "";
 
 const SearchProps = Schema.Struct({
+  tracksPresentation: Schema.optional(Schema.Boolean),
+  preserveOnEscape: Schema.optional(Schema.Boolean),
   ...searchPropsFields,
   items: Schema.Array(ListedItem),
   search: Schema.optional(searchWith(ListedAnswer)),
@@ -353,6 +359,7 @@ export const SearchCombobox = Html.component({
     inputValue: Schema.String,
   }),
   message: SearchMessage,
+  reads: { presentation: { provider: PresentationKey, optional: true } },
   events: SearchEvents,
   restore: false,
 }).make({
@@ -383,17 +390,20 @@ export const SearchCombobox = Html.component({
     RequestedOpen: ($) => {
       const { model, props } = $;
       if (model.open || props.inline === true) return model;
-      const opened = SearchEvents.ChangedOpen({ open: true });
+      const event = SearchEvents.ChangedOpen({ open: true });
+      const opened = props.tracksPresentation
+        ? $.emit(event).send(PresentationKey, presentationOpenChanged(true))
+        : $.emit(event);
       if (props.search === undefined || model.unsentQuery !== null)
-        return $.evolve({
+        return opened.evolve({
           ...idle,
           unsentQuery: model.unsentQuery,
           open: true,
-        }).emit(opened);
+        });
       const query =
         model.inputValue === pickedLabel(props) ? "" : model.inputValue;
-      return $.evolve({ ...idle, unsentQuery: query, open: true })
-        .emit(opened)
+      return opened
+        .evolve({ ...idle, unsentQuery: query, open: true })
         .run(
           Ask.make({ query, delay: 0, after: props.search.answer?.id ?? 0 }),
         );
@@ -406,7 +416,7 @@ export const SearchCombobox = Html.component({
       if (!model.open || isEnterWaiting) return model;
       const closed = $.evolve({ open: false, unsentQuery: null });
       const isCleared = props.multiple === true && model.inputValue !== "";
-      return (
+      const next = (
         isCleared
           ? closed.evolve({ inputValue: "" }).emit(
               SearchEvents.RequestedInputValue({
@@ -416,6 +426,9 @@ export const SearchCombobox = Html.component({
             )
           : closed
       ).emit(SearchEvents.ChangedOpen({ open: false }));
+      return props.tracksPresentation
+        ? next.send(PresentationKey, presentationOpenChanged(false))
+        : next;
     },
     Picked: ($, { value, reason }) =>
       $.emit(SearchEvents.Picked({ value, reason })),
@@ -488,6 +501,8 @@ export const SearchCombobox = Html.component({
       ungrouped,
       openingQuery: _openingQuery,
       isShown: _isShown,
+      tracksPresentation: _tracksPresentation,
+      preserveOnEscape,
       ...props
     } = p.props;
     const isInline = props.inline === true;
@@ -533,9 +548,14 @@ export const SearchCombobox = Html.component({
         RequestedOpen: () => SearchMessage.RequestedOpen(),
         RequestedClose: ({ reason }) =>
           SearchMessage.RequestedClose({ reason }),
-        Picked: ({ value, reason }) => SearchMessage.Picked({ value, reason }),
+        Picked: ({ value, reason }) =>
+          preserveOnEscape && reason === "escape-key"
+            ? undefined
+            : SearchMessage.Picked({ value, reason }),
         RequestedInputValue: ({ inputValue, reason }) =>
-          SearchMessage.RequestedInputValue({ inputValue, reason }),
+          preserveOnEscape && reason === "escape-key"
+            ? undefined
+            : SearchMessage.RequestedInputValue({ inputValue, reason }),
         Highlighted: () => undefined,
         Settled: () => undefined,
       },

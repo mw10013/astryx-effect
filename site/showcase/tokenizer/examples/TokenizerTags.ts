@@ -58,6 +58,7 @@ export const TokenizerTags = Html.component({
   },
   view: (h, { tags, picked, isOverLimit, text }) =>
     Tokenizer(h, {
+      presentation: "auto",
       label: "Tags",
       description:
         "Up to five tags that help buyers find the item. Type a new one to create it.",

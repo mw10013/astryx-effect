@@ -18,7 +18,7 @@
  * has no grid, so such a list always has the search row, and a press on an
  * action clears its text, as a pick does.
  *
- * Left out: the bottom sheet; `statusVariant: 'tooltip'`, which hides the
+ * Left out: `statusVariant: 'tooltip'`, which hides the
  * status message behind hover and focus; use `attached` or `detached` (#146).
  */
 
@@ -38,13 +38,18 @@ import {
 import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
 import * as stylex from "@stylexjs/stylex";
 import * as Schema from "effect/Schema";
+import type * as Component from "effect/ui/Component";
 import type * as Html from "effect/ui/html/Html";
 import * as Checkbox from "effect/ui/kit/Checkbox";
 import type * as KitCombobox from "effect/ui/kit/Combobox";
 
 import { Badge } from "./Badge.ts";
+import { bottomSheetView, sheetButtonTrigger } from "./BottomSheet.ts";
+import { Button } from "./Button.ts";
 import { checkboxBox } from "./CheckboxInput.ts";
+import { ChoiceDrawer, choiceForm } from "./choiceDrawer.ts";
 import { clearButton } from "./clearButton.ts";
+import { Divider } from "./Divider.ts";
 import {
   type FieldLookProps,
   type FieldStatusType,
@@ -68,6 +73,7 @@ import {
 } from "./internal.ts";
 import { LOCALE } from "./locale.ts";
 import { popoverPositionerStyles, popoverStyles } from "./Popover.ts";
+import { popupPresentation, type Presentation } from "./popupPresentation.ts";
 import { scopeOf } from "./scope.ts";
 import { SearchIcon } from "./searchCombobox.ts";
 import {
@@ -358,6 +364,8 @@ const HeldMultiSelector = makeHeldSelector("AstryxMultiSelector", true);
 
 /** The props that draw the field and its list, with Astryx's names and values. */
 export interface MultiSelectorLookProps extends FieldLookProps {
+  /** Auto opens a sheet on compact touch screens. The default is popover. */
+  readonly presentation?: Presentation | undefined;
   readonly labelTooltip?: string | undefined;
   readonly disabledMessage?: string | undefined;
 
@@ -461,10 +469,6 @@ export const MultiSelectorOmittedProps = {
   renderOption: {
     rule: "react-runtime",
     reason: "A React render function; an option draws its `label`.",
-  },
-  presentation: {
-    rule: "out-of-scope",
-    reason: "The bottom sheet; the kit's popup is the one presentation.",
   },
   renderTrigger: {
     rule: "react-runtime",
@@ -658,15 +662,11 @@ const optionRow = <M>(
   );
 };
 
-/**
- * A labelled multi-select with Astryx's look: the label, the description
- * when there is one, the box showing the selection, the message box, and the
- * popup of checkbox rows. The selector keeps whether its list is open, so a
- * view that draws several gives each a `key`.
- */
-export const MultiSelector = <M>(
+const multiSelector = <M>(
   h: Html.H<M>,
   options: MultiSelectorOptions<M>,
+  tracksPresentation?: boolean,
+  drawer?: Component.Headless.Parts<typeof ChoiceDrawer>,
 ) => {
   const group = options.inputGroup;
   const size = options.size ?? group?.size ?? "md";
@@ -674,6 +674,8 @@ export const MultiSelector = <M>(
   const isInput = variant === "input";
   const actioned = actionedValues(options.options);
   const hasSearch = options.hasSearch === true || actioned.length > 0;
+  const onEmit = everyEvent(options.onEmit);
+  const picked = typeof onEmit === "function" ? onEmit : onEmit?.Picked;
   const { invalid, ...props } = options.props;
   const { isRequired } = resolveOptionality(options);
   const items = kitItemsOf(options.options);
@@ -692,17 +694,24 @@ export const MultiSelector = <M>(
       align: "start",
       sideOffset: 4,
       ...props,
+      ...(drawer !== undefined && {
+        name: undefined,
+        form: undefined,
+        autoComplete: undefined,
+      }),
       collisionPadding: layerGutter(scopeOf(h), props.collisionPadding),
       disabled: props.disabled === true || group?.isDisabled === true,
-      required: props.required ?? isRequired,
+      required: drawer === undefined && (props.required ?? isRequired),
       items,
+      tracksPresentation,
+      inline: drawer !== undefined,
       alignItemWithTrigger: false,
       hasSearch,
       hasClear: options.hasClear === true,
       isDefaultOpen: options.isDefaultOpen === true,
       actioned,
     },
-    onEmit: everyEvent(options.onEmit),
+    onEmit,
     view: (parts) =>
       TextField(h, {
         id: "multi-selector",
@@ -732,7 +741,40 @@ export const MultiSelector = <M>(
           const clear =
             isDisabled || isReadOnly
               ? undefined
-              : parts.clear?.(elementOf(h, "button"));
+              : drawer === undefined
+                ? parts.clear?.(elementOf(h, "button"))
+                : options.hasClear === true && selected.length > 0
+                  ? h.button
+                      .attr("type", "button")
+                      .on("click", () =>
+                        picked?.({ _tag: "Picked", reason: "none", value: [] }),
+                      )
+                  : undefined;
+          const choice = (item: MultiSelectorOptionData) =>
+            withStyleX(elementOf(h, "label"), [
+              styles.item,
+              itemSizeStyles[size],
+            ])
+              .key(item.value)
+              .children(
+                h.input
+                  .attrs({ type: "checkbox" })
+                  .checked(chosen.has(item.value))
+                  .disabled(isDisabled || item.disabled === true)
+                  .on("change", () =>
+                    picked?.({
+                      _tag: "Picked",
+                      reason: "item-press",
+                      value: chosen.has(item.value)
+                        ? selected
+                            .filter(({ value }) => value !== item.value)
+                            .map(({ value }) => value)
+                        : [...selected.map(({ value }) => value), item.value],
+                    }),
+                  ),
+                item.label,
+              );
+          const isOpen = drawer?.open ?? parts.open;
           const keepsFocusLook = isInput && !hasSearch && parts.open;
           const list = withStyleX(
             elementOf(h, "div"),
@@ -782,6 +824,31 @@ export const MultiSelector = <M>(
                   list,
                 }),
           );
+          const trigger = withStyleX(
+            drawer === undefined
+              ? parts.trigger(
+                  member(
+                    h.button
+                      .attr("aria-label", name)
+                      .attr("aria-describedby", describedBy),
+                  ),
+                )
+              : sheetButtonTrigger(
+                  drawer.sheet.trigger,
+                  isDisabled || isReadOnly,
+                )({
+                  element: member(
+                    h.button
+                      .attr("aria-label", name ?? options.label)
+                      .attr("aria-describedby", describedBy),
+                  ),
+                }),
+            [styles.trigger, isReadOnly && selectorBoxStyles.readOnly],
+          ).children(
+            withStyleX(elementOf(h, "span"), styles.content).children(
+              display(h, options, selected),
+            ),
+          );
           return withStyleX(
             withThemeProps(elementOf(h, "div"), "multi-selector", {
               variant,
@@ -821,20 +888,16 @@ export const MultiSelector = <M>(
                   size: "sm",
                   color: "secondary",
                 }),
-              withStyleX(
-                parts.trigger(
-                  member(
-                    h.button
-                      .attr("aria-label", name)
-                      .attr("aria-describedby", describedBy),
-                  ),
+              trigger,
+              drawer !== undefined &&
+                choiceForm(
+                  h,
+                  selected,
+                  props,
+                  isDisabled,
+                  props.required ?? isRequired,
+                  drawer.formControl,
                 ),
-                [styles.trigger, isReadOnly && selectorBoxStyles.readOnly],
-              ).children(
-                withStyleX(elementOf(h, "span"), styles.content).children(
-                  display(h, options, selected),
-                ),
-              ),
               options.isLoading === true &&
                 Spinner(h, { size: "sm" }).attr("aria-hidden", "true"),
               clear !== undefined &&
@@ -843,18 +906,107 @@ export const MultiSelector = <M>(
                 name: "multi-selector",
                 status: isAttached ? status : undefined,
                 isReadOnly,
-                isOpen: parts.open,
+                isOpen,
               }),
-              parts
-                .positioner(
-                  withStyleX(elementOf(h, "div"), [
-                    layerTextReset.reset,
-                    popoverPositionerStyles.base,
-                  ]),
-                )
-                .children(popup),
+              drawer === undefined
+                ? parts
+                    .positioner(
+                      withStyleX(elementOf(h, "div"), [
+                        layerTextReset.reset,
+                        popoverPositionerStyles.base,
+                      ]),
+                    )
+                    .children(popup)
+                : bottomSheetView(
+                    h,
+                    {
+                      label: options.label,
+                      props: { open: isOpen },
+                      height: hasSearch ? "capped" : "hug",
+                    },
+                    drawer.sheet,
+                    (sheet) => [
+                      hasSearch
+                        ? selectorSearchPanel(h, parts, {
+                            name: "multi-selector",
+                            placeholder: options.searchPlaceholder,
+                            isLoading: options.isLoading === true,
+                            list,
+                          })
+                        : h.div.children(
+                            options.options.length === 0
+                              ? (options.emptyText ?? "No options")
+                              : options.options.map((listed, index) => {
+                                  if (typeof listed === "string")
+                                    return choice({
+                                      value: listed,
+                                      label: listed,
+                                    });
+                                  if (!("type" in listed))
+                                    return choice(listed);
+                                  return listed.type === "divider"
+                                    ? Divider(h).key(`divider-${String(index)}`)
+                                    : h.div
+                                        .key(`section-${String(index)}`)
+                                        .attrs({
+                                          role: "group",
+                                          "aria-label": listed.title,
+                                        })
+                                        .children(
+                                          listed.title,
+                                          listed.options.map(choice),
+                                        );
+                                }),
+                          ),
+                      Button(h, {
+                        label: "Done",
+                        element: sheet.close(h.button),
+                      }),
+                    ],
+                  ),
             );
         },
       }),
   });
+};
+
+/**
+ * A labelled multi-select with Astryx's look: the label, the description
+ * when there is one, the box showing the selection, the message box, and the
+ * popup of checkbox rows. The selector keeps whether its list is open, so a
+ * view that draws several gives each a `key`.
+ */
+export const MultiSelector = <M>(
+  h: Html.H<M>,
+  options: MultiSelectorOptions<M>,
+) => {
+  const presentation = options.presentation ?? "popover";
+  if (presentation === "popover" || options.props.readOnly === true)
+    return multiSelector(h, options);
+  const initiallyOpen =
+    options.isDefaultOpen === true &&
+    options.props.disabled !== true &&
+    options.inputGroup?.isDisabled !== true;
+  return popupPresentation(
+    h,
+    options.key,
+    { presentation, initiallyOpen, waitForSheet: true },
+    (surface, isDefaultOpen) =>
+      surface === "sheet"
+        ? ChoiceDrawer(h, {
+            key: options.key,
+            onEmit: (event) =>
+              typeof options.onEmit === "function"
+                ? options.onEmit(event)
+                : options.onEmit?.ChangedOpen?.(event),
+            view: (drawer) =>
+              multiSelector(
+                h,
+                { ...options, isDefaultOpen: false },
+                false,
+                drawer,
+              ),
+          })
+        : multiSelector(h, { ...options, isDefaultOpen }, true),
+  );
 };
