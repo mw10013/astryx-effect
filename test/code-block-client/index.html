@@ -9,6 +9,7 @@
     <script type="module">
       import "@astryxdesign/core/reset.css";
       import "@astryxdesign/core/astryx.css";
+      import { createCodeLanguage } from "@astryxdesign/core/CodeBlock";
       import * as Effect from "effect/Effect";
       import * as Layer from "effect/Layer";
       import * as Schema from "effect/Schema";
@@ -62,6 +63,12 @@
             }),
           ),
       });
+      const custom = createCodeLanguage({
+        name: "custom",
+        identifiers: ["custom"],
+        fileExtensions: [],
+        tokenize: () => [{ type: "word.special", start: 0, end: 5 }],
+      });
       const Ranges = Html.component({
         name: "CodeBlockRangesFixture",
         model: Schema.Literals(["first", "second", "removed"]),
@@ -76,7 +83,10 @@
             model !== "removed" &&
               CodeBlock(h, {
                 code: model === "first" ? "const alpha = 1;" : "let alpha = 1;",
-                language: "typescript",
+                language:
+                  location.search === "?custom-ranges" && model === "first"
+                    ? custom
+                    : "typescript",
                 highlightMode: "ranges",
               })
                 .attr("data-demo", "first")
@@ -119,7 +129,7 @@
         ).pipe(Layer.launch, Effect.runFork);
       } else {
         mount(
-          location.search === "?ranges"
+          ["?ranges", "?custom-ranges"].includes(location.search)
             ? Ranges
             : location.search === "?copy"
               ? CodeBlockCopy

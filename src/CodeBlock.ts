@@ -636,18 +636,18 @@ const prefersRanges = (
       )));
 
 const drawFallbackTokens = (
-  raw: HTMLElement,
+  node: Text,
   tokens: readonly Token[],
-  fallbacks: Map<HTMLElement, HTMLElement>,
+  fallbacks: Map<Text, HTMLElement>,
 ) => {
-  const text = raw.textContent ?? "";
-  const overlay = raw.ownerDocument.createElement("span");
+  const text = node.data;
+  const overlay = node.ownerDocument.createElement("span");
   let cursor = 0;
   for (const token of tokens) {
     const end = Math.min(token.end, text.length);
     if (token.start < cursor || token.start >= end) continue;
     overlay.append(text.slice(cursor, token.start));
-    const span = raw.ownerDocument.createElement("span");
+    const span = node.ownerDocument.createElement("span");
     span.className = [
       `astryx-token-${token.type}`,
       `xds-token-${token.type}`,
@@ -659,9 +659,24 @@ const drawFallbackTokens = (
   }
   if (cursor === 0) return;
   overlay.append(text.slice(cursor));
-  raw.after(overlay);
-  raw.hidden = true;
-  fallbacks.set(raw, overlay);
+  node.after(overlay);
+  node.data = "";
+  fallbacks.set(node, overlay);
+};
+
+const addTokenStyle = (
+  document: Document,
+  styles: HTMLStyleElement | undefined,
+  name: string,
+  type: string,
+) => {
+  const style = styles ?? document.createElement("style");
+  if (styles === undefined) document.head.append(style);
+  const color = CSS.escape(`--color-syntax-${type}`);
+  style.sheet?.insertRule(
+    `@layer astryx-base { .astryx-code-block code::highlight(${CSS.escape(name)}) { color: var(${color}, currentColor); } }`,
+  );
+  return style;
 };
 
 const ApplyTokenRanges = Mount.make(
@@ -684,16 +699,18 @@ const ApplyTokenRanges = Mount.make(
               const registry = prefersRanges(mode, view)
                 ? view.CSS.highlights
                 : undefined;
-              const fallbacks = new Map<HTMLElement, HTMLElement>();
+              const fallbacks = new Map<Text, HTMLElement>();
+              let customStyles: HTMLStyleElement | undefined;
               const groups = new Map<
                 string,
                 { readonly highlight: Highlight; readonly ranges: Range[] }
               >();
               yield* Effect.addFinalizer(() =>
                 Effect.sync(() => {
-                  for (const [raw, overlay] of fallbacks) {
+                  customStyles?.remove();
+                  for (const [node, overlay] of fallbacks) {
+                    if (node.data === "") node.data = overlay.textContent ?? "";
                     overlay.remove();
-                    raw.hidden = false;
                   }
                   for (const [name, { highlight, ranges }] of groups) {
                     for (const range of ranges) highlight.delete(range);
@@ -722,23 +739,26 @@ const ApplyTokenRanges = Mount.make(
                 if (index > 0 && index % 100 === 0) yield* frame;
                 const line = lines[index];
                 if (line === undefined) continue;
-                if (registry === undefined) {
-                  drawFallbackTokens(line, tokens[index] ?? [], fallbacks);
-                  continue;
-                }
                 const text = line.firstChild;
                 if (!(text instanceof view.Text)) continue;
+                if (registry === undefined) {
+                  drawFallbackTokens(text, tokens[index] ?? [], fallbacks);
+                  continue;
+                }
                 for (const token of tokens[index] ?? []) {
                   const end = Math.min(token.end, text.length);
-                  if (
-                    !isTokenType(token.type) ||
-                    token.start < 0 ||
-                    token.start >= end
-                  )
-                    continue;
+                  if (token.start < 0 || token.start >= end) continue;
                   const name = `astryx-code-${token.type}`;
                   let group = groups.get(name);
                   if (group === undefined) {
+                    if (!isTokenType(token.type)) {
+                      customStyles = addTokenStyle(
+                        code.ownerDocument,
+                        customStyles,
+                        name,
+                        token.type,
+                      );
+                    }
                     const highlight =
                       registry.get(name) ?? new view.Highlight();
                     registry.set(name, highlight);

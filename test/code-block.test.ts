@@ -63,6 +63,23 @@ it("hydrates from spans and updates only its own ranges while other code stays h
   await keywords(["return"]);
 }, 60_000);
 
+it("colors custom ranges and releases their rules on source change", async () => {
+  const page = await newPage();
+  await page.goto("/?custom-ranges");
+  const name = "astryx-code-word.special";
+  await page.waitForFunction((name) => CSS.highlights.has(name), name);
+  const code = page.locator('[data-demo="first"] code');
+  const color = () =>
+    code.evaluate((node, name) => {
+      node.style.setProperty("--color-syntax-word.special", "rgb(4, 5, 6)");
+      return getComputedStyle(node, `::highlight(${CSS.escape(name)})`).color;
+    }, name);
+  assert.equal(await color(), "rgb(4, 5, 6)");
+  await page.getByRole("button", { name: "Change source" }).click();
+  await page.waitForFunction((name) => !CSS.highlights.has(name), name);
+  assert.notEqual(await color(), "rgb(4, 5, 6)");
+}, 60_000);
+
 it("falls back to token spans if Custom Highlight is unavailable", async () => {
   const page = await newPage();
   await page.addInitScript(() => {
@@ -79,8 +96,11 @@ it("uses span highlighting in an iframe without its own Highlight constructor", 
   const frame = page.frameLocator("iframe");
   const token = frame.locator('[data-demo="first"] .astryx-token-keyword');
   await token.getByText("const", { exact: true }).waitFor();
+  const code = frame.locator('[data-demo="first"] code');
+  assert.equal(await code.textContent(), "const alpha = 1;");
   await frame.getByRole("button", { name: "Change source" }).click();
   await token.getByText("let", { exact: true }).waitFor();
+  assert.equal(await code.textContent(), "let alpha = 1;");
   assert.equal(await token.count(), 1);
 }, 60_000);
 
