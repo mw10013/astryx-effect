@@ -36,7 +36,7 @@ it("opens the palette from the View menu, and returns focus to View when it clos
     await page.keyboard.press("Escape");
     await palette.waitFor({ state: "detached" });
     await page.waitForTimeout(200);
-    assert.strictEqual(await focused(), "View", await focused());
+    assert.strictEqual(await focused(), "View");
   }
 }, 60_000);
 
