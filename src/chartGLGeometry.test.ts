@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 
+import { chartGeometry } from "./Chart.ts";
 import {
   packVertices,
   streamSamples,
@@ -16,6 +17,86 @@ import {
 } from "./chartMarks.ts";
 
 describe("WebGL mark geometry", () => {
+  it("reuses each chart's geometry across shared and equivalent input arrays", () => {
+    const data = [
+      { x: 0, load: 10 },
+      { x: 1, load: 20 },
+    ];
+    const series = [dotGLInteractive("load")];
+    const props = { data, series, xKey: "x" };
+    const left = {};
+    const right = {};
+    const measurement = {
+      width: 320,
+      metrics: { fontSize: 12, lineHeight: 16 },
+      leftAxisWidth: null,
+    };
+    const wide = { ...measurement, width: 800 };
+    const narrowGeometry = chartGeometry(left, props, measurement);
+    const wideGeometry = chartGeometry(right, props, wide);
+    assert.isAbove(wideGeometry.plot.plotWidth, narrowGeometry.plot.plotWidth);
+    assert.strictEqual(chartGeometry(left, props, measurement), narrowGeometry);
+    assert.strictEqual(chartGeometry(right, props, wide), wideGeometry);
+    assert.strictEqual(
+      chartGeometry(
+        left,
+        {
+          ...props,
+          data: data.map((row) => ({ ...row })),
+          series: [dotGLInteractive("load")],
+        },
+        measurement,
+      ),
+      narrowGeometry,
+    );
+    assert.notStrictEqual(
+      chartGeometry(
+        left,
+        {
+          ...props,
+          data: [
+            { x: 0, load: 30 },
+            { x: 1, load: 20 },
+          ],
+        },
+        measurement,
+      ),
+      narrowGeometry,
+    );
+  });
+
+  it("rebuilds axis label plans when equivalent axis objects are replaced", () => {
+    const key = {};
+    const props = {
+      data: [{ region: "North America", load: 10 }],
+      series: [line("load")],
+      xKey: "region",
+    };
+    const axis = { position: "bottom" } as const;
+    const measurement = {
+      width: 320,
+      metrics: { fontSize: 12, lineHeight: 16 },
+      leftAxisWidth: null,
+    };
+    const original = chartGeometry(
+      key,
+      { ...props, axes: [axis] },
+      measurement,
+    );
+    assert.isTrue(original.plot.labelPlans.has(axis));
+    assert.strictEqual(
+      chartGeometry(key, { ...props, axes: [axis] }, measurement),
+      original,
+    );
+    const replacement = { ...axis };
+    const updated = chartGeometry(
+      key,
+      { ...props, axes: [replacement] },
+      measurement,
+    );
+    assert.isTrue(updated.plot.labelPlans.has(replacement));
+  });
+
   it("tiles numeric category keys beneath their band centers", () => {
     const plot = layout(
       {
