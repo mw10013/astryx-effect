@@ -1,6 +1,7 @@
 import { assert, it } from "@effect/vitest";
 
 import { clientPages } from "./browser.ts";
+import { touchOf } from "./touch.ts";
 
 const newPage = clientPages("segmented-control");
 
@@ -66,4 +67,95 @@ it("keeps the lens aligned after an ancestor finishes scaling", async () => {
   });
   const lens = page.locator('[role="radiogroup"] > span[aria-hidden]');
   assert.deepStrictEqual(await lens.boundingBox(), await month.boundingBox());
+}, 20_000);
+
+it("drags the lens without picking until release and rejects unavailable targets", async () => {
+  const page = await newPage({ reducedMotion: "reduce" });
+  await page.goto("/?fill");
+  const day = page.getByRole("radio", { name: "Day" });
+  const lens = page.locator('[role="radiogroup"] > span[aria-hidden]');
+  await lens.waitFor();
+  for (const name of ["Week", "Year", "Last month"]) {
+    const target = page.getByRole("radio", { name });
+    await day.hover();
+    await page.mouse.down();
+    await target.hover();
+    assert.deepStrictEqual(
+      await lens.boundingBox(),
+      await target.boundingBox(),
+    );
+    assert.equal(await day.getAttribute("aria-checked"), "true");
+    await page.mouse.up();
+    if (name !== "Last month") {
+      assert.deepStrictEqual(await lens.boundingBox(), await day.boundingBox());
+      assert.equal(await day.getAttribute("aria-checked"), "true");
+    }
+  }
+  await page
+    .locator("[aria-checked=true]:focus")
+    .filter({ hasText: "Last month" })
+    .waitFor();
+  await page.keyboard.press("ArrowLeft");
+  await page.getByRole("radio", { name: "Day", checked: true }).waitFor();
+}, 20_000);
+
+it("cancels a touch drag, leaves vertical scroll to the page and picks on lift", async () => {
+  const page = await newPage({ hasTouch: true, reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.addStyleTag({
+    content: "body { padding-top: 250px; height: 200vh }",
+  });
+  const touch = await touchOf(page);
+  const center = (name: string) =>
+    page.getByRole("radio", { name }).evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      return [box.left + box.width / 2, box.top + box.height / 2] as const;
+    });
+  const day = await center("Day");
+  const month = await center("Last month");
+  const lens = page.locator('[role="radiogroup"] > span[aria-hidden]');
+  await touch.down(day);
+  await touch.move(day, month);
+  await touch.cancel();
+  assert.deepStrictEqual(
+    await lens.boundingBox(),
+    await page.getByRole("radio", { name: "Day" }).boundingBox(),
+  );
+  await touch.drag(day, month);
+  await page
+    .getByRole("radio", { name: "Last month", checked: true })
+    .waitFor();
+  const from = await center("Last month");
+  await touch.drag(from, [from[0], from[1] - 150]);
+  assert.isTrue(await page.evaluate(() => scrollY > 0));
+}, 20_000);
+
+for (const state of ["disabled", "readonly"]) {
+  it(`leaves the lens in place in a ${state} group`, async () => {
+    const page = await newPage({ reducedMotion: "reduce" });
+    await page.goto(`/?${state}`);
+    const day = page.getByRole("radio", { name: "Day" });
+    const lens = page.locator('[role="radiogroup"] > span[aria-hidden]');
+    await day.hover();
+    await page.mouse.down();
+    await page.getByRole("radio", { name: "Last month" }).hover();
+    assert.deepStrictEqual(await lens.boundingBox(), await day.boundingBox());
+    await page.mouse.up();
+    assert.equal(await day.getAttribute("aria-checked"), "true");
+  }, 20_000);
+}
+
+it("drags from a replacement radio at the same selected index", async () => {
+  const page = await newPage({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Replace" }).click();
+  const today = page.getByRole("radio", { name: "Today" });
+  const month = page.getByRole("radio", { name: "Last month" });
+  await today.hover();
+  await page.mouse.down();
+  await month.hover();
+  await page.mouse.up();
+  await page.getByRole("radio", { name: "Last month", checked: true }).waitFor({
+    timeout: 3000,
+  });
 }, 20_000);

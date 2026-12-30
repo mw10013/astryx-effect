@@ -38,7 +38,7 @@ interface PanOptions {
 interface PanHandlers {
   /** A pointer is down that may become a drag. */
   readonly onPress?: (() => void) | undefined;
-  readonly onStart: (direction: Point) => "take" | "leave";
+  readonly onStart: (direction: Point, from: Point) => "take" | "leave";
   /** How far it went since it was claimed. */
   readonly onMove: (moved: Point) => void;
   readonly onEnd: (release: {
@@ -243,7 +243,7 @@ export const followPan = (
       (event.pointerType === "mouse" ||
         !hasScrollerFor(direction, press.target, node)) &&
       claimPointer(press.id, listening) &&
-      handlers.onStart(direction) === "take";
+      handlers.onStart(direction, press.from) === "take";
     if (!isTaken) {
       cancel();
       return;
