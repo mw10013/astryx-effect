@@ -1,0 +1,60 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Code block disclosure</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+
+      import { CodeBlock } from "#astryx-effect/CodeBlock.ts";
+
+      import { mount } from "../mount.ts";
+
+      const Fixture = Html.component({
+        name: "CodeBlockFixture",
+        model: Schema.Void,
+        message: Schema.Never,
+      }).make({
+        init: () => undefined,
+        update: ($) => $.model,
+        view: (h) =>
+          h.div.children(
+            CodeBlock(h, {
+              key: "release-log",
+              title: "Release log",
+              language: "typescript",
+              hasLanguageLabel: false,
+              code: Array.from(
+                { length: 110 },
+                (_, index) =>
+                  `const release${index + 1} = "${index === 109 ? "Published ".repeat(90) : "Published"}";`,
+              ).join("\n"),
+              isCollapsible: true,
+              hasLineNumbers: true,
+              maxHeight: 128,
+              width: "400px",
+            }),
+            CodeBlock(h, {
+              title: "Summary",
+              code: "Preview published",
+              isCollapsible: true,
+            }),
+            CodeBlock(h, {
+              key: "second-release-log",
+              title: "Release log",
+              code: "Preview published",
+              isCollapsible: true,
+              collapsibleThreshold: 1,
+            }),
+          ),
+      });
+      mount(Fixture);
+    </script>
+  </body>
+</html>

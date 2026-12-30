@@ -58,6 +58,15 @@ const codeBlock = (props: Partial<CodeBlockProps> = {}): Node => ({
 const WIDE = 560;
 
 export const cases: readonly Case[] = [
+  {
+    id: "codeblock-disclosure-open",
+    width: WIDE,
+    node: codeBlock({
+      title: "double.ts",
+      isCollapsible: true,
+      collapsibleThreshold: 1,
+    }),
+  },
   { id: "codeblock-typescript", width: WIDE, node: codeBlock() },
   {
     id: "codeblock-plaintext",

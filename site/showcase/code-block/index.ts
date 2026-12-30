@@ -6,6 +6,11 @@ export const showcase: ShowcasePage = {
     "Read-only code with syntax highlighting, an optional header, line numbers and Copy.",
   examples: [
     {
+      id: "collapse",
+      title: "Collapsible block",
+      file: "CodeBlockCollapse",
+    },
+    {
       id: "copy",
       title: "Title and Copy",
       description:
