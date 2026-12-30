@@ -12,7 +12,8 @@ import { read } from "#scripts/lib/parity-facts/read.ts";
 import { capture } from "#scripts/lib/parity-facts/snapshot.ts";
 import { Failure, judge, Outcome } from "#scripts/lib/parity-verdict.ts";
 
-import { HARMLESS, type Pair, PLANTED } from "./parity-facts/fixtures.ts";
+import { HARMLESS, type Pair } from "./parity-facts/fixtures.ts";
+import { PLANTED } from "./parity-facts/planted.ts";
 
 interface Tab {
   readonly page: Page;
