@@ -357,8 +357,18 @@ describe("Filtered jobs", () => {
   }, 60_000);
 
   it("keeps a filter in place while it is used, on a bar with no room to spare", async () => {
-    const page = await open(1280);
-    await page.getByRole("button", { name: /Quote filter/u }).click();
+    // The width where the Quote filter folds away moves with the platform's
+    // fonts.
+    let width = 1200;
+    const page = await open(width);
+    const quote = page.getByRole("button", { name: /Quote filter/u });
+    assert.strictEqual(await quote.count(), 0, "starts folded");
+    while ((await quote.count()) === 0 && width < 1440) {
+      width += 4;
+      await page.setViewportSize({ width, height: 900 });
+      await page.waitForTimeout(100);
+    }
+    await quote.click();
     const thumb = page.getByRole("slider").first();
     await thumb.focus();
     await page.keyboard.press("ArrowRight");
