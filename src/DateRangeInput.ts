@@ -648,9 +648,15 @@ export const DateRangeInput = <M>(
                                 ).children(preset.label);
                               }),
                             ),
-                        drawCalendar(h, field.calendar, {
-                          xstyle: presets.length > 0 && styles.calendarPane,
-                        }),
+                        drawCalendar(
+                          h,
+                          field.calendar,
+                          { xstyle: presets.length > 0 && styles.calendarPane },
+                          // Presets come first, and read-only turns them off.
+                          presets.length > 0 && props.readOnly !== true
+                            ? undefined
+                            : field.initialFocus,
+                        ),
                       ),
                     ),
                   ),

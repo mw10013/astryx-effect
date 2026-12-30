@@ -23,3 +23,8 @@ minimumReleaseAgeExclude:
   - "@astryxdesign/cli@0.7.35"
   - "@astryxdesign/core@0.7.35"
   - "@astryxdesign/theme-neutral@0.7.35"
+  - "@effect/platform-node-shared@4.2.3"
+  - "@effect/platform-node@4.2.3"
+  - "@effect/ui-devtools@4.2.3"
+  - "@effect/vitest@4.2.3"
+  - effect@4.2.3

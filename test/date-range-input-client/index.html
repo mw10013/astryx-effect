@@ -27,6 +27,8 @@
       const query = new URLSearchParams(location.search);
       const weekdaysOnly = query.has("weekdays");
 
+      const boundedMax = query.get("bounded-max");
+
       const newYork = (iso) =>
         DateTime.makeZonedUnsafe(iso, { timeZone: "America/New_York" });
       const ZONED = {
@@ -44,9 +46,10 @@
         message: DateRangeInputsMessage,
       }).make({
         init: () => ({
-          range: weekdaysOnly
-            ? null
-            : { start: day("2025-08-05"), end: day("2025-08-07") },
+          range:
+            weekdaysOnly || boundedMax
+              ? null
+              : { start: day("2025-08-05"), end: day("2025-08-07") },
         }),
         update: {
           PickedRange: ($, { range }) => $.evolve({ range: () => range }),
@@ -56,21 +59,28 @@
             DateRangeInput(h, {
               label: "Trip dates",
               width: 280,
-              presets: [
-                {
-                  label: "Last 7 days",
-                  getRange: () => ({
-                    start: day("2025-06-14"),
-                    end: day("2025-06-20"),
-                  }),
-                },
-              ],
+              presets: boundedMax
+                ? undefined
+                : [
+                    {
+                      label: "Last 7 days",
+                      getRange: () => ({
+                        start: day("2025-06-14"),
+                        end: day("2025-06-20"),
+                      }),
+                    },
+                  ],
               ...(weekdaysOnly && { dateConstraints: [isWeekday] }),
               props: {
                 value: query.has("zoned") ? ZONED : model.range,
                 readOnly: query.has("readonly"),
                 today: day(weekdaysOnly ? "2025-05-20" : "2025-06-20"),
                 ...(weekdaysOnly && { min: day("2025-06-01") }),
+                ...(boundedMax && {
+                  min: day("2025-06-01"),
+                  max: day(boundedMax),
+                  months: 1,
+                }),
               },
               onEmit: {
                 Picked: ({ range }) =>

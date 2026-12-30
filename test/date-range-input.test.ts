@@ -58,6 +58,21 @@ describe("DateRangeInput", () => {
     await dialog.waitFor({ state: "hidden", timeout: 2000 });
   }, 60_000);
 
+  it("opens on a control that works while Previous month is at `min`", async () => {
+    for (const [max, control] of [
+      ["2025-06-30", "Friday, June 20, 2025"],
+      ["2025-07-31", "Next month"],
+    ] as const) {
+      const { field, focusOn } = await open(`?bounded-max=${max}`);
+      await field.press("Enter");
+      await focusOn(control);
+    }
+    // Read-only turns the presets off, so none of them comes first.
+    const { field, focusOn } = await open("?weekdays&readonly");
+    await field.press("Enter");
+    await focusOn("Next month");
+  }, 60_000);
+
   it("moves focus to the field's button when the keyboard clears it", async () => {
     const { clear, focusOn } = await open();
     await clear.press("Enter");

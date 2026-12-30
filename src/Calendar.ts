@@ -34,6 +34,7 @@ import * as SchemaGetter from "effect/SchemaGetter";
 import type * as Html from "effect/ui/html/Html";
 import * as KitCalendar from "effect/ui/kit/Calendar";
 import * as KitRangeCalendar from "effect/ui/kit/RangeCalendar";
+import type * as View from "effect/ui/View";
 
 import { Button } from "./Button.ts";
 import { Icon } from "./Icon.ts";
@@ -444,17 +445,29 @@ export const drawCalendar = <M>(
   h: Html.H<M>,
   calendar: CalendarGridParts<M>,
   look: Omit<CalendarLookProps, "dateConstraints"> = {},
+  /**
+   * A popup's `initialFocus` part. The popup opens on its first Tab stop, and
+   * at `min` the kit's `previous` stays one, so this marks `next` then, or else
+   * the tab day.
+   */
+  initialFocus?: View.Part<string, []>,
 ) => {
   const { anchor } = calendar;
   const isPreviewing = anchor !== undefined && anchor !== null;
   const hasOutsideDays = look.hasOutsideDays !== false;
   const hasWeekNumbers = look.hasWeekNumbers === true;
-  const navButton = (
-    part: CalendarGridParts<M>["previous"],
-    nav: "prev" | "next",
-  ) => {
-    const element = part(elementOf(h, "button"));
-    return Button(h, {
+  const previous = calendar.previous(elementOf(h, "button"));
+  const next = calendar.next(elementOf(h, "button"));
+  const isAtBound = (element: typeof previous) =>
+    element.elementAttrs["aria-disabled"] === "true";
+  const opening =
+    initialFocus !== undefined && isAtBound(previous)
+      ? initialFocus
+      : undefined;
+  const nextFocus = isAtBound(next) ? undefined : opening;
+  const dayFocus = isAtBound(next) ? opening : undefined;
+  const navButton = (element: typeof previous, nav: "prev" | "next") =>
+    Button(h, {
       label: nav === "prev" ? "Previous month" : "Next month",
       variant: "ghost",
       isIconOnly: true,
@@ -470,7 +483,6 @@ export const drawCalendar = <M>(
       ),
       element: withThemeProps(element, "calendar-nav", { nav }),
     });
-  };
   const month = (parts: CalendarGridParts<M>["months"][number]) => {
     const weeks = [...parts.weeks];
     while (look.hasVariableRowCount !== true && weeks.length < ROWS) {
@@ -517,7 +529,10 @@ export const drawCalendar = <M>(
             ),
             [dayCellStyles.band, isPreviewing && dayCellStyles.bandPreview],
           ),
-        day
+        (
+          (day.elementAttrs.tabindex === "0" ? dayFocus?.(day) : undefined) ??
+          day
+        )
           // The theme matches these values, where the kit's are empty.
           .attrs({
             ...(isEnd && { "data-selected": "selected" }),
@@ -598,11 +613,11 @@ export const drawCalendar = <M>(
     [calendarStyles.calendar, look.xstyle],
   ).children(
     withStyleX(elementOf(h, "div"), calendarStyles.header).children(
-      navButton(calendar.previous, "prev"),
+      navButton(previous, "prev"),
       withStyleX(elementOf(h, "span"), calendarStyles.monthYearLabel)
         .attr("aria-hidden", "true")
         .children(calendar.months.map((parts) => parts.title).join(" – ")),
-      navButton(calendar.next, "next"),
+      navButton(nextFocus?.(next) ?? next, "next"),
     ),
     withStyleX(elementOf(h, "div"), calendarStyles.monthsContainer).children(
       ...calendar.months.map(month),
