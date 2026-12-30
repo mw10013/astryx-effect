@@ -274,6 +274,8 @@ const iconSizeStyles = stylex.create({
   lg: { width: "18px", height: "18px" },
 });
 
+const layoutPixel = (value: number) => Math.round(value * 64) / 64;
+
 const placeLens = (lens: HTMLSpanElement) => {
   const track = lens.parentElement;
   const selected = track?.querySelector(
@@ -282,10 +284,16 @@ const placeLens = (lens: HTMLSpanElement) => {
   if (!track || !selected) return;
   const origin = track.getBoundingClientRect();
   const box = selected.getBoundingClientRect();
-  lens.style.left = `${String(box.left - origin.left - track.clientLeft)}px`;
-  lens.style.top = `${String(box.top - origin.top - track.clientTop)}px`;
-  lens.style.width = `${String(box.width)}px`;
-  lens.style.height = `${String(box.height)}px`;
+  if (!box.width || !box.height) return;
+  const style = getComputedStyle(selected);
+  const width = layoutPixel(Number.parseFloat(style.width));
+  const height = layoutPixel(Number.parseFloat(style.height));
+  const left = ((box.left - origin.left) * width) / box.width;
+  const top = ((box.top - origin.top) * height) / box.height;
+  lens.style.left = `${String(layoutPixel(left) - track.clientLeft)}px`;
+  lens.style.top = `${String(layoutPixel(top) - track.clientTop)}px`;
+  lens.style.width = `${String(width)}px`;
+  lens.style.height = `${String(height)}px`;
 };
 
 // In hug layout a sibling changing width also moves the selected radio.

@@ -47,3 +47,23 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
     assert.equal(await month.getAttribute("aria-checked"), "true");
   }, 20_000);
 }
+
+it("keeps the lens aligned after an ancestor finishes scaling", async () => {
+  const page = await newPage({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const ancestor = page.locator("#mounted");
+  await ancestor.evaluate((node) => {
+    node.style.transform = "scale(0.8, 0.9)";
+  });
+  const month = page.getByRole("radio", { name: "Last month" });
+  await month.click();
+  await page
+    .locator('[aria-checked="true"]')
+    .filter({ hasText: "Last month" })
+    .waitFor();
+  await ancestor.evaluate((node) => {
+    node.style.transform = "";
+  });
+  const lens = page.locator('[role="radiogroup"] > span[aria-hidden]');
+  assert.deepStrictEqual(await lens.boundingBox(), await month.boundingBox());
+}, 20_000);
