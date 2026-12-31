@@ -25,12 +25,12 @@
  * is named by the row's label and described by its description, as Astryx's
  * is.
  *
- * Left out: `aria-label` on an item, whose label is text; the touch hit band
- * and the press controller's paint (the `:active` fill stays); the
+ * Left out: `aria-label` on an item, whose label is text; the
  * disabled message's tooltip, which is a `title` on the group
  * instead.
  */
 
+import { touchHitAreaStyles } from "@astryxdesign/core/internal/touchHitArea.stylex";
 import {
   borderVars,
   colorVars,
@@ -47,6 +47,7 @@ import type * as Field from "effect/ui/kit/Field";
 import * as RadioGroup from "effect/ui/kit/RadioGroup";
 import type * as View from "effect/ui/View";
 
+import { ChoicePress, choiceStyles } from "./choiceTouch.ts";
 import {
   type FieldLookProps,
   resolveOptionality,
@@ -97,14 +98,12 @@ const rowStyles = stylex.create({
     minWidth: 0,
     backgroundColor: "transparent",
   },
-  // Astryx's `rowPressPaintStyles.radioRow`, for a mouse press: the press
-  // controller that paints a touch press is not ported.
   press: {
     "--_radio-row-press": {
       default: null,
       ":active": {
         default: colorVars["--color-overlay-pressed"],
-        [COARSE]: "transparent",
+        [COARSE]: "var(--choice-press)",
       },
     },
   },
@@ -123,7 +122,8 @@ const rowStyles = stylex.create({
       inset: 0,
       borderRadius: "50%",
       pointerEvents: "none",
-      backgroundColor: "var(--_radio-row-press, transparent)",
+      backgroundColor:
+        "var(--_radio-row-press, var(--choice-press, transparent))",
     },
   },
 });
@@ -437,6 +437,9 @@ export const makeRadioList = <V extends string>(options: {
               [
                 groupStyles.radiogroup,
                 orientation === "vertical"
+                  ? touchHitAreaStyles.blockGroupSpacing2
+                  : touchHitAreaStyles.inlineGroupSpacing5,
+                orientation === "vertical"
                   ? groupStyles.vertical
                   : groupStyles.horizontal,
                 props.controlXstyle,
@@ -523,10 +526,23 @@ export const makeRadioList = <V extends string>(options: {
                       !isItemDisabled && indicatorScope,
                       rowStyles.root,
                       !isItemDisabled && rowStyles.press,
+                      !isItemDisabled && choiceStyles.row,
+                      touchHitAreaStyles.room,
+                      touchHitAreaStyles.member,
                     ],
                   )
                     .attr("aria-disabled", isItemDisabled ? "true" : undefined)
                     .children(
+                      !isItemDisabled &&
+                        !props.props.readOnly &&
+                        !item.readOnly &&
+                        withStyleX(elementOf(h, "label"), [
+                          choiceStyles.band,
+                          touchHitAreaStyles.band,
+                        ])
+                          .attr("aria-hidden", "true")
+                          .attr("for", id)
+                          .onMount(ChoicePress()),
                       withStyleX(elementOf(h, "span"), [
                         itemStyles.startContent,
                         isFirstLine && itemStyles.firstLineSlot,

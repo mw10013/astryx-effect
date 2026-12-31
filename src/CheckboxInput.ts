@@ -8,11 +8,11 @@
  * The behavior is the kit's, as `effect/ui/kit/Checkbox` and
  * `effect/ui/kit/Field` document it.
  *
- * Left out: the touch presentation (the hit band, the press paint, the
- * long-press hold); the disabled message's tooltip, which is a `title` on
- * the row instead.
+ * Left out: the long-press hold; the disabled message's tooltip, which is
+ * a `title` on the row instead.
  */
 
+import { touchHitAreaStyles } from "@astryxdesign/core/internal/touchHitArea.stylex";
 import {
   borderVars,
   colorVars,
@@ -29,6 +29,7 @@ import * as Checkbox from "effect/ui/kit/Checkbox";
 import * as Field from "effect/ui/kit/Field";
 import type * as View from "effect/ui/View";
 
+import { ChoicePress, choiceStyles } from "./choiceTouch.ts";
 import {
   fieldLabel,
   type FieldLookStatusType,
@@ -57,6 +58,7 @@ const COARSE = "@media (pointer: coarse)";
 // Copied from Astryx 0.7.35 `CheckboxInput/CheckboxInput.tsx`.
 const styles = stylex.create({
   container: {
+    position: { default: null, [COARSE]: "relative" },
     display: "flex",
     alignItems: "center",
     gap: `var(--_checkbox-input-gap, ${spacingVars["--spacing-2"]})`,
@@ -72,8 +74,6 @@ const styles = stylex.create({
     flexShrink: 0,
     isolation: "isolate",
   },
-  // Astryx's press layer over the box, with only its `:active` fill: the
-  // press controller that paints a touch press is not ported.
   indicatorPressOverlay: {
     "::after": {
       content: '""',
@@ -82,10 +82,10 @@ const styles = stylex.create({
       borderRadius: radiusVars["--radius-inner"],
       pointerEvents: "none",
       backgroundColor: {
-        default: "transparent",
+        default: "var(--choice-press, transparent)",
         [stylex.when.ancestor(":active", indicatorScope)]: {
           default: colorVars["--color-overlay-pressed"],
-          [COARSE]: "transparent",
+          [COARSE]: "var(--choice-press, transparent)",
         },
       },
     },
@@ -481,11 +481,22 @@ export const CheckboxInput = <M>(
           ).children(
             withStyleX(elementOf(h, "div"), [
               styles.container,
+              !isDisabled && choiceStyles.row,
               props.isLabelHidden === true && styles.containerLabelHidden,
               !isDisabled && indicatorScope,
             ])
               .attr("title", isDisabled ? props.disabledMessage : undefined)
               .children(
+                !isDisabled &&
+                  !checkbox.readOnly &&
+                  !props.isLabelHidden &&
+                  withStyleX(field.label(h.label), [
+                    choiceStyles.band,
+                    touchHitAreaStyles.layer,
+                  ])
+                    .attr("aria-hidden", "true")
+                    .attr("data-choice-band", "")
+                    .onMount(ChoicePress()),
                 checkboxBox(
                   h,
                   checkbox,

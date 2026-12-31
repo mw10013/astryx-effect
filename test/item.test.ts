@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 
 import { clientPages } from "./browser.ts";
+import { touchOf } from "./touch.ts";
 
 const newPage = clientPages("item");
 
@@ -92,4 +93,30 @@ it("activates single controls from descriptions without changing their names", a
   assert.isTrue(
     await page.getByRole("switch", { name: "Alerts", exact: true }).isChecked(),
   );
+}, 60_000);
+
+it("keeps touch feedback on the checkbox row or its own action", async () => {
+  const page = await newPage({ hasTouch: true });
+  await page.goto("/");
+  const touch = await touchOf(page);
+  const sms = page.getByRole("checkbox", { name: "SMS" });
+  const row = page.getByRole("listitem").filter({ has: sms });
+  const manage = page.getByRole("button", { name: "Manage" });
+  const pager = page.getByRole("checkbox", { name: "Pager" });
+  for (const target of [manage, pager, sms]) {
+    await target.scrollIntoViewIfNeeded();
+    const rect = await target.boundingBox();
+    assert.isNotNull(rect);
+    await touch.down([rect.x + rect.width / 2, rect.y + rect.height / 2]);
+    await page.waitForTimeout(200);
+    const pressed = page.locator('[data-astryx-press="on"]');
+    assert.strictEqual(await pressed.count(), target === pager ? 0 : 1);
+    if (target !== pager)
+      assert.strictEqual(
+        await (target === sms ? row : manage).getAttribute("data-astryx-press"),
+        "on",
+      );
+    await touch.up();
+    assert.strictEqual(await sms.isChecked(), target === sms);
+  }
 }, 60_000);

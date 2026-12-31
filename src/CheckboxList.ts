@@ -11,12 +11,12 @@
  * with `parent` is the kit's parent checkbox, where Astryx takes a standalone
  * item's `isChecked` and `onCheck`.
  *
- * Left out: `aria-label` on an item, whose label names it; the touch press
- * paint and hit band; a required group's native validity, so `isRequired`
- * only marks the label; the disabled message's tooltip, which is a `title`
- * on the group instead.
+ * Left out: `aria-label` on an item, whose label names it; a required group's
+ * native validity, so `isRequired` only marks the label; the disabled
+ * message's tooltip, which is a `title` on the group instead.
  */
 
+import { touchHitAreaStyles } from "@astryxdesign/core/internal/touchHitArea.stylex";
 import {
   borderVars,
   colorVars,
@@ -32,6 +32,7 @@ import type * as Field from "effect/ui/kit/Field";
 import type * as View from "effect/ui/View";
 
 import { checkboxBox } from "./CheckboxInput.ts";
+import { ChoicePress, choiceStyles } from "./choiceTouch.ts";
 import {
   type FieldLookProps,
   type GroupFieldControl,
@@ -235,6 +236,11 @@ const listItem = <M, R>(
       const id = h.id(`checkbox-list-${list.key ?? ""}`, item.value);
       const labelId = `${id}-label`;
       const descriptionId = `${id}-description`;
+      const interactive = !checkbox.disabled && !checkbox.readOnly;
+      const label = withStyleX(elementOf(h, "label"), [
+        rowStyles.label,
+        interactive && touchHitAreaStyles.band,
+      ]);
       return withStyleX(
         withThemeProps(
           withThemeProps(
@@ -264,9 +270,12 @@ const listItem = <M, R>(
           hasDividers && rowStyles.withDivider,
           hasDividers && rowStyles.noRadius,
           isSelected && rowStyles.selected,
+          !checkbox.disabled && choiceStyles.row,
+          touchHitAreaStyles.room,
+          touchHitAreaStyles.member,
         ],
       ).children(
-        withStyleX(elementOf(h, "label"), rowStyles.label).children(
+        (interactive ? label.onMount(ChoicePress()) : label).children(
           withStyleX(elementOf(h, "span"), [
             itemStyles.startContent,
             isFirstLine && itemStyles.firstLineSlot,
@@ -369,7 +378,13 @@ export const CheckboxList = <M, R = never>(
                   density,
                   listStyle: "none",
                 }),
-                [listStyles.list, hasDividers && listStyles.withDividers],
+                [
+                  listStyles.list,
+                  hasDividers && listStyles.withDividers,
+                  hasDividers
+                    ? touchHitAreaStyles.blockGroup0
+                    : touchHitAreaStyles.blockGroupSpacing05,
+                ],
               )
                 .attr("role", "list")
                 .children(

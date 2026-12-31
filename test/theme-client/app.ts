@@ -141,6 +141,16 @@ export const App = Html.component({
         .on("click", Message.SetMode({ mode }))
         .children(mode);
     return h.main(
+      h.div.id("choices").children(
+        ...["Upper", "Lower"].map((label) =>
+          CheckboxInput(h, {
+            key: label,
+            label,
+            props: { checked: model.picked === label },
+            onEmit: () => Message.Picked({ value: label }),
+          }),
+        ),
+      ),
       values(h, "outside"),
       Icon(h, { icon: "close" }).attr("id", "close-outside"),
       setMode("system"),

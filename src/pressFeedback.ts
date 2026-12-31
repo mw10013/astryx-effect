@@ -103,7 +103,7 @@ export const makePressFeedback = (
     content: HTMLElement,
     control: HTMLElement,
     event: PointerEvent,
-  ) => Surface,
+  ) => Surface | undefined,
 ) =>
   Mount.make(name, {}, (content: HTMLElement) =>
     Effect.callback<never>(() => {
@@ -144,8 +144,9 @@ export const makePressFeedback = (
             !matchMedia("(pointer: coarse)").matches
           )
             return;
-          contact = event;
           current = surface(content, control, event);
+          if (!current) return;
+          contact = event;
           tracker.owner = { target: current.target, clear };
           suppressed = tracker.braking(current.target);
           if (insideScrollView(current.target))
