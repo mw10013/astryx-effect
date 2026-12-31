@@ -260,7 +260,7 @@ export const openCase = Effect.fn("ParityPage.openCase")(function* (
     const picture = yield* reach("capture", () =>
       page.screenshot({ fullPage: !isModal }),
     );
-    return { captured, picture, errors: [...errors] };
+    return { captured, picture, errors: errors.splice(0) };
   });
 
   if (theme === "light" && !folders?.includes("Chart")) {

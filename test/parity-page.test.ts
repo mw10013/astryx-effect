@@ -96,8 +96,8 @@ it.effect("repaints the focused control in light on the same page", () =>
       <div data-case="x" data-state='{"pseudo":"focus-visible","target":"Save"}'>
         <button>Save</button><input value="Draft">
       </div>
-      <script>document.documentElement.dataset.theme = "dark"</script>`);
-    const { captured } = yield* openCase(
+      <script>document.documentElement.dataset.theme = "dark"; console.error("dark only")</script>`);
+    const { captured, errors } = yield* openCase(
       tab,
       "effect",
       "neutral",
@@ -108,6 +108,7 @@ it.effect("repaints the focused control in light on the same page", () =>
       },
       "light",
     );
+    assert.deepStrictEqual(errors, []);
     assert.isFalse(captured.dark);
     assert.deepStrictEqual(
       captured.extras.flatMap(({ field }) => (field ? [field.text] : [])),
