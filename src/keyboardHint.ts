@@ -19,10 +19,10 @@ import { layerViewportInset } from "./layerViewportInset.stylex.ts";
 // Copied from Astryx 0.7.35 `hooks/anchoredHint.tsx`.
 const HINT_FADE_DURATION = "150ms";
 
-const hintStyles = stylex.create({
+export const hintStyles = stylex.create({
   anchor: { anchorName: "--keyboard-hint" },
+  passive: { positionAnchor: "--keyboard-hint", pointerEvents: "none" },
   hint: {
-    positionAnchor: "--keyboard-hint",
     position: "fixed",
     margin: 0,
     borderWidth: 0,
@@ -62,8 +62,6 @@ const hintStyles = stylex.create({
       `calc(${layerViewportInset.gutterInline})`,
       `calc(${layerViewportInset.gutterInlineFallback})`,
     ),
-
-    pointerEvents: "none",
   },
   extra: { display: "var(--_segment-vertical-key-display, contents)" },
   keys: {
@@ -162,7 +160,7 @@ export const keyboardHint = <M>(
   h: Html.H<M>,
   orientation: keyof typeof arrows | "both",
 ) =>
-  withStyleX(elementOf(h, "div"), hintStyles.hint)
+  withStyleX(elementOf(h, "div"), [hintStyles.hint, hintStyles.passive])
     .attr("popover", "manual")
     .attr("role", "none")
     .attr("aria-hidden", "true")

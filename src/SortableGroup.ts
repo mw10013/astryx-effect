@@ -33,6 +33,7 @@ import {
   announceInEnglish,
   nameOf,
   sortableFrame,
+  sortableHint,
   type SortableLookProps,
   sortablePreview,
   type SortableRow,
@@ -182,6 +183,7 @@ export const SortableGroup = <M, R = never, L = never>(
           layout(drawList),
           source &&
             sortablePreview(h, sortable, props, props, source.rows, moving?.id),
+          sortableHint(h, announcement),
           sortableStatus(
             h,
             sortable,

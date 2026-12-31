@@ -11,8 +11,9 @@
  * While a row is dragged, its copy follows the pointer. The copy leaves out a
  * slot that holds a component, since one view can't draw a component twice.
  *
- * Left out: the hint anchored to the handle and the rows' glide to their places
- * after a drop. The kit's `orientation`, since Astryx's list is vertical.
+ * The handle hint moves the landing line and Done drops the row.
+ * Escape cancels. The port omits the glide after a drop and the kit's
+ * `orientation`, since Astryx's list is vertical.
  */
 
 import type * as Types from "effect/Types";
@@ -89,7 +90,9 @@ export const SortableList = <M, R = never>(
           .list(listElement(h, sortableFrame(props, props), { isBoxed: true }))
           .attr("aria-label", label ?? props.label)
           .attr("aria-labelledby", labelledBy)
-          .children(sortableRows(h, sortable, props, props, rows)),
+          .children(
+            sortableRows(h, sortable, props, props, rows, announcement),
+          ),
         sortablePreview(h, sortable, props, props, rows, sortable.moving?.id),
         sortableStatus(
           h,
