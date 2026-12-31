@@ -21,21 +21,19 @@ export const loadingMessage = (h: object) =>
 // region outside both, in the same modal when one is open.
 export const SpeakLoading = Mount.make(
   "AstryxLoading.Speak",
-  { args: { message: Schema.String, buttonOverlay: Schema.Boolean } },
-  (node: HTMLElement, { buttonOverlay }, changes) =>
+  { args: { message: Schema.String, overlay: Schema.Boolean } },
+  (node: HTMLElement, { overlay }, changes) =>
     Effect.suspend(() => {
-      const owner = buttonOverlay ? node.parentElement : node;
-      if (
-        !owner ||
-        (!buttonOverlay && owner.getAttribute("role") !== "progressbar")
-      )
+      const owner = overlay ? node.parentElement : node;
+      if (!owner || (!overlay && owner.getAttribute("role") !== "progressbar"))
         return Effect.succeed(Component.noop);
 
       return speakOutside(
         owner,
         changes.pipe(
+          Stream.changesWith(() => overlay),
           Stream.map(({ message }) =>
-            buttonOverlay || owner.ownerDocument.readyState === "complete"
+            overlay || owner.ownerDocument.readyState === "complete"
               ? message
               : undefined,
           ),

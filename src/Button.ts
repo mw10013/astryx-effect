@@ -485,9 +485,7 @@ const dress = <M, T extends "a" | "button">(
       isLoading &&
         withStyleX(elementOf(h, "span"), loadingStyles.spinnerOverlay)
           .attr("aria-hidden", "true")
-          .onMount(
-            SpeakLoading({ message: loadingMessage(h), buttonOverlay: true }),
-          )
+          .onMount(SpeakLoading({ message: loadingMessage(h), overlay: true }))
           .children(Spinner(h, { size: "sm", shade: "inherit" })),
       withStyleX(elementOf(h, "span"), [
         styles.contentWrapper,

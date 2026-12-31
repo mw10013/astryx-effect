@@ -225,7 +225,7 @@ export const Spinner = <M>(
   };
   const announce = SpeakLoading({
     message: progressbar["aria-label"],
-    buttonOverlay: false,
+    overlay: false,
   });
   const themed = indicatorOf(h, "spinner");
   // The theme's vars sit on whichever element carries `astryx-spinner`.

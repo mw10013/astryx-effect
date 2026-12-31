@@ -45,3 +45,28 @@ it("exposes the busy checkbox without a separate loading announcement", async ()
   assert.strictEqual(await checkbox.getAttribute("aria-busy"), "true");
   assert.strictEqual(await checkbox.getByRole("progressbar").count(), 0);
 }, 60_000);
+
+it("announces each thumbnail upload once and skips the processing skeleton", async () => {
+  const page = await newPage();
+  await page.goto("/");
+  const status = page.getByRole("status");
+  await page.getByRole("group", { name: "scan.png" }).waitFor();
+  assert.strictEqual(await status.count(), 0);
+  for (const message of ["Loading", "Cargando"]) {
+    await page.getByRole("button", { name: "Start upload" }).click();
+    await status.filter({ hasText: message }).waitFor();
+    if (message === "Loading") {
+      await page.getByRole("button", { name: "Spanish" }).click();
+      await page
+        .locator('[lang="es-MX"]')
+        .getByRole("button", { name: "Stop upload" })
+        .waitFor();
+      await page.waitForTimeout(150);
+      assert.strictEqual(await status.textContent(), "Loading");
+    }
+    assert.strictEqual(await status.count(), 1);
+    assert.strictEqual(await page.getByRole("progressbar").count(), 0);
+    await page.getByRole("button", { name: "Stop upload" }).click();
+    await status.waitFor({ state: "detached" });
+  }
+}, 60_000);

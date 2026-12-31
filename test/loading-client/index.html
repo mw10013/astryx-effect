@@ -13,23 +13,56 @@
 
       import { ButtonStates } from "#site/showcase/button/examples/ButtonStates.ts";
       import { SpinnerLabel } from "#site/showcase/spinner/examples/SpinnerLabel.ts";
+      import { DUSK } from "#site/showcase/thumbnail/examples/pictures.ts";
+      import { ThumbnailStates } from "#site/showcase/thumbnail/examples/ThumbnailStates.ts";
 
       import { CheckboxInput } from "../../src/CheckboxInput.ts";
       import { InternationalizationProvider } from "../../src/InternationalizationProvider.ts";
       import { Spinner } from "../../src/Spinner.ts";
+      import { Thumbnail } from "../../src/Thumbnail.ts";
       import { mount } from "../mount.ts";
 
-      const Message = UiSchema.TaggedEnum({ Toggle: {} });
+      const Message = UiSchema.TaggedEnum({
+        Toggle: {},
+        Spanish: {},
+        ToggleUpload: {},
+      });
       mount(
         Html.component({
           name: "LoadingDemo",
-          model: Schema.Struct({ visible: Schema.Boolean }),
+          model: Schema.Struct({
+            visible: Schema.Boolean,
+            uploading: Schema.Boolean,
+            locale: Schema.String,
+          }),
           message: Message,
         }).make({
-          init: () => ({ visible: false }),
-          update: ($) => $.evolve({ visible: (value) => !value }),
-          view: (h, { visible }) =>
+          init: () => ({ visible: false, uploading: false, locale: "en-US" }),
+          update: ($, message) =>
+            Message.match(message, {
+              Toggle: () => $.evolve({ visible: (value) => !value }),
+              ToggleUpload: () => $.evolve({ uploading: (value) => !value }),
+              Spanish: () => $.evolve({ locale: "es-MX" }),
+            }),
+          view: (h, { visible, uploading, locale }) =>
             h.div.children(
+              ThumbnailStates(h),
+              InternationalizationProvider(h, {
+                key: "upload",
+                locale,
+                view: (h) =>
+                  h.div.children(
+                    Thumbnail(h, {
+                      src: DUSK,
+                      alt: "Dusk",
+                      isLoading: uploading,
+                    }),
+                    h.button
+                      .on("click", Message.ToggleUpload())
+                      .children(uploading ? "Stop upload" : "Start upload"),
+                  ),
+              }),
+              h.button.on("click", Message.Spanish()).children("Spanish"),
               ButtonStates(h, { key: "button" }),
               SpinnerLabel(h, { key: "spinner" }),
               h.button.on("click", Message.Toggle()).children("Toggle"),
