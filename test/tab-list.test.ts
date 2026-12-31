@@ -20,7 +20,12 @@ describe("TabList navigation", () => {
     );
 
     await current.focus();
+    const hint = nav
+      .locator('[popover="manual"]:popover-open')
+      .filter({ hasText: "to navigate" });
+    await hint.waitFor();
     await page.keyboard.press("ArrowRight");
+    await hint.waitFor({ state: "detached" });
     await page.keyboard.press("ArrowRight");
     await page.locator('a[href="/templates/incident-console"]:focus').waitFor();
 

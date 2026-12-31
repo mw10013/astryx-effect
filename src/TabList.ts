@@ -16,7 +16,7 @@
  *
  * With `role="navigation"`, the kit's NavigationLinks marks the link matching
  * `props.value` with `aria-current="page"`. Disabled links omit `href`.
- * Left out: the arrow-key hint and touch press.
+ * Left out: touch press.
  */
 
 import { EDGE_COMP_ATTR } from "@astryxdesign/core/Layout/edgeCompensation.stylex";
@@ -58,6 +58,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { keyboardHint } from "./keyboardHint.ts";
 import { tabEdgeStop, tabFocusRing, tabListEdge } from "./tabEdge.ts";
 import { tabScope } from "./tabMarkers.stylex";
 
@@ -760,6 +761,7 @@ export const makeTabList = <V extends string>(options: {
                           );
                       }),
                     ),
+                  keyboardHint(h, "horizontal"),
                 ),
               ),
             ),
@@ -791,6 +793,7 @@ export const makeTabList = <V extends string>(options: {
                   value: tab.value,
                 }),
               ),
+              keyboardHint(h, kit.orientation),
             ),
         ),
     });
