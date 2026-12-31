@@ -267,6 +267,16 @@ export const openCase = Effect.fn("ParityPage.openCase")(function* (
     yield* reach("quiet", async () => {
       await page.evaluate(() => {
         document.documentElement.dataset.theme = "light";
+        for (const transition of document.getAnimations()) {
+          if (
+            transition instanceof CSSTransition &&
+            transition.transitionProperty.endsWith("color") &&
+            transition.playState === "running" &&
+            transition.timeline === document.timeline
+          ) {
+            transition.finish();
+          }
+        }
       });
       await quiet(page);
     });

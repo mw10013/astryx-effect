@@ -15,9 +15,7 @@ export const isModal = ({ node }: Case) =>
  * screenshots, and pairs each with its case. A case's state rides on its box
  * as `data-state`, its JSON, for the script to apply. Both pages build the
  * boxes with this same DOM code, so only the case inside differs between them.
- * `<html data-cases>` lists every case for the script: its id, whether it is
- * modal, its viewport width, its expected difference, whether it draws
- * nothing, and the folders whose code draws it.
+ * With `?cases=`, `<html data-cases>` lists the cases for the script.
  *
  * With `?cases=<id>,<id>`, the page draws those cases; without, it draws
  * every case but the modal ones.
@@ -27,17 +25,21 @@ export const boxes = (
 ): readonly (readonly [Case, HTMLElement])[] => {
   const main = document.querySelector("#cases");
   if (main === null) throw new Error("the page has no #cases");
-  const only = new URLSearchParams(location.search).get("cases")?.split(",");
-  document.documentElement.dataset.cases = JSON.stringify(
-    CASES.map((item) => ({
-      id: item.id,
-      isModal: isModal(item),
-      viewport: item.viewport ?? null,
-      expectedDiff: item.expectedDiff ?? null,
-      drawsNothing: item.drawsNothing === true,
-      folders: drawnBy(item, kindFolders),
-    })),
-  );
+  const requested = new URLSearchParams(location.search).get("cases");
+  if (requested === "") {
+    document.documentElement.dataset.cases = JSON.stringify(
+      CASES.map((item) => ({
+        id: item.id,
+        isModal: isModal(item),
+        viewport: item.viewport ?? null,
+        expectedDiff: item.expectedDiff ?? null,
+        drawsNothing: item.drawsNothing === true,
+        folders: drawnBy(item, kindFolders),
+      })),
+    );
+    return [];
+  }
+  const only = requested?.split(",");
   return CASES.filter((item) =>
     only === undefined ? !isModal(item) : only.includes(item.id),
   ).map((item) => {
