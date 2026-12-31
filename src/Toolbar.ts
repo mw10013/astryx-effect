@@ -10,7 +10,7 @@
  * slot is drawn from the kit's parts, so a control takes `toolbar.button`
  * as its element.
  *
- * Left out: the arrow-key hint and the tab indicator on a bottom divider.
+ * Left out: the tab indicator on a bottom divider.
  */
 
 import { edgeCompSlot } from "@astryxdesign/core/Layout/edgeCompensation.stylex";
@@ -28,6 +28,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { keyboardHint } from "./keyboardHint.ts";
 import { Section, type SectionProps, type SectionVariant } from "./Section.ts";
 
 export type { SectionVariant } from "./Section.ts";
@@ -96,7 +97,8 @@ const styles = stylex.create({
   endOnly: {
     marginInlineStart: "auto",
   },
-  minHeight: {
+  root: {
+    "--_segment-vertical-key-display": "none",
     minHeight: sizeVars["--size-element-sm"],
   },
   gap: (gap: string) => ({ gap }),
@@ -269,13 +271,16 @@ export const Toolbar = <M, R = never>(
                   (center === undefined
                     ? styles.vertical
                     : styles.verticalThreeLane),
-                styles.minHeight,
+                styles.root,
                 styles.gap(gap),
               ],
             ),
           )
           .attr("aria-label", props.label)
-          .children(lanes),
+          .children(
+            lanes,
+            keyboardHint(h, props.props.orientation ?? "horizontal"),
+          ),
       );
     },
   });

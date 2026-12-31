@@ -94,12 +94,11 @@ export const cases: readonly Case[] = [
     width: 400,
     node: ringRoom(toolbar()),
     state: { pseudo, target: "Copy" },
-    ...(pseudo === "focus-visible" && {
-      expectedDiff: {
-        reason:
-          "Astryx shows its arrow-key hint popover under a focused toolbar; the port leaves the hint out",
-        differences: ['toolbar div "←": only Astryx draws it'],
-      },
-    }),
   })),
+  {
+    id: "toolbar-vertical-focus-visible",
+    width: 400,
+    node: ringRoom(toolbar({ orientation: "vertical" })),
+    state: { pseudo: "focus-visible", target: "Copy" },
+  },
 ];
