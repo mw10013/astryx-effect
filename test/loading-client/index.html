@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Loading announcements</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+      import * as UiSchema from "effect/ui/UiSchema";
+
+      import { ButtonStates } from "#site/showcase/button/examples/ButtonStates.ts";
+      import { SpinnerLabel } from "#site/showcase/spinner/examples/SpinnerLabel.ts";
+
+      import { InternationalizationProvider } from "../../src/InternationalizationProvider.ts";
+      import { Spinner } from "../../src/Spinner.ts";
+      import { mount } from "../mount.ts";
+
+      const Message = UiSchema.TaggedEnum({ Toggle: {} });
+      mount(
+        Html.component({
+          name: "LoadingDemo",
+          model: Schema.Struct({ visible: Schema.Boolean }),
+          message: Message,
+        }).make({
+          init: () => ({ visible: false }),
+          update: ($) => $.evolve({ visible: (value) => !value }),
+          view: (h, { visible }) =>
+            h.div.children(
+              ButtonStates(h, { key: "button" }),
+              SpinnerLabel(h, { key: "spinner" }),
+              h.button.on("click", Message.Toggle()).children("Toggle"),
+              visible &&
+                InternationalizationProvider(h, {
+                  locale: "es-MX",
+                  view: (h) =>
+                    h.div.children(
+                      Spinner(h),
+                      Spinner(h, { label: "Hidden" }).attr(
+                        "aria-hidden",
+                        "true",
+                      ),
+                      h.div
+                        .attr("aria-live", "polite")
+                        .children(Spinner(h, { label: "Live" })),
+                    ),
+                }),
+            ),
+        }),
+      );
+    </script>
+  </body>
+</html>

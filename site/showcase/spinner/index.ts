@@ -7,7 +7,8 @@ export const showcase: ShowcasePage = {
     {
       id: "label",
       title: "Label",
-      description: "A label is drawn below the ring and names it.",
+      description:
+        "Press Load photos to show the spinner and announce its label. Cancel to hide it.",
       file: "SpinnerLabel",
     },
     {

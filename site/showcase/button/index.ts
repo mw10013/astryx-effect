@@ -27,7 +27,7 @@ export const showcase: ShowcasePage = {
       id: "states",
       title: "Disabled and loading",
       description:
-        "A disabled button leaves the tab order unless focusableWhenDisabled keeps it; a loading one shows a spinner and stays focusable.",
+        "Press Save to hear “Loading”. The button keeps focus and its name while saving for three seconds.",
       file: "ButtonStates",
     },
   ],
