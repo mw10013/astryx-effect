@@ -60,10 +60,8 @@ import type { SizeValue } from "@astryxdesign/core/utils";
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
 import * as stylex from "@stylexjs/stylex";
-import * as Effect from "effect/Effect";
 import type * as Html from "effect/ui/html/Html";
 import * as KitButton from "effect/ui/kit/Button";
-import * as Mount from "effect/ui/Mount";
 import type * as View from "effect/ui/View";
 
 import {
@@ -85,6 +83,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { loadingMessage, SpeakLoading } from "./loadingAnnouncement.ts";
+import { makePressFeedback } from "./pressFeedback.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { Spinner } from "./Spinner.ts";
 import type { TooltipTrigger } from "./Tooltip.ts";
@@ -105,88 +104,36 @@ const PRESSED = ':is([aria-pressed="true"],[data-active])';
 const TOUCH_PRESS = '[data-astryx-press="on"]';
 const DISABLED = ':is(:disabled,[aria-disabled="true"])';
 
-const TouchPress = Mount.make(
+const TouchPress = makePressFeedback(
   "AstryxButton.TouchPress",
-  {},
-  (content: HTMLElement) =>
-    Effect.callback<never>(() => {
-      const button = content.parentElement;
-      if (!button) return;
-      const listeners = new AbortController();
-      const { signal } = listeners;
-      let start: PointerEvent | undefined;
-      let pressed = button;
-      const clear = () => {
-        start = undefined;
-        delete pressed.dataset.astryxPress;
-        if (pressed !== button)
-          requestAnimationFrame(() =>
-            content.style.removeProperty("--button-touch-events"),
-          );
-        pressed = button;
-      };
-      button.addEventListener(
-        "pointerdown",
-        (event) => {
-          if (
-            event.pointerType !== "touch" ||
-            !event.isPrimary ||
-            button.matches(DISABLED) ||
-            !matchMedia("(pointer: coarse)").matches
-          )
-            return;
-          const { clientX: x, clientY: y } = event;
-          const containsPoint = (element: Element) => {
-            const rect = element.getBoundingClientRect();
-            return (
-              x >= rect.left &&
-              x < rect.right &&
-              y >= rect.top &&
-              y < rect.bottom
-            );
-          };
-          if (!containsPoint(button)) {
-            const neighbor = button.ownerDocument
-              .elementsFromPoint(x, y)
-              .find(
-                (element) =>
-                  element.matches("button, a[href]") && containsPoint(element),
-              );
-            if (neighbor instanceof HTMLElement) {
-              content.style.setProperty("--button-touch-events", "none");
-              pressed = neighbor;
-            }
-          }
-          start = event;
-          pressed.dataset.astryxPress = "on";
-        },
-        { signal },
+  (content, button, event) => {
+    const { clientX: x, clientY: y } = event;
+    const containsPoint = (element: Element) => {
+      const rect = element.getBoundingClientRect();
+      return (
+        x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom
       );
-      button.addEventListener(
-        "pointermove",
-        (event) => {
-          if (
-            start?.pointerId === event.pointerId &&
-            Math.hypot(
-              event.clientX - start.clientX,
-              event.clientY - start.clientY,
-            ) > 10
-          )
-            clear();
-        },
-        { signal },
-      );
-      const end = (event: PointerEvent) => {
-        if (start?.pointerId === event.pointerId) clear();
-      };
-      button.addEventListener("pointerup", end, { signal });
-      button.addEventListener("pointercancel", end, { signal });
-      button.addEventListener("lostpointercapture", end, { signal });
-      return Effect.sync(() => {
-        listeners.abort();
-        clear();
-      });
-    }),
+    };
+    if (!containsPoint(button)) {
+      const neighbor = button.ownerDocument
+        .elementsFromPoint(x, y)
+        .find(
+          (element) =>
+            element.matches("button, a[href]") && containsPoint(element),
+        );
+      if (neighbor instanceof HTMLElement) {
+        content.style.setProperty("--button-touch-events", "none");
+        return {
+          target: neighbor,
+          release: () =>
+            requestAnimationFrame(() =>
+              content.style.removeProperty("--button-touch-events"),
+            ),
+        };
+      }
+    }
+    return { target: button };
+  },
 );
 
 const FORCED_COLORS = "@media (forced-colors: active)";
