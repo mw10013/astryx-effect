@@ -31,9 +31,8 @@
  * disabled one leaves out `href` and disables the button.
  *
  * Left out: a busy link, which Astryx keeps as an `<a>` whose activation it
- * blocks; the custom link component `as`; the touch press that
- * Astryx's press controller writes as `data-astryx-press`, with its press
- * layer and wider touch target. Clipped labels opt into a tooltip.
+ * blocks; the custom link component `as`; tracking a held press across
+ * controls. Clipped labels opt into a tooltip.
  *
  * Astryx's `tooltip` string draws a tooltip from the button itself. Here a
  * `Tooltip` around the button draws it, and `tooltip` takes the kit's
@@ -43,6 +42,7 @@
 
 import type { ButtonSize, ButtonVariant } from "@astryxdesign/core/Button";
 import { iconBoxSizeStyles } from "@astryxdesign/core/Icon/IconSize.stylex";
+import { touchHitAreaStyles } from "@astryxdesign/core/internal/touchHitArea.stylex";
 import { EDGE_COMP_ATTR } from "@astryxdesign/core/Layout/edgeCompensation.stylex";
 import {
   colorVars,
@@ -60,8 +60,10 @@ import type { SizeValue } from "@astryxdesign/core/utils";
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
 import * as stylex from "@stylexjs/stylex";
+import * as Effect from "effect/Effect";
 import type * as Html from "effect/ui/html/Html";
 import * as KitButton from "effect/ui/kit/Button";
+import * as Mount from "effect/ui/Mount";
 import type * as View from "effect/ui/View";
 
 import {
@@ -99,6 +101,93 @@ const POPUP_OPEN =
 
 /** A kit part's on state: a pressed `Toggle` or a selected `Tabs` tab. */
 const PRESSED = ':is([aria-pressed="true"],[data-active])';
+
+const TOUCH_PRESS = '[data-astryx-press="on"]';
+const DISABLED = ':is(:disabled,[aria-disabled="true"])';
+
+const TouchPress = Mount.make(
+  "AstryxButton.TouchPress",
+  {},
+  (content: HTMLElement) =>
+    Effect.callback<never>(() => {
+      const button = content.parentElement;
+      if (!button) return;
+      const listeners = new AbortController();
+      const { signal } = listeners;
+      let start: PointerEvent | undefined;
+      let pressed = button;
+      const clear = () => {
+        start = undefined;
+        delete pressed.dataset.astryxPress;
+        if (pressed !== button)
+          requestAnimationFrame(() =>
+            content.style.removeProperty("--button-touch-events"),
+          );
+        pressed = button;
+      };
+      button.addEventListener(
+        "pointerdown",
+        (event) => {
+          if (
+            event.pointerType !== "touch" ||
+            !event.isPrimary ||
+            button.matches(DISABLED) ||
+            !matchMedia("(pointer: coarse)").matches
+          )
+            return;
+          const { clientX: x, clientY: y } = event;
+          const containsPoint = (element: Element) => {
+            const rect = element.getBoundingClientRect();
+            return (
+              x >= rect.left &&
+              x < rect.right &&
+              y >= rect.top &&
+              y < rect.bottom
+            );
+          };
+          if (!containsPoint(button)) {
+            const neighbor = button.ownerDocument
+              .elementsFromPoint(x, y)
+              .find(
+                (element) =>
+                  element.matches("button, a[href]") && containsPoint(element),
+              );
+            if (neighbor instanceof HTMLElement) {
+              content.style.setProperty("--button-touch-events", "none");
+              pressed = neighbor;
+            }
+          }
+          start = event;
+          pressed.dataset.astryxPress = "on";
+        },
+        { signal },
+      );
+      button.addEventListener(
+        "pointermove",
+        (event) => {
+          if (
+            start?.pointerId === event.pointerId &&
+            Math.hypot(
+              event.clientX - start.clientX,
+              event.clientY - start.clientY,
+            ) > 10
+          )
+            clear();
+        },
+        { signal },
+      );
+      const end = (event: PointerEvent) => {
+        if (start?.pointerId === event.pointerId) clear();
+      };
+      button.addEventListener("pointerup", end, { signal });
+      button.addEventListener("pointercancel", end, { signal });
+      button.addEventListener("lostpointercapture", end, { signal });
+      return Effect.sync(() => {
+        listeners.abort();
+        clear();
+      });
+    }),
+);
 
 const FORCED_COLORS = "@media (forced-colors: active)";
 
@@ -151,10 +240,42 @@ const styles = stylex.create({
     },
     transitionTimingFunction: easeVars["--ease-standard"],
   },
+  touch: {
+    "--button-touch-opacity": {
+      default: "0",
+      [`${TOUCH_PRESS}:not(${DISABLED})`]: "1",
+    },
+    "--button-touch-events": { default: "auto", [DISABLED]: "none" },
+    isolation: { default: null, "@media (pointer: coarse)": "isolate" },
+    "::before": {
+      content: { default: null, "@media (pointer: coarse)": '""' },
+      position: "absolute",
+      inset: 0,
+      borderRadius: "inherit",
+      pointerEvents: "none",
+      zIndex: -1,
+      backgroundColor: colorVars["--color-overlay-pressed"],
+      opacity: "var(--button-touch-opacity)",
+      transitionProperty: "opacity",
+      transitionDuration: {
+        default: durationVars["--duration-exit"],
+        [TOUCH_PRESS]: "0s",
+        "@media (prefers-reduced-motion: reduce)": "0s",
+      },
+    },
+  },
+  band: {
+    "::after": { pointerEvents: "var(--button-touch-events)" },
+  },
   pressable: {
     "--_astryx-press-scale": "initial",
     transform: {
       default: "scale(1)",
+      [`${TOUCH_PRESS}:where(:not(:disabled,[aria-disabled="true"],${POPUP_OPEN}))`]:
+        {
+          default: reducedMotionTransform.pressScale,
+          "@media (prefers-reduced-motion: reduce)": "scale(1)",
+        },
       [`:active:where(:not(:disabled,[aria-disabled="true"],${POPUP_OPEN}))`]: {
         default: reducedMotionTransform.pressScale,
         "@media (pointer: coarse)": "scale(1)",
@@ -453,6 +574,16 @@ const dress = <M, T extends "a" | "button">(
       interactionOverlayStyles.backgroundImage,
       !isLink && styles.noHoldSelection,
       styles.disabled,
+      styles.touch,
+      touchHitAreaStyles.room,
+      buttonGroup &&
+        (buttonGroup.orientation === "vertical"
+          ? touchHitAreaStyles.blockGroup0
+          : touchHitAreaStyles.inlineGroup0),
+      (buttonGroup !== undefined ||
+        base.elementAttrs["data-grouped"] === "grouped") &&
+        touchHitAreaStyles.member,
+      isGroupAddon && touchHitAreaStyles.inline,
       buttonGroup
         ? buttonGroupMemberStyles(buttonGroup, variant)
         : [
@@ -489,8 +620,11 @@ const dress = <M, T extends "a" | "button">(
           .children(Spinner(h, { size: "sm", shade: "inherit" })),
       withStyleX(elementOf(h, "span"), [
         styles.contentWrapper,
+        touchHitAreaStyles.band,
+        styles.band,
         isLoading && loadingStyles.hiddenContent,
       ])
+        .onMount(TouchPress())
         .attr("aria-hidden", isLoading ? "true" : undefined)
         .children(
           props.icon !== undefined &&

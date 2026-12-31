@@ -11,8 +11,7 @@
  * the disabled items. So the group's role is the kit's `toolbar`, the ARIA
  * pattern for buttons that share a tab stop, where Astryx's is `group`.
  *
- * Left out: the touch press that
- * tracks across the buttons, and its wider touch target.
+ * Left out: tracking a held press across buttons.
  */
 
 import type { ButtonSize } from "@astryxdesign/core/Button";

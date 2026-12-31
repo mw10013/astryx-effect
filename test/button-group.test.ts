@@ -99,3 +99,90 @@ it("moves focus through grouped links, then tabs to a token", async () => {
   assert.equal(new URL(page.url()).pathname, "/");
   await page.close();
 }, 45_000);
+
+it("keeps edge taps on adjacent standalone icon buttons", async () => {
+  const page = await newPage({ hasTouch: true });
+  await page.goto("/");
+  const box = await page
+    .getByRole("button", { name: "Add", exact: true })
+    .boundingBox();
+  assert.isNotNull(box);
+  const edge = box.x + box.width;
+  const y = box.y + box.height / 2;
+  await page.touchscreen.tap(edge - 2, y);
+  await page.touchscreen.tap(edge + 2, y);
+  assert.strictEqual(
+    await page.locator("output").textContent(),
+    "add, subtract",
+  );
+}, 60_000);
+
+it("paints a touch on the extended icon target and leaves activation to the button", async () => {
+  const page = await newPage({ hasTouch: true });
+  await page.goto("/");
+  const add = page.getByRole("button", { name: "Add", exact: true });
+  const box = await add.boundingBox();
+  assert.isNotNull(box);
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2 - 20;
+  assert.isBelow(y, box.y);
+  const hit = () =>
+    add.evaluate(
+      (button, point) =>
+        button.contains(document.elementFromPoint(point.x, point.y)),
+      { x, y },
+    );
+  assert.isTrue(await hit());
+  const client = await page.context().newCDPSession(page);
+  await client.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x, y }],
+  });
+  assert.strictEqual(
+    await add.evaluate(
+      (button) => getComputedStyle(button, "::before").opacity,
+    ),
+    "1",
+  );
+  await client.send("Input.dispatchTouchEvent", {
+    type: "touchCancel",
+    touchPoints: [],
+  });
+  assert.isNull(await add.getAttribute("data-astryx-press"));
+  assert.strictEqual(await page.locator("output").textContent(), "");
+  await page.touchscreen.tap(x, y);
+  await page.locator("output").filter({ hasText: /^add$/u }).waitFor();
+  await page.getByRole("button", { name: "Disable", exact: true }).click();
+  assert.isFalse(await hit());
+}, 60_000);
+
+it("lets a drag starting on a button scroll without pressing it", async () => {
+  const page = await newPage({ hasTouch: true });
+  await page.goto("/");
+  const add = page.getByRole("button", { name: "Add", exact: true });
+  await add.evaluate(() => {
+    document.body.style.minHeight = "200vh";
+    document.body.style.paddingTop = "200px";
+  });
+  const box = await add.boundingBox();
+  assert.isNotNull(box);
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  const client = await page.context().newCDPSession(page);
+  await client.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x, y }],
+  });
+  for (const dy of [30, 60, 90])
+    await client.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{ x, y: y - dy }],
+    });
+  await client.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+  await page.waitForFunction(() => window.scrollY > 0);
+  assert.isNull(await add.getAttribute("data-astryx-press"));
+  assert.strictEqual(await page.locator("output").textContent(), "");
+}, 60_000);
