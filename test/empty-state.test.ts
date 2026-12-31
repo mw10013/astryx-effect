@@ -47,3 +47,33 @@ it("leaves announcements to an enclosing live region", async () => {
   await page.getByRole("heading", { name: "No results found" }).waitFor();
   assert.strictEqual(await page.getByRole("status").count(), 0);
 }, 60_000);
+
+for (const [attribute, value] of [
+  ["aria-hidden", "true"],
+  ["aria-live", "polite"],
+] as const) {
+  it(`rechecks ${attribute} on each message without remounting`, async () => {
+    const page = await newPage();
+    await page.goto("/");
+    const search = page.locator("input");
+    const root = page.locator("#mounted");
+    const status = page.locator('[role="status"]');
+    await page.getByRole("button", { name: "Clear search" }).click();
+    const suppress = () =>
+      root.evaluate(
+        (node, [name, setting]) => node.setAttribute(name, setting),
+        [attribute, value] as const,
+      );
+    await suppress();
+    await search.fill("kiwi");
+    const heading = await page.locator("h2").elementHandle();
+    assert.strictEqual(await status.count(), 0);
+    await root.evaluate((node, name) => node.removeAttribute(name), attribute);
+    await search.fill("plum");
+    await status.filter({ hasText: "plum" }).waitFor();
+    await suppress();
+    await search.fill("lime");
+    await status.waitFor({ state: "detached" });
+    assert.isTrue(await heading.evaluate((node) => node.isConnected));
+  }, 60_000);
+}

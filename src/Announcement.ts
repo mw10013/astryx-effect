@@ -59,24 +59,32 @@ export const speakOutside = (
   messages: Stream.Stream<string | undefined>,
 ) =>
   Effect.suspend(() => {
-    if (
-      owner.closest('[aria-hidden="true"], [hidden], [inert]') ||
-      owner.parentElement?.closest(
-        '[role="log"], [role="status"], [role="alert"], [aria-live="polite"], [aria-live="assertive"]',
-      ) ||
-      !owner.checkVisibility({ visibilityProperty: true })
-    )
-      return Effect.succeed(Component.noop);
-
     const doc = owner.ownerDocument;
     const status = doc.createElement("span");
     status.className = classOf(visuallyHiddenStyles.visuallyHidden);
     status.setAttribute("role", "status");
     status.setAttribute("aria-atomic", "true");
-    status.lang =
-      owner.closest("[lang]")?.getAttribute("lang") ?? doc.documentElement.lang;
-    (owner.closest('dialog, [aria-modal="true"]') ?? doc.body).append(status);
-    return speakMessages(status, messages).pipe(
+    const eligibleMessages = messages.pipe(
+      Stream.map((message) => {
+        if (
+          owner.closest('[aria-hidden="true"], [hidden], [inert]') ||
+          owner.parentElement?.closest(
+            '[role="log"], [role="status"], [role="alert"], [aria-live="polite"], [aria-live="assertive"]',
+          ) ||
+          !owner.checkVisibility({ visibilityProperty: true })
+        ) {
+          status.remove();
+          return undefined;
+        }
+        status.lang =
+          owner.closest("[lang]")?.getAttribute("lang") ??
+          doc.documentElement.lang;
+        const parent = owner.closest('dialog, [aria-modal="true"]') ?? doc.body;
+        if (status.parentElement !== parent) parent.append(status);
+        return message;
+      }),
+    );
+    return speakMessages(status, eligibleMessages).pipe(
       Effect.ensuring(
         Effect.sync(() => {
           status.remove();
