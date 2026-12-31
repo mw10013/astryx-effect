@@ -11,7 +11,7 @@
  * the `AvatarGroupOverflow` take as `avatarGroup`.
  *
  * AvatarGroupToolbar uses the kit's toolbar role and arrow navigation for
- * interactive members. Left out: the arrow-key hint and touch press.
+ * interactive members. Left out: touch press.
  */
 
 import type { AvatarShape, AvatarSize } from "@astryxdesign/core/Avatar";
@@ -40,6 +40,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { keyboardHint } from "./keyboardHint.ts";
 import { LOCALE } from "./locale.ts";
 
 // Copied from Astryx 0.7.35 `AvatarGroup/AvatarGroup.tsx` and
@@ -178,15 +179,22 @@ export const AvatarGroupToolbar = <M, R = never>(
     view: (toolbar) =>
       toolbar
         .root(
-          AvatarGroup(h, options, (group) =>
-            members((value) => ({
+          AvatarGroup(h, options, (group) => [
+            ...members((value) => ({
               ...group,
               button: (element) => toolbar.button({ element, value }),
               link: (element) => toolbar.link({ element, value }),
             })),
-          ),
+            options.props.items.length > 0 && keyboardHint(h, "horizontal"),
+          ]),
         )
-        .attr("aria-label", options.label),
+        .attr("aria-label", options.label)
+        .attr(
+          "aria-description",
+          options.props.items.length > 0
+            ? "Use arrow keys to move between avatars"
+            : undefined,
+        ),
   });
 
 /** The props that draw the indicator, with Astryx's names. */

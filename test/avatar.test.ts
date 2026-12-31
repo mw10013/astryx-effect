@@ -28,13 +28,22 @@ it("uses one tab stop for action avatars, links and overflow", async () => {
   const will = reviewers.getByRole("link", { name: "Will Park" });
   const more = reviewers.getByRole("button", { name: "3 more" });
   await nina.waitFor();
+  assert.equal(
+    await reviewers.getAttribute("aria-description"),
+    "Use arrow keys to move between avatars",
+  );
   await page.keyboard.press("Tab");
   assert.isTrue(await nina.evaluate((e) => e === document.activeElement));
+  const hint = reviewers
+    .locator('[popover="manual"]:popover-open')
+    .filter({ hasText: "to navigate" });
+  await hint.waitFor();
   await page.keyboard.press("Enter");
   await page
     .getByText("All reviewers", { exact: true })
     .waitFor({ state: "hidden" });
   await page.keyboard.press("ArrowRight");
+  await hint.waitFor({ state: "detached" });
   await page.getByText("View avatar examples").waitFor();
   assert.isTrue(await will.evaluate((e) => e === document.activeElement));
   assert.equal(await will.getAttribute("href"), "/components/avatar");
