@@ -112,8 +112,14 @@ describe("SortableList", () => {
     assert.strictEqual(line.display, "block");
     assert.strictEqual(line.height, "2px");
     assert.notStrictEqual(line.backgroundColor, "rgba(0, 0, 0, 0)");
+    const preview = await centerOf(page.locator("[popover][inert]"));
     await page.mouse.up();
     await waitForText(page, "#fruit", "Banana, Cherry, Apple");
+    const landed = await centerOf(handle(page, "Apple"));
+    assert.isBelow(Math.abs(landed.y - preview.y), Math.abs(to.y - from.y) / 2);
+    await page
+      .locator('[data-sortable-item="Banana"][style*="translate"]')
+      .waitFor({ timeout: 2000 });
 
     await pressHandle(page, "Apple", ["ArrowUp"]);
     await page
@@ -122,6 +128,81 @@ describe("SortableList", () => {
       .waitFor();
     await page.keyboard.press("Enter");
     await waitForText(page, "#fruit", "Banana, Apple, Cherry");
+  }, 60_000);
+});
+
+describe("drop motion", () => {
+  for (const [name, key, sibling, output, order] of [
+    ["Apple", "ArrowDown", "Banana", "#fruit", "Banana, Apple, Cherry"],
+    ["Write", "ArrowRight", "Test", "#lists", "Test | Write"],
+  ] as const) {
+    it(`glides ${name} and the displaced row, then clears their offsets`, async () => {
+      const page = await newPage();
+      await page.goto("/");
+      await pressHandle(page, name, [key, "Enter"]);
+      await waitForText(page, output, order);
+      await page.waitForFunction(
+        ([first, second]) =>
+          [first, second].every((id) => {
+            const row = document.querySelector<HTMLElement>(
+              `[data-sortable-item="${id}"]`,
+            );
+            return row && row.style.translate !== "";
+          }),
+        [name, sibling],
+        { timeout: 2000 },
+      );
+      await page.waitForFunction(
+        () =>
+          !document.querySelector('[data-sortable-item][style*="translate"]'),
+      );
+      assert.isTrue(
+        await handle(page, name).evaluate((el) => el.matches(":focus")),
+      );
+    }, 60_000);
+  }
+
+  for (const target of ["page", "container"]) {
+    it(`keeps Cherry still after scrolling the ${target} during a keyboard move`, async () => {
+      const page = await newPage();
+      await page.goto("/");
+      await page.addStyleTag({
+        content: `
+          #mounted { ${target === "container" ? "height: 200px; overflow: auto;" : ""} }
+          #mounted > div { padding-block: 60px 100vh; }
+        `,
+      });
+      await pressHandle(page, "Apple", ["ArrowDown"]);
+      const scroller = page.locator(
+        target === "container" ? "#mounted" : "html",
+      );
+      assert.strictEqual(
+        await scroller.evaluate((el) => {
+          el.scrollTop = 30;
+          return el.scrollTop;
+        }),
+        30,
+      );
+      await page.keyboard.press("Enter");
+      await waitForText(page, "#fruit", "Banana, Apple, Cherry");
+      assert.strictEqual(
+        await page
+          .locator('[data-sortable-item="Cherry"]')
+          .evaluate((row) => row.style.translate),
+        "",
+      );
+    }, 60_000);
+  }
+
+  it("lands immediately under reduced motion", async () => {
+    const page = await newPage({ reducedMotion: "reduce" });
+    await page.goto("/");
+    await pressHandle(page, "Apple", ["ArrowDown", "Enter"]);
+    await waitForText(page, "#fruit", "Banana, Apple, Cherry");
+    assert.strictEqual(
+      await page.locator('[data-sortable-item][style*="translate"]').count(),
+      0,
+    );
   }, 60_000);
 });
 

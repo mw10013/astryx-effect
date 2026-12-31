@@ -12,8 +12,8 @@
  * slot that holds a component, since one view can't draw a component twice.
  *
  * The handle hint moves the landing line and Done drops the row.
- * Escape cancels. The port omits the glide after a drop and the kit's
- * `orientation`, since Astryx's list is vertical.
+ * Escape cancels. Rows glide into place on drop unless motion is reduced.
+ * The port omits the kit's `orientation`, since Astryx's list is vertical.
  */
 
 import type * as Types from "effect/Types";
@@ -22,6 +22,7 @@ import * as KitSortableList from "effect/ui/kit/SortableList";
 import type * as View from "effect/ui/View";
 
 import { listBox, listElement, listHeader, type ListProps } from "./List.ts";
+import { sortableMotion } from "./sortableMotion.ts";
 import {
   announceInEnglish,
   nameOf,
@@ -102,6 +103,11 @@ export const SortableList = <M, R = never>(
               ...announcement,
               name: names.get(announcement.id) ?? announcement.id,
             }),
+        ).onMount(
+          sortableMotion({
+            moving: sortable.moving?.id,
+            dropped: announcement?._tag === "Dropped",
+          }),
         ),
       );
     },

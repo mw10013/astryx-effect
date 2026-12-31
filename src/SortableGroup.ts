@@ -29,6 +29,7 @@ import type * as View from "effect/ui/View";
 
 import { elementOf, type ElementOf, withStyleX } from "./internal.ts";
 import { listElement, type ListFrame } from "./List.ts";
+import { sortableMotion } from "./sortableMotion.ts";
 import {
   announceInEnglish,
   nameOf,
@@ -194,7 +195,14 @@ export const SortableGroup = <M, R = never, L = never>(
                 listName:
                   names.get(`list:${announcement.list}`) ?? announcement.list,
               }),
-          ),
+          )
+            .key("sortable-status")
+            .onMount(
+              sortableMotion({
+                moving: sortable.moving?.id,
+                dropped: announcement?._tag === "Dropped",
+              }),
+            ),
         );
     },
   });

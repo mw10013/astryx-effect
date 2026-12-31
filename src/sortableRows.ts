@@ -6,8 +6,8 @@
  * is Astryx 0.7.35's reorderable `List`, whose styles are copied, since Astryx
  * keeps them private. It hangs on the data attributes the kit writes.
  *
- * Left out: the glide of the rows after a drop, a finger's larger hit band,
- * and a row's `swipe`, since the kit takes a row element.
+ * Left out: a finger's larger hit band and a row's `swipe`, since the kit
+ * takes a row element.
  */
 
 import {
