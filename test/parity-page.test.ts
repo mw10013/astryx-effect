@@ -92,7 +92,11 @@ it.effect(
 it.effect("repaints the focused control in light on the same page", () =>
   Effect.gen(function* () {
     const tab = yield* open(`
-      <style>html[data-theme="light"] { color-scheme: light }</style>
+      <style>
+        button { background-color: black; transition: background-color 2s linear }
+        html[data-theme="light"] { color-scheme: light }
+        html[data-theme="light"] button { background-color: magenta }
+      </style>
       <div data-case="x" data-state='{"pseudo":"focus-visible","target":"Save"}'>
         <button>Save</button><input value="Draft">
       </div>
@@ -110,6 +114,14 @@ it.effect("repaints the focused control in light on the same page", () =>
     );
     assert.deepStrictEqual(errors, []);
     assert.isFalse(captured.dark);
+    assert.strictEqual(
+      yield* Effect.promise(() =>
+        tab.page
+          .locator("button")
+          .evaluate((button) => getComputedStyle(button).backgroundColor),
+      ),
+      "rgb(255, 0, 255)",
+    );
     assert.deepStrictEqual(
       captured.extras.flatMap(({ field }) => (field ? [field.text] : [])),
       ["Draft"],
