@@ -135,9 +135,9 @@ describe("Tokenizer", () => {
       });
       await page.evaluate(
         () =>
-          new Promise((resolve) =>
-            requestAnimationFrame(() => requestAnimationFrame(resolve)),
-          ),
+          new Promise((resolve) => {
+            requestAnimationFrame(() => requestAnimationFrame(resolve));
+          }),
       );
       assert.isTrue(await last.isVisible());
       await focused.blur();

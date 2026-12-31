@@ -35,7 +35,7 @@ describe("Dialog", () => {
     await page.keyboard.press("Escape");
     assert.equal(await hint.count(), 0);
     assert.isTrue(
-      await dialog.evaluate((popup) => popup.hasAttribute("data-open")),
+      await dialog.evaluate((popup) => popup.dataset.open !== undefined),
     );
     assert.equal(await dialog.locator('[role="radio"]:focus').count(), 1);
     await page.keyboard.press("Escape");

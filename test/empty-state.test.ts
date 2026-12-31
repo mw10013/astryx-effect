@@ -61,14 +61,18 @@ for (const [attribute, value] of [
     await page.getByRole("button", { name: "Clear search" }).click();
     const suppress = () =>
       root.evaluate(
-        (node, [name, setting]) => node.setAttribute(name, setting),
+        (node, [name, setting]) => {
+          node.setAttribute(name, setting);
+        },
         [attribute, value] as const,
       );
     await suppress();
     await search.fill("kiwi");
     const heading = await page.locator("h2").elementHandle();
     assert.strictEqual(await status.count(), 0);
-    await root.evaluate((node, name) => node.removeAttribute(name), attribute);
+    await root.evaluate((node, name) => {
+      node.removeAttribute(name);
+    }, attribute);
     await search.fill("plum");
     await status.filter({ hasText: "plum" }).waitFor();
     await suppress();

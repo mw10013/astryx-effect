@@ -83,7 +83,7 @@ const arrows = {
 // claims focus even after its own hint has been dismissed.
 const claimed = new WeakSet<FocusEvent>();
 
-const showHint = Mount.make("KeyboardHint", {}, (hint: HTMLDivElement) =>
+export const showHint = Mount.make("KeyboardHint", {}, (hint: HTMLDivElement) =>
   Effect.callback<never>((_resume, signal) => {
     const group = hint.parentElement;
     if (!group) return;

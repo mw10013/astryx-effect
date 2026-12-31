@@ -219,10 +219,9 @@ const WatchPhoto = Mount.makeStream(
             },
             { signal },
           );
-          // The kit's swipe captures the pointer on the page, so its moves and
-          // double-click go there.
-          const page = stage.parentElement ?? stage;
-          page.addEventListener(
+          const track =
+            stage.closest<HTMLElement>("[data-lightbox-track]") ?? stage;
+          track.addEventListener(
             "pointermove",
             (event) => {
               const before = pointers.get(event.pointerId);
@@ -279,9 +278,9 @@ const WatchPhoto = Mount.makeStream(
               lastTap = { at: event.timeStamp, point };
             }
           };
-          page.addEventListener("pointerup", release, { signal });
-          page.addEventListener("pointercancel", release, { signal });
-          page.addEventListener(
+          track.addEventListener("pointerup", release, { signal });
+          track.addEventListener("pointercancel", release, { signal });
+          track.addEventListener(
             "dblclick",
             (event) => {
               const point = pointOf(event);
