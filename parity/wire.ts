@@ -68,15 +68,22 @@ export const ExpectedDiff = Schema.Struct({
     Keys,
     Schema.Struct({ darwin: Keys, linux: Keys }),
   ]),
+  lightDifferences: Schema.optional(Keys),
   maxPatchPixels: Schema.optional(Schema.Number),
   on: Schema.optional(Schema.Literals(["darwin", "linux"])),
 }).check(
-  Schema.makeFilter(({ differences, maxPatchPixels }) =>
-    ("linux" in differences
-      ? [...differences.darwin, ...differences.linux]
-      : differences
-    ).some((key) => key.endsWith(": pictures differ")) ===
-    (maxPatchPixels !== undefined)
+  Schema.makeFilter(({ differences, lightDifferences, maxPatchPixels }) =>
+    [
+      "linux" in differences
+        ? [...differences.darwin, ...differences.linux]
+        : differences,
+      lightDifferences,
+    ].every(
+      (keys) =>
+        keys === undefined ||
+        keys.some((key) => key.endsWith(": pictures differ")) ===
+          (maxPatchPixels !== undefined),
+    )
       ? undefined
       : "maxPatchPixels goes with a `pictures differ` entry, and only with one",
   ),

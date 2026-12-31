@@ -54,6 +54,11 @@ const AT_POINTER = {
     'item "Rename": only Astryx draws it',
     'context-menu "Rename" and more: place',
   ],
+  lightDifferences: [
+    'button "Folder": fill, #e4e4e4 in Astryx, #f0f0f0 in the port',
+    'item "Rename": only Astryx draws it',
+    'context-menu "Rename" and more: place',
+  ],
 } as const;
 
 export const cases: readonly Case[] = [

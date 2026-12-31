@@ -83,5 +83,8 @@ export interface Renderer {
 }
 
 export const page = ({ draw, KIND_FOLDERS }: Renderer) => {
+  if (new URLSearchParams(location.search).get("theme") === "light") {
+    document.documentElement.dataset.theme = "light";
+  }
   for (const [item, box] of boxes(KIND_FOLDERS)) draw(item, box);
 };

@@ -62,7 +62,7 @@ import {
   type Report,
   work,
 } from "./lib/parity-case.ts";
-import { type Icons, playwright } from "./lib/parity-page.ts";
+import { type Icons, playwright, type Theme } from "./lib/parity-page.ts";
 import {
   branchScope,
   reach,
@@ -210,8 +210,12 @@ const run = Effect.fn("Parity.run")(function* (
   const reports: Report[] = [];
   const half = new Map<string, Partial<Record<Icons, Drawn>>>();
   const context = yield* Effect.context<FileSystem.FileSystem>();
-  const finish = Effect.fnUntraced(function* (job: Job, drawn: Drawn) {
-    const { id } = job.item;
+  const finish = Effect.fnUntraced(function* (
+    job: Job,
+    theme: Theme,
+    drawn: Drawn,
+  ) {
+    const id = theme === "dark" ? job.item.id : `${job.item.id}.light`;
     const both = { ...half.get(id), [job.icons]: drawn };
     const { neutral, marker } = both;
     if (neutral === undefined || marker === undefined) {
@@ -219,10 +223,16 @@ const run = Effect.fn("Parity.run")(function* (
       return;
     }
     half.delete(id);
+    const { expectedDiff } = job.item;
+    const declaration =
+      theme === "light" && expectedDiff?.lightDifferences !== undefined
+        ? { ...expectedDiff, differences: expectedDiff.lightDifferences }
+        : expectedDiff;
     reports.push(
-      yield* report(job.item, { neutral, marker }).pipe(
-        Effect.provideContext(context),
-      ),
+      yield* report(
+        { ...job.item, id, expectedDiff: declaration },
+        { neutral, marker },
+      ).pipe(Effect.provideContext(context)),
     );
   });
   yield* Effect.all(
@@ -241,7 +251,7 @@ const run = Effect.fn("Parity.run")(function* (
   const seconds = Math.round(
     ((yield* Clock.currentTimeMillis) - started) / 1000,
   );
-  const headline = `${String(cases.length)} cases, each with both icon sets, ${compared.toLocaleString("en-US")} facts compared, ${String(seconds)} s on ${String(used)} workers: ${String(failed.length)} FAIL, ${String(declared.length)} with declared differences`;
+  const headline = `${String(cases.length)} cases, ${String(reports.length)} theme results with both icon sets, ${compared.toLocaleString("en-US")} facts compared, ${String(seconds)} s on ${String(used)} workers: ${String(failed.length)} FAIL, ${String(declared.length)} with declared differences`;
   const blocks = (lines: (item: Report) => readonly string[]) =>
     failed.flatMap((item) => ["", ...(item.failure ?? []), ...lines(item)]);
 
