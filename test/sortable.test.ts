@@ -235,6 +235,22 @@ describe("SortableGroup", () => {
 });
 
 describe("handle hint", () => {
+  it("accepts Escape when activation did not focus the handle", async () => {
+    const page = await newPage();
+    await page.goto("/");
+    const grip = handle(page, "Apple");
+    await grip.evaluate((button: HTMLButtonElement) => {
+      button.click();
+    });
+    const done = page.getByRole("button", { name: "Done", exact: true });
+    await done.waitFor();
+    await page.keyboard.press("Escape");
+    await done.waitFor({ state: "detached", timeout: 3000 });
+    assert.isTrue(
+      await grip.evaluate((node) => node === document.activeElement),
+    );
+  }, 60_000);
+
   for (const [name, output, expected] of [
     ["Apple", "#fruit", "Banana, Apple, Cherry"],
     ["Write", "#lists", "Test, Write | "],
