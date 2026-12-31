@@ -115,9 +115,15 @@ const TouchPress = Mount.make(
       const listeners = new AbortController();
       const { signal } = listeners;
       let start: PointerEvent | undefined;
+      let pressed = button;
       const clear = () => {
         start = undefined;
-        delete button.dataset.astryxPress;
+        delete pressed.dataset.astryxPress;
+        if (pressed !== button)
+          requestAnimationFrame(() =>
+            content.style.removeProperty("--button-touch-events"),
+          );
+        pressed = button;
       };
       button.addEventListener(
         "pointerdown",
@@ -129,8 +135,30 @@ const TouchPress = Mount.make(
             !matchMedia("(pointer: coarse)").matches
           )
             return;
+          const { clientX: x, clientY: y } = event;
+          const containsPoint = (element: Element) => {
+            const rect = element.getBoundingClientRect();
+            return (
+              x >= rect.left &&
+              x < rect.right &&
+              y >= rect.top &&
+              y < rect.bottom
+            );
+          };
+          if (!containsPoint(button)) {
+            const neighbor = button.ownerDocument
+              .elementsFromPoint(x, y)
+              .find(
+                (element) =>
+                  element.matches("button, a[href]") && containsPoint(element),
+              );
+            if (neighbor instanceof HTMLElement) {
+              content.style.setProperty("--button-touch-events", "none");
+              pressed = neighbor;
+            }
+          }
           start = event;
-          button.dataset.astryxPress = "on";
+          pressed.dataset.astryxPress = "on";
         },
         { signal },
       );

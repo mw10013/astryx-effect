@@ -100,6 +100,23 @@ it("moves focus through grouped links, then tabs to a token", async () => {
   await page.close();
 }, 45_000);
 
+it("keeps edge taps on adjacent standalone icon buttons", async () => {
+  const page = await newPage({ hasTouch: true });
+  await page.goto("/");
+  const box = await page
+    .getByRole("button", { name: "Add", exact: true })
+    .boundingBox();
+  assert.isNotNull(box);
+  const edge = box.x + box.width;
+  const y = box.y + box.height / 2;
+  await page.touchscreen.tap(edge - 2, y);
+  await page.touchscreen.tap(edge + 2, y);
+  assert.strictEqual(
+    await page.locator("output").textContent(),
+    "add, subtract",
+  );
+}, 60_000);
+
 it("paints a touch on the extended icon target and leaves activation to the button", async () => {
   const page = await newPage({ hasTouch: true });
   await page.goto("/");
