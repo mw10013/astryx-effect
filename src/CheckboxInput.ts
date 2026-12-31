@@ -340,7 +340,10 @@ const drawBox = <M, T extends "button" | "span">(
     .attr("aria-busy", isLoading ? "true" : undefined)
     .children(
       isLoading
-        ? Spinner(h, { size: "sm", shade: "inherit" })
+        ? Spinner(h, { size: "sm", shade: "inherit" }).attr(
+            "aria-hidden",
+            "true",
+          )
         : withThemeProps(
             h.svg.class(
               classOf([

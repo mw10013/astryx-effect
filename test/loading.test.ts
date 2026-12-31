@@ -35,3 +35,13 @@ it("announces each standalone spinner mount and skips hidden and live content", 
     await status.waitFor({ state: "detached" });
   }
 }, 60_000);
+
+it("exposes the busy checkbox without a separate loading announcement", async () => {
+  const page = await newPage();
+  await page.goto("/");
+  await page.getByRole("button", { name: "Toggle" }).click();
+  const checkbox = page.getByRole("checkbox", { name: "Audit log" });
+  await checkbox.waitFor();
+  assert.strictEqual(await checkbox.getAttribute("aria-busy"), "true");
+  assert.strictEqual(await checkbox.getByRole("progressbar").count(), 0);
+}, 60_000);

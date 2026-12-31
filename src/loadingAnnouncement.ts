@@ -34,7 +34,7 @@ export const SpeakLoading = Mount.make(
           '[role="log"], [role="status"], [role="alert"], [aria-live="polite"], [aria-live="assertive"]',
         ) ||
         (!buttonOverlay && owner.getAttribute("role") !== "progressbar") ||
-        !owner.checkVisibility()
+        !owner.checkVisibility({ visibilityProperty: true })
       )
         return Effect.succeed(Component.noop);
 

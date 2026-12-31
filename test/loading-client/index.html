@@ -14,6 +14,7 @@
       import { ButtonStates } from "#site/showcase/button/examples/ButtonStates.ts";
       import { SpinnerLabel } from "#site/showcase/spinner/examples/SpinnerLabel.ts";
 
+      import { CheckboxInput } from "../../src/CheckboxInput.ts";
       import { InternationalizationProvider } from "../../src/InternationalizationProvider.ts";
       import { Spinner } from "../../src/Spinner.ts";
       import { mount } from "../mount.ts";
@@ -38,6 +39,14 @@
                   view: (h) =>
                     h.div.children(
                       Spinner(h),
+                      CheckboxInput(h, {
+                        label: "Audit log",
+                        isLoading: true,
+                        props: { checked: true, readOnly: true },
+                      }),
+                      h.div
+                        .attr("style", "visibility: hidden")
+                        .children(Spinner(h, { label: "Invisible" })),
                       Spinner(h, { label: "Hidden" }).attr(
                         "aria-hidden",
                         "true",
