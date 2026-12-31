@@ -495,6 +495,7 @@ export const CheckboxInput = <M>(
                     touchHitAreaStyles.layer,
                   ])
                     .attr("aria-hidden", "true")
+                    .attr("data-choice-band", "")
                     .onMount(ChoicePress()),
                 checkboxBox(
                   h,

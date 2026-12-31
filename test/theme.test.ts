@@ -308,3 +308,32 @@ it("paints a touch on the choice band and leaves activation to the label", async
   assert.isTrue(await box.isChecked());
   assert.strictEqual(await page.locator("[data-astryx-press]").count(), 0);
 }, 60_000);
+
+it("activates the nearer checkbox on either side of a gap between overlapping bands", async () => {
+  const { page } = await open({ hasTouch: true });
+  await page.addStyleTag({
+    content: "#choices { display: grid; gap: 8px; margin: 30px }",
+  });
+  const touch = await touchOf(page);
+  const boxes = page.locator("#choices").getByRole("checkbox");
+  const rows = page.locator("#choices div:has(> label[aria-hidden=true])");
+  const upper = await rows.first().boundingBox();
+  const lower = await rows.last().boundingBox();
+  assert.isNotNull(upper);
+  assert.isNotNull(lower);
+  for (const [index, y] of [
+    [1, lower.y - 2],
+    [0, upper.y + upper.height + 2],
+  ] as const) {
+    await touch.down([upper.x + upper.width / 2, y]);
+    await rows
+      .nth(index)
+      .locator("xpath=self::*[@data-astryx-press='on']")
+      .waitFor({ timeout: 2000 });
+    await touch.up();
+    await boxes
+      .nth(index)
+      .locator("xpath=self::*[@aria-checked='true']")
+      .waitFor({ timeout: 2000 });
+  }
+}, 60_000);

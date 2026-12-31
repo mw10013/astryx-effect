@@ -30,34 +30,42 @@ export const ChoicePress = makePressFeedback(
     )
       return;
     const { clientX: x, clientY: y } = event;
-    const contains = (element: Element) => {
+    const distance = (element: Element) => {
       const rect = element.getBoundingClientRect();
-      return (
-        x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom
+      return Math.hypot(
+        Math.max(rect.left - x, 0, x - rect.right),
+        Math.max(rect.top - y, 0, y - rect.bottom),
       );
     };
-    if (event.target === band && !contains(row)) {
-      const neighbor = row.ownerDocument
-        .elementsFromPoint(x, y)
-        .find(
-          (element) =>
-            !row.contains(element) &&
-            element.matches(
-              "button, a[href], input, label, select, textarea",
-            ) &&
-            contains(element),
-        );
-      if (neighbor instanceof HTMLElement) {
-        band.style.pointerEvents = "none";
-        return {
-          target: neighbor,
-          release: () =>
-            requestAnimationFrame(() =>
-              band.style.removeProperty("pointer-events"),
-            ),
-        };
+    if (event.target !== band) return { target: row };
+    let nearest = distance(row);
+    if (nearest === 0) return { target: row };
+    let target = row;
+    for (const element of row.ownerDocument.elementsFromPoint(x, y)) {
+      if (!(element instanceof HTMLElement) || row.contains(element)) continue;
+      if (
+        element.matches("button, a[href], input, label, select, textarea") &&
+        distance(element) === 0
+      ) {
+        target = element;
+        break;
+      }
+      if (element.matches("[data-choice-band]") && element.parentElement) {
+        const gap = distance(element.parentElement);
+        if (gap < nearest) {
+          nearest = gap;
+          target = element.parentElement;
+        }
       }
     }
-    return { target: row };
+    if (target === row) return { target: row };
+    band.style.pointerEvents = "none";
+    return {
+      target,
+      release: () =>
+        requestAnimationFrame(() =>
+          band.style.removeProperty("pointer-events"),
+        ),
+    };
   },
 );
