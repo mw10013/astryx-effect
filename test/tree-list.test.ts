@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import type { Page } from "playwright";
+import type { Locator, Page } from "playwright";
 
 import { clientPages } from "./browser.ts";
 
@@ -129,6 +129,31 @@ describe("TreeList", () => {
 });
 
 describe("animatedLayout", () => {
+  it("keeps the label and guide in place while a child exits", async () => {
+    const page = await newPage();
+    await page.goto("/?motion");
+    await row(page, "Readme").waitFor();
+    await page.addStyleTag({
+      content: `
+        body { --duration-medium: 5s; --ease-move: linear; }
+        .astryx-tree-list { --tree-list-indent: 32px; --tree-list-row-gap: 8px; }
+      `,
+    });
+    const geometry = async (parent: Locator) => ({
+      label: await parent.locator(".astryx-tree-list-item-label").boundingBox(),
+      guide: await parent.locator(".astryx-tree-list-guide").boundingBox(),
+    });
+    const before = await geometry(row(page, "Readme"));
+    assert.isNotNull(before.label);
+    assert.isNotNull(before.guide);
+    await row(page, "Readme").press("Escape");
+    await row(page, "Readme").waitFor({ state: "detached" });
+    assert.deepStrictEqual(
+      await geometry(page.locator("body > [inert]")),
+      before,
+    );
+  }, 60_000);
+
   for (const hasTouch of [true, false]) {
     it(`defaults to local tree motion with touch ${String(hasTouch)}`, async () => {
       const page = await newPage({ hasTouch });

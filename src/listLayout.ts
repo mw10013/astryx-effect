@@ -152,6 +152,10 @@ const track = (root: HTMLElement, tree: boolean) => {
         width: `${String(old.width)}px`,
         height: `${String(old.height)}px`,
       });
+      if (tree) {
+        for (const name of ["--tree-list-indent", "--tree-list-row-gap"])
+          copy.style.setProperty(name, style.getPropertyValue(name));
+      }
       document.body.append(copy);
       exits.add(copy);
       play(copy, [
