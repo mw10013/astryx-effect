@@ -6,9 +6,8 @@
  * is Astryx 0.7.35's reorderable `List`, whose styles are copied, since Astryx
  * keeps them private. It hangs on the data attributes the kit writes.
  *
- * Left out: the hint anchored to the handle, the glide of the rows after a
- * drop, a finger's larger hit band, and a row's `swipe`, since the kit's row
- * is an element, not a component.
+ * Left out: the glide of the rows after a drop, a finger's larger hit band,
+ * and a row's `swipe`, since the kit takes a row element.
  */
 
 import {
@@ -21,15 +20,19 @@ import {
 } from "@astryxdesign/core/theme/tokens.stylex";
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import * as stylex from "@stylexjs/stylex";
+import * as Effect from "effect/Effect";
 import type * as Component from "effect/ui/Component";
 import type * as Html from "effect/ui/html/Html";
 import type * as KitSortableGroup from "effect/ui/kit/SortableGroup";
 import type * as KitSortableList from "effect/ui/kit/SortableList";
+import * as Mount from "effect/ui/Mount";
 import * as View from "effect/ui/View";
 
 import { containerReveal } from "./containerReveal.ts";
 import { Icon } from "./Icon.ts";
 import { elementOf, isRenderable, withStyleX } from "./internal.ts";
+import { Kbd } from "./Kbd.ts";
+import { hintStyles } from "./keyboardHint.ts";
 import { listElement, type ListFrame, listSettings } from "./List.ts";
 import { ListItem, type ListItemProps } from "./ListItem.ts";
 import { reorderHandle } from "./reorderHandle.stylex.ts";
@@ -531,4 +534,98 @@ export const announceInEnglish = (
       return `Reorder cancelled, ${name} is back at ${place}`;
     }
   }
+};
+
+// Astryx 0.7.35 List/listReorderEngine.tsx
+const moveStyles = stylex.create({
+  button: {
+    position: "relative",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    margin: 0,
+    padding: 0,
+    borderWidth: 0,
+    borderRadius: 4,
+    backgroundColor: "transparent",
+    color: "inherit",
+    fontFamily: "inherit",
+    fontSize: "inherit",
+    lineHeight: "inherit",
+    cursor: {
+      default: "pointer",
+      ':is(:disabled,[aria-disabled="true"])': "default",
+    },
+  },
+  done: { paddingInline: spacingVars["--spacing-1"] },
+  disabled: { opacity: 0.5 },
+});
+
+const showMoves = Mount.make("SortableHint", {}, (hint: HTMLDivElement) =>
+  Effect.callback<never>((_resume, signal) => {
+    const handle = hint.parentElement?.querySelector<HTMLButtonElement>(
+      '[data-sortable-handle][aria-pressed="true"]',
+    );
+    if (!handle) return;
+    hint.showPopover({ source: handle });
+    const keepFocus = (event: Event) => {
+      event.preventDefault();
+    };
+    hint.addEventListener("pointerdown", keepFocus, { signal });
+    hint.addEventListener("mousedown", keepFocus, { signal });
+    hint.addEventListener(
+      "click",
+      (event) => {
+        const button =
+          event.target instanceof Element && event.target.closest("button");
+        if (!button || button.ariaDisabled === "true") return;
+        const key = button.dataset.key;
+        if (key)
+          handle.dispatchEvent(
+            new KeyboardEvent("keydown", {
+              key,
+              bubbles: true,
+              cancelable: true,
+            }),
+          );
+        else handle.click();
+      },
+      { signal },
+    );
+  }),
+);
+
+export const sortableHint = <M>(
+  h: Html.H<M>,
+  news: KitSortableList.SortableListAnnouncement | undefined,
+) => {
+  if (news?._tag !== "PickedUp" && news?._tag !== "Moved") return undefined;
+  const button = (disabled: boolean, direction?: "up" | "down") =>
+    withStyleX(elementOf(h, "button"), [
+      focusOutlineStyles.focusVisible,
+      moveStyles.button,
+      !direction && moveStyles.done,
+      disabled && moveStyles.disabled,
+    ])
+      .attr("type", "button")
+      .attr("tabindex", "-1")
+      .attr("aria-disabled", disabled ? "true" : undefined)
+      .attr("aria-label", direction && `Move ${direction}`)
+      .attr(
+        "data-key",
+        direction && (direction === "up" ? "ArrowUp" : "ArrowDown"),
+      )
+      .children(
+        direction ? Kbd(h, { key: direction, keys: direction }) : "Done",
+      );
+  return withStyleX(elementOf(h, "div"), hintStyles.hint)
+    .attr("popover", "manual")
+    .onMount(showMoves())
+    .children(
+      withStyleX(elementOf(h, "span"), hintStyles.keys).children(
+        button(news.position === 1, "up"),
+        button(news.position === news.count, "down"),
+        button(false),
+      ),
+    );
 };

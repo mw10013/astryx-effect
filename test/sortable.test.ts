@@ -95,6 +95,10 @@ describe("SortableList", () => {
     await page.mouse.down();
     await page.mouse.move(from.x, to.y + 4, { steps: 5 });
     await page.locator("[popover][inert]", { hasText: "Apple" }).waitFor();
+    assert.strictEqual(
+      await page.getByRole("button", { name: "Move up" }).count(),
+      0,
+    );
     const line = await page
       .locator('[data-drop-position="after"]')
       .evaluate((row) => {
@@ -138,7 +142,49 @@ describe("SortableGroup", () => {
       .getByRole("status")
       .filter({ hasText: "Write, position 1 of 2 in todo" })
       .waitFor();
+    assert.isTrue(
+      await page.getByRole("button", { name: "Move up" }).isDisabled(),
+    );
+    assert.isFalse(
+      await page.getByRole("button", { name: "Move down" }).isDisabled(),
+    );
     await page.keyboard.press("Enter");
     await waitForText(page, "#lists", "Write, Test | ");
   }, 60_000);
+});
+
+describe("handle hint", () => {
+  for (const [name, output, expected] of [
+    ["Apple", "#fruit", "Banana, Apple, Cherry"],
+    ["Write", "#lists", "Test, Write | "],
+  ] as const) {
+    it(`moves ${name} by tap and keeps Escape available`, async () => {
+      const page = await newPage({ hasTouch: true });
+      await page.goto("/");
+      const grip = handle(page, name);
+      const up = page.getByRole("button", { name: "Move up" });
+      const down = page.getByRole("button", { name: "Move down" });
+      const done = page.getByRole("button", { name: "Done", exact: true });
+      await grip.tap();
+      const box = await grip.boundingBox();
+      const hint = await page.locator("[popover]:popover-open").boundingBox();
+      assert.isNotNull(box);
+      assert.isNotNull(hint);
+      assert.isAtLeast(hint.y, box.y + box.height);
+      assert.isTrue(await up.isDisabled());
+      await down.tap();
+      await page
+        .locator('[aria-label="Move up"]:not([aria-disabled])')
+        .waitFor();
+      assert.isTrue(await grip.evaluate((el) => el.matches(":focus")));
+      await page.keyboard.press("Escape");
+      await done.waitFor({ state: "detached" });
+      await grip.tap();
+      assert.isTrue(await up.isDisabled());
+      await down.tap();
+      await done.tap();
+      await waitForText(page, output, expected);
+      await done.waitFor({ state: "detached" });
+    }, 60_000);
+  }
 });
