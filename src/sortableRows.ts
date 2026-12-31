@@ -414,6 +414,7 @@ export const sortableRows = <M, R>(
   frame: ListFrame,
   look: SortableLookProps,
   rows: readonly SortableRow<M, R>[],
+  announcement?: KitSortableList.SortableListAnnouncement,
 ) => {
   const settings = listSettings(frame);
   return rows.map((row) => {
@@ -423,6 +424,7 @@ export const sortableRows = <M, R>(
       element: withStyleX(
         ListItem<M, R>(h, row, settings, {
           control: row.isDisabled === true ? handle.disabled(true) : handle,
+          hint: announcement?.id === row.id && sortableHint(h, announcement),
           placement,
         }),
         [
@@ -573,6 +575,21 @@ const showMoves = Mount.make("SortableHint", {}, (hint: HTMLDivElement) =>
     };
     hint.addEventListener("pointerdown", keepFocus, { signal });
     hint.addEventListener("mousedown", keepFocus, { signal });
+    const pressKey = (key: string) =>
+      handle.dispatchEvent(
+        new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+      );
+    hint.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        event.stopPropagation();
+        handle.focus();
+        pressKey(event.key);
+      },
+      { signal },
+    );
     hint.addEventListener(
       "click",
       (event) => {
@@ -580,14 +597,7 @@ const showMoves = Mount.make("SortableHint", {}, (hint: HTMLDivElement) =>
           event.target instanceof Element && event.target.closest("button");
         if (!button || button.ariaDisabled === "true") return;
         const key = button.dataset.key;
-        if (key)
-          handle.dispatchEvent(
-            new KeyboardEvent("keydown", {
-              key,
-              bubbles: true,
-              cancelable: true,
-            }),
-          );
+        if (key) pressKey(key);
         else handle.click();
       },
       { signal },

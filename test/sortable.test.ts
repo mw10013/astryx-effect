@@ -158,6 +158,31 @@ describe("handle hint", () => {
     ["Apple", "#fruit", "Banana, Apple, Cherry"],
     ["Write", "#lists", "Test, Write | "],
   ] as const) {
+    it(`keeps the move active when focus leaves ${name} for the hint`, async () => {
+      const page = await newPage();
+      await page.goto("/");
+      const grip = handle(page, name);
+      const down = page.getByRole("button", { name: "Move down" });
+      const done = page.getByRole("button", { name: "Done", exact: true });
+      const original = await page.locator(output).textContent();
+      await grip.press("Enter");
+      await down.focus();
+      await page.keyboard.press("Enter");
+      await page
+        .locator('[aria-label="Move up"]:not([aria-disabled])')
+        .waitFor({ timeout: 3000 });
+      await done.focus();
+      await page.keyboard.press("Escape");
+      await done.waitFor({ state: "detached", timeout: 3000 });
+      assert.equal(await page.locator(output).textContent(), original);
+      assert.isTrue(await grip.evaluate((el) => el.matches(":focus")));
+      await page.keyboard.press("Enter");
+      await down.press("Enter");
+      await done.press("Enter");
+      await waitForText(page, output, expected);
+      assert.isTrue(await grip.evaluate((el) => el.matches(":focus")));
+    }, 60_000);
+
     it(`moves ${name} by tap and keeps Escape available`, async () => {
       const page = await newPage({ hasTouch: true });
       await page.goto("/");

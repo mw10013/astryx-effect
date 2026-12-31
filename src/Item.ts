@@ -342,6 +342,7 @@ export const pressAreaStyles = stylex.create({
 /** A row's own control, such as a reorder handle, beside its slots or in one. */
 export interface ItemEdgeControl<M, R = never> {
   readonly control: View.Content<M, R>;
+  readonly hint?: View.Input<M, R>;
   readonly placement: "start" | "end" | "end-slot";
 }
 
@@ -487,6 +488,7 @@ export const itemRow = <M, T extends ItemElement = "div", R = never>(
             .attr(FOCUS_OWNER, "group")
             .children(...content)
         : content,
+      edgeControl?.hint,
     );
 };
 

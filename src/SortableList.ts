@@ -26,7 +26,6 @@ import {
   announceInEnglish,
   nameOf,
   sortableFrame,
-  sortableHint,
   type SortableLookProps,
   sortablePreview,
   type SortableRow,
@@ -91,9 +90,10 @@ export const SortableList = <M, R = never>(
           .list(listElement(h, sortableFrame(props, props), { isBoxed: true }))
           .attr("aria-label", label ?? props.label)
           .attr("aria-labelledby", labelledBy)
-          .children(sortableRows(h, sortable, props, props, rows)),
+          .children(
+            sortableRows(h, sortable, props, props, rows, announcement),
+          ),
         sortablePreview(h, sortable, props, props, rows, sortable.moving?.id),
-        sortableHint(h, announcement),
         sortableStatus(
           h,
           sortable,
