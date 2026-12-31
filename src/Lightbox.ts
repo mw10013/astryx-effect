@@ -541,7 +541,10 @@ const TrackCaptionScroll = Mount.makeStream(
           resize.observe(text);
           return resize;
         }),
-        (resize) => Effect.sync(() => resize.disconnect()),
+        (resize) =>
+          Effect.sync(() => {
+            resize.disconnect();
+          }),
       ),
     ).pipe(Stream.changes),
 );
@@ -940,6 +943,7 @@ export const Lightbox = <M>(h: Html.H<M>, props: LightboxProps<M>) => {
                         styles.drag,
                         styles.slide,
                       ])
+                        .attr("data-lightbox-track", "")
                         .onMount(swipe(isZoomed))
                         .children(
                           ...pages,

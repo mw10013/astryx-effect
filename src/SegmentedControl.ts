@@ -277,6 +277,8 @@ const iconSizeStyles = stylex.create({
 
 const layoutPixel = (value: number) => Math.round(value * 64) / 64;
 
+const pixels = (length: string) => Number(length.replace("px", ""));
+
 const placeLens = (lens: HTMLSpanElement) => {
   const track = lens.parentElement;
   const selected = track?.querySelector(
@@ -287,8 +289,8 @@ const placeLens = (lens: HTMLSpanElement) => {
   const box = selected.getBoundingClientRect();
   if (!box.width || !box.height) return;
   const style = getComputedStyle(selected);
-  const width = layoutPixel(Number.parseFloat(style.width));
-  const height = layoutPixel(Number.parseFloat(style.height));
+  const width = layoutPixel(pixels(style.width));
+  const height = layoutPixel(pixels(style.height));
   const left = ((box.left - origin.left) * width) / box.width;
   const top = ((box.top - origin.top) * height) / box.height;
   lens.style.left = `${String(layoutPixel(left) - track.clientLeft)}px`;
@@ -318,8 +320,7 @@ const dragSelection = (
       Math.min(...centers),
       Math.min(x, Math.max(...centers)),
     );
-    const scale =
-      Number.parseFloat(getComputedStyle(selected).width) / box.width;
+    const scale = pixels(getComputedStyle(selected).width) / box.width;
     lens.style.translate = `${String((center - box.left - box.width / 2) * scale)}px`;
   };
   return followPan(
@@ -332,7 +333,9 @@ const dragSelection = (
         move(start);
         return "take";
       },
-      onMove: ({ x }) => move(start + x),
+      onMove: ({ x }) => {
+        move(start + x);
+      },
       onCancel: restore,
       onEnd: ({ moved }) => {
         const x = start + moved.x;
@@ -349,7 +352,7 @@ const dragSelection = (
         if (
           target === selected ||
           target.disabled ||
-          target.hasAttribute("data-readonly")
+          target.dataset.readonly !== undefined
         )
           return;
         target.focus({ preventScroll: true });
@@ -394,11 +397,11 @@ const SlideSelection = Mount.make(
             drag?.stop();
             lens.style.transitionProperty = "";
             lens.style.translate = "";
-            const radios = Array.from(
-              track.querySelectorAll<HTMLButtonElement>(
+            const radios = [
+              ...track.querySelectorAll<HTMLButtonElement>(
                 ':scope > [role="radio"]',
               ),
-            );
+            ];
             const selected = radios[index];
             drag =
               draggable && selected

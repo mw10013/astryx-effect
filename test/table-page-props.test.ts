@@ -227,7 +227,7 @@ describe("Lightbox hasZoom", () => {
   const openPhotos = async (options?: Parameters<typeof newPage>[0]) => {
     const page = await open(options);
     await page.getByRole("button", { name: "Photos" }).click();
-    const image = page.getByRole("dialog").locator("img");
+    const image = page.getByRole("dialog").getByRole("img");
     await image.waitFor();
     const zoom = page.getByRole("button", { name: "Zoom" });
     const scaleIs = async (scale: number) =>

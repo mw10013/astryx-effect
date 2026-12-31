@@ -83,7 +83,7 @@ it("reserves a column for less only while the expanded text scrolls", async () =
   const text = caption.locator("[id]");
   const padding = () =>
     text.evaluate((node) =>
-      parseFloat(getComputedStyle(node).paddingInlineEnd),
+      Number(getComputedStyle(node).paddingInlineEnd.replace("px", "")),
     );
   const more = caption.getByRole("button", { name: "more" });
   await more.waitFor();
@@ -97,7 +97,7 @@ it("reserves a column for less only while the expanded text scrolls", async () =
       const toggle = button.getBoundingClientRect();
       const range = document.createRange();
       const flow = document.querySelector("[data-lightbox-caption] [id] > div");
-      const text = Array.from(flow?.childNodes ?? []).find(
+      const text = [...(flow?.childNodes ?? [])].find(
         (node) => node.nodeType === Node.TEXT_NODE,
       );
       if (!text) return false;
@@ -118,7 +118,8 @@ it("reserves a column for less only while the expanded text scrolls", async () =
       return (
         text &&
         text.scrollHeight > text.clientHeight &&
-        parseFloat(getComputedStyle(text).paddingInlineEnd) > normal
+        Number(getComputedStyle(text).paddingInlineEnd.replace("px", "")) >
+          normal
       );
     },
     normal,
@@ -129,7 +130,9 @@ it("reserves a column for less only while the expanded text scrolls", async () =
     (normal) => {
       const text = document.querySelector("[data-lightbox-caption] [id]");
       return (
-        text && parseFloat(getComputedStyle(text).paddingInlineEnd) === normal
+        text &&
+        Number(getComputedStyle(text).paddingInlineEnd.replace("px", "")) ===
+          normal
       );
     },
     normal,

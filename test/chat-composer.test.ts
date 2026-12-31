@@ -647,7 +647,9 @@ it("takes text at the start of a line that begins with a token", async () => {
     const controller = new AbortController();
     document.addEventListener(
       "selectionchange",
-      (event) => event.stopImmediatePropagation(),
+      (event) => {
+        event.stopImmediatePropagation();
+      },
       {
         capture: true,
         signal: controller.signal,

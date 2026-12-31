@@ -186,7 +186,13 @@ it("stops for a finger, whose next drag down follows again", async () => {
       node.addEventListener(
         "touchend",
         () => {
-          node.addEventListener("scrollend", () => resolve(), { once: true });
+          node.addEventListener(
+            "scrollend",
+            () => {
+              resolve();
+            },
+            { once: true },
+          );
         },
         { once: true },
       );
