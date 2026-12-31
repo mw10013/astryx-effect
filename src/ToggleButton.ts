@@ -6,8 +6,6 @@
  * `ToggleButton/ToggleButton.tsx`.
  *
  * The behavior is the kit's, as `effect/ui/kit/Toggle` documents it.
- *
- * Left out: the touch press and its wider touch target.
  */
 
 import type { ButtonSize } from "@astryxdesign/core/Button";

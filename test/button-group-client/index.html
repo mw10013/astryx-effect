@@ -100,6 +100,15 @@
             h.button.children("After"),
             h.button.on("click", SaveMessage.Disabled()).children("Disable"),
             h.output.children(model.log.join(", ")),
+            h.div.style({ padding: "60px" }).children(
+              IconButton(h, {
+                label: "Add",
+                size: "sm",
+                icon: "+",
+                props: { disabled: model.disabled },
+                onPress: SaveMessage.Pressed({ what: "add" }),
+              }),
+            ),
             ButtonGroupLinks(h),
             TokenLinks(h),
             Token(h, {

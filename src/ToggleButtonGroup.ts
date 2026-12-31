@@ -13,11 +13,11 @@
  * one tab stop, the arrow keys, and `Toggled` with the value asked for. The
  * look props keep Astryx's names.
  *
- * Left out: the touch press that tracks across the toggles, and its wider
- * touch target.
+ * Left out: tracking a held press across toggles.
  */
 
 import type { ButtonSize } from "@astryxdesign/core/Button";
+import { touchHitAreaStyles } from "@astryxdesign/core/internal/touchHitArea.stylex";
 import { spacingVars } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
 import * as Schema from "effect/Schema";
@@ -176,6 +176,9 @@ export const makeToggleButtonGroup = <V extends string>(options: {
               withThemeProps(elementOf(h, "div"), "toggle-button-group", {}),
               [
                 groupStyles.group,
+                group.orientation === "vertical"
+                  ? touchHitAreaStyles.blockGroupSpacing1
+                  : touchHitAreaStyles.inlineGroupSpacing1,
                 group.orientation === "vertical" && groupStyles.vertical,
                 props.xstyle,
               ],
