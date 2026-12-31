@@ -7,10 +7,17 @@ export const showcase: ShowcasePage = {
   examples: [
     {
       id: "states",
-      title: "Picture, placeholder, failed and loading",
+      title: "Picture, placeholder, failed and processing",
       description:
-        "A named picture, a decorative one hidden from assistive tech, the placeholder without a picture, and the placeholder after a picture fails to load. `isLoading` pulses a skeleton without a picture, and puts a spinner over one.",
+        "A named picture, a decorative one hidden from assistive tech, the placeholder without a picture, and the placeholder after a picture fails to load. `isLoading` pulses a skeleton without a picture.",
       file: "ThumbnailStates",
+    },
+    {
+      id: "upload",
+      title: "Upload a picture",
+      description:
+        "Start and stop a simulated upload. With a preview available, `isLoading` shows a spinner over the picture and announces “Loading” once per upload.",
+      file: "ThumbnailUpload",
     },
     {
       id: "actions",

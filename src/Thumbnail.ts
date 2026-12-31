@@ -26,7 +26,7 @@
  * reveals on hover and keyboard focus and shows under a coarse pointer.
  * `isDisabled` dims the thumbnail and makes both buttons inert.
  *
- * Left out: touch press paint and the upload announcement.
+ * Left out: touch press paint.
  */
 
 import {
@@ -57,6 +57,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { loadingMessage, SpeakLoading } from "./loadingAnnouncement.ts";
 import { scoped, scopeReads } from "./scope.ts";
 import { Skeleton } from "./Skeleton.ts";
 import { Spinner } from "./Spinner.ts";
@@ -501,6 +502,9 @@ export const Thumbnail = <M>(h: Html.H<M>, props: ThumbnailProps<M> = {}) => {
           span(styles.uploadOverlay)
             .key("overlay")
             .attr("aria-hidden", "true")
+            .onMount(
+              SpeakLoading({ message: loadingMessage(h), overlay: true }),
+            )
             .children(Spinner(h, { size: "sm", shade: "onMedia" })),
         onRemove !== undefined &&
           (onPress === undefined || !label

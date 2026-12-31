@@ -5,7 +5,7 @@ import { VStack } from "astryx-effect/VStack.ts";
 import type * as Html from "effect/ui/html/Html";
 import type * as View from "effect/ui/View";
 
-import { DUSK, MEADOW } from "./pictures.ts";
+import { MEADOW } from "./pictures.ts";
 
 const captioned = <M>(
   h: Html.H<M>,
@@ -49,15 +49,5 @@ export const ThumbnailStates = <M>(h: Html.H<M>) =>
       h,
       "Processing",
       Thumbnail(h, { label: "scan.png", isLoading: true }),
-    ),
-    captioned(
-      h,
-      "Uploading",
-      Thumbnail(h, {
-        src: DUSK,
-        alt: "A dark hill at dusk",
-        label: "dusk.png",
-        isLoading: true,
-      }),
     ),
   );

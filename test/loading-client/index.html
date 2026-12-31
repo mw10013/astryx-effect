@@ -13,6 +13,8 @@
 
       import { ButtonStates } from "#site/showcase/button/examples/ButtonStates.ts";
       import { SpinnerLabel } from "#site/showcase/spinner/examples/SpinnerLabel.ts";
+      import { ThumbnailStates } from "#site/showcase/thumbnail/examples/ThumbnailStates.ts";
+      import { ThumbnailUpload } from "#site/showcase/thumbnail/examples/ThumbnailUpload.ts";
 
       import { CheckboxInput } from "../../src/CheckboxInput.ts";
       import { InternationalizationProvider } from "../../src/InternationalizationProvider.ts";
@@ -30,6 +32,8 @@
           update: ($) => $.evolve({ visible: (value) => !value }),
           view: (h, { visible }) =>
             h.div.children(
+              ThumbnailStates(h),
+              ThumbnailUpload(h, { key: "upload" }),
               ButtonStates(h, { key: "button" }),
               SpinnerLabel(h, { key: "spinner" }),
               h.button.on("click", Message.Toggle()).children("Toggle"),
