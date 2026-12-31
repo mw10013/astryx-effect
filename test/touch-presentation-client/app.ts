@@ -8,6 +8,7 @@ import { DropdownMenu } from "#astryx-effect/DropdownMenu.ts";
 import { MultiSelector } from "#astryx-effect/MultiSelector.ts";
 import { Popover } from "#astryx-effect/Popover.ts";
 import { Selector } from "#astryx-effect/Selector.ts";
+import { Switch } from "#astryx-effect/Switch.ts";
 import { Tokenizer } from "#astryx-effect/Tokenizer.ts";
 import { mount } from "#test/mount.ts";
 
@@ -63,6 +64,23 @@ const Page = Html.component({
   },
   view: (h, model) =>
     h.main.children(
+      ...(location.search === "?switch"
+        ? ["Sound", "Quiet", "Locked", "Saving"]
+        : []
+      ).map((label) =>
+        Switch(h, {
+          label,
+          key: label,
+          size: "sm",
+          isLoading: label === "Saving",
+          props: {
+            checked: model.checked,
+            disabled: label === "Quiet",
+            readOnly: label === "Locked",
+          },
+          onToggle: Message.Checked,
+        }),
+      ),
       Popover(h, {
         key: "info",
         presentation: "auto",
