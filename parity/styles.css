@@ -13,3 +13,7 @@
   gap: 16px;
   padding: 16px;
 }
+
+[data-case="spinner-shade-onMedia"] {
+  background: #222;
+}

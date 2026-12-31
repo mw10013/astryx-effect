@@ -245,6 +245,10 @@ export const cases: readonly Case[] = [
         'text-input "roof": border color, #878787 in Astryx, #373737 in the port',
         'text-input "roof": shadow, inset 0 0 0 2 #181818 in Astryx, none in the port',
       ],
+      lightDifferences: [
+        'text-input "roof": border color, #8d8d8d in Astryx, #eaeaea in the port',
+        'text-input "roof": shadow, inset 0 0 0 2 #f8f8f8 in Astryx, none in the port',
+      ],
     },
   },
 ];

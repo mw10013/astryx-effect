@@ -395,6 +395,11 @@ export const cases: readonly Case[] = [
         'text-input "Filter labels": shadow, none in Astryx, inset 0 0 0 2 #262626 in the port',
         'item "Label 1": outline, 2px #f1f1f1 -2px out in Astryx, none in the port',
       ],
+      lightDifferences: [
+        'text-input "Filter labels": border color, #d4d4d4 in Astryx, #1b1b1b in the port',
+        'text-input "Filter labels": shadow, none in Astryx, inset 0 0 0 2 #f1f1f1 in the port',
+        'item "Label 1": outline, 2px #1b1b1b -2px out in Astryx, none in the port',
+      ],
     },
   },
   {

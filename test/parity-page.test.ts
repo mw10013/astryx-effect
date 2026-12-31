@@ -88,3 +88,39 @@ it.effect(
     ),
   { timeout: 15_000 },
 );
+
+it.effect("repaints the focused control in light on the same page", () =>
+  Effect.gen(function* () {
+    const tab = yield* open(`
+      <style>html[data-theme="light"] { color-scheme: light }</style>
+      <div data-case="x" data-state='{"pseudo":"focus-visible","target":"Save"}'>
+        <button>Save</button><input value="Draft">
+      </div>
+      <script>document.documentElement.dataset.theme = "dark"</script>`);
+    const { captured } = yield* openCase(
+      tab,
+      "effect",
+      "neutral",
+      {
+        id: "x",
+        isModal: false,
+        viewport: null,
+      },
+      "light",
+    );
+    assert.isFalse(captured.dark);
+    assert.deepStrictEqual(
+      captured.extras.flatMap(({ field }) => (field ? [field.text] : [])),
+      ["Draft"],
+    );
+    assert.isTrue(
+      yield* Effect.promise(() =>
+        tab.page.evaluate(
+          () =>
+            document.documentElement.dataset.theme === "light" &&
+            document.activeElement?.matches("button:focus-visible") === true,
+        ),
+      ),
+    );
+  }),
+);

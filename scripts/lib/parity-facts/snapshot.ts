@@ -108,6 +108,9 @@ export const EXTRA_ATTRIBUTE = "data-parity-fact";
 
 /** Runs in the page, so it can use nothing outside its own body. */
 const readExtras = (attribute: string) => {
+  for (const element of document.querySelectorAll(`[${attribute}]`)) {
+    element.removeAttribute(attribute);
+  }
   const extras: Extra[] = [];
   const put = (element: Element, extra: Extra) => {
     const known = element.getAttribute(attribute);

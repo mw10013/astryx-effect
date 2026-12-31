@@ -7,6 +7,7 @@ import { decodeState } from "#parity/wire.ts";
 
 import { capture } from "./parity-facts/snapshot.ts";
 
+export type Theme = "dark" | "light";
 export type Side = "astryx" | "effect";
 export type Icons = "neutral" | "marker";
 
@@ -238,18 +239,40 @@ export interface PageCase {
   readonly id: string;
   readonly isModal: boolean;
   readonly viewport: number | null;
+  readonly folders?: readonly string[];
 }
 
 export const openCase = Effect.fn("ParityPage.openCase")(function* (
   { page, cdp, base, errors }: Tab,
   side: Side,
   icons: Icons,
-  { id, isModal, viewport }: PageCase,
+  { id, isModal, viewport, folders }: PageCase,
+  theme: Theme = "dark",
 ) {
   const notReached = (step: Step) => (cause: unknown) =>
     new StateNotReachedError({ id, side, icons, step, cause });
   const reach = <A>(step: Step, run: () => Promise<A>) =>
     Effect.tryPromise({ try: run, catch: notReached(step) });
+  const snapshot = Effect.fnUntraced(function* () {
+    const captured = yield* capture(page, cdp).pipe(
+      Effect.mapError(notReached("capture")),
+    );
+    const picture = yield* reach("capture", () =>
+      page.screenshot({ fullPage: !isModal }),
+    );
+    return { captured, picture, errors: [...errors] };
+  });
+
+  if (theme === "light" && !folders?.includes("Chart")) {
+    yield* reach("quiet", async () => {
+      await page.evaluate(() => {
+        document.documentElement.dataset.theme = "light";
+      });
+      await quiet(page);
+    });
+    return yield* snapshot();
+  }
+
   const box = page.locator(`[data-case="${id}"]`);
 
   const raw = yield* reach("load", async () => {
@@ -260,6 +283,7 @@ export const openCase = Effect.fn("ParityPage.openCase")(function* (
     });
     errors.length = 0;
     const url = new URL(`${source(side)}.html`, base);
+    url.searchParams.set("theme", theme);
     url.searchParams.set("icons", icons);
     url.searchParams.set("cases", id);
     await page.goto(url.href);
@@ -354,11 +378,5 @@ export const openCase = Effect.fn("ParityPage.openCase")(function* (
     await quiet(page);
   });
 
-  const captured = yield* capture(page, cdp).pipe(
-    Effect.mapError(notReached("capture")),
-  );
-  const picture = yield* reach("capture", () =>
-    page.screenshot({ fullPage: !isModal }),
-  );
-  return { captured, picture, errors: [...errors] };
+  return yield* snapshot();
 });

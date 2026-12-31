@@ -16,6 +16,7 @@ import {
   openTab,
   type Side,
   type Tab,
+  type Theme,
 } from "./parity-page.ts";
 import {
   declarationFor,
@@ -47,12 +48,13 @@ type Tabs = Readonly<Record<Side, Tab>>;
 const compareCase = Effect.fnUntraced(function* (
   tabs: Tabs,
   { item, icons }: Job,
+  theme: Theme,
   pictures: Partial<Record<Side, Buffer>>,
 ) {
   const drawn = yield* Effect.all(
     {
-      astryx: openCase(tabs.astryx, "astryx", icons, item),
-      effect: openCase(tabs.effect, "effect", icons, item),
+      astryx: openCase(tabs.astryx, "astryx", icons, item, theme),
+      effect: openCase(tabs.effect, "effect", icons, item, theme),
     },
     { concurrency: 2 },
   );
@@ -96,9 +98,13 @@ const compareCase = Effect.fnUntraced(function* (
   });
 });
 
-const drawCase = Effect.fn("Parity.drawCase")(function* (tabs: Tabs, job: Job) {
+const drawCase = Effect.fn("Parity.drawCase")(function* (
+  tabs: Tabs,
+  job: Job,
+  theme: Theme,
+) {
   const pictures: Partial<Record<Side, Buffer>> = {};
-  const outcome = yield* compareCase(tabs, job, pictures).pipe(
+  const outcome = yield* compareCase(tabs, job, theme, pictures).pipe(
     Effect.catchTag("StateNotReachedError", ({ side, step, cause }) =>
       Effect.succeed(Outcome.NotReached({ side, step, cause })),
     ),
@@ -120,7 +126,7 @@ export const work = Effect.fn("Parity.work")(function* (
   browser: Browser,
   base: URL,
   queue: Job[],
-  finish: (job: Job, drawn: Drawn) => Effect.Effect<void>,
+  finish: (job: Job, theme: Theme, drawn: Drawn) => Effect.Effect<void>,
 ) {
   while (queue.length > 0) {
     yield* Effect.gen(function* () {
@@ -129,9 +135,11 @@ export const work = Effect.fn("Parity.work")(function* (
         effect: yield* openTab(browser, base),
       };
       for (let job = queue.shift(); job !== undefined; job = queue.shift()) {
-        const drawn = yield* drawCase(tabs, job);
-        yield* finish(job, drawn);
-        if (drawn.outcome._tag !== "Compared") return;
+        for (const theme of ["dark", "light"] as const) {
+          const drawn = yield* drawCase(tabs, job, theme);
+          yield* finish(job, theme, drawn);
+          if (drawn.outcome._tag !== "Compared") return;
+        }
       }
     }).pipe(Effect.scoped);
   }
