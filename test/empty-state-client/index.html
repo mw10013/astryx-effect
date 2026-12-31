@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Empty state</title>
+  </head>
+  <body>
+    <img hidden alt="" src="/loading.svg" />
+    <div id="mounted"></div>
+    <script type="module">
+      import { EmptyStateSearch } from "#site/showcase/empty-state/examples/EmptyStateSearch.ts";
+
+      import { mount } from "../mount.ts";
+      mount(EmptyStateSearch);
+    </script>
+  </body>
+</html>

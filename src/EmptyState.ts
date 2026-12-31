@@ -6,9 +6,8 @@
  * `headingLevel` and an optional description, then an optional row of
  * actions. The styles are copied, since Astryx keeps them private.
  *
- * Left out: the one-time polite announcement of the title and description
- * when they appear or change after the page loaded, Astryx's
- * `AnnounceRenderedText`, a React effect over Astryx's shared live region.
+ * After page load, announce the title and description once when they
+ * appear or change. A surrounding live region speaks for itself.
  */
 
 import {
@@ -18,9 +17,13 @@ import {
   typeScaleVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import type * as Html from "effect/ui/html/Html";
+import * as Mount from "effect/ui/Mount";
 import type * as View from "effect/ui/View";
 
+import { speakOutside } from "./Announcement.ts";
 import { type HeadingLevel, LEVEL_TO_TAG } from "./Heading.ts";
 import {
   elementOf,
@@ -90,6 +93,20 @@ const styles = stylex.create({
   },
 });
 
+const SpeakEmptyState = Mount.make(
+  "EmptyState.Speak",
+  { args: { message: Schema.String } },
+  (group: HTMLElement, _args, changes) =>
+    speakOutside(
+      group,
+      changes.pipe(
+        Stream.map(({ message }) =>
+          group.ownerDocument.readyState === "complete" ? message : undefined,
+        ),
+      ),
+    ),
+);
+
 export type EmptyStateHeadingLevel = HeadingLevel;
 
 export interface EmptyStateProps<M, R = never> {
@@ -129,22 +146,31 @@ export const EmptyState = <M, R = never>(
   ).children(
     isRenderable(props.icon) &&
       h.div.attr("aria-hidden", "true").children(props.icon),
-    div(styles.textGroup).children(
-      withThemeProps(
-        withStyleX(elementOf(h, LEVEL_TO_TAG[props.headingLevel ?? 3]), [
-          styles.title,
-          isCompact && styles.titleCompact,
-        ]),
-        "empty-state-title",
-        { variant },
-      ).children(props.title),
-      isRenderable(props.description) &&
+    div(styles.textGroup)
+      .onMount(
+        SpeakEmptyState({
+          message: [props.title, props.description]
+            .join(" ")
+            .replaceAll(/\s+/gu, " ")
+            .trim(),
+        }),
+      )
+      .children(
         withThemeProps(
-          div([styles.description, isCompact && styles.descriptionCompact]),
-          "empty-state-description",
+          withStyleX(elementOf(h, LEVEL_TO_TAG[props.headingLevel ?? 3]), [
+            styles.title,
+            isCompact && styles.titleCompact,
+          ]),
+          "empty-state-title",
           { variant },
-        ).children(props.description),
-    ),
+        ).children(props.title),
+        isRenderable(props.description) &&
+          withThemeProps(
+            div([styles.description, isCompact && styles.descriptionCompact]),
+            "empty-state-description",
+            { variant },
+          ).children(props.description),
+      ),
     isRenderable(props.actions) &&
       div([styles.actions, isCompact && styles.actionsCompact]).children(
         props.actions,

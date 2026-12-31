@@ -4,10 +4,8 @@ import * as Stream from "effect/Stream";
 import * as Component from "effect/ui/Component";
 import * as Mount from "effect/ui/Mount";
 
-import { speakMessages } from "./Announcement.ts";
-import { classOf } from "./internal.ts";
+import { speakOutside } from "./Announcement.ts";
 import { localeOf } from "./locale.ts";
-import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
 const loading = new Map([
   ["ar", "جارٍ التحميل"],
@@ -29,38 +27,18 @@ export const SpeakLoading = Mount.make(
       const owner = buttonOverlay ? node.parentElement : node;
       if (
         !owner ||
-        owner.closest('[aria-hidden="true"], [hidden], [inert]') ||
-        owner.parentElement?.closest(
-          '[role="log"], [role="status"], [role="alert"], [aria-live="polite"], [aria-live="assertive"]',
-        ) ||
-        (!buttonOverlay && owner.getAttribute("role") !== "progressbar") ||
-        !owner.checkVisibility({ visibilityProperty: true })
+        (!buttonOverlay && owner.getAttribute("role") !== "progressbar")
       )
         return Effect.succeed(Component.noop);
 
-      const doc = owner.ownerDocument;
-      const status = doc.createElement("span");
-      status.className = classOf(visuallyHiddenStyles.visuallyHidden);
-      status.setAttribute("role", "status");
-      status.setAttribute("aria-atomic", "true");
-      status.lang =
-        owner.closest("[lang]")?.getAttribute("lang") ??
-        doc.documentElement.lang;
-      (owner.closest('dialog, [aria-modal="true"]') ?? doc.body).append(status);
-      return speakMessages(
-        status,
+      return speakOutside(
+        owner,
         changes.pipe(
           Stream.map(({ message }) =>
-            buttonOverlay || doc.readyState === "complete"
+            buttonOverlay || owner.ownerDocument.readyState === "complete"
               ? message
               : undefined,
           ),
-        ),
-      ).pipe(
-        Effect.ensuring(
-          Effect.sync(() => {
-            status.remove();
-          }),
         ),
       );
     }),

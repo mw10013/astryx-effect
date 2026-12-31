@@ -16,7 +16,7 @@ export const showcase: ShowcasePage = {
       id: "search",
       title: "No search results",
       description:
-        "A search with no matches shows an EmptyState whose action clears the query. headingLevel sets the title's element, not its size.",
+        "Clear the search, then enter kiwi. A screen reader announces the heading and description while focus stays in the field. Change kiwi to plum to hear the updated description.",
       file: "EmptyStateSearch",
     },
     {
