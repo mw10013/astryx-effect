@@ -16,8 +16,7 @@
  * Astryx's rows are children. The kit takes its items as data, so the rows are
  * data too.
  *
- * Left out: the press feedback a held finger paints; the submenu that takes
- * its parent's place on a phone, which here opens beside its row.
+ * A hold starts on an open menu row. The kit owns the opening gesture.
  */
 
 import { layerAnimations } from "@astryxdesign/core/Layer/layerAnimations.stylex";
@@ -36,9 +35,12 @@ import {
 } from "@astryxdesign/core/theme/tokens.stylex";
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import * as stylex from "@stylexjs/stylex";
+import * as Duration from "effect/Duration";
+import * as Effect from "effect/Effect";
 import type * as Html from "effect/ui/html/Html";
 import type * as KitContextMenu from "effect/ui/kit/ContextMenu";
 import * as KitMenu from "effect/ui/kit/Menu";
+import * as Mount from "effect/ui/Mount";
 import type * as View from "effect/ui/View";
 
 import { CheckboxIndicator } from "./CheckboxInput.ts";
@@ -254,6 +256,99 @@ export type MenuRowParts = Pick<
 // Copied from Astryx 0.7.35 `DropdownMenu/DropdownMenuItem.tsx`; `choiceRoot`
 // is the `root` of `DropdownMenu/DropdownMenuCheckboxItem.tsx` and
 // `DropdownMenu/DropdownMenuRadioItem.tsx`.
+const HOLD = Duration.millis(150);
+const ROW = ".astryx-dropdown-menu-item";
+
+export const TrackMenuPress = Mount.make(
+  "AstryxMenu.TrackPress",
+  {},
+  (surface: HTMLElement) =>
+    Effect.callback<never>(() => {
+      const listeners = new AbortController();
+      const { signal } = listeners;
+      const doc = surface.ownerDocument;
+      let timer: number | undefined;
+      let finger: number | undefined;
+      let held = false;
+      let current: HTMLElement | undefined;
+
+      const rowAt = (touch: Touch) => {
+        const row = doc
+          .elementFromPoint(touch.clientX, touch.clientY)
+          ?.closest<HTMLElement>(ROW);
+        return row &&
+          surface.contains(row) &&
+          !row.matches(
+            ':disabled,[aria-disabled="true"],label:has(input:disabled)',
+          )
+          ? row
+          : undefined;
+      };
+      const highlight = (row: HTMLElement | undefined) => {
+        if (current) delete current.dataset.astryxPress;
+        current = row;
+        if (row) row.dataset.astryxPress = "on";
+      };
+      const clear = () => {
+        window.clearTimeout(timer);
+        finger = undefined;
+        held = false;
+        highlight(undefined);
+        surface.style.removeProperty("--_menu-row-focus-paint");
+        surface.style.removeProperty("--_menu-row-active-paint");
+      };
+      surface.addEventListener(
+        "touchstart",
+        (event) => {
+          clear();
+          const touch = event.touches[0];
+          if (event.touches.length !== 1 || !touch || !rowAt(touch)) return;
+          finger = touch.identifier;
+          timer = window.setTimeout(() => {
+            held = true;
+            surface.style.setProperty("--_menu-row-focus-paint", "transparent");
+            surface.style.setProperty(
+              "--_menu-row-active-paint",
+              "transparent",
+            );
+            highlight(rowAt(touch));
+          }, Duration.toMillis(HOLD));
+        },
+        { signal, passive: true },
+      );
+      surface.addEventListener(
+        "touchmove",
+        (event) => {
+          const touch = event.changedTouches[0];
+          if (!touch || touch.identifier !== finger) return;
+          if (!held || !event.cancelable) return clear();
+          event.preventDefault();
+          highlight(rowAt(touch));
+        },
+        { signal, passive: false },
+      );
+      surface.addEventListener(
+        "touchend",
+        (event) => {
+          const touch = event.changedTouches[0];
+          if (!touch || touch.identifier !== finger) return;
+          const pick = held && event.cancelable;
+          clear();
+          if (pick) {
+            event.preventDefault();
+            rowAt(touch)?.click();
+          }
+        },
+        { signal, passive: false },
+      );
+      surface.addEventListener("touchcancel", clear, { signal });
+      return Effect.sync(() => {
+        listeners.abort();
+        clear();
+      });
+    }),
+);
+
 const rowStyles = stylex.create({
   root: {
     boxSizing: "border-box",
@@ -266,7 +361,9 @@ const rowStyles = stylex.create({
     backgroundColor: {
       default: "transparent",
       // Not Astryx's: with a filter field, focus stays there.
-      ":is([data-highlighted])": colorVars["--color-overlay-hover"],
+      ":is([data-astryx-press]):is([data-astryx-press])":
+        colorVars["--color-overlay-hover"],
+      ":is([data-highlighted])": `var(--_menu-row-focus-paint, ${colorVars["--color-overlay-hover"]})`,
       ":focus": `var(--_menu-row-focus-paint, ${colorVars["--color-overlay-hover"]})`,
       "@media (hover: hover)": {
         default: null,
@@ -287,7 +384,9 @@ const rowStyles = stylex.create({
     color: colorVars["--color-text-primary"],
     backgroundColor: {
       default: "transparent",
-      ":is([data-highlighted])": colorVars["--color-overlay-hover"],
+      ":is([data-astryx-press]):is([data-astryx-press])":
+        colorVars["--color-overlay-hover"],
+      ":is([data-highlighted])": `var(--_menu-row-focus-paint, ${colorVars["--color-overlay-hover"]})`,
       ":focus": `var(--_menu-row-focus-paint, ${colorVars["--color-overlay-hover"]})`,
     },
     cursor: {
@@ -664,7 +763,7 @@ const submenuRow = <M>(
       ];
       const surface = withThemeProps(elementOf(h, "div"), "dropdown-menu", {
         presentation: "popover",
-      });
+      }).onMount(TrackMenuPress());
       const filter =
         data.filterField === undefined ? undefined : submenu.input(h.input);
       const { rows, pinned } = menuPanelRows(

@@ -11,9 +11,6 @@
  *
  * The kit's `trigger` part takes only a `<div>`, so `triggerAs: "span"` is an
  * inline `<div>`.
- *
- * Left out: the press model where a held finger drives the
- * highlight.
  */
 
 import { layerAnimations } from "@astryxdesign/core/Layer/layerAnimations.stylex";
@@ -48,6 +45,7 @@ import {
   type MenuRowParts,
   menuRows,
   type MenuSize,
+  TrackMenuPress,
 } from "./menuRows.ts";
 import { popoverPositionerStyles } from "./Popover.ts";
 import { popupPresentation, type Presentation } from "./popupPresentation.ts";
@@ -307,6 +305,7 @@ export const contextMenuLayer = <M>(
             surfaceEdgeStyles.edgeKeepingFocus,
           ]),
         )
+        .onMount(TrackMenuPress())
         .attr("aria-label", options.label ?? "Context menu")
         .children(
           menuRows(h, menu, options.items, options.rows, options.size ?? "md"),

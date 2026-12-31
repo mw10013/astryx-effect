@@ -10,9 +10,6 @@
  * or `renderTrigger` one of the caller's own, and `items` lays the rows out,
  * each naming a kit item by its `value`; a `submenu` row opens a menu of its
  * own beside it, or replaces the action list in a bottom sheet.
- *
- * Left out: the press model where a held finger drives the
- * highlight.
  */
 
 import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
@@ -61,6 +58,7 @@ import {
   type DropdownMenuSubMenuData,
   menuPanelRows,
   type MenuSize,
+  TrackMenuPress,
   rowContent,
 } from "./menuRows.ts";
 import {
@@ -348,7 +346,7 @@ const anchoredDropdown = <M, R = never>(
             ]),
           )
           .children(
-            surface.children(
+            surface.onMount(TrackMenuPress()).children(
               hasMenuPanel(props)
                 ? menuPanel(h, menu, props, {
                     list: element,
@@ -822,6 +820,7 @@ export const drawerDropdown = <M, R>(
               presentation: "bottom-sheet",
             },
           )
+            .onMount(TrackMenuPress())
             .style({ display: "flex", flexDirection: "column" })
             .children(
               path.length > 0 &&
