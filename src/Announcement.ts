@@ -5,7 +5,8 @@ import * as Component from "effect/ui/Component";
 import type * as Html from "effect/ui/html/Html";
 import * as Mount from "effect/ui/Mount";
 
-import { VisuallyHidden } from "./VisuallyHidden.ts";
+import { classOf } from "./internal.ts";
+import { VisuallyHidden, visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
 export const speakMessages = (
   element: HTMLElement,
@@ -52,3 +53,34 @@ export const Announcement = <M>(
   VisuallyHidden(h)
     .attrs({ role: "status", "aria-atomic": "true" })
     .onMount(Speak({ message, occasion }));
+
+export const speakOutside = (
+  owner: HTMLElement,
+  messages: Stream.Stream<string | undefined>,
+) =>
+  Effect.suspend(() => {
+    if (
+      owner.closest('[aria-hidden="true"], [hidden], [inert]') ||
+      owner.parentElement?.closest(
+        '[role="log"], [role="status"], [role="alert"], [aria-live="polite"], [aria-live="assertive"]',
+      ) ||
+      !owner.checkVisibility({ visibilityProperty: true })
+    )
+      return Effect.succeed(Component.noop);
+
+    const doc = owner.ownerDocument;
+    const status = doc.createElement("span");
+    status.className = classOf(visuallyHiddenStyles.visuallyHidden);
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-atomic", "true");
+    status.lang =
+      owner.closest("[lang]")?.getAttribute("lang") ?? doc.documentElement.lang;
+    (owner.closest('dialog, [aria-modal="true"]') ?? doc.body).append(status);
+    return speakMessages(status, messages).pipe(
+      Effect.ensuring(
+        Effect.sync(() => {
+          status.remove();
+        }),
+      ),
+    );
+  });
