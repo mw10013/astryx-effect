@@ -186,3 +186,94 @@ it("lets a drag starting on a button scroll without pressing it", async () => {
   assert.isNull(await add.getAttribute("data-astryx-press"));
   assert.strictEqual(await page.locator("output").textContent(), "");
 }, 60_000);
+
+it("delays a scrollable press, flashes a tap and cancels on scroll", async () => {
+  const page = await newPage({ hasTouch: true });
+  await page.goto("/");
+  const add = page.getByRole("button", { name: "Add", exact: true });
+  await add.evaluate(() => {
+    document.body.style.minHeight = "200vh";
+    document.body.style.paddingTop = "200px";
+  });
+  const box = await add.boundingBox();
+  assert.isNotNull(box);
+  const client = await page.context().newCDPSession(page);
+  const down = () =>
+    client.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
+    });
+  const end = (type: "touchEnd" | "touchCancel") =>
+    client.send("Input.dispatchTouchEvent", { type, touchPoints: [] });
+  const paint = () => add.evaluate((node) => node.dataset.astryxPress ?? null);
+  await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(1000);
+  await down();
+  await page.clock.runFor(149);
+  assert.isNull(await paint());
+  await page.clock.runFor(1);
+  assert.strictEqual(await paint(), "on");
+  await end("touchEnd");
+  assert.isNull(await paint());
+  await down();
+  await end("touchEnd");
+  assert.strictEqual(await paint(), "on");
+  await page.clock.runFor(100);
+  assert.isNull(await paint());
+  await down();
+  await page.evaluate(() => document.dispatchEvent(new Event("scroll")));
+  await page.clock.runFor(150);
+  assert.isNull(await paint());
+  await end("touchCancel");
+}, 60_000);
+
+it("suppresses a tap stopping touch scroll for 150ms", async () => {
+  const page = await newPage({ hasTouch: true });
+  await page.goto("/");
+  const add = page.getByRole("button", { name: "Add", exact: true });
+  await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(1000);
+  await page.evaluate(() => {
+    document.body.style.minHeight = "200vh";
+  });
+  await page.touchscreen.tap(600, 500);
+  await page.evaluate(() => document.dispatchEvent(new Event("scroll")));
+  await page.clock.runFor(149);
+  await add.tap();
+  assert.isNull(await add.getAttribute("data-astryx-press"));
+  await page.clock.runFor(1);
+  await add.tap();
+  assert.strictEqual(await add.getAttribute("data-astryx-press"), "on");
+  assert.strictEqual(await page.locator("output").textContent(), "add, add");
+}, 60_000);
+
+it("retires an edge tap flash before a direct press on its neighbor", async () => {
+  const page = await newPage({ hasTouch: true });
+  await page.goto("/");
+  const add = page.getByRole("button", { name: "Add", exact: true });
+  await add.evaluate(() => {
+    document.body.style.minHeight = "200vh";
+  });
+  const box = await add.boundingBox();
+  assert.isNotNull(box);
+  const y = box.y + box.height / 2;
+  await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(1000);
+  await page.touchscreen.tap(box.x + box.width - 2, y);
+  assert.strictEqual(await add.getAttribute("data-astryx-press"), "on");
+  await page.evaluate(() => {
+    document.body.style.minHeight = "";
+  });
+  const client = await page.context().newCDPSession(page);
+  await client.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x: box.x + box.width / 2, y }],
+  });
+  await page.clock.runFor(100);
+  assert.strictEqual(await add.getAttribute("data-astryx-press"), "on");
+  await client.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+  assert.strictEqual(await page.locator("output").textContent(), "add, add");
+}, 60_000);
