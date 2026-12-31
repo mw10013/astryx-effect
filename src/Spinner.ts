@@ -9,8 +9,7 @@
  *
  * Left out: the `<length>` registration of the private geometry vars, which
  * only matters to a theme that writes a bare `0`; the rotor's phase sync,
- * which pins every ring to one start time; the announcement when the spinner
- * mounts.
+ * which pins every ring to one start time.
  */
 
 import {
@@ -30,6 +29,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { loadingMessage, SpeakLoading } from "./loadingAnnouncement.ts";
 import { Text } from "./Text.ts";
 
 // Copied from Astryx 0.7.35 `Spinner/Spinner.tsx`.
@@ -221,8 +221,12 @@ export const Spinner = <M>(
     "aria-label":
       [props["aria-label"], props.label].find(
         (name) => name !== undefined && name.trim() !== "",
-      ) ?? "Loading",
+      ) ?? loadingMessage(h),
   };
+  const announce = SpeakLoading({
+    message: progressbar["aria-label"],
+    buttonOverlay: false,
+  });
   const themed = indicatorOf(h, "spinner");
   // The theme's vars sit on whichever element carries `astryx-spinner`.
   const ring = withStyleX(
@@ -263,12 +267,13 @@ export const Spinner = <M>(
             ),
         ),
   );
-  if (!hasLabel) return ring.attrs(progressbar);
+  if (!hasLabel) return ring.attrs(progressbar).onMount(announce);
   return withStyleX(
     withThemeProps(elementOf(h, "div"), "spinner", { size, shade }),
     [styles.wrapper, sizeStyles[size], shadeStyles[shade], props.xstyle],
   )
     .attrs(progressbar)
+    .onMount(announce)
     .children(
       ring,
       Text(h, { type: "body", weight: "bold" })

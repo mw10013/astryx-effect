@@ -31,9 +31,7 @@
  * disabled one leaves out `href` and disables the button.
  *
  * Left out: a busy link, which Astryx keeps as an `<a>` whose activation it
- * blocks; the custom link component `as`; the polite live region that says
- * "Loading" (the kit asks the caller for a `role="status"` element
- * instead); the touch press that
+ * blocks; the custom link component `as`; the touch press that
  * Astryx's press controller writes as `data-astryx-press`, with its press
  * layer and wider touch target. Clipped labels opt into a tooltip.
  *
@@ -84,6 +82,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { loadingMessage, SpeakLoading } from "./loadingAnnouncement.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { Spinner } from "./Spinner.ts";
 import type { TooltipTrigger } from "./Tooltip.ts";
@@ -486,6 +485,9 @@ const dress = <M, T extends "a" | "button">(
       isLoading &&
         withStyleX(elementOf(h, "span"), loadingStyles.spinnerOverlay)
           .attr("aria-hidden", "true")
+          .onMount(
+            SpeakLoading({ message: loadingMessage(h), buttonOverlay: true }),
+          )
           .children(Spinner(h, { size: "sm", shade: "inherit" })),
       withStyleX(elementOf(h, "span"), [
         styles.contentWrapper,
