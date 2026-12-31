@@ -162,6 +162,38 @@ describe("drop motion", () => {
     }, 60_000);
   }
 
+  for (const target of ["page", "container"]) {
+    it(`keeps Cherry still after scrolling the ${target} during a keyboard move`, async () => {
+      const page = await newPage();
+      await page.goto("/");
+      await page.addStyleTag({
+        content: `
+          #mounted { ${target === "container" ? "height: 200px; overflow: auto;" : ""} }
+          #mounted > div { padding-block: 60px 100vh; }
+        `,
+      });
+      await pressHandle(page, "Apple", ["ArrowDown"]);
+      const scroller = page.locator(
+        target === "container" ? "#mounted" : "html",
+      );
+      assert.strictEqual(
+        await scroller.evaluate((el) => {
+          el.scrollTop = 30;
+          return el.scrollTop;
+        }),
+        30,
+      );
+      await page.keyboard.press("Enter");
+      await waitForText(page, "#fruit", "Banana, Apple, Cherry");
+      assert.strictEqual(
+        await page
+          .locator('[data-sortable-item="Cherry"]')
+          .evaluate((row) => row.style.translate),
+        "",
+      );
+    }, 60_000);
+  }
+
   it("lands immediately under reduced motion", async () => {
     const page = await newPage({ reducedMotion: "reduce" });
     await page.goto("/");

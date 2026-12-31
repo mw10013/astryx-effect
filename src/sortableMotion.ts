@@ -28,25 +28,23 @@ export const sortableMotion = Mount.make(
       const rows = () =>
         root.querySelectorAll<HTMLElement>("[data-sortable-item]");
       const before = new Map<string, DOMRect>();
-      const measure = () => {
+      let moving: string | undefined;
+      const release = () => {
+        if (moving === undefined) return;
         before.clear();
         for (const row of rows())
           before.set(
             row.dataset.sortableItem ?? "",
             row.getBoundingClientRect(),
           );
-      };
-      let moving: string | undefined;
-      const release = () => {
-        if (moving === undefined) return;
         const preview = root.querySelector(":scope > [popover][inert]");
-        if (!preview) return;
-        measure();
-        before.set(moving, preview.getBoundingClientRect());
+        if (preview) before.set(moving, preview.getBoundingClientRect());
       };
+      window.addEventListener("click", release, true);
       window.addEventListener("pointerup", release, true);
       yield* Effect.addFinalizer(() =>
         Effect.sync(() => {
+          window.removeEventListener("click", release, true);
           window.removeEventListener("pointerup", release, true);
           stop();
         }),
@@ -56,7 +54,6 @@ export const sortableMotion = Mount.make(
           if (args.moving !== undefined) {
             stop();
             moving = args.moving;
-            measure();
             return;
           }
           const dropped = moving;
