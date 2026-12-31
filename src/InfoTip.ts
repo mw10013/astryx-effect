@@ -19,9 +19,8 @@
  * each need a `key`.
  *
  * Left out: the trigger's `aria-controls`, since the kit keeps the popup's
- * id to itself; the announcement as the help pins; the coarse-pointer hit
- * area; and the stop that keeps a press from reaching a clickable row
- * around the button.
+ * id to itself; the coarse-pointer hit area; and the stop that keeps a
+ * press from reaching a clickable row around the button.
  */
 
 import {
@@ -38,6 +37,7 @@ import * as Html from "effect/ui/html/Html";
 import * as KitTooltip from "effect/ui/kit/Tooltip";
 import * as UiSchema from "effect/ui/UiSchema";
 
+import { Announcement } from "./Announcement.ts";
 import { Icon, type IconSize } from "./Icon.ts";
 import {
   elementOf,
@@ -125,6 +125,7 @@ const HeldInfoTip = Html.component({
       },
       parts: (tooltip) => ({
         ...tooltip,
+        pinned: model.pinned,
         trigger: p.part(tooltip.trigger, (b) =>
           b
             .attr("aria-expanded", model.pinned ? "true" : "false")
@@ -168,6 +169,9 @@ export const InfoTip = <M>(h: Html.H<M>, props: InfoTipProps) =>
           })
           .children(Icon(h, { icon: "info", size: props.size ?? "sm" })),
         tooltipLayer(h, tooltip, props.content),
+        Announcement(h, {
+          message: tooltip.pinned ? props.content : undefined,
+        }),
       ),
   });
 

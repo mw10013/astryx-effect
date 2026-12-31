@@ -10,6 +10,8 @@ describe("InfoTip", () => {
     await page.goto("/");
     const button = page.getByRole("button", { name: "More information" });
     await button.waitFor();
+    const region = page.getByRole("status");
+    const announcement = region.filter({ hasText: "30-day rolling average." });
     const help = page.getByRole("tooltip", {
       name: "30-day rolling average.",
       includeHidden: true,
@@ -27,6 +29,7 @@ describe("InfoTip", () => {
     await button.hover();
     await help.waitFor({ state: "visible" });
     assert.strictEqual(await button.getAttribute("aria-expanded"), "false");
+    assert.equal(await region.textContent(), "");
     await page.getByText("Elsewhere").hover();
     await help.waitFor({ state: "hidden" });
 
@@ -35,10 +38,12 @@ describe("InfoTip", () => {
     await help.waitFor({ state: "visible" });
     assert.strictEqual(await button.getAttribute("aria-expanded"), "true");
     await page.getByText("Elsewhere").hover();
+    await announcement.waitFor();
     await page.waitForTimeout(300);
     assert.isTrue(await help.isVisible(), "the pin ended with the pointer");
     await page.keyboard.press("Escape");
     await help.waitFor({ state: "hidden" });
+    assert.equal(await region.textContent(), "");
     assert.strictEqual(await button.getAttribute("aria-expanded"), "false");
 
     // A second press closes a pinned tip.
@@ -46,6 +51,7 @@ describe("InfoTip", () => {
     await help.waitFor({ state: "visible" });
     await button.click();
     await help.waitFor({ state: "hidden" });
+    assert.equal(await region.textContent(), "");
     assert.strictEqual(await button.getAttribute("aria-expanded"), "false");
 
     // Keyboard focus previews it, Enter pins it, and a press outside
@@ -54,10 +60,13 @@ describe("InfoTip", () => {
     await page.keyboard.press("Tab");
     await help.waitFor({ state: "visible" });
     assert.strictEqual(await button.getAttribute("aria-expanded"), "false");
+    assert.equal(await region.textContent(), "");
     await page.keyboard.press("Enter");
+    await announcement.waitFor();
     assert.strictEqual(await button.getAttribute("aria-expanded"), "true");
     await page.getByText("Elsewhere").click();
     await help.waitFor({ state: "hidden" });
+    assert.equal(await region.textContent(), "");
     assert.strictEqual(await button.getAttribute("aria-expanded"), "false");
   }, 60_000);
 });
