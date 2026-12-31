@@ -58,8 +58,8 @@ import {
   type DropdownMenuSubMenuData,
   menuPanelRows,
   type MenuSize,
-  TrackMenuPress,
   rowContent,
+  TrackMenuPress,
 } from "./menuRows.ts";
 import {
   POPOVER_ENTRANCE,

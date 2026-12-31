@@ -341,7 +341,10 @@ export const TrackMenuPress = Mount.make(
         (event) => {
           const touch = event.changedTouches[0];
           if (!touch || touch.identifier !== finger) return;
-          if (!held || !event.cancelable) return clear();
+          if (!held || !event.cancelable) {
+            clear();
+            return;
+          }
           event.preventDefault();
           event.stopPropagation();
           highlight(rowAt(touch));
