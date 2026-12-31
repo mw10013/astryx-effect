@@ -101,8 +101,9 @@ describe("menu checkbox rows and groups", () => {
     "tracks a held finger across %s rows and picks only the release",
     async (kind) => {
       const page = await open({ hasTouch: true, isMobile: true });
-      if (kind === "dropdown") await button(page, "View").tap();
-      else await page.getByText("the reference").click({ button: "right" });
+      await (kind === "dropdown"
+        ? button(page, "View").tap()
+        : page.getByText("the reference").click({ button: "right" }));
       const client = await page.context().newCDPSession(page);
       const send = async (
         type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel",
@@ -125,14 +126,12 @@ describe("menu checkbox rows and groups", () => {
       for (const reason of ["blur", "second touch"]) {
         await send("touchStart", "Grid");
         await pressed.waitFor({ timeout: 3000 });
-        if (reason === "blur") {
-          await page.evaluate(() => window.dispatchEvent(new Event("blur")));
-        } else {
-          await client.send("Input.dispatchTouchEvent", {
-            type: "touchStart",
-            touchPoints: [{ id: 1, x: 1, y: 1 }],
-          });
-        }
+        await (reason === "blur"
+          ? page.evaluate(() => window.dispatchEvent(new Event("blur")))
+          : client.send("Input.dispatchTouchEvent", {
+              type: "touchStart",
+              touchPoints: [{ id: 1, x: 1, y: 1 }],
+            }));
         assert.equal(await pressed.count(), 0);
         await send("touchEnd");
         await waitTwoFrames(page);

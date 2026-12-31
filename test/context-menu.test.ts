@@ -138,7 +138,7 @@ describe("ContextMenu", () => {
     await page.getByRole("button", { name: "More options" }).tap();
     const sheet = page.getByRole("dialog");
     const item = (index: number) =>
-      sheet.getByRole("button", { name: `Item ${index}`, exact: true });
+      sheet.getByRole("button", { name: `Item ${String(index)}`, exact: true });
     await item(0).waitFor();
     const client = await page.context().newCDPSession(page);
     const point = (index: number) =>
@@ -159,7 +159,10 @@ describe("ContextMenu", () => {
         touchPoints: [await point(index)],
       });
       await page.evaluate(
-        () => new Promise((resolve) => requestAnimationFrame(resolve)),
+        () =>
+          new Promise((resolve) => {
+            requestAnimationFrame(resolve);
+          }),
       );
       assert.closeTo((await point(0)).y, start.y, 1);
     }
