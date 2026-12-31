@@ -10,8 +10,7 @@
  * takes `ListItem` children; the list draws each with its `density`,
  * `hasDividers`, `edge` and `listStyle`, which Astryx passes in a context.
  *
- * Left out: reordering (`reorderable`), which `SortableList` draws, and the
- * animated layout (`animatedLayout`).
+ * Left out: reordering (`reorderable`), which `SortableList` draws.
  */
 
 import { spacingVars } from "@astryxdesign/core/theme/tokens.stylex";
@@ -35,6 +34,7 @@ import {
   type ListSettings,
   type ListStyle,
 } from "./ListItem.ts";
+import { type AnimatedLayout, layoutScope, ListLayout } from "./listLayout.ts";
 
 export type { ListDensity, ListEdge, ListStyle } from "./ListItem.ts";
 
@@ -54,6 +54,7 @@ const styles = stylex.create({
     overflowInline: "clip",
     isolation: { default: null, "@media (pointer: coarse)": "isolate" },
   },
+  animatedIsolation: { isolation: "isolate" },
   numberColumns: {
     display: {
       default: "flex",
@@ -121,6 +122,8 @@ export interface ListProps<M, R = never> {
    * made from `key`. Give each such list in one view its own.
    */
   readonly key?: string | undefined;
+  /** Glide keyed rows and optionally following content inside an ancestor. */
+  readonly animatedLayout?: AnimatedLayout | undefined;
   /** The rows' spacing; `balanced` by default. */
   readonly density?: ListDensity | undefined;
   /** Draws a divider between rows. */
@@ -145,10 +148,6 @@ export const ListOmittedProps = {
     rule: "kit-owns-it",
     reason: "The third argument, each row's `ListItem` props.",
   },
-  animatedLayout: {
-    rule: "out-of-scope",
-    reason: "The rows' layout animation when they are added or removed.",
-  },
   reorderable: {
     rule: "kit-owns-it",
     reason: "`SortableList`, the kit's component with this list's look.",
@@ -160,7 +159,10 @@ export const ListOmittedProps = {
 } satisfies OmittedProps;
 
 /** What the list's element and box draw from, without the rows' content. */
-export type ListFrame = Omit<ListProps<never>, "key" | "header">;
+export type ListFrame = Omit<
+  ListProps<never>,
+  "key" | "header" | "animatedLayout"
+>;
 
 export const listSettings = (props: ListFrame): ListSettings => ({
   density: props.density ?? "balanced",
@@ -256,7 +258,14 @@ export const List = <M, R = never>(
 ): ElementOf<M, "ol" | "ul", R> | ElementOf<M, "div", R> => {
   const settings = listSettings(props);
   const { header, label, labelledBy } = listHeader(h, props);
-  const list = listElement(h, props, { isBoxed: header !== undefined })
+  const element = listElement(h, props, { isBoxed: header !== undefined });
+  const list = (
+    props.animatedLayout
+      ? withStyleX(element, [styles.animatedIsolation])
+          .attr("data-layout-container", layoutScope(props.animatedLayout))
+          .onMount(ListLayout())
+      : element
+  )
     .attr("aria-label", label)
     .attr("aria-labelledby", labelledBy)
     .children(
