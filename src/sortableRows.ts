@@ -569,6 +569,7 @@ const showMoves = Mount.make("SortableHint", {}, (hint: HTMLDivElement) =>
       '[data-sortable-handle][aria-pressed="true"]',
     );
     if (!handle) return;
+    handle.focus({ preventScroll: true });
     hint.showPopover({ source: handle });
     const keepFocus = (event: Event) => {
       event.preventDefault();
