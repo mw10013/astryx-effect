@@ -97,6 +97,69 @@ describe("menu checkbox rows and groups", () => {
     assert.isTrue(await page.getByRole("menu").isVisible());
   }, 60_000);
 
+  it.each(["dropdown", "context"])(
+    "tracks a held finger across %s rows and picks only the release",
+    async (kind) => {
+      const page = await open({ hasTouch: true, isMobile: true });
+      if (kind === "dropdown") await button(page, "View").tap();
+      else await page.getByText("the reference").click({ button: "right" });
+      const client = await page.context().newCDPSession(page);
+      const send = async (
+        type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel",
+        name?: string,
+      ) => {
+        const touchPoints = name
+          ? [
+              await checkbox(page, name).evaluate((row) => {
+                const box = row.getBoundingClientRect();
+                return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+              }),
+            ]
+          : [];
+        await client.send("Input.dispatchTouchEvent", { type, touchPoints });
+      };
+      const pressed = page.locator("[data-astryx-press]");
+      await send("touchStart", "Grid");
+      await pressed.waitFor({ timeout: 3000 });
+      await send("touchCancel");
+      for (const reason of ["blur", "second touch"]) {
+        await send("touchStart", "Grid");
+        await pressed.waitFor({ timeout: 3000 });
+        if (reason === "blur") {
+          await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+        } else {
+          await client.send("Input.dispatchTouchEvent", {
+            type: "touchStart",
+            touchPoints: [{ id: 1, x: 1, y: 1 }],
+          });
+        }
+        assert.equal(await pressed.count(), 0);
+        await send("touchEnd");
+        await waitTwoFrames(page);
+        assert.equal(await page.locator("output").textContent(), "");
+      }
+      assert.equal(await pressed.count(), 0);
+      await waitForLog(page, "");
+      await send("touchStart", "Grid");
+      await pressed.waitFor({ timeout: 3000 });
+      const color = await pressed.evaluate(
+        (row) => getComputedStyle(row).backgroundColor,
+      );
+      assert.notEqual(color, "rgba(0, 0, 0, 0)");
+      await send("touchMove", "Guides");
+      await pressed.waitFor({ state: "detached", timeout: 3000 });
+      await send("touchMove", "Rulers");
+      await pressed.waitFor({ timeout: 3000 });
+      assert.equal(
+        await checkbox(page, "Rulers").getAttribute("data-astryx-press"),
+        "on",
+      );
+      await send("touchEnd");
+      await waitForLog(page, "rulers:true");
+    },
+    60_000,
+  );
+
   it("gives a context menu and a breadcrumb the same rows", async () => {
     const page = await open();
     await page.getByText("the reference").click({ button: "right" });

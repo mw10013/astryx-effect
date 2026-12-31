@@ -127,6 +127,50 @@ describe("ContextMenu", () => {
     }
   }, 30_000);
 
+  it("keeps the phone sheet at the top while dragging a held row down", async () => {
+    const page = await newPage({
+      viewport: PHONE,
+      hasTouch: true,
+      isMobile: true,
+    });
+    page.setDefaultTimeout(6000);
+    await page.goto("/?more");
+    await page.getByRole("button", { name: "More options" }).tap();
+    const sheet = page.getByRole("dialog");
+    const item = (index: number) =>
+      sheet.getByRole("button", { name: `Item ${index}`, exact: true });
+    await item(0).waitFor();
+    const client = await page.context().newCDPSession(page);
+    const point = (index: number) =>
+      item(index).evaluate((row) => {
+        const box = row.getBoundingClientRect();
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      });
+    await item(0).tap({ trial: true });
+    const start = await point(0);
+    await client.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [start],
+    });
+    await sheet.locator("[data-astryx-press]").waitFor();
+    for (const index of [1, 2, 3]) {
+      await client.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [await point(index)],
+      });
+      await page.evaluate(
+        () => new Promise((resolve) => requestAnimationFrame(resolve)),
+      );
+      assert.closeTo((await point(0)).y, start.y, 1);
+    }
+    assert.equal(await item(3).getAttribute("data-astryx-press"), "on");
+    await client.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await sheet.waitFor({ state: "hidden" });
+  }, 30_000);
+
   it("settles a resized MoreMenu sheet and returns focus to its trigger", async () => {
     const page = await newPage({ viewport: PHONE, hasTouch: true });
     page.setDefaultTimeout(6000);
