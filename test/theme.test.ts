@@ -7,6 +7,7 @@ import type { BrowserContextOptions, Page } from "playwright";
 
 import { clientPages } from "./browser.ts";
 import { App, blue, red } from "./theme-client/app.ts";
+import { touchOf } from "./touch.ts";
 
 const newPage = clientPages("theme");
 
@@ -261,3 +262,49 @@ describe("SyntaxTheme", () => {
     );
   });
 });
+
+it("paints a touch on the choice band and leaves activation to the label", async () => {
+  const { page } = await open({ hasTouch: true });
+  await page.addStyleTag({
+    content:
+      ".astryx-checkbox-input, .astryx-radio-list { margin-block: 30px } body {padding-bottom: 120vh}",
+  });
+  const touch = await touchOf(page);
+  for (const control of [
+    page.getByRole("checkbox", { name: "Agree" }),
+    page.getByRole("radio", { name: "B" }),
+  ]) {
+    const row = control.locator(
+      "xpath=ancestor::*[label[@aria-hidden='true']][1]",
+    );
+    await row.scrollIntoViewIfNeeded({ timeout: 3000 });
+    const rect = await row.boundingBox();
+    assert.isNotNull(rect);
+    const at = [rect.x + 6, rect.y + rect.height + 3] as const;
+    await touch.down(at);
+    await row
+      .locator("xpath=self::*[@data-astryx-press='on']")
+      .waitFor({ timeout: 2000 });
+    assert.isFalse(await control.isChecked());
+    assert.notStrictEqual(
+      await control
+        .locator("..")
+        .evaluate((node) => getComputedStyle(node, "::after").backgroundColor),
+      "rgba(0, 0, 0, 0)",
+    );
+    await touch.cancel();
+    assert.isNull(await row.getAttribute("data-astryx-press"));
+    await touch.tap(at);
+    await control
+      .locator("xpath=self::*[@aria-checked='true']")
+      .waitFor({ timeout: 2000 });
+  }
+  const before = await page.evaluate(() => scrollY);
+  const box = page.getByRole("checkbox", { name: "Agree" });
+  const rect = await box.boundingBox();
+  assert.isNotNull(rect);
+  await touch.drag([rect.x + 5, rect.y + 5], [rect.x + 5, rect.y - 80]);
+  assert.isAbove(await page.evaluate(() => scrollY), before);
+  assert.isTrue(await box.isChecked());
+  assert.strictEqual(await page.locator("[data-astryx-press]").count(), 0);
+}, 60_000);
