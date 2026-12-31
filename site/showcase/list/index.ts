@@ -30,7 +30,7 @@ export const showcase: ShowcasePage = {
       id: "swipe",
       title: "Swipe actions",
       description:
-        "Slide a row sideways with a finger, or Tab to an action. A full swipe performs the outermost one. The menu gives a mouse the same actions.",
+        "Slide a row sideways with a finger, or Tab to an action. A full swipe performs the outermost one. Use the menu to archive a message and watch the keyed rows below it glide up.",
       file: "ListSwipe",
     },
   ],

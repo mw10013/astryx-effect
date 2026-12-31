@@ -171,6 +171,8 @@ const markerStyles = stylex.create({
 
 /** The props that draw a row, with Astryx's names and values. */
 export interface ListItemLookProps<M, R = never> {
+  /** Stable row identity for animated inserts, removals and moves. */
+  readonly itemKey?: string | number | undefined;
   /** The primary content; a string stays on one line. */
   readonly label: View.Input<M, R>;
   /** Below the label; a string stays on one line. */
@@ -210,10 +212,6 @@ export interface ListItemProps<M, R = never> extends ListItemLookProps<M, R> {
 
 export const ListItemOmittedProps = {
   ...itemActionOmissions,
-  itemKey: {
-    rule: "kit-owns-it",
-    reason: "The `id` of a `SortableList`'s row.",
-  },
 } satisfies OmittedProps;
 
 const listRow = <M, R>(
@@ -291,7 +289,13 @@ export function ListItem<M, R = never>(
   list: ListSettings = NO_LIST,
   handle?: ItemEdgeControl<M, R>,
 ): ElementOf<M, "li", R> | View.Child<M, Types.NoInfer<R>> {
-  const row = listRow(h, props, list, handle);
+  const element = listRow(h, props, list, handle);
+  const row =
+    props.itemKey === undefined
+      ? element
+      : element
+          .key(String(props.itemKey))
+          .attr("data-astryx-item-key", String(props.itemKey));
   return swipe === undefined
     ? row
     : swipedRow(h, swipe, { isDisabled: props.isDisabled === true }, row);

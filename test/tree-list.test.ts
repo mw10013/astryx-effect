@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import type { Page } from "playwright";
+import type { Locator, Page } from "playwright";
 
 import { clientPages } from "./browser.ts";
 
@@ -126,4 +126,112 @@ describe("TreeList", () => {
     await hasFocus(page, "My photos");
     assert.strictEqual(await page.locator("output").textContent(), "");
   }, 60_000);
+});
+
+describe("animatedLayout", () => {
+  it("keeps the label and guide in place while a child exits", async () => {
+    const page = await newPage();
+    await page.goto("/?motion");
+    await row(page, "Readme").waitFor();
+    await page.addStyleTag({
+      content: `
+        body { --duration-medium: 5s; --ease-move: linear; }
+        .astryx-tree-list { --tree-list-indent: 32px; --tree-list-row-gap: 8px; }
+      `,
+    });
+    const geometry = async (parent: Locator) => ({
+      label: await parent.locator(".astryx-tree-list-item-label").boundingBox(),
+      guide: await parent.locator(".astryx-tree-list-guide").boundingBox(),
+    });
+    const before = await geometry(row(page, "Readme"));
+    assert.isNotNull(before.label);
+    assert.isNotNull(before.guide);
+    await row(page, "Readme").press("Escape");
+    await row(page, "Readme").waitFor({ state: "detached" });
+    assert.deepStrictEqual(
+      await geometry(page.locator("body > [inert]")),
+      before,
+    );
+  }, 60_000);
+
+  for (const hasTouch of [true, false]) {
+    it(`defaults to local tree motion with touch ${String(hasTouch)}`, async () => {
+      const page = await newPage({ hasTouch });
+      await page.goto("/");
+      await page.addStyleTag({
+        content: "body { --duration-medium: 5s; --ease-move: linear; }",
+      });
+      await row(page, "src").click();
+      await row(page, "App").waitFor();
+      const follower = row(page, "docs").locator(":scope > div");
+      assert.strictEqual(
+        await follower.evaluate((node) => node.getAnimations().length > 0),
+        hasTouch,
+      );
+      assert.strictEqual(
+        await page
+          .locator(".astryx-tree-list")
+          .nth(1)
+          .evaluate((node) => node.getAnimations().length),
+        0,
+      );
+    }, 60_000);
+  }
+  for (const reducedMotion of ["reduce", "no-preference"] as const) {
+    it(`glides keyed rows and followers with ${reducedMotion}`, async () => {
+      const page = await newPage({ reducedMotion });
+      await page.goto("/?motion");
+      await row(page, "src").waitFor();
+      await page.addStyleTag({
+        content: "body { --duration-medium: 5s; --ease-move: linear; }",
+      });
+      await row(page, "src").click();
+      await row(page, "App").waitFor();
+      const moving = reducedMotion === "no-preference";
+      const animated = (selector: string) =>
+        page
+          .locator(selector)
+          .evaluate((node) =>
+            node
+              .getAnimations()
+              .some(
+                (animation) =>
+                  !(
+                    animation instanceof CSSAnimation ||
+                    animation instanceof CSSTransition
+                  ),
+              ),
+          );
+      assert.strictEqual(
+        await animated('[data-astryx-item-key="docs"] > div'),
+        moving,
+      );
+      assert.strictEqual(await animated("[role=list]"), moving);
+      await page.evaluate(() => {
+        for (const animation of document.getAnimations()) animation.cancel();
+      });
+      const list = page.getByRole("list");
+      await list.evaluate((node) => {
+        node.style.height = "80px";
+        node.style.overflow = "auto";
+        node.scrollTop = 20;
+      });
+      const change = () =>
+        page.getByText("One", { exact: true }).dispatchEvent("click");
+      await change();
+      await page
+        .locator('[role=list] > [data-astryx-item-key="1"]')
+        .waitFor({ state: "detached" });
+      assert.strictEqual(await animated('[data-astryx-item-key="3"]'), moving);
+      assert.strictEqual(await animated('[data-astryx-item-key="2"]'), false);
+      assert.strictEqual(await animated("[role=list] > li:last-child"), false);
+      assert.strictEqual(await list.evaluate((node) => node.scrollTop), 20);
+      await change();
+      await list.locator('[data-astryx-item-key="1"]').waitFor();
+      assert.strictEqual(
+        await animated('[role=list] > [data-astryx-item-key="1"]'),
+        moving,
+      );
+    }, 60_000);
+  }
 });

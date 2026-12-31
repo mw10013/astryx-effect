@@ -33,10 +33,13 @@ export const TreeListFiles = Html.component({
       isSelected: name === model.file,
       onPress: TreeListFilesMessage.SelectedFile({ file: name }),
     });
-    return VStack(h, { gap: 3, width: 320, maxWidth: "100%" }).children(
+    const containerId = h.id("layout");
+    const stack = VStack(h, { gap: 3, width: 320, maxWidth: "100%" });
+    return stack.id(containerId).children(
       Card(h, { padding: 2 }).children(
         TreeList(h, {
           "aria-label": "Files",
+          animatedLayout: { containerId },
           items: [
             {
               id: "src",

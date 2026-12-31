@@ -14,34 +14,41 @@
 
       import "@astryxdesign/core/reset.css";
       import "@astryxdesign/core/astryx.css";
+      import { List } from "../../src/List.ts";
       import { TreeList } from "../../src/TreeList.ts";
       import { mount } from "../mount.ts";
 
+      const motion = location.search === "?motion";
       const FilesMessage = UiSchema.TaggedEnum({
         Pressed: { name: Schema.String },
         ClosedDocs: {},
+        ChangedRows: {},
       });
       const Files = Html.component({
         name: "Files",
         model: Schema.Struct({
           isDocsOpen: Schema.Boolean,
+          changed: Schema.Boolean,
           log: Schema.Array(Schema.String),
         }),
         message: FilesMessage,
       }).make({
-        init: () => ({ isDocsOpen: true, log: [] }),
+        init: () => ({ isDocsOpen: true, changed: false, log: [] }),
         update: {
           Pressed: ($, { name }) => $.evolve({ log: (log) => [...log, name] }),
+          ChangedRows: ($) => $.evolve({ changed: (value) => !value }),
           ClosedDocs: ($) => $.evolve({ isDocsOpen: false }),
         },
         view: (h, model) =>
           h.div
+            .id("scope")
             .on("keyup", (event) =>
               event.key === "Escape" ? FilesMessage.ClosedDocs() : undefined,
             )
             .children(
               TreeList(h, {
                 "aria-label": "Files",
+                animatedLayout: motion ? { containerId: "scope" } : undefined,
                 items: [
                   {
                     id: "src",
@@ -67,6 +74,19 @@
                   },
                 ],
               }),
+              motion &&
+                List(h, { animatedLayout: true }, [
+                  {
+                    itemKey: 0,
+                    label: "One",
+                    onPress: FilesMessage.ChangedRows(),
+                  },
+                  ...(model.changed ? [3, 2] : [1, 2, 3]).map((itemKey) => ({
+                    itemKey,
+                    label: String(itemKey),
+                  })),
+                  { label: "Unkeyed" },
+                ]),
               TreeList(h, {
                 key: "mine",
                 "aria-label": "Mine",

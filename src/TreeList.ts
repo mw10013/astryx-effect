@@ -12,7 +12,7 @@
  * kit's `Typeahead`, which folds case but not accents. A text field in a row
  * keeps all its keys.
  *
- * Left out: the animated layout and the touch presentation.
+ * Left out: the touch presentation.
  */
 
 import {
@@ -55,6 +55,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { type AnimatedLayout, layoutScope, ListLayout } from "./listLayout.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 
 export type TreeListDensity = "compact" | "balanced" | "spacious";
@@ -359,6 +360,8 @@ export interface TreeListItemData<M, R = never> {
 /** The props that draw the tree, with Astryx's names and values. */
 export interface TreeListLookProps<M, R = never> {
   readonly items: readonly TreeListItemData<M, R>[];
+  /** Glide keyed rows and optionally following content inside an ancestor. */
+  readonly animatedLayout?: AnimatedLayout | undefined;
   /** The rows' spacing; `balanced` by default. */
   readonly density?: TreeListDensity | undefined;
   /** `lineGuides`, by default, connects a folder's rows; `noGuides` only indents them. */
@@ -376,12 +379,7 @@ export interface TreeListProps<M, R = never> extends TreeListLookProps<M, R> {
   readonly key?: string | undefined;
 }
 
-export const TreeListOmittedProps = {
-  animatedLayout: {
-    rule: "out-of-scope",
-    reason: "Glides the rows after one that expands or collapses.",
-  },
-} satisfies OmittedProps;
+export const TreeListOmittedProps = {} satisfies OmittedProps;
 
 const Row = Schema.Struct({
   id: Schema.String,
@@ -852,6 +850,7 @@ const drawRow = <M, R>(
       id,
     )
     .key(id)
+    .attr("data-astryx-item-key", id)
     .attr("aria-labelledby", labelId)
     .attr("aria-describedby", descriptionId)
     .attr("aria-expanded", hasChildren ? expanded : undefined)
@@ -904,28 +903,31 @@ export const TreeList = <M, R = never>(
       withStyleX(
         withThemeProps(elementOf(h, "div"), "tree-list", { density, variant }),
         [treeStyles.root, props.xstyle],
-      ).children(
-        hasHeader &&
-          withStyleX(elementOf(h, "div"), [treeStyles.header])
-            .id(parts.headerId)
-            .children(props.header),
-        parts
-          .tree(withStyleX(elementOf(h, "ul"), [treeStyles.list]))
-          .attr("aria-label", hasHeader ? undefined : props["aria-label"])
-          .attr("aria-labelledby", hasHeader ? parts.headerId : undefined)
-          .children(
-            drawRows(
-              h,
-              {
-                parts,
-                density,
-                hasGuides: variant === "lineGuides",
-                hasFolders: items.some(isFolder),
-              },
-              items,
-              [],
+      )
+        .attr("data-layout-container", layoutScope(props.animatedLayout))
+        .onMount(ListLayout())
+        .children(
+          hasHeader &&
+            withStyleX(elementOf(h, "div"), [treeStyles.header])
+              .id(parts.headerId)
+              .children(props.header),
+          parts
+            .tree(withStyleX(elementOf(h, "ul"), [treeStyles.list]))
+            .attr("aria-label", hasHeader ? undefined : props["aria-label"])
+            .attr("aria-labelledby", hasHeader ? parts.headerId : undefined)
+            .children(
+              drawRows(
+                h,
+                {
+                  parts,
+                  density,
+                  hasGuides: variant === "lineGuides",
+                  hasFolders: items.some(isFolder),
+                },
+                items,
+                [],
+              ),
             ),
-          ),
-      ),
+        ),
   });
 };

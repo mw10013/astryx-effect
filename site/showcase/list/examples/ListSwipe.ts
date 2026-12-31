@@ -70,12 +70,20 @@ export const ListSwipe = Html.component({
     const mail = MAIL.filter(({ id }) => model.ids.includes(id));
     const act = (id: string, action: string) =>
       ListSwipeMessage.Acted({ id, action });
-    return VStack(h, { gap: 3, width: 380, maxWidth: "100%" }).children(
+    const containerId = h.id("layout");
+    const stack = VStack(h, { gap: 3, width: 380, maxWidth: "100%" });
+    return stack.id(containerId).children(
       Card(h, {}).children(
         List(
           h,
-          { hasDividers: true, edge: "bleed", density: "spacious" },
+          {
+            animatedLayout: { containerId },
+            hasDividers: true,
+            edge: "bleed",
+            density: "spacious",
+          },
           mail.map(({ id, from, subject }) => ({
+            itemKey: id,
             label: from,
             description: subject,
             onPress: act(id, "read"),
