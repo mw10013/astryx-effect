@@ -31,6 +31,7 @@ export const SpeakLoading = Mount.make(
       return speakOutside(
         owner,
         changes.pipe(
+          Stream.changesWith(() => overlay),
           Stream.map(({ message }) =>
             overlay || owner.ownerDocument.readyState === "complete"
               ? message
