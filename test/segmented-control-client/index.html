@@ -14,6 +14,7 @@
       import "@astryxdesign/core/reset.css";
       import "@astryxdesign/core/astryx.css";
       import { SegmentedControl } from "../../src/SegmentedControl.ts";
+      import { Toolbar } from "../../src/Toolbar.ts";
       import { mount } from "../mount.ts";
 
       const Message = UiSchema.TaggedEnum({ Picked: { value: Schema.String } });
@@ -25,11 +26,8 @@
         }).make({
           init: () => ({ value: "day" }),
           update: ($, { value }) => $.evolve({ value: () => value }),
-          view: (h, model) =>
-            h.div.children(
-              h.button
-                .on("click", Message.Picked({ value: "today" }))
-                .children("Replace"),
+          view: (h, model) => {
+            const control = () =>
               SegmentedControl(
                 h,
                 {
@@ -50,8 +48,34 @@
                   { value: "month", label: "Last month" },
                   { value: "year", label: "Year", readOnly: true },
                 ],
-              ),
-            ),
+              );
+            const orientation = new URLSearchParams(location.search).get(
+              "toolbar",
+            );
+            return h.div.children(
+              h.button
+                .on("click", Message.Picked({ value: "today" }))
+                .children("Replace"),
+              orientation
+                ? Toolbar(h, {
+                    label: "Period actions",
+                    props: {
+                      orientation,
+                      items: [{ value: "copy" }, { value: "move" }],
+                    },
+                    startContent: (toolbar) => [
+                      control(),
+                      toolbar
+                        .button({ element: h.button, value: "copy" })
+                        .children("Copy"),
+                      toolbar
+                        .button({ element: h.button, value: "move" })
+                        .children("Move"),
+                    ],
+                  })
+                : control(),
+            );
+          },
         }),
       );
     </script>

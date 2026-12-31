@@ -206,3 +206,31 @@ for (const key of ["Escape", "Shift+Tab"]) {
     );
   }, 20_000);
 }
+
+for (const orientation of ["horizontal", "vertical"]) {
+  it(`gives nested segments their own hint in a ${orientation} toolbar`, async () => {
+    const page = await newPage();
+    await page.goto(`/?toolbar=${orientation}`);
+    await page.getByRole("button", { name: "Replace" }).focus();
+    await page.keyboard.press("Tab");
+    const open = page.locator(":popover-open");
+    await page.locator('[role="radiogroup"] > :popover-open').waitFor();
+    assert.equal(await open.count(), 1);
+    assert.deepStrictEqual(
+      await open.locator("kbd:visible").allTextContents(),
+      ["←", "→"],
+    );
+    await page.keyboard.press("Escape");
+    assert.equal(await open.count(), 0);
+    await page.keyboard.press("Tab");
+    await page.locator('[role="toolbar"] > :popover-open').waitFor();
+    const vertical = orientation === "vertical";
+    assert.deepStrictEqual(
+      await open.locator("kbd:visible").allTextContents(),
+      vertical ? ["↑", "↓"] : ["←", "→"],
+    );
+    await page.keyboard.press(vertical ? "ArrowDown" : "ArrowRight");
+    await page.locator("button:focus").filter({ hasText: "Move" }).waitFor();
+    assert.equal(await open.count(), 0);
+  }, 20_000);
+}

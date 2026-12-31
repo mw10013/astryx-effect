@@ -47,8 +47,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { Kbd } from "./Kbd.ts";
-import { layerViewportInset } from "./layerViewportInset.stylex.ts";
+import { keyboardHint } from "./keyboardHint.ts";
 import { followPan } from "./panGesture.ts";
 
 export type SegmentedControlSize = "sm" | "md" | "lg";
@@ -129,7 +128,6 @@ const controlStyles = stylex.create({
   container: {
     position: "relative",
     isolation: "isolate",
-    anchorScope: "--segment",
     display: "inline-flex",
     alignItems: "center",
     width: "fit-content",
@@ -174,7 +172,6 @@ const controlSizeStyles = stylex.create({
 // Copied from Astryx 0.7.35 `SegmentedControl/SegmentedControlItem.tsx`.
 const itemStyles = stylex.create({
   base: {
-    anchorName: { default: "none", ":focus-visible": "--segment" },
     position: "relative",
     display: "inline-flex",
     alignItems: "center",
@@ -277,116 +274,6 @@ const iconSizeStyles = stylex.create({
   md: { width: "16px", height: "16px" },
   lg: { width: "18px", height: "18px" },
 });
-
-// Copied from Astryx 0.7.35 `hooks/anchoredHint.tsx`.
-const HINT_FADE_DURATION = "150ms";
-
-const hintStyles = stylex.create({
-  hint: {
-    position: "fixed",
-    positionAnchor: "--segment",
-    margin: 0,
-    borderWidth: 0,
-    borderStyle: "none",
-
-    backgroundColor: colorVars["--color-background-popover"],
-    borderRadius: radiusVars["--radius-element"],
-    boxShadow: shadowVars["--shadow-low"],
-    paddingBlockStart: spacingVars["--spacing-1"],
-    paddingBlockEnd: spacingVars["--spacing-1"],
-    paddingInlineStart: spacingVars["--spacing-2"],
-    paddingInlineEnd: spacingVars["--spacing-2"],
-
-    fontSize: typeScaleVars["--text-supporting-size"],
-    lineHeight: typeScaleVars["--text-supporting-leading"],
-    color: colorVars["--color-text-secondary"],
-    whiteSpace: "nowrap",
-
-    opacity: {
-      default: 0,
-      ":popover-open": 1,
-    },
-    transitionProperty: "opacity, display, overlay",
-    transitionDuration: HINT_FADE_DURATION,
-    transitionBehavior: "allow-discrete",
-
-    insetBlockStart: "anchor(end)",
-    insetInlineStart: stylex.firstThatWorks(
-      `max(${layerViewportInset.gutterInline}, anchor(inside))`,
-      `max(${layerViewportInset.gutterInlineFallback}, anchor(inside))`,
-    ),
-    insetInlineEnd: 0,
-    justifySelf: "self-start",
-    width: "max-content",
-    marginBlockStart: spacingVars["--spacing-2"],
-    marginInlineEnd: stylex.firstThatWorks(
-      `calc(${layerViewportInset.gutterInline})`,
-      `calc(${layerViewportInset.gutterInlineFallback})`,
-    ),
-
-    pointerEvents: "none",
-  },
-  keys: {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: spacingVars["--spacing-1"],
-  },
-  label: {
-    marginInlineStart: spacingVars["--spacing-1"],
-  },
-});
-
-const arrows = ["left", "right", "up", "down"] as const;
-
-const KeyboardHint = Mount.make(
-  "SegmentedControl.KeyboardHint",
-  {},
-  (hint: HTMLDivElement) =>
-    Effect.callback<never>((_resume, signal) => {
-      const group = hint.parentElement;
-      if (!group) return;
-      const withinGroup = ({ relatedTarget }: FocusEvent) =>
-        relatedTarget instanceof Node && group.contains(relatedTarget);
-      let dismissed = false;
-      const dismiss = () => {
-        if (!hint.matches(":popover-open")) return;
-        dismissed = true;
-        hint.hidePopover();
-      };
-      group.addEventListener(
-        "focusin",
-        (event) => {
-          if (
-            dismissed ||
-            !(event.target instanceof HTMLElement) ||
-            !event.target.matches('[role="radio"]:focus-visible') ||
-            withinGroup(event)
-          )
-            return;
-          hint.showPopover();
-        },
-        { signal },
-      );
-      group.addEventListener(
-        "focusout",
-        (event) => {
-          if (!withinGroup(event)) dismiss();
-        },
-        { signal },
-      );
-      group.addEventListener(
-        "keydown",
-        (event) => {
-          if (event.key === "Escape" && hint.matches(":popover-open")) {
-            event.preventDefault();
-            dismiss();
-          } else if (event.key.startsWith("Arrow")) dismiss();
-        },
-        { signal, capture: true },
-      );
-      group.addEventListener("pointerdown", dismiss, { signal });
-    }),
-);
 
 const layoutPixel = (value: number) => Math.round(value * 64) / 64;
 
@@ -629,20 +516,7 @@ export const makeSegmentedControl = <V extends string>(options: {
                   ).children(item.label),
               );
             }),
-            !isDisabled &&
-              withStyleX(elementOf(h, "div"), hintStyles.hint)
-                .attr("popover", "manual")
-                .attr("role", "none")
-                .attr("aria-hidden", "true")
-                .onMount(KeyboardHint())
-                .children(
-                  withStyleX(elementOf(h, "span"), hintStyles.keys).children(
-                    arrows.map((keys) => Kbd(h, { key: keys, keys })),
-                  ),
-                  withStyleX(elementOf(h, "span"), hintStyles.label).children(
-                    "to navigate",
-                  ),
-                ),
+            !isDisabled && keyboardHint(h, "both"),
             index !== -1 &&
               withThemeProps(
                 withStyleX(elementOf(h, "span"), itemStyles.lens),
