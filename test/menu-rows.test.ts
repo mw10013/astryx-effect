@@ -121,6 +121,27 @@ describe("menu checkbox rows and groups", () => {
       const pressed = page.locator("[data-astryx-press]");
       await send("touchStart", "Grid");
       await pressed.waitFor({ timeout: 3000 });
+      await send("touchCancel");
+      for (const reason of ["blur", "second touch"]) {
+        await send("touchStart", "Grid");
+        await pressed.waitFor({ timeout: 3000 });
+        if (reason === "blur") {
+          await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+        } else {
+          await client.send("Input.dispatchTouchEvent", {
+            type: "touchStart",
+            touchPoints: [{ id: 1, x: 1, y: 1 }],
+          });
+        }
+        assert.equal(await pressed.count(), 0);
+        await send("touchEnd");
+        await waitTwoFrames(page);
+        assert.equal(await page.locator("output").textContent(), "");
+      }
+      assert.equal(await pressed.count(), 0);
+      await waitForLog(page, "");
+      await send("touchStart", "Grid");
+      await pressed.waitFor({ timeout: 3000 });
       const color = await pressed.evaluate(
         (row) => getComputedStyle(row).backgroundColor,
       );
@@ -134,11 +155,6 @@ describe("menu checkbox rows and groups", () => {
         "on",
       );
       await send("touchEnd");
-      await waitForLog(page, "rulers:true");
-      await send("touchStart", "Grid");
-      await pressed.waitFor({ timeout: 3000 });
-      await send("touchCancel");
-      assert.equal(await pressed.count(), 0);
       await waitForLog(page, "rulers:true");
     },
     60_000,

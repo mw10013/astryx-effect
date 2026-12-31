@@ -253,9 +253,6 @@ export type MenuRowParts = Pick<
   | "groupLabel"
 >;
 
-// Copied from Astryx 0.7.35 `DropdownMenu/DropdownMenuItem.tsx`; `choiceRoot`
-// is the `root` of `DropdownMenu/DropdownMenuCheckboxItem.tsx` and
-// `DropdownMenu/DropdownMenuRadioItem.tsx`.
 const HOLD = Duration.millis(150);
 const ROW = ".astryx-dropdown-menu-item";
 
@@ -270,6 +267,7 @@ export const TrackMenuPress = Mount.make(
       let timer: number | undefined;
       let finger: number | undefined;
       let held = false;
+      let cancelled: number | undefined;
       let current: HTMLElement | undefined;
 
       const rowAt = (touch: Touch) => {
@@ -297,6 +295,20 @@ export const TrackMenuPress = Mount.make(
         surface.style.removeProperty("--_menu-row-focus-paint");
         surface.style.removeProperty("--_menu-row-active-paint");
       };
+      const cancel = () => {
+        if (finger === undefined) return;
+        cancelled = finger;
+        clear();
+      };
+      doc.defaultView?.addEventListener("blur", cancel, { signal });
+      doc.addEventListener(
+        "touchstart",
+        (event) => {
+          if (event.touches.length > 1) cancel();
+          else cancelled = undefined;
+        },
+        { capture: true, passive: true, signal },
+      );
       surface.addEventListener(
         "touchstart",
         (event) => {
@@ -317,12 +329,21 @@ export const TrackMenuPress = Mount.make(
         { signal, passive: true },
       );
       surface.addEventListener(
+        "pointermove",
+        (event) => {
+          if (event.pointerType === "touch" && finger !== undefined && !held)
+            clear();
+        },
+        { signal },
+      );
+      surface.addEventListener(
         "touchmove",
         (event) => {
           const touch = event.changedTouches[0];
           if (!touch || touch.identifier !== finger) return;
           if (!held || !event.cancelable) return clear();
           event.preventDefault();
+          event.stopPropagation();
           highlight(rowAt(touch));
         },
         { signal, passive: false },
@@ -331,6 +352,11 @@ export const TrackMenuPress = Mount.make(
         "touchend",
         (event) => {
           const touch = event.changedTouches[0];
+          if (touch && touch.identifier === cancelled) {
+            cancelled = undefined;
+            if (event.cancelable) event.preventDefault();
+            return;
+          }
           if (!touch || touch.identifier !== finger) return;
           const pick = held && event.cancelable;
           clear();
@@ -349,6 +375,9 @@ export const TrackMenuPress = Mount.make(
     }),
 );
 
+// Copied from Astryx 0.7.35 `DropdownMenu/DropdownMenuItem.tsx`; `choiceRoot`
+// is the `root` of `DropdownMenu/DropdownMenuCheckboxItem.tsx` and
+// `DropdownMenu/DropdownMenuRadioItem.tsx`.
 const rowStyles = stylex.create({
   root: {
     boxSizing: "border-box",
