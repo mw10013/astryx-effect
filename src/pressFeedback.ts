@@ -4,6 +4,8 @@ import * as Mount from "effect/ui/Mount";
 
 const ONSET = Duration.millis(150);
 const FLASH = Duration.millis(100);
+const SCROLL_BRAKE = Duration.millis(150);
+const TOUCH_MEMORY = Duration.seconds(3);
 const SLOP = 10;
 const DISABLED = ':disabled,[aria-disabled="true"]';
 
@@ -40,6 +42,61 @@ interface Surface {
   readonly release?: () => void;
 }
 
+interface TouchTracker {
+  mounts: number;
+  owner: { target: HTMLElement; clear: () => void } | undefined;
+  braking: (target: HTMLElement) => boolean;
+  detach: () => void;
+}
+
+const trackers = new WeakMap<Document, TouchTracker>();
+
+const trackTouches = (doc: Document) => {
+  const listeners = new AbortController();
+  const options = { capture: true, signal: listeners.signal };
+  let touch: { target: Node; at: number } | undefined;
+  let scroll: { target: Node; at: number } | undefined;
+  const tracker: TouchTracker = {
+    mounts: 0,
+    owner: undefined,
+    braking: (target: HTMLElement) =>
+      scroll !== undefined &&
+      Date.now() - scroll.at < Duration.toMillis(SCROLL_BRAKE) &&
+      scroll.target.contains(target),
+    detach: () => {
+      if (--tracker.mounts === 0) {
+        listeners.abort();
+        trackers.delete(doc);
+      }
+    },
+  };
+  const remember = (event: PointerEvent) => {
+    if (event.pointerType !== "touch" || !event.isPrimary) return;
+    if (event.type === "pointerdown") tracker.owner?.clear();
+    if (event.target instanceof Node)
+      touch = { target: event.target, at: Date.now() };
+  };
+  doc.addEventListener("pointerdown", remember, options);
+  doc.addEventListener("pointerup", remember, options);
+  doc.addEventListener(
+    "scroll",
+    (event) => {
+      if (!(event.target instanceof Node)) return;
+      if (tracker.owner && event.target.contains(tracker.owner.target))
+        tracker.owner.clear();
+      if (
+        touch &&
+        Date.now() - touch.at < Duration.toMillis(TOUCH_MEMORY) &&
+        event.target.contains(touch.target)
+      )
+        scroll = { target: event.target, at: Date.now() };
+    },
+    options,
+  );
+  trackers.set(doc, tracker);
+  return tracker;
+};
+
 export const makePressFeedback = (
   name: string,
   surface: (
@@ -55,27 +112,26 @@ export const makePressFeedback = (
       const listeners = new AbortController();
       const { signal } = listeners;
       const doc = control.ownerDocument;
+      const tracker = trackers.get(doc) ?? trackTouches(doc);
+      tracker.mounts++;
+      let suppressed = false;
       let contact: PointerEvent | undefined;
       let current: Surface | undefined;
       let timer: number | undefined;
 
       const release = () => {
         contact = undefined;
-        doc.removeEventListener("scroll", scroll, true);
         current?.release?.();
       };
       const clear = () => {
+        if (tracker.owner?.clear === clear) tracker.owner = undefined;
         window.clearTimeout(timer);
         if (contact) release();
         if (current) delete current.target.dataset.astryxPress;
         current = undefined;
       };
-      const scroll = (event: Event) => {
-        if (event.target instanceof Node && event.target.contains(control))
-          clear();
-      };
       const paint = () => {
-        if (current && !current.target.matches(DISABLED))
+        if (!suppressed && current && !current.target.matches(DISABLED))
           current.target.dataset.astryxPress = "on";
       };
       control.addEventListener(
@@ -88,10 +144,10 @@ export const makePressFeedback = (
             !matchMedia("(pointer: coarse)").matches
           )
             return;
-          clear();
           contact = event;
           current = surface(content, control, event);
-          doc.addEventListener("scroll", scroll, true);
+          tracker.owner = { target: current.target, clear };
+          suppressed = tracker.braking(current.target);
           if (insideScrollView(current.target))
             timer = window.setTimeout(paint, Duration.toMillis(ONSET));
           else paint();
@@ -135,6 +191,7 @@ export const makePressFeedback = (
       return Effect.sync(() => {
         listeners.abort();
         clear();
+        tracker.detach();
       });
     }),
   );
