@@ -1,12 +1,13 @@
 import { assert, describe, it } from "@effect/vitest";
-import type { Page } from "playwright";
+import { type Page, webkit } from "playwright";
 
 import { clientPages } from "./browser.ts";
 
 const newPage = clientPages("list-input");
+const newWebKitPage = clientPages("list-input", webkit);
 
-const open = async (hash = "", options = {}) => {
-  const page = await newPage(options);
+const open = async (hash = "", options = {}, createPage = newPage) => {
+  const page = await createPage(options);
   await page.goto(`/${hash}`);
   await page.getByRole("group", { name: "Guests" }).waitFor();
   return page;
@@ -210,6 +211,9 @@ describe("ListInput", () => {
     await page.keyboard.press("Enter");
     await page.locator('[aria-busy="true"]').first().waitFor();
     assert.isTrue(await field(page, "Name").isDisabled());
+    const outside = button(page, "Elsewhere");
+    await outside.dispatchEvent("pointerdown", { pointerType: "touch" });
+    await outside.dispatchEvent("pointercancel", { pointerType: "touch" });
     await guestsAre(page, "Ada Alan Grace (new)");
     await says(page, "Added guest 4.");
     await hasFocus(page, field(page, "Name, guest 4 of 4"));
@@ -247,6 +251,15 @@ describe("ListInput", () => {
       "Added guest 3.",
       "Added guest 4.",
     ]);
+  }, 60_000);
+
+  it("drops a refused Add when a WebKit click leaves the list without moving focus", async () => {
+    const page = await open("#refuse", {}, newWebKitPage);
+    await button(page, "Add guest").click();
+    await button(page, "Later last").click();
+    await guestsAre(page, "Ada Alan Grace Other");
+    await page.waitForTimeout(300);
+    assert.strictEqual(await page.getByText("Added guest").count(), 0);
   }, 60_000);
 
   it("takes no other record for the answer to a refused Add", async () => {

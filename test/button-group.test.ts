@@ -318,3 +318,37 @@ it("retires an edge tap flash before a direct press on its neighbor", async () =
   });
   assert.strictEqual(await page.locator("output").textContent(), "add, add");
 }, 60_000);
+
+it("restores the overlapping touch area for a tap after a clickless long press", async () => {
+  const page = await newPage({ hasTouch: true });
+  await page.goto("/");
+  const box = await page
+    .getByRole("button", { name: "Add", exact: true })
+    .boundingBox();
+  assert.isNotNull(box);
+  const edge = box.x + box.width;
+  await page.evaluate(
+    async ({ x, y }) => {
+      const target = document.elementFromPoint(x, y);
+      const touch = (type: string) =>
+        target?.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            clientX: x,
+            clientY: y,
+            isPrimary: true,
+            pointerId: 1,
+            pointerType: "touch",
+          }),
+        );
+      touch("pointerdown");
+      await new Promise((resolve) => {
+        setTimeout(resolve, 550);
+      });
+      touch("pointerup");
+    },
+    { x: edge - 2, y: box.y + box.height / 2 },
+  );
+  await page.touchscreen.tap(edge + 2, box.y - 2);
+  assert.strictEqual(await page.locator("output").textContent(), "subtract");
+}, 60_000);
