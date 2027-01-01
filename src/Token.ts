@@ -6,8 +6,7 @@
  *
  * The behavior is the kit's, as `effect/ui/kit/Button` documents it.
  *
- * Left out: the held-Space press Astryx paints on touch devices;
- * the focus handoff between a link token's structures; the Tokenizer's naming
+ * Left out: the focus handoff between a link token's structures; the Tokenizer's naming
  * context.
  */
 

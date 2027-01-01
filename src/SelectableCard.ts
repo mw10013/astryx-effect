@@ -8,7 +8,7 @@
  * checkbox is stretched over the card behind the content, as `ClickableCard`'s
  * control is, so the card's text cannot be selected.
  *
- * Left out: the held-Space press Astryx paints on touch devices, and the editable label field.
+ * Left out: the editable label field.
  */
 
 import { stableClassName } from "@astryxdesign/core/naming";

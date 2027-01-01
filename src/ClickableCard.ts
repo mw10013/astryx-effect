@@ -10,7 +10,7 @@
  * controls in it, so the card's text cannot be selected. A disabled card
  * keeps its tab stop.
  *
- * Left out: the held-Space press Astryx paints on touch devices; the router component from `LinkProvider`; putting focus back on a
+ * Left out: the router component from `LinkProvider`; putting focus back on a
  * link that a change of `isDisabled` replaces.
  */
 
