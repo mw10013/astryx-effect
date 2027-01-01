@@ -24,7 +24,7 @@
  * Left out: the rules a `role` on the row turns on in Astryx (no inner
  * button, `aria-selected` for `aria-current`), so a row with a role of its
  * own takes no `onPress` or `href` and the caller sets its state attributes;
- * a component as the root; the held-Space press paint and the hit band; the `LinkProvider` router link.
+ * a component as the root; the hit band; the `LinkProvider` router link.
  */
 
 import { touchHitAreaStyles } from "@astryxdesign/core/internal/touchHitArea.stylex";

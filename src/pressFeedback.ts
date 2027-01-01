@@ -64,7 +64,7 @@ interface TouchTracker {
   detach: () => void;
 }
 
-/** Marks the element whose Astryx overlay styles draw a finger's press. */
+/** Marks the element whose Astryx overlay styles draw the press. */
 export const PRESSABLE = "data-astryx-pressable";
 /** Marks the control inside a {@link PRESSABLE} that the element is for. */
 export const PRESS_ACTION = "data-astryx-press-action";
@@ -261,7 +261,9 @@ export const makePressFeedback = (
  * The element a press paints, unless it lands on another control inside it or
  * in a popup drawn there.
  */
-const pressableAt = ({ target }: PointerEvent): Surface | undefined => {
+const pressableAt = ({
+  target,
+}: PointerEvent | KeyboardEvent): Surface | undefined => {
   if (!(target instanceof Element)) return undefined;
   const surface = target.closest<HTMLElement>(`[${PRESSABLE}]`);
   const control = target.closest(CONTROL);
@@ -275,7 +277,49 @@ const pressableAt = ({ target }: PointerEvent): Surface | undefined => {
     : undefined;
 };
 
+const holdSpace = (event: KeyboardEvent) => {
+  const { target } = event;
+  if (
+    event.key !== " " ||
+    event.repeat ||
+    event.isComposing ||
+    event.defaultPrevented ||
+    !(target instanceof HTMLButtonElement) ||
+    !matchMedia("(pointer: coarse)").matches
+  )
+    return;
+  const surface = pressableAt(event)?.target;
+  if (!surface) return;
+  const tracker = trackers.get(target.ownerDocument);
+  if (tracker?.owner?.target === surface) tracker.owner.clear();
+  surface.dataset.astryxPress = "on";
+  const listeners = new AbortController();
+  const { signal } = listeners;
+  const release = () => {
+    listeners.abort();
+    fade(surface);
+  };
+  window.addEventListener(
+    "keyup",
+    (up) => {
+      if (up.key === " ") release();
+    },
+    { capture: true, signal },
+  );
+  window.addEventListener("blur", release, { capture: true, signal });
+  window.addEventListener("pointerdown", release, { capture: true, signal });
+  document.addEventListener(
+    "visibilitychange",
+    () => {
+      if (document.hidden) release();
+    },
+    { signal },
+  );
+};
+
 // An element takes one mount, and an app may chain its own on a `Link` or a
 // card, so one listener per page follows the marked elements, as Astryx's does.
-if (typeof document !== "undefined")
+if (typeof document !== "undefined") {
   followPresses(document, document, pressableAt, fade);
+  window.addEventListener("keydown", holdSpace);
+}

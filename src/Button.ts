@@ -83,7 +83,11 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { loadingMessage, SpeakLoading } from "./loadingAnnouncement.ts";
-import { afterTouchClick, makePressFeedback } from "./pressFeedback.ts";
+import {
+  afterTouchClick,
+  makePressFeedback,
+  PRESSABLE,
+} from "./pressFeedback.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { Spinner } from "./Spinner.ts";
 import type { TooltipTrigger } from "./Tooltip.ts";
@@ -555,6 +559,7 @@ const dress = <M, T extends "a" | "button">(
         ? props.label
         : undefined,
     )
+    .attr(PRESSABLE, "")
     .attr("aria-busy", isLoading ? "true" : undefined)
     .attr(INPUT_GROUP_ITEM, isGroupAddon ? "" : undefined)
     .attr(EDGE_COMP_ATTR, variant === "ghost" ? "" : undefined)
