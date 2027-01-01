@@ -13,11 +13,10 @@ export const clientPages = (name: string, engine: BrowserType = chromium) => {
 
   beforeAll(async () => {
     const shared = inject("pagesDir");
-    const own =
+    const { outDir, remove } =
       shared === null
         ? await (await import("./pages.ts")).buildPages(name)
-        : null;
-    const outDir = shared ?? own?.outDir ?? "";
+        : { outDir: shared, remove: undefined };
     [browser, server] = await Promise.all([
       engine.launch(),
       preview({
@@ -45,7 +44,7 @@ export const clientPages = (name: string, engine: BrowserType = chromium) => {
     return async () => {
       await browser.close();
       await server.close();
-      await own?.remove();
+      await remove?.();
     };
   }, 60_000);
 

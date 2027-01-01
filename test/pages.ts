@@ -56,29 +56,32 @@ const stylexPlugins = (): Plugin[] => {
 /** Builds the pages of each `test/<name>-client`, and returns their folder. */
 export const buildPages = async (name: string) => {
   const outDir = await mkdtemp(path.join(tmpdir(), "astryx-effect-pages-"));
-  await build({
-    configFile: false,
-    root: import.meta.dirname,
-    mode: "development",
-    logLevel: "error",
-    plugins: stylexPlugins(),
-    build: {
-      outDir,
-      minify: false,
-      modulePreload: false,
-      reportCompressedSize: false,
-      target: "esnext",
-      rolldownOptions: {
-        input: globSync(`${name}-client/*.html`, {
-          cwd: import.meta.dirname,
-        }).map((file) => path.join(import.meta.dirname, file)),
+  const remove = () => rm(outDir, { recursive: true, force: true });
+  try {
+    await build({
+      configFile: false,
+      root: import.meta.dirname,
+      mode: "development",
+      logLevel: "error",
+      plugins: stylexPlugins(),
+      build: {
+        outDir,
+        minify: false,
+        modulePreload: false,
+        reportCompressedSize: false,
+        target: "esnext",
+        rolldownOptions: {
+          input: globSync(`${name}-client/*.html`, {
+            cwd: import.meta.dirname,
+          }).map((file) => path.join(import.meta.dirname, file)),
+        },
       },
-    },
-  });
-  return {
-    outDir,
-    remove: () => rm(outDir, { recursive: true, force: true }),
-  };
+    });
+  } catch (error) {
+    await remove();
+    throw error;
+  }
+  return { outDir, remove };
 };
 
 /**
