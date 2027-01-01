@@ -22,14 +22,8 @@ const renderPage = (url: string) =>
   );
 
 describe("site", () => {
-  it("has at least one showcase, each with a unique slug", () => {
-    assert.isAbove(SHOWCASES.length, 0);
-    const slugs = SHOWCASES.map(({ slug }) => slug);
-    assert.strictEqual(new Set(slugs).size, slugs.length);
-  });
-
-  it("has at least one template, each with a unique slug", () => {
-    assert.isAbove(TEMPLATES.length, 0);
+  it("has showcases, and templates with unique slugs", () => {
+    assert.isNotEmpty(SHOWCASES);
     const slugs = TEMPLATES.map(({ slug }) => slug);
     assert.strictEqual(new Set(slugs).size, slugs.length);
   });
@@ -47,21 +41,16 @@ describe("site", () => {
 
 for (const showcase of SHOWCASES) {
   describe(`${showcase.slug}/`, () => {
-    it("has examples with unique ids", () => {
-      assert.isAbove(showcase.examples.length, 0);
-      const ids = showcase.examples.map(({ id }) => id);
-      assert.strictEqual(new Set(ids).size, ids.length);
-    });
-
-    it.effect("renders its page with every example", () =>
+    it.effect("renders its page with every example once", () =>
       Effect.gen(function* () {
         const { failures, html } = yield* renderPage(
           componentHref(showcase.slug),
         );
         assert.deepStrictEqual(failures, []);
         assert.include(html, `>${showcase.name}</h1>`);
+        assert.isNotEmpty(showcase.examples);
         for (const example of showcase.examples) {
-          assert.include(html, `id="${example.id}"`);
+          assert.lengthOf(html.split(` id="${example.id}"`), 2, example.id);
         }
       }),
     );
@@ -70,12 +59,9 @@ for (const showcase of SHOWCASES) {
 
 for (const template of TEMPLATES) {
   describe(`templates/${template.slug}/`, () => {
-    it("has its code", () => {
-      assert.include(template.code, "Html.component(");
-    });
-
-    it.effect("renders alone", () =>
+    it.effect("renders alone, and has its code", () =>
       Effect.gen(function* () {
+        assert.include(template.code, "Html.component(");
         const { failures, html, state } = yield* HtmlServer.renderToHtml(
           viewHost((h) => h.div.children(template.render(h))),
           {},

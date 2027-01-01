@@ -19,7 +19,6 @@
     <script type="module">
       import "@astryxdesign/core/reset.css";
       import "@astryxdesign/core/astryx.css";
-      import { Dialog } from "astryx-effect/Dialog.ts";
       import { Drawer } from "astryx-effect/Drawer.ts";
       import { Item } from "astryx-effect/Item.ts";
       import { List } from "astryx-effect/List.ts";
@@ -113,7 +112,6 @@
                   ]),
             ],
           });
-          const layer = query.get("in");
           const within = (rows) => {
             const emit = {
               RequestedOpen: () => undefined,
@@ -128,11 +126,9 @@
               props: { open: true },
               onEmit: emit,
             };
-            return layer === "dialog"
-              ? Dialog(h, args, () => rows)
-              : layer === "drawer"
-                ? Drawer(h, { ...args, side: "end" }, () => rows)
-                : rows;
+            return query.get("in") === "drawer"
+              ? Drawer(h, { ...args, side: "end" }, () => rows)
+              : rows;
           };
           return h.div.children(
             within(

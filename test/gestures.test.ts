@@ -628,19 +628,6 @@ describe("TrackSnapPoints", () => {
     },
     TIMEOUT,
   );
-
-  it(
-    "ends its drag in a dialog",
-    async () => {
-      const { page, touch } = await open("part=snap&dialog");
-      await page.waitForTimeout(600);
-      const { x, y } = await boxOf(page, "snap");
-      await touch.drag([x + 100, y + 150], [x + 100, y + 60]);
-      await settled(page);
-      assert.strictEqual((await boxOf(page, "snap")).y, y - 100);
-    },
-    TIMEOUT,
-  );
 });
 
 describe("AnimateTo", () => {

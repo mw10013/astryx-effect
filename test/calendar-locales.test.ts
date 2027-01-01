@@ -14,6 +14,7 @@ it("localizes a date field and follows Arabic calendar keyboard direction", asyn
   await french.getByRole("button", { name: "Ouvrir le calendrier" }).click();
   const picker = french.getByRole("dialog", { name: "Choisir une date" });
   await picker.getByRole("button", { name: "Mois suivant" }).waitFor();
+  await picker.locator(":focus").waitFor();
   await page.keyboard.press("Escape");
   await picker.waitFor({ state: "hidden" });
 
