@@ -1,9 +1,15 @@
 import { assert, it } from "@effect/vitest";
-import type { BrowserContextOptions, Locator, Page } from "playwright";
+import {
+  type BrowserContextOptions,
+  type Locator,
+  type Page,
+  webkit,
+} from "playwright";
 
 import { clientPages } from "./browser.ts";
 
 const newPage = clientPages("chat-composer");
+const newWebKitPage = clientPages("chat-composer", webkit);
 
 // On a Mac, Home and End scroll a text box and leave its caret where it was.
 const mac = process.platform === "darwin";
@@ -12,8 +18,12 @@ const LINE_END = mac ? "Meta+ArrowRight" : "End";
 const TEXT_START = mac ? "Meta+ArrowUp" : "Control+Home";
 const TEXT_END = mac ? "Meta+ArrowDown" : "Control+End";
 
-const open = async (query = "", options?: BrowserContextOptions) => {
-  const page = await newPage(options);
+const open = async (
+  query = "",
+  options?: BrowserContextOptions,
+  pages = newPage,
+) => {
+  const page = await pages(options);
   const errors: string[] = [];
   page.on("pageerror", ({ message }) => errors.push(message));
   await page.goto(`/?${query}`);
@@ -835,22 +845,30 @@ it("keeps the caret on the line a token goes at the end of", async () => {
   await close();
 }, 45_000);
 
-it("scrolls to the empty line a new line makes in a full box", async () => {
-  const { page, editor, drafted, close } = await open();
-  await editor.click();
-  await paste(page, "1\n2\n3\n4");
-  await page.keyboard.press("Shift+Enter");
-  await drafted("1\n2\n3\n4\n");
-  const hidden = () =>
-    editor.evaluate(
-      (node) => node.scrollHeight - node.clientHeight - node.scrollTop,
-    );
-  assert.isBelow(await hidden(), 5);
-  await page.keyboard.press("ControlOrMeta+a");
-  await paste(page, "1\n2\n3\n4\n5\n");
-  assert.isBelow(await hidden(), 5);
-  await close();
-}, 45_000);
+// WebKit puts the caret at the end of the line above the empty one.
+it.each([
+  ["Chromium", newPage],
+  ["WebKit", newWebKitPage],
+] as const)(
+  "scrolls to the empty line a new line makes in a full box in %s",
+  async (_, pages) => {
+    const { page, editor, drafted, close } = await open("", undefined, pages);
+    await editor.click();
+    await paste(page, "1\n2\n3\n4");
+    await page.keyboard.press("Shift+Enter");
+    await drafted("1\n2\n3\n4\n");
+    const hidden = () =>
+      editor.evaluate(
+        (node) => node.scrollHeight - node.clientHeight - node.scrollTop,
+      );
+    assert.isBelow(await hidden(), 5);
+    await page.keyboard.press("ControlOrMeta+a");
+    await paste(page, "1\n2\n3\n4\n5\n");
+    assert.isBelow(await hidden(), 5);
+    await close();
+  },
+  45_000,
+);
 
 it("draws a token again when the app changes it, and keeps undo", async () => {
   const { page, editor, press, drafted, close } = await open();
