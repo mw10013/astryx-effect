@@ -2,8 +2,8 @@
 
 /**
  * Astryx's Carousel on native scrolling. The scroller enters the tab order
- * only when slides overflow. hasSnap enables CSS snapping. Astryx's
- * gesture-driven pager is left out.
+ * only when slides overflow. Pass `hasSnap: { pages: "item" }` to flick one slide
+ * at a time, or `hasSnap: {}` to flick one view.
  */
 
 import type { SpacingStep } from "@astryxdesign/core/Stack/stack.stylex";
@@ -39,6 +39,12 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { ScrollOverflow, TrackScrollOverflow } from "./ScrollOverflow.ts";
+import {
+  pageByButton,
+  Pages,
+  type SnapPagingOptions,
+  TrackSnapPaging,
+} from "./SnapPaging.ts";
 
 const fadeStart = `linear-gradient(to right, transparent 0%, rgba(0,0,0,0.3) 2px, black ${spacingVars["--spacing-1"]})`;
 const fadeEnd = `linear-gradient(to left, transparent 0%, rgba(0,0,0,0.3) 2px, black ${spacingVars["--spacing-1"]})`;
@@ -133,8 +139,15 @@ type Edge = typeof Edge.Type;
 const Scroller = Html.ref("AstryxCarousel.scroller", "div");
 const Page = Command.make(
   "AstryxCarousel.Page",
-  { args: { key: Schema.String, edge: Edge, loop: Schema.Boolean } },
-  ({ key, edge, loop }) =>
+  {
+    args: {
+      key: Schema.String,
+      edge: Edge,
+      paging: Schema.Boolean,
+      loop: Schema.Boolean,
+    },
+  },
+  ({ key, edge, loop, paging }) =>
     Effect.gen(function* () {
       const refs = yield* Renderer.Refs;
       const found = yield* refs.lookup(Scroller.at(key));
@@ -154,6 +167,10 @@ const Page = Command.make(
       const width =
         scroller.firstElementChild?.getBoundingClientRect().width ?? 0;
       const page = Math.max(width, scroller.clientWidth - width * 0.5);
+      if (paging) {
+        pageByButton(scroller, edge === "end" ? page : -page);
+        return;
+      }
       scroller.scrollBy({ left: (edge === "end" ? 1 : -1) * sign * page });
     }),
 );
@@ -165,7 +182,11 @@ const CarouselMessage = UiSchema.TaggedEnum({
 
 const TrackCarousel = Html.component({
   name: "AstryxCarousel",
-  props: Schema.Struct({ id: Schema.String, loop: Schema.Boolean }),
+  props: Schema.Struct({
+    id: Schema.String,
+    pages: Schema.NullOr(Pages),
+    loop: Schema.Boolean,
+  }),
   model: ScrollOverflow,
   message: CarouselMessage,
   restore: false,
@@ -180,9 +201,12 @@ const TrackCarousel = Html.component({
       $.set({ overflowStart, overflowEnd, hasOverflow }),
     Paged: ($, { edge }) =>
       $.run(
-        Page.make({ key: $.props.id, edge, loop: $.props.loop }).pipe(
-          Command.asNoop,
-        ),
+        Page.make({
+          key: $.props.id,
+          edge,
+          paging: $.props.pages !== null,
+          loop: $.props.loop,
+        }).pipe(Command.asNoop),
       ),
   },
   parts: (p, model) => ({
@@ -191,7 +215,10 @@ const TrackCarousel = Html.component({
       node
         .ref(Scroller.at(p.props.id))
         .onMount(
-          TrackScrollOverflow().pipe(Mount.map(CarouselMessage.Measured)),
+          (p.props.pages === null
+            ? TrackScrollOverflow()
+            : TrackSnapPaging({ pages: p.props.pages })
+          ).pipe(Mount.map(CarouselMessage.Measured)),
         ),
     ),
     button: p.part("button", (node, edge: Edge) =>
@@ -210,7 +237,7 @@ export interface CarouselLookProps<M, R = never> {
   readonly hasButtons?: boolean | undefined;
   readonly hasEdgeFade?: boolean | undefined;
   readonly hasLoop?: boolean | undefined;
-  readonly hasSnap?: boolean | undefined;
+  readonly hasSnap?: boolean | SnapPagingOptions | undefined;
   readonly padding?: SpacingStep | undefined;
   readonly label?: string | undefined;
   readonly "data-testid"?: string | undefined;
@@ -238,7 +265,14 @@ export const Carousel = <M, R = never>(
   const fade = props.hasEdgeFade !== false;
   return TrackCarousel(h, {
     key: props.key,
-    props: { id: h.id("carousel", props.key), loop },
+    props: {
+      id: h.id("carousel", props.key),
+      pages:
+        typeof props.hasSnap === "object"
+          ? (props.hasSnap.pages ?? "view")
+          : null,
+      loop,
+    },
     view: (track) => {
       const control = (edge: Edge) => {
         const atStart = edge === "start";
@@ -297,7 +331,7 @@ export const Carousel = <M, R = never>(
                 ),
                 [
                   styles.scroller,
-                  props.hasSnap && styles.snap,
+                  !!props.hasSnap && styles.snap,
                   props.padding !== undefined &&
                     scrollPaddingStyles[props.padding],
                   fade &&

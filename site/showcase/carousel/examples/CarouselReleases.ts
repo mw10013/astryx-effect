@@ -17,7 +17,7 @@ export const CarouselReleases = <M>(h: Html.H<M>) =>
       label: "Release milestones",
       gap: 2,
       padding: 1,
-      hasSnap: true,
+      hasSnap: { pages: "item" },
       children: releases.map(([month, title]) => ({
         key: month,
         content: Card(h, { width: 175, height: 95, padding: 3 }).children(

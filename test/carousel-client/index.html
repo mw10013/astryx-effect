@@ -45,17 +45,25 @@
               label: "Release milestones",
               hasLoop: query.has("loop"),
               hasEdgeFade: !query.has("stacking"),
-              hasSnap: true,
+              hasSnap: query.has("pages")
+                ? { pages: query.get("pages") }
+                : true,
               gap: query.has("gap") ? 0 : 1,
-              children: (query.has("gap")
-                ? ["Alpha", "Beta"]
-                : query.has("fits")
-                  ? ["Alpha"]
-                  : ["Alpha", "Beta", "Preview", "Stable"]
+              children: (query.has("pages")
+                ? Array.from({ length: 9 }, (_, i) => String(i))
+                : query.has("gap")
+                  ? ["Alpha", "Beta"]
+                  : query.has("fits")
+                    ? ["Alpha"]
+                    : ["Alpha", "Beta", "Preview", "Stable"]
               ).map((label) => ({
                 key: label,
                 content: Card(h, {
-                  width: query.has("gap") ? 150 : 175,
+                  width: query.has("pages")
+                    ? 100
+                    : query.has("gap")
+                      ? 150
+                      : 175,
                   padding: 3,
                 })
                   .class(query.has("stacking") ? "stacked-card" : "")
