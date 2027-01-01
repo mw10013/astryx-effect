@@ -240,21 +240,24 @@ const recoverLostFocus = (within: Element) => {
   viewport.focus({ preventScroll: true });
 };
 
-/**
- * Runs `removed` when the focused element leaves the document from inside
- * `within`. Only Chromium sends a `focusout` then.
- */
+/** Only Chromium sends a `focusout` for a removed element. */
 const onFocusedRemoved = (
   within: HTMLElement,
   signal: AbortSignal,
-  removed: (element: Element) => void,
+  removed: (element: Element, viewport: Element | null) => void,
 ) => {
   let focused: Element | null = null;
+  let viewport: Element | null = null;
+  const track = (target: EventTarget | null) => {
+    focused = target instanceof Element ? target : null;
+    viewport = focused?.closest(`[${VIEWPORT}]`) ?? null;
+  };
+  if (within.contains(document.activeElement)) track(document.activeElement);
   const removals = new MutationObserver(() => {
     if (focused === null || focused.isConnected) return;
     const gone = focused;
     focused = null;
-    removed(gone);
+    removed(gone, viewport);
   });
   removals.observe(within, { childList: true, subtree: true });
   signal.addEventListener("abort", () => {
@@ -263,14 +266,14 @@ const onFocusedRemoved = (
   within.addEventListener(
     "focusin",
     ({ target }) => {
-      focused = target instanceof Element ? target : null;
+      track(target);
     },
     { signal },
   );
   within.addEventListener(
     "focusout",
     ({ target }) => {
-      // An element that is being removed is still connected here.
+      // Chromium sends this before it disconnects a removed element.
       queueMicrotask(() => {
         if (focused === target && focused?.isConnected) focused = null;
       });
@@ -512,7 +515,7 @@ const FollowRows = Mount.makeStream(
                 "focusout",
                 ({ target, relatedTarget }) => {
                   if (ownRowOf(table, relatedTarget) !== null) return;
-                  // A row that is being removed is still connected here.
+                  // Chromium sends this before it disconnects a removed row.
                   queueMicrotask(() => {
                     if (target instanceof Element && target.isConnected)
                       send(TableMessage.LeftRows());
@@ -620,8 +623,8 @@ const FollowViewport = Mount.makeStream(
                 signal,
                 passive: true,
               });
-              onFocusedRemoved(viewport, signal, (element) => {
-                if (element.closest(`[${LOAD_MORE}]`) !== null)
+              onFocusedRemoved(viewport, signal, (element, from) => {
+                if (from === viewport && element.closest(`[${LOAD_MORE}]`))
                   recoverLostFocus(viewport);
               });
               if (windowsColumns) {

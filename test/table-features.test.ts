@@ -307,7 +307,6 @@ describe("Table pages", () => {
     await page.close();
   }, 60_000);
 
-  // WebKit sends no `focusout` for an element that is removed.
   it.each([
     ["Chromium", newPage],
     ["WebKit", newWebKitPage],

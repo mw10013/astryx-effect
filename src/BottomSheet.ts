@@ -249,14 +249,22 @@ const styles = stylex.create({
     height: "100%",
     // WebKit ignores `min-content` on a block's min-height.
     minHeight: "fit-content",
+    // Firefox ignores `fit-content` too, and would leave the padding and the
+    // part below the screen out of what scrolls.
+    "::after": {
+      content: '""',
+      position: "absolute",
+      width: 1,
+      height:
+        "calc(var(--drawer-snap-point-offset, 0px) + var(--container-padding-block-end, 0px))",
+      pointerEvents: "none",
+    },
   },
-  // Out of flow, so a hugging sheet doesn't grow by what it scrolls. Inside the
-  // content, whose own box Firefox ends too soon: it ignores the min-height.
+  // Out of flow, so a hugging sheet doesn't grow by what it scrolls.
   belowScreen: {
     position: "absolute",
     width: 1,
-    height:
-      "calc(var(--drawer-snap-point-offset, 0px) + var(--container-padding-block-end, 0px))",
+    height: "var(--drawer-snap-point-offset, 0px)",
     pointerEvents: "none",
   },
   // A child that escapes the padding still starts below the grab bar.
@@ -310,10 +318,7 @@ const overflowOf = (body: HTMLElement) =>
               body.scrollWidth > body.clientWidth,
           );
         });
-        const content = body.firstElementChild;
-        const belowScreen = content?.lastElementChild;
-        for (const box of [body, content, belowScreen])
-          if (box) observer.observe(box);
+        for (const box of [body, ...body.children]) observer.observe(box);
         return observer;
       }),
       (observer) =>
@@ -565,10 +570,8 @@ export const bottomSheetView = <M, R>(
                             styles.pastGrabBar(PADDING[padding]),
                           ]),
                       styles.clearsGrabBar,
-                    ]).children(
-                      content,
-                      withStyleX(elementOf(h, "div"), styles.belowScreen),
-                    ),
+                    ]).children(content),
+                    withStyleX(elementOf(h, "div"), styles.belowScreen),
                   ),
               }),
             ),

@@ -845,7 +845,6 @@ it("keeps the caret on the line a token goes at the end of", async () => {
   await close();
 }, 45_000);
 
-// WebKit puts the caret at the end of the line above the empty one.
 it.each([
   ["Chromium", newPage],
   ["WebKit", newWebKitPage],

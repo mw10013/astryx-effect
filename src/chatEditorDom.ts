@@ -406,17 +406,18 @@ export const writeSelection = (
 export const rectAt = (root: HTMLElement, offset: number): DOMRect => {
   const [node, at] = placeOf(root, offset);
   const { lastChild } = root;
-  // The empty last line has only the line break that holds it open. Safari and
-  // Firefox put a range there on the line above.
-  const lastLine =
-    offset > 0 && lastChild instanceof HTMLBRElement ? lastChild : root;
+  const emptyLastLine =
+    offset > 0 && lastChild instanceof HTMLBRElement ? lastChild : null;
   const isAtEnd = node instanceof Text && at === node.data.length;
-  if (isAtEnd && node.nextSibling === lastLine)
-    return lastLine.getBoundingClientRect();
+  // Safari and Firefox put a range on the empty last line on the line above.
+  if (isAtEnd && emptyLastLine !== null && node.nextSibling === emptyLastLine)
+    return emptyLastLine.getBoundingClientRect();
   const range = root.ownerDocument.createRange();
   range.setStart(node, at);
   if (node instanceof Text && !isAtEnd) range.setEnd(node, at + 1);
-  return range.getClientRects()[0] ?? lastLine.getBoundingClientRect();
+  return (
+    range.getClientRects()[0] ?? (emptyLastLine ?? root).getBoundingClientRect()
+  );
 };
 
 /** Styled by `::highlight()` in `ChatComposerInput`. */
