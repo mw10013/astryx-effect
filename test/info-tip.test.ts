@@ -12,6 +12,7 @@ describe("InfoTip", () => {
     await button.waitFor();
     const region = page.getByRole("status");
     const announcement = region.filter({ hasText: "30-day rolling average." });
+    const silence = region.filter({ hasText: /^$/u });
     const help = page.getByRole("tooltip", {
       name: "30-day rolling average.",
       includeHidden: true,
@@ -43,7 +44,7 @@ describe("InfoTip", () => {
     assert.isTrue(await help.isVisible(), "the pin ended with the pointer");
     await page.keyboard.press("Escape");
     await help.waitFor({ state: "hidden" });
-    assert.equal(await region.textContent(), "");
+    await silence.waitFor({ state: "attached" });
     assert.strictEqual(await button.getAttribute("aria-expanded"), "false");
 
     // A second press closes a pinned tip.
@@ -51,7 +52,7 @@ describe("InfoTip", () => {
     await help.waitFor({ state: "visible" });
     await button.click();
     await help.waitFor({ state: "hidden" });
-    assert.equal(await region.textContent(), "");
+    await silence.waitFor({ state: "attached" });
     assert.strictEqual(await button.getAttribute("aria-expanded"), "false");
 
     // Keyboard focus previews it, Enter pins it, and a press outside
@@ -66,7 +67,7 @@ describe("InfoTip", () => {
     assert.strictEqual(await button.getAttribute("aria-expanded"), "true");
     await page.getByText("Elsewhere").click();
     await help.waitFor({ state: "hidden" });
-    assert.equal(await region.textContent(), "");
+    await silence.waitFor({ state: "attached" });
     assert.strictEqual(await button.getAttribute("aria-expanded"), "false");
   }, 60_000);
 });
