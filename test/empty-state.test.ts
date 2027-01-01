@@ -36,18 +36,6 @@ it("speaks only the new empty message and keeps search focus", async () => {
   }
 }, 60_000);
 
-it("leaves announcements to an enclosing live region", async () => {
-  const page = await newPage();
-  await page.goto("/");
-  await page.getByRole("button", { name: "Clear search" }).click();
-  await page.locator("#mounted").evaluate((node) => {
-    node.setAttribute("aria-live", "polite");
-  });
-  await page.getByRole("textbox", { name: "Search fruit" }).fill("plum");
-  await page.getByRole("heading", { name: "No results found" }).waitFor();
-  assert.strictEqual(await page.getByRole("status").count(), 0);
-}, 60_000);
-
 for (const [attribute, value] of [
   ["aria-hidden", "true"],
   ["aria-live", "polite"],
@@ -57,7 +45,7 @@ for (const [attribute, value] of [
     await page.goto("/");
     const search = page.locator("input");
     const root = page.locator("#mounted");
-    const status = page.locator('[role="status"]');
+    const status = page.getByRole("status", { includeHidden: true });
     await page.getByRole("button", { name: "Clear search" }).click();
     const suppress = () =>
       root.evaluate(
@@ -69,6 +57,11 @@ for (const [attribute, value] of [
     await suppress();
     await search.fill("kiwi");
     const heading = await page.locator("h2").elementHandle();
+    if (attribute === "aria-live") {
+      await page
+        .getByRole("heading", { name: "No results found", level: 2 })
+        .waitFor();
+    }
     assert.strictEqual(await status.count(), 0);
     await root.evaluate((node, name) => {
       node.removeAttribute(name);
