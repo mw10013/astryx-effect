@@ -32,7 +32,7 @@ import type * as Field from "effect/ui/kit/Field";
 import type * as View from "effect/ui/View";
 
 import { checkboxBox } from "./CheckboxInput.ts";
-import { ChoicePress, choiceStyles } from "./choiceTouch.ts";
+import { ChoicePress, choiceStyles, HoldChoice } from "./choiceTouch.ts";
 import {
   type FieldLookProps,
   type GroupFieldControl,
@@ -274,57 +274,59 @@ const listItem = <M, R>(
           touchHitAreaStyles.room,
           touchHitAreaStyles.member,
         ],
-      ).children(
-        (interactive ? label.onMount(ChoicePress()) : label).children(
-          withStyleX(elementOf(h, "span"), [
-            itemStyles.startContent,
-            isFirstLine && itemStyles.firstLineSlot,
-            !checkbox.disabled && indicatorScope,
-          ]).children(
-            checkboxBox(
-              h,
-              checkbox,
-              // The label holds the description too, which describes the
-              // checkbox and doesn't name it.
-              item.description === undefined
-                ? member(h.button)
-                : member(h.button).attrs({
-                    "aria-labelledby": labelId,
-                    "aria-describedby": descriptionId,
-                  }),
-              density === "compact" ? "sm" : "md",
-              item.isLoading,
+      )
+        .onMount(HoldChoice())
+        .children(
+          (interactive ? label.onMount(ChoicePress()) : label).children(
+            withStyleX(elementOf(h, "span"), [
+              itemStyles.startContent,
+              isFirstLine && itemStyles.firstLineSlot,
+              !checkbox.disabled && indicatorScope,
+            ]).children(
+              checkboxBox(
+                h,
+                checkbox,
+                // The label holds the description too, which describes the
+                // checkbox and doesn't name it.
+                item.description === undefined
+                  ? member(h.button)
+                  : member(h.button).attrs({
+                      "aria-labelledby": labelId,
+                      "aria-describedby": descriptionId,
+                    }),
+                density === "compact" ? "sm" : "md",
+                item.isLoading,
+              ),
+            ),
+            withStyleX(elementOf(h, "span"), [
+              itemStyles.content,
+              pressAreaStyles.interactiveSlot,
+              checkbox.disabled && itemStyles.disabledContent,
+            ]).children(
+              withStyleX(elementOf(h, "span"), [
+                itemStyles.label,
+                typeof item.label === "string" && itemStyles.singleTruncate,
+              ])
+                .attr("id", labelId)
+                .children(item.label),
+              item.description !== undefined &&
+                withStyleX(elementOf(h, "span"), [
+                  itemStyles.description,
+                  typeof item.description === "string" &&
+                    itemStyles.singleTruncate,
+                ])
+                  .attr("id", descriptionId)
+                  .children(item.description),
             ),
           ),
-          withStyleX(elementOf(h, "span"), [
-            itemStyles.content,
-            pressAreaStyles.interactiveSlot,
-            checkbox.disabled && itemStyles.disabledContent,
-          ]).children(
+          item.endContent !== undefined &&
             withStyleX(elementOf(h, "span"), [
-              itemStyles.label,
-              typeof item.label === "string" && itemStyles.singleTruncate,
-            ])
-              .attr("id", labelId)
-              .children(item.label),
-            item.description !== undefined &&
-              withStyleX(elementOf(h, "span"), [
-                itemStyles.description,
-                typeof item.description === "string" &&
-                  itemStyles.singleTruncate,
-              ])
-                .attr("id", descriptionId)
-                .children(item.description),
-          ),
-        ),
-        item.endContent !== undefined &&
-          withStyleX(elementOf(h, "span"), [
-            itemStyles.endContent,
-            pressAreaStyles.interactiveSlot,
-            isFirstLine && itemStyles.firstLineSlot,
-            checkbox.disabled && itemStyles.disabledContent,
-          ]).children(item.endContent),
-      );
+              itemStyles.endContent,
+              pressAreaStyles.interactiveSlot,
+              isFirstLine && itemStyles.firstLineSlot,
+              checkbox.disabled && itemStyles.disabledContent,
+            ]).children(item.endContent),
+        );
     },
   });
 };

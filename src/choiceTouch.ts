@@ -1,11 +1,16 @@
 import { colorVars } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
+import * as Effect from "effect/Effect";
+import * as Mount from "effect/ui/Mount";
 
 import { distanceTo } from "./gestureMath.ts";
 import { afterTouchClick, makePressFeedback } from "./pressFeedback.ts";
 
 export const choiceStyles = stylex.create({
   row: {
+    userSelect: { default: null, ":is([data-choice-held])": "none" },
+    WebkitUserSelect: { default: null, ":is([data-choice-held])": "none" },
+    WebkitTouchCallout: { default: null, ":is([data-choice-held])": "none" },
     isolation: { default: null, "@media (pointer: coarse)": "isolate" },
     "--choice-press": {
       default: "transparent",
@@ -19,6 +24,49 @@ export const choiceStyles = stylex.create({
     zIndex: -1,
   },
 });
+
+export const HoldChoice = Mount.make(
+  "AstryxChoice.Hold",
+  {},
+  (row: HTMLElement) =>
+    Effect.callback<never>(() => {
+      const listeners = new AbortController();
+      let held: AbortController | undefined;
+      const release = () => {
+        held?.abort();
+        delete row.dataset.choiceHeld;
+      };
+      row.addEventListener(
+        "pointerdown",
+        (event) => {
+          if (
+            !event.isPrimary ||
+            (event.pointerType !== "pen" && event.pointerType !== "touch") ||
+            !(event.target instanceof Element) ||
+            !event.target.closest(
+              'button:is([role="checkbox"], [role="radio"]):not(:disabled, [aria-disabled="true"])',
+            )
+          )
+            return;
+          release();
+          held = new AbortController();
+          row.dataset.choiceHeld = "";
+          const options = { capture: true, signal: held.signal };
+          const end = (up: PointerEvent) => {
+            if (up.pointerId === event.pointerId) release();
+          };
+          window.addEventListener("pointerup", end, options);
+          window.addEventListener("pointercancel", end, options);
+          window.addEventListener("blur", release, { signal: held.signal });
+        },
+        { signal: listeners.signal },
+      );
+      return Effect.sync(() => {
+        listeners.abort();
+        release();
+      });
+    }),
+);
 
 export const ChoicePress = makePressFeedback(
   "AstryxChoice.TouchPress",
