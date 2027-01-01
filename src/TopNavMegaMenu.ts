@@ -41,16 +41,14 @@ import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex
 import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
 import * as stylex from "@stylexjs/stylex";
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import type * as Types from "effect/Types";
-import * as Command from "effect/ui/Command";
+import * as Component from "effect/ui/Component";
 import * as Html from "effect/ui/html/Html";
 import * as KitCollapsible from "effect/ui/kit/Collapsible";
 import * as KitNavigationMenu from "effect/ui/kit/NavigationMenu";
 import * as Mount from "effect/ui/Mount";
-import * as Renderer from "effect/ui/Renderer";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
 
@@ -229,43 +227,48 @@ const ONLY_ITEM = "panel";
 
 const PORTAL_ATTRIBUTE = "data-top-nav-mega-menu";
 
-const Trigger = Html.ref("TopNavMegaMenu.trigger", "button");
-const Panel = Html.ref("TopNavMegaMenu.panel", "div");
-const RestoreActionFocus = Command.make(
-  "TopNavMegaMenu.RestoreActionFocus",
+const TRIGGER_ATTRIBUTE = "data-top-nav-mega-menu-trigger";
+const ACTION_ATTRIBUTE = "data-top-nav-mega-menu-action";
+
+/**
+ * Gives focus back to the trigger before the message of a pressed action is
+ * handled. A dialog the action opens then moves focus to its first control and
+ * returns it to the trigger on close. Effect UI handles clicks in the capture
+ * phase on its container, so only a listener above it runs first.
+ */
+const ReturnFocus = Mount.make(
+  "TopNavMegaMenu.ReturnFocus",
   { args: { focusKey: Schema.String } },
-  ({ focusKey }) =>
-    Effect.gen(function* () {
-      const refs = yield* Renderer.Refs;
-      const trigger = yield* refs.lookup(Trigger.at(focusKey));
-      const panel = yield* refs.lookup(Panel.at(focusKey));
-      if (Option.isNone(trigger)) return;
-      const node = trigger.value;
-      const document = node.ownerDocument;
-      const window = document.defaultView;
-      if (window === null) return;
-      yield* Effect.promise(
-        () =>
-          new Promise<void>((resolve) => {
-            window.requestAnimationFrame(() => {
-              resolve();
-            });
-          }),
-      );
-      const active = document.activeElement;
-      if (
-        active === document.body ||
-        (Option.isSome(panel) && panel.value.contains(active))
-      ) {
-        node.focus({ preventScroll: true });
-      }
-    }),
+  (panel: HTMLElement, { focusKey }) =>
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        const controller = new AbortController();
+        const document = panel.ownerDocument;
+        document.addEventListener(
+          "click",
+          ({ target }) => {
+            if (!(target instanceof Element) || !panel.contains(target)) return;
+            if (target.closest(`[${ACTION_ATTRIBUTE}]`) === null) return;
+            document
+              .querySelector<HTMLElement>(
+                `[${TRIGGER_ATTRIBUTE}="${CSS.escape(focusKey)}"]`,
+              )
+              ?.focus({ preventScroll: true });
+          },
+          { capture: true, signal: controller.signal },
+        );
+        return controller;
+      }),
+      (controller) =>
+        Effect.sync(() => {
+          controller.abort();
+        }),
+    ).pipe(Effect.as(Component.noop)),
 );
 
 const MegaMenuMessage = UiSchema.TaggedEnum({
   RequestedOpenMegaMenu: {},
   RequestedCloseMegaMenu: {},
-  PressedAction: {},
   OpenedAnotherMegaMenu: {},
 });
 
@@ -309,16 +312,6 @@ const HeldMegaMenu = Html.component({
 }).make({
   init: () => ({ open: false }),
   update: {
-    PressedAction: ($) =>
-      $.model.open
-        ? $.evolve({ open: false })
-            .emit(OpenEvents.ChangedOpen({ open: false }))
-            .run(
-              RestoreActionFocus.make({ focusKey: $.props.focusKey }).pipe(
-                Command.asNoop,
-              ),
-            )
-        : $.model,
     RequestedOpenMegaMenu: ($) =>
       $.model.open
         ? $.model
@@ -347,13 +340,15 @@ const HeldMegaMenu = Html.component({
       parts: (menu) => ({
         ...menu,
         focusTrigger: p.part("button", (button) =>
-          button.ref(Trigger.at(p.props.focusKey)),
-        ),
-        popup: p.part(menu.popup, (panel) =>
-          panel.ref(Panel.at(p.props.focusKey)),
+          button.attr(TRIGGER_ATTRIBUTE, p.props.focusKey),
         ),
         action: p.part("button", (button) =>
-          button.on("click", MegaMenuMessage.PressedAction()),
+          button
+            .attr(ACTION_ATTRIBUTE, "")
+            .on("click", MegaMenuMessage.RequestedCloseMegaMenu()),
+        ),
+        popup: p.part(menu.popup, (panel) =>
+          panel.onMount(ReturnFocus({ focusKey: p.props.focusKey })),
         ),
         portal: p.part(menu.portal, (b) =>
           b.onMount(

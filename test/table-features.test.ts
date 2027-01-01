@@ -315,8 +315,8 @@ describe("Table pages", () => {
     async (_, pages) => {
       const page = await open("infinite&count=30", pages);
       const more = page.getByRole("button", { name: "Load more" });
+      // Focus scrolls the button into view, which loads the next rows.
       await more.focus();
-      await scrollToEnd(page);
       await stateSettles(page, "loads", 1);
       await scrollToEnd(page);
       await more.waitFor({ state: "detached" });
