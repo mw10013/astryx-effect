@@ -1,5 +1,6 @@
 import { globSync } from "node:fs";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 
 import stylex from "@stylexjs/unplugin";
@@ -12,8 +13,6 @@ declare module "vitest" {
     readonly pagesDir: string | null;
   }
 }
-
-const CACHE = path.join(import.meta.dirname, "../node_modules/.vite");
 
 /**
  * StyleX's rules in one stylesheet, linked last as its dev server orders it.
@@ -56,8 +55,7 @@ const stylexPlugins = (): Plugin[] => {
 
 /** Builds the pages of each `test/<name>-client`, and returns their folder. */
 export const buildPages = async (name: string) => {
-  await mkdir(CACHE, { recursive: true });
-  const outDir = await mkdtemp(path.join(CACHE, "test-pages-"));
+  const outDir = await mkdtemp(path.join(tmpdir(), "astryx-effect-pages-"));
   await build({
     configFile: false,
     root: import.meta.dirname,
