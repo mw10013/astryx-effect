@@ -18,6 +18,7 @@
       import { CheckboxInput } from "../../src/CheckboxInput.ts";
       import { CheckboxList } from "../../src/CheckboxList.ts";
       import { Field } from "../../src/Field.ts";
+      import { InfoTip } from "../../src/InfoTip.ts";
       import { Item } from "../../src/Item.ts";
       import { List } from "../../src/List.ts";
       import { Switch } from "../../src/Switch.ts";
@@ -37,11 +38,16 @@
         update: ($, { what }) => $.evolve({ log: (log) => [...log, what] }),
         view: (h, model) =>
           h.div.children(
-            List(h, { label: "People" }, [
+            List(h, { label: "People", density: "compact" }, [
               {
                 label: "Profile",
                 href: "#profile",
                 endContent: h.a.attr("href", "#settings").children("Settings"),
+              },
+              {
+                label: "Account",
+                href: "#account",
+                endContent: InfoTip(h, { content: "Account details" }),
               },
               { label: "Unavailable", href: "#unavailable", isDisabled: true },
             ]),

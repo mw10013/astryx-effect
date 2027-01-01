@@ -12,12 +12,13 @@
  * and `readOnly`, are the kit's, as `effect/ui/kit/RadioGroup` documents
  * them. The look props keep Astryx's names.
  *
- * Left out: the touch spring, and wider touch targets.
+ * Left out: the touch spring.
  * `disabledMessage` is a `title` on the group, not a tooltip: the
  * kit's `Tooltip` triggers only on a button or a link, and a disabled
  * group's segments take no focus.
  */
 
+import { touchHitAreaStyles } from "@astryxdesign/core/internal/touchHitArea.stylex";
 import {
   colorVars,
   durationVars,
@@ -231,6 +232,9 @@ const itemStyles = stylex.create({
     flex: 1,
     minWidth: 0,
     justifyContent: "center",
+  },
+  lastSegment: {
+    "--_hit-room-inline-end": "22px",
   },
   iconOnly: {
     flexShrink: 0,
@@ -471,6 +475,7 @@ export const makeSegmentedControl = <V extends string>(options: {
               }),
               [
                 controlStyles.container,
+                touchHitAreaStyles.inlineGroupSpacing05,
                 controlSizeStyles[size],
                 isFill && controlStyles.fill,
                 isDisabled && controlStyles.disabled,
@@ -481,13 +486,16 @@ export const makeSegmentedControl = <V extends string>(options: {
               .attr("title", isDisabled ? props.disabledMessage : undefined),
           )
           .children(
-            items.map((item) => {
+            items.map((item, position) => {
               const isSelected = item.value === props.props.value;
               const isItemDisabled = isDisabled || item.disabled === true;
               const isLabelHidden = item.isLabelHidden === true;
               const button = withStyleX(elementOf(h, "button"), [
                 focusOutlineStyles.focusVisible,
                 itemStyles.base,
+                !isItemDisabled && touchHitAreaStyles.layer,
+                !isItemDisabled && touchHitAreaStyles.member,
+                position === items.length - 1 && itemStyles.lastSegment,
                 itemSizeStyles[size],
                 isFill && itemStyles.fill,
                 isLabelHidden && itemStyles.iconOnly,

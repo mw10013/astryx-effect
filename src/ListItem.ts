@@ -10,6 +10,7 @@
  * argument, and `SortableList` passes the reorder handle as the fourth.
  */
 
+import { touchHitAreaStyles } from "@astryxdesign/core/internal/touchHitArea.stylex";
 import type { ItemAlign } from "@astryxdesign/core/Item";
 import {
   borderVars,
@@ -243,6 +244,8 @@ const listRow = <M, R>(
         marker,
         density,
         xstyle: [
+          touchHitAreaStyles.room,
+          list !== NO_LIST && touchHitAreaStyles.member,
           usesNumberColumns && styles.numberColumns,
           listStyle !== "none" && styles.withCounter,
           hasDividers && styles.withDivider,
