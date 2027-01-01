@@ -1,4 +1,5 @@
-import { assert, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
+import { chromium, firefox, webkit } from "playwright";
 
 import { clientPages } from "./browser.ts";
 
@@ -70,3 +71,28 @@ it("announces each thumbnail upload once and skips the processing skeleton", asy
     await status.waitFor({ state: "detached" });
   }
 }, 60_000);
+
+describe.each([chromium, webkit, firefox])("lazy thumbnails", (engine) => {
+  const openPage = clientPages("loading", engine);
+
+  it("keeps the good picture and replaces the broken one on scroll", async () => {
+    const page = await openPage();
+    await page.route("**/hill.svg", (route) =>
+      route.fulfill({
+        contentType: "image/svg+xml",
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"/>',
+      }),
+    );
+    await page.route("**/broken.svg", (route) =>
+      route.fulfill({ status: 404 }),
+    );
+    await page.goto("/");
+    const gallery = page.locator("#gallery");
+    await gallery.scrollIntoViewIfNeeded();
+    await gallery.locator("svg").waitFor();
+    const picture = gallery.locator("img");
+    assert.strictEqual(await picture.count(), 1);
+    assert.strictEqual(await picture.getAttribute("alt"), "Hill");
+    await picture.evaluate((img) => img.decode());
+  }, 60_000);
+});
