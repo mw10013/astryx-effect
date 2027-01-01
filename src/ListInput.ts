@@ -299,6 +299,12 @@ const styles = stylex.create({
     columnGap: spacingVars["--spacing-1"],
     minHeight: sizeVars["--size-element-md"],
   },
+  // Not Astryx's: its button's touch band reaches past the list's end and lets
+  // the page pan sideways, so cap it at the container's padding.
+  atListEnd: {
+    "--_hit-room-inline-end":
+      "min(22px, var(--container-padding-inline-end, 0px))",
+  },
   emptyItem: { width: "100%" },
 });
 
@@ -814,6 +820,9 @@ const drawRecords = <T, M, R>(
                   size: "md",
                   element: list.remove(elementOf(h, "button"), key),
                   tooltip: trigger,
+                  xstyle: isAtEnd
+                    ? undefined
+                    : (styles.atListEnd as unknown as stylex.StyleXStyles),
                 }),
             }),
             isAtEnd && handle(key, place),

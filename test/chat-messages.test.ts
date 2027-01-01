@@ -3,6 +3,12 @@ import type { BrowserContextOptions } from "playwright";
 
 import { clientPages } from "./browser.ts";
 
+declare global {
+  interface Window {
+    lengths: number[];
+  }
+}
+
 const newPage = clientPages("chat-messages");
 
 const open = async (options?: BrowserContextOptions) => {
@@ -106,16 +112,25 @@ it("reveals streamed text steadily while the log is busy, then all of it", async
 
 it("shows streamed text at once under reduced motion", async () => {
   const { page, press } = await open({ reducedMotion: "reduce" });
+  await page.evaluate(() => {
+    window.lengths = [];
+    new MutationObserver(() => {
+      const streamed = document.querySelector('[data-testid="streamed"]');
+      if (streamed) window.lengths.push(streamed.textContent.length);
+    }).observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    });
+  });
   await press("Stream");
-  const lengths = await page.getByTestId("streamed").evaluate(
-    (element) =>
-      new Promise<number>((resolve) => {
-        requestAnimationFrame(() => {
-          resolve(element.textContent.length);
-        });
-      }),
+  await page.waitForFunction(() => window.lengths.at(-1) === 820, undefined, {
+    timeout: 1000,
+  });
+  const partial = await page.evaluate(() =>
+    window.lengths.filter((length) => length > 0 && length < 820),
   );
-  assert.equal(lengths, 820);
+  assert.deepEqual(partial, []);
   await page.close();
 }, 45_000);
 
