@@ -16,7 +16,7 @@ export const showcase: ShowcasePage = {
       id: "states",
       title: "Sizes, one month, status, loading, read-only and disabled",
       description:
-        "A small field with one month and weekdays only, a spinner while saving, a read-only field, and a disabled one.",
+        "Sprint and Persian dates show the same UTC range in two calendars. Sprint accepts weekdays only. The other fields show saving, read-only and disabled states.",
       file: "DateRangeInputStates",
     },
   ],

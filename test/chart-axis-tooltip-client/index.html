@@ -13,6 +13,7 @@
       import * as Html from "effect/ui/html/Html";
 
       import { ChartAxisTitles } from "#site/showcase/chart/examples/ChartAxisTitles.ts";
+      import { ChartLegendFormats } from "#site/showcase/chart/examples/ChartLegendFormats.ts";
 
       import { mount } from "../mount.ts";
       mount(
@@ -23,7 +24,8 @@
         }).make({
           init: () => null,
           update: () => null,
-          view: (h) => ChartAxisTitles(h),
+          view: (h) =>
+            location.search ? ChartLegendFormats(h) : ChartAxisTitles(h),
         }),
       );
     </script>
