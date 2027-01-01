@@ -912,12 +912,14 @@ export const UNMEASURED_TEXT: TextMeasure = {
   leftAxisWidth: null,
 };
 
-export const tickText = (value: number | string, axis: ChartAxisProps) => {
-  const text = formatValueText(value, axis.formatTick);
+export const truncateTick = (text: string, axis: ChartAxisProps) => {
   if (axis.truncate === undefined || axis.truncate === 0) return text;
   const cut = truncateCharacters(text, axis.truncate, "");
   return cut === text ? text : `${cut}…`;
 };
+
+export const tickText = (value: number | string, axis: ChartAxisProps) =>
+  truncateTick(formatValueText(value, axis.formatTick), axis);
 
 const alignedAxisOf = (
   input: LayoutInput,

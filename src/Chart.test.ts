@@ -803,8 +803,21 @@ describe("ChartAxis ticks", () => {
         ["Western", "Europe"],
       ],
     );
+    assert.isTrue(
+      axisTicks(plot, BOTTOM).every((tick) => tick.tooltip === undefined),
+    );
     assert.strictEqual(plot.margin.bottom, 44);
     assert.strictEqual(plot.plotHeight, 232);
+  });
+
+  it("keeps the entire category when the measured axis shortens it", () => {
+    const names = [
+      "Northwestern territories and surrounding islands",
+      "Western Europe",
+    ];
+    const ticks = axisTicks(plotted(names, 220), BOTTOM);
+    assert.equal(ticks[0]?.tooltip, names[0]);
+    assert.isUndefined(ticks[1]?.tooltip);
   });
 
   it("turns labels that would keep too little text, and thins them last", () => {

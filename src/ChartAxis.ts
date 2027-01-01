@@ -18,9 +18,7 @@
  * `formatTick` takes a `ValueFormat` from `chartFormat.ts`, where Astryx
  * takes a function; without it a tick shows `String(value)`, or its category.
  *
- * Left out: the tooltip that shows a shortened label in full on hover or tap
- * (`categoryLabelTargets.tsx`, `internal/TruncationTarget.tsx`). The chart's
- * own tooltip and its data table name the category in full.
+ * Hovering or tapping a shortened category shows its full formatted text.
  */
 
 import {
@@ -34,10 +32,15 @@ import * as stylex from "@stylexjs/stylex";
 import * as Schema from "effect/Schema";
 import type * as Html from "effect/ui/html/Html";
 
-import { ValueFormat } from "./chartFormat.ts";
+import { formatValueText, ValueFormat } from "./chartFormat.ts";
 import { safeTickCount } from "./ChartGrid.ts";
 import { AXIS_LABEL_GAP, thinTicks } from "./chartLabelFit.ts";
-import { type Layout, SIDE_LABEL_STEP, tickText } from "./chartLayout.ts";
+import {
+  type Layout,
+  SIDE_LABEL_STEP,
+  tickText,
+  truncateTick,
+} from "./chartLayout.ts";
 import { classOf, type OmittedProps } from "./internal.ts";
 
 export const ChartAxisPosition = Schema.Literals([
@@ -124,6 +127,8 @@ export interface ChartTick {
   /** Along the axis: plot units for x (`W` wide), pixels for y. */
   readonly offset: number;
   readonly lines: readonly string[];
+  readonly tooltip?: string | undefined;
+  readonly anchor?: string | undefined;
 }
 
 const isHorizontal = (position: ChartAxisPosition) =>
@@ -139,15 +144,26 @@ export const axisTicks = (
   const scale = horizontal && x._tag === "linear" ? x : y;
   const plan = layout.labelPlans.get(props);
   const band = horizontal ? (x._tag === "band" ? x : undefined) : layout.yBand;
-  const categories = band?.domain.map((value): ChartTick => ({
-    key: value,
-    offset: (band.at(value) ?? 0) + band.bandwidth / 2,
-    lines: [tickText(value, props)],
-  }));
+  const categories = band?.domain.map((value): ChartTick => {
+    const full = formatValueText(value, props.formatTick);
+    const text = truncateTick(full, props);
+    return {
+      key: value,
+      offset: (band.at(value) ?? 0) + band.bandwidth / 2,
+      lines: [text],
+      tooltip: text === full ? undefined : full,
+    };
+  });
   if (plan !== undefined && categories !== undefined)
-    return plan.labels.flatMap(({ index, lines }) => {
+    return plan.labels.flatMap(({ index, lines, isShortened }) => {
       const tick = categories[index];
-      return tick === undefined ? [] : [{ ...tick, lines }];
+      if (tick === undefined) return [];
+      const tooltip = isShortened
+        ? (tick.tooltip ?? tick.lines[0])
+        : tick.tooltip;
+      return [
+        { ...tick, lines, tooltip: lines.length === 0 ? undefined : tooltip },
+      ];
     });
   const ticks: readonly ChartTick[] =
     categories ??
@@ -235,6 +251,7 @@ export const ChartAxis = <M>(
   h: Html.H<M>,
   layout: Layout,
   props: ChartAxisProps,
+  labels = axisTicks(layout, props),
 ): Html.SvgElement<M, never, SVGGElement, "g"> => {
   const { position } = props;
   const horizontal = isHorizontal(position);
@@ -249,7 +266,7 @@ export const ChartAxis = <M>(
       : undefined;
   const angle = layout.labelPlans.get(props)?.angleDegrees ?? 0;
   const { lineHeight } = layout.labelMetrics;
-  const ticks = axisTicks(layout, props).map(({ key, offset, lines }) => {
+  const ticks = labels.map(({ key, offset, lines, anchor }) => {
     const isVisible =
       horizontal && layout.width === null
         ? offset >= 0 && offset <= 1
@@ -312,7 +329,7 @@ export const ChartAxis = <M>(
         .style(style)
         .children(
           tickMark({ y2: String(below ? TICK_SIZE : -TICK_SIZE) }),
-          lines.length === 0 ? undefined : text,
+          lines.length === 0 ? undefined : text.attr("id", anchor),
         );
     }
     const left = position === "left";
@@ -330,6 +347,7 @@ export const ChartAxis = <M>(
               left ? styles.leftLabel : styles.rightLabel,
             ]),
           )
+          .attr("id", anchor)
           .attr("dy", "0.32em")
           .children(...lines),
       );
