@@ -111,7 +111,7 @@ it("reserves a column for less only while the expanded text scrolls", async () =
       );
     }),
   );
-  await page.setViewportSize({ width: 360, height: 180 });
+  await page.setViewportSize({ width: 360, height: 120 });
   await page.waitForFunction(
     (normal) => {
       const text = document.querySelector("[data-lightbox-caption] [id]");
