@@ -449,8 +449,13 @@ describe("Table context menus", () => {
 });
 
 describe("Table animated panels", () => {
-  it("grows a panel, then takes its row away once closed", async () => {
+  it("omits the last divider, grows a panel and removes it on close", async () => {
     const page = await open("panels&animated");
+    const width = await page
+      .locator('[data-table-row="item:t5"] td')
+      .first()
+      .evaluate((cell) => getComputedStyle(cell).borderBottomWidth);
+    assert.strictEqual(width, "0px");
     const toggle = page.getByRole("button", { name: "Expand row" }).first();
     await toggle.click();
     const details = page.getByText("Details of t0");
@@ -487,16 +492,6 @@ describe("Table animated panels", () => {
         press.click();
       });
     await focusedRowSettles(page, "item:t3");
-    await page.close();
-  }, 60_000);
-
-  it("draws no divider under the last row", async () => {
-    const page = await open("panels&animated");
-    const width = await page
-      .locator('[data-table-row="item:t5"] td')
-      .first()
-      .evaluate((cell) => getComputedStyle(cell).borderBottomWidth);
-    assert.strictEqual(width, "0px");
     await page.close();
   }, 60_000);
 });

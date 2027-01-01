@@ -87,20 +87,6 @@ describe("FormWizardInline", () => {
 describe("FormWizardVertical", () => {
   const Page = viewHost((h) => h.div.children(vertical.render(h)));
 
-  it.effect("stays on a step with a problem and shows it", () =>
-    Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(Page, {});
-      yield* play.type(textbox(/^Book title/u), "");
-      yield* play.click(button("Continue"));
-      yield* play
-        .expect(
-          Locator.text("Enter the title as it should appear in the store."),
-        )
-        .toExist();
-      yield* play.expect(heading("Book details")).toExist();
-    }).pipe(Effect.provide(TestHost.layer())),
-  );
-
   it.effect("returns to the first broken step, then submits", () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(Page, {});
@@ -147,10 +133,18 @@ describe("focus in a browser", () => {
   it("moves to the first problem, then to the next step, and back keeps the draft", async () => {
     const page = await newPage();
     await page.goto("/");
-    const title = page.getByRole("textbox", { name: "Book title" });
+    const title = page.getByRole("textbox", { name: /^Book title/u });
     await title.fill("");
-    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
     await title.and(page.locator(":focus")).waitFor();
+    await page
+      .getByRole("heading", { name: "Book details", exact: true })
+      .waitFor();
+    await page
+      .getByText("Enter the title as it should appear in the store.", {
+        exact: true,
+      })
+      .waitFor();
     await page.keyboard.type("Aldergate");
     await page.keyboard.press("Enter");
     await page.locator("h1:focus", { hasText: "Distribution" }).waitFor();
