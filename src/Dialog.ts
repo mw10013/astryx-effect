@@ -87,29 +87,32 @@ export interface DialogPosition {
   readonly end?: number | string | undefined;
 }
 
-const AimEntrance = Mount.make("Dialog.AimEntrance", {}, (popup: HTMLElement) =>
-  Effect.sync(() => {
-    const doc = popup.ownerDocument;
-    const trigger = doc.querySelector(
-      `[aria-controls="${CSS.escape(popup.id)}"][aria-expanded="true"]`,
-    );
-    const view = doc.defaultView;
-    if (trigger && view) {
-      const rect = trigger.getBoundingClientRect();
-      const x = rect.left + rect.width / 2 - view.innerWidth / 2;
-      const y = rect.top + rect.height / 2 - view.innerHeight / 2;
-      const distance = Math.hypot(x, y) || 1;
-      popup.style.setProperty(
-        "--dialog-dir-x",
-        `${String(Math.round((16 * x) / distance))}px`,
+export const AimEntrance = Mount.make(
+  "Dialog.AimEntrance",
+  {},
+  (popup: HTMLElement) =>
+    Effect.sync(() => {
+      const doc = popup.ownerDocument;
+      const trigger = doc.querySelector(
+        `[aria-controls="${CSS.escape(popup.id)}"][aria-expanded="true"]`,
       );
-      popup.style.setProperty(
-        "--dialog-dir-y",
-        `${String(Math.round((16 * y) / distance))}px`,
-      );
-    }
-    return Component.noop;
-  }),
+      const view = doc.defaultView;
+      if (trigger && view) {
+        const rect = trigger.getBoundingClientRect();
+        const x = rect.left + rect.width / 2 - view.innerWidth / 2;
+        const y = rect.top + rect.height / 2 - view.innerHeight / 2;
+        const distance = Math.hypot(x, y) || 1;
+        popup.style.setProperty(
+          "--dialog-dir-x",
+          `${String(Math.round((16 * x) / distance))}px`,
+        );
+        popup.style.setProperty(
+          "--dialog-dir-y",
+          `${String(Math.round((16 * y) / distance))}px`,
+        );
+      }
+      return Component.noop;
+    }),
 );
 
 const enterDirectional = stylex.keyframes({

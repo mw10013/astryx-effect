@@ -563,47 +563,54 @@ const moveStyles = stylex.create({
   disabled: { opacity: 0.5 },
 });
 
-const showMoves = Mount.make("SortableHint", {}, (hint: HTMLDivElement) =>
-  Effect.callback<never>((_resume, signal) => {
-    const handle = hint.parentElement?.querySelector<HTMLButtonElement>(
-      '[data-sortable-handle][aria-pressed="true"]',
-    );
-    if (!handle) return;
-    handle.focus({ preventScroll: true });
-    hint.showPopover({ source: handle });
-    const keepFocus = (event: Event) => {
-      event.preventDefault();
-    };
-    hint.addEventListener("pointerdown", keepFocus, { signal });
-    hint.addEventListener("mousedown", keepFocus, { signal });
-    const pressKey = (key: string) =>
-      handle.dispatchEvent(
-        new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+export const showMoves = Mount.make(
+  "SortableHint",
+  {},
+  (hint: HTMLDivElement) =>
+    Effect.callback<never>((_resume, signal) => {
+      const handle = hint.parentElement?.querySelector<HTMLButtonElement>(
+        '[data-sortable-handle][aria-pressed="true"]',
       );
-    hint.addEventListener(
-      "keydown",
-      (event) => {
-        if (event.key !== "Escape") return;
+      if (!handle) return;
+      handle.focus({ preventScroll: true });
+      hint.showPopover({ source: handle });
+      const keepFocus = (event: Event) => {
         event.preventDefault();
-        event.stopPropagation();
-        handle.focus();
-        pressKey(event.key);
-      },
-      { signal },
-    );
-    hint.addEventListener(
-      "click",
-      (event) => {
-        const button =
-          event.target instanceof Element && event.target.closest("button");
-        if (!button || button.ariaDisabled === "true") return;
-        const key = button.dataset.key;
-        if (key) pressKey(key);
-        else handle.click();
-      },
-      { signal },
-    );
-  }),
+      };
+      hint.addEventListener("pointerdown", keepFocus, { signal });
+      hint.addEventListener("mousedown", keepFocus, { signal });
+      const pressKey = (key: string) =>
+        handle.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      hint.addEventListener(
+        "keydown",
+        (event) => {
+          if (event.key !== "Escape") return;
+          event.preventDefault();
+          event.stopPropagation();
+          handle.focus();
+          pressKey(event.key);
+        },
+        { signal },
+      );
+      hint.addEventListener(
+        "click",
+        (event) => {
+          const button =
+            event.target instanceof Element && event.target.closest("button");
+          if (!button || button.ariaDisabled === "true") return;
+          const key = button.dataset.key;
+          if (key) pressKey(key);
+          else handle.click();
+        },
+        { signal },
+      );
+    }),
 );
 
 export const sortableHint = <M>(

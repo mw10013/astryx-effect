@@ -47,7 +47,7 @@ const changedMessage = (previous: State | undefined, next: State) => {
   return undefined;
 };
 
-const SpeakRange = Mount.make(
+export const SpeakRange = Mount.make(
   "AstryxRangeAnnouncement.Speak",
   { args: State.fields },
   (element: HTMLElement, _args, changes) =>

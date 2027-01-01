@@ -368,7 +368,7 @@ const dragSelection = (
 };
 
 // In hug layout a sibling changing width also moves the selected radio.
-const SlideSelection = Mount.make(
+export const SlideSelection = Mount.make(
   "SegmentedControl.SlideSelection",
   {
     args: {
