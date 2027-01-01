@@ -88,11 +88,13 @@ describe.each([chromium, webkit, firefox])("lazy thumbnails", (engine) => {
     );
     await page.goto("/");
     const gallery = page.locator("#gallery");
+    await gallery.waitFor();
+    assert.strictEqual(await gallery.locator('img[loading="lazy"]').count(), 2);
     await gallery.scrollIntoViewIfNeeded();
     await gallery.locator("svg").waitFor();
     const picture = gallery.locator("img");
     assert.strictEqual(await picture.count(), 1);
     assert.strictEqual(await picture.getAttribute("alt"), "Hill");
-    await picture.evaluate((img) => img.decode());
+    await picture.evaluate((img: HTMLImageElement) => img.decode());
   }, 60_000);
 });

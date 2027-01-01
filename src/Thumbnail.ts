@@ -13,9 +13,9 @@
  *
  * The `<img>` is drawn from the first render, on the server too. As
  * Astryx does, the thumbnail holds the `src` that failed in its own Model,
- * so a changed `src` gets a fresh load. A mount reads each `src` with
- * `decode()`, which also settles a picture that failed before the page
- * hydrated, when nothing heard its `error` event. A thumbnail with a
+ * so a changed `src` gets a fresh load. A deferred lazy image can
+ * reject `decode()` before it loads. Already completed images may have
+ * fired `error` before hydration. A thumbnail with a
  * `src`, or with `onPress` and `label`, holds an instance, keyed by its
  * `key`, else its `src`, else its `label`, so two under one parent that
  * share all three need distinct `key`s.
@@ -342,14 +342,20 @@ const WatchImage = Mount.makeStream(
   { args: { src: Schema.String } },
   (img: HTMLImageElement, _args, changes) =>
     changes.pipe(
-      Stream.mapEffect(({ src }) =>
-        Effect.promise(() =>
-          img.decode().then(
-            () => undefined,
-            () => src,
+      Stream.switchMap(({ src }) => {
+        if (img.loading === "lazy" && !img.complete)
+          return Stream.fromEventListener(img, "error").pipe(
+            Stream.map(() => src),
+          );
+        return Stream.fromEffect(
+          Effect.promise(() =>
+            img.decode().then(
+              () => undefined,
+              () => src,
+            ),
           ),
-        ),
-      ),
+        );
+      }),
       Stream.filter((src): src is string => src !== undefined),
     ),
 );
