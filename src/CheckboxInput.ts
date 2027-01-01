@@ -8,8 +8,8 @@
  * The behavior is the kit's, as `effect/ui/kit/Checkbox` and
  * `effect/ui/kit/Field` document it.
  *
- * Left out: the long-press hold; the disabled message's tooltip, which is
- * a `title` on the row instead.
+ * Left out: the long-hold fallback click and the disabled message's tooltip, which is a `title` on the row
+ * instead.
  */
 
 import { touchHitAreaStyles } from "@astryxdesign/core/internal/touchHitArea.stylex";
@@ -29,7 +29,7 @@ import * as Checkbox from "effect/ui/kit/Checkbox";
 import * as Field from "effect/ui/kit/Field";
 import type * as View from "effect/ui/View";
 
-import { ChoicePress, choiceStyles } from "./choiceTouch.ts";
+import { ChoicePress, choiceStyles, HoldChoice } from "./choiceTouch.ts";
 import {
   fieldLabel,
   type FieldLookStatusType,
@@ -485,6 +485,7 @@ export const CheckboxInput = <M>(
               props.isLabelHidden === true && styles.containerLabelHidden,
               !isDisabled && indicatorScope,
             ])
+              .onMount(HoldChoice())
               .attr("title", isDisabled ? props.disabledMessage : undefined)
               .children(
                 !isDisabled &&

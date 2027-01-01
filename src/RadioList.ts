@@ -47,7 +47,7 @@ import type * as Field from "effect/ui/kit/Field";
 import * as RadioGroup from "effect/ui/kit/RadioGroup";
 import type * as View from "effect/ui/View";
 
-import { ChoicePress, choiceStyles } from "./choiceTouch.ts";
+import { ChoicePress, choiceStyles, HoldChoice } from "./choiceTouch.ts";
 import {
   type FieldLookProps,
   resolveOptionality,
@@ -531,6 +531,7 @@ export const makeRadioList = <V extends string>(options: {
                       touchHitAreaStyles.member,
                     ],
                   )
+                    .onMount(HoldChoice())
                     .attr("aria-disabled", isItemDisabled ? "true" : undefined)
                     .children(
                       !isItemDisabled &&
