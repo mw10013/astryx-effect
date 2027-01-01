@@ -8,19 +8,52 @@ import * as Mount from "effect/ui/Mount";
 
 import { followPan } from "./panGesture.ts";
 
+const TARGET = "button, a[href], input, label, select, textarea";
+
+const distance = (element: Element, x: number, y: number) => {
+  const rect = element.getBoundingClientRect();
+  return Math.hypot(
+    Math.max(rect.left - x, 0, x - rect.right),
+    Math.max(rect.top - y, 0, y - rect.bottom),
+  );
+};
+
+/** Whether a press on the switch's invisible margin is a neighbor's. */
+const isNearerToNeighbor = (
+  button: HTMLElement,
+  { clientX: x, clientY: y }: MouseEvent,
+) => {
+  const own = distance(button, x, y);
+  return (
+    own > 0 &&
+    button.ownerDocument.elementsFromPoint(x, y).some((element) => {
+      const target = element.matches("[data-choice-band]")
+        ? element.parentElement
+        : element.closest(TARGET);
+      return (
+        target !== null &&
+        !target.contains(button) &&
+        distance(target, x, y) < own
+      );
+    })
+  );
+};
+
 // Geometry and release rule adapted from Astryx 0.7.35 Switch/switchTouch.ts.
 const followThumb = (
   button: HTMLElement,
   thumb: HTMLElement,
   checked: boolean,
 ) => {
+  const listeners = new AbortController();
   let direction = 1;
   let travel = 0;
   let threshold = 0;
   let initial = 0;
-  let armed = false;
-  let flipped = false;
-  let returned = false;
+  let isArmed = false;
+  let isFlipped = false;
+  let hasFlipped = false;
+  let isNeighbors = false;
   const reset = () => {
     thumb.style.transitionProperty = "";
     thumb.style.scale = "";
@@ -29,25 +62,46 @@ const followThumb = (
     button.style.removeProperty("--switch-fade");
   };
   const move = (x: number) => {
-    const distance = direction * x;
-    if (distance < 0 && flipped) returned = true;
-    if (armed && distance >= threshold) {
-      flipped = true;
-      returned = false;
+    const toward = direction * x;
+    const isPast = toward >= threshold;
+    if (isFlipped) {
+      if (toward < 0) isFlipped = false;
+    } else if (isArmed && isPast) {
+      isFlipped = true;
+      hasFlipped = true;
     }
-    armed = distance >= threshold;
-    const progress = Math.min(1, Math.max(0, distance / threshold));
-    thumb.style.translate = `${String(direction * progress * travel)}px`;
+    isArmed = isPast && !isFlipped;
+    thumb.style.translate = `${String(direction * Math.min(travel, Math.max(0, toward)))}px`;
     button.style.setProperty(
       "--switch-fade",
-      String(checked ? 1 - progress : progress),
+      checked === isFlipped ? "0" : "1",
     );
   };
+  const releaseTarget = () => {
+    button.style.removeProperty("--switch-target-events");
+  };
+  const release = () => requestAnimationFrame(releaseTarget);
+  button.addEventListener(
+    "pointerdown",
+    (event) => {
+      isNeighbors = isNearerToNeighbor(button, event);
+      if (!isNeighbors) return;
+      button.style.setProperty("--switch-target-events", "none");
+      const once = { once: true, signal: listeners.signal };
+      window.addEventListener("pointerup", release, { ...once, capture: true });
+      window.addEventListener("pointercancel", release, {
+        ...once,
+        capture: true,
+      });
+    },
+    { capture: true, signal: listeners.signal },
+  );
   const pan = followPan(
     button,
     { axis: "x", pointers: ["touch"] },
     {
       onPress: () => {
+        if (isNeighbors) return;
         const inset = Math.max(
           0,
           (button.clientHeight - thumb.offsetHeight) / 2,
@@ -57,9 +111,9 @@ const followThumb = (
           (checked ? -1 : 1);
         threshold = Math.max(1, button.clientWidth - thumb.offsetWidth);
         travel = Math.max(0, button.clientWidth - button.clientHeight);
-        armed = false;
-        flipped = false;
-        returned = false;
+        isArmed = false;
+        isFlipped = false;
+        hasFlipped = false;
         if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
           thumb.style.scale = String(
             1 + inset / Math.max(thumb.offsetWidth, thumb.offsetHeight),
@@ -68,6 +122,7 @@ const followThumb = (
         }
       },
       onStart: ({ x }) => {
+        if (isNeighbors) return "leave";
         thumb.style.transitionProperty = "scale, box-shadow";
         initial = x;
         move(x);
@@ -79,13 +134,15 @@ const followThumb = (
       onEnd: ({ moved }) => {
         move(initial + moved.x);
         reset();
-        if (!returned) button.click();
+        if (isFlipped || !hasFlipped) button.click();
       },
       onNoDrag: reset,
       onCancel: reset,
     },
   );
   return () => {
+    listeners.abort();
+    releaseTarget();
     pan.stop();
     reset();
   };

@@ -10,6 +10,7 @@ import { Popover } from "#astryx-effect/Popover.ts";
 import { Selector } from "#astryx-effect/Selector.ts";
 import { Switch } from "#astryx-effect/Switch.ts";
 import { Tokenizer } from "#astryx-effect/Tokenizer.ts";
+import { VStack } from "#astryx-effect/VStack.ts";
 import { mount } from "#test/mount.ts";
 
 const Message = UiSchema.TaggedEnum({
@@ -81,6 +82,23 @@ const Page = Html.component({
           onToggle: Message.Checked,
         }),
       ),
+      location.search === "?switch-pair" &&
+        VStack(h, { gap: 2 }).children(
+          ["First", "Second"].map((label) =>
+            Switch(h, {
+              label,
+              key: label,
+              size: "sm",
+              props: { checked: model.choices.includes(label) },
+              onToggle: ({ checked }) =>
+                Message.Choices({
+                  values: checked
+                    ? [...model.choices, label]
+                    : model.choices.filter((choice) => choice !== label),
+                }),
+            }),
+          ),
+        ),
       Popover(h, {
         key: "info",
         presentation: "auto",

@@ -18,6 +18,13 @@ it("lifts and fades a touch drag, leaving activation to the switch", async () =>
     return [rect.x + rect.width / 2, rect.y + rect.height / 2] as const;
   });
   const touch = await touchOf(page);
+  const tap = async (name: string) =>
+    touch.tap(
+      await page.getByRole("switch", { name }).evaluate((node) => {
+        const rect = node.getBoundingClientRect();
+        return [rect.x + rect.width / 2, rect.y + rect.height / 2] as const;
+      }),
+    );
   const checked = () => button.getAttribute("aria-checked");
   await touch.down([x, y]);
   await touch.move([x, y], [x + 14, y]);
@@ -25,26 +32,34 @@ it("lifts and fades a touch drag, leaving activation to the switch", async () =>
     await thumb.evaluate((node) => Number(getComputedStyle(node).scale)),
     1,
   );
-  const fade = await button.evaluate((node) =>
-    Number(getComputedStyle(node, "::after").opacity),
-  );
-  assert.isAbove(fade, 0);
-  assert.isBelow(fade, 1);
+  const fade = () =>
+    button.evaluate((node) => node.style.getPropertyValue("--switch-fade"));
+  assert.equal(await fade(), "0");
   await touch.move([x + 14, y], [x + 40, y]);
+  assert.equal(await fade(), "1");
   await touch.up();
   assert.equal(await checked(), "true");
   await touch.down([x, y]);
   await touch.move([x, y], [x - 40, y]);
   await touch.move([x - 40, y], [x + 5, y]);
+  assert.equal(await fade(), "1");
   await touch.up();
+  assert.equal(await checked(), "true");
+  await touch.down([x, y]);
+  await touch.move([x, y], [x - 40, y]);
+  await touch.move([x - 40, y], [x, y]);
+  assert.equal(await fade(), "0");
+  await touch.up();
+  assert.equal(await checked(), "false");
+  await touch.tap([x, y]);
   assert.equal(await checked(), "true");
   await touch.tap([x + 20, y + 20]);
   assert.equal(await checked(), "false");
   await touch.tap([x, y + 23]);
   assert.equal(await checked(), "false");
-  await page.getByRole("switch", { name: "Locked" }).tap();
+  await tap("Locked");
   assert.equal(await checked(), "false");
-  await page.getByRole("switch", { name: "Saving" }).tap();
+  await tap("Saving");
   assert.equal(await checked(), "true");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.evaluate(() => {
@@ -69,4 +84,45 @@ it("lifts and fades a touch drag, leaving activation to the switch", async () =>
   await touch.drag([right, top], [right, top - 140]);
   assert.isAbove(await page.evaluate(() => scrollY), 0);
   assert.equal(await checked(), "true");
+}, 30_000);
+
+it("keeps the row's size and gives each tap to the nearer switch", async () => {
+  const sizes = [];
+  for (const hasTouch of [false, true]) {
+    const page = await newPage({
+      hasTouch,
+      viewport: { width: 390, height: 600 },
+    });
+    await page.goto("/?switch-pair");
+    const first = page.getByRole("switch", { name: "First" });
+    const second = page.getByRole("switch", { name: "Second" });
+    sizes.push(
+      await page.getByText("First", { exact: true }).evaluate((node) => {
+        const { x, y, width, height } = node.getBoundingClientRect();
+        return { x, y, width, height };
+      }),
+    );
+    if (!hasTouch) continue;
+    const touch = await touchOf(page);
+    const [x, bottom, top] = [
+      ...(await first.evaluate((node) => {
+        const rect = node.getBoundingClientRect();
+        return [rect.x + rect.width / 2, rect.bottom] as const;
+      })),
+      await second.evaluate((node) => node.getBoundingClientRect().top),
+    ];
+    const states = async () => [
+      await first.getAttribute("aria-checked"),
+      await second.getAttribute("aria-checked"),
+    ];
+    await touch.tap([x, bottom + 2]);
+    assert.deepEqual(await states(), ["true", "false"]);
+    await touch.tap([x, top - 2]);
+    assert.deepEqual(await states(), ["true", "true"]);
+    await touch.tap([x, bottom - 1]);
+    assert.deepEqual(await states(), ["false", "true"]);
+    await touch.drag([x, bottom - 1], [x + 40, bottom - 1]);
+    assert.deepEqual(await states(), ["false", "true"]);
+  }
+  assert.deepEqual(sizes[1], sizes[0]);
 }, 30_000);

@@ -146,12 +146,8 @@ const styles = stylex.create({
     alignItems: "center",
     flexShrink: 0,
     isolation: "isolate",
-    justifyContent: "center",
-    minWidth: { default: null, [TOUCH]: 44 },
-    minHeight: { default: null, [TOUCH]: 44 },
   },
-  track: {
-    position: "relative",
+  touchTarget: {
     "::before": {
       content: { default: null, [TOUCH]: '""' },
       position: "absolute",
@@ -160,7 +156,11 @@ const styles = stylex.create({
       top: "50%",
       left: "50%",
       transform: "translate(-50%, -50%)",
+      pointerEvents: "var(--switch-target-events, auto)",
     },
+  },
+  track: {
+    position: "relative",
     "::after": {
       content: {
         default: null,
@@ -394,6 +394,10 @@ export const Switch = <M>(h: Html.H<M>, props: SwitchProps<M>) => {
     },
     view: (field) => {
       const isDisabled = field.disabled;
+      const isInteractive =
+        !isDisabled &&
+        props.props.readOnly !== true &&
+        props.onToggle !== undefined;
       const help = disabledHelp(
         h,
         "switch",
@@ -425,6 +429,7 @@ export const Switch = <M>(h: Html.H<M>, props: SwitchProps<M>) => {
             ),
             [
               styles.track,
+              isInteractive && styles.touchTarget,
               trackSizeStyles[size],
               isOn ? styles.trackOn : styles.trackOff,
               isDisabled && styles.trackDisabled,
@@ -449,10 +454,7 @@ export const Switch = <M>(h: Html.H<M>, props: SwitchProps<M>) => {
                 .onMount(
                   SwitchTouch({
                     checked: isOn,
-                    interactive:
-                      !isDisabled &&
-                      !props.props.readOnly &&
-                      props.onToggle !== undefined,
+                    interactive: isInteractive,
                   }),
                 )
                 .children(
