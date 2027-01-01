@@ -253,6 +253,7 @@ const styles = stylex.create({
     // part below the screen out of what scrolls.
     "::after": {
       content: '""',
+      display: "block",
       position: "absolute",
       width: 1,
       height:
