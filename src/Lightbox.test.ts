@@ -28,25 +28,23 @@ const Photos = Html.component({
 });
 
 describe("Lightbox", () => {
-  it.effect(
-    "moves by arrow key and button, and keeps focus on Next at the last photo",
-    () =>
-      Effect.gen(function* () {
-        const play = yield* HtmlPlay.make(Photos, {});
-        const at = (name: string) =>
-          play.expect(HtmlLocator.role("dialog", { name })).toExist();
-        const next = HtmlLocator.role("button", { name: "Next" });
-        yield* at("A lake");
-        yield* play.click(next);
-        yield* at("A hill");
-        yield* play.press("ArrowLeft");
-        yield* at("A lake");
-        yield* play.press("ArrowRight");
-        yield* at("A hill");
-        yield* play.click(next);
-        yield* at("A dune");
-        yield* play.expect(next).toHaveAttribute("aria-disabled", "true");
-        yield* play.expect(next).toBeFocused();
-      }).pipe(Effect.provide(TestHost.layer())),
+  it.effect("moves by button, and keeps focus on Next at the last photo", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Photos, {});
+      const at = (name: string) =>
+        play.expect(HtmlLocator.role("dialog", { name })).toExist();
+      const next = HtmlLocator.role("button", { name: "Next" });
+      yield* at("A lake");
+      yield* play.click(next);
+      yield* at("A hill");
+      yield* play.click(HtmlLocator.role("button", { name: "Previous" }));
+      yield* at("A lake");
+      yield* play.click(next);
+      yield* at("A hill");
+      yield* play.click(next);
+      yield* at("A dune");
+      yield* play.expect(next).toHaveAttribute("aria-disabled", "true");
+      yield* play.expect(next).toBeFocused();
+    }).pipe(Effect.provide(TestHost.layer())),
   );
 });

@@ -695,7 +695,13 @@ describe("TextInput", () => {
         const html = yield* renderTextInput({ label: "Name", ...props });
         const id = attrOf(html, "input", "aria-describedby");
         assert.isDefined(id);
-        assert.match(html, new RegExp(`id="${id}"[^>]*>${message}<`, "u"));
+        assert.match(
+          html,
+          new RegExp(
+            `id="${id}"[^>]*><span [^>]*dir="ltr"[^>]*>${message}<`,
+            "u",
+          ),
+        );
         assert.notInclude(html, "Invalid value");
       }
     }),
@@ -867,7 +873,13 @@ describe("FileInput", () => {
           }),
         );
         const [status, required] = describedByOf(html);
-        assert.match(html, new RegExp(`id="${status}"[^>]*>Over 2 MB<`, "u"));
+        assert.match(
+          html,
+          new RegExp(
+            `id="${status}"[^>]*><span [^>]*dir="ltr"[^>]*>Over 2 MB<`,
+            "u",
+          ),
+        );
         assert.match(html, new RegExp(`id="${required}"[^>]*>Required<`, "u"));
       }),
   );
@@ -900,7 +912,13 @@ describe("Selector and MultiSelector", () => {
         const html = yield* renderView(view);
         const id = attrOf(html, "button", "aria-describedby");
         assert.isDefined(id);
-        assert.match(html, new RegExp(`id="${id}"[^>]*>On leave<`, "u"));
+        assert.match(
+          html,
+          new RegExp(
+            `id="${id}"[^>]*><span [^>]*dir="ltr"[^>]*>On leave<`,
+            "u",
+          ),
+        );
       }
     }),
   );
