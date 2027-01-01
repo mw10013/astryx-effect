@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Chart overlay</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import * as Schema from "effect/Schema";
+      import * as Html from "effect/ui/html/Html";
+
+      import { ChartProfit } from "#site/showcase/chart/examples/ChartProfit.ts";
+
+      import { mount } from "../mount.ts";
+      mount(
+        Html.component({
+          name: "OverlayExample",
+          model: Schema.Null,
+          message: Schema.Never,
+        }).make({
+          init: () => null,
+          update: () => null,
+          view: ChartProfit,
+        }),
+      );
+    </script>
+  </body>
+</html>
