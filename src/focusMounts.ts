@@ -24,11 +24,6 @@ export const focusMoves = (element: HTMLElement) =>
 
 export const TrackFocus = Mount.makeStream("Astryx.TrackFocus", {}, focusMoves);
 
-/**
- * Each time the user takes focus out of the element. Focus is also lost when
- * its control is removed or disabled, and while another window has it: those
- * don't count.
- */
 export const TrackLeaving = Mount.makeStream(
   "Astryx.TrackLeaving",
   {},
@@ -42,6 +37,18 @@ export const TrackLeaving = Mount.makeStream(
           target.isConnected &&
           !target.matches(":disabled") &&
           !element.contains(element.ownerDocument.activeElement),
+      ),
+      Stream.merge(
+        Stream.fromEventListener<MouseEvent>(element.ownerDocument, "click", {
+          capture: true,
+        }).pipe(
+          Stream.filter(
+            ({ target }) =>
+              target instanceof Node &&
+              target.isConnected &&
+              !element.contains(target),
+          ),
+        ),
       ),
       Stream.map(() => undefined),
     ),

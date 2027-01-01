@@ -1,12 +1,14 @@
 import { assert, describe, it } from "@effect/vitest";
+import { webkit } from "playwright";
 
 import { clientPages } from "./browser.ts";
 
 const newPage = clientPages("date-time-input");
+const newWebKitPage = clientPages("date-time-input", webkit);
 
 describe("DateTimeInput", () => {
-  const open = async (query = "") => {
-    const page = await newPage();
+  const open = async (query = "", createPage = newPage) => {
+    const page = await createPage();
     await page.goto(`/${query}`);
     const output = page.locator("output");
     await output.waitFor();
@@ -73,6 +75,14 @@ describe("DateTimeInput", () => {
     assert.strictEqual(await date.inputValue(), "");
     assert.strictEqual(await time.inputValue(), "");
     assert.strictEqual(await clear.count(), 0);
+  }, 60_000);
+
+  it("keeps the field untouched while opening the calendar in WebKit", async () => {
+    const { page, time, toggle, focusOn } = await open("", newWebKitPage);
+    await time.focus();
+    await toggle.click();
+    await focusOn("Friday, June 20, 2025");
+    assert.strictEqual(await page.locator("input[data-touched]").count(), 0);
   }, 60_000);
 
   it("is touched when focus leaves the field, not when it moves between the boxes or into the calendar", async () => {
