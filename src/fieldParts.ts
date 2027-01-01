@@ -73,6 +73,7 @@ import {
 } from "./internal.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex.ts";
 import { Text } from "./Text.ts";
+import { cutTextDirection, truncatedTextStyles } from "./textDirection.ts";
 import { TruncateTooltip } from "./truncateTooltip.ts";
 import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
@@ -864,6 +865,12 @@ export const statusBox = <M>(
   },
 ): ElementOf<M, "div"> => {
   const { type, message, variant } = look;
+  const text =
+    message !== "" && cutTextDirection(message) === "ltr"
+      ? withStyleX(elementOf(h, "span"), truncatedTextStyles.pageAlign)
+          .attr("dir", "ltr")
+          .children(message)
+      : message;
   const isAttached = variant === "attached";
   return withStyleX(
     withThemeProps(element, "field-status", { type, variant }).onMount(
@@ -877,7 +884,7 @@ export const statusBox = <M>(
     ],
   ).children(
     isAttached
-      ? message
+      ? text
       : withStyleX(elementOf(h, "span"), statusStyles.detachedContent).children(
           withStyleX(elementOf(h, "span"), statusStyles.detachedIcon).children(
             withThemeProps(
@@ -886,7 +893,7 @@ export const statusBox = <M>(
               { type },
             ),
           ),
-          h.span.children(message),
+          h.span.children(text),
         ),
   );
 };

@@ -14,7 +14,7 @@
  * shell hands its navs through React context.
  *
  * Left out: the menu button inside the top nav's landmark, where Astryx's `TopNav`
- * draws it, rather than after it; the swipe's mirroring under right-to-left;
+ * draws it, rather than after it;
  * the side nav's rail motion; main as a keyboard stop while its content
  * overflows.
  */
@@ -35,7 +35,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Html from "effect/ui/html/Html";
 import * as HtmlSubscription from "effect/ui/html/HtmlSubscription";
-import * as KitDrawer from "effect/ui/kit/Drawer";
+import type * as KitDrawer from "effect/ui/kit/Drawer";
 import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 import type * as View from "effect/ui/View";
@@ -53,6 +53,7 @@ import { Layout, LayoutContent, LayoutHeader, LayoutPanel } from "./Layout.ts";
 import { type MobileNavLookProps, mobileNavPanel } from "./MobileNav.ts";
 import { MobileNavToggle } from "./MobileNavToggle.ts";
 import { scopeOf } from "./scope.ts";
+import { SideDrawer } from "./sideDrawer.ts";
 import type { SideNavRenderMode } from "./SideNav.ts";
 import type { TopNavRenderMode } from "./TopNav.ts";
 
@@ -419,10 +420,10 @@ export const AppShell = <M, R = never>(
       defaultIsMobile: mobileNav.defaultIsMobile === true,
     },
     view: ({ isMobile }) =>
-      KitDrawer.Drawer(h, {
+      SideDrawer(h, {
         props: {
           open: isMobile && mobileNav.props.open,
-          swipeDirection: mobileNav.side === "start" ? "left" : "right",
+          side: mobileNav.side ?? "end",
         },
         onEmit: {
           ...mobileNav.onEmit,

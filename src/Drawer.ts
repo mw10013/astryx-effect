@@ -8,9 +8,8 @@
  * The behavior is the kit's, as `effect/ui/kit/Drawer` documents it.
  *
  * Left out: the side latched while the drawer slides out, so a caller that
- * flips `side` as it closes sees the panel jump; the swipe's mirroring under
- * right-to-left; the settled open of a drawer present on page load; the
- * touch entrance hold, `ModalAnnounceProvider` and the toast outlet.
+ * flips `side` as it closes sees the panel jump; the settled open of a drawer
+ * present on page load; the touch entrance hold, `ModalAnnounceProvider` and the toast outlet.
  */
 
 import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
@@ -27,7 +26,7 @@ import * as stylex from "@stylexjs/stylex";
 import type * as Types from "effect/Types";
 import type * as Component from "effect/ui/Component";
 import type * as Html from "effect/ui/html/Html";
-import * as KitDrawer from "effect/ui/kit/Drawer";
+import type * as KitDrawer from "effect/ui/kit/Drawer";
 import type * as View from "effect/ui/View";
 
 import {
@@ -45,6 +44,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
+import { SideDrawer } from "./sideDrawer.ts";
 
 export type DrawerSide = "start" | "end";
 
@@ -218,11 +218,11 @@ export const Drawer = <M, R = never>(
 ): View.Child<M, Types.NoInfer<R>> => {
   const side = props.side ?? "end";
   const width = props.width ?? 400;
-  return KitDrawer.Drawer(h, {
+  return SideDrawer(h, {
     key: props.key,
     props: {
       ...props.props,
-      swipeDirection: side === "end" ? "right" : "left",
+      side,
     },
     onEmit: props.onEmit,
     view: (drawer) =>

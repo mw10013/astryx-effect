@@ -268,3 +268,25 @@ it("keeps the outgoing photo visible across two rapid advances", async () => {
   });
   await first.waitFor({ state: "detached" });
 }, 60_000);
+
+it("follows the gallery's rendered direction on every arrow press", async () => {
+  const page = await newPage({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.evaluate(() => {
+    document.documentElement.dir = "rtl";
+  });
+  await page.getByRole("button", { name: "A green hill" }).click();
+  const photo = (name: string) => page.getByRole("dialog", { name });
+  await photo("A green hill").waitFor();
+  await page
+    .getByRole("button", { name: "Close", exact: true })
+    .press("ArrowLeft");
+  await photo("A red dune").waitFor();
+  await page.keyboard.press("ArrowRight");
+  await photo("A green hill").waitFor();
+  await page.evaluate(() => {
+    document.documentElement.dir = "ltr";
+  });
+  await page.keyboard.press("ArrowRight");
+  await photo("A red dune").waitFor();
+}, 60_000);

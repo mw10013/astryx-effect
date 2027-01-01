@@ -10,8 +10,7 @@
  * swipe. `hasZoom`'s zoom is `lightboxZoom.ts`'s.
  *
  * Left out: a zoomed photo's coast and its give past an edge, and paging from
- * that edge; the spring on release of a touch drag;
- * the arrow keys' mirroring under right-to-left.
+ * that edge; the spring on release of a touch drag.
  */
 
 import { layerTextReset } from "@astryxdesign/core/Layer/layerTextReset.stylex";
@@ -411,6 +410,20 @@ const Paging = Html.component({
   }),
 });
 
+const GalleryKeys = Mount.makeStream(
+  "Lightbox.GalleryKeys",
+  {},
+  (popup: HTMLElement) =>
+    Stream.fromEventListener<KeyboardEvent>(popup, "keydown").pipe(
+      Stream.filter(({ key }) => key === "ArrowLeft" || key === "ArrowRight"),
+      Stream.map((event) => {
+        event.preventDefault();
+        const rtl = getComputedStyle(popup).direction === "rtl";
+        return (event.key === "ArrowRight") === rtl ? -1 : 1;
+      }),
+    ),
+);
+
 const TrackPaging = Mount.makeStream(
   "Lightbox.TrackPaging",
   { args: Swipe.TrackSwipeArgs },
@@ -736,11 +749,6 @@ export const Lightbox = <M>(h: Html.H<M>, props: LightboxProps<M>) => {
   const { onIndexChange } = props;
   const step = (delta: -1 | 1) =>
     onIndexChange === undefined ? undefined : onIndexChange(index + delta);
-  const onKey = (key: Html.KeyPayload) => {
-    if (key.key === "ArrowLeft" && canPrev) return step(-1);
-    if (key.key === "ArrowRight" && canNext) return step(1);
-    return undefined;
-  };
   const hasCaptionBand = items.some(
     (one) => one.caption !== undefined && one.caption !== "",
   );
@@ -887,7 +895,7 @@ export const Lightbox = <M>(h: Html.H<M>, props: LightboxProps<M>) => {
                       ])),
               );
           });
-        const popup = dialog
+        const panel = dialog
           .popup(
             withStyleX(
               withThemeProps(
@@ -905,10 +913,19 @@ export const Lightbox = <M>(h: Html.H<M>, props: LightboxProps<M>) => {
             ),
           )
           .attr("aria-describedby", item.caption ? captionId : undefined)
-          .attr("aria-label", item.alt === "" ? VIEWER_LABEL : item.alt)
-          .on("keydown", (key) => (isZoomed ? undefined : onKey(key)), {
-            preventDefault: true,
-          });
+          .attr("aria-label", item.alt === "" ? VIEWER_LABEL : item.alt);
+        const popup =
+          !isGallery || isZoomed
+            ? panel
+            : panel.onMount(
+                GalleryKeys().pipe(
+                  Mount.map((delta) =>
+                    (delta === 1 ? canNext : canPrev)
+                      ? (step(delta) ?? Component.noop)
+                      : Component.noop,
+                  ),
+                ),
+              );
         return h.div(
           dialog.portal(h.div.attr("data-lightbox-layer", ""))?.children(
             dialog.backdrop(withStyleX(elementOf(h, "div"), styles.backdrop)),

@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 
 import { clientPages } from "./browser.ts";
+import { touchOf } from "./touch.ts";
 
 const newPage = clientPages("drawer");
 
@@ -75,4 +76,27 @@ it("can fill the width on a phone", async () => {
     await drawer.evaluate((element) => element.getBoundingClientRect().width),
     390,
   );
+}, 60_000);
+
+it("dismisses the RTL end panel toward the left edge", async () => {
+  const page = await newPage({
+    hasTouch: true,
+    viewport: { width: 520, height: 700 },
+    reducedMotion: "reduce",
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Show details" }).click();
+  const panel = page.getByRole("dialog");
+  await panel.waitFor();
+  await page.evaluate(() => {
+    document.documentElement.dir = "rtl";
+  });
+  await page.waitForFunction(
+    () =>
+      document.querySelector('[role="dialog"]')?.getBoundingClientRect()
+        .left === 0,
+  );
+  const touch = await touchOf(page);
+  await touch.drag([280, 300], [10, 300]);
+  await panel.waitFor({ state: "hidden" });
 }, 60_000);

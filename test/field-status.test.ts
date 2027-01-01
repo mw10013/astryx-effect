@@ -100,3 +100,29 @@ it("labels a custom control and exposes help and pending states", async () => {
     "true",
   );
 }, 60_000);
+
+it("keeps punctuation after a Latin time while Arabic messages follow the page", async () => {
+  const page = await newPage();
+  await page.goto("/");
+  const order = (role: "alert" | "status") =>
+    page
+      .locator('[dir="rtl"]')
+      .getByRole(role)
+      .evaluate((node) => {
+        const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+        let text = walker.nextNode();
+        while (text && !text.textContent?.includes("12:30!"))
+          text = walker.nextNode();
+        if (!text) throw new Error("Missing time");
+        const x = (index: number) => {
+          const range = new Range();
+          range.setStart(text, index);
+          range.setEnd(text, index + 1);
+          return range.getBoundingClientRect().x;
+        };
+        const start = text.textContent?.indexOf("12:30!") ?? 0;
+        return x(start + 5) > x(start);
+      });
+  assert.isTrue(await order("alert"));
+  assert.isFalse(await order("status"));
+}, 60_000);
