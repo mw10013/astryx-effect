@@ -71,6 +71,7 @@ import {
   popoverStyles,
   type PopoverTrigger,
 } from "./Popover.ts";
+import { PRESS_ACTION, PRESSABLE } from "./pressFeedback.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { scopeOf } from "./scope.ts";
 import { Spinner } from "./Spinner.ts";
@@ -500,6 +501,7 @@ export const complexSelectorField = <M, R>(
         ],
       )
         .attr("id", boxId)
+        .attr(PRESSABLE, "")
         .children(
           options.startIcon !== undefined &&
             Icon(h, {
@@ -524,13 +526,15 @@ export const complexSelectorField = <M, R>(
                 ),
               }),
               styles.trigger,
-            ).children(
-              withStyleX(elementOf(h, "span"), styles.value)
-                .attr("id", id("value"))
-                .children(
-                  options.triggerLabel ?? options.placeholder ?? "Select…",
-                ),
-            ),
+            )
+              .attr(PRESS_ACTION, "")
+              .children(
+                withStyleX(elementOf(h, "span"), styles.value)
+                  .attr("id", id("value"))
+                  .children(
+                    options.triggerLabel ?? options.placeholder ?? "Select…",
+                  ),
+              ),
           ),
           options.isLoading === true &&
             Spinner(h, { size: "sm" }).attr("aria-hidden", "true"),

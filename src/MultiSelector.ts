@@ -74,6 +74,7 @@ import {
 import { LOCALE } from "./locale.ts";
 import { popoverPositionerStyles, popoverStyles } from "./Popover.ts";
 import { popupPresentation, type Presentation } from "./popupPresentation.ts";
+import { PRESS_ACTION, PRESSABLE } from "./pressFeedback.ts";
 import { scopeOf } from "./scope.ts";
 import { SearchIcon } from "./searchCombobox.ts";
 import {
@@ -844,11 +845,13 @@ const multiSelector = <M>(
                   ),
                 }),
             [styles.trigger, isReadOnly && selectorBoxStyles.readOnly],
-          ).children(
-            withStyleX(elementOf(h, "span"), styles.content).children(
-              display(h, options, selected),
-            ),
-          );
+          )
+            .attr(PRESS_ACTION, "")
+            .children(
+              withStyleX(elementOf(h, "span"), styles.content).children(
+                display(h, options, selected),
+              ),
+            );
           return withStyleX(
             withThemeProps(elementOf(h, "div"), "multi-selector", {
               variant,
@@ -881,6 +884,7 @@ const multiSelector = <M>(
             ],
           )
             .attr("id", parts.box)
+            .attr(PRESSABLE, "")
             .children(
               options.startIcon !== undefined &&
                 Icon(h, {

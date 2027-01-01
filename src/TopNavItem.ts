@@ -20,7 +20,6 @@
  * its `TopNav`'s drawer mode from context.
  *
  * With `onPress` and no `href`, the item is a native action button.
- * Left out: the touch press.
  */
 
 import {
@@ -49,6 +48,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { PRESSABLE } from "./pressFeedback.ts";
 import type { TopNavRenderMode } from "./TopNav.ts";
 
 // Copied from Astryx 0.7.35 `TopNav/TopNavItem.tsx`.
@@ -204,6 +204,7 @@ export function TopNavItem<M, R = never>(
     )
       .attr("aria-label", isIconOnly ? props.label : undefined)
       .attr("aria-current", isSelected ? "page" : undefined)
+      .attr(PRESSABLE, "")
       .children(
         props.icon,
         isIconOnly ? null : (props.children ?? props.label),

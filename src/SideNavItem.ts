@@ -17,7 +17,7 @@
  * flyout holds its own `open` and closes on a click inside.
  *
  * Left out: a tooltip on hovering a disabled rail row, which takes no pointer;
- * the touch press; the small size Astryx hands the controls in `actions`,
+ * the small size Astryx hands the controls in `actions`,
  * which the caller sets on each; the nested group's own height motion.
  */
 
@@ -61,6 +61,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { popoverStyles } from "./Popover.ts";
+import { PRESS_ACTION, PRESSABLE } from "./pressFeedback.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { scopeReads } from "./scope.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
@@ -559,10 +560,9 @@ const drawItem = <M, R>(
         size === "sm" ? indentStyles.sm : indentStyles.md,
       ];
   const primary = <T extends "a" | "button">(tag: T) =>
-    withStyleX(hasRowWrapper ? elementOf(h, tag) : themed(tag), look).attr(
-      "aria-current",
-      isSelected ? "page" : undefined,
-    );
+    withStyleX(hasRowWrapper ? elementOf(h, tag) : themed(tag), look)
+      .attr("aria-current", isSelected ? "page" : undefined)
+      .attr(hasRowWrapper ? PRESS_ACTION : PRESSABLE, "");
   const button = () =>
     KitButton.Button(h, {
       element: primary("button"),
@@ -595,31 +595,34 @@ const drawItem = <M, R>(
     ? withStyleX(themed("div"), [
         hasActions && focusOutlineStyles.focusWithinFirstChild,
         ...rowLook,
-      ]).children(
-        labelled,
-        collapsible !== null && hasOwnToggle
-          ? collapsible
-              .trigger(
-                withStyleX(elementOf(h, "button"), [
-                  focusOutlineStyles.focusVisible,
-                  styles.expandToggle,
-                  interactionOverlayStyles.backgroundColor,
-                  isDisabled && styles.operableWhenDisabled,
-                  isDisabled && styles.enabledChevron,
-                ]).attr("type", "button"),
+      ])
+        .attr(PRESSABLE, "")
+        .children(
+          labelled,
+          collapsible !== null && hasOwnToggle
+            ? collapsible
+                .trigger(
+                  withStyleX(elementOf(h, "button"), [
+                    focusOutlineStyles.focusVisible,
+                    styles.expandToggle,
+                    interactionOverlayStyles.backgroundColor,
+                    isDisabled && styles.operableWhenDisabled,
+                    isDisabled && styles.enabledChevron,
+                  ]).attr("type", "button"),
+                )
+                .attr(PRESSABLE, "")
+                .attr(
+                  "aria-label",
+                  `${isOpen ? "Collapse" : "Expand"} ${props.label}`,
+                )
+                .children(chevron(false))
+            : null,
+          hasActions
+            ? withStyleX(elementOf(h, "span"), [styles.actions]).children(
+                props.actions,
               )
-              .attr(
-                "aria-label",
-                `${isOpen ? "Collapse" : "Expand"} ${props.label}`,
-              )
-              .children(chevron(false))
-          : null,
-        hasActions
-          ? withStyleX(elementOf(h, "span"), [styles.actions]).children(
-              props.actions,
-            )
-          : null,
-      )
+            : null,
+        )
     : labelled;
   const group = withStyleX(elementOf(h, "div"), [
     indentStyles.group,

@@ -10,8 +10,7 @@
  * controls in it, so the card's text cannot be selected. A disabled card
  * keeps its tab stop.
  *
- * Left out: the touch and held-Space press that Astryx's press controller
- * paints; the router component from `LinkProvider`; putting focus back on a
+ * Left out: the held-Space press Astryx paints on touch devices; the router component from `LinkProvider`; putting focus back on a
  * link that a change of `isDisabled` replaces.
  */
 
@@ -36,12 +35,12 @@ import {
   stretchedStyles,
 } from "./focusOwner.ts";
 import { elementOf, type OmittedProps, withStyleX } from "./internal.ts";
+import { PRESSABLE } from "./pressFeedback.ts";
 
 const HOVER = ':hover:where(:not(:disabled,[aria-disabled="true"]))';
 const REDUCED = "@media (prefers-reduced-motion: reduce)";
 
-// Copied from Astryx 0.7.35 `ClickableCard/ClickableCard.tsx`, without the
-// press controller's `data-astryx-press` arms.
+// Copied from Astryx 0.7.35 `ClickableCard/ClickableCard.tsx`.
 const styles = stylex.create({
   interactive: {
     cursor: {
@@ -177,5 +176,6 @@ export const ClickableCard = <M, R = never>(
     ] as unknown as stylex.StyleXStyles,
   })
     .class(stableClassName("clickable-card"))
+    .attr(PRESSABLE, "")
     .children(control, children);
 };

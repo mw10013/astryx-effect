@@ -7,7 +7,7 @@
  * The behavior is the kit's, as `effect/ui/kit/NumberField` and
  * `effect/ui/kit/Field` document it.
  *
- * Left out: the press feedback on a stepper under touch; `statusVariant:
+ * Left out: `statusVariant:
  * 'tooltip'`, which hides the status message behind hover and focus; use
  * `attached` or `detached` (#146).
  */
@@ -53,6 +53,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { PRESSABLE } from "./pressFeedback.ts";
 import { inputRowSizeStyles, textInputStyles } from "./TextInput.ts";
 
 export type NumberInputSize = "sm" | "md" | "lg";
@@ -441,7 +442,9 @@ export const NumberInput = <M>(h: Html.H<M>, props: NumberInputProps<M>) => {
                     element: withStyleX(elementOf(h, "button"), [
                       styles.numberStepperButton,
                       interactionOverlayStyles.backgroundImage,
-                    ]).attr("aria-label", `Increment ${props.label}`),
+                    ])
+                      .attr("aria-label", `Increment ${props.label}`)
+                      .attr(PRESSABLE, ""),
                   }),
                   "number-input-stepper",
                   { direction: "increment" },
@@ -452,7 +455,9 @@ export const NumberInput = <M>(h: Html.H<M>, props: NumberInputProps<M>) => {
                       styles.numberStepperButton,
                       interactionOverlayStyles.backgroundImage,
                       styles.decrementButton,
-                    ]).attr("aria-label", `Decrement ${props.label}`),
+                    ])
+                      .attr("aria-label", `Decrement ${props.label}`)
+                      .attr(PRESSABLE, ""),
                   }),
                   "number-input-stepper",
                   { direction: "decrement" },

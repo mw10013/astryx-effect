@@ -14,7 +14,7 @@
  * Left out: the button Astryx draws for a link without `href`, which this
  * port draws as an `<a>` without `href` (use `Button` for an action); the
  * router component from `LinkProvider`; the inline box inside a clamped
- * `Text`; the touch press.
+ * `Text`.
  */
 
 import {
@@ -41,6 +41,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { PRESSABLE } from "./pressFeedback.ts";
 import {
   Text,
   type TextColor,
@@ -230,7 +231,9 @@ export const Link = <M, R = never>(
       maxLines > 0 && styles.truncating,
       props.xstyle,
     ],
-  ).attr("aria-label", props.label === "" ? undefined : props.label);
+  )
+    .attr("aria-label", props.label === "" ? undefined : props.label)
+    .attr(PRESSABLE, "");
   const located = isDisabled
     ? anchor
         .attr("role", "link")
@@ -289,11 +292,13 @@ export const linkButton = <M>(
     !isDisabled && interactionOverlayStyles.pressedBackgroundColor,
     isDisabled && styles.disabled,
     props.xstyle,
-  ]).children(
-    Text(h, {
-      type: props.type,
-      color: "inherit",
-      xstyle: styles.label,
-    }).children(label),
-  );
+  ])
+    .attr(PRESSABLE, "")
+    .children(
+      Text(h, {
+        type: props.type,
+        color: "inherit",
+        xstyle: styles.label,
+      }).children(label),
+    );
 };

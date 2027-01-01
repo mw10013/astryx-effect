@@ -45,6 +45,7 @@ import {
 } from "./internal.ts";
 import { Kbd } from "./Kbd.ts";
 import { Layout, LayoutContent, LayoutFooter, LayoutHeader } from "./Layout.ts";
+import { PRESSABLE } from "./pressFeedback.ts";
 import { type CommandSearch, SearchCombobox } from "./searchCombobox.ts";
 import { resultCount, SEARCHING, searchSpinner } from "./Typeahead.ts";
 import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
@@ -356,13 +357,15 @@ const commandRow = <M>(
       isSelected && itemStyles.selected,
       isDisabled && itemStyles.disabled,
     ],
-  ).children(
-    item.icon !== undefined &&
-      Icon(h, { icon: item.icon, size: "sm", color: "secondary" }),
-    withStyleX(elementOf(h, "span"), labelStyles.label).children(item.label),
-    item.shortcut !== undefined &&
-      Kbd(h, { key: item.value, keys: item.shortcut }),
-  );
+  )
+    .attr(PRESSABLE, "")
+    .children(
+      item.icon !== undefined &&
+        Icon(h, { icon: item.icon, size: "sm", color: "secondary" }),
+      withStyleX(elementOf(h, "span"), labelStyles.label).children(item.label),
+      item.shortcut !== undefined &&
+        Kbd(h, { key: item.value, keys: item.shortcut }),
+    );
 };
 
 const emptyTextOf = <M>(

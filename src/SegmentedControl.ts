@@ -12,7 +12,7 @@
  * and `readOnly`, are the kit's, as `effect/ui/kit/RadioGroup` documents
  * them. The look props keep Astryx's names.
  *
- * Left out: touch press feedback, the touch spring, and wider touch targets.
+ * Left out: the touch spring, and wider touch targets.
  * `disabledMessage` is a `title` on the group, not a tooltip: the
  * kit's `Tooltip` triggers only on a button or a link, and a disabled
  * group's segments take no focus.
@@ -49,6 +49,7 @@ import {
 } from "./internal.ts";
 import { keyboardHint } from "./keyboardHint.ts";
 import { followPan } from "./panGesture.ts";
+import { PRESSABLE } from "./pressFeedback.ts";
 
 export type SegmentedControlSize = "sm" | "md" | "lg";
 export type SegmentedControlLayout = "hug" | "fill";
@@ -495,7 +496,9 @@ export const makeSegmentedControl = <V extends string>(options: {
                   !isItemDisabled &&
                   interactionOverlayStyles.backgroundColor,
                 isItemDisabled && itemStyles.disabled,
-              ]).attr("aria-label", isLabelHidden ? item.label : undefined);
+              ])
+                .attr("aria-label", isLabelHidden ? item.label : undefined)
+                .attr(PRESSABLE, "");
               // After the part, so Astryx's `data-disabled="disabled"`
               // replaces the kit's empty flag.
               return withThemeProps(

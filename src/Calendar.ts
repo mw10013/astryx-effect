@@ -9,7 +9,6 @@
  * the app's: check the range `Picked` brings and show your own error.
  *
  * The kit supports Gregorian and Persian months through `props.calendar`.
- * Left out: touch press feedback.
  */
 
 import {
@@ -45,6 +44,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { calendarOf, LOCALE, localeOf } from "./locale.ts";
+import { PRESSABLE } from "./pressFeedback.ts";
 import { RangeAnnouncement } from "./rangeAnnouncement.ts";
 import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
@@ -554,7 +554,7 @@ export const drawCalendar = <M>(
             interactionOverlayStyles.backgroundImage,
             isPicked && dayCellStyles.dayPicked,
           ],
-        ),
+        ).attr(PRESSABLE, ""),
         date,
       });
       const has = (name: string) => day.elementAttrs[name] !== undefined;

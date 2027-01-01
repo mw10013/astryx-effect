@@ -43,6 +43,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { PRESSABLE } from "./pressFeedback.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 
 export type CollapsibleChevronPosition = "start" | "end";
@@ -260,6 +261,7 @@ export const drawCollapsible = <M, R>(
         ],
       ),
     )
+    .attr(PRESSABLE, "")
     .children(
       isStart ? chevron : null,
       withStyleX(elementOf(h, "span"), styles.triggerLabel).children(

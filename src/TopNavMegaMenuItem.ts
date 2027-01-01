@@ -7,7 +7,7 @@
  * With the mega menu's `panel` it closes the panel on a pick, and draws as a
  * drawer row in `AppShell`'s phone drawer.
  *
- * Actions use a native button. Left out: an inert tile and the touch press.
+ * Actions use a native button. Left out: an inert tile.
  */
 
 import { navItemStyles } from "@astryxdesign/core/NavItem/navItemStyles.stylex";
@@ -34,6 +34,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { PRESSABLE } from "./pressFeedback.ts";
 import type { TopNavMegaMenuPanel } from "./TopNavMegaMenu.ts";
 
 // Copied from Astryx 0.7.35 `TopNav/TopNavMegaMenuItem.tsx`.
@@ -191,32 +192,34 @@ export function TopNavMegaMenuItem<M, R = never>(
         isDrawerRow && styles.drawerItem,
         props.xstyle,
       ],
-    ).children(
-      isRenderable(props.icon)
-        ? withStyleX(
-            elementOf(h, "div"),
-            isDrawerRow ? styles.drawerItemIcon : styles.desktopIcon,
-          ).children(props.icon)
-        : null,
-      withStyleX(
-        elementOf(h, "div"),
-        isDrawerRow ? styles.drawerItemContent : styles.desktopContent,
-      ).children(
-        isDrawerRow
-          ? props.title
-          : withStyleX(elementOf(h, "span"), styles.desktopTitle).children(
-              props.title,
-            ),
-        hasDescription
+    )
+      .attr(PRESSABLE, "")
+      .children(
+        isRenderable(props.icon)
           ? withStyleX(
-              elementOf(h, "span"),
-              isDrawerRow
-                ? styles.drawerItemDescription
-                : styles.desktopDescription,
-            ).children(props.description)
+              elementOf(h, "div"),
+              isDrawerRow ? styles.drawerItemIcon : styles.desktopIcon,
+            ).children(props.icon)
           : null,
-      ),
-    );
+        withStyleX(
+          elementOf(h, "div"),
+          isDrawerRow ? styles.drawerItemContent : styles.desktopContent,
+        ).children(
+          isDrawerRow
+            ? props.title
+            : withStyleX(elementOf(h, "span"), styles.desktopTitle).children(
+                props.title,
+              ),
+          hasDescription
+            ? withStyleX(
+                elementOf(h, "span"),
+                isDrawerRow
+                  ? styles.drawerItemDescription
+                  : styles.desktopDescription,
+              ).children(props.description)
+            : null,
+        ),
+      );
   if (props.href !== undefined || props.onPress === undefined) {
     const link = elementOf(h, "a").attr("href", props.href);
     return look(

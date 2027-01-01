@@ -2,7 +2,7 @@
 
 /**
  * Astryx's comment marker with the kit's Button and Tooltip. The host
- * positions the pin and owns the thread it opens. Touch press paint is left out.
+ * positions the pin and owns the thread it opens.
  */
 
 import {
@@ -32,6 +32,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { PRESSABLE } from "./pressFeedback.ts";
 import { StatusDot } from "./StatusDot.ts";
 import { Tooltip } from "./Tooltip.ts";
 
@@ -303,6 +304,7 @@ export const CommentPin = <M>(h: Html.H<M>, props: CommentPinProps<M>) => {
       ],
     )
       .attr("aria-label", label)
+      .attr(PRESSABLE, "")
       .children(
         withStyleX(elementOf(h, "span"), [
           styles.avatarRail,

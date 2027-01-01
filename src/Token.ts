@@ -6,7 +6,7 @@
  *
  * The behavior is the kit's, as `effect/ui/kit/Button` documents it.
  *
- * Left out: the touch and held-Space press feedback;
+ * Left out: the held-Space press Astryx paints on touch devices;
  * the focus handoff between a link token's structures; the Tokenizer's naming
  * context.
  */
@@ -40,6 +40,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { PRESSABLE } from "./pressFeedback.ts";
 import { cutTextDirection, truncatedTextStyles } from "./textDirection.ts";
 
 export type { TokenColor, TokenSize } from "@astryxdesign/core/Token";
@@ -336,6 +337,7 @@ export const Token = <M>(
     ])
       .attr("aria-label", `Remove ${props.name ?? props.label}`)
       .attr("data-astryx-token-remove", "")
+      .attr(PRESSABLE, "")
       .children(
         Icon(h, { icon: "close", xstyle: removeIconStyles.xsm, size: "sm" }),
       );
@@ -374,7 +376,7 @@ export const Token = <M>(
       .attr("aria-label", props.name)
       .attr(FOCUS_OWNER, "")
       .children(label);
-  return root.children(
+  return root.attr(PRESSABLE, "").children(
     props.icon,
     props.href === undefined
       ? props.pressElement === undefined
