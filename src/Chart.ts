@@ -24,6 +24,7 @@ import * as HtmlMount from "effect/ui/html/HtmlMount";
 import * as ListNavigation from "effect/ui/kit/ListNavigation";
 import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
+import type * as View from "effect/ui/View";
 
 import {
   axisTicks,
@@ -1158,8 +1159,26 @@ const markLayer = (h: Html.H<typeof ChartMessage.Type>, plot: Layout) =>
     ...plot.series.map(seriesMark(h, plot)),
   );
 
+export interface ChartViews {
+  readonly renderTooltip?: ChartTooltipRender;
+  /** SVG in plot coordinates, above the marks. The chart owns pointer input. */
+  readonly renderOverlay?: <M>(
+    h: Html.H<M>,
+    context: {
+      readonly plot: Layout;
+      readonly props: ChartProps;
+      readonly active: ChartTarget | null;
+    },
+  ) => View.Input<M>;
+}
+
 /** Define once at module scope. Enable the card with the usual tooltip prop. */
-export function makeChart(name: string, renderTooltip?: ChartTooltipRender) {
+export function makeChart(
+  name: string,
+  views: ChartTooltipRender | ChartViews = {},
+) {
+  const { renderTooltip, renderOverlay } =
+    typeof views === "function" ? { renderTooltip: views } : views;
   return Html.component({
     name,
     props: ChartProps,
@@ -1526,6 +1545,11 @@ export function makeChart(name: string, renderTooltip?: ChartTooltipRender) {
                   ...ChartGrid(h, plot, props.grid),
                 ),
             h.lazy(markLayer, plot),
+            renderOverlay === undefined || plot.width === null
+              ? undefined
+              : h.g
+                  .attrs({ "pointer-events": "none", "aria-hidden": "true" })
+                  .children(renderOverlay(h, { plot, props, active })),
             ...(plot.width === null
               ? plot.series.map((series) =>
                   series._tag === "referenceLine" && series.badge !== undefined

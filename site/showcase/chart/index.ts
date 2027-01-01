@@ -21,9 +21,9 @@ export const showcase: ShowcasePage = {
     },
     {
       id: "profit",
-      title: "Custom tooltip",
+      title: "Custom overlay and tooltip",
       description:
-        "Hover a month to see profit. Define the chart once with `makeChart`. Its view receives the raw x value and each visible series’ raw `value` and formatted `text`. Return `null` to hide the card. Keyboard announcements still read the series values.",
+        "Hover a month or use the arrow keys to see the gap between revenue and cost. Define the chart once with `makeChart`. Its `renderOverlay` draws SVG in plot coordinates using the measured scales, series points, props and active target. Its `renderTooltip` receives the raw x value and each visible series’ raw `value` and formatted `text`. Return `null` to hide the card. Keyboard announcements still read the series values.",
       file: "ChartProfit",
     },
     {
