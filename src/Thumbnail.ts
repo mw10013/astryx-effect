@@ -25,8 +25,6 @@
  * `isDisabled`. `onRemove` draws the overlaid remove button, which `hover`
  * reveals on hover and keyboard focus and shows under a coarse pointer.
  * `isDisabled` dims the thumbnail and makes both buttons inert.
- *
- * Left out: touch press paint.
  */
 
 import {
@@ -37,6 +35,7 @@ import {
   spacingVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
+import { interactionOverlayStyles } from "@astryxdesign/core/utils/interactionOverlay.stylex";
 import * as stylex from "@stylexjs/stylex";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -58,6 +57,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { loadingMessage, SpeakLoading } from "./loadingAnnouncement.ts";
+import { PRESS_ACTION, PRESSABLE } from "./pressFeedback.ts";
 import { scoped, scopeReads } from "./scope.ts";
 import { Skeleton } from "./Skeleton.ts";
 import { Spinner } from "./Spinner.ts";
@@ -68,8 +68,11 @@ import { TruncateTooltip } from "./truncateTooltip.ts";
 // minimum target.
 const REMOVE_TARGET_SIZE = "24px";
 
-// Copied from Astryx 0.7.35 `Thumbnail/Thumbnail.tsx`, without the press
-// controller's arms. The `:has()` is the port's: Astryx marks a press on the
+const PRESSED_ON = '[data-astryx-press="on"]';
+const PRESSED_FADING = '[data-astryx-press="fading"]';
+
+// Copied from Astryx 0.7.35 `Thumbnail/Thumbnail.tsx`.
+// The `:has()` is the port's: Astryx marks a press on the
 // remove button from an event. The remove button's `opacity` is the port's:
 // Astryx's `Button` dims only for its own `isDisabled`, not for the
 // `aria-disabled` the thumbnail gives it, so it keeps its scrim inside the
@@ -159,6 +162,8 @@ const styles = stylex.create({
       pointerEvents: "none",
       transitionProperty: {
         default: "background-color",
+        [PRESSED_ON]: "none",
+        [PRESSED_FADING]: "none",
         "@media (prefers-reduced-motion: reduce)": "opacity",
       },
       transitionDuration: {
@@ -169,7 +174,16 @@ const styles = stylex.create({
         default: easeVars["--ease-standard"],
         "@media (prefers-reduced-motion: reduce)": easeVars["--ease-exit"],
       },
-      backgroundColor: "var(--_press-overlay)",
+      backgroundColor: {
+        default: "var(--_press-overlay)",
+        [PRESSED_ON]: "transparent",
+        [PRESSED_FADING]: "transparent",
+      },
+      backgroundImage: {
+        default: null,
+        [PRESSED_ON]: "var(--_press-paint-image)",
+        [PRESSED_FADING]: "var(--_press-paint-image)",
+      },
     },
   },
   interactiveButton: {
@@ -429,7 +443,9 @@ export const Thumbnail = <M>(h: Html.H<M>, props: ThumbnailProps<M> = {}) => {
     const element = withStyleX(elementOf(h, "button"), [
       focusOutlineStyles.suppressed,
       styles.interactiveButton,
-    ]).attr("aria-label", `Open ${name}`);
+    ])
+      .attr("aria-label", `Open ${name}`)
+      .attr(PRESS_ACTION, isInteractive ? "" : undefined);
     const draw = (button: typeof element) =>
       KitButton.Button(h, {
         element: button,
@@ -500,27 +516,32 @@ export const Thumbnail = <M>(h: Html.H<M>, props: ThumbnailProps<M> = {}) => {
         styles.imageContainer,
         isInteractive && styles.interactive,
         isInteractive && styles.overlay,
+        isInteractive && interactionOverlayStyles.pressedAlpha,
         isHoverReveal && revealStyles.container,
-      ]).children(
-        ...(onPress === undefined ? imageContent : [openButton(imageContent)]),
-        isLoading &&
-          hasSrc &&
-          span(styles.uploadOverlay)
-            .key("overlay")
-            .attr("aria-hidden", "true")
-            .onMount(
-              SpeakLoading({ message: loadingMessage(h), overlay: true }),
-            )
-            .children(Spinner(h, { size: "sm", shade: "onMedia" })),
-        onRemove !== undefined &&
-          (onPress === undefined || !label
-            ? removeButton()
-            : Tooltip(h, {
-                key: `${instanceKey}:remove`,
-                content: label,
-                view: ({ trigger }) => removeButton(trigger),
-              })),
-      ),
+      ])
+        .attr(PRESSABLE, isInteractive ? "" : undefined)
+        .children(
+          ...(onPress === undefined
+            ? imageContent
+            : [openButton(imageContent)]),
+          isLoading &&
+            hasSrc &&
+            span(styles.uploadOverlay)
+              .key("overlay")
+              .attr("aria-hidden", "true")
+              .onMount(
+                SpeakLoading({ message: loadingMessage(h), overlay: true }),
+              )
+              .children(Spinner(h, { size: "sm", shade: "onMedia" })),
+          onRemove !== undefined &&
+            (onPress === undefined || !label
+              ? removeButton()
+              : Tooltip(h, {
+                  key: `${instanceKey}:remove`,
+                  content: label,
+                  view: ({ trigger }) => removeButton(trigger),
+                })),
+        ),
       label && onPress === undefined
         ? TruncateTooltip(h, {
             key: instanceKey,

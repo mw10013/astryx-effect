@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Thumbnail press</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { ThumbnailActions } from "#site/showcase/thumbnail/examples/ThumbnailActions.ts";
+
+      import { mount } from "../mount.ts";
+
+      mount(ThumbnailActions);
+    </script>
+  </body>
+</html>
