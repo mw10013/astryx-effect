@@ -117,6 +117,47 @@ it("keeps edge taps on adjacent standalone icon buttons", async () => {
   );
 }, 60_000);
 
+it("gives a slow click to the button whose edge was tapped", async () => {
+  const page = await newPage({ hasTouch: true });
+  await page.goto("/");
+  const box = await page
+    .getByRole("button", { name: "Add", exact: true })
+    .boundingBox();
+  assert.isNotNull(box);
+  const hit = await page.evaluate(
+    async ({ x, y }) => {
+      const at = () => document.elementFromPoint(x, y);
+      const label = () => at()?.closest("button")?.ariaLabel;
+      const before = label();
+      const target = at();
+      for (const type of ["pointerdown", "pointerup"])
+        target?.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            clientX: x,
+            clientY: y,
+            isPrimary: true,
+            pointerId: 1,
+            pointerType: "touch",
+          }),
+        );
+      await new Promise((resolve) => {
+        requestAnimationFrame(resolve);
+      });
+      const clicked = label();
+      at()?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      return { before, clicked, after: label() };
+    },
+    { x: box.x + box.width - 2, y: box.y + box.height / 2 },
+  );
+  assert.deepStrictEqual(hit, {
+    before: "Subtract",
+    clicked: "Add",
+    after: "Subtract",
+  });
+  await page.close();
+}, 60_000);
+
 it("paints a touch on the extended icon target and leaves activation to the button", async () => {
   const page = await newPage({ hasTouch: true });
   await page.goto("/");

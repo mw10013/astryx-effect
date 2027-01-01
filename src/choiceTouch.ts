@@ -2,7 +2,7 @@ import { colorVars } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
 
 import { distanceTo } from "./gestureMath.ts";
-import { makePressFeedback } from "./pressFeedback.ts";
+import { afterTouchClick, makePressFeedback } from "./pressFeedback.ts";
 
 export const choiceStyles = stylex.create({
   row: {
@@ -57,10 +57,11 @@ export const ChoicePress = makePressFeedback(
     band.style.pointerEvents = "none";
     return {
       target,
-      release: () =>
-        requestAnimationFrame(() =>
-          band.style.removeProperty("pointer-events"),
-        ),
+      release: () => {
+        afterTouchClick(() => {
+          band.style.removeProperty("pointer-events");
+        });
+      },
     };
   },
 );

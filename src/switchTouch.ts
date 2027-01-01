@@ -8,6 +8,7 @@ import * as Mount from "effect/ui/Mount";
 
 import { distanceTo } from "./gestureMath.ts";
 import { followPan } from "./panGesture.ts";
+import { afterTouchClick } from "./pressFeedback.ts";
 
 const TARGET = "button, a[href], input, label, select, textarea";
 
@@ -73,7 +74,9 @@ const followThumb = (
   const releaseTarget = () => {
     button.style.removeProperty("--switch-target-events");
   };
-  const release = () => requestAnimationFrame(releaseTarget);
+  const release = () => {
+    afterTouchClick(releaseTarget);
+  };
   button.addEventListener(
     "pointerdown",
     (event) => {
