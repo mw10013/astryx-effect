@@ -40,18 +40,16 @@ const insideScrollView = (target: HTMLElement) => {
   return false;
 };
 
-/**
- * Runs `restore` at the next click, or after `CLICK_WAIT` without one. Any
- * earlier would send a slow tap's click to the wrong control.
- */
 export const afterTouchClick = (restore: () => void) => {
   const finish = () => {
     window.clearTimeout(timer);
     window.removeEventListener("click", finish, { capture: true });
+    window.removeEventListener("pointerdown", finish, { capture: true });
     restore();
   };
   const timer = window.setTimeout(finish, Duration.toMillis(CLICK_WAIT));
   window.addEventListener("click", finish, { capture: true });
+  window.addEventListener("pointerdown", finish, { capture: true });
 };
 
 interface Surface {

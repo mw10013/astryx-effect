@@ -421,6 +421,7 @@ export const dateSegment = <M>(
         pickerButtonStyles,
         isOff && styles.iconButtonDisabled,
       ])
+        .on("mousedown", () => undefined, { preventDefault: "always" })
         .attr(
           "aria-label",
           picker.open ? messages.calendarClose : messages.calendarOpen,
