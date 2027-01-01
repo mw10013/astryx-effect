@@ -13,6 +13,7 @@
  * Left out: reordering (`reorderable`), which `SortableList` draws.
  */
 
+import { touchHitAreaStyles } from "@astryxdesign/core/internal/touchHitArea.stylex";
 import { spacingVars } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
 import type * as Html from "effect/ui/html/Html";
@@ -191,6 +192,9 @@ export const listElement = <M>(
     }),
     [
       styles.list,
+      hasDividers
+        ? touchHitAreaStyles.blockGroup0
+        : touchHitAreaStyles.blockGroupSpacing05,
       isOrdered && styles.numberColumns,
       hasDividers && styles.withDividers,
       (edge === "outset" || isBleed) && styles.reachesContainerPadding,

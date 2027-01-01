@@ -19,10 +19,11 @@
  * each need a `key`.
  *
  * Left out: the trigger's `aria-controls`, since the kit keeps the popup's
- * id to itself; the coarse-pointer hit area; and the stop that keeps a
+ * id to itself, and the stop that keeps a
  * press from reaching a clickable row around the button.
  */
 
+import { touchHitAreaStyles } from "@astryxdesign/core/internal/touchHitArea.stylex";
 import {
   colorVars,
   durationVars,
@@ -161,6 +162,8 @@ export const InfoTip = <M>(h: Html.H<M>, props: InfoTipProps) =>
         withStyleX(tooltip.trigger(elementOf(h, "button")), [
           focusOutlineStyles.focusVisible,
           styles.trigger,
+          touchHitAreaStyles.layer,
+          touchHitAreaStyles.inline,
           props.xstyle,
         ])
           .attrs({

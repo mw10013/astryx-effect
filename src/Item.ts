@@ -27,6 +27,7 @@
  * a component as the root; the held-Space press paint and the hit band; the `LinkProvider` router link.
  */
 
+import { touchHitAreaStyles } from "@astryxdesign/core/internal/touchHitArea.stylex";
 import type { ItemAlign, ItemDensity } from "@astryxdesign/core/Item";
 import {
   colorVars,
@@ -334,6 +335,20 @@ export const pressAreaStyles = stylex.create({
       ":has(a, button, input, select, textarea, [tabindex])": 1,
     },
   },
+  listTarget: {
+    "::after": {
+      insetBlockStart: {
+        default: 0,
+        "@media (pointer: coarse)":
+          "max(calc(-1 * var(--_hit-room-block-start)), min(0px, (100% - 44px) / 2))",
+      },
+      insetBlockEnd: {
+        default: 0,
+        "@media (pointer: coarse)":
+          "max(calc(-1 * var(--_hit-room-block-end)), min(0px, (100% - 44px) / 2))",
+      },
+    },
+  },
   wholeRow: {
     "::after": {
       content: '""',
@@ -395,16 +410,15 @@ export const itemRow = <M, T extends ItemElement = "div", R = never>(
   ];
   const actionStyles = [
     itemStyles.invisibleAction,
+    pressAreaStyles.wholeRow,
+    props.as === "li" && !isDisabled && pressAreaStyles.listTarget,
     align === "center" && !isInline && itemStyles.centeredAction,
     isInline && itemStyles.inlineContent,
     isDisabled && itemStyles.disabledContent,
   ];
   const main = isButton
     ? KitButton.Button(h, {
-        element: withStyleX(elementOf(h, "button"), [
-          ...actionStyles,
-          pressAreaStyles.wholeRow,
-        ])
+        element: withStyleX(elementOf(h, "button"), actionStyles)
           .attr("aria-current", current)
           .attr(FOCUS_OWNER, "")
           .children(...labelAndDescription),
@@ -414,10 +428,7 @@ export const itemRow = <M, T extends ItemElement = "div", R = never>(
         onPress: props.onPress,
       })
     : isLink
-      ? withStyleX(elementOf(h, "a"), [
-          ...actionStyles,
-          pressAreaStyles.wholeRow,
-        ])
+      ? withStyleX(elementOf(h, "a"), actionStyles)
           .attr("href", isDisabled ? undefined : props.href)
           .attr("target", isDisabled ? undefined : props.target)
           .attr("rel", isDisabled ? undefined : relFor(props.target, props.rel))
@@ -444,6 +455,7 @@ export const itemRow = <M, T extends ItemElement = "div", R = never>(
     isRenderable(props.endContent) &&
       span([
         itemStyles.endContent,
+        touchHitAreaStyles.rowEnd,
         isLink && pressAreaStyles.interactiveSlot,
         isFirstLine && itemStyles.firstLineSlot,
         isDisabled && itemStyles.disabledContent,

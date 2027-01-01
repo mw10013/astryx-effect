@@ -46,7 +46,14 @@
                     : { value: "day", label: "Day" },
                   { value: "week", label: "Week", disabled: true },
                   { value: "month", label: "Last month" },
-                  { value: "year", label: "Year", readOnly: true },
+                  location.search === "?icon"
+                    ? {
+                        value: "year",
+                        label: "Year",
+                        isLabelHidden: true,
+                        icon: h.span.children("Y"),
+                      }
+                    : { value: "year", label: "Year", readOnly: true },
                 ],
               );
             const orientation = new URLSearchParams(location.search).get(
