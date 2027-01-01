@@ -9,7 +9,7 @@ export const showcase: ShowcasePage = {
       id: "photo",
       title: "Over a photo",
       description:
-        "The mode names the photo, not the text: a dark photo gets light text. Say which it is, since a photo's colors cannot be measured.",
+        "ImageMode samples the lower half of each photo. MediaTheme draws light text on the dark ridge and dark text on the pale meadow.",
       file: "MediaThemePhoto",
     },
     {
