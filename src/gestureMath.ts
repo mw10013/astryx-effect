@@ -195,3 +195,12 @@ export const swipeRelease = ({
     return velocity > 0 ? "open" : "close";
   return travel >= open * OPEN_FRACTION ? "open" : "close";
 };
+
+/** How far a point is from an element's box, 0 inside it. */
+export const distanceTo = (element: Element, { x, y }: Point): number => {
+  const rect = element.getBoundingClientRect();
+  return Math.hypot(
+    Math.max(rect.left - x, 0, x - rect.right),
+    Math.max(rect.top - y, 0, y - rect.bottom),
+  );
+};

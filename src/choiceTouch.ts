@@ -1,6 +1,7 @@
 import { colorVars } from "@astryxdesign/core/theme/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
 
+import { distanceTo } from "./gestureMath.ts";
 import { makePressFeedback } from "./pressFeedback.ts";
 
 export const choiceStyles = stylex.create({
@@ -30,13 +31,7 @@ export const ChoicePress = makePressFeedback(
     )
       return;
     const { clientX: x, clientY: y } = event;
-    const distance = (element: Element) => {
-      const rect = element.getBoundingClientRect();
-      return Math.hypot(
-        Math.max(rect.left - x, 0, x - rect.right),
-        Math.max(rect.top - y, 0, y - rect.bottom),
-      );
-    };
+    const distance = (element: Element) => distanceTo(element, { x, y });
     if (event.target !== band) return { target: row };
     let nearest = distance(row);
     if (nearest === 0) return { target: row };

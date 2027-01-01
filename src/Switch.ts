@@ -170,6 +170,10 @@ const styles = stylex.create({
       inset: 0,
       borderRadius: "inherit",
       backgroundColor: colorVars["--color-accent"],
+      backgroundImage: {
+        default: null,
+        [stylex.when.ancestor(":active", switchScope)]: pressedImage,
+      },
       transitionProperty: "opacity",
       transitionDuration: {
         default: durationVars["--duration-fast"],
@@ -437,6 +441,7 @@ export const Switch = <M>(h: Html.H<M>, props: SwitchProps<M>) => {
             ],
           )
             .attr("aria-busy", isLoading ? "true" : undefined)
+            .attr("data-swipe-ignore", isInteractive ? "x" : undefined)
             .attr(
               "aria-describedby",
               [describedBy, help.descriptionId].filter(Boolean).join(" ") ||

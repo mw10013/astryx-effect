@@ -115,6 +115,18 @@ it("keeps the row's size and gives each tap to the nearer switch", async () => {
       await first.getAttribute("aria-checked"),
       await second.getAttribute("aria-checked"),
     ];
+    const late = await first.evaluateHandle((node) => {
+      const seen = { prevented: false };
+      node.addEventListener("touchend", (event) => {
+        seen.prevented = event.defaultPrevented;
+      });
+      return seen;
+    });
+    await touch.drag([x, bottom - 10], [x + 40, bottom - 10]);
+    assert.deepEqual(await states(), ["true", "false"]);
+    assert.isTrue(await late.evaluate((seen) => seen.prevented));
+    await touch.tap([x, bottom - 10]);
+    assert.deepEqual(await states(), ["false", "false"]);
     await touch.tap([x, bottom + 2]);
     assert.deepEqual(await states(), ["true", "false"]);
     await touch.tap([x, top - 2]);

@@ -6,24 +6,16 @@ import * as Stream from "effect/Stream";
 import * as Component from "effect/ui/Component";
 import * as Mount from "effect/ui/Mount";
 
+import { distanceTo } from "./gestureMath.ts";
 import { followPan } from "./panGesture.ts";
 
 const TARGET = "button, a[href], input, label, select, textarea";
 
-const distance = (element: Element, x: number, y: number) => {
-  const rect = element.getBoundingClientRect();
-  return Math.hypot(
-    Math.max(rect.left - x, 0, x - rect.right),
-    Math.max(rect.top - y, 0, y - rect.bottom),
-  );
-};
-
-/** Whether a press on the switch's invisible margin is a neighbor's. */
 const isNearerToNeighbor = (
   button: HTMLElement,
   { clientX: x, clientY: y }: MouseEvent,
 ) => {
-  const own = distance(button, x, y);
+  const own = distanceTo(button, { x, y });
   return (
     own > 0 &&
     button.ownerDocument.elementsFromPoint(x, y).some((element) => {
@@ -33,18 +25,19 @@ const isNearerToNeighbor = (
       return (
         target !== null &&
         !target.contains(button) &&
-        distance(target, x, y) < own
+        distanceTo(target, { x, y }) < own
       );
     })
   );
 };
 
-// Geometry and release rule adapted from Astryx 0.7.35 Switch/switchTouch.ts.
+// Ported from Astryx 0.7.35 `Switch/switchTouch.ts`: the geometry and release rule.
 const followThumb = (
   button: HTMLElement,
   thumb: HTMLElement,
-  checked: boolean,
+  initialChecked: boolean,
 ) => {
+  let checked = initialChecked;
   const listeners = new AbortController();
   let direction = 1;
   let travel = 0;
@@ -96,55 +89,59 @@ const followThumb = (
     },
     { capture: true, signal: listeners.signal },
   );
-  const pan = followPan(
-    button,
-    { axis: "x", pointers: ["touch"] },
-    {
-      onPress: () => {
-        if (isNeighbors) return;
-        const inset = Math.max(
-          0,
-          (button.clientHeight - thumb.offsetHeight) / 2,
+  const options = { axis: "x", pointers: ["touch"] } as const;
+  const pan = followPan(button, options, {
+    onPress: () => {
+      if (isNeighbors) return;
+      const inset = Math.max(0, (button.clientHeight - thumb.offsetHeight) / 2);
+      direction =
+        (getComputedStyle(button).direction === "rtl" ? -1 : 1) *
+        (checked ? -1 : 1);
+      threshold = Math.max(1, button.clientWidth - thumb.offsetWidth);
+      travel = Math.max(0, button.clientWidth - button.clientHeight);
+      isArmed = false;
+      isFlipped = false;
+      hasFlipped = false;
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        thumb.style.scale = String(
+          1 + inset / Math.max(thumb.offsetWidth, thumb.offsetHeight),
         );
-        direction =
-          (getComputedStyle(button).direction === "rtl" ? -1 : 1) *
-          (checked ? -1 : 1);
-        threshold = Math.max(1, button.clientWidth - thumb.offsetWidth);
-        travel = Math.max(0, button.clientWidth - button.clientHeight);
-        isArmed = false;
-        isFlipped = false;
-        hasFlipped = false;
-        if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-          thumb.style.scale = String(
-            1 + inset / Math.max(thumb.offsetWidth, thumb.offsetHeight),
-          );
-          thumb.style.boxShadow = "0 2px 4px rgb(0 0 0 / 25%)";
-        }
-      },
-      onStart: ({ x }) => {
-        if (isNeighbors) return "leave";
-        thumb.style.transitionProperty = "scale, box-shadow";
-        initial = x;
-        move(x);
-        return "take";
-      },
-      onMove: ({ x }) => {
-        move(initial + x);
-      },
-      onEnd: ({ moved }) => {
-        move(initial + moved.x);
-        reset();
-        if (isFlipped || !hasFlipped) button.click();
-      },
-      onNoDrag: reset,
-      onCancel: reset,
+        thumb.style.boxShadow = "0 2px 4px rgb(0 0 0 / 25%)";
+      }
     },
-  );
-  return () => {
-    listeners.abort();
-    releaseTarget();
-    pan.stop();
-    reset();
+    onStart: ({ x }) => {
+      if (isNeighbors) return "leave";
+      thumb.style.transitionProperty = "scale, box-shadow";
+      initial = x;
+      move(x);
+      return "take";
+    },
+    onMove: ({ x }) => {
+      move(initial + x);
+    },
+    onEnd: ({ moved }) => {
+      move(initial + moved.x);
+      reset();
+      if (isFlipped || !hasFlipped) button.click();
+    },
+    onNoDrag: reset,
+    onCancel: reset,
+  });
+  return {
+    // A new follower would miss the lift's `touchend`, and the browser would
+    // click again after a short drag.
+    update: (next: boolean) => {
+      if (next === checked) return;
+      pan.update({ ...options, isDisabled: true });
+      checked = next;
+      pan.update(options);
+    },
+    stop: () => {
+      listeners.abort();
+      releaseTarget();
+      pan.stop();
+      reset();
+    },
   };
 };
 
@@ -156,15 +153,16 @@ export const SwitchTouch = Mount.make(
   (thumb: HTMLSpanElement, _args, changes) =>
     Effect.scoped(
       Effect.gen(function* () {
-        let stop: (() => void) | undefined;
-        yield* Effect.addFinalizer(() => Effect.sync(() => stop?.()));
+        let follower: ReturnType<typeof followThumb> | undefined;
+        yield* Effect.addFinalizer(() => Effect.sync(() => follower?.stop()));
         yield* Stream.runForEach(changes, ({ checked, interactive }) =>
           Effect.sync(() => {
-            stop?.();
-            stop =
-              interactive && thumb.parentElement
-                ? followThumb(thumb.parentElement, thumb, checked)
-                : undefined;
+            if (!interactive) {
+              follower?.stop();
+              follower = undefined;
+            } else if (follower) follower.update(checked);
+            else if (thumb.parentElement)
+              follower = followThumb(thumb.parentElement, thumb, checked);
           }),
         );
         return Component.noop;
