@@ -1,33 +1,50 @@
-import path from "node:path";
-
-import { beforeAll } from "@effect/vitest";
-import stylex from "@stylexjs/unplugin";
+import { beforeAll, inject } from "@effect/vitest";
 import {
   type Browser,
   type BrowserContextOptions,
   type BrowserType,
   chromium,
 } from "playwright";
-import { createServer, type ViteDevServer } from "vite";
+import { preview, type PreviewServer } from "vite";
 
 export const clientPages = (name: string, engine: BrowserType = chromium) => {
-  let server: ViteDevServer;
+  let server: PreviewServer;
   let browser: Browser;
 
   beforeAll(async () => {
-    browser = await engine.launch();
-    server = await createServer({
-      configFile: false,
-      root: path.join(import.meta.dirname, `${name}-client`),
-      cacheDir: path.join(import.meta.dirname, `../node_modules/.vite/${name}`),
-      server: { port: 0, host: "127.0.0.1" },
-      logLevel: "silent",
-      plugins: [stylex.vite({ dev: true, classNamePrefix: "app" })],
-    });
-    await server.listen();
+    const shared = inject("pagesDir");
+    const { outDir, remove } =
+      shared === null
+        ? await (await import("./pages.ts")).buildPages(name)
+        : { outDir: shared, remove: undefined };
+    [browser, server] = await Promise.all([
+      engine.launch(),
+      preview({
+        configFile: false,
+        root: import.meta.dirname,
+        logLevel: "silent",
+        build: { outDir },
+        preview: { port: 0, host: "127.0.0.1" },
+        plugins: [
+          {
+            name: "test-page-at-root",
+            configurePreviewServer: ({ middlewares }) => {
+              middlewares.use((req, _res, next) => {
+                req.url = req.url?.replace(
+                  /^\/(?=$|\?|[^/]+\.html)/u,
+                  `/${name}-client/`,
+                );
+                next();
+              });
+            },
+          },
+        ],
+      }),
+    ]);
     return async () => {
       await browser.close();
       await server.close();
+      await remove?.();
     };
   }, 60_000);
 

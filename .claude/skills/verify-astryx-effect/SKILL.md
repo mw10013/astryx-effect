@@ -99,7 +99,7 @@ vp check                                                                        
 vp test run test/typeahead.test.ts > .verify/$RUN/test-before.log 2>&1; echo "exit $?"   # before the fix: must fail, on your assertion
 # fix the source
 vp test run test/typeahead.test.ts > .verify/$RUN/test-after.log 2>&1; echo "exit $?"    # after: must pass
-vp test run > .verify/$RUN/test-all.log 2>&1; echo "exit $?"                             # whole suite, about 40 s
+vp test run > .verify/$RUN/test-all.log 2>&1; echo "exit $?"                             # whole suite, about 4 min
 ```
 
 - A failure from a timeout or from a wrong locator is not a repro. Read the log, and make sure the failing line is the behavior assertion. If the bug leaves the UI open, don't wait for it to close. Assert the `<output>` once a pick had time to land, with `waitForFunction` on its text and a short timeout, and let a timeout fall through to that assertion.

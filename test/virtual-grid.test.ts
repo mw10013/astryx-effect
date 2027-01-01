@@ -125,6 +125,10 @@ describe("VirtualGrid", () => {
         }, 30 * size);
       await grid.getByRole("link", { name: "c32", exact: true }).focus();
       for (let press = 0; press < 12; press += 1) {
+        // The grid draws the row above once it has heard of the scroll.
+        await grid
+          .getByRole("link", { name: `c${String(31 - press)}`, exact: true })
+          .waitFor({ state: "attached" });
         await page.keyboard.press("Shift+Tab");
         const [link, header] = await Promise.all([
           grid.locator("a:focus").boundingBox(),

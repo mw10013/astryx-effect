@@ -111,6 +111,7 @@ export default defineConfig({
     clearMocks: false,
     include: ["src/**/*.test.ts", "test/**/*.test.ts"],
     environment: "node",
+    globalSetup: "test/pages.ts",
     testTimeout: 15_000,
   },
 });
