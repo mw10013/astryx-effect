@@ -1,12 +1,13 @@
 import { assert, describe, it } from "@effect/vitest";
-import type { Page } from "playwright";
+import { type Page, webkit } from "playwright";
 
 import { clientPages } from "./browser.ts";
 
 const newPage = clientPages("table-features");
+const newWebKitPage = clientPages("table-features", webkit);
 
-const open = async (query: string) => {
-  const page = await newPage({ viewport: { width: 700, height: 700 } });
+const open = async (query: string, pages = newPage) => {
+  const page = await pages({ viewport: { width: 700, height: 700 } });
   await page.goto(`/?${query}`);
   await page.getByRole("button", { name: "After" }).waitFor();
   await page.waitForTimeout(200);
@@ -306,24 +307,31 @@ describe("Table pages", () => {
     await page.close();
   }, 60_000);
 
-  it("keeps the focus in the table when Load more goes away", async () => {
-    const page = await open("infinite&count=30");
-    const more = page.getByRole("button", { name: "Load more" });
-    await more.focus();
-    await scrollToEnd(page);
-    await stateSettles(page, "loads", 1);
-    await scrollToEnd(page);
-    await more.waitFor({ state: "detached" });
-    await settles(
-      () =>
-        page.evaluate(() =>
-          document.activeElement?.matches("[data-table-viewport]"),
-        ),
-      true,
-      "the scroll region has the focus",
-    );
-    await page.close();
-  }, 60_000);
+  it.each([
+    ["Chromium", newPage],
+    ["WebKit", newWebKitPage],
+  ] as const)(
+    "keeps the focus in the table when Load more goes away in %s",
+    async (_, pages) => {
+      const page = await open("infinite&count=30", pages);
+      const more = page.getByRole("button", { name: "Load more" });
+      await more.focus();
+      await scrollToEnd(page);
+      await stateSettles(page, "loads", 1);
+      await scrollToEnd(page);
+      await more.waitFor({ state: "detached" });
+      await settles(
+        () =>
+          page.evaluate(() =>
+            document.activeElement?.matches("[data-table-viewport]"),
+          ),
+        true,
+        "the scroll region has the focus",
+      );
+      await page.close();
+    },
+    60_000,
+  );
 });
 
 const focusedRowSettles = (page: Page, expected: string) =>
@@ -421,15 +429,19 @@ describe("Table context menus", () => {
       true,
       "the first action has the focus",
     );
-    const gap = await page.evaluate(() => {
-      const row = document.querySelector('[data-table-row="item:t1"]');
-      const menu = document.querySelector('[role="menu"][data-open]');
-      return (
-        (menu?.getBoundingClientRect().top ?? 0) -
-        (row?.getBoundingClientRect().bottom ?? 0)
-      );
-    });
-    assert.isBelow(Math.abs(gap), 12, "the menu opens under the row");
+    await settles(
+      () =>
+        page.evaluate(() => {
+          const row = document.querySelector('[data-table-row="item:t1"]');
+          const menu = document.querySelector('[role="menu"][data-open]');
+          const gap =
+            (menu?.getBoundingClientRect().top ?? 0) -
+            (row?.getBoundingClientRect().bottom ?? 0);
+          return Math.abs(gap) < 12;
+        }),
+      true,
+      "the menu opens under the row",
+    );
     await page.keyboard.press("Escape");
     await focusedRowSettles(page, "item:t1");
     await page.close();

@@ -240,6 +240,48 @@ const recoverLostFocus = (within: Element) => {
   viewport.focus({ preventScroll: true });
 };
 
+/** Only Chromium sends a `focusout` for a removed element. */
+const onFocusedRemoved = (
+  within: HTMLElement,
+  signal: AbortSignal,
+  removed: (element: Element, viewport: Element | null) => void,
+) => {
+  let focused: Element | null = null;
+  let viewport: Element | null = null;
+  const track = (target: EventTarget | null) => {
+    focused = target instanceof Element ? target : null;
+    viewport = focused?.closest(`[${VIEWPORT}]`) ?? null;
+  };
+  if (within.contains(document.activeElement)) track(document.activeElement);
+  const removals = new MutationObserver(() => {
+    if (focused === null || focused.isConnected) return;
+    const gone = focused;
+    focused = null;
+    removed(gone, viewport);
+  });
+  removals.observe(within, { childList: true, subtree: true });
+  signal.addEventListener("abort", () => {
+    removals.disconnect();
+  });
+  within.addEventListener(
+    "focusin",
+    ({ target }) => {
+      track(target);
+    },
+    { signal },
+  );
+  within.addEventListener(
+    "focusout",
+    ({ target }) => {
+      // Chromium sends this before it disconnects a removed element.
+      queueMicrotask(() => {
+        if (focused === target && focused?.isConnected) focused = null;
+      });
+    },
+    { signal },
+  );
+};
+
 const pressKey = (
   table: HTMLElement,
   row: HTMLElement,
@@ -473,16 +515,18 @@ const FollowRows = Mount.makeStream(
                 "focusout",
                 ({ target, relatedTarget }) => {
                   if (ownRowOf(table, relatedTarget) !== null) return;
-                  // A row that is being removed is still connected here.
+                  // Chromium sends this before it disconnects a removed row.
                   queueMicrotask(() => {
-                    if (!(target instanceof Element)) return;
-                    if (target.isConnected) send(TableMessage.LeftRows());
-                    else if (table.querySelector(`[${ROW}]`) === null)
-                      recoverLostFocus(table);
+                    if (target instanceof Element && target.isConnected)
+                      send(TableMessage.LeftRows());
                   });
                 },
                 { signal },
               );
+              onFocusedRemoved(table, signal, () => {
+                if (table.querySelector(`[${ROW}]`) === null)
+                  recoverLostFocus(table);
+              });
               for (const type of ["pointerdown", "wheel", "touchmove"])
                 table.addEventListener(
                   type,
@@ -579,20 +623,10 @@ const FollowViewport = Mount.makeStream(
                 signal,
                 passive: true,
               });
-              viewport.addEventListener(
-                "focusout",
-                ({ target }) => {
-                  if (
-                    !(target instanceof Element) ||
-                    target.closest(`[${LOAD_MORE}]`) === null
-                  )
-                    return;
-                  queueMicrotask(() => {
-                    if (!target.isConnected) recoverLostFocus(viewport);
-                  });
-                },
-                { signal },
-              );
+              onFocusedRemoved(viewport, signal, (element, from) => {
+                if (from === viewport && element.closest(`[${LOAD_MORE}]`))
+                  recoverLostFocus(viewport);
+              });
               if (windowsColumns) {
                 viewport.addEventListener(
                   "focusin",

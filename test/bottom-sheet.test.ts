@@ -1,15 +1,16 @@
 import { assert, describe, it } from "@effect/vitest";
-import type { Locator, Page } from "playwright";
+import { firefox, type Locator, type Page } from "playwright";
 
 import { clientPages } from "./browser.ts";
 
 const newPage = clientPages("bottom-sheet");
+const newFirefoxPage = clientPages("bottom-sheet", firefox);
 
 const HEIGHT = 800;
 
 describe("BottomSheet", () => {
-  const open = async (name: string, options = {}) => {
-    const page = await newPage({
+  const open = async (name: string, options = {}, pages = newPage) => {
+    const page = await pages({
       viewport: { width: 400, height: HEIGHT },
       ...options,
     });
@@ -182,6 +183,19 @@ describe("BottomSheet", () => {
     );
     await settled(sheet);
     assert.strictEqual(await top(sheet), HEIGHT * 0.08);
+  }, 60_000);
+
+  it("scrolls its last row into view at a snap point in Firefox", async () => {
+    const { sheet } = await open("Snaps", {}, newFirefoxPage);
+    await sheet.getByRole("button", { name: "Resize" }).press("Enter");
+    await settled(sheet);
+    assert.strictEqual(await top(sheet), HEIGHT / 2);
+    await sheet.evaluate((node) => {
+      for (const div of node.querySelectorAll("div")) div.scrollTop = 1e6;
+    });
+    const last = await sheet.getByText("Row 60", { exact: true }).boundingBox();
+    assert.isNotNull(last);
+    assert.isAtMost(last.y + last.height, HEIGHT);
   }, 60_000);
 
   it("scrolls by the keys with nothing else to focus, and names what scrolls", async () => {

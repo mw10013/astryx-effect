@@ -249,6 +249,17 @@ const styles = stylex.create({
     height: "100%",
     // WebKit ignores `min-content` on a block's min-height.
     minHeight: "fit-content",
+    // Firefox ignores `fit-content` too, and would leave the padding and the
+    // part below the screen out of what scrolls.
+    "::after": {
+      content: '""',
+      display: "block",
+      position: "absolute",
+      width: 1,
+      height:
+        "calc(var(--drawer-snap-point-offset, 0px) + var(--container-padding-block-end, 0px))",
+      pointerEvents: "none",
+    },
   },
   // Out of flow, so a hugging sheet doesn't grow by what it scrolls.
   belowScreen: {
