@@ -289,4 +289,6 @@ it("follows the gallery's rendered direction on every arrow press", async () => 
   });
   await page.keyboard.press("ArrowRight");
   await photo("A red dune").waitFor();
+  await page.keyboard.press("ArrowLeft");
+  await photo("A green hill").waitFor();
 }, 60_000);
