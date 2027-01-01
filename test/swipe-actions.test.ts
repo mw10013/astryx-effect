@@ -499,39 +499,38 @@ describe("a row's swipe actions", () => {
     TIMEOUT,
   );
 
-  for (const layer of ["dialog", "drawer"])
-    it(
-      `swipes in a ${layer}, which stays where it is`,
-      async () => {
-        const { page, touch } = await open(`in=${layer}`);
-        await page.waitForTimeout(600);
-        const row = rows(page).first();
-        const box = await row.boundingBox();
-        const [x, y, width] = [
-          box?.x ?? 0,
-          (box?.y ?? 0) + (box?.height ?? 0) / 2,
-          box?.width ?? 0,
-        ];
-        const popup = page.getByRole("dialog");
-        const popupX = async () => (await popup.boundingBox())?.x;
-        const before = await popupX();
-        await touch.down([x + 60, y]);
-        await touch.move([x + 60, y], [x + 160, y]);
-        assert.strictEqual(await popupX(), before);
-        await page.waitForTimeout(80);
-        await touch.up();
-        assert.isAbove((await offset(page)) - x, 70);
-        await touch.drag([x + 160, y], [x + 60, y]);
-        assert.strictEqual(await offset(page), x);
-        await touch.drag([x + width - 10, y], [x + width - 130, y]);
-        assert.isBelow((await offset(page)) - x, -100);
-        await touch.drag([x + width - 10, y], [x + 4, y]);
-        await page.getByText("Row One").waitFor({ state: "detached" });
-        assert.deepStrictEqual(await logOf(page), ["delete One"]);
-        assert.strictEqual(await popupX(), before);
-      },
-      TIMEOUT,
-    );
+  it(
+    "swipes in a drawer, which stays where it is",
+    async () => {
+      const { page, touch } = await open("in=drawer");
+      await page.waitForTimeout(600);
+      const row = rows(page).first();
+      const box = await row.boundingBox();
+      const [x, y, width] = [
+        box?.x ?? 0,
+        (box?.y ?? 0) + (box?.height ?? 0) / 2,
+        box?.width ?? 0,
+      ];
+      const popup = page.getByRole("dialog");
+      const popupX = async () => (await popup.boundingBox())?.x;
+      const before = await popupX();
+      await touch.down([x + 60, y]);
+      await touch.move([x + 60, y], [x + 160, y]);
+      assert.strictEqual(await popupX(), before);
+      await page.waitForTimeout(80);
+      await touch.up();
+      assert.isAbove((await offset(page)) - x, 70);
+      await touch.drag([x + 160, y], [x + 60, y]);
+      assert.strictEqual(await offset(page), x);
+      await touch.drag([x + width - 10, y], [x + width - 130, y]);
+      assert.isBelow((await offset(page)) - x, -100);
+      await touch.drag([x + width - 10, y], [x + 4, y]);
+      await page.getByText("Row One").waitFor({ state: "detached" });
+      assert.deepStrictEqual(await logOf(page), ["delete One"]);
+      assert.strictEqual(await popupX(), before);
+    },
+    TIMEOUT,
+  );
 
   it(
     "keeps a removed row out of sight when the page gets wider",

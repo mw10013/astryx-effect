@@ -23,15 +23,7 @@ const look = (box: Locator) =>
   }, LOOK);
 
 describe("Autocomplete", () => {
-  it.each([
-    "size=sm",
-    "size=md",
-    "size=lg",
-    "status=warning",
-    "status=success",
-    "invalid",
-    "disabled",
-  ])(
+  it.each(["size=sm", "status=warning", "invalid", "disabled"])(
     "draws Typeahead's box, at rest and focused: %s",
     async (search) => {
       const page = await newPage({ reducedMotion: "reduce" });

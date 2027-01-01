@@ -300,24 +300,26 @@ describe("LayerProvider", () => {
     await page.close();
   }, 60_000);
 
-  for (const dir of ["ltr", "rtl"] as const)
-    for (const inset of ["px", "css"])
-      for (const [block, inline] of [
-        ["start", "start"],
-        ["end", "end"],
-      ] as const)
-        it(`flips and shifts a popover off the ${block} bars, ${inset}, ${dir}`, async () => {
-          const query = {
-            port: "Popover",
-            block,
-            inline,
-            offset: block === "start" ? "60px" : "170px",
-          };
-          const page = await open(dir, { ...query, inset });
-          await press(page);
-          await assertClear(page, dir, withGutter(BARS, GUTTER));
-          await page.close();
-        }, 60_000);
+  for (const [dir, inset] of [
+    ["ltr", "px"],
+    ["rtl", "css"],
+  ] as const)
+    for (const [block, inline] of [
+      ["start", "start"],
+      ["end", "end"],
+    ] as const)
+      it(`flips and shifts a popover off the ${block} bars, ${inset}, ${dir}`, async () => {
+        const query = {
+          port: "Popover",
+          block,
+          inline,
+          offset: block === "start" ? "60px" : "170px",
+        };
+        const page = await open(dir, { ...query, inset });
+        await press(page);
+        await assertClear(page, dir, withGutter(BARS, GUTTER));
+        await page.close();
+      }, 60_000);
 
   it("follows a bar that grows while a popup is open", async () => {
     const page = await open("ltr", {

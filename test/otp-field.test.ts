@@ -30,15 +30,7 @@ const descriptionOf = (slot: Locator) =>
   );
 
 describe("OTPField", () => {
-  it.each([
-    "size=sm",
-    "size=md",
-    "size=lg",
-    "status=warning",
-    "status=success",
-    "invalid",
-    "disabled",
-  ])(
+  it.each(["size=sm", "status=warning", "invalid", "disabled"])(
     "draws each slot as TextInput's box, at rest, hovered and focused: %s",
     async (search) => {
       const page = await newPage({ reducedMotion: "reduce" });

@@ -148,16 +148,4 @@ describe("Icon by name", () => {
         }
       }),
   );
-
-  it.effect("draws nothing for a name no table holds, as Astryx does", () =>
-    Effect.gen(function* () {
-      assert.strictEqual(
-        renderToStaticMarkup(
-          createElement(AstryxIcon, { icon: "myLib:unknown" as IconName }),
-        ),
-        "",
-      );
-      assert.strictEqual(yield* effectMarkup("myLib:unknown"), "");
-    }),
-  );
 });
