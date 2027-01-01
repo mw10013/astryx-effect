@@ -46,14 +46,12 @@ import {
 } from "@astryxdesign/core/theme/tokens.stylex";
 import type { SizeValue } from "@astryxdesign/core/utils";
 import * as stylex from "@stylexjs/stylex";
-import * as Effect from "effect/Effect";
 import type * as Types from "effect/Types";
-import * as Component from "effect/ui/Component";
 import type * as Html from "effect/ui/html/Html";
 import * as Field from "effect/ui/kit/Field";
-import * as Mount from "effect/ui/Mount";
 import * as View from "effect/ui/View";
 
+import { withEntryAnimation } from "./entryAnimation.ts";
 import { formLayoutMarker } from "./formLayoutMarker.stylex.ts";
 import type { Glyph } from "./glyph.ts";
 import { Icon } from "./Icon.ts";
@@ -71,7 +69,6 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { reducedMotionTransform } from "./reducedMotion.stylex.ts";
 import { Text } from "./Text.ts";
 import { cutTextDirection, truncatedTextStyles } from "./textDirection.ts";
 import { TruncateTooltip } from "./truncateTooltip.ts";
@@ -413,38 +410,6 @@ const horizontalLabelsStyles = stylex.create({
 
 const ATTACHED_OVERLAP = `var(--_field-status-overlap, ${spacingVars["--spacing-1-5"]})`;
 
-const initialStatuses = new WeakSet<Element>(
-  typeof document === "undefined"
-    ? []
-    : document.querySelectorAll(".astryx-field-status"),
-);
-let firstFramePassed = false;
-if (typeof window !== "undefined") {
-  window.requestAnimationFrame(() => {
-    firstFramePassed = true;
-  });
-}
-
-const EnterStatus = Mount.make(
-  "AstryxFieldStatus.Enter",
-  {},
-  (node: HTMLElement) =>
-    Effect.sync(() => {
-      if (firstFramePassed && !initialStatuses.has(node)) {
-        node.dataset.astryxStatusEntering = "";
-      }
-      return Component.noop;
-    }),
-);
-
-const statusSlide = stylex.keyframes({
-  from: {
-    opacity: 0,
-    translate: `0 calc(-1 * ${spacingVars["--spacing-2"]})`,
-  },
-  to: { opacity: 1, translate: "0 0" },
-});
-
 // Copied from Astryx 0.7.35 `FieldStatus/FieldStatus.tsx`.
 const statusStyles = stylex.create({
   base: {
@@ -460,13 +425,6 @@ const statusStyles = stylex.create({
     lineHeight: typeScaleVars["--text-supporting-leading"],
     overflowWrap: "anywhere",
     "--_astryx-text-overflow-wrap": "anywhere",
-    animationName: {
-      default: null,
-      ":is([data-astryx-status-entering])": statusSlide,
-      "@media (prefers-reduced-motion: reduce)": "none",
-    },
-    animationDuration: `calc(${durationVars["--duration-fast-max"]} * ${reducedMotionTransform.factor})`,
-    animationTimingFunction: easeVars["--ease-standard"],
   },
   attached: {
     marginTop: `calc(-1 * ${ATTACHED_OVERLAP})`,
@@ -873,8 +831,8 @@ export const statusBox = <M>(
       : message;
   const isAttached = variant === "attached";
   return withStyleX(
-    withThemeProps(element, "field-status", { type, variant }).onMount(
-      EnterStatus(),
+    withEntryAnimation(
+      withThemeProps(element, "field-status", { type, variant }),
     ),
     [
       statusStyles.base,

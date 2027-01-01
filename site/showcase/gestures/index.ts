@@ -33,5 +33,12 @@ export const showcase: ShowcasePage = {
         "AnimateTo springs its element to the values in the Model. Pick another stop on the way and it turns around with the speed it has. makeAnimator does the same by hand, in the body of a mount of your own.",
       file: "GesturesStops",
     },
+    {
+      id: "entry",
+      title: "Animate new content",
+      description:
+        "`withEntryAnimation` uses the element’s mount to play once when it appears after the first frame. The default is `slideDown`. Server-rendered content stays still, as does new content when the user prefers reduced motion.",
+      file: "GesturesEntry",
+    },
   ],
 };
