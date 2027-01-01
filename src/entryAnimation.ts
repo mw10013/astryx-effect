@@ -27,7 +27,7 @@ if (typeof window !== "undefined") {
   });
 }
 
-const Enter = Mount.make("Astryx.Enter", {}, (node: HTMLElement) =>
+export const Enter = Mount.make("Astryx.Enter", {}, (node: HTMLElement) =>
   Effect.gen(function* () {
     if (
       firstFramePassed &&

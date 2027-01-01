@@ -421,7 +421,7 @@ const FileNotice = Html.component({
   view: (h, model) => Announcement(h, model),
 });
 
-const SubmitFiles = Mount.make(
+export const SubmitFiles = Mount.make(
   "AstryxFileInput.SubmitFiles",
   {
     args: {

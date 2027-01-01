@@ -93,7 +93,7 @@ const styles = stylex.create({
   },
 });
 
-const SpeakEmptyState = Mount.make(
+export const SpeakEmptyState = Mount.make(
   "EmptyState.Speak",
   { args: { message: Schema.String } },
   (group: HTMLElement, _args, changes) =>

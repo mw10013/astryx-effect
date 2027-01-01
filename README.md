@@ -177,6 +177,17 @@ Numbers are pixels and strings are CSS lengths. As in a `Theme`, content is draw
 
 `InternationalizationProvider` sets a region's BCP 47 locale and reading direction. Draw the region's components with the `h` passed to its `view`. Calendar, DateInput, DateRangeInput, DateTimeInput and TimeInput use that locale for formatting. Their translated picker labels cover Arabic, French and Spanish, with English defaults. Other ports keep their English defaults and their existing per-string props, such as `closeButtonLabel` and `emptySearchText`. The default locale outside a provider is `en` on both server and browser.
 
+## Testing an app's view
+
+`HtmlScene.make` fails on a mount the test never names, and many ports put one on their elements. Import the mount from the port's file and name it. `mounted` ends it and matches on the definition alone; `expectMount` leaves it running and matches its args too. When several elements have the same mount, pass a locator first:
+
+```ts
+import { TouchPress } from "astryx-effect/Button.ts";
+import { AimEntrance } from "astryx-effect/Dialog.ts";
+
+scene.mounted(AimEntrance).expectMount(TouchPress());
+```
+
 ## Commands
 
 ```sh

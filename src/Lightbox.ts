@@ -410,7 +410,7 @@ const Paging = Html.component({
   }),
 });
 
-const GalleryKeys = Mount.makeStream(
+export const GalleryKeys = Mount.makeStream(
   "Lightbox.GalleryKeys",
   {},
   (popup: HTMLElement) =>
@@ -424,7 +424,7 @@ const GalleryKeys = Mount.makeStream(
     ),
 );
 
-const TrackPaging = Mount.makeStream(
+export const TrackPaging = Mount.makeStream(
   "Lightbox.TrackPaging",
   { args: Swipe.TrackSwipeArgs },
   (track: HTMLElement, args, changes) =>
@@ -439,7 +439,7 @@ const TrackPaging = Mount.makeStream(
     ),
 );
 
-const TrackDismiss = Mount.makeStream(
+export const TrackDismiss = Mount.makeStream(
   "Lightbox.TrackDismiss",
   { args: { enabled: Schema.Boolean } },
   (photo: HTMLElement, _, changes) =>

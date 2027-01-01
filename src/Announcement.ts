@@ -27,7 +27,7 @@ export const speakMessages = (
     Effect.as(Component.noop),
   );
 
-const Speak = Mount.make(
+export const SpeakAnnouncement = Mount.make(
   "AstryxAnnouncement.Speak",
   {
     args: {
@@ -52,7 +52,7 @@ export const Announcement = <M>(
 ) =>
   VisuallyHidden(h)
     .attrs({ role: "status", "aria-atomic": "true" })
-    .onMount(Speak({ message, occasion }));
+    .onMount(SpeakAnnouncement({ message, occasion }));
 
 export const speakOutside = (
   owner: HTMLElement,
