@@ -49,6 +49,8 @@
       import * as Mount from "effect/ui/Mount";
       import * as UiSchema from "effect/ui/UiSchema";
 
+      import { GesturesEntry } from "#site/showcase/gestures/examples/GesturesEntry.ts";
+
       import { mount } from "../mount.ts";
 
       const query = new URLSearchParams(location.search);
@@ -140,6 +142,7 @@
                 )
               : content;
           const parts = {
+            entry: () => GesturesEntry(h, {}),
             "field-status": () => [
               button("Validate"),
               (model.log.length > 0 || query.has("initial")) &&
