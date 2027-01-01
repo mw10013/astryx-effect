@@ -83,3 +83,23 @@ describe("MediaTheme", () => {
     assert.isTrue(await undo?.evaluate((node) => node.isConnected));
   });
 });
+
+it("reads the caption region and drops the previous mode when the photo fails", async () => {
+  const { page } = await open();
+  const caption = page.getByText("Trail", { exact: true });
+  const expectMode = async (mode: string) => {
+    await caption
+      .and(page.locator(`[data-astryx-media="${mode}"] span`))
+      .waitFor();
+  };
+  await expectMode("light");
+  await page.getByRole("button", { name: "ground" }).click();
+  await expectMode("dark");
+  await page.getByRole("button", { name: "sunset" }).click();
+  await expectMode("light");
+  await page.getByRole("button", { name: "missing" }).click();
+  await page
+    .locator("section [data-astryx-media]")
+    .waitFor({ state: "detached" });
+  assert.isTrue(await caption.isVisible());
+}, 60_000);

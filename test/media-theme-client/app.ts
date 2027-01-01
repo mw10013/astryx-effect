@@ -3,7 +3,51 @@ import * as Html from "effect/ui/html/Html";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Button } from "#astryx-effect/Button.ts";
+import { ImageMode } from "#astryx-effect/ImageMode.ts";
 import { MediaTheme } from "#astryx-effect/MediaTheme.ts";
+
+const landscape = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="50" fill="white"/><rect y="50" width="100" height="50" fill="red"/></svg>',
+)}`;
+
+const Sample = Schema.Literals(["sky", "ground", "sunset", "missing"]);
+const PhotoMessage = UiSchema.TaggedEnum({ Choose: { sample: Sample } });
+const Photo = Html.component({
+  name: "Photo",
+  model: Sample,
+  message: PhotoMessage,
+}).make({
+  init: () => "sky" as const,
+  update: ($, { sample }) => $.set(sample),
+  view: (h, sample) =>
+    h.section(
+      ...Sample.literals.map((value) =>
+        h.button
+          .on("click", PhotoMessage.Choose({ sample: value }))
+          .children(value),
+      ),
+      ImageMode(h, {
+        props: {
+          src: sample === "missing" ? "data:image/png,broken" : landscape,
+          region: {
+            x: 0,
+            y: sample === "sky" ? 0 : 0.5,
+            width: 1,
+            height: 0.5,
+          },
+          threshold: sample === "sunset" ? 0.3 : 0.5,
+        },
+        view: ({ image, mode }) =>
+          h.div(
+            image(h.img.attr("alt", "Landscape")),
+            MediaTheme(h, {
+              mode: mode ?? "off",
+              view: (own) => own.span("Trail"),
+            }),
+          ),
+      }),
+    ),
+});
 
 const Mode = Schema.Literals(["auto", "off", "light", "dark"]);
 const Message = UiSchema.TaggedEnum({
@@ -24,6 +68,7 @@ export const App = Html.component({
     }),
   view: (h, { mode, background }) =>
     h.main(
+      Photo(h, {}),
       ...Mode.literals.map((name) =>
         h.button
           .id(`mode-${name}`)
