@@ -83,7 +83,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { loadingMessage, SpeakLoading } from "./loadingAnnouncement.ts";
-import { makePressFeedback } from "./pressFeedback.ts";
+import { afterTouchClick, makePressFeedback } from "./pressFeedback.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { Spinner } from "./Spinner.ts";
 import type { TooltipTrigger } from "./Tooltip.ts";
@@ -126,10 +126,11 @@ export const TouchPress = makePressFeedback(
         content.style.setProperty("--button-touch-events", "none");
         return {
           target: neighbor,
-          release: () =>
-            requestAnimationFrame(() =>
-              content.style.removeProperty("--button-touch-events"),
-            ),
+          release: () => {
+            afterTouchClick(() => {
+              content.style.removeProperty("--button-touch-events");
+            });
+          },
         };
       }
     }

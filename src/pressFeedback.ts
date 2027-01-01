@@ -8,6 +8,7 @@ const ONSET = Duration.millis(150);
 const FLASH = Duration.millis(100);
 const SCROLL_BRAKE = Duration.millis(150);
 const TOUCH_MEMORY = Duration.seconds(3);
+const CLICK_WAIT = Duration.millis(300);
 const SLOP = 10;
 const DISABLED = ':disabled,[aria-disabled="true"]';
 
@@ -37,6 +38,20 @@ const insideScrollView = (target: HTMLElement) => {
     if (style.position === "fixed") return false;
   }
   return false;
+};
+
+/**
+ * Runs `restore` at the next click, or after `CLICK_WAIT` without one. Any
+ * earlier would send a slow tap's click to the wrong control.
+ */
+export const afterTouchClick = (restore: () => void) => {
+  const finish = () => {
+    window.clearTimeout(timer);
+    window.removeEventListener("click", finish, { capture: true });
+    restore();
+  };
+  const timer = window.setTimeout(finish, Duration.toMillis(CLICK_WAIT));
+  window.addEventListener("click", finish, { capture: true });
 };
 
 interface Surface {
