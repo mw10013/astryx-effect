@@ -2,8 +2,7 @@
 
 /**
  * The tooltip with the whole text of cut-off text, after Astryx 0.7.35
- * `Text/TruncationTooltip.tsx` and `Text/useTruncation.ts`. It is a child of
- * the text's element, and draws nothing until that element shows it.
+ * `Text/TruncationTooltip.tsx` and `Text/useTruncation.ts`.
  *
  * The trigger of the kit's `Tooltip` is a button or a link, which a heading is
  * not, so a Mount listens on the element and opens it.
@@ -81,11 +80,16 @@ const WatchCutOffText = Mount.makeStream(
   "TruncateTooltip.WatchCutOffText",
   {},
   (node: HTMLElement) => {
-    const element = node.parentElement;
+    const anchor = node.dataset.tooltipAnchor;
+    const element =
+      anchor === undefined
+        ? node.parentElement
+        : node.ownerDocument.querySelector(`#${CSS.escape(anchor)}`);
     if (element === null) return Stream.empty;
     const hide: Shown = Stream.succeed(TruncateTooltipMessage.HidText());
     const show: Shown = Stream.suspend(() =>
-      node.dataset.tooltipText !== undefined || isCutOff(element)
+      node.dataset.tooltipText !== undefined ||
+      (element instanceof HTMLElement && isCutOff(element))
         ? Stream.succeed(
             TruncateTooltipMessage.ShowedText({
               text:
@@ -132,7 +136,8 @@ const WatchCutOffText = Mount.makeStream(
           Stream.filter(
             ({ detail }) =>
               detail > 0 &&
-              pressedWith === "touch" &&
+              (pressedWith === "touch" ||
+                (anchor !== undefined && pressedWith === "pen")) &&
               !wasOpenAtPress &&
               node.dataset.hoverOnly === undefined,
           ),
@@ -164,6 +169,7 @@ export const TruncateTooltip = Html.component({
   props: Schema.Struct({
     side: TruncateTooltipSide,
     text: Schema.optional(Schema.String),
+    anchor: Schema.optional(Schema.String),
     hoverOnly: Schema.optional(Schema.Boolean),
   }),
   model: Schema.Struct({
@@ -185,6 +191,7 @@ export const TruncateTooltip = Html.component({
     withStyleX(elementOf(h, "span"), styles.contents)
       .attr("aria-hidden", "true")
       .attr("data-tooltip-text", h.props.text)
+      .attr("data-tooltip-anchor", h.props.anchor)
       .attr("data-hover-only", h.props.hoverOnly ? "" : undefined)
       .onMount(WatchCutOffText())
       .children(

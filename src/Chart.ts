@@ -26,6 +26,7 @@ import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import {
+  axisTicks,
   ChartAxis,
   ChartAxisLine,
   ChartAxisProps,
@@ -95,6 +96,7 @@ import { LOCALE } from "./locale.ts";
 import { scoped, scopeReads } from "./scope.ts";
 import { Text } from "./Text.ts";
 import { cutTextDirection } from "./textDirection.ts";
+import { TruncateTooltip } from "./truncateTooltip.ts";
 import { VisuallyHidden } from "./VisuallyHidden.ts";
 import { VStack } from "./VStack.ts";
 
@@ -1255,6 +1257,17 @@ export function makeChart(name: string, renderTooltip?: ChartTooltipRender) {
           ? null
           : (ownActive ?? sharedActive(geometry, props.activeIndex));
       const pressable = props.isPointPressable === true;
+      const labelledAxes = axes.map((axis, index) => ({
+        axis,
+        ticks: axisTicks(plot, axis).map((tick) =>
+          tick.tooltip === undefined
+            ? tick
+            : {
+                ...tick,
+                anchor: h.id("chart-tick", `${String(index)}:${tick.key}`),
+              },
+        ),
+      }));
       const axisLines = axes.flatMap((axis) => {
         const axisLine = ChartAxisLine(h, plot, axis);
         return axisLine === undefined ? [] : [axisLine];
@@ -1282,6 +1295,17 @@ export function makeChart(name: string, renderTooltip?: ChartTooltipRender) {
             ? undefined
             : props.legend;
       const legendPosition = legend?.position ?? "bottom";
+      const labelTooltips = labelledAxes.flatMap(({ ticks }) =>
+        ticks.flatMap(({ anchor, tooltip }) => {
+          if (anchor === undefined) return [];
+          return [
+            TruncateTooltip(h, {
+              key: `${legend === undefined ? "none" : legendPosition}:${anchor}`,
+              props: { side: "top", anchor, text: tooltip },
+            }),
+          ];
+        }),
+      );
       const legendView =
         legend === undefined
           ? undefined
@@ -1491,10 +1515,10 @@ export function makeChart(name: string, renderTooltip?: ChartTooltipRender) {
             plot.x._tag === "band" && axes.length > 0
               ? ChartLabelProbe(h).onMount(measureLabelType)
               : undefined,
-            ...axes.map((axis) =>
+            ...labelledAxes.map(({ axis, ticks }) =>
               axis === plot.alignedAxis
-                ? ChartAxis(h, plot, axis).onMount(measureLeftAxis)
-                : ChartAxis(h, plot, axis),
+                ? ChartAxis(h, plot, axis, ticks).onMount(measureLeftAxis)
+                : ChartAxis(h, plot, axis, ticks),
             ),
             ...chartAxisTitles(h, plot, {
               bottom: props.bottomAxisTitle,
@@ -1553,6 +1577,7 @@ export function makeChart(name: string, renderTooltip?: ChartTooltipRender) {
                 svg,
                 legendPosition === "bottom" ? legendView : undefined,
               ),
+        ...labelTooltips,
         tooltip === undefined
           ? undefined
           : VisuallyHidden(h, { as: "div" })

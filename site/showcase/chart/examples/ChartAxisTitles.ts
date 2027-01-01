@@ -27,7 +27,7 @@ export const ChartAxisTitles = <M>(h: Html.H<M>) => {
         bar("priority", { group: "packages", color: colors[1] }),
         bar("urgent", { group: "packages", color: colors[0] }),
       ],
-      axes: [{ position: "left" }, { position: "bottom" }],
+      axes: [{ position: "left" }, { position: "bottom", truncate: 3 }],
       grid: {},
       height: 240,
       bottomAxisTitle: "Dispatch day",

@@ -30,6 +30,7 @@ export const AXIS_LABEL_GAP = 8;
 export interface CategoryLabelPlan {
   readonly labels: readonly {
     readonly index: number;
+    readonly isShortened: boolean;
     readonly lines: readonly string[];
   }[];
   readonly angleDegrees: number;
@@ -260,7 +261,11 @@ const planRotated = (
       ),
       fontSize,
     );
-    return { index, lines: line === undefined || line === "" ? [] : [line] };
+    return {
+      index,
+      isShortened: line !== text,
+      lines: line === undefined || line === "" ? [] : [line],
+    };
   });
   const widest = Math.max(
     0,
