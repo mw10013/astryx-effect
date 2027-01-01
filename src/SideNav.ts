@@ -26,7 +26,7 @@
  * `drawer-content`, the top content, items and footer without the nav's
  * frame, for the drawer's body.
  *
- * Left out: the rail's motion, and without `resizable` its focus moves. The
+ * Left out: without `resizable` its focus moves. The
  * caller sets the size on each button in `footerIcons`.
  */
 
@@ -64,6 +64,13 @@ const styles = stylex.create({
     flexDirection: "column",
     height: "100%",
     width: 260,
+    transitionProperty: "width",
+    transitionDuration: {
+      default: `calc(${durationVars["--duration-medium"]} * ${reducedMotionTransform.factor})`,
+      ":has(~ [data-resizing])": "0s",
+      "@media (prefers-reduced-motion: reduce)": "0s",
+    },
+    transitionTimingFunction: easeVars["--ease-standard"],
     backgroundColor: "inherit",
     boxSizing: "border-box",
     overflow: "hidden",

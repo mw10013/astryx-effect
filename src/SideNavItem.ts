@@ -18,7 +18,7 @@
  *
  * Left out: a tooltip on hovering a disabled rail row, which takes no pointer;
  * the small size Astryx hands the controls in `actions`,
- * which the caller sets on each; the nested group's own height motion.
+ * which the caller sets on each.
  */
 
 import { layerAnimations } from "@astryxdesign/core/Layer/layerAnimations.stylex";
@@ -314,7 +314,7 @@ const panelStyles = stylex.create({
     },
     transitionProperty: "height",
     transitionDuration: {
-      default: durationVars["--duration-medium"],
+      default: `calc(${durationVars["--duration-medium"]} * ${reducedMotionTransform.factor})`,
       "@media (prefers-reduced-motion: reduce)": "0s",
     },
     transitionTimingFunction: easeVars["--ease-standard"],

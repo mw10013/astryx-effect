@@ -8,8 +8,7 @@
  * `content` as a function to name the popover with the kit's `title` part and
  * to draw its `description`, `close` and `initialFocus`.
  *
- * A sheet uses the kit's Drawer parts. Left out: Astryx's grow-from-trigger
- * motion and the `none` role.
+ * A sheet uses the kit's Drawer parts. Left out: the `none` role.
  */
 
 import { layerAnimations } from "@astryxdesign/core/Layer/layerAnimations.stylex";
@@ -21,6 +20,8 @@ import {
 import type { SpacingStep } from "@astryxdesign/core/Stack/stack.stylex";
 import {
   colorVars,
+  durationVars,
+  easeVars,
   radiusVars,
   shadowVars,
 } from "@astryxdesign/core/theme/tokens.stylex";
@@ -41,6 +42,7 @@ import {
 } from "./internal.ts";
 import { layerViewportInset } from "./layerViewportInset.stylex.ts";
 import { popupPresentation, type Presentation } from "./popupPresentation.ts";
+import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { scopeOf } from "./scope.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 
@@ -52,6 +54,32 @@ import { surfaceEdgeStyles } from "./surfaceEdge.ts";
 // portal box, so `max-content` stands in for the viewport's room that
 // Astryx's layer shrinks to fit.
 export const popoverStyles = stylex.create({
+  grow: {
+    "@media (pointer: coarse)": {
+      animationName: "none",
+      transformOrigin: "var(--transform-origin)",
+      transitionProperty: "opacity, scale",
+      transitionDuration: {
+        default: `${durationVars["--duration-medium-min"]}, calc(${durationVars["--duration-medium-min"]} * ${reducedMotionTransform.factor})`,
+        ":is([data-ending-style])": `${durationVars["--duration-exit"]}, calc(${durationVars["--duration-exit"]} * ${reducedMotionTransform.factor})`,
+        "@media (prefers-reduced-motion: reduce)": "150ms, 0s",
+      },
+      transitionTimingFunction: {
+        default: easeVars["--ease-entrance"],
+        ":is([data-ending-style])": easeVars["--ease-exit"],
+      },
+      opacity: {
+        default: 1,
+        ":is([data-starting-style], [data-ending-style])": 0,
+      },
+      "@media (prefers-reduced-motion: no-preference)": {
+        scale: {
+          default: "1",
+          ":is([data-starting-style], [data-ending-style])": `calc(1 - 0.99 * ${reducedMotionTransform.factor})`,
+        },
+      },
+    },
+  },
   anchorWrapper: {
     display: "inline-flex",
   },
@@ -231,6 +259,7 @@ const anchoredPopover = <M, R = never>(
                   paddingStyles[options.padding ?? 3],
                   popoverStyles.surfaceViewportFit,
                   POPOVER_ENTRANCE[popover.side],
+                  popoverStyles.grow,
                   options.width === undefined ||
                   options.width === "" ||
                   options.width === 0
