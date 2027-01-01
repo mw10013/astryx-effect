@@ -64,6 +64,9 @@ export const buildPages = async (name: string) => {
       mode: "development",
       logLevel: "error",
       plugins: stylexPlugins(),
+      // A build would read `process.env` as `{}`, where a browser throws.
+      environments: { client: { keepProcessEnv: true } },
+      define: { "process.env.NODE_ENV": JSON.stringify("test") },
       build: {
         outDir,
         minify: false,

@@ -7,19 +7,22 @@ import { chromium, type Page } from "playwright";
 import { createServer } from "vite";
 
 const ROOT = path.join(import.meta.dirname, "..");
-const FILES = globSync(["src/*.ts", "site/templates/*/index.ts"], {
-  cwd: ROOT,
-  exclude: ["src/*.test.ts", "src/*.d.ts"],
-});
+const FILES = globSync(
+  ["src/*.ts", "site/templates/*/index.ts", "site/showcase/**/*.ts"],
+  {
+    cwd: ROOT,
+    exclude: ["src/*.test.ts", "src/*.d.ts"],
+  },
+);
 const TABS = 4;
 
 /**
- * Loads each component file and template first, in a page of its own, as an
+ * Loads each component file, example and template first, in its own page, as an
  * app's dev server serves it. An import cycle that reads a `const` before its
  * file has run throws here. No other test sees that: the browser tests' pages
  * are bundled, and both the bundler and Vitest make the early read `undefined`.
  */
-it("loads each component file and template on its own", async ({
+it("loads each component file, example and template on its own", async ({
   onTestFinished,
 }) => {
   const server = await createServer({
