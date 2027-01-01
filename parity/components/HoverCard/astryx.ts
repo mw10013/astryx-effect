@@ -6,6 +6,8 @@ import { createElement } from "react";
 import type { Renderers } from "#parity/astryx.ts";
 import { loose } from "#parity/shared/astryx.ts";
 
+import { CUSTOM_SURFACE } from "./surface.ts";
+
 const PLACEMENT = {
   top: "above",
   bottom: "below",
@@ -33,12 +35,21 @@ const link = (label: string) => {
 
 export const renderers: Renderers = {
   HoverCard: ({
-    props: { trigger, content, side, align, hasHoverIndication, isLink },
+    props: {
+      trigger,
+      content,
+      side,
+      align,
+      hasHoverIndication,
+      isLink,
+      customSurface,
+    },
   }) =>
     createElement(
       loose(HoverCard),
       {
         content,
+        ...(customSurface === true && CUSTOM_SURFACE),
         ...(side !== undefined && { placement: PLACEMENT[side] }),
         ...(align !== undefined && { alignment: align }),
         ...(hasHoverIndication !== undefined && { hasHoverIndication }),

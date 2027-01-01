@@ -12,6 +12,7 @@ import { vstack, W } from "#parity/shared/cases.ts";
  */
 export interface HoverCardProps {
   readonly trigger: string;
+  readonly customSurface?: boolean | undefined;
   readonly content: string;
   readonly side?: "top" | "bottom" | "inline-start" | "inline-end" | undefined;
   readonly align?: "start" | "center" | "end" | undefined;
@@ -71,6 +72,12 @@ export const cases: readonly Case[] = [
     id: "hover-card-open",
     width: W,
     node: hoverCard(open({})),
+    state: OPEN,
+  },
+  {
+    id: "hover-card-custom-surface",
+    width: W,
+    node: hoverCard(open({ customSurface: true })),
     state: OPEN,
   },
   {

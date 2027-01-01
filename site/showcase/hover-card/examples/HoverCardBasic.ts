@@ -24,6 +24,8 @@ export const HoverCardBasic = Html.component({
       "The first program was published by ",
       HoverCard(h, {
         content: "Ada Lovelace, 1815–1852, mathematician and writer.",
+        className: "author-preview",
+        style: { width: "16rem" },
         props: { open: model.open },
         onEmit: {
           RequestedOpen: () => HoverCardBasicMessage.RequestedOpen(),

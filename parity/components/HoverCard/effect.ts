@@ -6,6 +6,7 @@ import { HoverCard } from "#astryx-effect/HoverCard.ts";
 import type { Renderers } from "#parity/effect.ts";
 
 import type { HoverCardProps } from "./cases.ts";
+import { CUSTOM_SURFACE } from "./surface.ts";
 
 const HoverCardCaseMessage = UiSchema.TaggedEnum({
   OpenChanged: { open: Schema.Boolean },
@@ -21,11 +22,12 @@ const HoverCardCase = Html.component({
   init: () => ({ open: false }),
   update: ($, { open }) => $.evolve({ open }),
   view: (h, model) => {
-    const { trigger, content, side, align, hasHoverIndication } = h.props
-      .hoverCard as HoverCardProps;
+    const { trigger, content, side, align, hasHoverIndication, customSurface } =
+      h.props.hoverCard as HoverCardProps;
     return HoverCard(h, {
       content,
       hasHoverIndication,
+      ...(customSurface === true && CUSTOM_SURFACE),
       props: {
         open: model.open,
         ...(side !== undefined && { side }),
