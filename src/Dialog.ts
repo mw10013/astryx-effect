@@ -9,8 +9,7 @@
  * `effect/ui/kit/AlertDialog` document it. With `topLayer: false` the dialog
  * draws in place, in Astryx's inline wrapper, with no backdrop.
  *
- * Left out: the entrance's direction from the trigger, so it rises from
- * below; the settled open of a dialog present on page load; the touch
+ * Left out: the settled open of a dialog present on page load; the touch
  * entrance hold and `ModalAnnounceProvider`; the corner variables a
  * full-bleed child reads.
  */
@@ -47,10 +46,13 @@ import {
 } from "@astryxdesign/core/theme/tokens.stylex";
 import { focusOutlineStyles } from "@astryxdesign/core/utils/focusOutline.stylex";
 import * as stylex from "@stylexjs/stylex";
+import * as Effect from "effect/Effect";
 import type * as Types from "effect/Types";
+import * as Component from "effect/ui/Component";
 import type * as Html from "effect/ui/html/Html";
 import * as KitAlertDialog from "effect/ui/kit/AlertDialog";
 import * as KitDialog from "effect/ui/kit/Dialog";
+import * as Mount from "effect/ui/Mount";
 import type * as View from "effect/ui/View";
 
 import { Button } from "./Button.ts";
@@ -84,6 +86,31 @@ export interface DialogPosition {
   readonly start?: number | string | undefined;
   readonly end?: number | string | undefined;
 }
+
+const AimEntrance = Mount.make("Dialog.AimEntrance", {}, (popup: HTMLElement) =>
+  Effect.sync(() => {
+    const doc = popup.ownerDocument;
+    const trigger = doc.querySelector(
+      `[aria-controls="${CSS.escape(popup.id)}"][aria-expanded="true"]`,
+    );
+    const view = doc.defaultView;
+    if (trigger && view) {
+      const rect = trigger.getBoundingClientRect();
+      const x = rect.left + rect.width / 2 - view.innerWidth / 2;
+      const y = rect.top + rect.height / 2 - view.innerHeight / 2;
+      const distance = Math.hypot(x, y) || 1;
+      popup.style.setProperty(
+        "--dialog-dir-x",
+        `${String(Math.round((16 * x) / distance))}px`,
+      );
+      popup.style.setProperty(
+        "--dialog-dir-y",
+        `${String(Math.round((16 * y) / distance))}px`,
+      );
+    }
+    return Component.noop;
+  }),
+);
 
 const enterDirectional = stylex.keyframes({
   from: {
@@ -375,6 +402,7 @@ const drawDialog = <M, R>(
           { ...sizing, ...position },
         ),
       )
+      .onMount(AimEntrance())
       .children(inner);
     return h.div(
       dialog

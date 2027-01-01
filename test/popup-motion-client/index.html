@@ -1,0 +1,27 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Popup motion</title>
+  </head>
+  <body>
+    <div id="mounted"></div>
+    <script type="module">
+      import "@astryxdesign/core/reset.css";
+      import "@astryxdesign/core/astryx.css";
+      import { DialogConfirm } from "../../site/showcase/dialog/examples/DialogConfirm.ts";
+      import { PopoverBasic } from "../../site/showcase/popover/examples/PopoverBasic.ts";
+      import { SideNavNested } from "../../site/showcase/side-nav/examples/SideNavNested.ts";
+      import { SideNavResizable } from "../../site/showcase/side-nav/examples/SideNavResizable.ts";
+      import { mount } from "../mount.ts";
+      mount(
+        {
+          dialog: DialogConfirm,
+          popover: PopoverBasic,
+          nested: SideNavNested,
+          rail: SideNavResizable,
+        }[location.search.slice(1)],
+      );
+    </script>
+  </body>
+</html>
