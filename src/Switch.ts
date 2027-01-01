@@ -6,9 +6,6 @@
  *
  * The behavior is the kit's, as `effect/ui/kit/Switch` and
  * `effect/ui/kit/Field` document it.
- *
- * Left out: the touch presentation (the lifted thumb that a finger drags, the
- * cross-fade, the 44 px hit area).
  */
 
 import {
@@ -46,6 +43,7 @@ import {
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { Spinner } from "./Spinner.ts";
 import { switchScope } from "./switchMarkers.stylex";
+import { SwitchTouch } from "./switchTouch.ts";
 import type { TooltipTrigger } from "./Tooltip.ts";
 
 export type SwitchSize = "sm" | "md";
@@ -58,6 +56,7 @@ const THUMB_SIZE = {
   md: { off: 16, on: 20 },
 } as const;
 
+const TOUCH = "@media (pointer: coarse)";
 const REDUCED = "@media (prefers-reduced-motion: reduce)";
 const FORCED = "@media (forced-colors: active)";
 const HOVER = "@media (hover: hover) and (forced-colors: none)";
@@ -124,8 +123,7 @@ const labelWrapperSizeStyles = stylex.create({
   md: { minHeight: 24 },
 });
 
-// Copied from Astryx 0.7.35 `Switch/Switch.tsx`, without the touch
-// presentation's layers.
+// Copied from Astryx 0.7.35 `Switch/Switch.tsx`.
 const styles = stylex.create({
   container: {
     display: "flex",
@@ -149,7 +147,40 @@ const styles = stylex.create({
     flexShrink: 0,
     isolation: "isolate",
   },
+  touchTarget: {
+    "::before": {
+      content: { default: null, [TOUCH]: '""' },
+      position: "absolute",
+      width: 44,
+      height: 44,
+      top: "50%",
+      left: "50%",
+      transform: "translate(-50%, -50%)",
+      pointerEvents: "var(--switch-target-events, auto)",
+    },
+  },
   track: {
+    position: "relative",
+    "::after": {
+      content: {
+        default: null,
+        "@media (pointer: coarse) and (forced-colors: none)": '""',
+      },
+      position: "absolute",
+      inset: 0,
+      borderRadius: "inherit",
+      backgroundColor: colorVars["--color-accent"],
+      backgroundImage: {
+        default: null,
+        [stylex.when.ancestor(":active", switchScope)]: pressedImage,
+      },
+      transitionProperty: "opacity",
+      transitionDuration: {
+        default: durationVars["--duration-fast"],
+        [REDUCED]: "0s",
+      },
+      pointerEvents: "none",
+    },
     display: "flex",
     alignItems: "center",
     containerType: "size",
@@ -188,6 +219,7 @@ const styles = stylex.create({
     },
   },
   trackOff: {
+    "::after": { opacity: "var(--switch-fade, 0)" },
     backgroundColor: {
       default: colorVars["--color-background-gray"],
       [FORCED]: "Canvas",
@@ -197,8 +229,10 @@ const styles = stylex.create({
     },
   },
   trackOn: {
+    "::after": { opacity: "var(--switch-fade, 1)" },
     backgroundColor: {
       default: colorVars["--color-accent"],
+      [TOUCH]: colorVars["--color-background-gray"],
       [FORCED]: "Highlight",
       [stylex.when.ancestor(":hover", switchScope)]: {
         [HOVER]: `color-mix(in srgb, ${colorVars["--color-accent"]}, ${colorVars["--color-tint-hover"]} 15%)`,
@@ -213,11 +247,13 @@ const styles = stylex.create({
     backgroundColor: colorVars["--color-background-gray"],
   },
   thumb: {
+    zIndex: 1,
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
     borderRadius: "50%",
-    transitionProperty: "transform, width, height",
+    transitionProperty:
+      "transform, translate, width, height, scale, box-shadow",
     transitionDuration: {
       default: `calc(${durationVars["--duration-fast"]} * ${reducedMotionTransform.factor})`,
       [REDUCED]: "0s",
@@ -362,6 +398,10 @@ export const Switch = <M>(h: Html.H<M>, props: SwitchProps<M>) => {
     },
     view: (field) => {
       const isDisabled = field.disabled;
+      const isInteractive =
+        !isDisabled &&
+        props.props.readOnly !== true &&
+        props.onToggle !== undefined;
       const help = disabledHelp(
         h,
         "switch",
@@ -393,6 +433,7 @@ export const Switch = <M>(h: Html.H<M>, props: SwitchProps<M>) => {
             ),
             [
               styles.track,
+              isInteractive && styles.touchTarget,
               trackSizeStyles[size],
               isOn ? styles.trackOn : styles.trackOff,
               isDisabled && styles.trackDisabled,
@@ -400,6 +441,7 @@ export const Switch = <M>(h: Html.H<M>, props: SwitchProps<M>) => {
             ],
           )
             .attr("aria-busy", isLoading ? "true" : undefined)
+            .attr("data-swipe-ignore", isInteractive ? "x" : undefined)
             .attr(
               "aria-describedby",
               [describedBy, help.descriptionId].filter(Boolean).join(" ") ||
@@ -413,10 +455,17 @@ export const Switch = <M>(h: Html.H<M>, props: SwitchProps<M>) => {
                   isOn ? thumbOnSizeStyles[size] : thumbOffSizeStyles[size],
                   isOn ? styles.thumbOn : styles.thumbOff,
                 ],
-              ).children(
-                isLoading &&
-                  Spinner(h, { size: "sm" }).attr("aria-hidden", "true"),
-              ),
+              )
+                .onMount(
+                  SwitchTouch({
+                    checked: isOn,
+                    interactive: isInteractive,
+                  }),
+                )
+                .children(
+                  isLoading &&
+                    Spinner(h, { size: "sm" }).attr("aria-hidden", "true"),
+                ),
             ),
       });
       const control = withStyleX(
