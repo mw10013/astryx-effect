@@ -119,6 +119,10 @@ export interface HoverCardLookProps<M, R = never> {
    * `auto` and `true` draw it, `false` leaves it out.
    */
   readonly hasHoverIndication?: "auto" | boolean | undefined;
+  /** Extra classes on the themed card surface. */
+  readonly className?: string | undefined;
+  /** Inline styles on the themed card surface. */
+  readonly style?: Html.Style | undefined;
   /** StyleX styles merged after the card surface's own. */
   readonly xstyle?: stylex.StyleXStyles | undefined;
 }
@@ -154,6 +158,7 @@ export const hoverCardSurface = <M, R = never>(
   previewCard: PreviewCardParts<M>,
   content: View.Content<M, R> | string,
   xstyle?: stylex.StyleXStyles,
+  surface: Pick<HoverCardLookProps<M, R>, "className" | "style"> = {},
 ): ElementOf<M, "div", R> | undefined =>
   previewCard
     .portal(elementOf(h, "div"))
@@ -172,13 +177,14 @@ export const hoverCardSurface = <M, R = never>(
               previewCard.popup(elementOf(h, "div")),
               "hover-card",
               {},
-            ),
+            ).class(surface.className),
             [
               styles.container,
               styles.viewportFit,
               POPOVER_ENTRANCE[previewCard.side],
               xstyle,
             ],
+            surface.style,
           ).children(
             withStyleX(elementOf(h, "div"), styles.content).children(content),
           ),
@@ -222,7 +228,13 @@ export const HoverCard = <M, R = never>(
               ]),
             }),
         }),
-        hoverCardSurface(h, previewCard, options.content, options.xstyle),
+        hoverCardSurface(
+          h,
+          previewCard,
+          options.content,
+          options.xstyle,
+          options,
+        ),
       ),
   });
 
@@ -266,13 +278,5 @@ export const HoverCardOmittedProps = {
   isDefaultOpen: {
     rule: "kit-owns-it",
     reason: "The caller's Model starts with `open` true.",
-  },
-  className: {
-    rule: "out-of-scope",
-    reason: "The card's surface takes `xstyle`.",
-  },
-  style: {
-    rule: "out-of-scope",
-    reason: "The card's surface takes `xstyle`.",
   },
 } satisfies OmittedProps;
