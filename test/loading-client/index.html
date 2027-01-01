@@ -47,6 +47,21 @@
           view: (h, { visible, uploading, locale }) =>
             h.div.children(
               ThumbnailStates(h),
+              h.div
+                .attr("id", "gallery")
+                .attr("style", "position: absolute; top: 10000px")
+                .children(
+                  Thumbnail(h, {
+                    src: "/hill.svg",
+                    alt: "Hill",
+                    htmlLoading: "lazy",
+                  }),
+                  Thumbnail(h, {
+                    src: "/broken.svg",
+                    alt: "Broken",
+                    htmlLoading: "lazy",
+                  }),
+                ),
               InternationalizationProvider(h, {
                 key: "upload",
                 locale,
