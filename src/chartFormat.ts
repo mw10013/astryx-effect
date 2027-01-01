@@ -13,9 +13,9 @@
  * `timeZone` reads in the host's time zone, so a time of day can differ
  * between the server and the browser: set `timeZone` when both render it.
  *
- * Text is English and dates Gregorian, Astryx's defaults without a provider.
+ * Text is English. Dates use the provider’s calendar, Gregorian by default.
  * Left out: a custom format function, which data cannot carry, and the
- * calendar and locale Astryx's provider passes.
+ * locale Astryx's provider passes.
  */
 
 import * as Match from "effect/Match";
@@ -330,9 +330,10 @@ const formatPresent = (
 export const formatValueText = (
   value: Value | null | undefined,
   format: ValueFormat | undefined,
+  calendar = "gregory",
 ): string =>
   value === null || value === undefined
     ? NO_DATA
     : format === undefined
       ? String(value)
-      : formatPresent(value, format, "gregory");
+      : formatPresent(value, format, calendar);

@@ -145,7 +145,7 @@ export const axisTicks = (
   const plan = layout.labelPlans.get(props);
   const band = horizontal ? (x._tag === "band" ? x : undefined) : layout.yBand;
   const categories = band?.domain.map((value): ChartTick => {
-    const full = formatValueText(value, props.formatTick);
+    const full = formatValueText(value, props.formatTick, layout.calendar);
     const text = truncateTick(full, props);
     return {
       key: value,
@@ -170,7 +170,7 @@ export const axisTicks = (
     scale.ticks(count).map((value) => ({
       key: String(value),
       offset: scale.at(value),
-      lines: [tickText(value, props)],
+      lines: [tickText(value, props, layout.calendar)],
     }));
   const fit =
     ticks.length <= 1

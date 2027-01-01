@@ -6,6 +6,7 @@ import {
   shortDate,
 } from "astryx-effect/chartFormat.ts";
 import { bar, line } from "astryx-effect/chartMarks.ts";
+import { InternationalizationProvider } from "astryx-effect/InternationalizationProvider.ts";
 import type * as Html from "effect/ui/html/Html";
 
 const SALES = [
@@ -18,25 +19,30 @@ const SALES = [
 ];
 
 export const ChartLegendFormats = <M>(h: Html.H<M>) =>
-  Chart(h, {
-    props: {
-      data: SALES,
-      xKey: "date",
-      series: [
-        bar("online", { stack: "sales", formatValue: currency() }),
-        bar("stores", { stack: "sales", formatValue: currency() }),
-        line("target", { label: "Target", formatValue: compactNumber }),
-      ],
-      height: 260,
-      grid: {},
-      axes: [
-        { position: "bottom", formatTick: monthYear },
-        { position: "left", formatTick: currency() },
-      ],
-      formatXValue: shortDate,
-      legend: { position: "top", alignment: "end" },
-      title: "Sales by channel",
-      subtitle: "Month-end totals against target, first half of 2024",
-      tooltip: true,
-    },
+  InternationalizationProvider(h, {
+    locale: "en",
+    calendar: "persian",
+    view: (h) =>
+      Chart(h, {
+        props: {
+          data: SALES,
+          xKey: "date",
+          series: [
+            bar("online", { stack: "sales", formatValue: currency() }),
+            bar("stores", { stack: "sales", formatValue: currency() }),
+            line("target", { label: "Target", formatValue: compactNumber }),
+          ],
+          height: 260,
+          grid: {},
+          axes: [
+            { position: "bottom", formatTick: monthYear },
+            { position: "left", formatTick: currency() },
+          ],
+          formatXValue: shortDate,
+          legend: { position: "top", alignment: "end" },
+          title: "Sales by channel",
+          subtitle: "Month-end totals against target, first half of 2024",
+          tooltip: true,
+        },
+      }),
   });

@@ -44,6 +44,20 @@ export const DateRangeInputStates = Html.component({
         },
       }),
       DateRangeInput(h, {
+        key: "persian",
+        label: "Persian dates",
+        props: {
+          calendar: "persian",
+          value: model.range,
+          today: TODAY,
+          months: 1,
+        },
+        onEmit: {
+          Picked: ({ range }) =>
+            DateRangeInputStatesMessage.PickedRange({ range }),
+        },
+      }),
+      DateRangeInput(h, {
         key: "loading",
         label: "Saving",
         isLoading: true,

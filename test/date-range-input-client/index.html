@@ -14,6 +14,7 @@
       import * as UiSchema from "effect/ui/UiSchema";
 
       import { DateRangeInput } from "../../src/DateRangeInput.ts";
+      import { InternationalizationProvider } from "../../src/InternationalizationProvider.ts";
       import { mount } from "../mount.ts";
 
       const day = (iso) => DateTime.makeUnsafe(`${iso}T00:00:00Z`);
@@ -49,13 +50,37 @@
           range:
             weekdaysOnly || boundedMax
               ? null
-              : { start: day("2025-08-05"), end: day("2025-08-07") },
+              : query.has("persian")
+                ? { start: day("2025-08-25"), end: day("2025-08-26") }
+                : { start: day("2025-08-05"), end: day("2025-08-07") },
         }),
         update: {
           PickedRange: ($, { range }) => $.evolve({ range: () => range }),
         },
         view: (h, model) =>
           h.div.children(
+            query.has("scoped") &&
+              InternationalizationProvider(h, {
+                locale: "en",
+                calendar: "persian",
+                view: (h) =>
+                  h.div.children(
+                    DateRangeInput(h, {
+                      key: "inherited",
+                      label: "Inherited",
+                      props: { value: model.range, today: day("2025-06-20") },
+                    }),
+                    DateRangeInput(h, {
+                      key: "override",
+                      label: "Override",
+                      props: {
+                        value: model.range,
+                        today: day("2025-06-20"),
+                        calendar: "gregory",
+                      },
+                    }),
+                  ),
+              }),
             DateRangeInput(h, {
               label: "Trip dates",
               width: 280,
@@ -72,9 +97,16 @@
                   ],
               ...(weekdaysOnly && { dateConstraints: [isWeekday] }),
               props: {
+                ...(query.has("persian") && { calendar: "persian", months: 1 }),
                 value: query.has("zoned") ? ZONED : model.range,
                 readOnly: query.has("readonly"),
-                today: day(weekdaysOnly ? "2025-05-20" : "2025-06-20"),
+                today: day(
+                  query.has("persian")
+                    ? "2025-03-01"
+                    : weekdaysOnly
+                      ? "2025-05-20"
+                      : "2025-06-20",
+                ),
                 ...(weekdaysOnly && { min: day("2025-06-01") }),
                 ...(boundedMax && {
                   min: day("2025-06-01"),

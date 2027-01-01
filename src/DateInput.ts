@@ -146,7 +146,7 @@ const DateInputMessage = UiSchema.TaggedEnum({
 const Input = Html.ref("AstryxDateInput.input", "input");
 
 /** Clamps today, since the kit focuses no day in a grid with none in range. */
-export const monthOf = ({
+export const openingDay = ({
   value,
   today,
   min,
@@ -155,8 +155,11 @@ export const monthOf = ({
   const day = DateTime.removeTime;
   const from = DateTime.max(day(today), day(min ?? today));
   const clamped = DateTime.min(from, day(max ?? from));
-  return DateTime.startOf(value === null ? clamped : day(value), "month");
+  return value === null ? clamped : day(value);
 };
+
+export const monthOf = (props: DateInputProps) =>
+  DateTime.startOf(openingDay(props), "month");
 
 export const HeldDateInput = Html.component({
   name: "AstryxDateInput",

@@ -170,7 +170,7 @@ export const tooltipRows = (
         label: key,
         color,
         tag: mark._tag,
-        text: formatValueText(row[key], mark.formatValue),
+        text: formatValueText(row[key], mark.formatValue, plot.calendar),
       }));
     return [
       {
@@ -178,7 +178,7 @@ export const tooltipRows = (
         label: mark.label ?? mark.key,
         color,
         tag: mark._tag,
-        text: formatValueText(row[mark.key], mark.formatValue),
+        text: formatValueText(row[mark.key], mark.formatValue, plot.calendar),
       },
     ];
   });
@@ -454,14 +454,14 @@ const cardContent = (
     const raw = row[series.mark.key];
     const value = typeof raw === "number" && Number.isFinite(raw) ? raw : 0;
     return {
-      heading: `${formatValueText(row[series.mark.yKey], undefined)}, ${formatValueText(row[input.xKey], input.formatXValue)}`,
+      heading: `${formatValueText(row[series.mark.yKey], undefined)}, ${formatValueText(row[input.xKey], input.formatXValue, plot.calendar)}`,
       rows: [
         {
           key: series.mark.key,
           label: series.mark.label ?? series.mark.key,
           color: series.color,
           tag: series.mark._tag,
-          text: formatValueText(value, series.mark.formatValue),
+          text: formatValueText(value, series.mark.formatValue, plot.calendar),
         },
       ],
       isLabelled: true,
@@ -473,7 +473,11 @@ const cardContent = (
       : Number.isFinite(anchorX(plot, target));
   if (row === undefined || !isDrawnPoint) return undefined;
   return {
-    heading: formatValueText(row[input.xKey], input.formatXValue),
+    heading: formatValueText(
+      row[input.xKey],
+      input.formatXValue,
+      plot.calendar,
+    ),
     rows: tooltipRows(plot, row, target, shown),
     isLabelled:
       labels.filter(isPrimarySeries).length > 1 ||

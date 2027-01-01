@@ -124,6 +124,7 @@ export type ChartMarginInput = typeof ChartMarginInput.Type;
 export const ChartDomain = Schema.Tuple([Schema.Number, Schema.Number]);
 
 export interface LayoutInput {
+  readonly calendar?: string | undefined;
   readonly data: readonly ChartRow[];
   readonly xKey: string;
   readonly series: readonly Mark[];
@@ -337,6 +338,7 @@ export const isPrimarySeries = (
 ): series is PrimarySeriesLayout => isPrimaryMark(series.mark);
 
 export interface Layout {
+  readonly calendar: string;
   /** The chart's measured width, or `null` before the mount reports it. */
   readonly width: number | null;
   /** The chart's height in pixels: `height`, or 0 when it is not finite. */
@@ -918,8 +920,11 @@ export const truncateTick = (text: string, axis: ChartAxisProps) => {
   return cut === text ? text : `${cut}…`;
 };
 
-export const tickText = (value: number | string, axis: ChartAxisProps) =>
-  truncateTick(formatValueText(value, axis.formatTick), axis);
+export const tickText = (
+  value: number | string,
+  axis: ChartAxisProps,
+  calendar?: string,
+) => truncateTick(formatValueText(value, axis.formatTick, calendar), axis);
 
 const alignedAxisOf = (
   input: LayoutInput,
@@ -1037,7 +1042,7 @@ export const layout = (
       if (position === "left" || position === "right") continue;
       const plan = planCategoryLabels({
         labels: x.domain.map((value) => ({
-          text: tickText(value, axis),
+          text: tickText(value, axis, input.calendar),
           offset: (x.at(value) ?? 0) + x.bandwidth / 2,
         })),
         length: plotWidth,
@@ -1394,6 +1399,7 @@ export const layout = (
     y,
     ...(yBand === undefined ? {} : { yBand }),
     labelMetrics: metrics,
+    calendar: input.calendar ?? "gregory",
     labelPlans,
     alignedAxis,
     series: laidOut.map((entry) =>

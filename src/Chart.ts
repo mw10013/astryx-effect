@@ -92,7 +92,7 @@ import {
   sharedOmissions,
   withStyleX,
 } from "./internal.ts";
-import { LOCALE } from "./locale.ts";
+import { calendarOf, LOCALE } from "./locale.ts";
 import { scoped, scopeReads } from "./scope.ts";
 import { Text } from "./Text.ts";
 import { cutTextDirection } from "./textDirection.ts";
@@ -245,6 +245,7 @@ const isShown = (text: string | undefined): text is string =>
 const layoutOf = (
   props: ChartProps,
   measured: Schema.Struct.Type<typeof Measured>,
+  calendar: string,
 ) => {
   const { legend } = props;
   const isLegendAtStart =
@@ -252,6 +253,7 @@ const layoutOf = (
   return layout(
     {
       ...props,
+      calendar,
       alignsLabelsWithHeading: isShown(props.title) && !isLegendAtStart,
     },
     measured.width,
@@ -261,8 +263,12 @@ const layoutOf = (
 
 type ChartMeasurement = Schema.Struct.Type<typeof Measured>;
 
-const geometryOf = (props: ChartProps, measurement: ChartMeasurement) => {
-  const plot = layoutOf(props, measurement);
+const geometryOf = (
+  props: ChartProps,
+  measurement: ChartMeasurement,
+  calendar: string,
+) => {
+  const plot = layoutOf(props, measurement, calendar);
   const dots = eligibleDots(plot);
   const columns = hoverColumns(plot);
   const cells = chartCells(plot);
@@ -310,6 +316,7 @@ const geometryFields = [
 const GeometryInputs = Schema.Struct({
   ...Struct.pick(ChartProps.fields, geometryFields),
   ...Measured,
+  calendar: Schema.String,
   tooltipSeries: ChartTooltipProps.fields.series,
   hasTitle: Schema.Boolean,
   hasStartLegend: Schema.Boolean,
@@ -327,8 +334,10 @@ export const chartGeometry = (
   cacheKey: object,
   props: ChartProps,
   measurement: ChartMeasurement,
+  calendar = "gregory",
 ) => {
   const inputs = {
+    calendar,
     ...Struct.pick(props, geometryFields),
     tooltipSeries:
       typeof props.tooltip === "object" ? props.tooltip.series : undefined,
@@ -356,7 +365,7 @@ export const chartGeometry = (
     }
     return known.geometry;
   }
-  const geometry = geometryOf(props, measurement);
+  const geometry = geometryOf(props, measurement, calendar);
   geometryCache.set(cacheKey, { inputs, geometry });
   return geometry;
 };
@@ -645,6 +654,7 @@ const accessibleLabel = (props: ChartProps) => {
  * formats, while it holds at most `MAX_TABLE_POINTS` values.
  */
 const dataTable = <M>(h: Html.H<M>, props: ChartProps, label: string) => {
+  const calendar = calendarOf(h);
   const formats = new Map<string, ValueFormat | undefined>();
   for (const mark of props.series.filter(isPrimaryMark))
     for (const key of primaryDataKeys(mark))
@@ -673,9 +683,13 @@ const dataTable = <M>(h: Html.H<M>, props: ChartProps, label: string) => {
           h.tr.children(
             h.th
               .attr("scope", "row")
-              .children(formatValueText(row[xKey], props.formatXValue)),
+              .children(
+                formatValueText(row[xKey], props.formatXValue, calendar),
+              ),
             ...keys.map((key) =>
-              h.td.children(formatValueText(row[key], formats.get(key))),
+              h.td.children(
+                formatValueText(row[key], formats.get(key), calendar),
+              ),
             ),
           ),
         ),
@@ -1195,7 +1209,12 @@ export function makeChart(name: string, renderTooltip?: ChartTooltipRender) {
           ...activeChange($.model.active, null),
         ),
       PressedKey: ($, { key }) => {
-        const geometry = chartGeometry($.model.geometryKey, $.props, $.model);
+        const geometry = chartGeometry(
+          $.model.geometryKey,
+          $.props,
+          $.model,
+          $.reads.scope?.calendar,
+        );
         const { plot, keyboard: targets } = geometry;
         const active = currentActive(geometry, $.model.active);
         if (key === "Escape")
@@ -1238,7 +1257,12 @@ export function makeChart(name: string, renderTooltip?: ChartTooltipRender) {
     view: (own, model) => {
       const h = scoped(own);
       const { props } = h;
-      const geometry = chartGeometry(model.geometryKey, props, model);
+      const geometry = chartGeometry(
+        model.geometryKey,
+        props,
+        model,
+        calendarOf(h),
+      );
       const { plot, dots, columns, cellHits, keyboard: targets } = geometry;
       const axes = props.axes ?? [];
       const wantsTooltip =

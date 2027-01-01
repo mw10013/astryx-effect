@@ -100,7 +100,7 @@ export const showcase: ShowcasePage = {
       id: "legend-formats",
       title: "Legend, title and formats",
       description:
-        "`legend` lists each series on any side, and `title` and `subtitle` head the chart and name its image. `formatTick`, `formatXValue` and a mark's `formatValue` take a format from `chartFormat.ts`, such as `currency()` or `shortDate`. A visually hidden table carries the data for screen readers, up to 100 values.",
+        "`legend` lists each series on any side, and `title` and `subtitle` head the chart and name its image. `formatTick`, `formatXValue` and a mark's `formatValue` take a format from `chartFormat.ts`, such as `currency()` or `shortDate`. The dates here follow the provider’s Persian calendar. A visually hidden table carries the data for screen readers, up to 100 values.",
       file: "ChartLegendFormats",
     },
     {

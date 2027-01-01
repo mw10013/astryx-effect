@@ -16,8 +16,7 @@
  * The calendar glyph is drawn inside the button, where Astryx draws a second
  * button out of the tab order.
  *
- * Left out: the popover's hidden close button; calendar systems other than
- * Gregorian; `statusVariant:
+ * Left out: the popover's hidden close button; `statusVariant:
  * 'tooltip'`, which hides the status message behind hover and focus; use
  * `attached` or `detached` (#146).
  */
@@ -54,7 +53,7 @@ import {
   unavailableDays,
 } from "./Calendar.ts";
 import { clearButton } from "./clearButton.ts";
-import { monthOf } from "./DateInput.ts";
+import { openingDay } from "./DateInput.ts";
 import { dateMessagesOf } from "./dateMessages.ts";
 import {
   attachedStatusIcon,
@@ -73,7 +72,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { layerViewportInset } from "./layerViewportInset.stylex.ts";
-import { localeIn, localeOf } from "./locale.ts";
+import { calendarOf, localeIn, localeOf } from "./locale.ts";
 import {
   POPOVER_ENTRANCE,
   popoverPositionerStyles,
@@ -228,7 +227,6 @@ const Range = Schema.Struct({
 const {
   month: _month,
   locale: _locale,
-  calendar: _calendar,
   unavailable: _unavailable,
   ...calendarFields
 } = KitRangeCalendar.RangeCalendarProps.fields;
@@ -252,8 +250,8 @@ const DateRangeInputMessage = UiSchema.TaggedEnum({
 
 const Trigger = Html.ref("AstryxDateRangeInput.trigger", "button");
 
-const openingMonth = (props: DateRangeInputProps) =>
-  monthOf({ ...props, value: props.value?.start ?? null });
+const openingDate = (props: DateRangeInputProps) =>
+  openingDay({ ...props, value: props.value?.start ?? null });
 
 const HeldDateRangeInput = Html.component({
   name: "AstryxDateRangeInput",
@@ -281,7 +279,7 @@ const HeldDateRangeInput = Html.component({
 }).make({
   init: ({ props }) => ({
     open: false,
-    month: openingMonth(props),
+    month: openingDate(props),
     opens: 0,
     picked: null,
   }),
@@ -301,7 +299,7 @@ const HeldDateRangeInput = Html.component({
     RequestedOpenDateRangeInput: ($) => {
       const next = $.evolve({
         open: true,
-        month: openingMonth($.props),
+        month: openingDate($.props),
         opens: $.model.opens + 1,
       });
       return $.props.tracksPresentation
@@ -352,7 +350,9 @@ const HeldDateRangeInput = Html.component({
             key: useSheet ? String(model.opens) : undefined,
             props: {
               ...shown,
-              firstDayOfWeek: props.firstDayOfWeek ?? 0,
+              firstDayOfWeek:
+                props.firstDayOfWeek ??
+                (props.calendar === "persian" ? undefined : 0),
               locale: localeIn(p.reads.scope),
               unavailable: unavailableDays(shown, dateConstraints),
             },
@@ -493,11 +493,12 @@ export const DateRangeInputOmittedProps = {
   weekStartsOn: {
     rule: "kit-owns-it",
     reason:
-      "The kit's `props.firstDayOfWeek`, Sunday unless it says otherwise.",
+      "The kit's `props.firstDayOfWeek`, Sunday for Gregorian and the locale default for Persian.",
   },
   calendar: {
-    rule: "out-of-scope",
-    reason: "The port draws Gregorian months only.",
+    rule: "kit-owns-it",
+    reason:
+      "The kit supports Gregorian and Persian months through `props.calendar`.",
   },
   containerClassName: {
     rule: "kit-owns-it",
@@ -522,14 +523,20 @@ const formatRange = (
   range: { readonly start: DateTime.DateTime; readonly end: DateTime.DateTime },
   today: DateTime.DateTime,
   locale: string,
+  calendar: string,
 ) => {
   const start = DateTime.removeTime(range.start);
   const end = DateTime.removeTime(range.end);
+  const year = new Intl.DateTimeFormat(locale, {
+    calendar,
+    year: "numeric",
+    timeZone: "UTC",
+  });
   const years = [start, end, today].map((date) =>
-    DateTime.getPart(date, "year"),
+    DateTime.formatIntl(date, year),
   );
   const format = new Intl.DateTimeFormat(locale, {
-    calendar: "gregory",
+    calendar,
     month: "short",
     day: "numeric",
     year: new Set(years).size === 1 ? undefined : "numeric",
@@ -556,19 +563,22 @@ const dateRangeInput = <M>(
 ) => {
   const size = options.size ?? "md";
   const { invalid, ...props } = options.props;
+  const system =
+    props.calendar ?? (calendarOf(h) === "persian" ? "persian" : "gregory");
   const isLoading = options.isLoading === true;
   const disabled = props.disabled === true || isLoading;
   const placeholder = options.placeholder ?? dateMessagesOf(h).rangePlaceholder;
   const text =
     props.value === null
       ? ""
-      : formatRange(props.value, props.today, localeOf(h));
+      : formatRange(props.value, props.today, localeOf(h), system);
   const picked = (range: typeof Range.Type) =>
     options.onEmit?.Picked(DateRangeInputEvents.Picked({ range }));
   return HeldDateRangeInput(h, {
     key: options.key,
     props: {
       ...props,
+      calendar: system,
       dateConstraints: options.dateConstraints,
       months: props.months ?? (useSheet ? 1 : 2),
       sheet: useSheet,
@@ -600,6 +610,7 @@ const dateRangeInput = <M>(
             RangeAnnouncement(h, {
               open: field.open,
               anchor: field.calendar.anchor,
+              calendar: system,
             }),
             withStyleX(elementOf(h, "div"), styles.popoverLayout).children(
               presets.length > 0 &&
@@ -724,7 +735,11 @@ const dateRangeInput = <M>(
                   Spinner(h, { size: "sm" }).attr("aria-hidden", "true"),
                 attachedStatusIcon(h, status, isAttached),
               ),
-            RangeAnnouncement(h, { value: props.value, picked: field.picked }),
+            RangeAnnouncement(h, {
+              calendar: system,
+              value: props.value,
+              picked: field.picked,
+            }),
             field.sheet === undefined
               ? field.portal(elementOf(h, "div"))?.children(
                   field
