@@ -179,14 +179,16 @@ Numbers are pixels and strings are CSS lengths. As in a `Theme`, content is draw
 
 ## Testing an app's view
 
-`HtmlScene.make` fails on a mount the test never names, and many ports put one on their elements. Import the mount from the port's file and name it. `mounted` ends it and matches on the definition alone; `expectMount` leaves it running and matches its args too. When several elements have the same mount, pass a locator first:
+`HtmlScene.make` fails on a mount the test never names, and many ports put one on their elements. Import the mount from the port's file and acknowledge it with `expectMount`, which matches its name and args:
 
 ```ts
 import { TouchPress } from "astryx-effect/Button.ts";
 import { AimEntrance } from "astryx-effect/Dialog.ts";
 
-scene.mounted(AimEntrance).expectMount(TouchPress());
+scene.expectMount(AimEntrance()).expectMount(TouchPress());
 ```
+
+When several elements have the same mount, pass a locator for one of them first: `expectMount(locator, TouchPress())`.
 
 ## Commands
 
