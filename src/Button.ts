@@ -104,7 +104,8 @@ const PRESSED = ':is([aria-pressed="true"],[data-active])';
 const TOUCH_PRESS = '[data-astryx-press="on"]';
 const DISABLED = ':is(:disabled,[aria-disabled="true"])';
 
-const TouchPress = makePressFeedback(
+/** On every `Button`, so a Scene of a page with one names it in `expectMount`. */
+export const TouchPress = makePressFeedback(
   "AstryxButton.TouchPress",
   (content, button, event) => {
     const { clientX: x, clientY: y } = event;

@@ -57,13 +57,17 @@ export const StreamingText = Html.component({
     isStreaming: Schema.Boolean,
     speed: Schema.optional(Schema.Literals(["natural", "fast", "instant"])),
   }),
-  model: Schema.Struct({ length: Schema.Number, isReduced: Schema.Boolean }),
+  model: Schema.Struct({
+    length: Schema.Number,
+    /** Null until the media query answers, or a frame passes without it. */
+    isReduced: Schema.NullOr(Schema.Boolean),
+  }),
   message: StreamingTextMessage,
   restore: false,
 }).make({
   init: ({ props }) => ({
     length: props.isStreaming ? 0 : props.text.length,
-    isReduced: false,
+    isReduced: null,
   }),
   onPropsChange: ({ text, isStreaming }) =>
     isStreaming && text !== ""
@@ -71,14 +75,16 @@ export const StreamingText = Html.component({
       : StreamingTextMessage.ReplacedText({ length: text.length }),
   update: {
     PassedFrame: ($, { delta }) =>
-      $.evolve({
-        length: Math.min(
-          $.model.length +
-            Math.min(delta, MAX_FRAME_MS) *
-              CHARACTERS_PER_MS[$.props.speed ?? "natural"],
-          $.props.text.length,
-        ),
-      }),
+      $.model.isReduced === null
+        ? $.evolve({ isReduced: false })
+        : $.evolve({
+            length: Math.min(
+              $.model.length +
+                Math.min(delta, MAX_FRAME_MS) *
+                  CHARACTERS_PER_MS[$.props.speed ?? "natural"],
+              $.props.text.length,
+            ),
+          }),
     ChangedReducedMotion: ($, { isReduced }) => $.evolve({ isReduced }),
     ReplacedText: ($, { length }) => $.evolve({ length }),
   },

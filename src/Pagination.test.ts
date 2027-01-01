@@ -7,6 +7,7 @@ import * as HtmlScene from "effect/ui/html/testing/HtmlScene";
 import * as Locator from "effect/ui/testing/Locator";
 import * as UiSchema from "effect/ui/UiSchema";
 
+import { TouchPress } from "./Button.ts";
 import {
   generatePageRange,
   Pagination,
@@ -41,33 +42,53 @@ const paged = (
 const button = (name: string) => HtmlLocator.role("button", { name });
 const shown = HtmlLocator.role("status");
 
+const open = (...args: Parameters<typeof paged>) =>
+  Effect.map(HtmlScene.make(paged(...args), {}), (scene) => {
+    const acknowledge = () => {
+      for (const { children = [] } of scene.all(Locator.tag("button"))) {
+        const content = new Set(children.filter(({ tag }) => tag === "span"));
+        scene.expectMount(
+          Locator.make("button content", (root) =>
+            Locator.elements(root).filter((node) => content.has(node)),
+          ),
+          TouchPress(),
+        );
+      }
+      return scene;
+    };
+    acknowledge();
+    return {
+      scene,
+      press: (name: string) => {
+        scene.click(button(name));
+        return acknowledge();
+      },
+    };
+  });
+
 describe("Pagination", () => {
   it.effect("steps a cursor with no total, as saas' directory pages do", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(
-        paged(1, { hasMore: true, variant: "none", label: "Users pages" }),
-        {},
-      );
-      s.expect(HtmlLocator.role("navigation", { name: "Users pages" }))
+      const { scene, press } = yield* open(1, {
+        hasMore: true,
+        variant: "none",
+        label: "Users pages",
+      });
+      scene
+        .expect(HtmlLocator.role("navigation", { name: "Users pages" }))
         .toExist()
         .expect(button("Go to previous page"))
-        .toHaveAttribute("aria-disabled", "true")
-        .click(button("Go to next page"))
-        .expect(shown)
-        .toHaveText("Showing page 2")
-        .click(button("Go to previous page"))
-        .expect(shown)
-        .toHaveText("Showing page 1");
+        .toHaveAttribute("aria-disabled", "true");
+      press("Go to next page").expect(shown).toHaveText("Showing page 2");
+      press("Go to previous page").expect(shown).toHaveText("Showing page 1");
     }),
   );
 
   it.effect("stops at the last page of a cursor that has no more", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(
-        paged(3, { hasMore: false, variant: "none" }),
-        {},
-      );
-      s.expect(button("Go to next page"))
+      const { scene } = yield* open(3, { hasMore: false, variant: "none" });
+      scene
+        .expect(button("Go to next page"))
         .toHaveAttribute("aria-disabled", "true")
         .expect(button("Go to previous page"))
         .toBeDisabled(false);
@@ -76,12 +97,13 @@ describe("Pagination", () => {
 
   it.effect("goes to the page pressed and marks it current", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(paged(1, { totalPages: 10 }), {});
-      s.expect(button("Go to page 1"))
+      const { scene, press } = yield* open(1, { totalPages: 10 });
+      scene
+        .expect(button("Go to page 1"))
         .toHaveAttribute("aria-current", "page")
         .expect(button("Go to page 4"))
-        .toHaveAttribute("aria-current", false)
-        .click(button("Go to page 4"))
+        .toHaveAttribute("aria-current", false);
+      press("Go to page 4")
         .expect(shown)
         .toHaveText("Showing page 4")
         .expect(button("Go to page 4"))
@@ -93,16 +115,14 @@ describe("Pagination", () => {
 
   it.effect("moves by step, stopping at the last page", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(
-        paged(14, { totalPages: 20, step: 5, variant: "compact" }),
-        {},
-      );
-      s.expect(Locator.text("Page 14 of 20"))
-        .toExist()
-        .click(button("Go forward 5 pages"))
-        .expect(shown)
-        .toHaveText("Showing page 19")
-        .click(button("Go forward 5 pages"))
+      const { scene, press } = yield* open(14, {
+        totalPages: 20,
+        step: 5,
+        variant: "compact",
+      });
+      scene.expect(Locator.text("Page 14 of 20")).toExist();
+      press("Go forward 5 pages").expect(shown).toHaveText("Showing page 19");
+      press("Go forward 5 pages")
         .expect(shown)
         .toHaveText("Showing page 20")
         .expect(button("Go forward 5 pages"))
@@ -112,26 +132,25 @@ describe("Pagination", () => {
 
   it.effect("jumps to the ends with first and last in compact", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(
-        paged(5, { totalPages: 12, variant: "compact", hasFirstLast: true }),
-        {},
-      );
-      s.click(button("Go to last page"))
-        .expect(shown)
-        .toHaveText("Showing page 12")
-        .click(button("Go to first page"))
-        .expect(shown)
-        .toHaveText("Showing page 1");
+      const { press } = yield* open(5, {
+        totalPages: 12,
+        variant: "compact",
+        hasFirstLast: true,
+      });
+      press("Go to last page").expect(shown).toHaveText("Showing page 12");
+      press("Go to first page").expect(shown).toHaveText("Showing page 1");
     }),
   );
 
   it.effect("counts the items on the page from totalItems", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(
-        paged(2, { totalItems: 1250, pageSize: 1000, variant: "count" }),
-        {},
-      );
-      s.expect(Locator.text("1,001–1,250 of 1,250"))
+      const { scene } = yield* open(2, {
+        totalItems: 1250,
+        pageSize: 1000,
+        variant: "count",
+      });
+      scene
+        .expect(Locator.text("1,001–1,250 of 1,250"))
         .toExist()
         .expect(button("Go to next page"))
         .toHaveAttribute("aria-disabled", "true");
@@ -140,11 +159,9 @@ describe("Pagination", () => {
 
   it.effect("disables every control when isDisabled", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(
-        paged(2, { totalPages: 3, isDisabled: true }),
-        {},
-      );
-      s.expect(button("Go to previous page"))
+      const { scene } = yield* open(2, { totalPages: 3, isDisabled: true });
+      scene
+        .expect(button("Go to previous page"))
         .toHaveAttribute("aria-disabled", "true")
         .expect(button("Go to page 3"))
         .toBeDisabled()

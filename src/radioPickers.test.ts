@@ -6,6 +6,7 @@ import * as HtmlLocator from "effect/ui/html/testing/HtmlLocator";
 import * as HtmlScene from "effect/ui/html/testing/HtmlScene";
 import * as UiSchema from "effect/ui/UiSchema";
 
+import { ChoicePress } from "./choiceTouch.ts";
 import { showHint } from "./keyboardHint.ts";
 import { makeRadioList } from "./RadioList.ts";
 import { makeSegmentedControl } from "./SegmentedControl.ts";
@@ -57,6 +58,7 @@ describe("makeRadioList and makeSegmentedControl", () => {
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(Picker, {});
       s.expectMount(showHint())
+        .expectMount(ChoicePress())
         .childEmit(IntervalControl.RadioGroup, "interval", {
           _tag: "Picked",
           value: "year",
