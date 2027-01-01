@@ -133,11 +133,13 @@ describe("focus in a browser", () => {
   it("moves to the first problem, then to the next step, and back keeps the draft", async () => {
     const page = await newPage();
     await page.goto("/");
-    const title = page.getByRole("textbox", { name: "Book title" });
+    const title = page.getByRole("textbox", { name: /^Book title/u });
     await title.fill("");
-    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
     await title.and(page.locator(":focus")).waitFor();
-    await page.getByRole("heading", { name: "Book details" }).waitFor();
+    await page
+      .getByRole("heading", { name: "Book details", exact: true })
+      .waitFor();
     await page
       .getByText("Enter the title as it should appear in the store.", {
         exact: true,
