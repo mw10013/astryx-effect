@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 
 import { clientPages } from "./browser.ts";
+import { touchOf } from "./touch.ts";
 
 const newPage = clientPages("app-shell");
 
@@ -154,4 +155,22 @@ it("removes the phone navigation toggle while both default regions are hidden", 
   await focus.click();
   await toggle.click();
   await page.getByRole("dialog", { name: "Navigation" }).waitFor();
+}, 60_000);
+
+it("dismisses the RTL end panel toward the left edge", async () => {
+  const page = await newPage({
+    hasTouch: true,
+    viewport: { width: 520, height: 700 },
+    reducedMotion: "reduce",
+  });
+  await page.goto("/");
+  await page.evaluate(() => {
+    document.documentElement.dir = "rtl";
+  });
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  const panel = page.getByRole("dialog");
+  await panel.waitFor();
+  const touch = await touchOf(page);
+  await touch.drag([280, 300], [10, 300]);
+  await panel.waitFor({ state: "hidden" });
 }, 60_000);

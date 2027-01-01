@@ -17,6 +17,7 @@
 
       import { CheckboxInput } from "../../src/CheckboxInput.ts";
       import { Field } from "../../src/Field.ts";
+      import { FieldStatus } from "../../src/FieldStatus.ts";
       import { InputGroup } from "../../src/InputGroup.ts";
       import { MultiSelector } from "../../src/MultiSelector.ts";
       import { NumberInput } from "../../src/NumberInput.ts";
@@ -89,6 +90,14 @@
                 }),
               )
             : h.div.children(
+                h.div.attr("dir", "rtl").children(
+                  FieldStatus(h, { type: "error", message: "12:30!" }),
+                  FieldStatus(h, {
+                    type: "warning",
+                    variant: "detached",
+                    message: "موعد 12:30!",
+                  }),
+                ),
                 TextInput(h, { ...field("TextInput"), props: { value: "" } }),
                 TextArea(h, { ...field("TextArea"), props: { value: "" } }),
                 NumberInput(h, {
