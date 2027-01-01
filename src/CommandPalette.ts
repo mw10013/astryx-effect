@@ -45,7 +45,7 @@ import {
 } from "./internal.ts";
 import { Kbd } from "./Kbd.ts";
 import { Layout, LayoutContent, LayoutFooter, LayoutHeader } from "./Layout.ts";
-import { PressFeedback } from "./pressFeedback.ts";
+import { PRESSABLE } from "./pressFeedback.ts";
 import { type CommandSearch, SearchCombobox } from "./searchCombobox.ts";
 import { resultCount, SEARCHING, searchSpinner } from "./Typeahead.ts";
 import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
@@ -358,7 +358,7 @@ const commandRow = <M>(
       isDisabled && itemStyles.disabled,
     ],
   )
-    .onMount(PressFeedback())
+    .attr(PRESSABLE, "")
     .children(
       item.icon !== undefined &&
         Icon(h, { icon: item.icon, size: "sm", color: "secondary" }),

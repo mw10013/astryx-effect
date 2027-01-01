@@ -61,7 +61,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { popoverStyles } from "./Popover.ts";
-import { PressFeedback } from "./pressFeedback.ts";
+import { PRESS_ACTION, PRESSABLE } from "./pressFeedback.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { scopeReads } from "./scope.ts";
 import { surfaceEdgeStyles } from "./surfaceEdge.ts";
@@ -562,7 +562,7 @@ const drawItem = <M, R>(
   const primary = <T extends "a" | "button">(tag: T) =>
     withStyleX(hasRowWrapper ? elementOf(h, tag) : themed(tag), look)
       .attr("aria-current", isSelected ? "page" : undefined)
-      .onMount(PressFeedback());
+      .attr(hasRowWrapper ? PRESS_ACTION : PRESSABLE, "");
   const button = () =>
     KitButton.Button(h, {
       element: primary("button"),
@@ -596,7 +596,7 @@ const drawItem = <M, R>(
         hasActions && focusOutlineStyles.focusWithinFirstChild,
         ...rowLook,
       ])
-        .onMount(PressFeedback())
+        .attr(PRESSABLE, "")
         .children(
           labelled,
           collapsible !== null && hasOwnToggle
@@ -610,7 +610,7 @@ const drawItem = <M, R>(
                     isDisabled && styles.enabledChevron,
                   ]).attr("type", "button"),
                 )
-                .onMount(PressFeedback())
+                .attr(PRESSABLE, "")
                 .attr(
                   "aria-label",
                   `${isOpen ? "Collapse" : "Expand"} ${props.label}`,

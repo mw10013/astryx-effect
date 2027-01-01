@@ -44,7 +44,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { calendarOf, LOCALE, localeOf } from "./locale.ts";
-import { PressFeedback } from "./pressFeedback.ts";
+import { PRESSABLE } from "./pressFeedback.ts";
 import { RangeAnnouncement } from "./rangeAnnouncement.ts";
 import { visuallyHiddenStyles } from "./VisuallyHidden.ts";
 
@@ -554,7 +554,7 @@ export const drawCalendar = <M>(
             interactionOverlayStyles.backgroundImage,
             isPicked && dayCellStyles.dayPicked,
           ],
-        ).onMount(PressFeedback()),
+        ).attr(PRESSABLE, ""),
         date,
       });
       const has = (name: string) => day.elementAttrs[name] !== undefined;

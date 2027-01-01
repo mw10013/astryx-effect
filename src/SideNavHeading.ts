@@ -40,7 +40,7 @@ import {
 } from "./internal.ts";
 import { navHeadingStyles, navHeadingText } from "./navHeading.ts";
 import { headingMenu, type NavHeadingMenuProps } from "./NavHeadingMenu.ts";
-import { PressFeedback } from "./pressFeedback.ts";
+import { PRESSABLE } from "./pressFeedback.ts";
 import { sideNavMarker } from "./sideNavMarker.stylex.ts";
 import { Tooltip, type TooltipTrigger } from "./Tooltip.ts";
 
@@ -363,7 +363,7 @@ export const SideNavHeading = <M, R = never>(
       isOnRail(props) && interactionOverlayStyles.backgroundColor,
     ])
       .attr("href", props.headingHref)
-      .onMount(PressFeedback())
+      .attr(PRESSABLE, "")
       .children(icon, text);
     return isOnRail(props)
       ? withStyleX(elementOf(h, "div"), wrapperStyles.contents).children(
@@ -378,7 +378,7 @@ export const SideNavHeading = <M, R = never>(
     isOnRail(props) && interactionOverlayStyles.backgroundColor,
   ])
     .attr("href", props.headingHref)
-    .onMount(PressFeedback())
+    .attr(PRESSABLE, "")
     .children(icon, text);
   return root("div", [styles.root, railStyles.link]).children(
     isOnRail(props) ? railTooltip(h, props, (trigger) => trigger(link)) : link,
@@ -435,7 +435,7 @@ const menuHeading = <M, R>(
           isOnRail(props) && interactionOverlayStyles.backgroundColor,
           endContent === null && props.xstyle,
         ])
-          .onMount(PressFeedback())
+          .attr(PRESSABLE, "")
           // The rail's icon-only button is named by the heading alone, as
           // Astryx's is.
           .attr(

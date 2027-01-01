@@ -35,7 +35,7 @@ import {
   stretchedStyles,
 } from "./focusOwner.ts";
 import { elementOf, type OmittedProps, withStyleX } from "./internal.ts";
-import { PressFeedback } from "./pressFeedback.ts";
+import { PRESSABLE } from "./pressFeedback.ts";
 
 const HOVER = ':hover:where(:not(:disabled,[aria-disabled="true"]))';
 const REDUCED = "@media (prefers-reduced-motion: reduce)";
@@ -176,6 +176,6 @@ export const ClickableCard = <M, R = never>(
     ] as unknown as stylex.StyleXStyles,
   })
     .class(stableClassName("clickable-card"))
-    .onMount(PressFeedback())
+    .attr(PRESSABLE, "")
     .children(control, children);
 };

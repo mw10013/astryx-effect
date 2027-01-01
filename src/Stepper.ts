@@ -53,7 +53,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { PressFeedback } from "./pressFeedback.ts";
+import { PRESSABLE } from "./pressFeedback.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { Tooltip } from "./Tooltip.ts";
 import { VisuallyHidden } from "./VisuallyHidden.ts";
@@ -856,7 +856,7 @@ const drawSurface = <M, R>(
         "aria-describedby",
         isRenderable(step.description) ? flow.descriptionId(index) : undefined,
       )
-      .onMount(PressFeedback())
+      .attr(PRESSABLE, "")
       .children(children),
     props: { disabled: isDisabled, focusableWhenDisabled: true },
     onPress: flow.onStepPress(index),

@@ -51,11 +51,15 @@ interface TouchTracker {
   detach: () => void;
 }
 
-const NESTED_CONTROL =
-  "input, select, textarea, [role='checkbox'], [role='radio'], [role='switch'], [role='slider']";
+/** Marks the element whose Astryx overlay styles draw a finger's press. */
+export const PRESSABLE = "data-astryx-pressable";
+/** Marks the control inside a {@link PRESSABLE} that the element is for. */
+export const PRESS_ACTION = "data-astryx-press-action";
 
-/** Presses a surface inside another one already took. */
-const claimed = new WeakSet<PointerEvent>();
+const CONTROL =
+  "button, a[href], input, select, textarea, [role='slider'], [popover], dialog";
+
+const takenByInner = new WeakSet<PointerEvent>();
 
 const trackers = new WeakMap<Document, TouchTracker>();
 
@@ -109,13 +113,106 @@ const fade = (target: HTMLElement) => {
   target.dataset.astryxPress = "fading";
   const releases = target
     .getAnimations()
-    .filter((animation) => animation instanceof CSSAnimation);
+    .filter(
+      (animation) =>
+        animation instanceof CSSAnimation &&
+        Number.isFinite(Number(animation.effect?.getComputedTiming().endTime)),
+    );
   void Promise.allSettled(releases.map(async ({ finished }) => finished)).then(
     () => {
       if (target.dataset.astryxPress === "fading")
         delete target.dataset.astryxPress;
     },
   );
+};
+
+const followPresses = (
+  root: HTMLElement | Document,
+  doc: Document,
+  surfaceOf: (event: PointerEvent) => Surface | undefined,
+  end: (target: HTMLElement) => void,
+) => {
+  const listeners = new AbortController();
+  const { signal } = listeners;
+  const tracker = trackers.get(doc) ?? trackTouches(doc);
+  tracker.mounts++;
+  let suppressed = false;
+  let contact: PointerEvent | undefined;
+  let current: Surface | undefined;
+  let timer: number | undefined;
+
+  const release = () => {
+    contact = undefined;
+    current?.release?.();
+  };
+  const clear = () => {
+    if (tracker.owner?.clear === clear) tracker.owner = undefined;
+    window.clearTimeout(timer);
+    if (contact) release();
+    const target = current?.target;
+    current = undefined;
+    if (target?.dataset.astryxPress === "on") end(target);
+  };
+  const paint = () => {
+    if (!suppressed && current && !current.target.matches(DISABLED))
+      current.target.dataset.astryxPress = "on";
+  };
+  const down = (event: PointerEvent) => {
+    if (
+      event.pointerType !== "touch" ||
+      !event.isPrimary ||
+      takenByInner.has(event) ||
+      !matchMedia("(pointer: coarse)").matches
+    )
+      return;
+    current = surfaceOf(event);
+    if (!current) return;
+    takenByInner.add(event);
+    contact = event;
+    tracker.owner = { target: current.target, clear };
+    suppressed = tracker.braking(current.target);
+    if (insideScrollView(current.target))
+      timer = window.setTimeout(paint, Duration.toMillis(ONSET));
+    else paint();
+  };
+  const move = (event: PointerEvent) => {
+    if (
+      contact?.pointerId === event.pointerId &&
+      Math.hypot(
+        event.clientX - contact.clientX,
+        event.clientY - contact.clientY,
+      ) > SLOP
+    )
+      clear();
+  };
+  const up = (event: PointerEvent) => {
+    if (contact?.pointerId !== event.pointerId) return;
+    release();
+    if (current?.target.dataset.astryxPress === "on") {
+      clear();
+      return;
+    }
+    window.clearTimeout(timer);
+    paint();
+    timer = window.setTimeout(clear, Duration.toMillis(FLASH));
+  };
+  const cancel = (event: PointerEvent) => {
+    if (contact?.pointerId === event.pointerId) clear();
+  };
+  for (const [name, listener] of [
+    ["pointerdown", down],
+    ["pointermove", move],
+    ["pointerup", up],
+    ["pointercancel", cancel],
+    ["lostpointercapture", cancel],
+  ] as const)
+    // `root` is a union, whose `addEventListener` overloads do not merge.
+    (root as HTMLElement).addEventListener(name, listener, { signal });
+  return () => {
+    listeners.abort();
+    clear();
+    tracker.detach();
+  };
 };
 
 export const makePressFeedback = (
@@ -125,130 +222,47 @@ export const makePressFeedback = (
     control: HTMLElement,
     event: PointerEvent,
   ) => Surface | undefined,
-  {
-    controlOf = (content) => content.parentElement,
-    fades = false,
-  }: {
-    readonly controlOf?: (content: HTMLElement) => HTMLElement | null;
-    readonly fades?: boolean;
-  } = {},
 ) =>
   Mount.make(name, {}, (content: HTMLElement) =>
     Effect.callback<never>(() => {
-      const control = controlOf(content);
+      const control = content.parentElement;
       if (!control) return;
-      const listeners = new AbortController();
-      const { signal } = listeners;
-      const doc = control.ownerDocument;
-      const tracker = trackers.get(doc) ?? trackTouches(doc);
-      tracker.mounts++;
-      let suppressed = false;
-      let contact: PointerEvent | undefined;
-      let current: Surface | undefined;
-      let timer: number | undefined;
-
-      const release = () => {
-        contact = undefined;
-        current?.release?.();
-      };
-      const clear = () => {
-        if (tracker.owner?.clear === clear) tracker.owner = undefined;
-        window.clearTimeout(timer);
-        if (contact) release();
-        const target = current?.target;
-        current = undefined;
-        if (target === undefined) return;
-        if (fades && target.dataset.astryxPress === "on") fade(target);
-        else delete target.dataset.astryxPress;
-      };
-      const paint = () => {
-        if (!suppressed && current && !current.target.matches(DISABLED))
-          current.target.dataset.astryxPress = "on";
-      };
-      control.addEventListener(
-        "pointerdown",
+      const stop = followPresses(
+        control,
+        control.ownerDocument,
         (event) => {
-          if (
-            event.pointerType !== "touch" ||
-            !event.isPrimary ||
-            claimed.has(event) ||
-            control.matches(DISABLED) ||
-            !matchMedia("(pointer: coarse)").matches
-          )
-            return;
-          current = surface(content, control, event);
-          if (!current) return;
-          claimed.add(event);
-          contact = event;
-          tracker.owner = { target: current.target, clear };
-          suppressed = tracker.braking(current.target);
-          if (insideScrollView(current.target))
-            timer = window.setTimeout(paint, Duration.toMillis(ONSET));
-          else paint();
+          if (!control.matches(DISABLED))
+            return surface(content, control, event);
+          takenByInner.add(event);
+          return undefined;
         },
-        { signal },
-      );
-      control.addEventListener(
-        "pointermove",
-        (event) => {
-          if (
-            contact?.pointerId === event.pointerId &&
-            Math.hypot(
-              event.clientX - contact.clientX,
-              event.clientY - contact.clientY,
-            ) > SLOP
-          )
-            clear();
+        (target) => {
+          delete target.dataset.astryxPress;
         },
-        { signal },
       );
-      control.addEventListener(
-        "pointerup",
-        (event) => {
-          if (contact?.pointerId !== event.pointerId) return;
-          release();
-          if (current?.target.dataset.astryxPress === "on") {
-            clear();
-            return;
-          }
-          window.clearTimeout(timer);
-          paint();
-          timer = window.setTimeout(clear, Duration.toMillis(FLASH));
-        },
-        { signal },
-      );
-      const cancel = (event: PointerEvent) => {
-        if (contact?.pointerId === event.pointerId) clear();
-      };
-      control.addEventListener("pointercancel", cancel, { signal });
-      control.addEventListener("lostpointercapture", cancel, { signal });
-      return Effect.sync(() => {
-        listeners.abort();
-        clear();
-        tracker.detach();
-      });
+      return Effect.sync(stop);
     }),
   );
 
 /**
- * Astryx's `usePressFeedback` as a mount, for the element that draws the press:
- * a finger's press sets `data-astryx-press`, which Astryx's
- * `interactionOverlayStyles` paint. Inside a scroller it waits until the touch
- * is no scroll. A control inside the element keeps its own press.
+ * The element a press paints, unless it lands on another control inside it or
+ * in a popup drawn there.
  */
-export const PressFeedback = makePressFeedback(
-  "Astryx.PressFeedback",
-  (_content, target, event) => {
-    const nested =
-      event.target instanceof Element
-        ? event.target.closest(NESTED_CONTROL)
-        : null;
-    return nested !== null &&
-      nested !== target &&
-      target.contains(nested) &&
-      !nested.hasAttribute(FOCUS_OWNER)
-      ? undefined
-      : { target };
-  },
-  { controlOf: (content) => content, fades: true },
-);
+const pressableAt = ({ target }: PointerEvent): Surface | undefined => {
+  if (!(target instanceof Element)) return undefined;
+  const surface = target.closest<HTMLElement>(`[${PRESSABLE}]`);
+  const control = target.closest(CONTROL);
+  if (surface === null || surface.matches(DISABLED)) return undefined;
+  return control === null ||
+    !surface.contains(control) ||
+    control === surface ||
+    (control.matches(`[${FOCUS_OWNER}], [${PRESS_ACTION}]`) &&
+      !control.matches(DISABLED))
+    ? { target: surface }
+    : undefined;
+};
+
+// An element takes one mount, and an app may chain its own on a `Link` or a
+// card, so one listener per page follows the marked elements, as Astryx's does.
+if (typeof document !== "undefined")
+  followPresses(document, document, pressableAt, fade);

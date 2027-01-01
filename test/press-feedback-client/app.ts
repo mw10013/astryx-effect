@@ -2,6 +2,7 @@ import "@astryxdesign/core/reset.css";
 import "@astryxdesign/core/astryx.css";
 import * as Schema from "effect/Schema";
 import * as Html from "effect/ui/html/Html";
+import * as Mount from "effect/ui/Mount";
 import * as UiSchema from "effect/ui/UiSchema";
 
 import { Button } from "#astryx-effect/Button.ts";
@@ -9,7 +10,9 @@ import { ClickableCard } from "#astryx-effect/ClickableCard.ts";
 import { Collapsible } from "#astryx-effect/Collapsible.ts";
 import { Item } from "#astryx-effect/Item.ts";
 import { Link } from "#astryx-effect/Link.ts";
+import { TrackLongPress } from "#astryx-effect/LongPress.ts";
 import { SelectableCard } from "#astryx-effect/SelectableCard.ts";
+import { SideNavItem } from "#astryx-effect/SideNavItem.ts";
 import { makeTabList } from "#astryx-effect/TabList.ts";
 import { Token } from "#astryx-effect/Token.ts";
 import { VStack } from "#astryx-effect/VStack.ts";
@@ -62,6 +65,16 @@ const Page = Html.component({
         trigger: "Details",
         props: { open: model.open },
         onEmit: { Toggled: Message.Opened, Settled: () => undefined },
+      }),
+      Link(h, { href: "#mounted" }, "Mounted").onMount(
+        TrackLongPress().pipe(
+          Mount.map(() => Message.Pressed({ name: "held" })),
+        ),
+      ),
+      SideNavItem(h, {
+        label: "Inbox",
+        href: "#inbox",
+        actions: h.button.attr("type", "button").children("Mute"),
       }),
       h.output.children(model.pressed),
     ),

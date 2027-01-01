@@ -14,8 +14,8 @@
  * target to tell a click on a nested control apart, so here the button's
  * `::after` stretches over the row instead, the start and end slots
  * included. A `Button` or `CheckboxInput` in the end slot is positioned and
- * drawn later, so it keeps its own press, though the row paints as pressed
- * under it. Any other control in a slot, such as a `Link` or one at the start,
+ * drawn later, so it keeps its own press, though under a mouse the row paints
+ * as pressed too. Any other control in a slot, such as a `Link` or one at the start,
  * loses its clicks to the row. With `href`, the link stretches under both slots. A
  * selected row's `aria-current="true"` goes on that button or link, or on the
  * row without one. A disabled row's button or link keeps its tab stop, with
@@ -24,8 +24,7 @@
  * Left out: the rules a `role` on the row turns on in Astryx (no inner
  * button, `aria-selected` for `aria-current`), so a row with a role of its
  * own takes no `onPress` or `href` and the caller sets its state attributes;
- * a component as the root; the touch and held-Space press paint and the hit
- * band; the `LinkProvider` router link.
+ * a component as the root; the held-Space press paint and the hit band; the `LinkProvider` router link.
  */
 
 import type { ItemAlign, ItemDensity } from "@astryxdesign/core/Item";
@@ -56,7 +55,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { swipedRow, type SwipeOptions } from "./itemSwipe.ts";
-import { PressFeedback } from "./pressFeedback.ts";
+import { PRESSABLE } from "./pressFeedback.ts";
 
 export type { ItemAlign, ItemDensity } from "@astryxdesign/core/Item";
 
@@ -495,7 +494,7 @@ export const itemRow = <M, T extends ItemElement = "div", R = never>(
         : content,
       edgeControl?.hint,
     );
-  return isInteractive ? row.onMount(PressFeedback()) : row;
+  return isInteractive ? row.attr(PRESSABLE, "") : row;
 };
 
 /**

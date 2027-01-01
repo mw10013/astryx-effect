@@ -53,7 +53,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { PressFeedback } from "./pressFeedback.ts";
+import { PRESSABLE } from "./pressFeedback.ts";
 import { inputRowSizeStyles, textInputStyles } from "./TextInput.ts";
 
 export type NumberInputSize = "sm" | "md" | "lg";
@@ -444,7 +444,7 @@ export const NumberInput = <M>(h: Html.H<M>, props: NumberInputProps<M>) => {
                       interactionOverlayStyles.backgroundImage,
                     ])
                       .attr("aria-label", `Increment ${props.label}`)
-                      .onMount(PressFeedback()),
+                      .attr(PRESSABLE, ""),
                   }),
                   "number-input-stepper",
                   { direction: "increment" },
@@ -457,7 +457,7 @@ export const NumberInput = <M>(h: Html.H<M>, props: NumberInputProps<M>) => {
                       styles.decrementButton,
                     ])
                       .attr("aria-label", `Decrement ${props.label}`)
-                      .onMount(PressFeedback()),
+                      .attr(PRESSABLE, ""),
                   }),
                   "number-input-stepper",
                   { direction: "decrement" },

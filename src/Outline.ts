@@ -53,7 +53,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { inlineText, markdownPlaces } from "./markdownPlaces.ts";
-import { PressFeedback } from "./pressFeedback.ts";
+import { PRESSABLE } from "./pressFeedback.ts";
 import { cutTextDirection, truncatedTextStyles } from "./textDirection.ts";
 
 // Copied from Astryx 0.7.35 `Outline/Outline.tsx`.
@@ -483,7 +483,7 @@ export const Outline = <M>(
                     )
                       .attr("href", `#${encodeURIComponent(id)}`)
                       .attr("aria-current", isActive ? "location" : undefined)
-                      .onMount(PressFeedback())
+                      .attr(PRESSABLE, "")
                       .children(
                         withStyleX(elementOf(h, "span"), [
                           styles.label,

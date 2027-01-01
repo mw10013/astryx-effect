@@ -37,6 +37,7 @@ it("paints a held finger's press on the surface it lands on, then fades it", asy
     [".astryx-selectable-card", "text=Free"],
     [".astryx-tab", "text=First"],
     [".astryx-collapsible-trigger", "text=Details"],
+    [".astryx-side-nav-item", "text=Inbox"],
   ] as const) {
     const rest = await paint(surface);
     const at = await page
@@ -59,10 +60,25 @@ it("paints a held finger's press on the surface it lands on, then fades it", asy
   }
 }, 30_000);
 
+it("keeps the row at rest under another button inside it", async () => {
+  const page = await newPage({ hasTouch: true, isMobile: true });
+  await page.goto("/");
+  const touch = await touchOf(page);
+  await touch.down(
+    await page.getByRole("button", { name: "Mute" }).evaluate((node) => {
+      const rect = node.getBoundingClientRect();
+      return [rect.x + rect.width / 2, rect.y + rect.height / 2] as const;
+    }),
+  );
+  await page.waitForTimeout(250);
+  assert.strictEqual(await page.locator("[data-astryx-press]").count(), 0);
+  await touch.up();
+}, 30_000);
+
 it("leaves a mouse's press to the browser", async () => {
   const page = await newPage();
   await page.goto("/");
-  await page.locator(".astryx-item").hover();
+  await page.locator(".astryx-item").first().hover();
   await page.mouse.down();
   await page.waitForTimeout(200);
   assert.strictEqual(await page.locator("[data-astryx-press]").count(), 0);

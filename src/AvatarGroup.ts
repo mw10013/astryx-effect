@@ -42,7 +42,7 @@ import {
 } from "./internal.ts";
 import { keyboardHint } from "./keyboardHint.ts";
 import { LOCALE } from "./locale.ts";
-import { PressFeedback } from "./pressFeedback.ts";
+import { PRESSABLE } from "./pressFeedback.ts";
 
 // Copied from Astryx 0.7.35 `AvatarGroup/AvatarGroup.tsx` and
 // `AvatarGroup/AvatarGroupOverflow.tsx`.
@@ -281,7 +281,7 @@ export const AvatarGroupOverflow = <M>(
     interactionOverlayStyles.backgroundImageOnNeutral,
   ])
     .attr("aria-label", label)
-    .onMount(PressFeedback())
+    .attr(PRESSABLE, "")
     .children(content);
   return props.element === undefined
     ? KitButton.Button(h, { element: button, onPress: props.onPress })

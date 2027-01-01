@@ -32,7 +32,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { PressFeedback } from "./pressFeedback.ts";
+import { PRESSABLE } from "./pressFeedback.ts";
 import { StatusDot } from "./StatusDot.ts";
 import { Tooltip } from "./Tooltip.ts";
 
@@ -304,7 +304,7 @@ export const CommentPin = <M>(h: Html.H<M>, props: CommentPinProps<M>) => {
       ],
     )
       .attr("aria-label", label)
-      .onMount(PressFeedback())
+      .attr(PRESSABLE, "")
       .children(
         withStyleX(elementOf(h, "span"), [
           styles.avatarRail,

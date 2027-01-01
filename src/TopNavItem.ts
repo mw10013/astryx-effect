@@ -48,7 +48,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { PressFeedback } from "./pressFeedback.ts";
+import { PRESSABLE } from "./pressFeedback.ts";
 import type { TopNavRenderMode } from "./TopNav.ts";
 
 // Copied from Astryx 0.7.35 `TopNav/TopNavItem.tsx`.
@@ -204,7 +204,7 @@ export function TopNavItem<M, R = never>(
     )
       .attr("aria-label", isIconOnly ? props.label : undefined)
       .attr("aria-current", isSelected ? "page" : undefined)
-      .onMount(PressFeedback())
+      .attr(PRESSABLE, "")
       .children(
         props.icon,
         isIconOnly ? null : (props.children ?? props.label),

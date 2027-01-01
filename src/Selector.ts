@@ -93,7 +93,7 @@ import {
   PresentationKey,
   presentationOpenChanged,
 } from "./popupPresentation.ts";
-import { PressFeedback } from "./pressFeedback.ts";
+import { PRESSABLE } from "./pressFeedback.ts";
 import { scopeOf } from "./scope.ts";
 import {
   everyEvent,
@@ -825,7 +825,7 @@ const box = <M>(
       options.controlXstyle,
     ],
   )
-    .onMount(PressFeedback())
+    .attr(PRESSABLE, "")
     .children(
       value,
       isLoading && Spinner(h, { size: "sm" }).attr("aria-hidden", "true"),

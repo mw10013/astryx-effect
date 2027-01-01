@@ -79,7 +79,8 @@ export const stretchedStyles = stylex.create({
     cursor: "inherit",
   },
   // Copied from Astryx 0.7.35 `ClickableCard/ClickableCard.tsx` and
-  // `SelectableCard/SelectableCard.tsx`.
+  // `SelectableCard/SelectableCard.tsx`, whose press fades with its own
+  // keyframes on touch, where this one's color transitions.
   overlay: {
     "--_press-overlay": {
       default: "transparent",

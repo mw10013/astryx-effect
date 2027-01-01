@@ -34,7 +34,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { PressFeedback } from "./pressFeedback.ts";
+import { PRESSABLE } from "./pressFeedback.ts";
 import type { TopNavMegaMenuPanel } from "./TopNavMegaMenu.ts";
 
 // Copied from Astryx 0.7.35 `TopNav/TopNavMegaMenuItem.tsx`.
@@ -193,7 +193,7 @@ export function TopNavMegaMenuItem<M, R = never>(
         props.xstyle,
       ],
     )
-      .onMount(PressFeedback())
+      .attr(PRESSABLE, "")
       .children(
         isRenderable(props.icon)
           ? withStyleX(

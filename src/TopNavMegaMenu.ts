@@ -66,7 +66,7 @@ import {
 } from "./internal.ts";
 import { layerViewportInset } from "./layerViewportInset.stylex.ts";
 import { popoverPositionerStyles } from "./Popover.ts";
-import { PressFeedback } from "./pressFeedback.ts";
+import { PRESSABLE } from "./pressFeedback.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { scopeOf } from "./scope.ts";
 import type { TopNavRenderMode } from "./TopNav.ts";
@@ -592,7 +592,7 @@ const drawerMenu = <M, R>(h: Html.H<M>, props: TopNavMegaMenuProps<M, R>) =>
             props.xstyle,
           ],
         )
-          .onMount(PressFeedback())
+          .attr(PRESSABLE, "")
           .children(props.label, chevron(h, collapsible.open)),
         collapsible
           .panel(withStyleX(elementOf(h, "div"), styles.drawerItems))

@@ -41,7 +41,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
-import { PressFeedback } from "./pressFeedback.ts";
+import { PRESSABLE } from "./pressFeedback.ts";
 import {
   Text,
   type TextColor,
@@ -233,7 +233,7 @@ export const Link = <M, R = never>(
     ],
   )
     .attr("aria-label", props.label === "" ? undefined : props.label)
-    .onMount(PressFeedback());
+    .attr(PRESSABLE, "");
   const located = isDisabled
     ? anchor
         .attr("role", "link")
@@ -293,7 +293,7 @@ export const linkButton = <M>(
     isDisabled && styles.disabled,
     props.xstyle,
   ])
-    .onMount(PressFeedback())
+    .attr(PRESSABLE, "")
     .children(
       Text(h, {
         type: props.type,

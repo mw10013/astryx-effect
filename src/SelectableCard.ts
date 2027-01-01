@@ -39,7 +39,7 @@ import {
   type OmittedProps,
   withStyleX,
 } from "./internal.ts";
-import { PressFeedback } from "./pressFeedback.ts";
+import { PRESSABLE } from "./pressFeedback.ts";
 import { RadioIndicator } from "./RadioList.ts";
 
 const FORCED_COLORS = "@media (forced-colors: active)";
@@ -280,7 +280,7 @@ export const drawSelectableCard = <M, R>(
     ] as unknown as stylex.StyleXStyles,
   })
     .class(stableClassName("selectable-card"))
-    .onMount(PressFeedback())
+    .attr(PRESSABLE, "")
     .attrs({
       "data-selected": isSelected ? "true" : "false",
       ...(isDisabled ? { "data-disabled": "disabled" } : {}),

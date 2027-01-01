@@ -58,7 +58,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { keyboardHint } from "./keyboardHint.ts";
-import { PressFeedback } from "./pressFeedback.ts";
+import { PRESSABLE } from "./pressFeedback.ts";
 import { tabEdgeStop, tabFocusRing, tabListEdge } from "./tabEdge.ts";
 import { tabScope } from "./tabMarkers.stylex";
 
@@ -596,7 +596,7 @@ const drawTab = <M, T extends "a" | "button">(
   ])
     .attr("aria-label", isLabelHidden ? tab.label : undefined)
     .attr("data-tab-value", tab.value)
-    .onMount(PressFeedback())
+    .attr(PRESSABLE, "")
     .attr(EDGE_COMP_ATTR, "");
   return withThemeProps(stop, "tab", {
     selected: isSelected ? "selected" : undefined,

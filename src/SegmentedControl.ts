@@ -49,7 +49,7 @@ import {
 } from "./internal.ts";
 import { keyboardHint } from "./keyboardHint.ts";
 import { followPan } from "./panGesture.ts";
-import { PressFeedback } from "./pressFeedback.ts";
+import { PRESSABLE } from "./pressFeedback.ts";
 
 export type SegmentedControlSize = "sm" | "md" | "lg";
 export type SegmentedControlLayout = "hug" | "fill";
@@ -498,7 +498,7 @@ export const makeSegmentedControl = <V extends string>(options: {
                 isItemDisabled && itemStyles.disabled,
               ])
                 .attr("aria-label", isLabelHidden ? item.label : undefined)
-                .onMount(PressFeedback());
+                .attr(PRESSABLE, "");
               // After the part, so Astryx's `data-disabled="disabled"`
               // replaces the kit's empty flag.
               return withThemeProps(
