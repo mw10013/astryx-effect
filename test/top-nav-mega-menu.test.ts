@@ -116,4 +116,9 @@ it("dispatches native actions and returns focus after closing the panel", async 
   await page.waitForFunction(
     () => document.activeElement?.textContent === "Done",
   );
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "detached" });
+  await page.waitForFunction(
+    () => document.activeElement?.textContent === "Shop",
+  );
 }, 60_000);
