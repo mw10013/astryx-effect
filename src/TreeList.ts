@@ -12,7 +12,7 @@
  * kit's `Typeahead`, which folds case but not accents. A text field in a row
  * keeps all its keys.
  *
- * Left out: the touch presentation.
+ * Left out: 44 px rows under touch.
  */
 
 import {
@@ -56,6 +56,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { type AnimatedLayout, layoutScope, ListLayout } from "./listLayout.ts";
+import { PressFeedback } from "./pressFeedback.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 
 export type TreeListDensity = "compact" | "balanced" | "spacious";
@@ -865,7 +866,7 @@ const drawRow = <M, R>(
           withStyleX(elementOf(h, "div"), [styles.treeBranches]).children(
             drawGuides(h, place),
           ),
-        row,
+        isInteractive ? row.onMount(PressFeedback()) : row,
       ),
       isOpen &&
         withStyleX(elementOf(h, "ul"), [styles.childGroup])

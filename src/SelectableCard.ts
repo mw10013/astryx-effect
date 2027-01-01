@@ -8,8 +8,7 @@
  * checkbox is stretched over the card behind the content, as `ClickableCard`'s
  * control is, so the card's text cannot be selected.
  *
- * Left out: the touch and held-Space press that Astryx's press controller
- * paints, and the editable label field.
+ * Left out: the held-Space press Astryx paints on touch devices, and the editable label field.
  */
 
 import { stableClassName } from "@astryxdesign/core/naming";
@@ -40,6 +39,7 @@ import {
   type OmittedProps,
   withStyleX,
 } from "./internal.ts";
+import { PressFeedback } from "./pressFeedback.ts";
 import { RadioIndicator } from "./RadioList.ts";
 
 const FORCED_COLORS = "@media (forced-colors: active)";
@@ -47,8 +47,7 @@ const REDUCED = "@media (prefers-reduced-motion: reduce)";
 
 const ring = (color: string) => `inset 0 0 0 2px ${color}`;
 
-// Copied from Astryx 0.7.35 `SelectableCard/SelectableCard.tsx`, without the
-// press controller's `data-astryx-press` arms.
+// Copied from Astryx 0.7.35 `SelectableCard/SelectableCard.tsx`.
 const styles = stylex.create({
   withIndicator: {
     display: "flex",
@@ -281,6 +280,7 @@ export const drawSelectableCard = <M, R>(
     ] as unknown as stylex.StyleXStyles,
   })
     .class(stableClassName("selectable-card"))
+    .onMount(PressFeedback())
     .attrs({
       "data-selected": isSelected ? "true" : "false",
       ...(isDisabled ? { "data-disabled": "disabled" } : {}),

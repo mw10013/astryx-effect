@@ -79,13 +79,13 @@ export const stretchedStyles = stylex.create({
     cursor: "inherit",
   },
   // Copied from Astryx 0.7.35 `ClickableCard/ClickableCard.tsx` and
-  // `SelectableCard/SelectableCard.tsx`, without the press controller's
-  // `data-astryx-press` arms.
+  // `SelectableCard/SelectableCard.tsx`.
   overlay: {
     "--_press-overlay": {
       default: "transparent",
       [ENABLED]: {
         default: null,
+        '[data-astryx-press="on"]': colorVars["--color-overlay-pressed"],
         [PRESSED]: {
           default: colorVars["--color-overlay-pressed"],
           "@media (pointer: coarse)": "transparent",

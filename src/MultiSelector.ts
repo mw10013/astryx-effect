@@ -74,6 +74,7 @@ import {
 import { LOCALE } from "./locale.ts";
 import { popoverPositionerStyles, popoverStyles } from "./Popover.ts";
 import { popupPresentation, type Presentation } from "./popupPresentation.ts";
+import { PressFeedback } from "./pressFeedback.ts";
 import { scopeOf } from "./scope.ts";
 import { SearchIcon } from "./searchCombobox.ts";
 import {
@@ -881,6 +882,7 @@ const multiSelector = <M>(
             ],
           )
             .attr("id", parts.box)
+            .onMount(PressFeedback())
             .children(
               options.startIcon !== undefined &&
                 Icon(h, {

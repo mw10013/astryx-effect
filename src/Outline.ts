@@ -19,7 +19,7 @@
  * The caller can derive its items with `parseOutlineFromMarkdown` or apply
  * `ObserveOutline` to a DOM container and hold the emitted items in its Model.
  * CSS `scroll-behavior` controls smooth scrolling. Space remains a browser
- * scroll key on links. The touch press is left out.
+ * scroll key on links.
  */
 
 import {
@@ -53,6 +53,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { inlineText, markdownPlaces } from "./markdownPlaces.ts";
+import { PressFeedback } from "./pressFeedback.ts";
 import { cutTextDirection, truncatedTextStyles } from "./textDirection.ts";
 
 // Copied from Astryx 0.7.35 `Outline/Outline.tsx`.
@@ -482,6 +483,7 @@ export const Outline = <M>(
                     )
                       .attr("href", `#${encodeURIComponent(id)}`)
                       .attr("aria-current", isActive ? "location" : undefined)
+                      .onMount(PressFeedback())
                       .children(
                         withStyleX(elementOf(h, "span"), [
                           styles.label,

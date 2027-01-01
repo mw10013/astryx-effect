@@ -2,6 +2,8 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Mount from "effect/ui/Mount";
 
+import { FOCUS_OWNER } from "./focusOwner.ts";
+
 const ONSET = Duration.millis(150);
 const FLASH = Duration.millis(100);
 const SCROLL_BRAKE = Duration.millis(150);
@@ -48,6 +50,12 @@ interface TouchTracker {
   braking: (target: HTMLElement) => boolean;
   detach: () => void;
 }
+
+const NESTED_CONTROL =
+  "input, select, textarea, [role='checkbox'], [role='radio'], [role='switch'], [role='slider']";
+
+/** Presses a surface inside another one already took. */
+const claimed = new WeakSet<PointerEvent>();
 
 const trackers = new WeakMap<Document, TouchTracker>();
 
@@ -97,6 +105,19 @@ const trackTouches = (doc: Document) => {
   return tracker;
 };
 
+const fade = (target: HTMLElement) => {
+  target.dataset.astryxPress = "fading";
+  const releases = target
+    .getAnimations()
+    .filter((animation) => animation instanceof CSSAnimation);
+  void Promise.allSettled(releases.map(async ({ finished }) => finished)).then(
+    () => {
+      if (target.dataset.astryxPress === "fading")
+        delete target.dataset.astryxPress;
+    },
+  );
+};
+
 export const makePressFeedback = (
   name: string,
   surface: (
@@ -104,10 +125,17 @@ export const makePressFeedback = (
     control: HTMLElement,
     event: PointerEvent,
   ) => Surface | undefined,
+  {
+    controlOf = (content) => content.parentElement,
+    fades = false,
+  }: {
+    readonly controlOf?: (content: HTMLElement) => HTMLElement | null;
+    readonly fades?: boolean;
+  } = {},
 ) =>
   Mount.make(name, {}, (content: HTMLElement) =>
     Effect.callback<never>(() => {
-      const control = content.parentElement;
+      const control = controlOf(content);
       if (!control) return;
       const listeners = new AbortController();
       const { signal } = listeners;
@@ -127,8 +155,11 @@ export const makePressFeedback = (
         if (tracker.owner?.clear === clear) tracker.owner = undefined;
         window.clearTimeout(timer);
         if (contact) release();
-        if (current) delete current.target.dataset.astryxPress;
+        const target = current?.target;
         current = undefined;
+        if (target === undefined) return;
+        if (fades && target.dataset.astryxPress === "on") fade(target);
+        else delete target.dataset.astryxPress;
       };
       const paint = () => {
         if (!suppressed && current && !current.target.matches(DISABLED))
@@ -140,12 +171,14 @@ export const makePressFeedback = (
           if (
             event.pointerType !== "touch" ||
             !event.isPrimary ||
+            claimed.has(event) ||
             control.matches(DISABLED) ||
             !matchMedia("(pointer: coarse)").matches
           )
             return;
           current = surface(content, control, event);
           if (!current) return;
+          claimed.add(event);
           contact = event;
           tracker.owner = { target: current.target, clear };
           suppressed = tracker.braking(current.target);
@@ -196,3 +229,26 @@ export const makePressFeedback = (
       });
     }),
   );
+
+/**
+ * Astryx's `usePressFeedback` as a mount, for the element that draws the press:
+ * a finger's press sets `data-astryx-press`, which Astryx's
+ * `interactionOverlayStyles` paint. Inside a scroller it waits until the touch
+ * is no scroll. A control inside the element keeps its own press.
+ */
+export const PressFeedback = makePressFeedback(
+  "Astryx.PressFeedback",
+  (_content, target, event) => {
+    const nested =
+      event.target instanceof Element
+        ? event.target.closest(NESTED_CONTROL)
+        : null;
+    return nested !== null &&
+      nested !== target &&
+      target.contains(nested) &&
+      !nested.hasAttribute(FOCUS_OWNER)
+      ? undefined
+      : { target };
+  },
+  { controlOf: (content) => content, fades: true },
+);

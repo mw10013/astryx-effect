@@ -56,6 +56,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { swipedRow, type SwipeOptions } from "./itemSwipe.ts";
+import { PressFeedback } from "./pressFeedback.ts";
 
 export type { ItemAlign, ItemDensity } from "@astryxdesign/core/Item";
 
@@ -216,7 +217,11 @@ const overlayStyles = stylex.create({
   pressOnly: {
     backgroundImage: {
       default: null,
-      ':active:where(:not(:disabled,[aria-disabled="true"]))': PRESSED_IMAGE,
+      ':active:where(:not(:disabled,[aria-disabled="true"]))': {
+        default: PRESSED_IMAGE,
+        "@media (pointer: coarse)": null,
+      },
+      '[data-astryx-press="on"]': PRESSED_IMAGE,
     },
   },
 });
@@ -450,7 +455,7 @@ export const itemRow = <M, T extends ItemElement = "div", R = never>(
     edgeControl?.placement === "end" && edgeControl.control,
   ];
 
-  return withStyleX(
+  const row = withStyleX(
     withThemeProps(elementOf(h, props.as ?? ("div" as T)), "item", {
       density,
       align,
@@ -490,6 +495,7 @@ export const itemRow = <M, T extends ItemElement = "div", R = never>(
         : content,
       edgeControl?.hint,
     );
+  return isInteractive ? row.onMount(PressFeedback()) : row;
 };
 
 /**

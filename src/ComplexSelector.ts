@@ -71,6 +71,7 @@ import {
   popoverStyles,
   type PopoverTrigger,
 } from "./Popover.ts";
+import { PressFeedback } from "./pressFeedback.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { scopeOf } from "./scope.ts";
 import { Spinner } from "./Spinner.ts";
@@ -500,6 +501,7 @@ export const complexSelectorField = <M, R>(
         ],
       )
         .attr("id", boxId)
+        .onMount(PressFeedback())
         .children(
           options.startIcon !== undefined &&
             Icon(h, {

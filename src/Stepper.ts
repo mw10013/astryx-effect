@@ -15,7 +15,7 @@
  * The first paint draws every label, since the width is known only once the
  * list is mounted.
  *
- * Left out: the touch press that Astryx's press controller paints; the tooltip
+ * Left out: the tooltip
  * of a disabled Previous or Next; the static drawing of a control passed as
  * `endContent` or `indicator` to a pressable step, which here must not be
  * interactive.
@@ -53,6 +53,7 @@ import {
   withStyleX,
   withThemeProps,
 } from "./internal.ts";
+import { PressFeedback } from "./pressFeedback.ts";
 import { reducedMotionTransform } from "./reducedMotion.stylex";
 import { Tooltip } from "./Tooltip.ts";
 import { VisuallyHidden } from "./VisuallyHidden.ts";
@@ -855,6 +856,7 @@ const drawSurface = <M, R>(
         "aria-describedby",
         isRenderable(step.description) ? flow.descriptionId(index) : undefined,
       )
+      .onMount(PressFeedback())
       .children(children),
     props: { disabled: isDisabled, focusableWhenDisabled: true },
     onPress: flow.onStepPress(index),

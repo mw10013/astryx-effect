@@ -93,6 +93,7 @@ import {
   PresentationKey,
   presentationOpenChanged,
 } from "./popupPresentation.ts";
+import { PressFeedback } from "./pressFeedback.ts";
 import { scopeOf } from "./scope.ts";
 import {
   everyEvent,
@@ -823,17 +824,19 @@ const box = <M>(
       hasClear ? isGrouped && clearStyles.boxInGroup : field.boxXstyle,
       options.controlXstyle,
     ],
-  ).children(
-    value,
-    isLoading && Spinner(h, { size: "sm" }).attr("aria-hidden", "true"),
-    clear !== undefined && withStyleX(elementOf(h, "span"), clearStyles.room),
-    selectorIndicator(h, {
-      name: "selector",
-      status: isAttached ? status : undefined,
-      isReadOnly,
-      isOpen: parts.open,
-    }),
-  );
+  )
+    .onMount(PressFeedback())
+    .children(
+      value,
+      isLoading && Spinner(h, { size: "sm" }).attr("aria-hidden", "true"),
+      clear !== undefined && withStyleX(elementOf(h, "span"), clearStyles.room),
+      selectorIndicator(h, {
+        name: "selector",
+        status: isAttached ? status : undefined,
+        isReadOnly,
+        isOpen: parts.open,
+      }),
+    );
   return hasClear
     ? withStyleX(elementOf(h, "div"), [
         clearStyles.wrapper,

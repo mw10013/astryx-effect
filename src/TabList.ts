@@ -16,7 +16,6 @@
  *
  * With `role="navigation"`, the kit's NavigationLinks marks the link matching
  * `props.value` with `aria-current="page"`. Disabled links omit `href`.
- * Left out: touch press.
  */
 
 import { EDGE_COMP_ATTR } from "@astryxdesign/core/Layout/edgeCompensation.stylex";
@@ -59,6 +58,7 @@ import {
   withThemeProps,
 } from "./internal.ts";
 import { keyboardHint } from "./keyboardHint.ts";
+import { PressFeedback } from "./pressFeedback.ts";
 import { tabEdgeStop, tabFocusRing, tabListEdge } from "./tabEdge.ts";
 import { tabScope } from "./tabMarkers.stylex";
 
@@ -325,6 +325,13 @@ const tabStyles = stylex.create({
         "@media (pointer: coarse)": "transparent",
       },
     },
+    backgroundImage: {
+      default: null,
+      [stylex.when.ancestor('[data-astryx-press="on"]', tabScope)]:
+        "var(--_press-paint-image)",
+      [stylex.when.ancestor('[data-astryx-press="fading"]', tabScope)]:
+        "var(--_press-paint-image)",
+    },
     transitionProperty: "background-color",
     transitionDuration: {
       default: durationVars["--duration-fast"],
@@ -589,6 +596,7 @@ const drawTab = <M, T extends "a" | "button">(
   ])
     .attr("aria-label", isLabelHidden ? tab.label : undefined)
     .attr("data-tab-value", tab.value)
+    .onMount(PressFeedback())
     .attr(EDGE_COMP_ATTR, "");
   return withThemeProps(stop, "tab", {
     selected: isSelected ? "selected" : undefined,
