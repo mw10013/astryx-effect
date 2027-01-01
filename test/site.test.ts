@@ -22,6 +22,12 @@ const renderPage = (url: string) =>
   );
 
 describe("site", () => {
+  it("has showcases, and templates with unique slugs", () => {
+    assert.isNotEmpty(SHOWCASES);
+    const slugs = TEMPLATES.map(({ slug }) => slug);
+    assert.strictEqual(new Set(slugs).size, slugs.length);
+  });
+
   it.effect(
     "renders the not-found page that the build writes to 404.html",
     () =>
@@ -53,8 +59,9 @@ for (const showcase of SHOWCASES) {
 
 for (const template of TEMPLATES) {
   describe(`templates/${template.slug}/`, () => {
-    it.effect("renders alone", () =>
+    it.effect("renders alone, and has its code", () =>
       Effect.gen(function* () {
+        assert.include(template.code, "Html.component(");
         const { failures, html, state } = yield* HtmlServer.renderToHtml(
           viewHost((h) => h.div.children(template.render(h))),
           {},
