@@ -1,8 +1,9 @@
 import { assert, describe, it } from "@effect/vitest";
 import { firefox, type Locator, type Page } from "playwright";
 
-import { clientPages } from "./browser.ts";
+import { clientPages, overlapTests } from "./browser.ts";
 
+overlapTests();
 const newPage = clientPages("bottom-sheet");
 const newFirefoxPage = clientPages("bottom-sheet", firefox);
 

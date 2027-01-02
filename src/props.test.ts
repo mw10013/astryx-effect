@@ -11,7 +11,9 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { assert, describe, it } from "@effect/vitest";
+import { assert, beforeAll, describe, it } from "@effect/vitest";
+
+import { recordFolders } from "#test/inputs.ts";
 
 import type { OmittedProps } from "./internal.ts";
 
@@ -1109,6 +1111,10 @@ const assertions = (port: Port, omitted: OmittedProps) => {
 };
 
 describe("astryx-effect props", () => {
+  beforeAll(() => {
+    recordFolders("src");
+  });
+
   it(
     "list as omitted only props Astryx's CLI prints",
     { timeout: 60_000 },

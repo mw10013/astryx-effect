@@ -1,11 +1,15 @@
 import { globSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
 import stylex from "@stylexjs/unplugin";
 import { build, type Plugin } from "vite";
 import type { TestProject } from "vite-plus/test/node";
+
+import { moduleGraph, reachable } from "#scripts/lib/module-graph.ts";
+
+import { PAGE_INPUTS } from "./inputs.ts";
 
 declare module "vitest" {
   interface ProvidedContext {
@@ -57,13 +61,17 @@ const stylexPlugins = (): Plugin[] => {
 export const buildPages = async (name: string) => {
   const outDir = await mkdtemp(path.join(tmpdir(), "astryx-effect-pages-"));
   const remove = () => rm(outDir, { recursive: true, force: true });
+  const { graph, plugin } = moduleGraph();
+  const pages = globSync(`${name}-client/*.html`, {
+    cwd: import.meta.dirname,
+  });
   try {
     await build({
       configFile: false,
       root: import.meta.dirname,
       mode: "development",
       logLevel: "error",
-      plugins: stylexPlugins(),
+      plugins: [stylexPlugins(), plugin],
       // A build would read `process.env` as `{}`, where a browser throws.
       environments: { client: { keepProcessEnv: true } },
       define: { "process.env.NODE_ENV": JSON.stringify("test") },
@@ -74,12 +82,24 @@ export const buildPages = async (name: string) => {
         reportCompressedSize: false,
         target: "esnext",
         rolldownOptions: {
-          input: globSync(`${name}-client/*.html`, {
-            cwd: import.meta.dirname,
-          }).map((file) => path.join(import.meta.dirname, file)),
+          input: pages.map((file) => path.join(import.meta.dirname, file)),
         },
       },
     });
+    const inputs = Object.fromEntries(
+      [...Map.groupBy(pages, (file) => path.dirname(file))].map(
+        ([folder, files]) => [
+          folder,
+          [
+            ...reachable(
+              graph,
+              files.map((file) => path.join(import.meta.dirname, file)),
+            ),
+          ],
+        ],
+      ),
+    );
+    await writeFile(path.join(outDir, PAGE_INPUTS), JSON.stringify(inputs));
   } catch (error) {
     await remove();
     throw error;
@@ -87,16 +107,22 @@ export const buildPages = async (name: string) => {
   return { outDir, remove };
 };
 
+/** Building every page costs about what building this many on their own does. */
+const FEW_FILES = 8;
+
 /**
- * A run of the whole suite compiles every page once, here. A filtered or
- * watching run skips this, and each file builds the page it opens.
+ * A run of the whole suite, or of many files, compiles every page once, here.
+ * A run of a few files or a watching one skips this, and each file builds the
+ * page it opens.
  */
 export default async ({ vitest, provide }: TestProject) => {
   // Vitest marks the run's file filters internal. Were they to go, a filtered
   // run would only build more pages than it opens.
   const { filenamePattern } = vitest as { filenamePattern?: string[] };
-  const isWholeSuite = !vitest.config.watch && filenamePattern === undefined;
-  const pages = isWholeSuite ? await buildPages("*") : null;
+  const isManyFiles =
+    !vitest.config.watch &&
+    (filenamePattern === undefined || filenamePattern.length > FEW_FILES);
+  const pages = isManyFiles ? await buildPages("*") : null;
   provide("pagesDir", pages?.outDir ?? null);
   return pages?.remove;
 };

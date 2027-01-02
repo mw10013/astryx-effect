@@ -4,7 +4,7 @@ import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 
 import { git } from "./git.ts";
-import type { ModuleGraph } from "./parity-server.ts";
+import type { ModuleGraph } from "./module-graph.ts";
 
 const ROOT = path.join(import.meta.dirname, "../..");
 const COMPONENTS = path.join(ROOT, "parity/components");

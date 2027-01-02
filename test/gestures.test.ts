@@ -1,10 +1,11 @@
 import { assert, describe, it } from "@effect/vitest";
 import type { BrowserContextOptions, Page } from "playwright";
 
-import { clientPages } from "./browser.ts";
+import { clientPages, overlapTests } from "./browser.ts";
 import { touchOf } from "./touch.ts";
 
 const TIMEOUT = 60_000;
+overlapTests();
 const newPage = clientPages("gestures");
 
 const open = async (query: string, options: BrowserContextOptions = {}) => {

@@ -1,8 +1,9 @@
-import { assert, describe, expect, it } from "@effect/vitest";
+import { assert, describe, it, vi } from "@effect/vitest";
 import type { BrowserContextOptions, Locator, Page } from "playwright";
 
-import { clientPages } from "./browser.ts";
+import { clientPages, overlapTests } from "./browser.ts";
 
+overlapTests();
 const newPage = clientPages("table-inbox");
 
 const PHONE = {
@@ -48,11 +49,11 @@ const chip = (page: Page, name: string) =>
   composer(page).locator(".astryx-token").filter({ hasText: name });
 
 const waitForFocusOn = (target: Locator) =>
-  expect
-    .poll(() =>
-      target.evaluate((element) => element === document.activeElement),
-    )
-    .toBe(true);
+  vi.waitFor(async () => {
+    assert.isTrue(
+      await target.evaluate((element) => element === document.activeElement),
+    );
+  });
 const waitForFocus = (page: Page, matches: string) =>
   page.waitForFunction(
     (selector) => document.activeElement?.matches(selector) === true,
@@ -185,7 +186,9 @@ describe("table-inbox", () => {
         );
       assert.isFalse(await isShown());
       await row(page, "Marcus Feld").hover();
-      await expect.poll(isShown).toBe(true);
+      await vi.waitFor(async () => {
+        assert.isTrue(await isShown());
+      });
       await archive.click();
       await page
         .getByText(/Demo: Archive would run on “SSO/u)
@@ -310,16 +313,24 @@ describe("table-inbox", () => {
       await page.mouse.move(x + 60, y, { steps: 4 });
       await page.mouse.move(x + 100, y, { steps: 4 });
       await page.mouse.up();
-      await expect.poll(width).toBeCloseTo(before - 100, 0);
+      await vi.waitFor(async () => {
+        assert.closeTo(await width(), before - 100, 0.5);
+      });
 
       await handle.focus();
       const dragged = await width();
       await page.keyboard.press("ArrowLeft");
-      await expect.poll(width).toBeGreaterThan(dragged);
+      await vi.waitFor(async () => {
+        assert.isAbove(await width(), dragged);
+      });
       await page.keyboard.press("Home");
-      await expect.poll(width).toBe(440);
+      await vi.waitFor(async () => {
+        assert.strictEqual(await width(), 440);
+      });
       await page.keyboard.press("End");
-      await expect.poll(width).toBe(1280 - 300);
+      await vi.waitFor(async () => {
+        assert.strictEqual(await width(), 1280 - 300);
+      });
       assert.strictEqual(await overflow(page), 0);
     });
   }, 60_000);

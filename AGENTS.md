@@ -5,7 +5,7 @@ Use coder skill.
 Write everything in Effect.
 
 - Read `README.md` for how a port takes Astryx's props and the kit's behavior. A kit component's behavior is in the JSDoc of `node_modules/effect/src/ui/kit/<Name>.ts`.
-- Each port gets its parity folder, `parity/components/<Name>/` (`parity/cases.ts` says how), and touches no shared parity file. A parity case covers what the port's own styles draw: a look prop's values and states. A prop the port passes through to the kit gets no parity case; when it needs proof, use a DOM or geometry test under `test/`. Then run `vp test run` and `vp run parity`.
+- Each port gets its parity folder, `parity/components/<Name>/` (`parity/cases.ts` says how), and touches no shared parity file. A parity case covers what the port's own styles draw: a look prop's values and states. A prop the port passes through to the kit gets no parity case; when it needs proof, use a DOM or geometry test under `test/`. Then run `vp run test` and `vp run parity`; both leave out what passed before with the same files.
 - The docs site deploys to Cloudflare from `main` as rigging's `staging` stage, the only one (the coder skill's `deployed-stages.md`); `README.md` "Deploy" has what is this repo's own.
 
 ## Inspect the running site
@@ -27,5 +27,6 @@ A rule a check enforces needs no prose above; the check's message names the fix.
 | Each parity folder has `cases.ts`, `astryx.ts` and `effect.ts`                       | `test/repo-layout.test.ts`                                                          |
 | Each script is an `effect/cli` Command run by `NodeRuntime`                          | `test/repo-layout.test.ts`                                                          |
 | A port takes each Astryx prop or lists it in `<Name>OmittedProps`                    | `src/props.test.ts`                                                                 |
+| A test names the files it reads and doesn't import (`test/inputs.ts`)                | `test/repo-layout.test.ts`                                                          |
 | An `expectedDiff` lists each difference it keeps                                     | `vp run parity`: an unlisted difference fails, and so does a listed one that's gone |
 | Use `vp run inspect` before changing code for an Effect UI behavior bug              | Nothing: a judgment call; say in the report whether you used it                     |

@@ -6,6 +6,8 @@ import stylex from "@stylexjs/unplugin";
 import { chromium, type Page } from "playwright";
 import { createServer } from "vite";
 
+import { recordFolders } from "./inputs.ts";
+
 const ROOT = path.join(import.meta.dirname, "..");
 const FILES = globSync(
   ["src/*.ts", "site/templates/*/index.ts", "site/showcase/**/*.ts"],
@@ -25,6 +27,7 @@ const TABS = 4;
 it("loads each component file, example and template on its own", async ({
   onTestFinished,
 }) => {
+  recordFolders("src", "site");
   const server = await createServer({
     configFile: false,
     root: ROOT,

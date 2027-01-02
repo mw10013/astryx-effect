@@ -1,8 +1,9 @@
 import { assert, describe, it } from "@effect/vitest";
 import type { Page } from "playwright";
 
-import { clientPages } from "./browser.ts";
+import { clientPages, overlapTests } from "./browser.ts";
 
+overlapTests();
 const newPage = clientPages("table-filter-page");
 
 const open = async (width = 1440) => {

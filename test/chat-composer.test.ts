@@ -6,8 +6,9 @@ import {
   webkit,
 } from "playwright";
 
-import { clientPages } from "./browser.ts";
+import { clientPages, overlapTests } from "./browser.ts";
 
+overlapTests();
 const newPage = clientPages("chat-composer");
 const newWebKitPage = clientPages("chat-composer", webkit);
 
