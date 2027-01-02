@@ -11,7 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { assert, describe, it } from "@effect/vitest";
+import { assert, beforeAll, describe, it } from "@effect/vitest";
 import stylex from "@stylexjs/unplugin";
 import {
   createBuilder,
@@ -23,6 +23,8 @@ import {
 } from "vite";
 
 import { astryxEffect } from "#astryx-effect/vite.js";
+
+import { recordFolders } from "./inputs.ts";
 
 const REPO = path.join(import.meta.dirname, "..");
 
@@ -192,6 +194,10 @@ const filesIn = (dir: string): readonly string[] =>
   readdirSync(dir, { recursive: true, encoding: "utf8" });
 
 describe("astryxEffect", () => {
+  beforeAll(() => {
+    recordFolders("src");
+  });
+
   it("runs one Effect in a server environment", async () => {
     assert.deepStrictEqual(
       await rawEffectFiles("with", () => astryxEffect()),

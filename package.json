@@ -36,6 +36,7 @@
     "dev:logs": "rigging server logs dev",
     "inspect": "vpx scripts/inspect.ts",
     "site:build": "vp build --config site/vite.config.ts",
+    "test": "vpx scripts/test.ts",
     "parity": "vpx scripts/parity.ts",
     "parity:gallery": "vpx scripts/parity-gallery.ts",
     "icons": "vpx scripts/icons.ts",

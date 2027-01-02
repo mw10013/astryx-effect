@@ -1,8 +1,9 @@
 import { assert, it } from "@effect/vitest";
 import type { BrowserContextOptions } from "playwright";
 
-import { clientPages } from "./browser.ts";
+import { clientPages, overlapTests } from "./browser.ts";
 
+overlapTests();
 const newPage = clientPages("chat-dictation");
 
 interface Recognizer {

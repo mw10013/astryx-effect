@@ -11,8 +11,8 @@
  * Each case loads on its own page (`lib/parity-page.ts`), with two sets of
  * icons: the neutral theme's, and one marker glyph registered for every name,
  * so a port that draws a glyph some other way than through the registry
- * differs. It builds the pages once and serves the build. A case passes when
- * each difference is one its `expectedDiff` lists (`lib/parity-verdict.ts`).
+ * differs. It builds the pages once, when it has a case to draw. A case passes
+ * when each difference is one its `expectedDiff` lists (`lib/parity-verdict.ts`).
  *
  * By default it draws only the cases the branch's changes can reach: the
  * files it changes against its merge base with origin/main, committed or
@@ -22,7 +22,11 @@
  * of them. A change the graph can't trace, such as the harness,
  * `parity/shared`, a top-level parity file, a config or the lockfile, draws
  * every case; one no parity page reads, such as the site or a test, draws
- * none. `--all` draws every case, for a dependency upgrade or a release.
+ * none. `--all` takes every case, for a dependency upgrade or a release.
+ *
+ * Either way it leaves out a case that passed before with the same files, in
+ * any worktree (`lib/passes.ts`). `--fresh` draws those too. `--only` always
+ * draws, and stores nothing.
  *
  * Writes `.parity/summary.md`, `.parity/facts.json` (how many facts each case
  * compared) and, for a case that fails, its pictures under `.parity/<icons>/`.
@@ -30,6 +34,7 @@
  *
  *   vp run parity
  *   vp run parity --all
+ *   vp run parity --all --fresh
  *   vp run parity --only chart-   # the cases whose id starts with it, in any case
  *   vp run parity --only Chart    # or whose component it names; none fails
  *   vp run parity --only Typeahead,Tokenizer   # the cases of each name
@@ -47,6 +52,7 @@ import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import { chromium, type Page } from "playwright";
 
 import { decodeCases } from "#parity/wire.ts";
@@ -54,7 +60,6 @@ import { decodeCases } from "#parity/wire.ts";
 import { reportFailure } from "./lib/cli.ts";
 import {
   type Drawn,
-  ICONS,
   type Job,
   type Listed,
   OUT,
@@ -63,6 +68,7 @@ import {
   work,
 } from "./lib/parity-case.ts";
 import { type Icons, playwright, type Theme } from "./lib/parity-page.ts";
+import { filesOf, harnessFiles, readPages } from "./lib/parity-pages.ts";
 import {
   branchScope,
   reach,
@@ -72,6 +78,7 @@ import {
   UPSTREAM,
 } from "./lib/parity-scope.ts";
 import { parityBuild } from "./lib/parity-server.ts";
+import { openPasses, type Pass } from "./lib/passes.ts";
 
 /**
  * About what one worker's two pages take, and what the browser and the rest
@@ -137,14 +144,31 @@ const describeReach = (
   ];
 };
 
+const CasePass = Schema.Array(
+  Schema.Struct({
+    id: Schema.String,
+    compared: Schema.Struct({
+      neutral: Schema.NullOr(Schema.Number),
+      marker: Schema.NullOr(Schema.Number),
+    }),
+    declared: Schema.optional(Schema.String),
+  }),
+);
+type CasePass = typeof CasePass.Type;
+
+/** PARITY_SELF=1 draws Astryx on both sides, which says nothing of the port. */
+const isSelf = process.env.PARITY_SELF === "1";
+
 const run = Effect.fn("Parity.run")(function* (
   only: Option.Option<string>,
   all: boolean,
+  fresh: boolean,
   workers: number,
 ) {
   const started = yield* Clock.currentTimeMillis;
   const fs = yield* FileSystem.FileSystem;
   yield* fs.remove(OUT, { recursive: true, force: true });
+  yield* fs.makeDirectory(OUT, { recursive: true });
   const scope: Scope = all
     ? Scope.Everything({ reason: "--all" })
     : Option.isSome(only)
@@ -161,24 +185,37 @@ const run = Effect.fn("Parity.run")(function* (
     );
     return;
   }
-  const build = yield* parityBuild(path.join(OUT, "pages"));
-  const base = new URL(build.base);
+  const opened = yield* Effect.cached(
+    Effect.gen(function* () {
+      const build = yield* parityBuild(path.join(OUT, "pages"));
+      const browser = yield* Effect.acquireRelease(
+        playwright("launch", () => chromium.launch()),
+        (launched) => Effect.promise(() => launched.close()),
+      );
+      return { browser, base: new URL(build.base), graph: build.graph };
+    }),
+  );
+  const harness = yield* harnessFiles;
+  const { listed, graph } = yield* readPages(
+    started,
+    harness,
+    Effect.gen(function* () {
+      const { browser, base, graph } = yield* opened;
+      const listed = yield* Effect.acquireUseRelease(
+        playwright("page", () => browser.newPage()),
+        (page) =>
+          playwright("list", () => listCases(page, base)).pipe(
+            Effect.flatMap(decodeCases),
+          ),
+        (page) => Effect.promise(() => page.close()),
+      );
+      return { listed, graph };
+    }),
+  );
   const reached =
     scope._tag === "Changed"
-      ? reach(build.graph, scope.traced)
+      ? reach(graph, scope.traced)
       : Reach.Everything({ reason: scope.reason });
-  const browser = yield* Effect.acquireRelease(
-    playwright("launch", () => chromium.launch()),
-    (opened) => Effect.promise(() => opened.close()),
-  );
-  const listed = yield* Effect.acquireUseRelease(
-    playwright("page", () => browser.newPage()),
-    (page) =>
-      playwright("list", () => listCases(page, base)).pipe(
-        Effect.flatMap(decodeCases),
-      ),
-    (page) => Effect.promise(() => page.close()),
-  );
   const cases = Option.isSome(only)
     ? yield* selectOnly(only.value, listed)
     : listed.filter((item) =>
@@ -194,7 +231,7 @@ const run = Effect.fn("Parity.run")(function* (
         ? [
             `Drawing ${String(cases.length)} cases: their id starts with a name in ${only.value}, or their component is one, in any case.`,
           ]
-        : [`Drawing every case: ${reason}.`],
+        : [`Taking every case: ${reason}.`],
     Folders: ({ folders }) => [
       ...describeReach(folders, cases, listed.length),
       ALL_HINT,
@@ -203,11 +240,35 @@ const run = Effect.fn("Parity.run")(function* (
   yield* Console.log(scopeLines.join("\n"));
   if (cases.length === 0) return;
 
-  const queue = cases.flatMap((item) =>
-    ICONS.map((icons): Job => ({ item, icons })),
+  const filesFor = filesOf(graph, harness);
+  const passes = yield* openPasses("parity", CasePass);
+  // A case asked for by name always draws, and like a self check says nothing
+  // about later runs.
+  const isApart = isSelf || Option.isSome(only);
+  const known = yield* Effect.forEach(cases, (item) =>
+    fresh || isApart ? Effect.succeedNone : passes.find(item.id),
   );
-  const used = Math.max(1, Math.min(workers, queue.length));
-  const reports: Report[] = [];
+  const kept = known.flatMap(Option.toArray);
+  const stale = cases.filter((_, index) =>
+    Option.isNone(known[index] ?? Option.none()),
+  );
+  if (kept.length > 0)
+    yield* Console.log(
+      `${String(kept.length)} of ${String(cases.length)} cases passed before with the same files, so ${String(stale.length)} are drawn. \`--fresh\` draws every one.`,
+    );
+
+  const queue = stale.map((item): Job => ({ item, icons: "neutral" }));
+  const used = Math.min(workers, queue.length);
+  const reports: Report[] = kept.flatMap(({ value }) =>
+    value.map(({ id, compared, declared }) => ({
+      id,
+      compared,
+      declared,
+      failure: undefined,
+      detail: [],
+    })),
+  );
+  const reported: Report[] = [];
   const half = new Map<string, Partial<Record<Icons, Drawn>>>();
   const context = yield* Effect.context<FileSystem.FileSystem>();
   const finish = Effect.fnUntraced(function* (
@@ -228,17 +289,42 @@ const run = Effect.fn("Parity.run")(function* (
       theme === "light" && expectedDiff?.lightDifferences !== undefined
         ? { ...expectedDiff, differences: expectedDiff.lightDifferences }
         : expectedDiff;
-    reports.push(
+    reported.push(
       yield* report(
         { ...job.item, id, expectedDiff: declaration },
         { neutral, marker },
       ).pipe(Effect.provideContext(context)),
     );
   });
-  yield* Effect.all(
-    Array.from({ length: used }, () => work(browser, base, queue, finish)),
-    { concurrency: "unbounded" },
-  );
+  const savePasses = Effect.suspend(() => {
+    const byId = new Map(reported.map((item) => [item.id, item]));
+    const added = new Map<string, Pass<CasePass>>();
+    for (const item of isApart ? [] : stale) {
+      const themes = [item.id, `${item.id}.light`].flatMap(
+        (id) => byId.get(id) ?? [],
+      );
+      if (themes.length < 2 || themes.some(({ failure }) => failure)) continue;
+      added.set(item.id, {
+        files: filesFor(item),
+        value: themes.map(({ id, compared, declared }) => ({
+          id,
+          compared,
+          ...(declared === undefined ? {} : { declared }),
+        })),
+      });
+    }
+    return passes.save(started, added);
+  });
+  if (queue.length > 0) {
+    const { browser, base } = yield* opened;
+    // A run that is stopped keeps what had passed by then.
+    yield* Effect.all(
+      Array.from({ length: used }, () => work(browser, base, queue, finish)),
+      { concurrency: "unbounded" },
+    ).pipe(Effect.onInterrupt(() => Effect.ignore(savePasses)));
+    yield* savePasses;
+  }
+  reports.push(...reported);
 
   const sorted = reports.toSorted((a, b) => a.id.localeCompare(b.id));
   const failed = sorted.filter((item) => item.failure !== undefined);
@@ -251,7 +337,7 @@ const run = Effect.fn("Parity.run")(function* (
   const seconds = Math.round(
     ((yield* Clock.currentTimeMillis) - started) / 1000,
   );
-  const headline = `${String(cases.length)} cases, ${String(reports.length)} theme results with both icon sets, ${compared.toLocaleString("en-US")} facts compared, ${String(seconds)} s on ${String(used)} workers: ${String(failed.length)} FAIL, ${String(declared.length)} with declared differences`;
+  const headline = `${String(cases.length)} cases, ${String(reports.length)} theme results with both icon sets, ${compared.toLocaleString("en-US")} facts compared, ${String(stale.length)} cases drawn in ${String(seconds)} s on ${String(used)} workers: ${String(failed.length)} FAIL, ${String(declared.length)} with declared differences`;
   const blocks = (lines: (item: Report) => readonly string[]) =>
     failed.flatMap((item) => ["", ...(item.failure ?? []), ...lines(item)]);
 
@@ -285,7 +371,13 @@ Command.make(
     ),
     all: Flag.Boolean("all").pipe(
       Flag.withDescription(
-        "Draw every case, not only those the branch's changes reach: for a dependency upgrade or a release",
+        "Take every case, not only those the branch's changes reach: for a dependency upgrade or a release",
+      ),
+      Flag.withDefault(false),
+    ),
+    fresh: Flag.Boolean("fresh").pipe(
+      Flag.withDescription(
+        "Draw the cases that passed before with the same files too",
       ),
       Flag.withDefault(false),
     ),
@@ -296,7 +388,7 @@ Command.make(
       Flag.withDefault(defaultWorkers()),
     ),
   },
-  ({ only, all, workers }) => run(only, all, workers),
+  ({ only, all, fresh, workers }) => run(only, all, fresh, workers),
 ).pipe(
   Command.withDescription(
     "Draw the parity cases the branch's changes reach, or every case, with Astryx and with the port, and compare what they paint",

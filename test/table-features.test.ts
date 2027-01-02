@@ -1,8 +1,9 @@
 import { assert, describe, it } from "@effect/vitest";
 import { type Page, webkit } from "playwright";
 
-import { clientPages } from "./browser.ts";
+import { clientPages, overlapTests } from "./browser.ts";
 
+overlapTests();
 const newPage = clientPages("table-features");
 const newWebKitPage = clientPages("table-features", webkit);
 

@@ -4,6 +4,8 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { build, createServer, preview } from "vite";
 
+import { moduleGraph } from "./module-graph.ts";
+
 export class ParityServerError extends Schema.TaggedError<ParityServerError>()(
   "ParityServerError",
   { cause: Schema.Defect() },
@@ -51,15 +53,6 @@ export const parityServer = Effect.acquireRelease(
 );
 
 /**
- * Each module the build read, by its file path, and the files it imports,
- * statically or dynamically, before tree shaking drops any.
- */
-export type ModuleGraph = ReadonlyMap<string, readonly string[]>;
-
-/** A module id less its query, which an HTML page's inline script carries. */
-const fileOf = (id: string) => id.split("?")[0] ?? id;
-
-/**
  * The parity pages built into `outDir` and served from there for the scope's
  * life, their base URL, and the module graph the build read. A built page
  * loads a few bundles where the dev server answers a request per module, so
@@ -69,29 +62,11 @@ export const parityBuild = (outDir: string) =>
   Effect.acquireRelease(
     Effect.tryPromise({
       try: async () => {
-        const graph = new Map<string, string[]>();
+        const { graph, plugin } = moduleGraph();
         await build({
           configFile: CONFIG,
           logLevel: "error",
-          plugins: [
-            {
-              name: "parity-module-graph",
-              buildEnd() {
-                for (const id of this.getModuleIds()) {
-                  const info = this.getModuleInfo(id);
-                  if (info === null) continue;
-                  const imports = [
-                    ...info.importedIds,
-                    ...info.dynamicallyImportedIds,
-                  ].map(fileOf);
-                  graph.set(fileOf(id), [
-                    ...(graph.get(fileOf(id)) ?? []),
-                    ...imports,
-                  ]);
-                }
-              },
-            },
-          ],
+          plugins: [plugin],
           build: {
             outDir,
             emptyOutDir: true,

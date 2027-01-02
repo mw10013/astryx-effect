@@ -38,9 +38,15 @@ export interface Job {
   readonly icons: Icons;
 }
 
-export interface Drawn {
+/** What one theme of a case showed, as far as it got. */
+interface Shown {
+  pictures: Partial<Record<Side, Buffer>>;
+  /** Neither side has an `svg`, which every glyph is. */
+  hasNoGlyph: boolean;
+}
+
+export interface Drawn extends Readonly<Shown> {
   readonly outcome: Outcome;
-  readonly pictures: Partial<Record<Side, Buffer>>;
 }
 
 type Tabs = Readonly<Record<Side, Tab>>;
@@ -49,7 +55,7 @@ const compareCase = Effect.fnUntraced(function* (
   tabs: Tabs,
   { item, icons }: Job,
   theme: Theme,
-  pictures: Partial<Record<Side, Buffer>>,
+  shown: Shown,
 ) {
   const drawn = yield* Effect.all(
     {
@@ -58,8 +64,13 @@ const compareCase = Effect.fnUntraced(function* (
     },
     { concurrency: 2 },
   );
-  pictures.astryx = drawn.astryx.picture;
-  pictures.effect = drawn.effect.picture;
+  shown.pictures = {
+    astryx: drawn.astryx.picture,
+    effect: drawn.effect.picture,
+  };
+  shown.hasNoGlyph = SIDES.every(
+    (side) => !drawn[side].captured.snapshot.strings.includes("svg"),
+  );
   const options = { viewportOnly: item.isModal };
   const painted = {
     astryx: read(drawn.astryx.captured, options),
@@ -103,8 +114,8 @@ const drawCase = Effect.fn("Parity.drawCase")(function* (
   job: Job,
   theme: Theme,
 ) {
-  const pictures: Partial<Record<Side, Buffer>> = {};
-  const outcome = yield* compareCase(tabs, job, theme, pictures).pipe(
+  const shown: Shown = { pictures: {}, hasNoGlyph: false };
+  const outcome = yield* compareCase(tabs, job, theme, shown).pipe(
     Effect.catchTag("StateNotReachedError", ({ side, step, cause }) =>
       Effect.succeed(Outcome.NotReached({ side, step, cause })),
     ),
@@ -114,13 +125,17 @@ const drawCase = Effect.fn("Parity.drawCase")(function* (
         : Effect.succeed(Outcome.CheckBroke({ cause: Cause.squash(cause) })),
     ),
   );
-  return { outcome, pictures } satisfies Drawn;
+  return { outcome, ...shown } satisfies Drawn;
 });
 
+const THEMES = ["dark", "light"] as const;
+
 /**
- * One worker takes cases until none are left. After a case it couldn't compare
- * it takes new tabs, since the old ones may be stuck. The case isn't tried
- * again: a second try would hide a page that isn't ready.
+ * One worker takes cases until none are left. It skips the marker icons of a
+ * case whose neutral drawing shows no glyph, since they would draw the same.
+ * After a case it couldn't compare it takes new tabs, since the old ones may be
+ * stuck. The case isn't tried again: a second try would hide a page that isn't
+ * ready.
  */
 export const work = Effect.fn("Parity.work")(function* (
   browser: Browser,
@@ -135,11 +150,24 @@ export const work = Effect.fn("Parity.work")(function* (
         effect: yield* openTab(browser, base),
       };
       for (let job = queue.shift(); job !== undefined; job = queue.shift()) {
-        for (const theme of ["dark", "light"] as const) {
+        const marker = { item: job.item, icons: "marker" } as const;
+        const shown: Drawn[] = [];
+        for (const theme of THEMES) {
           const drawn = yield* drawCase(tabs, job, theme);
           yield* finish(job, theme, drawn);
-          if (drawn.outcome._tag !== "Compared") return;
+          shown.push(drawn);
+          if (drawn.outcome._tag !== "Compared") break;
         }
+        const isReached = shown.every(
+          ({ outcome }) => outcome._tag === "Compared",
+        );
+        if (job.icons === "neutral") {
+          if (isReached && shown.every(({ hasNoGlyph }) => hasNoGlyph))
+            for (const [index, drawn] of shown.entries())
+              yield* finish(marker, THEMES[index] ?? "dark", drawn);
+          else queue.unshift(marker);
+        }
+        if (!isReached) return;
       }
     }).pipe(Effect.scoped);
   }

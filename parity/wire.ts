@@ -93,17 +93,17 @@ export type ExpectedDiff = typeof ExpectedDiff.Type;
 export const decodeState = Schema.decodeUnknownEffect(
   Schema.fromJsonString(Schema.Union([CaseState, PointerState])),
 );
+
+export const ListedCases = Schema.NonEmptyArray(
+  Schema.Struct({
+    id: Schema.NonEmptyString,
+    isModal: Schema.Boolean,
+    viewport: Schema.NullOr(Schema.Number),
+    expectedDiff: Schema.NullOr(ExpectedDiff),
+    drawsNothing: Schema.Boolean,
+    folders: Schema.Array(Schema.String),
+  }),
+);
 export const decodeCases = Schema.decodeUnknownEffect(
-  Schema.fromJsonString(
-    Schema.NonEmptyArray(
-      Schema.Struct({
-        id: Schema.NonEmptyString,
-        isModal: Schema.Boolean,
-        viewport: Schema.NullOr(Schema.Number),
-        expectedDiff: Schema.NullOr(ExpectedDiff),
-        drawsNothing: Schema.Boolean,
-        folders: Schema.Array(Schema.String),
-      }),
-    ),
-  ),
+  Schema.fromJsonString(ListedCases),
 );

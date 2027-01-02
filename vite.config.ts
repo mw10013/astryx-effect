@@ -2,6 +2,8 @@ import { baseRestrictions, lint } from "@mw10013/rigging/core/lint/rules";
 import stylex from "@stylexjs/unplugin";
 import { defineConfig, type PluginOption } from "vite-plus";
 
+import { TEST_FILES } from "./scripts/lib/test-files.ts";
+
 /** `src/` ships to apps, so a component file reaches only the port's own deps. */
 const componentImports = {
   ...baseRestrictions,
@@ -109,9 +111,14 @@ export default defineConfig({
   plugins: [stylex.vite({ dev: true, classNamePrefix: "app" }) as PluginOption],
   test: {
     clearMocks: false,
-    include: ["src/**/*.test.ts", "test/**/*.test.ts"],
+    include: TEST_FILES,
     environment: "node",
     globalSetup: "test/pages.ts",
     testTimeout: 15_000,
+    // Each worker drives a browser of its own, and more of them than this has
+    // run a 32 GB Mac out of memory.
+    maxWorkers: 4,
+    // What `vp run test` reads to tell which tests a change reaches.
+    experimental: { recordDependencies: true },
   },
 });

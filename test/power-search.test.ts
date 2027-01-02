@@ -3,8 +3,9 @@ import type { BrowserContextOptions, Locator, Page } from "playwright";
 
 import type { FilterValue } from "#astryx-effect/powerSearchConfig.ts";
 
-import { clientPages } from "./browser.ts";
+import { clientPages, overlapTests } from "./browser.ts";
 
+overlapTests();
 const newPage = clientPages("power-search");
 
 const open = async (path = "/", options: BrowserContextOptions = {}) => {
